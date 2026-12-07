@@ -1,6 +1,6 @@
 # Palabras del Rosco para revisar
 
-288 palabras: 163 que ya estaban y 125 nuevas (🆕).
+279 palabras: 163 que ya estaban y 116 nuevas (🆕).
 Las nuevas se escribieron a partir de la biblioteca de wol.jw.org y jw.org (TNM, Perspicacia, revistas) e indican
 el texto con el que se comprobaron (**Fuente**). Las que ya estaban y se
 corrigieron, o que conviene mirar, tienen una nota (📝).
@@ -25,20 +25,20 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 | H | 10 |
 | I | 10 |
 | J | 16 |
-| K | 8 |
+| K | 6 |
 | L | 14 |
 | M | 14 |
 | N | 13 |
 | O | 10 |
 | P | 15 |
-| Q | 8 |
+| Q | 6 |
 | R | 11 |
 | S | 12 |
 | T | 12 |
 | U | 9 |
 | V | 9 |
-| W | 5 |
-| Y | 5 |
+| W | 2 |
+| Y | 3 |
 | Z | 7 |
 
 ## A (18)
@@ -271,7 +271,7 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Jairo**: Hombre cuya hija de 12 años resucitó Jesús  
   *Fuente: Marcos 5:22, 41, 42*
 
-## K (8)
+## K (6)
 
 - **Knorr**: Apellido del tercer presidente de la Sociedad Watchtower
 - **Kenia**: País de África oriental donde los testigos de Jehová tienen una sucursal en Nairobi
@@ -281,10 +281,6 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
   *Fuente: 1 Reyes 17:3-6*
 - 🆕 **Kebar**: Río junto al que Ezequiel vio visiones de Dios  
   *Fuente: Ezequiel 1:1*
-- 🆕 **Koiné**: Griego común en el que se escribieron las Escrituras Griegas Cristianas  
-  *Fuente: Perspicacia, «Escrituras Griegas Cristianas»*
-- 🆕 **Kitim**: Tierra desde la que les llegó la noticia a los barcos de Tarsis  
-  *Fuente: Isaías 23:1*
 
 ## L (14)
 
@@ -396,7 +392,7 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Perla**: Joya por la que un comerciante vendió todo lo que tenía, en una ilustración de Jesús  
   *Fuente: Mateo 13:45, 46*
 
-## Q (8)
+## Q (6)
 
 - **Querubín**: Criatura celestial que protege el jardín de Edén
 - **Queso**: Alimento mencionado en 2 Samuel 17:29
@@ -407,10 +403,6 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
   *Fuente: Génesis 23:2; 25:1*
 - 🆕 **Quirinio**: Gobernador de Siria durante el censo en que nació Jesús  
   *Fuente: Lucas 2:1-7*
-- 🆕 **Quíos**: Isla frente a la que paró el barco de Pablo  
-  *Fuente: Hechos 20:15*
-- 🆕 **Quinientos**: Jesús resucitado se apareció a más de esta cantidad de hermanos a la vez  
-  *Fuente: 1 Corintios 15:6*
 
 ## R (11)
 
@@ -507,27 +499,17 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Vara**: Objeto de Aarón que floreció y dio almendras  
   *Fuente: Números 17:8*
 
-## W (5)
+## W (2)
 
 - **Watchtower**: Nombre en inglés de la revista La Atalaya
 - **Warwick**: Nombre de la sede mundial de los testigos de Jehová
-- 🆕 **Wallkill**: Lugar de Nueva York donde se imprimen y encuadernan las publicaciones de la sucursal de Estados Unidos  
-  *Fuente: Anuario 2005, «Aspectos sobresalientes del año pasado»*
-- 🆕 **Woodworth**: Apellido del hermano Clayton, encarcelado injustamente en 1918 junto con el hermano Rutherford  
-  *Fuente: El Reino de Dios ya gobierna, capítulo 16*
-- 🆕 **Web**: Tipo de sitio que es jw.org, el sitio oficial de los testigos de Jehová  
-  *Fuente: jw.org*
 
-## Y (5)
+## Y (3)
 
 - **Yelmo**: Parte de la armadura que protege la cabeza
 - **Yugo**: Instrumento de madera que se usaba para unir a dos animales
 - 🆕 **Yerno**: Lo que Moisés era de Jetró  
   *Fuente: Éxodo 18:1*
-- 🆕 **Yahveh**: Forma del nombre de Dios que apoyan la mayoría de los hebraístas  
-  *Fuente: Perspicacia, «Jehová»*
-- 🆕 **Yunque**: Bloque de hierro sobre el que se martilla el metal  
-  *Fuente: Isaías 41:7*
 
 ## Z (7)
 
