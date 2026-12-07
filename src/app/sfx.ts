@@ -149,12 +149,67 @@ const sounds = {
 
 export type SoundName = keyof typeof sounds;
 
+// Recorded versions (ElevenLabs, scripts/generate-sfx.mjs) in public/sfx/.
+// Each plays at its own volume: effects near the voice's level, the music
+// loops about 12 dB under it. The synthesized sounds above are the fallback
+// while a recording loads or if it is missing.
+const RECORDED_VOLUME: Record<SoundName | MusicLoop, number> = {
+  start: 0.8,
+  correct: 0.9,
+  wrong: 0.6,
+  pass: 0.8,
+  next: 0.6,
+  powerUp: 0.9,
+  tick: 1,
+  blip: 0.6,
+  timeUp: 0.9,
+  gameOver: 0.6,
+  fanfare: 0.6,
+  tension: 0.3,
+  urgent: 0.16,
+};
+type MusicLoop = "tension" | "urgent";
+
+const recorded = new Map<string, AudioBuffer>();
+let loading: Promise<void> | null = null;
+
+// Download and decode every recording once. Decoding uses an offline context,
+// so it can start before the first click without a browser warning.
+export const preloadSfx = () => {
+  if (loading || typeof window === "undefined" || !("OfflineAudioContext" in window)) return;
+  const decoder = new OfflineAudioContext(2, 1, 44100);
+  loading = Promise.all(
+    Object.keys(RECORDED_VOLUME).map(async (name) => {
+      try {
+        const response = await fetch(`/sfx/${name}.mp3`);
+        if (!response.ok) return;
+        recorded.set(name, await decoder.decodeAudioData(await response.arrayBuffer()));
+      } catch {
+        // Keep the synthesized sound.
+      }
+    })
+  ).then(() => undefined);
+};
+
+const playRecorded = (c: AudioContext, name: SoundName) => {
+  const buffer = recorded.get(name);
+  if (!buffer) return false;
+  const source = c.createBufferSource();
+  const gain = c.createGain();
+  source.buffer = buffer;
+  gain.gain.value = RECORDED_VOLUME[name];
+  source.connect(gain).connect(c.destination);
+  source.start();
+  return true;
+};
+
 export const playSfx = (name: SoundName) => {
   if (!sfxSetting.get()) return;
   const c = audio();
   if (!c) return;
   if (c.state === "suspended") c.resume();
-  sounds[name](c);
+  preloadSfx();
+  if (!playRecorded(c, name)) sounds[name](c);
 };
 
 export const setSfxEnabled = sfxSetting.set;
@@ -234,19 +289,52 @@ const scheduleMusic = () => {
   }
 };
 
+// Recorded music: a seamless loop, swapped for the faster one when time is
+// running out, with a short crossfade.
+let loop: { name: MusicLoop; source: AudioBufferSourceNode; gain: GainNode } | null = null;
+
+const playLoop = (name: MusicLoop) => {
+  const c = audio();
+  const buffer = recorded.get(name);
+  if (!c || !musicGain || !buffer || loop?.name === name) return Boolean(loop);
+  const source = c.createBufferSource();
+  const gain = c.createGain();
+  source.buffer = buffer;
+  source.loop = true;
+  gain.gain.setValueAtTime(0.0001, c.currentTime);
+  gain.gain.exponentialRampToValueAtTime(RECORDED_VOLUME[name], c.currentTime + 0.4);
+  source.connect(gain).connect(musicGain);
+  source.start();
+  fadeOutLoop();
+  loop = { name, source, gain };
+  return true;
+};
+
+const fadeOutLoop = () => {
+  const c = ctx;
+  if (!loop || !c) return;
+  const { source, gain } = loop;
+  gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.1);
+  source.stop(c.currentTime + 0.6);
+  loop = null;
+};
+
 const startMusic = () => {
   const c = audio();
-  if (!c || musicTimer) return;
+  if (!c || musicTimer || musicGain) return;
   if (c.state === "suspended") c.resume();
   musicGain = c.createGain();
-  musicGain.gain.value = 0.07; // well below the voice
   musicGain.connect(c.destination);
+  if (playLoop(bpm === URGENT_BPM ? "urgent" : "tension")) return;
+  // No recording yet: the synthesized loop, well below the voice.
+  musicGain.gain.value = 0.07;
   nextNoteTime = c.currentTime + 0.05;
   step = 0;
   musicTimer = setInterval(scheduleMusic, 25);
 };
 
 const stopMusic = () => {
+  fadeOutLoop();
   if (musicTimer) clearInterval(musicTimer);
   musicTimer = null;
   if (musicGain && ctx) {
@@ -271,5 +359,8 @@ export const useTensionMusic = (active: boolean, urgent: boolean) => {
   }, [active, enabled]);
   useEffect(() => {
     bpm = urgent ? URGENT_BPM : NORMAL_BPM;
+    if (loop) playLoop(urgent ? "urgent" : "tension");
   }, [urgent]);
+  // Start downloading the recordings as soon as a game screen is open.
+  useEffect(preloadSfx, []);
 };

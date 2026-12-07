@@ -1,6 +1,6 @@
 // Records the games' spoken lines with ElevenLabs.
 //
-//   node --env-file=.env scripts/generate-voice.mjs --game trivia [--limit 25] [--hints] [--dry-run]
+//   node --env-file=.env scripts/generate-voice.mjs --game trivia [--limit 25] [--dry-run]
 //   (or: npm run voice -- --game trivia --dry-run)
 //
 // Each clip is saved under public/audio/<game>/ and listed in
@@ -14,9 +14,18 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { loadQuestions } from "./questions-lib.mjs";
 import {
+  CORRECT_REACTIONS,
   LETTER_NAMES,
+  ROSCO_COMPLETED,
+  ROSCO_RATINGS,
+  ROSCO_TIME_UP,
+  correctAnswerToSpeech,
   hintToSpeech,
+  prizeToSpeech,
   questionToSpeech,
+  roscoScoreToSpeech,
+  securedToSpeech,
+  streakToSpeech,
   toSpokenText,
   turnToSpeech,
   wordToSpeech,
@@ -29,9 +38,7 @@ const VOICES = {
   rosco: { id: "5DNzTfqDG1Uzjm14YPS0", name: "Ale" },
 };
 const DEFAULT_TEAMS = ["Equipo 1", "Equipo 2"];
-// Hints are heard at most once per game, so they are recorded only with
-// --hints (about 7,700 credits); otherwise the browser voice reads them.
-const RECORD_HINTS = process.argv.includes("--hints");
+const SOLO_QUESTIONS = 15; // longest possible streak
 
 const root = new URL("../", import.meta.url);
 const MANIFEST = new URL("src/data/voice-clips.json", root);
@@ -45,7 +52,7 @@ const game = arg("game");
 const limit = arg("limit") ? Number(arg("limit")) : Infinity;
 const dryRun = args.includes("--dry-run");
 if (!["trivia", "rosco"].includes(game)) {
-  console.error("Usage: --game trivia|rosco [--limit N] [--hints] [--dry-run]");
+  console.error("Usage: --game trivia|rosco [--limit N] [--dry-run]");
   process.exit(1);
 }
 const voice = VOICES[game];
@@ -72,12 +79,30 @@ const triviaClips = () => {
       script: `[excited] ${turnToSpeech(name)}`,
     })),
   ];
+  const prizeNames = [...readFileSync(new URL("src/data/prizes.ts", root), "utf8").matchAll(/name: "([^"]+)"/g)].map((m) => m[1]);
+  clips.push(
+    ...CORRECT_REACTIONS.map((line) => ({ key: line, script: `[excited] ${line}` })),
+    ...Array.from({ length: SOLO_QUESTIONS - 2 }, (_, i) => streakToSpeech(i + 3)).map((line) => ({
+      key: line,
+      script: `[excited] ${line}`,
+    })),
+    ...prizeNames.flatMap((name) => [
+      { key: securedToSpeech(name), script: `[excited] ${securedToSpeech(name)}` },
+      { key: prizeToSpeech(name, true), script: `[excited] ${prizeToSpeech(name, true)}` },
+      { key: prizeToSpeech(name, false), script: `[warmly] ${prizeToSpeech(name, false)}` },
+    ])
+  );
   for (const q of [...existing, ...added]) {
+    const answer = q.answers[q.correctAnswerIndex];
+    clips.push({
+      key: correctAnswerToSpeech(answer),
+      script: `La respuesta correcta era... [short pause] ${toSpokenText(answer)}.`,
+    });
     clips.push({
       key: questionToSpeech(q),
       script: `[curious] ${toSpokenText(q.question)} ${optionsScript(q.answers)}`,
     });
-    if (q.hint && RECORD_HINTS) {
+    if (q.hint) {
       clips.push({
         key: hintToSpeech(q.hint),
         script: `[warmly] Pista: [short pause] ${toSpokenText(q.hint)}`,
@@ -94,6 +119,19 @@ const roscoClips = () => {
     key: turnToSpeech(name),
     script: `[excited] ${turnToSpeech(name)}`,
   }));
+  const letters = Object.keys(definitions).length;
+  clips.push(
+    { key: ROSCO_TIME_UP, script: `[dramatically] ${ROSCO_TIME_UP}` },
+    { key: ROSCO_COMPLETED, script: `[excited] ${ROSCO_COMPLETED}` },
+    ...Array.from({ length: letters + 1 }, (_, guessed) => ({
+      key: roscoScoreToSpeech(guessed, letters),
+      script: roscoScoreToSpeech(guessed, letters),
+    })),
+    ...ROSCO_RATINGS.map((line) => ({
+      key: line,
+      script: `${line === ROSCO_RATINGS[4] ? "[warmly]" : "[excited]"} ${line}`,
+    }))
+  );
   for (const [letter, words] of Object.entries(definitions)) {
     for (const { definition } of words) {
       clips.push({

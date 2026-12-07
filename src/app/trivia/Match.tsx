@@ -24,7 +24,16 @@ import { celebrateCorrect } from "../celebrate";
 import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
 import { addRecord } from "../records";
 import useSpeech from "../useSpeech";
-import { hintToSpeech, questionToSpeech, turnToSpeech } from "../spokenText.mjs";
+import {
+  correctAnswerToSpeech,
+  hintToSpeech,
+  prizeToSpeech,
+  questionToSpeech,
+  randomReaction,
+  securedToSpeech,
+  streakToSpeech,
+  turnToSpeech,
+} from "../spokenText.mjs";
 import SpeechControls from "../SpeechControls";
 
 const CATEGORIES: Category[] = [
@@ -179,6 +188,24 @@ function TriviaGame({
     if (gameState !== "playing" && gameState !== "lifeline") cancel();
   }, [gameState, cancel]);
 
+  // The host reacts to a correct answer: a secured prize, a streak of 3 or
+  // more, or one of several cheers.
+  useEffect(() => {
+    if (gameState !== "correct") return;
+    const secured =
+      !teamsMode && !isLastQuestion && team.correct % SAFE_EVERY === 0
+        ? prizes[team.correct / SAFE_EVERY - 1]
+        : null;
+    speak(
+      secured
+        ? securedToSpeech(secured.name)
+        : team.streak >= 3
+          ? streakToSpeech(team.streak)
+          : randomReaction()
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameState]);
+
   useEffect(() => {
     setShowHint(false);
     setLifeline(null);
@@ -214,7 +241,7 @@ function TriviaGame({
     if (!answeredWrong) playSfx("timeUp");
     speak([
       answeredWrong ? (teamsMode ? "¡Incorrecto!" : "¡Perdiste!") : "¡Se acabó el tiempo!",
-      `La respuesta correcta era ${correctAnswer}.`,
+      correctAnswerToSpeech(correctAnswer),
     ]);
     if (teamsMode) return;
     const timer = setTimeout(() => playSfx("gameOver"), 1400);
@@ -248,7 +275,7 @@ function TriviaGame({
   };
 
   useEffect(() => {
-    if (gameState === "finished" && ending?.prize) speak(`¡${ending.won ? "Ganaste" : "Te llevas"} ${ending.prize.name}!`);
+    if (gameState === "finished" && ending?.prize) speak(prizeToSpeech(ending.prize.name, ending.won));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState]);
 

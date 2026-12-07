@@ -1,19 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { rating } from "../spokenText.mjs";
 import { Word } from "@/types";
 import { celebrateCorrect, celebratePrize } from "../celebrate";
 import { playSfx } from "../sfx";
 import { NewRecordBadge } from "../trivia/EndActions";
-
-export const rating = (guessed: number, total: number) => {
-  const ratio = guessed / total;
-  if (ratio === 1) return "¡Perfecto!";
-  if (ratio >= 0.8) return "¡Excelente!";
-  if (ratio >= 0.6) return "¡Muy bien!";
-  if (ratio >= 0.4) return "¡Buen intento!";
-  return "¡A seguir practicando!";
-};
 
 const COUNT_DURATION_MS = 1500;
 

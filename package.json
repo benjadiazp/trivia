@@ -12,7 +12,8 @@
     "check:questions": "node scripts/check-questions.mjs",
     "check:prizes": "node scripts/check-prizes.mjs",
     "review:questions": "node scripts/export-questions-review.mjs",
-    "voice": "node --env-file=.env scripts/generate-voice.mjs"
+    "voice": "node --env-file=.env scripts/generate-voice.mjs",
+    "sfx": "node --env-file=.env scripts/generate-sfx.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.11.0",

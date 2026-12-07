@@ -4,13 +4,20 @@ import { Definition } from "@/data/definitions";
 import { useInterval } from "@mantine/hooks";
 import { useEffect, useRef, useState } from "react";
 import Wheel from "./Wheel";
-import RoscoFinale, { rating } from "./RoscoFinale";
+import RoscoFinale from "./RoscoFinale";
 import TeamsFinale from "../trivia/TeamsFinale";
 import GameSetup, { SetupResult } from "../GameSetup";
 import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
 import { addRecord } from "../records";
 import useSpeech from "../useSpeech";
-import { turnToSpeech, wordToSpeech } from "../spokenText.mjs";
+import {
+  ROSCO_COMPLETED,
+  ROSCO_TIME_UP,
+  rating,
+  roscoScoreToSpeech,
+  turnToSpeech,
+  wordToSpeech,
+} from "../spokenText.mjs";
 import SpeechControls from "../SpeechControls";
 
 const TIME_LIMIT = 180;
@@ -116,7 +123,7 @@ function RoscoGame({
     setResults(all);
     setRoundActive(false);
     const guessed = guessedIn(result.words);
-    const outcome = `${result.timedOut ? "¡Se acabó el tiempo!" : "¡Rosco completado!"} `;
+    const outcome = result.timedOut ? ROSCO_TIME_UP : ROSCO_COMPLETED;
     if (!teamsMode) {
       setRecordPosition(
         addRecord("rosco", {
@@ -126,9 +133,13 @@ function RoscoGame({
           tieBreak: Math.ceil(result.secondsLeft),
         })
       );
-      speak(`${outcome}Acertaste ${guessed} de ${result.words.length}. ${rating(guessed, result.words.length)}`);
+      speak([
+        outcome,
+        roscoScoreToSpeech(guessed, result.words.length),
+        rating(guessed, result.words.length),
+      ]);
     } else if (all.length < setup.names.length) {
-      speak(`${outcome}${result.name} acertó ${guessed}. Ahora le toca a ${setup.names[all.length]}.`);
+      speak([outcome, `${result.name} acertó ${guessed}. Ahora le toca a ${setup.names[all.length]}.`]);
     } else {
       const best = [...all].sort((a, b) => guessedIn(b.words) - guessedIn(a.words))[0];
       setRecordPosition(

@@ -34,3 +34,46 @@ export const LETTER_NAMES = {
   P: "Pe", Q: "Cu", R: "Erre", S: "Ese", T: "Te", U: "U", V: "Ve",
   W: "Doble ve", X: "Equis", Y: "Ye", Z: "Zeta",
 };
+
+// Host reactions (trivia). Picked at random so the game doesn't repeat itself.
+export const CORRECT_REACTIONS = [
+  "¡Correcto!",
+  "¡Excelente!",
+  "¡Muy bien!",
+  "¡Así se hace!",
+  "¡Impresionante!",
+  "¡Exacto!",
+];
+export const randomReaction = () =>
+  CORRECT_REACTIONS[Math.floor(Math.random() * CORRECT_REACTIONS.length)];
+
+/** @param {number} streak */
+export const streakToSpeech = (streak) => `¡Racha de ${streak}!`;
+/** @param {string} prizeName e.g. "un oso" */
+export const securedToSpeech = (prizeName) => `¡Aseguraste ${prizeName}!`;
+/** @param {string} prizeName @param {boolean} won */
+export const prizeToSpeech = (prizeName, won) => `¡${won ? "Ganaste" : "Te llevas"} ${prizeName}!`;
+/** @param {string} answer */
+export const correctAnswerToSpeech = (answer) => `La respuesta correcta era ${answer}.`;
+
+// End of a rosco round.
+export const ROSCO_TIME_UP = "¡Se acabó el tiempo!";
+export const ROSCO_COMPLETED = "¡Rosco completado!";
+/** @param {number} guessed @param {number} total */
+export const roscoScoreToSpeech = (guessed, total) => `Acertaste ${guessed} de ${total}.`;
+export const ROSCO_RATINGS = [
+  "¡Perfecto!",
+  "¡Excelente!",
+  "¡Muy bien!",
+  "¡Buen intento!",
+  "¡A seguir practicando!",
+];
+/** @param {number} guessed @param {number} total */
+export const rating = (guessed, total) => {
+  const ratio = guessed / total;
+  if (ratio === 1) return ROSCO_RATINGS[0];
+  if (ratio >= 0.8) return ROSCO_RATINGS[1];
+  if (ratio >= 0.6) return ROSCO_RATINGS[2];
+  if (ratio >= 0.4) return ROSCO_RATINGS[3];
+  return ROSCO_RATINGS[4];
+};
