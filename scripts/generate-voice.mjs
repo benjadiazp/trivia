@@ -1,0 +1,216 @@
+// Records the games' spoken lines with ElevenLabs.
+//
+//   node --env-file=.env scripts/generate-voice.mjs --game trivia [--limit 25] [--hints] [--dry-run]
+//   (or: npm run voice -- --game trivia --dry-run)
+//
+// Each clip is saved under public/audio/<game>/ and listed in
+// src/data/voice-clips.json under the exact text the game speaks. A clip is
+// only generated when its text, voice or model changed, so running it again
+// costs nothing. Lines without a clip are read by the browser voice.
+//
+// Needs ELEVENLABS_API_KEY in the environment (it is in .env, never committed).
+import { createHash } from "crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { loadQuestions } from "./questions-lib.mjs";
+import {
+  LETTER_NAMES,
+  hintToSpeech,
+  questionToSpeech,
+  toSpokenText,
+  turnToSpeech,
+  wordToSpeech,
+} from "../src/app/spokenText.mjs";
+
+const MODEL = "eleven_v4";
+const OUTPUT_FORMAT = "mp3_44100_128";
+const VOICES = {
+  trivia: { id: "Czw3Dn181ypdrCOnPfif", name: "Brian C" },
+  rosco: { id: "5DNzTfqDG1Uzjm14YPS0", name: "Ale" },
+};
+const DEFAULT_TEAMS = ["Equipo 1", "Equipo 2"];
+// Hints are heard at most once per game, so they are recorded only with
+// --hints (about 7,700 credits); otherwise the browser voice reads them.
+const RECORD_HINTS = process.argv.includes("--hints");
+
+const root = new URL("../", import.meta.url);
+const MANIFEST = new URL("src/data/voice-clips.json", root);
+
+const args = process.argv.slice(2);
+const arg = (name) => {
+  const i = args.indexOf(`--${name}`);
+  return i === -1 ? undefined : args[i + 1];
+};
+const game = arg("game");
+const limit = arg("limit") ? Number(arg("limit")) : Infinity;
+const dryRun = args.includes("--dry-run");
+if (!["trivia", "rosco"].includes(game)) {
+  console.error("Usage: --game trivia|rosco [--limit N] [--hints] [--dry-run]");
+  process.exit(1);
+}
+const voice = VOICES[game];
+if (!voice) {
+  console.error(`No voice chosen yet for ${game}. Set it in VOICES.`);
+  process.exit(1);
+}
+
+// What each clip says. `key` is the plain text the game speaks; `script` is
+// what the voice reads, with delivery tags and pauses.
+const optionsScript = (answers) =>
+  answers
+    .map((a, i) => `[short pause] ${String.fromCharCode(65 + i)}: ${toSpokenText(a)}.`)
+    .join(" ");
+
+const triviaClips = () => {
+  const { existing, added } = loadQuestions();
+  const clips = [
+    { key: "¡Perdiste!", script: "[dramatically] ¡Perdiste!" },
+    { key: "¡Incorrecto!", script: "[disappointed] ¡Incorrecto!" },
+    { key: "¡Se acabó el tiempo!", script: "[dramatically] ¡Se acabó el tiempo!" },
+    ...DEFAULT_TEAMS.map((name) => ({
+      key: turnToSpeech(name),
+      script: `[excited] ${turnToSpeech(name)}`,
+    })),
+  ];
+  for (const q of [...existing, ...added]) {
+    clips.push({
+      key: questionToSpeech(q),
+      script: `[curious] ${toSpokenText(q.question)} ${optionsScript(q.answers)}`,
+    });
+    if (q.hint && RECORD_HINTS) {
+      clips.push({
+        key: hintToSpeech(q.hint),
+        script: `[warmly] Pista: [short pause] ${toSpokenText(q.hint)}`,
+      });
+    }
+  }
+  return clips;
+};
+
+const roscoClips = () => {
+  const source = readFileSync(new URL("src/data/definitions.ts", root), "utf8");
+  const definitions = JSON.parse(source.slice(source.indexOf("> = {") + 4).trim().replace(/;$/, ""));
+  const clips = DEFAULT_TEAMS.map((name) => ({
+    key: turnToSpeech(name),
+    script: `[excited] ${turnToSpeech(name)}`,
+  }));
+  for (const [letter, words] of Object.entries(definitions)) {
+    for (const { definition } of words) {
+      clips.push({
+        key: wordToSpeech({ letter, definition }),
+        script: `${LETTER_NAMES[letter] ?? letter}. [short pause] ${toSpokenText(definition)}`,
+      });
+    }
+  }
+  return clips;
+};
+
+// One clip per distinct line.
+const unique = (clips) => [...new Map(clips.map((c) => [c.key, c])).values()];
+const allClips = unique(game === "trivia" ? triviaClips() : roscoClips());
+
+const fileFor = (clip) => {
+  const hash = createHash("sha1")
+    .update(JSON.stringify([voice.id, MODEL, OUTPUT_FORMAT, clip.script]))
+    .digest("hex")
+    .slice(0, 16);
+  return `/audio/${game}/${hash}.mp3`;
+};
+
+const readManifest = () => (existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : {});
+const clipsForGame = { ...(readManifest()[game] ?? {}) };
+// Re-read before writing and change only this game's entries, so runs for
+// both games at the same time don't overwrite each other.
+const saveManifest = () => {
+  const manifest = readManifest();
+  manifest[game] = Object.fromEntries(Object.entries(clipsForGame).sort(([a], [b]) => a.localeCompare(b)));
+  writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+};
+
+// Lines that were removed or reworded: drop their entries and old files.
+const wanted = new Map(allClips.map((c) => [c.key, fileFor(c)]));
+let removed = 0;
+for (const [key, file] of Object.entries(clipsForGame)) {
+  if (wanted.get(key) !== file) {
+    delete clipsForGame[key];
+    if (!dryRun) rmSync(new URL(`public${file}`, root), { force: true });
+    removed++;
+  }
+}
+
+// A clip whose file is already on disk is never paid for again, even if the
+// list lost track of it: the file name comes from the voice, model and text.
+const onDisk = (clip) => existsSync(new URL(`public${fileFor(clip)}`, root));
+let adopted = 0;
+for (const clip of allClips) {
+  if (onDisk(clip) && clipsForGame[clip.key] !== fileFor(clip)) {
+    clipsForGame[clip.key] = fileFor(clip);
+    adopted++;
+  }
+}
+const isDone = (clip) => clipsForGame[clip.key] === fileFor(clip) && onDisk(clip);
+const todo = allClips.filter((c) => !isDone(c)).slice(0, limit);
+const characters = todo.reduce((sum, c) => sum + c.script.length, 0);
+
+if (adopted) console.log(`Found ${adopted} recordings on disk that were missing from the list.`);
+console.log(`${game}: ${allClips.length} lines, ${allClips.length - allClips.filter((c) => !isDone(c)).length} already recorded, ${removed} outdated removed.`);
+console.log(`To generate now: ${todo.length} clips, about ${characters.toLocaleString("es")} credits, voice ${voice.name}.`);
+
+if (dryRun) {
+  console.log("(dry run: nothing generated or deleted)");
+  process.exit(0);
+}
+if (removed || adopted) saveManifest();
+if (!todo.length) process.exit(0);
+
+if (!process.env.ELEVENLABS_API_KEY) {
+  console.error("ELEVENLABS_API_KEY is not set. Run with: node --env-file=.env scripts/generate-voice.mjs ...");
+  process.exit(1);
+}
+const client = new ElevenLabsClient();
+
+const subscription = await client.user.subscription.get();
+const remaining = subscription.characterLimit - subscription.characterCount;
+console.log(`Credits remaining: ${remaining.toLocaleString("es")}.`);
+if (characters > remaining) {
+  console.error("Not enough credits for this batch. Use --limit to generate fewer clips.");
+  process.exit(1);
+}
+
+mkdirSync(new URL(`public/audio/${game}/`, root), { recursive: true });
+
+const generate = async (clip) => {
+  const audio = await client.textToSpeech.convert(voice.id, {
+    text: clip.script,
+    modelId: MODEL,
+    outputFormat: OUTPUT_FORMAT,
+    languageCode: "es",
+  });
+  const chunks = [];
+  for await (const chunk of audio) chunks.push(chunk);
+  const file = fileFor(clip);
+  writeFileSync(new URL(`public${file}`, root), Buffer.concat(chunks));
+  clipsForGame[clip.key] = file;
+  saveManifest(); // after every clip, so an interrupted run loses nothing
+};
+
+// Two at a time, within the plan's concurrency limit.
+let next = 0;
+let done = 0;
+let failed = 0;
+const worker = async () => {
+  while (next < todo.length) {
+    const clip = todo[next++];
+    try {
+      await generate(clip);
+      done++;
+      process.stdout.write(`\r${done}/${todo.length} recorded`);
+    } catch (error) {
+      failed++;
+      console.error(`\nFailed: ${clip.key.slice(0, 60)}… ${error?.message ?? error}`);
+    }
+  }
+};
+await Promise.all([worker(), worker()]);
+console.log(`\nDone: ${done} recorded, ${failed} failed.`);
+if (failed) process.exit(1);

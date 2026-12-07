@@ -1,33 +1,11 @@
 import Match from "./Match";
-import { Word } from "@/types";
-import { definitions as definitionsData } from "@/data/definitions";
-import { cookies } from "next/headers";
+import { definitions } from "@/data/definitions";
 
-export const dynamic = "force-dynamic";
-
-const getWords = () => {
-  const words: Word[] = [];
-  Object.keys(definitionsData).forEach((letter: string) => {
-    const randomIndex = Math.floor(
-      Math.random() * definitionsData[letter].length
-    );
-    const randomDefinition = definitionsData[letter][randomIndex];
-    words.push({
-      letter,
-      word: randomDefinition.word,
-      definition: randomDefinition.definition,
-      state: "unanswered",
-    });
-  });
-  return words;
-};
-
-export default async function Page() {
-  const words = getWords();
-  cookies().get("words");
+// Words are picked on the client when a game starts (one set per team).
+export default function Page() {
   return (
     <div className="flex flex-col items-center w-full">
-      <Match wordsData={words} />
+      <Match definitions={definitions} />
     </div>
   );
 }

@@ -27,11 +27,16 @@ const answerClasses = (
 export default function Question({
   question,
   onAnswer,
+  onTimeout,
+  onUrgentChange,
   gameState,
   setGameState,
 }: {
   question: QuestionType;
-  onAnswer: (isCorrect: boolean) => void;
+  // secondsUsed: question time spent before answering (pauses excluded)
+  onAnswer: (isCorrect: boolean, secondsUsed: number) => void;
+  onTimeout: () => void;
+  onUrgentChange: (urgent: boolean) => void; // last 10 seconds
   gameState: GameState;
   setGameState: (gameState: GameState) => void;
 }) {
@@ -60,13 +65,17 @@ export default function Question({
   }, [gameState]);
 
   useEffect(() => {
-    if (seconds === 0) {
-      setGameState("failed");
-    }
+    if (seconds === 0 && gameState === "playing") onTimeout();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds]);
 
   // Tick once per second during the last 10 seconds.
   const wholeSeconds = Math.ceil(seconds);
+  const urgent = wholeSeconds <= 10;
+  useEffect(() => {
+    onUrgentChange(urgent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urgent]);
   useEffect(() => {
     if (gameState === "playing" && wholeSeconds <= 10 && wholeSeconds > 0) {
       playSfx("tick");
@@ -142,7 +151,7 @@ export default function Question({
             )}`}
             onClick={() => {
               setSelectedAnswer(index);
-              onAnswer(index === question.correctAnswerIndex);
+              onAnswer(index === question.correctAnswerIndex, totalTime - seconds);
             }}
           >
             <span className="shrink-0 w-12 h-12 rounded-full bg-white/20 flex items-center justify-center font-bold">

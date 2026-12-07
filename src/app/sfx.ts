@@ -1,20 +1,40 @@
 "use client";
 
 // Sound effects synthesized with the Web Audio API: no audio files to load.
-import { useSyncExternalStore } from "react";
-
-const STORAGE_KEY = "sfx-enabled";
+import { useEffect, useSyncExternalStore } from "react";
 
 let ctx: AudioContext | null = null;
-let enabled = true;
-let loaded = false;
-const listeners = new Set<() => void>();
 
-const loadSetting = () => {
-  if (loaded || typeof window === "undefined") return;
-  loaded = true;
-  enabled = localStorage.getItem(STORAGE_KEY) !== "false";
+// An on/off setting saved in localStorage that components can subscribe to.
+const createSetting = (storageKey: string) => {
+  let value = true;
+  let loaded = false;
+  const listeners = new Set<() => void>();
+  const get = () => {
+    if (!loaded && typeof window !== "undefined") {
+      loaded = true;
+      value = localStorage.getItem(storageKey) !== "false";
+    }
+    return value;
+  };
+  const set = (next: boolean) => {
+    value = next;
+    loaded = true;
+    localStorage.setItem(storageKey, String(next));
+    listeners.forEach((listener) => listener());
+  };
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+  const useValue = () => useSyncExternalStore(subscribe, get, () => true);
+  return { get, set, subscribe, useValue };
 };
+
+const sfxSetting = createSetting("sfx-enabled");
+const musicSetting = createSetting("music-enabled");
 
 const audio = () => {
   if (typeof window === "undefined") return null;
@@ -130,29 +150,126 @@ const sounds = {
 export type SoundName = keyof typeof sounds;
 
 export const playSfx = (name: SoundName) => {
-  loadSetting();
-  if (!enabled) return;
+  if (!sfxSetting.get()) return;
   const c = audio();
   if (!c) return;
   if (c.state === "suspended") c.resume();
   sounds[name](c);
 };
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+export const setSfxEnabled = sfxSetting.set;
+export const useSfxEnabled = sfxSetting.useValue;
+
+// ---------------------------------------------------------------------------
+// Tension music: a quiet bass-and-drums loop that speeds up near the end.
+// ---------------------------------------------------------------------------
+
+const BASS_PATTERN = [110, 0, 110, 131, 110, 0, 98, 104]; // A2 · A2 C3 A2 · G2 G#2
+const NORMAL_BPM = 104;
+const URGENT_BPM = 150;
+
+let musicTimer: ReturnType<typeof setInterval> | null = null;
+let musicGain: GainNode | null = null;
+let nextNoteTime = 0;
+let step = 0;
+let bpm = NORMAL_BPM;
+
+const kick = (c: AudioContext, out: AudioNode, t: number) => {
+  const osc = c.createOscillator();
+  const gain = c.createGain();
+  osc.frequency.setValueAtTime(120, t);
+  osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+  gain.gain.setValueAtTime(0.9, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+  osc.connect(gain).connect(out);
+  osc.start(t);
+  osc.stop(t + 0.2);
 };
 
-const getSnapshot = () => {
-  loadSetting();
-  return enabled;
+const hat = (c: AudioContext, out: AudioNode, t: number) => {
+  const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * 0.04), c.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const noise = c.createBufferSource();
+  noise.buffer = buffer;
+  const filter = c.createBiquadFilter();
+  filter.type = "highpass";
+  filter.frequency.value = 7000;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.25, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+  noise.connect(filter).connect(gain).connect(out);
+  noise.start(t);
 };
 
-export const setSfxEnabled = (value: boolean) => {
-  enabled = value;
-  localStorage.setItem(STORAGE_KEY, String(value));
-  listeners.forEach((listener) => listener());
+const bass = (c: AudioContext, out: AudioNode, freq: number, t: number, length: number) => {
+  const osc = c.createOscillator();
+  const filter = c.createBiquadFilter();
+  const gain = c.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(freq, t);
+  filter.type = "lowpass";
+  filter.frequency.value = 500;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.5, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + length * 0.9);
+  osc.connect(filter).connect(gain).connect(out);
+  osc.start(t);
+  osc.stop(t + length);
 };
 
-export const useSfxEnabled = () =>
-  useSyncExternalStore(subscribe, getSnapshot, () => true);
+// Schedules notes slightly ahead of time so timers jitter doesn't matter.
+const scheduleMusic = () => {
+  const c = audio();
+  if (!c || !musicGain) return;
+  const eighth = 60 / bpm / 2;
+  while (nextNoteTime < c.currentTime + 0.15) {
+    const t = nextNoteTime;
+    if (step % 4 === 0) kick(c, musicGain, t);
+    if (step % 2 === 1) hat(c, musicGain, t);
+    const note = BASS_PATTERN[step % BASS_PATTERN.length];
+    if (note) bass(c, musicGain, note, t, eighth);
+    nextNoteTime += eighth;
+    step++;
+  }
+};
+
+const startMusic = () => {
+  const c = audio();
+  if (!c || musicTimer) return;
+  if (c.state === "suspended") c.resume();
+  musicGain = c.createGain();
+  musicGain.gain.value = 0.07; // well below the voice
+  musicGain.connect(c.destination);
+  nextNoteTime = c.currentTime + 0.05;
+  step = 0;
+  musicTimer = setInterval(scheduleMusic, 25);
+};
+
+const stopMusic = () => {
+  if (musicTimer) clearInterval(musicTimer);
+  musicTimer = null;
+  if (musicGain && ctx) {
+    const gain = musicGain;
+    gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05);
+    setTimeout(() => gain.disconnect(), 300);
+  }
+  musicGain = null;
+};
+
+export const setMusicEnabled = musicSetting.set;
+export const useMusicEnabled = musicSetting.useValue;
+
+// Plays the loop while `active` is true (and music is on), faster when
+// `urgent`. Stops when the component unmounts, e.g. when leaving the page.
+export const useTensionMusic = (active: boolean, urgent: boolean) => {
+  const enabled = musicSetting.useValue();
+  useEffect(() => {
+    if (!active || !enabled) return;
+    startMusic();
+    return stopMusic;
+  }, [active, enabled]);
+  useEffect(() => {
+    bpm = urgent ? URGENT_BPM : NORMAL_BPM;
+  }, [urgent]);
+};

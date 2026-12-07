@@ -9,29 +9,34 @@ export type Animal = {
   slug: string; // folder name in public/prizes
   name: string; // Spanish name, including its article: "un oso", "una jirafa"
   emoji: string; // shown if a photo is missing or fails to load
+  tier: PrizeTier; // which safe level of the trivia ladder awards it
 };
 
+// Trivia prize ladder: tier 1 is secured at question 5, tier 2 at question
+// 10 and tier 3 for answering all 15.
+export type PrizeTier = 1 | 2 | 3;
+
 export const animals: Animal[] = [
-  { slug: "oso", name: "un oso", emoji: "🐻" },
-  { slug: "leon", name: "un león", emoji: "🦁" },
-  { slug: "caballo", name: "un caballo", emoji: "🐴" },
-  { slug: "oveja", name: "una oveja", emoji: "🐑" },
-  { slug: "burro", name: "un burro", emoji: "🫏" },
-  { slug: "camello", name: "un camello", emoji: "🐫" },
-  { slug: "paloma", name: "una paloma", emoji: "🕊️" },
-  { slug: "aguila", name: "un águila", emoji: "🦅" },
-  { slug: "ciervo", name: "un ciervo", emoji: "🦌" },
-  { slug: "cabra", name: "una cabra", emoji: "🐐" },
-  { slug: "zorro", name: "un zorro", emoji: "🦊" },
-  { slug: "leopardo", name: "un leopardo", emoji: "🐆" },
-  { slug: "lobo", name: "un lobo", emoji: "🐺" },
-  { slug: "jirafa", name: "una jirafa", emoji: "🦒" },
-  { slug: "elefante", name: "un elefante", emoji: "🐘" },
-  { slug: "panda", name: "un panda", emoji: "🐼" },
-  { slug: "pinguino", name: "un pingüino", emoji: "🐧" },
-  { slug: "buho", name: "un búho", emoji: "🦉" },
-  { slug: "tortuga", name: "una tortuga", emoji: "🐢" },
-  { slug: "delfin", name: "un delfín", emoji: "🐬" },
+  { slug: "oso", name: "un oso", emoji: "🐻", tier: 3 },
+  { slug: "leon", name: "un león", emoji: "🦁", tier: 3 },
+  { slug: "caballo", name: "un caballo", emoji: "🐴", tier: 2 },
+  { slug: "oveja", name: "una oveja", emoji: "🐑", tier: 1 },
+  { slug: "burro", name: "un burro", emoji: "🫏", tier: 1 },
+  { slug: "camello", name: "un camello", emoji: "🐫", tier: 2 },
+  { slug: "paloma", name: "una paloma", emoji: "🕊️", tier: 1 },
+  { slug: "aguila", name: "un águila", emoji: "🦅", tier: 2 },
+  { slug: "ciervo", name: "un ciervo", emoji: "🦌", tier: 2 },
+  { slug: "cabra", name: "una cabra", emoji: "🐐", tier: 1 },
+  { slug: "zorro", name: "un zorro", emoji: "🦊", tier: 1 },
+  { slug: "leopardo", name: "un leopardo", emoji: "🐆", tier: 3 },
+  { slug: "lobo", name: "un lobo", emoji: "🐺", tier: 2 },
+  { slug: "jirafa", name: "una jirafa", emoji: "🦒", tier: 3 },
+  { slug: "elefante", name: "un elefante", emoji: "🐘", tier: 3 },
+  { slug: "panda", name: "un panda", emoji: "🐼", tier: 2 },
+  { slug: "pinguino", name: "un pingüino", emoji: "🐧", tier: 1 },
+  { slug: "buho", name: "un búho", emoji: "🦉", tier: 1 },
+  { slug: "tortuga", name: "una tortuga", emoji: "🐢", tier: 1 },
+  { slug: "delfin", name: "un delfín", emoji: "🐬", tier: 2 },
 ];
 
 export type Prize = Animal & { src: string };
@@ -39,8 +44,9 @@ export type Prize = Animal & { src: string };
 export const photoPath = (slug: string, index: number) =>
   `/prizes/${slug}/${String(index).padStart(2, "0")}.webp`;
 
-export const pickPrize = (): Prize => {
-  const animal = animals[Math.floor(Math.random() * animals.length)];
+export const pickPrize = (tier: PrizeTier): Prize => {
+  const candidates = animals.filter((animal) => animal.tier === tier);
+  const animal = candidates[Math.floor(Math.random() * candidates.length)];
   const photo = 1 + Math.floor(Math.random() * PHOTOS_PER_ANIMAL);
   return { ...animal, src: photoPath(animal.slug, photo) };
 };

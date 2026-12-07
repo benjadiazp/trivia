@@ -1,6 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import recordedClips from "@/data/voice-clips.json";
+import { toSpokenText } from "./spokenText.mjs";
+
+// Lines recorded with ElevenLabs (scripts/generate-voice.mjs), by game and
+// by the exact text spoken. Anything else is read by the browser voice.
+export type SpeechGame = "trivia" | "rosco";
+const CLIPS = recordedClips as Record<string, Record<string, string>>;
 
 const STORAGE_KEY = "tts-enabled";
 
@@ -31,39 +38,99 @@ const pickSpanishVoice = () => {
   )[0];
 };
 
-// Expand things a voice would otherwise read letter by letter or as a time.
-const toSpokenText = (text: string) =>
-  text
-    .replace(/\ba\.\s?E\.\s?C\./g, "antes de la era común")
-    .replace(/\bE\.\s?C\./g, "de la era común")
-    .replace(/(\d+):(\d+)/g, "$1, versículo $2");
+const clipFor = (game: SpeechGame | undefined, text: string) =>
+  game ? CLIPS[game]?.[text] : undefined;
 
-export default function useSpeech() {
+// Recordings downloaded ahead of time, so a line starts without waiting for
+// the network (venue Wi-Fi can be slow). Kept small: the oldest are dropped.
+const preloaded = new Map<string, HTMLAudioElement>();
+const MAX_PRELOADED = 40;
+
+const preloadLines = (game: SpeechGame, lines: string[]) => {
+  for (const text of lines) {
+    const file = clipFor(game, text);
+    if (!file || preloaded.has(file)) continue;
+    const audio = new Audio();
+    audio.preload = "auto";
+    audio.src = file;
+    preloaded.set(file, audio);
+    if (preloaded.size > MAX_PRELOADED) preloaded.delete(preloaded.keys().next().value!);
+  }
+};
+
+// One voice at a time across the whole page: a new line interrupts the last.
+let playback = 0;
+let playingClip: HTMLAudioElement | null = null;
+
+const stopAll = () => {
+  playback++;
+  playingClip?.pause();
+  playingClip = null;
+  if (isSupported()) speechSynthesis.cancel();
+};
+
+const sayWithBrowser = (text: string, done: () => void) => {
+  if (!isSupported()) return done();
+  const utterance = new SpeechSynthesisUtterance(toSpokenText(text));
+  const voice = pickSpanishVoice();
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang ?? "es-ES";
+  utterance.onend = done;
+  utterance.onerror = done;
+  speechSynthesis.speak(utterance);
+};
+
+// Speak the lines in order, each from its recording when there is one.
+const speakLines = (lines: string[], game: SpeechGame | undefined) => {
+  stopAll();
+  const id = playback;
+  const next = (i: number) => {
+    if (id !== playback || i >= lines.length) return;
+    const text = lines[i];
+    const file = clipFor(game, text);
+    const done = () => next(i + 1);
+    if (!file) return sayWithBrowser(text, done);
+    const clip = preloaded.get(file) ?? new Audio(file);
+    clip.currentTime = 0;
+    playingClip = clip;
+    // If the recording can't play, fall back to the browser voice.
+    const fallback = () => id === playback && sayWithBrowser(text, done);
+    clip.onended = done;
+    clip.onerror = fallback;
+    clip.play().catch(fallback);
+  };
+  next(0);
+};
+
+export default function useSpeech(game?: SpeechGame) {
   const [enabled, setEnabledState] = useState(true);
   const [supported, setSupported] = useState(false);
 
   useEffect(() => {
-    setSupported(isSupported());
+    setSupported(isSupported() || Object.keys(CLIPS[game ?? ""] ?? {}).length > 0);
     setEnabledState(localStorage.getItem(STORAGE_KEY) !== "false");
     // Some browsers load voices asynchronously; touching getVoices() starts it.
     if (isSupported()) speechSynthesis.getVoices();
-  }, []);
+  }, [game]);
 
-  const cancel = useCallback(() => {
-    if (isSupported()) speechSynthesis.cancel();
-  }, []);
+  const cancel = useCallback(() => stopAll(), []);
 
+  // One line, or several read one after another (e.g. whose turn it is, then
+  // the question), so each can come from its own recording.
   const speak = useCallback(
-    (text: string) => {
-      if (!enabled || !isSupported()) return;
-      speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(toSpokenText(text));
-      const voice = pickSpanishVoice();
-      if (voice) utterance.voice = voice;
-      utterance.lang = voice?.lang ?? "es-ES";
-      speechSynthesis.speak(utterance);
+    (text: string | string[]) => {
+      if (!enabled) return;
+      speakLines(typeof text === "string" ? [text] : text, game);
     },
-    [enabled]
+    [enabled, game]
+  );
+
+  // Download recordings that will be needed soon (nothing when the voice is off).
+  const preload = useCallback(
+    (lines: string[]) => {
+      if (enabled && game) preloadLines(game, lines);
+    },
+    [enabled, game]
   );
 
   // Mobile browsers (especially iOS) only allow speech that starts from a
@@ -77,11 +144,11 @@ export default function useSpeech() {
   const setEnabled = useCallback((value: boolean) => {
     setEnabledState(value);
     localStorage.setItem(STORAGE_KEY, String(value));
-    if (!value && isSupported()) speechSynthesis.cancel();
+    if (!value) stopAll();
   }, []);
 
   // Stop talking when leaving the page.
   useEffect(() => cancel, [cancel]);
 
-  return { enabled, setEnabled, supported, speak, cancel, unlock };
+  return { enabled, setEnabled, supported, speak, cancel, unlock, preload };
 }

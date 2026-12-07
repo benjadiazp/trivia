@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Word } from "@/types";
 import { celebrateCorrect, celebratePrize } from "../celebrate";
 import { playSfx } from "../sfx";
+import { NewRecordBadge } from "../trivia/EndActions";
 
 export const rating = (guessed: number, total: number) => {
   const ratio = guessed / total;
@@ -29,12 +30,16 @@ export default function RoscoFinale({
   words,
   timedOut,
   secondsLeft,
-  onPlayAgain,
+  playerName,
+  recordPosition,
+  actions,
 }: {
   words: Word[];
   timedOut: boolean;
   secondsLeft: number;
-  onPlayAgain: () => void;
+  playerName?: string; // shown in team games
+  recordPosition: number; // -1 if not a record
+  actions: { label: string; onClick: () => void }[];
 }) {
   const guessed = words.filter((w) => w.state === "guessed").length;
   const failed = words.filter((w) => w.state === "failed").length;
@@ -97,6 +102,9 @@ export default function RoscoFinale({
       aria-labelledby="finale-title"
     >
       <div className="min-h-full flex flex-col items-center justify-center gap-4 p-6 pt-20 text-center text-white">
+        {playerName && (
+          <p className="px-5 py-2 rounded-full bg-white/15 text-2xl font-bold">{playerName}</p>
+        )}
         <h2
           id="finale-title"
           className="text-5xl md:text-7xl font-black drop-shadow-[0_5px_0_rgba(46,16,101,1)] animate-slam"
@@ -175,15 +183,26 @@ export default function RoscoFinale({
           </div>
         )}
 
-        <button
-          ref={buttonRef}
-          className={`mt-2 px-12 py-5 text-3xl font-bold bg-white text-violet-800 rounded-2xl shadow-xl hover:scale-105 transition-transform focus:outline-none focus-visible:ring-8 focus-visible:ring-violet-400 ${
+        {countDone && <NewRecordBadge position={recordPosition} />}
+
+        <div
+          className={`mt-2 flex flex-wrap justify-center gap-4 ${
             countDone ? "animate-fade-in [animation-delay:900ms]" : "invisible"
           }`}
-          onClick={onPlayAgain}
         >
-          Volver a jugar
-        </button>
+          {actions.map((action, i) => (
+            <button
+              key={action.label}
+              ref={i === 0 ? buttonRef : undefined}
+              className={`px-10 py-5 text-2xl md:text-3xl font-bold rounded-2xl shadow-xl hover:scale-105 transition-transform focus:outline-none focus-visible:ring-8 focus-visible:ring-violet-400 ${
+                i === 0 ? "bg-white text-violet-800" : "bg-white/15 text-white"
+              }`}
+              onClick={action.onClick}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

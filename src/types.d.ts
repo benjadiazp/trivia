@@ -23,6 +23,7 @@ export type GameState =
   | "failed"
   | "correct"
   | "paused"
+  | "lifeline" // Llamada or Público in progress: clock stopped, answers locked
   | "ready";
 
 export type Word = {

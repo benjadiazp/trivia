@@ -1,9 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-import { GameState, Question as QuestionType } from "@/types";
-import Question from "./Question";
+import { useEffect, useRef, useState } from "react";
 import {
   PhoneIcon,
   QuestionMarkCircleIcon,
@@ -11,223 +8,474 @@ import {
   UsersIcon,
   XMarkIcon,
 } from "@heroicons/react/24/solid";
-import PowerUp from "./PowerUp";
 
+import { Category, GameState, Question as QuestionType } from "@/types";
+import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
+import Question from "./Question";
+import PowerUp from "./PowerUp";
 import Prize from "./Prize";
 import LostOverlay from "./LostOverlay";
 import CorrectOverlay from "./CorrectOverlay";
+import TeamsFinale from "./TeamsFinale";
+import { AudiencePanel, CallPanel } from "./Lifelines";
+import { Points, pointsFor, readingSeconds } from "./scoring";
+import GameSetup, { SetupResult } from "../GameSetup";
 import { celebrateCorrect } from "../celebrate";
-import { playSfx, unlockSfx } from "../sfx";
-import { Prize as PrizeType, pickPrize } from "@/data/prizes";
+import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
+import { addRecord } from "../records";
 import useSpeech from "../useSpeech";
+import { hintToSpeech, questionToSpeech, turnToSpeech } from "../spokenText.mjs";
 import SpeechControls from "../SpeechControls";
 
-const questionToSpeech = (question: QuestionType) =>
-  [
-    question.question,
-    ...question.answers.map(
-      (answer, index) => `${String.fromCharCode(65 + index)}: ${answer}.`
-    ),
-  ].join(" ");
+const CATEGORIES: Category[] = [
+  "Escrituras Hebreas",
+  "Vida de Jesús",
+  "Congregación cristiana",
+  "Profecías y enseñanzas",
+];
+const SOLO_QUESTIONS = 15; // the prize ladder: safe levels at 5, 10 and 15
+const TEAM_QUESTIONS = 16; // 8 per team, alternating
+const SAFE_EVERY = 5;
+
+type Lifeline = "hint" | "call" | "audience" | "fifty";
+
+type Team = {
+  name: string;
+  score: number;
+  streak: number;
+  correct: number;
+  answered: number;
+  used: Lifeline[]; // each lifeline can be used once per game (per team)
+};
+
+const shuffle = <T,>(items: T[]) => {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+};
+
+// Random questions from the category, ordered from easiest to hardest.
+const pickQuestions = (all: QuestionType[], category: string | null, count: number) =>
+  shuffle(all.filter((q) => !category || q.category === category))
+    .slice(0, count)
+    .sort((a, b) => a.difficulty - b.difficulty);
+
+const formatPoints = (n: number) => n.toLocaleString("es");
 
 export default function Match({ questions }: { questions: QuestionType[] }) {
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0); // [0, 1, 2, 3]
-  const [currentQuestion, setCurrentQuestion] = useState<QuestionType>(
-    questions[0]
+  const [setup, setSetup] = useState<SetupResult | null>(null);
+  const [round, setRound] = useState(0); // new value = new game with new questions
+  const speech = useSpeech("trivia");
+
+  if (!setup) {
+    return (
+      <>
+        <SpeechControls
+          enabled={speech.enabled}
+          supported={speech.supported}
+          onToggle={() => speech.setEnabled(!speech.enabled)}
+        />
+        <GameSetup
+          game="trivia"
+          title="Trivia"
+          subtitle={`${questions.length} preguntas bíblicas`}
+          modeDescriptions={{
+            solo: "15 preguntas cada vez más difíciles. Las preguntas 5 y 10 aseguran un premio.",
+            teams: "16 preguntas por turnos. Gana el equipo con más puntos.",
+          }}
+          categories={CATEGORIES}
+          onStart={(result) => {
+            // These clicks count as the user gesture browsers need for audio.
+            speech.unlock();
+            unlockSfx();
+            playSfx("start");
+            setSetup(result);
+          }}
+        />
+      </>
+    );
+  }
+
+  return (
+    <TriviaGame
+      key={round}
+      setup={setup}
+      questions={pickQuestions(
+        questions,
+        setup.category,
+        setup.mode === "solo" ? SOLO_QUESTIONS : TEAM_QUESTIONS
+      )}
+      onPlayAgain={() => {
+        playSfx("start");
+        setRound((r) => r + 1);
+      }}
+      onChangeSetup={() => setSetup(null)}
+    />
   );
-  const [gameState, setGameState] = useState<GameState>("ready");
-  const speech = useSpeech();
-  const { speak, cancel } = speech;
-  const started = gameState !== "ready";
+}
 
-  // Read each question (and its options) aloud when it appears. This also
-  // re-reads the remaining options after using 50/50.
-  useEffect(() => {
-    if (started) speak(questionToSpeech(currentQuestion));
-  }, [currentQuestion, started, speak]);
+function TriviaGame({
+  setup,
+  questions: initialQuestions,
+  onPlayAgain,
+  onChangeSetup,
+}: {
+  setup: SetupResult;
+  questions: QuestionType[];
+  onPlayAgain: () => void;
+  onChangeSetup: () => void;
+}) {
+  const teamsMode = setup.mode === "teams";
+  // Picked once per game (the parent re-renders with new picks on replay).
+  const [questions] = useState(initialQuestions);
+  const [index, setIndex] = useState(0);
+  const [current, setCurrent] = useState(questions[0]);
+  const [gameState, setGameState] = useState<GameState>("playing");
+  const [teams, setTeams] = useState<Team[]>(() =>
+    setup.names.map((name) => ({ name, score: 0, streak: 0, correct: 0, answered: 0, used: [] }))
+  );
+  const [answeredWrong, setAnsweredWrong] = useState(false);
+  const [lastPoints, setLastPoints] = useState<Points | null>(null);
+  const [showHint, setShowHint] = useState(false);
+  const [lifeline, setLifeline] = useState<"call" | "audience" | null>(null);
+  const [urgent, setUrgent] = useState(false);
+  // Solo prize ladder: one animal per safe level, chosen at the start.
+  const [prizes] = useState<PrizeType[]>(() => ([1, 2, 3] as PrizeTier[]).map(pickPrize));
+  const [ending, setEnding] = useState<{ prize: PrizeType | null; won: boolean } | null>(null);
+  const [recordPosition, setRecordPosition] = useState(-1);
+  const readingAllowance = useRef(0);
 
-  // Stop reading when the game is paused (options are hidden) or answered.
+  const speech = useSpeech("trivia");
+  const { speak, cancel, preload } = speech;
+
+  const turn = teamsMode ? index % teams.length : 0;
+  const team = teams[turn];
+  const nextTeam = teams[(turn + 1) % teams.length];
+  const isLastQuestion = index === questions.length - 1;
+  const correctAnswer = current.answers[current.correctAnswerIndex];
+  // Solo: safe levels reached so far (0–3).
+  const safeLevel = Math.floor(team.correct / SAFE_EVERY);
+  const securedPrize = safeLevel > 0 ? prizes[safeLevel - 1] : null;
+
+  const updateTeam = (change: (team: Team) => Team) =>
+    setTeams((all) => all.map((t, i) => (i === turn ? change(t) : t)));
+
+  useTensionMusic(gameState === "playing", urgent);
+
+  // Read each question aloud when it appears (and the remaining options after
+  // 50/50). In team games, say whose turn it is first.
   useEffect(() => {
-    if (gameState !== "playing") cancel();
+    const text = questionToSpeech(current);
+    readingAllowance.current = readingSeconds(text, speech.enabled);
+    speak(teamsMode ? [turnToSpeech(team.name), text] : text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
+
+  // Stop reading when paused (options hidden) or answered.
+  useEffect(() => {
+    if (gameState !== "playing" && gameState !== "lifeline") cancel();
   }, [gameState, cancel]);
 
-  // Choose the prize on the client (random, so not during server rendering)
-  // and preload its photo while the player reaches the last question.
-  const [prize, setPrize] = useState<PrizeType | null>(null);
-  useEffect(() => setPrize(pickPrize()), []);
-  const isLastQuestion = currentQuestionIndex === questions.length - 1;
   useEffect(() => {
-    if (prize && isLastQuestion) new window.Image().src = prize.src;
-  }, [prize, isLastQuestion]);
+    setShowHint(false);
+    setLifeline(null);
+  }, [current._id]);
 
+  // Download the next question's recording while this one is played, plus
+  // the short lines that may come right after an answer.
   useEffect(() => {
-    if (gameState === "finished" && prize) speak(`¡Ganaste ${prize.name}!`);
-  }, [gameState, prize, speak]);
+    const upcoming = questions[index + 1];
+    preload([
+      ...(upcoming ? [questionToSpeech(upcoming)] : []),
+      ...(teamsMode ? teams.map((t) => turnToSpeech(t.name)) : []),
+      "¡Perdiste!",
+      "¡Incorrecto!",
+      "¡Se acabó el tiempo!",
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, preload]);
 
+  // Preload the photo of the next safe level a question ahead.
   useEffect(() => {
-    if (gameState === "finished") playSfx("fanfare");
-  }, [gameState]);
+    if (teamsMode) return;
+    const level = Math.floor((index + 1) / SAFE_EVERY);
+    if ((index + 1) % SAFE_EVERY === 0 && prizes[level - 1]) {
+      new window.Image().src = prizes[level - 1].src;
+    }
+  }, [index, teamsMode, prizes]);
 
-  // Whether the player picked a wrong answer (vs. running out of time).
-  const [answeredWrong, setAnsweredWrong] = useState(false);
-  const correctAnswer =
-    currentQuestion.answers[currentQuestion.correctAnswerIndex];
-  // Buzzer (or time-up sound) right away, then the sad trombone when the
-  // "¡Perdiste!" title slams in.
+  // Wrong answer / time-out sounds. In an individual game it's game over:
+  // the sad trombone plays when "¡Perdiste!" slams in.
   useEffect(() => {
     if (gameState !== "failed") return;
     if (!answeredWrong) playSfx("timeUp");
+    speak([
+      answeredWrong ? (teamsMode ? "¡Incorrecto!" : "¡Perdiste!") : "¡Se acabó el tiempo!",
+      `La respuesta correcta era ${correctAnswer}.`,
+    ]);
+    if (teamsMode) return;
     const timer = setTimeout(() => playSfx("gameOver"), 1400);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState]);
 
-  useEffect(() => {
-    if (gameState === "failed") {
-      speak(
-        `${answeredWrong ? "¡Perdiste!" : "¡Se acabó el tiempo!"} La respuesta correcta era ${correctAnswer}.`
+  // Save the result once the game is over.
+  const saved = useRef(false);
+  const saveRecord = () => {
+    if (saved.current) return;
+    saved.current = true;
+    if (teamsMode) {
+      const best = [...teams].sort((a, b) => b.score - a.score)[0];
+      setRecordPosition(
+        addRecord("trivia", {
+          name: best.name,
+          score: best.score,
+          detail: `${best.correct} de ${best.answered} · equipos`,
+        })
+      );
+    } else {
+      setRecordPosition(
+        addRecord("trivia", {
+          name: team.name,
+          score: team.score,
+          detail: `${team.correct} de ${questions.length}`,
+        })
       );
     }
+  };
+
+  useEffect(() => {
+    if (gameState === "finished" && ending?.prize) speak(`¡${ending.won ? "Ganaste" : "Te llevas"} ${ending.prize.name}!`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState]);
 
-  const [showHint, setShowHint] = useState(false);
-  useEffect(() => setShowHint(false), [currentQuestion._id]);
+  const answer = (isCorrect: boolean, secondsUsed: number) => {
+    if (!isCorrect) {
+      updateTeam((t) => ({ ...t, streak: 0, answered: t.answered + 1 }));
+      setAnsweredWrong(true);
+      playSfx("wrong");
+      setGameState("failed");
+      if (!teamsMode) saveRecord();
+      return;
+    }
+    const streak = team.streak + 1;
+    const points = pointsFor({ secondsUsed, readingAllowance: readingAllowance.current, streak });
+    updateTeam((t) => ({
+      ...t,
+      streak,
+      score: t.score + points.total,
+      correct: t.correct + 1,
+      answered: t.answered + 1,
+    }));
+    setLastPoints(points);
+    celebrateCorrect();
+    playSfx("correct");
+    setGameState("correct");
+  };
+
+  const timeout = () => {
+    updateTeam((t) => ({ ...t, streak: 0, answered: t.answered + 1 }));
+    setAnsweredWrong(false);
+    setGameState("failed");
+    if (!teamsMode) saveRecord();
+  };
+
+  const nextQuestion = () => {
+    if (isLastQuestion) {
+      saveRecord();
+      setEnding({ prize: teamsMode ? null : prizes[2], won: true });
+      if (!teamsMode) playSfx("fanfare");
+      setGameState("finished");
+      return;
+    }
+    playSfx("next");
+    setAnsweredWrong(false);
+    setUrgent(false);
+    setIndex((i) => i + 1);
+    setCurrent(questions[index + 1]);
+    setGameState("playing");
+  };
+
+  const spendLifeline = (name: Lifeline) => {
+    playSfx("powerUp");
+    updateTeam((t) => ({ ...t, used: [...t.used, name] }));
+  };
+
+  const applyFiftyFifty = () => {
+    spendLifeline("fifty");
+    const wrong = shuffle(current.answers.filter((a) => a !== correctAnswer));
+    wrong.splice(0, Math.ceil(wrong.length / 2));
+    const newIndex = Math.round(Math.random() * wrong.length);
+    wrong.splice(newIndex, 0, correctAnswer);
+    setCurrent({ ...current, answers: wrong, correctAnswerIndex: newIndex });
+  };
+
+  const startLifeline = (name: "call" | "audience") => {
+    spendLifeline(name);
+    setLifeline(name);
+    setGameState("lifeline");
+  };
+
+  const endLifeline = () => {
+    setLifeline(null);
+    setGameState("playing");
+  };
 
   const speechControls = (
     <SpeechControls
       enabled={speech.enabled}
       supported={speech.supported}
       onToggle={() => speech.setEnabled(!speech.enabled)}
-      onRepeat={
-        gameState === "playing"
-          ? () => speak(questionToSpeech(currentQuestion))
-          : undefined
-      }
+      onRepeat={gameState === "playing" ? () => speak(questionToSpeech(current)) : undefined}
     />
   );
 
-  if (gameState === "finished" && prize) {
-    return (
-      <>
-        {speechControls}
-        <Prize prize={prize} onPlayAgain={() => window.location.reload()} />
-      </>
-    );
+  if (gameState === "finished") {
+    if (teamsMode) {
+      return (
+        <>
+          {speechControls}
+          <TeamsFinale
+            teams={teams}
+            recordPosition={recordPosition}
+            onPlayAgain={onPlayAgain}
+            onChangeSetup={onChangeSetup}
+          />
+        </>
+      );
+    }
+    if (ending?.prize) {
+      return (
+        <>
+          {speechControls}
+          <Prize
+            prize={ending.prize}
+            title={`¡${ending.won ? "Ganaste" : "Te llevas"} ${ending.prize.name}!`}
+            summary={`${team.correct} de ${questions.length} · ${formatPoints(team.score)} puntos`}
+            recordPosition={recordPosition}
+            onPlayAgain={onPlayAgain}
+            onChangeSetup={onChangeSetup}
+          />
+        </>
+      );
+    }
   }
 
-  const applyFiftyFifty = () => {
-    playSfx("powerUp");
-    const correctAnswer =
-      currentQuestion.answers[currentQuestion.correctAnswerIndex];
-    const wrongAnswers = currentQuestion.answers
-      .filter((answer) => answer !== correctAnswer)
-      .sort(() => Math.random() - 0.5);
-    wrongAnswers.splice(0, Math.ceil(wrongAnswers.length / 2));
-    const newIndexOfCorrectAnswer = Math.round(
-      Math.random() * wrongAnswers.length
-    );
-    wrongAnswers.splice(newIndexOfCorrectAnswer, 0, correctAnswer);
-    setCurrentQuestion({
-      ...currentQuestion,
-      answers: wrongAnswers,
-      correctAnswerIndex: newIndexOfCorrectAnswer,
-    });
+  const canUse = (name: Lifeline) => gameState === "playing" && !team.used.includes(name);
+
+  const correctMessage = () => {
+    if (teamsMode) {
+      return isLastQuestion ? "¡Era la última pregunta!" : `Ahora le toca a ${nextTeam.name}`;
+    }
+    if (team.correct % SAFE_EVERY === 0 && securedPrize) {
+      return isLastQuestion
+        ? "¡Respondiste todas las preguntas!"
+        : `🔒 ¡Aseguraste ${securedPrize.name}!`;
+    }
+    return `Llevas ${team.correct} de ${questions.length} preguntas`;
   };
-
-  if (gameState === "ready") {
-    return (
-      <>
-        {speechControls}
-        <div className="min-h-screen flex flex-col items-center justify-center gap-8 p-8">
-          <h1 className="text-6xl md:text-8xl font-black text-violet-900">
-            Trivia
-          </h1>
-          <p className="text-2xl text-violet-700">
-            {questions.length} preguntas · cada vez más difíciles
-          </p>
-          <button
-            className="px-12 py-6 text-3xl font-bold bg-green-500 text-white rounded-2xl shadow-lg hover:bg-green-600 hover:scale-105 transition-transform"
-            onClick={() => {
-              speech.unlock();
-              unlockSfx();
-              playSfx("start");
-              setGameState("playing");
-            }}
-          >
-            Comenzar
-          </button>
-        </div>
-      </>
-    );
-  }
 
   return (
     <>
       {speechControls}
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-4 md:p-6">
-        {/* Progress: one step per question */}
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-4 pt-16 md:p-6 md:pt-16">
+        {/* Progress, with the prize ladder (solo) or the turn (teams) */}
         <div className="flex flex-col items-center gap-2">
-          <div className="flex gap-1.5">
-            {questions.map((question, index) => (
-              <div
-                key={question._id}
-                className={`h-3 w-6 md:w-10 rounded-full ${
-                  index < currentQuestionIndex
-                    ? "bg-green-500"
-                    : index === currentQuestionIndex
-                    ? "bg-violet-600"
-                    : "bg-violet-200"
-                }`}
-              />
-            ))}
+          <div className="flex gap-1.5 items-end">
+            {questions.map((q, i) => {
+              const safe = !teamsMode && (i + 1) % SAFE_EVERY === 0;
+              return (
+                <div key={q._id} className="flex flex-col items-center gap-1">
+                  {safe && (
+                    <span
+                      className={`text-2xl leading-none ${i < index ? "" : "grayscale opacity-60"}`}
+                      title={prizes[(i + 1) / SAFE_EVERY - 1].name}
+                    >
+                      {prizes[(i + 1) / SAFE_EVERY - 1].emoji}
+                    </span>
+                  )}
+                  <div
+                    className={`h-3 w-5 md:w-9 rounded-full ${
+                      i < index
+                        ? "bg-green-500"
+                        : i === index
+                        ? "bg-violet-600"
+                        : safe
+                        ? "bg-amber-300"
+                        : "bg-violet-200"
+                    }`}
+                  />
+                </div>
+              );
+            })}
           </div>
           <p className="text-xl font-semibold text-violet-700">
-            Pregunta {currentQuestionIndex + 1} de {questions.length}
+            Pregunta {index + 1} de {questions.length}
+            {current.category && <span className="text-violet-400"> · {current.category}</span>}
           </p>
         </div>
 
-        {/* Power-ups */}
+        {/* Score: points and streak (solo) or both teams with the active one highlighted */}
+        <div className="flex flex-wrap justify-center gap-3">
+          {teams.map((t, i) => (
+            <div
+              key={t.name}
+              className={`flex items-center gap-3 px-5 py-2 rounded-full text-xl font-bold shadow transition-transform ${
+                teamsMode && i === turn
+                  ? "bg-violet-600 text-white scale-110"
+                  : "bg-white text-violet-800"
+              }`}
+            >
+              <span className="truncate max-w-[12rem]">{t.name}</span>
+              <span className="tabular-nums">⭐ {formatPoints(t.score)}</span>
+              {t.streak >= 2 && <span>🔥 {t.streak}</span>}
+            </div>
+          ))}
+        </div>
+
+        {/* Lifelines: each one can be used once per game (per team) */}
         <div className="flex flex-row items-center justify-center gap-4">
-          {currentQuestion.hint && (
+          {current.hint && (
             <PowerUp
-              disabled={gameState !== "playing"}
+              disabled={!canUse("hint")}
               onPowerUp={() => {
-                playSfx("powerUp");
+                spendLifeline("hint");
                 setShowHint(true);
-                speak(`Pista: ${currentQuestion.hint}`);
+                speak(hintToSpeech(current.hint!));
               }}
             >
               <QuestionMarkCircleIcon className="w-8 h-8" />
               Pista
             </PowerUp>
           )}
-          <PowerUp disabled={gameState !== "playing"} onPowerUp={() => {
-              playSfx("powerUp");
-              setGameState("paused");
-            }}>
+          <PowerUp disabled={!canUse("call")} onPowerUp={() => startLifeline("call")}>
             <PhoneIcon className="w-8 h-8" />
             Llamada
           </PowerUp>
-          <PowerUp disabled={gameState !== "playing"} onPowerUp={() => {
-              playSfx("powerUp");
-              setGameState("paused");
-            }}>
+          <PowerUp disabled={!canUse("audience")} onPowerUp={() => startLifeline("audience")}>
             <UsersIcon className="w-8 h-8" />
             Público
           </PowerUp>
-          <PowerUp disabled={gameState !== "playing"} onPowerUp={applyFiftyFifty}>
+          <PowerUp disabled={!canUse("fifty")} onPowerUp={applyFiftyFifty}>
             <ScaleIcon className="w-8 h-8" />
             50/50
           </PowerUp>
         </div>
 
+        {lifeline === "call" && <CallPanel onDone={endLifeline} />}
+        {lifeline === "audience" && (
+          <AudiencePanel options={current.answers} onDone={endLifeline} />
+        )}
+
         {/* The timer keeps running while the hint is shown. */}
-        {showHint && currentQuestion.hint && (
+        {showHint && current.hint && (
           <div className="animate-pop flex items-center gap-4 px-6 py-4 rounded-2xl bg-amber-100 border-2 border-amber-300 text-2xl text-amber-900 shadow">
             <QuestionMarkCircleIcon className="w-8 h-8 shrink-0" />
             <span>
-              <strong>Pista:</strong> {currentQuestion.hint}
+              <strong>Pista:</strong> {current.hint}
             </span>
             <button
               className="ml-2 h-8 w-8 text-amber-700 hover:text-amber-900"
@@ -240,47 +488,75 @@ export default function Match({ questions }: { questions: QuestionType[] }) {
         )}
 
         <Question
-          question={currentQuestion}
-          onAnswer={(isCorrect) => {
-            if (isCorrect) {
-              celebrateCorrect();
-              playSfx("correct");
-            } else {
-              setAnsweredWrong(true);
-              playSfx("wrong");
-            }
-            setGameState(isCorrect ? "correct" : "failed");
-          }}
+          question={current}
+          onAnswer={answer}
+          onTimeout={timeout}
+          onUrgentChange={setUrgent}
           gameState={gameState}
           setGameState={setGameState}
         />
 
-        {gameState === "correct" && (
+        {gameState === "correct" && lastPoints && (
           <CorrectOverlay
-            questionNumber={currentQuestionIndex + 1}
-            totalQuestions={questions.length}
-            isLastQuestion={isLastQuestion}
-            onContinue={() => {
-              if (isLastQuestion) {
-                setGameState("finished");
-                return;
+            title={teamsMode ? `¡Correcto, ${team.name}!` : "¡Correcto!"}
+            points={lastPoints}
+            streak={team.streak}
+            message={correctMessage()}
+            continueLabel={
+              isLastQuestion
+                ? teamsMode
+                  ? "Ver resultados"
+                  : "Ver premio"
+                : teamsMode
+                ? `Turno de ${nextTeam.name}`
+                : "Siguiente pregunta"
+            }
+            onContinue={nextQuestion}
+          />
+        )}
+
+        {gameState === "failed" &&
+          (teamsMode ? (
+            <LostOverlay
+              dramatic={false}
+              title={answeredWrong ? "¡Incorrecto!" : "¡Se acabó el tiempo!"}
+              correctAnswer={correctAnswer}
+              actions={[
+                {
+                  label: isLastQuestion ? "Ver resultados" : `Turno de ${nextTeam.name}`,
+                  onClick: nextQuestion,
+                },
+              ]}
+            />
+          ) : (
+            <LostOverlay
+              dramatic
+              title={answeredWrong ? "¡Perdiste!" : "¡Se acabó el tiempo!"}
+              correctAnswer={correctAnswer}
+              message={
+                securedPrize
+                  ? `Pero te llevas ${securedPrize.name} ${securedPrize.emoji}`
+                  : `Llegaste a la pregunta ${index + 1} · ${formatPoints(team.score)} puntos`
               }
-              playSfx("next");
-              setCurrentQuestionIndex((i) => i + 1);
-              setCurrentQuestion(questions[currentQuestionIndex + 1]);
-              setGameState("playing");
-            }}
-          />
-        )}
-        {gameState === "failed" && (
-          <LostOverlay
-            timedOut={!answeredWrong}
-            correctAnswer={correctAnswer}
-            questionNumber={currentQuestionIndex + 1}
-            totalQuestions={questions.length}
-            onPlayAgain={() => window.location.reload()}
-          />
-        )}
+              actions={
+                securedPrize
+                  ? [
+                      {
+                        label: "Ver mi premio",
+                        onClick: () => {
+                          setEnding({ prize: securedPrize, won: false });
+                          playSfx("fanfare");
+                          setGameState("finished");
+                        },
+                      },
+                    ]
+                  : [
+                      { label: "Volver a jugar", onClick: onPlayAgain },
+                      { label: "Cambiar jugadores", onClick: onChangeSetup },
+                    ]
+              }
+            />
+          ))}
       </div>
     </>
   );
