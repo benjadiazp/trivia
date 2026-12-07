@@ -6,15 +6,8 @@ import useInterval from "../useInterval";
 import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { playSfx } from "../sfx";
 import { springPop, springSoft } from "../ui/motion";
+import { optionColor } from "./optionColors";
 
-// One color per option, like a classic quiz: coral, sky, sunny and mint, each
-// with a darker edge underneath so the cards look pressable.
-const OPTION_COLORS = [
-  { fill: "#ff6b81", edge: "#e0435d", text: "text-white" },
-  { fill: "#4dabf7", edge: "#1c7ed6", text: "text-white" },
-  { fill: "#fcc419", edge: "#e8a200", text: "text-amber-950" },
-  { fill: "#38d9a9", edge: "#0ca678", text: "text-white" },
-];
 const CORRECT = { fill: "#22c55e", edge: "#15803d" };
 const WRONG = { fill: "#f43f5e", edge: "#be123c" };
 
@@ -191,7 +184,7 @@ export default function Question({
           {question.answers.map((alternative, index) => {
             if (removed.includes(index)) return null;
             const look = answerLook(index, question, gameState, selectedAnswer);
-            const option = OPTION_COLORS[index % OPTION_COLORS.length];
+            const option = optionColor(index);
             const colors = look === "correct" ? CORRECT : look === "wrong" ? WRONG : option;
             const enabled = gameState === "playing";
             return (

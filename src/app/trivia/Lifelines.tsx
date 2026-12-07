@@ -7,20 +7,10 @@ import { playSfx } from "../sfx";
 import Button from "../ui/Button";
 import AnimatedNumber from "../ui/AnimatedNumber";
 import { springPop, springSoft } from "../ui/motion";
+import { optionColor } from "./optionColors";
 
 const CALL_SECONDS = 30;
 const LETTERS = "ABCDEFG";
-
-// Colors of answer options A–D (same as the answer cards), with a violet
-// fallback past the fourth option.
-const OPTION_COLORS = [
-  { fill: "#ff6b81", edge: "#e0435d" },
-  { fill: "#4dabf7", edge: "#1c7ed6" },
-  { fill: "#fcc419", edge: "#e8a200" },
-  { fill: "#38d9a9", edge: "#0ca678" },
-];
-const FALLBACK_COLOR = { fill: "#8b5cf6", edge: "#6d28d9" };
-const colorOf = (i: number) => OPTION_COLORS[i] ?? FALLBACK_COLOR;
 
 const panelClasses =
   "w-full max-w-3xl flex flex-col items-center gap-4 px-6 py-5 rounded-4xl bg-white border-2";
@@ -206,7 +196,7 @@ export function AudiencePanel({
           <div className="flex flex-wrap justify-center gap-4">
             {options.map((option, i) => {
               if (removed.includes(i)) return null;
-              const color = colorOf(i);
+              const color = optionColor(i);
               return (
                 <motion.div
                   key={option}
@@ -260,7 +250,7 @@ export function AudiencePanel({
             {options.map((option, i) => {
               if (removed.includes(i)) return null;
               const percent = Math.round((votes[i] / total) * 100);
-              const color = colorOf(i);
+              const color = optionColor(i);
               return (
                 <div key={option} className="flex flex-col items-center gap-2">
                   <span className="font-display text-2xl font-extrabold text-ink">
