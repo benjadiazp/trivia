@@ -19,10 +19,10 @@ export const questionToSpeech = (question) =>
 /** @param {string} hint */
 export const hintToSpeech = (hint) => `Pista: ${hint}`;
 
-// The letter is announced with energy, like a host ("¡Con la A!"), then the
+// The letter is announced with emphasis, like a host ("¡Con A!"), then the
 // definition is read. The word itself is never said: it would give it away.
 /** @param {string} letter */
-export const letterToSpeech = (letter) => `¡Con la ${letter}!`;
+export const letterToSpeech = (letter) => `¡Con ${letter}!`;
 /** @param {{ letter: string, definition: string }} word */
 export const wordToSpeech = (word) => [letterToSpeech(word.letter), word.definition];
 

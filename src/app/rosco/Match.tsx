@@ -4,7 +4,7 @@ import { Definition } from "@/data/definitions";
 import { useInterval } from "@mantine/hooks";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { SpeakerWaveIcon } from "@heroicons/react/24/solid";
+import { PauseIcon, PlayIcon, SpeakerWaveIcon } from "@heroicons/react/24/solid";
 import Wheel from "./Wheel";
 import RoscoFinale from "./RoscoFinale";
 import TeamsFinale from "../trivia/TeamsFinale";
@@ -243,7 +243,9 @@ function RoscoRound({
   // Increases every time a word is presented, so a word is read again even
   // when it comes back after "Pasar".
   const [turn, setTurn] = useState<number>(0);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(true); // false once the round ends
+  const [paused, setPaused] = useState(false);
+  const running = playing && !paused;
   const finished = useRef(false);
 
   const speech = useSpeech("rosco");
@@ -256,7 +258,7 @@ function RoscoRound({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preload]);
 
-  useTensionMusic(playing && active, seconds <= 30);
+  useTensionMusic(running && active, seconds <= 30);
 
   useEffect(() => {
     if (playing) {
@@ -272,11 +274,11 @@ function RoscoRound({
   const interval = useInterval(() => setSeconds((s) => (s > 0 ? s - 0.01 : 0)), 10);
 
   useEffect(() => {
-    if (playing) interval.start();
+    if (running) interval.start();
     else interval.stop();
     return interval.stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing]);
+  }, [running]);
 
   const finish = (finalWords: Word[], timedOut: boolean) => {
     if (finished.current) return;
@@ -293,7 +295,7 @@ function RoscoRound({
   // Tick once per second during the last 10 seconds.
   const wholeSeconds = Math.ceil(seconds);
   useEffect(() => {
-    if (playing && wholeSeconds <= 10 && wholeSeconds > 0) playSfx("tick");
+    if (running && wholeSeconds <= 10 && wholeSeconds > 0) playSfx("tick");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wholeSeconds]);
 
@@ -311,6 +313,7 @@ function RoscoRound({
   };
 
   const markWord = (state: Word["state"]) => {
+    if (!running) return;
     playSfx(state === "guessed" ? "correct" : state === "failed" ? "wrong" : "pass");
     const newWords = words.map((word, index) =>
       index === currentWordIndex ? { ...word, state } : word
@@ -330,6 +333,21 @@ function RoscoRound({
   repeatRef.current = () => speak(wordToSpeech(currentWord));
   const repeat = useCallback(() => repeatRef.current(), []);
 
+  // Pause stops the clock, the music and the voice, and hides the definition
+  // and the answer; resuming reads the current word again.
+  const togglePauseRef = useRef(() => {});
+  togglePauseRef.current = () => {
+    if (!playing) return;
+    if (paused) {
+      setPaused(false);
+      speak(wordToSpeech(currentWord));
+    } else {
+      setPaused(true);
+      speech.cancel();
+    }
+  };
+  const togglePause = useCallback(() => togglePauseRef.current(), []);
+
   const guessedCount = guessedIn(words);
 
   return (
@@ -338,12 +356,12 @@ function RoscoRound({
         enabled={speech.enabled}
         supported={speech.supported}
         onToggle={() => speech.setEnabled(!speech.enabled)}
-        onRepeat={playing ? repeat : undefined}
+        onRepeat={running ? repeat : undefined}
       />
       <div className="min-h-screen w-full flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-14 p-4 pt-16 md:p-6 md:pt-16 lg:p-10">
         <Wheel words={words} currentWordIndex={currentWordIndex}>
           <div className="flex flex-col items-center text-center">
-            <Countdown whole={wholeSeconds} playing={playing} />
+            <Countdown whole={wholeSeconds} playing={running} />
             <Score count={guessedCount} />
           </div>
         </Wheel>
@@ -354,10 +372,12 @@ function RoscoRound({
             letter={currentWord.letter}
             definition={currentWord.definition}
             word={currentWord.word}
-            onRepeat={playing && speech.enabled ? repeat : undefined}
+            onRepeat={running && speech.enabled ? repeat : undefined}
+            paused={paused}
+            onTogglePause={playing ? togglePause : undefined}
           />
           <MarkButtons
-            disabled={!playing}
+            disabled={!running}
             onCorrect={markGuessed}
             onPass={markPassed}
             onWrong={markFailed}
@@ -425,17 +445,21 @@ const DefinitionCard = memo(function DefinitionCard({
   definition,
   word,
   onRepeat,
+  paused,
+  onTogglePause,
 }: {
   turn: number;
   letter: string;
   definition: string;
   word: string;
   onRepeat?: () => void;
+  paused: boolean;
+  onTogglePause?: () => void;
 }) {
   return (
     <div className="card w-full p-6 md:p-8 flex flex-col items-center lg:items-start gap-4">
       <div className="w-full flex items-center gap-3 font-display font-extrabold text-2xl md:text-3xl text-violet-600">
-        Con la{" "}
+        Con{" "}
         <motion.span
           key={turn}
           initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
@@ -458,25 +482,57 @@ const DefinitionCard = memo(function DefinitionCard({
             Repetir
           </motion.button>
         )}
+        {onTogglePause && !paused && (
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.85 }}
+            transition={springPop}
+            onClick={onTogglePause}
+            title="Pausar"
+            className={`${onRepeat ? "" : "ml-auto "}h-12 w-12 p-2.5 rounded-full bg-violet-50 border-2 border-violet-100 text-violet-500 hover:bg-violet-100 hover:text-violet-700`}
+          >
+            <span className="sr-only">Pausar</span>
+            <PauseIcon aria-hidden />
+          </motion.button>
+        )}
       </div>
-      <motion.p
-        key={turn}
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={springSoft}
-        className="text-3xl md:text-4xl lg:text-5xl font-bold leading-tight text-ink"
-      >
-        {definition}
-      </motion.p>
-      <motion.p
-        key={`answer-${turn}`}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.25, delay: 0.1 }}
-        className="px-4 py-2 rounded-2xl bg-violet-50 text-xl md:text-2xl text-ink-soft"
-      >
-        Respuesta: <span className="font-display font-extrabold text-violet-700">{word}</span>
-      </motion.p>
+      {paused ? (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={springSoft}
+          className="w-full flex flex-col items-center gap-5 py-6 md:py-10"
+        >
+          <p className="font-display font-extrabold text-4xl md:text-5xl text-violet-300">En pausa</p>
+          <Button variant="primary" size="lg" onClick={onTogglePause}>
+            <span className="flex items-center gap-2">
+              <PlayIcon className="w-7 h-7" aria-hidden />
+              Reanudar
+            </span>
+          </Button>
+        </motion.div>
+      ) : (
+        <>
+          <motion.p
+            key={turn}
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={springSoft}
+            className="text-3xl md:text-4xl lg:text-5xl font-bold leading-tight text-ink"
+          >
+            {definition}
+          </motion.p>
+          <motion.p
+            key={`answer-${turn}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.25, delay: 0.1 }}
+            className="px-4 py-2 rounded-2xl bg-violet-50 text-xl md:text-2xl text-ink-soft"
+          >
+            Respuesta: <span className="font-display font-extrabold text-violet-700">{word}</span>
+          </motion.p>
+        </>
+      )}
     </div>
   );
 });
