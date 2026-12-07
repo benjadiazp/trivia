@@ -6,17 +6,20 @@ import { Word } from "@/types";
 import { celebrateCorrect, celebratePrize } from "../celebrate";
 import { playSfx } from "../sfx";
 import { NewRecordBadge } from "../trivia/EndActions";
+import { motion } from "motion/react";
+import Button from "../ui/Button";
+import { fadeUp, popIn, slam, springPop, stagger } from "../ui/motion";
 
 const COUNT_DURATION_MS = 1500;
 
-const chipClasses = (state: Word["state"]) =>
-  state === "guessed"
-    ? "bg-green-500 border-green-300 text-white"
-    : state === "failed"
-    ? "bg-red-500 border-red-300 text-white"
-    : "bg-white/20 border-white/40 text-white";
+// Letter chips colored by result, each with its darker edge.
+const CHIP_LOOKS: Record<Word["state"], { className: string; edge: string }> = {
+  guessed: { className: "bg-emerald-500 border-emerald-500 text-white", edge: "#047857" },
+  failed: { className: "bg-rose-500 border-rose-500 text-white", edge: "#be123c" },
+  unanswered: { className: "bg-white border-violet-100 text-violet-400", edge: "#e4dcff" },
+};
 
-// Full-screen end of the rosco: the score counts up, then the rating and
+// End of the rosco, a big card over the game: the score counts up, then the rating and
 // confetti appear, followed by the words that were missed.
 export default function RoscoFinale({
   words,
@@ -87,114 +90,163 @@ export default function RoscoFinale({
     buttonRef.current?.focus();
   }, [countDone, guessed, words.length]);
 
+  // Pieces below the score wait (hidden, keeping their space) until the count
+  // finishes, then reveal one after another.
+  const reveal = countDone ? "show" : "hidden";
+
   return (
     <div
-      className="fixed inset-0 z-40 overflow-y-auto bg-violet-950/95 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-40 overflow-y-auto bg-cream/90 animate-fade-in"
       role="dialog"
       aria-labelledby="finale-title"
     >
-      <div className="min-h-full flex flex-col items-center justify-center gap-4 p-6 pt-20 text-center text-white">
-        {playerName && (
-          <p className="px-5 py-2 rounded-full bg-white/15 text-2xl font-bold">{playerName}</p>
-        )}
-        <h2
-          id="finale-title"
-          className="text-5xl md:text-7xl font-black drop-shadow-[0_5px_0_rgba(46,16,101,1)] animate-slam"
+      <div className="min-h-full flex items-center justify-center p-4 pt-16 md:p-6 md:pt-16">
+        <motion.div
+          initial={{ opacity: 0, y: 40, scale: 0.92 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={springPop}
+          className="card w-full max-w-4xl flex flex-col items-center gap-4 md:gap-5 p-6 md:p-10 text-center"
         >
-          {timedOut ? "¡Se acabó el tiempo!" : "¡Rosco completado!"}
-        </h2>
-
-        <div className="flex items-baseline gap-3">
-          <span
-            className={`text-8xl md:text-9xl font-black tabular-nums ${
-              countDone ? "text-green-400 animate-pop" : "text-white"
-            }`}
-          >
-            {shown}
-          </span>
-          <span className="text-3xl md:text-4xl text-violet-200">
-            de {words.length}
-          </span>
-        </div>
-
-        <p
-          className={`text-4xl md:text-5xl font-black text-amber-300 ${
-            countDone ? "animate-pop" : "invisible"
-          }`}
-        >
-          {rating(guessed, words.length)}
-        </p>
-
-        <div
-          className={`flex flex-wrap justify-center gap-x-8 gap-y-2 text-xl md:text-2xl text-violet-100 ${
-            countDone ? "animate-fade-in" : "invisible"
-          }`}
-        >
-          <span>✅ {guessed} {guessed === 1 ? "acierto" : "aciertos"}</span>
-          <span>❌ {failed} {failed === 1 ? "fallo" : "fallos"}</span>
-          {unanswered > 0 && <span>⏭️ {unanswered} sin responder</span>}
-          {!timedOut && <span>⏱️ {Math.ceil(secondsLeft)} s de sobra</span>}
-        </div>
-
-        {/* Every letter, colored by result */}
-        <div
-          className={`flex flex-wrap justify-center gap-1.5 max-w-3xl ${
-            countDone ? "animate-fade-in [animation-delay:300ms]" : "invisible"
-          }`}
-        >
-          {words.map((word) => (
-            <span
-              key={word.letter}
-              className={`w-9 h-9 rounded-full border-2 flex items-center justify-center font-bold ${chipClasses(
-                word.state
-              )}`}
+          {playerName && (
+            <motion.p
+              initial="hidden"
+              animate="show"
+              variants={popIn}
+              className="px-6 py-2 rounded-full bg-violet-500 text-white font-display font-extrabold text-2xl shadow-[0_5px_0_#6d28d9]"
             >
-              {word.letter}
-            </span>
-          ))}
-        </div>
-
-        {missed.length > 0 && (
-          <div
-            className={`max-w-4xl ${
-              countDone ? "animate-fade-in [animation-delay:600ms]" : "invisible"
-            }`}
+              {playerName}
+            </motion.p>
+          )}
+          <motion.h2
+            id="finale-title"
+            initial="hidden"
+            animate="show"
+            variants={slam}
+            className="title text-5xl md:text-7xl leading-tight"
           >
-            <p className="text-lg text-violet-300 mb-2">Las palabras que faltaron:</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              {missed.map((word) => (
-                <span
-                  key={word.letter}
-                  className="px-3 py-1 rounded-full bg-white/10 text-lg"
-                >
-                  <strong className="text-violet-300">{word.letter}</strong>{" "}
-                  {word.word}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+            {timedOut ? "¡Se acabó el tiempo!" : "¡Rosco completado!"}
+          </motion.h2>
 
-        {countDone && <NewRecordBadge position={recordPosition} />}
-
-        <div
-          className={`mt-2 flex flex-wrap justify-center gap-4 ${
-            countDone ? "animate-fade-in [animation-delay:900ms]" : "invisible"
-          }`}
-        >
-          {actions.map((action, i) => (
-            <button
-              key={action.label}
-              ref={i === 0 ? buttonRef : undefined}
-              className={`px-10 py-5 text-2xl md:text-3xl font-bold rounded-2xl shadow-xl hover:scale-105 transition-transform focus:outline-none focus-visible:ring-8 focus-visible:ring-violet-400 ${
-                i === 0 ? "bg-white text-violet-800" : "bg-white/15 text-white"
+          <div className="flex items-baseline gap-3 font-display">
+            <motion.span
+              key={countDone ? "done" : "counting"}
+              initial={countDone ? { scale: 1.4 } : false}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 380, damping: 14 }}
+              className={`inline-block text-8xl md:text-9xl font-extrabold leading-none tabular-nums transition-colors duration-300 ${
+                countDone ? "text-emerald-500" : "text-violet-600"
               }`}
-              onClick={action.onClick}
             >
-              {action.label}
-            </button>
-          ))}
-        </div>
+              {shown}
+            </motion.span>
+            <span className="text-3xl md:text-4xl font-bold text-ink-soft">de {words.length}</span>
+          </div>
+
+          <motion.p
+            initial="hidden"
+            animate={reveal}
+            variants={popIn}
+            className={`font-display font-extrabold text-4xl md:text-5xl text-amber-500 ${
+              countDone ? "" : "invisible"
+            }`}
+          >
+            {rating(guessed, words.length)}
+          </motion.p>
+
+          <motion.div
+            initial="hidden"
+            animate={reveal}
+            variants={stagger(0.08, 0.1)}
+            className={`flex flex-wrap justify-center gap-3 text-lg md:text-xl font-bold ${
+              countDone ? "" : "invisible"
+            }`}
+          >
+            <motion.span variants={fadeUp} className="px-4 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border-2 border-emerald-100">
+              ✅ {guessed} {guessed === 1 ? "acierto" : "aciertos"}
+            </motion.span>
+            <motion.span variants={fadeUp} className="px-4 py-1.5 rounded-full bg-rose-50 text-rose-700 border-2 border-rose-100">
+              ❌ {failed} {failed === 1 ? "fallo" : "fallos"}
+            </motion.span>
+            {unanswered > 0 && (
+              <motion.span variants={fadeUp} className="px-4 py-1.5 rounded-full bg-violet-50 text-violet-700 border-2 border-violet-100">
+                ⏭️ {unanswered} sin responder
+              </motion.span>
+            )}
+            {!timedOut && (
+              <motion.span variants={fadeUp} className="px-4 py-1.5 rounded-full bg-sky-50 text-sky-700 border-2 border-sky-100">
+                ⏱️ {Math.ceil(secondsLeft)} s de sobra
+              </motion.span>
+            )}
+          </motion.div>
+
+          {/* Every letter, colored by result */}
+          <motion.div
+            initial="hidden"
+            animate={reveal}
+            variants={stagger(0.03, 0.3)}
+            className={`flex flex-wrap justify-center gap-2 max-w-3xl ${countDone ? "" : "invisible"}`}
+          >
+            {words.map((word) => {
+              const look = CHIP_LOOKS[word.state];
+              return (
+                <motion.span
+                  key={word.letter}
+                  variants={popIn}
+                  className={`w-10 h-10 rounded-full border-2 flex items-center justify-center font-display font-extrabold text-lg leading-none ${look.className}`}
+                  style={{ boxShadow: `0 3px 0 ${look.edge}` }}
+                >
+                  {word.letter}
+                </motion.span>
+              );
+            })}
+          </motion.div>
+
+          {missed.length > 0 && (
+            <motion.div
+              initial="hidden"
+              animate={reveal}
+              variants={stagger(0.03, 0.6)}
+              className={`max-w-4xl ${countDone ? "" : "invisible"}`}
+            >
+              <motion.p variants={fadeUp} className="text-lg font-bold text-ink-soft mb-2">
+                Las palabras que faltaron:
+              </motion.p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {missed.map((word) => (
+                  <motion.span
+                    key={word.letter}
+                    variants={popIn}
+                    className="px-3 py-1 rounded-full bg-white border-2 border-violet-100 text-lg text-ink shadow-soft"
+                  >
+                    <strong className="font-display text-violet-500">{word.letter}</strong>{" "}
+                    {word.word}
+                  </motion.span>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {countDone && <NewRecordBadge position={recordPosition} />}
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={countDone ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
+            transition={{ ...springPop, delay: countDone ? 0.9 : 0 }}
+            className={`mt-2 flex flex-wrap justify-center gap-4 ${countDone ? "" : "invisible"}`}
+          >
+            {actions.map((action, i) => (
+              <Button
+                key={action.label}
+                ref={i === 0 ? buttonRef : undefined}
+                variant={i === 0 ? "green" : "white"}
+                size="xl"
+                onClick={action.onClick}
+              >
+                {action.label}
+              </Button>
+            ))}
+          </motion.div>
+        </motion.div>
       </div>
     </div>
   );

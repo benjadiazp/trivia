@@ -172,7 +172,7 @@ export default function Question({
 
       {/* Question */}
       <motion.h2
-        key={question._id}
+        key={`question-${question._id}`}
         initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
         transition={springSoft}
@@ -185,7 +185,7 @@ export default function Question({
 
       {/* Answers: they enter one by one; after 50/50 the removed ones shrink
           away and the rest slide into place. */}
-      <div key={question._id} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div key={`answers-${question._id}`} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <AnimatePresence initial mode="popLayout">
           {question.answers.map((alternative, index) => {
             const look = answerLook(index, question, gameState, selectedAnswer);

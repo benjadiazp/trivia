@@ -2,7 +2,8 @@
 import { Word } from "@/types";
 import { Definition } from "@/data/definitions";
 import { useInterval } from "@mantine/hooks";
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
 import Wheel from "./Wheel";
 import RoscoFinale from "./RoscoFinale";
 import TeamsFinale from "../trivia/TeamsFinale";
@@ -19,6 +20,8 @@ import {
   wordToSpeech,
 } from "../spokenText.mjs";
 import SpeechControls from "../SpeechControls";
+import Button from "../ui/Button";
+import { popIn, springPop, springSoft } from "../ui/motion";
 
 const TIME_LIMIT = 180;
 
@@ -315,6 +318,14 @@ function RoscoRound({
     nextWord(newWords);
   };
 
+  // Stable handlers for the memoized buttons: they always call the latest
+  // markWord, so the buttons don't redraw on every countdown tick.
+  const markWordRef = useRef(markWord);
+  markWordRef.current = markWord;
+  const markGuessed = useCallback(() => markWordRef.current("guessed"), []);
+  const markPassed = useCallback(() => markWordRef.current("unanswered"), []);
+  const markFailed = useCallback(() => markWordRef.current("failed"), []);
+
   const guessedCount = guessedIn(words);
 
   return (
@@ -325,64 +336,153 @@ function RoscoRound({
         onToggle={() => speech.setEnabled(!speech.enabled)}
         onRepeat={playing ? () => speak(wordToSpeech(currentWord)) : undefined}
       />
-      <div className="min-h-screen w-full flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-16 p-6 pt-16 lg:p-10">
+      <div className="min-h-screen w-full flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-14 p-4 pt-16 md:p-6 md:pt-16 lg:p-10">
         <Wheel words={words} currentWordIndex={currentWordIndex}>
-          <div className="text-center">
-            <div
-              className={`text-[min(12vw,9vh)] lg:text-[min(7vw,12vh)] font-black tabular-nums leading-none ${
-                seconds <= 30 ? "text-red-600" : "text-violet-900"
-              } ${seconds <= 10 && playing ? "animate-pulse" : ""}`}
-            >
-              {Math.ceil(seconds)}
-            </div>
-            <div className="text-xl text-violet-600 mt-2">
-              {guessedCount} {guessedCount === 1 ? "acierto" : "aciertos"}
-            </div>
+          <div className="flex flex-col items-center text-center">
+            <Countdown whole={wholeSeconds} playing={playing} />
+            <Score count={guessedCount} />
           </div>
         </Wheel>
-        <div className="w-full max-w-2xl flex flex-col items-center lg:items-start gap-6 text-center lg:text-left">
-          {showName && (
-            <div className="px-5 py-2 rounded-full bg-violet-600 text-white text-2xl font-bold">
-              Turno de {name}
-            </div>
-          )}
-          <div className="text-3xl md:text-4xl font-bold text-blue-600">
-            Con la {currentWord.letter}
-          </div>
-          <div
-            key={turn}
-            className="animate-pop text-3xl md:text-5xl font-semibold leading-tight text-violet-950"
-          >
-            {currentWord.definition}
-          </div>
-          <div className="text-2xl text-violet-500">
-            Respuesta: <span className="font-bold text-violet-800">{currentWord.word}</span>
-          </div>
-          <div className="flex flex-wrap justify-center lg:justify-start gap-4 mt-2">
-            <button
-              className="px-8 py-5 text-2xl font-bold bg-green-500 text-white rounded-2xl shadow-lg hover:bg-green-600"
-              onClick={() => markWord("guessed")}
-              disabled={!playing}
-            >
-              Correcta
-            </button>
-            <button
-              className="px-8 py-5 text-2xl font-bold bg-amber-400 text-amber-950 rounded-2xl shadow-lg hover:bg-amber-500"
-              onClick={() => markWord("unanswered")}
-              disabled={!playing}
-            >
-              Pasar
-            </button>
-            <button
-              className="px-8 py-5 text-2xl font-bold bg-red-500 text-white rounded-2xl shadow-lg hover:bg-red-600"
-              onClick={() => markWord("failed")}
-              disabled={!playing}
-            >
-              Incorrecta
-            </button>
-          </div>
+        <div className="w-full max-w-2xl flex flex-col items-center lg:items-start gap-5 text-center lg:text-left">
+          {showName && <TurnBadge name={name} />}
+          <DefinitionCard
+            turn={turn}
+            letter={currentWord.letter}
+            definition={currentWord.definition}
+            word={currentWord.word}
+          />
+          <MarkButtons
+            disabled={!playing}
+            onCorrect={markGuessed}
+            onPass={markPassed}
+            onWrong={markFailed}
+          />
         </div>
       </div>
     </>
   );
 }
+
+// The only piece that redraws every 10 ms: the seconds left in the center of
+// the wheel. Violet, then amber at 30 s and rose (beating) at 10 s.
+// Memoized on the whole seconds, so it redraws once a second.
+const Countdown = memo(function Countdown({ whole, playing }: { whole: number; playing: boolean }) {
+  const urgent = whole <= 10 && playing;
+  const color = whole <= 10 ? "text-rose-500" : whole <= 30 ? "text-amber-500" : "text-violet-600";
+  return (
+    <motion.div
+      // A heartbeat on each of the last 10 seconds.
+      key={urgent ? whole : "calm"}
+      initial={urgent ? { scale: 1.2 } : false}
+      animate={{ scale: 1 }}
+      transition={springPop}
+      className={`font-display font-extrabold tabular-nums leading-none transition-colors duration-300 text-[min(13vw,9vh)] lg:text-[min(7vw,12vh)] ${color}`}
+      role="timer"
+      aria-label={`${whole} segundos`}
+    >
+      {whole}
+    </motion.div>
+  );
+});
+
+const Score = memo(function Score({ count }: { count: number }) {
+  return (
+    <motion.div
+      key={count}
+      initial={count > 0 ? { scale: 1.5 } : false}
+      animate={{ scale: 1 }}
+      transition={springPop}
+      className="mt-1 lg:mt-2 font-display font-bold text-lg md:text-xl lg:text-2xl text-emerald-600"
+    >
+      {count} {count === 1 ? "acierto" : "aciertos"}
+    </motion.div>
+  );
+});
+
+const TurnBadge = memo(function TurnBadge({ name }: { name: string }) {
+  return (
+    <motion.div
+      initial="hidden"
+      animate="show"
+      variants={popIn}
+      className="px-6 py-2 rounded-full bg-violet-500 text-white font-display font-extrabold text-2xl md:text-3xl shadow-[0_5px_0_#6d28d9]"
+    >
+      Turno de {name}
+    </motion.div>
+  );
+});
+
+// The definition being read, with the answer for the host. Changes only when
+// a new word is presented (keyed on the turn counter).
+const DefinitionCard = memo(function DefinitionCard({
+  turn,
+  letter,
+  definition,
+  word,
+}: {
+  turn: number;
+  letter: string;
+  definition: string;
+  word: string;
+}) {
+  return (
+    <div className="card w-full p-6 md:p-8 flex flex-col items-center lg:items-start gap-4">
+      <div className="flex items-center gap-3 font-display font-extrabold text-2xl md:text-3xl text-violet-600">
+        Con la{" "}
+        <motion.span
+          key={turn}
+          initial={{ scale: 0.4, rotate: -20, opacity: 0 }}
+          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+          transition={springPop}
+          className="grid place-items-center w-16 h-16 md:w-20 md:h-20 rounded-full bg-violet-500 text-white text-4xl md:text-5xl leading-none shadow-[0_5px_0_#6d28d9]"
+        >
+          {letter}
+        </motion.span>
+      </div>
+      <motion.p
+        key={turn}
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={springSoft}
+        className="text-3xl md:text-4xl lg:text-5xl font-bold leading-tight text-ink"
+      >
+        {definition}
+      </motion.p>
+      <motion.p
+        key={`answer-${turn}`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.25, delay: 0.1 }}
+        className="px-4 py-2 rounded-2xl bg-violet-50 text-xl md:text-2xl text-ink-soft"
+      >
+        Respuesta: <span className="font-display font-extrabold text-violet-700">{word}</span>
+      </motion.p>
+    </div>
+  );
+});
+
+const MarkButtons = memo(function MarkButtons({
+  disabled,
+  onCorrect,
+  onPass,
+  onWrong,
+}: {
+  disabled: boolean;
+  onCorrect: () => void;
+  onPass: () => void;
+  onWrong: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap justify-center lg:justify-start gap-4 mt-1">
+      <Button variant="green" size="lg" onClick={onCorrect} disabled={disabled}>
+        Correcta
+      </Button>
+      <Button variant="amber" size="lg" onClick={onPass} disabled={disabled}>
+        Pasar
+      </Button>
+      <Button variant="red" size="lg" onClick={onWrong} disabled={disabled}>
+        Incorrecta
+      </Button>
+    </div>
+  );
+});
