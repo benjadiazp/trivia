@@ -1,6 +1,6 @@
 import { Definition } from "./definitions";
 
-// New rosco words written from the TNM text on wol.jw.org (see `source`).
+// New rosco words, written from the JW library on wol.jw.org and jw.org (see `source`).
 // Review list: docs/rosco-palabras.md (npm run review:rosco)
 export const newDefinitions: Record<string, Definition[]> = {
   "A": [
@@ -215,6 +215,11 @@ export const newDefinitions: Record<string, Definition[]> = {
       "word": "Gálatas",
       "definition": "Carta de Pablo a las congregaciones de Galacia",
       "source": "Gálatas 1:1, 2"
+    },
+    {
+      "word": "Galaad",
+      "definition": "Nombre de la Escuela Bíblica de la Watchtower",
+      "source": "La Atalaya, 1 de agosto de 2010"
     }
   ],
   "H": [
@@ -308,6 +313,16 @@ export const newDefinitions: Record<string, Definition[]> = {
       "word": "Kebar",
       "definition": "Río junto al que Ezequiel vio visiones de Dios",
       "source": "Ezequiel 1:1"
+    },
+    {
+      "word": "Koiné",
+      "definition": "Griego común en el que se escribieron las Escrituras Griegas Cristianas",
+      "source": "Perspicacia, «Escrituras Griegas Cristianas»"
+    },
+    {
+      "word": "Kitim",
+      "definition": "Tierra desde la que les llegó la noticia a los barcos de Tarsis",
+      "source": "Isaías 23:1"
     }
   ],
   "L": [
@@ -470,6 +485,16 @@ export const newDefinitions: Record<string, Definition[]> = {
       "word": "Quirinio",
       "definition": "Gobernador de Siria durante el censo en que nació Jesús",
       "source": "Lucas 2:1-7"
+    },
+    {
+      "word": "Quíos",
+      "definition": "Isla frente a la que paró el barco de Pablo",
+      "source": "Hechos 20:15"
+    },
+    {
+      "word": "Quinientos",
+      "definition": "Jesús resucitado se apareció a más de esta cantidad de hermanos a la vez",
+      "source": "1 Corintios 15:6"
     }
   ],
   "R": [
@@ -578,6 +603,11 @@ export const newDefinitions: Record<string, Definition[]> = {
       "word": "Uzá",
       "definition": "Hombre que murió por agarrar el Arca",
       "source": "2 Samuel 6:6, 7"
+    },
+    {
+      "word": "Ungido",
+      "definition": "Significado de la palabra Mesías",
+      "source": "Perspicacia, «Mesías»"
     }
   ],
   "V": [
@@ -597,11 +627,38 @@ export const newDefinitions: Record<string, Definition[]> = {
       "source": "Números 17:8"
     }
   ],
+  "W": [
+    {
+      "word": "Wallkill",
+      "definition": "Lugar de Nueva York donde se imprimen y encuadernan las publicaciones de la sucursal de Estados Unidos",
+      "source": "Anuario 2005, «Aspectos sobresalientes del año pasado»"
+    },
+    {
+      "word": "Woodworth",
+      "definition": "Apellido del hermano Clayton, encarcelado injustamente en 1918 junto con el hermano Rutherford",
+      "source": "El Reino de Dios ya gobierna, capítulo 16"
+    },
+    {
+      "word": "Web",
+      "definition": "Tipo de sitio que es jw.org, el sitio oficial de los testigos de Jehová",
+      "source": "jw.org"
+    }
+  ],
   "Y": [
     {
       "word": "Yerno",
       "definition": "Lo que Moisés era de Jetró",
       "source": "Éxodo 18:1"
+    },
+    {
+      "word": "Yahveh",
+      "definition": "Forma del nombre de Dios que apoyan la mayoría de los hebraístas",
+      "source": "Perspicacia, «Jehová»"
+    },
+    {
+      "word": "Yunque",
+      "definition": "Bloque de hierro sobre el que se martilla el metal",
+      "source": "Isaías 41:7"
     }
   ],
   "Z": [

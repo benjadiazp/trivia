@@ -1,7 +1,7 @@
 # Palabras del Rosco para revisar
 
-277 palabras: 163 que ya estaban y 114 nuevas (🆕).
-Las nuevas se escribieron a partir del texto de la TNM en wol.jw.org e indican
+288 palabras: 163 que ya estaban y 125 nuevas (🆕).
+Las nuevas se escribieron a partir de la biblioteca de wol.jw.org y jw.org (TNM, Perspicacia, revistas) e indican
 el texto con el que se comprobaron (**Fuente**). Las que ya estaban y se
 corrigieron, o que conviene mirar, tienen una nota (📝).
 
@@ -21,24 +21,24 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 | D | 13 |
 | E | 16 |
 | F | 11 |
-| G | 11 |
+| G | 12 |
 | H | 10 |
 | I | 10 |
 | J | 16 |
-| K | 6 |
+| K | 8 |
 | L | 14 |
 | M | 14 |
 | N | 13 |
 | O | 10 |
 | P | 15 |
-| Q | 6 |
+| Q | 8 |
 | R | 11 |
 | S | 12 |
 | T | 12 |
-| U | 8 |
+| U | 9 |
 | V | 9 |
-| W | 2 |
-| Y | 3 |
+| W | 5 |
+| Y | 5 |
 | Z | 7 |
 
 ## A (18)
@@ -185,7 +185,7 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Febe**: Ministra de la congregación de Cencreas  
   *Fuente: Romanos 16:1*
 
-## G (11)
+## G (12)
 
 - **Goliat**: Gigante filisteo que fue derrotado por David
 - **Génesis**: Primer libro de la Biblia
@@ -206,6 +206,8 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
   *Fuente: Génesis 19:24*
 - 🆕 **Gálatas**: Carta de Pablo a las congregaciones de Galacia  
   *Fuente: Gálatas 1:1, 2*
+- 🆕 **Galaad**: Nombre de la Escuela Bíblica de la Watchtower  
+  *Fuente: La Atalaya, 1 de agosto de 2010*
 
 ## H (10)
 
@@ -269,19 +271,20 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Jairo**: Hombre cuya hija de 12 años resucitó Jesús  
   *Fuente: Marcos 5:22, 41, 42*
 
-## K (6)
+## K (8)
 
-- **Knorr**: Apellido del tercer presidente de la Sociedad Watchtower  
-  📝 Para revisar: no es una palabra bíblica (como Kenia, Warwick y Watchtower). ¿Se queda?
-- **Kenia**: País de África oriental donde los testigos de Jehová tienen una sucursal en Nairobi  
-  📝 Para revisar: no es una palabra bíblica. ¿Se queda?
-- **Kilómetro**: Unidad de longitud equivalente a 1000 metros, mencionada en Lucas 24:13  
-  📝 Para revisar: la pista es solo que aparece en Lucas 24:13. ¿Se queda?
+- **Knorr**: Apellido del tercer presidente de la Sociedad Watchtower
+- **Kenia**: País de África oriental donde los testigos de Jehová tienen una sucursal en Nairobi
+- **Kilómetro**: Unidad de longitud equivalente a 1000 metros, mencionada en Lucas 24:13
 - **Kedorlaomer**: Rey de Elam que capturó a Lot y fue derrotado por Abrán
 - 🆕 **Kerit**: Valle donde los cuervos alimentaron a Elías  
   *Fuente: 1 Reyes 17:3-6*
 - 🆕 **Kebar**: Río junto al que Ezequiel vio visiones de Dios  
   *Fuente: Ezequiel 1:1*
+- 🆕 **Koiné**: Griego común en el que se escribieron las Escrituras Griegas Cristianas  
+  *Fuente: Perspicacia, «Escrituras Griegas Cristianas»*
+- 🆕 **Kitim**: Tierra desde la que les llegó la noticia a los barcos de Tarsis  
+  *Fuente: Isaías 23:1*
 
 ## L (14)
 
@@ -393,7 +396,7 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Perla**: Joya por la que un comerciante vendió todo lo que tenía, en una ilustración de Jesús  
   *Fuente: Mateo 13:45, 46*
 
-## Q (6)
+## Q (8)
 
 - **Querubín**: Criatura celestial que protege el jardín de Edén
 - **Queso**: Alimento mencionado en 2 Samuel 17:29
@@ -404,6 +407,10 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
   *Fuente: Génesis 23:2; 25:1*
 - 🆕 **Quirinio**: Gobernador de Siria durante el censo en que nació Jesús  
   *Fuente: Lucas 2:1-7*
+- 🆕 **Quíos**: Isla frente a la que paró el barco de Pablo  
+  *Fuente: Hechos 20:15*
+- 🆕 **Quinientos**: Jesús resucitado se apareció a más de esta cantidad de hermanos a la vez  
+  *Fuente: 1 Corintios 15:6*
 
 ## R (11)
 
@@ -467,7 +474,7 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Tesalónica**: Ciudad de Macedonia a cuya congregación Pablo escribió dos cartas  
   *Fuente: 1 Tesalonicenses 1:1*
 
-## U (8)
+## U (9)
 
 - **Uzías**: Rey de Judá que se volvió orgulloso
 - **Urim**: Objeto que se usaba para tomar decisiones
@@ -480,6 +487,8 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
   *Fuente: Números 13:23*
 - 🆕 **Uzá**: Hombre que murió por agarrar el Arca  
   *Fuente: 2 Samuel 6:6, 7*
+- 🆕 **Ungido**: Significado de la palabra Mesías  
+  *Fuente: Perspicacia, «Mesías»*
 
 ## V (9)
 
@@ -498,19 +507,27 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Vara**: Objeto de Aarón que floreció y dio almendras  
   *Fuente: Números 17:8*
 
-## W (2)
+## W (5)
 
-- **Watchtower**: Nombre en inglés de la revista La Atalaya  
-  📝 Para revisar: no es una palabra bíblica, pero W tiene muy pocas opciones.
-- **Warwick**: Nombre de la sede mundial de los testigos de Jehová  
-  📝 Para revisar: no es una palabra bíblica, pero W tiene muy pocas opciones.
+- **Watchtower**: Nombre en inglés de la revista La Atalaya
+- **Warwick**: Nombre de la sede mundial de los testigos de Jehová
+- 🆕 **Wallkill**: Lugar de Nueva York donde se imprimen y encuadernan las publicaciones de la sucursal de Estados Unidos  
+  *Fuente: Anuario 2005, «Aspectos sobresalientes del año pasado»*
+- 🆕 **Woodworth**: Apellido del hermano Clayton, encarcelado injustamente en 1918 junto con el hermano Rutherford  
+  *Fuente: El Reino de Dios ya gobierna, capítulo 16*
+- 🆕 **Web**: Tipo de sitio que es jw.org, el sitio oficial de los testigos de Jehová  
+  *Fuente: jw.org*
 
-## Y (3)
+## Y (5)
 
 - **Yelmo**: Parte de la armadura que protege la cabeza
 - **Yugo**: Instrumento de madera que se usaba para unir a dos animales
 - 🆕 **Yerno**: Lo que Moisés era de Jetró  
   *Fuente: Éxodo 18:1*
+- 🆕 **Yahveh**: Forma del nombre de Dios que apoyan la mayoría de los hebraístas  
+  *Fuente: Perspicacia, «Jehová»*
+- 🆕 **Yunque**: Bloque de hierro sobre el que se martilla el metal  
+  *Fuente: Isaías 41:7*
 
 ## Z (7)
 

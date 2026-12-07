@@ -18,11 +18,6 @@ const NOTES = {
   "Míriam": "Corregida la ortografía: la TNM escribe «Míriam» (Éxodo 15:20).",
   "Nehemías": "Corregida: era gobernador de Judá, y la TNM habla de «la muralla» (Nehemías 2:17).",
   "Zacarías": "Corregida: tenía la misma definición que Isaías (Esdras 5:1).",
-  "Knorr": "Para revisar: no es una palabra bíblica (como Kenia, Warwick y Watchtower). ¿Se queda?",
-  "Kenia": "Para revisar: no es una palabra bíblica. ¿Se queda?",
-  "Kilómetro": "Para revisar: la pista es solo que aparece en Lucas 24:13. ¿Se queda?",
-  "Warwick": "Para revisar: no es una palabra bíblica, pero W tiene muy pocas opciones.",
-  "Watchtower": "Para revisar: no es una palabra bíblica, pero W tiene muy pocas opciones.",
   "Vida": "Para revisar: la definición es muy general.",
   "Tumba": "Para revisar: la definición es muy general.",
   "Vino": "Para revisar: la definición es muy general.",
@@ -34,7 +29,7 @@ const isNew = (letter, word) => added[letter]?.some((w) => w.word === word);
 let md = `# Palabras del Rosco para revisar
 
 ${count(all)} palabras: ${count(existing)} que ya estaban y ${count(added)} nuevas (🆕).
-Las nuevas se escribieron a partir del texto de la TNM en wol.jw.org e indican
+Las nuevas se escribieron a partir de la biblioteca de wol.jw.org y jw.org (TNM, Perspicacia, revistas) e indican
 el texto con el que se comprobaron (**Fuente**). Las que ya estaban y se
 corrigieron, o que conviene mirar, tienen una nota (📝).
 
