@@ -125,7 +125,7 @@ export const questions: Question[] = [
   },
   {
     "_id": "6466b325bf424e3003eb28a4",
-    "question": "Cuántos años tenía Noé cuando entró en el arca?",
+    "question": "¿Cuántos años tenía Noé cuando entró en el arca?",
     "time": 60,
     "answers": [
       "400",
@@ -140,7 +140,7 @@ export const questions: Question[] = [
   },
   {
     "_id": "6466b325bf424e3003eb28b3",
-    "question": "A qué profeta se le mostró el carro celestial?",
+    "question": "¿A qué profeta se le mostró el carro celestial?",
     "time": 60,
     "answers": [
       "Isaías",
@@ -761,7 +761,7 @@ export const questions: Question[] = [
   },
   {
     "_id": "6466b325bf424e3003eb28aa",
-    "question": "A qué congregación se le dice que es tibia?",
+    "question": "¿A qué congregación se le dice que es tibia?",
     "time": 60,
     "answers": [
       "Filadelfia",
