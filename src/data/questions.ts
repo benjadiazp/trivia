@@ -13,7 +13,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "difficulty": 7,
-    "hint": "Recibe su poder del dragón y gobierna sobre toda tribu, pueblo, lengua y nación (Apocalipsis 13:2, 7)"
+    "hint": "Recibe su poder del dragón y gobierna sobre toda tribu, pueblo, lengua y nación (Apocalipsis 13:2, 7)",
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb2894",
@@ -29,7 +30,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "difficulty": 5,
-    "hint": "Habla de los justos que vivirán para siempre en la tierra"
+    "hint": "Habla de los justos que vivirán para siempre en la tierra",
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb28af",
@@ -43,7 +45,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Unos tres años y medio después de la muerte de Jesús, cuando se predicó a Cornelio (Daniel 9:27)",
-    "difficulty": 7
+    "difficulty": 7,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb2896",
@@ -57,7 +60,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "A Pablo lo llamaron Hermes porque era el que hablaba (Hechos 14:12)",
-    "difficulty": 7
+    "difficulty": 7,
+    "category": "Congregación cristiana"
   },
   {
     "_id": "6466b325bf424e3003eb289d",
@@ -71,7 +75,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "hint": "Es el único de los cuatro que no se menciona en ninguna parte de la Biblia",
-    "difficulty": 6
+    "difficulty": 6,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb2890",
@@ -85,7 +90,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Gobernó 40 años y murió a los 70 (2 Samuel 5:4)",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28ad",
@@ -99,7 +105,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Era de la tribu de Benjamín y Samuel lo ungió (1 Samuel 9:21; 10:1)",
-    "difficulty": 3
+    "difficulty": 3,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb2882",
@@ -113,7 +120,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "difficulty": 5,
-    "hint": "Rut lo hizo en el campo de Boaz (Rut 2:2, 3)"
+    "hint": "Rut lo hizo en el campo de Boaz (Rut 2:2, 3)",
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28a4",
@@ -127,7 +135,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "hint": "Tenía 500 años cuando nacieron sus hijos, y unos 100 años después llegó el Diluvio (Génesis 5:32; 7:6)",
-    "difficulty": 4
+    "difficulty": 4,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28b3",
@@ -141,7 +150,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Tuvo la visión junto al río Quebar, entre los desterrados en Babilonia",
-    "difficulty": 7
+    "difficulty": 7,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb28a8",
@@ -155,7 +165,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Su ministerio duró tres años y medio (Lucas 3:23)",
-    "difficulty": 4
+    "difficulty": 4,
+    "category": "Vida de Jesús"
   },
   {
     "_id": "6466b325bf424e3003eb2885",
@@ -169,7 +180,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "difficulty": 3,
-    "hint": "Jesús lo llamó el pecado contra el espíritu santo (Mateo 12:31, 32)"
+    "hint": "Jesús lo llamó el pecado contra el espíritu santo (Mateo 12:31, 32)",
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb28b2",
@@ -183,7 +195,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "hint": "Aarón lo hizo de oro mientras Moisés estaba en el monte (Éxodo 32:4)",
-    "difficulty": 4
+    "difficulty": 4,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb288c",
@@ -197,7 +210,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Era un ladrón y asesino; Pilato le dio a la gente a elegir entre él y Jesús (Mateo 27:16, 17)",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Vida de Jesús"
   },
   {
     "_id": "6466b325bf424e3003eb28a3",
@@ -211,7 +225,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "hint": "Su nombre significa “origen” o “nacimiento”",
-    "difficulty": 1
+    "difficulty": 1,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28ac",
@@ -225,7 +240,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Dos de ellos eran hermanos, hijos de Zebedeo (Mateo 17:1)",
-    "difficulty": 6
+    "difficulty": 6,
+    "category": "Vida de Jesús"
   },
   {
     "_id": "6466b325bf424e3003eb2897",
@@ -239,7 +255,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Compara las mujeres que estaban junto al madero en Mateo 27:56 y Marcos 15:40",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Vida de Jesús"
   },
   {
     "_id": "6466b325bf424e3003eb2895",
@@ -254,7 +271,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "hint": "Se eligió echando suertes entre dos candidatos (Hechos 1:23-26)",
-    "difficulty": 4
+    "difficulty": 4,
+    "category": "Congregación cristiana"
   },
   {
     "_id": "6466b325bf424e3003eb28a1",
@@ -268,7 +286,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Su escritor había sido recaudador de impuestos",
-    "difficulty": 3
+    "difficulty": 3,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb28b0",
@@ -284,7 +303,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 4,
     "hint": "Son “siete tiempos”, y cada tiempo equivale a 360 años (Daniel 4:16; Lucas 21:24)",
-    "difficulty": 7
+    "difficulty": 7,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb2889",
@@ -298,7 +318,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "hint": "Es una advertencia contra el exceso de confianza",
-    "difficulty": 2
+    "difficulty": 2,
+    "category": "Congregación cristiana"
   },
   {
     "_id": "6466b325bf424e3003eb2886",
@@ -312,7 +333,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Fue el mismo año en que terminaron los tiempos de los gentiles (Apocalipsis 12:7-9)",
-    "difficulty": 6
+    "difficulty": 6,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb2898",
@@ -326,7 +348,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "hint": "Lo menciona en casi todos los versículos",
-    "difficulty": 8
+    "difficulty": 8,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb288b",
@@ -340,7 +363,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Saulo perseguía a los cristianos cuando Jesús le habló camino a Damasco (Hechos 26:14)",
-    "difficulty": 7
+    "difficulty": 7,
+    "category": "Congregación cristiana"
   },
   {
     "_id": "6466b325bf424e3003eb28ae",
@@ -354,7 +378,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Fue 70 años antes de que los judíos regresaran a Jerusalén en el 537 a.E.C. (Jeremías 25:11)",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb289a",
@@ -368,7 +393,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Era un profeta contratado por el rey Balac para maldecir a Israel (Números 22:28)",
-    "difficulty": 7
+    "difficulty": 7,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb289f",
@@ -385,7 +411,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Jesús dijo: “Sigan haciendo esto en memoria de mí” (Lucas 22:19, 20)",
-    "difficulty": 1
+    "difficulty": 1,
+    "category": "Congregación cristiana"
   },
   {
     "_id": "6466b325bf424e3003eb289b",
@@ -399,7 +426,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Es el mismo número de días que Jesús ayunó en el desierto (Génesis 7:12)",
-    "difficulty": 3
+    "difficulty": 3,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb2893",
@@ -413,7 +441,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Tocaba címbalos de cobre junto con Asaf y Etán (1 Crónicas 15:19)",
-    "difficulty": 6
+    "difficulty": 6,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28a6",
@@ -427,7 +456,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "hint": "Quería juzgar bien al pueblo y distinguir entre lo bueno y lo malo (1 Reyes 3:9)",
-    "difficulty": 2
+    "difficulty": 2,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28b1",
@@ -441,7 +471,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Fue desde el 607 hasta el 537 a.E.C. (Jeremías 29:10)",
-    "difficulty": 6
+    "difficulty": 6,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb2887",
@@ -455,7 +486,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "hint": "Lo hizo frente al rey de Gat para salvar su vida (1 Samuel 21:13)",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb288e",
@@ -469,7 +501,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "hint": "Moisés menciona la misma cifra en Números 11:21 (Éxodo 12:37)",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb2883",
@@ -483,7 +516,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "difficulty": 5,
-    "hint": "Los nombres están en el mismo orden: a Hananías lo llamaron Sadrac (Daniel 1:6, 7)"
+    "hint": "Los nombres están en el mismo orden: a Hananías lo llamaron Sadrac (Daniel 1:6, 7)",
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28ab",
@@ -497,7 +531,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "David dijo que nunca le haría daño al ungido de Jehová (1 Samuel 24:6)",
-    "difficulty": 3
+    "difficulty": 3,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28b4",
@@ -511,7 +546,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Se llamaba Ébed-Mélec y servía en la casa del rey (Jeremías 38:7-10)",
-    "difficulty": 6
+    "difficulty": 6,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28a5",
@@ -525,7 +561,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "hint": "Ocurrió en una boda en Caná (Juan 2:1-11)",
-    "difficulty": 3
+    "difficulty": 3,
+    "category": "Vida de Jesús"
   },
   {
     "_id": "6466b325bf424e3003eb28a7",
@@ -539,7 +576,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "hint": "Daniel explicó que la última palabra significaba que el reino sería dividido (Daniel 5:25, 28)",
-    "difficulty": 7
+    "difficulty": 7,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb28a0",
@@ -553,7 +591,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Su escritor profetizó que Jehová enviaría al profeta Elías antes de Su gran día",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb28a9",
@@ -567,7 +606,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "hint": "Trabajaba con Áquila y Priscila, que tenían el mismo oficio (Hechos 18:3)",
-    "difficulty": 3
+    "difficulty": 3,
+    "category": "Congregación cristiana"
   },
   {
     "_id": "6466b325bf424e3003eb2891",
@@ -581,7 +621,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "difficulty": 5,
-    "hint": "Se adoptó en una asamblea en Columbus (Ohio), cuando Rutherford era presidente"
+    "hint": "Se adoptó en una asamblea en Columbus (Ohio), cuando Rutherford era presidente",
+    "category": "Congregación cristiana"
   },
   {
     "_id": "6466b325bf424e3003eb2888",
@@ -595,7 +636,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Se refiere a los ángeles que pecaron en los días de Noé (2 Pedro 2:4)",
-    "difficulty": 8
+    "difficulty": 8,
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb28a2",
@@ -609,7 +651,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "difficulty": 2,
-    "hint": "Las Escrituras Griegas Cristianas tienen 27 libros"
+    "hint": "Las Escrituras Griegas Cristianas tienen 27 libros",
+    "category": "Profecías y enseñanzas"
   },
   {
     "_id": "6466b325bf424e3003eb288f",
@@ -623,7 +666,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 1,
     "hint": "Gálatas 3:17 menciona el mismo número de años (Éxodo 12:40, 41)",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb2884",
@@ -637,7 +681,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 2,
     "difficulty": 7,
-    "hint": "Así como el cinto se pega a las caderas, Jehová quería que su pueblo estuviera unido a él (Jeremías 13:11)"
+    "hint": "Así como el cinto se pega a las caderas, Jehová quería que su pueblo estuviera unido a él (Jeremías 13:11)",
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb2892",
@@ -651,7 +696,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "difficulty": 5,
-    "hint": "Fue unos 9 años antes de que empezara a publicarse La Atalaya, en 1879"
+    "hint": "Fue unos 9 años antes de que empezara a publicarse La Atalaya, en 1879",
+    "category": "Congregación cristiana"
   },
   {
     "_id": "6466b325bf424e3003eb289c",
@@ -665,7 +711,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Lot vivía en esta ciudad cuando lo capturaron en la guerra de los reyes (Génesis 14:12)",
-    "difficulty": 2
+    "difficulty": 2,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb289e",
@@ -679,7 +726,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Es el hombre que más vivió según la Biblia: le faltaron 31 años para llegar a mil (Génesis 5:27)",
-    "difficulty": 4
+    "difficulty": 4,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb288d",
@@ -693,7 +741,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 3,
     "hint": "Se hacía de una planta que crece en las montañas del Himalaya (Juan 12:3)",
-    "difficulty": 5
+    "difficulty": 5,
+    "category": "Vida de Jesús"
   },
   {
     "_id": "6466b325bf424e3003eb2899",
@@ -707,7 +756,8 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 0,
     "hint": "Su hermano menor se llamaba Abías (1 Samuel 8:2)",
-    "difficulty": 6
+    "difficulty": 6,
+    "category": "Escrituras Hebreas"
   },
   {
     "_id": "6466b325bf424e3003eb28aa",
@@ -724,6 +774,7 @@ export const questions: Question[] = [
     ],
     "correctAnswerIndex": 4,
     "hint": "Jesús le dijo que no era ni fría ni caliente (Apocalipsis 3:15, 16)",
-    "difficulty": 6
+    "difficulty": 6,
+    "category": "Congregación cristiana"
   }
 ];

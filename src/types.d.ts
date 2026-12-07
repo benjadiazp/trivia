@@ -6,9 +6,16 @@ export type Question = {
   answers: string[];
   correctAnswerIndex: number;
   difficulty: any;
-  category?: string;
+  category: Category;
   hint?: string;
+  source?: string; // where the question was checked (new questions)
 };
+
+export type Category =
+  | "Escrituras Hebreas"
+  | "Vida de Jesús"
+  | "Congregación cristiana"
+  | "Profecías y enseñanzas";
 
 export type GameState =
   | "playing"
