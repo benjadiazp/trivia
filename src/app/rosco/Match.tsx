@@ -4,6 +4,7 @@ import { Definition } from "@/data/definitions";
 import { useInterval } from "@mantine/hooks";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
+import { SpeakerWaveIcon } from "@heroicons/react/24/solid";
 import Wheel from "./Wheel";
 import RoscoFinale from "./RoscoFinale";
 import TeamsFinale from "../trivia/TeamsFinale";
@@ -251,7 +252,7 @@ function RoscoRound({
   // The whole wheel is small (about 1.5 MB): download every definition's
   // recording at the start so no letter waits for the network.
   useEffect(() => {
-    preload([turnToSpeech(name), ...initialWords.map(wordToSpeech)]);
+    preload([turnToSpeech(name), ...initialWords.flatMap(wordToSpeech)]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preload]);
 
@@ -260,7 +261,7 @@ function RoscoRound({
   useEffect(() => {
     if (playing) {
       const line = wordToSpeech(currentWord);
-      speak(turn === 0 && showName ? [turnToSpeech(name), line] : line);
+      speak(turn === 0 && showName ? [turnToSpeech(name), ...line] : line);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn]);
@@ -325,6 +326,9 @@ function RoscoRound({
   const markGuessed = useCallback(() => markWordRef.current("guessed"), []);
   const markPassed = useCallback(() => markWordRef.current("unanswered"), []);
   const markFailed = useCallback(() => markWordRef.current("failed"), []);
+  const repeatRef = useRef(() => {});
+  repeatRef.current = () => speak(wordToSpeech(currentWord));
+  const repeat = useCallback(() => repeatRef.current(), []);
 
   const guessedCount = guessedIn(words);
 
@@ -334,7 +338,7 @@ function RoscoRound({
         enabled={speech.enabled}
         supported={speech.supported}
         onToggle={() => speech.setEnabled(!speech.enabled)}
-        onRepeat={playing ? () => speak(wordToSpeech(currentWord)) : undefined}
+        onRepeat={playing ? repeat : undefined}
       />
       <div className="min-h-screen w-full flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-14 p-4 pt-16 md:p-6 md:pt-16 lg:p-10">
         <Wheel words={words} currentWordIndex={currentWordIndex}>
@@ -350,6 +354,7 @@ function RoscoRound({
             letter={currentWord.letter}
             definition={currentWord.definition}
             word={currentWord.word}
+            onRepeat={playing && speech.enabled ? repeat : undefined}
           />
           <MarkButtons
             disabled={!playing}
@@ -419,15 +424,17 @@ const DefinitionCard = memo(function DefinitionCard({
   letter,
   definition,
   word,
+  onRepeat,
 }: {
   turn: number;
   letter: string;
   definition: string;
   word: string;
+  onRepeat?: () => void;
 }) {
   return (
     <div className="card w-full p-6 md:p-8 flex flex-col items-center lg:items-start gap-4">
-      <div className="flex items-center gap-3 font-display font-extrabold text-2xl md:text-3xl text-violet-600">
+      <div className="w-full flex items-center gap-3 font-display font-extrabold text-2xl md:text-3xl text-violet-600">
         Con la{" "}
         <motion.span
           key={turn}
@@ -438,6 +445,19 @@ const DefinitionCard = memo(function DefinitionCard({
         >
           {letter}
         </motion.span>
+        {onRepeat && (
+          <motion.button
+            whileHover={{ scale: 1.06 }}
+            whileTap={{ scale: 0.9 }}
+            transition={springPop}
+            onClick={onRepeat}
+            title="Repetir la definición"
+            className="ml-auto flex items-center gap-2 px-4 py-2 rounded-2xl bg-violet-50 border-2 border-violet-100 text-violet-600 text-lg md:text-xl font-bold hover:bg-violet-100"
+          >
+            <SpeakerWaveIcon className="w-6 h-6" aria-hidden />
+            Repetir
+          </motion.button>
+        )}
       </div>
       <motion.p
         key={turn}

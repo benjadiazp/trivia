@@ -19,20 +19,22 @@ export const questionToSpeech = (question) =>
 /** @param {string} hint */
 export const hintToSpeech = (hint) => `Pista: ${hint}`;
 
-// Only the letter and definition are read: saying the word would give it away.
-// The letter is kept because the player can't see the screen.
+// The letter is announced with energy, like a host ("¡Con la A!"), then the
+// definition is read. The word itself is never said: it would give it away.
+/** @param {string} letter */
+export const letterToSpeech = (letter) => `¡Con la ${letter}!`;
 /** @param {{ letter: string, definition: string }} word */
-export const wordToSpeech = (word) => `${word.letter}. ${word.definition}`;
+export const wordToSpeech = (word) => [letterToSpeech(word.letter), word.definition];
 
 /** @param {string} name */
 export const turnToSpeech = (name) => `Turno de ${name}.`;
 
-// Spanish letter names, so "H." is read "Hache" and "W." "Doble ve".
-// Spelled as the recorded voice says them right: "Ge" came out garbled and a
-// bare "I." was read as the Roman numeral one ("uno").
+// Spanish letter names for the recordings, so H is read "Hache" and W
+// "Doble ve". Spelled the way the recorded voice gets them right: "Ge" came
+// out garbled; "Je" was heard as "Y".
 export const LETTER_NAMES = {
-  A: "A", B: "Be", C: "Ce", D: "De", E: "E", F: "Efe", G: "Je", H: "Hache",
-  I: "Letra i", J: "Jota", K: "Ka", L: "Ele", M: "Eme", N: "Ene", Ñ: "Eñe", O: "O",
+  A: "A", B: "Be", C: "Ce", D: "De", E: "E", F: "Efe", G: "ge", H: "Hache",
+  I: "i", J: "Jota", K: "Ka", L: "Ele", M: "Eme", N: "Ene", Ñ: "Eñe", O: "O",
   P: "Pe", Q: "Cu", R: "Erre", S: "Ese", T: "Te", U: "U", V: "Ve",
   W: "Doble ve", X: "Equis", Y: "Ye", Z: "Zeta",
 };

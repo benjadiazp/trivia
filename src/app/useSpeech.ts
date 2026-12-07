@@ -48,7 +48,7 @@ const clipFor = (game: SpeechGame | undefined, text: string) =>
 // Recordings downloaded ahead of time, so a line starts without waiting for
 // the network (venue Wi-Fi can be slow). Kept small: the oldest are dropped.
 const preloaded = new Map<string, HTMLAudioElement>();
-const MAX_PRELOADED = 40;
+const MAX_PRELOADED = 64; // a whole rosco: 25 letters, 25 definitions and more
 
 const preloadLines = (game: SpeechGame, lines: string[]) => {
   for (const text of lines) {

@@ -16,6 +16,7 @@ import { loadQuestions } from "./questions-lib.mjs";
 import {
   CORRECT_REACTIONS,
   LETTER_NAMES,
+  letterToSpeech,
   ROSCO_COMPLETED,
   ROSCO_RATINGS,
   ROSCO_TIME_UP,
@@ -28,7 +29,6 @@ import {
   streakToSpeech,
   toSpokenText,
   turnToSpeech,
-  wordToSpeech,
 } from "../src/app/spokenText.mjs";
 
 const MODEL = "eleven_v4";
@@ -133,12 +133,14 @@ const roscoClips = () => {
     }))
   );
   for (const [letter, words] of Object.entries(definitions)) {
+    // The letter is its own clip so it stands out; the exclamation alone gives
+    // it emphasis (an [excited] tag made it shout).
+    clips.push({
+      key: letterToSpeech(letter),
+      script: letterToSpeech(LETTER_NAMES[letter] ?? letter),
+    });
     for (const { definition } of words) {
-      clips.push({
-        key: wordToSpeech({ letter, definition }),
-        // No pause tag after the letter: it added a full second of silence.
-        script: `${LETTER_NAMES[letter] ?? letter}. ${toSpokenText(definition)}`,
-      });
+      clips.push({ key: definition, script: toSpokenText(definition) });
     }
   }
   return clips;
