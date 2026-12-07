@@ -341,6 +341,8 @@ function TriviaGame({
 
   const applyFiftyFifty = () => {
     spendLifeline("fifty");
+    // Stop reading: the recording names the options that are about to go.
+    cancel();
     const wrong = shuffle(current.answers.filter((a) => a !== correctAnswer));
     wrong.splice(0, Math.ceil(wrong.length / 2));
     const newIndex = Math.round(Math.random() * wrong.length);
@@ -364,7 +366,13 @@ function TriviaGame({
       enabled={speech.enabled}
       supported={speech.supported}
       onToggle={() => speech.setEnabled(!speech.enabled)}
-      onRepeat={gameState === "playing" ? () => speak(questionToSpeech(current)) : undefined}
+      // After 50/50 there is no recording with only the two options left, so
+      // Repetir is hidden instead of reading the removed ones again.
+      onRepeat={
+        gameState === "playing" && current.answers.length === questions[index].answers.length
+          ? () => speak(questionToSpeech(current))
+          : undefined
+      }
     />
   );
 
