@@ -428,7 +428,7 @@ function TriviaGame({
                   {prize && (
                     <motion.span
                       animate={i < index ? { scale: [1, 1.4, 1], rotate: [0, -10, 0] } : { scale: 1 }}
-                      transition={springPop}
+                      transition={{ duration: 0.5, ease: "easeOut" }}
                       className={`grid place-items-center w-10 h-10 rounded-full border-2 bg-white text-2xl leading-none shadow-soft ${
                         i < index ? "border-amber-300" : "border-violet-100 grayscale opacity-60"
                       }`}
@@ -484,7 +484,7 @@ function TriviaGame({
                       initial={{ scale: 0 }}
                       animate={{ scale: 1, rotate: [0, -12, 12, 0] }}
                       exit={{ scale: 0 }}
-                      transition={springPop}
+                      transition={{ duration: 0.45, ease: "easeOut" }}
                     >
                       🔥 {t.streak}
                     </motion.span>
@@ -540,7 +540,7 @@ function TriviaGame({
               variants={popIn}
               className="flex items-center gap-4 px-6 py-4 rounded-3xl bg-amber-50 border-2 border-amber-200 text-2xl text-amber-900 shadow-[0_5px_0_#fde68a]"
             >
-              <motion.span animate={{ rotate: [0, -15, 15, 0] }} transition={{ delay: 0.2 }}>
+              <motion.span animate={{ rotate: [0, -15, 15, 0] }} transition={{ delay: 0.2, duration: 0.5 }}>
                 <QuestionMarkCircleIcon className="w-9 h-9 shrink-0 text-amber-400" />
               </motion.span>
               <span>

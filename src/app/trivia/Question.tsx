@@ -199,7 +199,14 @@ export default function Question({
                 initial={{ opacity: 0, x: index % 2 === 0 ? -40 : 40, scale: 0.95 }}
                 animate={LOOK_ANIMATION[look]}
                 exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.25 } }}
-                transition={{ ...springSoft, delay: look === "idle" ? 0.15 + index * 0.08 : 0 }}
+                transition={
+                  look === "idle"
+                    ? { ...springSoft, delay: 0.15 + index * 0.08 }
+                    : look === "dimmed"
+                    ? springSoft
+                    : // multi-step bounce and shake: springs only support two keyframes
+                      { duration: 0.45, ease: "easeOut" }
+                }
                 whileHover={enabled ? { scale: 1.03, y: -3 } : undefined}
                 whileTap={enabled ? { y: 5, boxShadow: `0 2px 0 ${colors.edge}` } : undefined}
                 disabled={!enabled}
