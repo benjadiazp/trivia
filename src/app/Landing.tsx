@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { fadeUp, slam, springPop, stagger } from "./ui/motion";
+import SaveOffline from "./OfflineSupport";
 
 const games = [
   {
@@ -64,6 +65,8 @@ export default function Landing() {
           </MotionLink>
         ))}
       </div>
+
+      <SaveOffline />
     </motion.main>
   );
 }

@@ -1,0 +1,157 @@
+// Service worker: lets the games run without internet once their files are
+// saved (the "Guardar para jugar sin internet" button on the home page).
+//
+// - Pages and their data: network first, so a new deploy shows up right
+//   away; the saved copy is used only when the network fails.
+// - Files whose name changes with their content (/_next/static, /audio):
+//   saved copy first, they never change.
+// - Sound effects and prize photos: saved copy first, refreshed in the
+//   background.
+// Registered only in production builds (see src/app/OfflineSupport.tsx).
+
+const CACHE = "trivia-v1";
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+const isImmutable = (url) => url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/audio/");
+const isRefreshable = (url) => url.pathname.startsWith("/sfx/") || url.pathname.startsWith("/prizes/");
+
+// Full responses only: a partial (206) answer can't be stored or sliced.
+const save = async (request, response) => {
+  if (response.status === 200 && response.type === "basic") {
+    const cache = await caches.open(CACHE);
+    await cache.put(request, response.clone());
+  }
+  return response;
+};
+
+const fromCache = async (request) => (await caches.open(CACHE)).match(request, { ignoreVary: true });
+
+const networkFirst = async (request) => {
+  try {
+    return await save(request, await fetch(request));
+  } catch (error) {
+    const saved = await fromCache(request);
+    if (saved) return saved;
+    throw error;
+  }
+};
+
+const cacheFirst = async (request, refresh) => {
+  const saved = await fromCache(request);
+  if (saved) {
+    if (refresh) fetch(request).then((response) => save(request, response)).catch(() => {});
+    return saved;
+  }
+  return save(request, await fetch(request));
+};
+
+// Audio elements ask for byte ranges. Answer them from the full saved file,
+// so a recording plays the same from the cache as from the network.
+const withRange = async (request, response) => {
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+  if (!range || response.status !== 200) return response;
+  const body = await response.arrayBuffer();
+  const size = body.byteLength;
+  let start = range[1] === "" ? size - Number(range[2]) : Number(range[1]);
+  let end = range[1] !== "" && range[2] !== "" ? Number(range[2]) : size - 1;
+  start = Math.max(0, start);
+  end = Math.min(end, size - 1);
+  if (start > end) {
+    return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  }
+  return new Response(body.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      "Content-Type": response.headers.get("Content-Type") ?? "application/octet-stream",
+      "Content-Range": `bytes ${start}-${end}/${size}`,
+      "Content-Length": String(end - start + 1),
+      "Accept-Ranges": "bytes",
+    },
+  });
+};
+
+// The whole file, without the Range header, so it can be saved.
+const fullRequest = (request) => new Request(request.url, { credentials: "same-origin" });
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (url.pathname === "/sw.js") return;
+
+  if (isImmutable(url) || isRefreshable(url)) {
+    const full = request.headers.has("range") ? fullRequest(request) : request;
+    event.respondWith(cacheFirst(full, isRefreshable(url)).then((response) => withRange(request, response)));
+  } else {
+    event.respondWith(networkFirst(request));
+  }
+});
+
+// "Save everything": the page sends the list of files; the worker downloads
+// the missing ones and reports progress. Pages are fetched again (they may
+// have changed) along with the scripts and styles they use.
+const pageAssets = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\s)\\]+/g) ?? [])];
+
+const saveAll = async ({ pages, files }, report) => {
+  const cache = await caches.open(CACHE);
+  let assets = [];
+  for (const page of pages) {
+    const response = await fetch(page, { cache: "no-store" });
+    await save(page, response.clone());
+    assets.push(...pageAssets(await response.text()));
+  }
+  const all = [...new Set([...assets, ...files])];
+  // Drop old recordings that the games no longer use.
+  const wanted = new Set(all.map((path) => new URL(path, self.location.origin).href));
+  for (const request of await cache.keys()) {
+    if (new URL(request.url).pathname.startsWith("/audio/") && !wanted.has(request.url)) {
+      await cache.delete(request);
+    }
+  }
+  let done = 0;
+  let failed = 0;
+  const queue = [...all];
+  const worker = async () => {
+    while (queue.length) {
+      const path = queue.shift();
+      try {
+        if (!(await cache.match(path))) {
+          const response = await fetch(path);
+          if (!response.ok) throw new Error(String(response.status));
+          await cache.put(path, response);
+        }
+      } catch {
+        failed++;
+      }
+      done++;
+      report({ type: "progress", done, total: all.length });
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  report({ type: "done", total: all.length, failed });
+};
+
+// How many of the files are not saved yet.
+const countMissing = async ({ pages, files }) => {
+  const cache = await caches.open(CACHE);
+  let missing = 0;
+  for (const path of [...pages, ...files]) if (!(await cache.match(path, { ignoreVary: true }))) missing++;
+  return missing;
+};
+
+self.addEventListener("message", (event) => {
+  const port = event.ports[0];
+  if (!port) return;
+  const { type, list } = event.data ?? {};
+  if (type === "save-all") {
+    event.waitUntil(
+      saveAll(list, (message) => port.postMessage(message)).catch((error) =>
+        port.postMessage({ type: "error", message: String(error) })
+      )
+    );
+  } else if (type === "count-missing") {
+    event.waitUntil(countMissing(list).then((missing) => port.postMessage({ type: "missing", missing })));
+  }
+});

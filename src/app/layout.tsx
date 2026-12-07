@@ -3,6 +3,7 @@ import { Baloo_2, Nunito } from "next/font/google";
 import GameNav from "./GameNav";
 import Stage from "./ui/Stage";
 import MotionProvider from "./ui/MotionProvider";
+import { ServiceWorker } from "./OfflineSupport";
 
 // Rounded, friendly faces: Baloo 2 for titles and buttons (readable from
 // across the room), Nunito for everything else.
@@ -36,6 +37,7 @@ export default function RootLayout({
       </head>
 
       <body className="font-sans">
+        <ServiceWorker />
         <Stage />
         <MotionProvider>
           <GameNav />

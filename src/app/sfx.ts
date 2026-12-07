@@ -170,6 +170,9 @@ const RECORDED_VOLUME: Record<SoundName | MusicLoop, number> = {
 };
 type MusicLoop = "tension" | "urgent";
 
+// Every recorded file, for saving the games to play without internet.
+export const SFX_FILES = Object.keys(RECORDED_VOLUME).map((name) => `/sfx/${name}.mp3`);
+
 const recorded = new Map<string, AudioBuffer>();
 let loading: Promise<void> | null = null;
 

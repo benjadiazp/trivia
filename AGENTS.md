@@ -104,6 +104,19 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
 - Animations use `motion`. Shared springs are in `src/app/ui/motion.ts`.
 - Sound effects and music are in `src/app/sfx.ts`. Speech is in
   `src/app/useSpeech.ts`, and only one line plays at a time.
+- Host keyboard shortcuts go through `src/app/useKeyboard.ts`. Only act on
+  a key in the state where the matching button is shown, and return true so
+  the space bar doesn't also press the focused button.
+- `src/app/recentlyPlayed.ts` makes questions and words not played recently
+  come first (least recently played; nothing is excluded).
+- Offline: `public/sw.js` is a service worker, registered only in production
+  builds. Pages load from the network first; files whose names change with
+  their content load from the saved copy. The home page's save button
+  downloads everything listed in `src/app/offlineFiles.ts`. Add new kinds of
+  files there.
+- Test offline and the service worker on a production build on another port
+  (`npm run build && npx next start -p 3001`), never on the user's
+  `localhost:3000`.
 - Timers use `src/app/useInterval.ts`. The countdowns live in small memoized
   components, so the rest of the page doesn't redraw every 10 ms.
 - Follow the React 19 hooks lint rules:
