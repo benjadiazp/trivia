@@ -116,6 +116,7 @@ const Countdown = memo(function Countdown({
 
 export default function Question({
   question,
+  removed,
   onAnswer,
   onTimeout,
   onUrgentChange,
@@ -123,6 +124,7 @@ export default function Question({
   setGameState,
 }: {
   question: QuestionType;
+  removed: number[]; // options taken away by 50/50
   // secondsUsed: question time spent before answering (pauses excluded)
   onAnswer: (isCorrect: boolean, secondsUsed: number) => void;
   onTimeout: () => void;
@@ -134,9 +136,7 @@ export default function Question({
   const secondsLeft = useRef(totalTime);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
 
-  // Reset only when the question itself changes: 50/50 creates a new object
-  // for the same question and must not refill the timer (the countdown is
-  // keyed on the question id for the same reason).
+  // Reset only when the question itself changes.
   useEffect(() => {
     secondsLeft.current = totalTime;
     setSelectedAnswer(null);
@@ -184,10 +184,11 @@ export default function Question({
       </motion.h2>
 
       {/* Answers: they enter one by one; after 50/50 the removed ones shrink
-          away and the rest slide into place. */}
+          away and the rest slide into place, keeping their letters. */}
       <div key={`answers-${question._id}`} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <AnimatePresence initial mode="popLayout">
           {question.answers.map((alternative, index) => {
+            if (removed.includes(index)) return null;
             const look = answerLook(index, question, gameState, selectedAnswer);
             const option = OPTION_COLORS[index % OPTION_COLORS.length];
             const colors = look === "correct" ? CORRECT : look === "wrong" ? WRONG : option;

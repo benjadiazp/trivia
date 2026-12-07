@@ -166,9 +166,11 @@ function CountUpPercent({ value }: { value: number }) {
 // shows the result.
 export function AudiencePanel({
   options,
+  removed = [],
   onDone,
 }: {
   options: string[];
+  removed?: number[]; // taken away by 50/50: not voted on, letters unchanged
   onDone: () => void;
 }) {
   const [votes, setVotes] = useState(() => options.map(() => 0));
@@ -201,6 +203,7 @@ export function AudiencePanel({
           </p>
           <div className="flex flex-wrap justify-center gap-4">
             {options.map((option, i) => {
+              if (removed.includes(i)) return null;
               const color = colorOf(i);
               return (
                 <motion.div
@@ -253,6 +256,7 @@ export function AudiencePanel({
         <>
           <div className="flex items-end justify-center gap-5 md:gap-8">
             {options.map((option, i) => {
+              if (removed.includes(i)) return null;
               const percent = Math.round((votes[i] / total) * 100);
               const color = colorOf(i);
               return (

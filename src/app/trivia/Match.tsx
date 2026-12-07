@@ -29,6 +29,8 @@ import {
   hintToSpeech,
   prizeToSpeech,
   questionToSpeech,
+  reducedQuestionToSpeech,
+  remainingOptionsToSpeech,
   randomReaction,
   securedToSpeech,
   streakToSpeech,
@@ -153,6 +155,8 @@ function TriviaGame({
   const [lastPoints, setLastPoints] = useState<Points | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [lifeline, setLifeline] = useState<"call" | "audience" | null>(null);
+  // Options taken away by 50/50 (indexes); the others keep their letters.
+  const [removed, setRemoved] = useState<number[]>([]);
   const [urgent, setUrgent] = useState(false);
   // Solo prize ladder: one animal per safe level, chosen at the start.
   const [prizes] = useState<PrizeType[]>(() => ([1, 2, 3] as PrizeTier[]).map(pickPrize));
@@ -217,6 +221,7 @@ function TriviaGame({
   useEffect(() => {
     setShowHint(false);
     setLifeline(null);
+    setRemoved([]);
   }, [current._id]);
 
   // Download the next question's recording while this one is played, plus
@@ -341,13 +346,12 @@ function TriviaGame({
 
   const applyFiftyFifty = () => {
     spendLifeline("fifty");
-    // Stop reading: the recording names the options that are about to go.
-    cancel();
-    const wrong = shuffle(current.answers.filter((a) => a !== correctAnswer));
-    wrong.splice(0, Math.ceil(wrong.length / 2));
-    const newIndex = Math.round(Math.random() * wrong.length);
-    wrong.splice(newIndex, 0, correctAnswer);
-    setCurrent({ ...current, answers: wrong, correctAnswerIndex: newIndex });
+    const wrong = current.answers.map((_, i) => i).filter((i) => i !== current.correctAnswerIndex);
+    const taken = shuffle(wrong).slice(0, Math.ceil(wrong.length / 2));
+    setRemoved(taken);
+    // Stop the full reading (it names the removed options) and read the two
+    // that are left.
+    speak(remainingOptionsToSpeech(current, taken));
   };
 
   const startLifeline = (name: "call" | "audience") => {
@@ -366,11 +370,11 @@ function TriviaGame({
       enabled={speech.enabled}
       supported={speech.supported}
       onToggle={() => speech.setEnabled(!speech.enabled)}
-      // After 50/50 there is no recording with only the two options left, so
-      // Repetir is hidden instead of reading the removed ones again.
+      // After 50/50 only the question and the two options left are read.
       onRepeat={
-        gameState === "playing" && current.answers.length === questions[index].answers.length
-          ? () => speak(questionToSpeech(current))
+        gameState === "playing"
+          ? () =>
+              speak(removed.length ? reducedQuestionToSpeech(current, removed) : questionToSpeech(current))
           : undefined
       }
     />
@@ -534,7 +538,7 @@ function TriviaGame({
 
         {lifeline === "call" && <CallPanel onDone={endLifeline} />}
         {lifeline === "audience" && (
-          <AudiencePanel options={current.answers} onDone={endLifeline} />
+          <AudiencePanel options={current.answers} removed={removed} onDone={endLifeline} />
         )}
 
         {/* The timer keeps running while the hint is shown. */}
@@ -567,6 +571,7 @@ function TriviaGame({
 
         <Question
           question={current}
+          removed={removed}
           onAnswer={answer}
           onTimeout={timeout}
           onUrgentChange={setUrgent}

@@ -9,12 +9,23 @@ export const toSpokenText = (/** @type {string} */ text) =>
     .replace(/\bE\.\s?C\./g, "de la era común")
     .replace(/(\d+):(\d+)/g, "$1, versículo $2");
 
+/** One option as read aloud: "A: Moisés." @param {string} answer @param {number} index */
+export const optionToSpeech = (answer, index) => `${String.fromCharCode(65 + index)}: ${answer}.`;
+
 /** @param {{ question: string, answers: string[] }} question */
 export const questionToSpeech = (question) =>
-  [
-    question.question,
-    ...question.answers.map((answer, i) => `${String.fromCharCode(65 + i)}: ${answer}.`),
-  ].join(" ");
+  [question.question, ...question.answers.map(optionToSpeech)].join(" ");
+
+// After 50/50 the two options left keep their letters (e.g. B and D): the
+// question and each option are separate recordings, read one after another.
+/** @param {{ question: string, answers: string[] }} question @param {number[]} removed */
+export const reducedQuestionToSpeech = (question, removed) => [
+  question.question,
+  ...remainingOptionsToSpeech(question, removed),
+];
+/** @param {{ question: string, answers: string[] }} question @param {number[]} removed */
+export const remainingOptionsToSpeech = (question, removed) =>
+  question.answers.map(optionToSpeech).filter((_, i) => !removed.includes(i));
 
 /** @param {string} hint */
 export const hintToSpeech = (hint) => `Pista: ${hint}`;

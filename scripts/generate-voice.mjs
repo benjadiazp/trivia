@@ -18,6 +18,7 @@ import {
   CORRECT_REACTIONS,
   LETTER_NAMES,
   letterToSpeech,
+  optionToSpeech,
   ROSCO_COMPLETED,
   ROSCO_RATINGS,
   ROSCO_TIME_UP,
@@ -104,6 +105,11 @@ const triviaClips = () => {
     clips.push({
       key: questionToSpeech(q),
       script: `[curious] ${toSpokenText(q.question)} ${optionsScript(q.answers)}`,
+    });
+    // For after 50/50: the question alone, and each option with its letter.
+    clips.push({ key: q.question, script: `[curious] ${toSpokenText(q.question)}` });
+    q.answers.forEach((option, index) => {
+      clips.push({ key: optionToSpeech(option, index), script: optionToSpeech(toSpokenText(option), index) });
     });
     if (q.hint) {
       clips.push({
