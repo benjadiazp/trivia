@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Inter } from "next/font/google";
+import GameNav from "./GameNav";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -14,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="es">
       <head>
         <meta charSet="utf-8" />
         <title>{metadata.title}</title>
@@ -24,7 +25,10 @@ export default function RootLayout({
         <meta name="robots" content="noindex" />
       </head>
 
-      <body className={inter.className}>{children}</body>
+      <body className={inter.className}>
+        <GameNav />
+        {children}
+      </body>
     </html>
   );
 }

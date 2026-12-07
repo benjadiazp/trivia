@@ -3,7 +3,14 @@ import { Word } from "@/types";
 import { useInterval } from "@mantine/hooks";
 import { useEffect, useState } from "react";
 import Wheel from "./Wheel";
-import { Modal } from "@mantine/core";
+import RoscoFinale, { rating } from "./RoscoFinale";
+import { playSfx, unlockSfx } from "../sfx";
+import useSpeech from "../useSpeech";
+import SpeechControls from "../SpeechControls";
+
+// Only the letter and definition are read: saying the word would give it away.
+// The letter is kept because the player can't see the screen.
+const wordToSpeech = (word: Word) => `${word.letter}. ${word.definition}`;
 
 const timeLimit = 180;
 
@@ -13,20 +20,47 @@ export default function Match({ wordsData }: { wordsData: Word[] }) {
   const [currentWord, setCurrentWord] = useState<Word>(words[0]);
   const [seconds, setSeconds] = useState<number>(timeLimit);
 
-  const [showModal, setShowModal] = useState<boolean>(false);
+  // Increases every time a word is presented, so a word is read again even
+  // when it comes back after "Pasar".
+  const [turn, setTurn] = useState<number>(0);
 
   const [gameState, setGameState] = useState<
     "ready" | "playing" | "success" | "failed"
   >("ready");
+  const speech = useSpeech();
+  const { speak, cancel } = speech;
+  const finished = gameState === "success" || gameState === "failed";
+
+  useEffect(() => {
+    if (gameState === "playing") speak(wordToSpeech(currentWord));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turn, gameState, speak]);
+
+  useEffect(() => {
+    if (gameState !== "playing") cancel();
+  }, [gameState, cancel]);
+
+  // Announce the result. Runs after the cancel above, so it isn't cut off.
+  useEffect(() => {
+    if (!finished) return;
+    const guessed = words.filter((w) => w.state === "guessed").length;
+    speak(
+      `${gameState === "failed" ? "¡Se acabó el tiempo!" : "¡Rosco completado!"} ` +
+        `Acertaste ${guessed} de ${words.length}. ${rating(guessed, words.length)}`
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished]);
+
   const interval = useInterval(
     () => setSeconds((s) => (s > 0 ? s - 0.01 : 0)),
     10
   );
 
   useEffect(() => {
-    if (seconds === 0) {
-      setShowModal(true);
+    if (seconds === 0 && gameState === "playing") {
+      setGameState("failed");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds]);
 
   useEffect(() => {
@@ -40,7 +74,7 @@ export default function Match({ wordsData }: { wordsData: Word[] }) {
     };
   }, [gameState]);
 
-  const nextWord = () => {
+  const nextWord = (words: Word[]) => {
     const newCurrentWordIndex = currentWordIndex + 1;
     const newCurrentWord =
       words.find(
@@ -53,156 +87,127 @@ export default function Match({ wordsData }: { wordsData: Word[] }) {
       );
     if (!newCurrentWord) {
       setGameState("success");
-      setShowModal(true);
       return;
     }
     setCurrentWordIndex(words.indexOf(newCurrentWord));
     setCurrentWord(newCurrentWord);
+    setTurn((t) => t + 1);
+  };
+
+  const guessedCount = words.filter((word) => word.state === "guessed").length;
+
+  // Tick once per second during the last 10 seconds.
+  const wholeSeconds = Math.ceil(seconds);
+  useEffect(() => {
+    if (gameState === "playing" && wholeSeconds <= 10 && wholeSeconds > 0) {
+      playSfx("tick");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wholeSeconds]);
+
+  const markWord = (state: Word["state"]) => {
+    playSfx(state === "guessed" ? "correct" : state === "failed" ? "wrong" : "pass");
+    const newWords = words.map((word, index) =>
+      index === currentWordIndex ? { ...word, state } : word
+    );
+    setWords(newWords);
+    nextWord(newWords);
   };
 
   return (
     <>
+      <SpeechControls
+        enabled={speech.enabled}
+        supported={speech.supported}
+        onToggle={() => speech.setEnabled(!speech.enabled)}
+        onRepeat={
+          gameState === "playing"
+            ? () => speak(wordToSpeech(currentWord))
+            : undefined
+        }
+      />
       {gameState === "ready" ? (
-        <div className="text-center w-full h-full bg-purple-100 flex flex-col items-center justify-center justify-content-center gap-4">
-          <div className="text-4xl">Rosco</div>
+        <div className="min-h-screen w-full flex flex-col items-center justify-center gap-8 p-8 text-center">
+          <h1 className="text-6xl md:text-8xl font-black text-violet-900">
+            Rosco
+          </h1>
+          <p className="text-2xl text-violet-700">
+            {words.length} letras · {timeLimit / 60} minutos
+          </p>
           <button
-            className="p-4 m-4 bg-green-500 text-white rounded hover:bg-green-700"
-            onClick={() => setGameState("playing")}
+            className="px-12 py-6 text-3xl font-bold bg-green-500 text-white rounded-2xl shadow-lg hover:bg-green-600 hover:scale-105 transition-transform"
+            onClick={() => {
+              speech.unlock();
+              unlockSfx();
+              playSfx("start");
+              setGameState("playing");
+            }}
           >
             Comenzar
           </button>
         </div>
       ) : (
-        <div className="my-4 text-center bg-purple-100 flex flex-col items-center justify-center justify-content-center gap-4">
-          <div className="text-4xl">Rosco</div>
-          <div className="text-4xl font-bold font-mono">
-            {seconds.toFixed(2)}
-          </div>
-          <div className="relative">
-            <div className="text-4xl">{currentWord.word}</div>
-            <div className="text-2xl">{currentWord.definition}</div>
-            <div>
+        <div className="min-h-screen w-full flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-16 p-6 lg:p-10">
+          <Wheel words={words} currentWordIndex={currentWordIndex}>
+            <div className="text-center">
+              <div
+                className={`text-[min(12vw,9vh)] lg:text-[min(7vw,12vh)] font-black tabular-nums leading-none ${
+                  seconds <= 30 ? "text-red-600" : "text-violet-900"
+                } ${seconds <= 10 && gameState === "playing" ? "animate-pulse" : ""}`}
+              >
+                {Math.ceil(seconds)}
+              </div>
+              <div className="text-xl text-violet-600 mt-2">
+                {guessedCount} {guessedCount === 1 ? "acierto" : "aciertos"}
+              </div>
+            </div>
+          </Wheel>
+          <div className="w-full max-w-2xl flex flex-col items-center lg:items-start gap-6 text-center lg:text-left">
+            <div className="text-3xl md:text-4xl font-bold text-blue-600">
+              Con la {currentWord.letter}
+            </div>
+            <div
+              key={turn}
+              className="animate-pop text-3xl md:text-5xl font-semibold leading-tight text-violet-950"
+            >
+              {currentWord.definition}
+            </div>
+            <div className="text-2xl text-violet-500">
+              Respuesta:{" "}
+              <span className="font-bold text-violet-800">{currentWord.word}</span>
+            </div>
+            <div className="flex flex-wrap justify-center lg:justify-start gap-4 mt-2">
               <button
-                className="p-4 m-4 bg-green-500 text-white rounded hover:bg-green-700"
-                onClick={() => {
-                  const newWords = [...words];
-                  newWords[currentWordIndex].state = "guessed";
-                  setWords(newWords);
-                  nextWord();
-                }}
+                className="px-8 py-5 text-2xl font-bold bg-green-500 text-white rounded-2xl shadow-lg hover:bg-green-600"
+                onClick={() => markWord("guessed")}
               >
                 Correcta
               </button>
               <button
-                className="p-4 m-4 bg-yellow-500 text-white rounded hover:bg-yellow-700"
-                onClick={() => {
-                  const newWords = [...words];
-                  newWords[currentWordIndex].state = "unanswered";
-                  setWords(newWords);
-                  nextWord();
-                }}
+                className="px-8 py-5 text-2xl font-bold bg-amber-400 text-amber-950 rounded-2xl shadow-lg hover:bg-amber-500"
+                onClick={() => markWord("unanswered")}
               >
                 Pasar
               </button>
               <button
-                className="p-4 m-4 bg-red-500 text-white rounded hover:bg-red-700"
-                onClick={() => {
-                  const newWords = [...words];
-                  newWords[currentWordIndex].state = "failed";
-                  setWords(newWords);
-                  nextWord();
-                }}
+                className="px-8 py-5 text-2xl font-bold bg-red-500 text-white rounded-2xl shadow-lg hover:bg-red-600"
+                onClick={() => markWord("failed")}
               >
                 Incorrecta
               </button>
             </div>
           </div>
-          <div className="flex justify-content-center">
-            <div className="relative h-full w-96 flex justify-content-center align-items-center">
-              <Wheel words={words} currentWordIndex={currentWordIndex} />
-            </div>
-          </div>
         </div>
       )}
-      <Modal
-        opened={showModal}
-        onClose={() => setShowModal(false)}
-        title="Fin del juego"
-        size="xl"
-      >
-        {gameState === "success" ? (
-          <div className="text-center">
-            <div className="text-4xl">¡Fin!</div>
-            <div className="text-2xl">
-              Finalizaste con {seconds.toFixed(2)} segundos restantes y{" "}
-              {words.filter((word) => word.state === "guessed").length} de{" "}
-              {words.length} palabras acertadas.
-            </div>
-            <div className="text-2xl">
-              <button
-                className="p-4 m-4 bg-green-500 text-white rounded hover:bg-green-700"
-                onClick={() => {
-                  setGameState("ready");
-                  setSeconds(timeLimit);
-                  setWords(wordsData);
-                  setCurrentWordIndex(0);
-                  setCurrentWord(wordsData[0]);
-                  setShowModal(false);
-                }}
-              >
-                Volver a jugar
-              </button>
-            </div>
-          </div>
-        ) : gameState === "failed" ? (
-          <div className="text-center">
-            <div className="text-4xl">Tiempo acabado</div>
-            <div className="text-2xl">
-              Finalizaste con
-              {words.filter((word) => word.state === "guessed").length} de{" "}
-              {words.length} palabras acertadas.
-            </div>
-            <div className="text-2xl">
-              <button
-                className="p-4 m-4 bg-green-500 text-white rounded hover:bg-green-700"
-                onClick={() => {
-                  setGameState("ready");
-                  setSeconds(timeLimit);
-                  setWords(wordsData);
-                  setCurrentWordIndex(0);
-                  setCurrentWord(wordsData[0]);
-                  setShowModal(false);
-                }}
-              >
-                Volver a jugar
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="text-center">
-            <div className="text-4xl">
-              Finalizaste con {seconds.toFixed(2)} segundos restantes y{" "}
-              {words.filter((word) => word.state === "guessed").length} de{" "}
-              {words.length} palabras acertadas.
-            </div>
-            <div className="text-2xl">
-              <button
-                className="p-4 m-4 bg-green-500 text-white rounded hover:bg-green-700"
-                onClick={() => {
-                  setGameState("ready");
-                  setSeconds(timeLimit);
-                  setWords(wordsData);
-                  setCurrentWordIndex(0);
-                  setCurrentWord(wordsData[0]);
-                  setShowModal(false);
-                }}
-              >
-                Volver a jugar
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      {finished && (
+        <RoscoFinale
+          words={words}
+          timedOut={gameState === "failed"}
+          secondsLeft={seconds}
+          // A fresh page load also picks a new random word for each letter.
+          onPlayAgain={() => window.location.reload()}
+        />
+      )}
     </>
   );
 }
