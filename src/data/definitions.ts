@@ -1,4 +1,8 @@
-export type Definition = { word: string; definition: string };
+export type Definition = {
+  word: string;
+  definition: string;
+  source?: string; // where the word was checked (new words)
+};
 
 export const definitions: Record<string, Definition[]> = {
   "A": [
@@ -8,7 +12,7 @@ export const definitions: Record<string, Definition[]> = {
     },
     {
       "word": "Abrahán",
-      "definition": "Padre de la fe, primer patriarca, amigo de Dios"
+      "definition": "Padre de todos los que tienen fe, llamado amigo de Jehová"
     },
     {
       "word": "Abel",
@@ -36,7 +40,7 @@ export const definitions: Record<string, Definition[]> = {
     },
     {
       "word": "Atalaya",
-      "definition": "Revista que publica las buenas nuevas del Reino"
+      "definition": "Revista que anuncia el Reino de Jehová"
     },
     {
       "word": "Apolos",
@@ -108,7 +112,7 @@ export const definitions: Record<string, Definition[]> = {
     },
     {
       "word": "Canaán",
-      "definition": "Tierra prometida a Abraham y sus descendientes"
+      "definition": "Tierra que Dios le prometió a Abrahán y a su descendencia"
     },
     {
       "word": "Ciro",
@@ -138,7 +142,7 @@ export const definitions: Record<string, Definition[]> = {
   "D": [
     {
       "word": "David",
-      "definition": "Segundo Rey de Israel"
+      "definition": "Segundo rey de Israel"
     },
     {
       "word": "Darío",
@@ -187,7 +191,7 @@ export const definitions: Record<string, Definition[]> = {
       "definition": "Hombre que \"anduvo con Dios\" antes de Noé"
     },
     {
-      "word": "Ébed-mélec",
+      "word": "Ébed-Mélec",
       "definition": "Eunuco etíope que ayudó a Jeremías"
     },
     {
@@ -244,7 +248,7 @@ export const definitions: Record<string, Definition[]> = {
     },
     {
       "word": "Gehena",
-      "definition": "Lugar de destrucción eterna"
+      "definition": "Símbolo de destrucción eterna"
     },
     {
       "word": "Gedeón",
@@ -274,7 +278,7 @@ export const definitions: Record<string, Definition[]> = {
     },
     {
       "word": "Hormiga",
-      "definition": "Insecto que es un ejemplo de perseverancia y determinación"
+      "definition": "Insecto que Proverbios pone como ejemplo para el perezoso"
     },
     {
       "word": "Habacuc",
@@ -288,7 +292,7 @@ export const definitions: Record<string, Definition[]> = {
   "I": [
     {
       "word": "Isaac",
-      "definition": "Hijo de Abraham y Sara"
+      "definition": "Hijo de Abrahán y Sara"
     },
     {
       "word": "Isaías",
@@ -431,7 +435,7 @@ export const definitions: Record<string, Definition[]> = {
       "definition": "Profeta que predijo el lugar de nacimiento del Mesías"
     },
     {
-      "word": "Miriam",
+      "word": "Míriam",
       "definition": "Hermana de Moisés"
     }
   ],
@@ -450,7 +454,7 @@ export const definitions: Record<string, Definition[]> = {
     },
     {
       "word": "Nehemías",
-      "definition": "Gobernador de Judea que reconstruyó los muros de Jerusalén"
+      "definition": "Gobernador de Judá que reconstruyó la muralla de Jerusalén"
     },
     {
       "word": "Nemrod",
@@ -700,7 +704,7 @@ export const definitions: Record<string, Definition[]> = {
     },
     {
       "word": "Zacarías",
-      "definition": "Profeta que predijo la venida del Mesías"
+      "definition": "Profeta que, junto con Ageo, animó a reconstruir el templo"
     }
   ]
 };

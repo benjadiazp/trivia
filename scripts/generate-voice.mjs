@@ -13,6 +13,7 @@ import { createHash } from "crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { loadQuestions } from "./questions-lib.mjs";
+import { loadDefinitions } from "./definitions-lib.mjs";
 import {
   CORRECT_REACTIONS,
   LETTER_NAMES,
@@ -115,8 +116,7 @@ const triviaClips = () => {
 };
 
 const roscoClips = () => {
-  const source = readFileSync(new URL("src/data/definitions.ts", root), "utf8");
-  const definitions = JSON.parse(source.slice(source.indexOf("> = {") + 4).trim().replace(/;$/, ""));
+  const definitions = loadDefinitions().all;
   const clips = DEFAULT_TEAMS.map((name) => ({
     key: turnToSpeech(name),
     script: `[excited] ${turnToSpeech(name)}`,
