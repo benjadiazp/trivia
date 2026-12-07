@@ -136,7 +136,8 @@ const roscoClips = () => {
     for (const { definition } of words) {
       clips.push({
         key: wordToSpeech({ letter, definition }),
-        script: `${LETTER_NAMES[letter] ?? letter}. [short pause] ${toSpokenText(definition)}`,
+        // No pause tag after the letter: it added a full second of silence.
+        script: `${LETTER_NAMES[letter] ?? letter}. ${toSpokenText(definition)}`,
       });
     }
   }

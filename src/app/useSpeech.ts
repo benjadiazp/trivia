@@ -11,6 +11,10 @@ const CLIPS = recordedClips as Record<string, Record<string, string>>;
 
 const STORAGE_KEY = "tts-enabled";
 
+// The rosco is a race against the clock: its recordings play a little faster
+// (the pitch stays the same).
+const PLAYBACK_RATE: Record<SpeechGame, number> = { trivia: 1, rosco: 1.12 };
+
 const isSupported = () =>
   typeof window !== "undefined" && "speechSynthesis" in window;
 
@@ -92,6 +96,7 @@ const speakLines = (lines: string[], game: SpeechGame | undefined) => {
     if (!file) return sayWithBrowser(text, done);
     const clip = preloaded.get(file) ?? new Audio(file);
     clip.currentTime = 0;
+    clip.defaultPlaybackRate = clip.playbackRate = game ? PLAYBACK_RATE[game] : 1;
     playingClip = clip;
     // If the recording can't play, fall back to the browser voice.
     const fallback = () => id === playback && sayWithBrowser(text, done);

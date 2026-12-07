@@ -28,9 +28,11 @@ export const wordToSpeech = (word) => `${word.letter}. ${word.definition}`;
 export const turnToSpeech = (name) => `Turno de ${name}.`;
 
 // Spanish letter names, so "H." is read "Hache" and "W." "Doble ve".
+// Spelled as the recorded voice says them right: "Ge" came out garbled and a
+// bare "I." was read as the Roman numeral one ("uno").
 export const LETTER_NAMES = {
-  A: "A", B: "Be", C: "Ce", D: "De", E: "E", F: "Efe", G: "Ge", H: "Hache",
-  I: "I", J: "Jota", K: "Ka", L: "Ele", M: "Eme", N: "Ene", Ñ: "Eñe", O: "O",
+  A: "A", B: "Be", C: "Ce", D: "De", E: "E", F: "Efe", G: "Je", H: "Hache",
+  I: "Letra i", J: "Jota", K: "Ka", L: "Ele", M: "Eme", N: "Ene", Ñ: "Eñe", O: "O",
   P: "Pe", Q: "Cu", R: "Erre", S: "Ese", T: "Te", U: "U", V: "Ve",
   W: "Doble ve", X: "Equis", Y: "Ye", Z: "Zeta",
 };
