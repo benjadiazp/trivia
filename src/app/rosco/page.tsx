@@ -1,34 +1,11 @@
 import Match from "./Match";
 import { Word } from "@/types";
-import { MongoClient } from "mongodb";
+import { definitions as definitionsData } from "@/data/definitions";
 import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
-type Definition = {
-  word: string;
-  definition: string;
-};
-
-type Definitions = {
-  [key: string]: Definition[];
-};
-
-const getDefinitionsData = async () => {
-  const uri = `${process.env.MONGODB_URI}`;
-  const client = new MongoClient(uri);
-  await client.connect();
-  const database = client.db("trivia");
-  const collection = database.collection("definitions");
-  const questionsData = await collection.findOne({});
-  client.close();
-  return questionsData;
-};
-
-const getWords = async () => {
-  const response: any = await getDefinitionsData();
-  const definitionsData: Definitions = response.words;
-  console.log(definitionsData);
+const getWords = () => {
   const words: Word[] = [];
   Object.keys(definitionsData).forEach((letter: string) => {
     const randomIndex = Math.floor(
@@ -46,10 +23,10 @@ const getWords = async () => {
 };
 
 export default async function Page() {
-  const words = await getWords();
+  const words = getWords();
   cookies().get("words");
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-center w-full">
       <Match wordsData={words} />
     </div>
   );
