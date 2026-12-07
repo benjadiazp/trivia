@@ -68,6 +68,9 @@ const optionsScript = (answers) =>
     .map((a, i) => `[short pause] ${String.fromCharCode(65 + i)}: ${toSpokenText(a)}.`)
     .join(" ");
 
+const prizeNames = () =>
+  [...readFileSync(new URL("src/data/prizes.ts", root), "utf8").matchAll(/name: "([^"]+)"/g)].map((m) => m[1]);
+
 const triviaClips = () => {
   const { existing, added } = loadQuestions();
   const clips = [
@@ -79,14 +82,13 @@ const triviaClips = () => {
       script: `[excited] ${turnToSpeech(name)}`,
     })),
   ];
-  const prizeNames = [...readFileSync(new URL("src/data/prizes.ts", root), "utf8").matchAll(/name: "([^"]+)"/g)].map((m) => m[1]);
   clips.push(
     ...CORRECT_REACTIONS.map((line) => ({ key: line, script: `[excited] ${line}` })),
     ...Array.from({ length: SOLO_QUESTIONS - 2 }, (_, i) => streakToSpeech(i + 3)).map((line) => ({
       key: line,
       script: `[excited] ${line}`,
     })),
-    ...prizeNames.flatMap((name) => [
+    ...prizeNames().flatMap((name) => [
       { key: securedToSpeech(name), script: `[excited] ${securedToSpeech(name)}` },
       { key: prizeToSpeech(name, true), script: `[excited] ${prizeToSpeech(name, true)}` },
       { key: prizeToSpeech(name, false), script: `[warmly] ${prizeToSpeech(name, false)}` },
@@ -130,6 +132,10 @@ const roscoClips = () => {
     ...ROSCO_RATINGS.map((line) => ({
       key: line,
       script: `${line === ROSCO_RATINGS[4] ? "[warmly]" : "[excited]"} ${line}`,
+    })),
+    ...prizeNames().map((name) => ({
+      key: prizeToSpeech(name, true),
+      script: `[excited] ${prizeToSpeech(name, true)}`,
     }))
   );
   for (const [letter, words] of Object.entries(definitions)) {

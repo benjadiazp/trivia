@@ -1,6 +1,8 @@
 "use client";
 import { Word } from "@/types";
 import { Definition } from "@/data/definitions";
+import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
+import Prize from "../trivia/Prize";
 import { useInterval } from "@mantine/hooks";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
@@ -15,6 +17,7 @@ import useSpeech from "../useSpeech";
 import {
   ROSCO_COMPLETED,
   ROSCO_TIME_UP,
+  prizeToSpeech,
   rating,
   roscoScoreToSpeech,
   turnToSpeech,
@@ -34,6 +37,14 @@ type RoundResult = {
 };
 
 const guessedIn = (words: Word[]) => words.filter((w) => w.state === "guessed").length;
+
+// Solo prizes, like the trivia ladder: one animal per level, unlocked by the
+// number of correct words (10, 18 and all 25 on a full wheel).
+const prizeLevels = (total: number) => [Math.round(total * 0.4), Math.round(total * 0.7), total];
+const prizeFor = (guessed: number, total: number, prizes: PrizeType[]) => {
+  const reached = prizeLevels(total).filter((level) => guessed >= level).length;
+  return reached > 0 ? prizes[reached - 1] : null;
+};
 
 // One wheel per player. With two teams, each letter gets a different word
 // for each team.
@@ -116,11 +127,17 @@ function RoscoGame({
   const [results, setResults] = useState<RoundResult[]>([]);
   const [roundActive, setRoundActive] = useState(true);
   const [recordPosition, setRecordPosition] = useState(-1);
+  const [prizes] = useState<PrizeType[]>(() => ([1, 2, 3] as PrizeTier[]).map(pickPrize));
+  const [showPrize, setShowPrize] = useState(false);
   const speech = useSpeech("rosco");
   const { speak } = speech;
   const teamsMode = setup.mode === "teams";
   const lastResult = results[results.length - 1];
   const allDone = results.length === setup.names.length;
+  const wonPrize =
+    !teamsMode && lastResult
+      ? prizeFor(guessedIn(lastResult.words), lastResult.words.length, prizes)
+      : null;
 
   const finishRound = (result: RoundResult) => {
     const all = [...results, result];
@@ -169,6 +186,27 @@ function RoscoGame({
     setRoundActive(true);
   };
 
+  if (showPrize && wonPrize && lastResult) {
+    const guessed = guessedIn(lastResult.words);
+    return (
+      <>
+        <SpeechControls
+          enabled={speech.enabled}
+          supported={speech.supported}
+          onToggle={() => speech.setEnabled(!speech.enabled)}
+        />
+        <Prize
+          prize={wonPrize}
+          title={prizeToSpeech(wonPrize.name, true)}
+          summary={`${guessed} de ${lastResult.words.length} · ${rating(guessed, lastResult.words.length)}`}
+          recordPosition={recordPosition}
+          onPlayAgain={onPlayAgain}
+          onChangeSetup={onChangeSetup}
+        />
+      </>
+    );
+  }
+
   if (allDone && teamsMode) {
     return (
       <>
@@ -199,6 +237,7 @@ function RoscoGame({
         name={setup.names[player]}
         showName={teamsMode}
         initialWords={wordSets[player]}
+        prizes={teamsMode ? undefined : prizes}
         active={roundActive}
         onFinish={finishRound}
       />
@@ -208,9 +247,19 @@ function RoscoGame({
           timedOut={lastResult.timedOut}
           secondsLeft={lastResult.secondsLeft}
           playerName={teamsMode ? lastResult.name : undefined}
-          recordPosition={allDone ? recordPosition : -1}
+          recordPosition={allDone && !wonPrize ? recordPosition : -1}
           actions={
-            allDone
+            wonPrize
+              ? [
+                  {
+                    label: "🎁 Ver mi premio",
+                    onClick: () => {
+                      setShowPrize(true);
+                      speak(prizeToSpeech(wonPrize.name, true));
+                    },
+                  },
+                ]
+              : allDone
               ? [
                   { label: "Volver a jugar", onClick: onPlayAgain },
                   { label: "Cambiar jugadores", onClick: onChangeSetup },
@@ -227,12 +276,14 @@ function RoscoRound({
   name,
   showName,
   initialWords,
+  prizes,
   active,
   onFinish,
 }: {
   name: string;
   showName: boolean;
   initialWords: Word[];
+  prizes?: PrizeType[]; // solo games
   active: boolean;
   onFinish: (result: RoundResult) => void;
 }) {
@@ -350,6 +401,15 @@ function RoscoRound({
 
   const guessedCount = guessedIn(words);
 
+  // A prize unlocked: a sparkle, and its photo starts downloading.
+  const unlocked = prizes ? prizeLevels(words.length).filter((l) => guessedCount >= l).length : 0;
+  useEffect(() => {
+    if (unlocked === 0 || !prizes) return;
+    playSfx("powerUp");
+    new window.Image().src = prizes[unlocked - 1].src;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked]);
+
   return (
     <>
       <SpeechControls
@@ -382,6 +442,7 @@ function RoscoRound({
             onPass={markPassed}
             onWrong={markFailed}
           />
+          {prizes && <PrizeLadder prizes={prizes} levels={prizeLevels(words.length)} unlocked={unlocked} />}
         </div>
       </div>
     </>
@@ -533,6 +594,42 @@ const DefinitionCard = memo(function DefinitionCard({
           </motion.p>
         </>
       )}
+    </div>
+  );
+});
+
+// The three prizes and how many correct words each needs; a prize lights up
+// and pops when it is unlocked.
+const PrizeLadder = memo(function PrizeLadder({
+  prizes,
+  levels,
+  unlocked,
+}: {
+  prizes: PrizeType[];
+  levels: number[];
+  unlocked: number;
+}) {
+  return (
+    <div className="flex flex-wrap justify-center lg:justify-start gap-3">
+      {prizes.map((prize, i) => {
+        const won = i < unlocked;
+        return (
+          <motion.div
+            key={prize.slug}
+            animate={won ? { scale: [1, 1.25, 1], rotate: [0, -8, 0] } : { scale: 1, rotate: 0 }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+            title={`${prize.name}: ${levels[i]} aciertos`}
+            className={`flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full border-2 font-display font-bold text-lg transition-colors ${
+              won
+                ? "bg-amber-100 border-amber-300 text-amber-700 shadow-[0_4px_0_#fcd34d]"
+                : "bg-white border-violet-100 text-ink-soft shadow-soft"
+            }`}
+          >
+            <span className={`text-3xl leading-none ${won ? "" : "grayscale opacity-60"}`}>{prize.emoji}</span>
+            {won ? "¡Ganado!" : `${levels[i]} aciertos`}
+          </motion.div>
+        );
+      })}
     </div>
   );
 });
