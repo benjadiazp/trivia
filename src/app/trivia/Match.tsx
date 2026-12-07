@@ -218,7 +218,9 @@ function TriviaGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState]);
 
+  // A new question starts with no hint, lifeline panel or 50/50.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShowHint(false);
     setLifeline(null);
     setRemoved([]);

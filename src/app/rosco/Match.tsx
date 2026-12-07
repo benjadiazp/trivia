@@ -3,8 +3,8 @@ import { Word } from "@/types";
 import { Definition } from "@/data/definitions";
 import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
 import Prize from "../trivia/Prize";
-import { useInterval } from "@mantine/hooks";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import useInterval from "../useInterval";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { PauseIcon, PlayIcon, SpeakerWaveIcon } from "@heroicons/react/24/solid";
 import Wheel from "./Wheel";
@@ -376,28 +376,31 @@ function RoscoRound({
   // Stable handlers for the memoized buttons: they always call the latest
   // markWord, so the buttons don't redraw on every countdown tick.
   const markWordRef = useRef(markWord);
-  markWordRef.current = markWord;
   const markGuessed = useCallback(() => markWordRef.current("guessed"), []);
   const markPassed = useCallback(() => markWordRef.current("unanswered"), []);
   const markFailed = useCallback(() => markWordRef.current("failed"), []);
   const repeatRef = useRef(() => {});
-  repeatRef.current = () => speak(wordToSpeech(currentWord));
   const repeat = useCallback(() => repeatRef.current(), []);
 
   // Pause stops the clock, the music and the voice, and hides the definition
   // and the answer; resuming reads the current word again.
   const togglePauseRef = useRef(() => {});
-  togglePauseRef.current = () => {
-    if (!playing) return;
-    if (paused) {
-      setPaused(false);
-      speak(wordToSpeech(currentWord));
-    } else {
-      setPaused(true);
-      speech.cancel();
-    }
-  };
   const togglePause = useCallback(() => togglePauseRef.current(), []);
+  // Point the stable handlers at this render's functions.
+  useLayoutEffect(() => {
+    markWordRef.current = markWord;
+    repeatRef.current = () => speak(wordToSpeech(currentWord));
+    togglePauseRef.current = () => {
+      if (!playing) return;
+      if (paused) {
+        setPaused(false);
+        speak(wordToSpeech(currentWord));
+      } else {
+        setPaused(true);
+        speech.cancel();
+      }
+    };
+  });
 
   const guessedCount = guessedIn(words);
 

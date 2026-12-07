@@ -89,7 +89,10 @@ export default function GameSetup({
   const [category, setCategory] = useState<string | null>(null);
   const [records, setRecords] = useState<GameRecord[]>([]);
 
+  // Saved names and records live in localStorage, read after mount so the
+  // server render matches the first client render.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setNames(loadNames());
     setRecords(getRecords(game));
     // Sound effects and music start downloading while players set up.

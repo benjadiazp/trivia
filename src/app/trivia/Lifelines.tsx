@@ -158,6 +158,8 @@ function VoteButton({
 // A percentage that counts up from 0 once the bars appear.
 function CountUpPercent({ value }: { value: number }) {
   const [shown, setShown] = useState(0);
+  // Starts at 0 and then moves to the value, so the number counts up.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setShown(value), [value]);
   return <AnimatedNumber value={shown} format={(n) => `${Math.round(n)}%`} />;
 }

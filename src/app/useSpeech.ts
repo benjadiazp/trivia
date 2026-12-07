@@ -111,7 +111,10 @@ export default function useSpeech(game?: SpeechGame) {
   const [enabled, setEnabledState] = useState(true);
   const [supported, setSupported] = useState(false);
 
+  // Read after mount (browser APIs and localStorage), so the server render
+  // matches the first client render.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSupported(isSupported() || Object.keys(CLIPS[game ?? ""] ?? {}).length > 0);
     setEnabledState(localStorage.getItem(STORAGE_KEY) !== "false");
     // Some browsers load voices asynchronously; touching getVoices() starts it.

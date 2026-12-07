@@ -2,7 +2,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { GameState, Question as QuestionType } from "@/types";
-import { useInterval } from "@mantine/hooks";
+import useInterval from "../useInterval";
 import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { playSfx } from "../sfx";
 import { springPop, springSoft } from "../ui/motion";
@@ -139,6 +139,7 @@ export default function Question({
   // Reset only when the question itself changes.
   useEffect(() => {
     secondsLeft.current = totalTime;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedAnswer(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question._id]);
