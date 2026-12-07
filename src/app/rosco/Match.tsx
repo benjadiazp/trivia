@@ -243,7 +243,7 @@ function RoscoRound({
   const finished = useRef(false);
 
   const speech = useSpeech("rosco");
-  const { speak, cancel, preload } = speech;
+  const { speak, preload } = speech;
 
   // The whole wheel is small (about 1.5 MB): download every definition's
   // recording at the start so no letter waits for the network.
@@ -262,9 +262,8 @@ function RoscoRound({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn]);
 
-  useEffect(() => {
-    if (!playing) cancel();
-  }, [playing, cancel]);
+  // No cancel when the round ends: the end-of-round announcement starts right
+  // away and already interrupts the last definition.
 
   const interval = useInterval(() => setSeconds((s) => (s > 0 ? s - 0.01 : 0)), 10);
 

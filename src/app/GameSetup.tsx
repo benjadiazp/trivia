@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { GameName, GameRecord, getRecords } from "./records";
+import { preloadSfx } from "./sfx";
 
 export type GameMode = "solo" | "teams";
 
@@ -54,6 +55,8 @@ export default function GameSetup({
   useEffect(() => {
     setNames(loadNames());
     setRecords(getRecords(game));
+    // Sound effects and music start downloading while players set up.
+    preloadSfx();
   }, [game]);
 
   const currentNames = names[mode];

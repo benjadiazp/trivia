@@ -174,9 +174,14 @@ function TriviaGame({
 
   useTensionMusic(gameState === "playing", urgent);
 
-  // Read each question aloud when it appears (and the remaining options after
-  // 50/50). In team games, say whose turn it is first.
+  // Read each question aloud when it appears. In team games, say whose turn
+  // it is first.
+  // After 50/50 the same question comes back with two options: the screen
+  // shows them, so it isn't read again.
+  const lastReadId = useRef<string | null>(null);
   useEffect(() => {
+    if (lastReadId.current === current._id) return;
+    lastReadId.current = current._id;
     const text = questionToSpeech(current);
     readingAllowance.current = readingSeconds(text, speech.enabled);
     speak(teamsMode ? [turnToSpeech(team.name), text] : text);

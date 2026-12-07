@@ -326,11 +326,23 @@ const startMusic = () => {
   musicGain = c.createGain();
   musicGain.connect(c.destination);
   if (playLoop(bpm === URGENT_BPM ? "urgent" : "tension")) return;
-  // No recording yet: the synthesized loop, well below the voice.
+  // No recording yet: the synthesized loop, well below the voice, until the
+  // recordings finish loading.
   musicGain.gain.value = 0.07;
   nextNoteTime = c.currentTime + 0.05;
   step = 0;
   musicTimer = setInterval(scheduleMusic, 25);
+  preloadSfx();
+  loading?.then(switchToRecordedMusic);
+};
+
+// Replace the synthesized loop with the recording if it is still playing.
+const switchToRecordedMusic = () => {
+  if (!musicTimer || !musicGain || !recorded.has("tension")) return;
+  clearInterval(musicTimer);
+  musicTimer = null;
+  musicGain.gain.value = 1;
+  playLoop(bpm === URGENT_BPM ? "urgent" : "tension");
 };
 
 const stopMusic = () => {
