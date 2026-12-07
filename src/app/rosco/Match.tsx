@@ -181,6 +181,13 @@ function RoscoGame({
     }
   };
 
+  // Announce the prize once its screen is up. Speaking from the click is too
+  // early: the round leaving the screen stops the voice as it unmounts.
+  useEffect(() => {
+    if (showPrize && wonPrize) speak(prizeToSpeech(wonPrize.name, true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showPrize]);
+
   const startNextPlayer = () => {
     playSfx("start");
     setPlayer((p) => p + 1);
@@ -254,10 +261,7 @@ function RoscoGame({
               ? [
                   {
                     label: "🎁 Ver mi premio",
-                    onClick: () => {
-                      setShowPrize(true);
-                      speak(prizeToSpeech(wonPrize.name, true));
-                    },
+                    onClick: () => setShowPrize(true),
                   },
                 ]
               : allDone
