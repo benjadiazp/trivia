@@ -7,35 +7,25 @@ module.exports = {
   ],
   theme: {
     extend: {
-      // "Game show at night" theme: a midnight stage, gold highlights and one
-      // bright color per answer option.
+      // Cute, familiar theme: cream paper, the game's violet, and classic
+      // quiz colors for the answer options.
       colors: {
-        stage: {
-          950: '#07061a',
-          900: '#0e0b2b',
-          800: '#171246',
-          700: '#221a63',
-          600: '#30278a',
-          500: '#4536b8',
-        },
-        gold: {
-          200: '#fff0bf',
-          300: '#ffe08a',
-          400: '#ffd24d',
-          500: '#ffc21a',
-          600: '#e6a800',
-          700: '#a87800',
-        },
+        ink: { DEFAULT: '#2e2a4f', soft: '#6b6690' },
+        cream: '#fff8ee',
         option: {
-          a: '#22d3ee', // cyan
-          b: '#f472b6', // magenta
-          c: '#fbbf24', // amber
-          d: '#a3e635', // lime
+          a: '#ff6b81', // coral
+          'a-edge': '#e0435d',
+          b: '#4dabf7', // sky
+          'b-edge': '#1c7ed6',
+          c: '#fcc419', // sunny
+          'c-edge': '#e8a200',
+          d: '#38d9a9', // mint
+          'd-edge': '#0ca678',
         },
       },
       fontFamily: {
         display: ['var(--font-display)', 'ui-rounded', 'system-ui', 'sans-serif'],
-        sans: ['var(--font-body)', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-body)', 'ui-rounded', 'system-ui', 'sans-serif'],
       },
       keyframes: {
         drift: {
@@ -50,9 +40,9 @@ module.exports = {
           '0%, 100%': { opacity: '0.25' },
           '50%': { opacity: '0.7' },
         },
-        shine: {
-          '0%': { transform: 'translateX(-120%) skewX(-20deg)' },
-          '60%, 100%': { transform: 'translateX(220%) skewX(-20deg)' },
+        bob: {
+          '0%, 100%': { transform: 'translateY(0) rotate(0deg)' },
+          '50%': { transform: 'translateY(-14px) rotate(6deg)' },
         },
         shake: {
           '0%, 100%': { transform: 'translateX(0)' },
@@ -79,17 +69,16 @@ module.exports = {
         drift: 'drift 18s ease-in-out infinite',
         'drift-reverse': 'drift-reverse 22s ease-in-out infinite',
         twinkle: 'twinkle 4s ease-in-out infinite',
-        shine: 'shine 3.5s ease-in-out infinite',
+        bob: 'bob 6s ease-in-out infinite',
         shake: 'shake 0.4s ease-in-out',
         pop: 'pop 0.35s ease-out both',
         slam: 'slam 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both',
         'fade-in': 'fade-in 0.5s ease-out both',
       },
       boxShadow: {
-        'glow-gold': '0 0 0 2px rgba(255, 210, 77, 0.55), 0 0 32px rgba(255, 194, 26, 0.45)',
-        'glow-green': '0 0 0 2px rgba(74, 222, 128, 0.7), 0 0 36px rgba(34, 197, 94, 0.55)',
-        'glow-red': '0 0 0 2px rgba(248, 113, 113, 0.7), 0 0 36px rgba(239, 68, 68, 0.5)',
-        panel: '0 20px 60px -20px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
+        // Soft "sticker" depth for cards.
+        card: '0 6px 0 #ebe5ff, 0 18px 40px -22px rgba(91, 70, 190, 0.45)',
+        soft: '0 4px 0 rgba(46, 42, 79, 0.08), 0 10px 24px -14px rgba(46, 42, 79, 0.25)',
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',

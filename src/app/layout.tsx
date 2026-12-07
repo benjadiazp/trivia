@@ -1,17 +1,17 @@
 import "./globals.css";
-import { Baloo_2, Inter } from "next/font/google";
+import { Baloo_2, Nunito } from "next/font/google";
 import GameNav from "./GameNav";
 import Stage from "./ui/Stage";
 import MotionProvider from "./ui/MotionProvider";
 
-// Chunky, rounded display face for titles and buttons (readable from across
-// the room); Inter for everything else.
+// Rounded, friendly faces: Baloo 2 for titles and buttons (readable from
+// across the room), Nunito for everything else.
 const display = Baloo_2({
   subsets: ["latin", "latin-ext"],
   weight: ["600", "700", "800"],
   variable: "--font-display",
 });
-const body = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-body" });
+const body = Nunito({ subsets: ["latin", "latin-ext"], variable: "--font-body" });
 
 export const metadata = {
   title: "Trivia",
@@ -30,7 +30,7 @@ export default function RootLayout({
         <title>{metadata.title}</title>
         <meta name="description" content={metadata.description} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#07061a" />
+        <meta name="theme-color" content="#fff8ee" />
         <link rel="icon" href="/favicon.ico" />
         <meta name="robots" content="noindex" />
       </head>

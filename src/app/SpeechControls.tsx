@@ -18,8 +18,8 @@ import {
 } from "./sfx";
 
 const buttonClasses = (on: boolean) =>
-  `relative h-11 w-11 p-2.5 rounded-full glass transition-colors hover:text-white ${
-    on ? "text-gold-300" : "text-white/40"
+  `relative h-11 w-11 p-2.5 rounded-full bg-white border-2 border-violet-100 shadow-soft transition-colors hover:text-violet-700 ${
+    on ? "text-violet-500" : "text-violet-200"
   }`;
 
 // Diagonal line over an icon that is turned off.
@@ -27,7 +27,7 @@ const Strike = () => (
   <motion.span
     initial={{ scaleX: 0 }}
     animate={{ scaleX: 1 }}
-    className="absolute left-2 right-2 top-1/2 h-0.5 -rotate-45 bg-white/60"
+    className="absolute left-2 right-2 top-1/2 h-0.5 -rotate-45 bg-violet-300"
   />
 );
 

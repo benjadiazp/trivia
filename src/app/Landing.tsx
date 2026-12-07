@@ -10,14 +10,16 @@ const games = [
     title: "Trivia",
     emoji: "❓",
     description: "15 preguntas bíblicas, cada vez más difíciles",
-    accent: "from-option-a/30 via-stage-700/40 to-option-b/30",
+    bubble: "bg-rose-100",
+    edge: "#fecdd3",
   },
   {
     href: "/rosco",
     title: "Rosco",
     emoji: "🔤",
     description: "Una palabra por cada letra, contra el reloj",
-    accent: "from-gold-400/30 via-stage-700/40 to-option-d/25",
+    bubble: "bg-sky-100",
+    edge: "#bae6fd",
   },
 ];
 
@@ -31,14 +33,9 @@ export default function Landing() {
       animate="show"
       variants={stagger(0.12)}
     >
-      <motion.div variants={fadeUp} className="flex flex-col items-center gap-3">
-        <span className="px-4 py-1 rounded-full glass text-sm font-semibold uppercase tracking-[0.3em] text-gold-300">
-          Noche de juegos
-        </span>
-        <motion.h1 variants={slam} className="font-display font-extrabold text-6xl md:text-8xl leading-none text-gold">
-          ¿A qué jugamos?
-        </motion.h1>
-      </motion.div>
+      <motion.h1 variants={slam} className="title text-6xl md:text-8xl leading-none">
+        ¿A qué jugamos?
+      </motion.h1>
 
       <div className="flex flex-col md:flex-row gap-8">
         {games.map((game, i) => (
@@ -46,26 +43,23 @@ export default function Landing() {
             key={game.href}
             href={game.href}
             variants={fadeUp}
-            whileHover={{ y: -10, rotate: i === 0 ? -2 : 2, scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ y: -8, rotate: i === 0 ? -2 : 2 }}
+            whileTap={{ scale: 0.97, y: 2 }}
             transition={springPop}
-            className="group relative w-80 overflow-hidden rounded-[2rem] glass p-8 flex flex-col items-center gap-3"
+            className="group w-80 rounded-[2rem] border-2 border-violet-100 bg-white p-8 flex flex-col items-center gap-3"
+            style={{ boxShadow: `0 8px 0 ${game.edge}, 0 24px 40px -24px rgba(91, 70, 190, 0.45)` }}
           >
-            <span
-              aria-hidden
-              className={`absolute inset-0 -z-10 bg-gradient-to-br ${game.accent} opacity-70 transition-opacity group-hover:opacity-100`}
-            />
             <motion.span
-              className="text-8xl drop-shadow-[0_8px_24px_rgba(0,0,0,0.4)]"
-              animate={{ y: [0, -10, 0], rotate: [0, i === 0 ? 6 : -6, 0] }}
+              className={`grid place-items-center w-28 h-28 rounded-full text-7xl ${game.bubble}`}
+              animate={{ y: [0, -8, 0], rotate: [0, i === 0 ? 6 : -6, 0] }}
               transition={{ duration: 3 + i, repeat: Infinity, ease: "easeInOut" }}
             >
               {game.emoji}
             </motion.span>
-            <span className="font-display font-extrabold text-5xl">{game.title}</span>
-            <span className="text-lg text-white/75">{game.description}</span>
-            <span className="mt-2 px-5 py-2 rounded-full bg-gold-400 text-stage-950 font-display font-extrabold text-lg shadow-glow-gold transition-transform group-hover:scale-110">
-              Jugar ▸
+            <span className="font-display font-extrabold text-5xl text-ink">{game.title}</span>
+            <span className="text-lg text-ink-soft">{game.description}</span>
+            <span className="mt-2 px-6 py-2 rounded-full bg-violet-500 text-white font-display font-extrabold text-lg shadow-[0_4px_0_#6d28d9] transition-transform group-hover:scale-110">
+              ¡Jugar!
             </span>
           </MotionLink>
         ))}

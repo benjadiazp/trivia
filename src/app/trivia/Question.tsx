@@ -1,28 +1,118 @@
 "use client";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { GameState, Question as QuestionType } from "@/types";
 import { useInterval } from "@mantine/hooks";
 import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { playSfx } from "../sfx";
+import { springPop, springSoft } from "../ui/motion";
 
-const answerClasses = (
+// One color per option, like a classic quiz: coral, sky, sunny and mint, each
+// with a darker edge underneath so the cards look pressable.
+const OPTION_COLORS = [
+  { fill: "#ff6b81", edge: "#e0435d", text: "text-white" },
+  { fill: "#4dabf7", edge: "#1c7ed6", text: "text-white" },
+  { fill: "#fcc419", edge: "#e8a200", text: "text-amber-950" },
+  { fill: "#38d9a9", edge: "#0ca678", text: "text-white" },
+];
+const CORRECT = { fill: "#22c55e", edge: "#15803d" };
+const WRONG = { fill: "#f43f5e", edge: "#be123c" };
+
+type AnswerLook = "idle" | "correct" | "wrong" | "dimmed";
+
+const answerLook = (
   index: number,
   question: QuestionType,
   gameState: GameState,
   selectedAnswer: number | null
-) => {
+): AnswerLook => {
   const revealed = gameState === "failed" || gameState === "correct";
-  if (!revealed) {
-    return "bg-violet-600 hover:bg-violet-700 hover:scale-[1.02] cursor-pointer";
-  }
-  if (index === question.correctAnswerIndex) {
-    return "bg-green-500 ring-4 ring-green-300 animate-pop";
-  }
-  if (index === selectedAnswer) {
-    return "bg-red-500 animate-shake";
-  }
-  return "bg-violet-600 opacity-40";
+  if (!revealed) return "idle";
+  if (index === question.correctAnswerIndex) return "correct";
+  if (index === selectedAnswer) return "wrong";
+  return "dimmed";
 };
+
+const LOOK_ANIMATION = {
+  idle: { opacity: 1, scale: 1, x: 0 },
+  correct: { opacity: 1, scale: [1, 1.06, 1.02], x: 0 },
+  wrong: { opacity: 1, scale: 1, x: [0, -14, 12, -8, 6, 0] },
+  dimmed: { opacity: 0.3, scale: 0.97, x: 0 },
+};
+
+// The countdown lives in its own component: it updates 100 times a second,
+// and only this small piece should redraw that often.
+const Countdown = memo(function Countdown({
+  total,
+  running,
+  onTick,
+  onTimeout,
+  onUrgentChange,
+}: {
+  total: number;
+  running: boolean;
+  onTick: (seconds: number) => void;
+  onTimeout: () => void;
+  onUrgentChange: (urgent: boolean) => void;
+}) {
+  const [seconds, setSeconds] = useState(total);
+  const interval = useInterval(() => setSeconds((s) => (s > 0 ? s - 0.01 : 0)), 10);
+
+  useEffect(() => {
+    if (running) interval.start();
+    else interval.stop();
+    return interval.stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running]);
+
+  useEffect(() => {
+    onTick(seconds);
+    if (seconds === 0 && running) onTimeout();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seconds]);
+
+  // Tick once per second during the last 10 seconds.
+  const wholeSeconds = Math.ceil(seconds);
+  const urgent = wholeSeconds <= 10;
+  useEffect(() => {
+    onUrgentChange(urgent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urgent]);
+  useEffect(() => {
+    if (running && wholeSeconds <= 10 && wholeSeconds > 0) playSfx("tick");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wholeSeconds]);
+
+  const remaining = Math.max(0, Math.min(1, seconds / total));
+  const barColor =
+    remaining > 0.5
+      ? "from-emerald-300 to-emerald-500"
+      : remaining > 0.2
+      ? "from-amber-300 to-amber-400"
+      : "from-rose-400 to-rose-500";
+
+  return (
+    <>
+      <div className="flex-1 h-6 rounded-full bg-white border-2 border-violet-100 p-1 overflow-hidden shadow-soft">
+        <div
+          className={`h-full w-full origin-left rounded-full bg-gradient-to-r ${barColor}`}
+          style={{ transform: `scaleX(${remaining})` }}
+        />
+      </div>
+      <motion.div
+        key={urgent ? wholeSeconds : "calm"}
+        initial={urgent ? { scale: 1.45 } : false}
+        animate={{ scale: 1 }}
+        transition={springPop}
+        className={`w-20 h-20 shrink-0 grid place-items-center rounded-full border-4 bg-white font-display font-extrabold text-4xl tabular-nums shadow-soft ${
+          urgent ? "border-rose-300 text-rose-500" : remaining <= 0.5 ? "border-amber-200 text-amber-500" : "border-violet-100 text-violet-600"
+        }`}
+      >
+        {wholeSeconds}
+      </motion.div>
+    </>
+  );
+});
 
 export default function Question({
   question,
@@ -41,127 +131,100 @@ export default function Question({
   setGameState: (gameState: GameState) => void;
 }) {
   const totalTime = question.time ?? 60;
-  const [seconds, setSeconds] = useState(totalTime);
+  const secondsLeft = useRef(totalTime);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
-  const interval = useInterval(
-    () => setSeconds((s) => (s > 0 ? s - 0.01 : 0)),
-    10
-  );
 
   // Reset only when the question itself changes: 50/50 creates a new object
-  // for the same question and must not refill the timer.
+  // for the same question and must not refill the timer (the countdown is
+  // keyed on the question id for the same reason).
   useEffect(() => {
-    setSeconds(totalTime);
+    secondsLeft.current = totalTime;
     setSelectedAnswer(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question._id]);
 
-  useEffect(() => {
-    if (gameState === "playing") {
-      interval.start();
-    } else {
-      interval.stop();
-    }
-  }, [gameState]);
-
-  useEffect(() => {
-    if (seconds === 0 && gameState === "playing") onTimeout();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds]);
-
-  // Tick once per second during the last 10 seconds.
-  const wholeSeconds = Math.ceil(seconds);
-  const urgent = wholeSeconds <= 10;
-  useEffect(() => {
-    onUrgentChange(urgent);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urgent]);
-  useEffect(() => {
-    if (gameState === "playing" && wholeSeconds <= 10 && wholeSeconds > 0) {
-      playSfx("tick");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wholeSeconds]);
-
-  const remaining = Math.max(0, Math.min(1, seconds / totalTime));
-  const barColor =
-    remaining > 0.5
-      ? "bg-green-500"
-      : remaining > 0.2
-      ? "bg-amber-400"
-      : "bg-red-500";
+  const paused = gameState === "paused";
 
   return (
-    <div className="w-full max-w-6xl flex flex-col gap-4">
+    <div className="w-full max-w-6xl flex flex-col gap-5">
       {/* Timer */}
       <div className="flex items-center gap-4">
-        <div className="flex-1 h-5 rounded-full bg-violet-200 overflow-hidden">
-          <div
-            className={`h-full rounded-full ${barColor}`}
-            style={{ width: `${remaining * 100}%` }}
-          />
-        </div>
-        <p
-          className={`w-16 text-right text-4xl font-bold tabular-nums ${
-            remaining <= 0.2 ? "text-red-600" : "text-violet-900"
-          }`}
-        >
-          {Math.ceil(seconds)}
-        </p>
-        {gameState === "playing" && (
-          <button
-            className="h-10 w-10 text-violet-400 hover:text-violet-700"
-            onClick={() => setGameState("paused")}
+        <Countdown
+          key={question._id}
+          total={totalTime}
+          running={gameState === "playing"}
+          onTick={(s) => (secondsLeft.current = s)}
+          onTimeout={onTimeout}
+          onUrgentChange={onUrgentChange}
+        />
+        {(gameState === "playing" || paused) && (
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.85 }}
+            className="h-12 w-12 p-2.5 rounded-full bg-white border-2 border-violet-100 shadow-soft text-violet-400 hover:text-violet-600"
+            onClick={() => setGameState(paused ? "playing" : "paused")}
           >
-            <span className="sr-only">Pausar</span>
-            <PauseIcon />
-          </button>
-        )}
-        {gameState === "paused" && (
-          <button
-            className="h-10 w-10 text-violet-400 hover:text-violet-700"
-            onClick={() => setGameState("playing")}
-          >
-            <span className="sr-only">Reanudar</span>
-            <PlayIcon />
-          </button>
+            <span className="sr-only">{paused ? "Reanudar" : "Pausar"}</span>
+            {paused ? <PlayIcon /> : <PauseIcon />}
+          </motion.button>
         )}
       </div>
 
       {/* Question */}
-      <h2
-        className={`text-3xl md:text-5xl font-bold text-center leading-tight ${
-          gameState === "failed" ? "text-red-600" : "text-violet-950"
+      <motion.h2
+        key={question._id}
+        initial={{ opacity: 0, y: 24, filter: "blur(8px)" }}
+        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        transition={springSoft}
+        className={`font-display font-extrabold text-4xl md:text-6xl text-center leading-tight transition-colors ${
+          gameState === "failed" ? "text-rose-500" : "text-ink"
         }`}
       >
         {question.question}
-      </h2>
+      </motion.h2>
 
-      {/* Answers */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {question.answers.map((alternative, index) => (
-          <button
-            key={index}
-            disabled={gameState !== "playing"}
-            className={`flex items-center gap-4 p-4 md:px-6 md:py-4 rounded-2xl text-left text-white text-2xl md:text-3xl font-semibold shadow-lg transition-transform disabled:cursor-default ${answerClasses(
-              index,
-              question,
-              gameState,
-              selectedAnswer
-            )}`}
-            onClick={() => {
-              setSelectedAnswer(index);
-              onAnswer(index === question.correctAnswerIndex, totalTime - seconds);
-            }}
-          >
-            <span className="shrink-0 w-12 h-12 rounded-full bg-white/20 flex items-center justify-center font-bold">
-              {String.fromCharCode(65 + index)}
-            </span>
-            <span data-answer>
-              {gameState === "paused" ? "???" : alternative}
-            </span>
-          </button>
-        ))}
+      {/* Answers: they enter one by one; after 50/50 the removed ones shrink
+          away and the rest slide into place. */}
+      <div key={question._id} className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <AnimatePresence initial mode="popLayout">
+          {question.answers.map((alternative, index) => {
+            const look = answerLook(index, question, gameState, selectedAnswer);
+            const option = OPTION_COLORS[index % OPTION_COLORS.length];
+            const colors = look === "correct" ? CORRECT : look === "wrong" ? WRONG : option;
+            const enabled = gameState === "playing";
+            return (
+              <motion.button
+                key={alternative}
+                layout
+                initial={{ opacity: 0, x: index % 2 === 0 ? -40 : 40, scale: 0.95 }}
+                animate={LOOK_ANIMATION[look]}
+                exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.25 } }}
+                transition={{ ...springSoft, delay: look === "idle" ? 0.15 + index * 0.08 : 0 }}
+                whileHover={enabled ? { scale: 1.03, y: -3 } : undefined}
+                whileTap={enabled ? { y: 5, boxShadow: `0 2px 0 ${colors.edge}` } : undefined}
+                disabled={!enabled}
+                style={{ background: colors.fill, boxShadow: `0 7px 0 ${colors.edge}` }}
+                className={`group flex items-center gap-4 p-4 md:px-6 md:py-5 rounded-3xl text-left text-2xl md:text-4xl font-display font-bold disabled:cursor-default ${
+                  look === "idle" || look === "dimmed" ? option.text : "text-white"
+                }`}
+                onClick={() => {
+                  setSelectedAnswer(index);
+                  onAnswer(index === question.correctAnswerIndex, totalTime - secondsLeft.current);
+                }}
+              >
+                <span
+                  className="shrink-0 w-12 h-12 md:w-14 md:h-14 rounded-2xl grid place-items-center bg-white font-extrabold transition-transform group-hover:rotate-[-8deg]"
+                  style={{ color: colors.edge }}
+                >
+                  {look === "correct" ? "✓" : look === "wrong" ? "✗" : String.fromCharCode(65 + index)}
+                </span>
+                <span data-answer className={paused ? "blur-md select-none" : ""}>
+                  {paused ? "???" : alternative}
+                </span>
+              </motion.button>
+            );
+          })}
+        </AnimatePresence>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { HTMLAttributes } from "react";
 
-// Frosted glass card on the stage.
+// White rounded card with a soft sticker-like edge.
 export default function Panel({ className = "", ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={`glass rounded-3xl ${className}`} {...rest} />;
+  return <div className={`card ${className}`} {...rest} />;
 }

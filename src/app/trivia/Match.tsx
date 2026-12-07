@@ -35,6 +35,9 @@ import {
   turnToSpeech,
 } from "../spokenText.mjs";
 import SpeechControls from "../SpeechControls";
+import { AnimatePresence, motion } from "motion/react";
+import AnimatedNumber from "../ui/AnimatedNumber";
+import { popIn, springPop } from "../ui/motion";
 
 const CATEGORIES: Category[] = [
   "Escrituras Hebreas",
@@ -419,53 +422,77 @@ function TriviaGame({
           <div className="flex gap-1.5 items-end">
             {questions.map((q, i) => {
               const safe = !teamsMode && (i + 1) % SAFE_EVERY === 0;
+              const prize = safe ? prizes[(i + 1) / SAFE_EVERY - 1] : null;
               return (
                 <div key={q._id} className="flex flex-col items-center gap-1">
-                  {safe && (
-                    <span
-                      className={`text-2xl leading-none ${i < index ? "" : "grayscale opacity-60"}`}
-                      title={prizes[(i + 1) / SAFE_EVERY - 1].name}
+                  {prize && (
+                    <motion.span
+                      animate={i < index ? { scale: [1, 1.4, 1], rotate: [0, -10, 0] } : { scale: 1 }}
+                      transition={springPop}
+                      className={`grid place-items-center w-10 h-10 rounded-full border-2 bg-white text-2xl leading-none shadow-soft ${
+                        i < index ? "border-amber-300" : "border-violet-100 grayscale opacity-60"
+                      }`}
+                      title={prize.name}
                     >
-                      {prizes[(i + 1) / SAFE_EVERY - 1].emoji}
-                    </span>
+                      {prize.emoji}
+                    </motion.span>
                   )}
                   <div
-                    className={`h-3 w-5 md:w-9 rounded-full ${
-                      i < index
-                        ? "bg-green-500"
-                        : i === index
-                        ? "bg-violet-600"
-                        : safe
-                        ? "bg-amber-300"
-                        : "bg-violet-200"
+                    className={`relative h-3.5 w-5 md:w-9 rounded-full ${
+                      i < index ? "bg-emerald-400" : safe ? "bg-amber-200" : "bg-violet-100"
                     }`}
-                  />
+                  >
+                    {i === index && (
+                      <motion.div
+                        layoutId="ladder-current"
+                        transition={springPop}
+                        className="absolute -inset-1 rounded-full bg-violet-500 shadow-[0_3px_0_#6d28d9]"
+                      />
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
-          <p className="text-xl font-semibold text-violet-700">
+          <p className="text-xl font-display font-bold text-violet-600">
             Pregunta {index + 1} de {questions.length}
-            {current.category && <span className="text-violet-400"> · {current.category}</span>}
+            {current.category && <span className="text-ink-soft font-semibold"> · {current.category}</span>}
           </p>
         </div>
 
         {/* Score: points and streak (solo) or both teams with the active one highlighted */}
         <div className="flex flex-wrap justify-center gap-3">
-          {teams.map((t, i) => (
-            <div
-              key={t.name}
-              className={`flex items-center gap-3 px-5 py-2 rounded-full text-xl font-bold shadow transition-transform ${
-                teamsMode && i === turn
-                  ? "bg-violet-600 text-white scale-110"
-                  : "bg-white text-violet-800"
-              }`}
-            >
-              <span className="truncate max-w-[12rem]">{t.name}</span>
-              <span className="tabular-nums">⭐ {formatPoints(t.score)}</span>
-              {t.streak >= 2 && <span>🔥 {t.streak}</span>}
-            </div>
-          ))}
+          {teams.map((t, i) => {
+            const active = teamsMode && i === turn;
+            return (
+              <motion.div
+                key={t.name}
+                animate={{ scale: active ? 1.1 : 1 }}
+                transition={springPop}
+                className={`flex items-center gap-3 px-5 py-2 rounded-full border-2 font-display text-xl font-bold shadow-soft ${
+                  active ? "bg-violet-500 border-violet-500 text-white" : "bg-white border-violet-100 text-ink"
+                }`}
+              >
+                <span className="truncate max-w-[12rem]">{t.name}</span>
+                <span>
+                  ⭐ <AnimatedNumber value={t.score} />
+                </span>
+                <AnimatePresence>
+                  {t.streak >= 2 && (
+                    <motion.span
+                      key="streak"
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1, rotate: [0, -12, 12, 0] }}
+                      exit={{ scale: 0 }}
+                      transition={springPop}
+                    >
+                      🔥 {t.streak}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            );
+          })}
         </div>
 
         {/* Lifelines: each one can be used once per game (per team) */}
@@ -479,20 +506,20 @@ function TriviaGame({
                 speak(hintToSpeech(current.hint!));
               }}
             >
-              <QuestionMarkCircleIcon className="w-8 h-8" />
+              <QuestionMarkCircleIcon className="w-8 h-8 text-amber-400" />
               Pista
             </PowerUp>
           )}
           <PowerUp disabled={!canUse("call")} onPowerUp={() => startLifeline("call")}>
-            <PhoneIcon className="w-8 h-8" />
+            <PhoneIcon className="w-8 h-8 text-emerald-400" />
             Llamada
           </PowerUp>
           <PowerUp disabled={!canUse("audience")} onPowerUp={() => startLifeline("audience")}>
-            <UsersIcon className="w-8 h-8" />
+            <UsersIcon className="w-8 h-8 text-sky-400" />
             Público
           </PowerUp>
           <PowerUp disabled={!canUse("fifty")} onPowerUp={applyFiftyFifty}>
-            <ScaleIcon className="w-8 h-8" />
+            <ScaleIcon className="w-8 h-8 text-rose-400" />
             50/50
           </PowerUp>
         </div>
@@ -503,21 +530,32 @@ function TriviaGame({
         )}
 
         {/* The timer keeps running while the hint is shown. */}
-        {showHint && current.hint && (
-          <div className="animate-pop flex items-center gap-4 px-6 py-4 rounded-2xl bg-amber-100 border-2 border-amber-300 text-2xl text-amber-900 shadow">
-            <QuestionMarkCircleIcon className="w-8 h-8 shrink-0" />
-            <span>
-              <strong>Pista:</strong> {current.hint}
-            </span>
-            <button
-              className="ml-2 h-8 w-8 text-amber-700 hover:text-amber-900"
-              onClick={() => setShowHint(false)}
+        <AnimatePresence>
+          {showHint && current.hint && (
+            <motion.div
+              key="hint"
+              initial="hidden"
+              animate="show"
+              exit={{ opacity: 0, scale: 0.8 }}
+              variants={popIn}
+              className="flex items-center gap-4 px-6 py-4 rounded-3xl bg-amber-50 border-2 border-amber-200 text-2xl text-amber-900 shadow-[0_5px_0_#fde68a]"
             >
-              <span className="sr-only">Cerrar pista</span>
-              <XMarkIcon />
-            </button>
-          </div>
-        )}
+              <motion.span animate={{ rotate: [0, -15, 15, 0] }} transition={{ delay: 0.2 }}>
+                <QuestionMarkCircleIcon className="w-9 h-9 shrink-0 text-amber-400" />
+              </motion.span>
+              <span>
+                <strong className="font-display">Pista:</strong> {current.hint}
+              </span>
+              <button
+                className="ml-2 h-8 w-8 shrink-0 text-amber-500 hover:text-amber-800"
+                onClick={() => setShowHint(false)}
+              >
+                <span className="sr-only">Cerrar pista</span>
+                <XMarkIcon />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <Question
           question={current}

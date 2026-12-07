@@ -39,7 +39,7 @@ function Choices<T extends string | null>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap justify-center gap-2 p-1.5 rounded-3xl glass max-w-3xl">
+    <div className="flex flex-wrap justify-center gap-2 p-1.5 rounded-3xl bg-white border-2 border-violet-100 shadow-soft max-w-3xl">
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -48,7 +48,7 @@ function Choices<T extends string | null>({
             onClick={() => onChange(option.value)}
             whileTap={{ scale: 0.93 }}
             className={`relative px-5 py-2.5 rounded-2xl font-display font-bold text-xl transition-colors ${
-              selected ? "text-stage-950" : "text-white/75 hover:text-white"
+              selected ? "text-white" : "text-violet-600 hover:bg-violet-50"
             }`}
             aria-pressed={selected}
           >
@@ -56,7 +56,7 @@ function Choices<T extends string | null>({
               <motion.span
                 layoutId={`choice-${id}`}
                 transition={springPop}
-                className="absolute inset-0 rounded-2xl bg-gold-400 shadow-glow-gold"
+                className="absolute inset-0 rounded-2xl bg-violet-500 shadow-[0_4px_0_#6d28d9]"
               />
             )}
             <span className="relative">{option.label}</span>
@@ -118,10 +118,10 @@ export default function GameSetup({
       animate="show"
       variants={stagger(0.07)}
     >
-      <motion.h1 variants={slam} className="font-display font-extrabold text-7xl md:text-8xl leading-none text-gold">
+      <motion.h1 variants={slam} className="title text-7xl md:text-8xl leading-none">
         {title}
       </motion.h1>
-      <motion.p variants={fadeUp} className="text-2xl text-white/70">{subtitle}</motion.p>
+      <motion.p variants={fadeUp} className="text-2xl text-ink-soft font-semibold">{subtitle}</motion.p>
 
       <motion.div variants={fadeUp}>
         <Choices
@@ -140,7 +140,7 @@ export default function GameSetup({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
-          className="text-lg text-white/60 max-w-xl -mt-2"
+          className="text-lg text-ink-soft max-w-xl -mt-2"
         >
           {modeDescriptions[mode]}
         </motion.p>
@@ -160,7 +160,7 @@ export default function GameSetup({
               onChange={(e) => setName(i, e.target.value)}
               maxLength={20}
               aria-label={mode === "solo" ? "Nombre del jugador" : `Nombre del equipo ${i + 1}`}
-              className="w-60 px-4 py-3 rounded-2xl glass text-2xl text-center font-display font-bold text-white placeholder-white/40 focus:bg-white/15 focus:ring-4 focus:ring-gold-400/70 focus:outline-none"
+              className="w-60 px-4 py-3 rounded-2xl bg-white border-2 border-violet-200 shadow-soft text-2xl text-center font-display font-bold text-ink focus:border-violet-400 focus:ring-4 focus:ring-violet-200 focus:outline-none"
             />
           ))}
         </AnimatePresence>
@@ -181,25 +181,25 @@ export default function GameSetup({
       )}
 
       <motion.div variants={popIn}>
-        <Button variant="gold" size="xl" shine onClick={start}>
+        <Button variant="green" size="xl" onClick={start}>
           ¡Comenzar!
         </Button>
       </motion.div>
 
       {records.length > 0 && (
         <motion.div variants={fadeUp} className="mt-2 w-full max-w-md">
-          <h2 className="font-display text-2xl font-extrabold text-gold-300 mb-2">🏆 Récords</h2>
-          <motion.ol variants={stagger(0.05)} className="rounded-3xl glass overflow-hidden divide-y divide-white/10">
+          <h2 className="font-display text-2xl font-extrabold text-violet-600 mb-2">🏆 Récords</h2>
+          <motion.ol variants={stagger(0.05)} className="card overflow-hidden divide-y-2 divide-violet-50">
             {records.map((r, i) => (
               <motion.li
                 key={r.date}
                 variants={fadeUp}
-                className={`flex items-center gap-3 px-5 py-2.5 text-lg ${i === 0 ? "bg-gold-400/15" : ""}`}
+                className={`flex items-center gap-3 px-5 py-2.5 text-lg ${i === 0 ? "bg-amber-50" : ""}`}
               >
-                <span className="w-7 font-display font-extrabold text-gold-300">{["🥇", "🥈", "🥉"][i] ?? `${i + 1}.`}</span>
+                <span className="w-7 font-display font-extrabold text-violet-400">{["🥇", "🥈", "🥉"][i] ?? `${i + 1}.`}</span>
                 <span className="flex-1 text-left font-semibold truncate">{r.name}</span>
-                <span className="text-white/50 text-base">{r.detail}</span>
-                <span className="w-20 text-right font-display font-extrabold tabular-nums">{r.score}</span>
+                <span className="text-ink-soft text-base">{r.detail}</span>
+                <span className="w-20 text-right font-display font-extrabold tabular-nums text-violet-600">{r.score}</span>
               </motion.li>
             ))}
           </motion.ol>

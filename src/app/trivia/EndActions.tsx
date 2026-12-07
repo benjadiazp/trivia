@@ -14,7 +14,7 @@ export function NewRecordBadge({ position }: { position: number }) {
       animate="show"
       variants={slam}
       transition={{ delay: 0.6 }}
-      className="px-6 py-2 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 text-stage-950 text-2xl font-display font-extrabold shadow-glow-gold"
+      className="px-6 py-2 rounded-full bg-amber-300 text-amber-950 text-2xl font-display font-extrabold shadow-[0_5px_0_#d97706]"
     >
       🏆 {position === 0 ? "¡Nuevo récord!" : `¡Entraste al top 5! (puesto ${position + 1})`}
     </motion.p>
@@ -29,7 +29,7 @@ export default function EndActions({
 }: {
   onPlayAgain: () => void;
   onChangeSetup: () => void;
-  dark?: boolean; // kept for callers; every screen is dark now
+  dark?: boolean; // on a dark overlay (the white button works on both)
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => buttonRef.current?.focus(), []);
@@ -40,10 +40,10 @@ export default function EndActions({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.4 }}
     >
-      <Button ref={buttonRef} variant="gold" size="lg" shine onClick={onPlayAgain}>
+      <Button ref={buttonRef} variant="green" size="lg" onClick={onPlayAgain}>
         Volver a jugar
       </Button>
-      <Button variant="glass" size="lg" onClick={onChangeSetup}>
+      <Button variant="white" size="lg" onClick={onChangeSetup}>
         Cambiar jugadores
       </Button>
     </motion.div>

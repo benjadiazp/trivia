@@ -3,28 +3,25 @@
 @tailwind utilities;
 
 @layer base {
-  html {
-    color-scheme: dark;
-  }
   body {
-    @apply bg-stage-950 text-white antialiased;
+    @apply bg-cream text-ink antialiased;
   }
   ::selection {
-    @apply bg-gold-400 text-stage-950;
+    @apply bg-violet-200 text-ink;
   }
   :focus-visible {
-    @apply outline-none ring-4 ring-gold-400/80 ring-offset-2 ring-offset-stage-900;
+    @apply outline-none ring-4 ring-violet-400/70 ring-offset-2 ring-offset-cream;
   }
 }
 
 @layer components {
-  /* Frosted glass card on the stage. */
-  .glass {
-    @apply border border-white/10 bg-white/[0.06] shadow-panel backdrop-blur-md;
+  /* White rounded card with a soft sticker-like edge. */
+  .card {
+    @apply rounded-3xl border-2 border-violet-100 bg-white shadow-card;
   }
-  /* Gold, slightly shiny headline text. */
-  .text-gold {
-    @apply bg-gradient-to-b from-gold-200 via-gold-400 to-gold-600 bg-clip-text text-transparent;
-    filter: drop-shadow(0 4px 18px rgba(255, 194, 26, 0.35));
+  /* Big friendly title: violet with a soft offset shadow, like a sticker. */
+  .title {
+    @apply font-display font-extrabold text-violet-600;
+    text-shadow: 0 5px 0 #ddd6fe;
   }
 }

@@ -4,53 +4,51 @@ import { forwardRef } from "react";
 import { HTMLMotionProps, motion } from "motion/react";
 import { springPop } from "./motion";
 
-type Variant = "gold" | "glass" | "green" | "red" | "amber";
+type Variant = "primary" | "sun" | "white" | "green" | "red" | "amber";
 type Size = "sm" | "md" | "lg" | "xl";
 
-const VARIANTS: Record<Variant, string> = {
-  gold: "bg-gradient-to-b from-gold-300 to-gold-500 text-stage-950 shadow-glow-gold",
-  glass: "glass text-white hover:bg-white/[0.12]",
-  green: "bg-gradient-to-b from-emerald-400 to-green-600 text-white shadow-glow-green",
-  red: "bg-gradient-to-b from-rose-500 to-red-600 text-white shadow-glow-red",
-  amber: "bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 shadow-[0_0_28px_rgba(251,191,36,0.45)]",
+// Each variant: colors, and the darker "edge" under the button that makes it
+// look chunky and pressable.
+const VARIANTS: Record<Variant, { className: string; edge: string }> = {
+  primary: { className: "bg-violet-500 text-white", edge: "#6d28d9" },
+  sun: { className: "bg-amber-300 text-amber-950", edge: "#d97706" },
+  white: { className: "bg-white text-violet-700 border-2 border-violet-200", edge: "#ddd6fe" },
+  green: { className: "bg-emerald-500 text-white", edge: "#047857" },
+  red: { className: "bg-rose-500 text-white", edge: "#be123c" },
+  amber: { className: "bg-amber-400 text-amber-950", edge: "#b45309" },
 };
 
-const SIZES: Record<Size, string> = {
-  sm: "px-4 py-2 text-base rounded-xl",
-  md: "px-6 py-3 text-xl rounded-2xl",
-  lg: "px-8 py-4 text-2xl rounded-2xl",
-  xl: "px-12 py-5 text-3xl rounded-3xl",
+const SIZES: Record<Size, { className: string; depth: number }> = {
+  sm: { className: "px-4 py-2 text-base rounded-xl", depth: 4 },
+  md: { className: "px-6 py-3 text-xl rounded-2xl", depth: 5 },
+  lg: { className: "px-8 py-4 text-2xl rounded-2xl", depth: 6 },
+  xl: { className: "px-12 py-5 text-3xl rounded-3xl", depth: 7 },
 };
 
 export type ButtonProps = Omit<HTMLMotionProps<"button">, "ref"> & {
   variant?: Variant;
   size?: Size;
-  // A light sweep across the button, to draw the eye to the main action.
-  shine?: boolean;
 };
 
-// Game-show button: lifts on hover, squishes when pressed.
+// Chunky button that bounces up on hover and presses down when tapped.
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = "glass", size = "md", shine = false, className = "", children, disabled, ...rest },
+  { variant = "white", size = "md", className = "", children, disabled, style, ...rest },
   ref
 ) {
+  const { className: colors, edge } = VARIANTS[variant];
+  const { className: sizing, depth } = SIZES[size];
   return (
     <motion.button
       ref={ref}
       disabled={disabled}
-      whileHover={disabled ? undefined : { scale: 1.04, y: -2 }}
-      whileTap={disabled ? undefined : { scale: 0.94 }}
+      style={{ boxShadow: `0 ${depth}px 0 ${edge}`, ...style }}
+      whileHover={disabled ? undefined : { y: -2, scale: 1.03 }}
+      whileTap={disabled ? undefined : { y: depth - 1, boxShadow: `0 1px 0 ${edge}` }}
       transition={springPop}
-      className={`relative overflow-hidden font-display font-extrabold tracking-wide disabled:cursor-default disabled:opacity-40 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`font-display font-extrabold tracking-wide disabled:cursor-default disabled:opacity-40 ${colors} ${sizing} ${className}`}
       {...rest}
     >
-      {shine && !disabled && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/50 to-transparent animate-shine"
-        />
-      )}
-      <span className="relative">{children as React.ReactNode}</span>
+      {children as React.ReactNode}
     </motion.button>
   );
 });
