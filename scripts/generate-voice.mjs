@@ -122,19 +122,25 @@ const triviaClips = () => {
 };
 
 const roscoClips = () => {
-  const definitions = loadDefinitions().all;
+  // Every letter keeps its recordings, even one off the wheel (too few
+  // words), so it comes back without paying for them again.
+  const { all: definitions, active } = loadDefinitions();
   const clips = DEFAULT_TEAMS.map((name) => ({
     key: turnToSpeech(name),
     script: `[excited] ${turnToSpeech(name)}`,
   }));
-  const letters = Object.keys(definitions).length;
+  // The score is read out of the letters on the wheel; the full wheel's
+  // lines are kept too, for when every letter has enough words.
+  const totals = new Set([Object.keys(active).length, Object.keys(definitions).length]);
   clips.push(
     { key: ROSCO_TIME_UP, script: `[dramatically] ${ROSCO_TIME_UP}` },
     { key: ROSCO_COMPLETED, script: `[excited] ${ROSCO_COMPLETED}` },
-    ...Array.from({ length: letters + 1 }, (_, guessed) => ({
-      key: roscoScoreToSpeech(guessed, letters),
-      script: roscoScoreToSpeech(guessed, letters),
-    })),
+    ...[...totals].flatMap((letters) =>
+      Array.from({ length: letters + 1 }, (_, guessed) => ({
+        key: roscoScoreToSpeech(guessed, letters),
+        script: roscoScoreToSpeech(guessed, letters),
+      }))
+    ),
     ...ROSCO_RATINGS.map((line) => ({
       key: line,
       script: `${line === ROSCO_RATINGS[4] ? "[warmly]" : "[excited]"} ${line}`,
@@ -149,7 +155,7 @@ const roscoClips = () => {
     // it emphasis (an [excited] tag made it shout).
     clips.push({
       key: letterToSpeech(letter),
-      script: letterToSpeech(LETTER_NAMES[letter] ?? letter),
+      script: letterToSpeech(letter, LETTER_NAMES[letter]),
     });
     for (const { definition } of words) {
       clips.push({ key: definition, script: toSpokenText(definition) });

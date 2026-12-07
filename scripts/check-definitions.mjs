@@ -1,7 +1,8 @@
 // Sanity checks for the rosco words. Usage: npm run check:rosco
 import { loadDefinitions } from "./definitions-lib.mjs";
+import { MIN_WORDS } from "../src/data/rosco-letters.mjs";
 
-const { existing, added, all } = loadDefinitions();
+const { existing, added, all, active } = loadDefinitions();
 const plain = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const problems = [];
 const seenWords = new Map();
@@ -29,6 +30,8 @@ for (const [letter, words] of Object.entries(all)) {
 const count = (set) => Object.values(set).reduce((sum, words) => sum + words.length, 0);
 console.log(`${count(all)} words (${count(existing)} existing + ${count(added)} new) on ${Object.keys(all).length} letters`);
 console.log(Object.entries(all).map(([l, w]) => `${l} ${w.length}`).join(" · "));
+const off = Object.keys(all).filter((letter) => !active[letter]);
+console.log(`${Object.keys(active).length} letters on the wheel` + (off.length ? `; off (fewer than ${MIN_WORDS} words): ${off.join(", ")}` : ""));
 if (problems.length) {
   console.error(`\n${problems.length} problems:\n- ${problems.join("\n- ")}`);
   process.exit(1);

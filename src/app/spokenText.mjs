@@ -30,10 +30,16 @@ export const remainingOptionsToSpeech = (question, removed) =>
 /** @param {string} hint */
 export const hintToSpeech = (hint) => `Pista: ${hint}`;
 
-// The letter is announced with emphasis, like a host ("¡Con A!"), then the
-// definition is read. The word itself is never said: it would give it away.
-/** @param {string} letter */
-export const letterToSpeech = (letter) => `¡Con ${letter}!`;
+// B and V sound the same in Spanish: the host says which one, briefly.
+/** @type {Record<string, string>} */
+export const LETTER_HINTS = { B: "de burro", V: "de vaca" };
+
+// The letter is announced with emphasis, like a host ("¡Con A!", "¡Con B de
+// burro!"), then the definition is read. The word itself is never said: it
+// would give it away. `name` is how the recording spells the letter.
+/** @param {string} letter @param {string} [name] */
+export const letterToSpeech = (letter, name = letter) =>
+  `¡Con ${name}${LETTER_HINTS[letter] ? ` ${LETTER_HINTS[letter]}` : ""}!`;
 /** @param {{ letter: string, definition: string }} word */
 export const wordToSpeech = (word) => [letterToSpeech(word.letter), word.definition];
 

@@ -7,7 +7,12 @@ corrigieron, o que conviene mirar, tienen una nota (📝).
 
 En cada partida se elige una palabra al azar por letra (con dos equipos, una
 distinta para cada equipo). Cada definición se lee en voz alta: «¡Con A!» y
-luego la definición, sin decir la palabra.
+luego la definición, sin decir la palabra. La B y la V se anuncian «¡Con B de
+burro!» y «¡Con V de vaca!», porque suenan igual.
+
+Una letra con menos de 5 palabras no aparece en el rosco (se
+repetirían mucho); sus palabras se guardan y vuelve sola al tener 5.
+Ahora el rosco tiene 23 letras; fuera: W, Y (⏸️ en la tabla).
 
 Este archivo se genera desde `src/data/definitions.ts` y
 `src/data/definitions-new.ts` con `npm run review:rosco`: para corregir algo,
@@ -37,8 +42,8 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 | T | 12 |
 | U | 9 |
 | V | 9 |
-| W | 2 |
-| Y | 3 |
+| W ⏸️ | 2 |
+| Y ⏸️ | 3 |
 | Z | 7 |
 
 ## A (18)
@@ -499,12 +504,12 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 - 🆕 **Vara**: Objeto de Aarón que floreció y dio almendras  
   *Fuente: Números 17:8*
 
-## W (2)
+## W (2) ⏸️ fuera del rosco
 
 - **Watchtower**: Nombre en inglés de la revista La Atalaya
 - **Warwick**: Nombre de la sede mundial de los testigos de Jehová
 
-## Y (3)
+## Y (3) ⏸️ fuera del rosco
 
 - **Yelmo**: Parte de la armadura que protege la cabeza
 - **Yugo**: Instrumento de madera que se usaba para unir a dos animales

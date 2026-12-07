@@ -2,8 +2,10 @@
 // review. Usage: npm run review:rosco
 import { mkdirSync, writeFileSync } from "fs";
 import { loadDefinitions } from "./definitions-lib.mjs";
+import { MIN_WORDS } from "../src/data/rosco-letters.mjs";
 
-const { existing, added, all } = loadDefinitions();
+const { existing, added, all, active } = loadDefinitions();
+const off = Object.keys(all).filter((letter) => !active[letter]);
 
 // Original words that were corrected, and ones worth a second look.
 const NOTES = {
@@ -35,7 +37,12 @@ corrigieron, o que conviene mirar, tienen una nota (📝).
 
 En cada partida se elige una palabra al azar por letra (con dos equipos, una
 distinta para cada equipo). Cada definición se lee en voz alta: «¡Con A!» y
-luego la definición, sin decir la palabra.
+luego la definición, sin decir la palabra. La B y la V se anuncian «¡Con B de
+burro!» y «¡Con V de vaca!», porque suenan igual.
+
+Una letra con menos de ${MIN_WORDS} palabras no aparece en el rosco (se
+repetirían mucho); sus palabras se guardan y vuelve sola al tener ${MIN_WORDS}.
+${off.length ? `Ahora el rosco tiene ${Object.keys(active).length} letras; fuera: ${off.join(", ")} (⏸️ en la tabla).` : `Ahora el rosco tiene las ${Object.keys(active).length} letras.`}
 
 Este archivo se genera desde \`src/data/definitions.ts\` y
 \`src/data/definitions-new.ts\` con \`npm run review:rosco\`: para corregir algo,
@@ -43,11 +50,11 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
 
 | Letra | Palabras |
 | --- | --- |
-${Object.entries(all).map(([l, w]) => `| ${l} | ${w.length} |`).join("\n")}
+${Object.entries(all).map(([l, w]) => `| ${l}${active[l] ? "" : " ⏸️"} | ${w.length} |`).join("\n")}
 `;
 
 for (const [letter, words] of Object.entries(all)) {
-  md += `\n## ${letter} (${words.length})\n\n`;
+  md += `\n## ${letter} (${words.length})${active[letter] ? "" : " ⏸️ fuera del rosco"}\n\n`;
   for (const { word, definition, source } of words) {
     md += `- ${isNew(letter, word) ? "🆕 " : ""}**${word}**: ${definition}`;
     if (source) md += `  \n  *Fuente: ${source}*`;

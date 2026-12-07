@@ -1,0 +1,129 @@
+# Trivia y Rosco
+
+Two Bible quiz games in Spanish, played by a group in Chile on a TV. A host
+runs them: they read the screen, click the answers and mark the rosco words.
+There is no backend or login. Records and settings live in the browser's
+localStorage.
+
+- **Trivia** (`src/app/trivia/`): a 15-question ladder with prizes (animal
+  photos), lifelines (50/50, Llamada, Público), streaks, and a teams mode.
+- **Rosco** (`src/app/rosco/`): a letter wheel with one definition per
+  letter and 3 minutes on the clock. Solo games win prizes. In teams mode,
+  each team plays its own wheel with different words.
+
+## Stack and commands
+
+- Next 16 (App Router, Turbopack; every route is static), React 19,
+  TypeScript 6, Tailwind 4 (the theme is in `src/app/globals.css`; there is
+  no `tailwind.config.js`), motion, heroicons.
+- Node 26 LTS (`engines` and `.nvmrc`).
+- TypeScript stays on 6 and ESLint on 9 until `eslint-config-next`
+  supports newer versions.
+- `npm run dev`, `npm run build`, `npm run lint`, `npx tsc --noEmit`
+- Content checks: `npm run check:questions`, `npm run check:rosco` and
+  `npm run check:prizes`. Run the ones that match what you touched.
+- Review docs for the owner: `npm run review:questions` and
+  `npm run review:rosco`. They regenerate `docs/*.md`, which are generated
+  files: never edit them by hand.
+- Pushing to `main` deploys to production on Vercel. Push only when the user
+  asks.
+
+## Content
+
+Scope: the whole JW library (the TNM Bible, Perspicacia, the magazines,
+wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
+
+- **Trivia questions:**
+  - Original questions are in `src/data/questions.ts`; added ones are in
+    `src/data/questions-new.ts`.
+  - A question can have up to 7 options.
+- **Rosco words:**
+  - Original words are in `src/data/definitions.ts`; added ones are in
+    `src/data/definitions-new.ts`, each with its `source`.
+  - Both files are JSON objects inside a TS module, and the scripts parse
+    them as text. Keep the exact `> = {` header.
+  - A definition must never contain its word, because it is read aloud.
+    Words must not repeat.
+  - The owner prefers well-known words. Hard, obscure words get rejected.
+- **Letters on the wheel:**
+  - `src/data/rosco-letters.mjs` keeps a letter off the wheel until it has
+    `MIN_WORDS` words. W and Y are off for now.
+  - Don't delete their words. Add words, and the letter comes back by itself.
+  - The wheel, the prizes (40%, 70% and 100% of the letters) and the spoken
+    score all follow the number of active letters.
+- **Prizes:** `src/data/prizes.ts` is the single source of truth. The photos
+  are in `public/prizes/<slug>/`.
+
+## Voice (ElevenLabs): costs real money
+
+- **Where lines are spoken:**
+  - Spoken lines are recorded clips (`public/audio/<game>/`, listed in
+    `src/data/voice-clips.json`), keyed by the exact text the game speaks.
+  - Any line without a clip is read by the browser voice instead.
+- **Text and recordings must match:**
+  - Every spoken line is built in `src/app/spokenText.mjs`, which both the
+    game and `scripts/generate-voice.mjs` use. Never build spoken text
+    anywhere else, or the recording won't be found.
+  - Changing the text of a line, a question, an option or a definition means
+    that clip must be recorded again.
+- **Before recording:**
+  - Run a dry run first: `npm run voice -- --game rosco|trivia --dry-run`. It
+    prints how many clips are missing and their script characters.
+  - The real bill is about 35–40% of that number.
+  - Credits are scarce and the monthly quota resets on the 7th. **Ask the
+    user before any real `npm run voice` or `npm run sfx` run.**
+  - If a batch would exceed the remaining credits, the script refuses it. Use
+    `--limit N`.
+  - Never use speech-to-text to check clips: it costs credits too.
+- **Voice choices:**
+  - Voices are neutral Latin American Spanish: Brian C for trivia, Ale for
+    the rosco.
+  - Rosco clips play 1.12× faster: it's a race against the clock, so keep
+    rosco lines short.
+  - `LETTER_NAMES` spells letters so the voice says them right.
+    `LETTER_HINTS` adds "de burro" and "de vaca" to B and V.
+
+## Secrets and safety
+
+- The ElevenLabs key is in `.env`, which is untracked and git-ignored.
+  - Never open, print or commit it.
+  - Never put a key in code: the scripts read `ELEVENLABS_API_KEY` through
+    `node --env-file=.env`.
+- Never run `git clean` or delete untracked files: the key lives in one.
+- When testing in a browser:
+  - Use a new tab of your own.
+  - Don't change the user's localStorage (records, voice, music and sound
+    settings).
+  - Mute the audio.
+
+## Code conventions
+
+- The UI text and spoken lines are in Spanish. Code, comments and commit
+  messages are in English.
+- Comments explain why, in plain words.
+- Animations use `motion`. Shared springs are in `src/app/ui/motion.ts`.
+- Sound effects and music are in `src/app/sfx.ts`. Speech is in
+  `src/app/useSpeech.ts`, and only one line plays at a time.
+- Timers use `src/app/useInterval.ts`. The countdowns live in small memoized
+  components, so the rest of the page doesn't redraw every 10 ms.
+- Follow the React 19 hooks lint rules:
+  - Set refs in `useLayoutEffect`, never during render.
+  - Disable `set-state-in-effect` only with a comment saying why.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

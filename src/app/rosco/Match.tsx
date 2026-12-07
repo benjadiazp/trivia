@@ -15,6 +15,7 @@ import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
 import { addRecord } from "../records";
 import useSpeech from "../useSpeech";
 import {
+  LETTER_HINTS,
   ROSCO_COMPLETED,
   ROSCO_TIME_UP,
   prizeToSpeech,
@@ -39,7 +40,7 @@ type RoundResult = {
 const guessedIn = (words: Word[]) => words.filter((w) => w.state === "guessed").length;
 
 // Solo prizes, like the trivia ladder: one animal per level, unlocked by the
-// number of correct words (10, 18 and all 25 on a full wheel).
+// number of correct words (9, 16 and all 23 on a 23-letter wheel).
 const prizeLevels = (total: number) => [Math.round(total * 0.4), Math.round(total * 0.7), total];
 const prizeFor = (guessed: number, total: number, prizes: PrizeType[]) => {
   const reached = prizeLevels(total).filter((level) => guessed >= level).length;
@@ -533,6 +534,7 @@ const DefinitionCard = memo(function DefinitionCard({
         >
           {letter}
         </motion.span>
+        {LETTER_HINTS[letter]}
         {onRepeat && (
           <motion.button
             whileHover={{ scale: 1.06 }}
