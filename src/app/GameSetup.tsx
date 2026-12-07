@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import Button from "./ui/Button";
+import { fadeUp, popIn, slam, springPop, stagger } from "./ui/motion";
 import { GameName, GameRecord, getRecords } from "./records";
 import { preloadSfx } from "./sfx";
 
@@ -23,12 +26,46 @@ const loadNames = (): typeof DEFAULT_NAMES => {
   }
 };
 
-const choiceClasses = (selected: boolean) =>
-  `px-5 py-3 rounded-2xl text-xl font-bold border-4 transition-colors ${
-    selected
-      ? "bg-violet-600 border-violet-600 text-white"
-      : "bg-white border-violet-200 text-violet-800 hover:border-violet-400"
-  }`;
+// A row of choices with a gold highlight that slides to the selected one.
+function Choices<T extends string | null>({
+  id,
+  options,
+  value,
+  onChange,
+}: {
+  id: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex flex-wrap justify-center gap-2 p-1.5 rounded-3xl glass max-w-3xl">
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <motion.button
+            key={option.label}
+            onClick={() => onChange(option.value)}
+            whileTap={{ scale: 0.93 }}
+            className={`relative px-5 py-2.5 rounded-2xl font-display font-bold text-xl transition-colors ${
+              selected ? "text-stage-950" : "text-white/75 hover:text-white"
+            }`}
+            aria-pressed={selected}
+          >
+            {selected && (
+              <motion.span
+                layoutId={`choice-${id}`}
+                transition={springPop}
+                className="absolute inset-0 rounded-2xl bg-gold-400 shadow-glow-gold"
+              />
+            )}
+            <span className="relative">{option.label}</span>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
 
 // Start screen shared by both games: mode, names, optional category and the
 // table of best scores.
@@ -75,68 +112,99 @@ export default function GameSetup({
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-6 p-8 pt-20 text-center">
-      <h1 className="text-6xl md:text-8xl font-black text-violet-900">{title}</h1>
-      <p className="text-2xl text-violet-700">{subtitle}</p>
+    <motion.div
+      className="min-h-screen flex flex-col items-center justify-center gap-5 p-8 pt-20 text-center"
+      initial="hidden"
+      animate="show"
+      variants={stagger(0.07)}
+    >
+      <motion.h1 variants={slam} className="font-display font-extrabold text-7xl md:text-8xl leading-none text-gold">
+        {title}
+      </motion.h1>
+      <motion.p variants={fadeUp} className="text-2xl text-white/70">{subtitle}</motion.p>
 
-      <div className="flex gap-3">
-        <button className={choiceClasses(mode === "solo")} onClick={() => setMode("solo")}>
-          👤 Individual
-        </button>
-        <button className={choiceClasses(mode === "teams")} onClick={() => setMode("teams")}>
-          👥 Dos equipos
-        </button>
-      </div>
-      <p className="text-lg text-violet-600 max-w-xl -mt-2">{modeDescriptions[mode]}</p>
+      <motion.div variants={fadeUp}>
+        <Choices
+          id="mode"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "solo", label: "👤 Individual" },
+            { value: "teams", label: "👥 Dos equipos" },
+          ]}
+        />
+      </motion.div>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.p
+          key={mode}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          className="text-lg text-white/60 max-w-xl -mt-2"
+        >
+          {modeDescriptions[mode]}
+        </motion.p>
+      </AnimatePresence>
 
-      <div className="flex flex-wrap justify-center gap-3">
-        {currentNames.map((name, i) => (
-          <input
-            key={`${mode}-${i}`}
-            value={name}
-            onChange={(e) => setName(i, e.target.value)}
-            maxLength={20}
-            aria-label={mode === "solo" ? "Nombre del jugador" : `Nombre del equipo ${i + 1}`}
-            className="w-56 px-4 py-3 rounded-2xl border-4 border-violet-200 text-xl text-center font-semibold text-violet-900 focus:outline-none focus:border-violet-500"
-          />
-        ))}
-      </div>
+      <motion.div variants={fadeUp} className="flex flex-wrap justify-center gap-3" layout>
+        <AnimatePresence initial={false} mode="popLayout">
+          {currentNames.map((name, i) => (
+            <motion.input
+              key={`${mode}-${i}`}
+              layout
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={springPop}
+              value={name}
+              onChange={(e) => setName(i, e.target.value)}
+              maxLength={20}
+              aria-label={mode === "solo" ? "Nombre del jugador" : `Nombre del equipo ${i + 1}`}
+              className="w-60 px-4 py-3 rounded-2xl glass text-2xl text-center font-display font-bold text-white placeholder-white/40 focus:bg-white/15 focus:ring-4 focus:ring-gold-400/70 focus:outline-none"
+            />
+          ))}
+        </AnimatePresence>
+      </motion.div>
 
       {categories && (
-        <div className="flex flex-wrap justify-center gap-2 max-w-3xl">
-          <button className={choiceClasses(category === null)} onClick={() => setCategory(null)}>
-            Todas
-          </button>
-          {categories.map((c) => (
-            <button key={c} className={choiceClasses(category === c)} onClick={() => setCategory(c)}>
-              {c}
-            </button>
-          ))}
-        </div>
+        <motion.div variants={fadeUp}>
+          <Choices
+            id="category"
+            value={category}
+            onChange={setCategory}
+            options={[
+              { value: null, label: "Todas" },
+              ...categories.map((c) => ({ value: c, label: c })),
+            ]}
+          />
+        </motion.div>
       )}
 
-      <button
-        className="px-12 py-6 text-3xl font-bold bg-green-500 text-white rounded-2xl shadow-lg hover:bg-green-600 hover:scale-105 transition-transform"
-        onClick={start}
-      >
-        Comenzar
-      </button>
+      <motion.div variants={popIn}>
+        <Button variant="gold" size="xl" shine onClick={start}>
+          ¡Comenzar!
+        </Button>
+      </motion.div>
 
       {records.length > 0 && (
-        <div className="mt-2 w-full max-w-md">
-          <h2 className="text-xl font-bold text-violet-800 mb-2">🏆 Récords</h2>
-          <ol className="rounded-2xl bg-white/70 shadow divide-y divide-violet-100">
+        <motion.div variants={fadeUp} className="mt-2 w-full max-w-md">
+          <h2 className="font-display text-2xl font-extrabold text-gold-300 mb-2">🏆 Récords</h2>
+          <motion.ol variants={stagger(0.05)} className="rounded-3xl glass overflow-hidden divide-y divide-white/10">
             {records.map((r, i) => (
-              <li key={r.date} className="flex items-center gap-3 px-4 py-2 text-lg text-violet-900">
-                <span className="w-6 font-black">{i + 1}.</span>
+              <motion.li
+                key={r.date}
+                variants={fadeUp}
+                className={`flex items-center gap-3 px-5 py-2.5 text-lg ${i === 0 ? "bg-gold-400/15" : ""}`}
+              >
+                <span className="w-7 font-display font-extrabold text-gold-300">{["🥇", "🥈", "🥉"][i] ?? `${i + 1}.`}</span>
                 <span className="flex-1 text-left font-semibold truncate">{r.name}</span>
-                <span className="text-violet-500">{r.detail}</span>
-                <span className="w-20 text-right font-black tabular-nums">{r.score}</span>
-              </li>
+                <span className="text-white/50 text-base">{r.detail}</span>
+                <span className="w-20 text-right font-display font-extrabold tabular-nums">{r.score}</span>
+              </motion.li>
             ))}
-          </ol>
-        </div>
+          </motion.ol>
+        </motion.div>
       )}
-    </div>
+    </motion.div>
   );
 }

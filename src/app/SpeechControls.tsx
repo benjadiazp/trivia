@@ -7,6 +7,8 @@ import {
   SpeakerWaveIcon,
   SpeakerXMarkIcon,
 } from "@heroicons/react/24/solid";
+import { motion } from "motion/react";
+import { springPop } from "./ui/motion";
 import {
   playSfx,
   setMusicEnabled,
@@ -16,14 +18,20 @@ import {
 } from "./sfx";
 
 const buttonClasses = (on: boolean) =>
-  `relative h-10 w-10 p-2 rounded-full bg-white/80 shadow hover:text-gray-900 ${
-    on ? "text-gray-600" : "text-gray-400"
+  `relative h-11 w-11 p-2.5 rounded-full glass transition-colors hover:text-white ${
+    on ? "text-gold-300" : "text-white/40"
   }`;
 
 // Diagonal line over an icon that is turned off.
 const Strike = () => (
-  <span className="absolute left-1.5 right-1.5 top-1/2 h-0.5 -rotate-45 bg-gray-500" />
+  <motion.span
+    initial={{ scaleX: 0 }}
+    animate={{ scaleX: 1 }}
+    className="absolute left-2 right-2 top-1/2 h-0.5 -rotate-45 bg-white/60"
+  />
 );
+
+const tap = { whileHover: { scale: 1.1 }, whileTap: { scale: 0.85 }, transition: springPop };
 
 // Top-right audio controls: music, sound effects, repeat reading and voice.
 export default function SpeechControls({
@@ -40,8 +48,13 @@ export default function SpeechControls({
   const sfxEnabled = useSfxEnabled();
   const musicEnabled = useMusicEnabled();
   return (
-    <div className="fixed top-4 right-4 flex gap-2 z-50">
-      <button
+    <motion.div
+      initial={{ opacity: 0, y: -16 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="fixed top-4 right-4 flex gap-2 z-50"
+    >
+      <motion.button
+        {...tap}
         className={buttonClasses(musicEnabled)}
         onClick={() => setMusicEnabled(!musicEnabled)}
         title={musicEnabled ? "Desactivar música" : "Activar música"}
@@ -52,8 +65,9 @@ export default function SpeechControls({
         </span>
         <MusicalNoteIcon />
         {!musicEnabled && <Strike />}
-      </button>
-      <button
+      </motion.button>
+      <motion.button
+        {...tap}
         className={buttonClasses(sfxEnabled)}
         onClick={() => {
           setSfxEnabled(!sfxEnabled);
@@ -67,19 +81,21 @@ export default function SpeechControls({
         </span>
         <BellAlertIcon />
         {!sfxEnabled && <Strike />}
-      </button>
+      </motion.button>
       {supported && enabled && onRepeat && (
-        <button
+        <motion.button
+        {...tap}
           className={buttonClasses(true)}
           onClick={onRepeat}
           title="Repetir lectura"
         >
           <span className="sr-only">Repetir lectura</span>
           <ArrowPathIcon />
-        </button>
+        </motion.button>
       )}
       {supported && (
-        <button
+        <motion.button
+        {...tap}
           className={buttonClasses(enabled)}
           onClick={onToggle}
           title={enabled ? "Desactivar voz" : "Activar voz"}
@@ -87,8 +103,8 @@ export default function SpeechControls({
         >
           <span className="sr-only">{enabled ? "Desactivar voz" : "Activar voz"}</span>
           {enabled ? <SpeakerWaveIcon /> : <SpeakerXMarkIcon />}
-        </button>
+        </motion.button>
       )}
-    </div>
+    </motion.div>
   );
 }

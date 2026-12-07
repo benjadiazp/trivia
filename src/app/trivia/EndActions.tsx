@@ -1,14 +1,23 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { motion } from "motion/react";
+import Button from "../ui/Button";
+import { slam } from "../ui/motion";
 
 // "¡Nuevo récord!" banner, shown when a result entered the top 5.
 export function NewRecordBadge({ position }: { position: number }) {
   if (position < 0) return null;
   return (
-    <p className="px-6 py-2 rounded-full bg-amber-300 text-amber-950 text-2xl font-black animate-slam [animation-delay:600ms]">
+    <motion.p
+      initial="hidden"
+      animate="show"
+      variants={slam}
+      transition={{ delay: 0.6 }}
+      className="px-6 py-2 rounded-full bg-gradient-to-b from-gold-300 to-gold-500 text-stage-950 text-2xl font-display font-extrabold shadow-glow-gold"
+    >
       🏆 {position === 0 ? "¡Nuevo récord!" : `¡Entraste al top 5! (puesto ${position + 1})`}
-    </p>
+    </motion.p>
   );
 }
 
@@ -17,31 +26,26 @@ export function NewRecordBadge({ position }: { position: number }) {
 export default function EndActions({
   onPlayAgain,
   onChangeSetup,
-  dark = false,
 }: {
   onPlayAgain: () => void;
   onChangeSetup: () => void;
-  dark?: boolean;
+  dark?: boolean; // kept for callers; every screen is dark now
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => buttonRef.current?.focus(), []);
   return (
-    <div className="flex flex-wrap justify-center gap-4">
-      <button
-        ref={buttonRef}
-        className="px-10 py-5 text-2xl font-bold bg-green-500 text-white rounded-2xl shadow-lg hover:bg-green-600 focus:outline-none focus-visible:ring-8 focus-visible:ring-green-300"
-        onClick={onPlayAgain}
-      >
+    <motion.div
+      className="flex flex-wrap justify-center gap-4"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.4 }}
+    >
+      <Button ref={buttonRef} variant="gold" size="lg" shine onClick={onPlayAgain}>
         Volver a jugar
-      </button>
-      <button
-        className={`px-10 py-5 text-2xl font-bold rounded-2xl shadow-lg ${
-          dark ? "bg-white/15 text-white hover:bg-white/25" : "bg-white text-violet-700 hover:bg-violet-50"
-        }`}
-        onClick={onChangeSetup}
-      >
+      </Button>
+      <Button variant="glass" size="lg" onClick={onChangeSetup}>
         Cambiar jugadores
-      </button>
-    </div>
+      </Button>
+    </motion.div>
   );
 }

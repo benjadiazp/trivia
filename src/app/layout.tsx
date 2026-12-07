@@ -1,8 +1,17 @@
 import "./globals.css";
-import { Inter } from "next/font/google";
+import { Baloo_2, Inter } from "next/font/google";
 import GameNav from "./GameNav";
+import Stage from "./ui/Stage";
+import MotionProvider from "./ui/MotionProvider";
 
-const inter = Inter({ subsets: ["latin"] });
+// Chunky, rounded display face for titles and buttons (readable from across
+// the room); Inter for everything else.
+const display = Baloo_2({
+  subsets: ["latin", "latin-ext"],
+  weight: ["600", "700", "800"],
+  variable: "--font-display",
+});
+const body = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-body" });
 
 export const metadata = {
   title: "Trivia",
@@ -15,19 +24,23 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es">
+    <html lang="es" className={`${display.variable} ${body.variable}`}>
       <head>
         <meta charSet="utf-8" />
         <title>{metadata.title}</title>
         <meta name="description" content={metadata.description} />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#07061a" />
         <link rel="icon" href="/favicon.ico" />
         <meta name="robots" content="noindex" />
       </head>
 
-      <body className={inter.className}>
-        <GameNav />
-        {children}
+      <body className="font-sans">
+        <Stage />
+        <MotionProvider>
+          <GameNav />
+          {children}
+        </MotionProvider>
       </body>
     </html>
   );
