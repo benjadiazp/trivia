@@ -23,6 +23,7 @@ import GameSetup, { SetupResult } from "../GameSetup";
 import { celebrateCorrect } from "../celebrate";
 import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
 import { addRecord } from "../records";
+import { leastRecentFirst, rememberPlayed, shuffle } from "../recentlyPlayed";
 import useSpeech from "../useSpeech";
 import {
   correctAnswerToSpeech,
@@ -62,18 +63,10 @@ type Team = {
   used: Lifeline[]; // each lifeline can be used once per game (per team)
 };
 
-const shuffle = <T,>(items: T[]) => {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-};
-
-// Random questions from the category, ordered from easiest to hardest.
+// Random questions from the category, preferring ones not played recently,
+// ordered from easiest to hardest.
 const pickQuestions = (all: QuestionType[], category: string | null, count: number) =>
-  shuffle(all.filter((q) => !category || q.category === category))
+  leastRecentFirst("trivia", all.filter((q) => !category || q.category === category), (q) => q._id)
     .slice(0, count)
     .sort((a, b) => a.difficulty - b.difficulty);
 
@@ -145,6 +138,8 @@ function TriviaGame({
   const teamsMode = setup.mode === "teams";
   // Picked once per game (the parent re-renders with new picks on replay).
   const [questions] = useState(initialQuestions);
+  // Remembered as soon as the game starts, so the next one picks others.
+  useEffect(() => rememberPlayed("trivia", questions.map((q) => q._id)), [questions]);
   const [index, setIndex] = useState(0);
   const [current, setCurrent] = useState(questions[0]);
   const [gameState, setGameState] = useState<GameState>("playing");

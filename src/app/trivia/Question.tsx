@@ -3,10 +3,12 @@ import { memo, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { GameState, Question as QuestionType } from "@/types";
 import useInterval from "../useInterval";
+import useKeyboard from "../useKeyboard";
 import { PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { playSfx } from "../sfx";
 import { springPop, springSoft } from "../ui/motion";
 import { optionColor } from "./optionColors";
+import KeyboardHint from "../ui/KeyboardHint";
 
 const CORRECT = { fill: "#22c55e", edge: "#15803d" };
 const WRONG = { fill: "#f43f5e", edge: "#be123c" };
@@ -139,6 +141,24 @@ export default function Question({
 
   const paused = gameState === "paused";
 
+  const choose = (index: number) => {
+    setSelectedAnswer(index);
+    onAnswer(index === question.correctAnswerIndex, totalTime - secondsLeft.current);
+  };
+
+  // Host shortcuts: the option's letter answers, the space bar pauses.
+  useKeyboard((key) => {
+    if (key === " " && (gameState === "playing" || paused)) {
+      setGameState(paused ? "playing" : "paused");
+      return true;
+    }
+    const index = "abcdefg".indexOf(key);
+    if (key.length !== 1 || index === -1 || gameState !== "playing") return;
+    if (index >= question.answers.length || removed.includes(index)) return;
+    choose(index);
+    return true;
+  });
+
   return (
     <div className="w-full max-w-6xl flex flex-col gap-5">
       {/* Timer */}
@@ -209,10 +229,7 @@ export default function Question({
                 className={`group flex items-center gap-4 p-4 md:px-6 md:py-5 rounded-3xl text-left text-2xl md:text-4xl font-display font-bold disabled:cursor-default ${
                   look === "idle" || look === "dimmed" ? option.text : "text-white"
                 }`}
-                onClick={() => {
-                  setSelectedAnswer(index);
-                  onAnswer(index === question.correctAnswerIndex, totalTime - secondsLeft.current);
-                }}
+                onClick={() => choose(index)}
               >
                 <span
                   className="shrink-0 w-12 h-12 md:w-14 md:h-14 rounded-2xl grid place-items-center bg-white font-extrabold transition-transform group-hover:rotate-[-8deg]"
@@ -228,6 +245,13 @@ export default function Question({
           })}
         </AnimatePresence>
       </div>
+      <KeyboardHint
+        keys={[
+          [`A–${String.fromCharCode(64 + question.answers.length)}`, "responder"],
+          ["Espacio", "pausa"],
+          ["R", "repetir"],
+        ]}
+      />
     </div>
   );
 }

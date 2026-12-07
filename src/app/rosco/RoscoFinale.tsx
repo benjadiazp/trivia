@@ -20,7 +20,8 @@ const CHIP_LOOKS: Record<Word["state"], { className: string; edge: string }> = {
 };
 
 // End of the rosco, a big card over the game: the score counts up, then the rating and
-// confetti appear, followed by the words that were missed.
+// confetti appear, followed by the words that were missed and their
+// definitions.
 export default function RoscoFinale({
   words,
   timedOut,
@@ -201,28 +202,37 @@ export default function RoscoFinale({
             })}
           </motion.div>
 
+          {/* Review: every word that was missed or skipped, with its
+              definition, so the room learns the answers. */}
           {missed.length > 0 && (
             <motion.div
               initial="hidden"
               animate={reveal}
               variants={stagger(0.03, 0.6)}
-              className={`max-w-4xl ${countDone ? "" : "invisible"}`}
+              className={`w-full max-w-4xl ${countDone ? "" : "invisible"}`}
             >
-              <motion.p variants={fadeUp} className="text-lg font-bold text-ink-soft mb-2">
-                Las palabras que faltaron:
+              <motion.p variants={fadeUp} className="text-xl font-display font-bold text-ink-soft mb-3">
+                Las palabras que faltaron
               </motion.p>
-              <div className="flex flex-wrap justify-center gap-2">
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-left">
                 {missed.map((word) => (
-                  <motion.span
+                  <motion.li
                     key={word.letter}
                     variants={popIn}
-                    className="px-3 py-1 rounded-full bg-white border-2 border-violet-100 text-lg text-ink shadow-soft"
+                    className="flex items-start gap-3 px-4 py-2.5 rounded-2xl bg-white border-2 border-violet-100 shadow-soft"
                   >
-                    <strong className="font-display text-violet-500">{word.letter}</strong>{" "}
-                    {word.word}
-                  </motion.span>
+                    <span
+                      className={`shrink-0 w-9 h-9 mt-0.5 rounded-full border-2 grid place-items-center font-display font-extrabold text-lg leading-none ${CHIP_LOOKS[word.state].className}`}
+                    >
+                      {word.letter}
+                    </span>
+                    <span className="leading-snug">
+                      <strong className="font-display text-xl text-violet-700">{word.word}</strong>
+                      <span className="block text-base text-ink-soft">{word.definition}</span>
+                    </span>
+                  </motion.li>
                 ))}
-              </div>
+              </ul>
             </motion.div>
           )}
 

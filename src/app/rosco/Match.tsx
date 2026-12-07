@@ -4,6 +4,8 @@ import { Definition } from "@/data/definitions";
 import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
 import Prize from "../trivia/Prize";
 import useInterval from "../useInterval";
+import useKeyboard from "../useKeyboard";
+import KeyboardHint from "../ui/KeyboardHint";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { PauseIcon, PlayIcon, SpeakerWaveIcon } from "@heroicons/react/24/solid";
@@ -13,6 +15,7 @@ import TeamsFinale from "../trivia/TeamsFinale";
 import GameSetup, { SetupResult } from "../GameSetup";
 import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
 import { addRecord } from "../records";
+import { leastRecentFirst, rememberPlayed } from "../recentlyPlayed";
 import useSpeech from "../useSpeech";
 import {
   LETTER_HINTS,
@@ -48,13 +51,14 @@ const prizeFor = (guessed: number, total: number, prizes: PrizeType[]) => {
 };
 
 // One wheel per player. With two teams, each letter gets a different word
-// for each team.
+// for each team. Words not played recently come first.
+const wordId = (letter: string, word: string) => `${letter}:${word}`;
 const buildWordSets = (definitions: Record<string, Definition[]>, players: number) => {
   const sets: Word[][] = Array.from({ length: players }, () => []);
   for (const [letter, options] of Object.entries(definitions)) {
-    const shuffled = [...options].sort(() => Math.random() - 0.5);
+    const ordered = leastRecentFirst("rosco", options, (o) => wordId(letter, o.word));
     sets.forEach((set, i) => {
-      const pick = shuffled[i % shuffled.length];
+      const pick = ordered[i % ordered.length];
       set.push({ letter, word: pick.word, definition: pick.definition, state: "unanswered" });
     });
   }
@@ -124,6 +128,11 @@ function RoscoGame({
   onChangeSetup: () => void;
 }) {
   const [wordSets] = useState(initialWordSets);
+  // Remembered as soon as the game starts, so the next one picks others.
+  useEffect(
+    () => rememberPlayed("rosco", wordSets.flat().map((w) => wordId(w.letter, w.word))),
+    [wordSets]
+  );
   const [player, setPlayer] = useState(0);
   const [results, setResults] = useState<RoundResult[]>([]);
   const [roundActive, setRoundActive] = useState(true);
@@ -407,6 +416,18 @@ function RoscoRound({
     };
   });
 
+  // Host shortcuts: C correcta, P pasar, I incorrecta, space bar pause.
+  useKeyboard((key) => {
+    if (!active || !playing) return;
+    if (key === " ") togglePause();
+    else if (paused) return;
+    else if (key === "c") markGuessed();
+    else if (key === "p") markPassed();
+    else if (key === "i") markFailed();
+    else return;
+    return true;
+  });
+
   const guessedCount = guessedIn(words);
 
   // A prize unlocked: a sparkle, and its photo starts downloading.
@@ -449,6 +470,15 @@ function RoscoRound({
             onCorrect={markGuessed}
             onPass={markPassed}
             onWrong={markFailed}
+          />
+          <KeyboardHint
+            keys={[
+              ["C", "correcta"],
+              ["P", "pasar"],
+              ["I", "incorrecta"],
+              ["Espacio", "pausa"],
+              ["R", "repetir"],
+            ]}
           />
           {prizes && <PrizeLadder prizes={prizes} levels={prizeLevels(words.length)} unlocked={unlocked} />}
         </div>

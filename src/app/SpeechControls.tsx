@@ -1,7 +1,10 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import {
   ArrowPathIcon,
+  ArrowsPointingInIcon,
+  ArrowsPointingOutIcon,
   BellAlertIcon,
   MusicalNoteIcon,
   SpeakerWaveIcon,
@@ -9,6 +12,7 @@ import {
 } from "@heroicons/react/24/solid";
 import { motion } from "motion/react";
 import { springPop } from "./ui/motion";
+import useKeyboard from "./useKeyboard";
 import {
   playSfx,
   setMusicEnabled,
@@ -31,9 +35,30 @@ const Strike = () => (
   />
 );
 
+// Full screen hides the browser's bars on the TV. Some browsers (iPhone)
+// don't allow it: then there is no button.
+const onFullscreenChange = (listener: () => void) => {
+  document.addEventListener("fullscreenchange", listener);
+  return () => document.removeEventListener("fullscreenchange", listener);
+};
+const useFullscreen = () => {
+  const available = useSyncExternalStore(
+    () => () => {},
+    () => document.fullscreenEnabled,
+    () => false
+  );
+  const active = useSyncExternalStore(onFullscreenChange, () => !!document.fullscreenElement, () => false);
+  const toggle = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  };
+  return { available, active, toggle };
+};
+
 const tap = { whileHover: { scale: 1.1 }, whileTap: { scale: 0.85 }, transition: springPop };
 
-// Top-right audio controls: music, sound effects, repeat reading and voice.
+// Top-right controls: music, sound effects, repeat reading, voice and full
+// screen. Keys: R repeats the reading, F toggles full screen.
 export default function SpeechControls({
   enabled,
   supported,
@@ -47,6 +72,14 @@ export default function SpeechControls({
 }) {
   const sfxEnabled = useSfxEnabled();
   const musicEnabled = useMusicEnabled();
+  const fullscreen = useFullscreen();
+  const canRepeat = supported && enabled && !!onRepeat;
+  useKeyboard((key) => {
+    if (key === "r" && canRepeat) onRepeat!();
+    else if (key === "f" && fullscreen.available) fullscreen.toggle();
+    else return;
+    return true;
+  });
   return (
     <motion.div
       initial={{ opacity: 0, y: -16 }}
@@ -82,12 +115,12 @@ export default function SpeechControls({
         <BellAlertIcon />
         {!sfxEnabled && <Strike />}
       </motion.button>
-      {supported && enabled && onRepeat && (
+      {canRepeat && (
         <motion.button
-        {...tap}
+          {...tap}
           className={buttonClasses(true)}
           onClick={onRepeat}
-          title="Repetir lectura"
+          title="Repetir lectura (R)"
         >
           <span className="sr-only">Repetir lectura</span>
           <ArrowPathIcon />
@@ -95,7 +128,7 @@ export default function SpeechControls({
       )}
       {supported && (
         <motion.button
-        {...tap}
+          {...tap}
           className={buttonClasses(enabled)}
           onClick={onToggle}
           title={enabled ? "Desactivar voz" : "Activar voz"}
@@ -103,6 +136,19 @@ export default function SpeechControls({
         >
           <span className="sr-only">{enabled ? "Desactivar voz" : "Activar voz"}</span>
           {enabled ? <SpeakerWaveIcon /> : <SpeakerXMarkIcon />}
+        </motion.button>
+      )}
+      {fullscreen.available && (
+        <motion.button
+          {...tap}
+          className={buttonClasses(true)}
+          onClick={fullscreen.toggle}
+          title={fullscreen.active ? "Salir de pantalla completa (F)" : "Pantalla completa (F)"}
+        >
+          <span className="sr-only">
+            {fullscreen.active ? "Salir de pantalla completa" : "Pantalla completa"}
+          </span>
+          {fullscreen.active ? <ArrowsPointingInIcon /> : <ArrowsPointingOutIcon />}
         </motion.button>
       )}
     </motion.div>
