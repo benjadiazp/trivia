@@ -1,6 +1,160 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #2e2a4f;
+  --color-ink-soft: #6b6690;
+
+  --color-cream: #fff8ee;
+
+  --color-option-a: #ff6b81;
+  --color-option-a-edge: #e0435d;
+  --color-option-b: #4dabf7;
+  --color-option-b-edge: #1c7ed6;
+  --color-option-c: #fcc419;
+  --color-option-c-edge: #e8a200;
+  --color-option-d: #38d9a9;
+  --color-option-d-edge: #0ca678;
+
+  --font-display: var(--font-baloo), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+
+  --animate-drift: drift 18s ease-in-out infinite;
+  --animate-drift-reverse: drift-reverse 22s ease-in-out infinite;
+  --animate-twinkle: twinkle 4s ease-in-out infinite;
+  --animate-bob: bob 6s ease-in-out infinite;
+  --animate-shake: shake 0.4s ease-in-out;
+  --animate-pop: pop 0.35s ease-out both;
+  --animate-slam: slam 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  --animate-fade-in: fade-in 0.5s ease-out both;
+
+  --shadow-card: 0 6px 0 #ebe5ff, 0 18px 40px -22px rgba(91, 70, 190, 0.45);
+  --shadow-soft:
+    0 4px 0 rgba(46, 42, 79, 0.08), 0 10px 24px -14px rgba(46, 42, 79, 0.25);
+
+  --background-image-gradient-radial: radial-gradient(var(--tw-gradient-stops));
+  --background-image-gradient-conic: conic-gradient(
+    from 180deg at 50% 50%,
+    var(--tw-gradient-stops)
+  );
+
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translate(0, 0) rotate(0deg);
+    }
+    50% {
+      transform: translate(6vw, 4vh) rotate(8deg);
+    }
+  }
+  @keyframes drift-reverse {
+    0%,
+    100% {
+      transform: translate(0, 0) rotate(0deg);
+    }
+    50% {
+      transform: translate(-7vw, -3vh) rotate(-10deg);
+    }
+  }
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 0.7;
+    }
+  }
+  @keyframes bob {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg);
+    }
+    50% {
+      transform: translateY(-14px) rotate(6deg);
+    }
+  }
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20%,
+    60% {
+      transform: translateX(-10px);
+    }
+    40%,
+    80% {
+      transform: translateX(10px);
+    }
+  }
+  @keyframes slam {
+    0% {
+      transform: scale(3) rotate(-8deg);
+      opacity: 0;
+    }
+    55% {
+      transform: scale(0.9) rotate(2deg);
+      opacity: 1;
+    }
+    70% {
+      transform: scale(1.05) rotate(-1deg);
+    }
+    100% {
+      transform: scale(1) rotate(0);
+      opacity: 1;
+    }
+  }
+  @keyframes fade-in {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes pop {
+    0% {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.08);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility card {
+  /* White rounded card with a soft sticker-like edge. */
+  @apply rounded-3xl border-2 border-violet-100 bg-white shadow-card;
+}
+
+@utility title {
+  /* Big friendly title: violet with a soft offset shadow, like a sticker. */
+  @apply font-display font-extrabold text-violet-600;
+  text-shadow: 0 5px 0 #ddd6fe;
+}
 
 @layer base {
   body {
@@ -10,18 +164,14 @@
     @apply bg-violet-200 text-ink;
   }
   :focus-visible {
-    @apply outline-none ring-4 ring-violet-400/70 ring-offset-2 ring-offset-cream;
+    @apply outline-hidden ring-4 ring-violet-400/70 ring-offset-2 ring-offset-cream;
   }
 }
 
-@layer components {
-  /* White rounded card with a soft sticker-like edge. */
-  .card {
-    @apply rounded-3xl border-2 border-violet-100 bg-white shadow-card;
-  }
-  /* Big friendly title: violet with a soft offset shadow, like a sticker. */
-  .title {
-    @apply font-display font-extrabold text-violet-600;
-    text-shadow: 0 5px 0 #ddd6fe;
+/* Tailwind v4 dropped the pointer cursor on buttons; keep it. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 }

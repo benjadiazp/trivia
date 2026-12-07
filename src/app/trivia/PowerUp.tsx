@@ -20,7 +20,7 @@ export default function PowerUp({
       whileTap={disabled ? undefined : { y: 3, boxShadow: "0 1px 0 #ddd6fe" }}
       transition={springPop}
       style={{ boxShadow: disabled ? "none" : "0 5px 0 #ddd6fe" }}
-      className="flex flex-col items-center justify-center gap-1 p-3 min-w-[6.5rem] rounded-2xl bg-white border-2 border-violet-100 font-display font-bold text-lg text-violet-600 disabled:opacity-35 disabled:grayscale disabled:cursor-default"
+      className="flex flex-col items-center justify-center gap-1 p-3 min-w-26 rounded-2xl bg-white border-2 border-violet-100 font-display font-bold text-lg text-violet-600 disabled:opacity-35 disabled:grayscale disabled:cursor-default"
       disabled={disabled}
       onClick={() => onPowerUp()}
     >

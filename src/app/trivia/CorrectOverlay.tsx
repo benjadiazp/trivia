@@ -57,7 +57,7 @@ export default function CorrectOverlay({
 
   return (
     <motion.div
-      className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-cream/80 backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-cream/80 backdrop-blur-xs"
       role="dialog"
       aria-labelledby="correct-title"
       initial={{ opacity: 0 }}
@@ -85,7 +85,7 @@ export default function CorrectOverlay({
 
         <motion.h2
           id="correct-title"
-          className="font-display font-extrabold text-5xl md:text-7xl leading-tight text-emerald-500 break-words"
+          className="font-display font-extrabold text-5xl md:text-7xl leading-tight text-emerald-500 wrap-break-word"
           style={{ textShadow: "0 5px 0 #d1fae5" }}
           initial={{ opacity: 0, scale: 0.5 }}
           animate={{ opacity: 1, scale: 1 }}

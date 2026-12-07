@@ -163,7 +163,7 @@ export default function GameSetup({
               onChange={(e) => setName(i, e.target.value)}
               maxLength={20}
               aria-label={mode === "solo" ? "Nombre del jugador" : `Nombre del equipo ${i + 1}`}
-              className="w-60 px-4 py-3 rounded-2xl bg-white border-2 border-violet-200 shadow-soft text-2xl text-center font-display font-bold text-ink focus:border-violet-400 focus:ring-4 focus:ring-violet-200 focus:outline-none"
+              className="w-60 px-4 py-3 rounded-2xl bg-white border-2 border-violet-200 shadow-soft text-2xl text-center font-display font-bold text-ink focus:border-violet-400 focus:ring-4 focus:ring-violet-200 focus:outline-hidden"
             />
           ))}
         </AnimatePresence>

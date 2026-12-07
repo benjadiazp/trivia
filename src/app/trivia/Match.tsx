@@ -487,7 +487,7 @@ function TriviaGame({
                   active ? "bg-violet-500 border-violet-500 text-white" : "bg-white border-violet-100 text-ink"
                 }`}
               >
-                <span className="truncate max-w-[12rem]">{t.name}</span>
+                <span className="truncate max-w-48">{t.name}</span>
                 <span>
                   ⭐ <AnimatedNumber value={t.score} />
                 </span>

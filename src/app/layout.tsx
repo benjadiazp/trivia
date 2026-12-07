@@ -9,9 +9,9 @@ import MotionProvider from "./ui/MotionProvider";
 const display = Baloo_2({
   subsets: ["latin", "latin-ext"],
   weight: ["600", "700", "800"],
-  variable: "--font-display",
+  variable: "--font-baloo",
 });
-const body = Nunito({ subsets: ["latin", "latin-ext"], variable: "--font-body" });
+const body = Nunito({ subsets: ["latin", "latin-ext"], variable: "--font-nunito" });
 
 export const metadata = {
   title: "Trivia",

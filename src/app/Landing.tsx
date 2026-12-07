@@ -46,7 +46,7 @@ export default function Landing() {
             whileHover={{ y: -8, rotate: i === 0 ? -2 : 2 }}
             whileTap={{ scale: 0.97, y: 2 }}
             transition={springPop}
-            className="group w-80 rounded-[2rem] border-2 border-violet-100 bg-white p-8 flex flex-col items-center gap-3"
+            className="group w-80 rounded-4xl border-2 border-violet-100 bg-white p-8 flex flex-col items-center gap-3"
             style={{ boxShadow: `0 8px 0 ${game.edge}, 0 24px 40px -24px rgba(91, 70, 190, 0.45)` }}
           >
             <motion.span

@@ -95,7 +95,7 @@ const Countdown = memo(function Countdown({
     <>
       <div className="flex-1 h-6 rounded-full bg-white border-2 border-violet-100 p-1 overflow-hidden shadow-soft">
         <div
-          className={`h-full w-full origin-left rounded-full bg-gradient-to-r ${barColor}`}
+          className={`h-full w-full origin-left rounded-full bg-linear-to-r ${barColor}`}
           style={{ transform: `scaleX(${remaining})` }}
         />
       </div>

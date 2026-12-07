@@ -37,7 +37,7 @@ export default function LostOverlay({
 
   return (
     <motion.div
-      className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-cream/80 backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex items-center justify-center p-6 bg-cream/80 backdrop-blur-xs"
       role="alertdialog"
       aria-labelledby="lost-title"
       initial={{ opacity: 0 }}
@@ -72,7 +72,7 @@ export default function LostOverlay({
           {/* The title drops from above and wobbles into place. */}
           <motion.h2
             id="lost-title"
-            className={`font-display font-extrabold leading-tight text-rose-500 break-words ${
+            className={`font-display font-extrabold leading-tight text-rose-500 wrap-break-word ${
               dramatic ? "text-6xl md:text-8xl" : "text-5xl md:text-7xl"
             }`}
             style={{ textShadow: "0 5px 0 #ffe4e6" }}

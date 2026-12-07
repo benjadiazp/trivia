@@ -58,7 +58,7 @@ export default function TeamsFinale({
           return (
             <motion.div
               key={team.name}
-              className={`w-72 px-6 pt-5 pb-6 rounded-[2rem] border-2 ${
+              className={`w-72 px-6 pt-5 pb-6 rounded-4xl border-2 ${
                 winner ? "bg-amber-50 border-amber-200" : "bg-white border-violet-100"
               }`}
               style={{

@@ -23,7 +23,7 @@ const FALLBACK_COLOR = { fill: "#8b5cf6", edge: "#6d28d9" };
 const colorOf = (i: number) => OPTION_COLORS[i] ?? FALLBACK_COLOR;
 
 const panelClasses =
-  "w-full max-w-3xl flex flex-col items-center gap-4 px-6 py-5 rounded-[2rem] bg-white border-2";
+  "w-full max-w-3xl flex flex-col items-center gap-4 px-6 py-5 rounded-4xl bg-white border-2";
 
 const panelEntrance = {
   initial: { opacity: 0, scale: 0.85, y: 20 },
