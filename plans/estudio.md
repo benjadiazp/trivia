@@ -53,9 +53,12 @@ section.
       - Open for the owner: `docs/genealogia-pendientes.md` (about 210 links
         with several possible people, 40 the verses don't show, 60
         disagreements, unjoined cross-references). Corrections go in `scripts/genealogia/overrides.json`.
-      - María's father is left out: Lucas 3:23 names Helí as José's father;
-        Perspicacia explains Helí was María's father, but the verse doesn't
-        say it. To decide with the owner.
+      - María's father is Helí (owner, 2026-12-08: accepts Perspicacia's
+        explanation of Lucas 3:23, José as Helí's son-in-law), so Jesús's
+        line runs back to Adán through María as well as through José.
+      - Joined identities get a combined name, the parts still searchable
+        (owner, 2026-12-08): "Judas Tadeo", "Natanael Bartolomé", "Silas
+        Silvano", "María Magdalena". Set in `overrides.json` (`names`).
       - Only the 78 hand-written people have dates. Kings' reigns are next.
     - People without dates still belong: placed by generation, not by year.
     - A view that scales: one person and their family around them, search,

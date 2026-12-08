@@ -220,5 +220,36 @@
   "1200002000#6": {
     "mergeInto": "1200005013#2",
     "why": "Filipo the tetrarch is Filipo 2"
+  },
+  "id:judas-3": {
+    "names": [
+      "Judas Tadeo",
+      "Judas",
+      "Tadeo"
+    ],
+    "why": "the apostle Judas, son of Santiago, also called Tadeo (Lucas 6:16; Marcos 3:18)"
+  },
+  "id:natanael": {
+    "names": [
+      "Natanael Bartolomé",
+      "Natanael",
+      "Bartolomé"
+    ],
+    "why": "Natanael is generally identified with the apostle Bartolomé (Perspicacia, «Bartolomé»)"
+  },
+  "id:silas": {
+    "names": [
+      "Silas Silvano",
+      "Silas",
+      "Silvano"
+    ],
+    "why": "Silvano is the Latin form of Silas (Perspicacia, «Silas, Silvano»)"
+  },
+  "id:maria-3": {
+    "names": [
+      "María Magdalena",
+      "María"
+    ],
+    "why": "to tell her apart from the other Marías"
   }
 }

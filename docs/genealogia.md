@@ -463,8 +463,8 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 ### María (madre de Jesús)
 
 - **Fechas:** fecha aproximada. La Biblia no da la fecha.
-- **Familia:** esposa(s)/esposo: José
-- Madre de Jesús. Estuvo junto al madero cuando él murió.
+- **Familia:** padre: Helí; esposa(s)/esposo: José
+- Madre de Jesús. Estuvo junto al madero cuando él murió. Su padre fue Helí: Lucas 3:23 llama a José «hijo de Helí», es decir, su yerno (Perspicacia, «Helí»).
 - **Perspicacia:** «María, 1»
 - **Textos:** Lucas 1:26-38; Lucas 2:4-7; Juan 19:25
 
@@ -640,7 +640,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 - **Perspicacia:** «Bernabé»
 - **Textos:** Hechos 4:36; Hechos 13:2
 
-### Silas (profeta cristiano, compañero de Pablo)
+### Silas Silvano / Silas / Silvano (profeta cristiano, compañero de Pablo)
 
 - **Fechas:** fecha aproximada. La Biblia no da la fecha.
 - Compañero de Pablo en su segunda gira misional.
@@ -4441,7 +4441,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Jairo | presidente de sinagoga cuya hija resucitó Jesús |  |  |  | Mateo 9:18; Marcos 5:22; Lucas 8:41, 42 | Jairo |
 | Santiago | apóstol, hijo de Alfeo | Alfeo |  |  | Mateo 10:2, 3; Marcos 3:18; Lucas 6:15; Hechos 1:13 | Santiago, 3 |
 | Juan | apóstol, hijo de Zebedeo, hermano de Santiago | Zebedeo |  |  | Mateo 10:2; Marcos 1:19, 29; 3:17; Hechos 1:13 | Juan, 3 |
-| Judas / Tadeo | apóstol, llamado también Tadeo | Santiago |  |  | Mateo 10:3; Marcos 3:18; Lucas 6:16; Hechos 1:13; Juan 14:22; Mateo 10:2, 3; Marcos 3:18 | Judas, 3 |
+| Judas Tadeo / Judas / Tadeo | apóstol, llamado también Tadeo | Santiago |  |  | Mateo 10:3; Marcos 3:18; Lucas 6:16; Hechos 1:13; Juan 14:22; Mateo 10:2, 3; Marcos 3:18 | Judas, 3 |
 | Felipe | apóstol de Jesús, de Betsaida |  |  |  | Mateo 10:3; Marcos 3:18; Lucas 6:14; Juan 1:40, 41, 43-49; 12:20-22 | Felipe, 1 |
 | Tomás / Dídimo | apóstol de Jesucristo, llamado el Gemelo |  |  |  | Mateo 10:3; Marcos 3:18; Lucas 6:15; Juan 11:16 | Tomás |
 | Alfeo | padre del apóstol Santiago el Menos |  |  |  | Mateo 10:3; Marcos 3:18; Lucas 6:15; Hechos 1:13 | Alfeo, 2 |
@@ -4450,7 +4450,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Natanael / Bartolomé | apóstol de Jesús, de Caná |  |  |  | Juan 1:43-51; 21:1-23; Mateo 10:3; Marcos 3:18; Lucas 6:14; Hechos 1:13, 14; Mateo 10:3; Lucas 6:14; Juan 1:45, 46 | Natanael |
+| Natanael Bartolomé / Natanael / Bartolomé | apóstol de Jesús, de Caná |  |  |  | Juan 1:43-51; 21:1-23; Mateo 10:3; Marcos 3:18; Lucas 6:14; Hechos 1:13, 14; Mateo 10:3; Lucas 6:14; Juan 1:45, 46 | Natanael |
 
 ## Mateo
 
@@ -4534,16 +4534,16 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Simón | cireneo que llevó el madero de Jesús |  |  |  | Mateo 27:32; Marcos 15:21; Lucas 23:26 | Simón, 7 |
-| María / María Magdalena | Magdalena, discípula de Jesús |  |  |  | Mateo 27:56, 61; 28:1; Marcos 15:40, 47; 16:1, 9; Lucas 8:2; 24:10; Juan 19:25; 20:1, 11-18 | María, 3 |
+| María Magdalena / María | Magdalena, discípula de Jesús |  |  |  | Mateo 27:56, 61; 28:1; Marcos 15:40, 47; 16:1, 9; Lucas 8:2; 24:10; Juan 19:25; 20:1, 11-18 | María, 3 |
 | María | la otra María, esposa de Clopas |  |  | Clopas | Mateo 27:56, 61; Juan 19:25 | María, 4 |
-| Josés | hermano de Santiago el Menos |  | María |  | Mateo 27:56; Marcos 15:40, 47 | Josés |
+| Josés | hermano de Santiago el Menos |  | María Magdalena |  | Mateo 27:56; Marcos 15:40, 47 | Josés |
 | José | rico de Arimatea, miembro del Sanedrín |  |  |  | Mateo 27:57-60; Marcos 15:43-46; Lucas 23:50-53; Juan 19:38-42 | José, 10 |
 
 ## Marcos
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Santiago | medio hermano de Jesús | José | María |  | Marcos 6:3; Gálatas 1:19 | Santiago, 4 |
+| Santiago | medio hermano de Jesús | José | María Magdalena |  | Marcos 6:3; Gálatas 1:19 | Santiago, 4 |
 | Herodías | esposa de Herodes Antipas, enemiga de Juan |  |  | Herodes, Filipo | Marcos 6:22-28 | Herodías |
 | Timeo | padre de Bartimeo, el mendigo ciego |  |  |  | Marcos 10:46 | Timeo |
 | Alejandro | hijo de Simón de Cirene, hermano de Rufo | Simón |  |  | Marcos 15:21; Lucas 23:26 | Alejandro, 2 |

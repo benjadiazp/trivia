@@ -434,7 +434,10 @@ const auto = people
       report.sex.push(`${p.id}: sex unknown, shown as a man`);
       sex = "m";
     }
-    const entry = { id: p.id, names: [p.name, ...(p.aka ?? [])], sex };
+    // A combined name ("Judas Tadeo") can be set by hand; the parts stay
+    // searchable. Matching above used the plain names.
+    const o = { ...overrides[p.key], ...overrides[`id:${p.id}`] };
+    const entry = { id: p.id, names: o.names ?? [p.name, ...(p.aka ?? [])], sex };
     if (p.role) entry.note = p.role;
     if (p.fatherId) entry.father = p.fatherId;
     if (p.motherId) entry.mother = p.motherId;

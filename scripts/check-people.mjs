@@ -138,11 +138,13 @@ const EXPECTED = [
   ["boaz", "rut", "Rut es esposa de Boaz"],
   ["rut", "david", "David es bisnieto de Rut"],
   ["samuel", "elcana-4", "Elcaná es padre de Samuel"],
+  ["maria", "heli", "Helí es padre de María"],
 ];
 
 // The long lines the Bible gives must stay unbroken, father to father, back
-// to Adán: the kings of Judá to Zorobabel (1 Crónicas 3), Mateo 1 and Lucas 3.
-for (const [from, steps] of [["zorobabel", 53], ["jose-carpintero", 63], ["heli", 71]]) {
+// to Adán: the kings of Judá to Zorobabel (1 Crónicas 3), Mateo 1 and Lucas 3
+// (María's line, through her father Helí).
+for (const [from, steps] of [["zorobabel", 53], ["jose-carpintero", 63], ["heli", 71], ["maria", 72]]) {
   let p = byId.get(from);
   let n = 0;
   while (p && p.id !== "adan") {

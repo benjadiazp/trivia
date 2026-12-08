@@ -63,9 +63,12 @@ same person when they appear in several books (Génesis 46, Números 26,
   person with that name and are fixed in `overrides.json`, along with
   duplicates from cross-references (Israel/Jacob, Zafenat-panéah/José,
   Joacaz/Jehoacaz, the Herods named Filipo…).
-- Identities that Perspicacia only supposes were still joined when a reader
-  followed a "véase": Bartolomé = Natanael, Tadeo = Judas (son of Santiago),
-  Silvano = Silas. To confirm with the owner.
+- Identities joined from Perspicacia (Bartolomé = Natanael, Tadeo = Judas
+  son of Santiago, Silvano = Silas) are shown with a combined name ("Judas
+  Tadeo"); the owner approved this and María's father Helí on 2026-12-08.
+- Without the reading copy the import can't run; hand changes to imported
+  people then go both in `overrides.json` and, the same, in `people.json`,
+  so the next import keeps them.
 - Notes were compared with the articles: the only shared runs are short
   factual phrases ("uno de los diez hijos de Hamán").
 
