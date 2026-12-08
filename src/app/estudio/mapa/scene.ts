@@ -59,7 +59,9 @@ const smoothstep = (a: number, b: number, x: number) => {
 export type MapScene = {
   setMarkers: (states: Map<string, MarkerState>) => void;
   setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
-  flyTo: (placeIds: string[], options?: { distance?: number }) => void;
+  /** shiftX: move the places right on screen by this share of its width,
+   *  to clear a card on the left. */
+  flyTo: (placeIds: string[], options?: { distance?: number; shiftX?: number }) => void;
   zoomBy: (factor: number) => void;
   reset: () => void;
   onPick: (fn: (placeId: string) => void) => void;
@@ -538,6 +540,12 @@ export async function createMapScene(
       center.z += distance * 0.12;
       const direction = camera.position.clone().sub(controls.target).normalize();
       if (direction.y < 0.55) direction.set(direction.x, 0.8, direction.z).normalize();
+      if (options?.shiftX) {
+        // Aim left of the places, so they appear right of the card.
+        const right = new THREE.Vector3().crossVectors(direction.clone().negate(), new THREE.Vector3(0, 1, 0)).normalize();
+        const visibleWidth = 2 * distance * Math.tan(toRad(camera.fov / 2)) * camera.aspect;
+        center.addScaledVector(right, -options.shiftX * visibleWidth);
+      }
       fly(center.clone().add(direction.multiplyScalar(distance)), center);
     },
     zoomBy(factor) {

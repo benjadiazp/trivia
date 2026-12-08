@@ -197,8 +197,12 @@ export default function BibleMap() {
     setStep(0);
     const first = events.find((e) => e.journey === j.id && e.step === 0)!;
     setYear(first.when);
-    sceneRef.current?.flyTo(j.steps.map((s) => s.place));
+    sceneRef.current?.flyTo(j.steps.map((s) => s.place), { shiftX: cardShift() });
   };
+
+  // The journey card covers about 25rem on the left: half of that, as a
+  // share of the screen, keeps the place in the free part.
+  const cardShift = () => Math.min(0.3, 210 / Math.max(1, container.current?.clientWidth ?? window.innerWidth));
 
   const goToStep = (i: number) => {
     if (!journey) return;
@@ -206,8 +210,10 @@ export default function BibleMap() {
     const e = events.find((x) => x.journey === journey.id && x.step === clamped)!;
     setStep(clamped);
     setYear(e.when);
-    setPlaceId(e.place);
-    sceneRef.current?.flyTo([e.place], { distance: 45 });
+    // The step card already tells the story; the place's own panel would
+    // cover the map on a tablet. It opens when the place is tapped.
+    setPlaceId(null);
+    sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
   };
 
   // Following a person: fly over all their places.

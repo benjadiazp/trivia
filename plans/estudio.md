@@ -145,6 +145,21 @@ Status (2026-12-08): first version built, on branch `genealogia`, not pushed.
   and notes, people exist, exact events inside exactly dated lives, steps in
   time order). Review list: `npm run review:mapa` → `docs/mapa.md`.
 
+Quality and navigation pass (2026-12-08, owner: "improve the quality and
+navigation"):
+- Era jumps on every width; a piecewise timeline (each era gets the same
+  width, so 47–59 E.C. is usable); previous/next event buttons; zoom and
+  "Ver todo"; place search (ignores accents); host keys ← → (event or
+  step), space (play), + − 0 (zoom), Esc (close the panel).
+- Names shown without hover, by priority, hiding the ones that would
+  overlap; more appear when zooming in.
+- The terrain painted as a texture at full data resolution with baked
+  relief shading; lakes from the elevation data; rivers snapped to valley
+  floors and painted in; the map's edge fades into the sky. Download
+  unchanged (4.6 MB); about 10 MB of GPU memory; ~17 ms per frame on a Mac.
+- Journey steps no longer open the place panel (it covered the map on a
+  tablet), and the camera aims right of the step card.
+
 Open points:
 - Not tested on a real tablet yet (performance, pinch on the map).
 - Pablo's journey years follow the "hacia" ranges of Toda Escritura; the
