@@ -9,6 +9,7 @@ import { springPop } from "./ui/motion";
 const games = [
   { href: "/trivia", label: "Trivia" },
   { href: "/rosco", label: "Rosco" },
+  { href: "/quien-soy", label: "¿Quién soy?" },
 ];
 
 // Small bar in the top-left corner to jump between games or back to the menu.

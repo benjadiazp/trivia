@@ -25,12 +25,16 @@ import {
   correctAnswerToSpeech,
   hintToSpeech,
   prizeToSpeech,
+  QUIEN_TIE,
   questionToSpeech,
+  quienScoreToSpeech,
+  revealToSpeech,
   roscoScoreToSpeech,
   securedToSpeech,
   streakToSpeech,
   toSpokenText,
   turnToSpeech,
+  winnerToSpeech,
 } from "../src/app/spokenText.mjs";
 
 const MODEL = "eleven_v4";
@@ -38,9 +42,11 @@ const OUTPUT_FORMAT = "mp3_44100_128";
 const VOICES = {
   trivia: { id: "Czw3Dn181ypdrCOnPfif", name: "Brian C" },
   rosco: { id: "5DNzTfqDG1Uzjm14YPS0", name: "Ale" },
+  quien: { id: "Czw3Dn181ypdrCOnPfif", name: "Brian C" },
 };
 const DEFAULT_TEAMS = ["Equipo 1", "Equipo 2"];
 const SOLO_QUESTIONS = 15; // longest possible streak
+const QUIEN_MAX_POINTS = 8 * 5; // characters per game × points for the first clue
 
 const root = new URL("../", import.meta.url);
 const MANIFEST = new URL("src/data/voice-clips.json", root);
@@ -53,8 +59,8 @@ const arg = (name) => {
 const game = arg("game");
 const limit = arg("limit") ? Number(arg("limit")) : Infinity;
 const dryRun = args.includes("--dry-run");
-if (!["trivia", "rosco"].includes(game)) {
-  console.error("Usage: --game trivia|rosco [--limit N] [--dry-run]");
+if (!["trivia", "rosco", "quien"].includes(game)) {
+  console.error("Usage: --game trivia|rosco|quien [--limit N] [--dry-run]");
   process.exit(1);
 }
 const voice = VOICES[game];
@@ -164,9 +170,38 @@ const roscoClips = () => {
   return clips;
 };
 
+// ¿Quién soy?: the game lines first, then each character's clues and name
+// together, so a run cut short by --limit leaves whole characters recorded.
+const quienClips = () => {
+  const characters = JSON.parse(readFileSync(new URL("src/data/characters.json", root), "utf8"));
+  const clips = [
+    ...CORRECT_REACTIONS.map((line) => ({ key: line, script: `[excited] ${line}` })),
+    { key: QUIEN_TIE, script: `[excited] ${QUIEN_TIE}` },
+    ...DEFAULT_TEAMS.map((name) => ({ key: winnerToSpeech(name), script: `[excited] ${winnerToSpeech(name)}` })),
+    ...Array.from({ length: QUIEN_MAX_POINTS + 1 }, (_, points) => ({
+      key: quienScoreToSpeech(points, QUIEN_MAX_POINTS),
+      script: quienScoreToSpeech(points, QUIEN_MAX_POINTS),
+    })),
+    ...ROSCO_RATINGS.map((line) => ({
+      key: line,
+      script: `${line === ROSCO_RATINGS[4] ? "[warmly]" : "[excited]"} ${line}`,
+    })),
+    ...prizeNames().map((name) => ({
+      key: prizeToSpeech(name, true),
+      script: `[excited] ${prizeToSpeech(name, true)}`,
+    })),
+  ];
+  for (const { name, clues } of characters) {
+    for (const { text } of clues) clips.push({ key: text, script: `[curious] ${toSpokenText(text)}` });
+    clips.push({ key: revealToSpeech(name), script: `[excited] ${revealToSpeech(name)}` });
+  }
+  return clips;
+};
+
 // One clip per distinct line.
 const unique = (clips) => [...new Map(clips.map((c) => [c.key, c])).values()];
-const allClips = unique(game === "trivia" ? triviaClips() : roscoClips());
+const CLIPS = { trivia: triviaClips, rosco: roscoClips, quien: quienClips };
+const allClips = unique(CLIPS[game]());
 
 const fileFor = (clip) => {
   const hash = createHash("sha1")

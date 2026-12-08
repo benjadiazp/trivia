@@ -1,6 +1,6 @@
 # Trivia y Rosco
 
-Two Bible quiz games in Spanish, played by a group in Chile on a TV. A host
+Three Bible quiz games in Spanish, played by a group in Chile on a TV. A host
 runs them: they read the screen, click the answers and mark the rosco words.
 There is no backend or login. Records and settings live in the browser's
 localStorage.
@@ -10,6 +10,11 @@ localStorage.
 - **Rosco** (`src/app/rosco/`): a letter wheel with one definition per
   letter and 3 minutes on the clock. Solo games win prizes. In teams mode,
   each team plays its own wheel with different words.
+- **¿Quién soy?** (`src/app/quien-soy/`): 8 Bible characters, each with 5
+  first-person clues from hardest to easiest. Guessing on clue 1 is worth 5
+  points, on clue 5 it's worth 1. In teams mode, both teams hear the same clues and
+  the first to answer gets the points. The answer is hidden from the players.
+  The host sees it by hovering over the blurred name.
 
 ## Stack and commands
 
@@ -20,10 +25,10 @@ localStorage.
 - TypeScript stays on 6 and ESLint on 9 until `eslint-config-next`
   supports newer versions.
 - `npm run dev`, `npm run build`, `npm run lint`, `npx tsc --noEmit`
-- Content checks: `npm run check:questions`, `npm run check:rosco` and
-  `npm run check:prizes`. Run the ones that match what you touched.
+- Content checks: `npm run check:questions`, `npm run check:rosco`,
+  `npm run check:quien` and `npm run check:prizes`. Run the ones that match what you touched.
 - Review docs for the owner: `npm run review:questions` and
-  `npm run review:rosco`. They regenerate `docs/*.md`, which are generated
+  `npm run review:rosco` and `npm run review:quien`. They regenerate `docs/*.md`, which are generated
   files: never edit them by hand.
 - Pushing to `main` deploys to production on Vercel. Push only when the user
   asks.
@@ -51,6 +56,14 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
   - Don't delete their words. Add words, and the letter comes back by itself.
   - The wheel, the prizes (40%, 70% and 100% of the letters) and the spoken
     score all follow the number of active letters.
+- **¿Quién soy? characters:**
+  - They are in `src/data/characters.json`, with exactly 5 clues each and a
+    `source` for every clue.
+  - A clue is read aloud, so it must never contain any word of the
+    character's name.
+  - The points and the recorded score lines assume 8 characters per game.
+    `CHARACTERS_PER_GAME` in `src/app/quien-soy/Match.tsx` and
+    `QUIEN_MAX_POINTS` in `scripts/generate-voice.mjs` must change together.
 - **Prizes:** `src/data/prizes.ts` is the single source of truth. The photos
   are in `public/prizes/<slug>/`.
 
@@ -67,7 +80,7 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
   - Changing the text of a line, a question, an option or a definition means
     that clip must be recorded again.
 - **Before recording:**
-  - Run a dry run first: `npm run voice -- --game rosco|trivia --dry-run`. It
+  - Run a dry run first: `npm run voice -- --game rosco|trivia|quien --dry-run`. It
     prints how many clips are missing and their script characters.
   - The real bill is about 35–40% of that number.
   - Credits are scarce and the monthly quota resets on the 7th. **Ask the
@@ -76,8 +89,8 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
     `--limit N`.
   - Never use speech-to-text to check clips: it costs credits too.
 - **Voice choices:**
-  - Voices are neutral Latin American Spanish: Brian C for trivia, Ale for
-    the rosco.
+  - Voices are neutral Latin American Spanish: Brian C for trivia and ¿Quién
+    soy?, Ale for the rosco.
   - Rosco clips play 1.12× faster: it's a race against the clock, so keep
     rosco lines short.
   - `LETTER_NAMES` spells letters so the voice says them right.

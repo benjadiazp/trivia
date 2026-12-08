@@ -15,7 +15,9 @@
     "voice": "node --env-file=.env scripts/generate-voice.mjs",
     "sfx": "node --env-file=.env scripts/generate-sfx.mjs",
     "check:rosco": "node scripts/check-definitions.mjs",
-    "review:rosco": "node scripts/export-definitions-review.mjs"
+    "review:rosco": "node scripts/export-definitions-review.mjs",
+    "check:quien": "node scripts/check-characters.mjs",
+    "review:quien": "node scripts/export-characters-review.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

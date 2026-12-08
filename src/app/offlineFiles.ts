@@ -7,7 +7,7 @@ import { SFX_FILES } from "./sfx";
 // effects and every prize photo. Loaded only when needed: the recordings
 // list is large.
 export const offlineFiles = () => ({
-  pages: ["/", "/trivia", "/rosco"],
+  pages: ["/", "/trivia", "/rosco", "/quien-soy"],
   files: [
     ...Object.values(recordedClips).flatMap((clips) => Object.values(clips)),
     ...SFX_FILES,

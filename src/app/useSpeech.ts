@@ -6,14 +6,14 @@ import { toSpokenText } from "./spokenText.mjs";
 
 // Lines recorded with ElevenLabs (scripts/generate-voice.mjs), by game and
 // by the exact text spoken. Anything else is read by the browser voice.
-export type SpeechGame = "trivia" | "rosco";
+export type SpeechGame = "trivia" | "rosco" | "quien";
 const CLIPS = recordedClips as Record<string, Record<string, string>>;
 
 const STORAGE_KEY = "tts-enabled";
 
 // The rosco is a race against the clock: its recordings play a little faster
 // (the pitch stays the same).
-const PLAYBACK_RATE: Record<SpeechGame, number> = { trivia: 1, rosco: 1.12 };
+const PLAYBACK_RATE: Record<SpeechGame, number> = { trivia: 1, rosco: 1.12, quien: 1 };
 
 const isSupported = () =>
   typeof window !== "undefined" && "speechSynthesis" in window;

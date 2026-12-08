@@ -98,3 +98,13 @@ export const rating = (guessed, total) => {
   if (ratio >= 0.4) return ROSCO_RATINGS[3];
   return ROSCO_RATINGS[4];
 };
+
+// ¿Quién soy? Each clue is read as written (its own recording); when the
+// character is guessed or given up, the name is announced.
+/** @param {string} name */
+export const revealToSpeech = (name) => `¡Es ${name}!`;
+/** @param {number} points @param {number} max */
+export const quienScoreToSpeech = (points, max) => `Hiciste ${points} de ${max} puntos.`;
+export const QUIEN_TIE = "¡Empate!";
+/** @param {string} name */
+export const winnerToSpeech = (name) => `¡Gana ${name}!`;

@@ -2,11 +2,11 @@
 
 // Best scores, kept in this browser's localStorage.
 
-export type GameName = "trivia" | "rosco";
+export type GameName = "trivia" | "rosco" | "quien";
 
 export type GameRecord = {
   name: string;
-  score: number; // trivia: points · rosco: words guessed
+  score: number; // trivia and ¿Quién soy?: points · rosco: words guessed
   detail: string; // short description shown in the table, e.g. "12 de 15"
   tieBreak?: number; // higher is better (rosco: seconds left)
   date: string; // ISO date

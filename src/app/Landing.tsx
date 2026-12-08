@@ -22,6 +22,14 @@ const games = [
     bubble: "bg-sky-100",
     edge: "#bae6fd",
   },
+  {
+    href: "/quien-soy",
+    title: "¿Quién soy?",
+    emoji: "🕵️",
+    description: "Adivina el personaje con la menor cantidad de pistas",
+    bubble: "bg-amber-100",
+    edge: "#fde68a",
+  },
 ];
 
 const MotionLink = motion.create(Link);
@@ -38,13 +46,13 @@ export default function Landing() {
         ¿A qué jugamos?
       </motion.h1>
 
-      <div className="flex flex-col md:flex-row gap-8">
+      <div className="flex flex-col lg:flex-row gap-8">
         {games.map((game, i) => (
           <MotionLink
             key={game.href}
             href={game.href}
             variants={fadeUp}
-            whileHover={{ y: -8, rotate: i === 0 ? -2 : 2 }}
+            whileHover={{ y: -8, rotate: i % 2 === 0 ? -2 : 2 }}
             whileTap={{ scale: 0.97, y: 2 }}
             transition={springPop}
             className="group w-80 rounded-4xl border-2 border-violet-100 bg-white p-8 flex flex-col items-center gap-3"
@@ -52,12 +60,12 @@ export default function Landing() {
           >
             <motion.span
               className={`grid place-items-center w-28 h-28 rounded-full text-7xl ${game.bubble}`}
-              animate={{ y: [0, -8, 0], rotate: [0, i === 0 ? 6 : -6, 0] }}
+              animate={{ y: [0, -8, 0], rotate: [0, i % 2 === 0 ? 6 : -6, 0] }}
               transition={{ duration: 3 + i, repeat: Infinity, ease: "easeInOut" }}
             >
               {game.emoji}
             </motion.span>
-            <span className="font-display font-extrabold text-5xl text-ink">{game.title}</span>
+            <span className="font-display font-extrabold text-[2.6rem] leading-tight whitespace-nowrap text-ink">{game.title}</span>
             <span className="text-lg text-ink-soft">{game.description}</span>
             <span className="mt-2 px-6 py-2 rounded-full bg-violet-500 text-white font-display font-extrabold text-lg shadow-[0_4px_0_#6d28d9] transition-transform group-hover:scale-110">
               ¡Jugar!

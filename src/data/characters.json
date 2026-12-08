@@ -1,0 +1,445 @@
+[
+  {
+    "name": "Noé",
+    "clues": [
+      { "text": "Viví 950 años.", "source": "Génesis 9:29" },
+      { "text": "Después de una gran catástrofe, planté una viña.", "source": "Génesis 9:20" },
+      { "text": "Fui padre de Sem, Cam y Jafet.", "source": "Génesis 6:10" },
+      { "text": "Solté un cuervo y una paloma para saber si la tierra ya estaba seca.", "source": "Génesis 8:7, 8" },
+      { "text": "Construí un arca y sobreviví al Diluvio con mi familia.", "source": "Génesis 6:14; 7:7" }
+    ]
+  },
+  {
+    "name": "Abrahán",
+    "clues": [
+      { "text": "Salí de Ur de los caldeos sin saber adónde iba.", "source": "Génesis 11:31; Hebreos 11:8" },
+      { "text": "Mi sobrino Lot vino conmigo a Canaán.", "source": "Génesis 12:5" },
+      { "text": "Mi esposa Sara tuvo un hijo cuando ya era anciana.", "source": "Génesis 21:2" },
+      { "text": "Dios me pidió que ofreciera a mi hijo Isaac como sacrificio.", "source": "Génesis 22:2" },
+      { "text": "Me llaman padre de todos los que tienen fe y amigo de Jehová.", "source": "Romanos 4:11; Santiago 2:23" }
+    ]
+  },
+  {
+    "name": "Moisés",
+    "clues": [
+      { "text": "Viví 40 años en Madián cuidando las ovejas de mi suegro.", "source": "Éxodo 3:1; Hechos 7:29, 30" },
+      { "text": "Me crio la hija del faraón.", "source": "Éxodo 2:10" },
+      { "text": "Vi una zarza que ardía pero no se quemaba.", "source": "Éxodo 3:2" },
+      { "text": "Extendí mi mano sobre el mar Rojo y el mar se abrió.", "source": "Éxodo 14:21" },
+      { "text": "Recibí en el monte Sinaí las tablas de piedra con la Ley.", "source": "Éxodo 31:18" }
+    ]
+  },
+  {
+    "name": "David",
+    "clues": [
+      { "text": "Fui el menor de los hijos de Jesé.", "source": "1 Samuel 16:10, 11" },
+      { "text": "Tocaba el arpa para calmar al rey Saúl.", "source": "1 Samuel 16:23" },
+      { "text": "Mi mejor amigo fue Jonatán, el hijo del rey.", "source": "1 Samuel 18:1" },
+      { "text": "Escribí muchos de los salmos.", "source": "Salmo 23, encabezado" },
+      { "text": "Siendo un joven pastor, vencí a Goliat con una honda y una piedra.", "source": "1 Samuel 17:49, 50" }
+    ]
+  },
+  {
+    "name": "Salomón",
+    "clues": [
+      { "text": "Mi madre fue Betsabé.", "source": "2 Samuel 12:24" },
+      { "text": "La reina de Saba vino a visitarme.", "source": "1 Reyes 10:1" },
+      { "text": "Escribí miles de proverbios.", "source": "1 Reyes 4:32" },
+      { "text": "Construí el templo de Jehová en Jerusalén.", "source": "1 Reyes 6:1" },
+      { "text": "Le pedí a Dios sabiduría, y fui el rey más sabio de mi tiempo.", "source": "1 Reyes 3:9, 12" }
+    ]
+  },
+  {
+    "name": "Jonás",
+    "clues": [
+      { "text": "Fui profeta, y mi padre se llamaba Amitai.", "source": "Jonás 1:1" },
+      { "text": "Me enojé cuando se secó la calabaza vinatera que me daba sombra.", "source": "Jonás 4:6-9" },
+      { "text": "Subí a un barco que iba a Tarsis para huir de mi misión.", "source": "Jonás 1:3" },
+      { "text": "Prediqué en Nínive, y la ciudad se arrepintió.", "source": "Jonás 3:4, 5" },
+      { "text": "Pasé tres días y tres noches dentro de un gran pez.", "source": "Jonás 1:17" }
+    ]
+  },
+  {
+    "name": "Daniel",
+    "clues": [
+      { "text": "Me llevaron cautivo a Babilonia cuando era joven.", "source": "Daniel 1:3-6" },
+      { "text": "Con mis tres amigos, me negué a comer la comida del rey.", "source": "Daniel 1:8" },
+      { "text": "Expliqué el significado de la escritura que apareció en la pared.", "source": "Daniel 5:25-28" },
+      { "text": "Oraba tres veces al día, aunque estaba prohibido.", "source": "Daniel 6:10" },
+      { "text": "Jehová me protegió en el foso de los leones.", "source": "Daniel 6:22" }
+    ]
+  },
+  {
+    "name": "José",
+    "note": "hijo de Jacob",
+    "clues": [
+      { "text": "Fui esclavo en la casa de Potifar.", "source": "Génesis 39:1" },
+      { "text": "Interpreté los sueños del copero y del panadero del faraón.", "source": "Génesis 40:8-19" },
+      { "text": "Mis hermanos me vendieron como esclavo.", "source": "Génesis 37:28" },
+      { "text": "Llegué a ser el encargado de los alimentos de todo Egipto.", "source": "Génesis 41:41, 48, 49" },
+      { "text": "Mi padre, Jacob, me hizo una túnica especial.", "source": "Génesis 37:3" }
+    ]
+  },
+  {
+    "name": "Ester",
+    "clues": [
+      { "text": "Mi primo Mardoqueo me crio.", "source": "Ester 2:7" },
+      { "text": "Me llevaron al palacio de Susa junto con muchas otras jóvenes.", "source": "Ester 2:8" },
+      { "text": "Ayuné tres días antes de presentarme ante el rey sin que me llamara.", "source": "Ester 4:16" },
+      { "text": "Desenmascaré el plan de Amán para matar a los judíos.", "source": "Ester 7:6" },
+      { "text": "Fui una reina judía, esposa del rey Asuero de Persia.", "source": "Ester 2:17" }
+    ]
+  },
+  {
+    "name": "Rut",
+    "clues": [
+      { "text": "Nací en Moab.", "source": "Rut 1:4" },
+      { "text": "Quedé viuda siendo joven.", "source": "Rut 1:5" },
+      { "text": "Recogí espigas en el campo de Booz.", "source": "Rut 2:3" },
+      { "text": "Le dije a mi suegra: «Tu pueblo será mi pueblo, y tu Dios será mi Dios».", "source": "Rut 1:16" },
+      { "text": "Fui la nuera fiel de Noemí, y un libro de la Biblia lleva mi nombre.", "source": "Rut 1:14-16" }
+    ]
+  },
+  {
+    "name": "Sansón",
+    "clues": [
+      { "text": "Mi padre se llamaba Manóah.", "source": "Jueces 13:2, 24" },
+      { "text": "Maté a un león con mis propias manos.", "source": "Jueces 14:5, 6" },
+      { "text": "Maté a mil filisteos con la quijada de un burro.", "source": "Jueces 15:15" },
+      { "text": "Dalila me traicionó, y los filisteos me sacaron los ojos.", "source": "Jueces 16:18-21" },
+      { "text": "Fui nazareo, y perdí mi gran fuerza cuando me cortaron el pelo.", "source": "Jueces 16:17, 19" }
+    ]
+  },
+  {
+    "name": "Gedeón",
+    "clues": [
+      { "text": "Derribé el altar de Baal que tenía mi padre.", "source": "Jueces 6:25-27" },
+      { "text": "Estaba trillando trigo a escondidas cuando un ángel me habló.", "source": "Jueces 6:11, 12" },
+      { "text": "Le pedí a Dios una señal con un vellón de lana.", "source": "Jueces 6:36-40" },
+      { "text": "Mis hombres llevaban cuernos y antorchas dentro de jarras.", "source": "Jueces 7:16" },
+      { "text": "Con solo 300 hombres derroté a los madianitas.", "source": "Jueces 7:7" }
+    ]
+  },
+  {
+    "name": "Elías",
+    "clues": [
+      { "text": "Unos cuervos me traían pan y carne.", "source": "1 Reyes 17:6" },
+      { "text": "Una viuda de Sarepta compartió su harina y su aceite conmigo.", "source": "1 Reyes 17:9-16" },
+      { "text": "Desafié a los profetas de Baal en el monte Carmelo.", "source": "1 Reyes 18:19-40" },
+      { "text": "Eliseo fue mi ayudante, y después tomó mi lugar.", "source": "1 Reyes 19:19-21" },
+      { "text": "Apareció un carro de fuego, y un torbellino me llevó.", "source": "2 Reyes 2:11" }
+    ]
+  },
+  {
+    "name": "Eliseo",
+    "clues": [
+      { "text": "Estaba arando con bueyes cuando me llamaron para ser profeta.", "source": "1 Reyes 19:19" },
+      { "text": "Pedí recibir dos partes del espíritu de mi maestro.", "source": "2 Reyes 2:9" },
+      { "text": "Hice flotar en el agua un hacha de hierro.", "source": "2 Reyes 6:5, 6" },
+      { "text": "Le dije a Naamán que se bañara siete veces en el río Jordán.", "source": "2 Reyes 5:10" },
+      { "text": "Fui el ayudante del profeta Elías y recogí su manto.", "source": "2 Reyes 2:13" }
+    ]
+  },
+  {
+    "name": "Samuel",
+    "clues": [
+      { "text": "Fui juez de Israel durante toda mi vida.", "source": "1 Samuel 7:15" },
+      { "text": "Mi madre, Ana, oró mucho para tenerme.", "source": "1 Samuel 1:10, 20" },
+      { "text": "De niño serví en el tabernáculo con el sacerdote Elí.", "source": "1 Samuel 2:11; 3:1" },
+      { "text": "Una noche, Jehová me llamó por mi nombre mientras dormía.", "source": "1 Samuel 3:4-10" },
+      { "text": "Ungí a Saúl y después a David como reyes de Israel.", "source": "1 Samuel 10:1; 16:13" }
+    ]
+  },
+  {
+    "name": "Pedro",
+    "clues": [
+      { "text": "Jesús me dio el nombre de Cefas.", "source": "Juan 1:42" },
+      { "text": "Fui pescador, igual que mi hermano Andrés.", "source": "Mateo 4:18" },
+      { "text": "Le corté la oreja al esclavo del sumo sacerdote.", "source": "Juan 18:10" },
+      { "text": "Caminé sobre el agua, pero me hundí cuando tuve miedo.", "source": "Mateo 14:29, 30" },
+      { "text": "Negué tres veces conocer a Jesús antes de que cantara el gallo.", "source": "Mateo 26:74, 75" }
+    ]
+  },
+  {
+    "name": "Pablo",
+    "clues": [
+      { "text": "Nací en Tarso de Cilicia.", "source": "Hechos 22:3" },
+      { "text": "Aprendí la Ley a los pies de Gamaliel.", "source": "Hechos 22:3" },
+      { "text": "Me ganaba la vida fabricando tiendas de campaña.", "source": "Hechos 18:3" },
+      { "text": "Perseguía a los cristianos hasta que Jesús me habló camino a Damasco.", "source": "Hechos 9:3-5" },
+      { "text": "Antes me llamaban Saulo, y escribí muchas cartas de las Escrituras Griegas.", "source": "Hechos 13:9" }
+    ]
+  },
+  {
+    "name": "Juan el Bautista",
+    "clues": [
+      { "text": "Mi padre, Zacarías, era sacerdote.", "source": "Lucas 1:13" },
+      { "text": "Mi madre, Elisabet, era pariente de María.", "source": "Lucas 1:36" },
+      { "text": "Me vestía con ropa de pelo de camello y comía langostas y miel silvestre.", "source": "Mateo 3:4" },
+      { "text": "Herodes ordenó que me cortaran la cabeza.", "source": "Mateo 14:10" },
+      { "text": "Bauticé a Jesús en el río Jordán.", "source": "Mateo 3:13-16" }
+    ]
+  },
+  {
+    "name": "María",
+    "note": "la madre de Jesús",
+    "clues": [
+      { "text": "Fui a visitar a mi pariente Elisabet.", "source": "Lucas 1:39, 40" },
+      { "text": "Estuve junto al madero cuando murió mi hijo.", "source": "Juan 19:25" },
+      { "text": "Estaba comprometida con un carpintero llamado José.", "source": "Mateo 1:18; 13:55" },
+      { "text": "El ángel Gabriel me anunció que tendría un hijo.", "source": "Lucas 1:26-31" },
+      { "text": "Di a luz a Jesús en Belén.", "source": "Lucas 2:4-7" }
+    ]
+  },
+  {
+    "name": "Adán",
+    "clues": [
+      { "text": "Viví 930 años.", "source": "Génesis 5:5" },
+      { "text": "Les puse nombre a los animales.", "source": "Génesis 2:19, 20" },
+      { "text": "Fui padre de Caín, Abel y Set.", "source": "Génesis 4:1, 2, 25" },
+      { "text": "Dios me formó del polvo de la tierra.", "source": "Génesis 2:7" },
+      { "text": "Fui el primer hombre, y comí del fruto prohibido.", "source": "Génesis 3:6" }
+    ]
+  },
+  {
+    "name": "Eva",
+    "clues": [
+      { "text": "Fui la madre de Set.", "source": "Génesis 4:25" },
+      { "text": "Mi esposo me puso nombre porque yo sería la madre de toda la humanidad.", "source": "Génesis 3:20" },
+      { "text": "Dios me hizo de una costilla de mi esposo.", "source": "Génesis 2:21, 22" },
+      { "text": "La serpiente me engañó en el jardín de Edén.", "source": "Génesis 3:13" },
+      { "text": "Fui la primera mujer.", "source": "Génesis 2:22; 3:20" }
+    ]
+  },
+  {
+    "name": "Isaac",
+    "clues": [
+      { "text": "Me casé con Rebeca cuando tenía 40 años.", "source": "Génesis 25:20" },
+      { "text": "Fui padre de los gemelos Esaú y Jacob.", "source": "Génesis 25:24-26" },
+      { "text": "Ya ciego, bendije a mi hijo menor creyendo que era el mayor.", "source": "Génesis 27:1, 18-29" },
+      { "text": "Nací cuando mi padre tenía 100 años y mi madre, Sara, 90.", "source": "Génesis 17:17; 21:5" },
+      { "text": "Mi padre, Abrahán, estuvo a punto de ofrecerme como sacrificio.", "source": "Génesis 22:9-12" }
+    ]
+  },
+  {
+    "name": "Jacob",
+    "clues": [
+      { "text": "Trabajé 14 años para casarme con la mujer que amaba.", "source": "Génesis 29:18-30" },
+      { "text": "Luché con un ángel y no lo solté hasta que me bendijo.", "source": "Génesis 32:24-26" },
+      { "text": "Soñé con una escalera que empezaba en la tierra y llegaba a los cielos.", "source": "Génesis 28:12" },
+      { "text": "Le compré la primogenitura a mi hermano Esaú por un plato de guiso.", "source": "Génesis 25:29-34" },
+      { "text": "Dios me cambió el nombre a Israel, y tuve 12 hijos.", "source": "Génesis 32:28; 35:22" }
+    ]
+  },
+  {
+    "name": "Josué",
+    "clues": [
+      { "text": "Fui hijo de Nun.", "source": "Números 13:16" },
+      { "text": "Fui uno de los 12 espías, y di un buen informe junto con Caleb.", "source": "Números 14:6-9" },
+      { "text": "Fui el ayudante de Moisés.", "source": "Éxodo 33:11" },
+      { "text": "Guie a Israel para cruzar el Jordán y entrar en Canaán.", "source": "Josué 3:7-17" },
+      { "text": "Las murallas de Jericó cayeron cuando marchamos alrededor de la ciudad.", "source": "Josué 6:20" }
+    ]
+  },
+  {
+    "name": "Rahab",
+    "clues": [
+      { "text": "Llegué a ser antepasada del rey David y de Jesús.", "source": "Mateo 1:5, 6" },
+      { "text": "Vivía en una casa construida en la muralla de la ciudad.", "source": "Josué 2:15" },
+      { "text": "Escondí a dos espías israelitas en mi techo, entre tallos de lino.", "source": "Josué 2:4, 6" },
+      { "text": "Amarré un cordón rojo escarlata a mi ventana.", "source": "Josué 2:18, 21" },
+      { "text": "Mi familia y yo nos salvamos cuando cayó Jericó.", "source": "Josué 6:25" }
+    ]
+  },
+  {
+    "name": "Nehemías",
+    "clues": [
+      { "text": "Fui copero del rey Artajerjes.", "source": "Nehemías 1:11; 2:1" },
+      { "text": "Oré en silencio antes de responderle al rey.", "source": "Nehemías 2:4, 5" },
+      { "text": "Sanbalat y Tobías se burlaban de nuestro trabajo.", "source": "Nehemías 4:1-3" },
+      { "text": "Algunos trabajaban con una mano y sostenían un arma con la otra.", "source": "Nehemías 4:17" },
+      { "text": "Dirigí la reconstrucción de las murallas de Jerusalén.", "source": "Nehemías 2:17, 18; 6:15" }
+    ]
+  },
+  {
+    "name": "Job",
+    "clues": [
+      { "text": "Vivía en la tierra de Uz.", "source": "Job 1:1" },
+      { "text": "Tres compañeros vinieron a consolarme, pero terminaron acusándome.", "source": "Job 2:11" },
+      { "text": "Satanás dijo que yo servía a Dios solo por interés.", "source": "Job 1:9-11" },
+      { "text": "Perdí a mis hijos, mis animales y mi salud, pero me mantuve fiel.", "source": "Job 1:13-22; 2:7-10" },
+      { "text": "Soy un ejemplo famoso de aguante, y un libro de la Biblia lleva mi nombre.", "source": "Santiago 5:11" }
+    ]
+  },
+  {
+    "name": "Esteban",
+    "clues": [
+      { "text": "Fui uno de los siete hombres elegidos para repartir la comida.", "source": "Hechos 6:1-5" },
+      { "text": "Di un largo discurso ante el Sanedrín.", "source": "Hechos 6:15; 7:2-53" },
+      { "text": "Vi a Jesús de pie a la derecha de Dios.", "source": "Hechos 7:55, 56" },
+      { "text": "Saulo estaba de acuerdo con que me mataran.", "source": "Hechos 8:1" },
+      { "text": "Fui el primer discípulo de Jesús que murió apedreado.", "source": "Hechos 7:58-60" }
+    ]
+  },
+  {
+    "name": "Zaqueo",
+    "clues": [
+      { "text": "Vivía en Jericó.", "source": "Lucas 19:1, 2" },
+      { "text": "Fui jefe de los recaudadores de impuestos, y era rico.", "source": "Lucas 19:2" },
+      { "text": "Prometí dar a los pobres la mitad de lo que tenía.", "source": "Lucas 19:8" },
+      { "text": "Jesús se quedó en mi casa.", "source": "Lucas 19:5" },
+      { "text": "Como era bajo de estatura, me subí a un árbol para ver a Jesús.", "source": "Lucas 19:3, 4" }
+    ]
+  },
+  {
+    "name": "Lázaro",
+    "clues": [
+      { "text": "Vivía en Betania.", "source": "Juan 11:1" },
+      { "text": "Mis hermanas eran Marta y María.", "source": "Juan 11:1, 2" },
+      { "text": "Estuve cuatro días en la tumba.", "source": "Juan 11:17" },
+      { "text": "Jesús lloró cuando fue a mi tumba.", "source": "Juan 11:35" },
+      { "text": "Jesús gritó mi nombre, y salí vivo de la tumba.", "source": "Juan 11:43, 44" }
+    ]
+  },
+  {
+    "name": "Goliat",
+    "clues": [
+      { "text": "Era de la ciudad de Gat.", "source": "1 Samuel 17:4" },
+      { "text": "Medía casi tres metros.", "source": "1 Samuel 17:4" },
+      { "text": "Durante 40 días desafié al ejército de Israel.", "source": "1 Samuel 17:16" },
+      { "text": "Fui un guerrero filisteo con una armadura muy pesada.", "source": "1 Samuel 17:5-7" },
+      { "text": "Un joven pastor me derribó con una honda y una piedra.", "source": "1 Samuel 17:49, 50" }
+    ]
+  },
+  {
+    "name": "Saúl",
+    "clues": [
+      { "text": "Era de la tribu de Benjamín y más alto que todos los demás.", "source": "1 Samuel 9:1, 2" },
+      { "text": "Salí a buscar las burras perdidas de mi padre y encontré a Samuel.", "source": "1 Samuel 9:3, 18, 19" },
+      { "text": "Consulté a una médium en En-Dor.", "source": "1 Samuel 28:7" },
+      { "text": "Le arrojé una lanza a David porque le tenía envidia.", "source": "1 Samuel 18:8-11" },
+      { "text": "Fui el primer rey de Israel.", "source": "1 Samuel 10:1, 24" }
+    ]
+  },
+  {
+    "name": "Abigail",
+    "clues": [
+      { "text": "La Biblia dice que era inteligente y hermosa.", "source": "1 Samuel 25:3" },
+      { "text": "Mi esposo, Nabal, era un hombre grosero e insensato.", "source": "1 Samuel 25:3, 25" },
+      { "text": "Llevé pan, vino y carne a unos hombres hambrientos.", "source": "1 Samuel 25:18" },
+      { "text": "Convencí a David de que no se vengara.", "source": "1 Samuel 25:32, 33" },
+      { "text": "Me casé con David después de que murió mi esposo.", "source": "1 Samuel 25:39-42" }
+    ]
+  },
+  {
+    "name": "Aarón",
+    "clues": [
+      { "text": "Mi vara floreció y dio almendras.", "source": "Números 17:8" },
+      { "text": "Hice un becerro de oro cuando el pueblo me lo pidió.", "source": "Éxodo 32:1-4" },
+      { "text": "Mi hermana fue Míriam.", "source": "Números 26:59" },
+      { "text": "Hablaba ante el faraón en lugar de mi hermano.", "source": "Éxodo 4:14-16; 7:1, 2" },
+      { "text": "Fui el primer sumo sacerdote de Israel y hermano de Moisés.", "source": "Éxodo 28:1; Hebreos 5:4" }
+    ]
+  },
+  {
+    "name": "Jeremías",
+    "clues": [
+      { "text": "Fui hijo de Hilquías, de la ciudad de Anatot.", "source": "Jeremías 1:1" },
+      { "text": "Le dije a Jehová que era demasiado joven para hablar.", "source": "Jeremías 1:6" },
+      { "text": "Mi secretario Baruc escribía lo que yo le dictaba.", "source": "Jeremías 36:4" },
+      { "text": "Me echaron en una cisterna llena de lodo.", "source": "Jeremías 38:6" },
+      { "text": "Anuncié la destrucción de Jerusalén y escribí el libro de Lamentaciones.", "source": "Jeremías 25:9-11" }
+    ]
+  },
+  {
+    "name": "Timoteo",
+    "clues": [
+      { "text": "Mi padre era griego.", "source": "Hechos 16:1" },
+      { "text": "Mi abuela Loida y mi madre Eunice me enseñaron las Escrituras.", "source": "2 Timoteo 1:5; 3:15" },
+      { "text": "Viajé con el apóstol Pablo en sus viajes de predicación.", "source": "Hechos 16:1-3" },
+      { "text": "Pablo me llamaba su hijo amado.", "source": "2 Timoteo 1:2" },
+      { "text": "Pablo me escribió dos cartas que están en la Biblia.", "source": "1 Timoteo 1:2; 2 Timoteo 1:2" }
+    ]
+  },
+  {
+    "name": "Lot",
+    "clues": [
+      { "text": "Elegí vivir en la región del Jordán, cerca de Sodoma.", "source": "Génesis 13:10-12" },
+      { "text": "Fui sobrino de Abrahán.", "source": "Génesis 12:5" },
+      { "text": "Dos ángeles vinieron a mi casa.", "source": "Génesis 19:1-3" },
+      { "text": "Huí de Sodoma con mi familia antes de que fuera destruida.", "source": "Génesis 19:15-17" },
+      { "text": "Mi esposa miró hacia atrás y se convirtió en una columna de sal.", "source": "Génesis 19:26" }
+    ]
+  },
+  {
+    "name": "Judas Iscariote",
+    "clues": [
+      { "text": "Me quejé cuando María derramó aceite perfumado sobre los pies de Jesús.", "source": "Juan 12:3-5" },
+      { "text": "Cuidaba la caja del dinero y robaba de ella.", "source": "Juan 12:6" },
+      { "text": "Fui uno de los 12 apóstoles.", "source": "Mateo 10:2-4" },
+      { "text": "Vendí a Jesús por 30 piezas de plata.", "source": "Mateo 26:14-16" },
+      { "text": "Traicioné a Jesús con un beso.", "source": "Mateo 26:48, 49" }
+    ]
+  },
+  {
+    "name": "Nabucodonosor",
+    "clues": [
+      { "text": "Soñé con una imagen enorme de oro, plata, cobre, hierro y barro.", "source": "Daniel 2:31-33" },
+      { "text": "Levanté una gran imagen de oro en la llanura de Dura.", "source": "Daniel 3:1" },
+      { "text": "Mandé echar a tres jóvenes hebreos a un horno de fuego.", "source": "Daniel 3:19-21" },
+      { "text": "Durante siete tiempos viví como un animal y comí hierba.", "source": "Daniel 4:32, 33" },
+      { "text": "Fui el rey de Babilonia que destruyó Jerusalén.", "source": "2 Reyes 25:8, 9" }
+    ]
+  },
+  {
+    "name": "Poncio Pilato",
+    "clues": [
+      { "text": "Mi esposa me mandó un mensaje por un sueño que había tenido.", "source": "Mateo 27:19" },
+      { "text": "Pregunté: «¿Qué es la verdad?».", "source": "Juan 18:38" },
+      { "text": "Dejé libre a Barrabás.", "source": "Mateo 27:26" },
+      { "text": "Me lavé las manos delante de la multitud.", "source": "Mateo 27:24" },
+      { "text": "Fui el gobernador romano que entregó a Jesús para que lo ejecutaran.", "source": "Mateo 27:2, 26" }
+    ]
+  },
+  {
+    "name": "Ana",
+    "note": "la madre de Samuel",
+    "clues": [
+      { "text": "Mi esposo se llamaba Elcaná.", "source": "1 Samuel 1:1, 2" },
+      { "text": "Peniná, la otra esposa de mi esposo, se burlaba de mí.", "source": "1 Samuel 1:6" },
+      { "text": "Mientras yo oraba, el sacerdote Elí pensó que estaba borracha.", "source": "1 Samuel 1:12-14" },
+      { "text": "Cada año le hacía una pequeña túnica sin mangas a mi hijo.", "source": "1 Samuel 2:19" },
+      { "text": "Prometí que, si Jehová me daba un hijo, se lo entregaría para que le sirviera.", "source": "1 Samuel 1:11" }
+    ]
+  },
+  {
+    "name": "Débora",
+    "clues": [
+      { "text": "Mi esposo se llamaba Lapidot.", "source": "Jueces 4:4" },
+      { "text": "Me sentaba bajo una palmera para juzgar al pueblo.", "source": "Jueces 4:5" },
+      { "text": "Animé a Barac a luchar contra el ejército de Sísara.", "source": "Jueces 4:6, 7, 14" },
+      { "text": "Canté con Barac una canción de victoria.", "source": "Jueces 5:1" },
+      { "text": "Fui profetisa y jueza en Israel.", "source": "Jueces 4:4" }
+    ]
+  },
+  {
+    "name": "Tomás",
+    "clues": [
+      { "text": "Me llamaban el Gemelo.", "source": "Juan 11:16" },
+      { "text": "Les dije a los demás discípulos: «Vayamos nosotros también y muramos con él».", "source": "Juan 11:16" },
+      { "text": "Le pregunté a Jesús: «Señor, no sabemos adónde vas».", "source": "Juan 14:5" },
+      { "text": "Fui uno de los 12 apóstoles, pero no estaba cuando Jesús resucitado se les apareció.", "source": "Juan 20:24" },
+      { "text": "Dije que no lo creería hasta ver las marcas de los clavos en las manos de Jesús.", "source": "Juan 20:25" }
+    ]
+  },
+  {
+    "name": "Abel",
+    "clues": [
+      { "text": "Encabezo la lista de ejemplos de fe de Hebreos 11.", "source": "Hebreos 11:4" },
+      { "text": "Fui pastor de ovejas.", "source": "Génesis 4:2" },
+      { "text": "Le ofrecí a Dios los primeros corderos de mi rebaño.", "source": "Génesis 4:4" },
+      { "text": "Dios aceptó mi ofrenda, pero no la de mi hermano.", "source": "Génesis 4:4, 5" },
+      { "text": "Mi hermano Caín me mató por envidia.", "source": "Génesis 4:8" }
+    ]
+  }
+]
