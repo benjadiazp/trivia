@@ -1842,7 +1842,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Salomón / Jedidías | rey de Israel, constructor del templo | David | Bat-Seba | Naamá, La hija del faraón, esposa de Salomón | 2 Samuel 12:24, 25; 1 Crónicas 3:5; 1 Crónicas 22:6-10; 1 Reyes 1:5-10; 2 Samuel 12:24, 25 | [«Salomón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004178) |
+| Salomón / Jedidías | rey de Israel, constructor del templo | David | Bat-Seba | La hija del faraón, esposa de Salomón, Naamá | 2 Samuel 12:24, 25; 1 Crónicas 3:5; 1 Crónicas 22:6-10; 1 Reyes 1:5-10; 2 Samuel 12:24, 25 | [«Salomón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004178) |
 
 ## 1 Crónicas
 
@@ -2359,9 +2359,9 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
+| Jehoacaz / Joacaz / Salum | rey de Judá, hijo de Josías | Josías | Hamutal |  | 2 Reyes 23:31-34; Jeremías 22:10-12; 2 Crónicas 36:2; 1 Crónicas 3:15; 2 Reyes 23:30-34; Jeremías 22:11, 12 | [«Jehoacaz, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002372) |
 | Hamutal | esposa de Josías, madre de dos reyes | Jeremías |  | Josías | 2 Reyes 23:30, 31; 24:17, 18; Jeremías 52:1 | [«Hamutal»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001848) |
 | Jeremías | hombre de Libná, padre de Hamutal |  |  |  | 2 Reyes 23:30, 31; 24:18; Jeremías 52:1 | [«Jeremías, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002421) |
-| Jehoacaz / Joacaz / Salum | rey de Judá, hijo de Josías | Josías | Hamutal |  | 2 Reyes 23:31-34; Jeremías 22:10-12; 2 Crónicas 36:2; 1 Crónicas 3:15; 2 Reyes 23:30-34; Jeremías 22:11, 12 | [«Jehoacaz, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002372) |
 | Jehoiaquim / Eliaquim | rey de Judá, hijo de Josías | Josías | Zebidá | Nehustá | 2 Reyes 23:34, 36; 1 Crónicas 3:15; 2 Reyes 23:34 | [«Jehoiaquim»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002377) |
 | Zebidá | madre del rey Jehoiaquim | Pedaya |  | Josías | 2 Reyes 23:34, 36 | [«Zebidá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004673) |
 | Pedaya | de Rumá, padre de la madre de Jehoiaquim |  |  |  | 2 Reyes 23:36 | [«Pedaya, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003414) |

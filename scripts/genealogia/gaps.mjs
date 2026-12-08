@@ -4,7 +4,7 @@
 // whose lines go in scripts/genealogia/extract/zz-repair.jsonl.
 //
 //   node scripts/genealogia/gaps.mjs <cache>
-import { readFileSync, readdirSync, writeFileSync } from "fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "fs";
 import { join } from "path";
 
 const [cache] = process.argv.slice(2);
@@ -38,5 +38,6 @@ for (const id of Object.keys(index)) {
   const why = [...missing, ...(noRefs.has(id) && !repaired.has(id) ? ["norefs"] : [])];
   if (why.length) out.push(`=== ${id} | ${index[id]} | missing: ${JSON.stringify(why)}\n${text.trim()}`);
 }
+mkdirSync(join(cache, "chunks"), { recursive: true });
 writeFileSync(join(cache, "chunks/repair.txt"), out.join("\n\n") + "\n");
 console.log(`${out.length} articles to repair → ${join(cache, "chunks/repair.txt")}`);
