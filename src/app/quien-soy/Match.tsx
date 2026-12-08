@@ -137,6 +137,7 @@ function QuienGame({
   const [started, setStarted] = useState(false); // this clue's countdown
   const [paused, setPaused] = useState(false);
   const [checking, setChecking] = useState<number | null>(null); // who is answering
+  const [answerShown, setAnswerShown] = useState(false); // after "¡Ya lo sé!"
   const [peeking, setPeeking] = useState(false); // the host is looking at the answer
   const [peeked, setPeeked] = useState(false); // the host knows this answer
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
@@ -188,27 +189,36 @@ function QuienGame({
   const reveal = (winner: number | null, wrong?: number) => {
     if (revealed || paused) return;
     const points = winner === null ? 0 : pointsFor(shown);
+    // After "¡Ya lo sé!" the name was already announced: don't repeat it.
+    const named = isChecking && answerShown;
     setChecking(null);
     setOutcomes((all) => [...all, { winner, points, wrong }]);
     if (winner === null) {
       playSfx("wrong");
-      speak(revealToSpeech(character.name));
+      if (!named) speak(revealToSpeech(character.name));
     } else {
       playSfx("correct");
       celebrateCorrect();
-      speak([randomReaction(), revealToSpeech(character.name)]);
+      speak(named ? randomReaction() : [randomReaction(), revealToSpeech(character.name)]);
     }
   };
 
-  // A player said a name: stop the clock and show the answer to compare.
+  // A player knows it: stop the clock. They say their answer out loud, then
+  // the host shows the real one (and it is announced) to compare.
   const check = (player: number) => {
     if (!inPlay || halted) return;
     setChecking(player);
+    setAnswerShown(false);
     speech.cancel();
     playSfx("blip");
   };
+  const showAnswer = () => {
+    if (!isChecking || answerShown) return;
+    setAnswerShown(true);
+    speak(revealToSpeech(character.name));
+  };
   const judge = (correct: boolean) => {
-    if (checking === null) return;
+    if (checking === null || !answerShown) return;
     if (correct) reveal(checking);
     else reveal(null, checking);
   };
@@ -310,6 +320,11 @@ function QuienGame({
     if (peeking) {
       if (key === "v" || key === " " || key === "enter") hidePeek();
       return true; // nothing else while the answer is on screen
+    }
+    if (isChecking && !answerShown) {
+      if (key !== " " && key !== "enter" && key !== "c" && key !== "m") return;
+      showAnswer();
+      return true;
     }
     if (isChecking) {
       if (key === "c" || key === "s") judge(true);
@@ -475,6 +490,7 @@ function QuienGame({
               <CheckAnswer
                 key={`check-${index}`}
                 character={character}
+                shown={answerShown}
                 answeredBy={teamsMode ? setup.names[checking] : null}
               />
             )}
@@ -493,6 +509,8 @@ function QuienGame({
 
         {revealed ? (
           <NextButton label={isLast ? "Ver resultados" : "Siguiente personaje"} onClick={next} />
+        ) : isChecking && !answerShown ? (
+          <ShowAnswerButton onClick={showAnswer} />
         ) : isChecking ? (
           <div className="flex flex-wrap justify-center gap-4">
             <Button variant="green" size="lg" onClick={() => judge(true)}>
@@ -545,8 +563,12 @@ function QuienGame({
               ? [["Espacio", "siguiente"]]
               : isChecking
               ? [
-                  ["C", "correcta"],
-                  ["I", "incorrecta"],
+                  ...((answerShown
+                    ? [
+                        ["C", "correcta"],
+                        ["I", "incorrecta"],
+                      ]
+                    : [["Espacio", "mostrar respuesta"]]) as [string, string][]),
                 ]
               : [
                   ...(teamsMode
@@ -847,8 +869,17 @@ function HostPeek({ character, onHide }: { character: Character; onHide: () => v
   );
 }
 
-// The answer, shown when a player has said a name, for the host to compare.
-function CheckAnswer({ character, answeredBy }: { character: Character; answeredBy: string | null }) {
+// After "¡Ya lo sé!": first the player says their answer (the name is still
+// hidden), then the host shows the real one to compare.
+function CheckAnswer({
+  character,
+  shown,
+  answeredBy,
+}: {
+  character: Character;
+  shown: boolean;
+  answeredBy: string | null;
+}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20, scale: 0.9 }}
@@ -857,15 +888,35 @@ function CheckAnswer({ character, answeredBy }: { character: Character; answered
       className="flex flex-col items-center gap-1 p-4 rounded-3xl text-center bg-violet-50 border-2 border-violet-200"
       role="status"
     >
-      <p className="font-display font-bold text-xl text-violet-500">
-        {answeredBy ? `Responde ${answeredBy}. La respuesta es…` : "La respuesta es…"}
-      </p>
-      <motion.p initial="hidden" animate="show" variants={slam} className="title text-5xl md:text-6xl leading-tight">
-        {character.name}
-      </motion.p>
-      {character.note && <p className="text-xl text-ink-soft font-semibold">({character.note})</p>}
-      <p className="font-display font-extrabold text-2xl text-ink">¿Acertó?</p>
+      {shown ? (
+        <>
+          <p className="font-display font-bold text-xl text-violet-500">La respuesta es…</p>
+          <motion.p initial="hidden" animate="show" variants={slam} className="title text-5xl md:text-6xl leading-tight">
+            {character.name}
+          </motion.p>
+          {character.note && <p className="text-xl text-ink-soft font-semibold">({character.note})</p>}
+          <p className="font-display font-extrabold text-2xl text-ink">¿Acertó?</p>
+        </>
+      ) : (
+        <>
+          <p className="font-display font-bold text-xl text-violet-500">
+            {answeredBy ? `Responde ${answeredBy}` : "¡Tienes la respuesta!"}
+          </p>
+          <p className="title text-6xl md:text-7xl leading-tight">?</p>
+          <p className="font-display font-extrabold text-2xl text-ink">Di en voz alta quién es</p>
+        </>
+      )}
     </motion.div>
+  );
+}
+
+function ShowAnswerButton({ onClick }: { onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <Button ref={ref} variant="primary" size="lg" onClick={onClick}>
+      Mostrar respuesta
+    </Button>
   );
 }
 

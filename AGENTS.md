@@ -19,8 +19,9 @@ localStorage.
   AirPlay), so the answer is never shown while playing. The host can press
   "Ver respuesta" while the players look away, then hide it. After that they
   mark answers right or wrong, and a wrong answer lets the players keep
-  guessing. Without looking, "¡Ya lo sé!" stops the clock and shows the
-  answer to compare, and a wrong answer ends that character.
+  guessing. Without looking, "¡Ya lo sé!" stops the clock. The player
+  says their answer, then the host shows the real one, which is announced
+  aloud. A wrong answer then ends that character.
 
 ## Stack and commands
 
