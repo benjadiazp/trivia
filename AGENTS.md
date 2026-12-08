@@ -13,8 +13,10 @@ localStorage.
 - **¿Quién soy?** (`src/app/quien-soy/`): 8 Bible characters, each with 5
   first-person clues from hardest to easiest. Guessing on clue 1 is worth 5
   points, on clue 5 it's worth 1. In teams mode, both teams hear the same clues and
-  the first to answer gets the points. The answer is hidden from the players.
-  The host sees it by hovering over the blurred name.
+  the first to answer gets the points. Each clue has 15 seconds, counted
+  from when it has been read aloud. When time runs out, the next clue
+  appears. The answer is hidden from the players. The host sees it by
+  hovering over the blurred name.
 
 ## Stack and commands
 
