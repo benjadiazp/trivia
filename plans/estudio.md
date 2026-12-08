@@ -30,8 +30,14 @@ section.
     a.E.C., Abrahán born 2018 a.E.C., …).
   - Every person, date and place is checked on wol.jw.org and has a source.
   - The owner reviews content in batches.
-- Don't copy maps or charts from JW publications (copyright). Build our own,
-  and use the publications as the reference for facts.
+- Don't copy maps or charts from JW publications (copyright). Build our own.
+  The TNM maps and appendices (and the other publications) are the
+  reference: check our places, dates and lines against them, and compare
+  our map with theirs by looking at both. Never use their files or images.
+- Chronology reference: "Cuadro de fechas históricas sobresalientes" in
+  "Toda Escritura", Estudio 3
+  (https://wol.jw.org/es/wol/d/r4/lp-s/1101990130), and Perspicacia,
+  "Cronología" (https://wol.jw.org/es/wol/d/r4/lp-s/1200000970).
 - Uncertain data is shown as uncertain (approximate dates, probable
   locations), never with false precision.
 - The UI is in Spanish, like the games. It must work on a laptop, a tablet
