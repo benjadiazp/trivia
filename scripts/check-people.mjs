@@ -1,0 +1,113 @@
+// Sanity checks for the genealogy (src/data/people.json). Usage: npm run check:genealogia
+import { readFileSync } from "fs";
+import { formatYear, relate, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
+
+const data = JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8"));
+const problems = [];
+const ids = new Set();
+for (const p of data) {
+  if (ids.has(p.id)) problems.push(`${p.id}: repeated id`);
+  ids.add(p.id);
+  if (!p.names?.length) problems.push(`${p.id}: no name`);
+  if (p.sex !== "m" && p.sex !== "f") problems.push(`${p.id}: sex must be "m" or "f"`);
+  for (const link of ["father", "mother"]) if (p[link] && !ids.has(p[link]) && !data.some((q) => q.id === p[link])) problems.push(`${p.id}: unknown ${link} ${p[link]}`);
+  for (const s of [...(p.spouses ?? []), ...(p.halfSiblings ?? [])]) if (!data.some((q) => q.id === s)) problems.push(`${p.id}: unknown person ${s}`);
+  if (!p.refs?.length) problems.push(`${p.id}: no Bible reference`);
+  const b = p.born ?? {};
+  if (b.around === undefined && !b.source) problems.push(`${p.id}: a birth worked out from the Bible needs its source`);
+  if (b.around !== undefined && !b.note) problems.push(`${p.id}: an approximate birth needs a note saying why`);
+  if (p.died && !p.died.source) problems.push(`${p.id}: death without a source`);
+}
+
+const byId = resolvePeople(data);
+
+// The years worked out from the ages must land on the dates of the JW
+// chronology ("Toda Escritura", Estudio 3; Perspicacia, "Cronología").
+const ANCHORS = {
+  "adan born": -4026,
+  "noe born": -2970,
+  "matusalen died": -2370, // the year of the Flood
+  "sem born": -2468,
+  "arpaksad born": -2368, // two years after the Flood
+  "tare died": -1943, // Abrahán crosses the Éufrates, at 75
+  "abrahan born": -2018,
+  "abrahan died": -1843,
+  "isaac born": -1918,
+  "isaac died": -1738,
+  "ismael born": -1932,
+  "ismael died": -1795,
+  "sara died": -1881,
+  "jacob born": -1858,
+  "jacob died": -1711,
+  "jose born": -1767,
+  "jose died": -1657,
+};
+for (const [key, expected] of Object.entries(ANCHORS)) {
+  const [id, which] = key.split(" ");
+  const p = byId.get(id);
+  const got = which === "born" ? p?.birthYear : p?.deathYear;
+  if (got !== expected) problems.push(`${key}: worked out ${got === null || got === undefined ? "nothing" : formatYear(got)}, the chronology says ${formatYear(expected)}`);
+}
+// Jacob was 130 when he entered Egypt in 1728 a.E.C. (Génesis 47:9).
+if (byId.get("jacob")?.birthYear !== -1728 - 130) problems.push("jacob: 130 years old in 1728 a.E.C. doesn't match");
+
+// Nobody born before the Flood outlives it, except Noé and his sons.
+const FLOOD = -2370;
+const survivors = new Set(["noe", "sem", "cam", "jafet"]);
+for (const p of byId.values()) {
+  if (p.birthYear !== null && p.birthYear < FLOOD && p.deathYear !== null && p.deathYear > FLOOD && !survivors.has(p.id))
+    problems.push(`${p.id}: born before the Flood but dies after it`);
+}
+
+// Children are born after their parents and while their father is alive.
+for (const p of byId.values()) {
+  for (const parentId of [p.father, p.mother].filter(Boolean)) {
+    const parent = byId.get(parentId);
+    if (parent?.birthYear != null && p.birthYear != null && p.birthYear <= parent.birthYear)
+      problems.push(`${p.id}: born before or with their parent ${parentId}`);
+  }
+  if (p.birthExact && p.deathYear !== null && p.deathYear < p.birthYear) problems.push(`${p.id}: dies before being born`);
+}
+
+// No one is their own ancestor.
+for (const p of byId.values()) {
+  const seen = new Set();
+  const stack = [p.father, p.mother].filter(Boolean);
+  while (stack.length) {
+    const id = stack.pop();
+    if (id === p.id) { problems.push(`${p.id}: is their own ancestor`); break; }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const q = byId.get(id);
+    if (q) stack.push(...[q.father, q.mother].filter(Boolean));
+  }
+}
+
+// Known relationships, as the tool must say them.
+const EXPECTED = [
+  ["jose", "benjamin", "Benjamín es hermano de José"],
+  ["jose", "ruben", "Rubén es medio hermano de José (mismo padre: Jacob)"],
+  ["isaac", "ismael", "Ismael es medio hermano de Isaac (mismo padre: Abrahán)"],
+  ["abrahan", "lot", "Lot es sobrino de Abrahán"],
+  ["jacob", "laban", "Labán es tío de Jacob"],
+  ["jacob", "laban", "Labán es suegro de Jacob"],
+  ["abrahan", "sara", "Sara es esposa de Abrahán"],
+  ["abrahan", "sara", "Sara es media hermana de Abrahán (mismo padre: Taré)"],
+  ["noe", "abrahan", "Abrahán es descendiente (10 generaciones después) de Noé"],
+  ["jacob", "esau", "Esaú es hermano de Jacob"],
+  ["jacob", "lea", "Lea es prima hermana de Jacob"],
+  ["isaac", "jacob", "Jacob es hijo de Isaac"],
+  ["jose", "abrahan", "Abrahán es bisabuelo de José"],
+];
+for (const [a, b, line] of EXPECTED) {
+  const { lines } = relate(byId, a, b);
+  if (!lines.some((l) => l.startsWith(line))) problems.push(`relation ${a} → ${b}: expected "${line}", got "${lines.join(" | ")}"`);
+}
+
+const exact = [...byId.values()].filter((p) => p.birthExact).length;
+console.log(`${byId.size} people, ${exact} with exact dates`);
+if (problems.length) {
+  console.error(`\n${problems.length} problems:\n- ${problems.join("\n- ")}`);
+  process.exit(1);
+}
+console.log("No problems found.");

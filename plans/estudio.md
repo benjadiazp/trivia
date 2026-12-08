@@ -75,3 +75,9 @@ section.
 Open points:
 - Check the license of any open place-coordinates dataset before using it.
 - Test early how the 3D map performs on a tablet.
+
+## Way of working (owner, 2026-12-08)
+
+- After the first version of the genealogy, start the 3D map right away, and
+  then connect the two (person ↔ places). Do all of it on your own, without
+  stopping to ask. The owner reviews afterwards and we iterate.

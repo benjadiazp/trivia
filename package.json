@@ -17,7 +17,9 @@
     "check:rosco": "node scripts/check-definitions.mjs",
     "review:rosco": "node scripts/export-definitions-review.mjs",
     "check:quien": "node scripts/check-characters.mjs",
-    "review:quien": "node scripts/export-characters-review.mjs"
+    "review:quien": "node scripts/export-characters-review.mjs",
+    "check:genealogia": "node scripts/check-people.mjs",
+    "review:genealogia": "node scripts/export-people-review.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

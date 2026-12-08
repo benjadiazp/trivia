@@ -74,6 +74,23 @@ export default function Landing() {
         ))}
       </div>
 
+      <motion.section variants={fadeUp} className="flex flex-col items-center gap-3">
+        <h2 className="font-display font-extrabold text-3xl text-violet-600">📖 Estudio</h2>
+        <MotionLink
+          href="/estudio/genealogia"
+          whileHover={{ y: -4 }}
+          whileTap={{ scale: 0.97 }}
+          transition={springPop}
+          className="flex items-center gap-4 px-6 py-4 rounded-3xl bg-white border-2 border-violet-100 shadow-soft text-left"
+        >
+          <span className="grid place-items-center w-14 h-14 rounded-full bg-emerald-100 text-3xl">🌳</span>
+          <span>
+            <span className="block font-display font-extrabold text-2xl text-ink">Genealogía</span>
+            <span className="block text-ink-soft">Quién es quién en la familia, y cuándo vivió</span>
+          </span>
+        </MotionLink>
+      </motion.section>
+
       <SaveOffline />
     </motion.main>
   );

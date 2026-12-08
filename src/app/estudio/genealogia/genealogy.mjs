@@ -1,0 +1,307 @@
+// Genealogy logic, shared by the page and scripts/check-people.mjs: dates
+// worked out from the ages the Bible gives, how two people are related, and
+// the order of the rows.
+//
+// Years are numbers: negative before the common era (-2018 = 2018 a.E.C.),
+// positive after it. There is no year 0: 1 a.E.C. is followed by 1 E.C.
+
+/**
+ * @typedef {{ year?: number, fatherAge?: number, afterPerson?: string, years?: number,
+ *   around?: number, note?: string, source?: string }} Birth
+ * @typedef {{ age?: number, afterChild?: number, year?: number, source?: string, how?: string }} Death
+ * @typedef {{ id: string, names: string[], note?: string, sex: "m" | "f", father?: string,
+ *   mother?: string, spouses?: string[], halfSiblings?: string[], born?: Birth, died?: Death,
+ *   about?: string, refs?: string[] }} PersonData
+ * @typedef {PersonData & { name: string, birthYear: number | null, birthExact: boolean,
+ *   deathYear: number | null, deathExact: boolean, children: string[],
+ *   allSpouses: string[] }} Person
+ */
+
+/** Adds years across the boundary between the eras (there is no year 0). */
+export const addYears = (/** @type {number} */ year, /** @type {number} */ years) => {
+  const astronomical = (year < 0 ? year + 1 : year) + years;
+  return astronomical <= 0 ? astronomical - 1 : astronomical;
+};
+
+/** "2018 a.E.C." or "33 E.C." */
+export const formatYear = (/** @type {number} */ year) =>
+  year < 0 ? `${(-year).toLocaleString("es")} a.E.C.` : `${year.toLocaleString("es")} E.C.`;
+
+/** Works out every person's years and the links in both directions. */
+export const resolvePeople = (/** @type {PersonData[]} */ data) => {
+  /** @type {Map<string, Person>} */
+  const byId = new Map(
+    data.map((p) => [
+      p.id,
+      { ...p, name: p.names[0], birthYear: null, birthExact: false, deathYear: null, deathExact: false, children: [], allSpouses: [] },
+    ])
+  );
+  for (const p of byId.values()) {
+    for (const parent of [p.father, p.mother]) if (parent) byId.get(parent)?.children.push(p.id);
+    for (const spouse of p.spouses ?? []) {
+      if (!p.allSpouses.includes(spouse)) p.allSpouses.push(spouse);
+      const other = byId.get(spouse);
+      if (other && !other.allSpouses.includes(p.id)) other.allSpouses.push(p.id);
+    }
+  }
+
+  /** @type {Set<string>} */
+  const visiting = new Set();
+  const birthOf = (/** @type {Person} */ p) => {
+    if (p.birthYear !== null || !p.born) return;
+    if (visiting.has(p.id)) throw new Error(`Birth dates depend on each other: ${p.id}`);
+    visiting.add(p.id);
+    const b = p.born;
+    if (b.year !== undefined) {
+      p.birthYear = b.year;
+      p.birthExact = true;
+    } else if (b.fatherAge !== undefined && p.father) {
+      const father = /** @type {Person} */ (byId.get(p.father));
+      birthOf(father);
+      if (father.birthYear !== null) {
+        p.birthYear = addYears(father.birthYear, b.fatherAge);
+        p.birthExact = father.birthExact;
+      }
+    } else if (b.afterPerson && b.years !== undefined) {
+      const other = /** @type {Person} */ (byId.get(b.afterPerson));
+      birthOf(other);
+      if (other.birthYear !== null) {
+        p.birthYear = addYears(other.birthYear, b.years);
+        p.birthExact = other.birthExact;
+      }
+    } else if (b.around !== undefined) {
+      p.birthYear = b.around;
+    }
+    visiting.delete(p.id);
+  };
+  for (const p of byId.values()) birthOf(p);
+
+  for (const p of byId.values()) {
+    const d = p.died;
+    if (!d || p.birthYear === null) continue;
+    if (d.year !== undefined) {
+      p.deathYear = d.year;
+      p.deathExact = true;
+    } else if (d.age !== undefined) {
+      p.deathYear = addYears(p.birthYear, d.age);
+      p.deathExact = p.birthExact;
+    } else if (d.afterChild !== undefined) {
+      // "After fathering X, he lived N more years" (Génesis 11).
+      const child = p.children.map((id) => byId.get(id)).find((c) => c?.born?.fatherAge !== undefined);
+      if (child?.born?.fatherAge !== undefined) {
+        p.deathYear = addYears(p.birthYear, child.born.fatherAge + d.afterChild);
+        p.deathExact = p.birthExact;
+      }
+    }
+  }
+  for (const p of byId.values()) {
+    p.children.sort((a, b) => (byId.get(a)?.birthYear ?? 0) - (byId.get(b)?.birthYear ?? 0));
+  }
+  return byId;
+};
+
+/** Age at death, when both years are known. */
+export const lifespan = (/** @type {Person} */ p) =>
+  p.died?.age ??
+  (p.birthYear !== null && p.deathYear !== null ? p.deathYear - p.birthYear - (p.birthYear < 0 && p.deathYear > 0 ? 1 : 0) : null);
+
+// --- Relationships ---------------------------------------------------------
+
+const parentsOf = (/** @type {Person} */ p) => /** @type {string[]} */ ([p.father, p.mother].filter(Boolean));
+
+/** Every ancestor with its distance in generations (the person is 0). */
+const ancestors = (/** @type {Map<string, Person>} */ byId, /** @type {string} */ id) => {
+  /** @type {Map<string, number>} */
+  const depth = new Map([[id, 0]]);
+  const queue = [id];
+  while (queue.length) {
+    const current = /** @type {string} */ (queue.shift());
+    const person = byId.get(current);
+    if (!person) continue;
+    for (const parent of parentsOf(person)) {
+      if (!depth.has(parent)) {
+        depth.set(parent, /** @type {number} */ (depth.get(current)) + 1);
+        queue.push(parent);
+      }
+    }
+  }
+  return depth;
+};
+
+/** The chain of ids from `from` up to its ancestor `to`. */
+const lineUp = (/** @type {Map<string, Person>} */ byId, /** @type {string} */ from, /** @type {string} */ to) => {
+  /** @type {Map<string, string | null>} */
+  const prev = new Map([[from, null]]);
+  const queue = [from];
+  while (queue.length) {
+    const current = /** @type {string} */ (queue.shift());
+    if (current === to) break;
+    const person = byId.get(current);
+    if (!person) continue;
+    for (const parent of parentsOf(person)) {
+      if (!prev.has(parent)) {
+        prev.set(parent, current);
+        queue.push(parent);
+      }
+    }
+  }
+  /** @type {string[]} */
+  const path = [];
+  for (let at = /** @type {string | null | undefined} */ (to); at; at = prev.get(at)) path.unshift(at);
+  return path; // from … to
+};
+
+const g = (/** @type {"m" | "f"} */ sex, /** @type {string} */ m, /** @type {string} */ f) => (sex === "f" ? f : m);
+
+const DOWN = [
+  null,
+  ["hijo", "hija"],
+  ["nieto", "nieta"],
+  ["bisnieto", "bisnieta"],
+  ["tataranieto", "tataranieta"],
+];
+const UP = [
+  null,
+  ["padre", "madre"],
+  ["abuelo", "abuela"],
+  ["bisabuelo", "bisabuela"],
+  ["tatarabuelo", "tatarabuela"],
+];
+
+/** B's blood relationship to A, from their generations below the shared ancestor. */
+const bloodTerm = (/** @type {"m" | "f"} */ sex, /** @type {number} */ a, /** @type {number} */ b, /** @type {boolean} */ fullSiblings) => {
+  if (a === 0) {
+    const t = DOWN[b];
+    return t ? g(sex, t[0], t[1]) : g(sex, `descendiente (${b} generaciones después)`, `descendiente (${b} generaciones después)`);
+  }
+  if (b === 0) {
+    const t = UP[a];
+    return t ? g(sex, t[0], t[1]) : g(sex, `antepasado (${a} generaciones antes)`, `antepasada (${a} generaciones antes)`);
+  }
+  if (a === 1 && b === 1) return fullSiblings ? g(sex, "hermano", "hermana") : g(sex, "medio hermano", "media hermana");
+  if (a === 1 && b === 2) return g(sex, "sobrino", "sobrina");
+  if (a === 2 && b === 1) return g(sex, "tío", "tía");
+  if (a === 1 && b === 3) return g(sex, "sobrino nieto", "sobrina nieta");
+  if (a === 3 && b === 1) return g(sex, "tío abuelo", "tía abuela");
+  if (a === 2 && b === 2) return g(sex, "primo hermano", "prima hermana");
+  if (a === 2 && b === 3) return g(sex, "sobrino segundo", "sobrina segunda");
+  if (a === 3 && b === 2) return g(sex, "tío segundo", "tía segunda");
+  if (a === 3 && b === 3) return g(sex, "primo segundo", "prima segunda");
+  return g(sex, "pariente", "pariente");
+};
+
+/**
+ * How B is related to A, in words, and the people that link them.
+ * @param {Map<string, Person>} byId @param {string} aId @param {string} bId
+ * @returns {{ lines: string[], path: string[] }}
+ */
+export const relate = (byId, aId, bId) => {
+  const a = /** @type {Person} */ (byId.get(aId));
+  const b = /** @type {Person} */ (byId.get(bId));
+  if (aId === bId) return { lines: [`Es la misma persona.`], path: [aId] };
+  /** @type {string[]} */
+  const lines = [];
+  /** @type {string[]} */
+  let path = [];
+  const say = (/** @type {string} */ term) => `${b.name} es ${term} de ${a.name}`;
+
+  if (a.allSpouses.includes(bId)) {
+    lines.push(say(g(b.sex, "esposo", "esposa")));
+    path = [aId, bId];
+  }
+
+  // Blood: the shared ancestor closest to both.
+  const upA = ancestors(byId, aId);
+  const upB = ancestors(byId, bId);
+  let best = /** @type {{ id: string, a: number, b: number } | null} */ (null);
+  for (const [id, da] of upA) {
+    const db = upB.get(id);
+    if (db === undefined) continue;
+    if (!best || da + db < best.a + best.b) best = { id, a: da, b: db };
+  }
+  if (best) {
+    const sameFather = !!a.father && a.father === b.father;
+    const sameMother = !!a.mother && a.mother === b.mother;
+    // Half siblings only when the Bible says the other parent differs.
+    const otherDiffers =
+      (sameFather && !!a.mother && !!b.mother && a.mother !== b.mother) ||
+      (sameMother && !!a.father && !!b.father && a.father !== b.father) ||
+      !!a.halfSiblings?.includes(bId) ||
+      !!b.halfSiblings?.includes(aId);
+    const term = bloodTerm(b.sex, best.a, best.b, !otherDiffers);
+    const shared = /** @type {Person} */ (byId.get(best.id));
+    let detail = "";
+    if (best.a === 1 && best.b === 1 && otherDiffers) {
+      detail = sameFather ? ` (mismo padre: ${shared.name})` : ` (misma madre: ${shared.name})`;
+    } else if (best.a > 0 && best.b > 0 && !(best.a === 1 && best.b === 1)) {
+      detail = ` (antepasado en común: ${shared.name})`;
+    }
+    lines.push(say(term) + detail);
+    const left = lineUp(byId, aId, best.id); // a … shared
+    const right = lineUp(byId, bId, best.id).reverse(); // shared … b
+    if (!path.length) path = [...left, ...right.slice(1)];
+  }
+
+  // In-laws, through a spouse.
+  const siblings = (/** @type {Person} */ x, /** @type {Person} */ y) =>
+    x.id !== y.id && parentsOf(x).some((p) => parentsOf(y).includes(p));
+  const married = a.allSpouses.includes(bId);
+  for (const spouseId of a.allSpouses) {
+    const spouse = /** @type {Person} */ (byId.get(spouseId));
+    if (parentsOf(spouse).includes(bId)) lines.push(say(g(b.sex, "suegro", "suegra")));
+    if (!married && siblings(spouse, b)) lines.push(say(g(b.sex, "cuñado", "cuñada")));
+  }
+  for (const childId of a.children) {
+    if (byId.get(childId)?.allSpouses.includes(bId)) lines.push(say(g(b.sex, "yerno", "nuera")));
+  }
+  for (const spouseId of b.allSpouses) {
+    if (!married && siblings(/** @type {Person} */ (byId.get(spouseId)), a)) lines.push(say(g(b.sex, "cuñado", "cuñada")));
+  }
+
+  if (!lines.length) lines.push(`No hay parentesco entre ${a.name} y ${b.name} en este árbol.`);
+  return { lines: [...new Set(lines)], path };
+};
+
+// --- Layout ----------------------------------------------------------------
+
+/**
+ * The order of the rows: each person under their parents, children by birth,
+ * and a spouse who has no parents in the tree right after their partner.
+ * @param {Map<string, Person>} byId
+ * @returns {string[]}
+ */
+export const rowOrder = (byId) => {
+  /** @type {string[]} */
+  const order = [];
+  const placed = new Set();
+  const place = (/** @type {string} */ id) => {
+    if (placed.has(id)) return;
+    placed.add(id);
+    order.push(id);
+    const person = /** @type {Person} */ (byId.get(id));
+    // Spouses right after their partner, so couples sit together.
+    // (A spouse whose parents are in the tree but not placed yet stays
+    // under them instead.)
+    for (const spouseId of person.allSpouses) {
+      const spouse = /** @type {Person} */ (byId.get(spouseId));
+      if (parentsOf(spouse).filter((p) => byId.has(p)).every((p) => placed.has(p))) place(spouseId);
+    }
+    // Children through the father first; a mother's children follow her
+    // husband's line, so they are placed from the father.
+    for (const childId of person.children) {
+      const child = /** @type {Person} */ (byId.get(childId));
+      const placedBy = child.father && byId.has(child.father) ? child.father : child.mother;
+      if (placedBy === id) place(childId);
+    }
+  };
+  const roots = [...byId.values()]
+    .filter((p) => !parentsOf(p).some((id) => byId.has(id)))
+    .filter((p) => !p.allSpouses.some((s) => placed.has(s)))
+    .sort((a, b) => (a.birthYear ?? 0) - (b.birthYear ?? 0));
+  for (const root of roots) {
+    const hasPartnerWithParents = root.allSpouses.some((s) => parentsOf(/** @type {Person} */ (byId.get(s))).some((p) => byId.has(p)));
+    if (!hasPartnerWithParents) place(root.id);
+  }
+  for (const id of byId.keys()) if (!placed.has(id)) place(id);
+  return order;
+};

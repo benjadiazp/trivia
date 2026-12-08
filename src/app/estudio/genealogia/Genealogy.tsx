@@ -1,0 +1,568 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XMarkIcon, ArrowsRightLeftIcon } from "@heroicons/react/24/solid";
+import peopleData from "@/data/people.json";
+import { springPop, springSoft } from "../../ui/motion";
+import { formatYear, lifespan, relate, resolvePeople, rowOrder } from "./genealogy.mjs";
+import type { Person, PersonData } from "./genealogy.mjs";
+
+// A family tree laid along time: each person is a bar from birth to death,
+// and a line joins parents to each child at the year the child was born.
+
+const ROW = 30; // px per person
+const AXIS = 44; // px for the years at the top
+const PAD_YEARS = 60; // empty years on each side
+const MIN_ZOOM_FACTOR = 1; // the whole span fits the screen
+const MAX_PX_PER_YEAR = 14;
+const OPEN_END = 90; // px a bar fades out when the death year isn't known
+
+// Moments to mark on the timeline (Toda Escritura, Estudio 3).
+const EVENTS = [
+  { year: -2370, label: "El Diluvio" },
+  { year: -1943, label: "Pacto con Abrahán" },
+  { year: -1728, label: "Jacob entra en Egipto" },
+];
+
+const people = resolvePeople(peopleData as PersonData[]);
+const order = rowOrder(people);
+const rowOf = new Map(order.map((id, i) => [id, i]));
+const all = order.map((id) => people.get(id)!);
+const years = all.flatMap((p) => [p.birthYear, p.deathYear]).filter((y): y is number => y !== null);
+const FIRST = Math.min(...years) - PAD_YEARS;
+const LAST = Math.max(...years) + PAD_YEARS;
+const SPAN = LAST - FIRST;
+
+const born = (p: Person) =>
+  p.birthYear === null ? "Fecha desconocida" : `${p.birthExact ? "" : "Hacia "}${formatYear(p.birthYear)}`;
+
+// Lifetimes that overlap with this person's (only when both are known).
+const contemporaries = (p: Person) =>
+  p.birthYear === null || p.deathYear === null
+    ? []
+    : all.filter(
+        (q) =>
+          q.id !== p.id &&
+          q.birthYear !== null &&
+          q.deathYear !== null &&
+          q.birthYear <= p.deathYear! &&
+          q.deathYear >= p.birthYear!
+      );
+
+export default function Genealogy() {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(1000);
+  const [zoom, setZoom] = useState(1); // 1 = the whole span fits
+  const [selected, setSelected] = useState<string | null>(null);
+  const [compare, setCompare] = useState<{ a: string; b: string } | null>(null);
+  const [query, setQuery] = useState("");
+
+  // Fit the whole span to the screen width, and keep it fitted on resize.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    observer.observe(el);
+    setWidth(el.clientWidth);
+    return () => observer.disconnect();
+  }, []);
+
+  const pxPerYear = Math.min(MAX_PX_PER_YEAR, (width / SPAN) * zoom);
+  const x = (year: number) => (year - FIRST) * pxPerYear;
+  const chartWidth = SPAN * pxPerYear;
+  const chartHeight = all.length * ROW + 16;
+
+  // Zoom around a point of the chart (the pointer, or the middle).
+  const zoomTo = (next: number, anchorClientX?: number) => {
+    const el = scroller.current;
+    const clamped = Math.max(MIN_ZOOM_FACTOR, Math.min(next, (MAX_PX_PER_YEAR * SPAN) / width));
+    if (!el) return setZoom(clamped);
+    const rect = el.getBoundingClientRect();
+    const offset = (anchorClientX ?? rect.left + rect.width / 2) - rect.left;
+    const yearAtAnchor = (el.scrollLeft + offset) / pxPerYear + FIRST;
+    setZoom(clamped);
+    requestAnimationFrame(() => {
+      const newPx = Math.min(MAX_PX_PER_YEAR, (width / SPAN) * clamped);
+      el.scrollLeft = (yearAtAnchor - FIRST) * newPx - offset;
+    });
+  };
+
+  // Ctrl + wheel (and trackpad pinch) zooms; two fingers pinch on touch.
+  const zoomRef = useRef(zoomTo);
+  useLayoutEffect(() => {
+    zoomRef.current = zoomTo;
+  });
+  const zoomValue = useRef(zoom);
+  useLayoutEffect(() => {
+    zoomValue.current = zoom;
+  }, [zoom]);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoomRef.current(zoomValue.current * Math.exp(-e.deltaY / 200), e.clientX);
+    };
+    const touches = new Map<number, number>();
+    let startDistance = 0;
+    let startZoom = 1;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      touches.set(e.pointerId, e.clientX);
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        startDistance = Math.abs(a - b) || 1;
+        startZoom = zoomValue.current;
+      }
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, e.clientX);
+      if (touches.size === 2) {
+        const [a, b] = [...touches.values()];
+        zoomRef.current(startZoom * (Math.abs(a - b) / startDistance), (a + b) / 2);
+      }
+    };
+    const onPointerUp = (e: PointerEvent) => touches.delete(e.pointerId);
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointermove", onPointerMove);
+    el.addEventListener("pointerup", onPointerUp);
+    el.addEventListener("pointercancel", onPointerUp);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, []);
+
+  // Bring a person into view (search, family links): zoom so their life
+  // takes about half the screen, on the left (the details panel is on the
+  // right), near the top.
+  const focus = (id: string) => {
+    setSelected(id);
+    const p = people.get(id)!;
+    const el = scroller.current;
+    if (!el || p.birthYear === null) return;
+    const years = Math.max(lifespan(p) ?? 0, 150);
+    const fit = width / SPAN;
+    const nextPx = Math.min(MAX_PX_PER_YEAR, Math.max(pxPerYear, (width * 0.45) / years));
+    setZoom(nextPx / fit);
+    const row = rowOf.get(id) ?? 0;
+    requestAnimationFrame(() =>
+      el.scrollTo({
+        left: Math.max(0, (p.birthYear! - FIRST) * nextPx - el.clientWidth * 0.08),
+        top: Math.max(0, row * ROW - el.clientHeight * 0.25),
+        behavior: "smooth",
+      })
+    );
+  };
+
+  const relation = useMemo(() => (compare ? relate(people, compare.a, compare.b) : null), [compare]);
+  const onPath = new Set(relation?.path ?? []);
+  const selectedPerson = selected ? people.get(selected)! : null;
+  const together = useMemo(() => (selectedPerson ? contemporaries(selectedPerson) : []), [selectedPerson]);
+  const togetherIds = new Set(together.map((p) => p.id));
+
+  // Year marks every 100 years, or 500 when zoomed out.
+  const step = pxPerYear * 100 < 60 ? 500 : pxPerYear * 50 > 120 ? 50 : 100;
+  const ticks: number[] = [];
+  for (let y = Math.ceil(FIRST / step) * step; y <= LAST; y += step) ticks.push(y);
+
+  const matches = query.trim()
+    ? all.filter((p) =>
+        p.names.some((n) => n.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(
+          query.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim()
+        ))
+      )
+    : [];
+
+  return (
+    <div className="h-dvh w-full flex flex-col pt-16">
+      <header className="flex flex-wrap items-center gap-3 px-4 md:px-6 pb-3">
+        <div className="mr-auto">
+          <h1 className="title text-4xl md:text-5xl leading-none">Genealogía</h1>
+          <p className="text-ink-soft font-semibold">De Adán a los hijos de Jacob · toca una persona para ver su historia</p>
+        </div>
+
+        <div className="relative">
+          <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-violet-400" aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar persona"
+            aria-label="Buscar persona"
+            className="w-52 pl-10 pr-3 py-2 rounded-2xl bg-white border-2 border-violet-200 text-lg font-semibold focus:border-violet-400 focus:outline-hidden"
+          />
+          {matches.length > 0 && (
+            <ul className="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto rounded-2xl bg-white border-2 border-violet-100 shadow-soft">
+              {matches.map((p) => (
+                <li key={p.id}>
+                  <button
+                    className="w-full text-left px-4 py-2 hover:bg-violet-50 font-semibold"
+                    onClick={() => {
+                      setQuery("");
+                      focus(p.id);
+                    }}
+                  >
+                    {p.names.join(" / ")}
+                    {p.note && <span className="text-ink-soft font-normal"> ({p.note})</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <button
+          onClick={() => setCompare(compare ? null : { a: selected ?? "abrahan", b: selected === "jacob" ? "abrahan" : "jacob" })}
+          className={`flex items-center gap-2 px-4 py-2 rounded-2xl border-2 font-display font-bold text-lg ${
+            compare ? "bg-violet-500 border-violet-500 text-white" : "bg-white border-violet-200 text-violet-600 hover:bg-violet-50"
+          }`}
+        >
+          <ArrowsRightLeftIcon className="w-5 h-5" aria-hidden />
+          ¿Qué relación hay?
+        </button>
+
+        <div className="flex items-center gap-1 p-1 rounded-2xl bg-white border-2 border-violet-200">
+          <button onClick={() => zoomTo(zoom / 1.6)} title="Alejar" className="p-2 rounded-xl text-violet-600 hover:bg-violet-50">
+            <MinusIcon className="w-5 h-5" />
+            <span className="sr-only">Alejar</span>
+          </button>
+          <button onClick={() => zoomTo(1)} className="px-2 font-display font-bold text-violet-600 hover:bg-violet-50 rounded-xl">
+            Ver todo
+          </button>
+          <button onClick={() => zoomTo(zoom * 1.6)} title="Acercar" className="p-2 rounded-xl text-violet-600 hover:bg-violet-50">
+            <PlusIcon className="w-5 h-5" />
+            <span className="sr-only">Acercar</span>
+          </button>
+        </div>
+      </header>
+
+      <AnimatePresence>
+        {compare && relation && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={springSoft}
+            className="mx-4 md:mx-6 mb-3 p-4 rounded-3xl bg-amber-50 border-2 border-amber-200 flex flex-wrap items-center gap-3"
+          >
+            <PersonSelect value={compare.a} onChange={(a) => setCompare({ ...compare, a })} label="Persona 1" />
+            <button
+              onClick={() => setCompare({ a: compare.b, b: compare.a })}
+              title="Intercambiar"
+              className="p-2 rounded-xl text-amber-700 hover:bg-amber-100"
+            >
+              <ArrowsRightLeftIcon className="w-5 h-5" />
+              <span className="sr-only">Intercambiar</span>
+            </button>
+            <PersonSelect value={compare.b} onChange={(b) => setCompare({ ...compare, b })} label="Persona 2" />
+            <div className="basis-full md:basis-auto md:ml-2 font-display font-extrabold text-xl md:text-2xl text-amber-900">
+              {relation.lines.map((line) => (
+                <p key={line}>{line}.</p>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div ref={scroller} className="relative flex-1 overflow-auto overscroll-contain border-t-2 border-violet-100 bg-white/60">
+        {/* The years and moments stay at the top while scrolling down. */}
+        <svg width={chartWidth} height={AXIS} className="sticky top-0 z-10 block select-none bg-cream border-b border-violet-100">
+          {ticks.map((y) => (
+            <text key={y} x={x(y) + 4} y={AXIS - 10} className="fill-ink-soft text-[12px] font-semibold">
+              {formatYear(y)}
+            </text>
+          ))}
+          {EVENTS.map((e) => {
+            const nearEnd = x(e.year) > chartWidth - 170;
+            return (
+              <text
+                key={e.year}
+                x={x(e.year) + (nearEnd ? -5 : 5)}
+                y={15}
+                textAnchor={nearEnd ? "end" : "start"}
+                className="fill-sky-600 text-[13px] font-bold"
+              >
+                {e.label}
+              </text>
+            );
+          })}
+        </svg>
+        <svg width={chartWidth} height={chartHeight} className="block select-none">
+          {ticks.map((y) => (
+            <line key={y} x1={x(y)} x2={x(y)} y1={0} y2={chartHeight} className="stroke-violet-100" />
+          ))}
+          {EVENTS.map((e) => (
+            <line
+              key={e.year}
+              x1={x(e.year)}
+              x2={x(e.year)}
+              y1={0}
+              y2={chartHeight}
+              className="stroke-sky-400"
+              strokeDasharray="6 5"
+              strokeWidth={2}
+            />
+          ))}
+
+          {/* The selected person's lifetime, to see who lived at the same time */}
+          {selectedPerson?.birthYear != null && selectedPerson.deathYear != null && (
+            <rect
+              x={x(selectedPerson.birthYear)}
+              y={0}
+              width={x(selectedPerson.deathYear) - x(selectedPerson.birthYear)}
+              height={chartHeight}
+              className="fill-amber-200/25"
+            />
+          )}
+
+          <g>
+            {/* Parents → child, at the year the child was born */}
+            {all.map((child) => {
+              if (child.birthYear === null) return null;
+              const parents = [child.father, child.mother].filter((id): id is string => !!id && people.has(id));
+              if (!parents.length) return null;
+              const rows = parents.map((id) => rowOf.get(id)!);
+              const childRow = rowOf.get(child.id)!;
+              const cx = x(child.birthYear);
+              const top = Math.min(...rows, childRow) * ROW + ROW / 2;
+              const bottom = Math.max(...rows, childRow) * ROW + ROW / 2;
+              const highlighted = onPath.has(child.id) && parents.some((id) => onPath.has(id));
+              return (
+                <g key={`link-${child.id}`}>
+                  <line
+                    x1={cx}
+                    x2={cx}
+                    y1={top}
+                    y2={bottom}
+                    strokeWidth={highlighted ? 3 : 1.5}
+                    className={highlighted ? "stroke-amber-500" : "stroke-violet-300"}
+                  />
+                  {rows.map((r) => (
+                    <circle key={r} cx={cx} cy={r * ROW + ROW / 2} r={3.5} className={highlighted ? "fill-amber-500" : "fill-violet-400"} />
+                  ))}
+                </g>
+              );
+            })}
+
+            {all.map((p, i) => (
+              <PersonBar
+                key={p.id}
+                person={p}
+                y={i * ROW}
+                x={x}
+                selected={p.id === selected}
+                onPath={onPath.has(p.id)}
+                together={togetherIds.has(p.id)}
+                onSelect={() => setSelected(p.id === selected ? null : p.id)}
+              />
+            ))}
+          </g>
+        </svg>
+      </div>
+
+      <AnimatePresence>
+        {selectedPerson && (
+          <Details
+            key={selectedPerson.id}
+            person={selectedPerson}
+            together={together}
+            onClose={() => setSelected(null)}
+            onFocus={focus}
+            onCompare={() => setCompare({ a: selectedPerson.id, b: compare?.b && compare.b !== selectedPerson.id ? compare.b : selectedPerson.father ?? "adan" })}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function PersonBar({
+  person: p,
+  y,
+  x,
+  selected,
+  onPath,
+  together,
+  onSelect,
+}: {
+  person: Person;
+  y: number;
+  x: (year: number) => number;
+  selected: boolean;
+  onPath: boolean;
+  together: boolean;
+  onSelect: () => void;
+}) {
+  if (p.birthYear === null) return null;
+  const start = x(p.birthYear);
+  const end = p.deathYear !== null ? x(p.deathYear) : start + OPEN_END;
+  const colors =
+    p.sex === "f"
+      ? { fill: "#fbcfe8", edge: "#ec4899" }
+      : { fill: "#bae6fd", edge: "#0284c7" };
+  const gradient = `fade-${p.id}`;
+  const label = `${p.name}${p.note ? ` (${p.note})` : ""}`;
+  return (
+    <g
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      onClick={onSelect}
+      onKeyDown={(e) => (e.key === "Enter" ? onSelect() : undefined)}
+      className="cursor-pointer outline-none"
+    >
+      {p.deathYear === null && (
+        <defs>
+          <linearGradient id={gradient}>
+            <stop offset="0" stopColor={colors.fill} />
+            <stop offset="1" stopColor={colors.fill} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+      )}
+      <rect
+        x={start}
+        y={y + 4}
+        width={Math.max(6, end - start)}
+        height={ROW - 8}
+        rx={8}
+        fill={p.deathYear === null ? `url(#${gradient})` : colors.fill}
+        stroke={selected ? "#7c3aed" : onPath ? "#f59e0b" : colors.edge}
+        strokeWidth={selected || onPath ? 3 : 1.5}
+        strokeDasharray={p.birthExact ? undefined : "5 4"}
+        opacity={together || selected || onPath ? 1 : 0.92}
+      />
+      <text x={start + 8} y={y + ROW / 2 + 5} className="fill-ink text-[14px] font-bold pointer-events-none">
+        {label}
+        {!p.birthExact && <tspan className="fill-ink-soft font-semibold"> ≈</tspan>}
+      </text>
+    </g>
+  );
+}
+
+function PersonSelect({ value, onChange, label }: { value: string; onChange: (id: string) => void; label: string }) {
+  const sorted = useMemo(() => [...all].sort((a, b) => a.name.localeCompare(b.name, "es")), []);
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={label}
+      className="px-3 py-2 rounded-2xl bg-white border-2 border-amber-200 font-display font-bold text-lg text-ink"
+    >
+      {sorted.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.names.join(" / ")}
+          {p.note ? ` (${p.note})` : ""}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Details({
+  person: p,
+  together,
+  onClose,
+  onFocus,
+  onCompare,
+}: {
+  person: Person;
+  together: Person[];
+  onClose: () => void;
+  onFocus: (id: string) => void;
+  onCompare: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const age = lifespan(p);
+  const chips = (label: string, ids: string[]) =>
+    ids.length > 0 && (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-ink-soft font-semibold">{label}:</span>
+        {ids.map((id) => (
+          <button
+            key={id}
+            onClick={() => onFocus(id)}
+            className="px-3 py-1 rounded-full bg-violet-50 border border-violet-100 font-bold text-violet-700 hover:bg-violet-100"
+          >
+            {people.get(id)!.name}
+          </button>
+        ))}
+      </div>
+    );
+
+  return (
+    <motion.aside
+      initial={{ opacity: 0, y: 40 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 40 }}
+      transition={springPop}
+      className="fixed z-40 inset-x-3 bottom-3 md:inset-x-auto md:right-4 md:bottom-4 md:w-[26rem] max-h-[60dvh] overflow-y-auto card p-5 flex flex-col gap-3"
+      role="dialog"
+      aria-label={p.name}
+    >
+      <div className="flex items-start gap-3">
+        <div className="flex-1">
+          <h2 className="font-display font-extrabold text-3xl text-ink leading-tight">{p.names.join(" / ")}</h2>
+          {p.note && <p className="text-ink-soft font-semibold">({p.note})</p>}
+        </div>
+        <button onClick={onClose} className="p-2 rounded-full text-violet-500 hover:bg-violet-50" title="Cerrar">
+          <XMarkIcon className="w-6 h-6" />
+          <span className="sr-only">Cerrar</span>
+        </button>
+      </div>
+
+      <div className="rounded-2xl bg-violet-50 px-4 py-3 font-semibold text-ink">
+        <p>Nació: {born(p)}</p>
+        {p.deathYear !== null ? (
+          <p>
+            {p.died?.how ? `${p.died.how}: ` : "Murió: "}
+            {p.deathExact ? "" : "hacia "}
+            {formatYear(p.deathYear)}
+            {age ? `, a los ${age} años` : ""}
+          </p>
+        ) : (
+          <p className="text-ink-soft">La Biblia no dice cuándo murió.</p>
+        )}
+        {!p.birthExact && p.born?.note && <p className="mt-1 text-sm text-ink-soft font-normal">{p.born.note}</p>}
+      </div>
+
+      {p.about && <p className="text-lg text-ink">{p.about}</p>}
+
+      {chips("Padre", p.father ? [p.father] : [])}
+      {chips("Madre", p.mother ? [p.mother] : [])}
+      {chips(p.sex === "f" ? "Esposo" : p.allSpouses.length > 1 ? "Esposas" : "Esposa", p.allSpouses)}
+      {chips("Hijos", p.children)}
+
+      {together.length > 0 && (
+        <p className="text-ink-soft">
+          <span className="font-semibold">Vivió al mismo tiempo que: </span>
+          {together.map((q) => q.name).join(", ")}.
+        </p>
+      )}
+
+      <p className="text-sm text-ink-soft">
+        <span className="font-semibold">Textos: </span>
+        {p.refs?.join("; ")}
+      </p>
+
+      <button
+        onClick={onCompare}
+        className="self-start flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 border-2 border-amber-200 font-display font-bold text-amber-800 hover:bg-amber-200"
+      >
+        <ArrowsRightLeftIcon className="w-5 h-5" aria-hidden />
+        ¿Qué relación tiene con…?
+      </button>
+    </motion.aside>
+  );
+}
