@@ -3,7 +3,20 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon, XMarkIcon } from "@heroicons/react/24/solid";
+import {
+  ArrowsPointingOutIcon,
+  BackwardIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ForwardIcon,
+  MagnifyingGlassIcon,
+  MinusIcon,
+  PauseIcon,
+  PlayIcon,
+  PlusIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/solid";
+import useKeyboard from "../../useKeyboard";
 import peopleData from "@/data/people.json";
 import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
@@ -11,14 +24,35 @@ import { resolvePeople } from "../genealogia/genealogy.mjs";
 import type { PersonData } from "../genealogia/genealogy.mjs";
 import { events, eventsOf, journeys, placeById, places } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
-import type { MapScene } from "./scene";
+import type { MapScene, MarkerState } from "./scene";
 
 const people = resolvePeople(peopleData as PersonData[]);
 const personName = (id: string) => people.get(id)?.name ?? id;
 
-// The timeline: from before Abrahán to the end of Hechos.
-const START = -2400;
-const END = 65;
+// The timeline: from before Abrahán to the end of Hechos. The slider isn't
+// linear: each stretch between these years gets the same width, so the busy
+// first century (Jesús, Pablo's journeys) isn't squeezed into a few pixels.
+const KNOTS = [-2400, -2018, -1700, -1450, -1000, -500, -5, 40, 65];
+const END = KNOTS[KNOTS.length - 1];
+const STEPS = 1000;
+const yearToPos = (year: number) => {
+  const i = Math.max(0, KNOTS.findIndex((k, j) => j < KNOTS.length - 1 && year >= k && year <= KNOTS[j + 1]));
+  const [a, b] = [KNOTS[i], KNOTS[i + 1]];
+  return ((i + (year - a) / (b - a)) / (KNOTS.length - 1)) * STEPS;
+};
+const posToYear = (pos: number) => {
+  const t = (pos / STEPS) * (KNOTS.length - 1);
+  const i = Math.min(KNOTS.length - 2, Math.floor(t));
+  return Math.round(KNOTS[i] + (t - i) * (KNOTS[i + 1] - KNOTS[i]));
+};
+// Busier places keep their names on screen first.
+const importance = new Map<string, number>();
+for (const e of events) importance.set(e.place, (importance.get(e.place) ?? 0) + 1);
+const fold = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 // Events stay "active" (lit up) for this many years after they happen.
 const ACTIVE_YEARS = 35;
 // Quick jumps along the timeline.
@@ -67,7 +101,7 @@ export default function BibleMap() {
       return;
     }
     import("./scene")
-      .then(({ createMapScene }) => createMapScene(el, places))
+      .then(({ createMapScene }) => createMapScene(el, places, importance))
       .then((created) => {
         if (disposed) return created.dispose();
         scene = created;
@@ -96,7 +130,7 @@ export default function BibleMap() {
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
-    const states = new Map<string, "active" | "past" | "idle" | "selected" | "hidden">();
+    const states = new Map<string, MarkerState>();
     const focus = journey ? new Set(journey.steps.map((s) => s.place)) : personId ? new Set(personEvents.map((e) => e.place)) : null;
     // On a journey, what counts is the step, not the year: several stops
     // can share one year.
@@ -104,7 +138,7 @@ export default function BibleMap() {
     for (const place of places) {
       if (journeySteps) {
         const visits = journeySteps.filter((e) => e.place === place.id);
-        let state: "active" | "past" | "idle" | "selected" | "hidden" = "idle";
+        let state: MarkerState = "idle";
         if (visits.some((e) => e.step === step)) state = "active";
         else if (visits.some((e) => (e.step ?? 0) < step)) state = "past";
         if (place.id === placeId && state !== "idle") state = "selected";
@@ -114,7 +148,7 @@ export default function BibleMap() {
       const here = events.filter((e) => e.place === place.id);
       const active = here.some((e) => e.when <= year && e.when > year - ACTIVE_YEARS);
       const past = here.some((e) => e.when <= year);
-      let state: "active" | "past" | "idle" | "selected" | "hidden" = active ? "active" : past ? "past" : "idle";
+      let state: MarkerState = active ? "active" : past ? "past" : "idle";
       if (focus && !focus.has(place.id)) state = "idle";
       if (place.id === placeId) state = "selected";
       states.set(place.id, state);
@@ -184,26 +218,91 @@ export default function BibleMap() {
     setYear(personEvents[0].when);
   }, [ready, personId, personEvents]);
 
-  // Play: one step (or the next event) every 1.6 seconds.
+  // The next or previous event (or journey step). Events that share a year
+  // are visited one by one, thanks to the last one shown (`played`).
+  const moveEvent = (direction: 1 | -1) => {
+    if (journey) {
+      const target = step + direction;
+      if (target < 0 || target >= journey.steps.length) return false;
+      goToStep(target);
+      return true;
+    }
+    const list = personId ? personEvents : events;
+    const last = list.findIndex((e) => e.id === played.current);
+    const onIt = last >= 0 && list[last].when === year;
+    let target: AtlasEvent | undefined;
+    if (direction === 1) target = onIt ? list[last + 1] : list.find((e) => e.when > year);
+    else target = onIt ? list[last - 1] : [...list].reverse().find((e) => e.when < year);
+    if (!target) return false;
+    played.current = target.id;
+    setYear(target.when);
+    setPlaceId(target.place);
+    sceneRef.current?.flyTo([target.place], { distance: 60 });
+    return true;
+  };
+
+  // Play: one step (or the next event) every 2 seconds.
   useEffect(() => {
     if (!playing) return;
     const timer = setInterval(() => {
-      if (journey) {
-        if (step >= journey.steps.length - 1) return setPlaying(false);
-        goToStep(step + 1);
-        return;
-      }
-      const list = personId ? personEvents : events;
-      const last = list.findIndex((e) => e.id === played.current);
-      const next = last >= 0 && list[last].when === year ? list[last + 1] : list.find((e) => e.when > year);
-      if (!next) return setPlaying(false);
-      played.current = next.id;
-      setYear(next.when);
-      sceneRef.current?.flyTo([next.place], { distance: 70 });
-    }, 1600);
+      if (!moveEvent(1)) setPlaying(false);
+    }, 2000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, step, year, journey, personId]);
+
+  // Jumping to an era: show the places of what happens in the next years.
+  const goToEra = (eraYear: number) => {
+    setPlaying(false);
+    setJourneyId(null);
+    setPlaceId(null);
+    played.current = null;
+    setYear(eraYear);
+    const soon = (personId ? personEvents : events).filter((e) => e.when >= eraYear && e.when < eraYear + ACTIVE_YEARS);
+    if (soon.length) sceneRef.current?.flyTo(soon.map((e) => e.place));
+  };
+
+  // Place search.
+  const [query, setQuery] = useState("");
+  const matches = query.trim() ? places.filter((p) => fold(p.name).includes(fold(query.trim()))).slice(0, 8) : [];
+  const choosePlace = (id: string) => {
+    setQuery("");
+    setPlaceId(id);
+    sceneRef.current?.flyTo([id], { distance: 45 });
+  };
+
+  // Host keys: ← → previous/next event or step, space play/pause, + − zoom,
+  // 0 the whole map, Esc closes the place panel. All of these controls are
+  // always on screen once the map has loaded.
+  useKeyboard((key) => {
+    if (!ready) return false;
+    switch (key) {
+      case "arrowright":
+        moveEvent(1);
+        return true;
+      case "arrowleft":
+        moveEvent(-1);
+        return true;
+      case " ":
+        setPlaying((p) => !p);
+        return true;
+      case "+":
+      case "=":
+        sceneRef.current?.zoomBy(0.6);
+        return true;
+      case "-":
+        sceneRef.current?.zoomBy(1.6);
+        return true;
+      case "0":
+        sceneRef.current?.reset();
+        return true;
+      case "escape":
+        if (!placeId) return false;
+        setPlaceId(null);
+        return true;
+    }
+    return false;
+  });
 
   const recent = journey
     ? events.filter((e) => e.journey === journey.id && (e.step ?? 0) <= step)
@@ -243,11 +342,43 @@ export default function BibleMap() {
           >
             🌳 Genealogía
           </Link>
+          <div className="relative mr-2">
+            <MagnifyingGlassIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-violet-400" aria-hidden />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && matches[0]) choosePlace(matches[0].id);
+                if (e.key === "Escape") setQuery("");
+              }}
+              placeholder="Buscar lugar"
+              aria-label="Buscar lugar"
+              className="w-40 md:w-48 pl-8 pr-3 py-1.5 rounded-full bg-white/95 border-2 border-violet-100 font-semibold text-sm md:text-base text-ink shadow-soft outline-none focus:border-violet-300"
+            />
+            {matches.length > 0 && (
+              <ul className="absolute left-0 top-full mt-1 w-64 card p-1 z-10">
+                {matches.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      onClick={() => choosePlace(p.id)}
+                      className="w-full text-left px-3 py-1.5 rounded-xl font-semibold text-ink hover:bg-violet-50"
+                    >
+                      {p.name}
+                      {!p.certain && <span className="ml-1 text-xs text-amber-700">(probable)</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        {/* Journeys: one row that scrolls sideways when it doesn't fit */}
+        <div className="pointer-events-auto self-start max-w-full flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1 py-0.5">
           {journeys.map((j) => (
             <button
               key={j.id}
               onClick={() => chooseJourney(j.id === journeyId ? null : j.id)}
-              className={`px-3 py-1.5 rounded-full border-2 font-display font-bold text-sm md:text-base shadow-soft transition-colors ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full border-2 font-display font-bold text-sm md:text-base shadow-soft transition-colors ${
                 j.id === journeyId ? "text-white" : "bg-white/90 text-ink hover:bg-white"
               }`}
               style={{ borderColor: j.color, backgroundColor: j.id === journeyId ? j.color : undefined }}
@@ -319,7 +450,7 @@ export default function BibleMap() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 30 }}
             transition={springPop}
-            className="absolute right-3 md:right-4 bottom-40 md:bottom-36 w-[min(24rem,calc(100%-1.5rem))] max-h-[55dvh] overflow-y-auto card p-4 flex flex-col gap-2"
+            className="absolute right-3 md:right-4 bottom-56 md:bottom-52 w-[min(24rem,calc(100%-1.5rem))] max-h-[45dvh] overflow-y-auto card p-4 flex flex-col gap-2"
           >
             <div className="flex items-start gap-2">
               <div className="flex-1">
@@ -364,15 +495,31 @@ export default function BibleMap() {
       {/* Timeline */}
       <div className="absolute inset-x-0 bottom-0 p-3 md:p-4">
         <div className="card p-3 md:p-4 flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 md:gap-3">
+            <button
+              onClick={() => moveEvent(-1)}
+              className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-violet-50 text-violet-600 hover:bg-violet-100"
+              title={journey ? "Paso anterior (←)" : "Suceso anterior (←)"}
+            >
+              <BackwardIcon className="w-5 h-5" />
+            </button>
             <button
               onClick={() => setPlaying(!playing)}
-              className="grid place-items-center w-11 h-11 rounded-full bg-violet-500 text-white shadow-[0_4px_0_#6d28d9]"
-              title={playing ? "Pausar" : "Reproducir"}
+              className="grid place-items-center w-11 h-11 shrink-0 rounded-full bg-violet-500 text-white shadow-[0_4px_0_#6d28d9]"
+              title={playing ? "Pausar (espacio)" : "Reproducir (espacio)"}
             >
               {playing ? <PauseIcon className="w-6 h-6" /> : <PlayIcon className="w-6 h-6" />}
             </button>
-            <p className="font-display font-extrabold text-2xl md:text-3xl text-violet-700 tabular-nums">{formatYear(year)}</p>
+            <button
+              onClick={() => moveEvent(1)}
+              className="grid place-items-center w-10 h-10 shrink-0 rounded-full bg-violet-50 text-violet-600 hover:bg-violet-100"
+              title={journey ? "Paso siguiente (→)" : "Suceso siguiente (→)"}
+            >
+              <ForwardIcon className="w-5 h-5" />
+            </button>
+            <p className="font-display font-extrabold text-2xl md:text-3xl text-violet-700 tabular-nums whitespace-nowrap">
+              {formatYear(year)}
+            </p>
             <div className="flex-1 min-w-0 truncate text-ink-soft font-semibold">
               {recent.length
                 ? recent
@@ -384,31 +531,60 @@ export default function BibleMap() {
                     .join(" · ")
                 : "Mueve la línea del tiempo o elige un viaje"}
             </div>
-            <div className="hidden lg:flex flex-wrap gap-1">
-              {ERAS.map((era) => (
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => sceneRef.current?.zoomBy(1.6)}
+                className="grid place-items-center w-10 h-10 rounded-xl bg-violet-50 text-violet-600 hover:bg-violet-100"
+                title="Alejar (−)"
+              >
+                <MinusIcon className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => sceneRef.current?.zoomBy(0.6)}
+                className="grid place-items-center w-10 h-10 rounded-xl bg-violet-50 text-violet-600 hover:bg-violet-100"
+                title="Acercar (+)"
+              >
+                <PlusIcon className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => sceneRef.current?.reset()}
+                className="flex items-center gap-1 h-10 px-3 rounded-xl bg-violet-50 text-violet-600 font-display font-bold hover:bg-violet-100"
+                title="Ver todo el mapa (0)"
+              >
+                <ArrowsPointingOutIcon className="w-5 h-5" />
+                <span className="hidden sm:inline">Ver todo</span>
+              </button>
+            </div>
+          </div>
+          {/* Eras: always reachable; the row scrolls sideways on narrow screens */}
+          <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] -mx-1 px-1">
+            {ERAS.map((era, i) => {
+              const next = ERAS[i + 1]?.year ?? END + 1;
+              const current = !journey && year >= era.year && year < next;
+              return (
                 <button
                   key={era.label}
-                  onClick={() => {
-                    setJourneyId(null);
-                    setYear(era.year);
-                  }}
-                  className="px-2 py-1 rounded-lg text-sm font-bold text-violet-600 hover:bg-violet-50"
+                  onClick={() => goToEra(era.year)}
+                  className={`shrink-0 px-3 py-1 rounded-full text-sm font-bold ${
+                    current ? "bg-violet-500 text-white" : "text-violet-600 bg-violet-50 hover:bg-violet-100"
+                  }`}
                 >
                   {era.label}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
           <div className="relative">
             <input
               type="range"
-              min={START}
-              max={END}
-              value={year}
+              min={0}
+              max={STEPS}
+              value={yearToPos(year)}
               onChange={(e) => {
                 setPlaying(false);
+                played.current = null;
                 // There is no year 0: 1 a.E.C. is followed by 1 E.C.
-                const value = Number(e.target.value);
+                const value = posToYear(Number(e.target.value));
                 setYear(value === 0 ? (year < 0 ? 1 : -1) : value);
               }}
               aria-label="Año"
@@ -420,13 +596,25 @@ export default function BibleMap() {
                 <span
                   key={e.id}
                   className="absolute top-0 w-0.5 h-2 rounded bg-violet-300"
-                  style={{ left: `${((e.when - START) / (END - START)) * 100}%` }}
+                  style={{ left: `${(yearToPos(e.when) / STEPS) * 100}%` }}
                 />
               ))}
             </div>
           </div>
+          {/* The scale isn't linear: mark where each stretch starts */}
+          <div className="relative h-3 text-[10px] font-semibold text-ink-soft/80">
+            {KNOTS.slice(0, -1).map((k, i) => (
+              <span
+                key={k}
+                className={`absolute whitespace-nowrap ${i === 0 ? "" : "-translate-x-1/2"}`}
+                style={{ left: `${(i / (KNOTS.length - 1)) * 100}%` }}
+              >
+                {formatYear(k)}
+              </span>
+            ))}
+          </div>
           <p className="text-[11px] text-ink-soft/80">
-            Relieve: Terrain Tiles (AWS Open Data: SRTM, GMTED2010, ETOPO1). Altura exagerada para que se vean los montes. Ríos y lagos aproximados.
+            Relieve: Terrain Tiles (AWS Open Data: SRTM, GMTED2010, ETOPO1). Altura exagerada para que se vean los montes. Ríos aproximados.
           </p>
         </div>
       </div>
