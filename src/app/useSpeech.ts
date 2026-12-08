@@ -85,11 +85,13 @@ const sayWithBrowser = (text: string, done: () => void) => {
 };
 
 // Speak the lines in order, each from its recording when there is one.
-const speakLines = (lines: string[], game: SpeechGame | undefined) => {
+// `onDone` runs once the last line ends (not if something interrupts it).
+const speakLines = (lines: string[], game: SpeechGame | undefined, onDone?: () => void) => {
   stopAll();
   const id = playback;
   const next = (i: number) => {
-    if (id !== playback || i >= lines.length) return;
+    if (id !== playback) return;
+    if (i >= lines.length) return onDone?.();
     const text = lines[i];
     const file = clipFor(game, text);
     const done = () => next(i + 1);
@@ -124,11 +126,12 @@ export default function useSpeech(game?: SpeechGame) {
   const cancel = useCallback(() => stopAll(), []);
 
   // One line, or several read one after another (e.g. whose turn it is, then
-  // the question), so each can come from its own recording.
+  // the question), so each can come from its own recording. `onDone` runs
+  // when the reading ends, right away when the voice is off.
   const speak = useCallback(
-    (text: string | string[]) => {
-      if (!enabled) return;
-      speakLines(typeof text === "string" ? [text] : text, game);
+    (text: string | string[], onDone?: () => void) => {
+      if (!enabled) return onDone?.();
+      speakLines(typeof text === "string" ? [text] : text, game, onDone);
     },
     [enabled, game]
   );

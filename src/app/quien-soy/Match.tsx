@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { EyeIcon, SpeakerWaveIcon } from "@heroicons/react/24/solid";
+import { EyeIcon, PauseIcon, PlayIcon, SpeakerWaveIcon } from "@heroicons/react/24/solid";
 import { CLUES_PER_CHARACTER, Character } from "@/data/characters";
 import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
 import GameSetup, { SetupResult } from "../GameSetup";
@@ -14,7 +14,8 @@ import KeyboardHint from "../ui/KeyboardHint";
 import Button from "../ui/Button";
 import { fadeUp, popIn, slam, springPop, springSoft, stagger } from "../ui/motion";
 import { celebrateCorrect } from "../celebrate";
-import { playSfx, unlockSfx } from "../sfx";
+import { playSfx, unlockSfx, useTensionMusic } from "../sfx";
+import useInterval from "../useInterval";
 import { addRecord } from "../records";
 import { leastRecentFirst, rememberPlayed } from "../recentlyPlayed";
 import useKeyboard from "../useKeyboard";
@@ -35,6 +36,13 @@ import {
 const CHARACTERS_PER_GAME = 8;
 const MAX_POINTS = CHARACTERS_PER_GAME * CLUES_PER_CHARACTER;
 const pointsFor = (cluesShown: number) => CLUES_PER_CHARACTER - cluesShown + 1;
+
+// Each clue's countdown starts once it has been read aloud. When it runs out
+// the next clue appears (one point less); after the last one, the answer.
+const CLUE_SECONDS = 15;
+// If the voice never reports the end of a reading (a browser voice that
+// hangs), the countdown starts anyway after this long.
+const READING_TIMEOUT_MS = 12000;
 
 // Solo prizes, like the other games: one animal per level.
 const PRIZE_LEVELS = [0.4, 0.6, 0.8].map((share) => Math.round(MAX_POINTS * share));
@@ -115,6 +123,8 @@ function QuienGame({
   const [characters] = useState(initialCharacters);
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(1); // clues on screen
+  const [started, setStarted] = useState(false); // this clue's countdown
+  const [paused, setPaused] = useState(false);
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   const [finished, setFinished] = useState(false);
   const [recordPosition, setRecordPosition] = useState(-1);
@@ -133,6 +143,10 @@ function QuienGame({
   );
   const soloPoints = scores[0];
   const wonPrize = !teamsMode && finished ? prizeFor(soloPoints, prizes) : null;
+  const inPlay = !revealed && !finished;
+  const running = inPlay && started && !paused;
+
+  useTensionMusic(inPlay && !paused, shown === CLUES_PER_CHARACTER);
 
   // Remembered as soon as the game starts, so the next one picks others; and
   // every clue is downloaded ahead of time.
@@ -142,14 +156,21 @@ function QuienGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [characters]);
 
+  // Read the current clue; its countdown starts when the reading ends.
+  const startCountdown = () => setStarted(true);
+  const readClue = () => speak(character.clues[shown - 1].text, startCountdown);
+
   // Read each new clue as it appears.
   useEffect(() => {
-    if (!revealed && !finished) speak(character.clues[shown - 1].text);
+    if (!inPlay) return;
+    readClue();
+    const fallback = setTimeout(startCountdown, READING_TIMEOUT_MS);
+    return () => clearTimeout(fallback);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, shown]);
 
   const reveal = (winner: number | null) => {
-    if (revealed) return;
+    if (revealed || paused) return;
     const points = winner === null ? 0 : pointsFor(shown);
     setOutcomes((all) => [...all, { winner, points }]);
     if (winner === null) {
@@ -163,9 +184,29 @@ function QuienGame({
   };
 
   const nextClue = () => {
-    if (revealed || shown >= CLUES_PER_CHARACTER) return;
+    if (revealed || paused || shown >= CLUES_PER_CHARACTER) return;
     playSfx("pass");
+    setStarted(false);
     setShown((s) => s + 1);
+  };
+
+  const timeUp = () => {
+    if (shown < CLUES_PER_CHARACTER) return nextClue();
+    playSfx("timeUp");
+    reveal(null);
+  };
+
+  // Pause stops the countdown, the music and the voice. Resuming reads the
+  // clue again if it was cut off before its countdown started.
+  const togglePause = () => {
+    if (!inPlay) return;
+    if (paused) {
+      setPaused(false);
+      if (!started) readClue();
+    } else {
+      setPaused(true);
+      speech.cancel();
+    }
   };
 
   const finish = () => {
@@ -199,6 +240,7 @@ function QuienGame({
     playSfx("next");
     setIndex((i) => i + 1);
     setShown(1);
+    setStarted(false);
   };
 
   // Announce the prize once its screen is up.
@@ -215,7 +257,9 @@ function QuienGame({
       next();
       return true;
     }
-    if (key === "p" && shown < CLUES_PER_CHARACTER) nextClue();
+    if (key === " ") togglePause();
+    else if (paused) return;
+    else if (key === "p" && shown < CLUES_PER_CHARACTER) nextClue();
     else if (key === "n") reveal(null);
     else if (!teamsMode && key === "c") reveal(0);
     else if (teamsMode && (key === "1" || key === "2")) reveal(Number(key) - 1);
@@ -228,7 +272,7 @@ function QuienGame({
       enabled={speech.enabled}
       supported={speech.supported}
       onToggle={() => speech.setEnabled(!speech.enabled)}
-      onRepeat={!finished && !revealed ? () => speak(character.clues[shown - 1].text) : undefined}
+      onRepeat={inPlay && !paused ? readClue : undefined}
     />
   );
 
@@ -308,20 +352,43 @@ function QuienGame({
             <h1 className="title text-4xl md:text-5xl leading-none">¿Quién soy?</h1>
             {!revealed && <PointsBadge points={pointsFor(shown)} />}
             {!revealed && <HostPeek name={character.name} />}
+            {!revealed && (
+              <ClueTimer
+                key={`${index}-${shown}`}
+                running={running}
+                started={started}
+                paused={paused}
+                onTogglePause={togglePause}
+                onTimeUp={timeUp}
+              />
+            )}
           </div>
 
-          <ol className="flex flex-col gap-3">
-            {character.clues.map((clue, i) => (
-              <ClueRow
-                key={`${index}-${i}`}
-                number={i + 1}
-                text={clue.text}
-                visible={revealed || i < shown}
-                current={!revealed && i === shown - 1}
-                onRepeat={!revealed && i === shown - 1 && speech.enabled ? () => speak(clue.text) : undefined}
-              />
-            ))}
-          </ol>
+          {/* Paused: the clues are hidden, so the pause isn't extra thinking time. */}
+          {paused ? (
+            <div className="flex flex-col items-center gap-5 py-10">
+              <p className="font-display font-extrabold text-4xl md:text-5xl text-violet-300">En pausa</p>
+              <Button variant="primary" size="lg" onClick={togglePause}>
+                <span className="flex items-center gap-2">
+                  <PlayIcon className="w-7 h-7" aria-hidden />
+                  Reanudar
+                </span>
+              </Button>
+            </div>
+          ) : (
+            <ol className="flex flex-col gap-3">
+              {character.clues.map((clue, i) => (
+                <ClueRow
+                  key={`${index}-${i}`}
+                  number={i + 1}
+                  text={clue.text}
+                  visible={revealed || i < shown}
+                  current={!revealed && i === shown - 1}
+                  onRepeat={!revealed && !paused && i === shown - 1 && speech.enabled ? readClue : undefined}
+                />
+              ))}
+            </ol>
+          )}
 
           <AnimatePresence>
             {revealed && (
@@ -342,19 +409,25 @@ function QuienGame({
           <div className="flex flex-wrap justify-center gap-4">
             {teamsMode ? (
               setup.names.map((name, player) => (
-                <Button key={name} variant={TEAM_LOOKS[player].variant} size="lg" onClick={() => reveal(player)}>
+                <Button
+                  key={name}
+                  variant={TEAM_LOOKS[player].variant}
+                  size="lg"
+                  onClick={() => reveal(player)}
+                  disabled={paused}
+                >
                   Acertó {name}
                 </Button>
               ))
             ) : (
-              <Button variant="green" size="lg" onClick={() => reveal(0)}>
+              <Button variant="green" size="lg" onClick={() => reveal(0)} disabled={paused}>
                 Correcta
               </Button>
             )}
-            <Button variant="amber" size="lg" onClick={nextClue} disabled={shown >= CLUES_PER_CHARACTER}>
+            <Button variant="amber" size="lg" onClick={nextClue} disabled={paused || shown >= CLUES_PER_CHARACTER}>
               Otra pista
             </Button>
-            <Button variant="red" size="lg" onClick={() => reveal(null)}>
+            <Button variant="red" size="lg" onClick={() => reveal(null)} disabled={paused}>
               {teamsMode ? "Nadie acertó" : "Me rindo"}
             </Button>
           </div>
@@ -373,6 +446,7 @@ function QuienGame({
                     : ([["C", "correcta"]] as [string, string][])),
                   ["P", "otra pista"],
                   ["N", teamsMode ? "nadie" : "me rindo"],
+                  ["Espacio", "pausa"],
                   ["R", "repetir"],
                 ]
           }
@@ -448,6 +522,77 @@ const Scoreboard = memo(function Scoreboard({
     </div>
   );
 });
+
+// The seconds left for the current clue, with a pause button. Owns its
+// countdown, so only this chip redraws while the clock runs. Waits (full)
+// while the clue is being read.
+function ClueTimer({
+  running,
+  started,
+  paused,
+  onTogglePause,
+  onTimeUp,
+}: {
+  running: boolean;
+  started: boolean;
+  paused: boolean;
+  onTogglePause: () => void;
+  onTimeUp: () => void;
+}) {
+  const [seconds, setSeconds] = useState(CLUE_SECONDS);
+  const interval = useInterval(() => setSeconds((s) => Math.max(0, s - 0.1)), 100);
+  useEffect(() => {
+    if (running) interval.start();
+    else interval.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running]);
+
+  const whole = Math.ceil(seconds);
+  useEffect(() => {
+    if (!running) return;
+    if (whole === 0) onTimeUp();
+    else if (whole <= 5) playSfx("tick");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [whole]);
+
+  const color = whole <= 5 ? "bg-rose-500" : whole <= 10 ? "bg-amber-400" : "bg-violet-500";
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative h-12 w-28 overflow-hidden rounded-full bg-violet-50 border-2 border-violet-100">
+        <div
+          className={`absolute inset-y-0 left-0 transition-[width,background-color] duration-100 ease-linear ${color}`}
+          style={{ width: `${(seconds / CLUE_SECONDS) * 100}%` }}
+        />
+        <motion.span
+          key={whole <= 5 && running ? whole : "calm"}
+          initial={whole <= 5 && running ? { scale: 1.3 } : false}
+          animate={{ scale: 1 }}
+          transition={springPop}
+          className="relative grid h-full place-items-center font-display font-extrabold text-2xl tabular-nums text-ink"
+          role="timer"
+          aria-label={`${whole} segundos`}
+        >
+          {started ? whole : "🔊"}
+        </motion.span>
+      </div>
+      <motion.button
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.85 }}
+        transition={springPop}
+        onClick={onTogglePause}
+        title={paused ? "Reanudar (Espacio)" : "Pausar (Espacio)"}
+        className={`h-12 w-12 p-2.5 rounded-full border-2 ${
+          paused
+            ? "bg-emerald-500 border-emerald-500 text-white"
+            : "bg-violet-50 border-violet-100 text-violet-500 hover:bg-violet-100"
+        }`}
+      >
+        <span className="sr-only">{paused ? "Reanudar" : "Pausar"}</span>
+        {paused ? <PlayIcon aria-hidden /> : <PauseIcon aria-hidden />}
+      </motion.button>
+    </div>
+  );
+}
 
 const PointsBadge = memo(function PointsBadge({ points }: { points: number }) {
   return (
