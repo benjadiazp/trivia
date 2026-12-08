@@ -18,6 +18,15 @@ section.
 - **Genealogy tool:**
   - Show how every person is related to the others.
   - Show the times they lived in.
+  - **Every Bible character** (owner, 2026-12-08), not just the main lines:
+    about 3,000 named people. This means:
+    - A source for the bulk data (an open dataset, with its license checked,
+      mapped to TNM spelling) plus our own checks; hand-writing is too slow.
+    - People without dates still belong: placed by generation, not by year.
+    - A view that scales: one person and their family around them, search,
+      and the timeline only for what is on screen, not 3,000 rows at once.
+    - A client-side graph library (Graphology) is worth it at this size; a
+      server database is not (static site, offline).
 
 ## Decisions
 
