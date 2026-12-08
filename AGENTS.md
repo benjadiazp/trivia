@@ -15,8 +15,10 @@ localStorage.
   points, on clue 5 it's worth 1. In teams mode, both teams hear the same clues and
   the first to answer gets the points. Each clue has 15 seconds, counted
   from when it has been read aloud. When time runs out, the next clue
-  appears. The answer is hidden from the players. The host sees it by
-  hovering over the blurred name.
+  appears. Everyone sees the same screen (laptop, tablet or
+  AirPlay), so the host doesn't need to know the answer. A player says a
+  name, the host presses Comprobar, the clock stops and the answer shows,
+  and the host marks whether it matched. A wrong answer ends that character.
 
 ## Stack and commands
 
