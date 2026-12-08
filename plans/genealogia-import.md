@@ -1,0 +1,100 @@
+# Importing every Bible character into the genealogy
+
+The owner asked for every Bible character (about 3,000 named people), taken
+from the Bible itself, with Perspicacia telling apart people who share a
+name (2026-12-08). This file is how it is done, so it can be repeated or
+continued after a break.
+
+## Sources: a local reading copy, never committed
+
+`scripts/genealogia/sources.mjs <cache> fetch` downloads every TNM chapter
+(1,189 pages, the study edition on wol.jw.org) and every Perspicacia article
+(4,663 pages, from its A–Z index) into a cache folder **outside the repo**.
+`... text` turns them into plain text: one line per verse, and one file per
+article with the Bible references in [brackets]. The cache is for reading
+only: no Bible or Perspicacia text goes into the repo, the app or the data.
+
+## Why Perspicacia's articles are the backbone
+
+Each name article lists every person with that name, numbered ("ZABAD:
+1. Efraimita… 2. Descendiente de Judá… 3. Uno de los hombres poderosos de
+David…"), with the verses for each. So every person gets a stable identity:
+**article + number**. That separates people who share a name and joins the
+same person when they appear in several books (Génesis 46, Números 26,
+1 Crónicas) or with another spelling.
+
+## Steps
+
+1. `chunks.mjs <cache>` splits the articles into reading lists.
+2. **Extraction** (one reader per list): each article becomes JSON lines in
+   `<cache>/extract/NN.jsonl`, in the format below. Readers copy facts, never
+   sentences.
+3. `import.mjs <cache>` merges the lines into `src/data/people.json`:
+   - ids: the name (`zabad`), or name and Perspicacia's number when the name
+     is shared (`zabad-3`). The ids that already exist never change (the map
+     and `?persona=` use them).
+   - spelling: the TNM's. Each name is looked up in its own verses, and the
+     form printed there wins over Perspicacia's ("Ahlái", not "Ahlai").
+   - parents and spouses: matched by name; when several people share it, the
+     one whose verses include the verse that states the link.
+   - the Bible text adds links Perspicacia doesn't spell out: "Abidán hijo de
+     Guideoní" (Números 1:11) in a person's own verses, and lists like "Los
+     hijos de Sobal fueron Alván, Manáhat…" (Génesis 36:23).
+   - every link must be **in the Bible text**: the verse that states it (or
+     one next to it) must contain both names. Links that can't be shown that
+     way are left out and listed for review.
+4. `npm run check:genealogia` and `npm run review:genealogia` (the list for
+   the owner).
+
+## Extraction format (one JSON object per line)
+
+An article about something that is not a human being (a place, a nation, an
+object, an idea, a book of the Bible, God, an angel, a false god):
+
+```json
+{"art":"1200004656","title":"Zalmón","kind":"place"}
+```
+
+`kind`: `place`, `people` (a nation, tribe or family as a group), `thing`,
+`book`, `spirit` (God, angels, demons, false gods), `other`. When an article
+covers both a person and a place, write only the person lines plus one line
+with the other kind.
+
+Every human being in an article, one line each:
+
+```json
+{"art":"1200004643","title":"Zabad","n":3,"name":"Zabad","aka":[],"sex":"m",
+ "father":{"name":"Ahlai","refs":"1Cr 11:41"},"mother":null,"spouses":[],"children":[],
+ "role":"uno de los valientes de David","refs":"1Cr 11:26, 41","see":null}
+```
+
+- `n`: the number Perspicacia gives the person, or `null` when the article is
+  about one person. "5, 6, 7. Tres israelitas…" gives three lines (5, 6 and 7),
+  each with its own father and verses when the article says which is which.
+- `name`: as in the article's title (capitals only at the start).
+- `aka`: other names the article says the same person had ("también se le
+  llama Jozacar").
+- `see`: when an entry only sends to another article for the same person
+  ("véase JOZACAR"), that article's title. The importer joins them.
+- `sex`: `m` or `f`, from the words used (hijo/hija, esposa, el/la, a
+  feminine title). `?` only when nothing says it.
+- `father`, `mother`: only when the article says this person was their son or
+  daughter ("hijo de Ahlai", "su padre Zatú", "hija de Simeat"). Not for
+  "descendiente de", "de la familia de", "de la línea de" or "nieto de".
+  `refs` = the verses given for that link, as printed. `null` when not said.
+- `spouses`: the same, for husbands and wives (concubines too).
+- `children`: the same, for sons and daughters the article names ("padre de
+  Adoniram", "sus hijos fueron…"), as `[{"name":…,"refs":…}]`. The importer
+  links them from both sides, so a link is kept when either person's article
+  states it.
+- `role`: at most 8 words, **in our own words**, saying what tells this
+  person apart: office, tribe, time, a relative ("rey de Edom", "levita,
+  portero del templo", "valiente de David", "hermano de Lotán", "nieto de
+  Judá"). Never a phrase copied from the article.
+- `refs`: the person's verses exactly as printed, abbreviations included
+  ("1Cr 11:26, 41"). For a person with a long article, the verses of the
+  first paragraphs are enough.
+- Links the article only supposes ("probablemente hija de", "al parecer
+  hijo de", "debió ser hijo de") are left out: the genealogy shows only what
+  is stated.
+- Nothing that the article does not say. When unsure, leave it out.

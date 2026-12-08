@@ -83,7 +83,13 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
             {mother && <Card person={mother} role={roleWord(mother, "parent")} sub={parentLine(mother)} onOpen={onOpen} />}
           </div>
         ) : (
-          <Empty>La Biblia no nombra a sus padres{center.id === "adan" ? ": Jehová lo creó" : ""}.</Empty>
+          <Empty>
+            {center.id === "adan"
+              ? "La Biblia no nombra a sus padres: Jehová lo creó."
+              : center.auto
+                ? "Sus padres no están en el árbol."
+                : "La Biblia no nombra a sus padres."}
+          </Empty>
         )}
       </Tier>
 
@@ -163,7 +169,7 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
           ))}
         </div>
       )}
-      {groups.length === 0 && <Empty>La Biblia no nombra a sus hijos.</Empty>}
+      {groups.length === 0 && <Empty>{center.auto ? "Sus hijos no están en el árbol." : "La Biblia no nombra a sus hijos."}</Empty>}
     </div>
   );
 }
@@ -207,7 +213,8 @@ function Card({
         {p.name}
       </span>
       {p.note && <span className="text-sm font-semibold text-ink-soft leading-tight">{p.note}</span>}
-      <span className={`font-semibold text-ink-soft ${big ? "text-lg" : "text-sm"}`}>{lifeLine(p)}</span>
+      {/* Most people have no dates: say so only on the main card. */}
+      {(big || p.birthYear !== null) && <span className={`font-semibold text-ink-soft ${big ? "text-lg" : "text-sm"}`}>{lifeLine(p)}</span>}
       {sub && <span className="text-xs font-semibold text-ink-soft/80 leading-tight">{sub}</span>}
     </>
   );

@@ -11,7 +11,7 @@
  * @typedef {{ age?: number, afterChild?: number, year?: number, source?: string, how?: string }} Death
  * @typedef {{ id: string, names: string[], note?: string, sex: "m" | "f", father?: string,
  *   mother?: string, spouses?: string[], halfSiblings?: string[], born?: Birth, died?: Death,
- *   about?: string, refs?: string[] }} PersonData
+ *   about?: string, refs?: string[], it?: string, auto?: boolean }} PersonData
  * @typedef {PersonData & { name: string, birthYear: number | null, birthExact: boolean,
  *   deathYear: number | null, deathExact: boolean, children: string[],
  *   allSpouses: string[] }} Person
@@ -88,8 +88,12 @@ export const resolvePeople = (/** @type {PersonData[]} */ data) => {
       }
     }
   }
+  // Children by birth year; the ones without a year after them, in the order
+  // the Bible lists them (the order of the data).
+  const order = new Map([...byId.keys()].map((id, i) => [id, i]));
+  const when = (/** @type {string} */ id) => byId.get(id)?.birthYear ?? Infinity;
   for (const p of byId.values()) {
-    p.children.sort((a, b) => (byId.get(a)?.birthYear ?? 0) - (byId.get(b)?.birthYear ?? 0));
+    p.children.sort((a, b) => when(a) - when(b) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
   }
   return byId;
 };
@@ -100,7 +104,35 @@ export const lifespan = (/** @type {Person} */ p) =>
 
 /** When they were born, in words: a year only when the Bible sets it. */
 export const birthText = (/** @type {Person} */ p) =>
-  p.birthExact && p.birthYear !== null ? formatYear(p.birthYear) : p.born?.note ?? "Fecha desconocida";
+  p.birthExact && p.birthYear !== null ? formatYear(p.birthYear) : p.born?.note ?? "La Biblia no da fechas de su vida.";
+
+/** Names compared without accents or capitals ("efrain" finds Efraín). */
+export const plain = (/** @type {string} */ s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+
+/**
+ * People whose name (or other name) matches what was typed: exact names
+ * first, then names that start with it, then the rest. At most `limit`.
+ * @param {Iterable<Person>} people @param {string} query @param {number} [limit]
+ */
+export const searchPeople = (people, query, limit = 40) => {
+  const q = plain(query);
+  if (!q) return [];
+  /** @type {[Person, number][]} */
+  const found = [];
+  for (const p of people) {
+    let rank = 9;
+    for (const [i, n] of p.names.entries()) {
+      const name = plain(n);
+      const r = name === q ? 0 : name.startsWith(q) ? 2 : name.includes(q) ? 4 : 9;
+      rank = Math.min(rank, r + (i > 0 ? 1 : 0));
+    }
+    if (rank < 9) found.push([p, rank]);
+  }
+  return found
+    .sort((a, b) => a[1] - b[1] || a[0].name.localeCompare(b[0].name, "es"))
+    .slice(0, limit)
+    .map(([p]) => p);
+};
 
 /** When they died, in words; null when the Bible doesn't say. */
 export const deathText = (/** @type {Person} */ p) => {

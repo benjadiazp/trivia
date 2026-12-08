@@ -28,9 +28,14 @@ localStorage.
   - **Genealogía** (`src/app/estudio/genealogia/`): two views of the same
     people: "Familia" (one person with parents, spouses and children around
     them, every card labelled with its role) and a family tree laid along
-    time. People are in `src/data/people.json`. Dates are worked out from
-    the ages the Bible gives (`genealogy.mjs`), and
-    `npm run check:genealogia` checks them against the JW chronology.
+    time. People are in `src/data/people.json`: every Bible character
+    (about 3,000). Most are imported by `scripts/genealogia/` (read
+    `plans/genealogia-import.md`): entries with `"auto": true` are
+    rebuilt on every import, so fix them in
+    `scripts/genealogia/overrides.json`, never in `people.json`. The rest are
+    written by hand, with dates worked out from the ages the Bible gives
+    (`genealogy.mjs`). `npm run check:genealogia` checks the dates against
+    the JW chronology and the long Bible lines.
   - **Mapa bíblico** (`src/app/estudio/mapa/`): a 3D map (three.js) with
     places (`src/data/places.json`), journeys (`journeys.json`) and events
     (`events.json`) on a timeline. Events name the people in them, which

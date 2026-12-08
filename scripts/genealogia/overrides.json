@@ -1,0 +1,75 @@
+{
+  "1200002279#1": {
+    "core": "jacob"
+  },
+  "1200002230#1": {
+    "core": "isacar"
+  },
+  "1200002515#8": {
+    "core": "jose-carpintero"
+  },
+  "1200002451#0": {
+    "core": "jesus"
+  },
+  "1200002489#1": {
+    "core": "juan-bautista"
+  },
+  "1200002450#1": {
+    "drop": "Jesús = Josué in Hechos 7:45; Josué is already here"
+  },
+  "1200002450#3": {
+    "drop": "Jesús = Jesucristo"
+  },
+  "1200002207#0~Simón": {
+    "drop": "a copy of Simón, Judas Iscariote's father, who has his own entry"
+  },
+  "1200002698#2": {
+    "drop": "a character in an illustration, not a real person"
+  },
+  "1200002714#0": {
+    "drop": "Legión is what the demons called themselves"
+  },
+  "1200002463#2": {
+    "drop": "a symbolic name for a woman in Tiatira"
+  },
+  "1200003309#0": {
+    "drop": "a symbolic sister (Ezequiel 23)"
+  },
+  "1200003311#0": {
+    "drop": "a symbolic sister (Ezequiel 23)"
+  },
+  "1200000192#1": {
+    "drop": "Alejandro Magno: Daniel foretells him but never names him"
+  },
+  "1200003808#2": {
+    "drop": "Herodías's daughter: the Bible doesn't give her name"
+  },
+  "1200002510#4": {
+    "see": "Jehoram",
+    "why": "Joram 4 is Jehoram 3, king of Judá (2 Reyes 8:16, 21)"
+  },
+  "1200002510#3": {
+    "see": "Jehoram",
+    "why": "Joram 3 is Jehoram 2, king of Israel"
+  },
+  "1200002381#3": {
+    "father": "jehosafat-3",
+    "why": "Jehoram, king of Judá, son of King Jehosafat (2 Crónicas 21:1)"
+  },
+  "1200002373#1": {
+    "father": "ocozias-2",
+    "why": "Jehoás, king of Judá, son of Ocozías (2 Reyes 11:2; 1 Crónicas 3:11)"
+  },
+  "1200001295#2": {
+    "mergeInto": "1200002377#0",
+    "why": "Eliaquim was Jehoiaquim's name before Nekó changed it (2 Reyes 23:34)"
+  },
+  "1200002375#0": {
+    "mergeInto": "1200002355#0",
+    "why": "Joaquín and Jeconías are the same king (1 Crónicas 3:16; 2 Reyes 24:6)"
+  },
+  "1200000224#2": {
+    "father": "jehoas-1",
+    "why": "Amasías, king of Judá, son of Jehoás of Judá (2 Reyes 14:1); the same verse names Jehoás of Israel"
+  }
+}

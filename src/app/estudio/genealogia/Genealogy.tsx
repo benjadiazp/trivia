@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XMarkIcon, ArrowsRightLeftIcon } from "@heroicons/react/24/solid";
 import peopleData from "@/data/people.json";
 import { springPop, springSoft } from "../../ui/motion";
-import { birthText, deathText, formatYear, lifespan, relate, resolvePeople, rowOrder } from "./genealogy.mjs";
+import { birthText, deathText, formatYear, lifespan, relate, resolvePeople, rowOrder, searchPeople } from "./genealogy.mjs";
 import type { Person, PersonData } from "./genealogy.mjs";
 import { caption } from "./familyText.mjs";
 import FamilyView from "./FamilyView";
@@ -34,7 +34,13 @@ const EVENTS = [
 ];
 
 const people = resolvePeople(peopleData as PersonData[]);
-const order = rowOrder(people);
+const everyone = [...people.values()];
+// Names that several people share: only those need their note on the timeline.
+const nameCount = new Map<string, number>();
+for (const p of everyone) nameCount.set(p.name, (nameCount.get(p.name) ?? 0) + 1);
+// The timeline only has rows for people with years: most people in the
+// Bible have none, and they are in the family view.
+const order = rowOrder(people).filter((id) => people.get(id)!.birthYear !== null);
 const rowOf = new Map(order.map((id, i) => [id, i]));
 const all = order.map((id) => people.get(id)!);
 const captions = new Map(order.map((id, i) => [id, caption(people.get(id)!, people, order[i - 1])]));
@@ -196,6 +202,8 @@ export default function Genealogy() {
   // Switching to the timeline brings the family view's person into sight.
   const showTimeline = () => {
     setView("tiempo");
+    // Someone without dates isn't on the timeline: a note says so instead.
+    if (people.get(center)!.birthYear === null) return setSelected(null);
     setTimeout(() => focusRef.current(center), 60);
   };
 
@@ -232,13 +240,7 @@ export default function Genealogy() {
   const ticks: number[] = [];
   for (let y = Math.ceil(FIRST / step) * step; y <= LAST; y += step) ticks.push(y);
 
-  const matches = query.trim()
-    ? all.filter((p) =>
-        p.names.some((n) => n.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(
-          query.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim()
-        ))
-      )
-    : [];
+  const matches = searchPeople(everyone, query);
 
   return (
     <div className="h-dvh w-full flex flex-col pt-16">
@@ -283,19 +285,20 @@ export default function Genealogy() {
             className="w-52 pl-10 pr-3 py-2 rounded-2xl bg-white border-2 border-violet-200 text-lg font-semibold focus:border-violet-400 focus:outline-hidden"
           />
           {matches.length > 0 && (
-            <ul className="absolute z-30 mt-1 w-full max-h-72 overflow-y-auto rounded-2xl bg-white border-2 border-violet-100 shadow-soft">
+            <ul className="absolute z-30 left-0 mt-1 w-[24rem] max-w-[90vw] max-h-96 overflow-y-auto rounded-2xl bg-white border-2 border-violet-100 shadow-soft">
               {matches.map((p) => (
                 <li key={p.id}>
                   <button
                     className="w-full text-left px-4 py-2 hover:bg-violet-50 font-semibold"
                     onClick={() => {
                       setQuery("");
-                      if (view === "familia") open(p.id);
-                      else focus(p.id);
+                      if (view === "familia" || p.birthYear === null) {
+                        open(p.id);
+                        setView("familia");
+                      } else focus(p.id);
                     }}
                   >
-                    {p.names.join(" / ")}
-                    {p.note && <span className="text-ink-soft font-normal"> ({p.note})</span>}
+                    <PersonLabel person={p} />
                   </button>
                 </li>
               ))}
@@ -374,8 +377,12 @@ export default function Genealogy() {
         </div>
       )}
 
-      {view === "tiempo" && (
-        <Legend />
+      {view === "tiempo" && <Legend />}
+      {view === "tiempo" && people.get(center)!.birthYear === null && (
+        <p className="mx-4 md:mx-6 mb-2 px-4 py-2 rounded-2xl bg-amber-50 border-2 border-amber-200 font-semibold text-amber-900">
+          La Biblia no da fechas para {people.get(center)!.name}, así que no aparece en la línea del tiempo. Aquí están las{" "}
+          {all.length} personas con fechas.
+        </p>
       )}
 
       {/* Two-finger pinch zooms the chart (handled below), so the browser
@@ -535,7 +542,7 @@ function PersonBar({
       ? { fill: "#fbcfe8", edge: "#ec4899" }
       : { fill: "#bae6fd", edge: "#0284c7" };
   const gradient = `fade-${p.id}`;
-  const label = `${p.name}${p.note ? ` (${p.note})` : ""}`;
+  const label = `${p.name}${p.note && (nameCount.get(p.name) ?? 0) > 1 ? ` (${p.note})` : ""}`;
   return (
     <g
       role="button"
@@ -574,22 +581,56 @@ function PersonBar({
   );
 }
 
-function PersonSelect({ value, onChange, label }: { value: string; onChange: (id: string) => void; label: string }) {
-  const sorted = useMemo(() => [...all].sort((a, b) => a.name.localeCompare(b.name, "es")), []);
+// A name, its other names, and what tells it apart from others with the same
+// name ("Zacarías · rey de Israel").
+function PersonLabel({ person: p }: { person: Person }) {
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      aria-label={label}
-      className="px-3 py-2 rounded-2xl bg-white border-2 border-amber-200 font-display font-bold text-lg text-ink"
-    >
-      {sorted.map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.names.join(" / ")}
-          {p.note ? ` (${p.note})` : ""}
-        </option>
-      ))}
-    </select>
+    <span className="flex flex-col leading-tight">
+      <span>{p.names.join(" / ")}</span>
+      {p.note && <span className="text-sm text-ink-soft font-normal">{p.note}</span>}
+    </span>
+  );
+}
+
+// Choosing a person among thousands: type part of the name.
+function PersonSelect({ value, onChange, label }: { value: string; onChange: (id: string) => void; label: string }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const current = people.get(value)!;
+  const found = searchPeople(everyone, query, 30);
+  return (
+    <div className="relative">
+      <input
+        value={open ? query : current.name}
+        onFocus={() => {
+          setOpen(true);
+          setQuery("");
+        }}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label={label}
+        placeholder="Escribe un nombre"
+        className="w-48 px-3 py-2 rounded-2xl bg-white border-2 border-amber-200 font-display font-bold text-lg text-ink focus:border-amber-400 focus:outline-hidden"
+      />
+      {open && found.length > 0 && (
+        <ul className="absolute z-30 mt-1 w-[22rem] max-w-[85vw] max-h-80 overflow-y-auto rounded-2xl bg-white border-2 border-amber-100 shadow-soft">
+          {found.map((p) => (
+            <li key={p.id}>
+              <button
+                className="w-full text-left px-4 py-2 hover:bg-amber-50 font-semibold"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onChange(p.id);
+                  setOpen(false);
+                }}
+              >
+                <PersonLabel person={p} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -661,6 +702,9 @@ function Details({
         )}
       </div>
 
+      {p.birthYear === null ? (
+        <p className="rounded-2xl bg-violet-50 px-4 py-3 font-semibold text-ink-soft">{birthText(p)}</p>
+      ) : (
       <div className="rounded-2xl bg-violet-50 px-4 py-3 font-semibold text-ink">
         {p.birthExact ? (
           <p>Nació en {birthText(p)}</p>
@@ -672,6 +716,7 @@ function Details({
         )}
         {death ? <p>{death}</p> : <p className="text-ink-soft">La Biblia no dice cuándo murió.</p>}
       </div>
+      )}
 
       {p.about && <p className="text-lg text-ink">{p.about}</p>}
 
@@ -698,6 +743,12 @@ function Details({
       <p className="text-sm text-ink-soft">
         <span className="font-semibold">Textos: </span>
         {p.refs?.join("; ")}
+        {p.it && (
+          <>
+            <br />
+            <span className="font-semibold">Quién es: </span>Perspicacia, «{p.it}»
+          </>
+        )}
       </p>
 
       <div className="flex flex-wrap gap-2">

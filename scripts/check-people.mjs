@@ -13,9 +13,12 @@ for (const p of data) {
   for (const link of ["father", "mother"]) if (p[link] && !ids.has(p[link]) && !data.some((q) => q.id === p[link])) problems.push(`${p.id}: unknown ${link} ${p[link]}`);
   for (const s of [...(p.spouses ?? []), ...(p.halfSiblings ?? [])]) if (!data.some((q) => q.id === s)) problems.push(`${p.id}: unknown person ${s}`);
   if (!p.refs?.length) problems.push(`${p.id}: no Bible reference`);
-  const b = p.born ?? {};
-  if (b.around === undefined && !b.source) problems.push(`${p.id}: a birth worked out from the Bible needs its source`);
-  if (b.around !== undefined && !b.note) problems.push(`${p.id}: an approximate birth needs a note saying why`);
+  // Most people have no dates; the ones that do must say where they come from.
+  const b = p.born;
+  if (b && b.around === undefined && !b.source) problems.push(`${p.id}: a birth worked out from the Bible needs its source`);
+  if (b && b.around !== undefined && !b.note) problems.push(`${p.id}: an approximate birth needs a note saying why`);
+  if (p.auto && !p.it) problems.push(`${p.id}: imported without its Perspicacia article`);
+  if (p.auto && (p.born || p.died)) problems.push(`${p.id}: imported people get dates by hand only (move it out of the import)`);
   if (p.died && !p.died.source) problems.push(`${p.id}: death without a source`);
 }
 
@@ -74,6 +77,19 @@ for (const p of byId.values()) {
     problems.push(`${p.id}: born before the Flood but dies after it`);
 }
 
+// Fathers are men and mothers are women.
+for (const p of byId.values()) {
+  if (p.father && byId.get(p.father)?.sex !== "m") problems.push(`${p.id}: father ${p.father} is not a man`);
+  if (p.mother && byId.get(p.mother)?.sex !== "f") problems.push(`${p.id}: mother ${p.mother} is not a woman`);
+}
+
+// People who share a name need a note to tell them apart.
+const byName = new Map();
+for (const p of byId.values()) byName.set(p.name, [...(byName.get(p.name) ?? []), p]);
+for (const [name, group] of byName) {
+  if (group.length > 1) for (const p of group) if (!p.note) problems.push(`${p.id}: shares the name ${name} but has no note`);
+}
+
 // Children are born after their parents and while their father is alive.
 for (const p of byId.values()) {
   for (const parentId of [p.father, p.mother].filter(Boolean)) {
@@ -117,7 +133,24 @@ const EXPECTED = [
   ["moises", "levi", "Leví es bisabuelo de Moisés"],
   ["timoteo", "loida", "Loida es abuela de Timoteo"],
   ["jesus", "jose-carpintero", "José es esposo de María, la madre de Jesús."],
+  ["abrahan", "david", "David es descendiente (13 generaciones después) de Abrahán"],
+  ["david", "salomon", "Salomón es hijo de David"],
+  ["boaz", "rut", "Rut es esposa de Boaz"],
+  ["rut", "david", "David es bisnieto de Rut"],
+  ["samuel", "elcana-4", "Elcaná es padre de Samuel"],
 ];
+
+// The long lines the Bible gives must stay unbroken, father to father, back
+// to Adán: the kings of Judá to Zorobabel (1 Crónicas 3), Mateo 1 and Lucas 3.
+for (const [from, steps] of [["zorobabel", 53], ["jose-carpintero", 63], ["heli", 71]]) {
+  let p = byId.get(from);
+  let n = 0;
+  while (p && p.id !== "adan") {
+    p = byId.get(p.father ?? "");
+    n++;
+  }
+  if (!p || n !== steps - 1) problems.push(`line ${from} → adan: broken or changed (${p ? n + 1 : "broken at " + n} generations, expected ${steps})`);
+}
 for (const [a, b, line] of EXPECTED) {
   const { lines } = relate(byId, a, b);
   if (!lines.some((l) => l.startsWith(line))) problems.push(`relation ${a} → ${b}: expected "${line}", got "${lines.join(" | ")}"`);
