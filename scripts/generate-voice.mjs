@@ -10,11 +10,13 @@
 //
 // Needs ELEVENLABS_API_KEY in the environment (it is in .env, never committed).
 import { createHash } from "crypto";
+import { fileURLToPath } from "url";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { loadQuestions } from "./questions-lib.mjs";
 import { loadDefinitions } from "./definitions-lib.mjs";
 import { QUIEN_CAST } from "./quien-cast.mjs";
+import { hasFfmpeg, normalizeLoudness } from "./normalize-audio.mjs";
 import {
   CORRECT_REACTIONS,
   LETTER_NAMES,
@@ -307,6 +309,14 @@ if (characters > remaining) {
   process.exit(1);
 }
 
+// Clips in a cast voice are evened out to the host's loudness (library
+// voices are recorded at very different levels).
+const needsLevelling = todo.some((clip) => clip.voice);
+if (needsLevelling && !hasFfmpeg()) {
+  console.error("These clips need ffmpeg to even out their loudness. Install it (brew install ffmpeg).");
+  process.exit(1);
+}
+
 mkdirSync(new URL(`public/audio/${game}/`, root), { recursive: true });
 
 const generate = async (clip) => {
@@ -319,7 +329,9 @@ const generate = async (clip) => {
   const chunks = [];
   for await (const chunk of audio) chunks.push(chunk);
   const file = fileFor(clip);
-  writeFileSync(new URL(`public${file}`, root), Buffer.concat(chunks));
+  const path = new URL(`public${file}`, root);
+  writeFileSync(path, Buffer.concat(chunks));
+  if (clip.voice) normalizeLoudness(fileURLToPath(path));
   clipsForGame[clip.key] = file;
   saveManifest(); // after every clip, so an interrupted run loses nothing
 };
