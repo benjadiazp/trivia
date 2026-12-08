@@ -11,7 +11,8 @@
  * @typedef {{ age?: number, afterChild?: number, year?: number, source?: string, how?: string }} Death
  * @typedef {{ id: string, names: string[], note?: string, sex: "m" | "f", father?: string,
  *   mother?: string, spouses?: string[], halfSiblings?: string[], born?: Birth, died?: Death,
- *   about?: string, refs?: string[], it?: string, auto?: boolean }} PersonData
+ *   about?: string, refs?: string[], it?: string, itId?: string, auto?: boolean,
+ *   unnamed?: boolean }} PersonData
  * @typedef {PersonData & { name: string, birthYear: number | null, birthExact: boolean,
  *   deathYear: number | null, deathExact: boolean, children: string[],
  *   allSpouses: string[] }} Person

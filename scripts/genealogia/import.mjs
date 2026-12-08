@@ -10,6 +10,7 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync } from "fs";
 import { join } from "path";
 import { BOOKS, fold, loadBible, parseRefs } from "./sources.mjs";
+import { UNNAMED } from "./unnamed.mjs";
 
 const [cache, flag] = process.argv.slice(2);
 if (!cache) {
@@ -156,7 +157,7 @@ const data = JSON.parse(readFileSync(peoplePath, "utf8"));
 const core = data.filter((p) => !p.auto);
 const coreVerses = new Map(core.map((p) => [p.id, parseRefs((p.refs ?? []).join("; "))]));
 const coreOf = new Map(); // entry key -> core id
-for (const c of core) {
+for (const c of core.filter((p) => !p.unnamed)) {
   const names = c.names.map(fold);
   const candidates = people.filter((p) => names.includes(fold(p.name)) || (p.aka ?? []).some((a) => names.includes(fold(a))));
   const forced = Object.entries(overrides).find(([, o]) => o.core === c.id)?.[0];
@@ -412,7 +413,7 @@ const compactRefs = (text) =>
 const out = core.map((c) => {
   const e = people.find((p) => p.id === c.id);
   if (!e) return c;
-  const merged = { ...c, it: `${index[e.art] ?? e.title}${e.n ? `, ${e.n}` : ""}` };
+  const merged = { ...c, it: `${index[e.art] ?? e.title}${e.n ? `, ${e.n}` : ""}`, itId: e.art };
   if (!merged.note && e.role) merged.note = e.role;
   if (!merged.father && e.fatherId) merged.father = e.fatherId;
   if (!merged.mother && e.motherId) merged.mother = e.motherId;
@@ -444,11 +445,22 @@ const auto = people
     if (p.spouseIds.length) entry.spouses = p.spouseIds;
     entry.refs = compactRefs(p.refs);
     entry.it = `${index[p.art] ?? p.title}${p.n ? `, ${p.n}` : ""}`;
+    entry.itId = p.art; // wol.jw.org/es/wol/d/r4/lp-s/<itId>
     entry.auto = true;
     return entry;
   });
 
 const all = [...out, ...auto];
+// The unnamed people (unnamed.mjs) are kept as they are; their named
+// children, rebuilt above, get them back as mother or father.
+{
+  const get = new Map(all.map((p) => [p.id, p]));
+  for (const [id, , sex, , , , links] of UNNAMED)
+    for (const c of links.children ?? []) {
+      const child = get.get(c);
+      if (child) child[sex === "f" ? "mother" : "father"] = id;
+    }
+}
 // No one may be their own ancestor: drop the link that closes a loop.
 const get = new Map(all.map((p) => [p.id, p]));
 for (const p of all) {

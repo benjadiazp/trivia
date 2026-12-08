@@ -59,6 +59,16 @@ section.
       - Joined identities get a combined name, the parts still searchable
         (owner, 2026-12-08): "Judas Tadeo", "Natanael Bartolomé", "Silas
         Silvano", "María Magdalena". Set in `overrides.json` (`names`).
+      - People the Bible doesn't name but tells about (owner, 2026-12-08:
+        "la niña israelita", "la sulamita" matter too): 67 so far, written
+        by hand in `scripts/genealogia/unnamed.mjs`, every verse checked in
+        the TNM text, linked to named relatives (Sansón's mother, Lot's
+        wife and daughters…). More can be added there.
+      - Each person links to their Perspicacia article on wol.jw.org
+        (`itId`), in the app and in `docs/genealogia.md` (owner,
+        2026-12-08).
+      - The reading copy now lives in `~/.cache/trivia-sources` (survives a
+        reboot; outside the repo).
       - Only the 78 hand-written people have dates. Kings' reigns are next.
     - People without dates still belong: placed by generation, not by year.
     - A view that scales: one person and their family around them, search,

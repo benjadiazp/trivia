@@ -6,6 +6,8 @@ import { birthText, deathText, resolvePeople, rowOrder } from "../src/app/estudi
 const data = JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8"));
 const byId = resolvePeople(data);
 const name = (id) => byId.get(id)?.name ?? id;
+const cell = (s) => String(s ?? "").replace(/\|/g, "/");
+const itLink = (p) => (p.it ? (p.itId ? `[«${cell(p.it)}»](https://wol.jw.org/es/wol/d/r4/lp-s/${p.itId})` : `«${cell(p.it)}»`) : "");
 const imported = data.filter((p) => p.auto);
 const lines = [
   "# Genealogía · personas",
@@ -19,7 +21,7 @@ const lines = [
 ];
 for (const id of rowOrder(byId)) {
   const p = byId.get(id);
-  if (p.auto) continue;
+  if (p.auto || p.unnamed) continue;
   const born = p.birthExact ? `nació en ${birthText(p)}` : `fecha aproximada. ${birthText(p)}`;
   const death = deathText(p);
   const died = death ? `; ${death.charAt(0).toLowerCase()}${death.slice(1)}` : "";
@@ -34,13 +36,34 @@ for (const id of rowOrder(byId)) {
   if (sources.length) lines.push(`- **Fuente de las fechas:** ${sources.join("; ")}`);
   if (family) lines.push(`- **Familia:** ${family}`);
   if (p.about) lines.push(`- ${p.about}`);
-  if (p.it) lines.push(`- **Perspicacia:** «${p.it}»`);
+  if (p.it) lines.push(`- **Perspicacia:** ${itLink(p)}`);
   lines.push(`- **Textos:** ${p.refs.join("; ")}`, "");
+}
+
+// People the Bible tells about without naming them (scripts/genealogia/unnamed.mjs).
+const unnamed = data.filter((p) => p.unnamed);
+lines.push(
+  "",
+  `## Personas sin nombre (${unnamed.length})`,
+  "",
+  "Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprobó en el texto de la TNM.",
+  "",
+  "| Nombre | Quién es | Familia | Textos |",
+  "|---|---|---|---|"
+);
+for (const p of unnamed) {
+  const q = byId.get(p.id);
+  const family = [
+    p.father && `padre: ${name(p.father)}`,
+    p.mother && `madre: ${name(p.mother)}`,
+    q.allSpouses.length && `cónyuge: ${q.allSpouses.map(name).join(", ")}`,
+    q.children.length && `hijos: ${q.children.map(name).join(", ")}`,
+  ].filter(Boolean).join("; ");
+  lines.push(`| ${cell(p.names[0])} | ${cell(p.note)} | ${cell(family)} | ${cell(p.refs.join("; "))} |`);
 }
 
 // The imported people, by the book where the Bible first names them.
 const bookOf = (p) => (p.refs?.[0] ?? "Sin texto").replace(/\s+\d.*$/, "");
-const cell = (s) => String(s ?? "").replace(/\|/g, "/");
 let book = null;
 for (const p of imported) {
   const b = bookOf(p);
@@ -50,7 +73,7 @@ for (const p of imported) {
   }
   const q = byId.get(p.id);
   lines.push(
-    `| ${cell(p.names.join(" / "))} | ${cell(p.note)} | ${cell(p.father && name(p.father))} | ${cell(p.mother && name(p.mother))} | ${cell(q.allSpouses.map(name).join(", "))} | ${cell(p.refs.join("; "))} | ${cell(p.it)} |`
+    `| ${cell(p.names.join(" / "))} | ${cell(p.note)} | ${cell(p.father && name(p.father))} | ${cell(p.mother && name(p.mother))} | ${cell(q.allSpouses.map(name).join(", "))} | ${cell(p.refs.join("; "))} | ${itLink(p)} |`
   );
 }
 writeFileSync(new URL("../docs/genealogia.md", import.meta.url), lines.join("\n") + "\n");

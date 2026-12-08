@@ -746,7 +746,20 @@ function Details({
         {p.it && (
           <>
             <br />
-            <span className="font-semibold">Quién es: </span>Perspicacia, «{p.it}»
+            <span className="font-semibold">Quién es: </span>
+            {p.itId ? (
+              // Perspicacia on wol.jw.org (needs internet).
+              <a
+                href={`https://wol.jw.org/es/wol/d/r4/lp-s/${p.itId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-violet-300 hover:text-violet-700"
+              >
+                Perspicacia, «{p.it}»
+              </a>
+            ) : (
+              <>Perspicacia, «{p.it}»</>
+            )}
           </>
         )}
       </p>
