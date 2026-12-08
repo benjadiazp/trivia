@@ -36,6 +36,8 @@ import {
   securedToSpeech,
   streakToSpeech,
   turnToSpeech,
+  TIE,
+  winnerToSpeech,
 } from "../spokenText.mjs";
 import SpeechControls from "../SpeechControls";
 import { AnimatePresence, motion } from "motion/react";
@@ -284,8 +286,14 @@ function TriviaGame({
     }
   };
 
+  // The end: the prize, or which team won.
   useEffect(() => {
-    if (gameState === "finished" && ending?.prize) speak(prizeToSpeech(ending.prize.name, ending.won));
+    if (gameState !== "finished") return;
+    if (ending?.prize) speak(prizeToSpeech(ending.prize.name, ending.won));
+    else if (teamsMode) {
+      const [first, second] = [...teams].sort((a, b) => b.score - a.score);
+      speak(second && first.score === second.score ? TIE : winnerToSpeech(first.name));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState]);
 

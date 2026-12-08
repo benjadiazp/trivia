@@ -77,7 +77,18 @@ export const prizeToSpeech = (prizeName, won) => `¡${won ? "Ganaste" : "Te llev
 /** @param {string} answer */
 export const correctAnswerToSpeech = (answer) => `La respuesta correcta era ${answer}.`;
 
-// End of a rosco round.
+// End of a rosco round. In a team game, after the first team's round and
+// after both.
+/** @param {number} guessed */
+const aciertos = (guessed) => `${guessed} ${guessed === 1 ? "acierto" : "aciertos"}`;
+/** @param {string} name @param {number} guessed @param {string} next */
+export const roscoNextTeamToSpeech = (name, guessed, next) =>
+  `${name} acertó ${guessed}. Ahora le toca a ${next}.`;
+/** @param {number} guessed */
+export const roscoTieToSpeech = (guessed) => `¡Empate! Ambos equipos acertaron ${guessed}.`;
+/** @param {string} name @param {number} guessed */
+export const roscoWinnerToSpeech = (name, guessed) => `¡Gana ${name} con ${aciertos(guessed)}!`;
+
 export const ROSCO_TIME_UP = "¡Se acabó el tiempo!";
 export const ROSCO_COMPLETED = "¡Rosco completado!";
 /** @param {number} guessed @param {number} total */
@@ -105,6 +116,8 @@ export const rating = (guessed, total) => {
 export const revealToSpeech = (name) => `¡Es ${name}!`;
 /** @param {number} points @param {number} max */
 export const quienScoreToSpeech = (points, max) => `Hiciste ${points} de ${max} puntos.`;
-export const QUIEN_TIE = "¡Empate!";
+
+// End of a team game (trivia and ¿Quién soy?).
+export const TIE = "¡Empate!";
 /** @param {string} name */
 export const winnerToSpeech = (name) => `¡Gana ${name}!`;

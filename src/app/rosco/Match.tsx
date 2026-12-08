@@ -23,7 +23,10 @@ import {
   ROSCO_TIME_UP,
   prizeToSpeech,
   rating,
+  roscoNextTeamToSpeech,
   roscoScoreToSpeech,
+  roscoTieToSpeech,
+  roscoWinnerToSpeech,
   turnToSpeech,
   wordToSpeech,
 } from "../spokenText.mjs";
@@ -170,7 +173,7 @@ function RoscoGame({
         rating(guessed, result.words.length),
       ]);
     } else if (all.length < setup.names.length) {
-      speak([outcome, `${result.name} acertó ${guessed}. Ahora le toca a ${setup.names[all.length]}.`]);
+      speak([outcome, roscoNextTeamToSpeech(result.name, guessed, setup.names[all.length])]);
     } else {
       const best = [...all].sort((a, b) => guessedIn(b.words) - guessedIn(a.words))[0];
       setRecordPosition(
@@ -184,8 +187,8 @@ function RoscoGame({
       const scores = all.map((r) => guessedIn(r.words));
       speak(
         scores[0] === scores[1]
-          ? `¡Empate! Ambos equipos acertaron ${scores[0]}.`
-          : `¡Gana ${best.name} con ${guessedIn(best.words)} aciertos!`
+          ? roscoTieToSpeech(scores[0])
+          : roscoWinnerToSpeech(best.name, guessedIn(best.words))
       );
     }
   };

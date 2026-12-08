@@ -25,11 +25,14 @@ import {
   correctAnswerToSpeech,
   hintToSpeech,
   prizeToSpeech,
-  QUIEN_TIE,
+  TIE,
   questionToSpeech,
   quienScoreToSpeech,
   revealToSpeech,
+  roscoNextTeamToSpeech,
   roscoScoreToSpeech,
+  roscoTieToSpeech,
+  roscoWinnerToSpeech,
   securedToSpeech,
   streakToSpeech,
   toSpokenText,
@@ -79,6 +82,12 @@ const optionsScript = (answers) =>
 const prizeNames = () =>
   [...readFileSync(new URL("src/data/prizes.ts", root), "utf8").matchAll(/name: "([^"]+)"/g)].map((m) => m[1]);
 
+// End of a team game with the default team names.
+const teamWinnerClips = () => [
+  { key: TIE, script: `[excited] ${TIE}` },
+  ...DEFAULT_TEAMS.map((name) => ({ key: winnerToSpeech(name), script: `[excited] ${winnerToSpeech(name)}` })),
+];
+
 const triviaClips = () => {
   const { existing, added } = loadQuestions();
   const clips = [
@@ -92,6 +101,7 @@ const triviaClips = () => {
   ];
   clips.push(
     ...CORRECT_REACTIONS.map((line) => ({ key: line, script: `[excited] ${line}` })),
+    ...teamWinnerClips(),
     ...Array.from({ length: SOLO_QUESTIONS - 2 }, (_, i) => streakToSpeech(i + 3)).map((line) => ({
       key: line,
       script: `[excited] ${line}`,
@@ -141,6 +151,19 @@ const roscoClips = () => {
   clips.push(
     { key: ROSCO_TIME_UP, script: `[dramatically] ${ROSCO_TIME_UP}` },
     { key: ROSCO_COMPLETED, script: `[excited] ${ROSCO_COMPLETED}` },
+    // Team games, with the default team names: after the first team's round,
+    // then the winner or a tie (any score up to the full wheel).
+    ...Array.from({ length: Math.max(...totals) + 1 }, (_, guessed) => [
+      {
+        key: roscoNextTeamToSpeech(DEFAULT_TEAMS[0], guessed, DEFAULT_TEAMS[1]),
+        script: roscoNextTeamToSpeech(DEFAULT_TEAMS[0], guessed, DEFAULT_TEAMS[1]),
+      },
+      { key: roscoTieToSpeech(guessed), script: `[excited] ${roscoTieToSpeech(guessed)}` },
+      ...DEFAULT_TEAMS.map((name) => ({
+        key: roscoWinnerToSpeech(name, guessed),
+        script: `[excited] ${roscoWinnerToSpeech(name, guessed)}`,
+      })),
+    ]).flat(),
     ...[...totals].flatMap((letters) =>
       Array.from({ length: letters + 1 }, (_, guessed) => ({
         key: roscoScoreToSpeech(guessed, letters),
@@ -176,8 +199,7 @@ const quienClips = () => {
   const characters = JSON.parse(readFileSync(new URL("src/data/characters.json", root), "utf8"));
   const clips = [
     ...CORRECT_REACTIONS.map((line) => ({ key: line, script: `[excited] ${line}` })),
-    { key: QUIEN_TIE, script: `[excited] ${QUIEN_TIE}` },
-    ...DEFAULT_TEAMS.map((name) => ({ key: winnerToSpeech(name), script: `[excited] ${winnerToSpeech(name)}` })),
+    ...teamWinnerClips(),
     ...Array.from({ length: QUIEN_MAX_POINTS + 1 }, (_, points) => ({
       key: quienScoreToSpeech(points, QUIEN_MAX_POINTS),
       script: quienScoreToSpeech(points, QUIEN_MAX_POINTS),

@@ -21,7 +21,7 @@ import { leastRecentFirst, rememberPlayed } from "../recentlyPlayed";
 import useKeyboard from "../useKeyboard";
 import useSpeech from "../useSpeech";
 import {
-  QUIEN_TIE,
+  TIE,
   prizeToSpeech,
   quienScoreToSpeech,
   randomReaction,
@@ -231,7 +231,7 @@ function QuienGame({
         detail: `${outcomes.filter((o) => o.winner === best).length} de ${characters.length} · equipos`,
       })
     );
-    speak(scores[0] === scores[1] ? QUIEN_TIE : winnerToSpeech(setup.names[best]));
+    speak(scores[0] === scores[1] ? TIE : winnerToSpeech(setup.names[best]));
   };
 
   const next = () => {
