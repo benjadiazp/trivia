@@ -38,20 +38,21 @@ section.
       "Queturá". Génesis 36:20-24 gives Aná both as a son of Seír and of
       Zibeón: two people, check Perspicacia. Not imported yet: the UX review
       of the genealogy came first.
-    - **Done (2026-12-08): every Bible character, 3,083 people** (see
+    - **Done (2026-12-08): every Bible character, 3,074 people** (see
       `plans/genealogia-import.md`). The whole TNM and all of Perspicacia
       were read from a local copy outside the repo. Perspicacia's numbered
       name articles give each person an identity; spellings come from the
       TNM verses; parent and spouse links are kept only when the verses
       around the stated link name both people. This supersedes the batch
       plan above (`plans/batches/genesis-1.md` was the pilot).
-      - 1,390 people with a father, 155 with a mother, 137 married; 1,216
-        named people with no family in the text (officials, witnesses…).
+      - About 1,400 people with a father, 155 with a mother, 135 married;
+        about 1,200 named people with no family in the text (officials,
+        witnesses…).
       - Unbroken lines, checked by `check:genealogia`: the kings of Judá to
         Zorobabel, Mateo 1 (José) and Lucas 3 (Helí), all back to Adán.
-      - Open for the owner: `docs/genealogia-pendientes.md` (212 links with
-        several possible people, 38 links the verses don't show, 62
-        disagreements). Corrections go in `scripts/genealogia/overrides.json`.
+      - Open for the owner: `docs/genealogia-pendientes.md` (about 210 links
+        with several possible people, 40 the verses don't show, 60
+        disagreements, unjoined cross-references). Corrections go in `scripts/genealogia/overrides.json`.
       - María's father is left out: Lucas 3:23 names Helí as José's father;
         Perspicacia explains Helí was María's father, but the verse doesn't
         say it. To decide with the owner.

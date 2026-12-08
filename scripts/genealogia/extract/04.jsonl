@@ -1,0 +1,246 @@
+{"art": "1200000675", "title": "Bet-baal-meón", "kind": "place"}
+{"art": "1200000676", "title": "Bet-bará", "kind": "place"}
+{"art": "1200000677", "title": "Bet-birí", "kind": "place"}
+{"art": "1200000678", "title": "Bet-car", "kind": "place"}
+{"art": "1200000679", "title": "Bet-dagón", "kind": "place"}
+{"art": "1200000680", "title": "Bet-diblataim", "kind": "place"}
+{"art": "1200000681", "title": "Bet-edén", "kind": "place"}
+{"art": "1200000682", "title": "Betel", "kind": "place"}
+{"art": "1200000683", "title": "Bet-émeq", "kind": "place"}
+{"art": "1200000684", "title": "Bet-ezel", "kind": "place"}
+{"art": "1200000685", "title": "Bet-gader", "kind": "place"}
+{"art": "1200000686", "title": "Bet-gamul", "kind": "place"}
+{"art": "1200000687", "title": "Bet-guilgal", "kind": "place"}
+{"art": "1200000688", "title": "Bet-hakerem", "kind": "place"}
+{"art": "1200000689", "title": "Bet-harán, Bet-haram", "kind": "place"}
+{"art": "1200000690", "title": "Bet-hoglá", "kind": "place"}
+{"art": "1200000691", "title": "Bet-horón", "kind": "place"}
+{"art": "1200000692", "title": "Bet-jesimot", "kind": "place"}
+{"art": "1200000693", "title": "Bet-lebaot", "kind": "place"}
+{"art": "1200000694", "title": "Belén", "kind": "place"}
+{"art": "1200000696", "title": "Bet-maacá", "kind": "place"}
+{"art": "1200000697", "title": "Bet-marcabot", "kind": "place"}
+{"art": "1200000698", "title": "Bet-meón", "kind": "place"}
+{"art": "1200000699", "title": "Bet-merhaq", "kind": "place"}
+{"art": "1200000700", "title": "Bet-miló", "kind": "place"}
+{"art": "1200000701", "title": "Bet-nimrá", "kind": "place"}
+{"art": "1200000702", "title": "Bet-pazez", "kind": "place"}
+{"art": "1200000703", "title": "Bet-pélet", "kind": "place"}
+{"art": "1200000704", "title": "Bet-peor", "kind": "place"}
+{"art": "1200000705", "title": "Betfagué", "kind": "place"}
+{"art": "1200000706", "title": "Bet-rafá", "kind": "place"}
+{"art": "1200000707", "title": "Bet-rehob", "kind": "place"}
+{"art": "1200000708", "title": "Betsaida", "kind": "place"}
+{"art": "1200000709", "title": "Bet-seán, Bet-san", "kind": "place"}
+{"art": "1200000710", "title": "Bet-semes", "kind": "place"}
+{"art": "1200000712", "title": "Bet-sitá", "kind": "place"}
+{"art": "1200000713", "title": "Bet-tapúah", "kind": "place"}
+{"art": "1200000715", "title": "Betul", "kind": "place"}
+{"art": "1200000695", "title": "Betlemita", "kind": "other"}
+{"art": "1200000711", "title": "Betsemita", "kind": "other"}
+{"art": "1200000714", "title": "Betuel", "n": 1, "name": "Betuel", "aka": [], "sex": "m", "father": {"name": "Nacor", "refs": "Gé 22:20, 22"}, "mother": {"name": "Milcá", "refs": "Gé 22:20, 22"}, "spouses": [], "children": [{"name": "Rebeca", "refs": "Gé 22:23; 24:15, 24, 29"}, {"name": "Labán", "refs": "Gé 22:23; 24:15, 24, 29"}], "role": "sobrino de Abrahán, padre de Rebeca", "refs": "Gé 22:20, 22", "see": null}
+{"art": "1200000714", "title": "Betuel", "kind": "place"}
+{"art": "1200000716", "title": "Betzata", "kind": "place"}
+{"art": "1200000717", "title": "Bet-zur", "kind": "place"}
+{"art": "1200000718", "title": "Betonim", "kind": "place"}
+{"art": "1200000719", "title": "Beulá", "kind": "other"}
+{"art": "1200000724", "title": "Biblia", "kind": "book"}
+{"art": "1200000726", "title": "Bicritas", "kind": "people"}
+{"art": "1200000730", "title": "Árbol grande", "kind": "thing"}
+{"art": "1200000732", "title": "Biqat-aven", "kind": "place"}
+{"art": "1200000734", "title": "Bileam", "kind": "place"}
+{"art": "1200000739", "title": "Podón", "kind": "thing"}
+{"art": "1200000742", "title": "Casa para atar de los pastores", "kind": "place"}
+{"art": "1200000745", "title": "Pajarero", "kind": "thing"}
+{"art": "1200000746", "title": "Pájaros", "kind": "thing"}
+{"art": "1200000748", "title": "Nacimiento", "kind": "thing"}
+{"art": "1200000749", "title": "Cumpleaños", "kind": "thing"}
+{"art": "1200000750", "title": "Primogenitura", "kind": "thing"}
+{"art": "1200000722", "title": "Bézeq", "kind": "place"}
+{"art": "1200000720", "title": "Bezai", "n": 1, "name": "Bezai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, antepasado de repatriados", "refs": "Esd 2:17; Ne 7:23", "see": null}
+{"art": "1200000720", "title": "Bezai", "n": 2, "name": "Bezai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "firmante del pacto de Nehemías", "refs": "Ne 9:38; 10:1, 14, 18", "see": null}
+{"art": "1200000721", "title": "Bezalel", "n": 1, "name": "Bezalel", "aka": [], "sex": "m", "father": {"name": "Urí", "refs": "Éx 31:1, 2; 1Cr 2:20"}, "mother": null, "spouses": [], "children": [], "role": "artesano principal del tabernáculo, de Judá", "refs": "Éx 31:1, 2; 1Cr 2:20", "see": null}
+{"art": "1200000721", "title": "Bezalel", "n": 2, "name": "Bezalel", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "hijo de Pahat-moab, despidió a su esposa extranjera", "refs": "Esd 10:30, 44", "see": null}
+{"art": "1200000723", "title": "Bézer", "n": 1, "name": "Bézer", "aka": [], "sex": "m", "father": {"name": "Zofah", "refs": "1Cr 7:30, 36, 37"}, "mother": null, "spouses": [], "children": [], "role": "de la tribu de Aser", "refs": "1Cr 7:30, 36, 37", "see": null}
+{"art": "1200000723", "title": "Bézer", "kind": "place"}
+{"art": "1200000725", "title": "Bicrí", "n": null, "name": "Bicrí", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "benjamita, ligado a Seba", "refs": "2Sa 20:1-22", "see": null}
+{"art": "1200000727", "title": "Bidqar", "n": null, "name": "Bidqar", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "adjutor del rey Jehú", "refs": "2Re 9:25, 26", "see": null}
+{"art": "1200000728", "title": "Bigtá", "n": null, "name": "Bigtá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "oficial de la corte de Asuero", "refs": "Est 1:10, 11", "see": null}
+{"art": "1200000729", "title": "Bigtán, Bigtana", "n": null, "name": "Bigtán", "aka": ["Bigtana"], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "guarda del palacio persa, conspirador", "refs": "Est 2:21-23; 6:2", "see": null}
+{"art": "1200000731", "title": "Bigvai", "n": 1, "name": "Bigvai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "antepasado de repatriados con Zorobabel", "refs": "Esd 2:1, 2, 14; Ne 7:19; Esd 8:1, 14", "see": null}
+{"art": "1200000731", "title": "Bigvai", "n": 2, "name": "Bigvai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "personaje destacado repatriado con Zorobabel", "refs": "Esd 2:1, 2; Ne 7:7", "see": null}
+{"art": "1200000731", "title": "Bigvai", "n": 3, "name": "Bigvai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "firmante del pacto de Nehemías", "refs": "Ne 9:38; 10:1, 16", "see": null}
+{"art": "1200000733", "title": "Bildad", "n": null, "name": "Bildad", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "suhita, amigo de Job", "refs": "Job 2:11; Gé 25:2; 1Cr 1:32", "see": null}
+{"art": "1200000735", "title": "Bilgá", "n": 1, "name": "Bilgá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "jefe de la decimoquinta división sacerdotal", "refs": "1Cr 24:1, 3, 14", "see": null}
+{"art": "1200000735", "title": "Bilgá", "n": 2, "name": "Bilgá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote repatriado con Zorobabel", "refs": "Ne 12:1, 5, 7", "see": null}
+{"art": "1200000736", "title": "Bilgai", "n": null, "name": "Bilgai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote firmante del pacto", "refs": "Ne 10:1, 8", "see": null}
+{"art": "1200000737", "title": "Bilhá", "n": 1, "name": "Bilhá", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [{"name": "Jacob", "refs": "Gé 30:3-8; 35:25"}], "children": [{"name": "Dan", "refs": "Gé 30:3-8; 35:25; 1Cr 7:13"}, {"name": "Neftalí", "refs": "Gé 30:3-8; 35:25; 1Cr 7:13"}], "role": "sirvienta de Raquel, madre de Dan y Neftalí", "refs": "Gé 29:29; 30:3-8; 35:25; 1Cr 7:13", "see": null}
+{"art": "1200000737", "title": "Bilhá", "kind": "place"}
+{"art": "1200000738", "title": "Bilhán", "n": 1, "name": "Bilhán", "aka": [], "sex": "m", "father": {"name": "Ézer", "refs": "Gé 36:20, 21, 27; 1Cr 1:42"}, "mother": null, "spouses": [], "children": [], "role": "horeo, hijo de Ézer", "refs": "Gé 36:20, 21, 27; 1Cr 1:42", "see": null}
+{"art": "1200000738", "title": "Bilhán", "n": 2, "name": "Bilhán", "aka": [], "sex": "m", "father": {"name": "Jediael", "refs": "1Cr 7:6, 10, 11"}, "mother": null, "spouses": [], "children": [], "role": "benjamita, padre de siete jefes", "refs": "1Cr 7:6, 10, 11", "see": null}
+{"art": "1200000740", "title": "Bilsán", "n": null, "name": "Bilsán", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "prominente repatriado con Zorobabel", "refs": "Esd 2:2; Ne 7:7", "see": null}
+{"art": "1200000741", "title": "Bimhal", "n": null, "name": "Bimhal", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "jefe de la tribu de Aser", "refs": "1Cr 7:30, 33, 40", "see": null}
+{"art": "1200000743", "title": "Bineá", "n": null, "name": "Bineá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "benjamita de la casa de Saúl", "refs": "1Cr 8:33-37, 40; 9:39-43", "see": null}
+{"art": "1200000744", "title": "Binuí", "n": 1, "name": "Binuí", "aka": ["Baní"], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "antepasado de repatriados", "refs": "Ne 7:6, 7, 15", "see": null}
+{"art": "1200000744", "title": "Binuí", "n": 2, "name": "Binuí", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita repatriado con Zorobabel", "refs": "Ne 12:1, 8", "see": null}
+{"art": "1200000744", "title": "Binuí", "n": 3, "name": "Binuí", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "hijo de Pahat-moab, despidió a su esposa extranjera", "refs": "Esd 10:30, 44", "see": null}
+{"art": "1200000744", "title": "Binuí", "n": 4, "name": "Binuí", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita con hijos que despidieron esposas extranjeras", "refs": "Esd 10:38, 44", "see": null}
+{"art": "1200000744", "title": "Binuí", "n": 5, "name": "Binuí", "aka": [], "sex": "m", "father": {"name": "Henadad", "refs": "Ne 3:24"}, "mother": null, "spouses": [], "children": [], "role": "ayudó a reconstruir el muro con Nehemías", "refs": "Ne 3:24", "see": null}
+{"art": "1200000744", "title": "Binuí", "n": 6, "name": "Binuí", "aka": [], "sex": "m", "father": {"name": "Henadad", "refs": "Ne 9:38; 10:1, 9"}, "mother": null, "spouses": [], "children": [], "role": "levita, hijo de Henadad", "refs": "Ne 9:38; 10:1, 9", "see": null}
+{"art": "1200000747", "title": "Birsá", "n": null, "name": "Birsá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "rey de Gomorra", "refs": "Gé 14:1-11", "see": null}
+{"art": "1200000751", "title": "Birzayit", "n": null, "name": "Birzayit", "aka": [], "sex": "?", "father": null, "mother": null, "spouses": [], "children": [], "role": "nombre en la genealogía de Aser", "refs": "1Cr 7:30, 31", "see": null}
+{"art": "1200000752", "title": "Bislam", "n": null, "name": "Bislam", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "opositor a reconstruir el templo", "refs": "Esd 4:6, 7", "see": null}
+{"art": "1200000754", "title": "Bitinia", "kind": "place"}
+{"art": "1200000755", "title": "Verduras amargas", "kind": "thing"}
+{"art": "1200000762", "title": "Betún", "kind": "thing"}
+{"art": "1200000763", "title": "Biziotías", "kind": "place"}
+{"art": "1200000765", "title": "Negro", "kind": "other"}
+{"art": "1200000766", "title": "Ajenuz", "kind": "thing"}
+{"art": "1200000767", "title": "Moral", "kind": "thing"}
+{"art": "1200000768", "title": "Exento de culpa", "kind": "other"}
+{"art": "1200000769", "title": "Blasfemia", "kind": "other"}
+{"art": "1200000771", "title": "Tacha", "kind": "other"}
+{"art": "1200000772", "title": "Bendición", "kind": "other"}
+{"art": "1200000773", "title": "Ceguera", "kind": "thing"}
+{"art": "1200000774", "title": "Sangre", "kind": "thing"}
+{"art": "1200000775", "title": "Culpa de sangre", "kind": "other"}
+{"art": "1200000776", "title": "Azul", "kind": "other"}
+{"art": "1200000777", "title": "Boanerges", "kind": "other"}
+{"art": "1200000778", "title": "Jabalí", "kind": "thing"}
+{"art": "1200000780", "title": "Boaz, II", "kind": "thing"}
+{"art": "1200000782", "title": "Bokim", "kind": "place"}
+{"art": "1200000783", "title": "Cuerpo", "kind": "thing"}
+{"art": "1200000784", "title": "Guardia de corps", "kind": "other"}
+{"art": "1200000785", "title": "Bohán", "kind": "place"}
+{"art": "1200000786", "title": "Divieso", "kind": "thing"}
+{"art": "1200000787", "title": "Ligadura", "kind": "thing"}
+{"art": "1200000788", "title": "Huesos", "kind": "thing"}
+{"art": "1200000753", "title": "Bitías", "n": null, "name": "Bitías", "aka": [], "sex": "f", "father": {"name": "Faraón", "refs": "1Cr 4:1, 18"}, "mother": null, "spouses": [{"name": "Méred", "refs": "1Cr 4:1, 18"}], "children": [], "role": "hija de Faraón, esposa de Méred", "refs": "1Cr 4:1, 18", "see": null}
+{"art": "1200000764", "title": "Biztá", "n": null, "name": "Biztá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "oficial de la corte de Asuero", "refs": "Est 1:10, 11", "see": null}
+{"art": "1200000770", "title": "Blasto", "n": null, "name": "Blasto", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "encargado del dormitorio de Herodes Agripa I", "refs": "Hch 12:20", "see": null}
+{"art": "1200000779", "title": "Boaz, I", "n": 1, "name": "Boaz", "aka": [], "sex": "m", "father": {"name": "Salmá", "refs": "Mt 1:5"}, "mother": {"name": "Rahab", "refs": "Mt 1:5"}, "spouses": [{"name": "Rut", "refs": "Rut 3:1–4:17"}], "children": [{"name": "Obed", "refs": "Mt 1:5"}], "role": "terrateniente de Belén, esposo de Rut", "refs": "Rut 2:1; Mt 1:5; Rut 3:1–4:17", "see": null}
+{"art": "1200000781", "title": "Bocrú", "n": null, "name": "Bocrú", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "benjamita de la casa de Saúl", "refs": "1Cr 8:38; 9:39, 44", "see": null}
+{"art": "1200000785", "title": "Bohán", "n": 1, "name": "Bohán", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "rubenita que dio nombre a una piedra", "refs": "Jos 15:6; 18:17", "see": null}
+{"art": "1200000789", "title": "Libro", "kind": "thing"}
+{"art": "1200000790", "title": "Cabaña", "kind": "thing"}
+{"art": "1200000792", "title": "Borasán", "kind": "place"}
+{"art": "1200000793", "title": "Nacer otra vez", "kind": "other"}
+{"art": "1200000794", "title": "Seno", "kind": "other"}
+{"art": "1200000795", "title": "Seno, Posición del", "kind": "other"}
+{"art": "1200000796", "title": "Odre", "kind": "thing"}
+{"art": "1200000797", "title": "Calabaza vinatera", "kind": "thing"}
+{"art": "1200000798", "title": "Límite", "kind": "thing"}
+{"art": "1200000799", "title": "Hito", "kind": "thing"}
+{"art": "1200000800", "title": "Arco", "kind": "other"}
+{"art": "1200000802", "title": "Inclinarse", "kind": "other"}
+{"art": "1200000803", "title": "Tazón", "kind": "other"}
+{"art": "1200000805", "title": "Muchacho", "kind": "other"}
+{"art": "1200000806", "title": "Bozez", "kind": "place"}
+{"art": "1200000807", "title": "Bozqat", "kind": "place"}
+{"art": "1200000808", "title": "Bozrá", "kind": "place"}
+{"art": "1200000809", "title": "Brazalete", "kind": "thing"}
+{"art": "1200000810", "title": "Cambrón", "kind": "thing"}
+{"art": "1200000811", "title": "Rama, brote", "kind": "other"}
+{"art": "1200000814", "title": "Brasero", "kind": "thing"}
+{"art": "1200000815", "title": "Pan", "kind": "thing"}
+{"art": "1200000816", "title": "Pecho, seno", "kind": "other"}
+{"art": "1200000817", "title": "Fajas para los pechos", "kind": "thing"}
+{"art": "1200000818", "title": "Pectoral", "kind": "thing"}
+{"art": "1200000819", "title": "Coraza", "kind": "other"}
+{"art": "1200000820", "title": "Aliento", "kind": "other"}
+{"art": "1200000821", "title": "Soborno", "kind": "other"}
+{"art": "1200000822", "title": "Ladrillo", "kind": "thing"}
+{"art": "1200000823", "title": "Precio de la novia", "kind": "other"}
+{"art": "1200000824", "title": "Freno", "kind": "thing"}
+{"art": "1200000825", "title": "Abrojo", "kind": "thing"}
+{"art": "1200000826", "title": "Haba", "kind": "thing"}
+{"art": "1200000827", "title": "Bronce", "kind": "other"}
+{"art": "1200000828", "title": "Prendedor", "kind": "thing"}
+{"art": "1200000829", "title": "Retama", "kind": "thing"}
+{"art": "1200000830", "title": "Hermano, hermana", "kind": "other"}
+{"art": "1200000831", "title": "Matrimonio de cuñado", "kind": "other"}
+{"art": "1200000832", "title": "Moreno", "kind": "other"}
+{"art": "1200000833", "title": "Edificador, edificio", "kind": "other"}
+{"art": "1200000836", "title": "Bul", "kind": "other"}
+{"art": "1200000837", "title": "Bulbul", "kind": "thing"}
+{"art": "1200000838", "title": "Toro", "kind": "thing"}
+{"art": "1200000841", "title": "Carga", "kind": "other"}
+{"art": "1200000842", "title": "Sepultura", "kind": "thing"}
+{"art": "1200000843", "title": "Holocausto", "kind": "other"}
+{"art": "1200000844", "title": "Arbusto", "kind": "thing"}
+{"art": "1200000845", "title": "Mantequilla", "kind": "thing"}
+{"art": "1200000846", "title": "Buz", "kind": "place"}
+{"art": "1200000848", "title": "Buzita", "kind": "other"}
+{"art": "1200000849", "title": "Cab", "kind": "thing"}
+{"art": "1200000850", "title": "Cabón", "kind": "place"}
+{"art": "1200000851", "title": "Cabul", "kind": "place"}
+{"art": "1200000852", "title": "César", "kind": "other"}
+{"art": "1200000834", "title": "Buquí", "n": 1, "name": "Buquí", "aka": [], "sex": "m", "father": {"name": "Joglí", "refs": "Nú 34:16-18, 22"}, "mother": null, "spouses": [], "children": [], "role": "principal de Dan, ayudó a repartir la tierra", "refs": "Nú 34:16-18, 22", "see": null}
+{"art": "1200000834", "title": "Buquí", "n": 2, "name": "Buquí", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote descendiente de Aarón, antepasado de Esdras", "refs": "1Cr 6:4, 5, 50, 51; Esd 7:1-6", "see": null}
+{"art": "1200000835", "title": "Buquías", "n": null, "name": "Buquías", "aka": [], "sex": "m", "father": {"name": "Hemán", "refs": "1Cr 25:1, 4, 9, 13, 31"}, "mother": null, "spouses": [], "children": [], "role": "levita músico, jefe de una división", "refs": "1Cr 25:1, 4, 9, 13, 31", "see": null}
+{"art": "1200000839", "title": "Buná", "n": null, "name": "Buná", "aka": [], "sex": "m", "father": {"name": "Jerahmeel", "refs": "1Cr 2:3, 25"}, "mother": null, "spouses": [], "children": [], "role": "judaíta, hijo de Jerahmeel", "refs": "1Cr 2:3, 25", "see": null}
+{"art": "1200000840", "title": "Buní", "n": 1, "name": "Buní", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita, antepasado de uno que vivió en Jerusalén", "refs": "Ne 11:1, 15", "see": null}
+{"art": "1200000840", "title": "Buní", "n": 2, "name": "Buní", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita que oró en la plataforma con Esdras", "refs": "Ne 9:4", "see": null}
+{"art": "1200000840", "title": "Buní", "n": 3, "name": "Buní", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "jefe del pueblo, firmante del pacto de Nehemías", "refs": "Ne 10:1, 14, 15", "see": null}
+{"art": "1200000846", "title": "Buz", "n": 1, "name": "Buz", "aka": [], "sex": "m", "father": {"name": "Nacor", "refs": "Gé 22:20-23"}, "mother": {"name": "Milcá", "refs": "Gé 22:20-23"}, "spouses": [], "children": [], "role": "hijo de Nacor, tío de Rebeca", "refs": "Gé 22:20-23", "see": null}
+{"art": "1200000846", "title": "Buz", "n": 2, "name": "Buz", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "cabeza de familia de la tribu de Gad", "refs": "1Cr 5:11, 14", "see": null}
+{"art": "1200000846", "title": "Buz", "kind": "place"}
+{"art": "1200000847", "title": "Buzí", "n": null, "name": "Buzí", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Ezequiel", "refs": "Eze 1:3"}], "role": "sacerdote levita, padre de Ezequiel", "refs": "Eze 1:3", "see": null}
+{"art": "1200000853", "title": "Cesarea", "kind": "place"}
+{"art": "1200000854", "title": "Cesarea de Filipo", "kind": "place"}
+{"art": "1200000855", "title": "Jaula", "kind": "thing"}
+{"art": "1200000859", "title": "Torta", "kind": "thing"}
+{"art": "1200000860", "title": "Cálah", "kind": "place"}
+{"art": "1200000861", "title": "Cálamo, caña aromática", "kind": "thing"}
+{"art": "1200000864", "title": "Caleb-efrata", "kind": "place"}
+{"art": "1200000865", "title": "Calebita", "kind": "other"}
+{"art": "1200000866", "title": "Calendario", "kind": "other"}
+{"art": "1200000867", "title": "Becerro", "kind": "thing"}
+{"art": "1200000868", "title": "Calné", "kind": "place"}
+{"art": "1200000869", "title": "Calnó", "kind": "place"}
+{"art": "1200000870", "title": "Calvario", "kind": "place"}
+{"art": "1200000871", "title": "Camello", "kind": "thing"}
+{"art": "1200000872", "title": "Campamento", "kind": "thing"}
+{"art": "1200000873", "title": "Caná", "kind": "place"}
+{"art": "1200000856", "title": "Caifás", "n": null, "name": "Caifás", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sumo sacerdote en tiempos de Jesús, yerno de Anás", "refs": "Lu 3:2; Jn 18:13", "see": null}
+{"art": "1200000857", "title": "Caín", "n": null, "name": "Caín", "aka": [], "sex": "m", "father": {"name": "Adán", "refs": "Gé 4:1"}, "mother": {"name": "Eva", "refs": "Gé 4:1"}, "spouses": [], "children": [], "role": "primer hijo de Adán y Eva, asesino de Abel", "refs": "Gé 4:1-8", "see": null}
+{"art": "1200000858", "title": "Cainán", "n": 1, "name": "Cainán", "aka": [], "sex": "m", "father": {"name": "Enós", "refs": "Lu 3:37"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Enós, antepasado de Jesús", "refs": "Lu 3:37", "see": null}
+{"art": "1200000858", "title": "Cainán", "n": 2, "name": "Cainán", "aka": [], "sex": "m", "father": {"name": "Arpaksad", "refs": "Lu 3:36"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Arpaksad según Lucas", "refs": "Lu 3:36", "see": null}
+{"art": "1200000862", "title": "Calcol", "n": null, "name": "Calcol", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "hombre sabio de tiempos de Salomón", "refs": "1Re 4:31", "see": null}
+{"art": "1200000863", "title": "Caleb", "n": 1, "name": "Caleb", "aka": ["Kelubai"], "sex": "m", "father": {"name": "Hezrón", "refs": "1Cr 2:18"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Hezrón, de Judá", "refs": "1Cr 2:3-5, 18", "see": null}
+{"art": "1200000863", "title": "Caleb", "n": 2, "name": "Caleb", "aka": [], "sex": "m", "father": {"name": "Jefuné", "refs": "Nú 32:12; Jos 15:17; 1Cr 4:13, 15"}, "mother": null, "spouses": [], "children": [{"name": "Acsá", "refs": "Jos 15:13-19; Jue 1:11-15"}], "role": "espía fiel, dueño de Hebrón, de Judá", "refs": "Nú 13:6, 30; 14:6-9; Jos 14:6-11; 15:13-19", "see": null}
+{"art": "1200000874", "title": "Canaán", "n": 1, "name": "Canaán", "aka": [], "sex": "m", "father": {"name": "Cam", "refs": "Gé 9:18; 10:6; 1Cr 1:8"}, "mother": null, "spouses": [], "children": [], "role": "cuarto hijo de Cam, nieto de Noé", "refs": "Gé 9:18; 10:6; 1Cr 1:8", "see": null}
+{"art": "1200000852", "title": "César", "kind": "other"}
+{"art": "1200000874", "title": "Canaán", "kind": "place"}
+{"art": "1200000875", "title": "Canal", "kind": "other"}
+{"art": "1200000876", "title": "Cananita", "kind": "other"}
+{"art": "1200000878", "title": "Caña aromática", "kind": "other"}
+{"art": "1200000879", "title": "Cané", "kind": "place"}
+{"art": "1200000880", "title": "Canon", "kind": "other"}
+{"art": "1200000881", "title": "Alcaparra, Baya de la", "kind": "thing"}
+{"art": "1200000882", "title": "Capernaum", "kind": "place"}
+{"art": "1200000883", "title": "Caftor, caftorim", "kind": "people"}
+{"art": "1200000884", "title": "Capitel", "kind": "thing"}
+{"art": "1200000885", "title": "Capadocia", "kind": "place"}
+{"art": "1200000886", "title": "Capitán del templo", "kind": "other"}
+{"art": "1200000887", "title": "Cautivo", "kind": "other"}
+{"art": "1200000888", "title": "Cautiverio", "kind": "other"}
+{"art": "1200000889", "title": "Carquemis", "kind": "place"}
+{"art": "1200000890", "title": "Guardia de corps caria", "kind": "people"}
+{"art": "1200000892", "title": "Carmelo", "kind": "place"}
+{"art": "1200000893", "title": "Carmelita", "kind": "other"}
+{"art": "1200000895", "title": "Carmitas", "kind": "people"}
+{"art": "1200000896", "title": "Algarroba", "kind": "thing"}
+{"art": "1200000897", "title": "Carpintero", "kind": "thing"}
+{"art": "1200000900", "title": "Talla", "kind": "thing"}
+{"art": "1200000901", "title": "Casifía", "kind": "place"}
+{"art": "1200000902", "title": "Casluhim", "kind": "people"}
+{"art": "1200000903", "title": "Casia", "kind": "thing"}
+{"art": "1200000904", "title": "Castillo", "kind": "thing"}
+{"art": "1200000905", "title": "Oruga", "kind": "thing"}
+{"art": "1200000877", "title": "Candace", "n": null, "name": "Candace", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [], "role": "reina de Etiopía, título de reinas", "refs": "Hch 8:27", "see": null}
+{"art": "1200000891", "title": "Carcás", "n": null, "name": "Carcás", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "oficial de la corte de Asuero", "refs": "Est 1:10-12", "see": null}
+{"art": "1200000894", "title": "Carmí", "n": 1, "name": "Carmí", "aka": [], "sex": "m", "father": {"name": "Rubén", "refs": "Gé 46:9; Éx 6:14; Nú 26:6; 1Cr 5:3"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Rubén, entró a Egipto con Jacob", "refs": "Gé 46:9; Éx 6:14; Nú 26:6; 1Cr 5:3", "see": null}
+{"art": "1200000894", "title": "Carmí", "n": 2, "name": "Carmí", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Acán", "refs": "Jos 7:1, 18"}], "role": "judaíta, padre de Acán", "refs": "Jos 7:1, 18", "see": null}
+{"art": "1200000898", "title": "Carpo", "n": null, "name": "Carpo", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "cristiano de Troas, guardó la capa de Pablo", "refs": "2Ti 4:13", "see": null}
+{"art": "1200000899", "title": "Carsená", "n": null, "name": "Carsená", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "príncipe de Media y Persia, consejero de Asuero", "refs": "Est 1:14", "see": null}

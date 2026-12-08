@@ -71,5 +71,154 @@
   "1200000224#2": {
     "father": "jehoas-1",
     "why": "Amasías, king of Judá, son of Jehoás of Judá (2 Reyes 14:1); the same verse names Jehoás of Israel"
+  },
+  "id:ahara": {
+    "father": "benjamin",
+    "why": "Benjamín, Jacob's son (1 Crónicas 8:1), not a later Benjamín"
+  },
+  "id:noha": {
+    "father": "benjamin",
+    "why": "1 Crónicas 8:2"
+  },
+  "id:rafa-1": {
+    "father": "benjamin",
+    "why": "1 Crónicas 8:2"
+  },
+  "id:beker-1": {
+    "father": "benjamin",
+    "why": "Génesis 46:21"
+  },
+  "id:asjur": {
+    "father": "hezron-2",
+    "why": "Hezrón of Judá (1 Crónicas 2:24), not Rubén's son"
+  },
+  "id:caleb-1": {
+    "father": "hezron-2",
+    "why": "1 Crónicas 2:9, 18"
+  },
+  "id:segub-1": {
+    "father": "hezron-2",
+    "why": "1 Crónicas 2:21"
+  },
+  "id:azarias-5": {
+    "father": null,
+    "why": "which Natán (1 Reyes 4:5) is not settled"
+  },
+  "id:zabud": {
+    "father": null,
+    "why": "which Natán (1 Reyes 4:5) is not settled"
+  },
+  "id:daniel-1": {
+    "mother": "abigail-1",
+    "why": "Abigaíl of Carmel, David's wife (1 Crónicas 3:1)"
+  },
+  "id:hanun-1": {
+    "father": "nahas-1",
+    "why": "Nahás, king of Ammón (2 Samuel 10:1, 2)"
+  },
+  "id:quedema": {
+    "father": "ismael",
+    "why": "Génesis 25:15"
+  },
+  "id:nafis": {
+    "father": "ismael",
+    "why": "Génesis 25:15"
+  },
+  "id:mefiboset-2": {
+    "father": "jonatan-2",
+    "why": "Jonatán, Saúl's son (2 Samuel 4:4)"
+  },
+  "id:zacarias": {
+    "father": null,
+    "why": "Berekías is the father of another Zacarías (Mateo 23:35)"
+  },
+  "id:judas-4": {
+    "father": null,
+    "why": "Judas Iscariote's father is Simón (Juan 6:71); not linked to José"
+  },
+  "id:matanias-1": {
+    "father": "heman-2",
+    "why": "Hemán the singer (1 Crónicas 25:4)"
+  },
+  "id:eden": {
+    "father": "joa-2",
+    "why": "Joá son of Zimá (2 Crónicas 29:12)"
+  },
+  "id:jehoram-2": {
+    "father": "acab-1",
+    "why": "Jehoram of Israel, son of Acab (2 Reyes 3:1)"
+  },
+  "id:jeroham-7": {
+    "father": null,
+    "why": "which Pasjur (1 Crónicas 9:12) is not settled"
+  },
+  "id:zabdi-4": {
+    "father": "asaf-1",
+    "why": "Asaf the singer (Nehemías 11:17)"
+  },
+  "1200002227#1": {
+    "mergeInto": "1200002279#1",
+    "why": "Israel is Jacob"
+  },
+  "1200004661#0": {
+    "mergeInto": "1200002515#1",
+    "why": "Zafenat-panéah is José's Egyptian name (Génesis 41:45)"
+  },
+  "1200002838#0": {
+    "mergeInto": "1200002839#1",
+    "why": "Mahalaleel (Lucas 3:37) is Mahalalel"
+  },
+  "1200002471#1": {
+    "mergeInto": "1200002372#2",
+    "why": "Joacaz (2 Reyes 14:1) is Jehoacaz, king of Israel"
+  },
+  "1200002471#3": {
+    "mergeInto": "1200002372#3",
+    "why": "Joacaz (2 Crónicas 36:2) is Jehoacaz, king of Judá"
+  },
+  "1200001204#0": {
+    "mergeInto": "1200001207#2",
+    "why": "Dodai is Dodó, father of Eleazar (1 Crónicas 27:4; 11:12)"
+  },
+  "1200003965#0": {
+    "mergeInto": "1200003904#2",
+    "why": "Savsá is Seraya, David's secretary"
+  },
+  "1200004028#2": {
+    "mergeInto": "1200003904#2",
+    "why": "Sevá is Seraya, David's secretary"
+  },
+  "1200004753#0": {
+    "mergeInto": "1200004739#0",
+    "why": "Zizah is Ziná (1 Crónicas 23:10, 11)"
+  },
+  "1200004770#1": {
+    "mergeInto": "1200004763#0",
+    "why": "Zuf is Zofai, Samuel's ancestor"
+  },
+  "1200002918#3": {
+    "see": null,
+    "aka": [
+      "María Magdalena"
+    ],
+    "refs": "Mt 27:56, 61; 28:1; Mr 15:40, 47; 16:1, 9; Lu 8:2; 24:10; Jn 19:25; 20:1, 11-18",
+    "why": "María Magdalena: her two Perspicacia entries only point at each other"
+  },
+  "1200002831#0": {
+    "drop": "pointer to María Magdalena (María, 3)"
+  },
+  "id:jose-carpintero": {
+    "spouses": [
+      "maria"
+    ],
+    "why": "María the mother of Jesús only; not María the wife of Clopas"
+  },
+  "1200002000#5": {
+    "mergeInto": "1200005013#1",
+    "why": "Herodes Filipo is Filipo 1, Herodías's first husband"
+  },
+  "1200002000#6": {
+    "mergeInto": "1200005013#2",
+    "why": "Filipo the tetrarch is Filipo 2"
   }
 }

@@ -2,7 +2,7 @@
 
 Generado por `scripts/genealogia/import.mjs`. No editar a mano: las correcciones van en `scripts/genealogia/overrides.json`.
 
-## Parentescos sin resolver (212)
+## Parentescos sin resolver (192)
 
 Perspicacia o el texto nombran al pariente, pero hay varias personas con ese nombre y los versículos no dicen cuál es.
 
@@ -19,30 +19,24 @@ Perspicacia o el texto nombran al pariente, pero hay varias personas con ese nom
 - arquelao (1200000346#0) mother Maltace: 0 candidates
 - armoni (1200000372#0) father Saúl: 4 candidates
 - artajerjes-2 (1200000389#2) father Jerjes: 0 candidates
-- aser (1200000414#1) father Jacob: 3 candidates
 - atalia-1 (1200000457#1) father Acab: 2 candidates
 - azalias (1200000483#0) father Mesulam: 22 candidates
 - baasa (1200000528#0) father Ahíya: 9 candidates
 - beker-1 (1200000595#1) father Benjamín: 3 candidates
 - belsasar (1200000628#0) father Nabonido: 0 candidates
-- benjamin (1200000640#1) father Jacob: 3 candidates
 - berenice (1200000655#0) mother Cipros: 0 candidates
 - berenice (1200000655#0) spouse Marcos: 2 candidates
 - berenice (1200000655#0) spouse Herodes: 3 candidates
 - berenice (1200000655#0) spouse Polemón: 0 candidates
-- bilha (1200000737#1) spouse Jacob: 3 candidates
 - bitias (1200000753#0) father Faraón: 0 candidates
 - buquias (1200000835#0) father Hemán: 2 candidates
 - claudio (1200000987#0) father Druso: 0 candidates
-- dan (1200001115#1) father Jacob: 3 candidates
-- dina (1200001182#0) father Jacob: 3 candidates
 - drusila (1200001227#0) mother Cipros: 0 candidates
 - drusila (1200001227#0) spouse Aziz: 0 candidates
 - eleazar-2 (1200001287#2) father Abinadab: 4 candidates
 - eliaquim-1 (1200001295#1) father Hilquías: 9 candidates
 - eliata (1200001299#0) father Hemán: 2 candidates
 - ezer-5 (1200001472#5) father Jesúa: 7 candidates
-- gad (1200001583#1) father Jacob: 3 candidates
 - galal-2 (1200001593#2) father Jedutún: 2 candidates
 - galion (1200001603#0) father Séneca: 0 candidates
 - guedalias-3 (1200001632#3) father Pasjur: 4 candidates
@@ -52,9 +46,7 @@ Perspicacia o el texto nombran al pariente, pero hay varias personas con ese nom
 - haran-3 (1200001872#3) mother Efá: 3 candidates
 - hotir (1200002093#0) father Hemán: 2 candidates
 - hur-1 (1200002108#1) mother Efrat: 0 candidates
-- isacar (1200002230#1) father Jacob: 3 candidates
 - jadai (1200002282#0) father Nebo: 0 candidates
-- santiago-4 (1200002313#4) mother María: 5 candidates
 - jasub-1 (1200002337#1) father Isacar: 2 candidates
 - jehoiada-3 (1200002376#3) spouse Jehoseba: 2 candidates
 - jehoram-2 (1200002381#2) father Acab: 2 candidates
@@ -65,14 +57,10 @@ Perspicacia o el texto nombran al pariente, pero hay varias personas con ese nom
 - joel-12 (1200002481#12) father Nebo: 0 candidates
 - jonatan-1 (1200002506#1) father Guersom: 3 candidates
 - jonatan-14 (1200002506#14) father Semaya: 27 candidates
-- jose (1200002515#1) father Jacob: 3 candidates
 - josbecasa (1200002520#0) father Hemán: 2 candidates
-- juda (1200002538#1) father Jacob: 3 candidates
 - judas-4 (1200002541#4) father Simón: 10 candidates
 - quedar (1200002579#1) father Ismael: 6 candidates
 - laada (1200002654#0) father Selah: 2 candidates
-- lea (1200002702#0) spouse Jacob: 3 candidates
-- levi (1200002727#1) father Jacob: 3 candidates
 - maaseya-8 (1200002811#8) father Salum: 14 candidates
 - mahaziot (1200002847#0) father Hemán: 2 candidates
 - maloti (1200002871#0) father Hemán: 2 candidates
@@ -86,27 +74,21 @@ Perspicacia o el texto nombran al pariente, pero hay varias personas con ese nom
 - mica-1 (1200003031#1) father Mefibóset: 2 candidates
 - mica-3 (1200003031#3) father Zicrí: 13 candidates
 - misma-1 (1200003081#1) father Ismael: 6 candidates
-- neftali (1200003180#1) father Jacob: 3 candidates
 - nabucodonosor (1200003200#0) father Nabopolasar: 0 candidates
 - noadias-1 (1200003265#1) father Binuí: 7 candidates
 - pedro (1200003451#0) father Juan: 7 candidates
-- raquel (1200003621#0) spouse Jacob: 3 candidates
-- ruben (1200003713#1) father Jacob: 3 candidates
 - rizpa (1200003748#0) spouse Saúl: 4 candidates
 - rohga (1200003758#0) father Sémer: 4 candidates
 - romamti-ezer (1200003760#0) father Hemán: 2 candidates
 - salu-1 (1200003803#1) father Mesulam: 22 candidates
 - senaquerib (1200003897#0) father Sargón II: 0 candidates
 - sebuel-2 (1200003976#2) father Hemán: 2 candidates
-- simeon (1200004124#1) father Jacob: 3 candidates
 - tiberio (1200004398#0) father Tiberio Claudio Nerón: 0 candidates
 - tiberio (1200004398#0) mother Livia Drusila: 0 candidates
 - tiberio (1200004398#0) spouse Vipsania Agripina: 0 candidates
 - zabad-7 (1200004643#7) father Nebo: 0 candidates
 - zebina (1200004674#0) father Nebo: 0 candidates
-- zabulon (1200004679#1) father Jacob: 3 candidates
 - zicri-5 (1200004728#5) father Asaf: 4 candidates
-- zilpa (1200004734#0) spouse Jacob: 3 candidates
 - zimri-1 (1200004737#1) father Zérah: 6 candidates
 - zipora (1200004748#0) father Jetró: 2 candidates
 - filipo-1 (1200005013#1) mother Mariamne II: 0 candidates
@@ -123,8 +105,6 @@ Perspicacia o el texto nombran al pariente, pero hay varias personas con ese nom
 - herodes-2 (1200002000#2) mother Maltace: 0 candidates
 - herodes-3 (1200002000#3) spouse Cipros: 0 candidates
 - agripa (1200002000#4) mother Cipros: 0 candidates
-- filipo-5 (1200002000#5) mother Mariamne II: 0 candidates
-- filipo-6 (1200002000#6) mother Cleopatra de Jerusalén: 0 candidates
 - zacarias-14 (1200004681#14) father Jeroboán II: 0 candidates
 - abiatar (1200000030#0) child Ahimélec: 3 candidates
 - abinadab-4 (1200000046#4) child Ben-abinadab: 0 candidates
@@ -219,7 +199,7 @@ Perspicacia o el texto nombran al pariente, pero hay varias personas con ese nom
 - zicri-5 (1200004728#5) text: hijo de Asaf: 4 candidates
 - miqueas-6 (1200003032#6) text: hijo de Zicrí: 13 candidates
 
-## Parentescos que el texto no muestra (38)
+## Parentescos que el texto no muestra (39)
 
 El versículo que da Perspicacia (o los de alrededor) no nombra a las dos personas; se dejaron fuera.
 
@@ -232,16 +212,17 @@ El versículo que da Perspicacia (o los de alrededor) no nombra a las dos person
 - drusila father herodes-3: not in Hechos 24:24, Hechos 24:25, Hechos 24:26, Hechos 24:27
 - hananias-5 father azur-1: not in Jeremías 27:12, Jeremías 27:13, Jeremías 27:14, Jeremías 27:28
 - herodias father aristobulo: not in Marcos 6:22, Marcos 6:23, Marcos 6:24, Marcos 6:25
-- herodias spouse filipo-5: not in Marcos 6:22, Marcos 6:23, Marcos 6:24, Marcos 6:25
+- herodias spouse filipo-1: not in Marcos 6:22, Marcos 6:23, Marcos 6:24, Marcos 6:25
 - jedida spouse amon-2: not in 2 Reyes 21:24, 2 Reyes 21:25, 2 Reyes 21:26, 2 Reyes 22:1
 - jehoas-1 spouse jehoadin: not in 2 Reyes 12:1, 2 Reyes 12:2, 2 Reyes 12:3, 2 Crónicas 24:1
+- juda father jacob: not in Génesis 29:35, 1 Crónicas 2:1, 1 Crónicas 38:1, 1 Crónicas 38:2
 - maher-salal-has-baz father isaias: not in Isaías 8:1, Isaías 8:2, Isaías 8:3, Isaías 8:4
 - maria father heli: not in Lucas 3:23, Romanos 1:3, Lucas 1:36, Lucas 1:37
 - set mother eva: not in Génesis 4:25, Génesis 4:17, Génesis 4:26, Génesis 5:3
 - zebedeo spouse salome: not in Marcos 15:40, Marcos 15:41, Mateo 4:21, Mateo 4:22
+- filipo-2 spouse salome: not in Lucas 3:1, Lucas 3:2, Lucas 3:3
 - herodes-3 father aristobulo: not in Hechos 12:1, Hechos 12:2, Hechos 12:3, Hechos 12:4
 - agripa father herodes-3: not in Hechos 25:13
-- filipo-6 spouse salome: not in Lucas 3:1
 - abinadab-1 child eleazar-3: not in 1 Samuel 6:20, 2 Samuel 6:1, 2 Samuel 6:2, 2 Samuel 6:3
 - ahimelec-1 child abiatar: not in 1 Samuel 21, 1 Samuel 21:22
 - betuel child laban: not in Génesis 22:23, Génesis 24:15, Génesis 24:24, Génesis 24:29
@@ -255,14 +236,14 @@ El versículo que da Perspicacia (o los de alrededor) no nombra a las dos person
 - nabucodonosor child evil-merodac: not in Daniel 4:31, Daniel 4:32, Daniel 4:33
 - sanbalat child selemias-9: not in Nehemías 2:10, Nehemías 2:19, Nehemías 4:1, Nehemías 4:2
 - filipo-1 child salome: not in Mateo 14:3, Mateo 14:4, Marcos 6:17, Marcos 6:18
-- herodes-1 child filipo-5: not in Mateo 2:1, Mateo 2:2, Mateo 2:3, Mateo 2:4
-- herodes-1 child filipo-6: not in Mateo 2:1, Mateo 2:2, Mateo 2:3, Mateo 2:4
+- filipo-1 child salome: not in Mateo 14:1, Mateo 14:2, Mateo 14:3, Mateo 14:4
+- herodes-1 child filipo-1: not in Mateo 2:1, Mateo 2:2, Mateo 2:3, Mateo 2:4
+- herodes-1 child filipo-2: not in Mateo 2:1, Mateo 2:2, Mateo 2:3, Mateo 2:4
 - herodes-3 child agripa: not in Hechos 25:13, Hechos 12:1, Hechos 12:2, Hechos 12:3
 - herodes-3 child berenice: not in Hechos 25:13, Hechos 12:1, Hechos 12:2, Hechos 12:3
 - herodes-3 child drusila: not in Hechos 24:24, Hechos 12:1, Hechos 12:2, Hechos 12:3
-- filipo-5 child salome: not in Mateo 14:1, Mateo 14:2, Mateo 14:3, Mateo 14:4
 
-## Datos que no coinciden (62)
+## Datos que no coinciden (63)
 
 Dos fuentes dan un padre o una madre distintos; se dejó el primero.
 
@@ -278,6 +259,7 @@ Dos fuentes dan un padre o una madre distintos; se dejó el primero.
 - pedro: fatherId juan-2, but article: children says jonas-2
 - santiago-3: fatherId alfeo-2, but article: children says jose-carpintero
 - akis: fatherId maoc, but article: children says maaca-8
+- joses: motherId maria-3, but article: children says maria-4
 - abias-5: motherId maaca-9, but article: children says micaya-1
 - jeroboan-2: fatherId jehoas-2, but article: children says nebat
 - sealtiel: fatherId jeconias, but article: children says neri
@@ -343,6 +325,33 @@ Se muestran como hombres.
 - sia: sex unknown, shown as a man
 - jaala: sex unknown, shown as a man
 - soferet: sex unknown, shown as a man
+
+## Referencias cruzadas sin unir (14)
+
+Un artículo remite a otro («véase») y no se pudo saber a qué persona; quedan como personas aparte o se omiten si no tienen versículos.
+
+- 1200000027#0 Abí → Abías
+- 1200000042#0 Abiyam → Abías
+- 1200000075#0 Acar → Acán
+- 1200000136#0 Agripa → Herodes
+- 1200000293#2 Herodes Antipas → Herodes
+- 1200000494#0 Aziel → Jaaziel
+- 1200000934#0 Kelubai → Caleb
+- 1200001347#0 Elzafán → Elizafán, Elzafán
+- 1200002502#0 Jonadab → Jehonadab
+- 1200002561#1 Justo → José
+- 1200002863#0 Malkías → Malkiya
+- 1200003232#0 Nerón → César
+- 1200004753#0 Zizah → Ziná
+- 1200004770#1 Zuf → Zofai
+
+## Ciclos quitados (3)
+
+Un vínculo hacía a alguien antepasado de sí mismo; se quitó.
+
+- jehoiada-1 father benaya-1
+- galaad-2 father miguel-9
+- benjamin-3 father bilhan-2
 
 ## No nombrados en la Biblia (6)
 

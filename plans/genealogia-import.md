@@ -26,9 +26,14 @@ same person when they appear in several books (Génesis 46, Números 26,
 ## Steps
 
 1. `chunks.mjs <cache>` splits the articles into reading lists.
-2. **Extraction** (one reader per list): each article becomes JSON lines in
-   `<cache>/extract/NN.jsonl`, in the format below. Readers copy facts, never
-   sentences.
+2. **Extraction** (one reader per list, with `reader-prompt.md`): each
+   article becomes JSON lines in `<cache>/extract/NN.jsonl`, in the format
+   below. Readers copy facts, never sentences. The lines are then kept in
+   `scripts/genealogia/extract/` (names, verses and short roles: no source
+   text), so the import can be rerun without reading again.
+   `gaps.mjs <cache>` lists entries the readers missed or left without
+   verses; a repair reader writes `extract/zz-repair.jsonl`, whose lines
+   replace the earlier ones.
 3. `import.mjs <cache>` merges the lines into `src/data/people.json`:
    - ids: the name (`zabad`), or name and Perspicacia's number when the name
      is shared (`zabad-3`). The ids that already exist never change (the map
@@ -45,6 +50,24 @@ same person when they appear in several books (Génesis 46, Números 26,
      way are left out and listed for review.
 4. `npm run check:genealogia` and `npm run review:genealogia` (the list for
    the owner).
+5. `coverage.mjs <cache>` lists the capitalized words of the TNM that are
+   neither a person nor another kind of Perspicacia article. It shows that
+   no name is missing altogether; it can't show a missing namesake.
+
+## Result (2026-12-08)
+
+- 5,852 pages read (1,189 TNM chapters, 4,663 Perspicacia articles), cached
+  outside the repo; 22 readers plus a repair pass; 3,074 people.
+- Each link records how it was made (the import report). The links chosen
+  by chapter or book (about 100) were read one by one; 21 were the wrong
+  person with that name and are fixed in `overrides.json`, along with
+  duplicates from cross-references (Israel/Jacob, Zafenat-panéah/José,
+  Joacaz/Jehoacaz, the Herods named Filipo…).
+- Identities that Perspicacia only supposes were still joined when a reader
+  followed a "véase": Bartolomé = Natanael, Tadeo = Judas (son of Santiago),
+  Silvano = Silas. To confirm with the owner.
+- Notes were compared with the articles: the only shared runs are short
+  factual phrases ("uno de los diez hijos de Hamán").
 
 ## Extraction format (one JSON object per line)
 

@@ -1,0 +1,312 @@
+{"art": "1200002731", "title": "Levitas", "kind": "people"}
+{"art": "1200002732", "title": "Levítico, Libro de", "kind": "book"}
+{"art": "1200002734", "title": "Libná", "kind": "place"}
+{"art": "1200002735", "title": "Libní", "n": 1, "name": "Libní", "aka": ["Ladán"], "sex": "m", "father": {"name": "Guersón", "refs": "Éx 6:17; 1Cr 6:17"}, "mother": null, "spouses": [], "children": [], "role": "levita, hijo de Guersón", "refs": "Éx 6:17; 1Cr 6:17", "see": null}
+{"art": "1200002735", "title": "Libní", "n": 2, "name": "Libní", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita de la familia de Merarí", "refs": "1Cr 6:29", "see": null}
+{"art": "1200002736", "title": "Libnitas", "kind": "people"}
+{"art": "1200002737", "title": "Libia, libios", "kind": "place"}
+{"art": "1200002738", "title": "Mentira", "kind": "thing"}
+{"art": "1200002739", "title": "Vida", "kind": "thing"}
+{"art": "1200002740", "title": "Duración de la vida", "kind": "thing"}
+{"art": "1200002741", "title": "Ligamentos", "kind": "thing"}
+{"art": "1200002742", "title": "Luz, I", "kind": "thing"}
+{"art": "1200002743", "title": "Relámpago", "kind": "thing"}
+{"art": "1200002744", "title": "Liqhí", "n": null, "name": "Liqhí", "aka": [], "sex": "m", "father": {"name": "Semidá", "refs": "1Cr 7:19"}, "mother": null, "spouses": [], "children": [], "role": "manasita, hijo de Semidá", "refs": "1Cr 7:19", "see": null}
+{"art": "1200002745", "title": "Lirio", "kind": "thing"}
+{"art": "1200002746", "title": "Cal", "kind": "thing"}
+{"art": "1200002748", "title": "Lino, II", "n": null, "name": "Lino", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "cristiano de Roma, saludó a Timoteo", "refs": "2Ti 4:21", "see": null}
+{"art": "1200002749", "title": "León", "kind": "thing"}
+{"art": "1200002750", "title": "Foso de los leones", "kind": "place"}
+{"art": "1200002751", "title": "Labio", "kind": "thing"}
+{"art": "1200002752", "title": "Licor embriagante", "kind": "thing"}
+{"art": "1200002753", "title": "Litera", "kind": "thing"}
+{"art": "1200002754", "title": "Hígado", "kind": "thing"}
+{"art": "1200002755", "title": "Lagarto", "kind": "thing"}
+{"art": "1200002758", "title": "Lo-ammí", "n": null, "name": "Lo-ammí", "aka": [], "sex": "m", "father": null, "mother": {"name": "Gómer", "refs": "Os 1:8, 9"}, "spouses": [], "children": [], "role": "hijo de Gómer, nombre simbólico", "refs": "Os 1:8, 9", "see": null}
+{"art": "1200002759", "title": "Préstamo", "kind": "thing"}
+{"art": "1200002761", "title": "Panes de la presentación", "kind": "thing"}
+{"art": "1200002762", "title": "Cerradura", "kind": "thing"}
+{"art": "1200002763", "title": "Langosta", "kind": "thing"}
+{"art": "1200002764", "title": "Lod", "kind": "place"}
+{"art": "1200002765", "title": "Lo-debar", "kind": "place"}
+{"art": "1200002766", "title": "Log", "kind": "thing"}
+{"art": "1200002767", "title": "Lomos", "kind": "thing"}
+{"art": "1200002768", "title": "Loida", "n": null, "name": "Loida", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [], "role": "abuela cristiana de Timoteo", "refs": "2Ti 1:5", "see": null}
+{"art": "1200002769", "title": "Gran paciencia", "kind": "thing"}
+{"art": "1200002770", "title": "Conducta relajada", "kind": "thing"}
+{"art": "1200002771", "title": "Señor", "kind": "thing"}
+{"art": "1200002772", "title": "Día del Señor", "kind": "thing"}
+{"art": "1200002773", "title": "Cena del Señor", "kind": "thing"}
+{"art": "1200002774", "title": "Lo-ruhamá", "n": null, "name": "Lo-ruhamá", "aka": [], "sex": "f", "father": null, "mother": {"name": "Gómer", "refs": "Os 1:6-8"}, "spouses": [], "children": [], "role": "hija de Gómer, nombre simbólico", "refs": "Os 1:6-8", "see": null}
+{"art": "1200002775", "title": "Suerte", "kind": "thing"}
+{"art": "1200002776", "title": "Lot", "n": null, "name": "Lot", "aka": [], "sex": "m", "father": {"name": "Harán", "refs": "Gé 11:27"}, "mother": null, "spouses": [], "children": [], "role": "sobrino de Abrahán, vivió en Sodoma", "refs": "Gé 11:27; 13:8-12; 19:1-38", "see": null}
+{"art": "1200002777", "title": "Lotán", "n": null, "name": "Lotán", "aka": [], "sex": "m", "father": {"name": "Seír", "refs": "Gé 36:20, 29"}, "mother": null, "spouses": [], "children": [{"name": "Horí", "refs": "Gé 36:22"}, {"name": "Hemam", "refs": "Gé 36:22"}], "role": "jeque de Edom, hijo de Seír", "refs": "Gé 36:20, 29", "see": null}
+{"art": "1200002778", "title": "Fiesta de las suertes", "kind": "thing"}
+{"art": "1200002779", "title": "Loto, Árbol de", "kind": "thing"}
+{"art": "1200002780", "title": "Canapé", "kind": "thing"}
+{"art": "1200002781", "title": "Amor", "kind": "thing"}
+{"art": "1200002782", "title": "Amor, Fiestas de", "kind": "thing"}
+{"art": "1200002784", "title": "Lealtad", "kind": "thing"}
+{"art": "1200002785", "title": "Lucio", "n": 1, "name": "Lucio", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "de Cirene, en la congregación de Antioquía", "refs": "Hch 13:1-3", "see": null}
+{"art": "1200002785", "title": "Lucio", "n": 2, "name": "Lucio", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "pariente cristiano de Pablo", "refs": "Ro 16:21", "see": null}
+{"art": "1200002787", "title": "Lud, ludim", "n": 1, "name": "Lud", "aka": [], "sex": "m", "father": {"name": "Sem", "refs": "Gé 10:22; 1Cr 1:17"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Sem", "refs": "Gé 10:22; 1Cr 1:17", "see": null}
+{"art": "1200002787", "title": "Lud, ludim", "n": 2, "name": "Lud", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "camita, por línea de Mizraim", "refs": "Gé 10:6, 13; 1Cr 1:8, 11", "see": null}
+{"art": "1200002787", "title": "Lud, ludim", "kind": "people"}
+{"art": "1200002788", "title": "Equipaje", "kind": "thing"}
+{"art": "1200002789", "title": "Luhit", "kind": "place"}
+{"art": "1200002790", "title": "Lucas", "n": null, "name": "Lucas", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "médico, compañero de Pablo, escritor", "refs": "Col 4:14; Flm 24; 2Ti 4:11", "see": null}
+{"art": "1200002791", "title": "Lucas, Las buenas nuevas según", "kind": "book"}
+{"art": "1200002792", "title": "Lumbrera", "kind": "thing"}
+{"art": "1200002793", "title": "Laúd", "kind": "thing"}
+{"art": "1200002794", "title": "Luz, II", "kind": "thing"}
+{"art": "1200002795", "title": "Licaonia", "kind": "place"}
+{"art": "1200002796", "title": "Licia", "kind": "place"}
+{"art": "1200002797", "title": "Lida", "kind": "place"}
+{"art": "1200002798", "title": "Lidia", "n": null, "name": "Lidia", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [], "role": "vendedora de púrpura en Filipos", "refs": "Hch 16:14, 15", "see": null}
+{"art": "1200002799", "title": "Lejía", "kind": "thing"}
+{"art": "1200002800", "title": "Lisanias", "n": null, "name": "Lisanias", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "tetrarca de Abilene", "refs": "Lu 3:1", "see": null}
+{"art": "1200002801", "title": "Lisias", "n": null, "name": "Lisias", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "tribuno romano", "refs": "", "see": "Claudio Lisias"}
+{"art": "1200002802", "title": "Listra", "kind": "place"}
+{"art": "1200002803", "title": "Maacá", "n": 1, "name": "Maacá", "aka": [], "sex": "m", "father": {"name": "Nacor", "refs": "Gé 22:23, 24"}, "mother": {"name": "Reumá", "refs": "Gé 22:23, 24"}, "spouses": [], "children": [], "role": "hijo de Nacor, dio nombre a un reino", "refs": "Gé 22:23, 24; 2Sa 10:6, 8", "see": null}
+{"art": "1200002803", "title": "Maacá", "n": 2, "name": "Maacá", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [{"name": "Makir", "refs": "1Cr 7:14-16"}], "children": [], "role": "esposa del manasita Makir", "refs": "1Cr 7:14-16", "see": null}
+{"art": "1200002803", "title": "Maacá", "n": 3, "name": "Maacá", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [{"name": "Caleb", "refs": "1Cr 2:48"}], "children": [], "role": "concubina de Caleb", "refs": "1Cr 2:18, 48, 49", "see": null}
+{"art": "1200002803", "title": "Maacá", "n": 4, "name": "Maacá", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [{"name": "Jeiel", "refs": "1Cr 8:29; 9:35"}], "children": [], "role": "esposa de Jeiel de Gabaón", "refs": "1Cr 8:29; 9:35", "see": null}
+{"art": "1200002803", "title": "Maacá", "n": 5, "name": "Maacá", "aka": [], "sex": "f", "father": {"name": "Talmai", "refs": "2Sa 3:3"}, "mother": null, "spouses": [{"name": "David", "refs": "2Sa 3:2, 3"}], "children": [{"name": "Absalón", "refs": "2Sa 3:2, 3"}], "role": "esposa de David, madre de Absalón", "refs": "2Sa 3:2, 3; 1Cr 3:1, 2", "see": null}
+{"art": "1200002803", "title": "Maacá", "n": 6, "name": "Maacá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "padre o antepasado de Hanán", "refs": "1Cr 11:26, 43", "see": null}
+{"art": "1200002803", "title": "Maacá", "n": 7, "name": "Maacá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "padre o antepasado de Sefatías", "refs": "1Cr 27:1, 16, 22", "see": null}
+{"art": "1200002803", "title": "Maacá", "n": 8, "name": "Maacá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Akís", "refs": "1Re 2:39"}], "role": "padre de Akís, rey de Gat", "refs": "1Re 2:39", "see": null}
+{"art": "1200002803", "title": "Maacá", "n": 9, "name": "Maacá", "aka": ["Micaya"], "sex": "f", "father": null, "mother": null, "spouses": [{"name": "Rehoboam", "refs": "2Cr 11:20-22"}], "children": [{"name": "Abías", "refs": "2Cr 11:20-22; 1Re 15:1, 2"}], "role": "reina madre, esposa de Rehoboam", "refs": "2Cr 11:20-22; 1Re 15:1, 2, 9, 10", "see": null}
+{"art": "1200002803", "title": "Maacá", "kind": "place"}
+{"art": "1200002804", "title": "Maacat", "kind": "place"}
+{"art": "1200002805", "title": "Maacatita", "kind": "people"}
+{"art": "1200002806", "title": "Maadai", "n": null, "name": "Maadai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, despidió esposa extranjera", "refs": "Esd 10:25, 34, 44", "see": null}
+{"art": "1200002807", "title": "Maadías", "n": null, "name": "Maadías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote que volvió con Zorobabel", "refs": "Ne 12:1, 5", "see": null}
+{"art": "1200002808", "title": "Maai", "n": null, "name": "Maai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote músico en la dedicación del muro", "refs": "Ne 12:36", "see": null}
+{"art": "1200002809", "title": "Maarat", "kind": "place"}
+{"art": "1200002810", "title": "Maasai", "n": null, "name": "Maasai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote que volvió del exilio", "refs": "1Cr 9:10, 12", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 1, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "músico levita en tiempo de David", "refs": "1Cr 15:17-20, 25", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 2, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "jefe de centenas con Jehoiadá", "refs": "2Cr 23:1", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 3, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "funcionario del rey Uzías", "refs": "2Cr 26:11", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 4, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "hijo del rey, muerto por Zicrí", "refs": "2Cr 28:1, 6, 7", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 5, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "jefe de Jerusalén bajo Josías", "refs": "2Cr 34:8", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 6, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Sofonías", "refs": "Jer 21:1; 29:25; 37:3"}], "role": "sacerdote, padre de Sofonías", "refs": "Jer 21:1; 29:25; 37:3", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 7, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Sedequías", "refs": "Jer 29:21"}], "role": "padre de un falso profeta", "refs": "Jer 29:21", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 8, "name": "Maaseya", "aka": [], "sex": "m", "father": {"name": "Salum", "refs": "Jer 35:4"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Salum, guarda de puerta", "refs": "Jer 35:4", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 9, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote, casó con extranjera", "refs": "Esd 10:18, 19, 44", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 10, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote, casó con extranjera", "refs": "Esd 10:21, 44", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 11, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote, casó con extranjera", "refs": "Esd 10:22, 44", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 12, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, casó con extranjera", "refs": "Esd 10:25, 30, 44", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 13, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "padre o antepasado de Azarías", "refs": "Ne 3:23", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 14, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "a la derecha de Esdras", "refs": "Ne 8:2, 4", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 15, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita que explicó la Ley", "refs": "Ne 8:7", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 16, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "jefe del pueblo, selló el pacto", "refs": "Ne 9:38; 10:1, 14, 25", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 17, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "judaíta residente en Jerusalén", "refs": "Ne 11:4, 5", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 18, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "benjamita antepasado de Salú", "refs": "Ne 11:7", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 19, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote en la dedicación del muro", "refs": "Ne 12:41", "see": null}
+{"art": "1200002811", "title": "Maaseya", "n": 20, "name": "Maaseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote en la dedicación del muro", "refs": "Ne 12:42", "see": null}
+{"art": "1200002812", "title": "Maat", "n": null, "name": "Maat", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "antepasado de Jesús", "refs": "Lu 3:23, 26", "see": null}
+{"art": "1200002813", "title": "Maaz", "n": null, "name": "Maaz", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "judaíta de la línea de Jerahmeel", "refs": "1Cr 2:3, 25, 27", "see": null}
+{"art": "1200002814", "title": "Maazías", "n": 1, "name": "Maazías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "aarónida, jefe de la división 24", "refs": "1Cr 24:1, 18", "see": null}
+{"art": "1200002814", "title": "Maazías", "n": 2, "name": "Maazías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote que selló el pacto", "refs": "Ne 9:38; 10:1, 8", "see": null}
+{"art": "1200002815", "title": "Macedonia, macedonios", "kind": "place"}
+{"art": "1200002816", "title": "Macbanai", "n": null, "name": "Macbanai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "gadita valiente, jefe del ejército de David", "refs": "1Cr 12:8-14", "see": null}
+{"art": "1200002817", "title": "Macbená", "kind": "other"}
+{"art": "1200002818", "title": "Makí", "n": null, "name": "Makí", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Gueuel", "refs": "Nú 13:1, 2, 15, 16"}], "role": "gadita, padre de un espía", "refs": "Nú 13:1, 2, 15, 16", "see": null}
+{"art": "1200002819", "title": "Makir", "n": 1, "name": "Makir", "aka": [], "sex": "m", "father": {"name": "Manasés", "refs": "Nú 26:29; 1Cr 7:14-17"}, "mother": null, "spouses": [{"name": "Maacá", "refs": "1Cr 7:14-16"}], "children": [], "role": "manasita, padre de Galaad", "refs": "Gé 50:23; Nú 26:29; Jos 17:1; 1Cr 7:14-17", "see": null}
+{"art": "1200002819", "title": "Makir", "n": 2, "name": "Makir", "aka": [], "sex": "m", "father": {"name": "Amiel", "refs": "2Sa 9:4"}, "mother": null, "spouses": [], "children": [], "role": "de Lo-debar, cuidó de Mefibóset", "refs": "2Sa 9:4-7, 13; 17:27-29", "see": null}
+{"art": "1200002820", "title": "Makiritas", "kind": "people"}
+{"art": "1200002821", "title": "Macnadebai", "n": null, "name": "Macnadebai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, despidió esposa extranjera", "refs": "Esd 10:25, 40, 44", "see": null}
+{"art": "1200002822", "title": "Macpelá", "kind": "place"}
+{"art": "1200002823", "title": "Madai", "n": null, "name": "Madai", "aka": [], "sex": "m", "father": {"name": "Jafet", "refs": "Gé 10:2; 1Cr 1:5"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Jafet, padre de los medos", "refs": "Gé 10:2; 1Cr 1:5", "see": null}
+{"art": "1200002824", "title": "Madmaná", "kind": "place"}
+{"art": "1200002825", "title": "Madmén", "kind": "place"}
+{"art": "1200002826", "title": "Madmená", "kind": "place"}
+{"art": "1200002828", "title": "Madón", "kind": "place"}
+{"art": "1200002829", "title": "Magadán", "kind": "place"}
+{"art": "1200002830", "title": "Magbís", "kind": "other"}
+{"art": "1200002831", "title": "Magdalena, María", "n": null, "name": "María Magdalena", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [], "role": "discípula de Jesús", "refs": "", "see": "María"}
+{"art": "1200002832", "title": "Magdiel", "n": null, "name": "Magdiel", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "jeque de Edom, descendiente de Esaú", "refs": "Gé 36:40-43; 1Cr 1:51, 54", "see": null}
+{"art": "1200002833", "title": "Cresa", "kind": "thing"}
+{"art": "1200002834", "title": "Magia y hechicería", "kind": "thing"}
+{"art": "1200002835", "title": "Magistrado", "kind": "thing"}
+{"art": "1200002836", "title": "Magog", "n": 1, "name": "Magog", "aka": [], "sex": "m", "father": {"name": "Jafet", "refs": "Gé 10:2; 1Cr 1:5"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Jafet, nieto de Noé", "refs": "Gé 10:1, 2, 5; 1Cr 1:5", "see": null}
+{"art": "1200002836", "title": "Magog", "kind": "place"}
+{"art": "1200002837", "title": "Magpías", "n": null, "name": "Magpías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "cabeza del pueblo en tiempo de Nehemías", "refs": "Ne 9:38; 10:1, 14, 20", "see": null}
+{"art": "1200002838", "title": "Mahalaleel", "n": null, "name": "Mahalaleel", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "antepasado de Jesús", "refs": "Lu 3:37, 38", "see": "Mahalalel"}
+{"art": "1200002839", "title": "Mahalalel", "n": 1, "name": "Mahalalel", "aka": ["Mahalaleel"], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "descendiente de Set, vivió 895 años", "refs": "Gé 5:6-17; 1Cr 1:1, 2", "see": null}
+{"art": "1200002839", "title": "Mahalalel", "n": 2, "name": "Mahalalel", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "judaíta, antepasado de Ataya", "refs": "Ne 11:4", "see": null}
+{"art": "1200002840", "title": "Mahalat, I", "n": 1, "name": "Mahalat", "aka": [], "sex": "f", "father": {"name": "Ismael", "refs": "Gé 28:9"}, "mother": null, "spouses": [{"name": "Esaú", "refs": "Gé 28:9"}], "children": [], "role": "hija de Ismael, esposa de Esaú", "refs": "Gé 28:9", "see": null}
+{"art": "1200002840", "title": "Mahalat, I", "n": 2, "name": "Mahalat", "aka": [], "sex": "f", "father": {"name": "Jerimot", "refs": "2Cr 11:18"}, "mother": null, "spouses": [{"name": "Rehoboam", "refs": "2Cr 11:18"}], "children": [], "role": "nieta de David, esposa de Rehoboam", "refs": "2Cr 11:18", "see": null}
+{"art": "1200002841", "title": "Mahalat, II", "kind": "thing"}
+{"art": "1200002842", "title": "Mahanaim", "kind": "place"}
+{"art": "1200002843", "title": "Mahané-dan", "kind": "place"}
+{"art": "1200002844", "title": "Maharai", "n": null, "name": "Maharai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "netofatita, valiente de David", "refs": "2Sa 23:8, 28; 1Cr 11:26, 30; 27:1, 13", "see": null}
+{"art": "1200002845", "title": "Máhat", "n": 1, "name": "Máhat", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita qohatita, antepasado de Samuel", "refs": "1Cr 6:31-35", "see": null}
+{"art": "1200002845", "title": "Máhat", "n": 2, "name": "Máhat", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita qohatita en tiempo de Ezequías", "refs": "2Cr 29:12, 15, 16; 31:12, 13", "see": null}
+{"art": "1200002846", "title": "Mahavita", "n": null, "name": "Mahavita", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sobrenombre de un valiente de David", "refs": "1Cr 11:26, 46", "see": "Eliel"}
+{"art": "1200002847", "title": "Mahaziot", "n": null, "name": "Mahaziot", "aka": [], "sex": "m", "father": {"name": "Hemán", "refs": "1Cr 25:4-6"}, "mother": null, "spouses": [], "children": [], "role": "levita músico, hijo de Hemán", "refs": "1Cr 25:4-6, 8, 9, 30", "see": null}
+{"art": "1200002848", "title": "Maher-salal-has-baz", "n": null, "name": "Maher-salal-has-baz", "aka": [], "sex": "m", "father": {"name": "Isaías", "refs": "Isa 8:1-4"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Isaías, nombre profético", "refs": "Isa 8:1-4", "see": null}
+{"art": "1200002849", "title": "Mahlá", "n": 1, "name": "Mahlá", "aka": [], "sex": "f", "father": {"name": "Zelofehad", "refs": "Nú 26:28-33; 27:1-11"}, "mother": null, "spouses": [], "children": [], "role": "hija de Zelofehad, de Manasés", "refs": "Nú 26:28-33; 27:1-11; 36:1-6, 10-12", "see": null}
+{"art": "1200002849", "title": "Mahlá", "n": 2, "name": "Mahlá", "aka": [], "sex": "?", "father": null, "mother": {"name": "Hamoléket", "refs": "1Cr 7:17, 18"}, "spouses": [], "children": [], "role": "descendiente de Manasés", "refs": "1Cr 7:17, 18", "see": null}
+{"art": "1200002850", "title": "Mahlí", "n": 1, "name": "Mahlí", "aka": [], "sex": "m", "father": {"name": "Merarí", "refs": "Éx 6:19; 1Cr 6:19, 29"}, "mother": null, "spouses": [], "children": [{"name": "Eleazar", "refs": "1Cr 23:21; 24:28"}, {"name": "Quis", "refs": "1Cr 23:21; 24:29"}], "role": "nieto de Leví, hijo de Merarí", "refs": "Éx 6:16, 19; 1Cr 6:19, 29; 23:21; 24:26-29", "see": null}
+{"art": "1200002850", "title": "Mahlí", "n": 2, "name": "Mahlí", "aka": [], "sex": "m", "father": {"name": "Musí", "refs": "1Cr 6:47; 23:23"}, "mother": null, "spouses": [], "children": [], "role": "levita, hijo de Musí", "refs": "1Cr 6:47; 23:23; 24:26, 30", "see": null}
+{"art": "1200002851", "title": "Mahlitas", "kind": "people"}
+{"art": "1200002852", "title": "Mahlón", "n": null, "name": "Mahlón", "aka": [], "sex": "m", "father": {"name": "Elimélec", "refs": "Rut 1:1-5"}, "mother": {"name": "Noemí", "refs": "Rut 1:1-5"}, "spouses": [{"name": "Rut", "refs": "Rut 1:1-5; 4:10"}], "children": [], "role": "hijo de Elimélec, esposo de Rut", "refs": "Rut 1:1-5; 4:9, 10", "see": null}
+{"art": "1200002853", "title": "Mahol", "n": null, "name": "Mahol", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "padre de sabios", "refs": "1Re 4:31", "see": null}
+{"art": "1200002854", "title": "Mahseya", "n": null, "name": "Mahseya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "antepasado de Baruc y Seraya", "refs": "Jer 32:12; 51:59", "see": null}
+{"art": "1200002855", "title": "Doncella", "kind": "thing"}
+{"art": "1200002856", "title": "Maqaz", "kind": "place"}
+{"art": "1200002857", "title": "Maqhelot", "kind": "place"}
+{"art": "1200002858", "title": "Maquedá", "kind": "place"}
+{"art": "1200002859", "title": "Mactés", "kind": "place"}
+{"art": "1200002860", "title": "Malaquías", "n": null, "name": "Malaquías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "profeta, escritor del libro", "refs": "Mal 1:1", "see": null}
+{"art": "1200002861", "title": "Malaquías, Libro de", "kind": "book"}
+{"art": "1200002862", "title": "Malcam", "n": 1, "name": "Malcam", "aka": [], "sex": "m", "father": {"name": "Saharaim", "refs": "1Cr 8:8, 9"}, "mother": {"name": "Hodes", "refs": "1Cr 8:8, 9"}, "spouses": [], "children": [], "role": "benjamita, hijo de Saharaim", "refs": "1Cr 8:1, 8, 9", "see": null}
+{"art": "1200002862", "title": "Malcam", "kind": "spirit"}
+{"art": "1200002863", "title": "Malkías", "n": null, "name": "Malkías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote, padre de Pasjur", "refs": "", "see": "Malkiya"}
+{"art": "1200002864", "title": "Malkiel", "n": null, "name": "Malkiel", "aka": [], "sex": "m", "father": {"name": "Berías", "refs": "Gé 46:17"}, "mother": null, "spouses": [], "children": [], "role": "nieto de Aser, hijo de Berías", "refs": "Gé 46:17; Nú 26:45; 1Cr 7:31", "see": null}
+{"art": "1200002865", "title": "Malkielitas", "kind": "people"}
+{"art": "1200002866", "title": "Malkiya", "n": 1, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita, antepasado de Asaf", "refs": "1Cr 6:39-43", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 2, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "aarónida, cabeza de la quinta división", "refs": "1Cr 24:1, 9", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 3, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Pasjur", "refs": "Jer 21:1; 38:1"}], "role": "sacerdote, padre de Pasjur", "refs": "1Cr 9:12; Ne 11:12; Jer 21:1; 38:1", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 4, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "hijo del rey, dueño de una cisterna", "refs": "Jer 38:6", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 5, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, casó con extranjera", "refs": "Esd 10:25, 44", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 6, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, casó con extranjera", "refs": "Esd 10:25, 44", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 7, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, casó con extranjera", "refs": "Esd 10:31, 44", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 8, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "reparó parte del muro", "refs": "Ne 3:11", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 9, "name": "Malkiya", "aka": [], "sex": "m", "father": {"name": "Recab", "refs": "Ne 3:14"}, "mother": null, "spouses": [], "children": [], "role": "príncipe de Bet-hakerem, reparó puerta", "refs": "Ne 3:14", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 10, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "orfebre que reparó el muro", "refs": "Ne 3:31", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 11, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote a la izquierda de Esdras", "refs": "Ne 8:4", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 12, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote que selló el pacto", "refs": "Ne 9:38–10:3", "see": null}
+{"art": "1200002866", "title": "Malkiya", "n": 13, "name": "Malkiya", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote en la dedicación del muro", "refs": "Ne 12:40-42", "see": null}
+{"art": "1200002867", "title": "Malkiram", "n": null, "name": "Malkiram", "aka": [], "sex": "m", "father": {"name": "Jeconías", "refs": "1Cr 3:17, 18"}, "mother": null, "spouses": [], "children": [], "role": "hijo del rey Jeconías", "refs": "1Cr 3:17, 18", "see": null}
+{"art": "1200002868", "title": "Malki-súa", "n": null, "name": "Malki-súa", "aka": [], "sex": "m", "father": {"name": "Saúl", "refs": "1Sa 14:49; 1Cr 8:33"}, "mother": null, "spouses": [], "children": [], "role": "hijo del rey Saúl, muerto en Guilboa", "refs": "1Sa 14:49; 31:2; 1Cr 8:33; 9:39; 10:2", "see": null}
+{"art": "1200002869", "title": "Malco", "n": null, "name": "Malco", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "esclavo del sumo sacerdote, sanado por Jesús", "refs": "Jn 18:10; Mt 26:51; Mr 14:47; Lu 22:50, 51", "see": null}
+{"art": "1200002870", "title": "Invocación de mal", "kind": "thing"}
+{"art": "1200002871", "title": "Malotí", "n": null, "name": "Malotí", "aka": [], "sex": "m", "father": {"name": "Hemán", "refs": "1Cr 25:4, 5"}, "mother": null, "spouses": [], "children": [], "role": "levita músico, hijo de Hemán", "refs": "1Cr 25:4-6, 26", "see": null}
+{"art": "1200002872", "title": "Malvas", "kind": "thing"}
+{"art": "1200002873", "title": "Maluc", "n": 1, "name": "Maluc", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita merarita, antepasado de Etán", "refs": "1Cr 6:44-47", "see": null}
+{"art": "1200002873", "title": "Maluc", "n": 2, "name": "Maluc", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote que volvió con Zorobabel", "refs": "Ne 12:1, 2, 7", "see": null}
+{"art": "1200002873", "title": "Maluc", "n": 3, "name": "Maluc", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, casó con extranjera", "refs": "Esd 10:29, 44", "see": null}
+{"art": "1200002873", "title": "Maluc", "n": 4, "name": "Maluc", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, casó con extranjera", "refs": "Esd 10:31, 32, 44", "see": null}
+{"art": "1200002873", "title": "Maluc", "n": 5, "name": "Maluc", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote que selló el pacto", "refs": "Ne 9:38–10:4", "see": null}
+{"art": "1200002873", "title": "Maluc", "n": 6, "name": "Maluc", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "cabeza del pueblo en tiempo de Nehemías", "refs": "Ne 9:38; 10:1, 14, 27", "see": null}
+{"art": "1200002874", "title": "Malukí", "kind": "people"}
+{"art": "1200002875", "title": "Malta", "kind": "place"}
+{"art": "1200002876", "title": "Mamonás", "kind": "thing"}
+{"art": "1200002877", "title": "Mamré", "n": 1, "name": "Mamré", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "amorreo aliado de Abrahán", "refs": "Gé 14:13, 24", "see": null}
+{"art": "1200002877", "title": "Mamré", "kind": "place"}
+{"art": "1200002878", "title": "Hombre", "kind": "thing"}
+{"art": "1200002879", "title": "Manaén", "n": null, "name": "Manaén", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "profeta y maestro en Antioquía", "refs": "Hch 13:1", "see": null}
+{"art": "1200002880", "title": "Manáhat", "n": 1, "name": "Manáhat", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "descendiente de Seír por Sobal", "refs": "Gé 36:20, 23; 1Cr 1:38, 40", "see": null}
+{"art": "1200002880", "title": "Manáhat", "kind": "place"}
+{"art": "1200002881", "title": "Manahatitas", "kind": "people"}
+{"art": "1200002882", "title": "Manasés", "n": 1, "name": "Manasés", "aka": [], "sex": "m", "father": {"name": "José", "refs": "Gé 41:50-52"}, "mother": {"name": "Asenat", "refs": "Gé 41:45, 50-52"}, "spouses": [], "children": [{"name": "Makir", "refs": "Gé 50:22, 23"}], "role": "primogénito de José, nieto de Jacob", "refs": "Gé 41:45, 50-52; 48:13-20; 50:22, 23", "see": null}
+{"art": "1200002882", "title": "Manasés", "kind": "people"}
+{"art": "1200002882", "title": "Manasés", "n": 4, "name": "Manasés", "aka": [], "sex": "m", "father": {"name": "Ezequías", "refs": "2Re 20:21; 2Cr 32:33"}, "mother": {"name": "Hefziba", "refs": "2Re 21:1"}, "spouses": [], "children": [], "role": "rey de Judá, hijo de Ezequías", "refs": "2Re 20:21; 21:1; 2Cr 32:33", "see": null}
+{"art": "1200002882", "title": "Manasés", "n": 5, "name": "Manasés", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, despidió esposa extranjera", "refs": "Esd 10:30, 44", "see": null}
+{"art": "1200002882", "title": "Manasés", "n": 6, "name": "Manasés", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita, despidió esposa extranjera", "refs": "Esd 10:33, 44", "see": null}
+{"art": "1200002883", "title": "Manasitas", "kind": "people"}
+{"art": "1200002884", "title": "Mandrágora", "kind": "thing"}
+{"art": "1200002885", "title": "Mané", "kind": "thing"}
+{"art": "1200002886", "title": "Pesebre", "kind": "thing"}
+{"art": "1200002887", "title": "Manifestación", "kind": "thing"}
+{"art": "1200002888", "title": "Maná", "kind": "thing"}
+{"art": "1200002889", "title": "Manóah", "n": null, "name": "Manóah", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Sansón", "refs": "Jue 16:31"}], "role": "danita de Zorá, padre de Sansón", "refs": "Jos 15:33; Jue 14:1-4; 16:31", "see": null}
+{"art": "1200002890", "title": "Hombre del desafuero", "kind": "thing"}
+{"art": "1200002891", "title": "Homicida", "kind": "thing"}
+{"art": "1200002892", "title": "Manto", "kind": "thing"}
+{"art": "1200002893", "title": "Manuscritos de la Biblia", "kind": "thing"}
+{"art": "1200002894", "title": "Maoc", "n": null, "name": "Maoc", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Akís", "refs": "1Sa 27:1-3"}], "role": "padre de Akís, rey de Gat", "refs": "1Sa 27:1-3", "see": null}
+{"art": "1200002895", "title": "Maón", "n": 1, "name": "Maón", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "descendiente de Caleb por Samai", "refs": "1Cr 2:42, 45", "see": null}
+{"art": "1200002895", "title": "Maón", "kind": "place"}
+{"art": "1200002896", "title": "Mará", "n": null, "name": "Mará", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [{"name": "Elimélec", "refs": "Rut 1:1, 2"}], "children": [{"name": "Mahlón", "refs": "Rut 1:1, 2"}, {"name": "Kilión", "refs": "Rut 1:1, 2"}], "role": "nombre que se dio Noemí", "refs": "Rut 1:1, 2, 19-21", "see": "Noemí"}
+{"art": "1200002897", "title": "Marah", "kind": "place"}
+{"art": "1200002898", "title": "Mármol", "kind": "thing"}
+{"art": "1200002899", "title": "Mareal", "kind": "place"}
+{"art": "1200002900", "title": "Maresá, Maresah", "n": 1, "name": "Maresá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Hebrón", "refs": "1Cr 2:42"}], "role": "descendiente de Judá, padre de Hebrón", "refs": "1Cr 2:3, 42", "see": null}
+{"art": "1200002900", "title": "Maresá, Maresah", "n": 2, "name": "Maresá", "aka": [], "sex": "m", "father": {"name": "Laadá", "refs": "1Cr 4:21"}, "mother": null, "spouses": [], "children": [], "role": "descendiente de Judá por Selah", "refs": "1Cr 4:21", "see": null}
+{"art": "1200002900", "title": "Maresá, Maresah", "kind": "place"}
+{"art": "1200002901", "title": "Marinero", "kind": "thing"}
+{"art": "1200002902", "title": "Marcos", "n": null, "name": "Marcos", "aka": ["Juan"], "sex": "m", "father": null, "mother": {"name": "María", "refs": "Hch 12:12"}, "spouses": [], "children": [], "role": "Juan Marcos, escritor del evangelio", "refs": "Hch 12:12, 25; 13:5, 13; Col 4:10; 1Pe 5:13", "see": null}
+{"art": "1200002903", "title": "Marca", "kind": "thing"}
+{"art": "1200002909", "title": "Marcos, Las buenas nuevas según", "kind": "book"}
+{"art": "1200002910", "title": "Plaza de mercado", "kind": "thing"}
+{"art": "1200002911", "title": "Marot", "kind": "place"}
+{"art": "1200002912", "title": "Matrimonio", "kind": "thing"}
+{"art": "1200002913", "title": "Tuétano, médula", "kind": "thing"}
+{"art": "1200002914", "title": "Marsená", "n": null, "name": "Marsená", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "príncipe consultado por Asuero", "refs": "Est 1:14", "see": null}
+{"art": "1200002915", "title": "Colina de Marte", "kind": "place"}
+{"art": "1200002916", "title": "Malvavisco", "kind": "thing"}
+{"art": "1200002917", "title": "Marta", "n": null, "name": "Marta", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [], "role": "de Betania, hermana de Lázaro y María", "refs": "Jn 11:1, 2, 5; Lu 10:38; Jn 12:1-8", "see": null}
+{"art": "1200002918", "title": "María", "n": 1, "name": "María", "aka": [], "sex": "f", "father": {"name": "Helí", "refs": "Lu 3:23"}, "mother": null, "spouses": [{"name": "José", "refs": "Lu 3:23"}], "children": [{"name": "Jesús", "refs": "Ro 1:3"}], "role": "madre de Jesús", "refs": "Lu 3:23; Ro 1:3; Lu 1:36, 37, 39-45", "see": null}
+{"art": "1200002918", "title": "María", "n": 2, "name": "María", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [], "role": "hermana de Marta y Lázaro, de Betania", "refs": "Jn 11:18", "see": null}
+{"art": "1200002918", "title": "María", "n": 3, "name": "María", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [], "role": "Magdalena, discípula de Jesús", "refs": "", "see": "María Magdalena"}
+{"art": "1200002918", "title": "María", "n": 4, "name": "María", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [{"name": "Clopas", "refs": "Mt 27:56; Jn 19:25"}], "children": [{"name": "Santiago el Menos", "refs": "Mt 27:56; Jn 19:25"}, {"name": "Josés", "refs": "Mt 27:56; Jn 19:25"}], "role": "la otra María, esposa de Clopas", "refs": "Mt 27:56, 61; Jn 19:25", "see": null}
+{"art": "1200002918", "title": "María", "n": 5, "name": "María", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [{"name": "Marcos", "refs": "Hch 12:12; Col 4:10"}], "role": "madre de Juan Marcos, tía de Bernabé", "refs": "Hch 12:12; Col 4:10; 1Pe 5:13", "see": null}
+{"art": "1200002918", "title": "María", "n": 6, "name": "María", "aka": [], "sex": "f", "father": null, "mother": null, "spouses": [], "children": [], "role": "cristiana de Roma que trabajó mucho", "refs": "Ro 16:6", "see": null}
+{"art": "1200002919", "title": "Mas", "n": null, "name": "Mas", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "descendiente de Sem por Aram", "refs": "Gé 10:22, 23; 1Cr 1:17", "see": null}
+{"art": "1200002920", "title": "Masal", "kind": "place"}
+{"art": "1200002921", "title": "Maskil", "kind": "thing"}
+{"art": "1200002922", "title": "Albañil", "kind": "thing"}
+{"art": "1200002923", "title": "Masreqá", "kind": "place"}
+{"art": "1200002924", "title": "Masá", "n": null, "name": "Masá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "descendiente de Abrahán por Ismael", "refs": "Gé 25:12-14; 1Cr 1:29, 30", "see": null}
+{"art": "1200002925", "title": "Masah", "kind": "place"}
+{"art": "1200002927", "title": "Matred", "n": null, "name": "Matred", "aka": [], "sex": "f", "father": {"name": "Mezahab", "refs": "Gé 36:39"}, "mother": null, "spouses": [], "children": [{"name": "Mehetabel", "refs": "Gé 36:39; 1Cr 1:50"}], "role": "madre de la esposa de Hadar de Edom", "refs": "Gé 36:31, 39; 1Cr 1:50", "see": null}
+{"art": "1200002928", "title": "Matritas", "kind": "people"}
+{"art": "1200002929", "title": "Matán", "n": 1, "name": "Matán", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote de Baal, ejecutado", "refs": "2Re 11:16-21; 2Cr 23:17", "see": null}
+{"art": "1200002929", "title": "Matán", "n": 2, "name": "Matán", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Sefatías", "refs": "Jer 38:1"}], "role": "padre de Sefatías, opositor de Jeremías", "refs": "Jer 38:1, 4-6", "see": null}
+{"art": "1200002930", "title": "Mataná", "kind": "place"}
+{"art": "1200002931", "title": "Matanías", "n": 1, "name": "Matanías", "aka": [], "sex": "m", "father": {"name": "Hemán", "refs": "1Cr 25:4"}, "mother": null, "spouses": [], "children": [], "role": "levita músico, hijo de Hemán", "refs": "1Cr 25:1, 4, 8, 9, 16", "see": null}
+{"art": "1200002931", "title": "Matanías", "n": 2, "name": "Matanías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita de Asaf, antepasado de Jahaziel", "refs": "2Cr 20:14", "see": null}
+{"art": "1200002931", "title": "Matanías", "n": 3, "name": "Matanías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita de Asaf en tiempo de Ezequías", "refs": "2Cr 29:12-16", "see": null}
+{"art": "1200002931", "title": "Matanías", "n": 4, "name": "Matanías", "aka": ["Sedequías"], "sex": "m", "father": {"name": "Josías", "refs": "2Re 24:15-17"}, "mother": null, "spouses": [], "children": [], "role": "rey de Judá, tío de Joaquín", "refs": "2Re 24:15-17", "see": "Sedequías"}
+{"art": "1200002931", "title": "Matanías", "n": 5, "name": "Matanías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita de Elam, casó con extranjera", "refs": "Esd 10:25, 26, 44", "see": null}
+{"art": "1200002931", "title": "Matanías", "n": 6, "name": "Matanías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita de Zatú, casó con extranjera", "refs": "Esd 10:25, 27, 44", "see": null}
+{"art": "1200002931", "title": "Matanías", "n": 7, "name": "Matanías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita de Pahat-moab, casó con extranjera", "refs": "Esd 10:25, 30, 44", "see": null}
+{"art": "1200002931", "title": "Matanías", "n": 8, "name": "Matanías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita de Baní, casó con extranjera", "refs": "Esd 10:25, 34, 37, 44", "see": null}
+{"art": "1200002932", "title": "Matatá", "n": null, "name": "Matatá", "aka": [], "sex": "m", "father": {"name": "Natán", "refs": "Lu 3:23, 31"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Natán, antepasado de Jesús", "refs": "Lu 3:23, 31", "see": null}
+{"art": "1200002933", "title": "Matatías", "n": 1, "name": "Matatías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita, primogénito de Salum", "refs": "1Cr 9:31", "see": "Matitías"}
+{"art": "1200002933", "title": "Matatías", "n": 2, "name": "Matatías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita, hijo de Jedutún", "refs": "1Cr 25:3", "see": "Matitías"}
+{"art": "1200002933", "title": "Matatías", "n": 3, "name": "Matatías", "aka": [], "sex": "m", "father": {"name": "Amós", "refs": "Lu 3:23, 25"}, "mother": null, "spouses": [], "children": [], "role": "judaíta, antepasado de Jesús", "refs": "Lu 3:23, 25", "see": null}
+{"art": "1200002933", "title": "Matatías", "n": 4, "name": "Matatías", "aka": [], "sex": "m", "father": {"name": "Semeín", "refs": "Lu 3:23, 26, 27"}, "mother": null, "spouses": [], "children": [], "role": "judaíta, antepasado de Jesús", "refs": "Lu 3:23, 26, 27", "see": null}
+{"art": "1200002934", "title": "Matatah", "n": null, "name": "Matatah", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita de Hasum, casó con extranjera", "refs": "Esd 10:25, 33, 44", "see": null}
+{"art": "1200002935", "title": "Matenai", "n": 1, "name": "Matenai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita de Hasum, casó con extranjera", "refs": "Esd 10:25, 33, 44", "see": null}
+{"art": "1200002935", "title": "Matenai", "n": 2, "name": "Matenai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita de Baní, casó con extranjera", "refs": "Esd 10:25, 34, 37, 44", "see": null}
+{"art": "1200002935", "title": "Matenai", "n": 3, "name": "Matenai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "sacerdote, cabeza de la casa de Joiarib", "refs": "Ne 12:12, 19", "see": null}
+{"art": "1200002936", "title": "Mattán", "n": null, "name": "Mattán", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "antepasado de José, padre adoptivo de Jesús", "refs": "Mt 1:15, 16", "see": null}
+{"art": "1200002937", "title": "Matat", "n": 1, "name": "Matat", "aka": [], "sex": "m", "father": {"name": "Leví", "refs": "Lu 3:29"}, "mother": null, "spouses": [], "children": [], "role": "hijo de Leví, antepasado de Jesús", "refs": "Lu 3:29", "see": null}
+{"art": "1200002937", "title": "Matat", "n": 2, "name": "Matat", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [{"name": "Helí", "refs": "Lu 3:23, 24"}], "role": "antepasado de Jesús por María", "refs": "Lu 3:23, 24", "see": null}
+{"art": "1200002938", "title": "Mateo", "n": null, "name": "Mateo", "aka": ["Leví"], "sex": "m", "father": {"name": "Alfeo", "refs": "Mt 10:3; Mr 2:14"}, "mother": null, "spouses": [], "children": [], "role": "apóstol, recaudador, escritor del evangelio", "refs": "Mt 10:3; Mr 2:14; 3:13-19", "see": null}
+{"art": "1200002939", "title": "Mateo, Las buenas nuevas según", "kind": "book"}
+{"art": "1200002940", "title": "Matías", "n": null, "name": "Matías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "apóstol escogido por suertes en lugar de Judas", "refs": "Hch 1:21, 22, 26", "see": null}
+{"art": "1200002941", "title": "Matitías", "n": 1, "name": "Matitías", "aka": ["Matatías"], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita arpista, jefe de división musical", "refs": "1Cr 15:17-21, 25; 16:4, 5; 25:1, 3, 9, 21", "see": null}
+{"art": "1200002941", "title": "Matitías", "n": 2, "name": "Matitías", "aka": ["Matatías"], "sex": "m", "father": {"name": "Salum", "refs": "1Cr 9:31"}, "mother": null, "spouses": [], "children": [], "role": "levita qohatita, primogénito de Salum", "refs": "1Cr 9:31, 32", "see": null}
+{"art": "1200002941", "title": "Matitías", "n": 3, "name": "Matitías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "levita o sacerdote a la derecha de Esdras", "refs": "Ne 8:1, 4", "see": null}
+{"art": "1200002941", "title": "Matitías", "n": 4, "name": "Matitías", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "israelita de Nebo, casó con extranjera", "refs": "Esd 10:25, 43, 44", "see": null}
+{"art": "1200002942", "title": "Madurez", "kind": "thing"}
+{"art": "1200002943", "title": "Constelación Mazarot", "kind": "thing"}
+{"art": "1200002944", "title": "Meah", "kind": "place"}
+{"art": "1200002945", "title": "Comida", "kind": "thing"}
+{"art": "1200002946", "title": "Mearah", "kind": "place"}
+{"art": "1200002947", "title": "Medida", "kind": "thing"}
+{"art": "1200002948", "title": "Cordel de medir", "kind": "thing"}
+{"art": "1200002950", "title": "Mebunai", "n": null, "name": "Mebunai", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "husatita, valiente de David", "refs": "2Sa 23:27", "see": null}
+{"art": "1200002951", "title": "Mekeratita", "n": null, "name": "Mekeratita", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "apelativo de un guerrero de David", "refs": "1Cr 11:26, 36", "see": "Héfer"}
+{"art": "1200002952", "title": "Meconá", "kind": "place"}
+{"art": "1200002953", "title": "Medad", "n": null, "name": "Medad", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "uno de los 70 ancianos de Moisés", "refs": "Nú 11:16, 17, 24-29", "see": null}
+{"art": "1200002954", "title": "Medán", "n": null, "name": "Medán", "aka": [], "sex": "m", "father": {"name": "Abrahán", "refs": "Gé 25:1, 2; 1Cr 1:32"}, "mother": {"name": "Queturá", "refs": "Gé 25:1, 2; 1Cr 1:32"}, "spouses": [], "children": [], "role": "hijo de Abrahán y Queturá", "refs": "Gé 25:1, 2; 1Cr 1:32", "see": null}
+{"art": "1200002955", "title": "Medebá", "kind": "place"}
+{"art": "1200002956", "title": "Medos, Media", "kind": "people"}
+{"art": "1200002956", "title": "Medos, Media", "kind": "place"}
+{"art": "1200002957", "title": "Mediador", "kind": "thing"}
+{"art": "1200002958", "title": "Meditación", "kind": "thing"}
+{"art": "1200002959", "title": "Mansedumbre", "kind": "thing"}
+{"art": "1200002960", "title": "Meguidó", "kind": "place"}
+{"art": "1200002961", "title": "Mehetabel", "n": 1, "name": "Mehetabel", "aka": [], "sex": "f", "father": null, "mother": {"name": "Matred", "refs": "Gé 36:39; 1Cr 1:50"}, "spouses": [{"name": "Hadar", "refs": "Gé 36:31, 39; 1Cr 1:50"}], "children": [], "role": "esposa del rey Hadar de Edom", "refs": "Gé 36:31, 39; 1Cr 1:50", "see": null}
+{"art": "1200002961", "title": "Mehetabel", "n": 2, "name": "Mehetabel", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "antepasado de Semaya, rival de Nehemías", "refs": "Ne 6:10-14", "see": null}
+{"art": "1200002962", "title": "Mehidá", "n": null, "name": "Mehidá", "aka": [], "sex": "m", "father": null, "mother": null, "spouses": [], "children": [], "role": "antepasado de una familia de netineos", "refs": "Esd 2:1, 2, 43, 52; Ne 7:54", "see": null}
+{"art": "1200002963", "title": "Mehir", "n": null, "name": "Mehir", "aka": [], "sex": "m", "father": {"name": "Kelub", "refs": "1Cr 4:11"}, "mother": null, "spouses": [], "children": [{"name": "Estón", "refs": "1Cr 4:11"}], "role": "judaíta, hijo de Kelub, padre de Estón", "refs": "1Cr 4:1, 11", "see": null}
+{"art": "1200002964", "title": "Meholatita", "kind": "other"}
+{"art": "1200002882", "title": "Manasés", "kind": "other"}
+{"art": "1200002827", "title": "Locura", "kind": "thing"}

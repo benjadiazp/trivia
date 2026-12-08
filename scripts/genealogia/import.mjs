@@ -28,8 +28,11 @@ const overrides = existsSync(overridesPath) ? JSON.parse(readFileSync(overridesP
 // --- Read the extraction ----------------------------------------------------
 
 const lines = [];
-for (const f of readdirSync(join(cache, "extract")).filter((f) => f.endsWith(".jsonl")).sort()) {
-  for (const [i, line] of readFileSync(join(cache, "extract", f), "utf8").split("\n").entries()) {
+// The readers' lines live in the repo (names, verses and short roles in our
+// own words; no source text), so the import can be rerun without reading again.
+const extractDir = join(root, "scripts/genealogia/extract");
+for (const f of readdirSync(extractDir).filter((f) => f.endsWith(".jsonl")).sort()) {
+  for (const [i, line] of readFileSync(join(extractDir, f), "utf8").split("\n").entries()) {
     if (!line.trim()) continue;
     try {
       lines.push({ ...JSON.parse(line), repair: f.startsWith("zz") });
@@ -60,7 +63,7 @@ for (const l of lines) {
   if (entries.some((e) => e.key === key)) key = `${key}~${l.name}`;
   const o = overrides[key] ?? {};
   if (o.drop) continue;
-  entries.push({ ...l, ...o, key, verses: parseRefs([l.refs, ...(o.extraRefs ?? [])].filter(Boolean).join("; ")) });
+  entries.push({ ...l, ...o, key, verses: parseRefs([o.refs ?? l.refs, ...(o.extraRefs ?? [])].filter(Boolean).join("; ")) });
 }
 
 // "véase X": the same person under another article. Join them.
@@ -218,6 +221,7 @@ const mentions = (p, verse) => {
   return [p.name, ...(p.aka ?? [])].some((n) => inVerse.has(fold(n)));
 };
 
+let lastHow = "";
 /** The person a link names, or null with the reason in the report. */
 function resolve(from, link, kind) {
   const candidates = [...(nameIndex.get(fold(link.name)) ?? [])].filter((c) => c !== from);
@@ -233,12 +237,14 @@ function resolve(from, link, kind) {
     (c) => context.filter((v) => c.verses.some((w) => bookOf(w) === bookOf(v))).length,
   ];
   let chosen = null;
+  let how = "only one with that name";
   if (candidates.length === 1) chosen = candidates[0];
   else if (candidates.length > 1)
-    for (const tier of tiers) {
+    for (const [i, tier] of tiers.entries()) {
       const ranked = candidates.map((c) => [c, tier(c)]).sort((a, b) => b[1] - a[1]);
       if (ranked[0][1] > 0) {
         if (ranked[0][1] > ranked[1][1]) chosen = ranked[0][0];
+        how = `${candidates.length} with that name, chosen by ${["verse", "chapter", "book"][i]}`;
         break;
       }
     }
@@ -253,14 +259,19 @@ function resolve(from, link, kind) {
     report.unverified.push(`${from.id} ${kind} ${chosen.id}: not in ${context.slice(0, 4).join(", ")}`);
     return null;
   }
+  lastHow = how;
   return chosen;
 }
 
+const links = [];
 for (const p of people) {
   for (const kind of ["father", "mother"]) {
     if (!p[kind]?.name) continue;
     const parent = resolve(p, p[kind], kind);
-    if (parent) p[`${kind}Id`] = parent.id;
+    if (parent) {
+      p[`${kind}Id`] = parent.id;
+      links.push({ child: p.id, kind, parent: parent.id, from: "article", how: lastHow });
+    }
   }
   p.spouseIds = [];
   for (const s of p.spouses ?? []) {
@@ -280,6 +291,7 @@ const setParent = (child, parent, how) => {
   }
   if (child[kind]) return false;
   child[kind] = parent.id;
+  links.push({ child: child.id, kind: sex === "m" ? "father" : "mother", parent: parent.id, from: how, how: lastHow });
   report.added ??= {};
   report.added[how] = (report.added[how] ?? 0) + 1;
   return true;
@@ -346,11 +358,13 @@ for (const [v, text] of bible) {
 }
 
 // Links set by hand (overrides.json), for what the matching can't settle.
+// Keyed by Perspicacia's article and number, or by "id:<id>"; null removes
+// a link the matching got wrong.
 for (const p of people) {
-  const o = overrides[p.key] ?? {};
-  if (o.father) p.fatherId = o.father;
-  if (o.mother) p.motherId = o.mother;
-  if (o.spouses) p.spouseIds = o.spouses;
+  const o = { ...overrides[p.key], ...overrides[`id:${p.id}`] };
+  if ("father" in o) p.fatherId = o.father ?? undefined;
+  if ("mother" in o) p.motherId = o.mother ?? undefined;
+  if ("spouses" in o) p.spouseIds = o.spouses;
 }
 
 // A parent's sex follows from being a father or a mother.
@@ -402,7 +416,10 @@ const out = core.map((c) => {
   if (!merged.note && e.role) merged.note = e.role;
   if (!merged.father && e.fatherId) merged.father = e.fatherId;
   if (!merged.mother && e.motherId) merged.mother = e.motherId;
-  const spouses = [...new Set([...(c.spouses ?? []), ...e.spouseIds])];
+  const o = overrides[`id:${c.id}`] ?? {};
+  if (o.father === null) delete merged.father;
+  if (o.mother === null) delete merged.mother;
+  const spouses = o.spouses ?? [...new Set([...(c.spouses ?? []), ...e.spouseIds])];
   if (spouses.length) merged.spouses = spouses;
   return merged;
 });
@@ -453,6 +470,7 @@ for (const p of all) {
 const counts = Object.fromEntries(Object.entries(report).map(([k, v]) => [k, Array.isArray(v) ? v.length : v]));
 console.log(`${lines.length} lines → ${people.length} people (${core.length} by hand, ${auto.length} imported)`);
 console.log(counts);
+report.links = links;
 writeFileSync(reportPath, JSON.stringify(report, null, 1));
 console.log(`Report: ${reportPath}`);
 // What the import couldn't settle, for the owner's review (names and verses
@@ -467,6 +485,8 @@ const pending = [
   ...section("Parentescos que el texto no muestra", "El versículo que da Perspicacia (o los de alrededor) no nombra a las dos personas; se dejaron fuera.", report.unverified),
   ...section("Datos que no coinciden", "Dos fuentes dan un padre o una madre distintos; se dejó el primero.", report.conflicts),
   ...section("Sexo no indicado", "Se muestran como hombres.", report.sex),
+  ...section("Referencias cruzadas sin unir", "Un artículo remite a otro («véase») y no se pudo saber a qué persona; quedan como personas aparte o se omiten si no tienen versículos.", report.seeMissing),
+  ...section("Ciclos quitados", "Un vínculo hacía a alguien antepasado de sí mismo; se quitó.", report.cycles),
   ...section("No nombrados en la Biblia", "Perspicacia los describe, pero la Biblia no da su nombre; no se incluyen.", report.notInBible),
 ];
 if (flag !== "--dry-run") writeFileSync(join(root, "docs/genealogia-pendientes.md"), pending.join("\n"));

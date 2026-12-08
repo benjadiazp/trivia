@@ -19,8 +19,9 @@ const known = new Set(people.flatMap((p) => p.names.map(fold)));
 
 // What the extraction said each non-person article was about.
 const other = new Map();
-for (const f of readdirSync(join(cache, "extract")).filter((f) => f.endsWith(".jsonl"))) {
-  for (const line of readFileSync(join(cache, "extract", f), "utf8").split("\n")) {
+const extractDir = join(root, "scripts/genealogia/extract");
+for (const f of readdirSync(extractDir).filter((f) => f.endsWith(".jsonl"))) {
+  for (const line of readFileSync(join(extractDir, f), "utf8").split("\n")) {
     if (!line.trim()) continue;
     try {
       const l = JSON.parse(line);

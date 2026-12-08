@@ -2,7 +2,7 @@
 
 Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar a mano.
 
-3083 personas: 78 escritas a mano, con fechas de la cronología de "Toda Escritura", Estudio 3, y 3005 tomadas de la Biblia con Perspicacia para distinguir a quienes comparten nombre (ver `plans/genealogia-import.md`).
+3074 personas: 78 escritas a mano, con fechas de la cronología de "Toda Escritura", Estudio 3, y 2996 tomadas de la Biblia con Perspicacia para distinguir a quienes comparten nombre (ver `plans/genealogia-import.md`).
 
 ## Personas con fechas (escritas a mano)
 
@@ -455,7 +455,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 ### José (esposo de María)
 
 - **Fechas:** fecha aproximada. La Biblia no da la fecha.
-- **Familia:** padre: Jacob; esposa(s)/esposo: María, María
+- **Familia:** padre: Jacob; esposa(s)/esposo: María
 - Carpintero de Nazaret, esposo de María. Crio a Jesús como su hijo.
 - **Perspicacia:** «José, 8»
 - **Textos:** Mateo 1:18-25; Mateo 13:55; Lucas 2:4-7
@@ -553,6 +553,31 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 - **Perspicacia:** «Benjamín, 1»
 - **Textos:** Génesis 35:16-19
 
+### Zacarías (padre de Juan)
+
+- **Fechas:** fecha aproximada. Ya era anciano cuando nació Juan (Lucas 1:7); la Biblia no da la fecha.
+- **Familia:** esposa(s)/esposo: Elisabet
+- Sacerdote, padre de Juan el Bautista.
+- **Perspicacia:** «Zacarías, 31»
+- **Textos:** Lucas 1:5-25, 57-64
+
+### Elisabet (madre de Juan el Bautista, esposa de Zacarías)
+
+- **Fechas:** fecha aproximada. Ya era anciana cuando nació Juan (Lucas 1:7); la Biblia no da la fecha.
+- **Familia:** esposa(s)/esposo: Zacarías
+- Madre de Juan el Bautista y pariente de María.
+- **Perspicacia:** «Elisabet»
+- **Textos:** Lucas 1:5-7, 36, 39-45
+
+### Juan el Bautista (Juan el Bautista, precursor de Jesús)
+
+- **Fechas:** nació en 2 a.E.C.
+- **Fuente de las fechas:** Toda Escritura, Estudio 3
+- **Familia:** padre: Zacarías; madre: Elisabet
+- Preparó el camino para Jesús y lo bautizó en el Jordán. Herodes ordenó que lo decapitaran.
+- **Perspicacia:** «Juan, 1»
+- **Textos:** Lucas 1:13, 57-63; Mateo 3:1-17; Mateo 14:10
+
 ### Loida (abuela cristiana de Timoteo)
 
 - **Fechas:** fecha aproximada. La Biblia no da la fecha.
@@ -600,31 +625,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 - Ayudante de Moisés. Guio a Israel para entrar en Canaán. Moisés le cambió el nombre de Hosea a Josué.
 - **Perspicacia:** «Josué, 1»
 - **Textos:** Éxodo 33:11; Números 13:16; Josué 24:29
-
-### Zacarías (padre de Juan)
-
-- **Fechas:** fecha aproximada. Ya era anciano cuando nació Juan (Lucas 1:7); la Biblia no da la fecha.
-- **Familia:** padre: Baraquías; esposa(s)/esposo: Elisabet
-- Sacerdote, padre de Juan el Bautista.
-- **Perspicacia:** «Zacarías, 31»
-- **Textos:** Lucas 1:5-25, 57-64
-
-### Elisabet (madre de Juan el Bautista, esposa de Zacarías)
-
-- **Fechas:** fecha aproximada. Ya era anciana cuando nació Juan (Lucas 1:7); la Biblia no da la fecha.
-- **Familia:** esposa(s)/esposo: Zacarías
-- Madre de Juan el Bautista y pariente de María.
-- **Perspicacia:** «Elisabet»
-- **Textos:** Lucas 1:5-7, 36, 39-45
-
-### Juan el Bautista (Juan el Bautista, precursor de Jesús)
-
-- **Fechas:** nació en 2 a.E.C.
-- **Fuente de las fechas:** Toda Escritura, Estudio 3
-- **Familia:** padre: Zacarías; madre: Elisabet
-- Preparó el camino para Jesús y lo bautizó en el Jordán. Herodes ordenó que lo decapitaran.
-- **Perspicacia:** «Juan, 1»
-- **Textos:** Lucas 1:13, 57-63; Mateo 3:1-17; Mateo 14:10
 
 ### Pablo / Saulo (apóstol de Cristo, benjamita de Tarso)
 
@@ -835,7 +835,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Adá | esposa cananea de Esaú | Elón |  | Esaú | Génesis 26:35; 36:2, 4, 10, 12 | Adá, 2 |
 | Basemat | esposa de Esaú, hija de Ismael | Ismael |  | Esaú | Génesis 28:8, 9; 36:3, 4, 10 | Basemat, 2 |
 | Mahalat | hija de Ismael, esposa de Esaú | Ismael |  | Esaú | Génesis 28:9 | Mahalat, I, 1 |
-| Jacob | nombre dado por Dios a Jacob |  |  |  | Génesis 32:22-28 | Israel, 1 |
 | Hamor | heveo principal, padre de Siquem |  |  |  | Génesis 33:18-20; 34:1, 2, 25, 26 | Hamor |
 | Siquem | hijo de Hamor, violó a Dina | Hamor |  |  | Génesis 33:19; Josué 24:32; Génesis 34:1-31 | Siquem, 1 |
 | Oholibamá | esposa cananea de Esaú | Aná |  | Esaú | Génesis 36:2, 5-8, 14, 18, 25 | Oholibamá, 1 |
@@ -934,7 +933,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Tamar | nuera de Judá, madre de Pérez |  |  | Er, Onán | Génesis 38:6-30; Rut 4:12, 18-22; 1 Crónicas 2:4; Mateo 1:3 | Tamar, 1 |
 | Pérez | hijo gemelo de Judá, antepasado de Jesús | Judá | Tamar |  | Génesis 38:24-30; Génesis 46:8, 12; Rut 4:18-22 | Pérez |
 | Zérah / Zóhar | gemelo de Pérez, hijo de Judá y Tamar | Judá | Tamar |  | Génesis 38:27-30; 46:12, 26; Mateo 1:3; Génesis 46:8, 10, 27; Éxodo 6:15 | Zérah, 3 |
-| Zafenat-Panéah | nombre egipcio que Faraón dio a José |  |  |  | Génesis 41:45 | Zafenat-panéah |
 | Potifera | sacerdote de On, suegro de José |  |  |  | Génesis 41:45, 50; 46:20 | Potifera |
 | Sérah | hija de Aser que entró en Egipto | Aser |  |  | Génesis 46:7, 17, 27; Números 26:46; 1 Crónicas 7:30 | Sérah |
 | Arelí | hijo de Gad, entró en Egipto con Jacob | Gad |  |  | Génesis 46:8, 16; Números 26:17 | Arelí, arelitas |
@@ -1713,7 +1711,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Rehob | padre del rey de Zobá |  |  |  | 2 Samuel 8:3-12 | Rehob, 1 |
 | Joram / Hadoram | hijo del rey Toi de Hamat, enviado a David | Toi |  |  | 2 Samuel 8:5, 9-11 | Joram, 1 |
 | Toi / Tou | rey de Hamat, amigo de David |  |  |  | 2 Samuel 8:9-12; 1 Crónicas 18:9-11; 2 Samuel 8:9-12 | Toi, Tou |
-| Seraya | secretario del rey David |  |  |  | 2 Samuel 8:15, 17 | Seraya, 2 |
+| Seraya / Savsá / Sevá | secretario del rey David |  |  |  | 2 Samuel 8:15, 17; 1 Crónicas 18:16; 2 Samuel 20:25 | Seraya, 2 |
 | Joab | sobrino de David, jefe de su ejército |  | Zeruyá |  | 2 Samuel 8:16; 17:25; 1 Crónicas 2:13-16; 2Sa 2:10-3:35 | Joab, 2 |
 | Jehosafat | registrador de David y Salomón | Ahilud |  |  | 2 Samuel 8:16; 20:24; 1 Reyes 4:3; 1 Crónicas 18:15 | Jehosafat, 1 |
 | Ahilud | padre del registrador real de David |  |  |  | 2 Samuel 8:16; 1 Crónicas 18:15 | Ahilud |
@@ -1853,7 +1851,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Sevá | secretario de David |  |  |  | 2 Samuel 20:25 | Sevá, 2 |
 | Irá / Jairita | jairita, ministro de David |  |  |  | 2 Samuel 20:26; 2 Samuel 20:26 | Irá, 1 |
 | Armoní | hijo de Saúl entregado a los gabaonitas | Saúl | Rizpá |  | 2 Samuel 21:5-14 | Armoní |
 | Mefibóset | hijo de Saúl entregado a los gabaonitas |  | Rizpá |  | 2 Samuel 21:8 | Mefibóset, 1 |
@@ -1898,7 +1895,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Dodó / Dodai | benjaminita, padre de Eleazar el valiente | Ahoá |  |  | 2 Samuel 23:9; 1 Crónicas 11:12 | Dodó, 2 |
+| Dodó / Dodai | benjaminita, padre de Eleazar el valiente | Ahoá |  |  | 2 Samuel 23:9; 1 Crónicas 11:12; 1 Crónicas 27:4 | Dodó, 2 |
 | Samá | uno de los tres valientes de David | Agué |  |  | 2 Samuel 23:11-17 | Samah, 3 |
 
 ## 1 Crónicas
@@ -1961,8 +1958,8 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Ahisar | mayordomo del palacio de Salomón |  |  |  | 1 Reyes 4:2, 6 | Ahisar |
 | Sisá | padre de dos secretarios de Salomón |  |  |  | 1 Reyes 4:3 | Sisá |
 | Baaná | comisario de Salomón sobre Meguidó y Jezreel | Ahilud |  |  | 1 Reyes 4:3, 7, 12 | Baaná, 1 |
-| Azarías | jefe de los comisarios de Salomón | Natán |  |  | 1 Reyes 4:5, 7, 19 | Azarías, 5 |
-| Zabud | consejero sacerdotal de Salomón | Natán |  |  | 1 Reyes 4:5 | Zabud |
+| Azarías | jefe de los comisarios de Salomón |  |  |  | 1 Reyes 4:5, 7, 19 | Azarías, 5 |
+| Zabud | consejero sacerdotal de Salomón |  |  |  | 1 Reyes 4:5 | Zabud |
 | Abdá | padre de Adoniram, tiempo de David |  |  |  | 1 Reyes 4:6 | Abdá, 1 |
 | Abinadab | padre de un comisario de Salomón |  |  |  | 1 Reyes 4:7, 11 | Abinadab, 4 |
 | Ahimáaz | comisario de Salomón, yerno del rey |  |  | Basemat | 1 Reyes 4:7, 15 | Ahimáaz, 3 |
@@ -2084,7 +2081,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Mesá | rey de Moab |  |  |  | 2 Reyes 1:1; 3:4-27 | Mesá, 2 |
-| Jehoram / Joram | décimo rey de Israel, hijo de Acab | Jehosafat | Jezabel |  | 2 Reyes 1:17, 18; 3:1; 9:22; 2 Reyes 3:1 | Jehoram, 2 |
+| Jehoram / Joram | décimo rey de Israel, hijo de Acab | Acab | Jezabel |  | 2 Reyes 1:17, 18; 3:1; 9:22; 2 Reyes 3:1 | Jehoram, 2 |
 | Guehazí | servidor de Eliseo, herido de lepra |  |  |  | 2 Reyes 4:12-37; 5:20-27; 8:1-6 | Guehazí |
 | Naamán | jefe del ejército sirio curado de lepra |  |  |  | 2 Reyes 5:1-27; Lucas 4:27 | Naamán, 2 |
 | Hazael | rey de Siria que oprimió a Israel |  |  |  | 2 Reyes 8:7-16 | Hazael |
@@ -2125,7 +2122,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Jehoacaz | rey de Israel, hijo de Jehú | Jehú |  |  | 2 Reyes 10:35; 13:1, 8, 9 | Jehoacaz, 2 |
+| Jehoacaz / Joacaz | rey de Israel, hijo de Jehú | Jehú |  |  | 2 Reyes 10:35; 13:1, 8, 9; 2 Reyes 14:1 | Jehoacaz, 2 |
 | Jehoiadá | sumo sacerdote que derrocó a Atalía |  |  | Jehosabeat, Jehoseba | 2 Reyes 11:1-16; 2 Crónicas 22:10–23:15 | Jehoiadá, 3 |
 
 ## 2 Crónicas
@@ -2160,7 +2157,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 |---|---|---|---|---|---|---|
 | Amasías | rey de Judá, hijo de Jehoás | Jehoás | Jehoadín | Jecolías | 2 Reyes 14:1-21; 15:2; 2 Crónicas 25:1-28; 26:3 | Amasías, 2 |
 | Jehoadín / Jehoadán | esposa de Jehoás, madre del rey Amasías |  |  | Jehoás | 2 Reyes 14:1, 2 | Jehoadín |
-| Joacaz | variante del nombre de Jehoacaz, rey de Israel |  |  |  | 2 Reyes 14:1 | Joacaz, 1 |
 | Jeroboán | decimocuarto rey de Israel, hijo de Jehoás | Jehoás |  |  | 2 Reyes 14:16, 23, 24 | Jeroboán, 2 |
 | Uzías / Azarías | rey de Judá durante cincuenta y dos años | Amasías | Jecolías | Jerusá | 2 Reyes 15:1, 2; 2 Crónicas 26:3; 2 Reyes 14:21; 15:1, 2 | Uzías, 3 |
 | Jonás | profeta de Gat-héfer enviado a Nínive | Amitái |  |  | 2 Reyes 14:25; Jonás 1:1-3 | Jonás, 1 |
@@ -2302,7 +2298,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Jehoacaz | rey de Judá, hijo de Josías | Josías | Hamutal |  | 2 Reyes 23:31-34; Jeremías 22:10-12 | Jehoacaz, 3 |
+| Jehoacaz / Joacaz | rey de Judá, hijo de Josías | Josías | Hamutal |  | 2 Reyes 23:31-34; Jeremías 22:10-12; 2 Crónicas 36:2 | Jehoacaz, 3 |
 | Jehoiaquim / Eliaquim | rey de Judá, hijo de Josías | Josías | Zebidá | Nehustá | 2 Reyes 23:34, 36; 1 Crónicas 3:15; 2 Reyes 23:34 | Jehoiaquim |
 | Zebidá | madre del rey Jehoiaquim | Pedaya |  | Josías | 2 Reyes 23:34, 36 | Zebidá |
 | Pedaya | de Rumá, padre de la madre de Jehoiaquim |  |  |  | 2 Reyes 23:36 | Pedaya, 2 |
@@ -2968,7 +2964,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Baní | judaíta descendiente de Pérez |  |  |  | 1 Crónicas 9:3, 4 | Baní, 3 |
 | Elá | benjaminita que vivió en Jerusalén |  |  |  | 1 Crónicas 9:3, 7, 8 | Elah, 5 |
 | Jehoiarib / Joiarib | sacerdote, cabeza de la primera división |  |  |  | 1 Crónicas 24:1-3, 5-7; 9:3, 10 | Jehoiarib |
-| Jeroham | antecesor del sacerdote Adaya | Pasjur |  |  | 1 Crónicas 9:3, 10, 12; Nehemías 11:4, 12 | Jeroham, 7 |
+| Jeroham | antecesor del sacerdote Adaya |  |  |  | 1 Crónicas 9:3, 10, 12; Nehemías 11:4, 12 | Jeroham, 7 |
 | Mesulam | benjamita de Jerusalén tras el exilio | Hodavías |  |  | 1 Crónicas 9:3, 7, 9 | Mesulam, 7 |
 | Mesulam | benjamita, cabeza de familia en Jerusalén | Hodavías |  |  | 1 Crónicas 9:3, 7-9 | Mesulam, 8 |
 | Omrí | judaíta cuyo descendiente vivió en Jerusalén | Imrí |  |  | 1 Crónicas 9:3, 4 | Omrí, 4 |
@@ -3149,7 +3145,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Jedutún | levita cuyo descendiente Obed-edom era portero |  |  |  | 1 Crónicas 16:1, 37, 38 | Jedutún, 2 |
 | Hadoram / Joram | hijo del rey Tou de Hamat | Toi |  |  | 1 Crónicas 18:9-11 | Hadoram, 2 |
 | Ahimélec | sacerdote, hijo de Abiatar | Abiatar |  |  | 1 Crónicas 18:16; 24:3, 6, 31 | Ahimélec, 2 |
-| Savsá | secretario del rey David |  |  |  | 1 Crónicas 18:16 | Savsá |
 | Abimélec | variante del nombre del sacerdote Ahimélec |  |  |  | 1 Crónicas 18:16 | Abimélec, 5 |
 | Jaír | padre de Elhanán |  |  |  | 1 Crónicas 20:5 | Jaír, 4 |
 | Ornán / Arauna | jebuseo que vendió su era a David |  |  |  | 1 Crónicas 21:18-28; 2 Crónicas 3:1 | Ornán |
@@ -3230,7 +3225,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Jesarela | músico y cantor del tiempo de David |  |  |  | 1 Crónicas 25:1, 9, 14 | Jesarela |
 | José | levita músico de la familia de Asaf | Asaf |  |  | 1 Crónicas 25:1, 2, 9 | José, 3 |
 | Josbecasa | cabeza del grupo 17 de músicos |  |  |  | 1 Crónicas 25:1, 4, 9, 24 | Josbeqasa |
-| Matanías | levita músico, hijo de Hemán | Micá |  |  | 1 Crónicas 25:1, 4, 8, 9, 16 | Matanías, 1 |
+| Matanías | levita músico, hijo de Hemán | Hemán |  |  | 1 Crónicas 25:1, 4, 8, 9, 16 | Matanías, 1 |
 | Netanías | hijo de Asaf, músico del santuario | Asaf |  |  | 1 Crónicas 25:1, 2, 12 | Netanías, 1 |
 | Romamti-Ézer | músico del santuario, jefe del grupo 24 |  |  |  | 1 Crónicas 25:1, 4, 5, 9, 31 | Romamti-ézer |
 | Simeí | músico, jefe de la décima división | Jedutún |  |  | 1 Crónicas 25:1, 3, 17 | Simeí, 9 |
@@ -3277,7 +3272,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Maacá | padre o antepasado de Sefatías |  |  |  | 1 Crónicas 27:1, 16, 22 | Maacá, 7 |
 | Miclot | caudillo del servicio del rey en el segundo mes |  |  |  | 1 Crónicas 27:1, 4 | Miqlot, 2 |
 | Zabdiel | padre de Jasobeam |  |  |  | 1 Crónicas 27:2 | Zabdiel, 1 |
-| Dodái | probable variante de Dodó |  |  |  | 1 Crónicas 27:4 | Dodai |
 | Amizabad | jefe de un turno de servicio al rey | Benaya |  |  | 1 Crónicas 27:5, 6 | Amizabad |
 | Eliezer | caudillo de Rubén bajo David | Zicrí |  |  | 1 Crónicas 27:16 | Eliezer, 5 |
 | Zicrí | rubenita, padre de Eliezer |  |  |  | 1 Crónicas 27:16 | Zicrí, 7 |
@@ -3458,7 +3452,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Jehiel | caudillo del templo en la Pascua de Josías |  |  |  | 2 Crónicas 35:8 | Jehiel, 7 |
 | Conanías | jefe levita que dio animales para la Pascua de Josías |  |  |  | 2 Crónicas 35:9, 19 | Conanías, 2 |
 | Netanel | jefe levita en la Pascua de Josías |  |  |  | 2 Crónicas 35:9, 18, 19 | Netanel, 7 |
-| Joacaz | variante del nombre de Jehoacaz, rey de Judá |  |  |  | 2 Crónicas 36:2 | Joacaz, 3 |
 
 ## Isaías
 
@@ -4469,7 +4462,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Judas | Iscariote, apóstol que traicionó a Jesús | José |  |  | Lucas 6:16; Juan 6:71; Marcos 3:19; Mateo 10:4; Lucas 6:16; Juan 6:71 | Judas, 4 |
+| Judas | Iscariote, apóstol que traicionó a Jesús |  |  |  | Lucas 6:16; Juan 6:71; Marcos 3:19; Mateo 10:4; Lucas 6:16; Juan 6:71 | Judas, 4 |
 
 ## Mateo
 
@@ -4478,8 +4471,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | José | medio hermano de Jesús | José |  |  | Mateo 13:55; Marcos 6:3; Juan 7:5; Hechos 1:9–2:4 | José, 9 |
 | Simón | medio hermano menor de Jesús | José |  |  | Mateo 13:55; Marcos 6:3 | Simón, 4 |
 | Herodes / Herodes Antipas | tetrarca de Galilea, mató a Juan el Bautista | Herodes |  | Herodías | Mateo 14:1-12; Marcos 6:14-29; Lucas 13:31-33; 23:6-12; Hechos 4:27 | Herodes, 2 |
-| Filipo | esposo de Herodías, hijo de Herodes el Grande | Herodes |  | Herodías | Mateo 14:3, 4; Marcos 6:17, 18; Lucas 3:19, 20 | Filipo, 1 |
-| Filipo / Herodes Filipo | primer esposo de Herodías | Herodes |  | Herodías | Mateo 14:3; Marcos 6:17, 18; Lucas 3:19 | Herodes, 5 |
+| Filipo / Herodes Filipo | esposo de Herodías, hijo de Herodes el Grande | Herodes |  | Herodías | Mateo 14:3, 4; Marcos 6:17, 18; Lucas 3:19, 20; Mateo 14:3; Marcos 6:17, 18; Lucas 3:19 | Filipo, 1 |
 
 ## Marcos
 
@@ -4542,7 +4534,8 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Simón | cireneo que llevó el madero de Jesús |  |  |  | Mateo 27:32; Marcos 15:21; Lucas 23:26 | Simón, 7 |
-| María | la otra María, esposa de Clopas |  |  | José, Clopas | Mateo 27:56, 61; Juan 19:25 | María, 4 |
+| María / María Magdalena | Magdalena, discípula de Jesús |  |  |  | Mateo 27:56, 61; 28:1; Marcos 15:40, 47; 16:1, 9; Lucas 8:2; 24:10; Juan 19:25; 20:1, 11-18 | María, 3 |
+| María | la otra María, esposa de Clopas |  |  | Clopas | Mateo 27:56, 61; Juan 19:25 | María, 4 |
 | Josés | hermano de Santiago el Menos |  | María |  | Mateo 27:56; Marcos 15:40, 47 | Josés |
 | José | rico de Arimatea, miembro del Sanedrín |  |  |  | Mateo 27:57-60; Marcos 15:43-46; Lucas 23:50-53; Juan 19:38-42 | José, 10 |
 
@@ -4550,8 +4543,8 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Santiago | medio hermano de Jesús | José |  |  | Marcos 6:3; Gálatas 1:19 | Santiago, 4 |
-| Herodías | esposa de Herodes Antipas, enemiga de Juan |  |  | Herodes, Filipo, Filipo | Marcos 6:22-28 | Herodías |
+| Santiago | medio hermano de Jesús | José | María |  | Marcos 6:3; Gálatas 1:19 | Santiago, 4 |
+| Herodías | esposa de Herodes Antipas, enemiga de Juan |  |  | Herodes, Filipo | Marcos 6:22-28 | Herodías |
 | Timeo | padre de Bartimeo, el mendigo ciego |  |  |  | Marcos 10:46 | Timeo |
 | Alejandro | hijo de Simón de Cirene, hermano de Rufo | Simón |  |  | Marcos 15:21; Lucas 23:26 | Alejandro, 2 |
 | Rufo | hijo de Simón que cargó el madero | Simón |  |  | Marcos 15:21; Lucas 23:26 | Rufo, 1 |
@@ -4568,8 +4561,7 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Ana | profetisa viuda de la tribu de Aser | Fanuel |  |  | Lucas 2:36-38 | Ana, 2 |
 | Fanuel | aserita, padre de la profetisa Ana |  |  |  | Lucas 2:36 | Fanuel |
 | Tiberio | segundo emperador de Roma |  |  |  | Lucas 3:1-3 | Tiberio |
-| Filipo | gobernante de Iturea y Traconítide | Herodes |  |  | Lucas 3:1-3 | Filipo, 2 |
-| Filipo / Filipo el tetrarca | tetrarca de Iturea y Traconítide | Herodes |  |  | Lucas 3:1 | Herodes, 6 |
+| Filipo / Filipo el tetrarca | gobernante de Iturea y Traconítide | Herodes |  |  | Lucas 3:1-3; Lucas 3:1 | Filipo, 2 |
 | Lisanias | tetrarca de Abilene |  |  |  | Lucas 3:1 | Lisanias |
 | Caifás | sumo sacerdote en tiempos de Jesús, yerno de Anás |  |  |  | Lucas 3:2; Juan 18:13 | Caifás |
 | Helí | padre de María, abuelo de Jesús | Matat |  |  | Lucas 3:23 | Helí |
@@ -4609,7 +4601,6 @@ Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar
 | Meleá | antepasado de Jesús, tras David | Mená |  |  | Lucas 3:31 | Meleá |
 | Mená | antepasado de Jesús, tras David | Matatá |  |  | Lucas 3:31 | Mená |
 | Cainán | hijo de Arpaksad según Lucas | Arpaksad |  |  | Lucas 3:36 | Cainán, 2 |
-| Mahalaleel | antepasado de Jesús | Quenán |  |  | Lucas 3:37, 38 | Mahalaleel |
 | Cainán | hijo de Enós, antepasado de Jesús | Enós |  |  | Lucas 3:37 | Cainán, 1 |
 
 ## Judas
