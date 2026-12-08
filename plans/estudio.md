@@ -91,12 +91,19 @@ is a bit broken", "how deep are the generations"):
 - Every card (family view and tree) shows "↑ N ↓ M": generations above, to
   the oldest ancestor in the tree, and below, to the furthest descendant.
 - Third view, "🌳 Árbol" (owner, 2026-12-08: "a full visualization similar
-  to an organigram or inverted tree"): one person at the top and their
-  descendants below, each child under its parents, spouses on the node.
-  Opens two generations above the person in view, centred on them, at full
-  size (readable on a TV); "Subir a …" moves the top up, "+N hijos" puts
-  that person at the top, "Mostrar 2–8 generaciones", − / + zoom. The whole
-  tree at once would be thousands of nodes wide, so it shows a slice.
+  to an organigram or inverted tree"; then "it should enable dragging and
+  zooming. All generations should be visible at once"): the whole family of
+  the person in view, from their oldest ancestor down (Adán's tree: 570
+  people, 73 generations), each child under the father (the mother when the
+  father isn't in the tree), subtrees packed by their per-generation edges.
+  Moves like a map: drag, wheel or pinch to zoom, "Ver todo", and a button
+  back to the person; the line from the top to them is gold. At full size
+  Adán's tree is about 27,800 × 9,400 px, so "Ver todo" shows its shape,
+  not readable names.
+- Timeline labels (owner: "a lot of text overflowing"): moments in two
+  rows at most, the rest as marks with their name on hover until zoomed in;
+  bars show the name and one grey line (the role when the name is shared,
+  else the parents), placed left of the bar near the right edge.
 - Still open: the apostles and most New Testament people have no dates (the
   Bible doesn't give them); a ministry period could place them.
     - People without dates still belong: placed by generation, not by year.

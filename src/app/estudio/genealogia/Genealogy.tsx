@@ -7,7 +7,7 @@ import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XMarkIcon, ArrowsRightLeftIco
 import peopleData from "@/data/people.json";
 import reignsData from "@/data/reigns.json";
 import { springPop, springSoft } from "../../ui/motion";
-import { birthText, deathText, formatYear, lifespan, reignText, relate, resolvePeople, rowOrder, searchPeople, withReigns } from "./genealogy.mjs";
+import { ancestorLine, birthText, deathText, formatYear, lifespan, reignText, relate, resolvePeople, rowOrder, searchPeople, withReigns } from "./genealogy.mjs";
 import type { Person, PersonData, Reign } from "./genealogy.mjs";
 import { caption } from "./familyText.mjs";
 import FamilyView from "./FamilyView";
@@ -82,8 +82,7 @@ export default function Genealogy() {
   const [compare, setCompare] = useState<{ a: string; b: string } | null>(null);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"familia" | "arbol" | "tiempo">("familia");
-  // The person at the top of the "Árbol" view.
-  const [treeRoot, setTreeRoot] = useState("adan");
+
   // The family view's person, and the people visited before (for "Volver").
   const [center, setCenter] = useState("abrahan");
   const [history, setHistory] = useState<string[]>([]);
@@ -255,17 +254,11 @@ export default function Genealogy() {
     setSelected(id);
   }, []);
 
-  // The tree opens two generations above the person in view, so they are
-  // seen with their parents, uncles and cousins.
-  const showTree = () => {
-    let top = people.get(center)!;
-    for (let i = 0; i < 2; i++) {
-      const up = people.get(top.father ?? "") ?? people.get(top.mother ?? "");
-      if (up) top = up;
-    }
-    setTreeRoot(top.id);
-    setView("arbol");
-  };
+  // The tree shows the whole family of the person in view, from their
+  // oldest ancestor down (Adán for most).
+  const treeLine = ancestorLine(people, center);
+  const treeRoot = treeLine.length ? treeLine[treeLine.length - 1].id : center;
+  const showTree = () => setView("arbol");
 
   // Switching to the timeline brings the family view's person into sight.
   const showTimeline = () => {
@@ -281,18 +274,20 @@ export default function Genealogy() {
   const together = useMemo(() => (selectedPerson ? contemporaries(selectedPerson) : []), [selectedPerson]);
   const togetherIds = new Set(together.map((p) => p.id));
 
-  // Moment labels in lanes, so they never overlap (more moments will come).
+  // Moment labels in at most two lanes, so the header stays short. A moment
+  // with no room shows only its mark (its name on hover) until zoomed in.
+  const LANES = 2;
   const laneEnds: number[] = [];
   const placed = EVENTS.map((e) => {
     const width = e.label.length * 7.6 + 14;
     const nearEnd = x(e.year) > chartWidth - width;
     const left = nearEnd ? x(e.year) - width : x(e.year);
     let lane = laneEnds.findIndex((end) => end < left);
-    if (lane === -1) lane = laneEnds.push(0) - 1;
-    laneEnds[lane] = left + width;
+    if (lane === -1 && laneEnds.length < LANES) lane = laneEnds.push(0) - 1;
+    if (lane !== -1) laneEnds[lane] = left + width;
     return { ...e, lane, nearEnd };
   });
-  const AXIS = YEARS_ROW + laneEnds.length * LANE + 4;
+  const AXIS = YEARS_ROW + Math.max(1, laneEnds.length) * LANE + 4;
 
   // The selected person's close family, lit up on the timeline.
   const family = new Set<string>(
@@ -361,13 +356,8 @@ export default function Genealogy() {
                     className="w-full text-left px-4 py-2 hover:bg-violet-50 font-semibold"
                     onClick={() => {
                       setQuery("");
-                      if (view === "arbol") {
-                        // Show them under their grandparents, as when opening the tree.
-                        open(p.id);
-                        let top = p;
-                        for (let i = 0; i < 2; i++) top = people.get(top.father ?? "") ?? people.get(top.mother ?? "") ?? top;
-                        setTreeRoot(top.id);
-                      } else if (view === "familia" || startOf(p) === null) {
+                      if (view === "arbol") open(p.id);
+                      else if (view === "familia" || startOf(p) === null) {
                         open(p.id);
                         setView("familia");
                       } else focus(p.id);
@@ -448,7 +438,7 @@ export default function Genealogy() {
             </div>
           ) : (
             <div className="min-h-[70vh] lg:min-h-0 lg:flex-1 min-w-0 flex flex-col">
-              <TreeView people={people} rootId={treeRoot} selectedId={center} onSelect={open} onRoot={setTreeRoot} />
+              <TreeView people={people} rootId={treeRoot} selectedId={center} onSelect={open} />
             </div>
           )}
           <div className="lg:w-[26rem] lg:overflow-y-auto p-3 lg:border-l-2 border-violet-100">
@@ -507,17 +497,24 @@ export default function Genealogy() {
               {formatYear(y)}
             </text>
           ))}
-          {placed.map((e) => (
-            <text
-              key={e.year}
-              x={x(e.year) + (e.nearEnd ? -5 : 5)}
-              y={14 + e.lane * LANE}
-              textAnchor={e.nearEnd ? "end" : "start"}
-              className="fill-sky-700 text-[13px] font-bold"
-            >
-              {e.label}
-            </text>
-          ))}
+          {placed.map((e) =>
+            e.lane === -1 ? (
+              <circle key={e.label} cx={x(e.year)} cy={AXIS - 4} r={4} className="fill-sky-500">
+                <title>{`${e.label} (${formatYear(e.year)})`}</title>
+              </circle>
+            ) : (
+              <text
+                key={e.label}
+                x={x(e.year) + (e.nearEnd ? -5 : 5)}
+                y={14 + e.lane * LANE}
+                textAnchor={e.nearEnd ? "end" : "start"}
+                className="fill-sky-700 text-[13px] font-bold"
+              >
+                <title>{formatYear(e.year)}</title>
+                {e.label}
+              </text>
+            )
+          )}
         </svg>
         <svg width={chartWidth} height={chartHeight} className="block select-none">
           {ticks.map((y) => (
@@ -525,7 +522,7 @@ export default function Genealogy() {
           ))}
           {EVENTS.map((e) => (
             <line
-              key={e.year}
+              key={e.label}
               x1={x(e.year)}
               x2={x(e.year)}
               y1={0}
@@ -595,6 +592,7 @@ export default function Genealogy() {
                 together={togetherIds.has(p.id)}
                 dimmed={!!selected && !family.has(p.id) && !onPath.has(p.id)}
                 caption={captions.get(p.id) ?? ""}
+                chartWidth={chartWidth}
                 onSelect={() => setSelected(p.id === selected ? null : p.id)}
               />
             ))}
@@ -631,6 +629,7 @@ function PersonBar({
   together,
   dimmed,
   caption,
+  chartWidth,
   onSelect,
 }: {
   person: Person;
@@ -641,6 +640,7 @@ function PersonBar({
   together: boolean;
   dimmed: boolean;
   caption: string;
+  chartWidth: number;
   onSelect: () => void;
 }) {
   const from = startOf(p);
@@ -654,12 +654,19 @@ function PersonBar({
       ? { fill: "#fbcfe8", edge: "#ec4899" }
       : { fill: "#bae6fd", edge: "#0284c7" };
   const gradient = `fade-${p.id}`;
-  const label = `${p.name}${p.note && (nameCount.get(p.name) ?? 0) > 1 ? ` (${p.note})` : ""}`;
+  // The name in bold and one short grey line: what tells them apart when the
+  // name is shared, else who their parents are.
+  const label = p.name;
+  const shared = !!p.note && (nameCount.get(p.name) ?? 0) > 1;
+  const grey = shared ? p.note! : caption;
+  // Near the right edge the label goes to the left of the bar instead.
+  const textWidth = label.length * 9 + grey.length * 6.6 + 24;
+  const flip = start + textWidth > chartWidth && start - textWidth > 0;
   return (
     <g
       role="button"
       tabIndex={0}
-      aria-label={label}
+      aria-label={shared ? `${label} (${p.note})` : label}
       onClick={onSelect}
       onKeyDown={(e) => (e.key === "Enter" ? onSelect() : undefined)}
       className="cursor-pointer outline-none"
@@ -697,14 +704,15 @@ function PersonBar({
         />
       )}
       <text
-        x={start + 8}
+        x={flip ? start - 8 : start + 8}
+        textAnchor={flip ? "end" : "start"}
         y={y + ROW / 2 + 5}
         // A light outline behind the letters keeps names readable over the lines.
         style={{ paintOrder: "stroke", stroke: "#fffaf3", strokeWidth: 4, strokeLinejoin: "round" }}
         className="fill-ink text-[15px] font-bold pointer-events-none"
       >
         {label}
-        {caption && <tspan className="fill-ink-soft text-[12px] font-semibold">{`  ${caption}`}</tspan>}
+        {grey && <tspan className="fill-ink-soft text-[12px] font-semibold">{`  ${grey}`}</tspan>}
       </text>
     </g>
   );
