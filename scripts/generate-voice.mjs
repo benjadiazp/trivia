@@ -213,8 +213,12 @@ const quienClips = () => {
       script: `[excited] ${prizeToSpeech(name, true)}`,
     })),
   ];
-  for (const { name, clues } of characters) {
-    for (const { text } of clues) clips.push({ key: text, script: `[curious] ${toSpokenText(text)}` });
+  // The clues are the character speaking: women's clues get a woman's voice.
+  // The name and everything else stay with the host's voice.
+  for (const { name, female, clues } of characters) {
+    for (const { text } of clues) {
+      clips.push({ key: text, script: `[curious] ${toSpokenText(text)}`, voice: female ? VOICES.rosco : undefined });
+    }
     clips.push({ key: revealToSpeech(name), script: `[excited] ${revealToSpeech(name)}` });
   }
   return clips;
@@ -225,9 +229,12 @@ const unique = (clips) => [...new Map(clips.map((c) => [c.key, c])).values()];
 const CLIPS = { trivia: triviaClips, rosco: roscoClips, quien: quienClips };
 const allClips = unique(CLIPS[game]());
 
+// A clip may use another voice than the game's (see quienClips).
+const voiceOf = (clip) => clip.voice ?? voice;
+
 const fileFor = (clip) => {
   const hash = createHash("sha1")
-    .update(JSON.stringify([voice.id, MODEL, OUTPUT_FORMAT, clip.script]))
+    .update(JSON.stringify([voiceOf(clip).id, MODEL, OUTPUT_FORMAT, clip.script]))
     .digest("hex")
     .slice(0, 16);
   return `/audio/${game}/${hash}.mp3`;
@@ -296,7 +303,7 @@ if (characters > remaining) {
 mkdirSync(new URL(`public/audio/${game}/`, root), { recursive: true });
 
 const generate = async (clip) => {
-  const audio = await client.textToSpeech.convert(voice.id, {
+  const audio = await client.textToSpeech.convert(voiceOf(clip).id, {
     text: clip.script,
     modelId: MODEL,
     outputFormat: OUTPUT_FORMAT,

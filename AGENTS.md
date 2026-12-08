@@ -61,6 +61,8 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
 - **¿Quién soy? characters:**
   - They are in `src/data/characters.json`, with exactly 5 clues each and a
     `source` for every clue.
+  - Mark women with `"female": true`. Their clues are recorded with Ale's
+    voice. The host's lines stay with Brian C.
   - A clue is read aloud, so it must never contain any word of the
     character's name.
   - The points and the recorded score lines assume 8 characters per game.

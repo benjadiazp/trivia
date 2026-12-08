@@ -71,16 +71,16 @@ Se leen en voz alta: ninguna dice el nombre.
 
 ## Ester
 
-1. Mi primo Mardoqueo me crio. *(Ester 2:7)*
-2. Me llevaron al palacio de Susa junto con muchas otras jóvenes. *(Ester 2:8)*
+1. Mi nombre hebreo era Hadassá. *(Ester 2:7)*
+2. Mi primo Mardoqueo me crio. *(Ester 2:7)*
 3. Ayuné tres días antes de presentarme ante el rey sin que me llamara. *(Ester 4:16)*
 4. Desenmascaré el plan de Amán para matar a los judíos. *(Ester 7:6)*
 5. Fui una reina judía, esposa del rey Asuero de Persia. *(Ester 2:17)*
 
 ## Rut
 
-1. Nací en Moab. *(Rut 1:4)*
-2. Quedé viuda siendo joven. *(Rut 1:5)*
+1. Fui la bisabuela del rey David. *(Rut 4:13, 17)*
+2. Nací en Moab. *(Rut 1:4)*
 3. Recogí espigas en el campo de Booz. *(Rut 2:3)*
 4. Le dije a mi suegra: «Tu pueblo será mi pueblo, y tu Dios será mi Dios». *(Rut 1:16)*
 5. Fui la nuera fiel de Noemí, y un libro de la Biblia lleva mi nombre. *(Rut 1:14-16)*
@@ -151,9 +151,9 @@ Se leen en voz alta: ninguna dice el nombre.
 
 ## María (la madre de Jesús)
 
-1. Fui a visitar a mi pariente Elisabet. *(Lucas 1:39, 40)*
-2. Estuve junto al madero cuando murió mi hijo. *(Juan 19:25)*
-3. Estaba comprometida con un carpintero llamado José. *(Mateo 1:18; 13:55)*
+1. Después de que Jesús subió al cielo, oraba junto con los apóstoles en Jerusalén. *(Hechos 1:9-14)*
+2. Fui a visitar a mi pariente Elisabet. *(Lucas 1:39, 40)*
+3. Estuve junto al madero cuando murió mi hijo. *(Juan 19:25)*
 4. El ángel Gabriel me anunció que tendría un hijo. *(Lucas 1:26-31)*
 5. Di a luz a Jesús en Belén. *(Lucas 2:4-7)*
 

@@ -7,6 +7,7 @@ export type Clue = { text: string; source: string };
 export type Character = {
   name: string;
   note?: string; // which one, when the name is shared ("hijo de Jacob")
+  female?: boolean; // her clues are recorded with a woman's voice
   clues: Clue[];
 };
 

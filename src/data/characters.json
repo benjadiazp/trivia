@@ -82,9 +82,10 @@
   },
   {
     "name": "Ester",
+    "female": true,
     "clues": [
+      { "text": "Mi nombre hebreo era Hadassá.", "source": "Ester 2:7" },
       { "text": "Mi primo Mardoqueo me crio.", "source": "Ester 2:7" },
-      { "text": "Me llevaron al palacio de Susa junto con muchas otras jóvenes.", "source": "Ester 2:8" },
       { "text": "Ayuné tres días antes de presentarme ante el rey sin que me llamara.", "source": "Ester 4:16" },
       { "text": "Desenmascaré el plan de Amán para matar a los judíos.", "source": "Ester 7:6" },
       { "text": "Fui una reina judía, esposa del rey Asuero de Persia.", "source": "Ester 2:17" }
@@ -92,9 +93,10 @@
   },
   {
     "name": "Rut",
+    "female": true,
     "clues": [
+      { "text": "Fui la bisabuela del rey David.", "source": "Rut 4:13, 17" },
       { "text": "Nací en Moab.", "source": "Rut 1:4" },
-      { "text": "Quedé viuda siendo joven.", "source": "Rut 1:5" },
       { "text": "Recogí espigas en el campo de Booz.", "source": "Rut 2:3" },
       { "text": "Le dije a mi suegra: «Tu pueblo será mi pueblo, y tu Dios será mi Dios».", "source": "Rut 1:16" },
       { "text": "Fui la nuera fiel de Noemí, y un libro de la Biblia lleva mi nombre.", "source": "Rut 1:14-16" }
@@ -183,10 +185,11 @@
   {
     "name": "María",
     "note": "la madre de Jesús",
+    "female": true,
     "clues": [
+      { "text": "Después de que Jesús subió al cielo, oraba junto con los apóstoles en Jerusalén.", "source": "Hechos 1:9-14" },
       { "text": "Fui a visitar a mi pariente Elisabet.", "source": "Lucas 1:39, 40" },
       { "text": "Estuve junto al madero cuando murió mi hijo.", "source": "Juan 19:25" },
-      { "text": "Estaba comprometida con un carpintero llamado José.", "source": "Mateo 1:18; 13:55" },
       { "text": "El ángel Gabriel me anunció que tendría un hijo.", "source": "Lucas 1:26-31" },
       { "text": "Di a luz a Jesús en Belén.", "source": "Lucas 2:4-7" }
     ]
@@ -203,6 +206,7 @@
   },
   {
     "name": "Eva",
+    "female": true,
     "clues": [
       { "text": "Fui la madre de Set.", "source": "Génesis 4:25" },
       { "text": "Mi esposo me puso nombre porque yo sería la madre de toda la humanidad.", "source": "Génesis 3:20" },
@@ -243,6 +247,7 @@
   },
   {
     "name": "Rahab",
+    "female": true,
     "clues": [
       { "text": "Llegué a ser antepasada del rey David y de Jesús.", "source": "Mateo 1:5, 6" },
       { "text": "Vivía en una casa construida en la muralla de la ciudad.", "source": "Josué 2:15" },
@@ -323,6 +328,7 @@
   },
   {
     "name": "Abigail",
+    "female": true,
     "clues": [
       { "text": "La Biblia dice que era inteligente y hermosa.", "source": "1 Samuel 25:3" },
       { "text": "Mi esposo, Nabal, era un hombre grosero e insensato.", "source": "1 Samuel 25:3, 25" },
@@ -404,6 +410,7 @@
   {
     "name": "Ana",
     "note": "la madre de Samuel",
+    "female": true,
     "clues": [
       { "text": "Mi esposo se llamaba Elcaná.", "source": "1 Samuel 1:1, 2" },
       { "text": "Peniná, la otra esposa de mi esposo, se burlaba de mí.", "source": "1 Samuel 1:6" },
@@ -414,6 +421,7 @@
   },
   {
     "name": "Débora",
+    "female": true,
     "clues": [
       { "text": "Mi esposo se llamaba Lapidot.", "source": "Jueces 4:4" },
       { "text": "Me sentaba bajo una palmera para juzgar al pueblo.", "source": "Jueces 4:5" },
