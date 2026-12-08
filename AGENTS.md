@@ -61,8 +61,9 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
 - **¿Quién soy? characters:**
   - They are in `src/data/characters.json`, with exactly 5 clues each and a
     `source` for every clue.
-  - Mark women with `"female": true`. Their clues are recorded with Ale's
-    voice. The host's lines stay with Brian C.
+  - Each character's clues are recorded with their own voice, chosen to fit
+    them, in `scripts/quien-cast.mjs`. A new character needs a voice there.
+    The host's lines (names, reactions, scores) stay with Brian C.
   - A clue is read aloud, so it must never contain any word of the
     character's name.
   - The points and the recorded score lines assume 8 characters per game.
@@ -93,8 +94,9 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
     `--limit N`.
   - Never use speech-to-text to check clips: it costs credits too.
 - **Voice choices:**
-  - Voices are neutral Latin American Spanish: Brian C for trivia and ¿Quién
-    soy?, Ale for the rosco.
+  - Voices are neutral Latin American Spanish: Brian C for trivia and the
+    ¿Quién soy? host, Ale for the rosco. ¿Quién soy? clues use a voice per
+    character.
   - Rosco clips play 1.12× faster: it's a race against the clock, so keep
     rosco lines short.
   - `LETTER_NAMES` spells letters so the voice says them right.

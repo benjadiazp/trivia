@@ -1,6 +1,7 @@
 // Writes docs/quien-soy.md, the list of ¿Quién soy? characters for review.
 // Usage: npm run review:quien (generated file: never edit it by hand)
 import { readFileSync, writeFileSync } from "fs";
+import { QUIEN_CAST } from "./quien-cast.mjs";
 
 const characters = JSON.parse(readFileSync(new URL("../src/data/characters.json", import.meta.url), "utf8"));
 const lines = [
@@ -13,7 +14,7 @@ const lines = [
   "",
 ];
 for (const { name, note, clues } of characters) {
-  lines.push(`## ${name}${note ? ` (${note})` : ""}`, "");
+  lines.push(`## ${name}${note ? ` (${note})` : ""}`, "", `Voz: ${QUIEN_CAST[name]?.name ?? "—"}`, "");
   clues.forEach(({ text, source }, i) => lines.push(`${i + 1}. ${text} *(${source})*`));
   lines.push("");
 }

@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { loadQuestions } from "./questions-lib.mjs";
 import { loadDefinitions } from "./definitions-lib.mjs";
+import { QUIEN_CAST } from "./quien-cast.mjs";
 import {
   CORRECT_REACTIONS,
   LETTER_NAMES,
@@ -213,11 +214,13 @@ const quienClips = () => {
       script: `[excited] ${prizeToSpeech(name, true)}`,
     })),
   ];
-  // The clues are the character speaking: women's clues get a woman's voice.
-  // The name and everything else stay with the host's voice.
-  for (const { name, female, clues } of characters) {
+  // The clues are the character speaking, each with its own voice
+  // (quien-cast.mjs). The name and everything else stay with the host.
+  for (const { name, clues } of characters) {
+    const castVoice = QUIEN_CAST[name];
+    if (!castVoice) throw new Error(`No voice for ${name} in scripts/quien-cast.mjs`);
     for (const { text } of clues) {
-      clips.push({ key: text, script: `[curious] ${toSpokenText(text)}`, voice: female ? VOICES.rosco : undefined });
+      clips.push({ key: text, script: `[curious] ${toSpokenText(text)}`, voice: castVoice });
     }
     clips.push({ key: revealToSpeech(name), script: `[excited] ${revealToSpeech(name)}` });
   }
@@ -277,7 +280,11 @@ const characters = todo.reduce((sum, c) => sum + c.script.length, 0);
 
 if (adopted) console.log(`Found ${adopted} recordings on disk that were missing from the list.`);
 console.log(`${game}: ${allClips.length} lines, ${allClips.length - allClips.filter((c) => !isDone(c)).length} already recorded, ${removed} outdated removed.`);
-console.log(`To generate now: ${todo.length} clips, about ${characters.toLocaleString("es")} credits, voice ${voice.name}.`);
+const voiceNames = [...new Set(todo.map((clip) => voiceOf(clip).name))];
+console.log(
+  `To generate now: ${todo.length} clips, about ${characters.toLocaleString("es")} credits, ` +
+    (voiceNames.length > 1 ? `${voiceNames.length} voices.` : `voice ${voiceNames[0] ?? voice.name}.`)
+);
 
 if (dryRun) {
   console.log("(dry run: nothing generated or deleted)");

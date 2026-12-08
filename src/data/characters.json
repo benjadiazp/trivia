@@ -82,7 +82,6 @@
   },
   {
     "name": "Ester",
-    "female": true,
     "clues": [
       { "text": "Mi primo Mardoqueo me crio.", "source": "Ester 2:7" },
       { "text": "Me llevaron al palacio de Susa junto con muchas otras jóvenes.", "source": "Ester 2:8" },
@@ -93,7 +92,6 @@
   },
   {
     "name": "Rut",
-    "female": true,
     "clues": [
       { "text": "Nací en Moab.", "source": "Rut 1:4" },
       { "text": "Quedé viuda siendo joven.", "source": "Rut 1:5" },
@@ -185,7 +183,6 @@
   {
     "name": "María",
     "note": "la madre de Jesús",
-    "female": true,
     "clues": [
       { "text": "Fui a visitar a mi pariente Elisabet.", "source": "Lucas 1:39, 40" },
       { "text": "Estuve junto al madero cuando murió mi hijo.", "source": "Juan 19:25" },
@@ -206,7 +203,6 @@
   },
   {
     "name": "Eva",
-    "female": true,
     "clues": [
       { "text": "Fui la madre de Set.", "source": "Génesis 4:25" },
       { "text": "Mi esposo me puso nombre porque yo sería la madre de toda la humanidad.", "source": "Génesis 3:20" },
@@ -247,7 +243,6 @@
   },
   {
     "name": "Rahab",
-    "female": true,
     "clues": [
       { "text": "Llegué a ser antepasada del rey David y de Jesús.", "source": "Mateo 1:5, 6" },
       { "text": "Vivía en una casa construida en la muralla de la ciudad.", "source": "Josué 2:15" },
@@ -328,7 +323,6 @@
   },
   {
     "name": "Abigail",
-    "female": true,
     "clues": [
       { "text": "La Biblia dice que era inteligente y hermosa.", "source": "1 Samuel 25:3" },
       { "text": "Mi esposo, Nabal, era un hombre grosero e insensato.", "source": "1 Samuel 25:3, 25" },
@@ -410,7 +404,6 @@
   {
     "name": "Ana",
     "note": "la madre de Samuel",
-    "female": true,
     "clues": [
       { "text": "Mi esposo se llamaba Elcaná.", "source": "1 Samuel 1:1, 2" },
       { "text": "Peniná, la otra esposa de mi esposo, se burlaba de mí.", "source": "1 Samuel 1:6" },
@@ -421,7 +414,6 @@
   },
   {
     "name": "Débora",
-    "female": true,
     "clues": [
       { "text": "Mi esposo se llamaba Lapidot.", "source": "Jueces 4:4" },
       { "text": "Me sentaba bajo una palmera para juzgar al pueblo.", "source": "Jueces 4:5" },
