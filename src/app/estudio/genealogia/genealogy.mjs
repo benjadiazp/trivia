@@ -454,3 +454,18 @@ export const reignText = (/** @type {Reign} */ r, /** @type {"m" | "f"} */ sex) 
   const approx = r.approx ? "hacia " : "";
   return `${title} ${where}, ${approx}${Math.abs(r.from)}–${formatYear(r.to)}`;
 };
+
+/** @type {WeakMap<Map<string, Person>, Map<string, { up: number, down: number }>>} */
+const depthCache = new WeakMap();
+/**
+ * Generations above (to the oldest ancestor in the tree) and below (to the
+ * furthest descendant), remembered per person: the cards show them everywhere.
+ * @param {Map<string, Person>} byId @param {string} id
+ */
+export const generationsOf = (byId, id) => {
+  let cache = depthCache.get(byId);
+  if (!cache) depthCache.set(byId, (cache = new Map()));
+  let d = cache.get(id);
+  if (!d) cache.set(id, (d = { up: ancestorLine(byId, id).length, down: descendantsOf(byId, id).generations }));
+  return d;
+};

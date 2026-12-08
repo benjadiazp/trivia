@@ -88,6 +88,15 @@ is a bit broken", "how deep are the generations"):
   they looked like children; "N generaciones antes, hasta Adán" with the
   line of names above the parents, and "N generaciones de descendientes
   (X personas), hasta …" below the children; reigns on the cards.
+- Every card (family view and tree) shows "↑ N ↓ M": generations above, to
+  the oldest ancestor in the tree, and below, to the furthest descendant.
+- Third view, "🌳 Árbol" (owner, 2026-12-08: "a full visualization similar
+  to an organigram or inverted tree"): one person at the top and their
+  descendants below, each child under its parents, spouses on the node.
+  Opens two generations above the person in view, centred on them, at full
+  size (readable on a TV); "Subir a …" moves the top up, "+N hijos" puts
+  that person at the top, "Mostrar 2–8 generaciones", − / + zoom. The whole
+  tree at once would be thousands of nodes wide, so it shows a slice.
 - Still open: the apostles and most New Testament people have no dates (the
   Bible doesn't give them); a ministry period could place them.
     - People without dates still belong: placed by generation, not by year.

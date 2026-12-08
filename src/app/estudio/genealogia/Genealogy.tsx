@@ -11,6 +11,7 @@ import { birthText, deathText, formatYear, lifespan, reignText, relate, resolveP
 import type { Person, PersonData, Reign } from "./genealogy.mjs";
 import { caption } from "./familyText.mjs";
 import FamilyView from "./FamilyView";
+import TreeView from "./TreeView";
 import { eventsOf } from "../mapa/atlas.mjs";
 
 // Two views of the same people: "Familia", one person with their parents,
@@ -80,7 +81,9 @@ export default function Genealogy() {
   const [selected, setSelected] = useState<string | null>(null);
   const [compare, setCompare] = useState<{ a: string; b: string } | null>(null);
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<"familia" | "tiempo">("familia");
+  const [view, setView] = useState<"familia" | "arbol" | "tiempo">("familia");
+  // The person at the top of the "Árbol" view.
+  const [treeRoot, setTreeRoot] = useState("adan");
   // The family view's person, and the people visited before (for "Volver").
   const [center, setCenter] = useState("abrahan");
   const [history, setHistory] = useState<string[]>([]);
@@ -252,6 +255,18 @@ export default function Genealogy() {
     setSelected(id);
   }, []);
 
+  // The tree opens two generations above the person in view, so they are
+  // seen with their parents, uncles and cousins.
+  const showTree = () => {
+    let top = people.get(center)!;
+    for (let i = 0; i < 2; i++) {
+      const up = people.get(top.father ?? "") ?? people.get(top.mother ?? "");
+      if (up) top = up;
+    }
+    setTreeRoot(top.id);
+    setView("arbol");
+  };
+
   // Switching to the timeline brings the family view's person into sight.
   const showTimeline = () => {
     setView("tiempo");
@@ -304,6 +319,7 @@ export default function Genealogy() {
           {(
             [
               ["familia", "👪 Familia"],
+              ["arbol", "🌳 Árbol"],
               ["tiempo", "📅 Línea del tiempo"],
             ] as const
           ).map(([id, text]) => (
@@ -311,7 +327,7 @@ export default function Genealogy() {
               key={id}
               role="tab"
               aria-selected={view === id}
-              onClick={() => (id === "tiempo" ? showTimeline() : setView("familia"))}
+              onClick={() => (id === "tiempo" ? showTimeline() : id === "arbol" ? showTree() : setView("familia"))}
               className={`px-3 py-1.5 rounded-xl font-display font-bold ${
                 view === id ? "bg-violet-500 text-white" : "text-violet-600 hover:bg-violet-50"
               }`}
@@ -345,7 +361,13 @@ export default function Genealogy() {
                     className="w-full text-left px-4 py-2 hover:bg-violet-50 font-semibold"
                     onClick={() => {
                       setQuery("");
-                      if (view === "familia" || p.birthYear === null) {
+                      if (view === "arbol") {
+                        // Show them under their grandparents, as when opening the tree.
+                        open(p.id);
+                        let top = p;
+                        for (let i = 0; i < 2; i++) top = people.get(top.father ?? "") ?? people.get(top.mother ?? "") ?? top;
+                        setTreeRoot(top.id);
+                      } else if (view === "familia" || startOf(p) === null) {
                         open(p.id);
                         setView("familia");
                       } else focus(p.id);
@@ -418,11 +440,17 @@ export default function Genealogy() {
         )}
       </AnimatePresence>
 
-      {view === "familia" && (
+      {view !== "tiempo" && (
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-auto lg:overflow-hidden border-t-2 border-violet-100 bg-white/60">
-          <div className="lg:flex-1 lg:overflow-auto">
-            <FamilyView people={people} center={people.get(center)!} history={history} onOpen={open} onBack={back} />
-          </div>
+          {view === "familia" ? (
+            <div className="lg:flex-1 lg:overflow-auto">
+              <FamilyView people={people} center={people.get(center)!} history={history} onOpen={open} onBack={back} />
+            </div>
+          ) : (
+            <div className="min-h-[70vh] lg:min-h-0 lg:flex-1 min-w-0 flex flex-col">
+              <TreeView people={people} rootId={treeRoot} selectedId={center} onSelect={open} onRoot={setTreeRoot} />
+            </div>
+          )}
           <div className="lg:w-[26rem] lg:overflow-y-auto p-3 lg:border-l-2 border-violet-100">
             <Details
               inline

@@ -1,10 +1,11 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUturnLeftIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon } from "@heroicons/react/24/solid";
 import { springPop } from "../../ui/motion";
 import { lifeLine, roleWord } from "./familyText.mjs";
-import { ancestorLine, descendantsOf, reignText } from "./genealogy.mjs";
+import { ancestorLine, descendantsOf, generationsOf, reignText } from "./genealogy.mjs";
 import type { Person } from "./genealogy.mjs";
 
 // One person and the family around them: parents above, the person with
@@ -67,6 +68,7 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
   const below = descendantsOf(people, center.id);
 
   return (
+    <PeopleContext.Provider value={people}>
     <div className="flex flex-col items-center gap-3 md:gap-4 px-3 md:px-6 py-4 min-w-fit">
       {back && (
         <button
@@ -178,6 +180,7 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
       {groups.length === 0 && <Empty>{center.auto ? "Sus hijos no están en el árbol." : "La Biblia no nombra a sus hijos."}</Empty>}
       {below.generations > 1 && <Descendants {...below} onOpen={onOpen} />}
     </div>
+    </PeopleContext.Provider>
   );
 }
 
@@ -207,6 +210,7 @@ function Card({
   small?: boolean;
   onOpen?: (id: string) => void;
 }) {
+  const people = useContext(PeopleContext);
   const female = p.sex === "f";
   const look = female ? "bg-pink-50 border-pink-300" : "bg-sky-50 border-sky-300";
   const body = (
@@ -224,6 +228,7 @@ function Card({
       {/* Most people have no dates: say so only on the main card. */}
       {(big || p.birthYear !== null) && <span className={`font-semibold text-ink-soft ${big ? "text-lg" : "text-sm"}`}>{lifeLine(p)}</span>}
       {sub && <span className="text-xs font-semibold text-ink-soft/80 leading-tight">{sub}</span>}
+      <Generations person={p} people={people} big={big} />
     </>
   );
   const cls = `flex flex-col gap-0.5 text-left rounded-2xl border-2 ${look} ${
@@ -289,6 +294,35 @@ function Descendants({
         </>
       )}
     </p>
+  );
+}
+
+// The cards all need the people (to count generations); passing them down
+// every card would be noise.
+const PeopleContext = createContext<Map<string, Person>>(new Map());
+
+// "↑ 19 · ↓ 53 generaciones": how far the family goes above and below.
+export function Generations({ person, people, big }: { person: Person; people: Map<string, Person>; big?: boolean }) {
+  const { up, down } = generationsOf(people, person.id);
+  if (!up && !down) return null;
+  const title = [up && `${up} ${up === 1 ? "generación" : "generaciones"} antes`, down && `${down} después`].filter(Boolean).join(", ");
+  return (
+    <span title={title} className={`flex flex-wrap items-center gap-x-3 font-bold text-violet-600 ${big ? "text-base" : "text-xs"}`}>
+      {up > 0 && (
+        <span aria-hidden className="whitespace-nowrap">
+          ↑ {up}
+          {big && ` ${up === 1 ? "generación" : "generaciones"} antes`}
+        </span>
+      )}
+      {down > 0 && (
+        <span aria-hidden className="whitespace-nowrap">
+          ↓ {down}
+          {big && ` ${down === 1 ? "generación" : "generaciones"} después`}
+        </span>
+      )}
+      {!big && <span aria-hidden className="font-semibold text-ink-soft">gen.</span>}
+      <span className="sr-only">{title}</span>
+    </span>
   );
 }
 
