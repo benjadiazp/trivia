@@ -8,13 +8,19 @@ import peopleData from "@/data/people.json";
 import { springPop, springSoft } from "../../ui/motion";
 import { birthText, deathText, formatYear, lifespan, relate, resolvePeople, rowOrder } from "./genealogy.mjs";
 import type { Person, PersonData } from "./genealogy.mjs";
+import { caption } from "./familyText.mjs";
+import FamilyView from "./FamilyView";
 import { eventsOf } from "../mapa/atlas.mjs";
 
-// A family tree laid along time: each person is a bar from birth to death,
-// and a line joins parents to each child at the year the child was born.
+// Two views of the same people: "Familia", one person with their parents,
+// spouses and children around them (the default: it reads clearly and
+// scales to every Bible character), and "Línea del tiempo", each person a
+// bar from birth to death, with a line from the parents at the year each
+// child was born.
 
-const ROW = 30; // px per person
-const AXIS = 44; // px for the years at the top
+const ROW = 36; // px per person
+const LANE = 17; // px per row of moment labels
+const YEARS_ROW = 26; // px for the years
 const PAD_YEARS = 60; // empty years on each side
 const MIN_ZOOM_FACTOR = 1; // the whole span fits the screen
 const MAX_PX_PER_YEAR = 14;
@@ -31,6 +37,7 @@ const people = resolvePeople(peopleData as PersonData[]);
 const order = rowOrder(people);
 const rowOf = new Map(order.map((id, i) => [id, i]));
 const all = order.map((id) => people.get(id)!);
+const captions = new Map(order.map((id, i) => [id, caption(people.get(id)!, people, order[i - 1])]));
 const years = all.flatMap((p) => [p.birthYear, p.deathYear]).filter((y): y is number => y !== null);
 const FIRST = Math.min(...years) - PAD_YEARS;
 const LAST = Math.max(...years) + PAD_YEARS;
@@ -49,6 +56,23 @@ export default function Genealogy() {
   const [selected, setSelected] = useState<string | null>(null);
   const [compare, setCompare] = useState<{ a: string; b: string } | null>(null);
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<"familia" | "tiempo">("familia");
+  // The family view's person, and the people visited before (for "Volver").
+  const [center, setCenter] = useState("abrahan");
+  const [history, setHistory] = useState<string[]>([]);
+  const open = (id: string) => {
+    if (id === center) return;
+    setHistory((h) => [...h.slice(-30), center]);
+    setCenter(id);
+    setSelected(id);
+  };
+  const back = () => {
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    setHistory((h) => h.slice(0, -1));
+    setCenter(previous);
+    setSelected(previous);
+  };
 
   // Fit the whole span to the screen width, and keep it fitted on resize.
   useLayoutEffect(() => {
@@ -139,7 +163,9 @@ export default function Genealogy() {
     setSelected(id);
     const p = people.get(id)!;
     const el = scroller.current;
-    if (!el || p.birthYear === null) return;
+    // Not measured yet (the timeline was hidden): try again shortly.
+    if (el && el.clientWidth > 0 && width < 10) return void setTimeout(() => focusRef.current(id), 60);
+    if (!el || p.birthYear === null || width < 10) return;
     const years = Math.max(lifespan(p) ?? 0, 150);
     const fit = width / SPAN;
     const nextPx = Math.min(MAX_PX_PER_YEAR, Math.max(pxPerYear, (width * 0.45) / years));
@@ -161,14 +187,45 @@ export default function Genealogy() {
   });
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("persona");
-    if (id && people.has(id)) requestAnimationFrame(() => focusRef.current(id));
+    if (!id || !people.has(id)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address after mounting
+    setCenter(id);
+    setSelected(id);
   }, []);
+
+  // Switching to the timeline brings the family view's person into sight.
+  const showTimeline = () => {
+    setView("tiempo");
+    setTimeout(() => focusRef.current(center), 60);
+  };
 
   const relation = useMemo(() => (compare ? relate(people, compare.a, compare.b) : null), [compare]);
   const onPath = new Set(relation?.path ?? []);
   const selectedPerson = selected ? people.get(selected)! : null;
   const together = useMemo(() => (selectedPerson ? contemporaries(selectedPerson) : []), [selectedPerson]);
   const togetherIds = new Set(together.map((p) => p.id));
+
+  // Moment labels in lanes, so they never overlap (more moments will come).
+  const laneEnds: number[] = [];
+  const placed = EVENTS.map((e) => {
+    const width = e.label.length * 7.6 + 14;
+    const nearEnd = x(e.year) > chartWidth - width;
+    const left = nearEnd ? x(e.year) - width : x(e.year);
+    let lane = laneEnds.findIndex((end) => end < left);
+    if (lane === -1) lane = laneEnds.push(0) - 1;
+    laneEnds[lane] = left + width;
+    return { ...e, lane, nearEnd };
+  });
+  const AXIS = YEARS_ROW + laneEnds.length * LANE + 4;
+
+  // The selected person's close family, lit up on the timeline.
+  const family = new Set<string>(
+    selectedPerson
+      ? [selectedPerson.id, selectedPerson.father, selectedPerson.mother, ...selectedPerson.allSpouses, ...selectedPerson.children].filter(
+          (id): id is string => !!id
+        )
+      : []
+  );
 
   // Year marks every 100 years, or 500 when zoomed out.
   const step = pxPerYear * 100 < 60 ? 500 : pxPerYear * 50 > 120 ? 50 : 100;
@@ -185,16 +242,36 @@ export default function Genealogy() {
 
   return (
     <div className="h-dvh w-full flex flex-col pt-16">
-      <header className="flex flex-wrap items-center gap-3 px-4 md:px-6 pb-3">
-        <div className="mr-auto">
-          <h1 className="title text-4xl md:text-5xl leading-none">Genealogía</h1>
-          <p className="text-ink-soft font-semibold">
-            Toca una persona para ver su historia, su familia y dónde vivió ·{" "}
-            <Link href="/estudio/mapa" className="text-sky-700 underline underline-offset-2">
-              🗺️ Ir al mapa
-            </Link>
-          </p>
+      <header className="flex flex-wrap items-center gap-2 md:gap-3 px-4 md:px-6 pb-3">
+        <h1 className="title text-3xl md:text-4xl leading-none mr-1">Genealogía</h1>
+
+        <div role="tablist" aria-label="Vista" className="flex p-1 rounded-2xl bg-white border-2 border-violet-200">
+          {(
+            [
+              ["familia", "👪 Familia"],
+              ["tiempo", "📅 Línea del tiempo"],
+            ] as const
+          ).map(([id, text]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={view === id}
+              onClick={() => (id === "tiempo" ? showTimeline() : setView("familia"))}
+              className={`px-3 py-1.5 rounded-xl font-display font-bold ${
+                view === id ? "bg-violet-500 text-white" : "text-violet-600 hover:bg-violet-50"
+              }`}
+            >
+              {text}
+            </button>
+          ))}
         </div>
+
+        <Link
+          href="/estudio/mapa"
+          className="px-3 py-2 rounded-2xl bg-sky-100 border-2 border-sky-200 font-display font-bold text-sky-800 hover:bg-sky-200 mr-auto"
+        >
+          🗺️ Mapa
+        </Link>
 
         <div className="relative">
           <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-violet-400" aria-hidden />
@@ -213,7 +290,8 @@ export default function Genealogy() {
                     className="w-full text-left px-4 py-2 hover:bg-violet-50 font-semibold"
                     onClick={() => {
                       setQuery("");
-                      focus(p.id);
+                      if (view === "familia") open(p.id);
+                      else focus(p.id);
                     }}
                   >
                     {p.names.join(" / ")}
@@ -235,7 +313,7 @@ export default function Genealogy() {
           ¿Qué relación hay?
         </button>
 
-        <div className="flex items-center gap-1 p-1 rounded-2xl bg-white border-2 border-violet-200">
+        <div className={`items-center gap-1 p-1 rounded-2xl bg-white border-2 border-violet-200 ${view === "tiempo" ? "flex" : "hidden"}`}>
           <button onClick={() => zoomTo(zoom / 1.6)} title="Alejar" className="p-2 rounded-xl text-violet-600 hover:bg-violet-50">
             <MinusIcon className="w-5 h-5" />
             <span className="sr-only">Alejar</span>
@@ -278,12 +356,34 @@ export default function Genealogy() {
         )}
       </AnimatePresence>
 
+      {view === "familia" && (
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-auto lg:overflow-hidden border-t-2 border-violet-100 bg-white/60">
+          <div className="lg:flex-1 lg:overflow-auto">
+            <FamilyView people={people} center={people.get(center)!} history={history} onOpen={open} onBack={back} />
+          </div>
+          <div className="lg:w-[26rem] lg:overflow-y-auto p-3 lg:border-l-2 border-violet-100">
+            <Details
+              inline
+              person={people.get(center)!}
+              together={contemporaries(people.get(center)!)}
+              onClose={() => {}}
+              onFocus={open}
+              onCompare={() => setCompare({ a: center, b: compare?.b && compare.b !== center ? compare.b : people.get(center)!.father ?? "adan" })}
+            />
+          </div>
+        </div>
+      )}
+
+      {view === "tiempo" && (
+        <Legend />
+      )}
+
       {/* Two-finger pinch zooms the chart (handled below), so the browser
           only pans. */}
       <div
         ref={scroller}
         style={{ touchAction: "pan-x pan-y" }}
-        className="relative flex-1 overflow-auto overscroll-contain border-t-2 border-violet-100 bg-white/60"
+        className={`relative flex-1 overflow-auto overscroll-contain border-t-2 border-violet-100 bg-white/60 ${view === "tiempo" ? "" : "hidden"}`}
       >
         {/* The years and moments stay at the top while scrolling down. */}
         <svg width={chartWidth} height={AXIS} className="sticky top-0 z-10 block select-none bg-cream border-b border-violet-100">
@@ -292,20 +392,17 @@ export default function Genealogy() {
               {formatYear(y)}
             </text>
           ))}
-          {EVENTS.map((e) => {
-            const nearEnd = x(e.year) > chartWidth - 170;
-            return (
-              <text
-                key={e.year}
-                x={x(e.year) + (nearEnd ? -5 : 5)}
-                y={15}
-                textAnchor={nearEnd ? "end" : "start"}
-                className="fill-sky-600 text-[13px] font-bold"
-              >
-                {e.label}
-              </text>
-            );
-          })}
+          {placed.map((e) => (
+            <text
+              key={e.year}
+              x={x(e.year) + (e.nearEnd ? -5 : 5)}
+              y={14 + e.lane * LANE}
+              textAnchor={e.nearEnd ? "end" : "start"}
+              className="fill-sky-700 text-[13px] font-bold"
+            >
+              {e.label}
+            </text>
+          ))}
         </svg>
         <svg width={chartWidth} height={chartHeight} className="block select-none">
           {ticks.map((y) => (
@@ -347,6 +444,7 @@ export default function Genealogy() {
               const top = Math.min(...rows, childRow) * ROW + ROW / 2;
               const bottom = Math.max(...rows, childRow) * ROW + ROW / 2;
               const highlighted = onPath.has(child.id) && parents.some((id) => onPath.has(id));
+              const ofSelected = !!selected && (child.id === selected || parents.includes(selected));
               return (
                 <g key={`link-${child.id}`}>
                   <line
@@ -354,11 +452,17 @@ export default function Genealogy() {
                     x2={cx}
                     y1={top}
                     y2={bottom}
-                    strokeWidth={highlighted ? 3 : 1.5}
-                    className={highlighted ? "stroke-amber-500" : "stroke-violet-300"}
+                    strokeWidth={highlighted || ofSelected ? 3 : 1.5}
+                    className={highlighted ? "stroke-amber-500" : ofSelected ? "stroke-violet-600" : selected ? "stroke-violet-200" : "stroke-violet-300"}
                   />
                   {rows.map((r) => (
-                    <circle key={r} cx={cx} cy={r * ROW + ROW / 2} r={3.5} className={highlighted ? "fill-amber-500" : "fill-violet-400"} />
+                    <circle
+                      key={r}
+                      cx={cx}
+                      cy={r * ROW + ROW / 2}
+                      r={ofSelected ? 5 : 3.5}
+                      className={highlighted ? "fill-amber-500" : ofSelected ? "fill-violet-600" : "fill-violet-400"}
+                    />
                   ))}
                 </g>
               );
@@ -373,6 +477,8 @@ export default function Genealogy() {
                 selected={p.id === selected}
                 onPath={onPath.has(p.id)}
                 together={togetherIds.has(p.id)}
+                dimmed={!!selected && !family.has(p.id) && !onPath.has(p.id)}
+                caption={captions.get(p.id) ?? ""}
                 onSelect={() => setSelected(p.id === selected ? null : p.id)}
               />
             ))}
@@ -381,7 +487,7 @@ export default function Genealogy() {
       </div>
 
       <AnimatePresence>
-        {selectedPerson && (
+        {view === "tiempo" && selectedPerson && (
           <Details
             key={selectedPerson.id}
             person={selectedPerson}
@@ -389,6 +495,10 @@ export default function Genealogy() {
             onClose={() => setSelected(null)}
             onFocus={focus}
             onCompare={() => setCompare({ a: selectedPerson.id, b: compare?.b && compare.b !== selectedPerson.id ? compare.b : selectedPerson.father ?? "adan" })}
+            onFamily={() => {
+              open(selectedPerson.id);
+              setView("familia");
+            }}
           />
         )}
       </AnimatePresence>
@@ -403,6 +513,8 @@ function PersonBar({
   selected,
   onPath,
   together,
+  dimmed,
+  caption,
   onSelect,
 }: {
   person: Person;
@@ -411,6 +523,8 @@ function PersonBar({
   selected: boolean;
   onPath: boolean;
   together: boolean;
+  dimmed: boolean;
+  caption: string;
   onSelect: () => void;
 }) {
   if (p.birthYear === null) return null;
@@ -430,6 +544,7 @@ function PersonBar({
       onClick={onSelect}
       onKeyDown={(e) => (e.key === "Enter" ? onSelect() : undefined)}
       className="cursor-pointer outline-none"
+      opacity={dimmed ? 0.35 : 1}
     >
       {p.deathYear === null && (
         <defs>
@@ -443,7 +558,7 @@ function PersonBar({
         x={start}
         y={y + 4}
         width={Math.max(6, end - start)}
-        height={ROW - 8}
+        height={ROW - 10}
         rx={8}
         fill={p.deathYear === null ? `url(#${gradient})` : colors.fill}
         stroke={selected ? "#7c3aed" : onPath ? "#f59e0b" : colors.edge}
@@ -451,9 +566,9 @@ function PersonBar({
         strokeDasharray={p.birthExact ? undefined : "5 4"}
         opacity={together || selected || onPath ? 1 : 0.92}
       />
-      <text x={start + 8} y={y + ROW / 2 + 5} className="fill-ink text-[14px] font-bold pointer-events-none">
+      <text x={start + 8} y={y + ROW / 2 + 5} className="fill-ink text-[15px] font-bold pointer-events-none">
         {label}
-        {!p.birthExact && <tspan className="fill-ink-soft font-semibold"> ≈</tspan>}
+        {caption && <tspan className="fill-ink-soft text-[12px] font-semibold">{`  ${caption}`}</tspan>}
       </text>
     </g>
   );
@@ -481,21 +596,26 @@ function PersonSelect({ value, onChange, label }: { value: string; onChange: (id
 function Details({
   person: p,
   together,
+  inline,
   onClose,
   onFocus,
   onCompare,
+  onFamily,
 }: {
   person: Person;
   together: Person[];
+  inline?: boolean;
   onClose: () => void;
   onFocus: (id: string) => void;
   onCompare: () => void;
+  onFamily?: () => void;
 }) {
   useEffect(() => {
+    if (inline) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, inline]);
 
   const death = deathText(p);
   const chips = (label: string, ids: string[]) =>
@@ -516,12 +636,16 @@ function Details({
 
   return (
     <motion.aside
-      initial={{ opacity: 0, y: 40 }}
+      initial={{ opacity: 0, y: inline ? 0 : 40 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 40 }}
       transition={springPop}
-      className="fixed z-40 inset-x-3 bottom-3 md:inset-x-auto md:right-4 md:bottom-4 md:w-[26rem] max-h-[60dvh] overflow-y-auto card p-5 flex flex-col gap-3"
-      role="dialog"
+      className={
+        inline
+          ? "card p-5 flex flex-col gap-3"
+          : "fixed z-40 inset-x-3 bottom-3 md:inset-x-auto md:right-4 md:bottom-4 md:w-[26rem] max-h-[60dvh] overflow-y-auto card p-5 flex flex-col gap-3"
+      }
+      role={inline ? undefined : "dialog"}
       aria-label={p.name}
     >
       <div className="flex items-start gap-3">
@@ -529,10 +653,12 @@ function Details({
           <h2 className="font-display font-extrabold text-3xl text-ink leading-tight">{p.names.join(" / ")}</h2>
           {p.note && <p className="text-ink-soft font-semibold">({p.note})</p>}
         </div>
-        <button onClick={onClose} className="p-2 rounded-full text-violet-500 hover:bg-violet-50" title="Cerrar">
-          <XMarkIcon className="w-6 h-6" />
-          <span className="sr-only">Cerrar</span>
-        </button>
+        {!inline && (
+          <button onClick={onClose} className="p-2 rounded-full text-violet-500 hover:bg-violet-50" title="Cerrar">
+            <XMarkIcon className="w-6 h-6" />
+            <span className="sr-only">Cerrar</span>
+          </button>
+        )}
       </div>
 
       <div className="rounded-2xl bg-violet-50 px-4 py-3 font-semibold text-ink">
@@ -549,10 +675,18 @@ function Details({
 
       {p.about && <p className="text-lg text-ink">{p.about}</p>}
 
-      {chips("Padre", p.father ? [p.father] : [])}
-      {chips("Madre", p.mother ? [p.mother] : [])}
-      {chips(p.sex === "f" ? "Esposo" : p.allSpouses.length > 1 ? "Esposas" : "Esposa", p.allSpouses)}
-      {chips("Hijos", p.children)}
+      {onFamily && (
+        <button
+          onClick={onFamily}
+          className="self-start px-4 py-2 rounded-2xl bg-violet-500 text-white font-display font-bold hover:bg-violet-600"
+        >
+          👪 Ver su familia
+        </button>
+      )}
+      {!inline && chips("Padre", p.father ? [p.father] : [])}
+      {!inline && chips("Madre", p.mother ? [p.mother] : [])}
+      {!inline && chips(p.sex === "f" ? "Esposo" : p.allSpouses.length > 1 ? "Esposas" : "Esposa", p.allSpouses)}
+      {!inline && chips("Hijos", p.children)}
 
       {together.length > 0 && (
         <p className="text-ink-soft">
@@ -584,5 +718,29 @@ function Details({
         </button>
       </div>
     </motion.aside>
+  );
+}
+
+// What the bars mean.
+function Legend() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 md:px-6 pb-2 text-sm font-semibold text-ink-soft">
+      <span className="flex items-center gap-1.5">
+        <span className="w-8 h-3.5 rounded-md bg-sky-200 border-2 border-sky-600" /> Hombre
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="w-8 h-3.5 rounded-md bg-pink-200 border-2 border-pink-500" /> Mujer
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="w-8 h-3.5 rounded-md border-2 border-dashed border-ink-soft" /> Aproximadas
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="w-8 h-3.5 rounded-md bg-gradient-to-r from-sky-200 to-transparent border-2 border-r-0 border-sky-600" /> Muerte desconocida
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="w-0.5 h-4 bg-violet-400" />
+        <span className="w-2 h-2 rounded-full bg-violet-500" /> Padres → hijo (año en que nació)
+      </span>
+    </div>
   );
 }

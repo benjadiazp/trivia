@@ -25,7 +25,9 @@ localStorage.
 
 - **Estudio** (`src/app/estudio/`): study tools. Their requirements and plan
   are in `plans/estudio.md`: read it first and keep it updated.
-  - **Genealogía** (`src/app/estudio/genealogia/`): a family tree laid along
+  - **Genealogía** (`src/app/estudio/genealogia/`): two views of the same
+    people: "Familia" (one person with parents, spouses and children around
+    them, every card labelled with its role) and a family tree laid along
     time. People are in `src/data/people.json`. Dates are worked out from
     the ages the Bible gives (`genealogy.mjs`), and
     `npm run check:genealogia` checks them against the JW chronology.

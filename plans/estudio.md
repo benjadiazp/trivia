@@ -92,6 +92,20 @@ Josué; Zacarías, Elisabet and Juan; José, María and Jesús; Pablo, Bernabé,
 Silas, Loida, Eunice and Timoteo. The gaps between them (Judá to David, the
 kings) are still empty.
 
+UX review (2026-12-08, owner: "overlapping text", "not clear whether people
+are children or married to the person above"):
+- New default view "Familia" (`FamilyView.tsx`): one person in the middle,
+  "Padres" above, spouses in one box beside them (never joined to each
+  other), siblings (half siblings marked), and children below grouped by the
+  other parent ("Hijos con Sara", "Hijos con Agar"). Every card carries its
+  role. "Volver a X" goes back. It scales to every Bible character.
+- "Línea del tiempo" kept as the second tab: moment labels in lanes (no
+  overlap), a caption on every row ("esposa de Abrahán", "hija de Betuel ·
+  esposa de Isaac"), the selected person's family lit up and the rest
+  dimmed, a legend instead of "≈", taller rows, compact header.
+- Still to design for 3,000 people: the timeline only for a chosen line or
+  period; names shared by several people (the note shown everywhere).
+
 ## Map: plan
 
 1. A prototype first: the terrain from real elevation data, plus 2 journeys,
