@@ -20,8 +20,24 @@ section.
   - Show the times they lived in.
   - **Every Bible character** (owner, 2026-12-08), not just the main lines:
     about 3,000 named people. This means:
-    - A source for the bulk data (an open dataset, with its license checked,
-      mapped to TNM spelling) plus our own checks; hand-writing is too slow.
+    - **Source (owner's decision, 2026-12-08): the Bible itself, plus
+      Perspicacia.** No third-party dataset. People, names (TNM spelling),
+      parents, spouses and verses come from reading the TNM text, book by
+      book. Perspicacia tells apart people who share a name and adds facts
+      (written in our own words, with the article cited; never copied).
+    - Batches, in Bible order, each checked and listed for review: first the
+      rest of Génesis (Caín's line, the nations of Génesis 10, Nacor's,
+      Ismael's, Keturá's and Esaú's families, Jacob's grandsons in Génesis
+      46), then Éxodo–Deuteronomio, Rut and the lists of 1 Crónicas 1–9, and
+      so on.
+    - Batch 1 status (2026-12-08): Génesis 4, 10, 22:20-24, 25:1-16, 36 and
+      46:8-27 read verbatim from the TNM; about 250 people extracted, with
+      homonyms flagged (Enoc, Lamec, Seba, Dedán, Havilá, Uz, Aram, Coré,
+      Timná, Oholibamá, Zérah, Aná, Disón, Shaúl, Bela, Hezrón, Elón).
+      Spelling notes: "Sebá" (son of Cus) vs "Seba" (son of Raamá);
+      "Queturá". Génesis 36:20-24 gives Aná both as a son of Seír and of
+      Zibeón: two people, check Perspicacia. Not imported yet: the UX review
+      of the genealogy came first.
     - People without dates still belong: placed by generation, not by year.
     - A view that scales: one person and their family around them, search,
       and the timeline only for what is on screen, not 3,000 rows at once.
