@@ -1,9 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUturnLeftIcon } from "@heroicons/react/24/solid";
+import { ArrowUturnLeftIcon, ChevronDoubleDownIcon, ChevronDoubleUpIcon } from "@heroicons/react/24/solid";
 import { springPop } from "../../ui/motion";
 import { lifeLine, roleWord } from "./familyText.mjs";
+import { ancestorLine, descendantsOf, reignText } from "./genealogy.mjs";
 import type { Person } from "./genealogy.mjs";
 
 // One person and the family around them: parents above, the person with
@@ -61,6 +62,9 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
   };
 
   const back = history.length ? people.get(history[history.length - 1]) : null;
+  // How far the family goes beyond what is on screen.
+  const above = ancestorLine(people, center.id).slice(2); // past parents and grandparents
+  const below = descendantsOf(people, center.id);
 
   return (
     <div className="flex flex-col items-center gap-3 md:gap-4 px-3 md:px-6 py-4 min-w-fit">
@@ -73,6 +77,8 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
           Volver a {back.name}
         </button>
       )}
+
+      {above.length > 0 && <Ancestors line={above} onOpen={onOpen} />}
 
       {/* Parents */}
       <Tier label="Padres">
@@ -96,14 +102,14 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
       <Down />
 
       {/* The person, with spouses beside them */}
-      <div className="flex flex-wrap items-stretch justify-center gap-2">
+      <div className="flex flex-col sm:flex-row items-center sm:items-stretch justify-center gap-2">
         <AnimatePresence mode="popLayout">
           <motion.div key={center.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={springPop}>
             <Card person={center} big />
           </motion.div>
         </AnimatePresence>
         {center.allSpouses.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-center gap-2">
             <Joint />
             {/* All spouses in one box, joined to the person, not to each other */}
             <Tier
@@ -114,10 +120,10 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
               }
               tone={center.sex === "f" ? "sky" : "pink"}
             >
-              <div className="flex flex-wrap justify-center gap-2 max-w-2xl">
+              <div className={`grid gap-2 ${center.allSpouses.length > 1 ? "sm:grid-cols-2" : ""}`}>
                 {center.allSpouses.map((id) => {
                   const s = people.get(id)!;
-                  return <Card key={id} person={s} sub={parentLine(s)} onOpen={onOpen} />;
+                  return <Card key={id} person={s} sub={parentLine(s)} onOpen={onOpen} small={center.allSpouses.length > 2} />;
                 })}
               </div>
             </Tier>
@@ -170,6 +176,7 @@ export default function FamilyView({ people, center, history, onOpen, onBack }: 
         </div>
       )}
       {groups.length === 0 && <Empty>{center.auto ? "Sus hijos no están en el árbol." : "La Biblia no nombra a sus hijos."}</Empty>}
+      {below.generations > 1 && <Descendants {...below} onOpen={onOpen} />}
     </div>
   );
 }
@@ -213,6 +220,7 @@ function Card({
         {p.name}
       </span>
       {p.note && <span className="text-sm font-semibold text-ink-soft leading-tight">{p.note}</span>}
+      {p.reign && <span className="text-sm font-bold text-amber-800 leading-tight">👑 {reignText(p.reign, p.sex)}</span>}
       {/* Most people have no dates: say so only on the main card. */}
       {(big || p.birthYear !== null) && <span className={`font-semibold text-ink-soft ${big ? "text-lg" : "text-sm"}`}>{lifeLine(p)}</span>}
       {sub && <span className="text-xs font-semibold text-ink-soft/80 leading-tight">{sub}</span>}
@@ -227,6 +235,60 @@ function Card({
     </button>
   ) : (
     <div className={cls}>{body}</div>
+  );
+}
+
+// The line above the grandparents, back to the oldest ancestor in the tree:
+// "19 generaciones antes: Adán › Set › … › Nacor". Each name opens that person.
+function Ancestors({ line, onOpen }: { line: Person[]; onOpen: (id: string) => void }) {
+  const top = [...line].reverse(); // oldest first
+  const shown = top.length > 6 ? [...top.slice(0, 2), null, ...top.slice(-3)] : top;
+  return (
+    <nav aria-label="Antepasados" className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 max-w-3xl text-ink-soft font-semibold">
+      <ChevronDoubleUpIcon className="w-4 h-4 text-violet-400" aria-hidden />
+      <span>
+        {line.length + 2} generaciones antes{top[0] ? `, hasta ${top[0].name}` : ""}:
+      </span>
+      {shown.map((p, i) =>
+        p ? (
+          <button key={p.id} onClick={() => onOpen(p.id)} className="px-2 py-0.5 rounded-full bg-violet-50 border border-violet-100 text-violet-700 font-bold hover:bg-violet-100">
+            {p.name}
+          </button>
+        ) : (
+          <span key={`gap-${i}`} title={`${top.length - 5} más`} aria-label={`${top.length - 5} más`}>
+            … {top.length - 5} más …
+          </span>
+        )
+      )}
+    </nav>
+  );
+}
+
+// How far the descendants go, below the children.
+function Descendants({
+  generations,
+  count,
+  furthest,
+  onOpen,
+}: {
+  generations: number;
+  count: number;
+  furthest: Person | null;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <p className="flex flex-wrap items-center justify-center gap-1.5 text-ink-soft font-semibold">
+      <ChevronDoubleDownIcon className="w-4 h-4 text-violet-400" aria-hidden />
+      {generations} generaciones de descendientes en el árbol ({count.toLocaleString("es")} personas)
+      {furthest && (
+        <>
+          , hasta
+          <button onClick={() => onOpen(furthest.id)} className="px-2 py-0.5 rounded-full bg-violet-50 border border-violet-100 text-violet-700 font-bold hover:bg-violet-100">
+            {furthest.name}
+          </button>
+        </>
+      )}
+    </p>
   );
 }
 

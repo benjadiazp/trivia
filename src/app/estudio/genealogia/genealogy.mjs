@@ -12,7 +12,7 @@
  * @typedef {{ id: string, names: string[], note?: string, sex: "m" | "f", father?: string,
  *   mother?: string, spouses?: string[], halfSiblings?: string[], born?: Birth, died?: Death,
  *   about?: string, refs?: string[], it?: string, itId?: string, auto?: boolean,
- *   unnamed?: boolean }} PersonData
+ *   unnamed?: boolean, reign?: Reign }} PersonData
  * @typedef {PersonData & { name: string, birthYear: number | null, birthExact: boolean,
  *   deathYear: number | null, deathExact: boolean, children: string[],
  *   allSpouses: string[] }} Person
@@ -358,4 +358,99 @@ export const rowOrder = (byId) => {
   }
   for (const id of byId.keys()) if (!placed.has(id)) place(id);
   return order;
+};
+
+// --- Depth -----------------------------------------------------------------
+
+/**
+ * The line of ancestors above a person, father first (mother when the father
+ * isn't known), up to the oldest one in the tree: [parent, grandparent, …].
+ * @param {Map<string, Person>} byId @param {string} id
+ */
+export const ancestorLine = (byId, id) => {
+  /** @type {Person[]} */
+  const line = [];
+  const seen = new Set([id]);
+  let p = byId.get(id);
+  while (p) {
+    const up = byId.get(p.father ?? "") ?? byId.get(p.mother ?? "");
+    if (!up || seen.has(up.id)) break;
+    seen.add(up.id);
+    line.push(up);
+    p = up;
+  }
+  return line;
+};
+
+/**
+ * How far a person's descendants go: the number of generations, how many
+ * people, and one of the furthest (the latest born, when years are known).
+ * @param {Map<string, Person>} byId @param {string} id
+ */
+export const descendantsOf = (byId, id) => {
+  let level = [id];
+  const seen = new Set([id]);
+  let generations = 0;
+  let count = 0;
+  /** @type {string[]} */
+  let last = [];
+  while (level.length) {
+    /** @type {string[]} */
+    const next = [];
+    for (const x of level)
+      for (const c of byId.get(x)?.children ?? [])
+        if (!seen.has(c)) {
+          seen.add(c);
+          next.push(c);
+        }
+    if (!next.length) break;
+    generations++;
+    count += next.length;
+    last = next;
+    level = next;
+  }
+  const furthest = last
+    .map((x) => /** @type {Person} */ (byId.get(x)))
+    .sort((a, b) => (b.birthYear ?? -Infinity) - (a.birthYear ?? -Infinity))[0];
+  return { generations, count, furthest: furthest ?? null };
+};
+
+// --- Reigns ------------------------------------------------------------------
+
+/**
+ * @typedef {{ id: string, kingdom: string, united?: boolean, from: number, to: number,
+ *   approx?: boolean | string[], ageAtStart?: number, ageVerse?: string, source: string,
+ *   note?: string }} Reign
+ */
+
+/**
+ * Adds each king's reign (src/data/reigns.json) to their person and, when
+ * the Bible gives their age when the reign began ("Josías tenía 8 años",
+ * 2 Reyes 22:1), the birth year that follows from the JW date of the reign.
+ * @param {PersonData[]} data @param {Reign[]} reigns
+ * @returns {(PersonData & { reign?: Reign })[]}
+ */
+export const withReigns = (data, reigns) => {
+  const byId = new Map(reigns.map((r) => [r.id, r]));
+  return data.map((p) => {
+    const r = byId.get(p.id);
+    if (!r) return p;
+    const q = { ...p, reign: r };
+    if (!p.born && r.ageAtStart !== undefined) {
+      const fromApprox = r.approx === true || (Array.isArray(r.approx) && r.approx.includes("from"));
+      const year = addYears(r.from, -r.ageAtStart);
+      q.born = fromApprox
+        ? { around: year, note: `Tenía ${r.ageAtStart} años al empezar a reinar, hacia ${formatYear(r.from)} (${r.ageVerse}).` }
+        : { year, source: `${r.ageVerse}; ${r.source}` };
+    }
+    return q;
+  });
+};
+
+/** "Rey de Judá, 659–628 a.E.C." (the years as the JW chronology gives them). */
+export const reignText = (/** @type {Reign} */ r, /** @type {"m" | "f"} */ sex) => {
+  const title = sex === "f" ? "Reina" : "Rey";
+  const where = r.united ? "de Israel (reino unido)" : `de ${r.kingdom}`;
+  const approx = r.approx ? "hacia " : "";
+  return `${title} ${where}, ${approx}${Math.abs(r.from)}–${formatYear(r.to)}`;
 };

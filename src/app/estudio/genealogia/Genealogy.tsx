@@ -5,9 +5,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XMarkIcon, ArrowsRightLeftIcon } from "@heroicons/react/24/solid";
 import peopleData from "@/data/people.json";
+import reignsData from "@/data/reigns.json";
 import { springPop, springSoft } from "../../ui/motion";
-import { birthText, deathText, formatYear, lifespan, relate, resolvePeople, rowOrder, searchPeople } from "./genealogy.mjs";
-import type { Person, PersonData } from "./genealogy.mjs";
+import { birthText, deathText, formatYear, lifespan, reignText, relate, resolvePeople, rowOrder, searchPeople, withReigns } from "./genealogy.mjs";
+import type { Person, PersonData, Reign } from "./genealogy.mjs";
 import { caption } from "./familyText.mjs";
 import FamilyView from "./FamilyView";
 import { eventsOf } from "../mapa/atlas.mjs";
@@ -26,27 +27,44 @@ const MIN_ZOOM_FACTOR = 1; // the whole span fits the screen
 const MAX_PX_PER_YEAR = 14;
 const OPEN_END = 90; // px a bar fades out when the death year isn't known
 
+// Jumps to a time: the chart zooms so the era fills the screen.
+const ERAS = [
+  { label: "Antes del Diluvio", from: -4060, to: -2330 },
+  { label: "Patriarcas", from: -2400, to: -1640 },
+  { label: "Egipto y el Éxodo", from: -1780, to: -1440 },
+  { label: "Jueces y reyes", from: -1480, to: -580 },
+  { label: "Exilio y regreso", from: -640, to: -400 },
+  { label: "Jesús y los apóstoles", from: -70, to: 125 },
+];
+
 // Moments to mark on the timeline (Toda Escritura, Estudio 3).
 const EVENTS = [
   { year: -2370, label: "El Diluvio" },
   { year: -1943, label: "Pacto con Abrahán" },
   { year: -1728, label: "Jacob entra en Egipto" },
+  // Kings to the apostles (TNM apéndice A6; Toda Escritura, Estudio 3).
+  // "Muerte de Jesús" is left out: it falls on the same year as Pentecostés.
+  ...reignsData.events.filter((e) => e.label !== "Muerte de Jesús").map((e) => ({ year: e.year, label: e.label })),
 ];
 
-const people = resolvePeople(peopleData as PersonData[]);
+const people = resolvePeople(withReigns(peopleData as PersonData[], reignsData.reigns as Reign[]));
 const everyone = [...people.values()];
 // Names that several people share: only those need their note on the timeline.
 const nameCount = new Map<string, number>();
 for (const p of everyone) nameCount.set(p.name, (nameCount.get(p.name) ?? 0) + 1);
 // The timeline only has rows for people with years: most people in the
 // Bible have none, and they are in the family view.
-const order = rowOrder(people).filter((id) => people.get(id)!.birthYear !== null);
+// Where a row starts and ends: the life when the Bible dates it, else the reign.
+const startOf = (p: Person) => p.birthYear ?? p.reign?.from ?? null;
+const endOf = (p: Person) => p.deathYear ?? p.reign?.to ?? startOf(p)! + 70;
+const order = rowOrder(people).filter((id) => startOf(people.get(id)!) !== null);
 const rowOf = new Map(order.map((id, i) => [id, i]));
 const all = order.map((id) => people.get(id)!);
 const captions = new Map(order.map((id, i) => [id, caption(people.get(id)!, people, order[i - 1])]));
-const years = all.flatMap((p) => [p.birthYear, p.deathYear]).filter((y): y is number => y !== null);
+const years = all.flatMap((p) => [p.birthYear, p.deathYear, p.reign?.from ?? null, p.reign?.to ?? null]).filter((y): y is number => y !== null);
 const FIRST = Math.min(...years) - PAD_YEARS;
-const LAST = Math.max(...years) + PAD_YEARS;
+// To the end of the apostles' time at least (Juan wrote Apocalipsis about 96 E.C.).
+const LAST = Math.max(Math.max(...years) + PAD_YEARS, 130);
 const SPAN = LAST - FIRST;
 
 // Lifetimes that overlap with this person's, only when the Bible sets both
@@ -93,7 +111,30 @@ export default function Genealogy() {
   const pxPerYear = Math.min(MAX_PX_PER_YEAR, (width / SPAN) * zoom);
   const x = (year: number) => (year - FIRST) * pxPerYear;
   const chartWidth = SPAN * pxPerYear;
-  const chartHeight = all.length * ROW + 16;
+  // An era shows only the people who lived in it, one under the other.
+  const [era, setEra] = useState<(typeof ERAS)[number] | null>(null);
+  const rows = useMemo(
+    () => (era ? all.filter((p) => startOf(p)! <= era.to && endOf(p) >= era.from) : all),
+    [era]
+  );
+  const rowIndex = useMemo(() => new Map(rows.map((p, i) => [p.id, i])), [rows]);
+  const chartHeight = rows.length * ROW + 16;
+
+  // Where to scroll once the new zoom has been drawn: a year at a given
+  // distance from the left edge, and optionally a row near the top. (Scrolling
+  // right after setZoom would use the old, narrower chart.)
+  const pending = useRef<{ year: number; offset: number; top?: number; smooth?: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const target = pending.current;
+    if (!el || !target || view !== "tiempo") return;
+    pending.current = null;
+    el.scrollTo({
+      left: Math.max(0, (target.year - FIRST) * pxPerYear - target.offset),
+      top: target.top ?? el.scrollTop,
+      behavior: target.smooth ? "smooth" : "auto",
+    });
+  });
 
   // Zoom around a point of the chart (the pointer, or the middle).
   const zoomTo = (next: number, anchorClientX?: number) => {
@@ -102,12 +143,21 @@ export default function Genealogy() {
     if (!el) return setZoom(clamped);
     const rect = el.getBoundingClientRect();
     const offset = (anchorClientX ?? rect.left + rect.width / 2) - rect.left;
-    const yearAtAnchor = (el.scrollLeft + offset) / pxPerYear + FIRST;
+    pending.current = { year: (el.scrollLeft + offset) / pxPerYear + FIRST, offset };
     setZoom(clamped);
-    requestAnimationFrame(() => {
-      const newPx = Math.min(MAX_PX_PER_YEAR, (width / SPAN) * clamped);
-      el.scrollLeft = (yearAtAnchor - FIRST) * newPx - offset;
-    });
+  };
+
+  // An era fills the screen, scrolled to the first person living in it.
+  const showEra = (chosen: (typeof ERAS)[number]) => {
+    const era = chosen;
+    const el = scroller.current;
+    if (!el || width < 10) return;
+    const fit = width / SPAN;
+    const px = Math.min(MAX_PX_PER_YEAR, width / (era.to - era.from));
+    pending.current = { year: era.from, offset: 0, top: 0 };
+    setSelected(null);
+    setEra(era);
+    setZoom(px / fit);
   };
 
   // Ctrl + wheel (and trackpad pinch) zooms; two fingers pinch on touch.
@@ -171,19 +221,22 @@ export default function Genealogy() {
     const el = scroller.current;
     // Not measured yet (the timeline was hidden): try again shortly.
     if (el && el.clientWidth > 0 && width < 10) return void setTimeout(() => focusRef.current(id), 60);
-    if (!el || p.birthYear === null || width < 10) return;
+    const start = startOf(p);
+    if (!el || start === null || width < 10) return;
     const years = Math.max(lifespan(p) ?? 0, 150);
     const fit = width / SPAN;
     const nextPx = Math.min(MAX_PX_PER_YEAR, Math.max(pxPerYear, (width * 0.45) / years));
+    // A person outside the chosen era brings back everyone.
+    const inEra = !era || (startOf(p)! <= era.to && endOf(p) >= era.from);
+    if (!inEra) setEra(null);
+    const row = (inEra ? rowIndex.get(id) : rowOf.get(id)) ?? 0;
+    pending.current = {
+      year: start,
+      offset: el.clientWidth * 0.08,
+      top: Math.max(0, row * ROW - el.clientHeight * 0.25),
+      smooth: true,
+    };
     setZoom(nextPx / fit);
-    const row = rowOf.get(id) ?? 0;
-    requestAnimationFrame(() =>
-      el.scrollTo({
-        left: Math.max(0, (p.birthYear! - FIRST) * nextPx - el.clientWidth * 0.08),
-        top: Math.max(0, row * ROW - el.clientHeight * 0.25),
-        behavior: "smooth",
-      })
-    );
   };
 
   // ?persona=<id> (from the map): open on that person.
@@ -203,7 +256,7 @@ export default function Genealogy() {
   const showTimeline = () => {
     setView("tiempo");
     // Someone without dates isn't on the timeline: a note says so instead.
-    if (people.get(center)!.birthYear === null) return setSelected(null);
+    if (startOf(people.get(center)!) === null) return setSelected(null);
     setTimeout(() => focusRef.current(center), 60);
   };
 
@@ -321,7 +374,13 @@ export default function Genealogy() {
             <MinusIcon className="w-5 h-5" />
             <span className="sr-only">Alejar</span>
           </button>
-          <button onClick={() => zoomTo(1)} className="px-2 font-display font-bold text-violet-600 hover:bg-violet-50 rounded-xl">
+          <button
+            onClick={() => {
+              setEra(null);
+              zoomTo(1);
+            }}
+            className="px-2 font-display font-bold text-violet-600 hover:bg-violet-50 rounded-xl"
+          >
             Ver todo
           </button>
           <button onClick={() => zoomTo(zoom * 1.6)} title="Acercar" className="p-2 rounded-xl text-violet-600 hover:bg-violet-50">
@@ -377,8 +436,29 @@ export default function Genealogy() {
         </div>
       )}
 
+      {view === "tiempo" && (
+        <div className="flex flex-wrap items-center gap-1.5 px-4 md:px-6 pb-2">
+          {ERAS.map((e) => (
+            <button
+              key={e.label}
+              onClick={() => showEra(e)}
+              aria-pressed={era === e}
+              className={`px-3 py-1 rounded-full border-2 font-display font-bold ${
+                era === e ? "bg-violet-500 border-violet-500 text-white" : "bg-white border-violet-200 text-violet-700 hover:bg-violet-50"
+              }`}
+            >
+              {e.label}
+            </button>
+          ))}
+          {era && (
+            <span className="text-ink-soft font-semibold">
+              {rows.length} personas con fechas en esta época
+            </span>
+          )}
+        </div>
+      )}
       {view === "tiempo" && <Legend />}
-      {view === "tiempo" && people.get(center)!.birthYear === null && (
+      {view === "tiempo" && startOf(people.get(center)!) === null && (
         <p className="mx-4 md:mx-6 mb-2 px-4 py-2 rounded-2xl bg-amber-50 border-2 border-amber-200 font-semibold text-amber-900">
           La Biblia no da fechas para {people.get(center)!.name}, así que no aparece en la línea del tiempo. Aquí están las{" "}
           {all.length} personas con fechas.
@@ -441,15 +521,16 @@ export default function Genealogy() {
 
           <g>
             {/* Parents → child, at the year the child was born */}
-            {all.map((child) => {
+            {rows.map((child) => {
               if (child.birthYear === null) return null;
               const parents = [child.father, child.mother].filter((id): id is string => !!id && people.has(id));
               if (!parents.length) return null;
-              const rows = parents.map((id) => rowOf.get(id)!);
-              const childRow = rowOf.get(child.id)!;
+              const parentRows = parents.map((id) => rowIndex.get(id)).filter((r): r is number => r !== undefined);
+              if (!parentRows.length) return null;
+              const childRow = rowIndex.get(child.id)!;
               const cx = x(child.birthYear);
-              const top = Math.min(...rows, childRow) * ROW + ROW / 2;
-              const bottom = Math.max(...rows, childRow) * ROW + ROW / 2;
+              const top = Math.min(...parentRows, childRow) * ROW + ROW / 2;
+              const bottom = Math.max(...parentRows, childRow) * ROW + ROW / 2;
               const highlighted = onPath.has(child.id) && parents.some((id) => onPath.has(id));
               const ofSelected = !!selected && (child.id === selected || parents.includes(selected));
               return (
@@ -462,7 +543,7 @@ export default function Genealogy() {
                     strokeWidth={highlighted || ofSelected ? 3 : 1.5}
                     className={highlighted ? "stroke-amber-500" : ofSelected ? "stroke-violet-600" : selected ? "stroke-violet-200" : "stroke-violet-300"}
                   />
-                  {rows.map((r) => (
+                  {parentRows.map((r) => (
                     <circle
                       key={r}
                       cx={cx}
@@ -475,7 +556,7 @@ export default function Genealogy() {
               );
             })}
 
-            {all.map((p, i) => (
+            {rows.map((p, i) => (
               <PersonBar
                 key={p.id}
                 person={p}
@@ -534,9 +615,12 @@ function PersonBar({
   caption: string;
   onSelect: () => void;
 }) {
-  if (p.birthYear === null) return null;
-  const start = x(p.birthYear);
-  const end = p.deathYear !== null ? x(p.deathYear) : start + OPEN_END;
+  const from = startOf(p);
+  if (from === null) return null;
+  const start = x(from);
+  // A king whose birth year isn't known is drawn as his reign.
+  const reignOnly = p.birthYear === null && !!p.reign;
+  const end = p.deathYear !== null ? x(p.deathYear) : reignOnly ? x(p.reign!.to) : Math.max(start + OPEN_END, p.reign ? x(p.reign.to) : 0);
   const colors =
     p.sex === "f"
       ? { fill: "#fbcfe8", edge: "#ec4899" }
@@ -553,7 +637,7 @@ function PersonBar({
       className="cursor-pointer outline-none"
       opacity={dimmed ? 0.35 : 1}
     >
-      {p.deathYear === null && (
+      {p.deathYear === null && !reignOnly && (
         <defs>
           <linearGradient id={gradient}>
             <stop offset="0" stopColor={colors.fill} />
@@ -567,13 +651,30 @@ function PersonBar({
         width={Math.max(6, end - start)}
         height={ROW - 10}
         rx={8}
-        fill={p.deathYear === null ? `url(#${gradient})` : colors.fill}
+        fill={p.deathYear === null && !reignOnly ? `url(#${gradient})` : colors.fill}
         stroke={selected ? "#7c3aed" : onPath ? "#f59e0b" : colors.edge}
         strokeWidth={selected || onPath ? 3 : 1.5}
-        strokeDasharray={p.birthExact ? undefined : "5 4"}
+        strokeDasharray={p.birthExact || reignOnly ? undefined : "5 4"}
         opacity={together || selected || onPath ? 1 : 0.92}
       />
-      <text x={start + 8} y={y + ROW / 2 + 5} className="fill-ink text-[15px] font-bold pointer-events-none">
+      {/* The years they reigned, as a gold band along the bottom of the bar. */}
+      {p.reign && (
+        <rect
+          x={x(p.reign.from)}
+          y={y + ROW - 12}
+          width={Math.max(3, x(p.reign.to) - x(p.reign.from))}
+          height={5}
+          rx={2}
+          className="fill-amber-500 pointer-events-none"
+        />
+      )}
+      <text
+        x={start + 8}
+        y={y + ROW / 2 + 5}
+        // A light outline behind the letters keeps names readable over the lines.
+        style={{ paintOrder: "stroke", stroke: "#fffaf3", strokeWidth: 4, strokeLinejoin: "round" }}
+        className="fill-ink text-[15px] font-bold pointer-events-none"
+      >
         {label}
         {caption && <tspan className="fill-ink-soft text-[12px] font-semibold">{`  ${caption}`}</tspan>}
       </text>
@@ -718,6 +819,13 @@ function Details({
       </div>
       )}
 
+      {p.reign && (
+        <p className="rounded-2xl bg-amber-50 px-4 py-2 font-semibold text-amber-900">
+          👑 {reignText(p.reign, p.sex)}
+          {p.reign.note && <span className="block text-sm font-normal text-amber-800">{p.reign.note}</span>}
+          <span className="block text-xs font-normal text-amber-700">Fuente: {p.reign.source}</span>
+        </p>
+      )}
       {p.about && <p className="text-lg text-ink">{p.about}</p>}
 
       {onFamily && (
@@ -800,6 +908,9 @@ function Legend() {
       </span>
       <span className="flex items-center gap-1.5">
         <span className="w-8 h-3.5 rounded-md bg-gradient-to-r from-sky-200 to-transparent border-2 border-r-0 border-sky-600" /> Muerte desconocida
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="w-8 h-1.5 rounded bg-amber-500" /> Reinado
       </span>
       <span className="flex items-center gap-1.5">
         <span className="w-0.5 h-4 bg-violet-400" />

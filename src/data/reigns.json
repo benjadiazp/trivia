@@ -1,0 +1,524 @@
+{
+ "reigns": [
+  {
+   "id": "saul",
+   "kingdom": "Israel",
+   "from": -1117,
+   "to": -1077,
+   "united": true,
+   "source": "Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "1 Samuel 13:1 en la TNM deja la edad en blanco ([?])."
+  },
+  {
+   "id": "david",
+   "kingdom": "Israel",
+   "from": -1077,
+   "to": -1037,
+   "united": true,
+   "ageAtStart": 30,
+   "ageVerse": "2 Samuel 5:4",
+   "source": "Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Rey de Judá en Hebrón desde 1077; de todo Israel desde 1070."
+  },
+  {
+   "id": "salomon",
+   "kingdom": "Israel",
+   "from": -1037,
+   "to": -997,
+   "united": true,
+   "source": "Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Empezó a reinar antes de Nisán de 1037 mientras David vivía (Toda Escritura)."
+  },
+  {
+   "id": "rehoboam",
+   "kingdom": "Judá",
+   "from": -997,
+   "to": -980,
+   "ageAtStart": 41,
+   "ageVerse": "1 Reyes 14:21",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "abias-5",
+   "kingdom": "Judá",
+   "from": -980,
+   "to": -978,
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "También llamado Abiyam."
+  },
+  {
+   "id": "asa-1",
+   "kingdom": "Judá",
+   "from": -978,
+   "to": -937,
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»",
+   "note": "Toda Escritura da 977: Perspicacia explica que su primer año reinante se cuenta desde 977."
+  },
+  {
+   "id": "jehosafat-3",
+   "kingdom": "Judá",
+   "from": -937,
+   "to": -911,
+   "approx": [
+    "to"
+   ],
+   "ageAtStart": 35,
+   "ageVerse": "1 Reyes 22:42",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»",
+   "note": "Toda Escritura da 936 (primer año reinante, según Perspicacia). Fin: Perspicacia dice que muere c. 911; A6 no da fecha de muerte."
+  },
+  {
+   "id": "jehoram-3",
+   "kingdom": "Judá",
+   "from": -913,
+   "to": -906,
+   "approx": [
+    "to"
+   ],
+   "ageAtStart": 32,
+   "ageVerse": "2 Reyes 8:17",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Corregente con su padre Jehosafat desde 913; único rey desde c. 911 (Perspicacia)."
+  },
+  {
+   "id": "ocozias-2",
+   "kingdom": "Judá",
+   "from": -906,
+   "to": -905,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "ageAtStart": 22,
+   "ageVerse": "2 Reyes 8:26",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Perspicacia: quizás ungido rey c. 907."
+  },
+  {
+   "id": "atalia-1",
+   "kingdom": "Judá",
+   "from": -905,
+   "to": -898,
+   "approx": [
+    "from"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Reina que usurpó el trono."
+  },
+  {
+   "id": "jehoas-1",
+   "kingdom": "Judá",
+   "from": -898,
+   "to": -858,
+   "ageAtStart": 7,
+   "ageVerse": "2 Reyes 11:21",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "amasias-2",
+   "kingdom": "Judá",
+   "from": -858,
+   "to": -829,
+   "ageAtStart": 25,
+   "ageVerse": "2 Reyes 14:2",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "uzias-3",
+   "kingdom": "Judá",
+   "from": -829,
+   "to": -777,
+   "ageAtStart": 16,
+   "ageVerse": "2 Reyes 15:2",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "También llamado Azarías. Perspicacia: ‘llega a ser rey’ en un sentido especial c. 818."
+  },
+  {
+   "id": "jotan-3",
+   "kingdom": "Judá",
+   "from": -777,
+   "to": -762,
+   "ageAtStart": 25,
+   "ageVerse": "2 Reyes 15:33",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "acaz-1",
+   "kingdom": "Judá",
+   "from": -762,
+   "to": -746,
+   "ageAtStart": 20,
+   "ageVerse": "2 Reyes 16:2",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»",
+   "note": "Toda Escritura da c. 761: Perspicacia explica que su primer año reinante se cuenta desde 761."
+  },
+  {
+   "id": "ezequias-1",
+   "kingdom": "Judá",
+   "from": -746,
+   "to": -716,
+   "ageAtStart": 25,
+   "ageVerse": "2 Reyes 18:2",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»",
+   "note": "Toda Escritura da 745: Perspicacia explica que su primer año reinante se cuenta desde 745."
+  },
+  {
+   "id": "manases-4",
+   "kingdom": "Judá",
+   "from": -716,
+   "to": -661,
+   "ageAtStart": 12,
+   "ageVerse": "2 Reyes 21:1",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "amon-2",
+   "kingdom": "Judá",
+   "from": -661,
+   "to": -659,
+   "ageAtStart": 22,
+   "ageVerse": "2 Reyes 21:19",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "josias-1",
+   "kingdom": "Judá",
+   "from": -659,
+   "to": -628,
+   "ageAtStart": 8,
+   "ageVerse": "2 Reyes 22:1",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "jehoacaz-3",
+   "kingdom": "Judá",
+   "from": -628,
+   "to": -628,
+   "ageAtStart": 23,
+   "ageVerse": "2 Reyes 23:31",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Reinó 3 meses."
+  },
+  {
+   "id": "jehoiaquim",
+   "kingdom": "Judá",
+   "from": -628,
+   "to": -618,
+   "ageAtStart": 25,
+   "ageVerse": "2 Reyes 23:36",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "jeconias",
+   "kingdom": "Judá",
+   "from": -618,
+   "to": -617,
+   "ageAtStart": 18,
+   "ageVerse": "2 Reyes 24:8",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Reinó 3 meses y 10 días. 2 Crónicas 36:9 en la TNM también dice 18."
+  },
+  {
+   "id": "sedequias-4",
+   "kingdom": "Judá",
+   "from": -617,
+   "to": -607,
+   "ageAtStart": 21,
+   "ageVerse": "2 Reyes 24:18",
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Último rey; Jerusalén destruida en 607."
+  },
+  {
+   "id": "jeroboan-1",
+   "kingdom": "Israel",
+   "from": -997,
+   "to": -976,
+   "approx": [
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Jeroboán I. Fin = comienzo de Nadab (c. 976)."
+  },
+  {
+   "id": "nadab-4",
+   "kingdom": "Israel",
+   "from": -976,
+   "to": -975,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "baasa",
+   "kingdom": "Israel",
+   "from": -975,
+   "to": -952,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "ela-3",
+   "kingdom": "Israel",
+   "from": -952,
+   "to": -951,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Toda Escritura escribe «Elah»."
+  },
+  {
+   "id": "zimri-3",
+   "kingdom": "Israel",
+   "from": -951,
+   "to": -951,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Reinó 7 días."
+  },
+  {
+   "id": "tibni",
+   "kingdom": "Israel",
+   "from": -951,
+   "to": -947,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»",
+   "note": "Rey rival de Omrí sobre parte del pueblo; no es parte de la línea sucesoria."
+  },
+  {
+   "id": "omri-3",
+   "kingdom": "Israel",
+   "from": -951,
+   "to": -940,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Con Tibní c. 951-947; solo desde c. 947 (8 años más)."
+  },
+  {
+   "id": "acab-1",
+   "kingdom": "Israel",
+   "from": -940,
+   "to": -919,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Las fuentes no dan el año de su muerte: su hijo Ocozías ‘llega a ser rey’ c. 920 en vida de Acab y es único rey c. 919 (Toda Escritura, Perspicacia). Se usa c. 919."
+  },
+  {
+   "id": "ocozias-1",
+   "kingdom": "Israel",
+   "from": -920,
+   "to": -917,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»",
+   "note": "Toda Escritura da c. 919 (único rey); Perspicacia: rey desde c. 920 con su padre vivo, años contados desde c. 919."
+  },
+  {
+   "id": "jehoram-2",
+   "kingdom": "Israel",
+   "from": -917,
+   "to": -905,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Hijo de Acab."
+  },
+  {
+   "id": "jehu-3",
+   "kingdom": "Israel",
+   "from": -905,
+   "to": -876,
+   "approx": [
+    "from"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Perspicacia: su reinado parece contarse desde c. 904."
+  },
+  {
+   "id": "jehoacaz-2",
+   "kingdom": "Israel",
+   "from": -876,
+   "to": -859,
+   "approx": [
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "17 años: 14 solo y 3 con su hijo Jehoás (c. 862-859)."
+  },
+  {
+   "id": "jehoas-2",
+   "kingdom": "Israel",
+   "from": -859,
+   "to": -844,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Corregente con Jehoacaz desde c. 862; único rey desde c. 859."
+  },
+  {
+   "id": "jeroboan-2",
+   "kingdom": "Israel",
+   "from": -844,
+   "to": -803,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Fin = c. 803, cuando Zacarías empieza a reinar en cierto sentido (A6, Perspicacia); las fuentes no dan su muerte directamente."
+  },
+  {
+   "id": "zacarias-14",
+   "kingdom": "Israel",
+   "from": -803,
+   "to": -791,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»",
+   "note": "Reinó 6 meses oficialmente: empieza en cierto sentido c. 803 y se confirma c. 792 (Toda Escritura da c. 792)."
+  },
+  {
+   "id": "salum-5",
+   "kingdom": "Israel",
+   "from": -791,
+   "to": -791,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Reinó 1 mes."
+  },
+  {
+   "id": "menahem",
+   "kingdom": "Israel",
+   "from": -791,
+   "to": -780,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Perspicacia: su reinado se cuenta desde c. 790."
+  },
+  {
+   "id": "pecahias",
+   "kingdom": "Israel",
+   "from": -780,
+   "to": -778,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "Toda Escritura escribe «Peqahías»."
+  },
+  {
+   "id": "pecah",
+   "kingdom": "Israel",
+   "from": -778,
+   "to": -758,
+   "approx": [
+    "from",
+    "to"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "id": "hosea-4",
+   "kingdom": "Israel",
+   "from": -758,
+   "to": -740,
+   "approx": [
+    "from"
+   ],
+   "source": "TNM, apéndice A6 (A6-A/A6-B); Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "note": "El último rey de Israel (la TNM escribe «Hosea», no «Oseas»). Reconocido plenamente c. 748; sus 9 años se cuentan desde c. 748. Samaria cae en 740."
+  }
+ ],
+ "events": [
+  {
+   "year": -997,
+   "label": "División del reino",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»; Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; TNM, apéndice A6 (A6-A/A6-B)"
+  },
+  {
+   "year": -740,
+   "label": "Caída de Samaria",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»; Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; TNM, apéndice A6 (A6-A/A6-B)"
+  },
+  {
+   "year": -607,
+   "label": "Destrucción de Jerusalén",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»; Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»; TNM, apéndice A6 (A6-A/A6-B)"
+  },
+  {
+   "year": -539,
+   "label": "Caída de Babilonia",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "year": -537,
+   "label": "Regreso de los judíos",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»; Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»"
+  },
+  {
+   "year": 29,
+   "label": "Bautismo de Jesús",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»; Perspicacia, «Cronología», tabla «Fechas sobresalientes durante el período de los reyes»"
+  },
+  {
+   "year": 33,
+   "label": "Muerte de Jesús",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "year": 33,
+   "label": "Pentecostés",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "year": 49,
+   "label": "Concilio de Jerusalén",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "approx": true
+  },
+  {
+   "year": 70,
+   "label": "Destrucción de Jerusalén por Roma",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»"
+  },
+  {
+   "year": 96,
+   "label": "Juan escribe Apocalipsis",
+   "source": "Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»",
+   "approx": true
+  }
+ ]
+}

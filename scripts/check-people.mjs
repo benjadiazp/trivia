@@ -1,6 +1,6 @@
 // Sanity checks for the genealogy (src/data/people.json). Usage: npm run check:genealogia
 import { readFileSync } from "fs";
-import { formatYear, relate, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
+import { formatYear, relate, resolvePeople, withReigns } from "../src/app/estudio/genealogia/genealogy.mjs";
 
 const data = JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8"));
 const problems = [];
@@ -22,7 +22,17 @@ for (const p of data) {
   if (p.died && !p.died.source) problems.push(`${p.id}: death without a source`);
 }
 
-const byId = resolvePeople(data);
+// Kings' reigns (TNM apéndice A6; Perspicacia, «Cronología»): each one names
+// a real person, ends after it starts, and the birth years worked out from
+// the age at the start must fit the family (checked below with the rest).
+const { reigns } = JSON.parse(readFileSync(new URL("../src/data/reigns.json", import.meta.url), "utf8"));
+for (const r of reigns) {
+  if (!ids.has(r.id)) problems.push(`reign: unknown person ${r.id}`);
+  if (r.to < r.from) problems.push(`reign of ${r.id} ends before it starts`);
+  if (!r.source) problems.push(`reign of ${r.id} has no source`);
+  if ((r.ageAtStart === undefined) !== (r.ageVerse === undefined)) problems.push(`reign of ${r.id}: an age needs its verse`);
+}
+const byId = resolvePeople(withReigns(data, reigns));
 
 // The years worked out from the ages must land on the dates of the JW
 // chronology ("Toda Escritura", Estudio 3; Perspicacia, "Cronología").

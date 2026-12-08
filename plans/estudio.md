@@ -69,7 +69,27 @@ section.
         2026-12-08).
       - The reading copy now lives in `~/.cache/trivia-sources` (survives a
         reboot; outside the repo).
-      - Only the 78 hand-written people have dates. Kings' reigns are next.
+      - Kings' reigns (2026-12-08): `src/data/reigns.json`, 43 monarchs
+        from the TNM appendix A6 and Perspicacia «Cronología» (Toda
+        Escritura gives one year later for four kings: it counts from the
+        first full year; A6's years used). When a verse gives the age at the
+        start of the reign, the birth year follows (Josías, 8 in 659 → 667
+        a.E.C.); 18 kings. The others show as their reign. Plus 11 dated
+        events, from the division of the kingdom to Apocalipsis (c. 96 E.C.).
+
+UI review (2026-12-08, owner: "the timeline finishes at 0 E.C.", "styling
+is a bit broken", "how deep are the generations"):
+- Timeline: era buttons (Antes del Diluvio … Jesús y los apóstoles) show
+  only the people of that era, zoomed to fit; the axis goes to 130 E.C.;
+  kings' reigns as a gold band; names outlined so lines don't cut them;
+  jumping to a person now scrolls after the zoom is drawn (it used to land
+  on empty space).
+- Family: wives stay beside the person (a two-column box), not below where
+  they looked like children; "N generaciones antes, hasta Adán" with the
+  line of names above the parents, and "N generaciones de descendientes
+  (X personas), hasta …" below the children; reigns on the cards.
+- Still open: the apostles and most New Testament people have no dates (the
+  Bible doesn't give them); a ministry period could place them.
     - People without dates still belong: placed by generation, not by year.
     - A view that scales: one person and their family around them, search,
       and the timeline only for what is on screen, not 3,000 rows at once.

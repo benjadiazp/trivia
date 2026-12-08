@@ -340,7 +340,10 @@ export default function BibleMap() {
 
       {/* Top: title and journeys */}
       <div className="pointer-events-none absolute inset-x-0 top-0 p-3 pt-16 md:p-4 md:pt-16 flex flex-col gap-2">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+        {/* A panel behind the title and journeys, so place names on the map
+            don't show through them. */}
+        <div className="pointer-events-auto self-start max-w-full flex flex-col gap-2 rounded-3xl bg-cream/85 backdrop-blur-sm px-3 py-2 shadow-soft">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="title text-3xl md:text-4xl leading-none drop-shadow">Mapa bíblico</h1>
           <Link
             href="/estudio/genealogia"
@@ -379,7 +382,7 @@ export default function BibleMap() {
           </div>
         </div>
         {/* Journeys: one row that scrolls sideways when it doesn't fit */}
-        <div className="pointer-events-auto self-start max-w-full flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1 py-0.5">
+        <div className="self-start max-w-full flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1 py-0.5">
           {journeys.map((j) => (
             <button
               key={j.id}
@@ -392,6 +395,7 @@ export default function BibleMap() {
               {j.title}
             </button>
           ))}
+        </div>
         </div>
         {personId && (
           <div className="pointer-events-auto self-start flex items-center gap-2 px-4 py-2 rounded-2xl bg-violet-500 text-white font-display font-bold shadow-soft">
