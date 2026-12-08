@@ -10,7 +10,7 @@ const games = [
   { href: "/trivia", label: "Trivia" },
   { href: "/rosco", label: "Rosco" },
   { href: "/quien-soy", label: "¿Quién soy?" },
-  { href: "/estudio/genealogia", label: "Genealogía" },
+  { href: "/estudio/genealogia", label: "Estudio" },
 ];
 
 // Small bar in the top-left corner to jump between games or back to the menu.
@@ -33,7 +33,7 @@ export default function GameNav() {
         <HomeIcon />
       </Link>
       {games.map((game) => {
-        const active = pathname === game.href;
+        const active = pathname === game.href || (game.href.startsWith("/estudio") && pathname.startsWith("/estudio"));
         return (
           <Link
             key={game.href}

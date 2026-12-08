@@ -1,0 +1,32 @@
+{
+  "midLat": 32.5,
+  "source": "Terrain Tiles en AWS Open Data (SRTM, GMTED2010, ETOPO1 y otros)",
+  "regions": {
+    "wide": {
+      "lon": [
+        10,
+        50
+      ],
+      "lat": [
+        22,
+        43
+      ],
+      "width": 1600,
+      "height": 996,
+      "file": "/terrain/wide.bin"
+    },
+    "detail": {
+      "lon": [
+        33.6,
+        37
+      ],
+      "lat": [
+        29.3,
+        33.7
+      ],
+      "width": 720,
+      "height": 1105,
+      "file": "/terrain/detail.bin"
+    }
+  }
+}

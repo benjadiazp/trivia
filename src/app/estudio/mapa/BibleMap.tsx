@@ -1,0 +1,426 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon, XMarkIcon } from "@heroicons/react/24/solid";
+import peopleData from "@/data/people.json";
+import { springPop } from "../../ui/motion";
+import { formatYear } from "../years.mjs";
+import { resolvePeople } from "../genealogia/genealogy.mjs";
+import type { PersonData } from "../genealogia/genealogy.mjs";
+import { events, eventsOf, journeys, placeById, places } from "./atlas.mjs";
+import type { AtlasEvent } from "./atlas.mjs";
+import type { MapScene } from "./scene";
+
+const people = resolvePeople(peopleData as PersonData[]);
+const personName = (id: string) => people.get(id)?.name ?? id;
+
+// The timeline: from before Abrahán to the end of Hechos.
+const START = -2400;
+const END = 65;
+// Events stay "active" (lit up) for this many years after they happen.
+const ACTIVE_YEARS = 35;
+// Quick jumps along the timeline.
+const ERAS = [
+  { label: "Diluvio", year: -2369 },
+  { label: "Patriarcas", year: -1943 },
+  { label: "Egipto", year: -1728 },
+  { label: "Éxodo", year: -1513 },
+  { label: "Reyes", year: -1070 },
+  { label: "Babilonia", year: -607 },
+  { label: "Jesús", year: 29 },
+  { label: "Apóstoles", year: 49 },
+];
+
+const when = (e: AtlasEvent) => (e.exact ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
+
+export default function BibleMap() {
+  const container = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<MapScene | null>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [year, setYear] = useState(-1943);
+  const [journeyId, setJourneyId] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+
+  const journey = journeys.find((j) => j.id === journeyId) ?? null;
+  const personEvents = useMemo(() => (personId ? eventsOf(personId) : []), [personId]);
+
+  // Build the scene once; dispose it on leaving (the dev server remounts).
+  useEffect(() => {
+    let disposed = false;
+    let scene: MapScene | null = null;
+    const el = container.current;
+    if (!el) return;
+    const probe = document.createElement("canvas");
+    if (!probe.getContext("webgl2") && !probe.getContext("webgl")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- no WebGL: show a message instead of the map
+      setFailed(true);
+      return;
+    }
+    import("./scene")
+      .then(({ createMapScene }) => createMapScene(el, places))
+      .then((created) => {
+        if (disposed) return created.dispose();
+        scene = created;
+        sceneRef.current = created;
+        created.onPick((id) => setPlaceId(id));
+        setReady(true);
+      })
+      .catch(() => setFailed(true));
+    return () => {
+      disposed = true;
+      scene?.dispose();
+      sceneRef.current = null;
+    };
+  }, []);
+
+  // ?persona=<id> (from the genealogy): follow that person.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("persona");
+    if (id && people.has(id)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address after mounting
+      setPersonId(id);
+    }
+  }, []);
+
+  // What each marker looks like at this moment.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const states = new Map<string, "active" | "past" | "idle" | "selected" | "hidden">();
+    const focus = journey ? new Set(journey.steps.map((s) => s.place)) : personId ? new Set(personEvents.map((e) => e.place)) : null;
+    // On a journey, what counts is the step, not the year: several stops
+    // can share one year.
+    const journeySteps = journey ? events.filter((e) => e.journey === journey.id) : null;
+    for (const place of places) {
+      if (journeySteps) {
+        const visits = journeySteps.filter((e) => e.place === place.id);
+        let state: "active" | "past" | "idle" | "selected" | "hidden" = "idle";
+        if (visits.some((e) => e.step === step)) state = "active";
+        else if (visits.some((e) => (e.step ?? 0) < step)) state = "past";
+        if (place.id === placeId && state !== "idle") state = "selected";
+        states.set(place.id, state);
+        continue;
+      }
+      const here = events.filter((e) => e.place === place.id);
+      const active = here.some((e) => e.when <= year && e.when > year - ACTIVE_YEARS);
+      const past = here.some((e) => e.when <= year);
+      let state: "active" | "past" | "idle" | "selected" | "hidden" = active ? "active" : past ? "past" : "idle";
+      if (focus && !focus.has(place.id)) state = "idle";
+      if (place.id === placeId) state = "selected";
+      states.set(place.id, state);
+    }
+    scene.setMarkers(states);
+  }, [ready, year, journey, step, placeId, personId, personEvents]);
+
+  // Routes: every journey faintly up to this moment; the chosen one (or the
+  // person's path) strongly.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const reached = (steps: { when: number }[]) => steps.filter((s) => s.when <= year).length - 1;
+    const routes = journeys.map((j) => {
+      const steps = events.filter((e) => e.journey === j.id).sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
+      return {
+        id: j.id,
+        color: j.color,
+        points: steps.map((s) => s.place),
+        visibleSegments: j.id === journeyId ? step : Math.max(0, reached(steps)),
+        emphasis: j.id === journeyId,
+      };
+    });
+    if (personId && !journeyId) {
+      routes.push({
+        id: `persona-${personId}`,
+        color: "#7c3aed",
+        points: personEvents.map((e) => e.place),
+        visibleSegments: Math.max(0, reached(personEvents)),
+        emphasis: true,
+      });
+    }
+    // With a journey or a person chosen, only their route is drawn.
+    const only = journeyId ?? (personId ? `persona-${personId}` : null);
+    scene.setRoutes(only ? routes.filter((r) => r.id === only) : routes);
+  }, [ready, year, journeyId, step, personId, personEvents]);
+
+  // Choosing a journey: fly over it and go to its first step.
+  const chooseJourney = (id: string | null) => {
+    setPlaying(false);
+    setJourneyId(id);
+    setPersonId(null);
+    setPlaceId(null);
+    const j = journeys.find((x) => x.id === id);
+    if (!j) return;
+    setStep(0);
+    const first = events.find((e) => e.journey === j.id && e.step === 0)!;
+    setYear(first.when);
+    sceneRef.current?.flyTo(j.steps.map((s) => s.place));
+  };
+
+  const goToStep = (i: number) => {
+    if (!journey) return;
+    const clamped = Math.max(0, Math.min(journey.steps.length - 1, i));
+    const e = events.find((x) => x.journey === journey.id && x.step === clamped)!;
+    setStep(clamped);
+    setYear(e.when);
+    setPlaceId(e.place);
+    sceneRef.current?.flyTo([e.place], { distance: 45 });
+  };
+
+  // Following a person: fly over all their places.
+  useEffect(() => {
+    if (!ready || !personId || !personEvents.length) return;
+    sceneRef.current?.flyTo(personEvents.map((e) => e.place));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start at the person's first event
+    setYear(personEvents[0].when);
+  }, [ready, personId, personEvents]);
+
+  // Play: one step (or the next event) every 1.6 seconds.
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => {
+      if (journey) {
+        if (step >= journey.steps.length - 1) return setPlaying(false);
+        goToStep(step + 1);
+        return;
+      }
+      const list = personId ? personEvents : events;
+      const next = list.find((e) => e.when > year);
+      if (!next) return setPlaying(false);
+      setYear(next.when);
+      sceneRef.current?.flyTo([next.place], { distance: 70 });
+    }, 1600);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, step, year, journey, personId]);
+
+  const recent = journey
+    ? events.filter((e) => e.journey === journey.id && (e.step ?? 0) <= step)
+    : (personId ? personEvents : events).filter((e) => e.when <= year && e.when > year - ACTIVE_YEARS);
+  const personPlaces = new Set(personEvents.map((e) => e.place)).size;
+  const place = placeId ? placeById.get(placeId) ?? null : null;
+  const placeEvents = place ? events.filter((e) => e.place === place.id) : [];
+  const currentStep = journey ? events.find((e) => e.journey === journey.id && e.step === step) ?? null : null;
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden">
+      {/* isolate: the labels' z-indexes stay under the panels */}
+      <div ref={container} className="absolute inset-0 isolate" />
+
+      {failed && (
+        <div className="absolute inset-0 grid place-items-center p-8 text-center">
+          <p className="card p-6 text-xl font-semibold text-ink">
+            Este dispositivo no puede mostrar el mapa en 3D. Prueba con otro navegador o con la computadora.
+          </p>
+        </div>
+      )}
+      {!ready && !failed && (
+        <div className="absolute inset-0 grid place-items-center">
+          <p className="font-display font-extrabold text-3xl text-violet-500 animate-pulse">Cargando el mapa…</p>
+        </div>
+      )}
+
+      {/* Top: title and journeys */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 p-3 pt-16 md:p-4 md:pt-16 flex flex-col gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+          <h1 className="title text-3xl md:text-4xl leading-none drop-shadow">Mapa bíblico</h1>
+          <Link
+            href="/estudio/genealogia"
+            className="mr-2 px-3 py-1.5 rounded-full bg-emerald-100 border-2 border-emerald-200 font-display font-bold text-sm md:text-base text-emerald-800 shadow-soft"
+          >
+            🌳 Genealogía
+          </Link>
+          {journeys.map((j) => (
+            <button
+              key={j.id}
+              onClick={() => chooseJourney(j.id === journeyId ? null : j.id)}
+              className={`px-3 py-1.5 rounded-full border-2 font-display font-bold text-sm md:text-base shadow-soft transition-colors ${
+                j.id === journeyId ? "text-white" : "bg-white/90 text-ink hover:bg-white"
+              }`}
+              style={{ borderColor: j.color, backgroundColor: j.id === journeyId ? j.color : undefined }}
+            >
+              {j.title}
+            </button>
+          ))}
+        </div>
+        {personId && (
+          <div className="pointer-events-auto self-start flex items-center gap-2 px-4 py-2 rounded-2xl bg-violet-500 text-white font-display font-bold shadow-soft">
+            Siguiendo a {personName(personId)} · {personPlaces} {personPlaces === 1 ? "lugar" : "lugares"}
+            <Link href={`/estudio/genealogia?persona=${personId}`} className="underline underline-offset-2 font-semibold">
+              ver en la genealogía
+            </Link>
+            <button onClick={() => setPersonId(null)} title="Dejar de seguir" className="p-1 rounded-full hover:bg-violet-600">
+              <XMarkIcon className="w-5 h-5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Journey steps */}
+      <AnimatePresence>
+        {journey && currentStep && (
+          <motion.div
+            key={journey.id}
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -30 }}
+            transition={springPop}
+            className="absolute left-3 md:left-4 top-36 md:top-32 w-[min(24rem,calc(100%-1.5rem))] card p-4 flex flex-col gap-2"
+          >
+            <p className="font-display font-bold text-sm" style={{ color: journey.color }}>
+              {journey.title} · paso {step + 1} de {journey.steps.length}
+            </p>
+            <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{currentStep.title}</h2>
+            <p className="text-ink-soft font-semibold">
+              {placeById.get(currentStep.place)?.name} · {when(currentStep)}
+            </p>
+            <p className="text-lg text-ink">{currentStep.text}</p>
+            <p className="text-sm text-ink-soft">{currentStep.refs.join("; ")}</p>
+            <div className="flex items-center gap-2 mt-1">
+              <button
+                onClick={() => goToStep(step - 1)}
+                disabled={step === 0}
+                className="p-2 rounded-xl bg-violet-50 text-violet-600 disabled:opacity-30"
+                title="Paso anterior"
+              >
+                <ChevronLeftIcon className="w-6 h-6" />
+              </button>
+              <button
+                onClick={() => goToStep(step + 1)}
+                disabled={step === journey.steps.length - 1}
+                className="flex-1 flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-violet-500 text-white font-display font-bold disabled:opacity-30"
+              >
+                Siguiente paso
+                <ChevronRightIcon className="w-5 h-5" />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Selected place */}
+      <AnimatePresence>
+        {place && (
+          <motion.aside
+            key={place.id}
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 30 }}
+            transition={springPop}
+            className="absolute right-3 md:right-4 bottom-40 md:bottom-36 w-[min(24rem,calc(100%-1.5rem))] max-h-[55dvh] overflow-y-auto card p-4 flex flex-col gap-2"
+          >
+            <div className="flex items-start gap-2">
+              <div className="flex-1">
+                <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{place.name}</h2>
+                {!place.certain && <p className="text-sm font-bold text-amber-700">Ubicación probable</p>}
+              </div>
+              <button onClick={() => setPlaceId(null)} title="Cerrar" className="p-1.5 rounded-full text-violet-500 hover:bg-violet-50">
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            <p className="text-ink">{place.about}</p>
+            <ol className="flex flex-col gap-2">
+              {placeEvents.map((e) => (
+                <li key={e.id} className={`rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
+                  <button onClick={() => setYear(e.when)} className="text-left w-full">
+                    <span className="block text-sm font-bold text-violet-600">{when(e)}</span>
+                    <span className="block font-display font-bold text-lg text-ink">{e.title}</span>
+                  </button>
+                  <span className="block text-ink-soft">{e.text}</span>
+                  {e.people.length > 0 && (
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      {e.people.map((id) => (
+                        <Link
+                          key={id}
+                          href={`/estudio/genealogia?persona=${id}`}
+                          className="px-2 py-0.5 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
+                        >
+                          {personName(id)}
+                        </Link>
+                      ))}
+                    </span>
+                  )}
+                  <span className="block mt-1 text-xs text-ink-soft">{e.refs.join("; ")}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="text-xs text-ink-soft">{place.refs.join("; ")}</p>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* Timeline */}
+      <div className="absolute inset-x-0 bottom-0 p-3 md:p-4">
+        <div className="card p-3 md:p-4 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => setPlaying(!playing)}
+              className="grid place-items-center w-11 h-11 rounded-full bg-violet-500 text-white shadow-[0_4px_0_#6d28d9]"
+              title={playing ? "Pausar" : "Reproducir"}
+            >
+              {playing ? <PauseIcon className="w-6 h-6" /> : <PlayIcon className="w-6 h-6" />}
+            </button>
+            <p className="font-display font-extrabold text-2xl md:text-3xl text-violet-700 tabular-nums">{formatYear(year)}</p>
+            <div className="flex-1 min-w-0 truncate text-ink-soft font-semibold">
+              {recent.length
+                ? recent
+                    .slice(-3)
+                    .map((e) => {
+                      const where = placeById.get(e.place)?.name ?? "";
+                      return where.startsWith(e.title) || e.title.startsWith(where) ? where : `${e.title} (${where})`;
+                    })
+                    .join(" · ")
+                : "Mueve la línea del tiempo o elige un viaje"}
+            </div>
+            <div className="hidden lg:flex flex-wrap gap-1">
+              {ERAS.map((era) => (
+                <button
+                  key={era.label}
+                  onClick={() => {
+                    setJourneyId(null);
+                    setYear(era.year);
+                  }}
+                  className="px-2 py-1 rounded-lg text-sm font-bold text-violet-600 hover:bg-violet-50"
+                >
+                  {era.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="relative">
+            <input
+              type="range"
+              min={START}
+              max={END}
+              value={year}
+              onChange={(e) => {
+                setPlaying(false);
+                setYear(Number(e.target.value));
+              }}
+              aria-label="Año"
+              className="w-full accent-violet-500"
+            />
+            {/* A tick for every event */}
+            <div className="pointer-events-none absolute inset-x-0 -bottom-1 h-2">
+              {events.map((e) => (
+                <span
+                  key={e.id}
+                  className="absolute top-0 w-0.5 h-2 rounded bg-violet-300"
+                  style={{ left: `${((e.when - START) / (END - START)) * 100}%` }}
+                />
+              ))}
+            </div>
+          </div>
+          <p className="text-[11px] text-ink-soft/80">
+            Relieve: Terrain Tiles (AWS Open Data: SRTM, GMTED2010, ETOPO1). Altura exagerada para que se vean los montes. Ríos y lagos aproximados.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

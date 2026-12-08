@@ -1,0 +1,50 @@
+// The map's content, shared by the page and scripts/check-atlas.mjs: places,
+// journeys and single events, joined into one list of dated events. People
+// get their places through events, so the genealogy and the map stay linked.
+import placesData from "../../../data/places.json" with { type: "json" };
+import journeysData from "../../../data/journeys.json" with { type: "json" };
+import eventsData from "../../../data/events.json" with { type: "json" };
+
+/**
+ * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
+ *   about: string, refs: string[] }} Place
+ * @typedef {{ place: string, year?: number, around?: number, source?: string, note?: string,
+ *   title: string, text: string, people: string[], refs: string[] }} EventData
+ * @typedef {EventData & { id: string, when: number, exact: boolean, journey?: string,
+ *   step?: number }} AtlasEvent
+ * @typedef {{ id: string, title: string, color: string, people: string[],
+ *   steps: EventData[] }} Journey
+ */
+
+/** @type {Place[]} */
+export const places = placesData;
+export const placeById = new Map(places.map((p) => [p.id, p]));
+/** @type {Journey[]} */
+export const journeys = journeysData;
+
+/** Every event, journeys' steps included, in time order. */
+/** @type {AtlasEvent[]} */
+export const events = [
+  ...journeys.flatMap((j) =>
+    j.steps.map((s, i) => ({
+      ...s,
+      id: `${j.id}-${i}`,
+      journey: j.id,
+      step: i,
+      when: /** @type {number} */ (s.year ?? s.around),
+      exact: s.year !== undefined,
+    }))
+  ),
+  .../** @type {EventData[]} */ (eventsData).map((e, i) => ({
+    ...e,
+    id: `evento-${i}`,
+    when: /** @type {number} */ (e.year ?? e.around),
+    exact: e.year !== undefined,
+  })),
+].sort((a, b) => a.when - b.when);
+
+/** The events a person takes part in, in time order. */
+export const eventsOf = (/** @type {string} */ personId) => events.filter((e) => e.people.includes(personId));
+
+/** The journeys that follow a person. */
+export const journeysOf = (/** @type {string} */ personId) => journeys.filter((j) => j.people.includes(personId));

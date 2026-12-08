@@ -7,10 +7,14 @@ import { SFX_FILES } from "./sfx";
 // effects and every prize photo. Loaded only when needed: the recordings
 // list is large.
 export const offlineFiles = () => ({
-  pages: ["/", "/trivia", "/rosco", "/quien-soy", "/estudio/genealogia"],
+  pages: ["/", "/trivia", "/rosco", "/quien-soy", "/estudio/genealogia", "/estudio/mapa"],
   files: [
     ...Object.values(recordedClips).flatMap((clips) => Object.values(clips)),
     ...SFX_FILES,
+    // The Bible map's terrain.
+    "/terrain/terrain.json",
+    "/terrain/wide.bin",
+    "/terrain/detail.bin",
     ...animals.flatMap((animal) =>
       Array.from({ length: PHOTOS_PER_ANIMAL }, (_, i) => photoPath(animal.slug, i + 1))
     ),

@@ -1,0 +1,68 @@
+// Sanity checks for the map (places, journeys, events). Usage: npm run check:mapa
+import { readFileSync } from "fs";
+import { events, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
+import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
+
+const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
+const terrain = JSON.parse(readFileSync(new URL("../public/terrain/terrain.json", import.meta.url), "utf8"));
+const problems = [];
+
+// Heights, to check that every place is on land.
+const heightAt = (name, lon, lat) => {
+  const r = terrain.regions[name];
+  if (lon < r.lon[0] || lon > r.lon[1] || lat < r.lat[0] || lat > r.lat[1]) return null;
+  const buffer = readFileSync(new URL(`../public${r.file}`, import.meta.url));
+  const heights = new Int16Array(buffer.buffer, buffer.byteOffset, buffer.length / 2);
+  const col = Math.floor(((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width);
+  const row = Math.floor(((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height);
+  return heights[row * r.width + col];
+};
+// Below sea level but on land: the Jordan valley, the Dead Sea shore, the
+// Sea of Galilee shore.
+const RIFT = { lon: [35.2, 35.8], lat: [29.5, 33.4] };
+const inRift = (p) => p.lon >= RIFT.lon[0] && p.lon <= RIFT.lon[1] && p.lat >= RIFT.lat[0] && p.lat <= RIFT.lat[1];
+
+const ids = new Set();
+for (const p of places) {
+  if (ids.has(p.id)) problems.push(`${p.id}: repeated place`);
+  ids.add(p.id);
+  if (!p.refs?.length) problems.push(`${p.id}: no Bible reference`);
+  const h = heightAt("detail", p.lon, p.lat) ?? heightAt("wide", p.lon, p.lat);
+  if (h === null) problems.push(`${p.id}: outside the map`);
+  // The sea crossing is in the water on purpose.
+  else if (h <= 0 && !inRift(p) && p.id !== "mar-rojo") problems.push(`${p.id}: in the sea (${h} m)`);
+}
+
+for (const e of events) {
+  const where = `${e.journey ?? "evento"} · ${e.title}`;
+  if (!placeById.has(e.place)) problems.push(`${where}: unknown place ${e.place}`);
+  if (e.year === undefined && e.around === undefined) problems.push(`${where}: no year`);
+  if (e.year !== undefined && !e.source) problems.push(`${where}: a year needs its source`);
+  if (e.around !== undefined && !e.note) problems.push(`${where}: an approximate year needs a note`);
+  if (!e.refs?.length) problems.push(`${where}: no Bible reference`);
+  for (const id of e.people) {
+    const p = people.get(id);
+    if (!p) { problems.push(`${where}: unknown person ${id}`); continue; }
+    // Only when both are set by the Bible: the event falls inside their life.
+    if (e.exact && p.birthExact && p.birthYear !== null && e.when < p.birthYear)
+      problems.push(`${where}: ${formatYear(e.when)}, before ${p.name} was born (${formatYear(p.birthYear)})`);
+    if (e.exact && p.deathExact && p.deathYear !== null && e.when > p.deathYear && !/Muere|entierr/i.test(e.title + e.text))
+      problems.push(`${where}: ${formatYear(e.when)}, after ${p.name} died (${formatYear(p.deathYear)})`);
+  }
+}
+
+// A journey's steps go forward in time.
+for (const j of journeys) {
+  for (const id of j.people) if (!people.has(id)) problems.push(`${j.id}: unknown person ${id}`);
+  const whens = j.steps.map((s) => s.year ?? s.around);
+  for (let i = 1; i < whens.length; i++) {
+    if (whens[i] < whens[i - 1]) problems.push(`${j.id}: step ${i + 1} (${j.steps[i].title}) goes back in time`);
+  }
+}
+
+console.log(`${places.length} places, ${journeys.length} journeys, ${events.length} events`);
+if (problems.length) {
+  console.error(`\n${problems.length} problems:\n- ${problems.join("\n- ")}`);
+  process.exit(1);
+}
+console.log("No problems found.");

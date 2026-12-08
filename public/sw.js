@@ -5,8 +5,8 @@
 //   away; the saved copy is used only when the network fails.
 // - Files whose name changes with their content (/_next/static, /audio):
 //   saved copy first, they never change.
-// - Sound effects and prize photos: saved copy first, refreshed in the
-//   background.
+// - Sound effects, prize photos and the map's terrain: saved copy first,
+//   refreshed in the background.
 // Registered only in production builds (see src/app/OfflineSupport.tsx).
 
 const CACHE = "trivia-v1";
@@ -15,7 +15,7 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 const isImmutable = (url) => url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/audio/");
-const isRefreshable = (url) => url.pathname.startsWith("/sfx/") || url.pathname.startsWith("/prizes/");
+const isRefreshable = (url) => url.pathname.startsWith("/sfx/") || url.pathname.startsWith("/prizes/") || url.pathname.startsWith("/terrain/");
 
 // Full responses only: a partial (206) answer can't be stored or sliced.
 const save = async (request, response) => {
@@ -34,6 +34,15 @@ const networkFirst = async (request) => {
   } catch (error) {
     const saved = await fromCache(request);
     if (saved) return saved;
+    // A page opened with a query (/estudio/mapa?persona=moises) is the same
+    // page: the query is read in the browser. Only for page loads, since
+    // other requests (?_rsc=…) differ by their query.
+    if (request.mode === "navigate") {
+      const bare = new URL(request.url);
+      bare.search = "";
+      const page = await fromCache(bare.href);
+      if (page) return page;
+    }
     throw error;
   }
 };

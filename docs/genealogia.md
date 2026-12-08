@@ -2,7 +2,7 @@
 
 Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar a mano.
 
-58 personas, de Adán a los hijos de Jacob. Las fechas siguen la cronología de "Toda Escritura", Estudio 3; las que la Biblia no da se marcan como aproximadas.
+78 personas, de Adán a los hijos de Jacob. Las fechas siguen la cronología de "Toda Escritura", Estudio 3; las que la Biblia no da se marcan como aproximadas.
 
 Fuera de esta primera versión: la línea de Caín, las naciones de Génesis 10, los descendientes de Ismael y de Esaú, y los nietos de Jacob (salvo Manasés y Efraín).
 
@@ -340,6 +340,52 @@ Fuera de esta primera versión: la línea de Caín, las naciones de Génesis 10,
 - Antepasado de Moisés, Aarón y los sacerdotes.
 - **Textos:** Génesis 29:34; Éxodo 6:16
 
+## Cohat
+
+- **Fechas:** fecha aproximada. Hijo de Leví; entró en Egipto con Jacob (Génesis 46:8, 11).; vivió 133 años
+- **Fuente de las fechas:** Éxodo 6:18
+- **Familia:** padre: Leví
+- Hijo de Leví y abuelo de Moisés.
+- **Textos:** Génesis 46:11; Éxodo 6:16, 18
+
+## Amram
+
+- **Fechas:** fecha aproximada. Hijo de Cohat; la Biblia no da la fecha.; vivió 137 años
+- **Fuente de las fechas:** Éxodo 6:20
+- **Familia:** padre: Cohat; esposa(s)/esposo: Jokébed
+- Padre de Moisés, Aarón y Míriam.
+- **Textos:** Éxodo 6:18, 20
+
+## Jokébed
+
+- **Fechas:** fecha aproximada. La Biblia no da la fecha.
+- **Familia:** esposa(s)/esposo: Amram
+- Madre de Moisés, Aarón y Míriam.
+- **Textos:** Éxodo 6:20; Números 26:59
+
+## Míriam
+
+- **Fechas:** fecha aproximada. Hermana mayor de Moisés; la Biblia no da la fecha (Éxodo 2:4).
+- **Familia:** padre: Amram; madre: Jokébed
+- Profetisa, hermana de Moisés y Aarón.
+- **Textos:** Éxodo 2:4-8; Éxodo 15:20, 21; Números 26:59
+
+## Aarón
+
+- **Fechas:** nació en 1596 a.E.C.; murió en 1473 a.E.C., a los 123 años
+- **Fuente de las fechas:** Éxodo 7:7; Números 33:39
+- **Familia:** padre: Amram; madre: Jokébed
+- Hermano mayor de Moisés y primer sumo sacerdote de Israel. Murió en el monte Hor.
+- **Textos:** Éxodo 7:7; Éxodo 28:1; Números 33:38, 39
+
+## Moisés
+
+- **Fechas:** nació en 1593 a.E.C.; murió en 1473 a.E.C., a los 120 años
+- **Fuente de las fechas:** Toda Escritura, Estudio 3; Deuteronomio 34:7
+- **Familia:** padre: Amram; madre: Jokébed
+- Guio a Israel fuera de Egipto y recibió la Ley en el monte Sinaí. Murió en el monte Nebo.
+- **Textos:** Éxodo 2:1-10; Éxodo 7:7; Deuteronomio 34:1-7
+
 ## Dan
 
 - **Fechas:** fecha aproximada. Nació en Harán, entre el casamiento de Jacob (1774 a.E.C.) y su regreso a Canaán (1761 a.E.C.).
@@ -425,3 +471,99 @@ Fuera de esta primera versión: la línea de Caín, las naciones de Génesis 10,
 - **Familia:** padre: Jacob; madre: Raquel
 - El hijo menor de Jacob. Su madre, Raquel, murió al darlo a luz.
 - **Textos:** Génesis 35:16-19
+
+## Nun
+
+- **Fechas:** fecha aproximada. Padre de Josué; la Biblia no da la fecha.
+- Padre de Josué, de la tribu de Efraín.
+- **Textos:** Números 13:8, 16
+
+## Josué / Hosea
+
+- **Fechas:** fecha aproximada. Era joven durante el Éxodo (Éxodo 33:11); la Biblia no da la fecha.; vivió 110 años
+- **Fuente de las fechas:** Josué 24:29
+- **Familia:** padre: Nun
+- Ayudante de Moisés. Guio a Israel para entrar en Canaán. Moisés le cambió el nombre de Hosea a Josué.
+- **Textos:** Éxodo 33:11; Números 13:16; Josué 24:29
+
+## Zacarías (padre de Juan)
+
+- **Fechas:** fecha aproximada. Ya era anciano cuando nació Juan (Lucas 1:7); la Biblia no da la fecha.
+- **Familia:** esposa(s)/esposo: Elisabet
+- Sacerdote, padre de Juan el Bautista.
+- **Textos:** Lucas 1:5-25, 57-64
+
+## Elisabet
+
+- **Fechas:** fecha aproximada. Ya era anciana cuando nació Juan (Lucas 1:7); la Biblia no da la fecha.
+- **Familia:** esposa(s)/esposo: Zacarías
+- Madre de Juan el Bautista y pariente de María.
+- **Textos:** Lucas 1:5-7, 36, 39-45
+
+## Juan el Bautista
+
+- **Fechas:** nació en 2 a.E.C.
+- **Fuente de las fechas:** Toda Escritura, Estudio 3
+- **Familia:** padre: Zacarías; madre: Elisabet
+- Preparó el camino para Jesús y lo bautizó en el Jordán. Herodes ordenó que lo decapitaran.
+- **Textos:** Lucas 1:13, 57-63; Mateo 3:1-17; Mateo 14:10
+
+## Loida
+
+- **Fechas:** fecha aproximada. La Biblia no da la fecha.
+- Abuela de Timoteo, una mujer de fe.
+- **Textos:** 2 Timoteo 1:5
+
+## Eunice
+
+- **Fechas:** fecha aproximada. La Biblia no da la fecha.
+- **Familia:** madre: Loida
+- Madre de Timoteo, una cristiana judía.
+- **Textos:** Hechos 16:1; 2 Timoteo 1:5
+
+## Timoteo
+
+- **Fechas:** fecha aproximada. Era joven cuando se unió a Pablo; la Biblia no da la fecha.
+- **Familia:** madre: Eunice
+- Compañero de Pablo. Su madre era judía y su padre griego.
+- **Textos:** Hechos 16:1-3; 2 Timoteo 1:2, 5
+
+## José (esposo de María)
+
+- **Fechas:** fecha aproximada. La Biblia no da la fecha.
+- **Familia:** esposa(s)/esposo: María
+- Carpintero de Nazaret, esposo de María. Crio a Jesús como su hijo.
+- **Textos:** Mateo 1:18-25; Mateo 13:55; Lucas 2:4-7
+
+## María (madre de Jesús)
+
+- **Fechas:** fecha aproximada. La Biblia no da la fecha.
+- **Familia:** esposa(s)/esposo: José
+- Madre de Jesús. Estuvo junto al madero cuando él murió.
+- **Textos:** Lucas 1:26-38; Lucas 2:4-7; Juan 19:25
+
+## Jesús
+
+- **Fechas:** nació en 2 a.E.C.; murió en 33 E.C., a los 33 años
+- **Fuente de las fechas:** Toda Escritura, Estudio 3; Toda Escritura, Estudio 3
+- **Familia:** madre: María
+- El Hijo de Dios. Nació en Belén; dio su vida en sacrificio en el año 33 y fue resucitado al tercer día.
+- **Textos:** Lucas 2:4-7; Lucas 3:23; Mateo 27:50; Mateo 28:5-7
+
+## Pablo / Saulo
+
+- **Fechas:** fecha aproximada. Nació en Tarso; la Biblia no da la fecha.
+- Perseguía a los cristianos hasta que Jesús le habló en el camino a Damasco. Llegó a ser apóstol a las naciones.
+- **Textos:** Hechos 9:1-19; Hechos 13:9; Hechos 22:3
+
+## Bernabé
+
+- **Fechas:** fecha aproximada. La Biblia no da la fecha.
+- Compañero de Pablo en su primera gira misional.
+- **Textos:** Hechos 4:36; Hechos 13:2
+
+## Silas
+
+- **Fechas:** fecha aproximada. La Biblia no da la fecha.
+- Compañero de Pablo en su segunda gira misional.
+- **Textos:** Hechos 15:40; Hechos 16:25

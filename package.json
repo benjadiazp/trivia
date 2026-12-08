@@ -19,7 +19,9 @@
     "check:quien": "node scripts/check-characters.mjs",
     "review:quien": "node scripts/export-characters-review.mjs",
     "check:genealogia": "node scripts/check-people.mjs",
-    "review:genealogia": "node scripts/export-people-review.mjs"
+    "review:genealogia": "node scripts/export-people-review.mjs",
+    "check:mapa": "node scripts/check-atlas.mjs",
+    "review:mapa": "node scripts/export-atlas-review.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
@@ -36,11 +38,14 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
+    "three": "^0.187.0",
     "typescript": "^6.0.3"
   },
   "devDependencies": {
     "@elevenlabs/elevenlabs-js": "^2.81.0",
-    "@types/canvas-confetti": "^1.9.0"
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/three": "^0.187.0",
+    "pngjs": "^7.0.0"
   },
   "engines": {
     "node": "26.x"

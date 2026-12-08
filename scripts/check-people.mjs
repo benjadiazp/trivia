@@ -41,6 +41,12 @@ const ANCHORS = {
   "jacob died": -1711,
   "jose born": -1767,
   "jose died": -1657,
+  "moises born": -1593,
+  "moises died": -1473, // 120 years old (Deuteronomio 34:7)
+  "aaron born": -1596, // 3 years older than Moisés (Éxodo 7:7)
+  "jesus born": -2,
+  "jesus died": 33,
+  "juan-bautista born": -2,
 };
 for (const [key, expected] of Object.entries(ANCHORS)) {
   const [id, which] = key.split(" ");
@@ -106,6 +112,9 @@ const EXPECTED = [
   ["jacob", "lea", "Lea es prima hermana de Jacob"],
   ["isaac", "jacob", "Jacob es hijo de Isaac"],
   ["jose", "abrahan", "Abrahán es bisabuelo de José"],
+  ["moises", "aaron", "Aarón es hermano de Moisés"],
+  ["moises", "levi", "Leví es bisabuelo de Moisés"],
+  ["timoteo", "loida", "Loida es abuela de Timoteo"],
 ];
 for (const [a, b, line] of EXPECTED) {
   const { lines } = relate(byId, a, b);

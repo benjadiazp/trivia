@@ -1,0 +1,159 @@
+[
+  {
+    "id": "abrahan",
+    "title": "Abrahán",
+    "color": "#f59e0b",
+    "people": ["abrahan", "sara", "lot"],
+    "steps": [
+      { "place": "ur", "around": -1950, "note": "Antes de que muriera Taré (1943 a.E.C.).", "title": "Sale de Ur", "text": "Taré sale de Ur de los caldeos con Abrán, Sarái y Lot rumbo a Canaán.", "people": ["tare", "abrahan", "sara", "lot"], "refs": ["Génesis 11:31", "Hechos 7:2-4"] },
+      { "place": "haran", "year": -1943, "source": "Toda Escritura, Estudio 3", "title": "Sale de Harán", "text": "Muere Taré. Abrán, de 75 años, sale de Harán y cruza el Éufrates; se valida el pacto con Abrahán.", "people": ["abrahan", "sara", "lot", "tare"], "refs": ["Génesis 11:32", "Génesis 12:4, 5"] },
+      { "place": "siquem", "year": -1943, "source": "Toda Escritura, Estudio 3", "title": "Llega a Canaán", "text": "En Siquem, Jehová le promete dar esta tierra a su descendencia, y Abrán construye un altar.", "people": ["abrahan"], "refs": ["Génesis 12:6, 7"] },
+      { "place": "betel", "around": -1942, "note": "Poco después de llegar a Canaán.", "title": "Altar cerca de Betel", "text": "Abrán acampa entre Betel y Hai e invoca el nombre de Jehová.", "people": ["abrahan"], "refs": ["Génesis 12:8"] },
+      { "place": "egipto", "around": -1941, "note": "Durante un hambre, poco después de llegar a Canaán.", "title": "Baja a Egipto", "text": "Por un hambre, Abrán baja a Egipto con Sarái.", "people": ["abrahan", "sara"], "refs": ["Génesis 12:10-20"] },
+      { "place": "hebron", "around": -1935, "note": "Después de separarse de Lot.", "title": "Vive en Hebrón", "text": "Abrán se separa de Lot y se establece junto a los árboles grandes de Mamré, en Hebrón.", "people": ["abrahan", "lot"], "refs": ["Génesis 13:8-18"] },
+      { "place": "beer-seba", "year": -1918, "source": "Toda Escritura, Estudio 3", "title": "Nace Isaac", "text": "Abrahán, de 100 años, y Sara tienen a Isaac, el hijo prometido. Abrahán vive en Beer-Seba.", "people": ["abrahan", "sara", "isaac"], "refs": ["Génesis 21:1-5, 31-34"] },
+      { "place": "jerusalen", "around": -1893, "note": "Isaac ya era joven; la Biblia no da la fecha.", "title": "Monte Moria", "text": "Abrahán está dispuesto a ofrecer a Isaac en el monte Moria; Jehová provee un carnero.", "people": ["abrahan", "isaac"], "refs": ["Génesis 22:1-14"] },
+      { "place": "hebron", "year": -1843, "source": "Toda Escritura, Estudio 3", "title": "Muere Abrahán", "text": "Abrahán muere a los 175 años. Isaac e Ismael lo entierran en la cueva de Macpelá.", "people": ["abrahan", "isaac", "ismael"], "refs": ["Génesis 25:7-10"] }
+    ]
+  },
+  {
+    "id": "jacob",
+    "title": "Jacob",
+    "color": "#10b981",
+    "people": ["jacob"],
+    "steps": [
+      { "place": "beer-seba", "year": -1781, "source": "Toda Escritura, Estudio 3", "title": "Huye de Esaú", "text": "Jacob sale de Beer-Seba rumbo a Harán.", "people": ["jacob", "isaac", "rebeca", "esau"], "refs": ["Génesis 27:41-45", "Génesis 28:10"] },
+      { "place": "betel", "year": -1781, "source": "Toda Escritura, Estudio 3", "title": "La escalera", "text": "En Betel, Jacob sueña con una escalera que llega a los cielos.", "people": ["jacob"], "refs": ["Génesis 28:11-19"] },
+      { "place": "haran", "year": -1774, "source": "Toda Escritura, Estudio 3", "title": "Se casa con Lea y Raquel", "text": "Después de trabajar siete años para Labán, Jacob se casa con Lea y con Raquel.", "people": ["jacob", "lea", "raquel", "laban"], "refs": ["Génesis 29:20-30"] },
+      { "place": "haran", "year": -1767, "source": "Toda Escritura, Estudio 3", "title": "Nace José", "text": "Raquel da a luz a José.", "people": ["jacob", "raquel", "jose"], "refs": ["Génesis 30:22-25"] },
+      { "place": "penuel", "around": -1761, "note": "Al volver a Canaán (1761 a.E.C.).", "title": "Lucha con un ángel", "text": "Jacob lucha con un ángel y recibe el nombre de Israel.", "people": ["jacob"], "refs": ["Génesis 32:24-30"] },
+      { "place": "siquem", "around": -1760, "note": "Después de volver a Canaán.", "title": "Acampa en Siquem", "text": "Jacob compra un terreno y levanta un altar.", "people": ["jacob"], "refs": ["Génesis 33:18-20"] },
+      { "place": "belen", "around": -1758, "note": "Después de volver a Canaán; la Biblia no da la fecha.", "title": "Nace Benjamín", "text": "Camino a Efrat, Raquel muere al dar a luz a Benjamín.", "people": ["jacob", "raquel", "benjamin"], "refs": ["Génesis 35:16-19"] },
+      { "place": "hebron", "around": -1750, "note": "Jacob vivía allí cuando vendieron a José (1750 a.E.C.).", "title": "Vive en Hebrón", "text": "Jacob vive en Hebrón, donde había vivido su padre, Isaac.", "people": ["jacob", "isaac"], "refs": ["Génesis 35:27", "Génesis 37:14"] },
+      { "place": "gosen", "year": -1728, "source": "Toda Escritura, Estudio 3", "title": "Entra en Egipto", "text": "Jacob, de 130 años, entra en Egipto con toda su familia y se establece en Gosén.", "people": ["jacob", "jose", "levi", "juda", "benjamin"], "refs": ["Génesis 46:5-7", "Génesis 47:9, 27"] },
+      { "place": "hebron", "year": -1711, "source": "Toda Escritura, Estudio 3", "title": "Muere Jacob", "text": "Jacob muere en Egipto a los 147 años; sus hijos lo entierran en la cueva de Macpelá.", "people": ["jacob", "jose"], "refs": ["Génesis 47:28", "Génesis 50:12, 13"] }
+    ]
+  },
+  {
+    "id": "jose",
+    "title": "José",
+    "color": "#8b5cf6",
+    "people": ["jose"],
+    "steps": [
+      { "place": "hebron", "year": -1750, "source": "Toda Escritura, Estudio 3", "title": "Sale a buscar a sus hermanos", "text": "Jacob envía a José, de 17 años, a ver cómo están sus hermanos.", "people": ["jose", "jacob"], "refs": ["Génesis 37:2, 13, 14"] },
+      { "place": "dotan", "year": -1750, "source": "Toda Escritura, Estudio 3", "title": "Lo venden como esclavo", "text": "Sus hermanos lo venden a unos comerciantes que van a Egipto.", "people": ["jose", "ruben", "juda"], "refs": ["Génesis 37:17-28"] },
+      { "place": "egipto", "year": -1737, "source": "Toda Escritura, Estudio 3", "title": "Primer ministro de Egipto", "text": "José, de 30 años, interpreta los sueños del faraón y llega a ser primer ministro.", "people": ["jose"], "refs": ["Génesis 41:39-46"] },
+      { "place": "egipto", "year": -1657, "source": "Toda Escritura, Estudio 3", "title": "Muere José", "text": "José muere a los 110 años y pide que lleven sus huesos a Canaán.", "people": ["jose"], "refs": ["Génesis 50:24-26"] }
+    ]
+  },
+  {
+    "id": "exodo",
+    "title": "El Éxodo",
+    "color": "#ef4444",
+    "people": ["moises", "aaron", "miriam", "josue"],
+    "steps": [
+      { "place": "madian", "year": -1553, "source": "Toda Escritura, Estudio 3", "title": "Moisés huye a Madián", "text": "Moisés, de 40 años, huye de Egipto y vive como pastor en Madián.", "people": ["moises"], "refs": ["Éxodo 2:11-15", "Hechos 7:23-29"] },
+      { "place": "sinai", "around": -1514, "note": "Hacia 1514 a.E.C., según Toda Escritura, Estudio 3.", "title": "La zarza que ardía", "text": "En el monte Horeb, Jehová le habla a Moisés desde una zarza y lo envía a Egipto.", "people": ["moises"], "refs": ["Éxodo 3:1-10"] },
+      { "place": "rameses", "year": -1513, "source": "Toda Escritura, Estudio 3", "title": "Salen de Egipto", "text": "Después de la Pascua, los israelitas salen de Ramesés.", "people": ["moises", "aaron", "miriam"], "refs": ["Éxodo 12:29-37"] },
+      { "place": "sucot-egipto", "year": -1513, "source": "Toda Escritura, Estudio 3", "title": "Sucot", "text": "Primera parada del pueblo al salir de Egipto.", "people": ["moises"], "refs": ["Éxodo 12:37"] },
+      { "place": "mar-rojo", "year": -1513, "source": "Toda Escritura, Estudio 3", "title": "Cruzan el mar Rojo", "text": "Jehová divide el mar y los israelitas lo cruzan en tierra seca. Míriam canta de victoria.", "people": ["moises", "aaron", "miriam"], "refs": ["Éxodo 14:21-31", "Éxodo 15:20, 21"] },
+      { "place": "mara", "year": -1513, "source": "Toda Escritura, Estudio 3", "title": "Aguas amargas", "text": "En Mará, Jehová hace que el agua amarga se vuelva dulce.", "people": ["moises"], "refs": ["Éxodo 15:22-25"] },
+      { "place": "elim", "year": -1513, "source": "Toda Escritura, Estudio 3", "title": "Elim", "text": "Acampan junto a 12 manantiales y 70 palmeras.", "people": ["moises"], "refs": ["Éxodo 15:27"] },
+      { "place": "sinai", "year": -1513, "source": "Toda Escritura, Estudio 3", "title": "La Ley en el Sinaí", "text": "Jehová hace el pacto de la Ley con Israel en el monte Sinaí.", "people": ["moises", "aaron", "josue"], "refs": ["Éxodo 19:1-6", "Éxodo 24:3-8"] },
+      { "place": "cades", "around": -1512, "note": "Poco después de salir del Sinaí; la Biblia no da el año.", "title": "Los 12 espías", "text": "Desde Cadés salen los 12 espías. Solo Josué y Caleb dan un buen informe.", "people": ["moises", "josue"], "refs": ["Números 13:1-3, 26", "Números 14:6-9"] },
+      { "place": "hor", "around": -1474, "note": "En el año 40 después de salir de Egipto (Números 33:38).", "title": "Muere Aarón", "text": "Aarón muere en el monte Hor a los 123 años.", "people": ["aaron", "moises"], "refs": ["Números 20:22-29", "Números 33:38, 39"] },
+      { "place": "nebo", "year": -1473, "source": "Moisés nace en 1593 a.E.C. (Toda Escritura, Estudio 3) y muere a los 120 años (Deuteronomio 34:7)", "title": "Muere Moisés", "text": "Desde el monte Nebo, Moisés ve la Tierra Prometida y muere a los 120 años.", "people": ["moises", "josue"], "refs": ["Deuteronomio 34:1-7"] },
+      { "place": "jerico", "around": -1473, "note": "Poco después de la muerte de Moisés.", "title": "Caen las murallas", "text": "Israel cruza el Jordán y, bajo Josué, las murallas de Jericó caen.", "people": ["josue"], "refs": ["Josué 3:14-17", "Josué 6:15-20"] }
+    ]
+  },
+  {
+    "id": "jesus",
+    "title": "Jesús",
+    "color": "#0ea5e9",
+    "people": ["jesus"],
+    "steps": [
+      { "place": "belen", "year": -2, "source": "Toda Escritura, Estudio 3", "title": "Nace en Belén", "text": "María da a luz a Jesús en Belén.", "people": ["jesus", "maria", "jose-carpintero"], "refs": ["Lucas 2:4-7"] },
+      { "place": "egipto", "around": -1, "note": "Cuando Jesús era pequeño; la Biblia no da el año.", "title": "Huyen a Egipto", "text": "José lleva a María y a Jesús a Egipto para protegerlo de Herodes.", "people": ["jesus", "maria", "jose-carpintero"], "refs": ["Mateo 2:13-15"] },
+      { "place": "nazaret", "around": 1, "note": "Después de la muerte de Herodes.", "title": "Se crían en Nazaret", "text": "La familia vuelve y se establece en Nazaret.", "people": ["jesus", "maria", "jose-carpintero"], "refs": ["Mateo 2:19-23", "Lucas 2:39, 40"] },
+      { "place": "betania-jordan", "year": 29, "source": "Toda Escritura, Estudio 3 (comienza el ministerio de Jesús)", "title": "Bautismo", "text": "Juan bautiza a Jesús en el río Jordán.", "people": ["jesus", "juan-bautista"], "refs": ["Mateo 3:13-17", "Juan 1:28"] },
+      { "place": "cana", "around": 29, "note": "Al principio de su ministerio.", "title": "Primer milagro", "text": "En una boda en Caná, Jesús convierte el agua en vino.", "people": ["jesus", "maria"], "refs": ["Juan 2:1-11"] },
+      { "place": "capernaum", "around": 30, "note": "Durante su ministerio; la Biblia no da el año.", "title": "Vive en Capernaúm", "text": "Jesús se establece en Capernaúm, junto al mar de Galilea.", "people": ["jesus"], "refs": ["Mateo 4:13-17"] },
+      { "place": "betania", "around": 32, "note": "Poco antes de su última Pascua.", "title": "Resucita a Lázaro", "text": "En Betania, Jesús resucita a su amigo Lázaro.", "people": ["jesus"], "refs": ["Juan 11:1, 38-44"] },
+      { "place": "jerusalen", "year": 33, "source": "Toda Escritura, Estudio 3", "title": "Muere y resucita", "text": "El 14 de nisán Jesús da su vida en el madero; al tercer día es resucitado.", "people": ["jesus", "maria"], "refs": ["Juan 19:17, 18, 30", "Mateo 28:5-7"] }
+    ]
+  },
+  {
+    "id": "pablo-1",
+    "title": "Pablo: 1.ª gira",
+    "color": "#e11d48",
+    "people": ["pablo", "bernabe"],
+    "steps": [
+      { "place": "antioquia", "around": 47, "note": "Hacia el 47 E.C., según Toda Escritura, Estudio 3.", "title": "Salen de Antioquía", "text": "El espíritu santo aparta a Bernabé y a Saulo para la obra.", "people": ["pablo", "bernabe"], "refs": ["Hechos 13:1-3"] },
+      { "place": "seleucia", "around": 47, "note": "Hacia el 47 E.C.", "title": "Seleucia", "text": "Se embarcan hacia Chipre.", "people": ["pablo", "bernabe"], "refs": ["Hechos 13:4"] },
+      { "place": "salamina", "around": 47, "note": "Hacia el 47 E.C.", "title": "Salamina", "text": "Predican en las sinagogas.", "people": ["pablo", "bernabe"], "refs": ["Hechos 13:5"] },
+      { "place": "pafos", "around": 47, "note": "Hacia el 47 E.C.", "title": "Pafos", "text": "El procónsul Sergio Paulo se hace creyente.", "people": ["pablo", "bernabe"], "refs": ["Hechos 13:6-12"] },
+      { "place": "perga", "around": 47, "note": "Hacia el 47 E.C.", "title": "Perga", "text": "Juan Marcos los deja y vuelve a Jerusalén.", "people": ["pablo", "bernabe"], "refs": ["Hechos 13:13"] },
+      { "place": "antioquia-pisidia", "around": 47, "note": "Hacia el 47 E.C.", "title": "Antioquía de Pisidia", "text": "Pablo predica en la sinagoga; muchos de las naciones se alegran.", "people": ["pablo", "bernabe"], "refs": ["Hechos 13:14-48"] },
+      { "place": "iconio", "around": 48, "note": "Hacia el 48 E.C.", "title": "Iconio", "text": "Muchos creen, pero tienen que huir.", "people": ["pablo", "bernabe"], "refs": ["Hechos 14:1-6"] },
+      { "place": "listra", "around": 48, "note": "Hacia el 48 E.C.", "title": "Listra", "text": "Pablo sana a un cojo; después lo apedrean.", "people": ["pablo", "bernabe"], "refs": ["Hechos 14:8-19"] },
+      { "place": "derbe", "around": 48, "note": "Hacia el 48 E.C.", "title": "Derbe", "text": "Hacen muchos discípulos y regresan por las mismas ciudades.", "people": ["pablo", "bernabe"], "refs": ["Hechos 14:20-23"] },
+      { "place": "atalia", "around": 48, "note": "Hacia el 48 E.C.", "title": "Atalia", "text": "Se embarcan de regreso.", "people": ["pablo", "bernabe"], "refs": ["Hechos 14:24-26"] },
+      { "place": "antioquia", "around": 48, "note": "Hacia el 48 E.C.", "title": "De vuelta en Antioquía", "text": "Cuentan todo lo que Dios hizo por medio de ellos.", "people": ["pablo", "bernabe"], "refs": ["Hechos 14:26-28"] }
+    ]
+  },
+  {
+    "id": "pablo-2",
+    "title": "Pablo: 2.ª gira",
+    "color": "#d946ef",
+    "people": ["pablo", "silas", "timoteo"],
+    "steps": [
+      { "place": "antioquia", "around": 49, "note": "Hacia el 49 E.C., según Toda Escritura, Estudio 3.", "title": "Sale con Silas", "text": "Pablo elige a Silas y sale a visitar las congregaciones.", "people": ["pablo", "silas"], "refs": ["Hechos 15:36-41"] },
+      { "place": "derbe", "around": 49, "note": "Hacia el 49 E.C.", "title": "Derbe", "text": "Visitan otra vez las congregaciones.", "people": ["pablo", "silas"], "refs": ["Hechos 16:1"] },
+      { "place": "listra", "around": 49, "note": "Hacia el 49 E.C.", "title": "Se les une Timoteo", "text": "En Listra, Timoteo se une a Pablo y Silas.", "people": ["pablo", "silas", "timoteo"], "refs": ["Hechos 16:1-3"] },
+      { "place": "troas", "around": 50, "note": "Hacia el 50 E.C.", "title": "El hombre de Macedonia", "text": "Pablo tiene una visión: un hombre le pide que vaya a Macedonia.", "people": ["pablo", "silas", "timoteo"], "refs": ["Hechos 16:8-10"] },
+      { "place": "neapolis", "around": 50, "note": "Hacia el 50 E.C.", "title": "Neápolis", "text": "Llegan a Macedonia.", "people": ["pablo", "silas", "timoteo"], "refs": ["Hechos 16:11"] },
+      { "place": "filipos", "around": 50, "note": "Hacia el 50 E.C.", "title": "Filipos", "text": "Lidia se bautiza; Pablo y Silas cantan en la cárcel y el carcelero se hace creyente.", "people": ["pablo", "silas"], "refs": ["Hechos 16:12-34"] },
+      { "place": "tesalonica", "around": 50, "note": "Hacia el 50 E.C.", "title": "Tesalónica", "text": "Pablo razona con ellos a partir de las Escrituras.", "people": ["pablo", "silas"], "refs": ["Hechos 17:1-4"] },
+      { "place": "berea", "around": 50, "note": "Hacia el 50 E.C.", "title": "Berea", "text": "Los bereanos examinan las Escrituras cada día.", "people": ["pablo", "silas", "timoteo"], "refs": ["Hechos 17:10-14"] },
+      { "place": "atenas", "around": 50, "note": "Hacia el 50 E.C.", "title": "Atenas", "text": "Pablo habla en el Areópago sobre el Dios desconocido.", "people": ["pablo"], "refs": ["Hechos 17:15-34"] },
+      { "place": "corinto", "around": 51, "note": "Hacia el 50-52 E.C.", "title": "Corinto", "text": "Pablo se queda un año y medio con Áquila y Priscila.", "people": ["pablo", "silas", "timoteo"], "refs": ["Hechos 18:1-11"] },
+      { "place": "efeso", "around": 52, "note": "Hacia el 52 E.C.", "title": "Éfeso", "text": "Breve visita a Éfeso.", "people": ["pablo"], "refs": ["Hechos 18:19-21"] },
+      { "place": "cesarea", "around": 52, "note": "Hacia el 52 E.C.", "title": "Cesarea", "text": "Desembarca en Cesarea y sube a saludar a la congregación.", "people": ["pablo"], "refs": ["Hechos 18:22"] },
+      { "place": "antioquia", "around": 52, "note": "Hacia el 52 E.C.", "title": "De vuelta en Antioquía", "text": "Pablo vuelve a Antioquía.", "people": ["pablo"], "refs": ["Hechos 18:22"] }
+    ]
+  },
+  {
+    "id": "pablo-3",
+    "title": "Pablo: 3.ª gira",
+    "color": "#9333ea",
+    "people": ["pablo", "timoteo"],
+    "steps": [
+      { "place": "antioquia", "around": 52, "note": "Hacia el 52 E.C., según Toda Escritura, Estudio 3.", "title": "Sale otra vez", "text": "Pablo recorre Galacia y Frigia fortaleciendo a los discípulos.", "people": ["pablo"], "refs": ["Hechos 18:23"] },
+      { "place": "efeso", "around": 53, "note": "Hacia el 52-55 E.C.", "title": "Tres años en Éfeso", "text": "Pablo enseña en la sala de Tirano; la palabra de Jehová se extiende por toda Asia.", "people": ["pablo", "timoteo"], "refs": ["Hechos 19:8-10", "Hechos 20:31"] },
+      { "place": "filipos", "around": 55, "note": "Hacia el 55 E.C.", "title": "Macedonia", "text": "Pablo anima a los hermanos de Macedonia.", "people": ["pablo", "timoteo"], "refs": ["Hechos 20:1, 2"] },
+      { "place": "corinto", "around": 55, "note": "Hacia el 55-56 E.C.", "title": "Grecia", "text": "Pablo pasa tres meses en Grecia.", "people": ["pablo"], "refs": ["Hechos 20:2, 3"] },
+      { "place": "troas", "around": 56, "note": "Hacia el 56 E.C.", "title": "Troas", "text": "Eutico se cae de una ventana durante el discurso de Pablo y es resucitado.", "people": ["pablo"], "refs": ["Hechos 20:6-12"] },
+      { "place": "mileto", "around": 56, "note": "Hacia el 56 E.C.", "title": "Mileto", "text": "Pablo se despide de los ancianos de Éfeso.", "people": ["pablo"], "refs": ["Hechos 20:17-38"] },
+      { "place": "tiro", "around": 56, "note": "Hacia el 56 E.C.", "title": "Tiro", "text": "Pasan siete días con los discípulos.", "people": ["pablo"], "refs": ["Hechos 21:3-6"] },
+      { "place": "cesarea", "around": 56, "note": "Hacia el 56 E.C.", "title": "Cesarea", "text": "Se quedan en casa de Felipe el evangelizador.", "people": ["pablo"], "refs": ["Hechos 21:8-14"] },
+      { "place": "jerusalen", "around": 56, "note": "Hacia el 56 E.C.", "title": "Arrestado en Jerusalén", "text": "Pablo es arrestado en el templo.", "people": ["pablo"], "refs": ["Hechos 21:17, 27-33"] }
+    ]
+  },
+  {
+    "id": "pablo-roma",
+    "title": "Pablo: viaje a Roma",
+    "color": "#475569",
+    "people": ["pablo"],
+    "steps": [
+      { "place": "cesarea", "around": 58, "note": "Después de estar preso dos años en Cesarea; la fecha es aproximada.", "title": "Sale como prisionero", "text": "Pablo apela a César y lo embarcan hacia Italia.", "people": ["pablo"], "refs": ["Hechos 24:27", "Hechos 25:11, 12", "Hechos 27:1, 2"] },
+      { "place": "sidon", "around": 58, "note": "Fecha aproximada.", "title": "Sidón", "text": "El oficial le permite visitar a sus amigos.", "people": ["pablo"], "refs": ["Hechos 27:3"] },
+      { "place": "mira", "around": 58, "note": "Fecha aproximada.", "title": "Mira de Licia", "text": "Cambian a un barco de Alejandría que va a Italia.", "people": ["pablo"], "refs": ["Hechos 27:5, 6"] },
+      { "place": "bellos-puertos", "around": 58, "note": "Fecha aproximada.", "title": "Bellos Puertos", "text": "Pablo aconseja quedarse a pasar el invierno, pero no le hacen caso.", "people": ["pablo"], "refs": ["Hechos 27:8-12"] },
+      { "place": "malta", "around": 58, "note": "Fecha aproximada.", "title": "Naufragio en Malta", "text": "El barco se hace pedazos, pero todos llegan a tierra. Una víbora muerde a Pablo y no le pasa nada.", "people": ["pablo"], "refs": ["Hechos 27:41-44", "Hechos 28:1-6"] },
+      { "place": "siracusa", "around": 59, "note": "Fecha aproximada.", "title": "Siracusa", "text": "Tres días en Sicilia.", "people": ["pablo"], "refs": ["Hechos 28:12"] },
+      { "place": "regio", "around": 59, "note": "Fecha aproximada.", "title": "Regio", "text": "Llegan a Italia.", "people": ["pablo"], "refs": ["Hechos 28:13"] },
+      { "place": "puteoli", "around": 59, "note": "Fecha aproximada.", "title": "Puteoli", "text": "Los hermanos les piden que se queden siete días.", "people": ["pablo"], "refs": ["Hechos 28:13, 14"] },
+      { "place": "roma", "around": 59, "note": "Fecha aproximada.", "title": "Llega a Roma", "text": "Pablo vive dos años en una casa alquilada y predica sin impedimento.", "people": ["pablo"], "refs": ["Hechos 28:14-16, 30, 31"] }
+    ]
+  }
+]

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XMarkIcon, ArrowsRightLeftIcon } from "@heroicons/react/24/solid";
@@ -7,6 +8,7 @@ import peopleData from "@/data/people.json";
 import { springPop, springSoft } from "../../ui/motion";
 import { birthText, deathText, formatYear, lifespan, relate, resolvePeople, rowOrder } from "./genealogy.mjs";
 import type { Person, PersonData } from "./genealogy.mjs";
+import { eventsOf } from "../mapa/atlas.mjs";
 
 // A family tree laid along time: each person is a bar from birth to death,
 // and a line joins parents to each child at the year the child was born.
@@ -152,6 +154,16 @@ export default function Genealogy() {
     );
   };
 
+  // ?persona=<id> (from the map): open on that person.
+  const focusRef = useRef(focus);
+  useLayoutEffect(() => {
+    focusRef.current = focus;
+  });
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("persona");
+    if (id && people.has(id)) requestAnimationFrame(() => focusRef.current(id));
+  }, []);
+
   const relation = useMemo(() => (compare ? relate(people, compare.a, compare.b) : null), [compare]);
   const onPath = new Set(relation?.path ?? []);
   const selectedPerson = selected ? people.get(selected)! : null;
@@ -176,7 +188,12 @@ export default function Genealogy() {
       <header className="flex flex-wrap items-center gap-3 px-4 md:px-6 pb-3">
         <div className="mr-auto">
           <h1 className="title text-4xl md:text-5xl leading-none">Genealogía</h1>
-          <p className="text-ink-soft font-semibold">De Adán a los hijos de Jacob · toca una persona para ver su historia</p>
+          <p className="text-ink-soft font-semibold">
+            Toca una persona para ver su historia, su familia y dónde vivió ·{" "}
+            <Link href="/estudio/mapa" className="text-sky-700 underline underline-offset-2">
+              🗺️ Ir al mapa
+            </Link>
+          </p>
         </div>
 
         <div className="relative">
@@ -549,13 +566,23 @@ function Details({
         {p.refs?.join("; ")}
       </p>
 
-      <button
-        onClick={onCompare}
-        className="self-start flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 border-2 border-amber-200 font-display font-bold text-amber-800 hover:bg-amber-200"
-      >
-        <ArrowsRightLeftIcon className="w-5 h-5" aria-hidden />
-        ¿Qué relación tiene con…?
-      </button>
+      <div className="flex flex-wrap gap-2">
+        {eventsOf(p.id).length > 0 && (
+          <Link
+            href={`/estudio/mapa?persona=${p.id}`}
+            className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-sky-100 border-2 border-sky-200 font-display font-bold text-sky-800 hover:bg-sky-200"
+          >
+            🗺️ Ver en el mapa ({eventsOf(p.id).length})
+          </Link>
+        )}
+        <button
+          onClick={onCompare}
+          className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 border-2 border-amber-200 font-display font-bold text-amber-800 hover:bg-amber-200"
+        >
+          <ArrowsRightLeftIcon className="w-5 h-5" aria-hidden />
+          ¿Qué relación tiene con…?
+        </button>
+      </div>
     </motion.aside>
   );
 }

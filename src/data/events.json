@@ -1,0 +1,10 @@
+[
+  { "place": "ararat", "around": -2369, "note": "Al terminar el Diluvio (2370-2369 a.E.C., según Toda Escritura, Estudio 3).", "title": "El arca se detiene", "text": "El arca se detiene en las montañas de Ararat. Noé y su familia salen y Jehová hace un pacto con ellos.", "people": ["noe", "sem", "cam", "jafet"], "refs": ["Génesis 8:4, 18", "Génesis 9:8-11"] },
+  { "place": "ur", "year": -2018, "source": "Toda Escritura, Estudio 3", "title": "Nace Abrán", "text": "Nace Abrán, hijo de Taré. La familia vivía en Ur de los caldeos.", "people": ["abrahan", "tare"], "refs": ["Génesis 11:26-28"] },
+  { "place": "hebron", "year": -1077, "source": "Toda Escritura, Estudio 3", "title": "David, rey en Hebrón", "text": "David sube al trono de Judá en Hebrón.", "people": [], "refs": ["2 Samuel 2:1-4"] },
+  { "place": "jerusalen", "year": -1070, "source": "Toda Escritura, Estudio 3", "title": "Jerusalén, capital", "text": "David llega a ser rey de todo Israel y hace de Jerusalén su capital.", "people": [], "refs": ["2 Samuel 5:3-7"] },
+  { "place": "jerusalen", "year": -1027, "source": "Toda Escritura, Estudio 3", "title": "El templo de Salomón", "text": "Se termina el templo de Jehová en Jerusalén, comenzado en 1034 a.E.C.", "people": [], "refs": ["1 Reyes 6:1, 37, 38"] },
+  { "place": "jerusalen", "year": -607, "source": "Toda Escritura, Estudio 3", "title": "Jerusalén destruida", "text": "Los babilonios destruyen Jerusalén y su templo.", "people": [], "refs": ["2 Reyes 25:8-10"] },
+  { "place": "babilonia", "year": -537, "source": "Toda Escritura, Estudio 3", "title": "Decreto de Ciro", "text": "Entra en vigor el decreto de Ciro que permite a los judíos volver a Jerusalén.", "people": [], "refs": ["Esdras 1:1-4"] },
+  { "place": "damasco", "around": 34, "note": "Unos años después de la muerte de Jesús; la Biblia no da el año.", "title": "Jesús le habla a Saulo", "text": "Camino a Damasco, Saulo ve una luz y oye la voz de Jesús. En Damasco recupera la vista y se bautiza.", "people": ["pablo"], "refs": ["Hechos 9:1-19"] }
+]

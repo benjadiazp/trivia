@@ -29,6 +29,12 @@ localStorage.
     time. People are in `src/data/people.json`. Dates are worked out from
     the ages the Bible gives (`genealogy.mjs`), and
     `npm run check:genealogia` checks them against the JW chronology.
+  - **Mapa bíblico** (`src/app/estudio/mapa/`): a 3D map (three.js) with
+    places (`src/data/places.json`), journeys (`journeys.json`) and events
+    (`events.json`) on a timeline. Events name the people in them, which
+    links the map and the genealogy (`?persona=<id>` on both pages).
+    `npm run check:mapa` checks the data. The terrain in `public/terrain/` is
+    built by hand with `scripts/build-terrain.mjs`, never in the build.
 
 ## Stack and commands
 

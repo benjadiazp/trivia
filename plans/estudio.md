@@ -58,7 +58,14 @@ section.
    - The kings of Judá and Israel, with their reigns.
    - The line to Jesús (Mateo 1, Lucas 3).
    - Jesús's family and the apostles.
-3. Links to the map: tap a person to see where they lived.
+3. Links to the map: tap a person to see where they lived. **Done:** "Ver en
+   el mapa" in the person panel opens `/estudio/mapa?persona=<id>`.
+
+Status (2026-12-08): 78 people. Besides Adán to Jacob's sons, a first set
+for the map: Leví → Cohat → Amram + Jokébed → Míriam, Aarón, Moisés; Nun and
+Josué; Zacarías, Elisabet and Juan; José, María and Jesús; Pablo, Bernabé,
+Silas, Loida, Eunice and Timoteo. The gaps between them (Judá to David, the
+kings) are still empty.
 
 ## Map: plan
 
@@ -72,9 +79,38 @@ section.
 4. Landmarks with Meshy/Blender (optional); a "¿Dónde ocurrió esto?" quiz
    tied to the games.
 
+Status (2026-12-08): first version built, on branch `genealogia`, not pushed.
+- Route `/estudio/mapa` (`src/app/estudio/mapa/`): `scene.ts` (three.js,
+  MapControls, CSS2D labels, renders only on change, disposes on leave),
+  `BibleMap.tsx` (journey buttons, step card, place panel, timeline with play
+  and era jumps), `atlas.mjs` (joins the data).
+- Data: `src/data/places.json` (61 places, `certain: false` = probable site),
+  `journeys.json` (9 journeys: Abrahán, Jacob, José, El Éxodo, Jesús, Pablo's
+  three journeys and the voyage to Rome), `events.json` (single events).
+  Every dated step has a `source`; every approximate one has a `note`.
+- Spellings checked against the TNM text (2026-12-08): Beer-Seba, Mará,
+  Cadés, Ezam (not used yet), Cohat, Perga, Bellos Puertos, Peniel/Penuel.
+- Terrain: `scripts/build-terrain.mjs`, run by hand with a cache folder
+  outside the repo. Source: Terrain Tiles on AWS Open Data (terrarium PNG;
+  SRTM, GMTED2010, ETOPO1 and others; attribution shown on the map). 300
+  tiles (19 MB) downloaded; output in `public/terrain/`: wide (lon 10–50,
+  lat 22–43, 1600×996) and detail (Israel and Sinai, 720×1105), Int16
+  meters, 4.6 MB in all. Spot checks: Hermón 2801 m, Dead Sea −415 m, Sea of
+  Galilee −216 m, Jerusalén 727 m.
+- Lakes below sea level and the Jordan rift are drawn with simple outlines;
+  rivers (Jordán, Nilo, Éufrates, Tigris) are rough polylines. Routes are
+  schematic arcs between stops.
+- Checks: `npm run check:mapa` (places on land and inside the map, sources
+  and notes, people exist, exact events inside exactly dated lives, steps in
+  time order). Review list: `npm run review:mapa` → `docs/mapa.md`.
+
 Open points:
-- Check the license of any open place-coordinates dataset before using it.
-- Test early how the 3D map performs on a tablet.
+- Not tested on a real tablet yet (performance, pinch on the map).
+- Pablo's journey years follow the "hacia" ranges of Toda Escritura; the
+  voyage to Rome is dated approximately (58–59 E.C.), marked as such.
+- Next: more events per era (judges, kings, prophets, exile), the Exodus
+  route reviewed against the TNM appendix maps, narration and landmarks
+  only with the owner's approval (credits).
 
 ## Way of working (owner, 2026-12-08)
 
