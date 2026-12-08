@@ -84,8 +84,8 @@
     "name": "Ester",
     "female": true,
     "clues": [
-      { "text": "Mi nombre hebreo era Hadassá.", "source": "Ester 2:7" },
       { "text": "Mi primo Mardoqueo me crio.", "source": "Ester 2:7" },
+      { "text": "Me llevaron al palacio de Susa junto con muchas otras jóvenes.", "source": "Ester 2:8" },
       { "text": "Ayuné tres días antes de presentarme ante el rey sin que me llamara.", "source": "Ester 4:16" },
       { "text": "Desenmascaré el plan de Amán para matar a los judíos.", "source": "Ester 7:6" },
       { "text": "Fui una reina judía, esposa del rey Asuero de Persia.", "source": "Ester 2:17" }
@@ -95,8 +95,8 @@
     "name": "Rut",
     "female": true,
     "clues": [
-      { "text": "Fui la bisabuela del rey David.", "source": "Rut 4:13, 17" },
       { "text": "Nací en Moab.", "source": "Rut 1:4" },
+      { "text": "Quedé viuda siendo joven.", "source": "Rut 1:5" },
       { "text": "Recogí espigas en el campo de Booz.", "source": "Rut 2:3" },
       { "text": "Le dije a mi suegra: «Tu pueblo será mi pueblo, y tu Dios será mi Dios».", "source": "Rut 1:16" },
       { "text": "Fui la nuera fiel de Noemí, y un libro de la Biblia lleva mi nombre.", "source": "Rut 1:14-16" }
@@ -187,9 +187,9 @@
     "note": "la madre de Jesús",
     "female": true,
     "clues": [
-      { "text": "Después de que Jesús subió al cielo, oraba junto con los apóstoles en Jerusalén.", "source": "Hechos 1:9-14" },
       { "text": "Fui a visitar a mi pariente Elisabet.", "source": "Lucas 1:39, 40" },
       { "text": "Estuve junto al madero cuando murió mi hijo.", "source": "Juan 19:25" },
+      { "text": "Estaba comprometida con un carpintero llamado José.", "source": "Mateo 1:18; 13:55" },
       { "text": "El ángel Gabriel me anunció que tendría un hijo.", "source": "Lucas 1:26-31" },
       { "text": "Di a luz a Jesús en Belén.", "source": "Lucas 2:4-7" }
     ]
