@@ -51,6 +51,17 @@ for (const e of events) {
   }
 }
 
+// "Muere X" happens in the year X dies, and where they died (not where they
+// were buried: that step is "Entierran a X").
+for (const e of events) {
+  const m = /^Muere ([A-ZÁÉÍÓÚÑ][^ ]*)$/.exec(e.title);
+  if (!m) continue;
+  const p = [...people.values()].find((x) => x.name === m[1] && e.people.includes(x.id));
+  if (!p) problems.push(`${e.title}: no person named ${m[1]} in the event`);
+  else if (p.deathYear !== null && p.deathYear !== e.when)
+    problems.push(`${e.title}: the map says ${formatYear(e.when)}, the genealogy ${formatYear(p.deathYear)}`);
+}
+
 // A journey's steps go forward in time.
 for (const j of journeys) {
   for (const id of j.people) if (!people.has(id)) problems.push(`${j.id}: unknown person ${id}`);

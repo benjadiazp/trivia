@@ -264,7 +264,22 @@ export const relate = (byId, aId, bId) => {
     if (!married && siblings(/** @type {Person} */ (byId.get(spouseId)), a)) lines.push(say(g(b.sex, "cuñado", "cuñada")));
   }
 
-  if (!lines.length) lines.push(`No hay parentesco entre ${a.name} y ${b.name} en este árbol.`);
+  // The spouse of one's father or mother, who is not a parent (José, the
+  // husband of María, and Jesús).
+  const stepParent = (/** @type {Person} */ x, /** @type {Person} */ y) => {
+    for (const parent of parentsOf(y)) {
+      const p = /** @type {Person} */ (byId.get(parent));
+      if (p.allSpouses.includes(x.id) && !parentsOf(y).includes(x.id)) {
+        lines.push(`${x.name} es ${g(x.sex, "esposo", "esposa")} de ${p.name}, ${g(p.sex, "el padre", "la madre")} de ${y.name}.`);
+        if (!path.length) path = [x.id, p.id, y.id];
+      }
+    }
+  };
+  stepParent(a, b);
+  stepParent(b, a);
+
+  // An empty answer only means the links aren't in the tree yet.
+  if (!lines.length) lines.push(`Este árbol todavía no muestra un parentesco entre ${a.name} y ${b.name}.`);
   return { lines: [...new Set(lines)], path };
 };
 

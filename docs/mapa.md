@@ -2,7 +2,7 @@
 
 Generado por `npm run review:mapa`. No editar a mano.
 
-## Lugares (61)
+## Lugares (62)
 
 Los marcados con (probable) no tienen una ubicación segura.
 
@@ -13,6 +13,7 @@ Los marcados con (probable) no tienen una ubicación segura.
 - **Siquem**: Ciudad entre los montes Ebal y Guerizim. _Génesis 12:6; Génesis 33:18_
 - **Betel** (probable): Lugar donde Jacob soñó con la escalera. _Génesis 12:8; Génesis 28:10-19_
 - **Hebrón**: Ciudad junto a los árboles grandes de Mamré. Allí está la cueva de Macpelá, donde fueron enterrados Abrahán, Sara, Isaac, Rebeca, Lea y Jacob. _Génesis 13:18; Génesis 23:19; Génesis 49:29-31_
+- **Guerar** (probable): Ciudad filistea del Négueb donde Abrahán y luego Isaac vivieron como extranjeros. _Génesis 20:1; Génesis 26:1, 6_
 - **Beer-Seba**: Lugar del Négueb donde vivieron Abrahán, Isaac y Jacob. _Génesis 21:31-33; Génesis 26:23; Génesis 28:10_
 - **Jerusalén**: Capital de Israel desde David. Allí se construyó el templo, en el monte Moria. _Génesis 22:2; 2 Samuel 5:6, 7; 2 Crónicas 3:1_
 - **Peniel (Penuel)** (probable): Lugar junto al río Jaboc donde Jacob luchó con un ángel. _Génesis 32:22-31_
@@ -76,9 +77,10 @@ Los marcados con (probable) no tienen una ubicación segura.
 4. **Altar cerca de Betel** · Betel · hacia 1942 a.E.C. — Poco después de llegar a Canaán.. Abrán acampa entre Betel y Hai e invoca el nombre de Jehová. _Génesis 12:8_
 5. **Baja a Egipto** · Egipto · hacia 1941 a.E.C. — Durante un hambre, poco después de llegar a Canaán.. Por un hambre, Abrán baja a Egipto con Sarái. _Génesis 12:10-20_
 6. **Vive en Hebrón** · Hebrón · hacia 1935 a.E.C. — Después de separarse de Lot.. Abrán se separa de Lot y se establece junto a los árboles grandes de Mamré, en Hebrón. _Génesis 13:8-18_
-7. **Nace Isaac** · Beer-Seba · 1918 a.E.C. (Toda Escritura, Estudio 3). Abrahán, de 100 años, y Sara tienen a Isaac, el hijo prometido. Abrahán vive en Beer-Seba. _Génesis 21:1-5, 31-34_
-8. **Monte Moria** · Jerusalén · hacia 1893 a.E.C. — Isaac ya era joven; la Biblia no da la fecha.. Abrahán está dispuesto a ofrecer a Isaac en el monte Moria; Jehová provee un carnero. _Génesis 22:1-14_
-9. **Muere Abrahán** · Hebrón · 1843 a.E.C. (Toda Escritura, Estudio 3). Abrahán muere a los 175 años. Isaac e Ismael lo entierran en la cueva de Macpelá. _Génesis 25:7-10_
+7. **Nace Isaac** · Guerar · 1918 a.E.C. (Toda Escritura, Estudio 3). Abrahán, de 100 años, y Sara tienen a Isaac, el hijo prometido. Por ese tiempo vivían como extranjeros en la región de Guerar; la Biblia no dice exactamente dónde nació Isaac. _Génesis 20:1; Génesis 21:1-5_
+8. **Pacto en Beer-Seba** · Beer-Seba · hacia 1915 a.E.C. — Después del nacimiento de Isaac; la Biblia no da el año.. Abrahán hace un pacto con Abimelec, planta un tamarisco y vive en Beer-Seba. _Génesis 21:27-34_
+9. **Monte Moria** · Jerusalén · hacia 1893 a.E.C. — Isaac ya era joven; la Biblia no da la fecha.. Abrahán está dispuesto a ofrecer a Isaac en el monte Moria; Jehová provee un carnero. _Génesis 22:1-14_
+10. **Entierran a Abrahán** · Hebrón · 1843 a.E.C. (Toda Escritura, Estudio 3). Abrahán muere a los 175 años. Isaac e Ismael lo entierran en la cueva de Macpelá, en Hebrón. _Génesis 25:7-10_
 
 ## Jacob
 
@@ -91,7 +93,7 @@ Los marcados con (probable) no tienen una ubicación segura.
 7. **Nace Benjamín** · Belén (Efrat) · hacia 1758 a.E.C. — Después de volver a Canaán; la Biblia no da la fecha.. Camino a Efrat, Raquel muere al dar a luz a Benjamín. _Génesis 35:16-19_
 8. **Vive en Hebrón** · Hebrón · hacia 1750 a.E.C. — Jacob vivía allí cuando vendieron a José (1750 a.E.C.).. Jacob vive en Hebrón, donde había vivido su padre, Isaac. _Génesis 35:27; Génesis 37:14_
 9. **Entra en Egipto** · Gosén · 1728 a.E.C. (Toda Escritura, Estudio 3). Jacob, de 130 años, entra en Egipto con toda su familia y se establece en Gosén. _Génesis 46:5-7; Génesis 47:9, 27_
-10. **Muere Jacob** · Hebrón · 1711 a.E.C. (Toda Escritura, Estudio 3). Jacob muere en Egipto a los 147 años; sus hijos lo entierran en la cueva de Macpelá. _Génesis 47:28; Génesis 50:12, 13_
+10. **Entierran a Jacob** · Hebrón · 1711 a.E.C. (Toda Escritura, Estudio 3). Jacob muere en Egipto a los 147 años. Sus hijos lo llevan a Canaán y lo entierran en la cueva de Macpelá, en Hebrón. _Génesis 47:28; Génesis 50:12, 13_
 
 ## José
 
@@ -111,7 +113,7 @@ Los marcados con (probable) no tienen una ubicación segura.
 7. **Elim** · Elim · 1513 a.E.C. (Toda Escritura, Estudio 3). Acampan junto a 12 manantiales y 70 palmeras. _Éxodo 15:27_
 8. **La Ley en el Sinaí** · Monte Sinaí (Horeb) · 1513 a.E.C. (Toda Escritura, Estudio 3). Jehová hace el pacto de la Ley con Israel en el monte Sinaí. _Éxodo 19:1-6; Éxodo 24:3-8_
 9. **Los 12 espías** · Cadés · hacia 1512 a.E.C. — Poco después de salir del Sinaí; la Biblia no da el año.. Desde Cadés salen los 12 espías. Solo Josué y Caleb dan un buen informe. _Números 13:1-3, 26; Números 14:6-9_
-10. **Muere Aarón** · Monte Hor · hacia 1474 a.E.C. — En el año 40 después de salir de Egipto (Números 33:38).. Aarón muere en el monte Hor a los 123 años. _Números 20:22-29; Números 33:38, 39_
+10. **Muere Aarón** · Monte Hor · 1474 a.E.C. (Perspicacia, «Aarón»; Números 33:38, 39). Aarón muere en el monte Hor a los 123 años. _Números 20:22-29; Números 33:38, 39_
 11. **Muere Moisés** · Monte Nebo · 1473 a.E.C. (Moisés nace en 1593 a.E.C. (Toda Escritura, Estudio 3) y muere a los 120 años (Deuteronomio 34:7)). Desde el monte Nebo, Moisés ve la Tierra Prometida y muere a los 120 años. _Deuteronomio 34:1-7_
 12. **Caen las murallas** · Jericó · hacia 1473 a.E.C. — Poco después de la muerte de Moisés.. Israel cruza el Jordán y, bajo Josué, las murallas de Jericó caen. _Josué 3:14-17; Josué 6:15-20_
 
@@ -119,11 +121,11 @@ Los marcados con (probable) no tienen una ubicación segura.
 
 1. **Nace en Belén** · Belén (Efrat) · 2 a.E.C. (Toda Escritura, Estudio 3). María da a luz a Jesús en Belén. _Lucas 2:4-7_
 2. **Huyen a Egipto** · Egipto · hacia 1 a.E.C. — Cuando Jesús era pequeño; la Biblia no da el año.. José lleva a María y a Jesús a Egipto para protegerlo de Herodes. _Mateo 2:13-15_
-3. **Se crían en Nazaret** · Nazaret · hacia 1 E.C. — Después de la muerte de Herodes.. La familia vuelve y se establece en Nazaret. _Mateo 2:19-23; Lucas 2:39, 40_
-4. **Bautismo** · Betania del otro lado del Jordán · 29 E.C. (Toda Escritura, Estudio 3 (comienza el ministerio de Jesús)). Juan bautiza a Jesús en el río Jordán. _Mateo 3:13-17; Juan 1:28_
+3. **Se cría en Nazaret** · Nazaret · hacia 1 E.C. — Después de la muerte de Herodes.. La familia vuelve y se establece en Nazaret. _Mateo 2:19-23; Lucas 2:39, 40_
+4. **Bautismo** · Betania del otro lado del Jordán · 29 E.C. (Toda Escritura, Estudio 3 (comienza el ministerio de Jesús)). Juan bautiza a Jesús en el río Jordán. Juan bautizaba en Betania del otro lado del Jordán; el punto exacto del bautismo de Jesús no se conoce. _Mateo 3:13-17; Juan 1:28_
 5. **Primer milagro** · Caná de Galilea · hacia 29 E.C. — Al principio de su ministerio.. En una boda en Caná, Jesús convierte el agua en vino. _Juan 2:1-11_
 6. **Vive en Capernaúm** · Capernaúm · hacia 30 E.C. — Durante su ministerio; la Biblia no da el año.. Jesús se establece en Capernaúm, junto al mar de Galilea. _Mateo 4:13-17_
-7. **Resucita a Lázaro** · Betania · hacia 32 E.C. — Poco antes de su última Pascua.. En Betania, Jesús resucita a su amigo Lázaro. _Juan 11:1, 38-44_
+7. **Resucita a Lázaro** · Betania · hacia 33 E.C. — Poco antes de su última Pascua (33 E.C.).. En Betania, Jesús resucita a su amigo Lázaro. _Juan 11:1, 38-44_
 8. **Muere y resucita** · Jerusalén · 33 E.C. (Toda Escritura, Estudio 3). El 14 de nisán Jesús da su vida en el madero; al tercer día es resucitado. _Juan 19:17, 18, 30; Mateo 28:5-7_
 
 ## Pablo: 1.ª gira

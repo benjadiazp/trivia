@@ -43,7 +43,8 @@ const ANCHORS = {
   "jose died": -1657,
   "moises born": -1593,
   "moises died": -1473, // 120 years old (Deuteronomio 34:7)
-  "aaron born": -1596, // 3 years older than Moisés (Éxodo 7:7)
+  "aaron born": -1597, // died 1474 at 123 (Perspicacia, «Aarón»)
+  "aaron died": -1474,
   "jesus born": -2,
   "jesus died": 33,
   "juan-bautista born": -2,
@@ -115,6 +116,7 @@ const EXPECTED = [
   ["moises", "aaron", "Aarón es hermano de Moisés"],
   ["moises", "levi", "Leví es bisabuelo de Moisés"],
   ["timoteo", "loida", "Loida es abuela de Timoteo"],
+  ["jesus", "jose-carpintero", "José es esposo de María, la madre de Jesús."],
 ];
 for (const [a, b, line] of EXPECTED) {
   const { lines } = relate(byId, a, b);

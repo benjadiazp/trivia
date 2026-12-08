@@ -372,8 +372,8 @@ Fuera de esta primera versión: la línea de Caín, las naciones de Génesis 10,
 
 ## Aarón
 
-- **Fechas:** nació en 1596 a.E.C.; murió en 1473 a.E.C., a los 123 años
-- **Fuente de las fechas:** Éxodo 7:7; Números 33:39
+- **Fechas:** nació en 1597 a.E.C.; murió en 1474 a.E.C., a los 123 años
+- **Fuente de las fechas:** 123 años antes de su muerte (Números 33:39); 3 años mayor que Moisés (Éxodo 7:7); Perspicacia, «Aarón»; Números 33:38, 39
 - **Familia:** padre: Amram; madre: Jokébed
 - Hermano mayor de Moisés y primer sumo sacerdote de Israel. Murió en el monte Hor.
 - **Textos:** Éxodo 7:7; Éxodo 28:1; Números 33:38, 39

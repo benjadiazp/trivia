@@ -78,6 +78,13 @@ export async function createMapScene(container: HTMLDivElement, places: Place[])
     LAKES.some((l) => ((lat - l.lat) / l.rLat) ** 2 + ((lon - l.lon) / l.rLon) ** 2 <= 1);
   const inRift = (lat: number, lon: number) => lon >= RIFT.lon[0] && lon <= RIFT.lon[1] && lat >= RIFT.lat[0] && lat <= RIFT.lat[1];
 
+  // The ground's height in the scene: the sea is flat at 0, but the Jordan
+  // valley and its lakes are drawn at their real height, below sea level.
+  const groundY = (lat: number, lon: number) => {
+    const y = yOf(heightAt(lat, lon));
+    return inRift(lat, lon) ? y : Math.max(0, y);
+  };
+
   // Colors by height: blue seas, green lowlands, tan hills, brown and white
   // mountains, sandy deserts in the south.
   const SEA_SHALLOW = new THREE.Color("#7cc4e4");
@@ -218,7 +225,7 @@ export async function createMapScene(container: HTMLDivElement, places: Place[])
   for (const river of RIVERS) {
     const points = river.map(([lat, lon]) => {
       const p = project(lat, lon);
-      return new THREE.Vector3(p.x, Math.max(0, yOf(heightAt(lat, lon))) + 0.08, p.y);
+      return new THREE.Vector3(p.x, groundY(lat, lon) + 0.08, p.y);
     });
     const geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 8, 0.12, 5, false);
     disposables.push(geometry);
@@ -231,8 +238,7 @@ export async function createMapScene(container: HTMLDivElement, places: Place[])
   let pick: (id: string) => void = () => {};
   for (const place of places) {
     const p = project(place.lat, place.lon);
-    const h = heightAt(place.lat, place.lon);
-    const position = new THREE.Vector3(p.x, Math.max(0, yOf(h)) + 0.05, p.y);
+    const position = new THREE.Vector3(p.x, groundY(place.lat, place.lon) + 0.05, p.y);
     placePosition.set(place.id, position);
     const el = document.createElement("button");
     el.className = "map-marker";

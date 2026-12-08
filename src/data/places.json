@@ -6,6 +6,7 @@
   { "id": "siquem", "name": "Siquem", "lat": 32.213, "lon": 35.282, "certain": true, "about": "Ciudad entre los montes Ebal y Guerizim.", "refs": ["Génesis 12:6", "Génesis 33:18"] },
   { "id": "betel", "name": "Betel", "lat": 31.93, "lon": 35.221, "certain": false, "about": "Lugar donde Jacob soñó con la escalera.", "refs": ["Génesis 12:8", "Génesis 28:10-19"] },
   { "id": "hebron", "name": "Hebrón", "lat": 31.524, "lon": 35.11, "certain": true, "about": "Ciudad junto a los árboles grandes de Mamré. Allí está la cueva de Macpelá, donde fueron enterrados Abrahán, Sara, Isaac, Rebeca, Lea y Jacob.", "refs": ["Génesis 13:18", "Génesis 23:19", "Génesis 49:29-31"] },
+  { "id": "guerar", "name": "Guerar", "lat": 31.38, "lon": 34.61, "certain": false, "about": "Ciudad filistea del Négueb donde Abrahán y luego Isaac vivieron como extranjeros.", "refs": ["Génesis 20:1", "Génesis 26:1, 6"] },
   { "id": "beer-seba", "name": "Beer-Seba", "lat": 31.245, "lon": 34.84, "certain": true, "about": "Lugar del Négueb donde vivieron Abrahán, Isaac y Jacob.", "refs": ["Génesis 21:31-33", "Génesis 26:23", "Génesis 28:10"] },
   { "id": "jerusalen", "name": "Jerusalén", "lat": 31.778, "lon": 35.235, "certain": true, "about": "Capital de Israel desde David. Allí se construyó el templo, en el monte Moria.", "refs": ["Génesis 22:2", "2 Samuel 5:6, 7", "2 Crónicas 3:1"] },
   { "id": "penuel", "name": "Peniel (Penuel)", "lat": 32.18, "lon": 35.69, "certain": false, "about": "Lugar junto al río Jaboc donde Jacob luchó con un ángel.", "refs": ["Génesis 32:22-31"] },

@@ -89,7 +89,9 @@ Status (2026-12-08): first version built, on branch `genealogia`, not pushed.
   three journeys and the voyage to Rome), `events.json` (single events).
   Every dated step has a `source`; every approximate one has a `note`.
 - Spellings checked against the TNM text (2026-12-08): Beer-Seba, Mará,
-  Cadés, Ezam (not used yet), Cohat, Perga, Bellos Puertos, Peniel/Penuel.
+  Cadés, Ezam (Éxodo 13:20, read verbatim; not used yet), Cohat, Perga,
+  Bellos Puertos, Peniel/Penuel. Aarón died in 1474 a.E.C. (Perspicacia,
+  «Aarón»).
 - Terrain: `scripts/build-terrain.mjs`, run by hand with a cache folder
   outside the repo. Source: Terrain Tiles on AWS Open Data (terrarium PNG;
   SRTM, GMTED2010, ETOPO1 and others; attribution shown on the map). 300

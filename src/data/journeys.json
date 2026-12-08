@@ -11,9 +11,10 @@
       { "place": "betel", "around": -1942, "note": "Poco después de llegar a Canaán.", "title": "Altar cerca de Betel", "text": "Abrán acampa entre Betel y Hai e invoca el nombre de Jehová.", "people": ["abrahan"], "refs": ["Génesis 12:8"] },
       { "place": "egipto", "around": -1941, "note": "Durante un hambre, poco después de llegar a Canaán.", "title": "Baja a Egipto", "text": "Por un hambre, Abrán baja a Egipto con Sarái.", "people": ["abrahan", "sara"], "refs": ["Génesis 12:10-20"] },
       { "place": "hebron", "around": -1935, "note": "Después de separarse de Lot.", "title": "Vive en Hebrón", "text": "Abrán se separa de Lot y se establece junto a los árboles grandes de Mamré, en Hebrón.", "people": ["abrahan", "lot"], "refs": ["Génesis 13:8-18"] },
-      { "place": "beer-seba", "year": -1918, "source": "Toda Escritura, Estudio 3", "title": "Nace Isaac", "text": "Abrahán, de 100 años, y Sara tienen a Isaac, el hijo prometido. Abrahán vive en Beer-Seba.", "people": ["abrahan", "sara", "isaac"], "refs": ["Génesis 21:1-5, 31-34"] },
+      { "place": "guerar", "year": -1918, "source": "Toda Escritura, Estudio 3", "title": "Nace Isaac", "text": "Abrahán, de 100 años, y Sara tienen a Isaac, el hijo prometido. Por ese tiempo vivían como extranjeros en la región de Guerar; la Biblia no dice exactamente dónde nació Isaac.", "people": ["abrahan", "sara", "isaac"], "refs": ["Génesis 20:1", "Génesis 21:1-5"] },
+      { "place": "beer-seba", "around": -1915, "note": "Después del nacimiento de Isaac; la Biblia no da el año.", "title": "Pacto en Beer-Seba", "text": "Abrahán hace un pacto con Abimelec, planta un tamarisco y vive en Beer-Seba.", "people": ["abrahan"], "refs": ["Génesis 21:27-34"] },
       { "place": "jerusalen", "around": -1893, "note": "Isaac ya era joven; la Biblia no da la fecha.", "title": "Monte Moria", "text": "Abrahán está dispuesto a ofrecer a Isaac en el monte Moria; Jehová provee un carnero.", "people": ["abrahan", "isaac"], "refs": ["Génesis 22:1-14"] },
-      { "place": "hebron", "year": -1843, "source": "Toda Escritura, Estudio 3", "title": "Muere Abrahán", "text": "Abrahán muere a los 175 años. Isaac e Ismael lo entierran en la cueva de Macpelá.", "people": ["abrahan", "isaac", "ismael"], "refs": ["Génesis 25:7-10"] }
+      { "place": "hebron", "year": -1843, "source": "Toda Escritura, Estudio 3", "title": "Entierran a Abrahán", "text": "Abrahán muere a los 175 años. Isaac e Ismael lo entierran en la cueva de Macpelá, en Hebrón.", "people": ["abrahan", "isaac", "ismael"], "refs": ["Génesis 25:7-10"] }
     ]
   },
   {
@@ -31,7 +32,7 @@
       { "place": "belen", "around": -1758, "note": "Después de volver a Canaán; la Biblia no da la fecha.", "title": "Nace Benjamín", "text": "Camino a Efrat, Raquel muere al dar a luz a Benjamín.", "people": ["jacob", "raquel", "benjamin"], "refs": ["Génesis 35:16-19"] },
       { "place": "hebron", "around": -1750, "note": "Jacob vivía allí cuando vendieron a José (1750 a.E.C.).", "title": "Vive en Hebrón", "text": "Jacob vive en Hebrón, donde había vivido su padre, Isaac.", "people": ["jacob", "isaac"], "refs": ["Génesis 35:27", "Génesis 37:14"] },
       { "place": "gosen", "year": -1728, "source": "Toda Escritura, Estudio 3", "title": "Entra en Egipto", "text": "Jacob, de 130 años, entra en Egipto con toda su familia y se establece en Gosén.", "people": ["jacob", "jose", "levi", "juda", "benjamin"], "refs": ["Génesis 46:5-7", "Génesis 47:9, 27"] },
-      { "place": "hebron", "year": -1711, "source": "Toda Escritura, Estudio 3", "title": "Muere Jacob", "text": "Jacob muere en Egipto a los 147 años; sus hijos lo entierran en la cueva de Macpelá.", "people": ["jacob", "jose"], "refs": ["Génesis 47:28", "Génesis 50:12, 13"] }
+      { "place": "hebron", "year": -1711, "source": "Toda Escritura, Estudio 3", "title": "Entierran a Jacob", "text": "Jacob muere en Egipto a los 147 años. Sus hijos lo llevan a Canaán y lo entierran en la cueva de Macpelá, en Hebrón.", "people": ["jacob", "jose"], "refs": ["Génesis 47:28", "Génesis 50:12, 13"] }
     ]
   },
   {
@@ -61,7 +62,7 @@
       { "place": "elim", "year": -1513, "source": "Toda Escritura, Estudio 3", "title": "Elim", "text": "Acampan junto a 12 manantiales y 70 palmeras.", "people": ["moises"], "refs": ["Éxodo 15:27"] },
       { "place": "sinai", "year": -1513, "source": "Toda Escritura, Estudio 3", "title": "La Ley en el Sinaí", "text": "Jehová hace el pacto de la Ley con Israel en el monte Sinaí.", "people": ["moises", "aaron", "josue"], "refs": ["Éxodo 19:1-6", "Éxodo 24:3-8"] },
       { "place": "cades", "around": -1512, "note": "Poco después de salir del Sinaí; la Biblia no da el año.", "title": "Los 12 espías", "text": "Desde Cadés salen los 12 espías. Solo Josué y Caleb dan un buen informe.", "people": ["moises", "josue"], "refs": ["Números 13:1-3, 26", "Números 14:6-9"] },
-      { "place": "hor", "around": -1474, "note": "En el año 40 después de salir de Egipto (Números 33:38).", "title": "Muere Aarón", "text": "Aarón muere en el monte Hor a los 123 años.", "people": ["aaron", "moises"], "refs": ["Números 20:22-29", "Números 33:38, 39"] },
+      { "place": "hor", "year": -1474, "source": "Perspicacia, «Aarón»; Números 33:38, 39", "title": "Muere Aarón", "text": "Aarón muere en el monte Hor a los 123 años.", "people": ["aaron", "moises"], "refs": ["Números 20:22-29", "Números 33:38, 39"] },
       { "place": "nebo", "year": -1473, "source": "Moisés nace en 1593 a.E.C. (Toda Escritura, Estudio 3) y muere a los 120 años (Deuteronomio 34:7)", "title": "Muere Moisés", "text": "Desde el monte Nebo, Moisés ve la Tierra Prometida y muere a los 120 años.", "people": ["moises", "josue"], "refs": ["Deuteronomio 34:1-7"] },
       { "place": "jerico", "around": -1473, "note": "Poco después de la muerte de Moisés.", "title": "Caen las murallas", "text": "Israel cruza el Jordán y, bajo Josué, las murallas de Jericó caen.", "people": ["josue"], "refs": ["Josué 3:14-17", "Josué 6:15-20"] }
     ]
@@ -74,11 +75,11 @@
     "steps": [
       { "place": "belen", "year": -2, "source": "Toda Escritura, Estudio 3", "title": "Nace en Belén", "text": "María da a luz a Jesús en Belén.", "people": ["jesus", "maria", "jose-carpintero"], "refs": ["Lucas 2:4-7"] },
       { "place": "egipto", "around": -1, "note": "Cuando Jesús era pequeño; la Biblia no da el año.", "title": "Huyen a Egipto", "text": "José lleva a María y a Jesús a Egipto para protegerlo de Herodes.", "people": ["jesus", "maria", "jose-carpintero"], "refs": ["Mateo 2:13-15"] },
-      { "place": "nazaret", "around": 1, "note": "Después de la muerte de Herodes.", "title": "Se crían en Nazaret", "text": "La familia vuelve y se establece en Nazaret.", "people": ["jesus", "maria", "jose-carpintero"], "refs": ["Mateo 2:19-23", "Lucas 2:39, 40"] },
-      { "place": "betania-jordan", "year": 29, "source": "Toda Escritura, Estudio 3 (comienza el ministerio de Jesús)", "title": "Bautismo", "text": "Juan bautiza a Jesús en el río Jordán.", "people": ["jesus", "juan-bautista"], "refs": ["Mateo 3:13-17", "Juan 1:28"] },
+      { "place": "nazaret", "around": 1, "note": "Después de la muerte de Herodes.", "title": "Se cría en Nazaret", "text": "La familia vuelve y se establece en Nazaret.", "people": ["jesus", "maria", "jose-carpintero"], "refs": ["Mateo 2:19-23", "Lucas 2:39, 40"] },
+      { "place": "betania-jordan", "year": 29, "source": "Toda Escritura, Estudio 3 (comienza el ministerio de Jesús)", "title": "Bautismo", "text": "Juan bautiza a Jesús en el río Jordán. Juan bautizaba en Betania del otro lado del Jordán; el punto exacto del bautismo de Jesús no se conoce.", "people": ["jesus", "juan-bautista"], "refs": ["Mateo 3:13-17", "Juan 1:28"] },
       { "place": "cana", "around": 29, "note": "Al principio de su ministerio.", "title": "Primer milagro", "text": "En una boda en Caná, Jesús convierte el agua en vino.", "people": ["jesus", "maria"], "refs": ["Juan 2:1-11"] },
       { "place": "capernaum", "around": 30, "note": "Durante su ministerio; la Biblia no da el año.", "title": "Vive en Capernaúm", "text": "Jesús se establece en Capernaúm, junto al mar de Galilea.", "people": ["jesus"], "refs": ["Mateo 4:13-17"] },
-      { "place": "betania", "around": 32, "note": "Poco antes de su última Pascua.", "title": "Resucita a Lázaro", "text": "En Betania, Jesús resucita a su amigo Lázaro.", "people": ["jesus"], "refs": ["Juan 11:1, 38-44"] },
+      { "place": "betania", "around": 33, "note": "Poco antes de su última Pascua (33 E.C.).", "title": "Resucita a Lázaro", "text": "En Betania, Jesús resucita a su amigo Lázaro.", "people": ["jesus"], "refs": ["Juan 11:1, 38-44"] },
       { "place": "jerusalen", "year": 33, "source": "Toda Escritura, Estudio 3", "title": "Muere y resucita", "text": "El 14 de nisán Jesús da su vida en el madero; al tercer día es resucitado.", "people": ["jesus", "maria"], "refs": ["Juan 19:17, 18, 30", "Mateo 28:5-7"] }
     ]
   },

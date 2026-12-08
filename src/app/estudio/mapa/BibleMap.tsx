@@ -39,7 +39,11 @@ export default function BibleMap() {
   const container = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<MapScene | null>(null);
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // Why the map can't show: no WebGL, or the terrain didn't load (offline
+  // without the saved files).
+  const [failed, setFailed] = useState<"webgl" | "load" | null>(null);
+  // The last event played, so play goes through events that share a year.
+  const played = useRef<string | null>(null);
   const [year, setYear] = useState(-1943);
   const [journeyId, setJourneyId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
@@ -59,7 +63,7 @@ export default function BibleMap() {
     const probe = document.createElement("canvas");
     if (!probe.getContext("webgl2") && !probe.getContext("webgl")) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- no WebGL: show a message instead of the map
-      setFailed(true);
+      setFailed("webgl");
       return;
     }
     import("./scene")
@@ -71,7 +75,7 @@ export default function BibleMap() {
         created.onPick((id) => setPlaceId(id));
         setReady(true);
       })
-      .catch(() => setFailed(true));
+      .catch(() => setFailed("load"));
     return () => {
       disposed = true;
       scene?.dispose();
@@ -190,8 +194,10 @@ export default function BibleMap() {
         return;
       }
       const list = personId ? personEvents : events;
-      const next = list.find((e) => e.when > year);
+      const last = list.findIndex((e) => e.id === played.current);
+      const next = last >= 0 && list[last].when === year ? list[last + 1] : list.find((e) => e.when > year);
       if (!next) return setPlaying(false);
+      played.current = next.id;
       setYear(next.when);
       sceneRef.current?.flyTo([next.place], { distance: 70 });
     }, 1600);
@@ -214,8 +220,10 @@ export default function BibleMap() {
 
       {failed && (
         <div className="absolute inset-0 grid place-items-center p-8 text-center">
-          <p className="card p-6 text-xl font-semibold text-ink">
-            Este dispositivo no puede mostrar el mapa en 3D. Prueba con otro navegador o con la computadora.
+          <p className="card p-6 text-xl font-semibold text-ink max-w-xl">
+            {failed === "webgl"
+              ? "Este dispositivo no puede mostrar el mapa en 3D. Prueba con otro navegador o con la computadora."
+              : "No se pudo cargar el mapa. Revisa la conexión a internet; para usarlo sin internet, guarda todo desde la página de inicio."}
           </p>
         </div>
       )}
@@ -259,49 +267,48 @@ export default function BibleMap() {
             </button>
           </div>
         )}
+        {/* Journey steps */}
+        <AnimatePresence>
+          {journey && currentStep && (
+            <motion.div
+              key={journey.id}
+              initial={{ opacity: 0, x: -30 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -30 }}
+              transition={springPop}
+              className="pointer-events-auto self-start w-[min(24rem,100%)] card p-4 flex flex-col gap-2"
+            >
+              <p className="font-display font-bold text-sm" style={{ color: journey.color }}>
+                {journey.title} · paso {step + 1} de {journey.steps.length}
+              </p>
+              <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{currentStep.title}</h2>
+              <p className="text-ink-soft font-semibold">
+                {placeById.get(currentStep.place)?.name} · {when(currentStep)}
+              </p>
+              <p className="text-lg text-ink">{currentStep.text}</p>
+              <p className="text-sm text-ink-soft">{currentStep.refs.join("; ")}</p>
+              <div className="flex items-center gap-2 mt-1">
+                <button
+                  onClick={() => goToStep(step - 1)}
+                  disabled={step === 0}
+                  className="p-2 rounded-xl bg-violet-50 text-violet-600 disabled:opacity-30"
+                  title="Paso anterior"
+                >
+                  <ChevronLeftIcon className="w-6 h-6" />
+                </button>
+                <button
+                  onClick={() => goToStep(step + 1)}
+                  disabled={step === journey.steps.length - 1}
+                  className="flex-1 flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-violet-500 text-white font-display font-bold disabled:opacity-30"
+                >
+                  Siguiente paso
+                  <ChevronRightIcon className="w-5 h-5" />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-
-      {/* Journey steps */}
-      <AnimatePresence>
-        {journey && currentStep && (
-          <motion.div
-            key={journey.id}
-            initial={{ opacity: 0, x: -30 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -30 }}
-            transition={springPop}
-            className="absolute left-3 md:left-4 top-36 md:top-32 w-[min(24rem,calc(100%-1.5rem))] card p-4 flex flex-col gap-2"
-          >
-            <p className="font-display font-bold text-sm" style={{ color: journey.color }}>
-              {journey.title} · paso {step + 1} de {journey.steps.length}
-            </p>
-            <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{currentStep.title}</h2>
-            <p className="text-ink-soft font-semibold">
-              {placeById.get(currentStep.place)?.name} · {when(currentStep)}
-            </p>
-            <p className="text-lg text-ink">{currentStep.text}</p>
-            <p className="text-sm text-ink-soft">{currentStep.refs.join("; ")}</p>
-            <div className="flex items-center gap-2 mt-1">
-              <button
-                onClick={() => goToStep(step - 1)}
-                disabled={step === 0}
-                className="p-2 rounded-xl bg-violet-50 text-violet-600 disabled:opacity-30"
-                title="Paso anterior"
-              >
-                <ChevronLeftIcon className="w-6 h-6" />
-              </button>
-              <button
-                onClick={() => goToStep(step + 1)}
-                disabled={step === journey.steps.length - 1}
-                className="flex-1 flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-violet-500 text-white font-display font-bold disabled:opacity-30"
-              >
-                Siguiente paso
-                <ChevronRightIcon className="w-5 h-5" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Selected place */}
       <AnimatePresence>
@@ -400,7 +407,9 @@ export default function BibleMap() {
               value={year}
               onChange={(e) => {
                 setPlaying(false);
-                setYear(Number(e.target.value));
+                // There is no year 0: 1 a.E.C. is followed by 1 E.C.
+                const value = Number(e.target.value);
+                setYear(value === 0 ? (year < 0 ? 1 : -1) : value);
               }}
               aria-label="Año"
               className="w-full accent-violet-500"
