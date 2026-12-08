@@ -1,0 +1,62 @@
+/* Place markers on the Bible map (scene.ts). Kept here, next to the map,
+   instead of in globals.css. */
+.marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  transform: translateY(2px);
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.dot {
+  order: 2;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #a78bfa;
+  border: 2px solid white;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  transition: transform 0.2s, background 0.2s;
+}
+.label {
+  order: 1;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.88);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  font: 700 13px/1.3 var(--font-display, system-ui);
+  color: var(--color-ink, #2e2a4a);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+/* The scene decides which names fit without overlapping (data-label). */
+.marker[data-label="1"] .label,
+.marker:hover .label,
+.marker:focus-visible .label {
+  opacity: 1;
+}
+.marker[data-state="past"] .dot {
+  background: #7c3aed;
+}
+.marker[data-state="active"] .dot {
+  background: #f59e0b;
+  transform: scale(1.5);
+}
+.marker[data-state="active"] .label {
+  background: #fef3c7;
+}
+.marker[data-state="selected"] .dot {
+  background: #e11d48;
+  transform: scale(1.7);
+}
+.marker[data-state="selected"] .label {
+  background: white;
+  font-size: 15px;
+}
+.marker[data-state="idle"] .label {
+  color: var(--color-ink-soft, #5b5675);
+}
