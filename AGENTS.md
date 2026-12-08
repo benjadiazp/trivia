@@ -63,6 +63,9 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
     `source` for every clue.
   - Each character's clues are recorded with their own voice, chosen to fit
     them, in `scripts/quien-cast.mjs`. A new character needs a voice there.
+  - Library voices are recorded at very different levels, so
+    `generate-voice.mjs` evens out each new clue clip to the host's loudness
+    (`scripts/normalize-audio.mjs`). This needs ffmpeg.
     The host's lines (names, reactions, scores) stay with Brian C.
   - A clue is read aloud, so it must never contain any word of the
     character's name.
