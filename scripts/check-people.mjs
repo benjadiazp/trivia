@@ -51,6 +51,14 @@ for (const [key, expected] of Object.entries(ANCHORS)) {
 // Jacob was 130 when he entered Egypt in 1728 a.E.C. (Génesis 47:9).
 if (byId.get("jacob")?.birthYear !== -1728 - 130) problems.push("jacob: 130 years old in 1728 a.E.C. doesn't match");
 
+// Jacob married Lea and Raquel in 1774 a.E.C. and went back to Canaán in
+// 1761 a.E.C.: his children but Benjamín are born in between, Benjamín after.
+for (const p of byId.values()) {
+  if (p.father !== "jacob" || p.birthYear === null) continue;
+  const [from, to] = p.id === "benjamin" ? [-1761, -1750] : [-1774, -1761];
+  if (p.birthYear <= from || p.birthYear > to) problems.push(`${p.id}: born ${formatYear(p.birthYear)}, outside ${formatYear(from)}–${formatYear(to)}`);
+}
+
 // Nobody born before the Flood outlives it, except Noé and his sons.
 const FLOOD = -2370;
 const survivors = new Set(["noe", "sem", "cam", "jafet"]);

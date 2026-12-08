@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { MagnifyingGlassIcon, MinusIcon, PlusIcon, XMarkIcon, ArrowsRightLeftIcon } from "@heroicons/react/24/solid";
 import peopleData from "@/data/people.json";
 import { springPop, springSoft } from "../../ui/motion";
-import { formatYear, lifespan, relate, resolvePeople, rowOrder } from "./genealogy.mjs";
+import { birthText, deathText, formatYear, lifespan, relate, resolvePeople, rowOrder } from "./genealogy.mjs";
 import type { Person, PersonData } from "./genealogy.mjs";
 
 // A family tree laid along time: each person is a bar from birth to death,
@@ -34,21 +34,11 @@ const FIRST = Math.min(...years) - PAD_YEARS;
 const LAST = Math.max(...years) + PAD_YEARS;
 const SPAN = LAST - FIRST;
 
-const born = (p: Person) =>
-  p.birthYear === null ? "Fecha desconocida" : `${p.birthExact ? "" : "Hacia "}${formatYear(p.birthYear)}`;
-
-// Lifetimes that overlap with this person's (only when both are known).
+// Lifetimes that overlap with this person's, only when the Bible sets both
+// lives (approximate years only place the bars).
+const known = (p: Person) => p.birthExact && p.deathExact && p.birthYear !== null && p.deathYear !== null;
 const contemporaries = (p: Person) =>
-  p.birthYear === null || p.deathYear === null
-    ? []
-    : all.filter(
-        (q) =>
-          q.id !== p.id &&
-          q.birthYear !== null &&
-          q.deathYear !== null &&
-          q.birthYear <= p.deathYear! &&
-          q.deathYear >= p.birthYear!
-      );
+  !known(p) ? [] : all.filter((q) => q.id !== p.id && known(q) && q.birthYear! <= p.deathYear! && q.deathYear! >= p.birthYear!);
 
 export default function Genealogy() {
   const scroller = useRef<HTMLDivElement>(null);
@@ -271,7 +261,13 @@ export default function Genealogy() {
         )}
       </AnimatePresence>
 
-      <div ref={scroller} className="relative flex-1 overflow-auto overscroll-contain border-t-2 border-violet-100 bg-white/60">
+      {/* Two-finger pinch zooms the chart (handled below), so the browser
+          only pans. */}
+      <div
+        ref={scroller}
+        style={{ touchAction: "pan-x pan-y" }}
+        className="relative flex-1 overflow-auto overscroll-contain border-t-2 border-violet-100 bg-white/60"
+      >
         {/* The years and moments stay at the top while scrolling down. */}
         <svg width={chartWidth} height={AXIS} className="sticky top-0 z-10 block select-none bg-cream border-b border-violet-100">
           {ticks.map((y) => (
@@ -312,11 +308,11 @@ export default function Genealogy() {
           ))}
 
           {/* The selected person's lifetime, to see who lived at the same time */}
-          {selectedPerson?.birthYear != null && selectedPerson.deathYear != null && (
+          {selectedPerson && known(selectedPerson) && (
             <rect
-              x={x(selectedPerson.birthYear)}
+              x={x(selectedPerson.birthYear!)}
               y={0}
-              width={x(selectedPerson.deathYear) - x(selectedPerson.birthYear)}
+              width={x(selectedPerson.deathYear!) - x(selectedPerson.birthYear!)}
               height={chartHeight}
               className="fill-amber-200/25"
             />
@@ -484,7 +480,7 @@ function Details({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const age = lifespan(p);
+  const death = deathText(p);
   const chips = (label: string, ids: string[]) =>
     ids.length > 0 && (
       <div className="flex flex-wrap items-center gap-2">
@@ -523,18 +519,15 @@ function Details({
       </div>
 
       <div className="rounded-2xl bg-violet-50 px-4 py-3 font-semibold text-ink">
-        <p>Nació: {born(p)}</p>
-        {p.deathYear !== null ? (
-          <p>
-            {p.died?.how ? `${p.died.how}: ` : "Murió: "}
-            {p.deathExact ? "" : "hacia "}
-            {formatYear(p.deathYear)}
-            {age ? `, a los ${age} años` : ""}
-          </p>
+        {p.birthExact ? (
+          <p>Nació en {birthText(p)}</p>
         ) : (
-          <p className="text-ink-soft">La Biblia no dice cuándo murió.</p>
+          <p>
+            <span className="text-ink-soft">Fecha aproximada. </span>
+            <span className="font-normal">{birthText(p)}</span>
+          </p>
         )}
-        {!p.birthExact && p.born?.note && <p className="mt-1 text-sm text-ink-soft font-normal">{p.born.note}</p>}
+        {death ? <p>{death}</p> : <p className="text-ink-soft">La Biblia no dice cuándo murió.</p>}
       </div>
 
       {p.about && <p className="text-lg text-ink">{p.about}</p>}

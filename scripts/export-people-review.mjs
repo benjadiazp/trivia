@@ -1,7 +1,7 @@
 // Writes docs/genealogia.md, the genealogy's people for review.
 // Usage: npm run review:genealogia (generated file: never edit it by hand)
 import { readFileSync, writeFileSync } from "fs";
-import { formatYear, lifespan, resolvePeople, rowOrder } from "../src/app/estudio/genealogia/genealogy.mjs";
+import { birthText, deathText, resolvePeople, rowOrder } from "../src/app/estudio/genealogia/genealogy.mjs";
 
 const byId = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
 const name = (id) => byId.get(id)?.name ?? id;
@@ -17,8 +17,9 @@ const lines = [
 ];
 for (const id of rowOrder(byId)) {
   const p = byId.get(id);
-  const born = p.birthYear === null ? "—" : `${p.birthExact ? "" : "hacia "}${formatYear(p.birthYear)}`;
-  const died = p.deathYear === null ? "" : ` → ${p.deathExact ? "" : "hacia "}${formatYear(p.deathYear)} (${lifespan(p)} años${p.died?.how ? `; ${p.died.how}` : ""})`;
+  const born = p.birthExact ? `nació en ${birthText(p)}` : `fecha aproximada. ${birthText(p)}`;
+  const death = deathText(p);
+  const died = death ? `; ${death.charAt(0).toLowerCase()}${death.slice(1)}` : "";
   const family = [
     p.father && `padre: ${name(p.father)}`,
     p.mother && `madre: ${name(p.mother)}`,
@@ -26,7 +27,7 @@ for (const id of rowOrder(byId)) {
   ].filter(Boolean).join("; ");
   lines.push(`## ${p.names.join(" / ")}${p.note ? ` (${p.note})` : ""}`, "");
   lines.push(`- **Fechas:** ${born}${died}`);
-  const sources = [p.born?.source, p.born?.note, p.died?.source].filter(Boolean);
+  const sources = [p.born?.source, p.died?.source].filter(Boolean);
   if (sources.length) lines.push(`- **Fuente de las fechas:** ${sources.join("; ")}`);
   if (family) lines.push(`- **Familia:** ${family}`);
   if (p.about) lines.push(`- ${p.about}`);

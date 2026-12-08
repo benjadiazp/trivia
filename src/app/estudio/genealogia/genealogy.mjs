@@ -17,15 +17,9 @@
  *   allSpouses: string[] }} Person
  */
 
-/** Adds years across the boundary between the eras (there is no year 0). */
-export const addYears = (/** @type {number} */ year, /** @type {number} */ years) => {
-  const astronomical = (year < 0 ? year + 1 : year) + years;
-  return astronomical <= 0 ? astronomical - 1 : astronomical;
-};
+import { addYears, formatYear, yearsBetween } from "../years.mjs";
 
-/** "2018 a.E.C." or "33 E.C." */
-export const formatYear = (/** @type {number} */ year) =>
-  year < 0 ? `${(-year).toLocaleString("es")} a.E.C.` : `${year.toLocaleString("es")} E.C.`;
+export { addYears, formatYear };
 
 /** Works out every person's years and the links in both directions. */
 export const resolvePeople = (/** @type {PersonData[]} */ data) => {
@@ -102,8 +96,20 @@ export const resolvePeople = (/** @type {PersonData[]} */ data) => {
 
 /** Age at death, when both years are known. */
 export const lifespan = (/** @type {Person} */ p) =>
-  p.died?.age ??
-  (p.birthYear !== null && p.deathYear !== null ? p.deathYear - p.birthYear - (p.birthYear < 0 && p.deathYear > 0 ? 1 : 0) : null);
+  p.died?.age ?? (p.birthYear !== null && p.deathYear !== null ? yearsBetween(p.birthYear, p.deathYear) : null);
+
+/** When they were born, in words: a year only when the Bible sets it. */
+export const birthText = (/** @type {Person} */ p) =>
+  p.birthExact && p.birthYear !== null ? formatYear(p.birthYear) : p.born?.note ?? "Fecha desconocida";
+
+/** When they died, in words; null when the Bible doesn't say. */
+export const deathText = (/** @type {Person} */ p) => {
+  const age = lifespan(p);
+  const how = p.died?.how ?? "Murió";
+  if (p.deathExact && p.deathYear !== null) return `${how} en ${formatYear(p.deathYear)}${age ? `, a los ${age} años` : ""}`;
+  if (age) return `Vivió ${age} años`;
+  return null;
+};
 
 // --- Relationships ---------------------------------------------------------
 
