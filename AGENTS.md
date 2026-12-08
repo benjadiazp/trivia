@@ -16,9 +16,11 @@ localStorage.
   the first to answer gets the points. Each clue has 15 seconds, counted
   from when it has been read aloud. When time runs out, the next clue
   appears. Everyone sees the same screen (laptop, tablet or
-  AirPlay), so the host doesn't need to know the answer. A player says a
-  name, the host presses Comprobar, the clock stops and the answer shows,
-  and the host marks whether it matched. A wrong answer ends that character.
+  AirPlay), so the answer is never shown while playing. The host can press
+  "Ver respuesta" while the players look away, then hide it. After that they
+  mark answers right or wrong, and a wrong answer lets the players keep
+  guessing. Without looking, "¡Ya lo sé!" stops the clock and shows the
+  answer to compare, and a wrong answer ends that character.
 
 ## Stack and commands
 

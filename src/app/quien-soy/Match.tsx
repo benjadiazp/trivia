@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { PauseIcon, PlayIcon, SpeakerWaveIcon } from "@heroicons/react/24/solid";
+import { EyeIcon, PauseIcon, PlayIcon, SpeakerWaveIcon } from "@heroicons/react/24/solid";
 import { CLUES_PER_CHARACTER, Character } from "@/data/characters";
 import { Prize as PrizeType, PrizeTier, pickPrize } from "@/data/prizes";
 import GameSetup, { SetupResult } from "../GameSetup";
@@ -56,9 +56,13 @@ const pickCharacters = (characters: Character[]) =>
   leastRecentFirst("quien", characters, (c) => c.name).slice(0, CHARACTERS_PER_GAME);
 
 // Both teams play the same characters: whoever guesses first gets the points.
-// The host doesn't need to know the answer (everyone sees the same screen):
-// a player says a name, "Comprobar" stops the clock and shows the answer,
-// and the host marks whether it matched. A wrong answer ends the character.
+// Everyone sees the same screen, so the answer is never on it while playing.
+// Two ways for the host to judge:
+// - "Ver respuesta": the players look away, the host sees the name, hides it
+//   and the clock continues. Then the host marks answers right or wrong, and
+//   a wrong answer lets the players keep guessing.
+// - Without looking, "¡Ya lo sé!": the clock stops and the answer shows, and
+//   the host marks whether it matched. A wrong answer ends the character.
 type Outcome = {
   winner: number | null; // null: nobody
   points: number;
@@ -133,6 +137,8 @@ function QuienGame({
   const [started, setStarted] = useState(false); // this clue's countdown
   const [paused, setPaused] = useState(false);
   const [checking, setChecking] = useState<number | null>(null); // who is answering
+  const [peeking, setPeeking] = useState(false); // the host is looking at the answer
+  const [peeked, setPeeked] = useState(false); // the host knows this answer
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   const [finished, setFinished] = useState(false);
   const [recordPosition, setRecordPosition] = useState(-1);
@@ -153,9 +159,10 @@ function QuienGame({
   const wonPrize = !teamsMode && finished ? prizeFor(soloPoints, prizes) : null;
   const inPlay = !revealed && !finished;
   const isChecking = checking !== null;
-  const running = inPlay && started && !paused && !isChecking;
+  const halted = paused || isChecking || peeking;
+  const running = inPlay && started && !halted;
 
-  useTensionMusic(inPlay && !paused && !isChecking, shown === CLUES_PER_CHARACTER);
+  useTensionMusic(inPlay && !halted, shown === CLUES_PER_CHARACTER);
 
   // Remembered as soon as the game starts, so the next one picks others; and
   // every clue is downloaded ahead of time.
@@ -195,7 +202,7 @@ function QuienGame({
 
   // A player said a name: stop the clock and show the answer to compare.
   const check = (player: number) => {
-    if (!inPlay || paused || isChecking) return;
+    if (!inPlay || halted) return;
     setChecking(player);
     speech.cancel();
     playSfx("blip");
@@ -204,6 +211,25 @@ function QuienGame({
     if (checking === null) return;
     if (correct) reveal(checking);
     else reveal(null, checking);
+  };
+
+  // The host looks at the answer while the players look away; hiding it
+  // continues the clock (or reads the clue, if it was cut off).
+  const peek = () => {
+    if (!inPlay || halted) return;
+    setPeeking(true);
+    setPeeked(true);
+    speech.cancel();
+  };
+  const hidePeek = () => {
+    if (!peeking) return;
+    setPeeking(false);
+    if (!started) readClue();
+  };
+  // The host knows the answer and it was wrong: the players keep guessing.
+  const wrongGuess = () => {
+    if (!inPlay || halted) return;
+    playSfx("wrong");
   };
 
   const nextClue = () => {
@@ -264,6 +290,7 @@ function QuienGame({
     setIndex((i) => i + 1);
     setShown(1);
     setStarted(false);
+    setPeeked(false);
   };
 
   // Announce the prize once its screen is up.
@@ -280,6 +307,10 @@ function QuienGame({
       next();
       return true;
     }
+    if (peeking) {
+      if (key === "v" || key === " " || key === "enter") hidePeek();
+      return true; // nothing else while the answer is on screen
+    }
     if (isChecking) {
       if (key === "c" || key === "s") judge(true);
       else if (key === "i" || key === "n") judge(false);
@@ -288,11 +319,16 @@ function QuienGame({
     }
     if (key === " ") togglePause();
     else if (paused) return;
+    else if (key === "v") peek();
     else if (key === "p" && shown < CLUES_PER_CHARACTER) nextClue();
     else if (key === "n") reveal(null);
-    else if (!teamsMode && key === "c") check(0);
-    else if (teamsMode && (key === "1" || key === "2")) check(Number(key) - 1);
-    else return;
+    else if (peeked && key === "i") wrongGuess();
+    else if (!teamsMode && key === "c") (peeked ? reveal(0) : check(0));
+    else if (teamsMode && (key === "1" || key === "2")) {
+      const player = Number(key) - 1;
+      if (peeked) reveal(player);
+      else check(player);
+    } else return;
     return true;
   });
 
@@ -301,7 +337,7 @@ function QuienGame({
       enabled={speech.enabled}
       supported={speech.supported}
       onToggle={() => speech.setEnabled(!speech.enabled)}
-      onRepeat={inPlay && !paused && !isChecking ? readClue : undefined}
+      onRepeat={inPlay && !halted ? readClue : undefined}
     />
   );
 
@@ -380,6 +416,22 @@ function QuienGame({
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="title text-4xl md:text-5xl leading-none">¿Quién soy?</h1>
             {!revealed && <PointsBadge points={pointsFor(shown)} />}
+            {inPlay && !isChecking && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.92 }}
+                transition={springPop}
+                onClick={peek}
+                disabled={paused}
+                title="Ver la respuesta: que los jugadores no miren (V)"
+                className={`ml-auto flex items-center gap-2 px-3 py-2 rounded-2xl border-2 font-display font-bold text-lg disabled:opacity-40 ${
+                  peeked ? "bg-violet-500 border-violet-500 text-white" : "bg-violet-50 border-violet-100 text-violet-600 hover:bg-violet-100"
+                }`}
+              >
+                <EyeIcon className="w-5 h-5" aria-hidden />
+                {peeked ? "Ya la viste" : "Ver respuesta"}
+              </motion.button>
+            )}
             {!revealed && (
               <ClueTimer
                 key={`${index}-${shown}`}
@@ -458,25 +510,34 @@ function QuienGame({
                   key={name}
                   variant={TEAM_LOOKS[player].variant}
                   size="lg"
-                  onClick={() => check(player)}
+                  onClick={() => (peeked ? reveal(player) : check(player))}
                   disabled={paused}
                 >
-                  Responde {name}
+                  {peeked ? "Acertó" : "Responde"} {name}
                 </Button>
               ))
             ) : (
-              <Button variant="green" size="lg" onClick={() => check(0)} disabled={paused}>
-                Comprobar
+              <Button variant="green" size="lg" onClick={() => (peeked ? reveal(0) : check(0))} disabled={paused}>
+                {peeked ? "Correcta" : "¡Ya lo sé!"}
+              </Button>
+            )}
+            {peeked && (
+              <Button variant="red" size="lg" onClick={wrongGuess} disabled={paused}>
+                Incorrecta
               </Button>
             )}
             <Button variant="amber" size="lg" onClick={nextClue} disabled={paused || shown >= CLUES_PER_CHARACTER}>
               Otra pista
             </Button>
-            <Button variant="red" size="lg" onClick={() => reveal(null)} disabled={paused}>
+            <Button variant="white" size="lg" onClick={() => reveal(null)} disabled={paused}>
               {teamsMode ? "Nadie acertó" : "Me rindo"}
             </Button>
           </div>
         )}
+
+        <AnimatePresence>
+          {peeking && <HostPeek key="peek" character={character} onHide={hidePeek} />}
+        </AnimatePresence>
 
         <KeyboardHint
           keys={
@@ -490,10 +551,12 @@ function QuienGame({
               : [
                   ...(teamsMode
                     ? ([
-                        ["1", `responde ${setup.names[0]}`],
-                        ["2", `responde ${setup.names[1]}`],
+                        ["1", `${peeked ? "acertó" : "responde"} ${setup.names[0]}`],
+                        ["2", `${peeked ? "acertó" : "responde"} ${setup.names[1]}`],
                       ] as [string, string][])
-                    : ([["C", "comprobar"]] as [string, string][])),
+                    : ([["C", peeked ? "correcta" : "ya lo sé"]] as [string, string][])),
+                  ...(peeked ? ([["I", "incorrecta"]] as [string, string][]) : []),
+                  ["V", "ver respuesta"],
                   ["P", "otra pista"],
                   ["N", teamsMode ? "nadie" : "me rindo"],
                   ["Espacio", "pausa"],
@@ -747,6 +810,39 @@ function Reveal({
           ? "Nadie acertó"
           : "Sin puntos esta vez"}
       </p>
+    </motion.div>
+  );
+}
+
+// The answer for the host only, over the whole screen, while the players
+// look away. Hiding it continues the game.
+function HostPeek({ character, onHide }: { character: Character; onHide: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 p-6 bg-ink/95 text-center"
+      role="dialog"
+      aria-label="Respuesta para el anfitrión"
+    >
+      <p className="font-display font-extrabold text-3xl md:text-4xl text-amber-300">🙈 ¡Jugadores, no miren!</p>
+      <p className="text-xl text-white/70">Solo para quien dirige el juego</p>
+      <motion.p
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={springPop}
+        className="font-display font-extrabold text-6xl md:text-8xl text-white leading-tight"
+      >
+        {character.name}
+      </motion.p>
+      {character.note && <p className="text-2xl text-white/80 font-semibold">({character.note})</p>}
+      <Button ref={ref} variant="sun" size="lg" onClick={onHide}>
+        Ocultar y seguir
+      </Button>
+      <p className="hidden pointer-fine:block text-sm text-white/60">V o Espacio para ocultar</p>
     </motion.div>
   );
 }
