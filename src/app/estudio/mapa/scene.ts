@@ -16,6 +16,7 @@ import styles from "./map.module.css";
 import modern from "@/data/modern.json";
 import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createSky } from "./sky";
+import { createGrass } from "./grass";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels } from "./models";
@@ -847,6 +848,19 @@ export async function createMapScene(
   });
   scene.add(flora.mesh);
   disposables.push(flora);
+  // Grass blades on the green land around the camera, when it is down low (grass.ts).
+  const grass = createGrass({
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    densityAt: (x, z) => {
+      if (towns.contains(x, z)) return 0;
+      const l = landAt((z - z0) / perLat, (x - x0) / perLon);
+      if (l.water) return 0;
+      // Some grass even on dry land, thick where it is green.
+      return Math.min(0.95, 0.35 + l.green * 1.1) * (1 - l.sand * 0.85);
+    },
+  });
+  scene.add(grass.mesh);
+  disposables.push(grass);
   let townModels: import("./models").ModelInstance[] = [];
 
   // --- Sounds of the land (ambience.ts) ------------------------------------------
@@ -928,6 +942,7 @@ export async function createMapScene(
       towns.reground();
       vegetation.reground();
       flora.reground();
+      grass.reground();
       roads.reground();
       requestRender();
     }, 150);
@@ -1041,6 +1056,7 @@ export async function createMapScene(
     if (vegetation.update(controls.target, distance < 0.8)) pushModels();
     listen(distance, seconds);
     flora.update(controls.target, distance);
+    if (grass.update(controls.target, distance)) requestRender();
     if (roads.update(controls.target, distance)) requestRender();
     models.update();
     hideBehindHills(distance);
