@@ -2208,5 +2208,81 @@
    "/models/house-cla-m2-lod2-d886b3557bc4.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "samuel": {
+  "kind": "prop",
+  "meters": [
+   0.663,
+   1.74,
+   0.484
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/samuel-lod0-df8cb35a2269.glb",
+   "/models/samuel-lod1-d8854f172c48.glb",
+   "/models/samuel-lod2-5e1ef511c26e.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "david": {
+  "kind": "prop",
+  "meters": [
+   0.736,
+   1.7,
+   0.35
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/david-lod0-8ecfcbb4aa80.glb",
+   "/models/david-lod1-c620682e174f.glb",
+   "/models/david-lod2-adc9af50d9db.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "salomon": {
+  "kind": "prop",
+  "meters": [
+   0.807,
+   1.78,
+   0.803
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/salomon-lod0-b57998aa57c7.glb",
+   "/models/salomon-lod1-762d2693c868.glb",
+   "/models/salomon-lod2-ab633f486366.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "elias": {
+  "kind": "prop",
+  "meters": [
+   0.82,
+   1.78,
+   0.49
+  ],
+  "tris": [
+   6672,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/elias-lod0-fbd8361908d7.glb",
+   "/models/elias-lod1-1a00218adef6.glb",
+   "/models/elias-lod2-c2dadbcc78aa.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  }
 }
