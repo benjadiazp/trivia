@@ -16,7 +16,7 @@ import styles from "./map.module.css";
 import modern from "@/data/modern.json";
 import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createStory, type StoryStep } from "./story";
-import { createCities } from "./cities";
+import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels } from "./models";
 import { createTowns } from "./towns";
 import { createVegetation } from "./vegetation";
@@ -733,6 +733,11 @@ export async function createMapScene(
 
   // --- Real-size towns and the 3D models ----------------------------------------
   const models = createModels(scene, camera, renderer, () => requestRender());
+  const hasFine = (lat: number, lon: number) => {
+    const col = ((lon - fine.lon[0]) / (fine.lon[1] - fine.lon[0])) * fine.width;
+    const row = ((fine.lat[1] - lat) / (fine.lat[1] - fine.lat[0])) * fine.height;
+    return col >= 0 && row >= 0 && `${Math.floor(col / fine.tile)}-${Math.floor(row / fine.tile)}` in fine.tiles;
+  };
   const towns = createTowns({
     scene,
     project: terrain.project,
@@ -741,6 +746,16 @@ export async function createMapScene(
       const p = places.find((q) => q.id === id);
       return p ? [p.lat, p.lon] : undefined;
     },
+    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    waterAt: (x, z) => {
+      const lat = (z - z0) / perLat;
+      const lon = (x - x0) / perLon;
+      return terrain.waterAt(terrain.heightAt(lat, lon), lat, lon);
+    },
+    // Only where the fine terrain is (the land of Israel and around): on the
+    // coarse ground farther off, its hills would stand over a real-size town,
+    // so those places keep their symbols.
+    places: places.filter((p) => hasFine(p.lat, p.lon)).map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined, size: sizeOf(p.id, 0), style: styleOf(p.id) })),
   });
   // Trees and plants near the camera, where they grow (vegetation.ts).
   const kindPixels = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
@@ -958,8 +973,9 @@ export async function createMapScene(
     cities.group.visible = distance < 140 && !today;
     // Close in, the real-size towns replace their small symbols.
     const close = distance < 0.5;
+    towns.setFocus(controls.target.x, controls.target.z);
     towns.setNear(close && !today);
-    cities.setHidden(close ? towns.standing(currentYear) : new Set());
+    cities.setHidden(close ? towns.standing() : new Set());
     // People and flocks move while the map is alive.
     const seconds = performance.now() / 1000;
     if (lifeOn && towns.tick(Math.min(0.1, seconds - lastTick))) requestRender();
@@ -1088,7 +1104,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ camera, controls, scene, renderer, relief, models, towns, cities, heard }),
+    debug: () => ({ camera, controls, scene, renderer, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";

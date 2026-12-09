@@ -14,7 +14,7 @@
 import * as THREE from "three";
 import { existsAt, type Place } from "./atlas.mjs";
 
-type Style = "levant" | "egypt" | "mesopotamia" | "classical";
+export type Style = "levant" | "egypt" | "mesopotamia" | "classical";
 
 // Cities of the Greek and Roman world (Pablo's journeys).
 const CLASSICAL = new Set([
@@ -27,7 +27,7 @@ const EGYPT = new Set(["rameses"]);
 const LARGE = new Set(["babilonia", "jerusalen", "roma", "ur", "efeso", "antioquia", "corinto", "atenas", "damasco", "tiro", "sidon", "rameses"]);
 const MEDIUM = new Set(["hebron", "siquem", "jerico", "haran", "tarso", "tesalonica", "filipos", "cesarea", "beer-seba", "betel", "capernaum", "nazaret", "mileto", "pafos", "salamina", "siracusa", "puteoli"]);
 
-const styleOf = (id: string): Style => (CLASSICAL.has(id) ? "classical" : MESOPOTAMIA.has(id) ? "mesopotamia" : EGYPT.has(id) ? "egypt" : "levant");
+export const styleOf = (id: string): Style => (CLASSICAL.has(id) ? "classical" : MESOPOTAMIA.has(id) ? "mesopotamia" : EGYPT.has(id) ? "egypt" : "levant");
 
 const PALETTE: Record<Style, { walls: string[]; roof?: string[]; wall: string; tower: string }> = {
   levant: { walls: ["#d9c9a6", "#cdb994", "#c2ab82", "#e3d6b8"], wall: "#b9a47c", tower: "#a8926a" },
@@ -73,7 +73,7 @@ export type CityContext = {
 
 /** A town on a shore is drawn larger than life: move it inland, away from
  * the water, so its houses don't stand in the sea. */
-function onLand(cx: number, cz: number, radius: number, waterAt?: (x: number, z: number) => boolean): [number, number] {
+export function onLand(cx: number, cz: number, radius: number, waterAt?: (x: number, z: number) => boolean): [number, number] {
   if (!waterAt) return [cx, cz];
   for (let step = 0; step < 8; step++) {
     let wx = 0;
@@ -273,7 +273,7 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
 }
 
 /** How large a city is drawn in a year. */
-function sizeOf(id: string, year: number) {
+export function sizeOf(id: string, year: number) {
   // Jerusalén grew: a small walled town in Melquisedec's and the Jebusites'
   // days, David's city on its ridge, then from Salomón on the temple hill too.
   if (id === "jerusalen") return year < -1070 ? 0.45 : year < -1027 ? 0.6 : 1;

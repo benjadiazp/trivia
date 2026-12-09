@@ -7,7 +7,7 @@
 // camera comes close; from afar the small town of cities.ts stands in.
 import * as THREE from "three";
 import townData from "@/data/towns.json";
-import { KIND, createBlockLayer, type Instance } from "./cities";
+import { KIND, createBlockLayer, onLand, type Instance, type Style } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 
 type LatLon = [number, number];
@@ -40,6 +40,8 @@ type Era = {
   wallHouse?: { lat: number; lon: number };
   buildings: Building[];
   water: { id: string; name: string; lat: number; lon: number; w: number; d: number }[];
+  /** The houses' model (the land's style); Israelite houses if not given. */
+  house?: string;
 };
 const TOWNS = (townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns;
 
@@ -52,7 +54,47 @@ export type TownContext = {
   groundAt: (x: number, z: number) => number;
   /** Where each town is (its place on the map). */
   centerOf: (id: string) => LatLon | undefined;
+  /** World x, z back to latitude and longitude. */
+  unproject: (x: number, z: number) => LatLon;
+  waterAt: (x: number, z: number) => boolean;
+  /** Every other place on the map, to be given a town of its own. */
+  places: TownPlace[];
 };
+
+/** A place without a researched plan: it gets a walled town in its land's style. */
+export type TownPlace = { id: string; lat: number; lon: number; from?: number; until?: number; size: number; style: Style };
+
+const HOUSE: Record<Style, string> = { levant: "house-israelite", egypt: "house-egypt", mesopotamia: "house-egypt", classical: "house-greco-roman" };
+
+/**
+ * A town for a place with no researched plan: an uneven oval of wall (some
+ * 160 to 260 m across, by how large the city was), two gates, and its
+ * streets and houses laid out as in the researched towns. Moved off the
+ * water, as the symbols are.
+ */
+function generatedEra(p: TownPlace, ctx: TownContext): { era: Era; center: [number, number]; radius: number } {
+  const random = seeded(`auto/${p.id}`);
+  const radius = (60 + p.size * 200) * METER;
+  const [cx, cz] = onLand(...ctx.project(p.lat, p.lon), radius, ctx.waterAt);
+  const squash = 0.62 + random() * 0.3;
+  const turn = random() * Math.PI;
+  const at = (a: number, r: number): LatLon => {
+    const ex = Math.cos(a) * r;
+    const ez = Math.sin(a) * r * squash;
+    return ctx.unproject(cx + ex * Math.cos(turn) - ez * Math.sin(turn), cz + ex * Math.sin(turn) + ez * Math.cos(turn));
+  };
+  const walls: LatLon[] = [];
+  for (let i = 0; i < 18; i++) walls.push(at((i / 18) * Math.PI * 2, radius * (0.93 + random() * 0.14)));
+  const gate = (a: number) => {
+    const [lat, lon] = at(a, radius);
+    return { name: "Puerta", lat, lon };
+  };
+  return {
+    era: { id: "auto", from: p.from ?? -100000, until: p.until ?? 100000, walls, inner: [], gates: [gate(0.3), gate(Math.PI + 0.3)], buildings: [], water: [], house: HOUSE[p.style] },
+    center: [cx, cz],
+    radius,
+  };
+}
 
 /** A small random generator, so a town is always built the same way. */
 const seeded = (text: string) => {
@@ -297,7 +339,8 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
           // The door faces the lane it stands on.
           const fx = uz * facing;
           const fz = -ux * facing;
-          model("house-israelite", x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, 0.85 + random() * 0.35);
+          if (ctx.waterAt(x, z)) continue;
+          model(era.house ?? "house-israelite", x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, 0.85 + random() * 0.35);
         }
   }
 
@@ -440,13 +483,43 @@ export function createTowns(ctx: TownContext) {
     group.add(streetMesh);
   };
 
+  // Every town on the map: the researched ones, and one for each other place.
+  const generated = new Map<string, ReturnType<typeof generatedEra>>();
+  const generatedFor = (p: TownPlace) => {
+    let g = generated.get(p.id);
+    if (!g) generated.set(p.id, (g = generatedEra(p, ctx)));
+    return g;
+  };
+  const realCenter = new Map<string, [number, number]>();
+  for (const t of TOWNS) {
+    const c = ctx.centerOf(t.id);
+    if (c) realCenter.set(t.id, ctx.project(...c));
+  }
+  // Only the towns near the camera are built: a few km around where it looks.
+  const REACH = 0.35;
+  let focus: { x: number; z: number } | null = null;
+  let builtKey = "";
+  const nearTowns = () => {
+    const list: { id: string; era: Era }[] = [];
+    if (!focus || !near) return list;
+    for (const t of TOWNS) {
+      const c = realCenter.get(t.id);
+      const era = t.eras.find((e) => year >= e.from && year < e.until);
+      if (c && era && Math.hypot(c[0] - focus.x, c[1] - focus.z) < REACH + 0.06) list.push({ id: t.id, era });
+    }
+    for (const p of ctx.places) {
+      if (REAL_TOWNS.has(p.id) || (p.from != null && year < p.from) || (p.until != null && year >= p.until)) continue;
+      const [x, z] = ctx.project(p.lat, p.lon);
+      if (Math.hypot(x - focus.x, z - focus.z) > REACH + 0.05) continue;
+      list.push({ id: p.id, era: generatedFor(p).era });
+    }
+    return list;
+  };
+
   const rebuild = () => {
-    built = [];
-    if (near)
-      for (const t of TOWNS) {
-        const era = t.eras.find((e) => year >= e.from && year < e.until);
-        if (era) built.push(buildEra(t.id, era, year, ctx));
-      }
+    const list = nearTowns();
+    builtKey = list.map((t) => t.id).join(",");
+    built = list.map((t) => buildEra(t.id, t.era, year, ctx));
     crossings = built.map((b) => {
       const grid = new Map<string, [number, number][]>();
       b.streets.forEach((st, s) =>
@@ -480,8 +553,19 @@ export function createTowns(ctx: TownContext) {
     },
     /** A built town's wall, as world x, z points (none when it isn't built). */
     outline: (id: string) => built.find((b) => b.id === id)?.poly ?? null,
-    /** The towns that have a real-size version in this year. */
-    standing: (y: number) => new Set(TOWNS.filter((t) => t.eras.some((e) => y >= e.from && y < e.until)).map((t) => t.id)),
+    /** The towns built at real size now (their symbols step aside). */
+    standing: () => new Set(built.map((b) => b.id)),
+    /** Where the camera looks: the towns within reach are built. */
+    setFocus(x: number, z: number) {
+      const moved = !focus || Math.hypot(x - focus.x, z - focus.z) > 0.02;
+      if (!moved) return;
+      focus = { x, z };
+      if (!near) return;
+      const key = nearTowns()
+        .map((t) => t.id)
+        .join(",");
+      if (key !== builtKey) rebuild();
+    },
     onModels(fn: (models: ModelInstance[]) => void) {
       onChange = fn;
     },

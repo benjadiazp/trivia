@@ -399,12 +399,16 @@ export function paint(
 // --- Meshes ------------------------------------------------------------------------
 
 /** One level of a chunk: positions relative to the chunk's centre. */
-export type ChunkLevel = { distance: number; positions: Float32Array; uvs: Float32Array; index: Uint16Array };
+export type ChunkLevel = { distance: number; positions: Float32Array; uvs: Float32Array; index: Uint16Array | Uint32Array };
 export type Chunk = { center: [number, number, number]; levels: ChunkLevel[] };
 
 // Samples between vertices at each level, and the chunk size in samples
 // (a multiple of the coarsest step, so neighbouring chunks line up).
 const STEPS = [2, 4, 8, 16];
+// The fine tiles also have every sample close in: towns, roads and trees stand
+// on the ground as sampled, so the ground must be drawn the same way there
+// (every other sample left hills a few metres over the houses on slopes).
+const FINE_STEPS = [1, 2, 4, 8, 16];
 const CHUNK = 128;
 // A level is used until a cell of it would cover more than about 7 pixels
 // on a 1080p screen: beyond that, the next coarser one looks the same.
@@ -415,7 +419,7 @@ const SWITCH = 240;
  * detail. Each level has a skirt, a strip hanging down from its edges, so
  * the seam between a fine patch and a coarse neighbour shows no gap.
  */
-function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number, y0: number, y1: number, fade: boolean, blendEdge = 0): Chunk {
+function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number, y0: number, y1: number, fade: boolean, blendEdge = 0, steps = STEPS): Chunk {
   // World units between two samples (east–west; north–south is similar).
   const unitsPerSample = (((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE) / UNIT_KM;
   const lonOf = (px: number) => r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
@@ -447,7 +451,7 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
     return out;
   };
   const center: [number, number, number] = [xOf(Math.round((x0 + x1) / 2)), 0, zOf(Math.round((y0 + y1) / 2))];
-  const levels: ChunkLevel[] = STEPS.map((step, li) => {
+  const levels: ChunkLevel[] = steps.map((step, li) => {
     const xs = samples(x0, x1, step);
     const ys = samples(y0, y1, step);
     const cols = xs.length;
@@ -483,7 +487,8 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
       uvs[n * 2 + 1] = uvs[e * 2 + 1];
       n++;
     }
-    const index = new Uint16Array((cols - 1) * (rows - 1) * 6 + edge.length * 6);
+    const size = (cols - 1) * (rows - 1) * 6 + edge.length * 6;
+    const index = count > 65535 ? new Uint32Array(size) : new Uint16Array(size);
     let k = 0;
     for (let row = 0; row < rows - 1; row++) {
       for (let col = 0; col < cols - 1; col++) {
@@ -512,7 +517,8 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
       index[k++] = a2;
       index[k++] = b2;
     }
-    const distance = li === 0 ? 0 : SWITCH * STEPS[li - 1] * unitsPerSample;
+    // Every sample only where towns can stand on it (some 6 km around).
+    const distance = li === 0 ? 0 : steps[li - 1] === 1 ? SWITCH * 0.25 * unitsPerSample : SWITCH * steps[li - 1] * unitsPerSample;
     return { distance, positions, uvs, index };
   });
   return { center, levels };
@@ -613,7 +619,7 @@ export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: 
   const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
   const kind = document.createElement("canvas");
   paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true });
-  return { canvas, kind, chunk: patch(m, grid, data, 1, cols, 1, rows, false, 4) };
+  return { canvas, kind, chunk: patch(m, grid, data, 1, cols, 1, rows, false, 4, FINE_STEPS) };
 }
 
 // Lets the browser draw a frame (the loading message) between steps.
