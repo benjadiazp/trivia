@@ -13,7 +13,7 @@ import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
-import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime } from "./life";
+import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createStory, type StoryStep } from "./story";
 import { createCities } from "./cities";
 import { createModels } from "./models";
@@ -21,6 +21,7 @@ import { createTowns } from "./towns";
 import { createVegetation } from "./vegetation";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
+import { createAmbience, levelsFor } from "./ambience";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
 
@@ -692,6 +693,65 @@ export async function createMapScene(
   scene.add(flora.mesh);
   disposables.push(flora);
   let townModels: import("./models").ModelInstance[] = [];
+
+  // --- Sounds of the land (ambience.ts) ------------------------------------------
+  const ambience = createAmbience();
+  disposables.push(ambience);
+  let lastListen = 0;
+  let heard: import("./ambience").Levels = {};
+  let lastPart = 0;
+  const listen = (distance: number, seconds: number) => {
+    // The sea opening and closing in the Exodus story.
+    const part = storyUniforms.partAmount.value;
+    if (part > 0.02 && lastPart <= 0.02) ambience.play("seaOpens");
+    if (part < lastPart - 0.01 && lastPart > 0.9) ambience.play("seaCloses", 0.8);
+    lastPart = part;
+    if (seconds - lastListen < 0.3) return;
+    lastListen = seconds;
+    // What lies around the point the camera looks at: a 5×5 sample over an
+    // area that grows with the height.
+    const t = controls.target;
+    const step = Math.max(0.004, distance * 0.25);
+    let sea = 0;
+    let lake = 0;
+    let river = 0;
+    let green = 0;
+    let sand = 0;
+    for (let i = -2; i <= 2; i++)
+      for (let j = -2; j <= 2; j++) {
+        const x = t.x + i * step;
+        const z = t.z + j * step;
+        const lat = (z - z0) / perLat;
+        const lon = (x - x0) / perLon;
+        const l = landAt(lat, lon);
+        if (l.water) {
+          if (!inRiftAt(lat, lon)) {
+            if (terrain.waterAt(terrain.heightAt(lat, lon), lat, lon)) sea++;
+            else river++;
+          } else if (terrain.waterAt(terrain.heightAt(lat, lon), lat, lon)) lake++;
+          else river++;
+        } else {
+          green += l.green;
+          sand += l.sand;
+        }
+      }
+    // A town near: the closest place shown on the map.
+    let town = 0;
+    for (const [id, m] of markers) {
+      if (m.object.element.dataset.state === "hidden" || !m.object.visible) continue;
+      const p = placePosition.get(id)!;
+      const d = Math.hypot(p.x - t.x, p.z - t.z);
+      town = Math.max(town, 1 - Math.min(1, d / Math.max(0.03, step * 1.2)));
+    }
+    let palms = 0;
+    for (const v of vegetation.instances()) {
+      if (v.model !== "date-palm") continue;
+      if (Math.hypot(v.position.x - t.x, v.position.z - t.z) < Math.max(0.01, step)) palms++;
+    }
+    const night = storyUniforms.tint.value.r < 0.5;
+    heard = levelsFor({ distance, sea: sea / 25, lake: lake / 25, river: Math.min(1, (river / 25) * 4), green: green / 25, sand: sand / 25, town, palms: Math.min(1, palms / 15), night });
+    ambience.set(heard);
+  };
   const pushModels = () => models.set([...townModels, ...vegetation.instances()]);
   towns.onModels((list) => {
     townModels = list;
@@ -812,6 +872,7 @@ export async function createMapScene(
     if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
     lastTick = seconds;
     if (vegetation.update(controls.target, distance < 0.8)) pushModels();
+    listen(distance, seconds);
     flora.update(controls.target, distance);
     models.update();
     hideBehindHills(distance);
@@ -923,7 +984,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ camera, controls, scene, renderer, relief, models, towns, cities }),
+    debug: () => ({ camera, controls, scene, renderer, relief, models, towns, cities, heard }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";

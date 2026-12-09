@@ -3,6 +3,7 @@ import { PHOTOS_PER_ANIMAL, animals, photoPath } from "@/data/prizes";
 import terrain from "../../public/terrain/terrain.json";
 import models from "@/data/models.json";
 import { SFX_FILES } from "./sfx";
+import { MAP_SOUND_FILES } from "./estudio/mapa/ambience";
 
 // What each "save for offline" button downloads. The service worker adds the
 // scripts and styles the pages use. Loaded only when needed: the recordings
@@ -39,6 +40,8 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           // The narrator, and the 3D models at every level of detail.
           ...Object.values(recordedClips.mapa ?? {}),
           ...Object.values(models).flatMap((m) => m.files),
+          // The sounds of the land and of the stories.
+          ...MAP_SOUND_FILES,
         ],
         prune: ["/terrain/", "/audio/mapa/", "/models/"],
       };

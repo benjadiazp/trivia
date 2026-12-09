@@ -216,6 +216,10 @@ export const playSfx = (name: SoundName) => {
 };
 
 export const setSfxEnabled = sfxSetting.set;
+// For other sound players (the map's ambience): the same audio context and setting.
+export const audioContext = audio;
+export const sfxEnabled = sfxSetting.get;
+export const subscribeSfx = sfxSetting.subscribe;
 export const useSfxEnabled = sfxSetting.useValue;
 
 // ---------------------------------------------------------------------------

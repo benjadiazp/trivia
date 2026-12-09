@@ -1,5 +1,6 @@
 "use client";
 
+import { unlockSfx } from "../../sfx";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -116,6 +117,9 @@ export default function BibleMap() {
       setFailed("webgl");
       return;
     }
+    // The sounds of the land can start only after the user touches the page.
+    const unlock = () => unlockSfx();
+    el.addEventListener("pointerdown", unlock);
     import("./scene")
       .then(({ createMapScene }) => createMapScene(el, places, importance))
       .then((created) => {
@@ -128,6 +132,7 @@ export default function BibleMap() {
       .catch(() => setFailed("load"));
     return () => {
       disposed = true;
+      el.removeEventListener("pointerdown", unlock);
       scene?.dispose();
       sceneRef.current = null;
     };
