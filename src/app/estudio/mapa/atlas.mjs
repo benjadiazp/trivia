@@ -4,6 +4,7 @@
 import placesData from "../../../data/places.json" with { type: "json" };
 import journeysData from "../../../data/journeys.json" with { type: "json" };
 import eventsData from "../../../data/events.json" with { type: "json" };
+import featuresData from "../../../data/features.json" with { type: "json" };
 
 /**
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
@@ -22,10 +23,19 @@ export const places = placesData;
 export const placeById = new Map(places.map((p) => [p.id, p]));
 
 /**
+ * Seas, rivers, deserts and lands: named on the map in a quieter style, with
+ * no marker. Regions named only in some eras carry from/until like cities.
+ * @typedef {{ id: string, name: string, kind: "sea" | "lake" | "river" | "desert" | "region",
+ *   lat: number, lon: number, refs: string[], from?: number, until?: number, whenSource?: string }} Feature
+ */
+/** @type {Feature[]} */
+export const features = /** @type {Feature[]} */ (featuresData);
+
+/**
  * Whether a place existed in a year: cities appear from their founding or
  * first mention (estimates are fine) and go when destroyed; seas, mountains
  * and lands are always there.
- * @param {Place} place @param {number} year
+ * @param {{ from?: number | null, until?: number }} place @param {number} year
  */
 export const existsAt = (place, year) => (place.from == null || year >= place.from) && (place.until == null || year < place.until);
 /** @type {Journey[]} */

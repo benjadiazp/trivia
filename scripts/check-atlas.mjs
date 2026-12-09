@@ -1,7 +1,7 @@
 // Sanity checks for the map (places, journeys, events). Usage: npm run check:mapa
 import { readFileSync } from "fs";
 import { gunzipSync } from "zlib";
-import { events, existsAt, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
+import { events, existsAt, features, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
@@ -96,6 +96,15 @@ for (const p of places) {
 for (const e of events) {
   const p = placeById.get(e.place);
   if (p && !existsAt(p, e.when)) problems.push(`${e.id} (${e.title}): ${p.name} doesn't exist yet in ${formatYear(e.when)}`);
+}
+
+// Named seas, rivers and lands: on the map, with a Bible reference when the
+// Bible names them, and no id shared with a place.
+for (const f of features) {
+  if (!["sea", "lake", "river", "desert", "region"].includes(f.kind)) problems.push(`${f.id}: unknown kind ${f.kind}`);
+  if (placeById.has(f.id)) problems.push(`${f.id}: same id as a place`);
+  if ((f.from != null || f.until != null) && !f.whenSource) problems.push(`${f.id}: "from"/"until" need whenSource`);
+  if (!(f.lat > 22 && f.lat < 43 && f.lon > 10 && f.lon < 50)) problems.push(`${f.id}: outside the map`);
 }
 
 if (problems.length) {

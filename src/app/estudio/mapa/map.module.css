@@ -60,3 +60,40 @@
 .marker[data-state="idle"] .label {
   color: var(--color-ink-soft, #5b5675);
 }
+
+/* Seas, rivers, deserts and lands: named quietly, under the cities. */
+.feature {
+  pointer-events: none;
+  font: italic 600 12px/1.2 var(--font-display, system-ui);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+  text-shadow: 0 0 3px rgb(255 255 255 / 0.7), 0 0 6px rgb(255 255 255 / 0.5);
+}
+.feature[data-label="1"] {
+  opacity: 0.9;
+}
+.feature[data-kind="sea"] {
+  font-size: 15px;
+  letter-spacing: 0.18em;
+  color: #e8f4fb;
+  text-shadow: 0 1px 3px rgb(15 50 90 / 0.7);
+}
+.feature[data-kind="lake"],
+.feature[data-kind="river"] {
+  color: #dff1ff;
+  text-shadow: 0 1px 3px rgb(10 50 90 / 0.9);
+}
+.feature[data-kind="desert"] {
+  color: #fbecd0;
+  text-shadow: 0 1px 3px rgb(70 40 10 / 0.85);
+  letter-spacing: 0.1em;
+}
+.feature[data-kind="region"] {
+  color: #fff8ea;
+  text-shadow: 0 1px 3px rgb(40 30 20 / 0.9);
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  font-size: 11px;
+}

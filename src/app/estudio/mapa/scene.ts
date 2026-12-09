@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
-import type { Place } from "./atlas.mjs";
+import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import { addLife, createBirds, kindTexture, lifeTime } from "./life";
 import { SKY, buildFineTile, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
@@ -19,6 +19,8 @@ const toRad = (d: number) => (d * Math.PI) / 180;
 
 export type MapScene = {
   setMarkers: (states: Map<string, MarkerState>) => void;
+  /** Shows the names of seas, rivers and lands that existed in this year. */
+  setYear: (year: number) => void;
   setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
   /** shiftX: move the places right on screen by this share of its width,
    *  to clear a card on the left. */
@@ -383,6 +385,25 @@ export async function createMapScene(
     markers.set(place.id, { object, label, width: 0, name: place.name, importance: importance.get(place.id) ?? 0 });
   }
 
+  // Seas, rivers, deserts and lands: quieter names, no marker, and only where
+  // no city's name already is.
+  type FeatureLabel = { object: CSS2DObject; width: number; feature: (typeof features)[number] };
+  const featureLabels: FeatureLabel[] = features.map((feature) => {
+    const el = document.createElement("span");
+    el.className = styles.feature;
+    el.dataset.kind = feature.kind;
+    el.dataset.label = "0";
+    el.textContent = feature.name;
+    const p = project(feature.lat, feature.lon);
+    const object = new CSS2DObject(el);
+    object.position.set(p.x, Math.max(0, groundY(feature.lat, feature.lon)) + 0.05, p.y);
+    object.center.set(0.5, 0.5);
+    scene.add(object);
+    return { object, width: 0, feature };
+  });
+  // Seas first, then lands, deserts, lakes and rivers.
+  const FEATURE_RANK = { sea: 4, region: 3, desert: 2, lake: 1, river: 0 };
+
   // Which names to show: the most important first, and only where they don't
   // overlap a name already shown. Runs after each frame, so zooming in
   // reveals more names and zooming out keeps the map readable.
@@ -412,6 +433,21 @@ export async function createMapScene(
       }
       const value = show ? "1" : "0";
       if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
+    }
+    const features = featureLabels.filter((f) => f.object.visible).sort((a, b) => FEATURE_RANK[b.feature.kind] - FEATURE_RANK[a.feature.kind]);
+    for (const f of features) {
+      projected.copy(f.object.position).project(camera);
+      const x = ((projected.x + 1) / 2) * w;
+      const y = ((1 - projected.y) / 2) * h;
+      let show = projected.z < 1 && x > 0 && x < w && y > 0 && y < h;
+      if (show) {
+        if (!f.width) f.width = (f.object.element as HTMLElement).offsetWidth || f.feature.name.length * 7 + 8;
+        const box: [number, number, number, number] = [x - f.width / 2 - 6, y - 11, x + f.width / 2 + 6, y + 11];
+        show = !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+        if (show) taken.push(box);
+      }
+      const value = show ? "1" : "0";
+      if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
     }
   };
 
@@ -542,6 +578,10 @@ export async function createMapScene(
       }
       requestRender();
     },
+    setYear(year) {
+      for (const f of featureLabels) f.object.visible = existsAt(f.feature, year);
+      requestRender();
+    },
     setRoutes(routes) {
       clearRoutes();
       for (const route of routes) {
@@ -604,6 +644,7 @@ export async function createMapScene(
       clearRoutes();
       for (const d of disposables) d.dispose();
       for (const m of markers.values()) m.object.element.remove();
+      for (const f of featureLabels) f.object.element.remove();
       renderer.dispose();
       renderer.domElement.remove();
       labels.domElement.remove();

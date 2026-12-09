@@ -167,6 +167,7 @@ export default function BibleMap() {
       states.set(place.id, state);
     }
     scene.setMarkers(states);
+    scene.setYear(year);
   }, [ready, year, journey, step, placeId, personId, personEvents]);
 
   // Routes: every journey faintly up to this moment; the chosen one (or the
