@@ -50,10 +50,10 @@ import {
   vec4,
 } from "three/tsl";
 import { METER } from "../units";
-import { LAKES, depthTexture, seaWeatherAt, type WaterBodyId, type WaterContext } from "../water";
+import { LAKES, depthTexture, seaWeatherAt, setSeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
-import { gerstnerWaves, type WaveField } from "./waterWaves";
+import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
 
 type N = any;
 
@@ -125,6 +125,7 @@ type Body = {
 };
 
 export type GpuWaterContext = WaterContext & {
+  renderer: THREE.WebGPURenderer;
   camera: THREE.PerspectiveCamera;
   /** The sky's reflection, as a cube or PMREM texture (sky.ts; scene.environment until it has one of its own). */
   environment: () => THREE.Texture | null;
@@ -147,8 +148,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const depthDetail = depthTexture(ctx.detail, ctx.depthAt, 1);
 
   const params = new URLSearchParams(window.location.search);
-  const waves: WaveField = gerstnerWaves();
-  void params;
+  // ?olas=gerstner: the fallback waves, to compare.
+  const waves: WaveField = params.get("olas") === "gerstner" ? gerstnerWaves() : fftWaves(ctx.renderer);
 
   // The sky's reflection: whatever the sky offers now (re-read every frame:
   // it is made again when the hour moves on). One node per material.
@@ -324,6 +325,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
   return {
     group,
     waves,
+    /** For ?depurar: a story's weather (water.ts setSeaWeather), and the waves' compute on or off (to measure it). */
+    setWeather: setSeaWeather,
+    computeOn: true,
     setRelief(k: number) {
       relief = k;
     },
@@ -368,7 +372,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // The waves are worked out once a frame for the water nearest the
       // camera; nothing to do while the clock stands still.
       const t = lifeTime.value;
-      if (t !== lastTime || ox !== lastOrigin[0] || oz !== lastOrigin[1]) {
+      if (this.computeOn && (t !== lastTime || ox !== lastOrigin[0] || oz !== lastOrigin[1])) {
         lastTime = t;
         lastOrigin = [ox, oz];
         waves.update(weather, t, ox / METER, oz / METER);
