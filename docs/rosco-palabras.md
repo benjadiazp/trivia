@@ -119,8 +119,8 @@ edita esos archivos (o pídeselo a Claude) y vuelve a generar este.
   *Fuente: 1 Corintios 1:2; 2 Corintios 1:1*
 - 🆕 **Cam**: Hijo de Noé y padre de Canaán  
   *Fuente: Génesis 9:18*
-- 🆕 **Colosas**: Ciudad a cuya congregación Pablo y Timoteo escribieron una carta  
-  *Fuente: Colosenses 1:1, 2*
+- 🆕 **Colosas**: Ciudad cercana a Laodicea, a cuya congregación Pablo escribió una carta  
+  *Fuente: Colosenses 1:2; 4:13, 16*
 
 ## D (13)
 

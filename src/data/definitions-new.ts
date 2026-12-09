@@ -85,8 +85,8 @@ export const newDefinitions: Record<string, Definition[]> = {
     },
     {
       "word": "Colosas",
-      "definition": "Ciudad a cuya congregación Pablo y Timoteo escribieron una carta",
-      "source": "Colosenses 1:1, 2"
+      "definition": "Ciudad cercana a Laodicea, a cuya congregación Pablo escribió una carta",
+      "source": "Colosenses 1:2; 4:13, 16"
     }
   ],
   "D": [

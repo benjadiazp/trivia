@@ -249,7 +249,7 @@ Voz: George-Cinematic Narrator
 
 Voz: Alina - Natural & Friendly Spanish Voice
 
-1. Llegué a ser antepasada del rey David y de Jesús. *(Mateo 1:5, 6)*
+1. Fui la madre de Boaz. *(Mateo 1:5)*
 2. Vivía en una casa construida en la muralla de la ciudad. *(Josué 2:15)*
 3. Escondí a dos espías israelitas en mi techo, entre tallos de lino. *(Josué 2:4, 6)*
 4. Amarré un cordón rojo escarlata a mi ventana. *(Josué 2:18, 21)*
@@ -289,7 +289,7 @@ Voz: Edwin Galván - Voz Educativa Calmada
 
 Voz: Armando
 
-1. Vivía en Jericó. *(Lucas 19:1, 2)*
+1. Jesús dijo que ese día había llegado la salvación a mi casa. *(Lucas 19:9)*
 2. Fui jefe de los recaudadores de impuestos, y era rico. *(Lucas 19:2)*
 3. Prometí dar a los pobres la mitad de lo que tenía. *(Lucas 19:8)*
 4. Jesús se quedó en mi casa. *(Lucas 19:5)*
