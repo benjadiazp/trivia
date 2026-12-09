@@ -243,14 +243,45 @@ export function gatesOnRing(points: XZ[], gates: XZ[], width: number): { x: numb
 
 /** Vertices without an index (flat faces), each with the moment its stretch falls and the stub it falls to. */
 class Geo {
-  pos: number[] = [];
-  nor: number[] = [];
-  col: number[] = [];
-  delay: number[] = [];
-  stub: number[] = [];
+  // Typed arrays grown by doubling: a city's walls are some 250 000 vertices.
+  pos = new Float32Array(3 * 4096);
+  nor = new Float32Array(3 * 4096);
+  col = new Float32Array(3 * 4096);
+  delay = new Float32Array(4096);
+  stub = new Float32Array(4096);
+  /** Vertices written. */
+  n = 0;
   color = new THREE.Color();
   d = 1e6;
   s = 0;
+  private grow() {
+    const more = <T extends Float32Array>(a: T) => {
+      const b = new Float32Array(a.length * 2);
+      b.set(a);
+      return b;
+    };
+    this.pos = more(this.pos);
+    this.nor = more(this.nor);
+    this.col = more(this.col);
+    this.delay = more(this.delay);
+    this.stub = more(this.stub);
+  }
+  private vertex(v: number[], nx: number, ny: number, nz: number) {
+    if (this.n >= this.delay.length) this.grow();
+    const i = this.n++;
+    const j = i * 3;
+    this.pos[j] = v[0];
+    this.pos[j + 1] = v[1];
+    this.pos[j + 2] = v[2];
+    this.nor[j] = nx;
+    this.nor[j + 1] = ny;
+    this.nor[j + 2] = nz;
+    this.col[j] = this.color.r;
+    this.col[j + 1] = this.color.g;
+    this.col[j + 2] = this.color.b;
+    this.delay[i] = this.d;
+    this.stub[i] = this.s;
+  }
   tri(a: number[], b: number[], c: number[], want: number[]) {
     const ux = b[0] - a[0];
     const uy = b[1] - a[1];
@@ -267,18 +298,18 @@ class Geo {
     ny /= len;
     nz /= len;
     // Facing the way asked (the shape decides the winding).
+    this.vertex(a, nx, ny, nz);
     if (nx * want[0] + ny * want[1] + nz * want[2] < 0) {
-      [b, c] = [c, b];
-      nx = -nx;
-      ny = -ny;
-      nz = -nz;
-    }
-    for (const v of [a, b, c]) {
-      this.pos.push(v[0], v[1], v[2]);
-      this.nor.push(nx, ny, nz);
-      this.col.push(this.color.r, this.color.g, this.color.b);
-      this.delay.push(this.d);
-      this.stub.push(this.s);
+      this.vertex(c, -nx, -ny, -nz);
+      this.vertex(b, -nx, -ny, -nz);
+      // (the first vertex's normal, turned too)
+      const j = (this.n - 3) * 3;
+      this.nor[j] = -nx;
+      this.nor[j + 1] = -ny;
+      this.nor[j + 2] = -nz;
+    } else {
+      this.vertex(b, nx, ny, nz);
+      this.vertex(c, nx, ny, nz);
     }
   }
   quad(a: number[], b: number[], c: number[], d: number[], want: number[]) {
@@ -329,6 +360,8 @@ export type CityWall = {
   gates: { x: number; z: number; out: XZ; y: number; line: number }[];
   house?: { x: number; z: number; out: XZ };
   tris: number;
+  /** How long it took to build (ms), for ?depurar. */
+  ms: number;
 };
 
 export type WallOptions = {
@@ -352,6 +385,7 @@ const BURY = 1.0;
 const STUB = 1.2;
 
 export function buildCityWall(o: WallOptions): CityWall | null {
+  const started = performance.now();
   const lines = o.lines.filter((l) => l.points.length >= 2);
   if (!lines.length) return null;
   const all = lines.flatMap((l) => l.points);
@@ -435,6 +469,8 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     return t;
   };
 
+  const ringLine = lines.find((l) => l.closed && !l.inner);
+  const ringPath = ringLine ? pathOf(ringLine.points.map(toLocal), true, [0, 0]) : null;
   lines.forEach((line, lineIndex) => {
     const spec: WallSpec = line.inner ? { ...o.spec, thick: o.spec.thick * 0.75, height: o.spec.height * 0.85, towerEvery: o.spec.towerEvery * 1.5 } : o.spec;
     const path = pathOf(line.points.map(toLocal), line.closed, [0, 0]);
@@ -463,20 +499,24 @@ export function buildCityWall(o: WallOptions): CityWall | null {
         cuts.push([houseS - o.houseWidth / 2, houseS + o.houseWidth / 2]);
       }
     }
-    if (skip) {
-      // Where the line runs along the temple mount, its retaining wall is the town's wall.
+    /** Cuts where `off` holds along the line, at least `min` m long. */
+    const cutWhere = (off: (x: number, z: number) => boolean, min: number) => {
       let from: number | null = null;
       for (let s = 0; s <= L; s += 2) {
         const q = pointAt(path, s);
-        const [wx, wz] = world(q.x, q.z);
-        const off = skip(wx, wz);
-        if (off && from == null) from = s;
-        if ((!off || s + 2 > L) && from != null) {
-          cuts.push([from - 1, s + 1]);
+        const hit = off(q.x, q.z);
+        if (hit && from == null) from = s;
+        if ((!hit || s + 2 > L) && from != null) {
+          if (s - from >= min) cuts.push([from - 1, s + 1]);
           from = null;
         }
       }
-    }
+    };
+    // Where the line runs along the temple mount, its retaining wall is the town's wall.
+    if (skip) cutWhere((x, z) => skip(...world(x, z)), 0);
+    // An inner wall that runs along the ring (Manasés' wall on the east) is
+    // the ring there; where it only meets the ring, it goes on up to it.
+    if (line.inner && ringPath) cutWhere((x, z) => nearestOn(ringPath, [x, z]).d < o.spec.thick, 20);
     // The solid lengths between the cuts.
     const runs: { a: number; b: number; loop: boolean }[] = [];
     if (!cuts.length) runs.push({ a: 0, b: L, loop: path.closed });
@@ -595,15 +635,14 @@ export function buildCityWall(o: WallOptions): CityWall | null {
       // The top: the ground smoothed along the wall (some 12 m each way), plus
       // the wall's height; never lower than most of its height over the
       // ground's highest point across it.
+      // (A window sliding along the stations, which are in order.)
+      let lo = 0;
+      let hi = 0;
+      let sum = 0;
       const T = g.map((q, k) => {
-        let sum = 0;
-        let n = 0;
-        for (let j = 0; j < N; j++)
-          if (Math.abs(st[j].s - st[k].s) <= 12) {
-            sum += g[j].mid;
-            n++;
-          }
-        return Math.max(sum / n + spec.height, q.hi + spec.height * 0.75);
+        while (hi < N && st[hi].s - st[k].s <= 12) sum += g[hi++].mid;
+        while (st[k].s - st[lo].s > 12) sum -= g[lo++].mid;
+        return Math.max(sum / (hi - lo) + spec.height, q.hi + spec.height * 0.75);
       });
       // Stepped in courses: each segment level, a step where the ground climbs.
       const top = seg.map((_, k) => Math.ceil(Math.max(T[k], T[k + 1]) / spec.course) * spec.course);
@@ -796,7 +835,7 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     }
   });
 
-  if (!main.pos.length) return null;
+  if (!main.n) return null;
   for (let i = 0; i < collider.segs.length; i += 2) {
     collider.minX = Math.min(collider.minX, collider.segs[i]);
     collider.maxX = Math.max(collider.maxX, collider.segs[i]);
@@ -809,21 +848,24 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     collider.minZ = Math.min(collider.minZ, b.z);
     collider.maxZ = Math.max(collider.maxZ, b.z);
   }
-  const join = (a: number[], b: number[]) => {
-    const out = new Float32Array(a.length + b.length);
-    out.set(a);
-    out.set(b, a.length);
+  const join = (a: Float32Array, b: Float32Array, k: number) => {
+    const out = new Float32Array((main.n + detail.n) * k);
+    out.set(a.subarray(0, main.n * k));
+    out.set(b.subarray(0, detail.n * k), main.n * k);
     return out;
   };
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(join(main.pos, detail.pos), 3));
-  geometry.setAttribute("normal", new THREE.BufferAttribute(join(main.nor, detail.nor), 3));
-  geometry.setAttribute("color", new THREE.BufferAttribute(join(main.col, detail.col), 3));
-  geometry.setAttribute("aDelay", new THREE.BufferAttribute(join(main.delay, detail.delay), 1));
-  geometry.setAttribute("aStub", new THREE.BufferAttribute(join(main.stub, detail.stub), 1));
-  geometry.computeBoundingSphere();
-  const detailStart = main.pos.length / 3;
-  return { geometry, detailStart, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: (main.pos.length + detail.pos.length) / 9 };
+  geometry.setAttribute("position", new THREE.BufferAttribute(join(main.pos, detail.pos, 3), 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(join(main.nor, detail.nor, 3), 3));
+  geometry.setAttribute("color", new THREE.BufferAttribute(join(main.col, detail.col, 3), 3));
+  geometry.setAttribute("aDelay", new THREE.BufferAttribute(join(main.delay, detail.delay, 1), 1));
+  geometry.setAttribute("aStub", new THREE.BufferAttribute(join(main.stub, detail.stub, 1), 1));
+  // The bounds from the plan (walls a few tens of metres high), not from every vertex.
+  const bx = ((collider.minX + collider.maxX) / 2 - cx) / METER;
+  const bz = ((collider.minZ + collider.maxZ) / 2 - cz) / METER;
+  const r = Math.hypot(collider.maxX - collider.minX, collider.maxZ - collider.minZ) / 2 / METER + 20;
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(bx, 0, bz), Math.hypot(r, 150));
+  return { geometry, detailStart: main.n, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: (main.n + detail.n) / 3, ms: performance.now() - started };
 }
 
 /** For the walk: is a body of radius r at x, z (world) inside a wall or a tower? */

@@ -5,6 +5,9 @@
 // never) and `aStub` (the height, in the mesh's metres, it falls to); the
 // material, one uniform, `uWallSince` (seconds since the town's walls gave
 // way; below 0, standing). A vertex goes down when uWallSince ≥ aDelay + 0.05.
+// In TSL: masonryNodeMaterial(1) (webgpu/materials.ts) with a positionNode
+// that takes min(position.y, aStub) under the same test, and a uniform node
+// per falling town.
 import { createMasonryMaterial } from "./masonry";
 
 export function createWallMaterial() {
