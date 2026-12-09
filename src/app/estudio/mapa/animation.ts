@@ -146,8 +146,8 @@ const gaits = new WeakMap<object, Gait>();
  * Moves a copy's gait on to `now` (seconds) from how far it went since:
  * the walk's phase by distance over the stride, walking or standing by its
  * speed. Called once per frame per drawn copy (again within the same frame
- * changes nothing). A jump (a story seeking, a copy unseen for a while) is
- * not a step.
+ * changes nothing). A copy unseen for a while takes no step when it comes
+ * back.
  */
 export function gaitOf(key: object, x: number, z: number, metresPerUnit: number, stride: number, now: number) {
   let g = gaits.get(key);
@@ -162,8 +162,11 @@ export function gaitOf(key: object, x: number, z: number, metresPerUnit: number,
   g.x = x;
   g.z = z;
   g.t = now;
-  if (dt > 0.5 || metres > 3) return g;
-  g.phase = (g.phase + metres / stride) % 1;
+  if (dt > 0.5) return g;
+  // A story's people cross the map faster than anyone walks (and a seek
+  // jumps them): the legs then keep a brisk natural cadence instead of
+  // whirling.
+  g.phase = (g.phase + Math.min(metres / stride, dt * 1.6)) % 1;
   // Walking above a slow shuffle; eased so starting and stopping blend.
   const target = metres / dt > 0.2 ? 1 : 0;
   g.walking += (target - g.walking) * Math.min(1, dt * 5);
