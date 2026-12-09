@@ -125,14 +125,26 @@ const part = (b: Builder): Part[] => [{ geometry: b.geometry(), material, local:
 // --- The houses ----------------------------------------------------------------
 
 /** The Israelite four-room house; `v` picks the variant. */
-function israelite(v: number, level: number) {
-  const b = new Builder(1000 + v * 77);
-  const W = 9 + (v % 3) * 1.2; // across
-  const D = 11 + ((v >> 1) % 2) * 1.5; // deep
-  const H = 3.0;
-  const stone = ["#a9997c", "#b3a283", "#9d8f74"][v % 3];
-  const plaster = ["#d5c6a4", "#cbb994", "#dccfb1"][(v + 1) % 3];
-  const roof = "#a48b62";
+// Israelite houses by region: the hill-country default; Galilee's black
+// basalt round the lake (Capernaúm's houses were basalt fieldstone, roofs of
+// beams and branches with clay); Judea's white limestone (Jerusalén, Belén),
+// larger, more often with an upper room.
+type Palette = { stones: string[]; plasters: string[]; roof: string; upper: number; scale: number };
+const PALETTES: Record<"hill" | "basalt" | "judean", Palette> = {
+  hill: { stones: ["#a9997c", "#b3a283", "#9d8f74"], plasters: ["#d5c6a4", "#cbb994", "#dccfb1"], roof: "#a48b62", upper: 3, scale: 1 },
+  basalt: { stones: ["#4a4644", "#56514c", "#3f3b39"], plasters: ["#5d5751", "#6a625a", "#544e49"], roof: "#8a7a5a", upper: 5, scale: 0.92 },
+  judean: { stones: ["#d6cdb8", "#cfc4ab", "#ddd5c2"], plasters: ["#e8e0cc", "#e2d8c0", "#eee6d4"], roof: "#b39b72", upper: 2, scale: 1.08 },
+};
+
+function israelite(v: number, level: number, region: keyof typeof PALETTES = "hill") {
+  const pal = PALETTES[region];
+  const b = new Builder(1000 + v * 77 + region.length * 13);
+  const W = (9 + (v % 3) * 1.2) * pal.scale; // across
+  const D = (11 + ((v >> 1) % 3) * 1.2) * pal.scale; // deep
+  const H = 3.0 + ((v >> 2) % 2) * 0.4;
+  const stone = pal.stones[v % 3];
+  const plaster = pal.plasters[(v + 1 + (v >> 2)) % 3];
+  const roof = pal.roof;
   const x0 = -W / 2;
   const x1 = W / 2;
   const z0 = -D / 2;
@@ -182,7 +194,7 @@ function israelite(v: number, level: number) {
   const sx = v % 2 ? x1 : x0 - 1.0;
   for (let i = 0; i < 6; i++) b.box(sx, 0, back + 0.2 + i * 0.55, sx + 1.0, (H / 6) * (i + 1), back + 0.75 + i * 0.55, stone, 0.08);
   // Some houses have an upper room on the roof of the broad room (2 Reyes 4:10).
-  if (v % 3 === 0) {
+  if (v % pal.upper === 0) {
     b.box(x0 + 0.5, H + 0.25, z0 + 0.3, x0 + W * 0.45, H + 2.6, back - 0.3, plaster);
     b.box(x0 + 0.4, H + 2.6, z0 + 0.2, x0 + W * 0.45 + 0.1, H + 2.8, back - 0.2, roof);
   }
@@ -372,13 +384,71 @@ function sheepfold(level: number) {
   return part(b);
 }
 
+// --- Markets and the shore ------------------------------------------------------
+
+/** A market stall: a cloth awning on four poles over a table of goods. */
+function marketStall(v: number, level: number) {
+  const b = new Builder(7000 + v * 31);
+  const cloth = ["#b5523b", "#d9c58c", "#4f6f8f", "#7a8f4f"][v];
+  b.box(-1.5, 0, -0.9, 1.5, 0.8, 0.9, "#7a5c3c");
+  if (level < 2) {
+    for (const [x, z] of [
+      [-1.6, -1.2],
+      [1.5, -1.2],
+      [-1.6, 1.1],
+      [1.5, 1.1],
+    ])
+      b.box(x, 0, z, x + 0.1, 2.3, z + 0.1, "#5a4530");
+    b.gable(-1.7, -1.3, 1.7, 1.3, 2.3, 0.35, cloth);
+  }
+  if (level === 0) {
+    // Goods: baskets of grain and fruit, jars, bolts of cloth, by the stall.
+    const goods = [
+      ["#d9c27a", "#b8452f", "#6f8f3a"],
+      ["#a3825c", "#c9b48a", "#8f6f4a"],
+      ["#3f5f8a", "#a34a6a", "#d9c58c"],
+      ["#6f8f3a", "#d9a03a", "#8a3a2a"],
+    ][v];
+    for (let i = 0; i < 3; i++) b.round(-0.9 + i * 0.9, 0, 0.32, 0.8, 1.05, goods[i], 8, true);
+    b.round(1.9, 0.6, 0.3, 0, 0.7, "#a3825c", 8);
+    b.round(-1.9, 0.5, 0.26, 0, 0.6, "#b08a60", 8);
+  }
+  return part(b);
+}
+
+/** A broad cloth shade over the market square. */
+function marketAwning(level: number) {
+  const b = new Builder(7101);
+  for (const [x, z] of [
+    [-4, -2.5],
+    [3.9, -2.5],
+    [-4, 2.4],
+    [3.9, 2.4],
+  ])
+    b.box(x, 0, z, x + 0.12, 2.8, z + 0.12, "#5a4530");
+  b.box(-4.2, 2.8, -2.7, 4.2, 2.9, 2.7, level ? "#cdb98a" : "#d7c393");
+  return part(b);
+}
+
+/** Nets spread to dry on a frame of poles by the shore (Ezequiel 26:5, Marcos 1:19). */
+function netRack(level: number) {
+  const b = new Builder(7201);
+  for (const x of [-2.8, 0, 2.7]) b.box(x, 0, -0.05, x + 0.1, 1.9, 0.05, "#5a4530");
+  b.box(-2.8, 1.8, -0.06, 2.8, 1.9, 0.06, "#5a4530");
+  if (level < 2) b.box(-2.7, 0.5, -0.02, 2.7, 1.8, 0.02, "#7d7360", 0.1);
+  if (level === 0) for (let x = -2.4; x < 2.5; x += 0.6) b.box(x, 0.5, -0.03, x + 0.04, 1.8, 0.03, "#5e5646", 0);
+  return part(b);
+}
+
 // --- The catalogue -------------------------------------------------------------
 
-const VARIANTS = 4;
+const VARIANTS = 6;
 export const PROCEDURAL: Record<string, Procedural> = {};
 const add = (id: string, kind: string, meters: [number, number, number], build: (level: number) => Part[]) => (PROCEDURAL[id] = { kind, meters, build });
 for (let v = 0; v < VARIANTS; v++) {
   add(`house-isr-${v}`, "prop", [12, 6, 13], (l) => israelite(v, l));
+  add(`house-bas-${v}`, "prop", [11, 6, 12], (l) => israelite(v, l, "basalt"));
+  add(`house-jud-${v}`, "prop", [13, 7, 14], (l) => israelite(v, l, "judean"));
   add(`house-can-${v}`, "prop", [12, 4, 12], (l) => canaanite(v, l));
   add(`house-egy-${v}`, "prop", [13, 7, 11], (l) => egyptian(v, l));
   add(`house-mes-${v}`, "prop", [13, 7, 13], (l) => mesopotamian(v, l));
@@ -387,12 +457,16 @@ for (let v = 0; v < VARIANTS; v++) {
 add("well", "prop", [5, 2.2, 2], well);
 add("threshing-floor", "prop", [15, 1, 15], threshingFloor);
 add("sheepfold", "prop", [17, 1.4, 17], sheepfold);
+for (let v = 0; v < 4; v++) add(`market-stall-${v}`, "prop", [3.4, 2.6, 2.6], (l) => marketStall(v, l));
+add("net-rack", "prop", [6, 2, 1.2], netRack);
+add("market-awning", "prop", [8, 3, 5], marketAwning);
 
-export type HouseStyle = "israelite" | "canaanite" | "egypt" | "mesopotamia" | "classical";
-const PREFIX: Record<HouseStyle, string> = { israelite: "house-isr", canaanite: "house-can", egypt: "house-egy", mesopotamia: "house-mes", classical: "house-cla" };
+export type HouseStyle = "israelite" | "basalt" | "judean" | "canaanite" | "egypt" | "mesopotamia" | "classical";
+const PREFIX: Record<HouseStyle, string> = { israelite: "house-isr", basalt: "house-bas", judean: "house-jud", canaanite: "house-can", egypt: "house-egy", mesopotamia: "house-mes", classical: "house-cla" };
 /** The house models of a style, procedural variants and the imported model alike. */
 export function housesOf(style: HouseStyle): string[] {
   const own = Array.from({ length: VARIANTS }, (_, v) => `${PREFIX[style]}-${v}`);
-  const imported = style === "israelite" || style === "canaanite" ? "house-israelite" : style === "egypt" || style === "mesopotamia" ? "house-egypt" : "house-greco-roman";
-  return [...own, imported];
+  // The imported model only where its look fits (not among basalt houses).
+  const imported = style === "israelite" || style === "canaanite" || style === "judean" ? ["house-israelite"] : style === "egypt" || style === "mesopotamia" ? ["house-egypt"] : style === "classical" ? ["house-greco-roman"] : [];
+  return [...own, ...imported];
 }

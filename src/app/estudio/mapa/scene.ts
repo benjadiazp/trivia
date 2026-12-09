@@ -22,7 +22,7 @@ import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
-import { createModels } from "./models";
+import { createModels, METER } from "./models";
 import { createTowns } from "./towns";
 import { createVegetation } from "./vegetation";
 import { createWater } from "./water";
@@ -1142,6 +1142,7 @@ export async function createMapScene(
     for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution.set(w, h);
     requestRender();
   };
+  let walking = false;
   let flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null;
   let lastFrame = 0;
   let slowFrames = 0;
@@ -1173,6 +1174,7 @@ export async function createMapScene(
       if (t >= 1) flight = null;
     }
     const moving = controls.update();
+    keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
     const lift = THREE.MathUtils.clamp(distance * 0.012, 0.0003, 0.05);
@@ -1261,6 +1263,9 @@ export async function createMapScene(
     // Close to the ground (a town, a valley) the clouds clear away, so they
     // never hide what the camera is looking at.
     const clearSky = THREE.MathUtils.smoothstep(distance, 0.15, 0.8);
+    // The thin layers are weather seen from the middle distance: from high
+    // over the whole map they would only show their texture, so they fade.
+    const midSky = clearSky * (1 - THREE.MathUtils.smoothstep(distance, 4, 9));
     clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) * clearSky : 0, cloudDepth);
     const layerNow = performance.now() / 1000;
     const layerDt = lifeOn ? Math.min(0.1, layerNow - lastLayerTime) : 0;
@@ -1270,8 +1275,8 @@ export async function createMapScene(
     const cirrusY = cloudY + 0.6 + 0.9 * relief;
     const scudY = Math.max(0.05, cloudY * 0.55);
     const awayFrom = (y: number) => THREE.MathUtils.smoothstep(Math.abs(camera.position.y - y), 0.01, 0.2);
-    cirrus.update(camera, cirrusY, Math.max(60, distance * 14), layerDt, windSpeed, lifeOn ? awayFrom(cirrusY) * clearSky : 0);
-    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * 0.9 * clearSky : 0);
+    cirrus.update(camera, cirrusY, Math.max(60, distance * 14), layerDt, windSpeed, lifeOn ? awayFrom(cirrusY) * midSky : 0);
+    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * 0.9 * midSky : 0);
     // The hour moves on by itself while the map is alive and time flows
     // (a day in about three minutes).
     const skyNow = performance.now() / 1000;
@@ -1314,6 +1319,29 @@ export async function createMapScene(
   };
   const requestRender = () => {
     if (!frame) frame = requestAnimationFrame(render);
+  };
+  // The camera on the land: the point it turns about sits on the ground
+  // under the middle of the view (not inside a mountain, where orbiting
+  // would swing the camera through the hills), and the camera itself never
+  // goes below the ground. A sudden step is eased over a few frames.
+  const groundXZ = (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon);
+  const keepToGround = () => {
+    if (flight || walking) return;
+    const t = controls.target;
+    const gy = groundXZ(t.x, t.z);
+    const dy = gy - t.y;
+    if (Math.abs(dy) > 1e-7) {
+      const step = Math.abs(dy) < 2 * METER ? dy : dy * 0.35;
+      t.y += step;
+      camera.position.y += step;
+      requestRender();
+    }
+    const d = camera.position.distanceTo(t);
+    const floor = groundXZ(camera.position.x, camera.position.z) + Math.max(4 * METER, d * 0.08);
+    if (camera.position.y < floor) {
+      camera.position.y = floor;
+      requestRender();
+    }
   };
   controls.addEventListener("change", requestRender);
   const observer = new ResizeObserver(resize);

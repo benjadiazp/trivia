@@ -11,6 +11,8 @@ import { KIND, createBlockLayer, onLand, type Instance, type Style } from "./cit
 import { METER, MODELS, type ModelInstance } from "./models";
 import { housesOf, type HouseStyle } from "./buildings";
 import { monument } from "./monuments";
+import { cityProfile, type CityProfile } from "./cityProfiles";
+import { createCrowd, type Poi } from "./crowd";
 
 type LatLon = [number, number];
 type Building = {
@@ -69,10 +71,18 @@ export type TownContext = {
 export type TownPlace = { id: string; lat: number; lon: number; from?: number; until?: number; size: number; style: Style; israel: boolean; open?: "village" | "camp" };
 
 /** The houses a town has in a year: Israel's own after the conquest, its neighbours' theirs. */
-function housesFor(era: Era, year: number): string[] {
+function housesFor(era: Era, year: number, profile: CityProfile): string[] {
   const look = era.look ?? { style: "levant" as Style, israel: true };
   const style: HouseStyle =
-    look.style === "classical" ? "classical" : look.style === "egypt" ? "egypt" : look.style === "mesopotamia" ? "mesopotamia" : look.israel && year >= -1473 ? "israelite" : "canaanite";
+    look.style === "classical"
+      ? "classical"
+      : look.style === "egypt"
+        ? "egypt"
+        : look.style === "mesopotamia"
+          ? "mesopotamia"
+          : look.israel && year >= -1473
+            ? (profile.houses ?? "israelite")
+            : "canaanite";
   return housesOf(style);
 }
 
@@ -162,10 +172,12 @@ type Walker = {
 };
 /** A field: centre, size, turn, and what grows (0 wheat, 1 barley, 2 ploughed, 3 fallow). */
 type Field = { x: number; z: number; w: number; d: number; yaw: number; kind: number };
-type Built = { fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null };
+type Built = { fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
 
 function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Built {
   const random = seeded(`${townId}/${era.id}`);
+  const look = era.look ?? { style: "levant" as Style, israel: true };
+  const profile = cityProfile(townId, year, look.style, look.israel, era.open);
   const models: ModelInstance[] = [];
   const blocks: Instance[] = [];
   const wallPieces: ModelInstance[] = [];
@@ -347,7 +359,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     const nearStreet = (x: number, z: number, d: number) =>
       streets.some((st) => st.points.some(([px, pz]) => Math.abs(px - x) < d + st.width && Math.abs(pz - z) < d + st.width && Math.hypot(px - x, pz - z) < d + st.width / 2));
     const STEP = (era.open === "camp" ? 16 : 8.5) * METER;
-    const houseKinds = housesFor(era, year);
+    const houseKinds = housesFor(era, year, profile);
     for (let v = -extent; v <= extent; v += LANE)
       for (const [off, facing] of [
         [6.5, -1],
@@ -368,7 +380,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
           const kind = era.open === "camp" ? "tent" : houseKinds[Math.floor(random() * houseKinds.length)];
           // The houses made in code are full-size family houses (10-13 m):
           // in a crowded town the plots were smaller.
-          const fit = /^house-(isr|can|egy|mes|cla)-/.test(kind) ? 0.62 : 1;
+          const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-/.test(kind) ? 0.62 : 1;
           model(kind, x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, (0.85 + random() * 0.35) * fit);
         }
   }
@@ -377,29 +389,8 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   // the time at the gates, and flocks grazing outside the walls.
   const walkers: Walker[] = [];
   const fields: Field[] = [];
+  let wellAt: [number, number] | null = null;
   if (poly && !era.razed && streets.length) {
-    const people = ["israelite-man", "israelite-woman", "israelite-man", "israelite-child", "israelite-woman", "donkey"];
-    const count = Math.min(90, Math.max(16, Math.round(houses.length * 0.35)));
-    for (let n = 0; n < count; n++) {
-      const street = Math.floor(random() * streets.length);
-      const pts = streets[street].points;
-      const at = random() * (pts.length - 1);
-      const [x, z] = pts[Math.floor(at)];
-      const kind = people[n % people.length];
-      walkers.push({
-        inst: model(kind, x, z, 0),
-        heading: 0,
-        speed: (kind === "donkey" ? 0.9 : 0.7 + random() * 0.6) * METER,
-        poly,
-        home: [x, z],
-        range: Infinity,
-        wait: random() < 0.3 ? random() * 8 : 0,
-        street,
-        at,
-        dir: random() < 0.5 ? 1 : -1,
-        side: (random() - 0.5) * streets[street].width * 0.6,
-      });
-    }
     // Soldiers at the gates: Canaanites before the conquest, Israelites in
     // the kingdom, Romans in the first century.
     const guard = guardOf(year);
@@ -434,6 +425,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     const gate0 = era.gates[0] ? ctx.project(era.gates[0].lat, era.gates[0].lon) : null;
     const [wx, wz] = era.open || !gate0 ? [cx + 6 * METER, cz + 4 * METER] : [gate0[0] + (gate0[0] - cx) * 0.12, gate0[1] + (gate0[1] - cz) * 0.12];
     if (!ctx.waterAt(wx, wz)) {
+      wellAt = [wx, wz];
       model("well", wx, wz, random() * Math.PI);
       for (let k = 0; k < 2; k++)
         walkers.push({ inst: model("israelite-woman", wx + (k ? 2 : -2) * METER, wz + 1.5 * METER, 0), heading: random() * 6, speed: 0.3 * METER, poly: null, home: [wx, wz], range: 6 * METER, wait: random() * 5 });
@@ -458,11 +450,74 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       }
     }
   }
+  // The crowd (crowd.ts): people with somewhere to go, by the city's profile.
+  let crowd: ReturnType<typeof createCrowd> | undefined;
+  if (poly && !era.razed && streets.length) {
+    const pois: Poi[] = [];
+    const gates = era.open ? [] : era.gates.map((g) => ctx.project(g.lat, g.lon));
+    for (const [gx, gz] of gates) pois.push({ kind: "gate", x: gx + (cx - gx) * 0.06, z: gz + (cz - gz) * 0.06 });
+    // The market: in the square inside the main gate (Nehemías 8:1), or the
+    // agora or forum in the middle of a Greek or Roman city.
+    const [mx, mz] = profile.market === "gate" && gates.length ? [gates[0][0] + (cx - gates[0][0]) * 0.22, gates[0][1] + (cz - gates[0][1]) * 0.22] : [cx, cz];
+    pois.push({ kind: "market", x: mx, z: mz });
+    if (wellAt) pois.push({ kind: "well", x: wellAt[0], z: wellAt[1] });
+    for (const b of era.buildings) {
+      if (!exists(b)) continue;
+      const [bx, bz] = ctx.project(b.lat, b.lon);
+      if (/^(templo|monte-templo|tabernaculo|patio-interior|recinto-templo|temple)/.test(b.id) || b.model?.startsWith("temple")) pois.push({ kind: "temple", x: bx, z: bz });
+      if (/^(antonia|fortaleza|castillo|palacio)/.test(b.id)) pois.push({ kind: "fort", x: bx, z: bz });
+    }
+    // A town's own place of worship or its chief house, when the plan has none.
+    if (!pois.some((p) => p.kind === "temple")) pois.push({ kind: "temple", x: cx + 15 * METER, z: cz - 10 * METER });
+    // The shore: the nearest water round the town.
+    if (profile.fishing || profile.port) {
+      const radius = Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz)));
+      let shore: [number, number] | null = null;
+      for (let r = radius * 0.6; r < radius * 3 && !shore; r += radius * 0.15)
+        for (let k = 0; k < 24 && !shore; k++) {
+          const a = (k / 24) * Math.PI * 2;
+          if (ctx.waterAt(cx + Math.cos(a) * r, cz + Math.sin(a) * r)) shore = [cx + Math.cos(a) * (r - 18 * METER), cz + Math.sin(a) * (r - 18 * METER)];
+        }
+      if (shore) {
+        pois.push({ kind: "shore", x: shore[0], z: shore[1] });
+        // Nets drying on their racks, boats drawn up on the beach (Lucas 5:2).
+        const toWater = Math.atan2(shore[0] - cx, shore[1] - cz);
+        for (let k = -2; k <= 2; k++) {
+          const along = toWater + Math.PI / 2;
+          const x = shore[0] + Math.sin(along) * k * 9 * METER;
+          const z = shore[1] + Math.cos(along) * k * 9 * METER;
+          if (ctx.waterAt(x, z)) continue;
+          if (profile.fishing) model("net-rack", x - Math.sin(toWater) * 4 * METER, z - Math.cos(toWater) * 4 * METER, along);
+          if (k % 2 === 0 && profile.fishing) model("fishing-boat", x + Math.sin(toWater) * 6 * METER, z + Math.cos(toWater) * 6 * METER, toWater + 0.3 * k);
+        }
+      }
+    }
+    if (!pois.some((p) => p.kind === "fort")) pois.push(...pois.filter((p) => p.kind === "gate").slice(0, 1).map((g) => ({ ...g, kind: "fort" as const })));
+    // Stalls along the streets round the market.
+    let stalls = 0;
+    for (const st of streets)
+      for (let i = 1; i < st.points.length - 1 && stalls < (profile.market === "center" ? 14 : 9); i += 2) {
+        const [px, pz] = st.points[i];
+        if (Math.hypot(px - mx, pz - mz) > 28 * METER) continue;
+        const [qx, qz] = st.points[i + 1];
+        const len = Math.hypot(qx - px, qz - pz) || 1;
+        const side = stalls % 2 ? 1 : -1;
+        const off = st.width / 2 + 1.6 * METER;
+        const sx = px + (-(qz - pz) / len) * off * side;
+        const sz = pz + ((qx - px) / len) * off * side;
+        if (taken.some((t) => Math.hypot(sx - t.x, sz - t.z) < t.r + 2 * METER) || ctx.waterAt(sx, sz)) continue;
+        model(`market-stall-${stalls % 4}`, sx, sz, Math.atan2(-(-(qz - pz) / len) * side, -((qx - px) / len) * side));
+        stalls++;
+      }
+    if (profile.market === "center") model("market-awning", mx, mz, random() * Math.PI);
+    const count = Math.min(600, Math.max(14, Math.round(houses.length * profile.crowd)));
+    crowd = createCrowd({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year), houses });
+  }
   // How high each thing stands over the ground, so a new relief only moves
   // them up or down (no new layout while zooming).
   const modelOff = models.map((m) => m.position.y - ctx.groundAt(m.position.x, m.position.z));
   const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
-  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], fields, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly };
+  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], fields, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly, crowd };
 }
 
 const guardOf = (year: number) => (year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel");
@@ -814,6 +869,7 @@ export function createTowns(ctx: TownContext) {
       built.forEach((b, bi) => {
         // Only the towns near where the camera looks: the others stand still.
         if (Math.hypot(b.center[0] - focus!.x, b.center[1] - focus!.z) > REACH) return;
+        if (b.crowd?.step(dt, ctx.groundAt)) moved = true;
         for (const w of b.walkers) {
           if (w.wait > 0) {
             w.wait -= dt;
@@ -873,6 +929,11 @@ export function createTowns(ctx: TownContext) {
         }
       });
       return moved;
+    },
+    /** For ?depurar: where a town's crowd is and what each one is doing. */
+    people(id: string) {
+      const b = built.find((t) => t.id === id);
+      return b?.crowd?.agents.map((a) => ({ role: a.role, goal: a.goal, x: a.inst.position.x, z: a.inst.position.z, linger: a.linger })) ?? [];
     },
     /** The ground changed (relief, fine tiles): build again on it. */
     reground() {

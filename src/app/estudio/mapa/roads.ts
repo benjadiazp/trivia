@@ -160,6 +160,12 @@ export function createRoads(
         const [ax, az] = project(road.points[k][0], road.points[k][1]);
         const [bx, bz] = project(road.points[k + 1][0], road.points[k + 1][1]);
         const len = Math.hypot(bx - ax, bz - az);
+        // A stretch far from the camera's ground is skipped whole (only the
+        // near ones are cut into steps of a few metres).
+        if (Math.min(ax, bx) > cx + radius || Math.max(ax, bx) < cx - radius || Math.min(az, bz) > cz + radius || Math.max(az, bz) < cz - radius) {
+          flush();
+          continue;
+        }
         const n = Math.max(1, Math.ceil(len / step));
         for (let j = 0; j <= n; j++) {
           if (j === n && k < road.points.length - 2) continue;

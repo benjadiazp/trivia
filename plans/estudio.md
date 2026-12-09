@@ -4,6 +4,31 @@ The owner's requirements for study tools, next to the games. Keep this file
 up to date as decisions are made. Newest decisions go at the end of their
 section.
 
+## Map roadmap (owner asked to finish it autonomously, 2026-12-09)
+
+Status of every open request, newest first. Details of each round are in
+the rounds below.
+
+| # | Request | Status |
+|---|---------|--------|
+| 1 | Crowd system: groups of people moving realistically (steering, avoiding each other, gathering) | done (crowd.ts) |
+| 2 | City system: each city its own look and feel (architecture mix, density, colours, landmarks) | in progress (cityProfiles.ts: regional stone, markets, shore) |
+| 3 | People behave differently by city (fishermen, soldiers, merchants, market crowds, pilgrims) | done (roles per city profile) |
+| 4 | First-person walk through a city (mouse/keys on the Mac, touch on the iPad) | to do |
+| 5 | Shadows the M5/M4 can afford (sun shadow map near the camera) | to do |
+| 6 | Baked occlusion culling (what the terrain hides, worked out once and kept) | to do |
+| 7 | Forests from afar (trees as cards out to ~12 km) | to do |
+| 8 | Jerusalén's houses all alike: more variety | to do |
+| 9 | Solomon's palace blocks on slopes | done (monuments stand on a stone base) |
+| 10 | Travellers between cities (roads, ships) | done |
+| 11 | Cloud layers with their own winds; clouds clear near the ground | done |
+| 12 | Profiler (`?depurar`) and dynamic resolution | done |
+| 13 | Camera clips the terrain; orbit point inside the mountain | done (target kept on the ground, camera floor) |
+| 14 | Thin cloud layers repeat from afar | done (fade out far, warped) |
+
+Still open from earlier rounds: modern borders for Hoy (needs the owner's
+data source), the Flood scene, the Saúl borders gap, roads looking more real.
+
 ## Goals (from the owner, 2026-12-08)
 
 - A fun way to explore Bible events, as study tools beside the games.

@@ -32,7 +32,11 @@ const STAND_IN: Record<string, { color: string; kind: number }> = {
             ? { color: "#e0d4b8", kind: KIND.brick }
             : id.startsWith("house-mes")
               ? { color: "#b58d5f", kind: KIND.brick }
-              : { color: "#cdb48c", kind: KIND.house },
+              : id.startsWith("house-bas")
+                ? { color: "#5a5550", kind: KIND.house }
+                : id.startsWith("house-jud")
+                  ? { color: "#e2d9c4", kind: KIND.house }
+                  : { color: "#cdb48c", kind: KIND.house },
       ])
   ),
 };

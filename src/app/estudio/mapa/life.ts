@@ -502,6 +502,9 @@ export function createCloudLayer(kind: "cirrus" | "scud") {
           ? `#include <color_fragment>
         // Streaks drawn out along the high wind, combed by a finer noise.
         vec2 w = vLayerW.xz - layerOffset;
+        // Bent by a slow noise, so the streaks never line up in rows.
+        vec2 bend = vec2(texture2D(cloudMap, w / 210.0 + 0.31).r, texture2D(cloudMap, w.yx / 170.0 + 0.62).r) - 0.5;
+        w += bend * 60.0;
         mat2 turn = mat2(0.94, -0.34, 0.34, 0.94);
         vec2 q = turn * w;
         float broad = texture2D(cloudMap, vec2(q.x / 160.0, q.y / 22.0) + 0.41).r;
@@ -516,6 +519,8 @@ export function createCloudLayer(kind: "cirrus" | "scud") {
           : `#include <color_fragment>
         // Small ragged clouds low down, torn by the wind.
         vec2 w = vLayerW.xz - layerOffset;
+        vec2 bend = vec2(texture2D(cloudMap, w / 47.0 + 0.11).r, texture2D(cloudMap, w.yx / 39.0 + 0.83).r) - 0.5;
+        w += bend * 14.0;
         float big = texture2D(cloudMap, w / 9.0 + 0.53).r;
         float rag = texture2D(cloudMap, w / 2.3 + 0.19).r;
         float patchC = texture2D(cloudMap, w / 120.0 + 0.6).r;
