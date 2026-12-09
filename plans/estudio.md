@@ -208,6 +208,13 @@ is a bit broken", "how deep are the generations"):
 - Rust compiled to WebAssembly only for one hot CPU function, if profiling
   ever shows one worth it.
 
+### Creation era (owner, 2026-12-09)
+
+- Before Adán the timeline shows no dates or year numbers: the creative days
+  are not literal and may span millions of years. Only labels: "En el
+  principio", "Primer día creativo" … "Sexto día creativo" (Adán and Eva at
+  its end). Dated history starts with Adán (4026 a.E.C.).
+
 ## Genealogy: plan
 
 1. **First version (started 2026-12-08):**
