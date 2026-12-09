@@ -235,6 +235,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
   // x0, z0 (world), size (world), on (0/1).
   const nearBox = uniform(new THREE.Vector4(0, 0, 1, 0));
   let nearBody: WaterBodyId | null = null;
+  let latLonOf: ((x: number, z: number) => [number, number]) | null = null;
   type Job = { x0: number; z0: number; size: number; body: Body; water: number; row: number; depth: Float32Array };
   let job: Job | null = null;
   let nearAt: { x: number; z: number; size: number; body: Body; relief: number; depth: Float32Array; water: number; checked: number } | null = null;
@@ -247,7 +248,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
     for (let j = 8; j < NEAR; j += 16)
       for (let i = 8; i < NEAR; i += 16) {
         const d = (a.water - ctx.groundAt(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step)) / RISE;
-        if (Math.abs(d - a.depth[j * NEAR + i]) > 0.5) return true;
+        if (Math.abs(d) >= 0.05 && Math.abs(d - a.depth[j * NEAR + i]) > 0.5) return true;
       }
     return false;
   };
@@ -255,7 +256,17 @@ export function createGpuWater(ctx: GpuWaterContext) {
     const step = j.size / NEAR;
     for (let end = Math.min(NEAR, j.row + rows); j.row < end; j.row++) {
       const z = j.z0 + (j.row + 0.5) * step;
-      for (let i = 0; i < NEAR; i++) j.depth[j.row * NEAR + i] = (j.water - ctx.groundAt(j.x0 + (i + 0.5) * step, z)) / RISE;
+      for (let i = 0; i < NEAR; i++) {
+        const x = j.x0 + (i + 0.5) * step;
+        let d = (j.water - ctx.groundAt(x, z)) / RISE;
+        // Where no fine tile is loaded the coarse ground stops at sea level
+        // (terrain.ts): there the elevation data says how deep the sea is.
+        if (Math.abs(d) < 0.05 && j.body.level === null && latLonOf) {
+          const [lat, lon] = latLonOf(x, z);
+          d = ctx.depthAt(lat, lon) || d;
+        }
+        j.depth[j.row * NEAR + i] = d;
+      }
     }
     if (j.row < NEAR) return false;
     // Distance to the shore (two passes of a chamfer), metres.
@@ -548,6 +559,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
     },
     /** Once a frame, before drawing. `target`: where the camera looks (for the weather and the shallows). */
     update(target: THREE.Vector3, latLon: (x: number, z: number) => [number, number]) {
+      latLonOf = latLon;
       const env = ctx.environment();
       if (!env) return;
       if (!bodies.length) makeBodies(env);
