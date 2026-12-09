@@ -11,7 +11,8 @@ import { KIND, createBlockLayer, onLand, type Instance, type Style } from "./cit
 import { METER, MODELS, type ModelInstance } from "./models";
 import { housesOf, type HouseStyle } from "./buildings";
 import { monument } from "./monuments";
-import { cityProfile, type CityProfile } from "./cityProfiles";
+import { createMasonryMaterial } from "./masonry";
+import { cityProfile, dressOf, type CityProfile } from "./cityProfiles";
 import { createCrowd, type Poi } from "./crowd";
 
 type LatLon = [number, number];
@@ -458,7 +459,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       const a = random() * Math.PI * 2;
       const fx = cx + Math.cos(a) * radius * 1.9;
       const fz = cz + Math.sin(a) * radius * 1.9;
-      walkers.push({ inst: model("israelite-man", fx, fz, a), heading: a, speed: 0.4 * METER, poly: null, home: [fx, fz], range: 25 * METER, wait: 0 });
+      walkers.push({ inst: model(dressOf(look.style, year, false).shepherd, fx, fz, a), heading: a, speed: 0.4 * METER, poly: null, home: [fx, fz], range: 25 * METER, wait: 0 });
       for (let k = 0; k < 14; k++) {
         const x = fx + (random() - 0.5) * 40 * METER;
         const z = fz + (random() - 0.5) * 40 * METER;
@@ -476,7 +477,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       wellAt = [wx, wz];
       model("well", wx, wz, random() * Math.PI);
       for (let k = 0; k < 2; k++)
-        walkers.push({ inst: model("israelite-woman", wx + (k ? 2 : -2) * METER, wz + 1.5 * METER, 0), heading: random() * 6, speed: 0.3 * METER, poly: null, home: [wx, wz], range: 6 * METER, wait: random() * 5 });
+        walkers.push({ inst: model(dressOf(look.style, year, false).water, wx + (k ? 2 : -2) * METER, wz + 1.5 * METER, 0), heading: random() * 6, speed: 0.3 * METER, poly: null, home: [wx, wz], range: 6 * METER, wait: random() * 5 });
     }
     if (era.open !== "camp") {
       // A threshing floor on open ground, where the wind can blow the chaff away.
@@ -578,10 +579,11 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       }
     if (profile.market === "center") model("market-awning", mx, mz, random() * Math.PI);
     const count = Math.min(600, Math.max(14, Math.round(houses.length * profile.crowd)));
-    crowd = createCrowd({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year), houses });
+    crowd = createCrowd({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year), houses, dress: dressOf(look.style, year, profile.port) });
   }
   // How high each thing stands over the ground, so a new relief only moves
   // them up or down (no new layout while zooming).
+  for (const w of walkers) w.inst.dynamic = true;
   const modelOff = models.map((m) => m.position.y - ctx.groundAt(m.position.x, m.position.z));
   const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
   return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], fields, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly, crowd };
@@ -640,7 +642,7 @@ export function createTowns(ctx: TownContext) {
   };
   let fieldMesh: THREE.Mesh | null = null;
   // The great buildings, each made by monuments.ts, merged into one mesh.
-  const monumentMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
+  const monumentMaterial = createMasonryMaterial(METER);
   const monumentCache = new Map<string, THREE.BufferGeometry>();
   let monumentMesh: THREE.Mesh | null = null;
   const drawMonuments = (list: Instance[]) => {

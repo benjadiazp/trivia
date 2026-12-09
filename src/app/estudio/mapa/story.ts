@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { storyUniforms } from "./life";
 import { setStoryNight } from "./sky";
-import { METER, type ModelInstance } from "./models";
+import { METER, MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 
 type LatLon = [number, number];
@@ -31,7 +31,7 @@ export type Effect =
   // Israel marches around a town's walls and they fall (Jericó, Josué 6).
   | { type: "wallsFall"; town: string };
 
-export type StoryStep = { from?: LatLon; to: LatLon; travel: Travel; effects: Effect[] };
+export type StoryStep = { from?: LatLon; to: LatLon; travel: Travel; effects: Effect[]; people?: string[]; year?: number };
 
 export type StoryContext = {
   scene: THREE.Scene;
@@ -93,7 +93,7 @@ class Actors {
   }
   private put(model: string, pos: THREE.Vector3, yaw: number, scale: number) {
     let inst = this.pool[this.used];
-    if (!inst) this.pool.push((inst = { model, position: new THREE.Vector3(), yaw: 0, scale: 1 }));
+    if (!inst) this.pool.push((inst = { model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true }));
     inst.model = model;
     inst.position.copy(pos);
     inst.yaw = yaw;
@@ -105,10 +105,10 @@ class Actors {
     return s / (1.8 * METER);
   }
 
-  person(pos: THREE.Vector3, yaw: number, s: number, robe: string, bob: number) {
+  person(pos: THREE.Vector3, yaw: number, s: number, robe: string, bob: number, character?: string) {
     const p = pos.clone();
     p.y += Math.abs(Math.sin(bob)) * 0.04 * s;
-    this.put(PEOPLE[Math.max(0, ROBES.indexOf(robe))] ?? "israelite-man", p, yaw, this.k(s));
+    this.put(character ?? PEOPLE[Math.max(0, ROBES.indexOf(robe))] ?? "israelite-man", p, yaw, this.k(s));
   }
 
   soldier(pos: THREE.Vector3, yaw: number, s: number, model = "soldier-israel") {
@@ -169,7 +169,16 @@ class Path {
 
 // --- Scenes ------------------------------------------------------------------
 
-type Member = { kind: "person" | "camel" | "donkey" | "sheep"; behind: number; across: number; robe: string; phase: number; turn: number };
+type Member = { kind: "person" | "camel" | "donkey" | "sheep"; behind: number; across: number; robe: string; phase: number; turn: number; character?: string };
+
+// The characters with a model of their own (their ids are those of
+// people.json), and from when that look is theirs: José in Egyptian dress
+// once he rules under Pharaoh at 30 (Génesis 41:46).
+const LOOK_FROM: Record<string, number> = { jose: -1737 };
+/** The models of the people a step names, in order, that exist and fit the year. */
+export function charactersOf(people: string[] = [], year?: number) {
+  return people.filter((id) => MODELS[id] && (LOOK_FROM[id] == null || year == null || year >= LOOK_FROM[id]));
+}
 
 // How much road each kind takes up, in formation units (1 ≈ 1.35 m): a
 // camel is long, a sheep short.
@@ -270,8 +279,9 @@ const JERICHO = { arrive: 6, march: 6.5, blast: 15, shout: 15.6, fall: 16, falle
 // Who marches (Josué 6:8, 9, 13): armed men ahead, seven priests with
 // horns, the Ark, and the rear guard.
 const MARCHERS: string[] = [
-  ...Array(36).fill("soldier-israel"),
-  ...Array(7).fill("israelite-man"),
+  MODELS["josue"] ? "josue" : "soldier-israel",
+  ...Array(35).fill("soldier-israel"),
+  ...Array(7).fill(MODELS["levite-priest"] ? "levite-priest" : "israelite-man"),
   "priest-with-ark",
   ...Array(28).fill("soldier-israel"),
 ];
@@ -365,6 +375,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       if (wet > 10) travel = "ship";
     }
     const members = travel === "ship" ? [] : company(travel);
+    // The people the step names lead the company, each in their own likeness.
+    const named = charactersOf(step.people, step.year);
+    members.filter((m) => m.kind === "person").forEach((m, i) => (m.character = named[i]));
     return {
       path,
       members,
@@ -375,7 +388,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       walls: ((w) =>
         w && {
           town: w.town,
-          marchers: MARCHERS.map((model) => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1 })),
+          marchers: MARCHERS.map((model) => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true })),
           shown: false,
           framed: false,
           fired: new Set<string>(),
@@ -531,7 +544,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       // Each sways a little across the way and doesn't face exactly along it.
       pos.addScaledVector(right, Math.sin(t * 0.6 + m.phase) * 0.12 * spacing);
       const own = yaw + m.turn + (m.kind === "sheep" ? Math.sin(t * 0.4 + m.phase) * 0.4 : 0);
-      if (m.kind === "person") actors.person(pos, own, s, m.robe, bob);
+      if (m.kind === "person") actors.person(pos, own, s, m.robe, bob, m.character);
       else actors.animal(m.kind, pos, own, m.kind === "camel" ? s * 1.3 : m.kind === "donkey" ? s * 1.1 : s * 0.8, bob);
     }
 

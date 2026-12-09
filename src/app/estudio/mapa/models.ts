@@ -60,6 +60,8 @@ export type ModelInstance = {
   /** Stretch along the model's own axes (a wall piece fitted to its stretch of wall). */
   stretch?: [number, number, number];
   visible?: boolean;
+  /** It moves (people, animals, boats): its place is written again every frame. */
+  dynamic?: boolean;
 };
 
 // World units are 10 km: one metre is 0.0001.
@@ -69,9 +71,9 @@ export const METER = 0.0001;
 // copies of one model may use it at once (the nearest first).
 // Sized for an M5 MacBook and M4 iPads (Apple-silicon GPUs), not a TV.
 const LEVELS = [
-  { until: 0.03, cap: 60 }, // under ~300 m: full detail
-  { until: 0.1, cap: 600 }, // under ~1 km
-  { until: 0.25, cap: 4000 }, // under ~2.5 km
+  { until: 0.012, cap: 120 }, // under ~120 m: full detail (all models together)
+  { until: 0.05, cap: 1500 }, // under ~500 m
+  { until: 0.2, cap: 12000 }, // under ~2 km
 ];
 // Detail follows how large a thing looks: the distances above are for a
 // thing about 8 m across; a person gets full detail only much nearer, a
@@ -174,9 +176,53 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
   const frustum = new THREE.Frustum();
   const projScreen = new THREE.Matrix4();
   const sphere = new THREE.Sphere();
-  /** Chooses each copy's level by its distance to the camera. Cheap enough per frame. */
+  // What the last full pass drew: each mesh and the copies in it, so that in
+  // between passes only the copies that move are written again.
+  let drawn: { mesh: THREE.InstancedMesh; copies: ModelInstance[]; local: THREE.Matrix4 | null }[] = [];
+  const lastEye = new THREE.Vector3(Infinity, 0, 0);
+  const lastLook = new THREE.Quaternion();
+  let lastFull = 0;
+  let dirty = true;
+  const place = (inst: ModelInstance, local: THREE.Matrix4 | null) => {
+    dummy.position.copy(inst.position);
+    dummy.rotation.set(0, inst.yaw, 0);
+    dummy.scale.setScalar(inst.scale * METER);
+    if (inst.stretch) dummy.scale.multiply(stretch.set(...inst.stretch));
+    dummy.updateMatrix();
+    return local ? matrix.multiplyMatrices(dummy.matrix, local) : dummy.matrix;
+  };
+  /** Only the moving copies, where the last full pass put them. */
+  const refresh = () => {
+    for (const { mesh, copies, local } of drawn) {
+      let any = false;
+      for (let n = 0; n < copies.length; n++)
+        if (copies[n].dynamic) {
+          mesh.setMatrixAt(n, place(copies[n], local));
+          any = true;
+        }
+      if (any) mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+  /**
+   * Chooses each copy's level by its distance to the camera. The full pass
+   * runs when the camera has moved or turned, the copies changed, or every
+   * 0.3 s (so walkers change level as they come closer); in between, only
+   * the moving copies are written again.
+   */
   const update = () => {
     camera.getWorldPosition(eye);
+    const now = performance.now();
+    const turned = 1 - Math.abs(lastLook.dot(camera.quaternion)) > 1e-7;
+    const moved = eye.distanceTo(lastEye) > Math.max(0.05 * METER, eye.y * 0.0005);
+    if (!dirty && !turned && !moved && now - lastFull < 300) {
+      refresh();
+      return;
+    }
+    dirty = false;
+    lastFull = now;
+    lastEye.copy(eye);
+    lastLook.copy(camera.quaternion);
+    drawn = [];
     const pixels = renderer.domElement.clientHeight / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
     // Only what the camera can see: inside the view, and nearer than the far
     // plane (where the fog is complete).
@@ -221,14 +267,22 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       list.push({ inst, d });
     }
     const used = new Set<THREE.InstancedMesh>();
+    // One budget for all models together, nearest first: with many kinds of
+    // people and houses a cap per model would let thousands into full detail.
+    const all: { inst: ModelInstance; d: number; model: string }[] = [];
+    for (const [model, list] of byModel) for (const e of list) all.push({ ...e, model });
+    all.sort((a, b) => a.d - b.d);
+    const taken = LEVELS.map(() => 0);
+    const levelOf = new Map<ModelInstance, number>();
+    for (const { inst, d } of all) {
+      let l = LEVELS.findIndex((L, i) => d < L.until && taken[i] < L.cap);
+      if (l < 0) l = LEVELS.length - 1;
+      taken[l]++;
+      levelOf.set(inst, l);
+    }
     for (const [model, list] of byModel) {
-      list.sort((a, b) => a.d - b.d);
       const chosen: ModelInstance[][] = LEVELS.map(() => []);
-      for (const { inst, d } of list) {
-        let l = LEVELS.findIndex((L, i) => d < L.until && chosen[i].length < L.cap);
-        if (l < 0) l = LEVELS.length - 1;
-        chosen[l].push(inst);
-      }
+      for (const { inst } of list) chosen[levelOf.get(inst)!].push(inst);
       // Not loaded yet: those copies show a lighter level that is, if any.
       const shown = new Map<Level, ModelInstance[]>();
       chosen.forEach((copies, l) => {
@@ -244,17 +298,12 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       });
       for (const [lvl, copies] of shown)
         meshesFor(lvl, copies.length).forEach((mesh, p) => {
-          copies.forEach((inst, n) => {
-            dummy.position.copy(inst.position);
-            dummy.rotation.set(0, inst.yaw, 0);
-            dummy.scale.setScalar(inst.scale * METER);
-            if (inst.stretch) dummy.scale.multiply(stretch.set(...inst.stretch));
-            dummy.updateMatrix();
-            mesh.setMatrixAt(n, matrix.multiplyMatrices(dummy.matrix, lvl.parts[p].local));
-          });
+          const local = lvl.parts[p].local;
+          copies.forEach((inst, n) => mesh.setMatrixAt(n, place(inst, local)));
           mesh.count = copies.length;
           mesh.instanceMatrix.needsUpdate = true;
           used.add(mesh);
+          if (copies.some((c) => c.dynamic)) drawn.push({ mesh, copies, local });
         });
     }
     for (const list of levels.values())
@@ -272,15 +321,10 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
         group.add(target);
         impostors.set(model, { imp, mesh: target });
       }
-      list.forEach((inst, n) => {
-        dummy.position.copy(inst.position);
-        dummy.rotation.set(0, inst.yaw, 0);
-        dummy.scale.setScalar(inst.scale * METER);
-        dummy.updateMatrix();
-        target.setMatrixAt(n, dummy.matrix);
-      });
+      list.forEach((inst, n) => target.setMatrixAt(n, place(inst, null)));
       target.count = list.length;
       target.instanceMatrix.needsUpdate = true;
+      if (list.some((c) => c.dynamic)) drawn.push({ mesh: target, copies: list, local: null });
     }
   };
 
@@ -289,6 +333,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
     /** Replaces the set of copies on the map. */
     set(list: ModelInstance[]) {
       instances = list;
+      dirty = true;
       update();
     },
     update,

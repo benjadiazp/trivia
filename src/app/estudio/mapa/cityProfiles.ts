@@ -19,6 +19,7 @@
 // - Everywhere: the elders sit at the gate (Rut 4:1, Proverbios 31:23),
 //   women go to the well, children run about.
 import type { HouseStyle } from "./buildings";
+import { MODELS } from "./models";
 
 /** Why someone walks: what they go to, and what goes with them. */
 export type Role = "resident" | "merchant" | "pilgrim" | "priest" | "soldier" | "fisher" | "elder" | "child" | "water";
@@ -75,4 +76,38 @@ export function cityProfile(id: string, year: number, style: string, israel: boo
   }
   if (id === "babilonia" || id === "ninive" || id === "roma") base.crowd = 0.55;
   return base;
+}
+
+/** A model if the map has it, else the stand-in (models still being made). */
+const pick = (...ids: string[]) => ids.find((id) => MODELS[id]) ?? "israelite-man";
+
+/** What the people of a city wear, by role: its land and its age decide. */
+export type Dress = { men: string[]; women: string[]; child: string; elder: string; priest: string; fisher: string; merchant: string; shepherd: string; water: string; scholar?: string };
+
+export function dressOf(style: string, year: number, port: boolean): Dress {
+  const israelite: Dress = {
+    men: [pick("israelite-man"), pick("israelite-farmer", "israelite-man"), pick("israelite-man")],
+    women: [pick("israelite-woman"), pick("water-carrier", "israelite-woman")],
+    child: pick("israelite-child"),
+    elder: pick("israelite-elder", "israelite-man"),
+    priest: pick("levite-priest", "israelite-man"),
+    fisher: pick("israelite-fisherman", "israelite-man"),
+    merchant: port ? pick("merchant", "israelite-man") : pick("israelite-man"),
+    shepherd: pick("israelite-shepherd", "israelite-man"),
+    water: pick("water-carrier", "israelite-woman"),
+    // Pharisees and scribes in the first century (Mateo 23:2).
+    scholar: year >= -100 ? pick("pharisee", "israelite-elder", "israelite-man") : undefined,
+  };
+  if (style === "egypt")
+    return { ...israelite, men: [pick("egyptian-man", "israelite-man")], women: [pick("egyptian-woman", "israelite-woman")], elder: pick("egyptian-man", "israelite-man"), priest: pick("egyptian-man", "israelite-man"), scholar: undefined };
+  if (style === "classical")
+    return {
+      ...israelite,
+      men: [pick("greek-man", "israelite-man"), pick("roman-citizen", "israelite-man")],
+      women: [pick("roman-woman", "israelite-woman")],
+      elder: pick("roman-citizen", "israelite-elder"),
+      priest: pick("greek-man", "israelite-man"),
+      scholar: undefined,
+    };
+  return israelite;
 }

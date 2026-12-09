@@ -17,6 +17,8 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
   let lastFrame = 0;
   let gpuSum = 0;
   let gpuCount = 0;
+  // A running mean of the GPU's time, for the dynamic resolution.
+  let gpuMean: number | null = null;
   let windowStart = performance.now();
   let panel: HTMLPreElement | null = null;
 
@@ -72,6 +74,8 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
 
   return {
     on,
+    /** The GPU's recent time per frame in ms, where it can be measured (with ?depurar, in Chrome). */
+    gpuTime: () => gpuMean,
     /** Starts timing a part of the frame. */
     begin(name: string) {
       if (on) open.set(name, performance.now());
@@ -99,8 +103,10 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
       while (pending.length && gl.getQueryParameter(pending[0].query, gl.QUERY_RESULT_AVAILABLE)) {
         const q = pending.shift()!;
         if (!disjoint) {
-          gpuSum += gl.getQueryParameter(q.query, gl.QUERY_RESULT) / 1e6;
+          const ms = gl.getQueryParameter(q.query, gl.QUERY_RESULT) / 1e6;
+          gpuSum += ms;
           gpuCount++;
+          gpuMean = gpuMean === null ? ms : gpuMean * 0.95 + ms * 0.05;
         }
         gl.deleteQuery(q.query);
       }

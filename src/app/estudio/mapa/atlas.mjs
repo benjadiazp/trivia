@@ -58,6 +58,9 @@ export const storyStep = (journey, i) => {
     to: [here?.lat ?? 0, here?.lon ?? 0],
     travel: moved ? (step.scene?.travel ?? journey.travel) : "none",
     effects: step.scene?.effects ?? [],
+    // Who is in the scene: the people the step names, its year (a character's look can change with time).
+    people: step.people ?? journey.people ?? [],
+    year: step.year ?? step.around,
   };
 };
 

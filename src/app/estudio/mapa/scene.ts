@@ -126,7 +126,16 @@ export async function createMapScene(
 
   // --- Renderer, camera, controls -------------------------------------------
   // A logarithmic depth buffer: precise from a street to the whole map.
-  const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+  // Depth from a street to the whole map: a reversed depth buffer keeps it
+  // precise and still lets the GPU skip hidden pixels before shading them
+  // (a logarithmic one writes each pixel's depth from the shader, which
+  // turns that off and cost the painted ground most of its time). Where the
+  // browser can't reverse depth, the logarithmic one it is.
+  let renderer = new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: true });
+  if (!renderer.capabilities.reversedDepthBuffer) {
+    renderer.dispose();
+    renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+  }
   // Full sharpness at rest. On a device too slow to keep up while the map
   // moves (frames over ~22 ms), it moves at normal resolution and sharpens
   // again when it stops.
@@ -143,6 +152,7 @@ export async function createMapScene(
   let frameSum = 0;
   let frameCount = 0;
   let lastLife = 0;
+  let lastProbe = 0;
   const pace = (now: number) => {
     if (lastLife && now - lastLife < 100) {
       frameSum += now - lastLife;
@@ -152,7 +162,13 @@ export async function createMapScene(
     if (frameCount < 30) return;
     const mean = frameSum / frameCount;
     frameSum = frameCount = 0;
-    const next = mean > 20 ? Math.max(1, bestRatio - 0.25) : mean < 12 ? Math.min(FULL_RATIO, bestRatio + 0.25) : bestRatio;
+    // Frames held to the display (~16.7 ms) say nothing about room to spare:
+    // the GPU's own time does, where the browser reports it; otherwise try a
+    // little sharper now and then, and step back if it doesn't hold.
+    const gpu = prof.gpuTime();
+    const room = gpu !== null ? gpu < 9 : mean < 12 || (mean < 18 && now - lastProbe > 6000);
+    if (room && gpu === null && mean >= 12) lastProbe = now;
+    const next = mean > 20 ? Math.max(1, bestRatio - 0.25) : room ? Math.min(FULL_RATIO, bestRatio + 0.25) : bestRatio;
     if (next !== bestRatio) {
       bestRatio = next;
       setRatio(bestRatio);
@@ -1016,7 +1032,7 @@ export async function createMapScene(
         const lon = lo + (rnd() - 0.5) * 0.01;
         if (!isWaterAt(lat, lon)) continue;
         const [x, z] = terrain.project(lat, lon);
-        boats.push({ inst: { model: "fishing-boat", position: new THREE.Vector3(x, 0, z), yaw: rnd() * 6.28, scale: 1 }, home: [x, z], r: (60 + rnd() * 120) * 0.0001, phase: rnd() * 6.28, speed: 0.01 + rnd() * 0.015, lake: true });
+        boats.push({ inst: { model: "fishing-boat", position: new THREE.Vector3(x, 0, z), yaw: rnd() * 6.28, scale: 1, dynamic: true }, home: [x, z], r: (60 + rnd() * 120) * 0.0001, phase: rnd() * 6.28, speed: 0.01 + rnd() * 0.015, lake: true });
       }
     // Ships at anchor off the ports (a little out to sea).
     for (const id of ["tiro", "sidon", "cesarea"]) {
@@ -1027,7 +1043,7 @@ export async function createMapScene(
         const lon = p.lon - 0.012 - rnd() * 0.015;
         if (!isWaterAt(lat, lon)) continue;
         const [x, z] = terrain.project(lat, lon);
-        boats.push({ inst: { model: "merchant-ship", position: new THREE.Vector3(x, 0, z), yaw: rnd() * 6.28, scale: 1 }, home: [x, z], r: 0.0004, phase: rnd() * 6.28, speed: 0.004, lake: false });
+        boats.push({ inst: { model: "merchant-ship", position: new THREE.Vector3(x, 0, z), yaw: rnd() * 6.28, scale: 1, dynamic: true }, home: [x, z], r: 0.0004, phase: rnd() * 6.28, speed: 0.004, lake: false });
       }
     }
   }

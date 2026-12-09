@@ -1,0 +1,38 @@
+---
+name: map-code-assets
+description: Make things for the Bible map in code rather than with Meshy - walls fitted to a town's outline, great buildings at researched sizes, ruins, fields, stalls, wells, particles, textures. Use for anything that must follow the research exactly or appears in great numbers.
+---
+
+# Assets made in code
+
+The owner prefers generated assets to downloaded packs. Use code for what
+must fit the research (sizes, outlines, layouts) or that varies endlessly;
+use Meshy (map-models skill) for characterful things seen up close (people,
+animals, houses, landmarks).
+
+## Where things live
+
+- `buildings.ts`: the `Builder` (boxes, gables, hips, cylinders, rings in
+  metres, vertex colours) and the registry `PROCEDURAL` of small models
+  (wells, threshing floors, folds, stalls, presses, carts, ruins...). Each is
+  built at three levels of detail; `models.ts` draws them like the imported
+  models, cards from afar included.
+- `monuments.ts`: the great buildings from `towns.json` sizes (courts, halls
+  of pillars, palaces, fortresses, the temple mount, stoas), merged into one
+  mesh in `towns.ts`.
+- `masonry.ts`: the surface of everything built in code. Pictures of
+  fieldstone, plaster, mud brick and packed earth are drawn in code and laid
+  on each face by position. The colour a piece is built with picks the
+  material (very dark = an opening, light = plaster, grey = stone, warm and
+  saturated = brick, tops = earth). Keep using colours that way, so built
+  things match the textured models.
+- `vfx.ts` (particles), `grass.ts`, `life.ts` (ground painting, clouds),
+  `sky.ts`: their pictures and textures are made in code too.
+
+## Rules
+
+- Build in metres, feet on the ground, the front toward +z.
+- Name every new model in `PROCEDURAL` and give it its `meters`.
+- Cite the Bible or the publication a shape comes from in a comment
+  (Perspicacia, the TNM appendix, `plans/research/`).
+- Check the triangle budget with the profiler (`?depurar`).

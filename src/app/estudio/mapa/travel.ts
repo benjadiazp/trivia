@@ -110,7 +110,7 @@ export function createTravel(ctx: TravelContext) {
         start: random() * 2 * L,
         speed: p.pace * (0.85 + random() * 0.3) * METER * HURRY,
         party: p,
-        members: p.members.map((m) => ({ model: m.model, position: new THREE.Vector3(), yaw: 0, scale: 1 })),
+        members: p.members.map((m) => ({ model: m.model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true })),
       };
     });
     travellers.set(key, list);
@@ -165,7 +165,7 @@ export function createTravel(ctx: TravelContext) {
             b: off(q.xz),
             from: Math.max(p.from ?? -1e9, q.from ?? -1e9),
             until: Math.min(p.until ?? 1e9, q.until ?? 1e9),
-            inst: { model: "merchant-ship", position: new THREE.Vector3(), yaw: 0, scale: 1 },
+            inst: { model: "merchant-ship", position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true },
             start: random(),
             speed: (3 + random() * 2) * METER * HURRY * 2,
           });

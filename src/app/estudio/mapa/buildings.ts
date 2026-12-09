@@ -20,13 +20,15 @@
 // levels of detail, with flat-shaded vertex colours; models.ts draws them as
 // it draws the imported models, cards from afar included.
 import * as THREE from "three";
+import { createMasonryMaterial } from "./masonry";
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 
 /** A model made here: its size (metres) and its parts at a level of detail (0 full, 2 lightest). */
 export type Procedural = { kind: string; meters: [number, number, number]; build: (level: number) => Part[] };
 
-const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
+// Stone, plaster, brick and earth drawn on every face (masonry.ts).
+const material = typeof document === "undefined" ? new THREE.MeshStandardMaterial({ vertexColors: true }) : createMasonryMaterial(1);
 
 /** Collects boxes and other shapes into one geometry with vertex colours. */
 export class Builder {

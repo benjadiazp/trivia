@@ -11,7 +11,7 @@
 // neighbours are found through a grid of 2 m cells rebuilt each step.
 import * as THREE from "three";
 import { METER, type ModelInstance } from "./models";
-import type { Role } from "./cityProfiles";
+import type { Dress, Role } from "./cityProfiles";
 
 export type Poi = { kind: "gate" | "market" | "well" | "temple" | "shore" | "fort"; x: number; z: number };
 type Street = { points: [number, number][]; width: number };
@@ -49,12 +49,15 @@ export type CrowdOptions = {
   guard: string;
   /** Houses, to give people homes near them. */
   houses: [number, number][];
+  /** What the people wear, by role. */
+  dress: Dress;
 };
 
-const PEOPLE = ["israelite-man", "israelite-woman", "israelite-man", "israelite-woman", "israelite-child"];
 const TRAIL_STEP = 0.35 * METER;
 
 export function createCrowd(o: CrowdOptions) {
+  const d = o.dress;
+  const PEOPLE = [...d.men, ...d.women, ...d.men, ...d.women, d.child];
   // --- The street network ---------------------------------------------------
   const xs: number[] = [];
   const zs: number[] = [];
@@ -185,7 +188,11 @@ export function createCrowd(o: CrowdOptions) {
     return list[Math.floor(o.random() * list.length)];
   };
   const groupOf = (role: Role, x: number, z: number): Member[] => {
-    const m = (kind: string, behind: number, side: number) => ({ inst: o.model(kind, x, z, 0), behind, side });
+    const m = (kind: string, behind: number, side: number) => {
+      const inst = o.model(kind, x, z, 0);
+      inst.dynamic = true;
+      return { inst, behind, side };
+    };
     const r = o.random();
     switch (role) {
       case "merchant":
@@ -193,20 +200,38 @@ export function createCrowd(o: CrowdOptions) {
       case "pilgrim": {
         // A family band on its way up to the feast.
         const size = 2 + Math.floor(o.random() * 4);
-        return Array.from({ length: size }, (_, k) => m(PEOPLE[(k + 1) % PEOPLE.length], 0.9 + Math.floor(k / 2) * 1.0, k % 2 ? 0.45 : -0.45));
+        return Array.from({ length: size }, (_, k) => m(PEOPLE[Math.floor(o.random() * PEOPLE.length)], 0.9 + Math.floor(k / 2) * 1.0, k % 2 ? 0.45 : -0.45));
       }
       case "soldier":
         return [m(o.guard, 0, 0.8), ...(r < 0.5 ? [m(o.guard, 1.4, 0), m(o.guard, 1.4, 0.8)] : [])];
       case "resident":
-        return r < 0.2 ? [m("israelite-child", 0.6, 0.45)] : r < 0.3 ? [m("israelite-woman", 0.8, -0.4)] : [];
+        return r < 0.2 ? [m(d.child, 0.6, 0.45)] : r < 0.3 ? [m(d.women[0], 0.8, -0.4)] : [];
       case "fisher":
-        return r < 0.4 ? [m("israelite-man", 0.2, 0.7)] : [];
+        return r < 0.4 ? [m(d.fisher, 0.2, 0.7)] : [];
       default:
         return [];
     }
   };
-  const leaderModel = (role: Role) =>
-    role === "soldier" ? o.guard : role === "water" ? "israelite-woman" : role === "child" ? "israelite-child" : role === "priest" || role === "elder" || role === "fisher" || role === "merchant" ? "israelite-man" : PEOPLE[Math.floor(o.random() * PEOPLE.length)];
+  const leaderModel = (role: Role) => {
+    switch (role) {
+      case "soldier":
+        return o.guard;
+      case "water":
+        return d.water;
+      case "child":
+        return d.child;
+      case "priest":
+        return d.priest;
+      case "elder":
+        return d.scholar && o.random() < 0.4 ? d.scholar : d.elder;
+      case "fisher":
+        return d.fisher;
+      case "merchant":
+        return d.merchant;
+      default:
+        return PEOPLE[Math.floor(o.random() * PEOPLE.length)];
+    }
+  };
 
   for (let k = 0; k < o.count; k++) {
     const role = pickRole();
@@ -214,6 +239,7 @@ export function createCrowd(o: CrowdOptions) {
     const x = xs[home];
     const z = zs[home];
     const inst = o.model(leaderModel(role), x, z, 0);
+    inst.dynamic = true;
     const members = groupOf(role, x, z);
     const pace = role === "child" ? 1.5 : role === "soldier" ? 1.25 : role === "elder" ? 0.7 : role === "merchant" && members.length ? 0.9 : 1.05 + o.random() * 0.3;
     const lane = (0.15 + o.random() * 0.25) * width[home];

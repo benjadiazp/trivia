@@ -1087,5 +1087,480 @@
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; vineyard row (Isa 5:1-7)",
   "note": "Generated taller than asked (2 m at 4 m length); fitted non-uniformly to 4 x 1.5 x 1.1 m. Long side along X."
+ },
+ "abrahan": {
+  "kind": "prop",
+  "meters": [
+   0.822,
+   1.78,
+   0.485
+  ],
+  "tris": [
+   7570,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/abrahan-lod0-26b3c5cc26b6.glb",
+   "/models/abrahan-lod1-c59f38753e7a.glb",
+   "/models/abrahan-lod2-d5c0177ed1c0.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "sara": {
+  "kind": "prop",
+  "meters": [
+   0.637,
+   1.64,
+   0.483
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/sara-lod0-09bd92fa622f.glb",
+   "/models/sara-lod1-461a4e7ba7ce.glb",
+   "/models/sara-lod2-e23962beaa43.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "jacob": {
+  "kind": "prop",
+  "meters": [
+   0.718,
+   1.76,
+   0.468
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/jacob-lod0-fa4ff039399d.glb",
+   "/models/jacob-lod1-f42acee7645c.glb",
+   "/models/jacob-lod2-97242bcf9255.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "jose": {
+  "kind": "prop",
+  "meters": [
+   0.654,
+   1.76,
+   0.341
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/jose-lod0-6f51bd870713.glb",
+   "/models/jose-lod1-7b7a3696353a.glb",
+   "/models/jose-lod2-ecb09b656be3.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "moises": {
+  "kind": "prop",
+  "meters": [
+   0.902,
+   1.78,
+   0.482
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/moises-lod0-9fa237780170.glb",
+   "/models/moises-lod1-c1fc9083d2f4.glb",
+   "/models/moises-lod2-3e6910c30008.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "aaron": {
+  "kind": "prop",
+  "meters": [
+   0.678,
+   1.76,
+   0.401
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/aaron-lod0-82f6905f0340.glb",
+   "/models/aaron-lod1-d3d38ecbed96.glb",
+   "/models/aaron-lod2-e8af0184c330.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "josue": {
+  "kind": "prop",
+  "meters": [
+   0.765,
+   1.8,
+   0.603
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/josue-lod0-901c3b7232f9.glb",
+   "/models/josue-lod1-7e46336a3c4b.glb",
+   "/models/josue-lod2-1d69e496e441.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "jesus": {
+  "kind": "prop",
+  "meters": [
+   0.687,
+   1.78,
+   0.448
+  ],
+  "tris": [
+   8000,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/jesus-lod0-cb806cbddf3f.glb",
+   "/models/jesus-lod1-8345fd2f6164.glb",
+   "/models/jesus-lod2-d6fd2ebb188f.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "pedro": {
+  "kind": "prop",
+  "meters": [
+   0.76,
+   1.78,
+   0.495
+  ],
+  "tris": [
+   8000,
+   2500,
+   599
+  ],
+  "files": [
+   "/models/pedro-lod0-73b0c2d620e5.glb",
+   "/models/pedro-lod1-f9121698c454.glb",
+   "/models/pedro-lod2-c0e74e9d4a09.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "pablo": {
+  "kind": "prop",
+  "meters": [
+   0.755,
+   1.72,
+   0.443
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/pablo-lod0-69ccdeaa75a2.glb",
+   "/models/pablo-lod1-c8e9ee41130d.glb",
+   "/models/pablo-lod2-9314576e796c.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "bernabe": {
+  "kind": "prop",
+  "meters": [
+   0.807,
+   1.8,
+   0.551
+  ],
+  "tris": [
+   8000,
+   2499,
+   599
+  ],
+  "files": [
+   "/models/bernabe-lod0-cbcb94d7d34a.glb",
+   "/models/bernabe-lod1-693cbc240a18.glb",
+   "/models/bernabe-lod2-2ebf87bcb9b5.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "juan-bautista": {
+  "kind": "prop",
+  "meters": [
+   0.632,
+   1.76,
+   0.465
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/juan-bautista-lod0-0a8390be0fc7.glb",
+   "/models/juan-bautista-lod1-c443814117de.glb",
+   "/models/juan-bautista-lod2-7390b89404d7.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "israelite-elder": {
+  "kind": "prop",
+  "meters": [
+   0.703,
+   1.72,
+   0.459
+  ],
+  "tris": [
+   8000,
+   2500,
+   599
+  ],
+  "files": [
+   "/models/israelite-elder-lod0-d3d7207dc88f.glb",
+   "/models/israelite-elder-lod1-875f322d7b0e.glb",
+   "/models/israelite-elder-lod2-9604460f7b06.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "israelite-shepherd": {
+  "kind": "prop",
+  "meters": [
+   0.894,
+   1.72,
+   0.502
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/israelite-shepherd-lod0-111760e38643.glb",
+   "/models/israelite-shepherd-lod1-85c87127e094.glb",
+   "/models/israelite-shepherd-lod2-7bf0a3c540cb.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "israelite-farmer": {
+  "kind": "prop",
+  "meters": [
+   0.842,
+   1.72,
+   0.508
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/israelite-farmer-lod0-c353c6427f68.glb",
+   "/models/israelite-farmer-lod1-c949843e2eed.glb",
+   "/models/israelite-farmer-lod2-f4f89a8b63ed.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "israelite-fisherman": {
+  "kind": "prop",
+  "meters": [
+   0.66,
+   1.74,
+   0.479
+  ],
+  "tris": [
+   8000,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/israelite-fisherman-lod0-048b531caff4.glb",
+   "/models/israelite-fisherman-lod1-cc7116bea3ab.glb",
+   "/models/israelite-fisherman-lod2-00b5b5d61f42.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "water-carrier": {
+  "kind": "prop",
+  "meters": [
+   0.673,
+   1.62,
+   0.417
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/water-carrier-lod0-aa560afe453d.glb",
+   "/models/water-carrier-lod1-d2672bae008a.glb",
+   "/models/water-carrier-lod2-6d2b16c097c8.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "levite-priest": {
+  "kind": "prop",
+  "meters": [
+   0.583,
+   1.75,
+   0.461
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/levite-priest-lod0-00630cdad4f7.glb",
+   "/models/levite-priest-lod1-81bcba74fbbe.glb",
+   "/models/levite-priest-lod2-5b83b12182c8.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "pharisee": {
+  "kind": "prop",
+  "meters": [
+   0.65,
+   1.74,
+   0.64
+  ],
+  "tris": [
+   7531,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/pharisee-lod0-073bba3ef6b0.glb",
+   "/models/pharisee-lod1-fc5d178e993b.glb",
+   "/models/pharisee-lod2-8ae1bd44e2df.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "merchant": {
+  "kind": "prop",
+  "meters": [
+   0.693,
+   1.74,
+   0.471
+  ],
+  "tris": [
+   8000,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/merchant-lod0-040a6f54e989.glb",
+   "/models/merchant-lod1-386eb824425a.glb",
+   "/models/merchant-lod2-f49ba5582a23.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "roman-citizen": {
+  "kind": "prop",
+  "meters": [
+   0.629,
+   1.74,
+   0.515
+  ],
+  "tris": [
+   7999,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/roman-citizen-lod0-952b862a68f3.glb",
+   "/models/roman-citizen-lod1-de269b2b228b.glb",
+   "/models/roman-citizen-lod2-4c09c0aa1661.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "roman-woman": {
+  "kind": "prop",
+  "meters": [
+   0.567,
+   1.62,
+   0.384
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/roman-woman-lod0-39eca18aa24c.glb",
+   "/models/roman-woman-lod1-260e04254874.glb",
+   "/models/roman-woman-lod2-14db789863d1.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "greek-man": {
+  "kind": "prop",
+  "meters": [
+   0.645,
+   1.74,
+   0.465
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/greek-man-lod0-bb5f2f34803f.glb",
+   "/models/greek-man-lod1-c4d14d72d6da.glb",
+   "/models/greek-man-lod2-0e3423021056.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "egyptian-man": {
+  "kind": "prop",
+  "meters": [
+   0.62,
+   1.74,
+   0.285
+  ],
+  "tris": [
+   8000,
+   2500,
+   599
+  ],
+  "files": [
+   "/models/egyptian-man-lod0-2d3c22f2bbe1.glb",
+   "/models/egyptian-man-lod1-61e75ee41a9d.glb",
+   "/models/egyptian-man-lod2-0c7174dc6ded.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
+ },
+ "egyptian-woman": {
+  "kind": "prop",
+  "meters": [
+   0.522,
+   1.6,
+   0.273
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/egyptian-woman-lod0-3fa7ca491766.glb",
+   "/models/egyptian-woman-lod1-9364c2c76942.glb",
+   "/models/egyptian-woman-lod2-723f502c82d3.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  }
 }
