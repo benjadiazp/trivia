@@ -91,8 +91,16 @@ void main() {
 
 type Probe = { texture: THREE.Texture; dispose: () => void };
 /** On the WebGPU path (?webgpu): the dome's node material and its probe maker (webgpu/). */
+export type SkyDomeUniforms = {
+  zenith: { value: THREE.Color };
+  horizon: { value: THREE.Color };
+  sunDir: { value: THREE.Vector3 };
+  moonDir: { value: THREE.Vector3 };
+  sunTint: { value: THREE.Color };
+  night: { value: number };
+};
 export type SkyGpu = {
-  dome: (u: { zenith: { value: THREE.Color }; horizon: { value: THREE.Color }; sunDir: { value: THREE.Vector3 }; sunTint: { value: THREE.Color }; night: { value: number } }) => THREE.Material;
+  dome: (u: SkyDomeUniforms) => THREE.Material;
   pmrem: () => { fromScene: (scene: THREE.Scene, sigma: number, near: number, far: number) => Probe; dispose: () => void };
 };
 

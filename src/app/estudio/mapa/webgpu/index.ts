@@ -7,7 +7,9 @@
 // path (see SPIKE_HIDDEN there), so it never shows unpatched.
 import * as THREE from "three/webgpu";
 export { createGpuModels } from "./models";
-export { groundNodeMaterial, masonryNodeMaterial, skyDomeMaterial, type HoleMask } from "./materials";
+export { masonryNodeMaterial } from "./materials";
+export { groundNodeMaterial, type HoleMask } from "./ground";
+export { skyDomeMaterial } from "./sky";
 
 /**
  * A WebGPURenderer on the WebGPU backend (three would silently fall back to

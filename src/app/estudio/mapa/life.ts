@@ -66,7 +66,8 @@ export const cloudUniforms = {
   cloudMap: { value: null as THREE.Texture | null },
   cloudOffset: { value: new THREE.Vector2() },
 };
-const ensureClouds = () => (cloudUniforms.cloudMap.value ??= cloudTexture());
+/** The cloud texture, made on first use (also by the WebGPU materials). */
+export const ensureClouds = () => (cloudUniforms.cloudMap.value ??= cloudTexture());
 /** Moves the clouds with the wind: `speed` in world units a second (faster seen from higher). */
 export const blowClouds = (dt: number, speed: number) => cloudUniforms.cloudOffset.value.add(new THREE.Vector2(0.8, 0.3).multiplyScalar(dt * speed));
 // The cloud cover at a world position (density 0-1, and the height map's

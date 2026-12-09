@@ -511,6 +511,27 @@ machine shared with other agents, so fps moved ±30 % between runs):
 - Same triangles and draws on both (±2 %).
 - GPU time can't be compared yet: the WebGPU ground is a subset.
 
+### WebGPU port (2026-12-09, after the decision)
+
+Layer by layer, each in TSL under `webgpu/` (one function per effect in
+`webgpu/common.ts`: noise, the clouds' density, the trains of waves, the
+parting of the sea, shared uniforms and textures), so the GLSL path can be
+deleted at parity. The default stays WebGL.
+
+Ported:
+- Ground (`webgpu/ground.ts`): everything life.ts and groundDetail.ts draw
+  on it: cloud shadows, the waves' light on rivers and lakes, the parting of
+  the sea, dunes, ripples, heat shimmer, swaying grass, the painted ground
+  up close, borders and roads of the year, the tint of the hour. In life.ts
+  the rivers' branch shadows `sea` with 0, which turns off its reflection,
+  glint, shallows, whitecaps, breakers and shore surf: the port draws what
+  WebGL really shows. The road strips close in draw on both paths.
+- Sky dome (`webgpu/sky.ts`): stars and moon at night too.
+
+Left: water (now owned by the water agent), grass, ground cover, flora,
+clouds, birds, journey lines, cards and stand-ins in the compute pass,
+particles, debris; towns, streets, fields and walls after the walls work.
+
 Next if the port goes on: the ground's missing parts, cards and stand-ins in
 the same compute pass, then the other layers file by file (each gets its
 node material in webgpu/materials.ts and leaves the spike's hidden list).

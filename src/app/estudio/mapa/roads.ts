@@ -187,6 +187,8 @@ export function createRoads(
     geometry.computeVertexNormals();
     strip = new THREE.Mesh(geometry, stripMaterial);
     strip.frustumCulled = false;
+    // Plain material: drawn on the WebGPU path too (scene.ts).
+    strip.userData.webgpu = true;
     scene.add(strip);
   };
 

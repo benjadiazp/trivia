@@ -1509,7 +1509,7 @@ export async function createMapScene(
     prof.begin("render");
     prof.beginDraw();
     // The spike: what isn't ported yet is left out of this frame (and only this one).
-    const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
+    const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !o.userData.webgpu && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
     for (const o of left) o.visible = false;
     renderer.render(scene, camera);
     for (const o of left) o.visible = true;
