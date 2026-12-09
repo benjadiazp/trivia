@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { storyUniforms } from "./life";
 import { setStoryNight } from "./sky";
+import { setSeaWeather } from "./water";
 import { METER, MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 
@@ -29,7 +30,11 @@ export type Effect =
   // Night over the land while the step plays.
   | { type: "night" }
   // Israel marches around a town's walls and they fall (Jericó, Josué 6).
-  | { type: "wallsFall"; town: string };
+  | { type: "wallsFall"; town: string }
+  // A storm on the water (water.ts SeaWeather): `wind` in m/s, `direction`
+  // where it blows toward (radians, 0 east, π/2 south). On the WebGPU map
+  // the waves and whitecaps follow it.
+  | { type: "storm"; wind?: number; direction?: number };
 
 export type StoryStep = { from?: LatLon; to: LatLon; travel: Travel; effects: Effect[]; people?: string[]; year?: number };
 
@@ -548,6 +553,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       else actors.animal(m.kind, pos, own, m.kind === "camel" ? s * 1.3 : m.kind === "donkey" ? s * 1.1 : s * 0.8, bob);
     }
 
+    // How long since the last frame drawn (for the particles), only when playing.
+    const fdt = live ? Math.max(0, Math.min(0.1, t - b.lastT)) : 0;
+    b.lastT = t;
+
     // The sea opens at night with a strong east wind (Éxodo 14:21) and closes
     // over the army at dawn (14:27).
     const open = crossing ? smooth(3, 5, t) * (1 - smooth(12.5, 14.5, t)) : 0;
@@ -585,9 +594,6 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       });
     } else for (const m of [...walls, ...crests]) m.visible = false;
 
-    // How long since the last frame drawn (for the particles), only when playing.
-    const fdt = live ? Math.max(0, Math.min(0.1, t - b.lastT)) : 0;
-    b.lastT = t;
     // The army: chariots coming from the start of the way, gaining on the
     // people, and swallowed by the sea when it closes.
     if (hasPursuit) {
@@ -634,6 +640,13 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
     setStoryNight(dark);
+    // The weather on the water: a storm rising and falling with the step, or
+    // the strong east wind that held the sea open all night (Éxodo 14:21).
+    const storm = step.effects.find((e) => e.type === "storm");
+    if (storm) {
+      const k = smooth(0, 3, t) * (1 - smooth(T - 2, T, t));
+      setSeaWeather({ wind: 6 + ((storm.wind ?? 20) - 6) * k, storm: k, ...(storm.direction !== undefined ? { direction: storm.direction } : {}) });
+    } else if (crossing) setSeaWeather({ wind: 5 + 11 * open, direction: Math.PI, storm: 0.3 * open });
     publish(b.walls?.shown ? b.walls.marchers : null);
   };
 
@@ -645,6 +658,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     fallenTown = null;
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);
+    setSeaWeather(null);
   };
 
   const stop = () => {
