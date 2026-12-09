@@ -45,7 +45,16 @@ const seeded = (text: string) => {
 
 type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
-export type CityModel = { place: Place; center: THREE.Vector3; radius: number; instances: Instance[]; wall: Instance[] };
+export type CityModel = {
+  place: Place;
+  center: THREE.Vector3;
+  radius: number;
+  instances: Instance[];
+  wall: Instance[];
+  /** Jericó: Rahab's house, built into the wall (Josué 2:15): which wall
+   * pieces carry it, where its window is and which way it looks (out of the city). */
+  rahab?: { pieces: number[]; window: THREE.Vector3; outward: THREE.Vector3 };
+};
 
 export type CityContext = {
   scene: THREE.Scene;
@@ -140,8 +149,13 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
   // The city wall with towers (not in Egypt's open towns, nor in a city whose
   // walls were down at the time).
   const walled = style !== "egypt" && wallsStand(place.id, year);
+  let rahab: CityModel["rahab"];
   if (walled) {
     const segments = Math.round(20 + size * 16);
+    // Rahab's house stood on Jericó's wall, its window looking out of the
+    // city (Josué 2:15; lfb lesson 30). Which side isn't known: the west,
+    // toward the hills where the spies hid (2:16).
+    const rahabAt = place.id === "jerico" ? Math.round(segments * 0.5) : -1;
     for (let i = 0; i < segments; i++) {
       const a0 = (i / segments) * Math.PI * 2;
       const a1 = ((i + 1) / segments) * Math.PI * 2;
@@ -155,18 +169,35 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
       const len = Math.hypot(x1 - x0, z1 - z0);
       const mx = (x0 + x1) / 2;
       const mz = (z0 + z1) / 2;
-      add({ part: "box", x: mx, z: mz, w: len * 1.02, h: 0.028, d: 0.012, yaw: -Math.atan2(z1 - z0, x1 - x0), color: pal.wall }, wall);
+      const yawW = -Math.atan2(z1 - z0, x1 - x0);
+      if (i === rahabAt) {
+        // A taller stretch of mud-brick wall with the house on it, a small
+        // window high on the outside face.
+        const first = wall.length;
+        add({ part: "box", x: mx, z: mz, w: len * 1.02, h: 0.034, d: 0.016, yaw: yawW, color: "#b0805c" }, wall);
+        add({ part: "box", x: mx * 0.97, z: mz * 0.97, y: at(mx, mz) + 0.034, w: len * 0.7, h: 0.02, d: 0.022, yaw: yawW, color: "#c9a27a" }, wall);
+        const out = new THREE.Vector3(mx, 0, mz).normalize();
+        add({ part: "box", x: mx + out.x * 0.0085, z: mz + out.z * 0.0085, y: at(mx, mz) + 0.038, w: 0.006, h: 0.007, d: 0.002, yaw: yawW, color: "#2a1d14" }, wall);
+        rahab = {
+          pieces: [first, first + 1, first + 2],
+          window: new THREE.Vector3(cx + mx + out.x * 0.0095, at(mx, mz) + 0.038, cz + mz + out.z * 0.0095),
+          outward: out,
+        };
+        continue;
+      }
+      add({ part: "box", x: mx, z: mz, w: len * 1.02, h: 0.028, d: 0.012, yaw: yawW, color: pal.wall }, wall);
       if (i % 3 === 0) add({ part: "box", x: x0, z: z0, w: 0.026, h: 0.042, d: 0.026, yaw: -a0, color: pal.tower }, wall);
     }
   }
-  return { place, center: new THREE.Vector3(cx, at(0, 0), cz), radius, instances, wall };
+  return { place, center: new THREE.Vector3(cx, at(0, 0), cz), radius, instances, wall, rahab };
 }
 
 /** Whether a city's walls stood in a year. */
 function wallsStand(id: string, year: number) {
   // Jericó's walls fell in 1473 a.E.C. (Josué 6:20); Hiel rebuilt the city in
   // Acab's days (1 Reyes 16:34), some 940 a.E.C.
-  if (id === "jerico") return year < -1473 || year >= -940;
+  // (They stand through 1473 itself: the story brings them down.)
+  if (id === "jerico") return year <= -1473 || year >= -940;
   // Jerusalén's walls were torn down in 607 a.E.C. (2 Reyes 25:10) and
   // rebuilt under Nehemías in 455 a.E.C. (Nehemías 6:15), down again in 70 E.C.
   if (id === "jerusalen") return year < -607 || (year >= -455 && year < 70);
