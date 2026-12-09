@@ -17,7 +17,7 @@
 // - beyond ~5 km, each square kilometre is a few hundred dark ridges, one
 //   for each run of tents along a row;
 // - nearer, each tent is a small ridge (4 triangles);
-// - within a few hundred metres, a tent in code (22 triangles);
+// - within a few hundred metres, a tent in code (34 triangles);
 // - the nearest few dozen are the Meshy tent, with the people walking the
 //   lanes (crowd.ts), the flocks in their folds, the tabernacle and the
 //   carts going to the model layer like any other copies.
@@ -243,6 +243,20 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
     }
   };
   const dist = (i: number, j: number) => Math.max(Math.abs(slotPos(i)), Math.abs(slotPos(j)));
+  // Moisés' tent of meeting "outside the camp, at a distance" (Éxodo 33:7):
+  // on the nearest flat ground toward the mountain, the tents kept clear of it.
+  let meeting: [number, number] | null = null;
+  if (!ordered && stay.meeting) {
+    const [tx, tz] = centre(...stay.meeting);
+    const te = (tx - cx) / METER;
+    const ts = (tz - cz) / METER;
+    for (let r = 0; r < 4000 && !meeting; r += 25)
+      for (let a = 0; a < 24 && !meeting; a++) {
+        const pe = te + Math.cos((a / 24) * Math.PI * 2) * r;
+        const ps = ts + Math.sin((a / 24) * Math.PI * 2) * r;
+        if (flat(pe, ps) && flat(pe + 20, ps) && flat(pe - 20, ps) && flat(pe, ps + 20) && flat(pe, ps - 20)) meeting = [pe, ps];
+      }
+  }
   if (ordered) {
     // The Levites, ring by ring from the court out, each family on its side.
     const levTents = LEVITES.map((l) => l.tents || Math.round((l.males * (census ? 23000 / 22000 : 1) * 2) / PER_TENT));
@@ -259,7 +273,7 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
         if (levLeft[side] <= 0 || !flat(slotPos(i), slotPos(j))) continue;
         levLeft[side]--;
         // Moisés' and Aarón's households under larger tents.
-        add(i, j, FACE[side], -1 - side, side === 0 ? 1.35 : 1);
+        add(i, j, FACE[side] + (random() - 0.5) * 0.1, -1 - side, side === 0 ? 1.35 : 1, 1.2);
         levOuter = Math.max(levOuter, d);
       }
     // The tribes: beyond 2,000 codos where the ground is open, else just
@@ -304,7 +318,7 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
           const [i, j] = slots[q];
           // A fold for the family's sheep and goats now and then (Éxodo 12:38).
           if (random() < 0.02) pens.push({ e: slotPos(i), s: slotPos(j), yaw: random() * 6.28, big: false });
-          else add(i, j, FACE[side], k);
+          else add(i, j, FACE[side] + (random() - 0.5) * 0.12, k, 1, 1.6);
           sumE += slotPos(i);
           sumS += slotPos(j);
           const d = dist(i, j);
@@ -350,6 +364,7 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
         const e = slotPos(i);
         const s = slotPos(j);
         if (random() < 0.1 || !flat(e, s)) continue;
+        if (meeting && Math.hypot(e - meeting[0], s - meeting[1]) < 250) continue;
         const a = (((Math.atan2(s, e) + turn) / (Math.PI * 2)) % 1 + 1) % 1;
         const son = edges.findIndex((x) => a < x);
         if (son < 0 || left[son] <= 0) continue;
@@ -362,26 +377,6 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
   const n = list.e.length;
   const e = new Float32Array(list.e);
   const s = new Float32Array(list.s);
-  // Moisés' tent of meeting "outside the camp, at a distance" (Éxodo 33:7):
-  // on flat ground past the tents, toward the mountain.
-  let meeting: [number, number] | null = null;
-  if (!ordered && stay.meeting) {
-    const [tx, tz] = centre(...stay.meeting);
-    const te = (tx - cx) / METER;
-    const ts = (tz - cz) / METER;
-    let best = Infinity;
-    for (let k = 0; k < n; k += 7) best = Math.min(best, Math.hypot(e[k] - te, s[k] - ts));
-    // Search out from the point for open ground clear of the tents.
-    for (let r = 0; r < 3000 && !meeting; r += 40)
-      for (let a = 0; a < 16 && !meeting; a++) {
-        const pe = te + Math.cos((a / 16) * Math.PI * 2) * r;
-        const ps = ts + Math.sin((a / 16) * Math.PI * 2) * r;
-        if (!flat(pe, ps)) continue;
-        let clear = true;
-        for (let k = 0; k < n && clear; k += 3) if (Math.abs(e[k] - pe) < 120 && Math.abs(s[k] - ps) < 120) clear = false;
-        if (clear) meeting = [pe, ps];
-      }
-  }
   // The pillar: over the Most Holy, at the west end of the tent (Perspicacia
   // «Nube»), or before the tent of meeting, or over the camp on the move.
   const pillar: [number, number] = ordered ? [-COURT[0] / 2 + 6.5, 0] : meeting ? [meeting[0] + 12, meeting[1]] : [0, -40];
@@ -476,11 +471,13 @@ const quad = (a: number[], b: number[], c: number[], d: number[]) => [a, b, c, a
 // with cloths and the front open.
 function midTent() {
   const hair = "#ffffff";
+  const cloth = "#a8a8a8";
   const inside = "#3a3a3a";
-  const xs = [-4, -1.4, 1.4, 4];
-  const ridge = [1.85, 2.25, 2.25, 1.85];
-  const back = 1.3;
-  const front = 1.6;
+  // Three poles along the ridge, the cloth sagging between them (as the Meshy tent).
+  const xs = [-4, -2.6, -1.3, 0, 1.3, 2.6, 4];
+  const ridge = [1.7, 2.3, 1.95, 2.35, 1.95, 2.3, 1.7];
+  const back = 1.1;
+  const front = 1.5;
   const tris: [number, number, number][][] = [];
   const cols: string[] = [];
   const push = (q: [number, number, number][][], color: string) => {
@@ -489,20 +486,20 @@ function midTent() {
       cols.push(color);
     }
   };
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < xs.length - 1; k++) {
     // Back slope, front slope.
     push(quad([xs[k], back, -3], [xs[k + 1], back, -3], [xs[k + 1], ridge[k + 1], 0], [xs[k], ridge[k], 0]), hair);
     push(quad([xs[k], ridge[k], 0], [xs[k + 1], ridge[k + 1], 0], [xs[k + 1], front, 3], [xs[k], front, 3]), hair);
   }
   // The back cloth to the ground, and the side cloths.
-  push(quad([4, 0, -3], [-4, 0, -3], [-4, back, -3], [4, back, -3]), hair);
+  push(quad([4, 0, -3], [-4, 0, -3], [-4, back, -3], [4, back, -3]), cloth);
   for (const x of [-4, 4]) {
     const flip = x < 0;
     const pts: [number, number, number][] = [
       [x, 0, -3],
       [x, 0, 3],
       [x, front, 3],
-      [x, ridge[flip ? 0 : 3], 0],
+      [x, ridge[flip ? 0 : xs.length - 1], 0],
       [x, back, -3],
     ];
     for (const [a, b, c] of [
@@ -511,7 +508,7 @@ function midTent() {
       [0, 3, 4],
     ]) {
       tris.push(flip ? [pts[a], pts[b], pts[c]] : [pts[a], pts[c], pts[b]]);
-      cols.push(hair);
+      cols.push(cloth);
     }
   }
   // The shade inside the open front.
@@ -693,7 +690,7 @@ export function createCamp(o: CampOptions) {
 
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   const geometries = { mid: midTent(), mini: miniTent(), rows: rowRidge() };
-  const glowMaterial = new THREE.PointsMaterial({ size: 4 * METER, map: softSprite(1), color: "#ffb35c", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  const glowMaterial = new THREE.PointsMaterial({ size: 8 * METER, map: softSprite(1), color: "#ffb35c", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const bannerMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   const mannaMaterial = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: "#f6f3ea", transparent: true, opacity: 0, depthWrite: false });
 
@@ -861,11 +858,12 @@ export function createCamp(o: CampOptions) {
   };
 
   // --- Building the blocks' meshes ---
-  const matrix = (out: Float32Array, o16: number, x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number) => {
+  const matrix = (out: Float32Array, o16: number, x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number, rise = 0) => {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     out[o16] = c * sx;
-    out[o16 + 1] = 0;
+    // A rise along its length: a long ridge follows the slope of the ground.
+    out[o16 + 1] = rise;
     out[o16 + 2] = -s * sx;
     out[o16 + 3] = 0;
     out[o16 + 4] = 0;
@@ -925,7 +923,7 @@ export function createCamp(o: CampOptions) {
       const a = along(t);
       if (
         run &&
-        run.length < 10 &&
+        run.length < 5 &&
         along(last) === a &&
         (a ? l.si[last] === l.si[t] && l.sj[t] - l.sj[last] === 1 : l.sj[last] === l.sj[t] && l.si[t] - l.si[last] === 1)
       )
@@ -945,7 +943,11 @@ export function createCamp(o: CampOptions) {
       const yaw = run.length > 1 ? Math.atan2(-(zz1 - zz0), x1 - x0) : l.yaw[a] + Math.PI / 2;
       const mx = (x0 + x1) / 2;
       const mz = (zz0 + zz1) / 2;
-      matrix(arr, k * 16, mx - bx, o.groundAt(mx, mz), mz - bz, yaw, len * METER, METER, METER);
+      // Laid along the ground from its first tent to its last.
+      const y0 = o.groundAt(x0, zz0);
+      const y1 = o.groundAt(x1, zz1);
+      const rise = run.length > 1 ? ((y1 - y0) * len) / (len - 10) : 0;
+      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, o.groundAt(mx, mz) - 0.5 * METER), mz - bz, yaw, len * METER, METER, METER, rise);
       const c = TONES[l.tone[a] % 6];
       colors.set([c.r, c.g, c.b], k * 3);
     });
@@ -1364,7 +1366,7 @@ export function createCamp(o: CampOptions) {
         for (const [m, per] of [
           [b.mini, 4],
           [b.rows, 6],
-          [b.mid, 22],
+          [b.mid, 34],
         ] as const)
           if (m?.visible) {
             tris += m.count * per;
