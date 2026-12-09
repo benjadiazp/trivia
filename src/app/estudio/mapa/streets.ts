@@ -8,7 +8,7 @@
 //
 // The crowd (crowd.ts) walks this network: it links points of different
 // streets within 3.5 m, so a junction here is a shared point.
-import { METER } from "./models";
+import { METER } from "./units";
 
 export type Street = { points: [number, number][]; width: number };
 type XZ = [number, number];
