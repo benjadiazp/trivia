@@ -1,0 +1,140 @@
+// Pads: the ground levelled under the great buildings, as their builders
+// cut and filled the hill to set them on a terrace.
+//
+// A pad is a building's footprint with one height for its floor. The
+// streamed tiles' heights (fine ~100 m, ultra ~30 m) are pulled to that
+// height inside it and a margin round it, then eased back to the hill over
+// a ramp. The pads change the tile's own height array, which the mesh and
+// the ground's height function both read (terrain.ts, fineGround), so
+// everything standing on the ground (houses, people, grass, roads, the
+// walk) stands on the same reshaped ground.
+//
+// Pads are kept at full relief and in world x, z: the relief's scale
+// (terrainGroup.scale.y) applies to them as to the rest, so zooming never
+// redoes them. A mesh vertex every 30 m can't shape an 8 m house: houses
+// stand on stone footings instead (towns.ts); pads are for buildings some
+// tens of metres across and more.
+import type { Chunk, FineGround } from "./terrain";
+
+export type Pad = {
+  x: number;
+  z: number;
+  /** Half width and half depth of the footprint (world units), turned by yaw as the building is. */
+  hw: number;
+  hd: number;
+  yaw: number;
+  /** The floor's height (full relief). */
+  y: number;
+  /** Fully level this far beyond the footprint, then back to the hill over `ramp`. */
+  flat: number;
+  ramp: number;
+  /** At most this much cut or fill (full relief): the rest is left to the building's base. */
+  limit: number;
+};
+
+/** How much a pad holds a point: 1 on it and its level margin, easing to 0 over the ramp. */
+function weight(p: Pad, x: number, z: number) {
+  const dx = x - p.x;
+  const dz = z - p.z;
+  const c = Math.cos(p.yaw);
+  const s = Math.sin(p.yaw);
+  const ox = Math.max(0, Math.abs(dx * c - dz * s) - p.hw);
+  const oz = Math.max(0, Math.abs(dx * s + dz * c) - p.hd);
+  const d = Math.hypot(ox, oz);
+  if (d <= p.flat) return 1;
+  if (d >= p.flat + p.ramp) return 0;
+  const t = (d - p.flat) / p.ramp;
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** A pad's reach as a box in world x, z. */
+export function reachOf(p: Pad) {
+  const r = Math.hypot(p.hw, p.hd) + p.flat + p.ramp;
+  return { minX: p.x - r, maxX: p.x + r, minZ: p.z - r, maxZ: p.z + r };
+}
+
+/**
+ * The ground under the pads at a point. Where pads overlap, their pulls
+ * are averaged by weight, so the order they come in doesn't matter.
+ */
+export function padY(pads: Pad[], x: number, z: number, base: number) {
+  let sum = 0;
+  let pull = 0;
+  for (const p of pads) {
+    const w = weight(p, x, z);
+    if (w <= 0) continue;
+    sum += w;
+    pull += w * Math.max(-p.limit, Math.min(p.limit, p.y - base));
+  }
+  return sum > 0 ? base + pull / Math.max(1, sum) : base;
+}
+
+type Rect = { x0: number; x1: number; y0: number; y1: number };
+
+/**
+ * A loaded tile that pads can reshape: its heights, its mesh levels and
+ * where each of its samples lies in the world.
+ */
+export function padTile(ground: FineGround, chunk: Chunk, project: (lat: number, lon: number) => [number, number]) {
+  const { grid, base, y } = ground;
+  const W = grid.width;
+  const wx = new Float64Array(W);
+  const wz = new Float64Array(grid.height);
+  for (let px = 0; px < W; px++) wx[px] = project(ground.latOf(0), ground.lonOf(px))[0];
+  for (let py = 0; py < grid.height; py++) wz[py] = project(ground.latOf(py), ground.lonOf(0))[1];
+  const span = (arr: Float64Array, lo: number, hi: number): [number, number] | null => {
+    // x grows with the column, z with the row (north is −z).
+    let a = 0;
+    while (a < arr.length && arr[a] < lo) a++;
+    let b = arr.length - 1;
+    while (b >= 0 && arr[b] > hi) b--;
+    return a <= b ? [a, b] : null;
+  };
+  let touched: Rect[] = [];
+  const inRects = (rects: Rect[], px: number, py: number) => rects.some((r) => px >= r.x0 && px <= r.x1 && py >= r.y0 && py <= r.y1);
+  return {
+    /**
+     * Levels the tile under these pads (and lets the ground go back where
+     * pads were before). True if anything was redone, for the mesh to be
+     * sent to the GPU again.
+     */
+    apply(pads: Pad[]): boolean {
+      const rects: Rect[] = [];
+      const mine: Pad[] = [];
+      for (const p of pads) {
+        const b = reachOf(p);
+        const xr = span(wx, b.minX, b.maxX);
+        const zr = span(wz, b.minZ, b.maxZ);
+        if (!xr || !zr) continue;
+        rects.push({ x0: xr[0], x1: xr[1], y0: zr[0], y1: zr[1] });
+        mine.push(p);
+      }
+      const all = [...touched, ...rects];
+      if (!all.length) return false;
+      for (const r of all)
+        for (let py = r.y0; py <= r.y1; py++)
+          for (let px = r.x0; px <= r.x1; px++) {
+            const i = py * W + px;
+            y[i] = mine.length ? padY(mine, wx[px], wz[py], base[i]) : base[i];
+          }
+      // The mesh at every level of detail, skirts following their edges.
+      for (const level of chunk.levels) {
+        const cols = level.xs.length;
+        const rows = level.ys.length;
+        const pos = level.positions;
+        for (let j = 0; j < rows; j++) {
+          const py = level.ys[j];
+          if (!all.some((r) => py >= r.y0 && py <= r.y1)) continue;
+          for (let i = 0; i < cols; i++) {
+            const px = level.xs[i];
+            if (inRects(all, px, py)) pos[(j * cols + i) * 3 + 1] = y[py * W + px];
+          }
+        }
+        const top = cols * rows;
+        level.edge.forEach((e, k) => (pos[(top + k) * 3 + 1] = pos[e * 3 + 1] - level.skirt));
+      }
+      touched = rects;
+      return true;
+    },
+  };
+}

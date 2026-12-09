@@ -48,7 +48,9 @@ const seeded = (text: string) => {
  * courses, a door on its front, small high windows, a parapet), city wall,
  * tower, gate, fine temple ashlar, outside stair, or mud brick.
  */
-export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7 } as const;
+// footing: the stone base under a building on a slope (towns.ts), in
+// courses of real size whatever its height.
+export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8 } as const;
 export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number; /** A great building drawn by monuments.ts: its id, its own height and the slope under it (m). */ monument?: { id: string; height: number; slope: number } };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
@@ -378,8 +380,9 @@ if (vKind > 0.5) {
     }
   } else if (abs(vCityN.y) < 0.5) {
     // Masonry: stone courses with staggered joints, or small mud bricks.
-    float course = k == 7.0 ? h / 14.0 : k == 5.0 ? h / 12.0 : k == 1.0 ? h / 7.0 : h / 10.0;
-    float blockW = course * (k == 7.0 ? 2.2 : k == 5.0 ? 3.0 : 1.8);
+    // A footing's courses are about half a metre (world units: 1 m = 0.0001).
+    float course = k == 8.0 ? 0.000055 : k == 7.0 ? h / 14.0 : k == 5.0 ? h / 12.0 : k == 1.0 ? h / 7.0 : h / 10.0;
+    float blockW = course * (k == 7.0 ? 2.2 : k == 5.0 ? 3.0 : k == 8.0 ? 2.0 : 1.8);
     float row = floor(p.y / course);
     float fy = fract(p.y / course);
     float bx = u / blockW + row * 0.5;

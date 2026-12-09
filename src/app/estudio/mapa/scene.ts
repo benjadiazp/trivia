@@ -36,7 +36,8 @@ import { createBorders } from "./borders";
 import borderEras from "@/data/borders.json";
 import { createAmbience, levelsFor } from "./ambience";
 import { RIFT, inRift as inRiftAt } from "./terrain";
-import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type FineRegion, type TerrainMeta } from "./terrain";
+import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
+import { padTile, type Pad } from "./pads";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
 
@@ -110,20 +111,43 @@ export async function createMapScene(
   // down: everything placed on the ground uses this factor.
   let relief = 1;
   // The ground as drawn: a loaded fine tile's own heights where there is one.
-  const fineGrounds = new Map<string, (lat: number, lon: number) => number | null>();
-  const ultraGrounds = new Map<string, (lat: number, lon: number) => number | null>();
-  const groundFull = (lat: number, lon: number) => {
+  const fineGrounds = new Map<string, FineGround>();
+  const ultraGrounds = new Map<string, FineGround>();
+  // The tile that answered last is asked first: a town asks thousands of
+  // times in a row about the same few tiles.
+  let lastUltra: FineGround | null = null;
+  let lastFine: FineGround | null = null;
+  // `base`: the ground as the data has it, before pads level it under the
+  // great buildings (pads.ts); the pads' own heights are worked out from it.
+  const groundOf = (lat: number, lon: number, base: boolean) => {
     // The finest loaded tile first.
+    if (lastUltra) {
+      const y = base ? lastUltra.baseAt(lat, lon) : lastUltra.at(lat, lon);
+      if (y != null) return y;
+    }
     for (const g of ultraGrounds.values()) {
-      const y = g(lat, lon);
+      if (g === lastUltra) continue;
+      const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
+      if (y != null) {
+        lastUltra = g;
+        return y;
+      }
+    }
+    if (lastFine) {
+      const y = base ? lastFine.baseAt(lat, lon) : lastFine.at(lat, lon);
       if (y != null) return y;
     }
     for (const g of fineGrounds.values()) {
-      const y = g(lat, lon);
-      if (y != null) return y;
+      if (g === lastFine) continue;
+      const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
+      if (y != null) {
+        lastFine = g;
+        return y;
+      }
     }
     return terrain.groundY(lat, lon);
   };
+  const groundFull = (lat: number, lon: number) => groundOf(lat, lon, false);
   const groundY = (lat: number, lon: number) => groundFull(lat, lon) * relief;
   const SKY_COLOR = new THREE.Color(SKY);
 
@@ -401,7 +425,40 @@ export async function createMapScene(
    * go beyond `unload`, at most `max`; `grounds` gets each loaded tile's
    * heights; `under`: a finer level its tiles leave a hole for.
    */
-  const createStream = (level: Level, opts: { load: number; unload: number; max: number; grounds: Map<string, (lat: number, lon: number) => number | null>; under?: Level | null }) => {
+  // --- Pads: the ground levelled under the great buildings (pads.ts) ------------
+  // Set by the towns (in full relief); every loaded tile follows them.
+  const padsByTown = new Map<string, Pad[]>();
+  let allPads: Pad[] = [];
+  let padKey = "";
+  const padTiles = new Map<string, { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[] }>();
+  const padOne = (t: { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[] }) => {
+    if (!t.tile.apply(allPads)) return;
+    for (const g of t.geometries) {
+      g.getAttribute("position").needsUpdate = true;
+      g.computeBoundingSphere();
+    }
+  };
+  let othersTimer = 0;
+  const updatePads = () => {
+    allPads = [...padsByTown.values()].flat();
+    const key = allPads.map((p) => `${p.x.toFixed(6)},${p.z.toFixed(6)},${p.y.toFixed(6)},${p.hw.toFixed(6)},${p.hd.toFixed(6)}`).join(";");
+    if (key === padKey) return;
+    padKey = key;
+    for (const t of padTiles.values()) padOne(t);
+    // What else stands on the ground follows it (the towns have just been
+    // built on it). Not the towns: they set the pads.
+    clearTimeout(othersTimer);
+    othersTimer = window.setTimeout(() => {
+      if (disposed) return;
+      vegetation.reground();
+      flora.reground();
+      grass.reground();
+      cover.reground();
+      roads.reground();
+      requestRender();
+    }, 150);
+  };
+  const createStream = (level: Level, opts: { load: number; unload: number; max: number; grounds: Map<string, FineGround>; under?: Level | null }) => {
     const region = level.region;
     const tiles = new Map<string, FineState>();
     for (const key of Object.keys(region.tiles)) {
@@ -457,15 +514,23 @@ export async function createMapScene(
         // Every tile's shader of a level is the same program: no recompiling per tile.
         material.customProgramCacheKey = () => `${level.name}-tile`;
         const geometries: THREE.BufferGeometry[] = [];
+        // Levelled under the great buildings already standing, before it is drawn.
+        const ground = fineGround(terrain, region, key, heights);
+        const padded = { tile: padTile(ground, chunk, terrain.project), geometries };
+        padded.tile.apply(allPads);
         const lod = makeLod(chunk, material, geometries);
         terrainGroup.add(lod);
         state.lod = lod;
-        opts.grounds.set(key, fineGround(terrain, region, key, heights));
+        opts.grounds.set(key, ground);
+        padTiles.set(`${level.name}/${key}`, padded);
         groundChanged();
         state.release = () => {
           terrainGroup.remove(lod);
           occluded.delete(lod);
           opts.grounds.delete(key);
+          padTiles.delete(`${level.name}/${key}`);
+          if (lastUltra === ground) lastUltra = null;
+          if (lastFine === ground) lastFine = null;
           groundChanged();
           for (const g of geometries) g.dispose();
           material.dispose();
@@ -824,7 +889,9 @@ export async function createMapScene(
   disposables.push(cities);
 
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
-  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon));
+  // Inside a town its own streets take over (towns, below).
+  let inTown: (x: number, z: number) => boolean = () => false;
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z));
   roads.setVisible(true);
   disposables.push(roads);
   // Borders of each era, painted the same way (borders.ts); their names are
@@ -862,6 +929,18 @@ export async function createMapScene(
     scene,
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
+    // Pads come at the current relief; they are kept at full relief.
+    setPads: (id, pads) => {
+      if (pads.length) padsByTown.set(id, pads.map((p) => ({ ...p, y: p.y / relief, limit: p.limit / relief })));
+      else padsByTown.delete(id);
+      updatePads();
+    },
+    roads: () => roads.lines(),
+    keepPads: (ids) => {
+      for (const id of [...padsByTown.keys()]) if (!ids.has(id)) padsByTown.delete(id);
+      updatePads();
+    },
     centerOf: (id) => {
       const p = places.find((q) => q.id === id);
       return p ? [p.lat, p.lon] : undefined;
@@ -1085,8 +1164,11 @@ export async function createMapScene(
     isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
   });
   const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances()]);
+  inTown = (x, z) => towns.contains(x, z);
   towns.onModels((list) => {
     townModels = list;
+    // The highways stop at the gates of the towns built now.
+    roads.reground();
     // No trees in the streets of a town that has just been built.
     vegetation.reset();
     requestRender();
@@ -1518,7 +1600,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -1549,9 +1631,10 @@ export async function createMapScene(
     },
     setYear(year) {
       currentYear = year;
+      // The roads first: the towns join their gates to them.
+      roads.setYear(year);
       towns.setYear(year);
       travel.setYear(year);
-      roads.setYear(year);
       borders.setYear(year);
       for (const b of borderLabels) b.object.visible = !today && year >= b.from && year <= b.until;
       for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year);

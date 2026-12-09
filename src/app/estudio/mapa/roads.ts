@@ -55,6 +55,8 @@ export function createRoads(
   scene: THREE.Scene,
   /** Ground height (world units, current relief) at a world position. */
   groundAt: (x: number, z: number) => number,
+  /** Where no strip is laid: inside the towns, whose own streets carry the way through. */
+  skip: (x: number, z: number) => boolean = () => false,
 ) {
   const make = (r: Region, width: number) => {
     const height = Math.round((width * (r.lat[1] - r.lat[0])) / (r.lon[1] - r.lon[0]));
@@ -171,7 +173,7 @@ export function createRoads(
           if (j === n && k < road.points.length - 2) continue;
           const x = ax + ((bx - ax) * j) / n;
           const z = az + ((bz - az) * j) / n;
-          if (Math.hypot(x - cx, z - cz) < radius) pts.push([x, z]);
+          if (Math.hypot(x - cx, z - cz) < radius && !skip(x, z)) pts.push([x, z]);
           else flush();
         }
       }
@@ -189,7 +191,13 @@ export function createRoads(
   };
 
   let shown = "";
+  let lines: { key: string; list: [number, number][][] } = { key: "", list: [] };
   return {
+    /** The roads of the year as world x, z lines, and a key that changes with them (towns join their gates to them). */
+    lines() {
+      if (lines.key !== shown) lines = { key: shown, list: current.map((r) => r.points.map(([lat, lon]) => project(lat, lon))) };
+      return lines;
+    },
     /** Road strips around the camera's target when it is close. */
     update(target: THREE.Vector3, distance: number) {
       if (distance > 2.5 || roadUniforms.roadOn.value < 0.5) {
