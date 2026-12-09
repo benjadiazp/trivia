@@ -7,6 +7,8 @@ import { ROAD_GLSL, roadUniforms } from "./roads";
 import { BORDER_GLSL, borderUniforms } from "./borders";
 import { SKY_GLSL, skyUniforms } from "./sky";
 import * as THREE from "three";
+import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "./groundDetail";
+export { GROUND_TILE };
 
 /** One clock for every animated shader, in seconds. */
 export const lifeTime = { value: 0 };
@@ -301,6 +303,27 @@ const LIFE = /* glsl */ `
     float scree = smoothstep(0.12, 0.25, steep) * (1.0 - rock) * smoothstep(0.45, 0.6, n10);
     float sandW = sandK * (1.0 - rock * 0.7);
     float greenW = greenK * (1.0 - rock) * (1.0 - sandW);
+    // What each ground is made of, from the pictures (groundDetail.ts): at
+    // two sizes, the second turned, so they don't repeat; only while a few
+    // centimetres cover a pixel or more (they would shimmer from higher).
+    float fd = 1.0 - smoothstep(0.00008, 0.0004, px);
+    vec2 gA = fract(vGroundUV) * 0.49 + 0.005;
+    vec2 gB = fract(mat2(0.8, 0.6, -0.6, 0.8) * vGroundUV * 0.37 + 0.31) * 0.49 + 0.005;
+    vec2 dA = fwidth(vGroundUV) * 0.49;
+    vec2 dB = fwidth(vGroundUV * 0.37) * 0.49;
+    #define GD(o) ((textureGrad(groundDetailMap, gA + o, dA, dA).rg + textureGrad(groundDetailMap, gB + o, dB, dB).rg) * 0.5)
+    vec2 tSoil = GD(vec2(0.0));
+    vec2 tRock = GD(vec2(0.5, 0.0));
+    vec2 tSand = GD(vec2(0.0, 0.5));
+    vec2 tLitter = GD(vec2(0.5));
+    #undef GD
+    // Grey 0.5 is "no change"; stones (green above 0.6) catch the light.
+    soil *= mix(1.0, pow(tSoil.r * 2.0, 1.5) * (1.0 + 0.25 * smoothstep(0.6, 0.8, tSoil.g)), fd);
+    gravel *= mix(1.0, tSoil.r * 2.1, fd);
+    stone *= mix(1.0, pow(tRock.r * 2.0, 1.5), fd);
+    sandC *= mix(1.0, pow(tSand.r * 2.0, 1.3), fd);
+    grass *= mix(1.0, pow(tLitter.r * 2.0, 1.5), fd);
+    scrub *= mix(1.0, tLitter.r * 2.2, fd);
     vec3 ground = soil;
     ground = mix(ground, grass, greenW * smoothstep(0.3, 0.6, n30 + 0.25));
     ground = mix(ground, scrub, greenW * smoothstep(0.62, 0.8, n10 * 0.6 + n3 * 0.4) * 0.85);
@@ -330,14 +353,21 @@ const LIFE = /* glsl */ `
  */
 export function addLife(shader: THREE.WebGLProgramParametersWithUniforms, kind: THREE.Texture) {
   shader.uniforms.kindMap = { value: kind };
+  groundDetailUniforms.groundDetailMap.value ??= groundDetailTexture();
+  Object.assign(shader.uniforms, groundDetailUniforms);
   shader.uniforms.lifeTime = lifeTime;
   ensureClouds();
   Object.assign(shader.uniforms, storyUniforms, skyUniforms, cloudUniforms, roadUniforms, borderUniforms);
   shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nvarying vec2 vLife;\nvarying vec3 vLifeP;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLifeP = (modelMatrix * vec4(position, 1.0)).xyz;\nvLife = vLifeP.xz;");
+    .replace("#include <common>", "#include <common>\nvarying vec2 vLife;\nvarying vec3 vLifeP;\nuniform vec2 groundDetailOrigin;\nvarying vec2 vGroundUV;")
+    .replace(
+      "#include <begin_vertex>",
+      // The detail pictures are measured from a point near the camera, here,
+      // where the world position is still precise: a picture is 3 m.
+      `#include <begin_vertex>\nvLifeP = (modelMatrix * vec4(position, 1.0)).xyz;\nvLife = vLifeP.xz;\nvGroundUV = (vLifeP.xz - groundDetailOrigin) / ${GROUND_TILE.toFixed(6)};`
+    );
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", "#include <common>\n" + NOISE)
+    .replace("#include <common>", "#include <common>\nuniform sampler2D groundDetailMap;\nvarying vec2 vGroundUV;\n" + NOISE)
     .replace("#include <map_fragment>", "#include <map_fragment>\n" + LIFE);
 }
 

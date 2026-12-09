@@ -13,6 +13,7 @@ import { housesOf, type HouseStyle } from "./buildings";
 import { monument } from "./monuments";
 import { createMasonryMaterial } from "./masonry";
 import type { Breakable } from "./debris";
+import { withGroundDetail } from "./groundDetail";
 import { cityProfile, dressOf, type CityProfile } from "./cityProfiles";
 import { createCrowd, type Poi } from "./crowd";
 
@@ -632,6 +633,8 @@ export function createTowns(ctx: TownContext) {
   // The fields: draped on the ground, in rows (furrows, or the lines of grain).
   const fieldMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   fieldMaterial.onBeforeCompile = (shader) => {
+    // Soil and dry stalks between the rows, like the open ground around.
+    withGroundDetail(shader, "litter", 0.9);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aRow;\nvarying float vRow;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRow = aRow;");
@@ -645,6 +648,8 @@ export function createTowns(ctx: TownContext) {
         diffuseColor.rgb *= 1.0 + (sin(vRow * 4.19) * 0.5 - 0.1) * 0.22 * rowFade;`
       );
   };
+  // Streets of packed earth and pebbles.
+  streetMaterial.onBeforeCompile = (shader) => withGroundDetail(shader, "soil", 0.8);
   let fieldMesh: THREE.Mesh | null = null;
   // The great buildings, each made by monuments.ts, merged into one mesh.
   const monumentMaterial = createMasonryMaterial(METER);

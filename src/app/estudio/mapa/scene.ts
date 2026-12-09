@@ -14,10 +14,12 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
-import { addLife, blowClouds, createBirds, createCloudLayer, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
+import { addLife, blowClouds, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createSky } from "./sky";
 import { createGrass } from "./grass";
 import { createDebris } from "./debris";
+import { createGroundCover } from "./groundCover";
+import { groundDetailUniforms } from "./groundDetail";
 import { createVfx } from "./vfx";
 import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
@@ -933,6 +935,14 @@ export async function createMapScene(
   });
   scene.add(grass.mesh);
   disposables.push(grass);
+  // Stones and low shrubs on the bare land around the camera (groundCover.ts).
+  const cover = createGroundCover({
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    landAt: (x, z) => landAt((z - z0) / perLat, (x - x0) / perLon),
+    inTown: (x, z) => towns.contains(x, z),
+  });
+  scene.add(cover.group);
+  disposables.push(cover);
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
   const vfx = createVfx(scene);
   // Things breaking apart in the stories (debris.ts).
@@ -1094,6 +1104,7 @@ export async function createMapScene(
       vegetation.reground();
       flora.reground();
       grass.reground();
+      cover.reground();
       roads.reground();
       requestRender();
     }, 150);
@@ -1240,7 +1251,15 @@ export async function createMapScene(
     flora.update(controls.target, distance);
     prof.end("flora");
     prof.begin("grass");
+    // The ground detail pictures are measured from near the camera, moved
+    // in steps of 500 pictures (1.5 km): whole steps for both of their
+    // sizes (0.37 and its turn give whole numbers), so nothing slides.
+    {
+      const step = 500 * GROUND_TILE;
+      groundDetailUniforms.groundDetailOrigin.value.set(Math.floor(controls.target.x / step) * step, Math.floor(controls.target.z / step) * step);
+    }
     if (grass.update(controls.target, distance)) requestRender();
+    if (cover.update(controls.target, distance)) requestRender();
     prof.end("grass");
     if (lifeOn && distance < 3) moveBoats(performance.now() / 1000);
     prof.begin("travel");
