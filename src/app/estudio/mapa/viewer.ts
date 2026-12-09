@@ -14,8 +14,9 @@ import modelData from "@/data/models.json";
 import { METER } from "./units";
 import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
+import { animTexture, animateMaterial, type AnimData } from "./animation";
 
-type Entry = { kind: string; meters: number[]; tris: number[]; files: string[]; referenceFrom?: string };
+type Entry = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData; referenceFrom?: string };
 const IMPORTED = modelData as Record<string, Entry>;
 
 /** Every model the viewer can show: imported (Meshy) and made in code. */
@@ -27,7 +28,18 @@ export const CATALOGUE: { id: string; kind: string; source: "meshy" | "code"; me
 /** A test wall that breaks apart (debris.ts), not a model. */
 export const TEST_WALL = "prueba:muro";
 
-type Loaded = { template: THREE.Object3D; clips: THREE.AnimationClip[]; tris: number; bytes: number | null };
+type Loaded = { template: THREE.Object3D; clips: THREE.AnimationClip[]; tris: number; bytes: number | null; baked?: { anim: AnimData; texture: THREE.DataTexture } };
+
+/**
+ * A person whose clips are baked into a texture (animation.ts), played here
+ * as on the map: one instanced copy per part, its own clock, any clip.
+ */
+type Baked = {
+  anim: AnimData;
+  parts: { uniforms: ReturnType<typeof animateMaterial>; state: THREE.InstancedBufferAttribute }[];
+  time: { value: number };
+  t: number;
+};
 
 export type SceneObject = {
   uid: number;
@@ -39,6 +51,7 @@ export type SceneObject = {
   clip: string | null;
   tris: number;
   bytes: number | null;
+  baked?: Baked;
 };
 
 /** What a saved scene holds: metres, radians. */
@@ -184,12 +197,13 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
       if (!file) return Promise.reject(new Error(`No hay archivo para ${model}`));
       p = Promise.all([
         loader.loadAsync(file),
+        entry.anim ? animTexture(entry.anim) : Promise.resolve(null),
         // Its size as downloaded (already in the cache once the loader has it).
         fetch(file)
           .then((r) => r.arrayBuffer())
           .then((b) => b.byteLength)
           .catch(() => null),
-      ]).then(([gltf, bytes]) => {
+      ]).then(([gltf, texture, bytes]) => {
         gltf.scene.traverse((o) => {
           const mesh = o as THREE.Mesh;
           if (!mesh.isMesh) return;
@@ -198,6 +212,21 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
           material.envMapIntensity = 0.6;
           if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
         });
+        if (entry.anim && texture) {
+          // Its parts as instanced meshes of one copy, as the map draws them.
+          gltf.scene.updateMatrixWorld(true);
+          const group = new THREE.Group();
+          gltf.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const part = new THREE.InstancedMesh(mesh.geometry, mesh.material, 1);
+            part.setMatrixAt(0, mesh.matrixWorld);
+            part.frustumCulled = false;
+            group.add(part);
+          });
+          const clips = Object.entries(entry.anim.clips).map(([name, c]) => new THREE.AnimationClip(name, c.seconds, []));
+          return { template: group, clips, tris: countTris(group), bytes, baked: { anim: entry.anim, texture } };
+        }
         return { template: gltf.scene, clips: gltf.animations, tris: countTris(gltf.scene), bytes };
       });
     }
@@ -279,8 +308,60 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
     emit();
   };
 
+  /** A baked copy: its own material, state and clock. */
+  const bake = (template: THREE.Object3D, baked: NonNullable<Loaded["baked"]>): { object: THREE.Object3D; baked: Baked } => {
+    const object = new THREE.Group();
+    const time = { value: 0 };
+    const parts: Baked["parts"] = [];
+    const local = new THREE.Matrix4();
+    for (const child of template.children) {
+      const src = child as THREE.InstancedMesh;
+      src.getMatrixAt(0, local);
+      const geometry = src.geometry.clone();
+      const state = new THREE.InstancedBufferAttribute(new Float32Array(4), 4).setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute("animState", state);
+      const material = (src.material as THREE.Material).clone();
+      const uniforms = animateMaterial(material, baked.texture, baked.anim, local, true, time);
+      const part = new THREE.InstancedMesh(geometry, material, 1);
+      part.setMatrixAt(0, local);
+      part.frustumCulled = false;
+      // Its shadow moves with it.
+      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+      animateMaterial(depth, baked.texture, baked.anim, local, true, time);
+      part.customDepthMaterial = depth;
+      object.add(part);
+      parts.push({ uniforms, state });
+    }
+    return { object, baked: { anim: baked.anim, parts, time, t: 0 } };
+  };
+
+  /** Where a baked copy is in its clip: the walk and other clips by phase, the idle by its clock. */
+  const poseBaked = (o: SceneObject) => {
+    const b = o.baked!;
+    const clip = b.anim.clips[o.clip ?? ""];
+    for (const { uniforms, state } of b.parts) {
+      if (!clip) {
+        state.setXYZW(0, 0, 0, 0, 0);
+      } else if (o.clip === "idle") {
+        b.time.value = 0;
+        state.setXYZW(0, 1, 0, b.t / clip.seconds, 0);
+      } else {
+        uniforms.animWalk.value.set(clip.start, clip.frames);
+        // A walk loops; anything else (a fall) holds its last frame.
+        const phase = o.clip === "walk" ? (b.t / clip.seconds) % 1 : Math.min(b.t / clip.seconds, (clip.frames - 1) / clip.frames);
+        state.setXYZW(0, 1, phase, 0, 1);
+      }
+      state.needsUpdate = true;
+    }
+  };
+
   const playClip = (o: SceneObject, name: string | null) => {
     o.clip = name;
+    if (o.baked) {
+      o.baked.t = 0;
+      poseBaked(o);
+      return;
+    }
     if (!o.mixer) return;
     o.mixer.stopAllAction();
     const clip = o.clips.find((c) => c.name === name);
@@ -294,13 +375,14 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
     emit();
     try {
       const loaded = await load(model, level);
-      const object = loaded.clips.length ? SkeletonUtils.clone(loaded.template) : loaded.template.clone();
+      const made = loaded.baked ? bake(loaded.template, loaded.baked) : null;
+      const object = made ? made.object : loaded.clips.length ? SkeletonUtils.clone(loaded.template) : loaded.template.clone();
       prepare(object);
       object.position.copy(opts.position ?? new THREE.Vector3());
       object.rotation.y = opts.yaw ?? 0;
       object.scale.setScalar(opts.scale ?? 1);
       scene.add(object);
-      const o: SceneObject = { uid: uid++, model, level, object, mixer: loaded.clips.length ? new THREE.AnimationMixer(object) : null, clips: loaded.clips, clip: null, tris: loaded.tris, bytes: loaded.bytes };
+      const o: SceneObject = { uid: uid++, model, level, object, mixer: loaded.clips.length && !made ? new THREE.AnimationMixer(object) : null, clips: loaded.clips, clip: null, tris: loaded.tris, bytes: loaded.bytes, baked: made?.baked };
       objects.push(o);
       playClip(o, opts.clip !== undefined ? opts.clip : (loaded.clips[0]?.name ?? null));
       if (model === TEST_WALL) wallDirty = true;
@@ -413,7 +495,14 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
   const tick = () => {
     raf = requestAnimationFrame(tick);
     const dt = clock.getDelta();
-    if (playing) for (const o of objects) o.mixer?.update(dt * speed);
+    if (playing)
+      for (const o of objects) {
+        o.mixer?.update(dt * speed);
+        if (o.baked) {
+          o.baked.t += dt * speed;
+          poseBaked(o);
+        }
+      }
     orbit.update();
     updateWall();
     if (showBox) updateBox();
@@ -487,6 +576,10 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
     /** Puts every animation at a time (seconds), paused. */
     seek(t: number) {
       for (const o of objects) {
+        if (o.baked) {
+          o.baked.t = t;
+          poseBaked(o);
+        }
         if (!o.mixer) continue;
         o.mixer.setTime(t);
       }

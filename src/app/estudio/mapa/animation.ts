@@ -49,18 +49,23 @@ export function animTexture(anim: AnimData) {
  * between frames; further away a step of 1/30 s can't be seen.
  * Outside an InstancedMesh (the impostor bake) the shader is untouched, so
  * the cards show the model at rest.
+ * Returns the uniforms: the model workbench (viewer.ts) points `animWalk`
+ * at any clip (a fall) and drives the idle by its own clock.
  */
-export function animateMaterial(material: THREE.Material, texture: THREE.DataTexture, anim: AnimData, local: THREE.Matrix4, smooth: boolean) {
+export function animateMaterial(material: THREE.Material, texture: THREE.DataTexture, anim: AnimData, local: THREE.Matrix4, smooth: boolean, time = animTime) {
   const walk = anim.clips.walk;
   const idle = anim.clips.idle ?? walk;
+  const uniforms = {
+    animTex: { value: texture },
+    animTime: time,
+    animWalk: { value: new THREE.Vector2(walk.start, walk.frames) },
+    animIdle: { value: new THREE.Vector3(idle.start, idle.frames, idle.seconds) },
+    animLocal: { value: local.clone() },
+    animLocalInverse: { value: local.clone().invert() },
+  };
   material.defines = { ...material.defines, ANIMATED: "", ...(smooth ? { ANIM_SMOOTH: "" } : {}) };
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.animTex = { value: texture };
-    shader.uniforms.animTime = animTime;
-    shader.uniforms.animWalk = { value: new THREE.Vector2(walk.start, walk.frames) };
-    shader.uniforms.animIdle = { value: new THREE.Vector3(idle.start, idle.frames, idle.seconds) };
-    shader.uniforms.animLocal = { value: local.clone() };
-    shader.uniforms.animLocalInverse = { value: local.clone().invert() };
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -136,6 +141,7 @@ export function animateMaterial(material: THREE.Material, texture: THREE.DataTex
         #endif`
       );
   };
+  return uniforms;
 }
 
 /** A copy's gait: where it was, how far into its walk, how much it walks. */
