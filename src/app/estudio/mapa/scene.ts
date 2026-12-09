@@ -733,11 +733,6 @@ export async function createMapScene(
 
   // --- Real-size towns and the 3D models ----------------------------------------
   const models = createModels(scene, camera, renderer, () => requestRender());
-  const hasFine = (lat: number, lon: number) => {
-    const col = ((lon - fine.lon[0]) / (fine.lon[1] - fine.lon[0])) * fine.width;
-    const row = ((fine.lat[1] - lat) / (fine.lat[1] - fine.lat[0])) * fine.height;
-    return col >= 0 && row >= 0 && `${Math.floor(col / fine.tile)}-${Math.floor(row / fine.tile)}` in fine.tiles;
-  };
   const towns = createTowns({
     scene,
     project: terrain.project,
@@ -752,10 +747,7 @@ export async function createMapScene(
       const lon = (x - x0) / perLon;
       return terrain.waterAt(terrain.heightAt(lat, lon), lat, lon);
     },
-    // Only where the fine terrain is (the land of Israel and around): on the
-    // coarse ground farther off, its hills would stand over a real-size town,
-    // so those places keep their symbols.
-    places: places.filter((p) => hasFine(p.lat, p.lon)).map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined, size: sizeOf(p.id, 0), style: styleOf(p.id) })),
+    places: places.map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined, size: sizeOf(p.id, 0), style: styleOf(p.id) })),
   });
   // Trees and plants near the camera, where they grow (vegetation.ts).
   const kindPixels = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
@@ -959,7 +951,7 @@ export async function createMapScene(
     const moving = controls.update();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
-    const lift = THREE.MathUtils.clamp(distance * 0.04, 0.0003, 0.05);
+    const lift = THREE.MathUtils.clamp(distance * 0.012, 0.0003, 0.05);
     if (Math.abs(lift - labelLift) > labelLift * 0.1) {
       const dy = lift - labelLift;
       labelLift = lift;
@@ -971,11 +963,10 @@ export async function createMapScene(
     if (lifeOn) birds.update(distance);
     // From very high up the towns are specks that would only flicker.
     cities.group.visible = distance < 140 && !today;
-    // Close in, the real-size towns replace their small symbols.
-    const close = distance < 0.5;
+    // The real-size towns, at every distance, in place of the old symbols.
     towns.setFocus(controls.target.x, controls.target.z);
-    towns.setNear(close && !today);
-    cities.setHidden(close ? towns.standing() : new Set());
+    towns.setShown(!today);
+    cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.
     const seconds = performance.now() / 1000;
     if (lifeOn && towns.tick(Math.min(0.1, seconds - lastTick))) requestRender();

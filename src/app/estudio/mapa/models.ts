@@ -139,6 +139,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
   /** Chooses each copy's level by its distance to the camera. Cheap enough per frame. */
   const update = () => {
     camera.getWorldPosition(eye);
+    const pixels = renderer.domElement.clientHeight / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
     // Only what the camera can see: inside the view, and nearer than the far
     // plane (where the fog is complete).
     camera.updateMatrixWorld();
@@ -153,6 +154,9 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       sphere.center.copy(inst.position);
       sphere.radius = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (inst.stretch ? Math.max(...inst.stretch) : 1);
       if (!frustum.intersectsSphere(sphere)) continue;
+      // Smaller than about a pixel on screen: not drawn at all (a far town's
+      // houses and people, a hundred kilometres away).
+      if ((sphere.radius / Math.max(1e-9, inst.position.distanceTo(eye))) * pixels < 0.7) continue;
       // By how large it is on screen: a copy scaled up (a story's people seen
       // from afar) is as detailed as a true-size one that much closer.
       const d = inst.position.distanceTo(eye) / (sizeFactor(inst.model) * inst.scale);

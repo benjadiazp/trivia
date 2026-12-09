@@ -139,7 +139,7 @@ type Walker = {
   dir?: number;
   side?: number;
 };
-type Built = { id: string; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null };
+type Built = { id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null };
 
 function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Built {
   const random = seeded(`${townId}/${era.id}`);
@@ -372,7 +372,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     }
     // Soldiers at the gates: Canaanites before the conquest, Israelites in
     // the kingdom, Romans in the first century.
-    const guard = year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel";
+    const guard = guardOf(year);
     for (const [gx, gz] of era.gates.map((g) => ctx.project(g.lat, g.lon))) {
       const out = Math.atan2(gx - cx, gz - cz);
       for (const side of [-1, 1]) {
@@ -398,8 +398,14 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       }
     }
   }
-  return { id: townId, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly };
+  // How high each thing stands over the ground, so a new relief only moves
+  // them up or down (no new layout while zooming).
+  const modelOff = models.map((m) => m.position.y - ctx.groundAt(m.position.x, m.position.z));
+  const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
+  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly };
 }
+
+const guardOf = (year: number) => (year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel");
 
 export function createTowns(ctx: TownContext) {
   const group = new THREE.Group();
@@ -412,7 +418,7 @@ export function createTowns(ctx: TownContext) {
   // Walls brought down by a story (Jericó), 0 standing to 1 fallen. Kept
   // here so a rebuild (new ground, new relief) keeps them down.
   const fallen = new Map<string, number>();
-  const standingAs = new WeakMap<ModelInstance, { y: number; stretch: [number, number, number] }>();
+  let standingAs = new WeakMap<ModelInstance, { y: number; stretch: [number, number, number] }>();
   const applyFall = () => {
     for (const b of built) {
       const k = fallen.get(b.id) ?? 0;
@@ -495,31 +501,67 @@ export function createTowns(ctx: TownContext) {
     const c = ctx.centerOf(t.id);
     if (c) realCenter.set(t.id, ctx.project(...c));
   }
-  // Only the towns near the camera are built: a few km around where it looks.
+  // Every town standing in the year is built, near or far: from afar the
+  // model layer draws it with less detail, so it looks the same as close in,
+  // only simpler. Only the towns near the camera move their people.
   const REACH = 0.35;
   let focus: { x: number; z: number } | null = null;
-  let builtKey = "";
-  const nearTowns = () => {
+  let epoch = 0;
+  const cache = new Map<string, Built>();
+  const allTowns = () => {
     const list: { id: string; era: Era }[] = [];
-    if (!focus || !near) return list;
+    if (!near) return list;
     for (const t of TOWNS) {
-      const c = realCenter.get(t.id);
       const era = t.eras.find((e) => year >= e.from && year < e.until);
-      if (c && era && Math.hypot(c[0] - focus.x, c[1] - focus.z) < REACH + 0.06) list.push({ id: t.id, era });
+      if (era && realCenter.has(t.id)) list.push({ id: t.id, era });
     }
     for (const p of ctx.places) {
       if (REAL_TOWNS.has(p.id) || (p.from != null && year < p.from) || (p.until != null && year >= p.until)) continue;
-      const [x, z] = ctx.project(p.lat, p.lon);
-      if (Math.hypot(x - focus.x, z - focus.z) > REACH + 0.05) continue;
       list.push({ id: p.id, era: generatedFor(p).era });
     }
     return list;
   };
+  // What makes a town look different between two years: its era, the
+  // buildings standing, the soldiers at its gates.
+  const keyOf = (id: string, era: Era) =>
+    `${id}|${era.id}|${guardOf(year)}|${era.buildings
+      .filter((b) => (b.from == null || year >= b.from) && (b.until == null || year < b.until))
+      .map((b) => b.id)
+      .join(",")}|${era.inner.filter((w) => w.from == null || year >= w.from).length}`;
+  // Walls brought down go back up before anything is measured again.
+  const raiseWalls = () => {
+    for (const b of cache.values())
+      for (const p of b.wallPieces) {
+        const base = standingAs.get(p);
+        if (!base) continue;
+        p.stretch = base.stretch;
+        p.position.y = base.y;
+      }
+    standingAs = new WeakMap();
+  };
+  const regroundOne = (b: Built) => {
+    b.models.forEach((m, i) => (m.position.y = ctx.groundAt(m.position.x, m.position.z) + b.modelOff[i]));
+    b.blocks.forEach((k, i) => (k.y = ctx.groundAt(k.x, k.z) + b.blockOff[i]));
+    b.epoch = epoch;
+    // Close enough to the old ground for afar; built again when the camera comes.
+    b.exact = false;
+  };
+  const isNear = (b: Built) => !!focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < REACH;
+  const stale = (b: Built) => isNear(b) && (!b.exact || b.epoch !== epoch);
 
   const rebuild = () => {
-    const list = nearTowns();
-    builtKey = list.map((t) => t.id).join(",");
-    built = list.map((t) => buildEra(t.id, t.era, year, ctx));
+    raiseWalls();
+    built = allTowns().map((t) => {
+      const key = keyOf(t.id, t.era);
+      let b = cache.get(t.id);
+      if (!b || b.key !== key || stale(b)) {
+        b = buildEra(t.id, t.era, year, ctx);
+        b.key = key;
+        b.epoch = epoch;
+        cache.set(t.id, b);
+      } else if (b.epoch !== epoch) regroundOne(b);
+      return b;
+    });
     crossings = built.map((b) => {
       const grid = new Map<string, [number, number][]>();
       b.streets.forEach((st, s) =>
@@ -557,14 +599,8 @@ export function createTowns(ctx: TownContext) {
     standing: () => new Set(built.map((b) => b.id)),
     /** Where the camera looks: the towns within reach are built. */
     setFocus(x: number, z: number) {
-      const moved = !focus || Math.hypot(x - focus.x, z - focus.z) > 0.02;
-      if (!moved) return;
       focus = { x, z };
-      if (!near) return;
-      const key = nearTowns()
-        .map((t) => t.id)
-        .join(",");
-      if (key !== builtKey) rebuild();
+      if (near && built.some(stale)) rebuild();
     },
     onModels(fn: (models: ModelInstance[]) => void) {
       onChange = fn;
@@ -574,17 +610,19 @@ export function createTowns(ctx: TownContext) {
       year = y;
       rebuild();
     },
-    /** Built only while the camera is close (the symbolic towns stand in from afar). */
-    setNear(on: boolean) {
+    /** Hidden in Hoy. */
+    setShown(on: boolean) {
       if (on === near) return;
       near = on;
       rebuild();
     },
     /** Moves the people and the flocks (seconds since the last call). */
     tick(dt: number) {
-      if (!near) return false;
+      if (!near || !focus) return false;
       let moved = false;
       built.forEach((b, bi) => {
+        // Only the towns near where the camera looks: the others stand still.
+        if (Math.hypot(b.center[0] - focus!.x, b.center[1] - focus!.z) > REACH) return;
         for (const w of b.walkers) {
           if (w.wait > 0) {
             w.wait -= dt;
@@ -647,6 +685,7 @@ export function createTowns(ctx: TownContext) {
     },
     /** The ground changed (relief, fine tiles): build again on it. */
     reground() {
+      epoch++;
       if (near) rebuild();
     },
     dispose() {

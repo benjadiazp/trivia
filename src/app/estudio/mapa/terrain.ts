@@ -124,17 +124,46 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
   // few metres: south of its coastal lagoons all of it is land.
   const inDelta = (lat: number, lon: number) => lat > 30 && lat < 31.7 && lon > 29.8 && lon < 32.4;
   const waterAt = (h: number, lat: number, lon: number) => (inRift(lat, lon) ? isLake(h, lat, lon) : inDelta(lat, lon) ? h < -1 && lat > 31.2 : h <= 0);
-  // The ground's height in the scene: the sea is flat at 0, but the Jordan
-  // valley and its lakes are drawn at their real height, below sea level.
-  const groundY = (lat: number, lon: number) => {
-    const h = heightAt(lat, lon);
-    return inRift(lat, lon) ? yRift(h) : Math.max(0, yOf(h));
-  };
   // How far a point of the wide map is from its edge (0 at the edge, 1 well
   // inside): the map fades into the sky and flattens toward its edges.
   const edgeFade = (col: number, row: number, r: Grid) => {
     const e = Math.min(col / r.width, 1 - col / r.width, (row / r.height) * 1.4, (1 - row / r.height) * 1.4);
     return smoothstep(0, 0.06, e);
+  };
+  // The ground's height in the scene, exactly as drawn up close: the same
+  // vertices as the finest level of the meshes (every other sample), the
+  // same triangles, the same rules for water and the rift. Towns, roads and
+  // trees stand on it, so they sit on the ground the eye sees (a smooth
+  // in-between of the samples left hills over houses, or houses in the air).
+  // The sea is flat at 0; the Jordan valley and its lakes are at their real
+  // height, below sea level.
+  const vertexY = (r: Region, data: Int16Array, col: number, row: number, fade: boolean) => {
+    const lat = r.lat[1] - ((row + 0.5) / r.height) * (r.lat[1] - r.lat[0]);
+    const lon = r.lon[0] + ((col + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
+    const h = data[row * r.width + col];
+    const y = inRift(lat, lon) ? yRift(h) : waterAt(h, lat, lon) ? yOf(Math.min(h, -6)) : yOf(Math.max(h, 2));
+    return fade ? y * edgeFade(col, row, r as Grid) : y;
+  };
+  const drawnFrom = (r: Region, data: Int16Array, lat: number, lon: number, fade: boolean) => {
+    const fx = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width - 0.5;
+    const fy = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height - 0.5;
+    const c0 = Math.max(0, Math.min(r.width - 3, Math.floor(fx / 2) * 2));
+    const r0 = Math.max(0, Math.min(r.height - 3, Math.floor(fy / 2) * 2));
+    const u = clamp01((fx - c0) / 2);
+    const v = clamp01((fy - r0) / 2);
+    // Each cell is split along the diagonal from its top right to its bottom left.
+    const b = vertexY(r, data, c0 + 2, r0, fade);
+    const c = vertexY(r, data, c0, r0 + 2, fade);
+    if (u + v <= 1) {
+      const a = vertexY(r, data, c0, r0, fade);
+      return a + (b - a) * u + (c - a) * v;
+    }
+    const d = vertexY(r, data, c0 + 2, r0 + 2, fade);
+    return d + (c - d) * (1 - u) + (b - d) * (1 - v);
+  };
+  const groundY = (lat: number, lon: number) => {
+    const y = inside(detail, lat, lon) ? drawnFrom(detail, detailHeights, lat, lon, false) : drawnFrom(wide, wideHeights, lat, lon, true);
+    return inRift(lat, lon) ? y : Math.max(0, y);
   };
   // Where the wide map leaves a hole for the detailed patch (a little inside
   // its edge, so the two overlap instead of leaving a gap).
@@ -596,17 +625,25 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
       }
       y[py * grid.width + px] = v;
     }
-  // Bilinear, like the mesh between its samples; null outside the tile's inner part.
+  // On the mesh's own triangles (every sample, split as the mesh is); null
+  // outside the tile's inner part.
   return (lat: number, lon: number): number | null => {
     const fx = ((lon - grid.lon[0]) / (grid.lon[1] - grid.lon[0])) * grid.width - 0.5;
     const fy = ((grid.lat[1] - lat) / (grid.lat[1] - grid.lat[0])) * grid.height - 0.5;
     if (fx < 1 || fy < 1 || fx > cols || fy > rows) return null;
     const x0 = Math.min(grid.width - 2, Math.floor(fx));
     const y0 = Math.min(grid.height - 2, Math.floor(fy));
-    const tx = fx - x0;
-    const ty = fy - y0;
+    const u = fx - x0;
+    const v = fy - y0;
     const at = (x: number, yy: number) => y[yy * grid.width + x];
-    return (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+    const b = at(x0 + 1, y0);
+    const c = at(x0, y0 + 1);
+    if (u + v <= 1) {
+      const a = at(x0, y0);
+      return a + (b - a) * u + (c - a) * v;
+    }
+    const d = at(x0 + 1, y0 + 1);
+    return d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
 }
 
