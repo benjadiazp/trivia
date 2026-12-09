@@ -42,6 +42,9 @@ the rounds below.
 | 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
 | 31 | Walls that adapt to the terrain and stay contiguous | done: cityWalls.ts builds each town's walls in code, one mesh per town in metres around its middle. Stations every 4 m, mitred corners, the foot below the lowest ground across the wall, the top smoothed along it and stepped in courses. A parapet with merlons (dropped beyond 1.5 km by draw range), towers at corners and every 22–45 m, gates built with two towers and a passage at street height (the Meshy gate kept behind `GATE_MODEL`), Rahab's house in Jericó's gap. Stone or mud brick by land and era (plans/research/walls.md). Each ~10 m stretch carries its fall time; the vertex shader takes it down to a stub (cityWallMaterial.ts: one uniform per falling town, ready for TSL). Walk collisions follow the wall line, with a clear passage at every gate. Gates far from the ring (the temple mount's own) no longer cut it; gates onto the temple courts get no street. Inner walls along the ring are left to the ring. Jerusalén in 30 E.C.: 80k triangles, built in 50–100 ms |
 | 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | spike done (`?webgpu`, see "WebGPU spike" below); full port to decide |
+| 31 | Textured sky per hour; sun and moon as lights; story control of the sky | in progress (WebGPU porting agent): physical sky into a cube map per hour (background, models' environment, water reflections), stars and moon phase in code, moon by day, `setCelestialOverride` for stories |
+| 32 | Realistic water | in progress (water agent, TSL on ?webgpu): camera-following clipmap mesh, FFT waves in compute with wind per region and story, sky reflections, depth-based colour and refraction, whitecaps, shore foam, boat wakes, caustics |
+| 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | researched (~/trivia-research-cache/research/stories/gabaon.md); to build on the sky override: night march from Guilgal, rout at Gabaón, flight down Bet-Horón, hailstones to Azecá, sun held over Gabaón and moon over the valley of Ayalón for about a day |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -205,6 +208,13 @@ is a bit broken", "how deep are the generations"):
   needs the COOP and COEP headers).
 - Rust compiled to WebAssembly only for one hot CPU function, if profiling
   ever shows one worth it.
+
+### Creation era (owner, 2026-12-09)
+
+- Before Adán the timeline shows no dates or year numbers: the creative days
+  are not literal and may span millions of years. Only labels: "En el
+  principio", "Primer día creativo" … "Sexto día creativo" (Adán and Eva at
+  its end). Dated history starts with Adán (4026 a.E.C.).
 
 ## Genealogy: plan
 
