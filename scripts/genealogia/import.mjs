@@ -429,15 +429,15 @@ const auto = people
   .map((p) => ({ p, pos: position(p) }))
   .sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1] || a.pos[2] - b.pos[2] || a.pos[3] - b.pos[3])
   .map(({ p }) => {
-    let sex = p.sex === "m" || p.sex === "f" ? p.sex : p.sexFromLink;
+    // A combined name ("Judas Tadeo") or the sex can be set by hand; the
+    // parts of a name stay searchable. Matching above used the plain names.
+    const o = { ...overrides[p.key], ...overrides[`id:${p.id}`] };
+    let sex = o.sex ?? (p.sex === "m" || p.sex === "f" ? p.sex : p.sexFromLink);
     if (p.sexFromLink && sex !== p.sexFromLink) report.sex.push(`${p.id}: "${p.sex}" but is a ${p.sexFromLink === "m" ? "father" : "mother"}`);
     if (!sex) {
       report.sex.push(`${p.id}: sex unknown, shown as a man`);
       sex = "m";
     }
-    // A combined name ("Judas Tadeo") can be set by hand; the parts stay
-    // searchable. Matching above used the plain names.
-    const o = { ...overrides[p.key], ...overrides[`id:${p.id}`] };
     const entry = { id: p.id, names: o.names ?? [p.name, ...(p.aka ?? [])], sex };
     if (p.role) entry.note = p.role;
     if (p.fatherId) entry.father = p.fatherId;
@@ -490,11 +490,21 @@ writeFileSync(reportPath, JSON.stringify(report, null, 1));
 console.log(`Report: ${reportPath}`);
 // What the import couldn't settle, for the owner's review (names and verses
 // only: no Bible or Perspicacia text).
-const section = (title, why, list) => (list?.length ? [`## ${title} (${list.length})`, "", why, "", ...list.map((x) => `- ${x}`), ""] : []);
+// Cases already looked into (Perspicacia, the TNM, wol.jw.org) and settled,
+// each with its decision and reason: the corrections themselves are in
+// overrides.json. They stay out of the list of open cases.
+const settledPath = join(root, "scripts/genealogia/settled.json");
+const settled = existsSync(settledPath) ? JSON.parse(readFileSync(settledPath, "utf8")) : {};
+const open = (x) => !settled[x.replace(/: \d+ candidates$/, "")];
+const section = (title, why, list) => {
+  const left = (list ?? []).filter(open);
+  return left.length ? [`## ${title} (${left.length})`, "", why, "", ...left.map((x) => `- ${x}`), ""] : [];
+};
 const pending = [
   "# Genealogía · pendientes de la importación",
   "",
   "Generado por `scripts/genealogia/import.mjs`. No editar a mano: las correcciones van en `scripts/genealogia/overrides.json`.",
+  `Los casos ya estudiados (${Object.keys(settled).length}) están en \`scripts/genealogia/settled.json\`, con la decisión y su razón.`,
   "",
   ...section("Parentescos sin resolver", "Perspicacia o el texto nombran al pariente, pero hay varias personas con ese nombre y los versículos no dicen cuál es.", report.unresolved),
   ...section("Parentescos que el texto no muestra", "El versículo que da Perspicacia (o los de alrededor) no nombra a las dos personas; se dejaron fuera.", report.unverified),

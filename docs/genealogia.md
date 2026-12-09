@@ -2,7 +2,7 @@
 
 Generado con `npm run review:genealogia` desde `src/data/people.json`. No editar a mano.
 
-3140 personas: 145 escritas a mano, con fechas de la cronología de "Toda Escritura", Estudio 3, y 2995 tomadas de la Biblia con Perspicacia para distinguir a quienes comparten nombre (ver `plans/genealogia-import.md`).
+3113 personas: 145 escritas a mano, con fechas de la cronología de "Toda Escritura", Estudio 3, y 2968 tomadas de la Biblia con Perspicacia para distinguir a quienes comparten nombre (ver `plans/genealogia-import.md`).
 
 ## Personas con fechas (escritas a mano)
 
@@ -694,7 +694,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | La profetisa, esposa de Isaías | madre de Maher-Salal-Has-Baz | cónyuge: Isaías; hijos: Maher-Salal-Has-Baz | Isaías 8:3 |
 | La esposa de Ezequiel | murió y Ezequiel no hizo duelo, como señal | cónyuge: Ezequiel | Ezequiel 24:16-18 |
 | El rey de Nínive | se arrepintió al oír a Jonás |  | Jonás 3:6-9 |
-| La hija de Herodías | bailó ante Herodes y pidió la cabeza de Juan | madre: Herodías | Mateo 14:6-11; Marcos 6:22-28 |
+| La hija de Herodías | bailó ante Herodes y pidió la cabeza de Juan | padre: Filipo; madre: Herodías; cónyuge: Filipo | Mateo 14:6-11; Marcos 6:22-28 |
 | La suegra de Pedro | Jesús le quitó la fiebre | hijos: La esposa de Pedro | Mateo 8:14, 15; Marcos 1:30, 31 |
 | La esposa de Pedro | acompañaba a Pedro en sus viajes | madre: La suegra de Pedro; cónyuge: Pedro | 1 Corintios 9:5; Mateo 8:14 |
 | La hija de Jairo | niña de 12 años que Jesús resucitó | padre: Jairo | Marcos 5:22-43; Lucas 8:41-56 |
@@ -893,12 +893,12 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Hadad | hijo de Ismael | Ismael |  |  | Génesis 25:12-15; 1 Crónicas 1:28-30 | [«Hadad, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001797) |
 | Masá | descendiente de Abrahán por Ismael |  |  |  | Génesis 25:12-14; 1 Crónicas 1:29, 30 | [«Masá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002924) |
 | Nebayot | primogénito de Ismael, jefe de tribu árabe | Ismael |  |  | Génesis 25:13-16; 1 Crónicas 1:29-31 | [«Nebayot»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003196) |
-| Quedar | hijo de Ismael |  |  |  | Génesis 25:13-15; 1 Crónicas 1:29-31 | [«Quedar, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002579) |
-| Mibsam | hijo de Ismael |  |  |  | Génesis 25:13; 1 Crónicas 1:29 | [«Mibsam, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003029) |
-| Jetur | hijo de Ismael, antepasado de un pueblo |  |  |  | Génesis 25:13-15; 1 Crónicas 1:31; 5:18, 19 | [«Jetur»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002455) |
+| Quedar | hijo de Ismael | Ismael |  |  | Génesis 25:13-15; 1 Crónicas 1:29-31 | [«Quedar, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002579) |
+| Mibsam | hijo de Ismael | Ismael |  |  | Génesis 25:13; 1 Crónicas 1:29 | [«Mibsam, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003029) |
+| Jetur | hijo de Ismael, antepasado de un pueblo | Ismael |  |  | Génesis 25:13-15; 1 Crónicas 1:31; 5:18, 19 | [«Jetur»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002455) |
 | Nafís | hijo de Ismael, cabeza de una tribu | Ismael |  |  | Génesis 25:13-16; 1 Crónicas 1:29-31; 5:10, 18-22 | [«Nafís»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003179) |
 | Temá | hijo de Ismael | Ismael |  |  | Génesis 25:13-15; 1 Crónicas 1:29, 30 | [«Temá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004354) |
-| Mismá | hijo de Ismael, jefe de un clan árabe |  |  |  | Génesis 25:14, 16; 1 Crónicas 1:30, 31 | [«Mismá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003081) |
+| Mismá | hijo de Ismael, jefe de un clan árabe | Ismael |  |  | Génesis 25:14, 16; 1 Crónicas 1:30, 31 | [«Mismá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003081) |
 | Quedemá | hijo de Ismael, jeque | Ismael |  |  | Génesis 25:15; 1 Crónicas 1:31; 17:20 | [«Quedemá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002580) |
 | Abimélec | rey de Guerar en tiempo de Isaac |  |  |  | Génesis 26:1-31 | [«Abimélec, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000045) |
 | Ahuzat | amigo íntimo del rey Abimélec de Guerar |  |  |  | Génesis 26:23, 26 | [«Ahuzat»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000176) |
@@ -1122,10 +1122,9 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 |---|---|---|---|---|---|---|
 | Sifrá | partera hebrea que temió a Dios |  |  |  | Éxodo 1:15-21 | [«Sifrá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004066) |
 | Pua | partera hebrea que no mató a los niños |  |  |  | Éxodo 1:15-21 | [«Puá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003574) |
-| Reuel / Jetró | sacerdote de Madián, suegro de Moisés |  |  |  | Éxodo 2:16-21; Números 10:29 | [«Reuel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003714) |
+| Jetró / Reuel / Jéter | quenita, sacerdote de Madián, suegro de Moisés |  |  |  | Éxodo 3:1; Jueces 1:16; Éxodo 18:1-27; Éxodo 4:18; Éxodo 2:16-21; Números 10:29 | [«Jetró»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002454) |
 | Ziporá | esposa de Moisés, hija de Jetró | Jetró |  | Moisés | Éxodo 2:16-22; 4:24-26; 18:1-6; Números 12:1 | [«Ziporá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004748) |
 | Guersom | primogénito de Moisés, nacido en Madián | Moisés | Ziporá |  | Éxodo 2:21, 22; 1 Crónicas 23:14-16 | [«Guersom, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001662) |
-| Jetró / Reuel / Jéter | quenita, sacerdote de Madián, suegro de Moisés |  |  |  | Éxodo 3:1; Jueces 1:16; Éxodo 18:1-27; Éxodo 4:18 | [«Jetró»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002454) |
 
 ## Números
 
@@ -1137,7 +1136,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Abiasaf / Ebiasaf | hijo del levita Coré, qohatita |  |  |  | Éxodo 6:16-24 | [«Abiasaf»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000029) |
+| Abiasaf / Ebiasaf | hijo del levita Coré, qohatita | Coré |  |  | Éxodo 6:16-24 | [«Abiasaf»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000029) |
 | Eleazar | sumo sacerdote, hijo de Aarón | Aarón | Eliseba |  | Éxodo 6:16, 18, 20, 23; Números 3:2; 33:37-39 | [«Eleazar, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001287) |
 
 ## 1 Crónicas
@@ -1284,11 +1283,10 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Guideoní | benjamita, padre de Abidán |  |  |  | Números 1:11, 16 | [«Guideoní»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001686) |
 | Amisadái | padre de Ahiézer, principal de Dan |  |  |  | Números 1:12; 2:25 | [«Amisadai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000236) |
 | Ocrán | aserita, padre del principal Paguiel |  |  |  | Números 1:13, 16; 2:27; 7:72, 77; 10:26 | [«Ocrán»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003296) |
-| Deuel / Reuel | padre de Eliasaf, jefe de Gad |  |  |  | Números 1:14; 7:42, 47; 10:20 | [«Deuel»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001162) |
+| Deuel / Reuel | padre de Eliasaf, jefe de Gad |  |  |  | Números 1:14; 7:42, 47; 10:20; Números 2:14 | [«Deuel»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001162) |
 | Ahirá | principal de la tribu de Neftalí | Enán |  |  | Números 1:15; 2:29; 7:78; 10:27 | [«Ahirá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000163) |
 | Enán | padre de Ahirá, principal de Neftalí |  |  |  | Números 1:15; 2:29; 7:78, 83; 10:27 | [«Enán»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001356) |
 | Salmón / Salmá | de Judá, antepasado de David y Jesús | Nahsón |  | Rahab | Números 2:3; Rut 4:20-22; Mateo 1:4, 5; Lucas 3:32 | [«Salmón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003806) |
-| Reuel / Deuel | gadita, padre de un jefe de tribu |  |  |  | Números 2:14 | [«Reuel, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003714) |
 | Eliasaf | principal de los guersonitas | Lael |  |  | Números 3:21-26 | [«Eliasaf, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001297) |
 | Lael | levita, padre de Eliasaf |  |  |  | Números 3:24 | [«Lael»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002663) |
 | Zuriel | principal de los levitas meraritas | Abihail |  |  | Números 3:35 | [«Zuriel»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004772) |
@@ -1369,7 +1367,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Jasub / Yob | hijo de Isacar, fundó los jasubitas |  |  |  | 1 Crónicas 7:1; Números 26:23, 24 | [«Jasub, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002337) |
+| Jasub / Yob | hijo de Isacar, fundó los jasubitas | Isacar |  |  | 1 Crónicas 7:1; Números 26:23, 24 | [«Jasub, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002337) |
 
 ## Números
 
@@ -1401,7 +1399,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Béker | cabeza de los bekeritas de Efraín |  |  |  | Números 26:35 | [«Béker, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000595) |
 | Tahán | fundador de la familia efraimita de los tahanitas |  |  |  | Números 26:35 | [«Tahán, tahanitas»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004301) |
 | Erán | antecesor de los eranitas | Sutélah |  |  | Números 26:35, 36 | [«Erán»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001412) |
-| Ahiram / Ehí | hijo de Benjamín, fundador de un linaje |  |  |  | Números 26:38 | [«Ahiram»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000164) |
+| Ahiram / Ehí | hijo de Benjamín, fundador de un linaje | Benjamín |  |  | Números 26:38 | [«Ahiram»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000164) |
 | Suham / Husim | hijo de Dan, fundó los suhamitas | Dan |  |  | Números 26:42, 43 | [«Suham, suhamitas»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004092) |
 | Reba | rey madianita muerto en tiempos de Moisés |  |  |  | Números 31:2, 8; Josué 13:21 | [«Reba»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003657) |
 | Réquem | rey madianita ejecutado |  |  |  | Números 31:8; Josué 13:21 | [«Réquem, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003686) |
@@ -1467,7 +1465,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Carmí | judaíta, padre de Acán | Zabdí |  |  | Josué 7:1, 18 | [«Carmí, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000894) |
-| Zabdí | zerahíta, abuelo de Acán |  |  |  | Josué 7:1, 17, 18 | [«Zabdí, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004646) |
+| Zabdí | zerahíta, abuelo de Acán | Zérah |  |  | Josué 7:1, 17, 18 | [«Zabdí, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004646) |
 | Adoni-Zédec | rey amorreo de Jerusalén en tiempo de Josué |  |  |  | Josué 9:1-3; 10:1-27 | [«Adoni-zédeq»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000113) |
 | Debir | rey de Eglón aliado contra Gabaón |  |  |  | Josué 10:1-5 | [«Debir, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001137) |
 | Hoham | rey de Hebrón vencido por Josué |  |  |  | Josué 10:1-27 | [«Hoham»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002054) |
@@ -1571,7 +1569,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Sansón | juez danita, nazareo, enemigo de filisteos | Manóah | La esposa de Manóah |  | Jueces 13:1-5, 24; 14:1-16:3 | [«Sansón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003823) |
 | Dalila | mujer que traicionó a Sansón |  |  |  | Jueces 16:4-21 | [«Dalila»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001149) |
 | Miqueas | efraimita que hizo imágenes y tuvo sacerdote levita |  |  |  | Jueces 17:1-13; 18:1-31 | [«Miqueas, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003032) |
-| Jonatán | levita, sacerdote de Miqueas y luego de Dan |  |  |  | Jueces 17:7–18:21, 30 | [«Jonatán, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002506) |
+| Jonatán | levita, sacerdote de Miqueas y luego de Dan | Guersom |  |  | Jueces 17:7–18:21, 30 | [«Jonatán, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002506) |
 
 ## Rut
 
@@ -1604,9 +1602,8 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Elcaná | padre del profeta Samuel, levita de Ramá | Jeroham |  | Ana, Peniná | 1 Samuel 1:1-3, 5, 8, 19; 2:21; 1 Crónicas 6:27, 33, 34 | [«Elqaná, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001326) |
-| Jeroham | padre de Elqaná, abuelo de Samuel |  |  |  | 1 Samuel 1:1, 19, 20; 1 Crónicas 6:22, 27, 34, 38 | [«Jeroham, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002432) |
-| Elihú / Eliab / Eliel | antepasado del profeta Samuel | Tohu |  |  | 1 Samuel 1:1; 1 Crónicas 6:27, 34 | [«Elihú, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001306) |
-| Tohu | antepasado de Samuel | Zuf |  |  | 1 Samuel 1:1 | [«Tohu»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004442) |
+| Jeroham | padre de Elqaná, abuelo de Samuel | Elihú |  |  | 1 Samuel 1:1, 19, 20; 1 Crónicas 6:22, 27, 34, 38 | [«Jeroham, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002432) |
+| Elihú / Eliab / Eliel | antepasado del profeta Samuel | Tóah |  |  | 1 Samuel 1:1; 1 Crónicas 6:27, 34; 1 Crónicas 6:22, 27, 28, 33, 34; 1 Crónicas 6:33, 34 | [«Elihú, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001306) |
 | Zuf / Zofai | levita qohatita, antepasado de Samuel | Elcaná |  |  | 1 Samuel 1:1; 1 Crónicas 6:33-38; 6:26; 1 Crónicas 6:26, 28, 33-35 | [«Zuf, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004770) |
 | Ana | madre del profeta Samuel |  |  | Elcaná | 1 Samuel 1:1-8; 2:18-21 | [«Ana, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001861) |
 
@@ -1621,6 +1618,17 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Peniná | esposa de Elqaná, rival de Ana |  |  | Elcaná | 1 Samuel 1:1-8 | [«Peniná»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003429) |
+
+## 1 Crónicas
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
+| Tóah / Tohu | levita qohatita, antepasado de Samuel | Zuf |  |  | 1 Crónicas 6:33, 34, 38; 1 Samuel 1:1 | [«Tóah»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004434) |
+
+## 1 Samuel
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
 | Hofní | sacerdote, hijo del sumo sacerdote Elí | Elí |  |  | 1 Samuel 1:3; 2:12-17, 22-25, 34; 4:4, 11, 17 | [«Hofní»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002069) |
 | Finehás | sacerdote impío, hijo de Elí | Elí |  |  | 1 Samuel 1:3; 2:12-17, 22-25, 34; 3:13; 4:11, 17-21 | [«Finehás, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003472) |
 | Elí | sumo sacerdote y juez de Israel |  |  |  | 1 Samuel 1:9-18; 2:12-36; 3:1-18; 4:2-18 | [«Elí, I»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001290) |
@@ -1628,7 +1636,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Icabod | hijo póstumo de Finehás, nieto de Elí | Finehás |  |  | 1 Samuel 4:17-22; 14:3 | [«Icabod»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002131) |
 | Josué | dueño del campo donde quedó el Arca |  |  |  | 1 Samuel 6:14, 18 | [«Josué, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002523) |
 | Abinadab | vecino de Quiryat-jearim que guardó el Arca |  |  |  | 1 Samuel 6:20–7:1; 2 Samuel 6:1-7; 1 Crónicas 13:6-10 | [«Abinadab, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000046) |
-| Eleazar | guardián del Arca en Quiryat-jearim |  |  |  | 1 Samuel 7:1, 2 | [«Eleazar, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001287) |
+| Eleazar | guardián del Arca en Quiryat-jearim | Abinadab |  |  | 1 Samuel 7:1, 2 | [«Eleazar, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001287) |
 
 ## 1 Crónicas
 
@@ -1656,13 +1664,13 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Zeror | antepasado del rey Saúl, hijo de Becorat | Becorat |  |  | 1 Samuel 9:1 | [«Zeror»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004714) |
 | Becorat | antepasado del rey Saúl | Afías |  |  | 1 Samuel 9:1 | [«Becorat»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000597) |
 | Afías | benjamita, antepasado del rey Saúl |  |  |  | 1 Samuel 9:1, 2 | [«Afías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000302) |
-| Saúl | primer rey de Israel, benjamita | Quis |  | Ahinoam | 1 Samuel 9:1, 2, 15, 16; 10:1; 11:1-15; 1 Crónicas 8:29-33; 9:35-39 | [«Saúl»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003847) |
+| Saúl | primer rey de Israel, benjamita | Quis |  | Ahinoam, Rizpá | 1 Samuel 9:1, 2, 15, 16; 10:1; 11:1-15; 1 Crónicas 8:29-33; 9:35-39 | [«Saúl»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003847) |
 | Nahás | rey ammonita que atacó Jabés de Galaad |  |  |  | 1 Samuel 11:1-11; 12:11, 12 | [«Nahás, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003167) |
 | Bedán | libertador de Israel citado por Samuel |  |  |  | 1 Samuel 12:11 | [«Bedán, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000600) |
 | Jonatán | hijo mayor del rey Saúl, amigo de David | Saúl | Ahinoam |  | 1 Samuel 14:49, 50; 13:2 | [«Jonatán, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002506) |
 | Ahíya | sumo sacerdote en Siló en tiempo de Saúl | Ahitub |  |  | 1 Samuel 14:3, 18 | [«Ahíya, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000153) |
 | Ahitub | sacerdote, hijo de Finehás y nieto de Elí | Finehás |  |  | 1 Samuel 14:3; 1 Crónicas 24:3; 22:9-20 | [«Ahitub, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000170) |
-| Abiatar | sumo sacerdote en tiempo de David |  |  |  | 1 Samuel 14:3; 22:11; 23:6 | [«Abiatar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000030) |
+| Abiatar | sumo sacerdote en tiempo de David | Ahimélec |  |  | 1 Samuel 14:3; 22:11; 23:6 | [«Abiatar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000030) |
 | Isví | hijo del rey Saúl | Saúl |  |  | 1 Samuel 14:49 | [«Isví, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002223) |
 | Malki-Súa | hijo del rey Saúl, muerto en Guilboa | Saúl |  |  | 1 Samuel 14:49; 31:2; 1 Crónicas 8:33; 9:39; 10:2 | [«Malki-súa»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002868) |
 | Merab | hija mayor de Saúl | Saúl |  | Adriel | 1 Samuel 14:49; 18:17-20 | [«Merab»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002987) |
@@ -1689,7 +1697,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Barzilái | meholatita, padre de Adriel |  |  |  | 1 Samuel 18:19; 2 Samuel 21:8 | [«Barzilai, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000572) |
 | Doeg | edomita, mayoral de pastores de Saúl |  |  |  | 1 Samuel 21:7; 22:9, 6-20 | [«Doeg»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001208) |
 | Akís / Abimélec | rey filisteo de Gat en tiempo de David | Maoc |  |  | 1 Samuel 27:2; 1 Reyes 2:39; 1 Samuel 21:10-15 | [«Akís»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000078) |
-| Ahimélec | sumo sacerdote en Nob, hijo de Ahitub |  |  |  | 1 Samuel 21; 22 | [«Ahimélec, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000158) |
+| Ahimélec | sumo sacerdote en Nob, hijo de Ahitub | Ahitub |  |  | 1 Samuel 21; 22 | [«Ahimélec, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000158) |
 | Gad | profeta y vidente de David |  |  |  | 1 Samuel 22:1-5; 2 Samuel 24:10-19; 1 Crónicas 21:9-19 | [«Gad, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001583) |
 | Abigaíl | esposa de Nabal y luego de David |  |  | Nabal, David | 1 Samuel 25:2, 3; 25:36-44; 2 Samuel 3:3 | [«Abigail, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000037) |
 | Nabal | rico calebita de Maón, esposo de Abigail |  |  | Abigaíl | 1 Samuel 25:2-38 | [«Nabal»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003155) |
@@ -1737,12 +1745,12 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Abital | esposa de David en Hebrón |  |  | David | 2 Samuel 3:4; 1 Crónicas 3:3 | [«Abital»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000054) |
 | Itream | sexto hijo de David, nacido en Hebrón | David | Eglá |  | 2 Samuel 3:5; 1 Crónicas 3:1, 3 | [«Itream»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002243) |
 | Eglá | madre de Itream, hijo de David |  |  |  | 2 Samuel 3:5; 1 Crónicas 3:3 | [«Eglá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001261) |
-| Rizpá | concubina de Saúl | Ayá |  |  | 2 Samuel 3:7; 21:1-14 | [«Rizpá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003748) |
+| Rizpá | concubina de Saúl | Ayá |  | Saúl | 2 Samuel 3:7; 21:1-14 | [«Rizpá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003748) |
 | Ayá | padre de Rizpá, concubina de Saúl |  |  |  | 2 Samuel 3:7; 21:8-11 | [«Ayá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000179) |
 | Baaná | benjamita que mató a Is-bóset | Rimón |  |  | 2 Samuel 4:2-12 | [«Baanah, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000525) |
 | Recab | benjamita, asesino de Is-bóset | Rimón |  |  | 2 Samuel 4:2, 5-12 | [«Recab, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003662) |
 | Rimón | benjamita de Beerot |  |  |  | 2 Samuel 4:2, 5-7, 9 | [«Rimón, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003734) |
-| Mefibóset | nieto de Saúl, cojo, comió a la mesa de David | Jonatán | Rizpá |  | 2 Samuel 4:4; 9; 16:1-4; 19:24-30; 21:7, 8 | [«Mefibóset, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002986) |
+| Mefibóset / Merib-baal | nieto de Saúl, cojo, comió a la mesa de David | Jonatán |  |  | 2 Samuel 4:4; 9; 16:1-4; 19:24-30; 21:7, 8; 1 Crónicas 8:33, 34; 9:40 | [«Mefibóset, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002986) |
 | Hiram | rey de Tiro amigo de David y Salomón |  |  |  | 2 Samuel 5:11; 1 Crónicas 14:1; 1 Reyes 5:1-12 | [«Hiram, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002035) |
 | Eliadá / Beeliadá | hijo de David nacido en Jerusalén | David |  |  | 2 Samuel 5:13-16; 1 Crónicas 3:5-8 | [«Eliadá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001293) |
 | Ibhar | hijo del rey David nacido en Jerusalén | David |  |  | 2 Samuel 5:13-15; 1 Crónicas 14:4, 5 | [«Ibhar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002123) |
@@ -1808,19 +1816,8 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Jehoadá / Jará | benjamita descendiente de Saúl por Jonatán | Acaz |  |  | 1 Crónicas 8:33-36; 2 Samuel 9:6, 12 | [«Jehoadá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002369) |
-
-## 2 Samuel
-
-| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
-|---|---|---|---|---|---|---|
-| Micá / Miqueas | nieto de Jonatán, hijo de Saúl |  |  |  | 2 Samuel 9:12; 1 Crónicas 8:33-35; 9:39-41 | [«Micá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003031) |
-
-## 1 Crónicas
-
-| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
-|---|---|---|---|---|---|---|
-| Miqueas / Micá | descendiente de Saúl, nieto de Jonatán | Merib-Baal |  |  | 1 Crónicas 8:33-35; 9:39-41; 2 Samuel 9:12 | [«Miqueas, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003032) |
+| Jehoadá / Jará | benjamita descendiente de Saúl por Jonatán | Acaz |  |  | 1 Crónicas 8:33-36; 2 Samuel 9:6, 12; 1 Crónicas 9:39-42 | [«Jehoadá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002369) |
+| Miqueas / Micá | descendiente de Saúl, nieto de Jonatán | Mefibóset |  |  | 1 Crónicas 8:33-35; 9:39-41; 2 Samuel 9:12; 2 Samuel 9:12; 1 Crónicas 8:33-35; 9:39-41 | [«Miqueas, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003032) |
 
 ## 2 Samuel
 
@@ -1828,27 +1825,16 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 |---|---|---|---|---|---|---|
 | Hanún | rey de Ammón que humilló a los mensajeros de David | Nahás |  |  | 2 Samuel 10:1–11:1; 12:26-31; 1 Crónicas 19:1–20:3 | [«Hanún, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001866) |
 | Sobac / Sofac | jefe del ejército sirio de Hadadézer |  |  |  | 2 Samuel 10:15-19; 1 Crónicas 19:16, 18; 1 Crónicas 19:16, 18 | [«Sobac»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004075) |
-| Bat-Seba | esposa de Urías y luego de David, madre de Salomón | Amiel |  | Urías, David | 2 Samuel 11:1-27; 12:24, 25; 1 Crónicas 3:5; 1 Reyes 1:5-37; 2:13-25 | [«Bat-seba»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000581) |
-| Eliam / Amiel | padre de Bat-seba |  |  |  | 2 Samuel 11:3 | [«Eliam, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001296) |
+| Bat-Seba | esposa de Urías y luego de David, madre de Salomón | Eliam |  | Urías, David | 2 Samuel 11:1-27; 12:24, 25; 1 Crónicas 3:5; 1 Reyes 1:5-37; 2:13-25 | [«Bat-seba»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000581) |
+| Eliam / Amiel | padre de Bat-seba |  |  |  | 2 Samuel 11:3; 1 Crónicas 3:5; 2 Samuel 11:3 | [«Eliam, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001296) |
 | Urías | guerrero hitita de David, esposo de Bat-seba |  |  | Bat-Seba | 2 Samuel 23:39; 1 Crónicas 11:41; 2 Samuel 11:3, 6-11 | [«Urías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004521) |
-
-## 1 Crónicas
-
-| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
-|---|---|---|---|---|---|---|
-| Amiel / Eliam | padre de Bat-seba |  |  |  | 1 Crónicas 3:5; 2 Samuel 11:3 | [«Amiel, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000233) |
-
-## 2 Samuel
-
-| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
-|---|---|---|---|---|---|---|
 | Salomón / Jedidías | rey de Israel, constructor del templo | David | Bat-Seba | La hija del faraón, esposa de Salomón, Naamá | 2 Samuel 12:24, 25; 1 Crónicas 3:5; 1 Crónicas 22:6-10; 1 Reyes 1:5-10; 2 Samuel 12:24, 25 | [«Salomón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004178) |
 
 ## 1 Crónicas
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Tamar | hija de David, hermana de Absalón | David |  |  | 1 Crónicas 3:9; 2 Samuel 13:1-33 | [«Tamar, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004313) |
+| Tamar | hija de David, hermana de Absalón | David | Maacá |  | 1 Crónicas 3:9; 2 Samuel 13:1-33 | [«Tamar, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004313) |
 
 ## 2 Samuel
 
@@ -1884,7 +1870,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Simeí | benjamita de Bahurim que maldijo a David | Guerá |  |  | 2 Samuel 16:5-13; 19:15-23; 1 Reyes 2:8, 9, 36-46 | [«Simeí, 12»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004047) |
 | Guerá | benjamita, padre de Simeí |  |  |  | 2 Samuel 16:5; 19:16, 18; 1 Reyes 2:8 | [«Guerá, I, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001656) |
 | Amasá | primo de Absalón, jefe del ejército rebelde | Jéter | Abigaíl |  | 2 Samuel 17:25; 1 Crónicas 2:16, 17; 2 Samuel 20:4-12 | [«Amasá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000220) |
-| Itrá / Jéter | padre de Amasá |  |  |  | 2 Samuel 17:25 | [«Itrá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002241) |
 
 ## 1 Crónicas
 
@@ -1902,7 +1887,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Jéter / Itrá | padre de Amasá, jefe del ejército de David |  |  |  | 1 Reyes 2:5, 32; 2 Samuel 17:25; 1 Crónicas 2:17 | [«Jéter, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002452) |
+| Jéter / Itrá | padre de Amasá, jefe del ejército de David |  |  |  | 1 Reyes 2:5, 32; 2 Samuel 17:25; 1 Crónicas 2:17; 2 Samuel 17:25 | [«Jéter, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002452) |
 
 ## 2 Samuel
 
@@ -1927,7 +1912,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 |---|---|---|---|---|---|---|
 | Irá / Jairita | jairita, ministro de David |  |  |  | 2 Samuel 20:26; 2 Samuel 20:26 | [«Irá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002193) |
 | Armoní | hijo de Saúl entregado a los gabaonitas | Saúl | Rizpá |  | 2 Samuel 21:5-14 | [«Armoní»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000372) |
-| Mefibóset | hijo de Saúl entregado a los gabaonitas |  | Rizpá |  | 2 Samuel 21:8 | [«Mefibóset, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002986) |
+| Mefibóset | hijo de Saúl entregado a los gabaonitas | Saúl | Rizpá |  | 2 Samuel 21:8 | [«Mefibóset, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002986) |
 | Isbí-Benob | gigante refaím que atacó a David |  |  |  | 2 Samuel 21:15-17, 22 | [«Isbí-benob»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002210) |
 | Saf / Sipai | gigante refaím muerto por Sibecai |  |  |  | 2 Samuel 21:18, 22; 1 Crónicas 20:4; 1 Crónicas 20:4; 2 Samuel 21:18 | [«Saf»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003834) |
 
@@ -1946,7 +1931,17 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Joseb-Basébet / Jasobeam / Adino / Eznita / Tahkemonita | jefe de los tres valientes de David |  |  |  | 2 Samuel 23:8; 2 Samuel 23:8 | [«Joseb-basébet»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002521) |
 | Agué | hararita, padre de un valiente de David |  |  |  | 2 Samuel 23:8, 11 | [«Agué»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000134) |
 | Gareb | valiente de David, itrita de Judá |  |  |  | 2 Samuel 23:8, 38; 1 Crónicas 2:4, 5, 18, 19, 50, 53; 11:26, 40 | [«Gareb, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001609) |
-| Héleb / Héled | valiente de David, netofatita | Baaná |  |  | 2 Samuel 23:8, 29 | [«Héleb»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001968) |
+
+## 1 Crónicas
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
+| Héled / Héleb | valiente de David, hijo de Baanah | Baaná |  |  | 1 Crónicas 11:26, 30; 2 Samuel 23:8, 29 | [«Héled»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001969) |
+
+## 2 Samuel
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
 | Hélez | paltita, valiente de David |  |  |  | 2 Samuel 23:8, 26; 1 Crónicas 11:26, 27; 27:1, 10 | [«Hélez, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001973) |
 | Hezró | carmelita, valiente de David |  |  |  | 2 Samuel 23:8, 35; 1 Crónicas 11:26, 37 | [«Hezró»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002014) |
 | Igal | valiente de David, hijo de Natán | Natán |  |  | 2 Samuel 23:8, 36 | [«Igal, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002140) |
@@ -1992,14 +1987,34 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Abí-Ézer | benjamita de Anatot, valiente de David |  |  |  | 2 Samuel 23:27, 39; 1 Crónicas 11:28; 27:1, 12 | [«Abí-ézer, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000035) |
 | Mebunái | husatita, valiente de David |  |  |  | 2 Samuel 23:27 | [«Mebunai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002950) |
 | Baaná | netofatita, padre de Héleb |  |  |  | 2 Samuel 23:29; 1 Crónicas 11:30 | [«Baanah, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000525) |
-| Ittái / Itai | valiente de David, hijo de Ribai | Ribái |  |  | 2 Samuel 23:29 | [«Ittai, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002245) |
+
+## 1 Crónicas
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
+| Itái / Ittai | valiente de David, hijo de Ribai | Ribái |  |  | 1 Crónicas 11:26, 31; 2 Samuel 23:29 | [«Itai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002235) |
+
+## 2 Samuel
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
 | Benaya | piratonita de Efraín, comandante de David |  |  |  | 2 Samuel 23:30; 1 Crónicas 11:31; 27:14 | [«Benaya, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000632) |
 | Abí-Albón / Abiel | valiente de David, benjamita |  |  |  | 2 Samuel 23:31 | [«Abí-albón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000028) |
 | Azmávet | valiente de David, bar-humita |  |  |  | 2 Samuel 23:31; 1 Crónicas 11:33 | [«Azmávet, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000496) |
 | Eliahbá | saalbonita, valiente de David |  |  |  | 2 Samuel 23:32; 1 Crónicas 11:33 | [«Eliahbá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001294) |
 | Jasén / Hasem | hombre poderoso de David |  |  |  | 2 Samuel 23:32; 1 Crónicas 11:34 | [«Jasén»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002335) |
 | Ahiam | valiente de David, hararita | Sacar |  |  | 2 Samuel 23:33; 1 Crónicas 11:35 | [«Ahiam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000149) |
-| Sarar / Sacar | hararita, padre de un valiente de David |  |  |  | 2 Samuel 23:33 | [«Sarar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003953) |
+
+## 1 Crónicas
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
+| Sacar / Sarar | hararita, padre de un valiente de David |  |  |  | 1 Crónicas 11:26, 35; 2 Samuel 23:33 | [«Sacar, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003784) |
+
+## 2 Samuel
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
 | Elifélet | valiente de David, hijo de Ahasbai | Ahasbái |  |  | 2 Samuel 23:34 | [«Elifélet, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001315) |
 | Ahasbái | maacatita, padre de un valiente de David |  |  |  | 2 Samuel 23:34 | [«Ahasbai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000141) |
 | Eliam | valiente de David, hijo de Ahitofel | Ahitofel |  |  | 2 Samuel 23:34 | [«Eliam, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001296) |
@@ -2027,7 +2042,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Reí | valiente de David leal a Salomón |  |  |  | 1 Reyes 1:8 | [«Reí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003685) |
 | Maacá | padre de Akís, rey de Gat |  |  |  | 1 Reyes 2:39 | [«Maacá, 8»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002803) |
 | Elihóref | secretario de Salomón | Sisá |  |  | 1 Reyes 4:1-3 | [«Elihóref»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001305) |
-| Azarías | príncipe de Salomón |  |  |  | 1 Reyes 4:2; 1 Crónicas 6:8 | [«Azarías, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
+| Azarías | príncipe de Salomón | Sadoc |  |  | 1 Reyes 4:2; 1 Crónicas 6:8 | [«Azarías, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
 | Ahíya | secretario de Salomón, hijo de Sisá | Sisá |  |  | 1 Reyes 4:2, 3 | [«Ahíya, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000153) |
 | Ahisar | mayordomo del palacio de Salomón |  |  |  | 1 Reyes 4:2, 6 | [«Ahisar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000168) |
 | Sisá | padre de dos secretarios de Salomón |  |  |  | 1 Reyes 4:3 | [«Sisá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004068) |
@@ -2076,7 +2091,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Zeruá | madre del rey Jeroboán I, viuda |  |  |  | 1 Reyes 11:26 | [«Zeruá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004715) |
 | Ahíya | profeta de Siló que habló a Jeroboán |  |  |  | 1 Reyes 11:29-39; 14:2-18; 15:29 | [«Ahíya, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000153) |
 | Sisac | rey de Egipto que invadió Judá |  |  |  | 1 Reyes 11:40; 2 Crónicas 12:1-12 | [«Sisaq»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004069) |
-| Rehoboam | rey de Judá, hijo de Salomón | Salomón | Naamá | Mahalat, Maacá, Micaya | 1 Reyes 14:21; 1 Crónicas 3:10; 2 Crónicas 9:31; 1 Reyes 12:1-24 | [«Rehoboam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003680) |
+| Rehoboam | rey de Judá, hijo de Salomón | Salomón | Naamá | Mahalat, Maacá | 1 Reyes 14:21; 1 Crónicas 3:10; 2 Crónicas 9:31; 1 Reyes 12:1-24 | [«Rehoboam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003680) |
 | Semaya | profeta en tiempos de Rehoboam |  |  |  | 1 Reyes 12:21-24; 2 Crónicas 11:1-4; 12:1-12, 15 | [«Semaya, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004000) |
 | Abías | hijo joven de Jeroboán I, muerto enfermo | Jeroboán |  |  | 1 Reyes 14:1-18 | [«Abías, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000041) |
 | Nadab | segundo rey de Israel, de diez tribus | Jeroboán |  |  | 1 Reyes 14:20; 15:25-31 | [«Nadab, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003159) |
@@ -2087,7 +2102,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Maacá / Micaya | reina madre, esposa de Rehoboam |  |  | Rehoboam | 2 Crónicas 11:20-22; 1 Reyes 15:1, 2, 9, 10 | [«Maacá, 9»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002803) |
+| Maacá / Micaya | reina madre, esposa de Rehoboam | Uriel |  | Rehoboam | 2 Crónicas 11:20-22; 1 Reyes 15:1, 2, 9, 10; 2 Crónicas 11:18, 20; 13:1, 2 | [«Maacá, 9»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002803) |
 
 ## 1 Reyes
 
@@ -2170,7 +2185,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Atalía | reina de Judá, hija de Acab |  |  | Jehoram | 2 Reyes 8:18, 26; 2 Reyes 11:1-20; 2 Crónicas 22:1–23:21 | [«Atalía, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000457) |
+| Atalía | reina de Judá, hija de Acab | Acab | Jezabel | Jehoram | 2 Reyes 8:18, 26; 2 Reyes 11:1-20; 2 Crónicas 22:1–23:21 | [«Atalía, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000457) |
 
 ## 2 Crónicas
 
@@ -2197,21 +2212,20 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Jehoacaz / Joacaz | rey de Israel, hijo de Jehú | Jehú |  |  | 2 Reyes 10:35; 13:1, 8, 9; 2 Reyes 14:1 | [«Jehoacaz, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002372) |
-| Jehoiadá | sumo sacerdote que derrocó a Atalía |  |  | Jehosabeat, Jehoseba | 2 Reyes 11:1-16; 2 Crónicas 22:10–23:15 | [«Jehoiadá, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002376) |
+| Jehoiadá | sumo sacerdote que derrocó a Atalía |  |  | Jehoseba | 2 Reyes 11:1-16; 2 Crónicas 22:10–23:15 | [«Jehoiadá, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002376) |
 
 ## 2 Crónicas
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Jehosabeat / Jehoseba | hija del rey Jehoram, esposa de Jehoiadá | Jehoram |  | Jehoiadá | 2 Crónicas 22:10-12; 2 Reyes 11:1-3 | [«Jehosabeat»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002382) |
-| Jehoseba / Jehosabeat | hija del rey Jehoram, escondió a Jehoás | Jehoram |  | Jehoiadá | 2 Crónicas 22:11; 2 Reyes 11:1-3; 2 Crónicas 22:10-12 | [«Jehoseba»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002385) |
+| Jehoseba / Jehosabeat | hija del rey Jehoram, escondió a Jehoás | Jehoram |  | Jehoiadá | 2 Crónicas 22:11; 2 Reyes 11:1-3; 2 Crónicas 22:10-12; 2 Crónicas 22:10-12; 2 Reyes 11:1-3 | [«Jehoseba»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002385) |
 
 ## 2 Reyes
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Zibíah | madre del rey Jehoás, de Beer-seba |  |  |  | 2 Reyes 11:1, 2; 12:1; 2 Crónicas 24:1 | [«Zibíah»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004727) |
-| Jehoás / Joás | rey de Judá, escondido de Atalía de niño | Ocozías | Zibíah |  | 2 Reyes 12:1; 1 Crónicas 3:11; 11:1-3; 2 Reyes 11:2, 3, 21; 12:19; 1 Crónicas 3:11; 2 Crónicas 24:1, 2 | [«Jehoás, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002373) |
+| Jehoás / Joás | rey de Judá, escondido de Atalía de niño | Ocozías | Zibíah | Jehoadín | 2 Reyes 12:1; 1 Crónicas 3:11; 11:1-3; 2 Reyes 11:2, 3, 21; 12:19; 1 Crónicas 3:11; 2 Crónicas 24:1, 2 | [«Jehoás, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002373) |
 | Matán | sacerdote de Baal, ejecutado |  |  |  | 2 Reyes 11:16-21; 2 Crónicas 23:17 | [«Matán, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002929) |
 | Jehozabad | siervo que mató al rey Jehoás | Somer | Simrit |  | 2 Reyes 12:20, 21; 2 Crónicas 24:20-22, 25-27; 25:1, 3 | [«Jehozabad, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002399) |
 | Jozacar / Zabad | siervo que asesinó al rey Jehoás |  | Simeat |  | 2 Reyes 12:20, 21; 2 Crónicas 24:20-22, 25-27; 25:1, 3; 2 Crónicas 24:26 | [«Jozacar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002533) |
@@ -2223,7 +2237,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Jehoás / Joás | rey de Israel, nieto de Jehú | Jehoacaz |  | Jehoadín | Oseas 1:1; Amós 1:1; 2 Reyes 13:10; 2 Reyes 14:1, 8, 9; 13:9, 12, 13 | [«Jehoás, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002373) |
+| Jehoás / Joás | rey de Israel, nieto de Jehú | Jehoacaz |  |  | Oseas 1:1; Amós 1:1; 2 Reyes 13:10; 2 Reyes 14:1, 8, 9; 13:9, 12, 13 | [«Jehoás, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002373) |
 
 ## 2 Reyes
 
@@ -2283,7 +2297,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Senaquerib | rey de Asiria que atacó Judá |  |  |  | 2 Reyes 18:13, 14; 19:8, 9 | [«Senaquerib»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003897) |
+| Senaquerib | rey de Asiria que atacó Judá | Sargón |  |  | 2 Reyes 18:13, 14; 19:8, 9 | [«Senaquerib»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003897) |
 
 ## Isaías
 
@@ -2317,32 +2331,21 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 |---|---|---|---|---|---|---|
 | Manasés | rey de Judá, hijo de Ezequías | Ezequías | Hefziba | Mesulémet | 2 Reyes 20:21; 21:1; 2 Crónicas 32:33 | [«Manasés, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002882) |
 | Hefziba | esposa de Ezequías, madre de Manasés |  |  | Ezequías | 2 Reyes 20:21; 21:1 | [«Hefziba, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001991) |
-| Amón | rey de Judá | Manasés | Mesulémet |  | 2 Reyes 21:19-26; 2 Crónicas 33:20-25; Mateo 1:10 | [«Amón, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000244) |
+| Amón | rey de Judá | Manasés | Mesulémet | Jedidá | 2 Reyes 21:19-26; 2 Crónicas 33:20-25; Mateo 1:10 | [«Amón, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000244) |
 | Mesulémet | esposa de Manasés y madre de Amón | Haruz |  | Manasés | 2 Reyes 21:19, 20 | [«Mesulémet»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003015) |
 | Haruz | hombre de Jotbá, padre de Mesulémet |  |  |  | 2 Reyes 21:19, 20 | [«Haruz»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001897) |
-| Jedidá | esposa de Amón, madre del rey Josías | Adaya |  |  | 2 Reyes 21:24-26; 22:1 | [«Jedidá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002358) |
+| Jedidá | esposa de Amón, madre del rey Josías | Adaya |  | Amón | 2 Reyes 21:24-26; 22:1 | [«Jedidá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002358) |
 | Josías | rey de Judá que limpió el país de idolatría | Amón | Jedidá | Hamutal, Zebidá | 2 Reyes 22:1; 23:31, 34, 36; 1 Crónicas 3:14, 15 | [«Josías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002525) |
 | Safán | secretario real de Josías | Azalías |  |  | 2 Reyes 22:3-20; 2 Crónicas 34:8-28 | [«Safán»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003949) |
-| Azalías | padre del secretario Safán |  |  |  | 2 Reyes 22:3; 2 Crónicas 34:8 | [«Azalías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000483) |
+| Azalías | padre del secretario Safán | Mesulam |  |  | 2 Reyes 22:3; 2 Crónicas 34:8 | [«Azalías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000483) |
 | Mesulam | antepasado del secretario Safán |  |  |  | 2 Reyes 22:3 | [«Mesulam, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003014) |
 | Asaya | siervo del rey Josías, fue donde Huldá |  |  |  | 2 Reyes 22:3, 8, 12-14; 2 Crónicas 34:20, 21 | [«Asaya, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000399) |
 | Azarías | antepasado de Esdras, padre de Seraya | Hilquías |  |  | 2 Reyes 22:3, 4; 1 Crónicas 6:13, 14; Esdras 7:1 | [«Azarías, 19»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
 | Hilquías | sumo sacerdote que halló el libro de la Ley | Salum |  |  | 2 Reyes 22:3, 4; 1 Crónicas 6:13; Esdras 7:1, 2, 6 | [«Hilquías, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002026) |
 | Huldá | profetisa en tiempos del rey Josías |  |  | Salum | 2 Reyes 22:8-20; 2 Crónicas 34:14-28 | [«Huldá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002101) |
 | Ahicam | oficial de Josías que protegió a Jeremías | Safán |  |  | 2 Reyes 22:12-14; 2 Crónicas 34:20-22; Jeremías 26:24 | [«Ahiqam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000154) |
-| Acbor / Abdón | oficial de la corte del rey Josías | Micaya |  |  | 2 Reyes 22:12-14; Jeremías 26:22; 36:12 | [«Acbor, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000076) |
-| Micaya / Miqueas | padre de Acbor, enviado por Josías |  |  |  | 2 Reyes 22:12, 13; 2 Crónicas 34:20, 21 | [«Micaya, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003034) |
-
-## 2 Crónicas
-
-| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
-|---|---|---|---|---|---|---|
-| Miqueas / Micaya | padre de Abdón, funcionario de Josías |  |  |  | 2 Crónicas 34:20; 2 Reyes 22:12 | [«Miqueas, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003032) |
-
-## 2 Reyes
-
-| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
-|---|---|---|---|---|---|---|
+| Acbor / Abdón | oficial de la corte del rey Josías | Micaya |  |  | 2 Reyes 22:12-14; Jeremías 26:22; 36:12; 2 Crónicas 34:20 | [«Acbor, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000076) |
+| Micaya / Miqueas | padre de Acbor, enviado por Josías | Imlá |  |  | 2 Reyes 22:12, 13; 2 Crónicas 34:20, 21; 2 Crónicas 34:20; 2 Reyes 22:12 | [«Micaya, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003034) |
 | Salum | esposo de la profetisa Huldá | Ticvá |  | Huldá | 2 Reyes 22:14; 2 Crónicas 34:22 | [«Salum, 8»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003933) |
 | Ticvá | suegro de la profetisa Huldá | Harhás |  |  | 2 Reyes 22:14 | [«Tiqvá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004403) |
 | Harhás | abuelo del esposo de Huldá |  |  |  | 2 Reyes 22:14 | [«Harhás»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001878) |
@@ -2391,7 +2394,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 |---|---|---|---|---|---|---|
 | Sedequías / Matanías | último rey de Judá en Jerusalén | Josías | Hamutal |  | 2 Reyes 24:17-19; 2 Crónicas 36:10-12; Jeremías 37:1; 52:1, 2; 2 Reyes 24:15-17 | [«Sedequías, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004685) |
 | Nebuzaradán | jefe de la guardia de Nabucodonosor |  |  |  | 2 Reyes 25:2-8; Jeremías 39:2, 3; 52:6-11 | [«Nebuzaradán»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003202) |
-| Seraya | sumo sacerdote al caer Jerusalén |  |  |  | 2 Reyes 25:18-21; Jeremías 52:24-27 | [«Seraya, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003904) |
+| Seraya | sumo sacerdote al caer Jerusalén | Azarías |  |  | 2 Reyes 25:18-21; Jeremías 52:24-27 | [«Seraya, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003904) |
 
 ## Esdras
 
@@ -2409,7 +2412,17 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Netanías | padre del asesino Ismael | Elisamá |  |  | 2 Reyes 25:23, 25; Jeremías 40:8, 14, 15; 41:1-18 | [«Netanías, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003237) |
 | Seraya | jefe militar tras la deportación | Tanhúmet |  |  | 2 Reyes 25:23, 26; Jeremías 40:8, 13-16; 41:11-18; 43:4-7 | [«Seraya, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003904) |
 | Tanhúmet | netofatita, padre de un caudillo judío |  |  |  | 2 Reyes 25:23; Jeremías 40:8 | [«Tanhúmet»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004318) |
-| Jaazanías / Jezanías | jefe militar de Judá tras la caída de Jerusalén |  |  |  | 2 Reyes 25:23; Jeremías 40:7, 8 | [«Jaazanías, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002264) |
+
+## Jeremías
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
+| Jezanías / Azarías / Jaazanías | jefe militar de Judá bajo Guedalías | Hosaya |  |  | Jeremías 40:8, 9; 42:1; Jeremías 43:2; 2 Reyes 25:23; Jeremías 40:7, 8 | [«Jezanías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002462) |
+
+## 2 Reyes
+
+| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
+|---|---|---|---|---|---|---|
 | Elisamá | abuelo de Ismael, asesino de Guedalías |  |  |  | 2 Reyes 25:25; Jeremías 41:1-3 | [«Elisamá, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001318) |
 | Evil-Merodac | rey de Babilonia que favoreció a Joaquín | Nabucodonosor |  |  | 2 Reyes 25:27-30; Jeremías 52:31-34 | [«Evil-merodac»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001453) |
 
@@ -2418,7 +2431,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Mesec | descendiente de Sem en una lista |  |  |  | 1 Crónicas 1:17 | [«Mesec, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003008) |
-| Amram | seirita, nombre en la Valera |  |  |  | 1 Crónicas 1:41 | [«Amram, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000251) |
 | Ahuzam | judaíta, hijo de Asjur y Naará | Asjur | Naará |  | 1 Crónicas 4:5, 6; 2:3-5, 24 | [«Ahuzam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000175) |
 | Atará | esposa de Jerahmeel, madre de Onam |  |  | Jerahmeel | 1 Crónicas 2:3-5, 25, 26 | [«Atará»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000451) |
 | Azarías | judaíta, padre de Hélez | Jehú |  |  | 1 Crónicas 2:3, 34-39 | [«Azarías, 9»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
@@ -2460,7 +2472,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Raham | calebita de Judá, hijo de Sema | Sema |  |  | 1 Crónicas 2:4, 5, 9, 42-44 | [«Raham»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003624) |
 | Réquem | calebita de la tribu de Judá | Hebrón |  |  | 1 Crónicas 2:4, 5, 9, 42-44 | [«Réquem, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003686) |
 | Salmá | calebita, padre de Belén | Hur |  |  | 1 Crónicas 2:4, 5, 9, 18, 19, 50, 51, 54 | [«Salmá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003804) |
-| Zimrí | hijo de Zérah, nieto de Judá |  |  |  | 1 Crónicas 2:4, 6 | [«Zimrí, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004737) |
+| Zimrí | hijo de Zérah, nieto de Judá | Zérah |  |  | 1 Crónicas 2:4, 6 | [«Zimrí, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004737) |
 | Abías | esposa de Hezrón, descendiente de Judá |  |  | Hezrón | 1 Crónicas 2:4, 5, 24 | [«Abías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000041) |
 | Ram | primogénito de Jerahmeel | Jerahmeel |  |  | 1 Crónicas 2:9, 25, 27 | [«Ram, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003629) |
 | Efrata | esposa de Caleb, madre de Hur |  |  | Caleb | 1 Crónicas 2:9, 19, 50; 4:4 | [«Efrata, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001406) |
@@ -2637,7 +2649,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Tilón | judaíta, hijo de Shimón | Shimón |  |  | 1 Crónicas 4:20 | [«Tilón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004405) |
 | Ben-Zóhet | descendiente de Judá, de la familia de Isí | Isí |  |  | 1 Crónicas 4:20 | [«Ben-zóhet»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000644) |
 | Lecá | posible descendiente de Judá por Er |  |  |  | 1 Crónicas 4:21 | [«Lecá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002709) |
-| Laadá | descendiente de Judá, hijo de Selah |  |  |  | 1 Crónicas 4:21 | [«Laadá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002654) |
+| Laadá | descendiente de Judá, hijo de Selah | Selá |  |  | 1 Crónicas 4:21 | [«Laadá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002654) |
 | Maresá | descendiente de Judá por Selah | Laadá |  |  | 1 Crónicas 4:21 | [«Maresá, Maresah, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002900) |
 | Jasubí-Léhem | nombre en la genealogía de Judá |  |  |  | 1 Crónicas 4:21, 22 | [«Jasubí-léhem»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002338) |
 | Saraf | descendiente de Selah, casado con moabitas |  |  |  | 1 Crónicas 4:21, 22 | [«Saraf»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003838) |
@@ -2689,7 +2701,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Zacarías | rubenita que quizá luchó contra los hagritas |  |  |  | 1 Crónicas 5:6, 7, 10 | [«Zacarías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004681) |
 | Buz | cabeza de familia de la tribu de Gad |  |  |  | 1 Crónicas 5:11, 14 | [«Buz, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000846) |
 | Éber | gadita de Basán, descendiente de Abiháil |  |  |  | 1 Crónicas 5:11, 13, 14 | [«Éber, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001249) |
-| Galaad | gadita de la genealogía de Abiháil |  |  |  | 1 Crónicas 5:11-14 | [«Galaad, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001694) |
+| Galaad | gadita de la genealogía de Abiháil | Miguel |  |  | 1 Crónicas 5:11-14 | [«Galaad, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001694) |
 | Guní | antepasado de un gadita importante |  |  |  | 1 Crónicas 5:11, 15 | [«Guní, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001783) |
 | Hurí | gadita, de la línea de Buz | Jaróah |  |  | 1 Crónicas 5:11, 14 | [«Hurí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002111) |
 | Jahdó | gadita, hijo de Buz | Buz |  |  | 1 Crónicas 5:11, 14 | [«Jahdó»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002294) |
@@ -2730,11 +2742,11 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Amarías | sacerdote descendiente de Eleazar, hijo de Azarías | Azarías |  |  | 1 Crónicas 6:11; Esdras 7:3 | [«Amarías, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000219) |
 | Salum / Mesulam | sumo sacerdote, antepasado de Esdras | Sadoc |  |  | 1 Crónicas 6:12, 13; 2 Crónicas 34:9; Esdras 7:1, 2 | [«Salum, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003933) |
 
-## Esdras
+## Ageo
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Jesúa / Josué | sumo sacerdote que volvió con Zorobabel | Jehozadac |  |  | Esdras 3:8; Nehemías 12:26; 1 Crónicas 6:14; Esdras 2:2; 5:2; Ageo 1:1 | [«Jesúa, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002446) |
+| Josué / Jesúa | primer sumo sacerdote tras el exilio | Jehozadac |  |  | Ageo 1:1, 12, 14; 2:2-4; Zacarías 3:1-9; 6:11; Esdras 3:8; Nehemías 12:26; 1 Crónicas 6:14; Esdras 2:2; 5:2; Ageo 1:1 | [«Josué, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002523) |
 
 ## 1 Crónicas
 
@@ -2744,12 +2756,11 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Zérah | descendiente de Guersón |  |  |  | 1 Crónicas 6:16, 20, 21 | [«Zérah, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004704) |
 | Jáhat | levita de Izhar en tiempo de David |  |  |  | 1 Crónicas 6:18; 24:22 | [«Jáhat, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002289) |
 | Idó | levita de la familia de Guersom | Joá |  |  | 1 Crónicas 6:19-21 | [«Idó, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002135) |
-| Quisí | levita merarita | Abdí |  |  | 1 Crónicas 6:19, 44; 15:17 | [«Quisí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002632) |
+| Quisí / Qusayá | levita merarita | Abdí |  |  | 1 Crónicas 6:19, 44; 15:17; 1 Crónicas 15:16, 17; 6:44 | [«Quisí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002632) |
 | Zimá | levita de la familia de Guersom |  |  |  | 1 Crónicas 6:20 | [«Zimá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004735) |
 | Aminadab | quizás otro nombre de Izhar, levita |  |  |  | 1 Crónicas 6:22 | [«Aminadab, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000235) |
-| Eliab / Eliel / Elihú | levita coatita, antepasado de Samuel | Tóah |  |  | 1 Crónicas 6:22, 27, 28, 33, 34 | [«Eliab, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001292) |
 | Shaúl | levita descendiente de Qohat |  |  |  | 1 Crónicas 6:22-24 | [«Shaúl, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003960) |
-| Táhat | levita qohatita, antepasado de Samuel |  |  |  | 1 Crónicas 6:22, 24, 33, 37, 38 | [«Táhat, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004303) |
+| Táhat | levita qohatita, antepasado de Samuel | Asir |  |  | 1 Crónicas 6:22, 24, 33, 37, 38 | [«Táhat, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004303) |
 | Uriel | levita qohatita | Táhat |  |  | 1 Crónicas 6:22, 24 | [«Uriel, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004522) |
 | Uzías | levita qohatita | Uriel |  |  | 1 Crónicas 6:22-24 | [«Uzías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004535) |
 | Asir | levita de la línea de Ebiasaf | Abiasaf |  |  | 1 Crónicas 6:23, 37 | [«Asir, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000444) |
@@ -2771,9 +2782,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Máhat | levita qohatita, antepasado de Samuel | Amasái |  |  | 1 Crónicas 6:31-35 | [«Máhat, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002845) |
 | Hemán | cantor levita, nieto de Samuel | Joel |  |  | 1 Crónicas 6:33; 15:17-19; 2 Crónicas 5:11, 12; 25:1, 4-6 | [«Hemán, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001982) |
 | Azarías | levita de Qohat, antepasado de Samuel | Sofonías |  |  | 1 Crónicas 6:33, 36 | [«Azarías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
-| Eliel / Elihú / Eliab | levita coatita, antepasado de Samuel | Tóah |  |  | 1 Crónicas 6:33, 34 | [«Eliel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001302) |
 | Jeremot / Jerimot | levita qohatita, jefe de músicos | Hemán |  |  | 1 Crónicas 6:33; 25:1, 4, 8, 9, 22; 1 Crónicas 6:33; 25:4 | [«Jeremot, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002423) |
-| Tóah | levita qohatita, antepasado de Samuel | Zuf |  |  | 1 Crónicas 6:33, 34, 38 | [«Tóah»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004434) |
 | Sofonías | levita antepasado de Samuel y Hemán | Táhat |  |  | 1 Crónicas 6:33-38 | [«Sofonías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004696) |
 | Joel | levita qohatita, hijo de Azarías | Azarías |  |  | 1 Crónicas 6:36-38 | [«Joel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002481) |
 | Asaf | levita, cantor principal de David | Berekías |  |  | 1 Crónicas 6:39, 43; 15:17, 19, 25-29; 25:1-6 | [«Asaf, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000400) |
@@ -2799,7 +2808,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Etán | levita de la familia de Guersom | Zimá |  |  | 1 Crónicas 6:41-43 | [«Etán, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001434) |
 | Etán | levita de Merarí, cantor y cimbalista | Quisí |  |  | 1 Crónicas 6:44; 15:17, 19 | [«Etán, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001434) |
 | Maluc | levita merarita, antepasado de Etán | Hasabías |  |  | 1 Crónicas 6:44-47 | [«Maluc, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002873) |
-| Cusayá | levita de la familia de Merarí |  |  |  | 1 Crónicas 15:16, 17; 6:44 | [«Qusayá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002652) |
 | Sémer | levita merarita, antepasado de Etán | Mahlí |  |  | 1 Crónicas 6:44-47 | [«Sémer, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004004) |
 | Mahlí | levita, hijo de Musí | Musí |  |  | 1 Crónicas 6:47; 23:23; 24:26, 30 | [«Mahlí, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002850) |
 | Ibsam | hijo de Tolá, de Isacar | Tolá |  |  | 1 Crónicas 7:1, 2 | [«Ibsam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002128) |
@@ -2813,7 +2821,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Refayá | cabeza de casa de Isacar | Tolá |  |  | 1 Crónicas 7:1, 2 | [«Refayá, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003694) |
 | Semuel | cabeza de casa de Isacar | Tolá |  |  | 1 Crónicas 7:1, 2 | [«Semuel, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004009) |
 | Uzí | cabeza de casa paterna de Isacar | Tolá |  |  | 1 Crónicas 7:1-3 | [«Uzí, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004533) |
-| Benjamín | benjamita descendiente de Jediael |  |  |  | 1 Crónicas 7:6, 10 | [«Benjamín, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000640) |
+| Benjamín | benjamita descendiente de Jediael | Bilhán |  |  | 1 Crónicas 7:6, 10 | [«Benjamín, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000640) |
 | Jediael | hijo de Benjamín | Benjamín |  |  | 1 Crónicas 7:6, 10, 11 | [«Jediael, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002357) |
 | Ahisáhar | benjamita, hijo de Bilhán | Bilhán |  |  | 1 Crónicas 7:6, 10, 11 | [«Ahisáhar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000167) |
 | Bilhán | benjamita, padre de siete jefes | Jediael |  |  | 1 Crónicas 7:6, 10, 11 | [«Bilhán, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000738) |
@@ -2866,7 +2874,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Réfah | efraimita, antepasado de Josué |  |  |  | 1 Crónicas 7:22-27 | [«Réfah»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003693) |
 | Résef | efraimita, antepasado de Josué |  |  |  | 1 Crónicas 7:22-27 | [«Résef»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003704) |
 | Seerá | edificó Bet-horón y Uzén-seerá |  |  |  | 1 Crónicas 7:22-24 | [«Seerá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003984) |
-| Ahí | aserita, hijo de Sémer | Somer |  |  | 1 Crónicas 7:30, 31, 34, 40 | [«Ahí, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000148) |
+| Ahí | aserita, hijo de Sémer | Sémer |  |  | 1 Crónicas 7:30, 31, 34, 40 | [«Ahí, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000148) |
 | Ará | aserita, hijo de Jéter | Jéter |  |  | 1 Crónicas 7:30, 38 | [«Ará»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000322) |
 | Ará | aserita, hijo de Ulá | Ulá |  |  | 1 Crónicas 7:30, 39 | [«Arah, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000330) |
 | Beerá | cabeza de familia de Aser |  |  |  | 1 Crónicas 7:30, 37, 40 | [«Beerá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000607) |
@@ -2880,15 +2888,14 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Jaflet | descendiente de Aser por Berías y Héber | Héber |  |  | 1 Crónicas 7:30-33 | [«Jaflet»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002325) |
 | Jéter | descendiente de Aser |  |  |  | 1 Crónicas 7:30, 38 | [«Jéter, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002452) |
 | Pasac | cabeza de familia de Aser | Jaflet |  |  | 1 Crónicas 7:30, 33, 40 | [«Pasac»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003393) |
-| Rohgá | aserita, hijo de Sémer |  |  |  | 1 Crónicas 7:30, 34 | [«Rohgá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003758) |
+| Rohgá | aserita, hijo de Sémer | Sémer |  |  | 1 Crónicas 7:30, 34 | [«Rohgá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003758) |
 | Seles | aserita, guerrero destacado | Hélem |  |  | 1 Crónicas 7:30, 35, 40 | [«Seles»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003992) |
-| Sémer / Somer | aserita con cuatro hijos |  |  |  | 1 Crónicas 7:30, 34 | [«Sémer, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004004) |
-| Somer / Sémer | aserita con cuatro hijos principales | Héber |  |  | 1 Crónicas 7:30, 32, 34, 40 | [«Somer, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004081) |
+| Sémer / Somer | aserita con cuatro hijos | Héber |  |  | 1 Crónicas 7:30, 34; 1 Crónicas 7:30, 32, 34, 40 | [«Sémer, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004004) |
 | Súa | hija de Héber, de Aser | Héber |  |  | 1 Crónicas 7:30, 32 | [«Súa, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004087) |
 | Súaj | aserita, jefe de casa paterna y valiente | Zofá |  |  | 1 Crónicas 7:30, 36, 40 | [«Súaj»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004253) |
-| Aram | aserita, cabeza de casa paterna | Somer |  |  | 1 Crónicas 7:31, 32, 34, 40 | [«Aram, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000331) |
+| Aram | aserita, cabeza de casa paterna | Sémer |  |  | 1 Crónicas 7:31, 32, 34, 40 | [«Aram, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000331) |
 | Asvat | aserita de la casa de Jaflet | Jaflet |  |  | 1 Crónicas 7:33 | [«Asvat»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000432) |
-| Jehubá | miembro prominente de Aser |  |  |  | 1 Crónicas 7:34, 40 | [«Jehubá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002402) |
+| Jehubá | miembro prominente de Aser | Sémer |  |  | 1 Crónicas 7:34, 40 | [«Jehubá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002402) |
 | Hélem | descendiente de Aser |  |  |  | 1 Crónicas 7:35, 40 | [«Hélem, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001971) |
 | Zofá | hombre prominente de Aser |  |  |  | 1 Crónicas 7:35-37, 40 | [«Zofah»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004762) |
 | Imná | aserita valiente, hijo de Hélem | Hélem |  |  | 1 Crónicas 7:35, 40 | [«Imná»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002156) |
@@ -3000,17 +3007,16 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Hanán | hijo de Azel, descendiente de Saúl | Azel |  |  | 1 Crónicas 8:33-38; 9:44 | [«Hanán, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001850) |
 | Ismael | benjamita, descendiente de Saúl | Azel |  |  | 1 Crónicas 8:33-38, 40; 9:44 | [«Ismael, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002215) |
 | Jeús | benjamita descendiente de Saúl |  |  |  | 1 Crónicas 8:33, 39 | [«Jeús, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002457) |
-| Mélec | benjamita, bisnieto de Jonatán | Micá |  |  | 1 Crónicas 8:33-35; 9:39-41 | [«Mélec»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002972) |
-| Merib-Baal | nieto de Saúl |  |  |  | 1 Crónicas 8:33, 34; 9:40 | [«Merib-baal»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003000) |
+| Mélec | benjamita, bisnieto de Jonatán | Miqueas |  |  | 1 Crónicas 8:33-35; 9:39-41 | [«Mélec»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002972) |
 | Mozá | benjamita descendiente de Saúl | Zimrí |  |  | 1 Crónicas 8:33-37; 9:42, 43 | [«Mozá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003130) |
 | Abdías | benjamita, descendiente lejano de Saúl |  |  |  | 1 Crónicas 8:33-38; 9:44 | [«Abdías, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003287) |
-| Pitón | descendiente de Saúl por Jonatán | Micá |  |  | 1 Crónicas 8:33-35; 9:39-41 | [«Pitón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003505) |
+| Pitón | descendiente de Saúl por Jonatán | Miqueas |  |  | 1 Crónicas 8:33-35; 9:39-41 | [«Pitón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003505) |
 | Rafá / Refayá | descendiente de Benjamín, línea de Saúl |  |  |  | 1 Crónicas 8:33-37; 9:43 | [«Rafah»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003649) |
 | Searías | descendiente de Saúl y Jonatán | Azel |  |  | 1 Crónicas 8:33-38; 9:44 | [«Searías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003968) |
-| Tarea | descendiente de Saúl por la línea de Jonatán | Micá |  |  | 1 Crónicas 8:33-35; 9:39-41 | [«Tarea»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004324) |
+| Tarea | descendiente de Saúl por la línea de Jonatán | Miqueas |  |  | 1 Crónicas 8:33-35; 9:39-41 | [«Tarea»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004324) |
 | Ulam | benjaminita, descendiente lejano de Saúl | Éshec |  |  | 1 Crónicas 8:33, 39, 40 | [«Ulam, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004503) |
 | Zimrí | descendiente de Saúl y Jonatán | Jehoadá |  |  | 1 Crónicas 8:33-36; 9:42 | [«Zimrí, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004737) |
-| Acaz | benjamita, bisnieto de Jonatán hijo de Saúl | Micá |  |  | 1 Crónicas 8:35, 36 | [«Acaz, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000144) |
+| Acaz | benjamita, bisnieto de Jonatán hijo de Saúl | Miqueas |  |  | 1 Crónicas 8:35, 36 | [«Acaz, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000144) |
 | Alémet | descendiente de Saúl, hijo de Jehoadá | Jehoadá |  |  | 1 Crónicas 8:36; 9:42 | [«Alémet, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000190) |
 | Bocrú | benjamita de la casa de Saúl |  |  |  | 1 Crónicas 8:38; 9:39, 44 | [«Bocrú»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000781) |
 | Asaya | primogénito de los silonitas, repatriado |  |  |  | 1 Crónicas 9:1-3, 5 | [«Asaya, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000399) |
@@ -3020,14 +3026,14 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Amihud | judaíta, padre de Utai | Omrí |  |  | 1 Crónicas 9:2, 4 | [«Amihud, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000234) |
 | Azricam | levita de Merarí, antepasado de Semaya | Hasabías |  |  | 1 Crónicas 9:2, 14; Nehemías 11:15 | [«Azriqam, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000501) |
 | Hasabías | levita, antecesor de un residente de Jerusalén | Buní |  |  | 1 Crónicas 9:2, 3, 14; Nehemías 11:1, 4, 15, 20 | [«Hasabías, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001900) |
-| Mesulam | sacerdote de Jerusalén tras el exilio | Sadoc |  |  | 1 Crónicas 9:2, 3, 10, 12 | [«Mesulam, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003014) |
+| Mesulam | sacerdote de Jerusalén tras el exilio | Mesilemit |  |  | 1 Crónicas 9:2, 3, 10, 12 | [«Mesulam, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003014) |
 | Abdías / Abdá | levita repatriado que vivió en Jerusalén |  |  |  | 1 Crónicas 9:2, 3, 14, 16 | [«Abdías, 9»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003287) |
 | Salum | levita corahita, cabeza de porteros | Coré |  |  | 1 Crónicas 9:2, 3, 17-19, 31, 34; Esdras 2:1, 42; Nehemías 7:45 | [«Salum, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003933) |
 | Bacbacar | levita que vivió en Jerusalén tras el exilio |  |  |  | 1 Crónicas 9:3, 14, 15, 34 | [«Baqbaqar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000539) |
 | Baní | judaíta descendiente de Pérez |  |  |  | 1 Crónicas 9:3, 4 | [«Baní, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000553) |
 | Elá | benjaminita que vivió en Jerusalén |  |  |  | 1 Crónicas 9:3, 7, 8 | [«Elah, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001273) |
 | Jehoiarib / Joiarib | sacerdote, cabeza de la primera división |  |  |  | 1 Crónicas 24:1-3, 5-7; 9:3, 10 | [«Jehoiarib»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002378) |
-| Jeroham | antecesor del sacerdote Adaya |  |  |  | 1 Crónicas 9:3, 10, 12; Nehemías 11:4, 12 | [«Jeroham, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002432) |
+| Jeroham | antecesor del sacerdote Adaya | Pelalías |  |  | 1 Crónicas 9:3, 10, 12; Nehemías 11:4, 12 | [«Jeroham, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002432) |
 | Mesulam | benjamita de Jerusalén tras el exilio | Hodavías |  |  | 1 Crónicas 9:3, 7, 9 | [«Mesulam, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003014) |
 | Mesulam | benjamita, cabeza de familia en Jerusalén | Hodavías |  |  | 1 Crónicas 9:3, 7-9 | [«Mesulam, 8»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003014) |
 | Omrí | judaíta cuyo descendiente vivió en Jerusalén | Imrí |  |  | 1 Crónicas 9:3, 4 | [«Omrí, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003324) |
@@ -3050,7 +3056,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Azarías / Seraya | sacerdote en Jerusalén tras el exilio |  |  |  | 1 Crónicas 9:11; Nehemías 11:11 | [«Azarías, 23»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
 | Mesulam | antepasado del sumo sacerdote Hilquías | Sadoc |  |  | 1 Crónicas 9:11; Nehemías 11:11 | [«Mesulam, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003014) |
 | Ahitub | sacerdote posterior, caudillo de la casa de Dios | Amarías |  |  | 1 Crónicas 9:11; Nehemías 11:11; 6:11, 12; Esdras 7:2 | [«Ahitub, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000170) |
-| Malkiya | sacerdote, padre de Pasjur |  |  |  | 1 Crónicas 9:12; Nehemías 11:12; Jeremías 21:1; 38:1 | [«Malkiya, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002866) |
+| Malkiya / Malkías | sacerdote, padre de Pasjur |  |  |  | 1 Crónicas 9:12; Nehemías 11:12; Jeremías 21:1; 38:1 | [«Malkiya, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002866) |
 | Adiel | sacerdote aarónico de la casa de Imer | Jahzerá |  |  | 1 Crónicas 9:12 | [«Adiel, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000097) |
 | Jahzerá | sacerdote cuyo descendiente vivió en Jerusalén | Mesulam |  |  | 1 Crónicas 9:12 | [«Jahzerá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002301) |
 | Imer | padre de Mesilemit |  |  |  | 1 Crónicas 9:12; Nehemías 11:13 | [«Imer, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002153) |
@@ -3058,14 +3064,13 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Hasub | levita de Merarí, hijo de Azriqam | Azricam |  |  | 1 Crónicas 9:14; Nehemías 11:15 | [«Hasub, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001910) |
 | Galal | levita que volvió del exilio |  |  |  | 1 Crónicas 9:14, 15 | [«Galal, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001593) |
 | Galal | levita, hijo de Jedutún |  |  |  | 1 Crónicas 9:14, 16; Nehemías 11:17 | [«Galal, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001593) |
-| Micá / Miqueas / Micaya | levita descendiente de Asaf | Zabdí |  |  | 1 Crónicas 9:14, 15; Nehemías 11:17, 22; 12:35 | [«Micá, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003031) |
-| Zicrí | levita asafita, antepasado de Matanías |  |  |  | 1 Crónicas 9:15 | [«Zicrí, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004728) |
 
 ## Nehemías
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Miqueas / Micá / Micaya | levita descendiente de Asaf | Zabdí |  |  | Nehemías 11:15, 17; 1 Crónicas 9:15; Nehemías 11:22; 12:35 | [«Miqueas, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003032) |
+| Miqueas / Micá / Micaya | levita descendiente de Asaf | Zabdí |  |  | Nehemías 11:15, 17; 1 Crónicas 9:15; Nehemías 11:22; 12:35; 1 Crónicas 9:14, 15; Nehemías 11:17, 22; 12:35 | [«Miqueas, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003032) |
+| Zabdí / Zicrí | levita asafita, antepasado de Matanías |  |  |  | Nehemías 11:17; 1 Crónicas 9:15 | [«Zabdí, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004646) |
 
 ## 1 Crónicas
 
@@ -3080,7 +3085,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Zacarías | portero levita, hijo de Meselemías | Meselemías |  |  | 1 Crónicas 9:21, 22; 26:1, 2, 14 | [«Zacarías, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004681) |
 | Matitías / Matatías | levita qohatita, primogénito de Salum | Salum |  |  | 1 Crónicas 9:31, 32; 1 Crónicas 9:31 | [«Matitías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002941) |
 | Simeam / Simeah | benjamita de Jerusalén, pariente de los antepasados de Saúl | Miclot |  |  | 1 Crónicas 9:35-39 | [«Simeam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004044) |
-| Jará / Jehoadá | descendiente de Saúl por Jonatán |  |  |  | 1 Crónicas 9:39-42 | [«Jará»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002328) |
 | Refayá / Rafah | benjamita, descendiente de Saúl |  |  |  | 1 Crónicas 9:39-43 | [«Refayá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003694) |
 | Tahrea | descendiente del rey Saúl |  |  |  | 1 Crónicas 9:39-41 | [«Tahrea»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004307) |
 | Jasobeam / Joseb-basébet | jefe de los tres valientes de David | Zabdiel |  |  | 1 Crónicas 11:11, 15-19; 27:1, 2 | [«Jasobeam, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002336) |
@@ -3093,12 +3097,10 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Hagrí | padre de un valiente de David |  |  |  | 1 Crónicas 11:26, 38 | [«Hagrí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001818) |
 | Hanán | valiente de David | Maacá |  |  | 1 Crónicas 11:26, 43 | [«Hanán, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001850) |
 | Hasem / Guizonita | guizonita, valiente de David |  |  |  | 1 Crónicas 11:26, 34; 1 Crónicas 11:26, 34 | [«Hasem»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001904) |
-| Héled / Héleb | valiente de David, hijo de Baanah | Baaná |  |  | 1 Crónicas 11:26, 30 | [«Héled»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001969) |
 | Héfer / Mekeratita | mekeratita, guerrero de David |  |  |  | 1 Crónicas 11:26, 36; 1 Crónicas 11:26, 36 | [«Héfer, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001989) |
 | Hotam | aroerita, padre de valientes de David |  |  |  | 1 Crónicas 11:26, 44 | [«Hotam, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002092) |
 | Hurái / Hidai | valiente de David, de Gaas |  |  |  | 1 Crónicas 11:26, 32 | [«Hurai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002109) |
 | Ilái | ahohíta, valiente de David |  |  |  | 1 Crónicas 11:26, 29 | [«Ilai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002145) |
-| Itái / Ittai | valiente de David, hijo de Ribai | Ribái |  |  | 1 Crónicas 11:26, 31 | [«Itai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002235) |
 | Itmá | moabita, valiente de David |  |  |  | 1 Crónicas 11:26, 46 | [«Itmá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002239) |
 | Jaasiel | mezobaíta, valiente de David |  |  |  | 1 Crónicas 11:26, 47 | [«Jaasiel, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002262) |
 | Jediael | hombre poderoso de David, hijo de Simrí | Simrí |  |  | 1 Crónicas 11:26, 45 | [«Jediael, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002357) |
@@ -3112,7 +3114,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Mibhar | hombre poderoso de David | Hagrí |  |  | 1 Crónicas 11:26, 38 | [«Mibhar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003028) |
 | Naarái | hombre poderoso de David | Ezbái |  |  | 1 Crónicas 11:26, 37 | [«Naarai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003153) |
 | Obed | hombre poderoso del ejército de David |  |  |  | 1 Crónicas 11:26, 47 | [«Obed, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003290) |
-| Sacar / Sarar | hararita, padre de un valiente de David |  |  |  | 1 Crónicas 11:26, 35 | [«Sacar, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003784) |
 | Sagué | hararita, padre de un valiente de David |  |  |  | 1 Crónicas 11:26, 34 | [«Sagué»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003928) |
 | Sama / Samot | valiente de David, aroerita | Hotam |  |  | 1 Crónicas 11:26, 44; 1 Crónicas 11:26, 27 | [«Sama»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003937) |
 | Simrí | padre de Jediael, valiente de David |  |  |  | 1 Crónicas 11:26, 45 | [«Simrí, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004052) |
@@ -3277,28 +3278,28 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Ibrí | levita de la familia de Merarí | Jaazías |  |  | 1 Crónicas 24:27, 30, 31 | [«Ibrí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002127) |
 | Asarelá | hijo de Asaf, músico del templo | Asaf |  |  | 1 Crónicas 25:1, 2 | [«Asarelá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000408) |
 | Azarel / Uziel | cabeza de una división de cantores |  |  |  | 1 Crónicas 25:1, 4, 18 | [«Azarel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000485) |
-| Buquías | levita músico, jefe de una división |  |  |  | 1 Crónicas 25:1, 4, 9, 13, 31 | [«Buquías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000835) |
+| Buquías | levita músico, jefe de una división | Hemán |  |  | 1 Crónicas 25:1, 4, 9, 13, 31 | [«Buquías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000835) |
 | Elam | portero levita coreíta de David | Meselemías |  |  | 1 Crónicas 25:1; 26:1-3 | [«Elam, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001274) |
-| Eliatá | músico levita, hijo de Hemán |  |  |  | 1 Crónicas 25:1, 4-6, 9, 27 | [«Eliatá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001299) |
-| Guidaltí | levita cantor del tiempo de David |  |  |  | 1 Crónicas 25:1, 4, 29 | [«Guidaltí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001683) |
-| Hananías | hijo de Hemán, jefe de músicos |  |  |  | 1 Crónicas 25:1, 4, 5, 8, 9, 23 | [«Hananías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001853) |
+| Eliatá | músico levita, hijo de Hemán | Hemán |  |  | 1 Crónicas 25:1, 4-6, 9, 27 | [«Eliatá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001299) |
+| Guidaltí | levita cantor del tiempo de David | Hemán |  |  | 1 Crónicas 25:1, 4, 29 | [«Guidaltí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001683) |
+| Hananías | hijo de Hemán, jefe de músicos | Hemán |  |  | 1 Crónicas 25:1, 4, 5, 8, 9, 23 | [«Hananías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001853) |
 | Hasabías | hijo de Jedutún, jefe de músicos | Jedutún |  |  | 1 Crónicas 25:1, 3, 19 | [«Hasabías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001900) |
-| Hotir | hijo de Hemán, músico del santuario |  |  |  | 1 Crónicas 25:1, 4-6, 28 | [«Hotir»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002093) |
+| Hotir | hijo de Hemán, músico del santuario | Hemán |  |  | 1 Crónicas 25:1, 4-6, 28 | [«Hotir»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002093) |
 | Jesayá | músico levita, jefe de la octava división |  |  |  | 1 Crónicas 25:1, 3, 15 | [«Jesayá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002438) |
 | Jesarela | músico y cantor del tiempo de David |  |  |  | 1 Crónicas 25:1, 9, 14 | [«Jesarela»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002440) |
 | José | levita músico de la familia de Asaf | Asaf |  |  | 1 Crónicas 25:1, 2, 9 | [«José, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002515) |
-| Josbecasa | cabeza del grupo 17 de músicos |  |  |  | 1 Crónicas 25:1, 4, 9, 24 | [«Josbeqasa»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002520) |
+| Josbecasa | cabeza del grupo 17 de músicos | Hemán |  |  | 1 Crónicas 25:1, 4, 9, 24 | [«Josbeqasa»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002520) |
 | Matanías | levita músico, hijo de Hemán | Hemán |  |  | 1 Crónicas 25:1, 4, 8, 9, 16 | [«Matanías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002931) |
 | Netanías | hijo de Asaf, músico del santuario | Asaf |  |  | 1 Crónicas 25:1, 2, 12 | [«Netanías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003237) |
-| Romamti-Ézer | músico del santuario, jefe del grupo 24 |  |  |  | 1 Crónicas 25:1, 4, 5, 9, 31 | [«Romamti-ézer»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003760) |
+| Romamti-Ézer | músico del santuario, jefe del grupo 24 | Hemán |  |  | 1 Crónicas 25:1, 4, 5, 9, 31 | [«Romamti-ézer»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003760) |
 | Simeí | músico, jefe de la décima división | Jedutún |  |  | 1 Crónicas 25:1, 3, 17 | [«Simeí, 9»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004047) |
 | Uziel / Azarel | músico levita de la familia de Hemán |  |  |  | 1 Crónicas 25:1, 4, 18 | [«Uziel, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004536) |
 | Zerí / Izrí | músico del templo, hijo de Jedutún | Jedutún |  |  | 1 Crónicas 25:1, 3, 11 | [«Zerí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004713) |
 | Guedalías | cantor levita del tiempo de David |  |  |  | 1 Crónicas 25:3, 9, 31 | [«Guedalías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001632) |
-| Sebuel / Subael | músico, jefe de la división trece |  |  |  | 1 Crónicas 25:4, 6, 9, 20; 1 Crónicas 25:4, 20 | [«Sebuel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003976) |
-| Hananí | hijo de Hemán, músico levita |  |  |  | 1 Crónicas 25:4-6, 9, 25 | [«Hananí, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001852) |
-| Malotí | levita músico, hijo de Hemán |  |  |  | 1 Crónicas 25:4-6, 26 | [«Malotí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002871) |
-| Mahaziot | levita músico, hijo de Hemán |  |  |  | 1 Crónicas 25:4-6, 8, 9, 30 | [«Mahaziot»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002847) |
+| Sebuel / Subael | músico, jefe de la división trece | Hemán |  |  | 1 Crónicas 25:4, 6, 9, 20; 1 Crónicas 25:4, 20 | [«Sebuel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003976) |
+| Hananí | hijo de Hemán, músico levita | Hemán |  |  | 1 Crónicas 25:4-6, 9, 25 | [«Hananí, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001852) |
+| Malotí | levita músico, hijo de Hemán | Hemán |  |  | 1 Crónicas 25:4-6, 26 | [«Malotí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002871) |
+| Mahaziot | levita músico, hijo de Hemán | Hemán |  |  | 1 Crónicas 25:4-6, 8, 9, 30 | [«Mahaziot»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002847) |
 | Izrí / Zerí | director de un grupo de músicos de David | Jedutún |  |  | 1 Crónicas 25:7, 8, 11 | [«Izrí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002256) |
 | Meselemías / Selemías | levita qohatita, portero del santuario | Coré |  |  | 1 Crónicas 26:1-3, 9; 1 Crónicas 26:14 | [«Meselemías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003009) |
 | Asaf | levita qohatita, de familia de porteros |  |  |  | 1 Crónicas 26:1 | [«Asaf, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000400) |
@@ -3387,7 +3388,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Mahalat | nieta de David, esposa de Rehoboam | Jerimot |  | Rehoboam | 2 Crónicas 11:18 | [«Mahalat, I, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002840) |
 | Abihail | hija de Eliab, tiempo de Rehoboam | Eliab |  |  | 2 Crónicas 11:18 | [«Abiháil, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000038) |
 | Jeús | primer hijo de Rehoboam excluido del trono | Rehoboam |  |  | 2 Crónicas 11:18-23 | [«Jeús, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002457) |
-| Micaya / Maacá | esposa de Rehoboam, madre de Abías | Uriel |  | Rehoboam | 2 Crónicas 11:18, 20; 13:1, 2 | [«Micaya, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003034) |
 | Semarías | hijo del rey Rehoboam | Rehoboam |  |  | 2 Crónicas 11:18, 19 | [«Semarías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004001) |
 | Zaham | hijo del rey Rehoboam | Rehoboam |  |  | 2 Crónicas 11:18, 19, 23 | [«Zaham»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004653) |
 | Atái | hijo de Rehoboam, nieto de Salomón | Rehoboam | Maacá |  | 2 Crónicas 11:20, 21 | [«Atai, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000465) |
@@ -3464,7 +3464,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Zicrí | guerrero efraimita que invadió Judá |  |  |  | 2 Crónicas 28:6, 7 | [«Zicrí, 10»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004728) |
 | Amasá | jefe efraimita que ayudó a cautivos de Judá | Hadlái |  |  | 2 Crónicas 28:8-15 | [«Amasá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000220) |
 | Salum | efraimita, padre de Jehizquías |  |  |  | 2 Crónicas 28:12, 13 | [«Salum, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003933) |
-| Azarías | levita de Qohat, padre de Joel | Jehalelel |  |  | 2 Crónicas 29:1-12, 15 | [«Azarías, 16»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
+| Azarías | levita de Qohat, padre de Joel |  |  |  | 2 Crónicas 29:1-12, 15 | [«Azarías, 16»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
 | Azarías | levita de Merarí en la limpieza del templo | Jehalelel |  |  | 2 Crónicas 29:1-12, 15 | [«Azarías, 17»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
 | Jehalelel | levita merarita en tiempo de Ezequías |  |  |  | 2 Crónicas 29:1, 12, 15, 16 | [«Jehalelel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002362) |
 | Joel | levita qohatita, hijo de Azarías, con Ezequías | Azarías |  |  | 2 Crónicas 29:1, 3, 12, 15, 16 | [«Joel, 10»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002481) |
@@ -3506,7 +3506,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Abdías | levita merarita, supervisó reparación del templo |  |  |  | 2 Crónicas 34:8, 12 | [«Abdías, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003287) |
 | Zacarías | levita qohatita supervisor de obras con Josías |  |  |  | 2 Crónicas 34:8, 12 | [«Zacarías, 18»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004681) |
 | Jáhat | levita merarita supervisor del templo con Josías |  |  |  | 2 Crónicas 34:12 | [«Jáhat, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002289) |
-| Abdón / Acbor | oficial de la corte del rey Josías | Micaya |  |  | 2 Crónicas 34:20 | [«Abdón, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000016) |
 | Hasabías | jefe de los levitas en la Pascua de Josías |  |  |  | 2 Crónicas 35:1, 9 | [«Hasabías, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001900) |
 | Jeiel | jefe de levitas en la Pascua de Josías |  |  |  | 2 Crónicas 35:1, 9 | [«Jeiel, 8»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002406) |
 | Jozabad | jefe levita que dio ganado para la Pascua |  |  |  | 2 Crónicas 35:1, 9, 18 | [«Jozabad, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002532) |
@@ -3682,7 +3681,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
 | Jesúa | levita que supervisó la reconstrucción del templo |  |  |  | Esdras 3:9 | [«Jesúa, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002446) |
-| Asnapar / Asurbanipal | rey asirio que deportó gente a Samaria |  |  |  | Esdras 4:10; Esdras 4:2 | [«Asnapar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000404) |
+| Asnapar / Asurbanipal | rey asirio que deportó gente a Samaria | Esar-Hadón |  |  | Esdras 4:10; Esdras 4:2 | [«Asnapar»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000404) |
 | Darío / Darío el Grande / Darío I / Darío Histaspes | rey persa que apoyó reconstruir el templo |  |  |  | Esdras 4:4, 5, 24; 5:1-17; 6:1-15 | [«Darío, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001124) |
 | Asuero | rey persa a cuyo inicio acusaron a los judíos |  |  |  | Esdras 4:6 | [«Asuero, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000142) |
 | Bislam | opositor a reconstruir el templo |  |  |  | Esdras 4:6, 7 | [«Bislam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000752) |
@@ -3723,7 +3722,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Artajerjes / Artajerjes Longimano | rey persa, permitió a Esdras y Nehemías ir |  |  |  | Esdras 7:1-28; Nehemías 2:1-18; 13:6 | [«Artajerjes, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000389) |
+| Artajerjes / Artajerjes Longimano | rey persa, permitió a Esdras y Nehemías ir | Asuero |  |  | Esdras 7:1-28; Nehemías 2:1-18; 13:6 | [«Artajerjes, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000389) |
 | Esdras | sacerdote, escriba y maestro de la Ley |  |  |  | Esdras 7:1-6, 10 | [«Esdras, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001475) |
 | Azarías | antepasado de Esdras | Merayot |  |  | Esdras 7:3 | [«Azarías, 18»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
 | Atalía | padre de uno que volvió con Esdras |  |  |  | Esdras 8:1, 7 | [«Atalía, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000457) |
@@ -3768,7 +3767,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Serebías | levita de Mahlí que fue con Esdras |  |  |  | Esdras 8:17, 18, 24-30 | [«Serebías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004020) |
 | Hasabías | jefe de sacerdotes que llevó utensilios a Jerusalén |  |  |  | Esdras 8:24-30 | [«Hasabías, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001900) |
 | Eleazar | ayudó a pesar objetos del templo con Esdras | Finehás |  |  | Esdras 8:29, 32, 33 | [«Eleazar, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001287) |
-| Noadías | levita que inventarió el tesoro del templo |  |  |  | Esdras 8:32, 33 | [«Noadías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003265) |
+| Noadías | levita que inventarió el tesoro del templo | Binuí |  |  | Esdras 8:32, 33 | [«Noadías, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003265) |
 | Uriya | sacerdote, hijo de Haqoz y padre de Meremot | Hacoz |  |  | Esdras 8:33; Nehemías 3:4, 21 | [«Uriya, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004523) |
 | Finehás | levita, padre de Eleazar en tiempo de Esdras |  |  |  | Esdras 8:33, 34 | [«Finehás, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003472) |
 | Jozabad | levita que pesó los objetos con Esdras |  |  |  | Esdras 8:33, 34 | [«Jozabad, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002532) |
@@ -3904,7 +3903,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Tobías | opositor de Nehemías, siervo del rey persa |  |  |  | Nehemías 2:19; 6:17-19; 13:4 | [«Tobías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004437) |
 | Guésem | árabe opositor de Nehemías |  |  |  | Nehemías 2:19; 6:1-7 | [«Guésem»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001666) |
 | Eliasib | sumo sacerdote en tiempos de Nehemías | Joiaquim |  |  | Nehemías 12:1, 10; 3:1; 13:4, 5, 7-9, 28 | [«Eliasib, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001298) |
-| Joiaquim | sumo sacerdote postexílico, hijo de Jesúa | Jesúa |  |  | Nehemías 12:10, 12, 26; 3:1 | [«Joiaquim»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002493) |
+| Joiaquim | sumo sacerdote postexílico, hijo de Jesúa | Josué |  |  | Nehemías 12:10, 12, 26; 3:1 | [«Joiaquim»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002493) |
 | Zacur | obrero de la muralla con Nehemías | Imrí |  |  | Nehemías 3:2 | [«Zacur, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004651) |
 | Imrí | padre de Zacur, obrero del muro |  |  |  | Nehemías 3:2 | [«Imrí, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002162) |
 | Hasenaá | antepasado de constructores de la Puerta del Pescado |  |  |  | Nehemías 3:3 | [«Hasenaá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001908) |
@@ -4069,23 +4068,23 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Gabái | cabeza benjamita que vivió en Jerusalén |  |  |  | Nehemías 11:3, 7, 8 | [«Gabai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001580) |
 | Zicrí | benjamita, padre de Joel |  |  |  | Nehemías 11:3, 4, 7, 9 | [«Zicrí, 11»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004728) |
 | Ataya | judaíta descendiente de Pérez, residente de Jerusalén | Uzías |  |  | Nehemías 11:4-6 | [«Ataya»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000456) |
-| Uzías | judaíta, padre de Ataya |  |  |  | Nehemías 11:4 | [«Uzías, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004535) |
+| Uzías | judaíta, padre de Ataya | Zacarías |  |  | Nehemías 11:4 | [«Uzías, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004535) |
 | Zacarías | judío que vivió en Jerusalén, hijo de Amarías | Amarías |  |  | Nehemías 11:4, 5 | [«Zacarías, 26»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004681) |
-| Zacarías | judío que vivió en Jerusalén, hijo de selanita | Amarías |  |  | Nehemías 11:4, 5 | [«Zacarías, 27»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004681) |
+| Zacarías | judío que vivió en Jerusalén, hijo de selanita |  |  |  | Nehemías 11:4, 5 | [«Zacarías, 27»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004681) |
 | Amarías | judaíta, antepasado de vecinos de Jerusalén | Sefatías |  |  | Nehemías 11:4 | [«Amarías, 10»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000219) |
 | Mahalalel | judaíta, antepasado de Ataya |  |  |  | Nehemías 11:4 | [«Mahalalel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002839) |
-| Adaya | judaíta, hijo de Joiarib |  |  |  | Nehemías 11:4, 5 | [«Adaya, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000087) |
+| Adaya | judaíta, hijo de Joiarib | Joiarib |  |  | Nehemías 11:4, 5 | [«Adaya, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000087) |
 | Baruc | judaíta, padre o antepasado de Maaseya | Colhozé |  |  | Nehemías 11:4-6 | [«Baruc, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000571) |
 | Colhozé | hijo de Hazaya, de la tribu de Judá | Hazaya |  |  | Nehemías 11:4, 5 | [«Colhozé, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001006) |
 | Itiel | benjamita, antepasado de un vecino de Jerusalén | Jesayá |  |  | Nehemías 11:4, 7 | [«Itiel, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002237) |
 | Jesayá | antepasado de un benjamita en Jerusalén |  |  |  | Nehemías 11:4, 7 | [«Jesayá, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002438) |
 | Joed | benjamita antepasado de Salú | Pedaya |  |  | Nehemías 11:4, 7 | [«Joed»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002480) |
 | Joel | superintendente de benjamitas, hijo de Zicrí | Zicrí |  |  | Nehemías 11:4, 7-9 | [«Joel, 13»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002481) |
-| Colaya | benjamita de tiempos de Nehemías |  |  |  | Nehemías 11:4, 7 | [«Qolaya, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002647) |
+| Colaya | benjamita de tiempos de Nehemías | Maaseya |  |  | Nehemías 11:4, 7 | [«Qolaya, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002647) |
 | Maaseya | judaíta residente en Jerusalén |  |  |  | Nehemías 11:4, 5 | [«Maaseya, 17»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002811) |
 | Pedaya | benjamita cuyo descendiente vivió en Jerusalén | Colaya |  |  | Nehemías 11:4, 7 | [«Pedaya, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003414) |
 | Salái | benjamita que vivió en Jerusalén tras el exilio |  |  |  | Nehemías 11:4, 7, 8 | [«Salai, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003802) |
-| Joiarib | antepasado judaíta de Maaseya |  |  |  | Nehemías 11:5 | [«Joiarib, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002494) |
+| Joiarib | antepasado judaíta de Maaseya | Zacarías |  |  | Nehemías 11:5 | [«Joiarib, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002494) |
 | Maaseya | benjamita antepasado de Salú | Itiel |  |  | Nehemías 11:7 | [«Maaseya, 18»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002811) |
 | Hasenuá | antecesor de un benjamita en tiempos de Nehemías |  |  |  | Nehemías 11:7, 9 | [«Hasenuá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001909) |
 | Judá | benjamita supervisor en Jerusalén | Hasenuá |  |  | Nehemías 11:7, 9 | [«Judá, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002538) |
@@ -4097,7 +4096,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Amashái | sacerdote residente en Jerusalén con Nehemías | Azarel |  |  | Nehemías 11:13 | [«Amashai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000222) |
 | Ahzái | antepasado de sacerdotes tras el exilio | Mesilemot |  |  | Nehemías 11:13 | [«Ahzai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000177) |
 | Jozabad | levita a cargo del negocio exterior del templo |  |  |  | Nehemías 11:15, 16 | [«Jozabad, 10»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002532) |
-| Zabdí / Zicrí | levita asafita, antepasado de Matanías | Asaf |  |  | Nehemías 11:17 | [«Zabdí, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004646) |
 | Bacbuquías | levita que residió en Jerusalén |  |  |  | Nehemías 11:17, 18 | [«Baqbuquías, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000541) |
 | Abdá | levita exiliado que volvió a Jerusalén |  |  |  | Nehemías 11:17, 18 | [«Abdá, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000012) |
 | Samúa / Semaya | levita de la línea de Jedutún | Galal |  |  | Nehemías 11:17 | [«Samúa, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003945) |
@@ -4179,7 +4177,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Hananí | sacerdote músico en la inauguración del muro |  |  |  | Nehemías 12:31-36 | [«Hananí, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001852) |
 | Hananías | sacerdote trompetista en la inauguración del muro |  |  |  | Nehemías 12:31, 40, 41 | [«Hananías, 13»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001853) |
 | Hosaya | príncipe de Judá en la procesión de Nehemías |  |  |  | Nehemías 12:31, 32 | [«Hosaya, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002088) |
-| Jonatán | sacerdote trompetista en el muro de Jerusalén |  |  |  | Nehemías 12:31, 35, 36 | [«Jonatán, 14»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002506) |
+| Jonatán | sacerdote trompetista en el muro de Jerusalén | Semaya |  |  | Nehemías 12:31, 35, 36 | [«Jonatán, 14»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002506) |
 | Mesulam | marchó en la procesión de la inauguración del muro |  |  |  | Nehemías 12:31, 33 | [«Mesulam, 21»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003014) |
 | Milalái | levita músico en la inauguración del muro |  |  |  | Nehemías 12:31, 36 | [«Milalai»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003051) |
 | Netanel | músico en la dedicación del muro |  |  |  | Nehemías 12:31, 35, 36 | [«Netanel, 10»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003236) |
@@ -4207,7 +4205,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Asuero | rey persa esposo de Ester |  |  | Vasti, Ester | Ester 1:1-12, 19-21; 2:1-4, 16, 17 | [«Asuero, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000142) |
+| Asuero | rey persa esposo de Ester | Darío |  | Vasti, Ester | Ester 1:1-12, 19-21; 2:1-4, 16, 17 | [«Asuero, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000142) |
 | Vasti | reina de Persia, esposa de Asuero |  |  | Asuero | Ester 1:1-22; 2:1-17 | [«Vasti»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004546) |
 | Mehumán | oficial de la corte de Asuero |  |  |  | Ester 1:10, 11 | [«Mehumán»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002966) |
 | Biztá | oficial de la corte de Asuero |  |  |  | Ester 1:10, 11 | [«Biztá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000764) |
@@ -4294,7 +4292,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Jeberekías | padre del testigo Zacarías |  |  |  | Isaías 8:1, 2 | [«Jeberekías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002351) |
 | Zacarías | testigo de Isaías, hijo de Jeberekías | Jeberekías |  |  | Isaías 8:1, 2 | [«Zacarías, 15»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004681) |
 | Sargón | rey de Asiria, sucesor de Salmanasar V |  |  |  | Isaías 20:1 | [«Sargón»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003842) |
-| Eliaquim | administrador de la casa de Ezequías |  |  |  | Isaías 22:15-24; 36:11, 22; 37:1, 2 | [«Eliaquim, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001295) |
+| Eliaquim | administrador de la casa de Ezequías | Hilquías |  |  | Isaías 22:15-24; 36:11, 22; 37:1, 2 | [«Eliaquim, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001295) |
 
 ## Jeremías
 
@@ -4308,7 +4306,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Maaseya | sacerdote, padre de Sofonías |  |  |  | Jeremías 21:1; 29:25; 37:3 | [«Maaseya, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002811) |
 | Uriya | profeta de Quiryat-jearim, asesinado por Jehoiaquim | Semaya |  |  | Jeremías 26:20-23 | [«Uriya, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004523) |
 | Semaya | padre del profeta Uriya |  |  |  | Jeremías 26:20 | [«Semaya, 11»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004000) |
-| Hananías | falso profeta de Gabaón, opositor de Jeremías |  |  |  | Jeremías 27:12-14; 28 | [«Hananías, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001853) |
+| Hananías | falso profeta de Gabaón, opositor de Jeremías | Azur |  |  | Jeremías 27:12-14; 28 | [«Hananías, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001853) |
 | Azur | padre del falso profeta Hananías |  |  |  | Jeremías 28:1 | [«Azur, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000504) |
 | Elasá | enviado de Sedequías a Babilonia | Safán |  |  | Jeremías 29:1-3 | [«Elasá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001276) |
 | Guemarías | enviado de Sedequías a Babilonia | Hilquías |  |  | Jeremías 29:1-3 | [«Guemarías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001645) |
@@ -4365,10 +4363,8 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Nebusazbán | Rabsarís del ejército de Nabucodonosor |  |  |  | Jeremías 39:13, 14 | [«Nebusazbán»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003201) |
 | Johanán | jefe militar que persiguió a Ismael | Caréah |  |  | Jeremías 40:7, 8, 13-16; 41:11-16; 42:1–43:7 | [«Johanán, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002488) |
 | Jonatán | jefe militar en tiempos de Guedalías | Caréah |  |  | Jeremías 40:7-10, 13-16 | [«Jonatán, 8»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002506) |
-| Jezanías / Azarías / Jaazanías | jefe militar de Judá bajo Guedalías | Hosaya |  |  | Jeremías 40:8, 9; 42:1 | [«Jezanías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002462) |
 | Baalís | rey de Ammón |  |  |  | Jeremías 40:14 | [«Baalís»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000516) |
 | Hosaya | padre de Jezanías, contemporáneo de Jeremías |  |  |  | Jeremías 42:1, 2; 43:2 | [«Hosaya, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002088) |
-| Azarías / Jezanías / Jaazanías | hijo de Hosaya | Hosaya |  |  | Jeremías 43:2 | [«Azarías, 20»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000486) |
 | Hofrá | faraón de Egipto en tiempos de Jeremías |  |  |  | Jeremías 44:1, 26, 30 | [«Hofrá»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002070) |
 
 ## Ezequiel
@@ -4455,12 +4451,6 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Amarías | bisabuelo del profeta Sofonías | Ezequías |  |  | Sofonías 1:1 | [«Amarías, 6»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000219) |
 | Ezequías | antepasado del profeta Sofonías |  |  |  | Sofonías 1:1 | [«Ezequías, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002011) |
 
-## Ageo
-
-| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
-|---|---|---|---|---|---|---|
-| Josué / Jesúa | primer sumo sacerdote tras el exilio | Jehozadac |  |  | Ageo 1:1, 12, 14; 2:2-4; Zacarías 3:1-9; 6:11 | [«Josué, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002523) |
-
 ## Zacarías
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
@@ -4496,13 +4486,13 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Jacob | padre de José, esposo de María | Mattán |  |  | Mateo 1:15, 16 | [«Jacob, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002279) |
 | Herodes / Herodes el Grande | rey de Judea, reconstruyó el templo, mató niños |  |  |  | Mateo 2:1-23; Juan 2:13-20 | [«Herodes, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002000) |
 | Arquelao | hijo de Herodes, gobernó Judea | Herodes |  |  | Mateo 2:22, 23 | [«Arquelao»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000346) |
-| Andrés | apóstol, pescador de Betsaida | Jonás |  |  | Mateo 4:18; 16:17; Juan 1:35-44; Marcos 1:16 | [«Andrés»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000273) |
+| Andrés | apóstol, pescador de Betsaida | Juan |  |  | Mateo 4:18; 16:17; Juan 1:35-44; Marcos 1:16 | [«Andrés»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000273) |
 | Santiago | apóstol, hermano de Juan | Zebedeo |  |  | Mateo 10:2; 4:18-22; Hechos 12:1-3 | [«Santiago, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002313) |
 | Zebedeo | pescador, padre de los apóstoles Santiago y Juan |  |  |  | Mateo 4:21, 22; 10:2; 26:37; Marcos 3:17; 10:35; Lucas 5:10; Juan 21:2 | [«Zebedeo»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004672) |
 | Mateo / Leví | apóstol, recaudador, escritor del evangelio | Alfeo |  |  | Mateo 10:3; Marcos 2:14; 3:13-19; Marcos 2:14; Lucas 5:27, 29; Mateo 9:9; 10:2-4 | [«Mateo»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002938) |
 | Alfeo | padre del apóstol Mateo Leví |  |  |  | Mateo 9:9; Marcos 2:14 | [«Alfeo, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000209) |
 | Jairo | presidente de sinagoga cuya hija resucitó Jesús |  |  |  | Mateo 9:18; Marcos 5:22; Lucas 8:41, 42 | [«Jairo»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002307) |
-| Santiago | apóstol, hijo de Alfeo | Alfeo |  |  | Mateo 10:2, 3; Marcos 3:18; Lucas 6:15; Hechos 1:13 | [«Santiago, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002313) |
+| Santiago | apóstol, hijo de Alfeo | Alfeo | María |  | Mateo 10:2, 3; Marcos 3:18; Lucas 6:15; Hechos 1:13 | [«Santiago, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002313) |
 | Juan | apóstol, hijo de Zebedeo, hermano de Santiago | Zebedeo |  |  | Mateo 10:2; Marcos 1:19, 29; 3:17; Hechos 1:13 | [«Juan, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002489) |
 | Judas Tadeo / Judas / Tadeo | apóstol, llamado también Tadeo | Santiago |  |  | Mateo 10:3; Marcos 3:18; Lucas 6:16; Hechos 1:13; Juan 14:22; Mateo 10:2, 3; Marcos 3:18 | [«Judas, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002541) |
 | Felipe | apóstol de Jesús, de Betsaida |  |  |  | Mateo 10:3; Marcos 3:18; Lucas 6:14; Juan 1:40, 41, 43-49; 12:20-22 | [«Felipe, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003466) |
@@ -4525,7 +4515,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Judas | Iscariote, apóstol que traicionó a Jesús |  |  |  | Lucas 6:16; Juan 6:71; Marcos 3:19; Mateo 10:4; Lucas 6:16; Juan 6:71 | [«Judas, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002541) |
+| Judas | Iscariote, apóstol que traicionó a Jesús | Simón |  |  | Lucas 6:16; Juan 6:71; Marcos 3:19; Mateo 10:4; Lucas 6:16; Juan 6:71 | [«Judas, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002541) |
 
 ## Mateo
 
@@ -4542,17 +4532,11 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 |---|---|---|---|---|---|---|
 | Mujer / Mujer sirofenicia | mujer no israelita cuya hija Jesús sanó |  |  |  | Marcos 7:26; Mateo 15:21-28; Marcos 7:24-30 | [«Sirofenicia»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004286) |
 
-## Mateo
-
-| Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
-|---|---|---|---|---|---|---|
-| Jonás / Juan | padre de los apóstoles Pedro y Andrés |  |  |  | Mateo 16:17; Juan 1:40-42 | [«Jonás, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002503) |
-
 ## Juan
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Juan / Joná / Jonás | padre del apóstol Simón Pedro |  |  |  | Juan 1:42; 21:15-17; Mateo 16:17 | [«Juan, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002489) |
+| Juan / Joná / Jonás | padre del apóstol Simón Pedro |  |  |  | Juan 1:42; 21:15-17; Mateo 16:17; Mateo 16:17; Juan 1:40-42 | [«Juan, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002489) |
 
 ## Mateo
 
@@ -4599,14 +4583,14 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Simón | cireneo que llevó el madero de Jesús |  |  |  | Mateo 27:32; Marcos 15:21; Lucas 23:26 | [«Simón, 7»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004131) |
 | María Magdalena / María | Magdalena, discípula de Jesús |  |  |  | Mateo 27:56, 61; 28:1; Marcos 15:40, 47; 16:1, 9; Lucas 8:2; 24:10; Juan 19:25; 20:1, 11-18 | [«María, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002918) |
 | María | la otra María, esposa de Clopas |  |  | Clopas | Mateo 27:56, 61; Juan 19:25 | [«María, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002918) |
-| Josés | hermano de Santiago el Menos |  | María Magdalena |  | Mateo 27:56; Marcos 15:40, 47 | [«Josés»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002516) |
+| Josés | hermano de Santiago el Menos |  | María |  | Mateo 27:56; Marcos 15:40, 47 | [«Josés»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002516) |
 | José | rico de Arimatea, miembro del Sanedrín |  |  |  | Mateo 27:57-60; Marcos 15:43-46; Lucas 23:50-53; Juan 19:38-42 | [«José, 10»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002515) |
 
 ## Marcos
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Santiago | medio hermano de Jesús | José | María Magdalena |  | Marcos 6:3; Gálatas 1:19 | [«Santiago, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002313) |
+| Santiago | medio hermano de Jesús | José | María |  | Marcos 6:3; Gálatas 1:19 | [«Santiago, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002313) |
 | Herodías | esposa de Herodes Antipas, enemiga de Juan |  |  | Herodes, Filipo | Marcos 6:22-28 | [«Herodías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002002) |
 | Timeo | padre de Bartimeo, el mendigo ciego |  |  |  | Marcos 10:46 | [«Timeo»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004406) |
 | Alejandro | hijo de Simón de Cirene, hermano de Rufo | Simón |  |  | Marcos 15:21; Lucas 23:26 | [«Alejandro, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000192) |
@@ -4624,13 +4608,13 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Ana | profetisa viuda de la tribu de Aser | Fanuel |  |  | Lucas 2:36-38 | [«Ana, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001861) |
 | Fanuel | aserita, padre de la profetisa Ana |  |  |  | Lucas 2:36 | [«Fanuel»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003457) |
 | Tiberio | segundo emperador de Roma |  |  |  | Lucas 3:1-3 | [«Tiberio»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004398) |
-| Filipo / Filipo el tetrarca | gobernante de Iturea y Traconítide | Herodes |  |  | Lucas 3:1-3; Lucas 3:1 | [«Filipo, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200005013) |
+| Filipo / Filipo el tetrarca | gobernante de Iturea y Traconítide | Herodes |  | La hija de Herodías | Lucas 3:1-3; Lucas 3:1 | [«Filipo, 2»](https://wol.jw.org/es/wol/d/r4/lp-s/1200005013) |
 | Lisanias | tetrarca de Abilene |  |  |  | Lucas 3:1 | [«Lisanias»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002800) |
 | Caifás | sumo sacerdote en tiempos de Jesús, yerno de Anás |  |  |  | Lucas 3:2; Juan 18:13 | [«Caifás»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000856) |
 | Helí | padre de María, abuelo de Jesús | Matat |  |  | Lucas 3:23 | [«Helí»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001974) |
 | Joanán | antepasado de María, madre de Jesús | Resá |  |  | Lucas 3:23, 27 | [«Joanán»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002472) |
 | Jonam | antepasado de María, descendiente de David | Eliaquim |  |  | Lucas 3:23, 30, 31 | [«Jonam»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002505) |
-| Jorim | antepasado de María, descendiente de David |  |  |  | Lucas 3:23, 29-31 | [«Jorim»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002512) |
+| Jorim | antepasado de María, descendiente de David | Matat |  |  | Lucas 3:23, 29-31 | [«Jorim»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002512) |
 | Josec | antepasado de María, de la línea de Natán | Jodá |  |  | Lucas 3:23, 26, 27, 31 | [«Josec»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002514) |
 | Leví | antepasado de Jesús, cerca de Helí | Melquí |  |  | Lucas 3:23, 24 | [«Leví, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002727) |
 | Maat | antepasado de Jesús | Matatías |  |  | Lucas 3:23, 26 | [«Maat»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002812) |
@@ -4676,7 +4660,7 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| Santiago | padre del apóstol Judas | Alfeo |  |  | Lucas 6:16; Hechos 1:13 | [«Santiago, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002313) |
+| Santiago | padre del apóstol Judas |  |  |  | Lucas 6:16; Hechos 1:13 | [«Santiago, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002313) |
 | Simón | fariseo que recibió a Jesús en su casa |  |  |  | Lucas 7:36-50 | [«Simón, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004131) |
 | Juana | mujer curada por Jesús que le siguió |  |  | Cuza | Lucas 8:1-3; 23:49, 55, 56; 24:1-11 | [«Juana»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002473) |
 | Susana | discípula que servía a Jesús con sus bienes |  |  |  | Lucas 8:1-3 | [«Susana»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004267) |
@@ -4709,9 +4693,8 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 
 | Nombre | Quién es | Padre | Madre | Cónyuges | Textos | Perspicacia |
 |---|---|---|---|---|---|---|
-| José / Barsabás / Justo | discípulo propuesto para reemplazar a Judas |  |  |  | Hechos 1:15–2:1 | [«José, 11»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002515) |
+| José / Barsabás / Justo | discípulo propuesto para reemplazar a Judas |  |  |  | Hechos 1:15–2:1; Hechos 1:23-26 | [«José, 11»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002515) |
 | Matías | apóstol escogido por suertes en lugar de Judas |  |  |  | Hechos 1:21, 22, 26 | [«Matías»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002940) |
-| Justo / José / Barsabás | sobrenombre de José Barsabás, candidato a apóstol |  |  |  | Hechos 1:23-26 | [«Justo, 1»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002561) |
 | Juan | gobernante judío que detuvo a los apóstoles |  |  |  | Hechos 3:1-8; 4:5-22 | [«Juan, 5»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002489) |
 | Alejandro | pariente del sumo sacerdote Anás |  |  |  | Hechos 4:6 | [«Alejandro, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000192) |
 | Safira | cristiana de Jerusalén que mintió a Pedro |  |  | Ananías | Hechos 4:34, 35; 5:1-11 | [«Safira»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003835) |
@@ -4791,10 +4774,10 @@ Escritas a mano en `scripts/genealogia/unnamed.mjs`; cada versículo se comprob�
 | Ananías | sumo sacerdote que juzgó a Pablo |  |  |  | Hechos 23:2-5; 24:1 | [«Ananías, 3»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000267) |
 | Félix | procurador romano de Judea que retuvo a Pablo |  |  | Drusila | Hechos 23:23-30; 24:1-27 | [«Félix»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001502) |
 | Tértulo | orador que acusó a Pablo ante Félix |  |  |  | Hechos 24:1-8 | [«Tértulo»](https://wol.jw.org/es/wol/d/r4/lp-s/1200004372) |
-| Drusila | hija de Herodes Agripa I, esposa de Félix |  |  | Félix | Hechos 24:24-27 | [«Drusila»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001227) |
+| Drusila | hija de Herodes Agripa I, esposa de Félix | Herodes |  | Félix | Hechos 24:24-27 | [«Drusila»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001227) |
 | Festo / Porcio Festo | gobernador romano de Judea tras Félix |  |  |  | Hechos 24:27; 25:9, 11, 25, 27 | [«Festo»](https://wol.jw.org/es/wol/d/r4/lp-s/1200001512) |
-| Agripa / Herodes Agripa II | rey ante quien Pablo hizo su defensa |  |  |  | Hechos 25:13–26:32 | [«Herodes, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002000) |
-| Berenice | hija de Herodes Agripa I, que oyó a Pablo |  |  |  | Hechos 25:13, 23; 26:1-30 | [«Berenice»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000655) |
+| Agripa / Herodes Agripa II | rey ante quien Pablo hizo su defensa | Herodes |  |  | Hechos 25:13–26:32 | [«Herodes, 4»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002000) |
+| Berenice | hija de Herodes Agripa I, que oyó a Pablo | Herodes |  |  | Hechos 25:13, 23; 26:1-30 | [«Berenice»](https://wol.jw.org/es/wol/d/r4/lp-s/1200000655) |
 | Julio | centurión romano que custodió a Pablo |  |  |  | Hechos 27:1-44 | [«Julio»](https://wol.jw.org/es/wol/d/r4/lp-s/1200002553) |
 | Publio | terrateniente de Malta que hospedó a Pablo |  |  |  | Hechos 28:7, 8 | [«Publio»](https://wol.jw.org/es/wol/d/r4/lp-s/1200003577) |
 

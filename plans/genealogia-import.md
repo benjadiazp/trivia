@@ -124,3 +124,32 @@ Every human being in an article, one line each:
   hijo de", "debió ser hijo de") are left out: the genealogy shows only what
   is stated.
 - Nothing that the article does not say. When unsure, leave it out.
+
+## Pending cases studied (2026-12-08)
+
+Owner: "resolve the pending people from genealogía using the Perspicacia book
+and other sources from watchtower online; try to disambiguate names".
+- 303 open cases (relatives with shared names, links the cited verse didn't
+  show, parents that disagreed, unknown sex, "véase" pointers, cycles) were
+  read against Perspicacia, the TNM and, where needed, wol.jw.org, and
+  reviewed before merging. 295 are settled: the corrections are in
+  overrides.json, and every decision with its reason is in
+  `scripts/genealogia/settled.json`, which keeps them out of
+  docs/genealogia-pendientes.md.
+- Same person under two or three entries, each checked in Perspicacia (one
+  names the other as the same person), merged with the other names kept:
+  Juan/Jonás (Pedro's father), Sacar/Sarar, Maacá/Micaya, Deuel/Reuel,
+  Jehoadá/Jará, Miqueas/Micá (twice), Zabdí/Zicrí, Sémer/Somer,
+  Héled/Héleb, Josué/Jesúa (high priest), Mefibóset/Merib-baal,
+  Elihú/Eliab/Eliel, Jetró/Reuel, Jéter/Itrá, Quisí/Cusayá,
+  Jezanías/Jaazanías/Azarías, Tóah/Tohu, Itái/Ittái, Eliam/Amiel,
+  Micaya/Miqueas, Acbor/Abdón. Amram 3 (the Valera's name for Hemdán)
+  dropped. Not merged: Maoc/Maacá 8 and Zacur 4/Zabdí ("possibly" only).
+- Overruled on review: "hijo de Asaf" for Zabdí and "hijo de Jedutún" for
+  Galal mean descendants centuries later; Maaseya 8's father only hinted.
+- Left open (15 lines): which Matanías, Jesúa or Salum is meant where
+  Perspicacia only says "may be", three people whose sex neither source
+  gives, and six people the Bible doesn't name.
+- Merging renumbers ids when a name is left with one person (jonas-1 →
+  jonas): overrides and map events were checked to still point at the same
+  people.

@@ -1,0 +1,1194 @@
+{
+ "1200000027#0 Abí → Abías": {
+  "decision": "set",
+  "why": "Perspicacia «Abí» says see «Abías» 7, Ezequías's mother (2 Kings 18:2)."
+ },
+ "1200000042#0 Abiyam → Abías": {
+  "decision": "set",
+  "why": "Perspicacia «Abiyam»: véase Abías 5, king of Judá (1 Reyes 15:1)."
+ },
+ "1200000075#0 Acar → Acán": {
+  "decision": "set",
+  "why": "Perspicacia «Acar» is 'véase ACÁN', the Judahite thief of Jericho also called Acar (1 Chronicles 2:7)"
+ },
+ "1200000136#0 Agripa → Herodes": {
+  "decision": "set",
+  "why": "Perspicacia «Agripa» is only 'véase Herodes 3 y 4', two people already in the dataset (herodes-3, agripa); a bare pointer."
+ },
+ "1200000293#2 Herodes Antipas → Herodes": {
+  "decision": "set",
+  "why": "Perspicacia «Antipas» 2 is Herod Antipas, son of Herod the Great, treated in «Herodes» 2."
+ },
+ "1200000494#0 Aziel → Jaaziel": {
+  "decision": "set",
+  "why": "Perspicacia «Aziel» says see «Jaaziel» (1 Chronicles 15:18, 20)."
+ },
+ "1200000934#0 Kelubai → Caleb": {
+  "decision": "set",
+  "why": "Perspicacia «Kelubai»: véase Caleb 1, son of Hezrón (1 Crónicas 2:9)."
+ },
+ "1200001347#0 Elzafán → Elizafán, Elzafán": {
+  "decision": "set",
+  "why": "TNM spells only Uziel's son 'Elzafán' (Exodus 6:22; Leviticus 10:4); Parnac's son is 'Elizafán' (Numbers 34:25)"
+ },
+ "1200002502#0 Jonadab → Jehonadab": {
+  "decision": "set",
+  "why": "Perspicacia «Jonadab» is only 'véase Jehonadab', which covers two people already in the dataset (jehonadab-1, jehonadab-2)."
+ },
+ "1200002561#1 Justo → José": {
+  "decision": "set",
+  "why": "Perspicacia «Justo» 1 is the surname of Joseph Barsabbas (Acts 1:23), treated in «José» 11."
+ },
+ "1200002863#0 Malkías → Malkiya": {
+  "decision": "set",
+  "why": "Perspicacia «Malkías» says see «Malkiya» 3."
+ },
+ "1200003232#0 Nerón → César": {
+  "decision": "set",
+  "why": "Perspicacia «Nerón»: véase César; the Bible never names Nero, only 'César' (Hechos 25:11)."
+ },
+ "1200004753#0 Zizah → Ziná": {
+  "decision": "none",
+  "why": "1200004753 «Zizah» is not a 'véase' entry but the article of the Gershonite Zizah himself, already person ziza-1-2; nothing to merge"
+ },
+ "1200004770#1 Zuf → Zofai": {
+  "decision": "set",
+  "why": "Zuf#1 is itself the surviving entry (the Zofai pointer folds into it); but its father is wrong: 1 Chr 6:26, 35 Zuf/Zofai son of Elcaná son of Máhat (Elqaná 3), while Elcaná 4 is his descendant (1 Sam 1:1)."
+ },
+ "abdias-11: fatherId jehiel-8, but text: lists says joab-4": {
+  "decision": "set",
+  "why": "Esdras 8:9: of the sons of Joab, Abdías son of Jehiel; Joab is the family's ancestor."
+ },
+ "abias-5 (1200000041#5) mother Maacá": {
+  "decision": "set",
+  "why": "Abiyam's mother Maacá, Rehoboam's wife (1 Reyes 15:2; 2 Crónicas 11:20); micaya-1 is a duplicate of maaca-9."
+ },
+ "abias-5: motherId maaca-9, but article: children says micaya-1": {
+  "decision": "set",
+  "why": "1 Kings 15:2 and 2 Chronicles 11:20 Maacah mother of Abijam; micaya-1 is the same woman under the name Micaiah (2 Chronicles 13:2)."
+ },
+ "abiasaf (1200000029#0) father Coré": {
+  "decision": "set",
+  "why": "Abiasaf is a son of the Levite Korah who rebelled (Exodus 6:21, 24; Perspicacia «Abiasaf»); core-1-2 is his descendant."
+ },
+ "abiatar (1200000030#0) child Ahimélec": {
+  "decision": "set",
+  "why": "1 Chronicles 24:6 and 2 Samuel 8:17 name Ahimelech son of Abiathar (Perspicacia «Ahimélec» 2)."
+ },
+ "abiatar (1200000030#0) father Ahimélec": {
+  "decision": "set",
+  "why": "1 Samuel 22:20: Abiatar son of Ahimélec son of Ahitub, the Nob priest."
+ },
+ "abiatar (1200000030#0) text: hijo de Ahimélec": {
+  "decision": "set",
+  "why": "1 Samuel 22:20 Abiathar son of Ahimelech son of Ahitub, the priest of Nob."
+ },
+ "abihail-4 (1200000038#4) father Eliab": {
+  "decision": "set",
+  "why": "Perspicacia «Abiháil» 4: daughter of Eliab, David's elder brother (2 Crónicas 11:18)."
+ },
+ "abinadab-1 child eleazar-3: not in 1 Samuel 6:20, 2 Samuel 6:1, 2 Samuel 6:2, 2 Samuel 6:3": {
+  "decision": "set",
+  "why": "1 Samuel 7:1 and Perspicacia «Eleazar» 2: Abinadab's son Eleazar guarded the Ark; eleazar-3 (David's mighty man, son of Dodo) is a different man"
+ },
+ "abinadab-4 (1200000046#4) child Ben-abinadab": {
+  "decision": "none",
+  "why": "Ben-abinadab (1 Kings 4:11, husband of Tafat) has no entry in the dataset."
+ },
+ "acan-1 (1200000074#0) text: hijo de Zérah": {
+  "decision": "reject",
+  "why": "Joshua 7:1: Acán is son of Carmí son of Zabdí son of Zérah; Zérah is an ancestor, father stays carmi-2."
+ },
+ "adan (1200000089#1) text: hijo de Dios": {
+  "decision": "none",
+  "why": "Luke 3:38 'son of God' refers to Jehovah as Creator, not a human parent in the dataset"
+ },
+ "adaya-5 (1200000087#5) father Joiarib": {
+  "decision": "set",
+  "why": "Nehemiah 11:5 lists Adaya son of Joiarib in Maaseya's Judahite line, i.e. Joiarib 3"
+ },
+ "adaya-5 (1200000087#5) text: hijo de Joiarib": {
+  "decision": "set",
+  "why": "Adaya son of Joiarib in Maaseya's Judean line (Nehemías 11:5); Perspicacia «Joiarib» 3."
+ },
+ "agripa (1200002000#4) mother Cipros": {
+  "decision": "none",
+  "why": "Cipros, Agrippa II's mother, is not named in the Bible and is not in the dataset"
+ },
+ "agripa father herodes-3: not in Hechos 25:13": {
+  "decision": "set",
+  "why": "Perspicacia «Herodes» 4: Agripa II was son of Herodes Agripa I."
+ },
+ "ague (1200000134#0) child Samah": {
+  "decision": "set",
+  "why": "Samá son of Agué the hararite (2 Samuel 23:11)."
+ },
+ "ahiam (1200000149#0) father Sarar": {
+  "decision": "set",
+  "why": "Perspicacia «Ahiam»/«Sarar»/«Sacar» 1: Sarar (2 Sam 23:33) and Sacar (1 Chr 11:35) are one man; sacar-1 kept (sarar is a duplicate entry)."
+ },
+ "ahiam (1200000149#0) text: hijo de Sacar": {
+  "decision": "set",
+  "why": "1 Chronicles 11:35 Ahiam son of Sachar the Hararite (sarar is the same man, 2 Samuel 23:33)."
+ },
+ "ahiam (1200000149#0) text: hijo de Sarar": {
+  "decision": "set",
+  "why": "Perspicacia «Ahiam»/«Sarar»/«Sacar» 1: Sarar (2 Sam 23:33) and Sacar (1 Chr 11:35) are one man; sacar-1 kept (sarar is a duplicate entry)."
+ },
+ "ahiam: fatherId sacar-1, but article: children says sarar": {
+  "decision": "set",
+  "why": "Ahiam son of Sacar (1 Crónicas 11:35), called Sarar in 2 Samuel 23:33; sarar is a duplicate of sacar-1."
+ },
+ "ahimelec-1 child abiatar: not in 1 Samuel 21, 1 Samuel 21:22": {
+  "decision": "set",
+  "why": "1 Samuel 22:20: Abiatar, a son of Ahimélec son of Ahitub."
+ },
+ "ahimelec-1 father ahitub-1: not in 1 Samuel 21, 1 Samuel 21:22": {
+  "decision": "set",
+  "why": "1 Samuel 22:9, 20: Ahimélec son of Ahitub; Perspicacia «Ahitub» 1."
+ },
+ "ahimelec-2: fatherId abiatar, but article: children says ahitub-1": {
+  "decision": "set",
+  "why": "1 Chronicles 24:6: Ahimélec son of Abiatar; Ahitub was father of the earlier Ahimélec 1."
+ },
+ "ahiram (1200000164#0) father Benjamín": {
+  "decision": "set",
+  "why": "Numbers 26:38 lists Ahiram among the sons of Benjamin, son of Jacob."
+ },
+ "ahitofel (1200000169#0) child Eliam": {
+  "decision": "set",
+  "why": "2 Samuel 23:34 'Eliam son of Ahitofel the Gilonite'"
+ },
+ "ahitub-3 (1200000170#3) father Amarías": {
+  "decision": "set",
+  "why": "1 Chronicles 6:11 and Perspicacia «Amarías» 4: Amarías son of Azarías was father of the later Ahitub."
+ },
+ "ahlai-1: sex unknown, shown as a man": {
+  "decision": "set",
+  "why": "1 Chronicles 2:34 (Sesán had no sons, only daughters) and Perspicacia «Ahlai» 1: probably Sesán's daughter."
+ },
+ "akis: fatherId maoc, but article: children says maaca-8": {
+  "decision": "set",
+  "why": "1 Samuel 27:2 'Akís son of Maoc'; Perspicacia «Maacá» 8 says Maacá (1 Kings 2:39) is possibly the same as Maoc — maaca-8 duplicates maoc"
+ },
+ "akis: fatherId maoc, but text: hijo de says maaca-8": {
+  "decision": "reject",
+  "why": "Perspicacia «Akís»: son of Maoc or Maacá (1 Samuel 27:2; 1 Kings 2:39), the same man; maoc and maaca-8 are duplicates, keep maoc."
+ },
+ "alemet-2 (1200000190#2) father Jehoadá": {
+  "decision": "set",
+  "why": "Son of Jehoadá (1 Crónicas 8:36), called Jará in 9:42; jara is a duplicate of jehoada."
+ },
+ "alemet-2: fatherId jehoada, but text: lists says jara": {
+  "decision": "set",
+  "why": "1 Chr 8:36; 9:42; Perspicacia «Jará»: Jará is Jehoadá; jara duplicates jehoada."
+ },
+ "amarias-4 (1200000219#4) child Ahitub": {
+  "decision": "set",
+  "why": "1 Chronicles 6:11; Perspicacia «Ahitub» 3 and «Amarías» 4: this later Amarías was father of another Ahitub."
+ },
+ "amasa-1: fatherId jeter-6, but article: children says itra": {
+  "decision": "set",
+  "why": "1 Kings 2:5; 1 Chr 2:17: Amasá son of Jéter, called Itrá in 2 Sam 17:25; itra duplicates jeter-6."
+ },
+ "amasai-1 (1200000221#1) father Elqaná": {
+  "decision": "set",
+  "why": "1 Chronicles 6:25, 35, 36: Amasái is son of the Elcaná who is son of Joel (Elqaná 2)"
+ },
+ "amram-3 father dison: not in 1 Crónicas 1:41": {
+  "decision": "set",
+  "why": "Perspicacia «Amram» 3: the Valera's name for Hemdan son of Dishon son of Anah (1 Chronicles 1:41); amram-3 duplicates hemdan."
+ },
+ "ana-1: fatherId zibeon, but text: lists says seir": {
+  "decision": "reject",
+  "why": "Genesis 36:24 and Perspicacia «Anah»: Aná is a son of Zibeón; Seír's list in Genesis 36:20 uses 'sons' for descendants."
+ },
+ "ananias-3 (1200000267#3) father Nebedeo": {
+  "decision": "none",
+  "why": "Nebedeo is named only by Josephus (Perspicacia «Ananías» 3), not in the Bible or the dataset."
+ },
+ "armoni (1200000372#0) father Saúl": {
+  "decision": "set",
+  "why": "2 Samuel 21:8: Armoní was a son Rizpá bore to King Saúl."
+ },
+ "arquelao (1200000346#0) mother Maltace": {
+  "decision": "none",
+  "why": "Maltace is named only by Perspicacia «Herodes» 2 from Josephus, not in the Bible, and is not in the dataset."
+ },
+ "artajerjes-2 (1200000389#2) father Jerjes": {
+  "decision": "set",
+  "why": "Perspicacia «Artajerjes» 2: son of Jerjes I; «Asuero» 3 and «Persia»: Jerjes is Asuero of Esther."
+ },
+ "asnapar father esar-hadon: not in Esdras 4:2, Esdras 4:10": {
+  "decision": "set",
+  "why": "Perspicacia «Asnapar»: Asurbanipal was son of Esar-hadón (Ezra 4:2) and grandson of Senaquerib."
+ },
+ "atalia-1 (1200000457#1) father Acab": {
+  "decision": "set",
+  "why": "2 Kings 8:18 calls Jehoram's wife 'the daughter of Ahab', king of Israel"
+ },
+ "atalia-1 mother jezabel: not in 2 Reyes 8:18, 2 Reyes 8:26, 2 Reyes 11:1, 2 Reyes 11:2": {
+  "decision": "set",
+  "why": "Daughter of Acab (2 Reyes 8:18); Perspicacia «Atalía» 1 says her mother was Jezabel."
+ },
+ "azalias (1200000483#0) father Mesulam": {
+  "decision": "set",
+  "why": "2 Kings 22:3 Safán son of Azalías son of Mesulam; Perspicacia «Mesulam» 3 is Safán's ancestor."
+ },
+ "azalias (1200000483#0) text: hijo de Mesulam": {
+  "decision": "set",
+  "why": "2 Kings 22:3: Safán son of Azalías son of Mesulam."
+ },
+ "azarias-11: fatherId jeroham-4, but text: hijo de says obed-5": {
+  "decision": "set",
+  "why": "2 Crónicas 23:1 has two Azarías: son of Jeroham (11) and son of Obed (12)."
+ },
+ "azarias-12: fatherId obed-5, but text: hijo de says jeroham-4": {
+  "decision": "set",
+  "why": "2 Chronicles 23:1 'Azarías son of Obed'; Jeroham's son is the other Azarías (azarias-11)"
+ },
+ "azarias-14: fatherId johanan-3, but article: children says ahimaaz-2": {
+  "decision": "set",
+  "why": "1 Chronicles 6:9, 10: Ahimáaz fathered an earlier Azarías (azarias-3); this Azarías is son of Johanán"
+ },
+ "azarias-19 (1200000486#19) child Seraya": {
+  "decision": "set",
+  "why": "1 Chronicles 6:14 Azariah became father to Seraiah, the high priest killed at Riblah (2 Kings 25:18-21)."
+ },
+ "azarias-4 (1200000486#4) text: hijo de Sadoc": {
+  "decision": "set",
+  "why": "Azarías son of Sadoc the priest, Solomon's prince (1 Reyes 4:2); Perspicacia «Azarías» 4."
+ },
+ "azmavet-4: fatherId jehoada, but text: lists says jara": {
+  "decision": "set",
+  "why": "1 Chronicles 8:36 Jehoaddah fathered Azmaveth; jara is the same man (1 Chronicles 9:42, Perspicacia «Jehoadá»)."
+ },
+ "azur-1 (1200000504#1) child Hananías": {
+  "decision": "set",
+  "why": "Jeremiah 28:1: the prophet Hananías son of Azur from Gabaón."
+ },
+ "baana-2-2 (1200000525#2) child Héleb": {
+  "decision": "set",
+  "why": "Héleb son of Baaná the netofatite (2 Samuel 23:29). | Héled son of Baanah the netofatite (1 Crónicas 11:30); duplicate of heleb."
+ },
+ "baasa (1200000528#0) father Ahíya": {
+  "decision": "set",
+  "why": "1 Kings 15:27 calls Baasha son of Ahijah of the house of Issachar (Perspicacia «Ahíya» 8)."
+ },
+ "baasa (1200000528#0) text: hijo de Ahíya": {
+  "decision": "set",
+  "why": "1 Kings 15:27 'Baasá son of Ahíya of the house of Issachar' = Ahíya 8"
+ },
+ "basemat-1: fatherId elon-1, but text: hijo de says ismael": {
+  "decision": "set",
+  "why": "Genesis 26:34: Basemat daughter of Elón the Hittite; Ismael's daughter is Basemat 2 (Gen 36:3)."
+ },
+ "bat-seba: fatherId amiel-3, but article: children says eliam-1": {
+  "decision": "reject",
+  "why": "amiel-3 and eliam-1 are the same man (1 Chronicles 3:5; 2 Samuel 11:3); keep amiel-3."
+ },
+ "beker-1 (1200000595#1) father Benjamín": {
+  "decision": "set",
+  "why": "Genesis 46:21; 1 Chronicles 7:6: Béker is a son of Benjamín, son of Jacob."
+ },
+ "bela-1: fatherId benjamin, but text: lists says benjamin-3": {
+  "decision": "set",
+  "why": "Genesis 46:21 Bela is son of Jacob's son Benjamin; Benjamín 3 is a later descendant (1 Chronicles 7:10)"
+ },
+ "belsasar (1200000628#0) father Nabonido": {
+  "decision": "none",
+  "why": "Nabonido, Belsasar's father per Perspicacia «Belsasar», is not named in the Bible and not in the dataset."
+ },
+ "benjamin-3 father bilhan-2": {
+  "decision": "set",
+  "why": "Benjamín among the sons of Bilhán son of Jediael (1 Crónicas 7:10). | Jediael is son of Benjamín, Jacob's son (1 Crónicas 7:6), not of the later Benjamín 3; that link made the cycle."
+ },
+ "berenice (1200000655#0) mother Cipros": {
+  "decision": "none",
+  "why": "Cipros (Agrippa I's wife) is named only in Perspicacia «Berenice» from history, not in the Bible, and is not in the dataset"
+ },
+ "berenice (1200000655#0) spouse Herodes": {
+  "decision": "none",
+  "why": "Berenice's husbands (Marcus, her uncle Herod of Chalcis, Polemon) come from Josephus (Perspicacia «Berenice») and none is in the dataset."
+ },
+ "berenice (1200000655#0) spouse Marcos": {
+  "decision": "none",
+  "why": "Berenice's first husband Marcos son of Alejandro Lisímaco is extra-biblical (Perspicacia «Berenice»), not John Mark."
+ },
+ "berenice (1200000655#0) spouse Polemón": {
+  "decision": "none",
+  "why": "Polemón (Berenice's husband) is not named in the Bible and is not in the dataset; Acts 25-26 name no husband."
+ },
+ "berenice father herodes-3: not in Hechos 25:13, Hechos 25:23, Hechos 26:1, Hechos 26:2": {
+  "decision": "set",
+  "why": "Perspicacia «Berenice»: daughter of Herod Agrippa I and sister of Agrippa II"
+ },
+ "betuel child laban: not in Génesis 22:23, Génesis 24:15, Génesis 24:24, Génesis 24:29": {
+  "decision": "set",
+  "why": "Genesis 28:5 Laban son of Bethuel the Aramean; Genesis 24:29 Laban is Rebekah's brother."
+ },
+ "birzayit: sex unknown, shown as a man": {
+  "decision": "set",
+  "why": "Perspicacia «Birzayit»: a name in Asher's genealogy, son of Malkiel (1 Crónicas 7:31); some think it a place, not settled."
+ },
+ "bitias (1200000753#0) father Faraón": {
+  "decision": "none",
+  "why": "The pharaoh whose daughter Bitías was (1 Crónicas 4:18) is unnamed and has no entry."
+ },
+ "buquias (1200000835#0) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4 lists Buquías among the sons of the Levite singer Hemán (Hemán 2)"
+ },
+ "ciro (1200001102#0) child Cambises": {
+  "decision": "none",
+  "why": "Cambises II is named only in history (Perspicacia «Ciro»); Asuero of Esdras 4:6 only 'may have been' Cambises (Perspicacia «Asuero» 2), too tentative to link."
+ },
+ "ciro (1200001102#0) father Cambises": {
+  "decision": "none",
+  "why": "Cambyses is named only from secular sources in Perspicacia «Ciro», not in the Bible, and is not in the dataset"
+ },
+ "claudio (1200000987#0) father Druso": {
+  "decision": "none",
+  "why": "Druso, father of Claudio, is named only in history (Perspicacia «Claudio»), not in the Bible or the dataset."
+ },
+ "colaya-2 (1200002647#2) text: hijo de Maaseya": {
+  "decision": "set",
+  "why": "Nehemiah 11:7: Colaya son of Maaseya son of Itiel."
+ },
+ "dario-2 (1200001124#2) child Jerjes": {
+  "decision": "set",
+  "why": "Perspicacia «Darío» 2 says his son Xerxes succeeded him and «Asuero» 3 identifies Esther's Ahasuerus as Xerxes I son of Darius the Great."
+ },
+ "dario-2 (1200001124#2) father Histaspes": {
+  "decision": "none",
+  "why": "Histaspes, father of Darío I, is extra-biblical and not in the dataset."
+ },
+ "delaya-4: fatherId mehetabel-2, but article: children says sanbalat": {
+  "decision": "reject",
+  "why": "Nehemiah 6:10: Semaya son of Delayá son of Mehetabel; Sanbalat is unrelated."
+ },
+ "drusila (1200001227#0) mother Cipros": {
+  "decision": "none",
+  "why": "Cypros, wife of Agrippa I, is known only from history (Perspicacia «Berenice»), not the Bible, and is not in the dataset."
+ },
+ "drusila (1200001227#0) spouse Aziz": {
+  "decision": "none",
+  "why": "Aziz of Emesa appears only in Perspicacia «Drusila» from secular history; he is not in the Bible or the dataset."
+ },
+ "drusila father herodes-3: not in Hechos 24:24, Hechos 24:25, Hechos 24:26, Hechos 24:27": {
+  "decision": "set",
+  "why": "Perspicacia «Drusila»: youngest daughter of Herodes Agripa I."
+ },
+ "ebed-2: fatherId jonatan-10, but text: lists says adin": {
+  "decision": "set",
+  "why": "Ébed son of Jonatán, of the sons of Adín (Esdras 8:6); Adín is the family head, not the father."
+ },
+ "elcana-3 (1200001326#3) text: hijo de Joel": {
+  "decision": "reject",
+  "why": "1 Chronicles 6:35-36 and Perspicacia «Elqaná» 3: this Elcaná is son of Máhat; 'son of Joel' belongs to Elcaná no. 2 in verse 36."
+ },
+ "elcana-4: fatherId jeroham-1, but text: hijo de says mahat-1": {
+  "decision": "set",
+  "why": "Samuel's father Elqaná son of Jeroham (1 Samuel 1:1); the Elqaná son of Máhat (1 Crónicas 6:35) is an earlier ancestor."
+ },
+ "eleazar-2 (1200001287#2) father Abinadab": {
+  "decision": "set",
+  "why": "Eleazar son of Abinadab of Quiryat-jearim, who kept the Ark (1 Samuel 7:1)."
+ },
+ "elhanan-1 (1200001289#1) text: hijo de Jaaré-Oreguim": {
+  "decision": "set",
+  "why": "1 Chronicles 20:5 Elhanán son of Jaír; Perspicacia «Elhanán» 1 treats 'Jaaré-oreguim' in 2 Sam 21:19 as a scribal variant."
+ },
+ "eliab-2: fatherId palu, but text: hijo de says ruben": {
+  "decision": "set",
+  "why": "Numbers 26:8 the son of Pallu was Eliab; Reuben is his grandfather (Perspicacia «Eliab» 2)."
+ },
+ "eliaquim-1 (1200001295#1) father Hilquías": {
+  "decision": "set",
+  "why": "2 Kings 18:18 'Eliaquim son of Hilquías, who was over the household' = Hilquías 3"
+ },
+ "eliaquim-1 (1200001295#1) text: hijo de Hilquías": {
+  "decision": "set",
+  "why": "2 Kings 18:18, 37 Eliakim son of Hilkiah, over Hezekiah's household (Perspicacia «Hilquías» 3)."
+ },
+ "eliasaf-1: fatherId deuel, but article: children says reuel-3": {
+  "decision": "set",
+  "why": "Numbers 1:14 Eliasaph son of Deuel; reuel-3 is the same man spelled Reuel in Numbers 2:14 (Perspicacia «Deuel»)."
+ },
+ "eliata (1200001299#0) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4: Eliatá among the sons of Hemán the Levite singer."
+ },
+ "elihu-2: fatherId tohu, but text: hijo de says toah": {
+  "decision": "reject",
+  "why": "Perspicacia «Tohu»: Tohu is also called Tóah (1 Chronicles 6:34); tohu and toah are duplicates, keep tohu."
+ },
+ "elisabet (1200001323#0) child Juan el Bautista": {
+  "decision": "set",
+  "why": "Luke 1:13, 57-63: Elisabet bore John the Baptist"
+ },
+ "esar-hadon child asnapar: not in 2 Crónicas 33:10, 2 Crónicas 33:11, 2 Crónicas 33:12, 2 Crónicas 33:13": {
+  "decision": "set",
+  "why": "Perspicacia «Asnapar»: Asurbanipal was son of Esar-hadón (Ezra 4:2) and grandson of Senaquerib."
+ },
+ "etan-2: fatherId zima, but text: hijo de says quisi": {
+  "decision": "set",
+  "why": "1 Chronicles 6:42 'son of Etán, son of Zimá' (Gershonite line); Quisí's son is the Merarite Etán 3 (6:44)"
+ },
+ "etan-3: fatherId quisi, but text: hijo de says cusaya": {
+  "decision": "set",
+  "why": "1 Chr 6:44; 15:17; Perspicacia «Quisí»: Quisí and Qusayá are one man; cusaya duplicates quisi."
+ },
+ "ezer-5 (1200001472#5) father Jesúa": {
+  "decision": "none",
+  "why": "Nehemiah 3:19 names Ezer's father Jeshua, but Perspicacia «Jesúa» 5 only says he may be of that Levite house, so no listed Jeshua is his father."
+ },
+ "ezer-5 (1200001472#5) text: hijo de Jesúa": {
+  "decision": "none",
+  "why": "Ézer's father Jesúa (Nehemías 3:19) has no entry; Perspicacia «Jesúa» does not identify him with any numbered Jesúa."
+ },
+ "filipo-1 (1200005013#1) mother Mariamne II": {
+  "decision": "none",
+  "why": "Mariamne II is named only by Perspicacia «Herodes» 2 from history, not in the Bible, and is not in the dataset."
+ },
+ "filipo-1 child salome: not in Mateo 14:1, Mateo 14:2, Mateo 14:3, Mateo 14:4": {
+  "decision": "set",
+  "why": "Perspicacia «Salomé» 2 and «Herodías»: Herodías's daughter was by Herodes Filipo; the salome entry is the disciple, a different woman."
+ },
+ "filipo-1 child salome: not in Mateo 14:3, Mateo 14:4, Marcos 6:17, Marcos 6:18": {
+  "decision": "set",
+  "why": "Perspicacia «Salomé» 2: Herodias' daughter was the daughter of Herod Philip; the disciple Salome (salome) is someone else."
+ },
+ "filipo-2 (1200005013#2) mother Cleopatra de Jerusalén": {
+  "decision": "none",
+  "why": "Cleopatra of Jerusalem is known only from secular history; she is not in the Bible or the dataset."
+ },
+ "filipo-2 spouse salome: not in Lucas 3:1, Lucas 3:2, Lucas 3:3": {
+  "decision": "set",
+  "why": "Perspicacia «Salomé» 2 (citing Josephus) says Herodias' daughter married Philip the district ruler; the disciple Salome (salome) is a different woman. | Perspicacia «Salomé» 2: Herodias' daughter married Philip the tetrarch, half-brother of Antipas."
+ },
+ "galaad-2 father miguel-9": {
+  "decision": "set",
+  "why": "1 Chronicles 5:14: Galaad son of Miguel son of Jesisái (miguel-8), not Abiháil's son Miguel."
+ },
+ "galal-1 (1200001593#1) text: hijo de Jedutún": {
+  "decision": "none",
+  "why": "Perspicacia «Galal» separates Galal 1 (1 Chronicles 9:15) from Galal 2 'son of Jedutún' (9:16; Nehemiah 11:17); the Jedutún link belongs to galal-2, not galal-1"
+ },
+ "galal-2 (1200001593#2) father Jedutún": {
+  "decision": "set",
+  "why": "1 Chronicles 9:16 Galal son of Jedutún; Perspicacia «Jedutún» 1 cites 9:16 for the musician's descendants (may be a descendant rather than a son)."
+ },
+ "galal-2 (1200001593#2) text: hijo de Jedutún": {
+  "decision": "none",
+  "why": "Galal (1 Chr 9:16) is a post-exilic descendant of Jedutún 1 (jedutun-1), centuries later, so 'hijo de' means descendant and no direct father link should be set."
+ },
+ "galion (1200001603#0) father Séneca": {
+  "decision": "none",
+  "why": "Séneca is known only from history, not the Bible; not in the dataset."
+ },
+ "guedalias-3 (1200001632#3) father Pasjur": {
+  "decision": "set",
+  "why": "Jeremiah 38:1 'Guedalías son of Pasjur'; Perspicacia «Pasjur» 1 is exactly this father"
+ },
+ "guedalias-3 (1200001632#3) text: hijo de Pasjur": {
+  "decision": "set",
+  "why": "Jeremiah 38:1 Gedaliah son of Pashhur; Perspicacia «Pasjur» 1 is that father, distinct from Pashhur son of Malchijah."
+ },
+ "guibea: sex unknown, shown as a man": {
+  "decision": "set",
+  "why": "Perspicacia «Guibeá»: a descendant of Caleb (1 Crónicas 2:49), though it may also name the town; kept as a man."
+ },
+ "guidalti (1200001683#0) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4: Guidaltí among the sons of Hemán the Levite singer."
+ },
+ "hanani-1 (1200001852#1) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4 lists Hanani among the sons of Heman the Levite singer."
+ },
+ "hananias-2 (1200001853#2) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4-5: Hananías is among the sons of Hemán the singer, the king's visionary."
+ },
+ "hananias-5 father azur-1: not in Jeremías 27:12, Jeremías 27:13, Jeremías 27:14, Jeremías 27:28": {
+  "decision": "set",
+  "why": "Jeremiah 28:1 Hananiah son of Azzur, the prophet from Gibeon."
+ },
+ "haran-3 (1200001872#3) mother Efá": {
+  "decision": "set",
+  "why": "Efá, Caleb's concubine, bore Harán (1 Crónicas 2:46)."
+ },
+ "heli child maria: not in Lucas 3:23": {
+  "decision": "set",
+  "why": "Perspicacia «Helí»: father of María; José 'son of Helí' (Lucas 3:23) means son-in-law."
+ },
+ "herodes-1 (1200002000#1) child Antípatro": {
+  "decision": "none",
+  "why": "Antípatro, son of Herod the Great, is not in the Bible or the dataset."
+ },
+ "herodes-1 (1200002000#1) father Antípatro": {
+  "decision": "none",
+  "why": "Antipater II is known from Josephus (Perspicacia «Herodes»), not the Bible, and is not in the dataset."
+ },
+ "herodes-1 (1200002000#1) mother Cipros": {
+  "decision": "none",
+  "why": "Cipros, Herod the Great's mother, is not in the Bible or the dataset."
+ },
+ "herodes-1 (1200002000#1) spouse Cleopatra de Jerusalén": {
+  "decision": "none",
+  "why": "Cleopatra of Jerusalem is known only from Josephus, not the Bible, and is not in the dataset."
+ },
+ "herodes-1 (1200002000#1) spouse Maltace": {
+  "decision": "none",
+  "why": "Maltace (Herod the Great's wife) is not named in the Bible and is not in the dataset"
+ },
+ "herodes-1 (1200002000#1) spouse Mariamne I": {
+  "decision": "none",
+  "why": "Mariamne I is known only from Josephus (Perspicacia «Herodes» 1); not in the dataset."
+ },
+ "herodes-1 (1200002000#1) spouse Mariamne II": {
+  "decision": "none",
+  "why": "Mariamne II is extra-biblical (Perspicacia «Herodes») and not in the dataset."
+ },
+ "herodes-1 child filipo-1: not in Mateo 2:1, Mateo 2:2, Mateo 2:3, Mateo 2:4": {
+  "decision": "set",
+  "why": "Perspicacia «Herodes» 5: Herodes Filipo was son of Herodes el Grande by Mariamne II."
+ },
+ "herodes-1 child filipo-2: not in Mateo 2:1, Mateo 2:2, Mateo 2:3, Mateo 2:4": {
+  "decision": "set",
+  "why": "Perspicacia «Filipo» 2: son of Herod the Great and Cleopatra of Jerusalem"
+ },
+ "herodes-2 (1200002000#2) mother Maltace": {
+  "decision": "none",
+  "why": "Maltace, mother of Herodes Antipas, is named only in Perspicacia «Herodías» from history; not in the Bible or the dataset."
+ },
+ "herodes-3 (1200002000#3) child Mariamne III": {
+  "decision": "none",
+  "why": "Mariamne III, Agripa I's daughter, is not named in the Bible; not in the dataset."
+ },
+ "herodes-3 (1200002000#3) spouse Cipros": {
+  "decision": "none",
+  "why": "Cipros, Agripa I's wife, is known only from history; not in the dataset."
+ },
+ "herodes-3 child agripa: not in Hechos 25:13, Hechos 12:1, Hechos 12:2, Hechos 12:3": {
+  "decision": "set",
+  "why": "Perspicacia «Herodes» 4: Herodes Agripa II was son of Herodes Agripa I."
+ },
+ "herodes-3 child berenice: not in Hechos 25:13, Hechos 12:1, Hechos 12:2, Hechos 12:3": {
+  "decision": "set",
+  "why": "Perspicacia «Berenice» and «Herodes» 3: daughter of Herod Agrippa I, sister of Agrippa II and Drusilla."
+ },
+ "herodes-3 child drusila: not in Hechos 24:24, Hechos 12:1, Hechos 12:2, Hechos 12:3": {
+  "decision": "set",
+  "why": "Perspicacia «Drusila»: youngest of the three daughters of Herodes Agripa I."
+ },
+ "herodes-3 father aristobulo: not in Hechos 12:1, Hechos 12:2, Hechos 12:3, Hechos 12:4": {
+  "decision": "reject",
+  "why": "The aristobulo entry is the Roman of Romans 16:10; Agripa I's father Aristóbulo (Perspicacia «Herodes» 3) is a different man not in the dataset."
+ },
+ "herodias child salome: not in Marcos 6:22, Marcos 6:23, Marcos 6:24, Marcos 6:25": {
+  "decision": "set",
+  "why": "Mark 6:22 'the daughter of Herodias'; Perspicacia «Herodías» says she had Salome by Herod Philip; salome (Salomé 1, the disciple) is a different woman"
+ },
+ "herodias father aristobulo: not in Marcos 6:22, Marcos 6:23, Marcos 6:24, Marcos 6:25": {
+  "decision": "reject",
+  "why": "The aristobulo entry is the Roman of Romans 16:10; Herodías's father Aristóbulo (son of Herod the Great, Perspicacia «Herodías») is not in the dataset."
+ },
+ "herodias spouse filipo-1: not in Marcos 6:22, Marcos 6:23, Marcos 6:24, Marcos 6:25": {
+  "decision": "set",
+  "why": "Herodías was the wife of Herodes' brother Filipo (Marcos 6:17; Mateo 14:3)."
+ },
+ "hosaya-1 (1200002088#1) child Jezanías": {
+  "decision": "set",
+  "why": "Jeremiah 42:1: Jezanías son of Hosaya (Perspicacia «Hosaya» 1); azarias-20 and jaazanias-4 are the same man per Perspicacia."
+ },
+ "hotir (1200002093#0) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4 lists Hotir among the sons of the Levite singer Hemán (Hemán 2)"
+ },
+ "hur-1 (1200002108#1) mother Efrat": {
+  "decision": "set",
+  "why": "1 Chronicles 2:19, 50: Caleb's wife Efrat/Efrata bore Hur."
+ },
+ "imla (1200002151#0) child Miqueas": {
+  "decision": "set",
+  "why": "1 Kings 22:8 the prophet Micaiah son of Imlah; the Miqueas candidates are other men."
+ },
+ "isaias child maher-salal-has-baz: not in Isaías 8:1, Isaías 8:2, Isaías 8:3, Isaías 8:4": {
+  "decision": "set",
+  "why": "Isaiah 8:1-3: Isaías's wife bore a son he was told to name Maher-Salal-Has-Baz."
+ },
+ "jaala: sex unknown, shown as a man": {
+  "decision": "set",
+  "why": "Perspicacia «Jaalá, Jaalah»: 'Fundador' (masculine) of a family of Solomon's servants (Esdras 2:56)."
+ },
+ "jadai (1200002282#0) father Nebo": {
+  "decision": "none",
+  "why": "Ezra 10:43 'the sons of Nebo' is a family or town of origin, not a named father, and no Nebo person exists in the dataset."
+ },
+ "jair-1 (1200002305#1) text: hijo de Manasés": {
+  "decision": "set",
+  "why": "Segub fathered Jaír (1 Crónicas 2:22); \"son of Manasés\" (Números 32:41) means descendant through his grandmother."
+ },
+ "jasub-1 (1200002337#1) father Isacar": {
+  "decision": "set",
+  "why": "1 Chronicles 7:1; Numbers 26:23, 24: Jasub is a son of Isacar son of Jacob."
+ },
+ "jasubi-lehem: sex unknown, shown as a man": {
+  "decision": "set",
+  "why": "Perspicacia «Jasubí-léhem»: possibly a male descendant of Shelah in Judah's genealogy, though many render it 'returned to Bethlehem' (1 Chronicles 4:22)."
+ },
+ "javan (1200002344#0) child Kitim": {
+  "decision": "none",
+  "why": "Kitim (Genesis 10:4) is a people descended from Javán and has no entry in the dataset."
+ },
+ "jedaya-4 (1200002356#4) text: hijo de Joiarib": {
+  "decision": "none",
+  "why": "Perspicacia «Jedayá» 4 says 'son of Joiarib' in Nehemiah 11:10 may be a copyist's interpolation (1 Chronicles 9:10 lists Jedayá, Jehoiarib, Jakín as priestly houses), so no father link"
+ },
+ "jedida spouse amon-2: not in 2 Reyes 21:24, 2 Reyes 21:25, 2 Reyes 21:26, 2 Reyes 22:1": {
+  "decision": "set",
+  "why": "2 Kings 21:24 and 22:1: Josiah was King Amon's son and his mother was Jedidá, so she was Amon's wife"
+ },
+ "jehoas-1 (1200002373#1) text: hijo de Ocozías": {
+  "decision": "set",
+  "why": "2 Kings 11:2; 14:13: Jehoás of Judah son of Ocozías king of Judah."
+ },
+ "jehoas-1 spouse jehoadin: not in 2 Reyes 12:1, 2 Reyes 12:2, 2 Reyes 12:3, 2 Crónicas 24:1": {
+  "decision": "set",
+  "why": "2 Kings 14:1-2: Amasías son of Jehoás king of Judah; his mother was Jehoadín. | 2 Kings 14:1-2: Jehoadín was wife of Jehoás of Judah (jehoas-1), not of Jehoás of Israel (jehoas-2)."
+ },
+ "jehoiada-1 father benaya-1": {
+  "decision": "none",
+  "why": "The Bible names no father for Jehoiada the chief priest; Benaiah is his son (2 Samuel 23:20) and Jehoiada 2 his grandson (Perspicacia «Jehoiadá» 1, 2)."
+ },
+ "jehoiada-3 (1200002376#3) spouse Jehoseba": {
+  "decision": "set",
+  "why": "Jehoseba/Jehosabeat was the wife of the priest Jehoiadá (2 Crónicas 22:11); Perspicacia «Jehosabeat» says see «Jehoseba». | Perspicacia «Jehosabeat»: also called Jehoseba, véase JEHOSEBA; same daughter of Jehoram."
+ },
+ "jehoiada-3 child zacarias-12: not in 2 Reyes 11:17, 2 Crónicas 23:16, 2 Reyes 11:1, 2 Reyes 11:2": {
+  "decision": "set",
+  "why": "2 Chronicles 24:20, 22 Zechariah son of Jehoiada the priest, stoned in the temple court."
+ },
+ "jehoiaquim: fatherId josias-1, but article: children says hilquias-3": {
+  "decision": "set",
+  "why": "2 Kings 23:34: King Jehoiaquim (Eliaquim) was Josiah's son; Hilquías 3 is father of the steward Eliaquim (2 Kings 18:18), a different man"
+ },
+ "jehoram-2 (1200002381#2) father Acab": {
+  "decision": "set",
+  "why": "2 Kings 3:1 Jehoram son of Ahab became king over Israel"
+ },
+ "jehoram-2 (1200002381#2) text: hijo de Acab": {
+  "decision": "set",
+  "why": "2 Kings 3:1 Jehoram son of Ahab king of Israel."
+ },
+ "jehoram-3 (1200002381#3) text: hijo de Acab": {
+  "decision": "reject",
+  "why": "2 Kings 8:16, 18: Jehoram of Judah is son of Jehosafat and son-in-law of Acab; Acab's son is jehoram-2."
+ },
+ "jehozadac (1200002400#0) child Jesúa": {
+  "decision": "set",
+  "why": "High priest Jesúa son of Jehozadaq (Esdras 3:2). | High priest Josué son of Jehozadaq (Ageo 1:1); duplicate of jesua-4."
+ },
+ "jeiel-10 (1200002406#10) father Nebo": {
+  "decision": "none",
+  "why": "Esdras 10:43 'sons of Nebo' names a family/town, no person Nebo in the dataset."
+ },
+ "jeremot-5 (1200002423#5) father Elam": {
+  "decision": "none",
+  "why": "Ezra 10:26 'the sons of Elam' is a paternal house, not Jeremoth's father (Perspicacia «Jeremot» 5-7)."
+ },
+ "jeroboan-2: fatherId jehoas-2, but article: children says nebat": {
+  "decision": "reject",
+  "why": "2 Kings 14:23: Jeroboán II is son of Jehoás; Nebat is father of Jeroboán I."
+ },
+ "jeroboan-2: fatherId jehoas-2, but text: hijo de says nebat": {
+  "decision": "set",
+  "why": "Jeroboán II son of Jehoás (2 Reyes 14:23); Nebat is father of Jeroboán I."
+ },
+ "jeroham-1 (1200002432#1) text: hijo de Eliel": {
+  "decision": "set",
+  "why": "1 Chronicles 6:34 'Jeroham son of Eliel son of Tóah'; Perspicacia «Eliel» 2 (also Elihú/Eliab) — note elihu-2 and eliab-3 duplicate eliel-2"
+ },
+ "jeroham-1 (1200002432#1) text: hijo de Elihú": {
+  "decision": "set",
+  "why": "Jeroham son of Elihú (1 Samuel 1:1); eliab-3 and eliel-2 are duplicates of elihu-2."
+ },
+ "jeroham-4 (1200002432#4) child Azarías": {
+  "decision": "set",
+  "why": "2 Chronicles 23:1 'Azarías son of Jeroham' (Azarías 11; the other Azarías there is son of Obed)"
+ },
+ "jeroham-7: fatherId pasjur-5, but text: hijo de says pelalias": {
+  "decision": "set",
+  "why": "Nehemiah 11:12 'Adaya son of Jeroham son of Pelalías'; 1 Chronicles 9:12 skips to the ancestor Pasjur son of Malkiya, and pasjur-5 is a later signer under Nehemiah"
+ },
+ "jetur (1200002455#0) father Ismael": {
+  "decision": "set",
+  "why": "Genesis 25:13-15: Jetur is a son of Ismael son of Abrahán."
+ },
+ "jezabel child atalia-1: not in 2 Reyes 9:22, 1 Reyes 16:30, 1 Reyes 16:31, 1 Reyes 21:1": {
+  "decision": "set",
+  "why": "2 Kings 8:18 (daughter of Acab) and Perspicacia «Atalía» 1: daughter of King Acab and his wife Jezabel."
+ },
+ "joel-10 (1200002481#10) father Azarías": {
+  "decision": "set",
+  "why": "Joel son of Azarías among the Qohathites (2 Crónicas 29:12). | 2 Crónicas 29:12: Jehalelel is father of the Merarite Azarías (17), not of the Qohathite Azarías, father of Joel."
+ },
+ "joel-10 (1200002481#10) text: hijo de Azarías": {
+  "decision": "set",
+  "why": "2 Chronicles 29:12: Joel son of Azarías of the Kohathites (Perspicacia «Azarías» 16). | 2 Chronicles 29:12: Jehalelel is father of the Merarite Azarías 17, not of the Kohathite Azarías 16, whose father is not named."
+ },
+ "joel-12 (1200002481#12) father Nebo": {
+  "decision": "none",
+  "why": "Ezra 10:43 'sons of Nebo' names a family/town group (cf. Ezra 2:29), not an individual father; no such person in the dataset"
+ },
+ "joel-5: fatherId samuel, but text: hijo de says azarias-2": {
+  "decision": "set",
+  "why": "1 Samuel 8:2; 1 Chr 6:28, 33: Joel firstborn of Samuel; the Joel son of Azarías in 1 Chr 6:36 is an earlier man."
+ },
+ "johanan-6: fatherId hacatan, but text: lists says azgad": {
+  "decision": "set",
+  "why": "Ezra 8:12 of the sons of Azgad, Johanan son of Hakkatan; Azgad is the family head, not the father."
+ },
+ "johanan-7: fatherId joiada-2, but text: hijo de says eliasib-6": {
+  "decision": "set",
+  "why": "Nehemiah 12:10, 11, 22: Joiada son of Eliashib was father of Jonathan/Johanan; Perspicacia «Johanán» 7 calls him Eliashib's grandson."
+ },
+ "joiarib-1 (1200002494#1) text: hijo de Zacarías": {
+  "decision": "reject",
+  "why": "The 'Joiarib son of Zechariah' of Nehemiah 11:5 is Joiarib 3 (joiarib-3), the Judahite ancestor of Maaseiah, not the priestly head joiarib-1."
+ },
+ "joiarib-3 (1200002494#3) text: hijo de Zacarías": {
+  "decision": "set",
+  "why": "Nehemiah 11:5: Joiarib son of Zacarías son of the Selanite (Perspicacia «Zacarías» 27). | Nehemiah 11:5 and Perspicacia «Zacarías» 26, 27: this Zacarías is son of the Selanite, not of Amarías (that is no. 26)."
+ },
+ "jonatan-1 (1200002506#1) father Guersom": {
+  "decision": "set",
+  "why": "Judges 18:30: Jonatán son of Guersom son of Moisés."
+ },
+ "jonatan-14 (1200002506#14) father Semaya": {
+  "decision": "set",
+  "why": "Nehemiah 12:35 Jonathan son of Shemaiah of the family of Asaph; Perspicacia «Semaya» 23 is that Asaphite whose descendant marched."
+ },
+ "jonatan-14 (1200002506#14) text: hijo de Semaya": {
+  "decision": "set",
+  "why": "Zacarías son of Jonatán son of Semaya of Asaf's family (Nehemías 12:35); Perspicacia «Semaya» 23."
+ },
+ "jorim (1200002512#0) text: hijo de Matat": {
+  "decision": "set",
+  "why": "Luke 3:29 'Jorim son of Matat son of Leví' = Matat 1 (Matat 2 is in Luke 3:24)"
+ },
+ "josbecasa (1200002520#0) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4: Josbecasa is among the sons of Hemán the singer."
+ },
+ "joses: motherId maria-3, but article: children says maria-4": {
+  "decision": "set",
+  "why": "Mat 27:56; Perspicacia «María» 4: the 'other Mary', wife of Clopas, was mother of Santiago el Menos and Josés, not María Magdalena. | Mark 6:3; Perspicacia «Santiago» 4: son of José and María, half-brother of Jesus (was linked to jose-9 and María Magdalena)."
+ },
+ "juda father jacob: not in Génesis 29:35, 1 Crónicas 2:1, 1 Crónicas 38:1, 1 Crónicas 38:2": {
+  "decision": "set",
+  "why": "Genesis 35:23 and 29:35: Judah is a son of Jacob by Leah."
+ },
+ "judas-3: fatherId santiago-3, but article: children says santiago-1": {
+  "decision": "set",
+  "why": "Luke 6:16 Judas son of James; Perspicacia «Santiago» 1 is that father, not the apostle James son of Alphaeus. | Perspicacia «Santiago» 1 and Luke 6:16 give no father for the father of Judas; Alphaeus is the father of the apostle James (santiago-3)."
+ },
+ "judas-4 (1200002541#4) father Simón": {
+  "decision": "set",
+  "why": "Judas son of Simón Iscariote (Juan 6:71; 13:26)."
+ },
+ "judas-4 (1200002541#4) text: hijo de Simón": {
+  "decision": "set",
+  "why": "John 6:71 Judas son of Simon Iscariot (Perspicacia «Simón» 1)."
+ },
+ "judas-4: fatherId jose-carpintero, but article: children says simon-1": {
+  "decision": "set",
+  "why": "John 6:71: Judas son of Simón Iscariote."
+ },
+ "judas-4: fatherId jose-carpintero, but text: hijo de says santiago-1": {
+  "decision": "set",
+  "why": "John 6:71 and Perspicacia «Judas» 4: Judas son of Simón Iscariote; neither José nor Santiago is his father."
+ },
+ "laada (1200002654#0) father Selah": {
+  "decision": "set",
+  "why": "1 Chronicles 4:21: sons of Selá son of Judá include Laadá."
+ },
+ "maaseya-8 (1200002811#8) father Salum": {
+  "decision": "set",
+  "why": "Perspicacia «Salum» 4 treats Shallum the doorkeeper of Jeremiah 35:4 under the Korahite head of the gatekeepers."
+ },
+ "mahaziot (1200002847#0) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4: Mahaziot is among the sons of Hemán the singer."
+ },
+ "maher-salal-has-baz father isaias: not in Isaías 8:1, Isaías 8:2, Isaías 8:3, Isaías 8:4": {
+  "decision": "set",
+  "why": "Isaiah 8:3: Isaías had relations with the prophetess and she bore the son he was told to name Maher-Salal-Has-Baz."
+ },
+ "mahli-1 (1200002850#1) child Eleazar": {
+  "decision": "set",
+  "why": "1 Chronicles 23:21-22: sons of Mahlí were Eleazar and Quis; Eleazar had only daughters."
+ },
+ "maloti (1200002871#0) father Hemán": {
+  "decision": "set",
+  "why": "Malotí among the sons of Hemán the singer (1 Crónicas 25:4)."
+ },
+ "maria (1200002918#1) spouse José": {
+  "decision": "set",
+  "why": "Matthew 1:18-25: Mary was the wife of Joseph the carpenter"
+ },
+ "maria child jesus-2: not in Romanos 1:3, Lucas 3:23, Lucas 1:36, Lucas 1:37": {
+  "decision": "reject",
+  "why": "jesus-2 is an ancestor in Lucas 3:29, not Jesucristo; 'jesus' already has mother maria."
+ },
+ "maria father heli: not in Lucas 3:23, Romanos 1:3, Lucas 1:36, Lucas 1:37": {
+  "decision": "set",
+  "why": "Perspicacia «Helí»: father of María; José 'son of Helí' (Lucas 3:23) means son-in-law."
+ },
+ "maria-4 (1200002918#4) child Santiago el Menos": {
+  "decision": "set",
+  "why": "Perspicacia «María» 4 and «Santiago» 3: the other Mary, wife of Clopas (Alphaeus), was mother of James the Less (Mark 15:40)."
+ },
+ "matanias-1 (1200002931#1) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4: Matanías among the sons of Hemán the Levite singer."
+ },
+ "matatias-3: fatherId amos-2, but text: hijo de says semein": {
+  "decision": "set",
+  "why": "Lucas 3:25 Matatías son of Amós; the Matatías son of Semeín (3:26) is matatias-4."
+ },
+ "mateo (1200002938#0) father Alfeo": {
+  "decision": "set",
+  "why": "Mark 2:14 Levi son of Alphaeus; Perspicacia «Alfeo» 1."
+ },
+ "mateo (1200002938#0) text: hijo de Alfeo": {
+  "decision": "set",
+  "why": "Mark 2:14 'Leví son of Alfeo' = Alfeo 1, father of Matthew"
+ },
+ "mefiboset-1 (1200002986#1) father Saúl": {
+  "decision": "set",
+  "why": "Rizpá's sons by Saúl, Armoní and Mefibóset (2 Samuel 21:8)."
+ },
+ "mefiboset-2 (1200002986#2) child Micá": {
+  "decision": "set",
+  "why": "2 Samuel 9:12: Mefibóset (Merib-baal) had a young son named Micá; merib-baal is a duplicate of mefiboset-2. | 2 Samuel 21:8: Rizpá's son Mefibóset is Saúl's son (mefiboset-1), not Jonatán's lame son."
+ },
+ "mefiboset-2: fatherId jonatan-4, but article: children says saul": {
+  "decision": "set",
+  "why": "Mefibóset 2 is Jonatán's son (2 Samuel 4:4; 9:3), now jonatan-2, Saúl's son; Saúl's own son Mefibóset is mefiboset-1"
+ },
+ "melec (1200002972#0) father Miqueas": {
+  "decision": "set",
+  "why": "Perspicacia «Micá» 1 and 1 Chronicles 8:35: Mélec is a son of Micá (Miqueas) son of Merib-baal; miqueas-3 is a duplicate of mica-1."
+ },
+ "merib-baal (1200003000#0) child Miqueas": {
+  "decision": "set",
+  "why": "Miqueas son of Merib-baal (1 Crónicas 8:34; 9:40). | Perspicacia «Micá» 1: son of Mefibóset (Merib-baal) (2 Samuel 9:12); duplicate of miqueas-3."
+ },
+ "merib-baal (1200003000#0) father Jonatán": {
+  "decision": "set",
+  "why": "1 Chronicles 8:33, 34: Saul fathered Jonathan, and Jonathan's son was Merib-Baal"
+ },
+ "mesulam-4: fatherId sadoc-3, but text: hijo de says mesilemit": {
+  "decision": "set",
+  "why": "1 Chronicles 9:11 'Hilquías son of Mesulam son of Sadoc son of Merayot'; Mesilemit's descendant Mesulam (9:12) is a different man"
+ },
+ "mesulam-6: fatherId sadoc-3, but text: hijo de says mesilemit": {
+  "decision": "set",
+  "why": "1 Chronicles 9:12: Mesulam son of Mesilemit son of Imer."
+ },
+ "mibsam-1 (1200003029#1) father Ismael": {
+  "decision": "set",
+  "why": "Genesis 25:13: Mibsam among the sons of Ismael son of Abrahán."
+ },
+ "mica-1 (1200003031#1) father Mefibóset": {
+  "decision": "set",
+  "why": "2 Samuel 9:12 Mephibosheth son of Jonathan had a young son named Mica."
+ },
+ "mica-3 (1200003031#3) father Zicrí": {
+  "decision": "set",
+  "why": "Perspicacia «Micá» 3: son of Zicrí, also called Zabdí (Nehemiah 11:17); zabdi-4 and zicri-5 are the same man, keep zabdi-4."
+ },
+ "mica-3 (1200003031#3) text: hijo de Zicrí": {
+  "decision": "set",
+  "why": "1 Chr 9:15 / Neh 11:17; Perspicacia «Micá» 3: son of Zicrí, also called Zabdí; zicri-5 duplicates zabdi-4."
+ },
+ "mica-3: fatherId zabdi-4, but text: hijo de says zacur-4": {
+  "decision": "set",
+  "why": "Nehemiah 11:17 and 1 Chronicles 9:15 Mica son of Zabdi/Zichri; Perspicacia «Zabdí» 4 and «Zacur» 4 say Zaccur is probably the same man."
+ },
+ "miguel-9: fatherId abihail-3, but text: hijo de says jesisai": {
+  "decision": "reject",
+  "why": "1 Chronicles 5:13-14: Miguel no. 9 is one of Abiháil's seven sons; the Miguel son of Jesisái is miguel-8."
+ },
+ "miqueas-5 (1200003032#5) child Abdón": {
+  "decision": "none",
+  "why": "Perspicacia «Miqueas» 5 and «Micaya» 4 are the same man (father of Abdón/Acbor, 2 Chronicles 34:20; 2 Kings 22:12); abdon-3 and acbor-2 already have father micaya-4, so miqueas-5 and micaya-4 (and abdon-3/acbor-2) are duplicate entries to merge rather than a new link"
+ },
+ "miqueas-6 (1200003032#6) text: hijo de Zicrí": {
+  "decision": "set",
+  "why": "Micá son of Zabdí/Zicrí (Nehemías 11:17; 1 Crónicas 9:15); zicri-5 is a duplicate of zabdi-4."
+ },
+ "miqueas-6: fatherId zabdi-4, but text: hijo de says zacur-4": {
+  "decision": "set",
+  "why": "Nehemiah 11:17 and 1 Chronicles 9:15 Mica son of Zabdi/Zichri; Perspicacia «Zabdí» 4 and «Zacur» 4 say Zaccur is probably the same man."
+ },
+ "misma-1 (1200003081#1) father Ismael": {
+  "decision": "set",
+  "why": "Mismá among the sons of Ismael, son of Abrahán (Génesis 25:13, 14)."
+ },
+ "nabucodonosor (1200003200#0) father Nabopolasar": {
+  "decision": "none",
+  "why": "Nabopolasar is named only in Perspicacia from inscriptions, not in the Bible, and is not in the dataset"
+ },
+ "nabucodonosor child evil-merodac: not in Daniel 4:31, Daniel 4:32, Daniel 4:33": {
+  "decision": "set",
+  "why": "Perspicacia «Nabucodonosor»: father of Awel-Marduk (Evil-merodac), who succeeded him"
+ },
+ "nacor-padre-de-tare: fatherId serug, but article: children says tare": {
+  "decision": "set",
+  "why": "Genesis 11:22-24 Serug fathered Nahor, who fathered Terah; Terah is his son, not his father."
+ },
+ "noadias-1 (1200003265#1) father Binuí": {
+  "decision": "set",
+  "why": "Perspicacia «Binuí» 2: the Levite who returned with Zorobabel, apparently father of Noadías (Esdras 8:33)."
+ },
+ "noadias-1 (1200003265#1) text: hijo de Binuí": {
+  "decision": "set",
+  "why": "Ezra 8:33 Noadiah son of Binnui; Perspicacia «Binuí» 2 says the Levite Binnui who returned with Zerubbabel was apparently his father."
+ },
+ "obed-5 (1200003290#5) child Azarías": {
+  "decision": "set",
+  "why": "2 Chronicles 23:1 'Azarías son of Obed' (Azarías 12)"
+ },
+ "ocozias-1 mother jezabel: not in 1 Reyes 22:51, 1 Reyes 22:52, 1 Reyes 22:53, 2 Reyes 1:2": {
+  "decision": "set",
+  "why": "Perspicacia «Ocozías» 1: son of Ahab and Jezebel (cf. 1 Kings 22:52 'the way of his mother')"
+ },
+ "pasjur-1 (1200003396#1) text: hijo de Malkiya": {
+  "decision": "reject",
+  "why": "Jeremiah 38:1 names two Pasjurs: Guedalías's father (pasjur-1) and Pasjur son of Malkiya (pasjur-2)."
+ },
+ "pasjur-2 (1200003396#2) text: hijo de Malkías": {
+  "decision": "set",
+  "why": "Pasjur son of Malkiya (Jeremías 21:1; 38:1); Perspicacia «Malkiya» 3 cites these verses."
+ },
+ "pedro (1200003451#0) father Juan": {
+  "decision": "set",
+  "why": "John 1:42 Simon son of John (jonas-2 is the same father under the name Jonah, Matthew 16:17)."
+ },
+ "pedro (1200003451#0) text: hijo de Jonás": {
+  "decision": "set",
+  "why": "John 1:42 'Simon son of John' (called Jonah in Matthew 16:17); keep juan-2 — jonas-2 is a duplicate of the same man (Perspicacia «Jonás» 2, «Juan» 2)"
+ },
+ "pedro (1200003451#0) text: hijo de Juan": {
+  "decision": "set",
+  "why": "John 1:42; 21:15: Simón son of Juan (Jonás in Mat 16:17); jonas-2 duplicates juan-2."
+ },
+ "pedro: fatherId juan-2, but article: children says jonas-2": {
+  "decision": "reject",
+  "why": "juan-2 and jonas-2 are the same man (John 1:42; Matthew 16:17); keep juan-2."
+ },
+ "quedar (1200002579#1) father Ismael": {
+  "decision": "set",
+  "why": "Genesis 25:13 lists Quedar among the sons of Ishmael, Abraham's son"
+ },
+ "rehoboam (1200003680#0) child Abías": {
+  "decision": "set",
+  "why": "1 Kings 14:31; 2 Chronicles 11:20-22: Abías (Abiyam) son of Rehoboam succeeded him."
+ },
+ "ribai (1200003728#0) child Ittai": {
+  "decision": "set",
+  "why": "2 Samuel 23:29 and Perspicacia «Ribai»: Ittai son of Ribai of Guibeah. | 1 Chronicles 11:31: Itai son of Ribai of Guibeah (same man as ittai-2)."
+ },
+ "rizpa (1200003748#0) spouse Saúl": {
+  "decision": "set",
+  "why": "2 Samuel 3:7; 21:8: Rizpá was King Saúl's concubine and bore him Armoní and Mefibóset."
+ },
+ "rohga (1200003758#0) father Sémer": {
+  "decision": "set",
+  "why": "Rohgá son of Sémer the Asherite (1 Crónicas 7:34), called Somer in 7:32; semer-1 duplicates somer-1, which carries the link to Héber."
+ },
+ "romamti-ezer (1200003760#0) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4 lists Romamti-Ézer among the sons of the Levite singer Hemán (Hemán 2)"
+ },
+ "ruben (1200003713#1) child Hezrón": {
+  "decision": "set",
+  "why": "Genesis 46:9 Hezron son of Reuben; hezron-2 is Perez's son."
+ },
+ "sadoc-3: fatherId merayot-1, but text: hijo de says ahitub-3": {
+  "decision": "set",
+  "why": "1 Chr 9:11; Neh 11:11; Perspicacia «Merayot» 2 (son of Ahitub 3, apparently Sadoc's father); merayot-1 son of Zerahías lived centuries earlier."
+ },
+ "salu-1 (1200003803#1) father Mesulam": {
+  "decision": "set",
+  "why": "1 Chronicles 9:7; Perspicacia «Mesulam» 7 is the Benjaminite whose son Salú lived in Jerusalem."
+ },
+ "sanbalat child selemias-9: not in Nehemías 2:10, Nehemías 2:19, Nehemías 4:1, Nehemías 4:2": {
+  "decision": "reject",
+  "why": "selemias-9 is a priest of Neh 13:13; Sanbalat's son Selemías is known only from an Elephantine papyrus (Perspicacia «Sanbalat») and is not in the dataset."
+ },
+ "santiago-2: fatherId zebedeo, but text: hijo de says alfeo-2": {
+  "decision": "set",
+  "why": "Matthew 10:2 James son of Zebedee; Alphaeus is father of the other apostle James."
+ },
+ "santiago-3: fatherId alfeo-2, but article: children says jose-carpintero": {
+  "decision": "set",
+  "why": "The apostle Santiago is son of Alfeo (Mateo 10:3); Jesús' half brother Santiago is a different person."
+ },
+ "santiago-3: fatherId alfeo-2, but text: hijo de says zebedeo": {
+  "decision": "reject",
+  "why": "Matthew 10:3: Santiago the apostle is son of Alfeo; Zebedeo's son is another Santiago."
+ },
+ "saul (1200003847#0) child Mefibóset": {
+  "decision": "set",
+  "why": "Mefibóset son of Saúl by Rizpá (2 Samuel 21:8). | Rizpá was mother of Saúl's son Mefibóset (2 Samuel 21:8), not of Jonatán's son; his mother is not named."
+ },
+ "sealtiel: fatherId jeconias, but article: children says neri": {
+  "decision": "set",
+  "why": "Sealtiel son of Jeconías (1 Crónicas 3:17; Mateo 1:12); Perspicacia «Sealtiel»: 'of Nerí' in Lucas 3:27 likely means son-in-law."
+ },
+ "sealtiel: fatherId jeconias, but text: hijo de says neri": {
+  "decision": "set",
+  "why": "Sealtiel son of Jeconías (1 Crónicas 3:17; Mateo 1:12); Perspicacia «Sealtiel»: 'of Nerí' in Lucas 3:27 likely means son-in-law."
+ },
+ "seba-1: fatherId cus-1, but article: children says raama": {
+  "decision": "set",
+  "why": "Genesis 10:7: Sebá is a son of Cus; Raamá's son is Seba (seba-1-2), a different person."
+ },
+ "sebuel-2 (1200003976#2) father Hemán": {
+  "decision": "set",
+  "why": "1 Chronicles 25:4, 20: Sebuel (Subael) is among the sons of Hemán the singer."
+ },
+ "segub-1: fatherId hezron-1, but article: children says hezron-2": {
+  "decision": "set",
+  "why": "Hezrón (son of Pérez) married Makir's daughter, who bore Segub (1 Crónicas 2:21)."
+ },
+ "sela: fatherId arpaksad, but text: hijo de says cainan-2": {
+  "decision": "set",
+  "why": "Genesis 11:12 Arpaksad fathered Selá; Perspicacia «Cainán» 2 says the Cainán of Luke 3:36 is absent from Hebrew manuscripts"
+ },
+ "semaya-16: fatherId hasub-4, but article: children says azricam-3": {
+  "decision": "set",
+  "why": "1 Chronicles 9:14 Shemaiah son of Hasshub son of Azrikam; Azrikam is the grandfather."
+ },
+ "semaya-22 (1200004000#22) text: hijo de Matanías": {
+  "decision": "reject",
+  "why": "'Son of Mattaniah' in Nehemiah 12:35 belongs to Shemaiah 23 (the Asaphite), not to Shemaiah 22 of Nehemiah 12:34."
+ },
+ "senaquerib (1200003897#0) father Sargón II": {
+  "decision": "set",
+  "why": "Perspicacia «Senaquerib» calls him son of Sargon II, the Sargon of Isaiah 20:1 (Perspicacia «Sargón»)."
+ },
+ "set mother eva: not in Génesis 4:25, Génesis 4:17, Génesis 4:26, Génesis 5:3": {
+  "decision": "set",
+  "why": "Genesis 4:1, 25: Adam's wife Eve bore Seth"
+ },
+ "sia: sex unknown, shown as a man": {
+  "decision": "set",
+  "why": "Ezra 2:43, 44 and Perspicacia «Siá, Siahá»: head of a Nethinim family whose 'sons' returned, i.e. a male ancestor"
+ },
+ "sisac (1200004069#0) child Osorkon I": {
+  "decision": "none",
+  "why": "Osorkon I is not named in the Bible and is not in the dataset"
+ },
+ "soferet: sex unknown, shown as a man": {
+  "decision": "set",
+  "why": "Perspicacia «Soféret»: apparently the forefather of a family of the sons of Solomon's servants (Ezra 2:55)."
+ },
+ "tahat-3 (1200004303#3) text: hijo de Asir": {
+  "decision": "set",
+  "why": "Táhat son of Asir son of Ebiasaf (1 Crónicas 6:23, 24, 37)."
+ },
+ "tamar-2: fatherId david, but article: children says absalon": {
+  "decision": "set",
+  "why": "Daughter of David and full sister of Absalón (2 Samuel 13:1; 1 Crónicas 3:9; Perspicacia «Tamar» 2); Absalón's daughter is tamar-3."
+ },
+ "tiberio (1200004398#0) father Tiberio Claudio Nerón": {
+  "decision": "none",
+  "why": "Tiberio's father is not in the Bible or the dataset."
+ },
+ "tiberio (1200004398#0) mother Livia Drusila": {
+  "decision": "none",
+  "why": "Tiberius' mother Livia is not named in the Bible and is not in the dataset"
+ },
+ "tiberio (1200004398#0) spouse Vipsania Agripina": {
+  "decision": "none",
+  "why": "Vipsania Agripina is extra-biblical and not in the dataset."
+ },
+ "uzias-5 (1200004535#5) text: hijo de Zacarías": {
+  "decision": "set",
+  "why": "Nehemiah 11:4 'Ataya son of Uzías son of Zacarías son of Amarías' = Zacarías 26"
+ },
+ "zabad-7 (1200004643#7) father Nebo": {
+  "decision": "none",
+  "why": "Ezra 10:43 'the sons of Nebo' is a family or town of origin, not a named father, and no Nebo person exists in the dataset."
+ },
+ "zabdi-1 (1200004646#1) text: hijo de Zérah": {
+  "decision": "set",
+  "why": "Joshua 7:1, 17-18: Zabdí son of Zérah of the tribe of Judah, family of the Zerahites."
+ },
+ "zabdi-4 (1200004646#4) father Asaf": {
+  "decision": "none",
+  "why": "Asaf lived in David's day and Zabdí (Zicrí) after the exile: 'hijo de Asaf' (Nehemías 11:17; 1 Crónicas 9:15) means a descendant"
+ },
+ "zabdi-4 (1200004646#4) text: hijo de Asaf": {
+  "decision": "none",
+  "why": "Asaf lived in David's day and Zabdí (Zicrí) after the exile: 'hijo de Asaf' (Nehemías 11:17; 1 Crónicas 9:15) means a descendant"
+ },
+ "zacarias (1200004681#31) child Juan el Bautista": {
+  "decision": "set",
+  "why": "Luke 1:13, 57-63: Zacarías's son is named Juan."
+ },
+ "zacarias-14 (1200004681#14) father Jeroboán II": {
+  "decision": "set",
+  "why": "2 Kings 14:29: Jeroboán II's son Zacarías became king."
+ },
+ "zebadias-8: fatherId miguel-11, but text: lists says sefatias-6": {
+  "decision": "set",
+  "why": "Ezra 8:8 'of the sons of Sefatías, Zebadías son of Miguel': Sefatías is the ancestral house, Miguel the father"
+ },
+ "zebedeo spouse salome: not in Marcos 15:40, Marcos 15:41, Mateo 4:21, Mateo 4:22": {
+  "decision": "reject",
+  "why": "Perspicacia «Salomé» 1 says only that she 'quizás' was the mother of Zebedeo's sons (Mat 27:56 vs Mar 15:40); not clearly stated."
+ },
+ "zebina (1200004674#0) father Nebo": {
+  "decision": "none",
+  "why": "Ezra 10:43 'the sons of Nebo' names a family or town line, not Zebiná's father; no person Nebo in the dataset."
+ },
+ "zerah-3: fatherId juda, but article: children says simeon": {
+  "decision": "set",
+  "why": "Genesis 38:27-30: Zérah twin of Pérez was Judah's son; Simeon's son is Zérah 4"
+ },
+ "zicri-5 (1200004728#5) father Asaf": {
+  "decision": "set",
+  "why": "Perspicacia «Zicrí» 5: son of Asaf the singer (1 Crónicas 9:15); same as Zabdí 4."
+ },
+ "zicri-5 (1200004728#5) text: hijo de Asaf": {
+  "decision": "set",
+  "why": "1 Chronicles 9:15 and Perspicacia «Zicrí» 5: son (descendant) of Asaf the singer."
+ },
+ "zimri-1 (1200004737#1) father Zérah": {
+  "decision": "set",
+  "why": "1 Chronicles 2:4, 6: the sons of Zérah son of Judah were Zimrí, Etán..."
+ },
+ "zimri-4: fatherId jehoada, but text: lists says jara": {
+  "decision": "reject",
+  "why": "jehoada and jara are the same man (1 Chronicles 8:36; 9:42); keep jehoada."
+ },
+ "zipora (1200004748#0) father Jetró": {
+  "decision": "set",
+  "why": "Exodus 2:21; 18:1-2: Ziporá daughter of Jetró (=Reuel); jetro kept, reuel-2 is a duplicate of him."
+ },
+ "zorobabel: fatherId sealtiel, but article: children says pedaya-3": {
+  "decision": "set",
+  "why": "Ezra 3:2, Matthew 1:12 and Luke 3:27 call him son of Sealtiel; Perspicacia «Zorobabel» says he was legally Sealtiel's son though probably Pedaya's by birth (1 Chronicles 3:19)"
+ },
+ "zorobabel: fatherId sealtiel, but text: lists says pedaya-3": {
+  "decision": "set",
+  "why": "Called son of Sealtiel in Esdras 3:2, Mateo 1:12, Lucas 3:27; Perspicacia «Zorobabel»: probably Pedaya's natural son but legally Sealtiel's (1 Crónicas 3:19)."
+ }
+}

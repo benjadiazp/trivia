@@ -58,7 +58,7 @@ export const UNNAMED = [
   ["esposa-de-ezequiel", "La esposa de Ezequiel", "f", "murió y Ezequiel no hizo duelo, como señal", ["Ezequiel 24:16-18"], "esposa", { spouses: ["ezequiel"] }],
   ["rey-de-ninive", "El rey de Nínive", "m", "se arrepintió al oír a Jonás", ["Jonás 3:6-9"], "rey", {}],
   // Evangelios
-  ["hija-de-herodias", "La hija de Herodías", "f", "bailó ante Herodes y pidió la cabeza de Juan", ["Mateo 14:6-11", "Marcos 6:22-28"], "hija", { mother: "herodias" }, ["Salomé, 2", "1200003808"]],
+  ["hija-de-herodias", "La hija de Herodías", "f", "bailó ante Herodes y pidió la cabeza de Juan", ["Mateo 14:6-11", "Marcos 6:22-28"], "hija", { father: "filipo-1", mother: "herodias", spouses: ["filipo-2"] }, ["Salomé, 2", "1200003808"]],
   ["suegra-de-pedro", "La suegra de Pedro", "f", "Jesús le quitó la fiebre", ["Mateo 8:14, 15", "Marcos 1:30, 31"], "suegra", {}],
   ["esposa-de-pedro", "La esposa de Pedro", "f", "acompañaba a Pedro en sus viajes", ["1 Corintios 9:5", "Mateo 8:14"], "esposa", { spouses: ["pedro"], mother: "suegra-de-pedro" }],
   ["hija-de-jairo", "La hija de Jairo", "f", "niña de 12 años que Jesús resucitó", ["Marcos 5:22-43", "Lucas 8:41-56"], "hija", { father: "jairo" }],
