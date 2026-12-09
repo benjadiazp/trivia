@@ -74,7 +74,7 @@ export { METER };
 // The distance (world units) up to which each level is used, and how many
 // copies of one model may use it at once (the nearest first).
 // Sized for an M5 MacBook and M4 iPads (Apple-silicon GPUs), not a TV.
-const LEVELS = [
+export const LEVELS = [
   { until: 0.012, cap: 120 }, // under ~120 m: full detail (all models together)
   { until: 0.05, cap: 1500 }, // under ~500 m
   { until: 0.2, cap: 12000 }, // under ~2 km
@@ -82,7 +82,7 @@ const LEVELS = [
 // Detail follows how large a thing looks: the distances above are for a
 // thing about 8 m across; a person gets full detail only much nearer, a
 // temple from much further.
-const sizeFactor = (model: string) => Math.min(4, Math.max(0.25, Math.max(...MODELS[model].meters) / 8));
+export const sizeFactor = (model: string) => Math.min(4, Math.max(0.25, Math.max(...MODELS[model].meters) / 8));
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 type Level = { parts: Part[]; meshes: THREE.InstancedMesh[]; anim?: AnimData };
@@ -90,7 +90,8 @@ type Level = { parts: Part[]; meshes: THREE.InstancedMesh[]; anim?: AnimData };
 // The models are compressed with meshopt (scripts/import-models.mjs).
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void) {
+/** `levelsOnly`: no cards or stand-ins past the last level (?spike, to compare with the WebGPU path). */
+export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void, options: { levelsOnly?: boolean } = {}) {
   const group = new THREE.Group();
   scene.add(group);
   const standIns = createBlockLayer(group);
@@ -269,6 +270,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       // from afar) is as detailed as a true-size one that much closer.
       const d = inst.position.distanceTo(eye) / (sizeFactor(inst.model) * inst.scale);
       if (d > LEVELS[LEVELS.length - 1].until) {
+        if (options.levelsOnly) continue;
         // A card, if the model's has been baked (and it isn't stretched to fit).
         const card = impostors.get(inst.model);
         if (!card && !inst.stretch && d < IMPOSTOR_RANGE) load(inst.model, LEVELS.length - 1);

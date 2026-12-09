@@ -1,0 +1,642 @@
+// The 3D models on the WebGPU path (?webgpu): the same copies as models.ts,
+// but the GPU picks what to draw. Every copy (its place, facing, size) lives
+// in a storage buffer, written again only when the copies change (`set`) or,
+// for the few that move, their own stretch of it each frame. A compute pass
+// then tests each copy against the view, picks its level of detail by
+// distance and appends it to that model's list for the level; a second pass
+// writes each list's length into the arguments of an indirect draw. So the
+// CPU does no work per copy per frame, and nothing waits on the GPU.
+//
+// Levels load when the GPU first asks for them: it marks the (model, level)
+// pairs it wanted, and that small buffer is read back a few times a second.
+// Until a level is there, its copies use a lighter one that is.
+//
+// Differences from models.ts (spike): no shared cap per level (the nearest
+// 120 / 1500 / 12000): the level is chosen by distance alone; no cards
+// (impostors) and no house stand-ins beyond the last level.
+import * as THREE from "three/webgpu";
+import {
+  Fn,
+  If,
+  atomicAdd,
+  atomicLoad,
+  atomicStore,
+  attribute,
+  float,
+  fract,
+  select,
+  instanceIndex,
+  int,
+  ivec2,
+  mat3,
+  mat4,
+  normalLocal,
+  positionLocal,
+  storage,
+  textureLoad,
+  uint,
+  uniform,
+  uniformArray,
+  vec3,
+  vec4,
+} from "three/tsl";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { MODELS, LEVELS, sizeFactor, type ModelInstance } from "../models";
+import { PROCEDURAL } from "../buildings";
+import { animTexture, animTime, gaitOf, type AnimData } from "../animation";
+import { METER } from "../units";
+import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
+
+type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
+// One draw: a part of a model at a level, drawn from that level's list.
+type Draw = { mesh: THREE.Mesh; counter: number; tris: number };
+type Level = { parts: Part[]; draws: Draw[]; anim?: AnimData; texture?: THREE.DataTexture };
+
+const MAX_MODELS = 1024;
+const MAX_DRAWS = 8192;
+const L = LEVELS.length;
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+// Typed loosely: TSL's node types don't follow chained calls well.
+type N = any;
+
+export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer, requestRender: () => void) {
+  const group = new THREE.Group();
+  scene.add(group);
+  const levels = new Map<string, (Level | "loading" | "failed")[]>();
+  const modelIndex = new Map<string, number>();
+  const modelNames: string[] = [];
+  const indexOf = (model: string) => {
+    let i = modelIndex.get(model);
+    if (i === undefined) {
+      i = modelNames.length;
+      if (i >= MAX_MODELS) throw new Error("too many models");
+      modelIndex.set(model, i);
+      modelNames.push(model);
+    }
+    return i;
+  };
+
+  // --- Per model and per draw: small, fixed-size buffers ----------------------------
+  const counts = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS * L), 1);
+  const wanted = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS * L), 1);
+  const loadedMask = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS), 1);
+  const offsets = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS), 1);
+  const drawCounter = new THREE.StorageBufferAttribute(new Uint32Array(MAX_DRAWS), 1);
+  const args = new THREE.IndirectStorageBufferAttribute(new Uint32Array(MAX_DRAWS * 5), 5);
+  const draws: Draw[] = [];
+
+  // --- Per copy: grown when the copies outnumber them --------------------------------
+  let capacity = 0;
+  let posYaw!: THREE.StorageBufferAttribute; // x, y, z, yaw
+  let scaleStretch!: THREE.StorageBufferAttribute; // scale (world), stretch x, y, z
+  let info!: THREE.StorageBufferAttribute; // radius, distance scale, model, shown
+  let animState!: THREE.StorageBufferAttribute; // animation.ts: animated, walk phase, idle offset, walking
+  let list!: THREE.StorageBufferAttribute; // L lists of `capacity`, each split by model
+  // The gait, kept on the GPU (animation.ts gaitOf): where each copy was last
+  // frame (x, z, known), and, when the copies change, where each one was in
+  // the old list (or none) and the state a new one starts with.
+  let lastPos!: THREE.StorageBufferAttribute;
+  let previous!: THREE.StorageBufferAttribute;
+  let startState!: THREE.StorageBufferAttribute;
+  let spare!: { anim: THREE.StorageBufferAttribute; pos: THREE.StorageBufferAttribute };
+  let vertex!: { pos: N; scale: N; anim: N; list: N };
+  let passes!: { reset: N; cull: N; args: N; gait: N; carry: N; settle: N };
+  const strides = new THREE.StorageBufferAttribute(new Float32Array(MAX_MODELS).fill(1.4), 1);
+
+  const eye = uniform(new THREE.Vector3());
+  const planes = uniformArray(Array.from({ length: 6 }, () => new THREE.Vector4()), "vec4");
+  const pixels = uniform(1000);
+  const far = uniform(1000);
+  const until = uniformArray(LEVELS.map((l) => l.until), "float");
+  const dt = uniform(0);
+  const firstMoving = uniform(0, "uint");
+
+  const build = (cap: number) => {
+    capacity = cap;
+    posYaw = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
+    scaleStretch = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
+    info = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
+    animState = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
+    list = new THREE.StorageBufferAttribute(new Uint32Array(cap * L), 1);
+    lastPos = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
+    previous = new THREE.StorageBufferAttribute(new Uint32Array(cap).fill(0xffffffff), 1);
+    startState = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
+    spare = { anim: new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4), pos: new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4) };
+    const cPos: N = storage(posYaw, "vec4", cap).toReadOnly();
+    const cInfo: N = storage(info, "vec4", cap).toReadOnly();
+    const cList: N = storage(list, "uint", cap * L);
+    const cCounts: N = storage(counts, "uint", MAX_MODELS * L).toAtomic();
+    const cWanted: N = storage(wanted, "uint", MAX_MODELS * L).toAtomic();
+    const cLoaded: N = storage(loadedMask, "uint", MAX_MODELS).toReadOnly();
+    const cOffsets: N = storage(offsets, "uint", MAX_MODELS).toReadOnly();
+    const cDrawCounter: N = storage(drawCounter, "uint", MAX_DRAWS).toReadOnly();
+    const cArgs: N = storage(args, "uint", MAX_DRAWS * 5);
+
+    const reset = Fn(() => {
+      atomicStore(cCounts.element(instanceIndex), uint(0));
+    })().compute(MAX_MODELS * L);
+
+    // (No early returns: TSL warns about them in an inline Fn. Each test
+    // clears `ok`, and the copy is written only if all passed.)
+    const cull = Fn(() => {
+      const i = instanceIndex;
+      const data = cInfo.element(i).toVar();
+      const p = cPos.element(i).xyz.toVar();
+      const r = data.x;
+      const ok: N = data.w.greaterThan(0.5).toVar();
+      // Outside one of the view's four side planes, or past the far plane
+      // by distance (the near plane culls nothing that matters, and the
+      // far one this way needs no care for the reversed depth).
+      for (let k = 0; k < 4; k++) {
+        const pl: N = planes.element(k);
+        ok.assign(ok.and(pl.xyz.dot(p).add(pl.w).greaterThanEqual(r.negate())));
+      }
+      const dist = p.sub(eye).length().max(1e-9).toVar();
+      ok.assign(ok.and(dist.sub(r).lessThan(far)));
+      // Smaller than about a pixel: not drawn.
+      ok.assign(ok.and(r.div(dist).mul(pixels).greaterThanEqual(0.7)));
+      const d = dist.div(data.y);
+      const level = uint(L).toVar();
+      for (let l = L - 1; l >= 0; l--) If(d.lessThan(until.element(l)), () => level.assign(l));
+      If(ok.and(level.lessThan(L)), () => {
+        const m = uint(data.z);
+        atomicStore(cWanted.element(m.mul(L).add(level)), uint(1));
+        // The nearest level that is loaded, at or past the one wanted.
+        const mask = cLoaded.element(m);
+        const shown = uint(L).toVar();
+        for (let l = L - 1; l >= 0; l--) If(level.lessThanEqual(l).and(mask.bitAnd(1 << l).notEqual(0)), () => shown.assign(l));
+        If(shown.lessThan(L), () => {
+          const slot: N = atomicAdd(cCounts.element(m.mul(L).add(shown)), uint(1));
+          cList.element(shown.mul(cap).add(cOffsets.element(m)).add(slot)).assign(i);
+        });
+      });
+    })().compute(cap);
+
+    const argsPass = Fn(() => {
+      cArgs.element(instanceIndex.mul(5).add(1)).assign(atomicLoad(cCounts.element(cDrawCounter.element(instanceIndex))));
+    })().compute(MAX_DRAWS);
+
+    // The walk of the moving copies (animation.ts gaitOf, on the GPU): the
+    // phase moves on by the distance covered over the stride, walking or
+    // standing by the speed, eased. Only the stretch of copies that move.
+    const cScale: N = storage(scaleStretch, "vec4", cap).toReadOnly();
+    const cAnim: N = storage(animState, "vec4", cap);
+    const cLast: N = storage(lastPos, "vec4", cap);
+    const cStrides: N = storage(strides, "float", MAX_MODELS).toReadOnly();
+    const gait = Fn(() => {
+      const i = instanceIndex.add(firstMoving);
+      const st = cAnim.element(i).toVar();
+      const here = cPos.element(i).xz;
+      const last = cLast.element(i).toVar();
+      If(st.x.greaterThan(0.5).and(last.z.greaterThan(0.5)).and(dt.greaterThan(0)).and(dt.lessThanEqual(0.5)), () => {
+        const metres = here.sub(last.xy).length().div(cScale.element(i).x);
+        const stride = cStrides.element(uint(cInfo.element(i).z));
+        st.y.assign(fract(st.y.add(metres.div(stride).min(dt.mul(1.6)))));
+        const target = select(metres.div(dt).greaterThan(0.2), float(1), float(0));
+        const w = st.w.add(target.sub(st.w).mul(dt.mul(5).min(1))).toVar();
+        If(target.sub(w).abs().lessThan(0.01), () => w.assign(target));
+        st.w.assign(w);
+        cAnim.element(i).assign(st);
+      });
+      cLast.element(i).assign(vec4(here, 1, 0));
+    })().compute(cap);
+    // When the copies change: each keeps its walk from the old list.
+    const cPrevious: N = storage(previous, "uint", cap).toReadOnly();
+    const cStart: N = storage(startState, "vec4", cap).toReadOnly();
+    const cSpareAnim: N = storage(spare.anim, "vec4", cap);
+    const cSparePos: N = storage(spare.pos, "vec4", cap);
+    const carry = Fn(() => {
+      const from = cPrevious.element(instanceIndex);
+      const kept = from.notEqual(uint(0xffffffff));
+      const j = select(kept, from, instanceIndex);
+      const start = cStart.element(instanceIndex);
+      // Not animated now, or new: its own starting state.
+      cSpareAnim.element(instanceIndex).assign(select(kept.and(start.x.greaterThan(0.5)), cAnim.element(j), start));
+      cSparePos.element(instanceIndex).assign(select(kept, cLast.element(j), vec4(0)));
+    })().compute(cap);
+    const settle = Fn(() => {
+      cAnim.element(instanceIndex).assign(cSpareAnim.element(instanceIndex));
+      cLast.element(instanceIndex).assign(cSparePos.element(instanceIndex));
+    })().compute(cap);
+
+    passes = { reset, cull, args: argsPass, gait, carry, settle };
+    vertex = {
+      pos: storage(posYaw, "vec4", cap).toReadOnly(),
+      scale: storage(scaleStretch, "vec4", cap).toReadOnly(),
+      anim: storage(animState, "vec4", cap).toReadOnly(),
+      list: storage(list, "uint", cap * L).toReadOnly(),
+    };
+    // The materials read the old buffers: made again.
+    nodeMaterials.clear();
+    for (const d of draws) {
+      (d.mesh.material as THREE.Material).dispose();
+      d.mesh.material = materialFor(d.mesh.userData.source, d.mesh.userData.anim);
+    }
+  };
+
+  // --- Materials: one node material per source material and animation -----------------
+  const nodeMaterials = new Map<string, THREE.Material>();
+  const sourceIds = new WeakMap<THREE.Material, number>();
+  let nextSource = 0;
+  /**
+   * The copy's place in the vertex stage: its index from the level's list,
+   * then the part's own transform, the animation, its size, facing and place.
+   * The per-part values come from the mesh (one material serves many parts).
+   */
+  const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
+    const listBase: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.listBase);
+    const local: N = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }: N) => object.userData.local);
+    const localNormal: N = uniform(new THREE.Matrix3()).onObjectUpdate(({ object }: N) => object.userData.localNormal);
+    const localInverse: N = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }: N) => object.userData.localInverse);
+    return Fn(() => {
+      const idx = vertex.list.element(listBase.add(instanceIndex));
+      const py = vertex.pos.element(idx);
+      const ss = vertex.scale.element(idx);
+      const p = vec4(positionLocal, 1).toVar();
+      const n = vec3(normalLocal).toVar();
+      if (anim) {
+        // animation.ts, in TSL: the bones of the frame each copy is at.
+        const walk = anim.data.clips.walk;
+        const idle = anim.data.clips.idle ?? walk;
+        const state = vertex.anim.element(idx);
+        const skinIndex: N = attribute("skinIndex", "uvec4");
+        const skinWeight: N = attribute("skinWeight", "vec4");
+        const bone = (b: N, row: N) => {
+          const x = int(b).mul(3);
+          const a = textureLoad(anim.texture, ivec2(x, row)) as N;
+          const bb = textureLoad(anim.texture, ivec2(x.add(1), row)) as N;
+          const c = textureLoad(anim.texture, ivec2(x.add(2), row)) as N;
+          return mat4(a.x, bb.x, c.x, 0, a.y, bb.y, c.y, 0, a.z, bb.z, c.z, 0, a.w, bb.w, c.w, 1);
+        };
+        const pose = (row: N) =>
+          bone(skinIndex.x, row)
+            .mul(skinWeight.x)
+            .add(bone(skinIndex.y, row).mul(skinWeight.y))
+            .add(bone(skinIndex.z, row).mul(skinWeight.z))
+            .add(bone(skinIndex.w, row).mul(skinWeight.w));
+        const clip = (phase: N, start: number, frames: number) => {
+          const f = phase.fract().mul(frames);
+          const f0 = f.floor();
+          const m: N = pose(int(f0).add(start)).toVar();
+          if (anim.smooth) {
+            const t = f.sub(f0);
+            If(t.greaterThan(0.01), () => {
+              m.assign(m.mul(t.oneMinus()).add(pose(int(f0.add(1).mod(frames)).add(start)).mul(t)));
+            });
+          }
+          return m;
+        };
+        const animM: N = mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).toVar();
+        If(state.x.greaterThan(0.5), () => {
+          const w = state.w;
+          const m: N = mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).toVar();
+          // Only while starting or stopping are both clips read.
+          If(w.greaterThan(0.99), () => {
+            m.assign(clip(state.y, walk.start, walk.frames));
+          }).Else(() => {
+            m.assign(clip(float(animTimeNode).div(idle.seconds).add(state.z), idle.start, idle.frames));
+            If(w.greaterThan(0.01), () => {
+              m.assign(m.mul(w.oneMinus()).add(clip(state.y, walk.start, walk.frames).mul(w)));
+            });
+          });
+          // The bone matrices work in the model's metres.
+          animM.assign(localInverse.mul(m).mul(local));
+        });
+        p.assign(animM.mul(p));
+        n.assign(mat3(animM).mul(n));
+      }
+      // The part's own transform, then the copy's size, stretch, facing, place.
+      const q = local.mul(p).xyz.mul(ss.yzw).mul(ss.x);
+      const c = py.w.cos();
+      const s = py.w.sin();
+      const world = vec3(c.mul(q.x).add(s.mul(q.z)), q.y, s.negate().mul(q.x).add(c.mul(q.z))).add(py.xyz);
+      const nl = localNormal.mul(n).div(ss.yzw);
+      normalLocal.assign(vec3(c.mul(nl.x).add(s.mul(nl.z)), nl.y, s.negate().mul(nl.x).add(c.mul(nl.z))).normalize());
+      return world;
+    })();
+  };
+  const animTimeNode: N = uniform(0).onFrameUpdate(() => animTime.value);
+  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
+    let id = sourceIds.get(source);
+    if (id === undefined) sourceIds.set(source, (id = nextSource++));
+    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}`;
+    let m = nodeMaterials.get(key);
+    if (!m) {
+      const masonry = source.userData.masonry as number | undefined;
+      const node = masonry !== undefined ? masonryNodeMaterial(masonry) : standardNodeMaterial(source as THREE.MeshStandardMaterial);
+      node.positionNode = placeCopy(anim);
+      nodeMaterials.set(key, (m = node));
+    }
+    return m;
+  };
+
+  // --- Loading levels (as models.ts) -----------------------------------------------
+  let loadedDirty = false;
+  const markLoaded = (model: string, level: number) => {
+    loadedMask.array[indexOf(model)] |= 1 << level;
+    loadedDirty = true;
+  };
+  const addDraws = (model: string, level: number, lvl: Level) => {
+    const m = indexOf(model);
+    lvl.parts.forEach((p) => {
+      const d = draws.length;
+      if (d >= MAX_DRAWS) return;
+      // Its own geometry object (the indirect arguments hang on it), the
+      // same buffers on the GPU.
+      const g = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(p.geometry.attributes)) g.setAttribute(name, a);
+      if (p.geometry.index) g.setIndex(p.geometry.index);
+      const count = p.geometry.index ? p.geometry.index.count : p.geometry.getAttribute("position").count;
+      args.array.set([count, 0, 0, 0, 0], d * 5);
+      g.setIndirect(args, d * 20);
+      drawCounter.array[d] = m * L + level;
+      const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
+      const mesh = new THREE.Mesh(g, materialFor(p.material, anim));
+      mesh.frustumCulled = false;
+      // The instance count comes from the arguments; this marks it
+      // instanced, as in the test it was proven with.
+      mesh.count = capacity;
+      mesh.userData = {
+        source: p.material,
+        anim,
+        listBase: level * capacity + offsets.array[m],
+        level,
+        model: m,
+        local: p.local.clone(),
+        localInverse: p.local.clone().invert(),
+        localNormal: new THREE.Matrix3().getNormalMatrix(p.local),
+      };
+      group.add(mesh);
+      draws.push({ mesh, counter: m * L + level, tris: count / 3 });
+      lvl.draws.push(draws[d]);
+    });
+    args.needsUpdate = true;
+    drawCounter.needsUpdate = true;
+    markLoaded(model, level);
+    requestRender();
+  };
+  const load = (model: string, level: number) => {
+    if (!MODELS[model]) return;
+    const list = levels.get(model) ?? [];
+    levels.set(model, list);
+    if (list[level]) return;
+    list[level] = "loading";
+    const made = PROCEDURAL[model];
+    if (made) {
+      const parts = made.build(level);
+      MODELS[model].tris[level] = parts.reduce((t, p) => t + p.geometry.getAttribute("position").count / 3, 0);
+      const lvl: Level = { parts, draws: [] };
+      list[level] = lvl;
+      addDraws(model, level, lvl);
+      return;
+    }
+    const anim = MODELS[model].anim;
+    const clips = anim ? animTexture(anim) : Promise.resolve(null);
+    loader.load(
+      MODELS[model].files[level],
+      async (gltf) => {
+        const texture = await clips;
+        const parts: Part[] = [];
+        gltf.scene.updateMatrixWorld(true);
+        gltf.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
+          material.envMapIntensity = 0.6;
+          if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
+          parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
+        });
+        const lvl: Level = { parts, draws: [], anim: texture ? anim : undefined, texture: texture ?? undefined };
+        list[level] = lvl;
+        addDraws(model, level, lvl);
+      },
+      undefined,
+      () => (list[level] = "failed")
+    );
+  };
+
+  // --- The copies ----------------------------------------------------------------
+  let instances: ModelInstance[] = [];
+  let carryPending = false;
+  // Those that move, at the end of the buffers: only that stretch is sent each frame.
+  let firstDynamic = 0;
+  let lastUpdate = 0;
+  const write = (n: number, inst: ModelInstance) => {
+    posYaw.array.set([inst.position.x, inst.position.y, inst.position.z, inst.yaw], n * 4);
+    const st = inst.stretch ?? [1, 1, 1];
+    scaleStretch.array.set([inst.scale * METER, st[0], st[1], st[2]], n * 4);
+  };
+  const writeInfo = (n: number, inst: ModelInstance) => {
+    const m = MODELS[inst.model].meters;
+    const radius = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (inst.stretch ? Math.max(...inst.stretch) : 1);
+    info.array.set([radius, sizeFactor(inst.model) * inst.scale, indexOf(inst.model), inst.visible === false ? 0 : 1], n * 4);
+  };
+  /** The state a copy starts with (its walk then goes on on the GPU). */
+  const writeStart = (n: number, inst: ModelInstance, now: number) => {
+    const anim = MODELS[inst.model].anim;
+    if (!anim) {
+      startState.array.set([0, 0, 0, 0], n * 4);
+      return;
+    }
+    strides.array[indexOf(inst.model)] = anim.clips.walk.stride || 1.4;
+    const g = gaitOf(inst, inst.position.x, inst.position.z, 1 / (METER * inst.scale), anim.clips.walk.stride || 1.4, now);
+    startState.array.set([1, g.phase, g.idle, g.walking], n * 4);
+  };
+  // Buffers whose whole contents wait to be sent (a range would cut that short).
+  const whole = new Set<THREE.StorageBufferAttribute>();
+  const upload = (a: THREE.StorageBufferAttribute, from: number, to: number) => {
+    if (to <= from) return;
+    if (whole.has(a)) {
+      a.needsUpdate = true;
+      return;
+    }
+    a.clearUpdateRanges();
+    a.addUpdateRange(from * 4, (to - from) * 4);
+    a.needsUpdate = true;
+  };
+  const place = (list: ModelInstance[]) => {
+    const before = new Map<ModelInstance, number>();
+    instances.forEach((inst, n) => before.set(inst, n));
+    const known = list.filter((i) => MODELS[i.model]);
+    instances = [...known.filter((i) => !i.dynamic), ...known.filter((i) => i.dynamic)];
+    firstDynamic = instances.length - known.filter((i) => i.dynamic).length;
+    if (instances.length > capacity) {
+      build(Math.max(4096, 2 ** Math.ceil(Math.log2(instances.length * 1.25))));
+      // New buffers: nothing to carry over.
+      before.clear();
+    }
+    // Each model's stretch of every level's list.
+    const perModel = new Map<number, number>();
+    for (const inst of instances) {
+      const m = indexOf(inst.model);
+      perModel.set(m, (perModel.get(m) ?? 0) + 1);
+    }
+    let offset = 0;
+    for (const [m, n] of perModel) {
+      offsets.array[m] = offset;
+      offset += n;
+    }
+    offsets.needsUpdate = true;
+    const now = performance.now() / 1000;
+    instances.forEach((inst, n) => {
+      write(n, inst);
+      writeInfo(n, inst);
+      writeStart(n, inst, now);
+      previous.array[n] = before.get(inst) ?? 0xffffffff;
+    });
+    carryPending = true;
+    strides.needsUpdate = true;
+    for (const a of [posYaw, scaleStretch, info, startState, previous]) {
+      a.clearUpdateRanges();
+      a.needsUpdate = true;
+      whole.add(a);
+    }
+    for (const d of draws) d.mesh.userData.listBase = d.mesh.userData.level * capacity + offsets.array[d.mesh.userData.model];
+    // The lightest level of every model at once (the GPU asks for nearer ones).
+    for (const model of perModel.keys()) load(modelNames[model], L - 1);
+  };
+  let touched = false;
+
+  // --- Reading back what the GPU wanted, and what it drew ----------------------------
+  let reading = false;
+  let lastRead = 0;
+  let stats = { draws: 0, tris: 0, copies: 0 };
+  const readBack = async () => {
+    reading = true;
+    try {
+      const [w, a] = await Promise.all([renderer.getArrayBufferAsync(wanted), renderer.getArrayBufferAsync(args)]);
+      const want = new Uint32Array(w as ArrayBuffer);
+      let any = false;
+      for (let m = 0; m < modelNames.length; m++)
+        for (let l = 0; l < L; l++)
+          if (want[m * L + l]) {
+            any = true;
+            load(modelNames[m], l);
+          }
+      if (any) {
+        wanted.array.fill(0);
+        wanted.needsUpdate = true;
+      }
+      const drawn = new Uint32Array(a as ArrayBuffer);
+      let dc = 0;
+      let tris = 0;
+      let copies = 0;
+      const counted = new Set<number>();
+      draws.forEach((d, i) => {
+        const c = drawn[i * 5 + 1];
+        if (!c) return;
+        dc++;
+        tris += c * d.tris;
+        if (!counted.has(d.counter)) {
+          counted.add(d.counter);
+          copies += c;
+        }
+      });
+      stats = { draws: dc, tris, copies };
+    } catch {
+      // The renderer went away meanwhile (the page closed).
+    } finally {
+      reading = false;
+    }
+  };
+
+  const frustum = new THREE.Frustum();
+  const projScreen = new THREE.Matrix4();
+  const update = () => {
+    const now = performance.now() / 1000;
+    animTime.value = now;
+    if (!capacity) return;
+    // The moving copies: their stretch of the buffers.
+    let resized = false;
+    if (firstDynamic < instances.length) {
+      for (let n = firstDynamic; n < instances.length; n++) {
+        const inst = instances[n];
+        const o = n * 4;
+        const a = posYaw.array;
+        a[o] = inst.position.x;
+        a[o + 1] = inst.position.y;
+        a[o + 2] = inst.position.z;
+        a[o + 3] = inst.yaw;
+        // Grown or shrunk in place (a story's people seen from afar).
+        if (scaleStretch.array[o] !== Math.fround(inst.scale * METER)) {
+          write(n, inst);
+          writeInfo(n, inst);
+          resized = true;
+        }
+      }
+      upload(posYaw, firstDynamic, instances.length);
+      if (resized) {
+        upload(scaleStretch, firstDynamic, instances.length);
+        upload(info, firstDynamic, instances.length);
+      }
+    }
+    dt.value = lastUpdate ? now - lastUpdate : 0;
+    lastUpdate = now;
+    firstMoving.value = firstDynamic;
+    if (touched) {
+      touched = false;
+      instances.forEach((inst, n) => (info.array[n * 4 + 3] = inst.visible === false ? 0 : 1));
+      info.clearUpdateRanges();
+      info.needsUpdate = true;
+    }
+    if (loadedDirty) {
+      loadedDirty = false;
+      loadedMask.needsUpdate = true;
+    }
+    camera.getWorldPosition(eye.value);
+    camera.updateMatrixWorld();
+    projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projScreen, camera.coordinateSystem, camera.reversedDepth);
+    frustum.planes.forEach((p, k) => (planes.array[k] as THREE.Vector4).set(p.normal.x, p.normal.y, p.normal.z, p.constant));
+    far.value = camera.far;
+    pixels.value = renderer.domElement.clientHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    passes.cull.count = Math.max(1, instances.length);
+    passes.reset.count = Math.max(1, modelNames.length * L);
+    passes.args.count = Math.max(1, draws.length);
+    passes.gait.count = Math.max(1, instances.length - firstDynamic);
+    passes.carry.count = passes.settle.count = Math.max(1, instances.length);
+    renderer.compute([...(carryPending ? [passes.carry, passes.settle] : []), ...(instances.length > firstDynamic ? [passes.gait] : []), passes.reset, passes.cull, passes.args]);
+    carryPending = false;
+    // Sent with that dispatch.
+    whole.clear();
+    if (!reading && now - lastRead > 0.3) {
+      lastRead = now;
+      readBack();
+    }
+  };
+
+  return {
+    group,
+    set(list: ModelInstance[]) {
+      place(list);
+      update();
+    },
+    touch() {
+      touched = true;
+    },
+    update,
+    triangles: () => stats.tris,
+    /** What the last read back says was drawn (indirect draws don't reach renderer.info). */
+    stats: () => stats,
+    /** For ?depurar: the models known, and each draw's model, level and copies (last read back). */
+    copiesOf: (model: string) =>
+      instances.flatMap((inst, n) => (inst.model === model ? [{ n, inst, pos: Array.from(posYaw.array.slice(n * 4, n * 4 + 4)), scale: Array.from(scaleStretch.array.slice(n * 4, n * 4 + 4)), info: Array.from(info.array.slice(n * 4, n * 4 + 4)) }] : [])),
+    inspect: async () => {
+      const a = new Uint32Array((await renderer.getArrayBufferAsync(args)) as ArrayBuffer);
+      return draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], level: d.mesh.userData.level, copies: a[i * 5 + 1], tris: d.tris }));
+    },
+    dispose() {
+      for (const d of draws) {
+        d.mesh.geometry.dispose();
+      }
+      for (const m of nodeMaterials.values()) m.dispose();
+      for (const list of levels.values())
+        for (const lvl of list)
+          if (typeof lvl === "object") for (const p of lvl.parts) p.geometry.dispose();
+      scene.remove(group);
+    },
+  };
+}
