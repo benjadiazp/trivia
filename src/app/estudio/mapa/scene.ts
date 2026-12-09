@@ -22,6 +22,7 @@ import { createTowns } from "./towns";
 import { createVegetation } from "./vegetation";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
+import { createRoads } from "./roads";
 import { createAmbience, levelsFor } from "./ambience";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
@@ -669,6 +670,11 @@ export async function createMapScene(
   );
   disposables.push(cities);
 
+  // --- Roads of each era, painted into the ground (roads.ts) --------------------
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
+  roads.setVisible(true);
+  disposables.push(roads);
+
   // --- Water: the sea and the lakes as their own surfaces (water.ts) -------------
   const water = createWater({
     project: terrain.project,
@@ -1034,6 +1040,7 @@ export async function createMapScene(
     },
     setToday(on) {
       today = on;
+      roads.setVisible(!on);
       for (const m of modernLabels) m.object.visible = on;
       for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear);
       requestRender();
@@ -1041,6 +1048,7 @@ export async function createMapScene(
     setYear(year) {
       currentYear = year;
       towns.setYear(year);
+      roads.setYear(year);
       for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year);
       cities.setYear(year);
       requestRender();
