@@ -152,6 +152,8 @@ export type GpuWaterContext = WaterContext & {
   groundAt: (x: number, z: number) => number;
   /** The sky's reflection, as a cube or PMREM texture (sky.ts; scene.environment until it has one of its own). */
   environment: () => THREE.Texture | null;
+  /** The colour of the horizon now (the fog's, sky.ts). */
+  horizon: THREE.Color;
   /** The hour of the day, 0–24. */
   hour: () => number;
 };
@@ -185,6 +187,26 @@ export function createGpuWater(ctx: GpuWaterContext) {
   // it is made again when the hour moves on). One node per material.
   const envNodes: N[] = [];
   let envSet: THREE.Texture | null = null;
+  // The sky seen in the water, in one place to switch over. The probe of
+  // sky.ts (scene.environment) sampled black on this path, so by default the
+  // sky is worked out here as the dome draws it: the horizon's haze up to
+  // the zenith's blue, softer with rougher water (?reflejo=sonda: the
+  // probe). When sky.ts offers its cube of the sky for each hour, it goes
+  // here.
+  const probe = params.get("reflejo") === "sonda";
+  const horizon = shared({ value: ctx.horizon }, new THREE.Color());
+  const skyMid = shared(skyUniforms.skyReflect, new THREE.Color());
+  const skyReflection = (env: THREE.Texture, dir: N, rough: N): N => {
+    if (probe) {
+      const n: N = pmremTexture(env, dir, rough);
+      envNodes.push(n);
+      return n;
+    }
+    const zenith = skyMid.mul(2).sub(horizon).max(0);
+    const up = clamp(dir.y, 0, 1);
+    const k = pow(smoothstep(-0.02, 0.9, up), mix(0.6, 1.2, rough));
+    return mix(horizon, zenith, k);
+  };
 
   const time = shared(lifeTime, 0);
   const sunDirection = shared(skyUniforms.sunDirection, new THREE.Vector3());
@@ -311,11 +333,6 @@ export function createGpuWater(ctx: GpuWaterContext) {
     return { depth, colour, shore, near: k, debug: vec3(k, n.x.div(10), n.y.div(500)) };
   };
 
-  const nearProbe = () => {
-    const n: N = texture(nearTex, screenUV);
-    nearNodes.push(n);
-    return vec3(n.x.div(10), n.y.div(500), 0.2);
-  };
   const geometry = clipmapGeometry();
   // Waves die down over the shallows (metres of water).
   const shoal = (deep: N) => smoothstep(0.2, 5, deep);
@@ -416,8 +433,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // The sky reflected, blurred by the waves too small to see.
       const rough = clamp(surf.variance.mul(3).add(0.03).add(storm.mul(0.1)), 0.03, 0.6);
       const R = reflect(view.negate(), nrm);
-      const sky: N = pmremTexture(env, vec3(R.x, abs(R.y), R.z), rough);
-      envNodes.push(sky);
+      const sky: N = skyReflection(env, vec3(R.x, abs(R.y), R.z), rough);
       // Under the surface: the seabed, bent by the waves, its light taken
       // away with the depth (red first, then green), and the water's own
       // blue scattered back in.
@@ -470,8 +486,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // Fades into the sky at the edges of the map, like the land.
       const e = w.sub(vec2(wideBox.x, wideBox.y)).div(vec2(wideBox.z - wideBox.x, wideBox.w - wideBox.y));
       const edge = smoothstep(0, 0.06, min(min(e.x, e.x.oneMinus()), min(e.y, e.y.oneMinus()).mul(1.4)));
-      // ?depurar: one part of the shading alone (water.view = 1 under, 2 sky, 3 foam).
-      const shown: N = select(view_.equal(1), under, select(view_.equal(2), sky, select(view_.equal(3), vec3(foamK), select(view_.equal(4), vec3(surf.foam), select(view_.equal(5), vec3(breaker), select(view_.equal(6), vec3(wash), select(view_.equal(7), vec3(shore.div(500)), select(view_.equal(8), here.debug, select(view_.equal(9), nearProbe(), col)))))))));
+      // ?depurar: one part of the shading alone (water.view = 1 under, 2 sky, 3 foam,
+      // 4 whitecaps, 5 breakers, 6 wash, 7 shore distance, 8 shallows picture).
+      const shown: N = select(view_.equal(1), under, select(view_.equal(2), sky, select(view_.equal(3), vec3(foamK), select(view_.equal(4), vec3(surf.foam), select(view_.equal(5), vec3(breaker), select(view_.equal(6), vec3(wash), select(view_.equal(7), vec3(shore.div(500)), select(view_.equal(8), here.debug, col))))))));
       return vec4(shown, edge);
     })();
     const mesh = new THREE.Mesh(geometry, m);
