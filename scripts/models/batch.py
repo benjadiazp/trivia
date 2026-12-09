@@ -64,6 +64,13 @@ def main():
                 continue
             os.makedirs(os.path.dirname(out), exist_ok=True)
             urllib.request.urlretrieve(t["preview_glb_url"], out)
+            # A failed download (an expired link answers with an error page)
+            # must not stay, or it would be skipped from then on.
+            with open(out, "rb") as f:
+                if f.read(4) != b"glTF":
+                    os.remove(out)
+                    print(k, "not a GLB: the link has expired, save a fresh list_tasks")
+                    continue
             print(k, os.path.getsize(out))
 
     elif step == "lods":

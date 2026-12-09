@@ -21,6 +21,7 @@
 // it draws the imported models, cards from afar included.
 import * as THREE from "three";
 import { createMasonryMaterial } from "./masonry";
+import modelList from "@/data/models.json";
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 
@@ -648,8 +649,16 @@ for (const burned of [false, true]) {
 
 export type HouseStyle = "israelite" | "basalt" | "judean" | "canaanite" | "egypt" | "mesopotamia" | "classical";
 const PREFIX: Record<HouseStyle, string> = { israelite: "house-isr", basalt: "house-bas", judean: "house-jud", canaanite: "house-can", egypt: "house-egy", mesopotamia: "house-mes", classical: "house-cla" };
-/** The house models of a style, procedural variants and the imported model alike. */
+/**
+ * The house models of a style. Where the style has its modelled houses
+ * (`house-isr-m0`... made with Meshy, textured like the people and the
+ * landmarks), only those: a street of them next to plain code-built ones
+ * looked like two different games. The houses made in code stay for the
+ * styles not modelled yet.
+ */
 export function housesOf(style: HouseStyle): string[] {
+  const modelled = Object.keys(modelList).filter((id) => id.startsWith(`${PREFIX[style]}-m`));
+  if (modelled.length) return modelled;
   const own = Array.from({ length: VARIANTS }, (_, v) => `${PREFIX[style]}-${v}`);
   // The imported model only where its look fits (not among basalt houses).
   const imported = style === "israelite" || style === "canaanite" || style === "judean" ? ["house-israelite"] : style === "egypt" || style === "mesopotamia" ? ["house-egypt"] : style === "classical" ? ["house-greco-roman"] : [];

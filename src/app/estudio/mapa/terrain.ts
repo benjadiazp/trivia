@@ -69,8 +69,10 @@ export const inRift = (lat: number, lon: number) => lon >= RIFT.lon[0] && lon <=
 const isLake = (h: number, lat: number, lon: number) =>
   // Mar Muerto (northern basin, surface about −415 m)
   (lat > 31.2 && lat < 31.85 && lon > 35.3 && lon < 35.65 && h <= -405) ||
-  // Mar de Galilea (about −212 m)
-  (lat > 32.69 && lat < 32.93 && lon > 35.5 && lon < 35.67 && h <= -205 && h >= -225);
+  // Mar de Galilea: its surface reads −213 m in the data; the shore it
+  // lies in (Capernaúm, Betsaida, Magdala) runs from about −211 m up, so
+  // anything higher than the surface is land.
+  (lat > 32.69 && lat < 32.93 && lon > 35.5 && lon < 35.67 && h <= -212.5 && h >= -225);
 
 // Main rivers, as rough polylines [lat, lon]. They are snapped to the
 // valley floor before drawing, so they follow the terrain.

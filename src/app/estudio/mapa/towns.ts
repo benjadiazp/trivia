@@ -391,7 +391,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
           const kind = era.open === "camp" ? "tent" : houseKinds[Math.floor(random() * houseKinds.length)];
           // The houses made in code are full-size family houses (10-13 m):
           // in a crowded town the plots were smaller.
-          const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-/.test(kind) ? 0.62 : 1;
+          const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1;
           model(kind, x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, (0.85 + random() * 0.35) * fit);
         }
   }

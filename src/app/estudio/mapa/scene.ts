@@ -131,8 +131,10 @@ export async function createMapScene(
   // (a logarithmic one writes each pixel's depth from the shader, which
   // turns that off and cost the painted ground most of its time). Where the
   // browser can't reverse depth, the logarithmic one it is.
-  let renderer = new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: true });
-  if (!renderer.capabilities.reversedDepthBuffer) {
+  // ?profundidad-log forces the old way, to compare.
+  const forceLog = new URLSearchParams(window.location.search).has("profundidad-log");
+  let renderer = new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: !forceLog, logarithmicDepthBuffer: forceLog });
+  if (!forceLog && !renderer.capabilities.reversedDepthBuffer) {
     renderer.dispose();
     renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
   }
