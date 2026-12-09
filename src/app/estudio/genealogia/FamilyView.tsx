@@ -307,7 +307,9 @@ export function Generations({ person, people, big }: { person: Person; people: M
   if (!up && !down) return null;
   const title = [up && `${up} ${up === 1 ? "generación" : "generaciones"} antes`, down && `${down} después`].filter(Boolean).join(", ");
   return (
-    <span title={title} className={`flex flex-wrap items-center gap-x-3 font-bold text-violet-600 ${big ? "text-base" : "text-xs"}`}>
+    // "relative" keeps the screen-reader text below inside this line: on its own
+    // it is placed against the page, which then grows and scrolls.
+    <span title={title} className={`relative flex flex-wrap items-center gap-x-3 font-bold text-violet-600 ${big ? "text-base" : "text-xs"}`}>
       {up > 0 && (
         <span aria-hidden className="whitespace-nowrap">
           ↑ {up}

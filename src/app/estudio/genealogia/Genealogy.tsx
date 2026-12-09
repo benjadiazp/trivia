@@ -659,9 +659,13 @@ function PersonBar({
   const label = p.name;
   const shared = !!p.note && (nameCount.get(p.name) ?? 0) > 1;
   const grey = shared ? p.note! : caption;
-  // Near the right edge the label goes to the left of the bar instead.
-  const textWidth = label.length * 9 + grey.length * 6.6 + 24;
-  const flip = start + textWidth > chartWidth && start - textWidth > 0;
+  // The label starts inside the bar. Near the right edge the grey line goes
+  // first, and only a name that still doesn't fit moves left of the bar.
+  const nameWidth = label.length * 9 + 16;
+  const greyWidth = grey.length * 6.6 + 8;
+  const room = chartWidth - start;
+  const flip = nameWidth > room && start - nameWidth > 0;
+  const showGrey = !!grey && (flip ? start - nameWidth - greyWidth > 0 : nameWidth + greyWidth <= room);
   return (
     <g
       role="button"
@@ -712,7 +716,7 @@ function PersonBar({
         className="fill-ink text-[15px] font-bold pointer-events-none"
       >
         {label}
-        {grey && <tspan className="fill-ink-soft text-[12px] font-semibold">{`  ${grey}`}</tspan>}
+        {showGrey && <tspan className="fill-ink-soft text-[12px] font-semibold">{`  ${grey}`}</tspan>}
       </text>
     </g>
   );
