@@ -139,17 +139,61 @@ const LIFE = /* glsl */ `
   float water = max(sea, smoothstep(0.4, 0.6, kind.g));
   if (water > 0.01) {
     vec3 still = diffuseColor.rgb;
-    // Two sizes of waves: broad swells seen from afar, small ones up close.
-    float near = 1.0 - smoothstep(0.015, 0.08, px);
-    vec2 p = vLife * 0.6;
-    float swell = lifeNoise(p + vec2(t * 0.05, t * 0.02)) * 0.6 + lifeNoise(p * 2.3 - vec2(t * 0.07, -t * 0.03)) * 0.4;
-    vec2 q = vLife * 6.0;
-    float ripple = lifeNoise(q + vec2(t * 0.5, t * 0.2)) * 0.6 + lifeNoise(q * 2.7 - vec2(t * 0.6, -t * 0.4)) * 0.4;
-    float w = mix(swell, ripple, near * 0.7);
-    vec3 moving = still * (1.0 + (w - 0.5) * 0.14);
-    // Sun glints: small, sparse, only up close.
-    float g = lifeNoise(q * 3.1 + vec2(t * 0.9, -t * 0.6));
-    moving += pow(smoothstep(0.8, 0.98, g * 0.5 + w * 0.5), 4.0) * 0.25 * near;
+    // How deep: 0 at the shore, 1 far out (see paint).
+    float deep = clamp((kind.r - 0.1) / 0.9, 0.0, 1.0);
+    // Waves: directional trains of several sizes, wind from the west-north-
+    // west, each faded in only when it is large enough on screen, so nothing
+    // shimmers. Their slopes make the surface's normal.
+    vec2 wind = normalize(vec2(1.0, 0.35));
+    vec2 slope = vec2(0.0);
+    float crest = 0.0;
+    for (int k = 0; k < 5; k++) {
+      float fk = float(k);
+      float len = 0.9 * pow(0.32, fk);              // wavelength, world units (9 km down to ~10 m)
+      float vis = 1.0 - smoothstep(len * 0.08, len * 0.25, px);
+      float ang = (fk - 2.0) * 0.45 + 0.2 * sin(fk * 3.1);
+      vec2 d = vec2(wind.x * cos(ang) - wind.y * sin(ang), wind.x * sin(ang) + wind.y * cos(ang));
+      float kf = 6.2831853 / len;
+      // Longer waves travel faster, but every size crosses the screen at an
+      // easy pace: about a tenth of a wavelength a second.
+      float ph = dot(vLife, d) * kf - t * (0.5 + 0.15 * fk) + lifeNoise(vLife / len * 0.35 + fk) * 2.5;
+      float amp = 0.5 * vis;
+      slope += d * cos(ph) * amp;
+      crest += (sin(ph) * 0.5 + 0.5) * amp;
+    }
+    // Fine choppy detail up close.
+    float nearSea = 1.0 - smoothstep(0.0008, 0.004, px);
+    vec2 cq = vLife * 900.0 + vec2(t * 0.8, t * 0.3);
+    slope += (vec2(lifeNoise(cq), lifeNoise(cq + 5.3)) - 0.5) * 0.6 * nearSea;
+    vec3 nrm = normalize(vec3(-slope.x * 0.18, 1.0, -slope.y * 0.18));
+    // Sky reflected more at grazing angles; the sun's path sparkles.
+    vec3 view = normalize(cameraPosition - vec3(vLife.x, 0.0, vLife.y));
+    float fres = pow(1.0 - clamp(dot(nrm, view), 0.0, 1.0), 4.0);
+    vec3 sunDir = normalize(vec3(-0.5, 0.8, 0.4));
+    float spec = pow(clamp(dot(reflect(-view, nrm), sunDir), 0.0, 1.0), 180.0);
+    vec3 moving = still * (0.9 + 0.2 * clamp(dot(nrm, sunDir), 0.0, 1.0));
+    moving = mix(moving, vec3(0.5, 0.63, 0.78), fres * 0.2 * sea);
+    moving += vec3(1.0, 0.95, 0.85) * spec * 1.6 * sea;
+    // Turquoise shallows with shimmering light on the bottom, up close.
+    float shallow = sea * (1.0 - smoothstep(0.0, 0.12, deep));
+    moving = mix(moving, moving * vec3(0.75, 1.15, 1.1) + vec3(0.0, 0.03, 0.03), shallow * 0.6);
+    float caustic = pow(abs(sin(lifeNoise(vLife * 2500.0 + t * 0.6) * 6.2831)), 8.0);
+    moving += caustic * 0.06 * shallow * nearSea;
+    // Whitecaps on the crests out at sea, more where the wind is stronger
+    // (under the clouds of a front).
+    float gust = smoothstep(0.35, 0.75, cloudDensity(vLife * 0.5));
+    float capNoise = lifeNoise(vLife * 260.0 + vec2(t * 0.15, 0.0)) * 0.6 + lifeNoise(vLife * 41.0 - t * 0.05) * 0.4;
+    // Scattered, not in lines: crests only count where a patchy noise allows.
+    float capPatch = smoothstep(0.55, 0.85, lifeNoise(vLife * 9.0 + vec2(t * 0.02, 0.0)) * 0.6 + gust * 0.5);
+    float caps = smoothstep(0.86, 0.97, crest * 0.3 + capNoise * 0.7) * capPatch * sea * smoothstep(0.05, 0.3, deep);
+    caps *= 1.0 - smoothstep(0.001, 0.02, px);
+    moving = mix(moving, vec3(0.92, 0.95, 0.97), caps * 0.6);
+    // Breakers: bands of waves rolling in over the shallows toward the
+    // shore, breaking into foam as the water gets shallow.
+    float band = fract(deep * 40.0 + t * 0.08 + lifeNoise(vLife * 60.0) * 0.8);
+    float breaker = smoothstep(0.9, 0.98, band) * (1.0 - smoothstep(0.01, 0.1, deep)) * sea;
+    breaker *= smoothstep(0.35, 0.75, lifeNoise(vLife * 700.0 + t * 0.4));
+    moving = mix(moving, vec3(0.9, 0.94, 0.96), breaker * 0.45 * (1.0 - smoothstep(0.002, 0.02, px)));
     // A thin line of surf right at the coast, coming and going: sea with land
     // in the next texels.
     vec2 texel = 1.0 / vec2(textureSize(kindMap, 0));
@@ -163,8 +207,9 @@ const LIFE = /* glsl */ `
     // close, a texel-wide line of surf would be a thick band.
     float texelPx = 1.0 / max(length(fwidth(vMapUv / texel)), 1e-4);
     float shore = sea * land * (1.0 - smoothstep(3.0, 6.0, texelPx));
-    moving = mix(moving, vec3(0.8, 0.88, 0.92), shore * (0.25 + 0.2 * sin(t * 1.3 + vLife.x * 8.0 + vLife.y * 6.0)) * near);
-    diffuseColor.rgb = mix(still, moving, water);
+    moving = mix(moving, vec3(0.85, 0.9, 0.93), shore * (0.35 + 0.3 * sin(t * 1.3 + vLife.x * 8.0 + vLife.y * 6.0)));
+    // Rivers and lakes: calmer, only the ripples and the light.
+    diffuseColor.rgb = mix(still, moving, water * mix(0.55, 1.0, sea));
   }
   if (partAmount > 0.001 && water > 0.01) {
     // The sea opened: wet sea floor between two walls of water, foam along them.
@@ -202,7 +247,9 @@ const LIFE = /* glsl */ `
       // seen only when a cell covers a few pixels.
       float cell = 0.01;
       vec2 c = floor(vLife / cell);
-      float fade = 1.0 - smoothstep(cell * 0.06, cell * 0.14, px);
+      // Gone again very close, where the plants themselves take over: a
+      // flower drawn 30 m wide would look like a coloured disc.
+      float fade = (1.0 - smoothstep(cell * 0.06, cell * 0.14, px)) * smoothstep(cell * 0.01, cell * 0.03, px);
       if (fade > 0.0 && lifeHash(c) > 1.0 - 0.3 * green) {
         vec2 f = fract(vLife / cell) - 0.5 - (vec2(lifeHash(c + 3.1), lifeHash(c + 7.7)) - 0.5) * 0.5;
         float dot_ = 1.0 - smoothstep(0.1, 0.2, length(f));
