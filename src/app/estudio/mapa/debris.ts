@@ -10,7 +10,7 @@
 // Made for every story that needs it: `collapse` takes any set of boxes
 // (wall stretches, towers, houses, a roof) and how they fall.
 import * as THREE from "three";
-import { METER } from "./models";
+import { METER } from "./units";
 import { createMasonryMaterial } from "./masonry";
 
 /** A piece to break: a box standing on the ground, in world units. */

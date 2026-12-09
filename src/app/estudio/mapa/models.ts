@@ -66,8 +66,8 @@ export type ModelInstance = {
   dynamic?: boolean;
 };
 
-// World units are 10 km: one metre is 0.0001.
-export const METER = 0.0001;
+import { METER } from "./units";
+export { METER };
 
 // The distance (world units) up to which each level is used, and how many
 // copies of one model may use it at once (the nearest first).

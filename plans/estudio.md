@@ -34,6 +34,12 @@ the rounds below.
 | 21 | Landmarks and great buildings with Meshy | in progress: pictures for the temple mount, Antonia, Herodes' palace, Solomon's and David's palaces, the House of the Forest of Lebanon, the stronghold of Zion, Zerubbabel's temple, and pyramids, Ishtar gate, Parthenon, Artemis temple, theatre, aqueduct, lighthouse |
 | 22 | Performance for what is still to come | done: reversed depth buffer (the ground's GPU time halved), detail chosen once for all models, full pass only when the camera moves, grass in two layers; next: animation by vertex textures |
 | 23 | Animations for the models | started: Meshy rig + walk/idle baked to a texture of bone matrices (animation.ts, scripts/models/blender-anim.py), played by the instancing shader at every level; walk follows the distance covered, idle the clock. Done for israelite-man, israelite-woman, israelite-shepherd; next: the other crowd people (child, farmer, water-carrier, elder, soldiers), falls for battles |
+| 24 | Destruction in the stories (Jericó's walls) | done: debris.ts (blocks fall, bounce, settle; seekable); ragdolls for battles to follow the animation pipeline |
+| 25 | Ground detail up close | done: groundDetail.ts pictures on land, fields and streets; groundCover.ts stones and shrubs; next: soften the patch edge, more grass and flowers on dry land |
+| 26 | Accurate placement; terrain adapting around buildings | in progress (subagent): footprint sampling, foundations, pads flattened in the terrain and in groundAt |
+| 27 | Streets connected; clear exits through the gates | in progress (same subagent): one street network, a main street from each gate, roads out to the regional roads |
+| 28 | GPU breakdown in the profiler | done: G with ?depurar |
+| 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
