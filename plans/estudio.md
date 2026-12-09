@@ -245,3 +245,22 @@ Open points:
 - After the first version of the genealogy, start the 3D map right away, and
   then connect the two (person ↔ places). Do all of it on your own, without
   stopping to ask. The owner reviews afterwards and we iterate.
+
+Map performance (2026-12-08, owner: "could the map implement LOD and other
+optimizations?"). Measured on an M-series Mac before → after:
+- Terrain in chunks of 128×128 samples (wide map 104, minus the ones under
+  the detailed patch; detailed patch 54), each with 4 levels of detail
+  (every 2, 4, 8, 16 samples) switched by distance, with skirts so seams
+  don't gap, and culled off screen: 1.19 M → 112 k triangles at the start
+  view, 174 k up close (49 draw calls).
+- Terrain built in steps without temporary objects: 662 → 323 ms, the
+  loading message keeps moving. A worker was tried and dropped: macOS ran it
+  about 3× slower, and the offline cache served an old copy after a rebuild
+  (Turbopack keeps a worker chunk's name when its code changes).
+- On a slow device (frames over 22 ms while moving) the map moves at 1×
+  resolution and sharpens when it stops.
+- Not done: occlusion culling (from above, hills hide little; WebGL
+  occlusion queries arrive a frame late and cost more than they save) and
+  detail streaming (worth it only with finer elevation data near the
+  camera: needs build-terrain.mjs to cut tiles, and the offline download
+  grows).

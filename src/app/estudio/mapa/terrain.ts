@@ -1,0 +1,417 @@
+// The map's terrain as plain numbers and arrays: the heights, the painted
+// texture and the meshes. Built in steps that let the page breathe between
+// them, so the loading message keeps moving. (A worker was tried: browsers
+// run it on slow cores, three times slower, and the offline cache kept old
+// copies of it after an update, since its file name doesn't change.)
+//
+// The meshes come in chunks, each at several levels of detail: the scene
+// draws the fine ones near the camera and coarse ones far away, and skips
+// chunks off screen. The texture carries the fine look (coasts, rivers,
+// shading), so a coarse mesh far away loses nothing visible.
+
+export type Region = { lon: [number, number]; lat: [number, number]; width: number; height: number; file: string };
+export type TerrainMeta = { midLat: number; source: string; regions: { wide: Region; detail: Region } };
+
+// World units: 1 unit = 10 km. Heights are exaggerated so the hills show.
+export const KM_PER_DEGREE = 111.32;
+export const UNIT_KM = 10;
+const EXAGGERATION = 7;
+export const CENTER = { lon: 35.2, lat: 32 };
+// The sky, the fog and the map's faded edges share one color, so the map
+// has no hard edge against the sky.
+export const SKY = "#e4eef4";
+
+// The Jordan valley is below sea level: there the sea level isn't the
+// waterline. The lakes are flat in the elevation data, so their real shores
+// come from their surface height.
+const RIFT = { lon: [35.2, 35.8], lat: [29.5, 33.4] };
+const inRift = (lat: number, lon: number) => lon >= RIFT.lon[0] && lon <= RIFT.lon[1] && lat >= RIFT.lat[0] && lat <= RIFT.lat[1];
+const isLake = (h: number, lat: number, lon: number) =>
+  // Mar Muerto (northern basin, surface about −415 m)
+  (lat > 31.2 && lat < 31.85 && lon > 35.3 && lon < 35.65 && h <= -405) ||
+  // Mar de Galilea (about −212 m)
+  (lat > 32.69 && lat < 32.93 && lon > 35.5 && lon < 35.67 && h <= -205 && h >= -225);
+
+// Main rivers, as rough polylines [lat, lon]. They are snapped to the
+// valley floor before drawing, so they follow the terrain.
+const RIVERS: { points: [number, number][]; width: number }[] = [
+  // Jordán
+  { width: 1, points: [[32.7, 35.57], [32.5, 35.57], [32.3, 35.55], [32.1, 35.53], [31.9, 35.54], [31.77, 35.56]] },
+  // Nilo y los dos brazos del delta
+  { width: 1.6, points: [[24.1, 32.9], [25.7, 32.65], [26.6, 32.0], [27.6, 30.85], [28.6, 30.8], [29.6, 31.25], [30.1, 31.25], [30.6, 31.0], [31.2, 30.6], [31.45, 30.4]] },
+  { width: 1.2, points: [[30.1, 31.25], [30.5, 31.5], [31.0, 31.7], [31.4, 31.85]] },
+  // Éufrates
+  { width: 1.4, points: [[38.5, 39.0], [37.5, 38.2], [36.8, 38.05], [36.0, 38.3], [35.5, 39.6], [34.9, 40.5], [34.4, 41.0], [33.5, 42.5], [33.0, 43.8], [32.5, 44.4], [31.3, 45.8], [31.0, 46.5], [30.5, 47.5]] },
+  // Tigris
+  { width: 1.4, points: [[37.8, 40.6], [37.3, 42.2], [36.3, 43.2], [35.3, 43.6], [34.2, 44.0], [33.3, 44.4], [32.5, 45.8], [31.6, 46.9], [31.0, 47.4], [30.5, 47.5]] },
+];
+
+const toRad = (d: number) => (d * Math.PI) / 180;
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+/** Heights and positions for the elevation data of both regions. */
+export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHeights: Int16Array) {
+  const cos = Math.cos(toRad(meta.midLat));
+  const { wide, detail } = meta.regions;
+  /** [x, z] in world units. */
+  const project = (lat: number, lon: number): [number, number] => [
+    ((lon - CENTER.lon) * cos * KM_PER_DEGREE) / UNIT_KM,
+    (-(lat - CENTER.lat) * KM_PER_DEGREE) / UNIT_KM,
+  ];
+  const yOf = (meters: number) => (Math.max(meters, -300) / 1000 / UNIT_KM) * EXAGGERATION;
+  // In the rift, lakes and valley go below 0 for real (yOf caps the sea floor).
+  const yRift = (meters: number) => (meters / 1000 / UNIT_KM) * EXAGGERATION;
+  const inside = (r: Region, lat: number, lon: number) => lon >= r.lon[0] && lon <= r.lon[1] && lat >= r.lat[0] && lat <= r.lat[1];
+  const sampleFrom = (r: Region, data: Int16Array, lat: number, lon: number) => {
+    const fx = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width - 0.5;
+    const fy = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height - 0.5;
+    const x0 = Math.max(0, Math.min(r.width - 2, Math.floor(fx)));
+    const y0 = Math.max(0, Math.min(r.height - 2, Math.floor(fy)));
+    const tx = clamp01(fx - x0);
+    const ty = clamp01(fy - y0);
+    const at = (x: number, y: number) => data[y * r.width + x];
+    return (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+  };
+  const heightAt = (lat: number, lon: number) =>
+    inside(detail, lat, lon) ? sampleFrom(detail, detailHeights, lat, lon) : sampleFrom(wide, wideHeights, lat, lon);
+  const waterAt = (h: number, lat: number, lon: number) => (inRift(lat, lon) ? isLake(h, lat, lon) : h <= 0);
+  // The ground's height in the scene: the sea is flat at 0, but the Jordan
+  // valley and its lakes are drawn at their real height, below sea level.
+  const groundY = (lat: number, lon: number) => {
+    const h = heightAt(lat, lon);
+    return inRift(lat, lon) ? yRift(h) : Math.max(0, yOf(h));
+  };
+  // How far a point of the wide map is from its edge (0 at the edge, 1 well
+  // inside): the map fades into the sky and flattens toward its edges.
+  const edgeFade = (col: number, row: number, r: Region) => {
+    const e = Math.min(col / r.width, 1 - col / r.width, (row / r.height) * 1.4, (1 - row / r.height) * 1.4);
+    return smoothstep(0, 0.06, e);
+  };
+  // Where the wide map leaves a hole for the detailed patch (a little inside
+  // its edge, so the two overlap instead of leaving a gap).
+  const margin = 0.012;
+  const hole = {
+    min: project(detail.lat[1] - margin, detail.lon[0] + margin),
+    max: project(detail.lat[0] + margin, detail.lon[1] - margin),
+  };
+  return { cos, project, yOf, yRift, heightAt, waterAt, groundY, edgeFade, hole, wideHeights, detailHeights, meta };
+}
+type TerrainMath = ReturnType<typeof terrainMath>;
+
+// --- Painting --------------------------------------------------------------------
+// three.js mixes colors in linear light; the map was designed that way, so
+// the colors are converted to linear and mixed the same way here.
+const linear = (hex: string): [number, number, number] =>
+  [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+const SKY_C = linear(SKY);
+const SEA_SHALLOW = linear("#8fd0ea");
+const SEA_DEEP = linear("#3b80b0");
+const LAKE = linear("#5aaed6");
+const RIVER = "#4a9fd0";
+const STOPS: [number, [number, number, number]][] = [
+  [-400, linear("#c4b98a")],
+  [0, linear("#b5c98c")],
+  [300, linear("#cdc68e")],
+  [800, linear("#c8a870")],
+  [1600, linear("#a47e57")],
+  [2600, linear("#8d725e")],
+  [3600, linear("#f1eee9")],
+];
+const DESERT = linear("#e6d4a2");
+
+/** Snaps the rivers to the lowest ground near each point, then smooths them. */
+function snapRivers(m: TerrainMath) {
+  const snapRiver = (points: [number, number][]) => {
+    const dense: [number, number][] = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const [a, b] = [points[i], points[i + 1]];
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03));
+      for (let k = 0; k < n; k++) dense.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+    }
+    dense.push(points[points.length - 1]);
+    const snapped = dense.map(([lat, lon]) => {
+      const radius = inRift(lat, lon) ? 0.02 : 0.07;
+      let best: [number, number] = [lat, lon];
+      let lowest = Infinity;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const la = lat + (dy * radius) / 2;
+          const lo = lon + (dx * radius) / 2;
+          const h = m.heightAt(la, lo);
+          // Never into the sea: the river would vanish under the water.
+          if (h <= 0 && !inRift(la, lo)) continue;
+          if (h < lowest) {
+            lowest = h;
+            best = [la, lo];
+          }
+        }
+      }
+      return best;
+    });
+    // Smooth the zigzag that snapping leaves.
+    return snapped.map((p, i) => {
+      const from = Math.max(0, i - 2);
+      const to = Math.min(snapped.length - 1, i + 2);
+      if (i === 0 || i === snapped.length - 1) return p;
+      let lat = 0;
+      let lon = 0;
+      for (let k = from; k <= to; k++) {
+        lat += snapped[k][0];
+        lon += snapped[k][1];
+      }
+      return [lat / (to - from + 1), lon / (to - from + 1)] as [number, number];
+    });
+  };
+  return RIVERS.map((r) => ({ width: r.width, points: snapRiver(r.points) }));
+}
+
+
+/**
+ * Paints a region at full resolution: colors, relief shading, water and
+ * rivers. `fade`: the wide map fades into the sky at its edges.
+ */
+export function paint(m: TerrainMath, which: "wide" | "detail", canvas: HTMLCanvasElement, rivers: ReturnType<typeof snapRivers>) {
+  const r = m.meta.regions[which];
+  const data = which === "wide" ? m.wideHeights : m.detailHeights;
+  const fade = which === "wide";
+  const riverScale = fade ? 1 : 2.2;
+  canvas.width = r.width;
+  canvas.height = r.height;
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.createImageData(r.width, r.height);
+  const px = image.data;
+  // Meters per pixel, for slopes.
+  const dxm = ((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE * 1000;
+  const dym = ((r.lat[1] - r.lat[0]) / r.height) * KM_PER_DEGREE * 1000;
+  // More relief on the coarse map, where slopes look flatter.
+  const z = fade ? 5 : 2.5;
+  // Light from the north-west, 45° high: the classic relief map.
+  const L0 = -0.5;
+  const L1 = 0.5;
+  const L2 = Math.SQRT1_2;
+  const W = r.width;
+  const Hh = r.height;
+  const at = (x: number, y: number) => data[Math.min(Hh - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+  let cr = 0;
+  let cg = 0;
+  let cb = 0;
+  const set = (c: [number, number, number]) => {
+    cr = c[0];
+    cg = c[1];
+    cb = c[2];
+  };
+  const mix = (c: [number, number, number], t: number) => {
+    cr += (c[0] - cr) * t;
+    cg += (c[1] - cg) * t;
+    cb += (c[2] - cb) * t;
+  };
+  const byte = (v: number) => Math.round(clamp01(v) * 255);
+  for (let row = 0; row < Hh; row++) {
+    const lat = r.lat[1] - ((row + 0.5) / Hh) * (r.lat[1] - r.lat[0]);
+    // Drier toward the south (Egypt, Sinai, Arabia).
+    const dry = clamp01((31.5 - lat) / 4) * 0.65;
+    for (let col = 0; col < W; col++) {
+      const lon = r.lon[0] + ((col + 0.5) / W) * (r.lon[1] - r.lon[0]);
+      const h = data[row * W + col];
+      if (m.waterAt(h, lat, lon)) {
+        if (inRift(lat, lon)) set(LAKE);
+        else {
+          set(SEA_SHALLOW);
+          mix(SEA_DEEP, Math.sqrt(clamp01(-h / 2500)));
+        }
+      } else {
+        let i = 0;
+        while (i < STOPS.length - 2 && h > STOPS[i + 1][0]) i++;
+        const a = STOPS[i];
+        const b = STOPS[i + 1];
+        set(a[1]);
+        mix(b[1], clamp01((h - a[0]) / (b[0] - a[0])));
+        if (h < 2000) mix(DESERT, dry);
+        const east = ((at(col + 1, row) - at(col - 1, row)) / (2 * dxm)) * z;
+        const north = ((at(col, row - 1) - at(col, row + 1)) / (2 * dym)) * z;
+        const len = Math.hypot(east, north, 1);
+        const shade = Math.max(0, (-east * L0 - north * L1 + L2) / len);
+        const k = Math.min(1.3, 0.32 + (0.74 * shade) / Math.SQRT1_2);
+        cr *= k;
+        cg *= k;
+        cb *= k;
+      }
+      if (fade) mix(SKY_C, 1 - m.edgeFade(col, row, r));
+      const o = (row * W + col) * 4;
+      px[o] = byte(cr);
+      px[o + 1] = byte(cg);
+      px[o + 2] = byte(cb);
+      px[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  ctx.strokeStyle = RIVER;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const river of rivers) {
+    ctx.lineWidth = river.width * riverScale;
+    ctx.beginPath();
+    river.points.forEach(([lat, lon], i) => {
+      const x = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width;
+      const y = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+}
+
+// --- Meshes ------------------------------------------------------------------------
+
+/** One level of a chunk: positions relative to the chunk's centre. */
+export type ChunkLevel = { distance: number; positions: Float32Array; uvs: Float32Array; index: Uint16Array };
+export type Chunk = { center: [number, number, number]; levels: ChunkLevel[] };
+
+// Samples between vertices at each level, and the chunk size in samples
+// (a multiple of the coarsest step, so neighbouring chunks line up).
+const STEPS = [2, 4, 8, 16];
+const CHUNK = 128;
+// A level is used until a cell of it would cover more than about 7 pixels
+// on a 1080p screen: beyond that, the next coarser one looks the same.
+const SWITCH = 240;
+
+/**
+ * The terrain of a region in chunks, each with STEPS.length levels. Each
+ * level has a skirt, a strip hanging down from its edges, so the seams
+ * between a fine chunk and a coarse neighbour show no gaps.
+ */
+export function buildChunks(m: TerrainMath, which: "wide" | "detail"): Chunk[] {
+  const r = m.meta.regions[which];
+  const data = which === "wide" ? m.wideHeights : m.detailHeights;
+  const fade = which === "wide";
+  // World units between two samples (east–west; north–south is similar).
+  const unitsPerSample = (((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE) / UNIT_KM;
+  const chunks: Chunk[] = [];
+  const xOf = (px: number) => (((r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]) - CENTER.lon) * m.cos * KM_PER_DEGREE) / UNIT_KM);
+  const zOf = (py: number) => (-(r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]) - CENTER.lat) * KM_PER_DEGREE) / UNIT_KM;
+  const yAt = (px: number, py: number) => {
+    const lat = r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]);
+    const lon = r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
+    const h = data[py * r.width + px];
+    const y = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? 0 : m.yOf(h);
+    // Flatten toward the faded edges, so no cliff shows against the sky.
+    return fade ? y * m.edgeFade(px, py, r) : y;
+  };
+  const samples = (from: number, to: number, step: number) => {
+    const out: number[] = [];
+    for (let v = from; v < to; v += step) out.push(v);
+    out.push(to);
+    return out;
+  };
+
+  for (let y0 = 0; y0 < r.height - 1; y0 += CHUNK) {
+    for (let x0 = 0; x0 < r.width - 1; x0 += CHUNK) {
+      const x1 = Math.min(x0 + CHUNK, r.width - 1);
+      const y1 = Math.min(y0 + CHUNK, r.height - 1);
+      // Chunks of the wide map that lie inside the detailed patch are never seen.
+      if (fade) {
+        const [ax, az] = [xOf(x0), zOf(y0)];
+        const [bx, bz] = [xOf(x1), zOf(y1)];
+        const { min, max } = m.hole;
+        if (Math.min(ax, bx) > min[0] && Math.max(ax, bx) < max[0] && Math.min(az, bz) > min[1] && Math.max(az, bz) < max[1]) continue;
+      }
+      const center: [number, number, number] = [xOf(Math.round((x0 + x1) / 2)), 0, zOf(Math.round((y0 + y1) / 2))];
+      const levels: ChunkLevel[] = STEPS.map((step, li) => {
+        const xs = samples(x0, x1, step);
+        const ys = samples(y0, y1, step);
+        const cols = xs.length;
+        const rows = ys.length;
+        // The skirt hangs a little deeper than the coarsest gap it must hide.
+        const skirt = Math.max(0.15, step * unitsPerSample * 1.5);
+        const edge: number[] = [];
+        for (let c = 0; c < cols; c++) edge.push(c);
+        for (let rr = 1; rr < rows; rr++) edge.push(rr * cols + cols - 1);
+        for (let c = cols - 2; c >= 0; c--) edge.push((rows - 1) * cols + c);
+        for (let rr = rows - 2; rr > 0; rr--) edge.push(rr * cols);
+        const count = cols * rows + edge.length;
+        const positions = new Float32Array(count * 3);
+        const uvs = new Float32Array(count * 2);
+        let n = 0;
+        for (const py of ys) {
+          const z = zOf(py) - center[2];
+          const v = 1 - (py + 0.5) / r.height;
+          for (const px of xs) {
+            positions[n * 3] = xOf(px) - center[0];
+            positions[n * 3 + 1] = yAt(px, py);
+            positions[n * 3 + 2] = z;
+            uvs[n * 2] = (px + 0.5) / r.width;
+            uvs[n * 2 + 1] = v;
+            n++;
+          }
+        }
+        for (const e of edge) {
+          positions[n * 3] = positions[e * 3];
+          positions[n * 3 + 1] = positions[e * 3 + 1] - skirt;
+          positions[n * 3 + 2] = positions[e * 3 + 2];
+          uvs[n * 2] = uvs[e * 2];
+          uvs[n * 2 + 1] = uvs[e * 2 + 1];
+          n++;
+        }
+        const index = new Uint16Array((cols - 1) * (rows - 1) * 6 + edge.length * 6);
+        let k = 0;
+        for (let row = 0; row < rows - 1; row++) {
+          for (let col = 0; col < cols - 1; col++) {
+            const a = row * cols + col;
+            const b = a + 1;
+            const c = a + cols;
+            const d = c + 1;
+            index[k++] = a;
+            index[k++] = c;
+            index[k++] = b;
+            index[k++] = b;
+            index[k++] = c;
+            index[k++] = d;
+          }
+        }
+        const base = cols * rows;
+        for (let i = 0; i < edge.length; i++) {
+          const a = edge[i];
+          const b = edge[(i + 1) % edge.length];
+          const a2 = base + i;
+          const b2 = base + ((i + 1) % edge.length);
+          index[k++] = a;
+          index[k++] = a2;
+          index[k++] = b;
+          index[k++] = b;
+          index[k++] = a2;
+          index[k++] = b2;
+        }
+        const distance = li === 0 ? 0 : SWITCH * STEPS[li - 1] * unitsPerSample;
+        return { distance, positions, uvs, index };
+      });
+      chunks.push({ center, levels });
+    }
+  }
+  return chunks;
+}
+
+// Lets the browser draw a frame (the loading message) between steps.
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Everything the scene needs, built in steps. */
+export async function buildTerrain(meta: TerrainMeta, wideHeights: Int16Array, detailHeights: Int16Array) {
+  const m = terrainMath(meta, wideHeights, detailHeights);
+  const rivers = snapRivers(m);
+  const wideCanvas = document.createElement("canvas");
+  const detailCanvas = document.createElement("canvas");
+  paint(m, "wide", wideCanvas, rivers);
+  await breathe();
+  paint(m, "detail", detailCanvas, rivers);
+  await breathe();
+  const wideChunks = buildChunks(m, "wide");
+  await breathe();
+  const detailChunks = buildChunks(m, "detail");
+  return { m, wideCanvas, detailCanvas, wideChunks, detailChunks };
+}
