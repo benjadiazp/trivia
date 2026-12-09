@@ -8,6 +8,7 @@
 // all behind `Actors`, so finer 3D models can take their place later.
 import * as THREE from "three";
 import { storyUniforms } from "./life";
+import { setStoryNight } from "./sky";
 import { METER, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 
@@ -245,12 +246,7 @@ export type StoryPlayer = {
 export function createStory(ctx: StoryContext): StoryPlayer {
   const group = new THREE.Group();
   ctx.scene.add(group);
-  // The actors are shaded by a soft sky light and the sun (the terrain isn't:
-  // its relief is painted into its colors).
-  const hemi = new THREE.HemisphereLight("#fff6e6", "#6b5a44", 1.6);
-  const sun = new THREE.DirectionalLight("#fff1d6", 1.6);
-  sun.position.set(-1, 2, -0.6);
-  group.add(hemi, sun);
+  // The actors are lit by the sky's lights (sky.ts).
   const actors = new Actors();
   // The model layer hears of the scene's copies only when their number changes.
   let shownCount = -1;
@@ -542,9 +538,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
 
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
-    storyUniforms.tint.value.setRGB(lerp(1, 0.16, dark), lerp(1, 0.2, dark), lerp(1, 0.36, dark));
-    hemi.intensity = lerp(1.6, 0.35, dark);
-    sun.intensity = lerp(1.6, 0.1, dark);
+    setStoryNight(dark);
     publish(b.walls?.shown ? b.walls.marchers : null);
   };
 
@@ -555,9 +549,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     if (fallenTown) ctx.fallWalls(fallenTown, 0);
     fallenTown = null;
     storyUniforms.partAmount.value = 0;
-    storyUniforms.tint.value.setRGB(1, 1, 1);
-    hemi.intensity = 1.6;
-    sun.intensity = 1.6;
+    setStoryNight(0);
   };
 
   const stop = () => {

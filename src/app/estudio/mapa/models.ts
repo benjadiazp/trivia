@@ -99,9 +99,10 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
           const mesh = o as THREE.Mesh;
           if (!mesh.isMesh) return;
           const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-          // No environment map on the map: full metal would look black, so
-          // gold and copper keep only a little of it.
-          material.envMapIntensity = 0;
+          // The sky's reflection (sky.ts) lights them a little and shines on
+          // metal; full metal would still look dark, so gold and copper keep
+          // only a little of it.
+          material.envMapIntensity = 0.6;
           if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
           parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
         });

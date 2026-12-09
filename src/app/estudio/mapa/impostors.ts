@@ -5,6 +5,7 @@
 // house, a tree or a sheep still looks like itself from any side, for two
 // triangles. Up close the real model takes over (models.ts).
 import * as THREE from "three";
+import { storyUniforms } from "./life";
 
 const COLS = 8;
 const ROWS = 3;
@@ -87,6 +88,8 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object
  */
 export function impostorMesh(imp: Impostor, capacity: number) {
   const material = new THREE.MeshBasicMaterial({ map: imp.texture, alphaTest: 0.45, transparent: false, side: THREE.DoubleSide });
+  // Baked in daylight: the light of the hour tints them (dusk, night).
+  material.color = storyUniforms.tint.value;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.impSize = { value: imp.size };
     shader.uniforms.impMiddle = { value: imp.middle };

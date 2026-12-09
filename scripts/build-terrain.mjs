@@ -27,6 +27,7 @@
 import { createHash } from "crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
+import { pathToFileURL } from "url";
 import { gzipSync } from "zlib";
 import { PNG } from "pngjs";
 import sharp from "sharp";
@@ -37,10 +38,13 @@ if (!cache) {
   process.exit(1);
 }
 mkdirSync(cache, { recursive: true });
-const out = new URL("../public/terrain/", import.meta.url);
+// An optional second folder takes the output instead of public/terrain/
+// (to build without emptying the map a running server is showing).
+const out = process.argv[3] ? pathToFileURL(process.argv[3].replace(/\/?$/, "/")) : new URL("../public/terrain/", import.meta.url);
 // Old outputs go: every file is written again under its new name.
 rmSync(out, { recursive: true, force: true });
 mkdirSync(new URL("fine/", out), { recursive: true });
+mkdirSync(new URL("ultra/", out), { recursive: true });
 
 /** Row differences, gzipped, under a name with the content's hash. */
 const writeHeights = (dir, base, heights, width) => {
@@ -63,7 +67,12 @@ const REGIONS = {
   // Dan to Beer-Seba, the coast to the hills east of the Jordan, and the way
   // out of Egypt (Ramesés, the Red Sea, Mount Sinai), at ~100 m.
   fine: { lon: [31.4, 36.0], lat: [28.3, 33.5], zoom: 11, spacingKm: 0.1 },
+  // The land of Israel itself, Dan to Beer-Seba and the coast to the hills
+  // east of the Jordan, at ~30 m (SRTM's own resolution): close in, the
+  // valleys, terraces and wadis where the towns stand.
+  ultra: { lon: [34.2, 36.0], lat: [30.9, 33.4], zoom: 12, spacingKm: 0.03 },
 };
+const TILED = new Set(["fine", "ultra"]);
 const FINE_TILE = 256;
 // The map's projection uses one cosine for both grids, so they line up.
 const MID_LAT = 32.5;
@@ -103,6 +112,7 @@ for (const [name, region] of Object.entries(REGIONS)) {
   console.log(`${name}: ${jobs.length} tiles at zoom ${z}…`);
   const tiles = new Map();
   for (let i = 0; i < jobs.length; i += 8) {
+    if (i % 400 === 0 && i) console.log(`  ${i}/${jobs.length}`);
     await Promise.all(
       jobs.slice(i, i + 8).map(async ([x, y]) => tiles.set(`${x}/${y}`, await download(z, x, y)))
     );
@@ -139,7 +149,7 @@ for (const [name, region] of Object.entries(REGIONS)) {
       heights[row * width + col] = Math.max(-32768, Math.min(32767, Math.round(sample(lon, lat))));
     }
   }
-  if (name !== "fine") {
+  if (!TILED.has(name)) {
     const { file, bytes } = writeHeights("", name, heights, width);
     REGIONS[name] = { ...region, width, height, file };
     console.log(`${name}: ${width}×${height} heights, ${(bytes / 1e6).toFixed(2)} MB`);
@@ -161,13 +171,13 @@ for (const [name, region] of Object.entries(REGIONS)) {
       }
       // Open sea gains nothing from finer data: the coarse map shows it.
       if (tile.every((h) => h <= 0)) continue;
-      const { file, bytes } = writeHeights("fine/", `${tx}-${ty}`, tile, S);
+      const { file, bytes } = writeHeights(`${name}/`, `${tx}-${ty}`, tile, S);
       files[`${tx}-${ty}`] = file;
       total += bytes;
     }
   }
   REGIONS[name] = { ...region, width, height, tile: FINE_TILE, tiles: files };
-  console.log(`fine: ${width}×${height} heights in ${Object.keys(files).length} tiles, ${(total / 1e6).toFixed(2)} MB`);
+  console.log(`${name}: ${width}×${height} heights in ${Object.keys(files).length} tiles, ${(total / 1e6).toFixed(2)} MB`);
 }
 
 // --- Natural colors (Blue Marble) ---------------------------------------------

@@ -15,6 +15,7 @@ import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
 import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
+import { createSky } from "./sky";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels } from "./models";
@@ -39,6 +40,10 @@ export type MapScene = {
   setYear: (year: number) => void;
   /** Today's countries, cities and landmarks instead of the Bible's. */
   setToday: (on: boolean) => void;
+  /** The hour of the day (0–24), and whether it moves on by itself. */
+  setTime: (hour: number, flowing: boolean) => void;
+  /** Hears the hour as it moves on. */
+  onHour: (fn: (hour: number) => void) => void;
   /** Lowers the sounds of the land while the narrator speaks. */
   duck: (on: boolean) => void;
   setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
@@ -129,6 +134,12 @@ export async function createMapScene(
   scene.background = SKY_COLOR;
   const fog = new THREE.Fog(SKY, 260, 620);
   scene.fog = fog;
+  // The sky, the light of the hour and its reflections (sky.ts).
+  const sky = createSky(scene, renderer, fog, storyUniforms.tint.value);
+  let timeFlowing = false;
+  let lastSkyTime = performance.now() / 1000;
+  let hourListener: (hour: number) => void = () => {};
+  let lastHourSent = -1;
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 3000);
   const HOME = { position: new THREE.Vector3(0, 150, 125), target: new THREE.Vector3(0, 0, 8) };
@@ -1006,6 +1017,18 @@ export async function createMapScene(
     const cloudDepth = 0.03 + 0.07 * relief;
     const fromLayer = Math.max(cloudY - camera.position.y, camera.position.y - cloudY - cloudDepth, 0);
     clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) : 0, cloudDepth);
+    // The hour moves on by itself while the map is alive and time flows
+    // (a day in about three minutes).
+    const skyNow = performance.now() / 1000;
+    if (timeFlowing && lifeOn) {
+      sky.setHour(sky.hour + Math.min(0.1, skyNow - lastSkyTime) * (24 / 180));
+      if (Math.abs(sky.hour - lastHourSent) > 0.05) {
+        lastHourSent = sky.hour;
+        hourListener(sky.hour);
+      }
+    }
+    lastSkyTime = skyNow;
+    sky.update(camera);
     renderer.render(scene, camera);
     labels.render(scene, camera);
     placeLabels();
@@ -1107,6 +1130,14 @@ export async function createMapScene(
     duck(on) {
       ambience.duck(on);
     },
+    setTime(hour, flowing) {
+      sky.setHour(hour);
+      timeFlowing = flowing;
+      requestRender();
+    },
+    onHour(fn) {
+      hourListener = fn;
+    },
     setToday(on) {
       today = on;
       roads.setVisible(!on);
@@ -1195,6 +1226,7 @@ export async function createMapScene(
       for (const f of featureLabels) f.object.element.remove();
       for (const m of modernLabels) m.object.element.remove();
       for (const b of borderLabels) b.object.element.remove();
+      sky.dispose();
       renderer.dispose();
       renderer.domElement.remove();
       labels.domElement.remove();

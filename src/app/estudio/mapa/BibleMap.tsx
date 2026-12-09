@@ -15,12 +15,14 @@ import {
   ForwardIcon,
   MagnifyingGlassIcon,
   MinusIcon,
+  MoonIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
   SparklesIcon,
   SpeakerWaveIcon,
   SpeakerXMarkIcon,
+  SunIcon,
   XMarkIcon,
 } from "@heroicons/react/24/solid";
 import useKeyboard from "../../useKeyboard";
@@ -104,6 +106,10 @@ export default function BibleMap() {
   // Today ("Hoy"): the year it was pressed at; moving in time leaves it.
   const [todayYear, setTodayYear] = useState<number | null>(null);
   const [info, setInfo] = useState(false);
+  // The hour of the day on the map (sky, light, night), and whether it moves on.
+  const [hour, setHour] = useState(15);
+  const [timeFlows, setTimeFlows] = useState(false);
+  const [timeOpen, setTimeOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   // Leaving today is moving in time.
@@ -156,6 +162,12 @@ export default function BibleMap() {
       setPersonId(id);
     }
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    sceneRef.current?.onHour(setHour);
+    sceneRef.current?.setTime(hour, timeFlows);
+  }, [ready, hour, timeFlows]);
 
   useEffect(() => {
     if (!ready) return;
@@ -614,10 +626,76 @@ export default function BibleMap() {
         >
           {speech.enabled ? <SpeakerWaveIcon className="w-5 h-5" /> : <SpeakerXMarkIcon className="w-5 h-5" />}
         </button>
-        <button onClick={() => setInfo((v) => !v)} className={tool} title="Fuentes del mapa" aria-pressed={info}>
+        <button
+          onClick={() => {
+            setTimeOpen((v) => !v);
+            setInfo(false);
+          }}
+          className={tool}
+          title="Hora del día"
+          aria-pressed={timeOpen}
+        >
+          {hour >= 6 && hour < 18.5 ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
+        </button>
+        <button
+          onClick={() => {
+            setInfo((v) => !v);
+            setTimeOpen(false);
+          }}
+          className={tool}
+          title="Fuentes del mapa"
+          aria-pressed={info}
+        >
           <InformationCircleIcon className="w-5 h-5" />
         </button>
       </div>
+      <AnimatePresence>
+        {timeOpen && (
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 20 }}
+            transition={springPop}
+            className={`absolute right-16 md:right-[4.5rem] w-[min(20rem,calc(100%-5rem))] card p-4 text-sm text-ink-soft flex flex-col gap-3 ${fullscreen ? "top-3 md:top-4" : "top-16"}`}
+          >
+            <p className="font-display font-bold text-ink flex items-baseline justify-between">
+              Hora del día
+              <span className="text-violet-700 tabular-nums">
+                {String(Math.floor(hour)).padStart(2, "0")}:{String(Math.floor((hour % 1) * 60)).padStart(2, "0")}
+              </span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={24}
+              step={0.25}
+              value={hour}
+              onChange={(e) => setHour(Number(e.target.value))}
+              className="w-full accent-violet-600"
+              aria-label="Hora del día"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["Amanecer", 6.3],
+                  ["Mediodía", 12],
+                  ["Tarde", 15],
+                  ["Atardecer", 17.7],
+                  ["Noche", 22],
+                ] as const
+              ).map(([label, h]) => (
+                <button key={label} onClick={() => setHour(h)} className="px-2.5 py-1 rounded-full bg-violet-50 font-bold text-violet-700 hover:bg-violet-100">
+                  {label}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 font-semibold text-ink">
+              <input type="checkbox" checked={timeFlows} onChange={(e) => setTimeFlows(e.target.checked)} className="accent-violet-600 w-4 h-4" />
+              El tiempo pasa (un día en unos 3 minutos)
+            </label>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {info && (
           <motion.div

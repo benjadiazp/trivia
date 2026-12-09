@@ -12,6 +12,7 @@
 // - cloud shadows, the night of a story, and the sea opening when it opened.
 import * as THREE from "three";
 import { cloudUniforms, lifeTime, storyUniforms } from "./life";
+import { SKY_GLSL, skyUniforms } from "./sky";
 
 type Region = { lon: [number, number]; lat: [number, number]; width: number; height: number };
 export type WaterContext = {
@@ -57,6 +58,7 @@ uniform vec2 cloudOffset;
 uniform vec2 partA, partB;
 uniform float partWidth, partAmount;
 uniform vec3 tint;
+${SKY_GLSL}
 varying vec3 vWater;
 float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float wNoise(vec2 p) {
@@ -115,7 +117,7 @@ const SHADE = /* glsl */ `
   slope += (vec2(wNoise(cq), wNoise(cq + 5.3)) - 0.5) * 0.6 * nearW * strength;
   vec3 nrm = normalize(vec3(-slope.x * 0.18, 1.0, -slope.y * 0.18));
   vec3 view = normalize(cameraPosition - vWater);
-  vec3 sunDir = normalize(vec3(-0.5, 0.8, 0.4));
+  vec3 sunDir = sunDirection;
   // The water's own colour: turquoise over sand in the shallows, deep blue
   // far out (the Mar Salado milky and mineral). The shallows are clear: the
   // seabed shows through.
@@ -125,10 +127,10 @@ const SHADE = /* glsl */ `
   float alpha = mix(0.6, 0.97, smoothstep(0.03, 0.3, deep));
   col *= 0.88 + 0.22 * clamp(dot(nrm, sunDir), 0.0, 1.0);
   float fres = pow(1.0 - clamp(dot(nrm, view), 0.0, 1.0), 4.0);
-  col = mix(col, vec3(0.45, 0.6, 0.78), fres * 0.3);
+  col = mix(col, skyReflect, fres * 0.3);
   alpha = max(alpha, fres * 0.9);
   float spec = pow(clamp(dot(reflect(-view, nrm), sunDir), 0.0, 1.0), 220.0);
-  col += vec3(1.0, 0.95, 0.85) * spec * 1.8;
+  col += sunColor * spec * 1.8;
   // Whitecaps, scattered, more under cloud fronts (stronger wind).
   vec2 cp = (w * 0.5 - cloudOffset) / 41.0;
   float gust = smoothstep(0.4, 0.8, texture2D(cloudMap, cp).r);
@@ -160,7 +162,7 @@ const SHADE = /* glsl */ `
 function waterMaterial(uniforms: Record<string, { value: unknown }>, calm: number, mineral: number) {
   const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: true });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { lifeTime, calm: { value: calm }, mineral: { value: mineral } }, cloudUniforms, storyUniforms);
+    Object.assign(shader.uniforms, uniforms, { lifeTime, calm: { value: calm }, mineral: { value: mineral } }, cloudUniforms, storyUniforms, skyUniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vWater;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWater = (modelMatrix * vec4(position, 1.0)).xyz;");

@@ -5,6 +5,7 @@
 // page only keeps redrawing while the animation is on.
 import { ROAD_GLSL, roadUniforms } from "./roads";
 import { BORDER_GLSL, borderUniforms } from "./borders";
+import { SKY_GLSL, skyUniforms } from "./sky";
 import * as THREE from "three";
 
 /** One clock for every animated shader, in seconds. */
@@ -128,6 +129,7 @@ uniform float lifeTime;
 uniform vec2 partA, partB;
 uniform float partWidth, partAmount;
 uniform vec3 tint;
+${SKY_GLSL}
 varying vec2 vLife;
 ` + NOISE_ONLY + ``;
 
@@ -182,11 +184,11 @@ const LIFE = /* glsl */ `
     // Sky reflected more at grazing angles; the sun's path sparkles.
     vec3 view = normalize(cameraPosition - vec3(vLife.x, 0.0, vLife.y));
     float fres = pow(1.0 - clamp(dot(nrm, view), 0.0, 1.0), 4.0);
-    vec3 sunDir = normalize(vec3(-0.5, 0.8, 0.4));
+    vec3 sunDir = sunDirection;
     float spec = pow(clamp(dot(reflect(-view, nrm), sunDir), 0.0, 1.0), 180.0);
     vec3 moving = still * (0.9 + 0.2 * clamp(dot(nrm, sunDir), 0.0, 1.0));
-    moving = mix(moving, vec3(0.5, 0.63, 0.78), fres * 0.2 * sea);
-    moving += vec3(1.0, 0.95, 0.85) * spec * 1.6 * sea;
+    moving = mix(moving, skyReflect, fres * 0.2 * sea);
+    moving += sunColor * spec * 1.6 * sea;
     // Turquoise shallows with shimmering light on the bottom, up close.
     float shallow = sea * (1.0 - smoothstep(0.0, 0.12, deep));
     moving = mix(moving, moving * vec3(0.75, 1.15, 1.1) + vec3(0.0, 0.03, 0.03), shallow * 0.6);
@@ -286,7 +288,7 @@ export function addLife(shader: THREE.WebGLProgramParametersWithUniforms, kind: 
   shader.uniforms.kindMap = { value: kind };
   shader.uniforms.lifeTime = lifeTime;
   ensureClouds();
-  Object.assign(shader.uniforms, storyUniforms, cloudUniforms, roadUniforms, borderUniforms);
+  Object.assign(shader.uniforms, storyUniforms, skyUniforms, cloudUniforms, roadUniforms, borderUniforms);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec2 vLife;")
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLife = (modelMatrix * vec4(position, 1.0)).xz;");
@@ -437,12 +439,12 @@ export function createClouds() {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.slab = slab;
     ensureClouds();
-    Object.assign(shader.uniforms, cloudUniforms);
+    Object.assign(shader.uniforms, cloudUniforms, skyUniforms, { tint: storyUniforms.tint });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vCloudW;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCloudW = (modelMatrix * vec4(position, 1.0)).xyz;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 slab;\nvarying vec3 vCloudW;" + NOISE_ONLY + CLOUD_GLSL)
+      .replace("#include <common>", "#include <common>\nuniform vec3 slab;\nuniform vec3 tint;\nvarying vec3 vCloudW;\n" + SKY_GLSL + NOISE_ONLY + CLOUD_GLSL)
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -468,7 +470,7 @@ export function createClouds() {
         float t = t0 + dt * lifeHash(gl_FragCoord.xy);
         float trans = 1.0;
         vec3 light = vec3(0.0);
-        vec3 sun = normalize(vec3(-0.5, 0.8, 0.4));
+        vec3 sun = sunDirection;
         float glow = pow(clamp(dot(rd, sun), 0.0, 1.0), 6.0);
         for (int i = 0; i < STEPS; i++) {
           vec3 p = ro + rd * t;
@@ -493,7 +495,8 @@ export function createClouds() {
           t += dt;
         }
         float alpha = (1.0 - trans) * slab.z * 0.72;
-        diffuseColor.rgb = light / max(1.0 - trans, 0.001);
+        // The light of the hour (golden at dusk, dark blue at night).
+        diffuseColor.rgb = light / max(1.0 - trans, 0.001) * tint;
         diffuseColor.a = alpha;`
       );
   };
