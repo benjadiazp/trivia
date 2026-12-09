@@ -671,7 +671,7 @@ export async function createMapScene(
   disposables.push(cities);
 
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
-  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon));
   roads.setVisible(true);
   disposables.push(roads);
 
@@ -816,6 +816,7 @@ export async function createMapScene(
       towns.reground();
       vegetation.reground();
       flora.reground();
+      roads.reground();
       requestRender();
     }, 150);
   };
@@ -919,6 +920,7 @@ export async function createMapScene(
     if (vegetation.update(controls.target, distance < 0.8)) pushModels();
     listen(distance, seconds);
     flora.update(controls.target, distance);
+    if (roads.update(controls.target, distance)) requestRender();
     models.update();
     hideBehindHills(distance);
     // About 1.5× from some 15 km up (a little more than real, so the hills

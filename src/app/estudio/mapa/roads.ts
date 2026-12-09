@@ -54,11 +54,20 @@ export const ROAD_GLSL = /* glsl */ `
     vec3 earth = vec3(0.55, 0.45, 0.32) * (0.92 + 0.16 * lifeNoise(vLife * 3000.0));
     vec3 stone = vec3(0.56, 0.54, 0.5) * (0.85 + 0.3 * lifeNoise(vLife * 9000.0));
     vec3 roadC = mix(earth, stone, smoothstep(0.5, 0.9, rm.b));
-    diffuseColor.rgb = mix(diffuseColor.rgb, roadC, max(main_, track) * 0.75);
+    // Close in, the roads are real strips on the ground instead (roadStrips).
+    float handOff = smoothstep(0.0003, 0.0009, px);
+    diffuseColor.rgb = mix(diffuseColor.rgb, roadC, max(main_, track) * 0.75 * handOff);
   }
 `;
 
-export function createRoads(project: (lat: number, lon: number) => [number, number], wide: Region, detail: Region) {
+export function createRoads(
+  project: (lat: number, lon: number) => [number, number],
+  wide: Region,
+  detail: Region,
+  scene: THREE.Scene,
+  /** Ground height (world units, current relief) at a world position. */
+  groundAt: (x: number, z: number) => number,
+) {
   const make = (r: Region, width: number) => {
     const height = Math.round((width * (r.lat[1] - r.lat[0])) / (r.lon[1] - r.lon[0]));
     const canvas = document.createElement("canvas");
@@ -109,12 +118,109 @@ export function createRoads(project: (lat: number, lon: number) => [number, numb
     mask.texture.needsUpdate = true;
   };
 
+  // Close in, the mask is too coarse (130 m a texel): the roads near the
+  // camera become strips on the ground, at their real width, sampled every
+  // few metres so they follow it.
+  let current: Road[] = [];
+  let currentYear = 0;
+  const stripMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  let strip: THREE.Mesh | null = null;
+  let stripKey = "";
+  const METER = 0.0001;
+  const clearStrip = () => {
+    if (!strip) return;
+    scene.remove(strip);
+    strip.geometry.dispose();
+    strip = null;
+  };
+  const buildStrips = (cx: number, cz: number, radius: number) => {
+    clearStrip();
+    const pos: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    const c = new THREE.Color();
+    const step = Math.max(8 * METER, radius / 400);
+    for (const road of current) {
+      const track = road.kind === "track";
+      const paved = road.kind === "paved-roman" || (road.pavedFrom != null && currentYear >= road.pavedFrom);
+      const half = (track ? 1.6 : paved ? 3.5 : 3) * METER;
+      // The road resampled every few metres, only where it is near.
+      const pts: [number, number][] = [];
+      const flush = () => {
+        if (pts.length > 1) {
+          for (let i = 0; i < pts.length; i++) {
+            const [x, z] = pts[i];
+            const [ax, az] = pts[Math.max(0, i - 1)];
+            const [bx, bz] = pts[Math.min(pts.length - 1, i + 1)];
+            const len = Math.hypot(bx - ax, bz - az) || 1;
+            const nx = (-(bz - az) / len) * half;
+            const nz = ((bx - ax) / len) * half;
+            const base = pos.length / 3;
+            for (const side of [-1, 1]) {
+              const px = x + nx * side;
+              const pz = z + nz * side;
+              pos.push(px, groundAt(px, pz) + 0.3 * METER, pz);
+              c.set(paved ? "#8c8579" : track ? "#a08a66" : "#9b8260").multiplyScalar(0.9 + ((i * 7 + side) % 5) * 0.03);
+              col.push(c.r, c.g, c.b);
+            }
+            if (i > 0) idx.push(base - 2, base - 1, base, base - 1, base + 1, base);
+          }
+        }
+        pts.length = 0;
+      };
+      for (let k = 0; k < road.points.length - 1; k++) {
+        const [ax, az] = project(road.points[k][0], road.points[k][1]);
+        const [bx, bz] = project(road.points[k + 1][0], road.points[k + 1][1]);
+        const len = Math.hypot(bx - ax, bz - az);
+        const n = Math.max(1, Math.ceil(len / step));
+        for (let j = 0; j <= n; j++) {
+          if (j === n && k < road.points.length - 2) continue;
+          const x = ax + ((bx - ax) * j) / n;
+          const z = az + ((bz - az) * j) / n;
+          if (Math.hypot(x - cx, z - cz) < radius) pts.push([x, z]);
+          else flush();
+        }
+      }
+      flush();
+    }
+    if (!pos.length) return;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geometry.setIndex(idx);
+    geometry.computeVertexNormals();
+    strip = new THREE.Mesh(geometry, stripMaterial);
+    strip.frustumCulled = false;
+    scene.add(strip);
+  };
+
   let shown = "";
   return {
+    /** Road strips around the camera's target when it is close. */
+    update(target: THREE.Vector3, distance: number) {
+      if (distance > 0.6 || roadUniforms.roadOn.value < 0.5) {
+        if (strip) clearStrip();
+        stripKey = "";
+        return false;
+      }
+      const radius = Math.max(0.03, distance * 3);
+      const cell = radius / 3;
+      const key = `${shown}|${Math.round(target.x / cell)},${Math.round(target.z / cell)},${radius.toFixed(3)}`;
+      if (key === stripKey) return false;
+      stripKey = key;
+      buildStrips(target.x, target.z, radius);
+      return true;
+    },
+    /** The ground changed (relief, fine tiles): lay them again. */
+    reground() {
+      stripKey = "";
+    },
     /** The roads in use in this year. */
     setYear(year: number) {
       const list = (roads as Road[]).filter((r) => (r.from == null || year >= r.from) && (r.until == null || year <= r.until));
       const key = list.map((r) => r.id + (r.pavedFrom != null && year >= r.pavedFrom ? "p" : "")).join(",");
+      current = list;
+      currentYear = year;
       if (key === shown) return;
       shown = key;
       draw(wideMask, list, year);
@@ -124,6 +230,8 @@ export function createRoads(project: (lat: number, lon: number) => [number, numb
       roadUniforms.roadOn.value = on ? 1 : 0;
     },
     dispose() {
+      clearStrip();
+      stripMaterial.dispose();
       wideMask.texture.dispose();
       detailMask.texture.dispose();
     },
