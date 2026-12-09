@@ -41,13 +41,17 @@ const SITES = [
   { id: "mara", name: "Mará", at: [29.34, 32.98], source: "TNM, apéndice B3; Perspicacia «Mará»: ʽEin Hawwara" },
   { id: "elim", name: "Elim", at: [29.27, 33.02], source: "TNM, apéndice B3; Perspicacia «Elim»: Wadi Gharandel" },
   // The plain of er-Raha, in front of Ras Safsafa (Perspicacia «Sinaí»: about 3 × 1 km).
-  { id: "sinai", name: "Monte Sinaí, llanura de er-Raha", at: [28.571, 33.955], source: "Perspicacia «Sinaí» (llanura de er-Raha frente a Ras Safsafa)" },
+  // "In front of the mountain" (Éxodo 19:2): no further than about 5 km by the
+  // valleys, so nothing camps behind the massif; on the lower slopes too (the
+  // valleys there are narrow).
+  { id: "sinai", name: "Monte Sinaí, llanura de er-Raha", at: [28.571, 33.955], source: "Perspicacia «Sinaí» (llanura de er-Raha frente a Ras Safsafa)", reach: 7, maxSlope: 0.22 },
   { id: "cades", name: "Cadés", at: [30.59, 34.49], source: "TNM, apéndice B3; Perspicacia «Qadés»: ʽAin Qedeis", keepOut: [[30.59, 34.49, 0.4]] },
   { id: "hor", name: "Monte Hor", at: [30.84, 35.07], source: "TNM, apéndice B3 (Jebel Madurah); Números 33:37" },
   // From Bet-Jesimot (Tell el-ʽAzeimeh) to Abel-Sitim (Tell el-Hammam), Números 33:49.
   { id: "llanuras-de-moab", name: "Llanuras de Moab", at: [31.815, 35.63], source: "Números 33:49; TNM, apéndice B3 (Abel-Sitim); Perspicacia «Sitim», «Bet-jesimot»" },
   // East of Jericó (Josué 4:19); Jericó itself kept clear.
-  { id: "guilgal", name: "Guilgal", at: [31.89, 35.47], source: "Josué 4:19; Perspicacia «Guilgal» (Khirbet el-Mafjir?)", keepOut: [[31.871, 35.444, 1.0]] },
+  // "On the eastern edge of Jericó" (Josué 4:19): the tents east of the town.
+  { id: "guilgal", name: "Guilgal", at: [31.89, 35.47], source: "Josué 4:19; Perspicacia «Guilgal» (Khirbet el-Mafjir?)", keepOut: [[31.871, 35.444, 1.0]], eastOf: 35.456 },
 ];
 
 const HALF_KM = 11;
@@ -79,10 +83,11 @@ for (const s of SITES) {
       const gx = (at(C + 1, R) - at(C - 1, R)) / (2 * ex);
       const gy = (at(C, R + 1) - at(C, R - 1)) / (2 * ey);
       const slope = Math.hypot(gx, gy);
-      if (!(slope <= MAX_SLOPE)) continue;
+      if (!(slope <= (s.maxSlope ?? MAX_SLOPE))) continue;
       const cLat = f.lat[1] - (R + 0.5) * dLat;
       const cLon = f.lon[0] + (C + 0.5) * dLon;
       if ((s.keepOut ?? []).some(([a, b, km]) => Math.hypot((cLat - a) * KM, (cLon - b) * KM * cos) < km)) continue;
+      if (s.eastOf && cLon < s.eastOf) continue;
       flat[r * w + c] = 1;
       count++;
     }
@@ -103,10 +108,15 @@ for (const s of SITES) {
   // Only the ground the camp can reach on foot from its centre: a flat
   // ledge on a mountain top, cut off by cliffs, is left out.
   const reached = new Uint8Array(w * h);
+  // Breadth first, so each cell knows how far it is on foot (in cells), up to the site's reach.
+  const steps = new Int32Array(w * h).fill(-1);
+  const limit = ((s.reach ?? 11) * 1000) / ey;
   const queue = [best[0] * w + best[1]];
   reached[queue[0]] = 1;
-  while (queue.length) {
-    const i = queue.pop();
+  steps[queue[0]] = 0;
+  for (let head = 0; head < queue.length; head++) {
+    const i = queue[head];
+    if (steps[i] >= limit) continue;
     const r = Math.floor(i / w);
     const c = i % w;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
@@ -116,6 +126,7 @@ for (const s of SITES) {
       const j = rr * w + cc;
       if (flat[j] && !reached[j]) {
         reached[j] = 1;
+        steps[j] = steps[i] + 1;
         queue.push(j);
       }
     }

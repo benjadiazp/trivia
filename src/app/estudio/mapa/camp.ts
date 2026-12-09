@@ -750,7 +750,8 @@ export function createCamp(o: CampOptions) {
   };
 
   const stayFor = (): { stay: Stay; year: number } | null => {
-    if (story) {
+    // A step of the Éxodo being shown decides, while the timeline is on its year.
+    if (story && story.year === year) {
       for (const st of STAYS)
         for (const p of st.story) {
           const at = o.placeAt(p.place);
@@ -804,12 +805,31 @@ export function createCamp(o: CampOptions) {
   };
 
   /** Chooses the stay for the year or the story step, and lays it out. */
+  // The camp is laid out only once the camera comes within this distance of
+  // it (metres): seen from further, it is under a pixel.
+  const LAYOUT_RANGE = 45000;
+  let pending: { stay: Stay; year: number } | null = null;
+  const siteXZ = (st: Stay) => o.project(...SITES[st.site].center);
   const choose = () => {
     const pick = stayFor();
     const key = pick ? `${pick.stay.id}:${pick.year >= pick.stay.orderFrom ? 1 : 0}:${pick.year >= pick.stay.censusFrom ? 1 : 0}` : "";
-    if ((layout?.key ?? "") === key) return;
+    if ((layout?.key ?? (pending ? keyOfPick(pending) : "")) === key) return;
     clear();
     layout = null;
+    pending = pick;
+    if (pick) {
+      o.camera.getWorldPosition(eye);
+      const [sx, sz] = siteXZ(pick.stay);
+      if (Math.hypot(eye.x - sx, eye.z - sz) / METER < LAYOUT_RANGE) lay();
+    }
+    o.changed(true);
+  };
+  const keyOfPick = (pick: { stay: Stay; year: number }) => `${pick.stay.id}:${pick.year >= pick.stay.orderFrom ? 1 : 0}:${pick.year >= pick.stay.censusFrom ? 1 : 0}`;
+  /** Lays out the chosen stay (or takes it from the cache). */
+  const lay = () => {
+    const pick = pending;
+    pending = null;
+    const key = pick ? keyOfPick(pick) : "";
     if (pick) {
       let l = cache.get(key);
       if (!l) {
@@ -828,7 +848,6 @@ export function createCamp(o: CampOptions) {
       }
       placeFixed();
     }
-    o.changed(true);
   };
 
   /** The tabernacle, the Levites' carts and oxen, the tent of meeting, the banners. */
@@ -1270,6 +1289,14 @@ export function createCamp(o: CampOptions) {
      * Returns true when something moved.
      */
     update(focus: THREE.Vector3, hour: number, alive: boolean, dt: number) {
+      if (pending && shown) {
+        o.camera.getWorldPosition(eye);
+        const [sx, sz] = siteXZ(pending.stay);
+        if (Math.hypot(eye.x - sx, eye.z - sz) / METER < LAYOUT_RANGE) {
+          lay();
+          o.changed(true);
+        }
+      }
       if (!layout || !shown) return false;
       const l = layout;
       o.camera.getWorldPosition(eye);
