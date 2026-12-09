@@ -420,7 +420,7 @@ export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
         u.spreadNorm.value = s.spreadNorm;
         u.swellNorm.value = s.swellNorm;
         // Whitecaps from a fresh breeze up (about 4 m/s), many in a storm.
-        u.foamBias.value = 0.35 + 0.5 * Math.min(1, Math.max(0, (w.wind - 4) / 14)) + 0.2 * w.storm;
+        u.foamBias.value = 0.2 + 0.4 * Math.min(1, Math.max(0, (w.wind - 4) / 14)) + 0.12 * w.storm;
         // Each patch's slope variance and the height of the whole sea.
         let m0 = 0;
         CASCADES.forEach((L, c) => {

@@ -422,9 +422,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // away with the depth (red first, then green), and the water's own
       // blue scattered back in.
       const lightK = clamp(sunDirection.y.mul(1.5).add(0.25), 0.05, 1);
-      const scatter = mix(vec3(0.004, 0.035, 0.07), vec3(0.06, 0.2, 0.22), mineral).mul(sunColor).mul(lightK).mul(storm.mul(-0.4).add(1)).mul(tint);
+      const scatter = mix(vec3(0.01, 0.06, 0.13), vec3(0.06, 0.2, 0.22), mineral).mul(sunColor).mul(lightK).mul(storm.mul(-0.4).add(1)).mul(tint);
       const path = here.colour.div(max(cosV, 0.2));
-      const absorb = mix(vec3(0.38, 0.075, 0.045), vec3(0.12, 0.05, 0.05), mineral).mul(storm.add(1));
+      // Pure water takes red away first; a little silt takes some of everything.
+      const absorb = mix(vec3(0.42, 0.1, 0.07), vec3(0.12, 0.05, 0.05), mineral).add(0.02).mul(storm.add(1));
       const trans = exp(absorb.mul(path).negate());
       const bend = slope.mul(0.03).mul(clamp(here.colour.div(3), 0, 1)).div(max(length(u.camera), 1e-6).div(METER).mul(0.002).add(1));
       const seabed: N = (viewportSharedTexture(screenUV.add(bend)) as N).rgb;
