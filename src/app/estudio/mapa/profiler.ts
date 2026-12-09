@@ -7,9 +7,12 @@
 // returns at once.
 import type * as THREE from "three";
 
+/** A part of the scene whose GPU cost the breakdown measures (press G with ?depurar). */
+export type ProfiledPart = { name: string; objects: () => THREE.Object3D[] };
+
 type Timer = { query: WebGLQuery; started: number };
 
-export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLElement, on: boolean) {
+export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLElement, on: boolean, requestRender: () => void = () => {}) {
   const sections = new Map<string, number>();
   const open = new Map<string, number>();
   let frames = 0;
@@ -20,6 +23,64 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
   // A running mean of the GPU's time, for the dynamic resolution.
   let gpuMean: number | null = null;
   let windowStart = performance.now();
+  // The GPU breakdown: each part hidden in turn for a few dozen frames; its
+  // cost is how much the GPU's time drops without it. Hidden through layers
+  // (some parts set their own visibility every frame).
+  let parts: ProfiledPart[] = [];
+  const samples: number[] = [];
+  let breakdown: { step: number; frames: number; base: number; hidden: { o: THREE.Object3D; mask: number }[]; result: [string, number][] } | null = null;
+  let lastBreakdown: [string, number][] = [];
+  const SETTLE = 12;
+  const MEASURE = 30;
+  const hide = (part: ProfiledPart) => {
+    const hidden: { o: THREE.Object3D; mask: number }[] = [];
+    for (const root of part.objects())
+      root.traverse((o) => {
+        hidden.push({ o, mask: o.layers.mask });
+        o.layers.disableAll();
+      });
+    return hidden;
+  };
+  const restore = (hidden: { o: THREE.Object3D; mask: number }[]) => {
+    for (const { o, mask } of hidden) o.layers.mask = mask;
+  };
+  const mean = () => {
+    const list = samples.slice(-MEASURE + SETTLE);
+    return list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
+  };
+  const advance = () => {
+    const b = breakdown!;
+    b.frames++;
+    requestRender();
+    if (b.frames < MEASURE) return;
+    // Even steps measure everything shown, odd ones the same with one part
+    // hidden: each part against a baseline taken just before it.
+    const m = mean();
+    const part = Math.floor(b.step / 2);
+    if (b.step % 2 === 0) {
+      b.base = m;
+      b.hidden = hide(parts[part]);
+    } else {
+      restore(b.hidden);
+      b.hidden = [];
+      b.result.push([parts[part].name, b.base - m]);
+    }
+    b.step++;
+    b.frames = 0;
+    samples.length = 0;
+    if (b.step >= parts.length * 2) {
+      lastBreakdown = b.result.sort((x, y) => y[1] - x[1]);
+      breakdown = null;
+    }
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if ((e.key === "g" || e.key === "G") && !breakdown && ext && parts.length && !(e.target instanceof HTMLInputElement)) {
+      samples.length = 0;
+      breakdown = { step: 0, frames: 0, base: 0, hidden: [], result: [] };
+      requestRender();
+    }
+  };
+  if (on) window.addEventListener("keydown", onKey);
   let panel: HTMLPreElement | null = null;
 
   // GPU time: a timer query round each frame's drawing, read back a few
@@ -62,6 +123,13 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
       `draws ${info.calls}  tris ${(info.triangles / 1000).toFixed(0)}k`,
       `cpu per frame:`,
       ...[...sections.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `  ${k.padEnd(12)}${(v / frames).toFixed(2).padStart(6)} ms`),
+      ...(breakdown
+        ? [`gpu by part: measuring ${Math.floor(breakdown.step / 2) + 1}/${parts.length}…`]
+        : lastBreakdown.length
+          ? [`gpu by part (G again):`, ...lastBreakdown.map(([k, v]) => `  ${k.padEnd(12)}${v.toFixed(2).padStart(6)} ms`)]
+          : ext && parts.length
+            ? [`G: gpu by part`]
+            : []),
     ];
     panel.textContent = lines.join("\n");
     sections.clear();
@@ -76,6 +144,8 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     on,
     /** The GPU's recent time per frame in ms, where it can be measured (with ?depurar, in Chrome). */
     gpuTime: () => gpuMean,
+    /** Measuring the GPU breakdown: the drawing size must hold still. */
+    busy: () => breakdown !== null,
     /** Starts timing a part of the frame. */
     begin(name: string) {
       if (on) open.set(name, performance.now());
@@ -107,6 +177,7 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
           gpuSum += ms;
           gpuCount++;
           gpuMean = gpuMean === null ? ms : gpuMean * 0.95 + ms * 0.05;
+          if (breakdown) samples.push(ms);
         }
         gl.deleteQuery(q.query);
       }
@@ -115,6 +186,7 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     /** Once a frame, after drawing. */
     frame() {
       if (!on) return;
+      if (breakdown) advance();
       const now = performance.now();
       if (lastFrame && now - lastFrame < 250) {
         frameTime += now - lastFrame;
@@ -123,7 +195,13 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
       lastFrame = now;
       show();
     },
+    /** The parts the GPU breakdown measures. */
+    setParts(list: ProfiledPart[]) {
+      parts = list;
+    },
     dispose() {
+      window.removeEventListener("keydown", onKey);
+      if (breakdown) restore(breakdown.hidden);
       panel?.remove();
       for (const q of pending) gl.deleteQuery(q.query);
     },

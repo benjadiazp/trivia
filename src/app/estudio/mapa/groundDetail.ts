@@ -8,7 +8,7 @@
 // Each picture is grey around 0.5 ("no change") in its red channel, with a
 // height in green (stones stand up) the shader uses to shade them.
 import * as THREE from "three";
-import { METER } from "./models";
+import { METER } from "./units";
 
 /** One detail picture covers this much ground (world units): 3 m. */
 export const GROUND_TILE = 3 * METER;

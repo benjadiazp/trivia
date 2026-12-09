@@ -172,7 +172,7 @@ export async function createMapScene(
   const MOVING_RATIO = Math.min(FULL_RATIO, 1);
   let slowDevice = false;
   renderer.setPixelRatio(FULL_RATIO);
-  const prof = createProfiler(renderer, container, new URLSearchParams(window.location.search).has("depurar"));
+  const prof = createProfiler(renderer, container, new URLSearchParams(window.location.search).has("depurar"), () => requestRender());
   // Dynamic resolution: the sharpness the map can hold at a smooth frame
   // rate. The painted ground at full Retina size is what the GPU feels most,
   // so while frames come slower than ~50 a second it draws a little coarser
@@ -183,6 +183,7 @@ export async function createMapScene(
   let lastLife = 0;
   let lastProbe = 0;
   const pace = (now: number) => {
+    if (prof.busy()) return;
     if (lastLife && now - lastLife < 100) {
       frameSum += now - lastLife;
       frameCount++;
@@ -1204,6 +1205,28 @@ export async function createMapScene(
   let lastLayerTime = performance.now() / 1000;
   disposables.push(clouds);
   scene.add(birds.mesh);
+  // What the GPU breakdown (G with ?depurar) measures; "other" is the rest
+  // (sky, roads, borders, particles, debris, story pieces).
+  {
+    const named = (): THREE.Object3D[][] => [[terrainGroup], [water.group], [models.group], [towns.group], [grass.mesh], [cover.group], [flora.mesh], [clouds.mesh, cirrus.mesh, scud.mesh, birds.mesh]];
+    prof.setParts([
+      { name: "terrain", objects: () => [terrainGroup] },
+      { name: "water", objects: () => [water.group] },
+      { name: "models", objects: () => [models.group] },
+      { name: "towns", objects: () => [towns.group] },
+      { name: "grass", objects: () => [grass.mesh] },
+      { name: "cover", objects: () => [cover.group] },
+      { name: "flora", objects: () => [flora.mesh] },
+      { name: "clouds", objects: () => [clouds.mesh, cirrus.mesh, scud.mesh, birds.mesh] },
+      {
+        name: "other",
+        objects: () => {
+          const known = new Set(named().flat());
+          return scene.children.filter((o) => !known.has(o) && !(o as { isCSS2DObject?: boolean }).isCSS2DObject);
+        },
+      },
+    ]);
+  }
   disposables.push(birds);
   // While on, the map redraws ~30 times a second (15 on a slow device); off,
   // it draws only when something changes, as before.

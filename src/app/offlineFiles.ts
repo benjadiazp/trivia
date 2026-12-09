@@ -41,7 +41,7 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           ...Object.values(terrain.regions.ultra.tiles),
           // The narrator, and the 3D models at every level of detail.
           ...Object.values(recordedClips.mapa ?? {}),
-          ...Object.values(models).flatMap((m) => m.files),
+          ...Object.values(models).flatMap((m) => [...m.files, ...("anim" in m ? [m.anim.file] : [])]),
           // The sounds of the land and of the stories.
           ...MAP_SOUND_FILES,
         ],

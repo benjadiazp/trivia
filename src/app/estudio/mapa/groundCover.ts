@@ -8,7 +8,7 @@
 // it isn't there at all. The CPU only refills those maps when the camera
 // has moved a fair way.
 import * as THREE from "three";
-import { METER } from "./models";
+import { METER } from "./units";
 import { lifeTime } from "./life";
 
 export type GroundCoverContext = {

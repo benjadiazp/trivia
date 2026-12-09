@@ -1346,7 +1346,7 @@ export function createTowns(ctx: TownContext) {
     /** For ?depurar: where a town's crowd is and what each one is doing. */
     people(id: string) {
       const b = built.find((t) => t.id === id);
-      return b?.crowd?.agents.map((a) => ({ role: a.role, goal: a.goal, x: a.inst.position.x, z: a.inst.position.z, linger: a.linger })) ?? [];
+      return b?.crowd?.agents.map((a) => ({ role: a.role, goal: a.goal, model: a.inst.model, x: a.inst.position.x, z: a.inst.position.z, linger: a.linger, inst: a.inst })) ?? [];
     },
     /** The ground changed (relief, fine tiles): build again on it. */
     reground() {

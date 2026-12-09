@@ -14,6 +14,7 @@ import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
 import { bakeImpostor, impostorMesh, type Impostor } from "./impostors";
 import { PROCEDURAL } from "./buildings";
+import { animTexture, animTime, animateMaterial, gaitOf, type AnimData } from "./animation";
 
 // Beyond the last level, houses are drawn as plain blocks with the facade
 // shader: a whole city of them costs almost nothing.
@@ -46,8 +47,9 @@ const IMPOSTOR_RANGE = 4;
 
 export type ModelId = keyof typeof modelData;
 // The imported models, and those made in code (buildings.ts).
-export const MODELS: Record<string, { kind: string; meters: number[]; tris: number[]; files: string[] }> = {
-  ...(modelData as Record<string, { kind: string; meters: number[]; tris: number[]; files: string[] }>),
+type ModelInfo = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData };
+export const MODELS: Record<string, ModelInfo> = {
+  ...(modelData as Record<string, ModelInfo>),
   ...Object.fromEntries(Object.entries(PROCEDURAL).map(([id, p]) => [id, { kind: p.kind, meters: p.meters, tris: [0, 0, 0], files: [] }])),
 };
 
@@ -66,8 +68,8 @@ export type ModelInstance = {
   tilt?: [number, number];
 };
 
-// World units are 10 km: one metre is 0.0001.
-export const METER = 0.0001;
+import { METER } from "./units";
+export { METER };
 
 // The distance (world units) up to which each level is used, and how many
 // copies of one model may use it at once (the nearest first).
@@ -83,7 +85,7 @@ const LEVELS = [
 const sizeFactor = (model: string) => Math.min(4, Math.max(0.25, Math.max(...MODELS[model].meters) / 8));
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
-type Level = { parts: Part[]; meshes: THREE.InstancedMesh[] };
+type Level = { parts: Part[]; meshes: THREE.InstancedMesh[]; anim?: AnimData };
 
 // The models are compressed with meshopt (scripts/import-models.mjs).
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -131,9 +133,13 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
         }, 0);
       return;
     }
+    // A person that walks: its clips come with its first level.
+    const anim = MODELS[model].anim;
+    const clips = anim ? animTexture(anim) : Promise.resolve(null);
     loader.load(
       MODELS[model].files[level],
-      (gltf) => {
+      async (gltf) => {
+        const texture = await clips;
         const parts: Part[] = [];
         gltf.scene.updateMatrixWorld(true);
         gltf.scene.traverse((o) => {
@@ -145,9 +151,11 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
           // only a little of it.
           material.envMapIntensity = 0.6;
           if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
-          parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
+          const local = mesh.matrixWorld.clone();
+          if (anim && texture && mesh.geometry.getAttribute("skinIndex")) animateMaterial(material, texture, anim, local, level === 0);
+          parts.push({ geometry: mesh.geometry, material, local });
         });
-        list[level] = { parts, meshes: [] };
+        list[level] = { parts, meshes: [], anim: texture ? anim : undefined };
         if (level === LEVELS.length - 1 && MODELS[model].kind !== "hero") bake(model, parts);
         update();
         requestRender();
@@ -165,6 +173,8 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       }
       const size = Math.max(8, Math.ceil(count * 1.5));
       lvl.meshes = lvl.parts.map((p) => {
+        // Each copy's place in its clips (animation.ts).
+        if (lvl.anim) p.geometry.setAttribute("animState", new THREE.InstancedBufferAttribute(new Float32Array(size * 4), 4).setUsage(THREE.DynamicDrawUsage));
         const m = new THREE.InstancedMesh(p.geometry, p.material, size);
         m.frustumCulled = false;
         group.add(m);
@@ -180,7 +190,13 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
   const sphere = new THREE.Sphere();
   // What the last full pass drew: each mesh and the copies in it, so that in
   // between passes only the copies that move are written again.
-  let drawn: { mesh: THREE.InstancedMesh; copies: ModelInstance[]; local: THREE.Matrix4 | null }[] = [];
+  let drawn: { mesh: THREE.InstancedMesh; copies: ModelInstance[]; local: THREE.Matrix4 | null; anim?: AnimData }[] = [];
+  let now = 0;
+  /** Writes where a copy is in its clips: walking by the distance it went, idle by the clock. */
+  const pose = (mesh: THREE.InstancedMesh, n: number, inst: ModelInstance, anim: AnimData) => {
+    const g = gaitOf(inst, inst.position.x, inst.position.z, 1 / (METER * inst.scale), anim.clips.walk.stride || 1.4, now);
+    (mesh.geometry.getAttribute("animState") as THREE.InstancedBufferAttribute).setXYZW(n, 1, g.phase, g.idle, g.walking);
+  };
   const lastEye = new THREE.Vector3(Infinity, 0, 0);
   const lastLook = new THREE.Quaternion();
   let lastFull = 0;
@@ -196,14 +212,18 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
   };
   /** Only the moving copies, where the last full pass put them. */
   const refresh = () => {
-    for (const { mesh, copies, local } of drawn) {
+    for (const { mesh, copies, local, anim } of drawn) {
       let any = false;
       for (let n = 0; n < copies.length; n++)
         if (copies[n].dynamic) {
           mesh.setMatrixAt(n, place(copies[n], local));
+          if (anim) pose(mesh, n, copies[n], anim);
           any = true;
         }
-      if (any) mesh.instanceMatrix.needsUpdate = true;
+      if (any) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (anim) mesh.geometry.getAttribute("animState").needsUpdate = true;
+      }
     }
   };
   /**
@@ -214,10 +234,11 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
    */
   const update = () => {
     camera.getWorldPosition(eye);
-    const now = performance.now();
+    now = performance.now() / 1000;
+    animTime.value = now;
     const turned = 1 - Math.abs(lastLook.dot(camera.quaternion)) > 1e-7;
     const moved = eye.distanceTo(lastEye) > Math.max(0.05 * METER, eye.y * 0.0005);
-    if (!dirty && !turned && !moved && now - lastFull < 300) {
+    if (!dirty && !turned && !moved && now - lastFull < 0.3) {
       refresh();
       return;
     }
@@ -303,10 +324,15 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
         meshesFor(lvl, copies.length).forEach((mesh, p) => {
           const local = lvl.parts[p].local;
           copies.forEach((inst, n) => mesh.setMatrixAt(n, place(inst, local)));
+          if (lvl.anim) {
+            const anim = lvl.anim;
+            copies.forEach((inst, n) => pose(mesh, n, inst, anim));
+            mesh.geometry.getAttribute("animState").needsUpdate = true;
+          }
           mesh.count = copies.length;
           mesh.instanceMatrix.needsUpdate = true;
           used.add(mesh);
-          if (copies.some((c) => c.dynamic)) drawn.push({ mesh, copies, local });
+          if (copies.some((c) => c.dynamic)) drawn.push({ mesh, copies, local, anim: lvl.anim });
         });
     }
     for (const list of levels.values())
