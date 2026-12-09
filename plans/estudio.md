@@ -42,7 +42,7 @@ the rounds below.
 | 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
 | 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | spike done (`?webgpu`, see "WebGPU spike" below); full port to decide |
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | in progress (WebGPU porting agent): physical sky into a cube map per hour (background, models' environment, water reflections), stars and moon phase in code, moon by day, `setCelestialOverride` for stories |
-| 32 | Realistic water | in progress (water agent, TSL on ?webgpu): camera-following clipmap mesh, FFT waves in compute with wind per region and story, sky reflections, depth-based colour and refraction, whitecaps, shore foam, boat wakes, caustics |
+| 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Next: boat wakes, caustics, spray in storms, sky.ts's cube of the sky in the reflection |
 | 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | researched (~/trivia-research-cache/research/stories/gabaon.md); to build on the sky override: night march from Guilgal, rout at Gabaón, flight down Bet-Horón, hailstones to Azecá, sun held over Gabaón and moon over the valley of Ayalón for about a day |
 | 34 | Walls that adapt to the terrain and stay contiguous | done: cityWalls.ts builds each town's walls in code, one mesh per town in metres around its middle. Stations every 4 m, mitred corners, the foot below the lowest ground across the wall, the top smoothed along it and stepped in courses; parts follow a new relief by anchors along the wall. A parapet with merlons (dropped beyond 1.5 km by draw range), towers at corners and every 22–45 m. Gates: in stone walls built in code (two towers, a passage at street height); in mud-brick walls (Jericó, Egypt, Mesopotamia) the Meshy city-gate, made in that style; both tried. Rahab's house in Jericó's gap. Stone or mud brick by land and era (plans/research/walls.md). Each ~10 m stretch carries its fall time; the vertex shader takes it down to a stub (cityWallMaterial.ts: one uniform per falling town; a TSL positionNode later). Walk collisions follow the wall line, with a clear passage at every gate (91 gates in 41 towns probed in 30 E.C.). Gates far from the ring (the temple mount's own) no longer cut it; gates onto the temple courts get no street; inner walls along the ring are left to the ring. Jerusalén in 30 E.C.: 80k triangles, built in 50–100 ms |
 | 35 | Cinematic cameras for storytelling (owner, 2026-12-09) | done (cinema.ts): shots on the story clock (establish, dolly, orbit, crane, track, ground, path, locked, lookUp), cuts and blends, handheld, clearance over ground, sea and buildings; Jericó and the Red Sea filmed; "Cine" mode (bars, no panels, C; Esc or a touch gives the camera back); camera keyframes in the workbench. Next: shots for more steps, depth of field on ?webgpu |
@@ -619,3 +619,41 @@ node material in webgpu/materials.ts and leaves the spike's hidden list).
 - Not done: depth of field and film grain (only worth it in TSL on
   ?webgpu); the clearance lifts the camera over buildings found by
   `towns.blocked`, which misses some wall pieces close in.
+### WebGPU water (2026-12-09)
+
+On `?webgpu` the sea, the Mar de Galilea and the Mar Salado are new
+(`webgpu/water.ts`, `webgpu/waterWaves.ts`); the WebGL path keeps `water.ts`.
+- **Mesh:** a clipmap that follows the camera (10 rings of 128×128 cells,
+  each twice as coarse; the finest cell ~1/48 of the camera's height),
+  rings snapped to their own cells, vertices sliding onto the coarser ring
+  near the edge (no cracks), the last ring out to the horizon, all held in
+  each water's box. Waves move the vertices close in, flat far away. The
+  coast is the terrain's own (land drawn above the water, seabed below).
+- **Waves:** an FFT ocean in compute shaders: JONSWAP spectrum from wind,
+  direction, fetch, plus swell; three patches (500, 85, 13 m) of 128²;
+  Stockham inverse FFT; choppy displacement, slopes, whitecaps from the
+  Jacobian kept a few seconds; mipmapped. `?olas=gerstner` for 12 Gerstner
+  waves instead.
+- **Weather:** `water.ts` `seaWeatherAt` (usual wind per water and hour:
+  Galilea glassy at dawn, breeze by afternoon; north winds in the Red Sea
+  gulfs) and `setSeaWeather` for stories. Story effect `storm` (Pablo off
+  Malta); the Red Sea crossing blows a strong east wind.
+- **Shading:** a "shallows" picture of depth and distance to the shore
+  around the camera, taken from the ground as drawn (remade as the camera
+  moves and when finer tiles arrive; the elevation data farther out);
+  seabed seen through (screen copy) and bent by the waves, light taken away
+  with depth; sky Fresnel reflection blurred by the waves too small to see;
+  sun/moon glitter with wave roughness; light through the crests; foam
+  (whitecaps, breakers broken along their crests, wash at the waterline);
+  cloud shadows; story night and tint; the parting corridor.
+- The scene's depth can't be read (multisampled canvas), hence the shallows
+  picture. The sky probe (scene.environment) sampled black on this path, so
+  the reflection is the dome's gradient worked out in the shader, behind one
+  function (`?reflejo=sonda` for the probe) for sky.ts's cube when it comes.
+- Measured (production build, `?webgpu&depurar&nitidez=1`, 1470×692, M-series
+  Mac shared with 2–6 other agents' map tabs, so ±0.3 ms): water (mesh +
+  FFT) ~0.45 ms at Galilee close up, within noise at the Jope coast, ~0.8 ms
+  with open sea filling the screen from 2 km; the FFT compute ~0.12–0.15 ms.
+- Not done: boat wakes, caustics, spray in storms, the lakes' real beds
+  (Galilea's bed is ~1 m under its surface in the data: storm troughs are
+  clamped there), trees standing in the lake near Capernaúm (vegetation).

@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { storyUniforms } from "./life";
 import { setStoryNight } from "./sky";
+import { setSeaWeather } from "./water";
 import { METER, MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { Cinema, Shot, ShotEnv, Subject, SubjectRef } from "./cinema";
@@ -31,7 +32,11 @@ export type Effect =
   // Night over the land while the step plays.
   | { type: "night" }
   // Israel marches around a town's walls and they fall (Jericó, Josué 6).
-  | { type: "wallsFall"; town: string };
+  | { type: "wallsFall"; town: string }
+  // A storm on the water (water.ts SeaWeather): `wind` in m/s, `direction`
+  // where it blows toward (radians, 0 east, π/2 south). On the WebGPU map
+  // the waves and whitecaps follow it.
+  | { type: "storm"; wind?: number; direction?: number };
 
 export type StoryStep = {
   from?: LatLon;
@@ -810,6 +815,13 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
     setStoryNight(dark);
+    // The weather on the water: a storm rising and falling with the step, or
+    // the strong east wind that held the sea open all night (Éxodo 14:21).
+    const storm = step.effects.find((e) => e.type === "storm");
+    if (storm) {
+      const k = smooth(0, 3, t) * (1 - smooth(T - 2, T, t));
+      setSeaWeather({ wind: 6 + ((storm.wind ?? 20) - 6) * k, storm: k, ...(storm.direction !== undefined ? { direction: storm.direction } : {}) });
+    } else if (crossing) setSeaWeather({ wind: 5 + 11 * open, direction: Math.PI, storm: 0.3 * open });
     publish(b.walls?.shown ? b.walls.marchers : null);
     if (directed()) ctx.cinema!.at(t);
   };
@@ -822,6 +834,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     fallenTown = null;
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);
+    setSeaWeather(null);
   };
 
   const stop = () => {
