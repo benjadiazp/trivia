@@ -28,7 +28,7 @@ import { createBorders } from "./borders";
 import borderEras from "@/data/borders.json";
 import { createAmbience, levelsFor } from "./ambience";
 import { RIFT, inRift as inRiftAt } from "./terrain";
-import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
+import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type FineRegion, type TerrainMeta } from "./terrain";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
 
@@ -99,7 +99,13 @@ export async function createMapScene(
   let relief = 1;
   // The ground as drawn: a loaded fine tile's own heights where there is one.
   const fineGrounds = new Map<string, (lat: number, lon: number) => number | null>();
+  const ultraGrounds = new Map<string, (lat: number, lon: number) => number | null>();
   const groundFull = (lat: number, lon: number) => {
+    // The finest loaded tile first.
+    for (const g of ultraGrounds.values()) {
+      const y = g(lat, lon);
+      if (y != null) return y;
+    }
     for (const g of fineGrounds.values()) {
       const y = g(lat, lon);
       if (y != null) return y;
@@ -230,83 +236,86 @@ export async function createMapScene(
   disposables.push(...terrainGeometries);
 
   // --- Fine terrain, streamed -------------------------------------------------------
-  // Near the camera, the land of Israel is drawn from heights about five
-  // times finer (~100 m), loaded tile by tile as the view comes close and
-  // let go when it moves away. The detailed map isn't drawn under a loaded
-  // tile: a mask, one texel per tile, tells its shader where.
+  // Near the camera, the land is drawn from finer heights, loaded tile by
+  // tile as the view comes close and let go when it moves away: "fine" (~100 m,
+  // Israel and the way out of Egypt) and closer still "ultra" (~30 m, the land
+  // of Israel itself). A coarser map isn't drawn under a loaded finer tile:
+  // a mask, one texel per tile, tells its shader where.
+  type Level = {
+    name: string;
+    region: FineRegion;
+    tilesX: number;
+    tilesY: number;
+    mask: THREE.DataTexture;
+    maskData: Uint8Array;
+    sampleAt: (col: number, row: number) => [number, number];
+  };
+  const levelOf = (name: string, region: FineRegion): Level => {
+    const tilesX = Math.ceil((region.width - 1) / region.tile);
+    const tilesY = Math.ceil((region.height - 1) / region.tile);
+    const maskData = new Uint8Array(tilesX * tilesY);
+    const mask = new THREE.DataTexture(maskData, tilesX, tilesY, THREE.RedFormat, THREE.UnsignedByteType);
+    mask.magFilter = THREE.NearestFilter;
+    mask.minFilter = THREE.NearestFilter;
+    mask.needsUpdate = true;
+    disposables.push(mask);
+    const sampleAt = (col: number, row: number) =>
+      terrain.project(
+        region.lat[1] - ((row + 0.5) / region.height) * (region.lat[1] - region.lat[0]),
+        region.lon[0] + ((col + 0.5) / region.width) * (region.lon[1] - region.lon[0])
+      );
+    return { name, region, tilesX, tilesY, mask, maskData, sampleAt };
+  };
   const fine = meta.regions.fine;
-  const tilesX = Math.ceil((fine.width - 1) / fine.tile);
-  const tilesY = Math.ceil((fine.height - 1) / fine.tile);
-  const maskData = new Uint8Array(tilesX * tilesY);
-  const mask = new THREE.DataTexture(maskData, tilesX, tilesY, THREE.RedFormat, THREE.UnsignedByteType);
-  mask.magFilter = THREE.NearestFilter;
-  mask.minFilter = THREE.NearestFilter;
-  mask.needsUpdate = true;
-  disposables.push(mask);
-  const sampleAt = (col: number, row: number) =>
-    terrain.project(
-      fine.lat[1] - ((row + 0.5) / fine.height) * (fine.lat[1] - fine.lat[0]),
-      fine.lon[0] + ((col + 0.5) / fine.width) * (fine.lon[1] - fine.lon[0])
-    );
-  const fineOrigin = sampleAt(0, 0);
-  const fineEnd = sampleAt(fine.width - 1, fine.height - 1);
-  detailMaterial.onBeforeCompile = (shader) => {
+  const fineLevel = levelOf("fine", fine);
+  const ultraLevel = meta.regions.ultra ? levelOf("ultra", meta.regions.ultra) : null;
+  /** Leaves a hole where the finer level's tiles are loaded (keeping a thin edge under them). */
+  const holeUnder = (shader: THREE.WebGLProgramParametersWithUniforms, level: Level) => {
+    const p = level.name;
+    const origin = level.sampleAt(0, 0);
+    const end = level.sampleAt(level.region.width - 1, level.region.height - 1);
     Object.assign(shader.uniforms, {
-      fineMask: { value: mask },
-      fineOrigin: { value: new THREE.Vector2(...fineOrigin) },
-      fineStep: { value: new THREE.Vector2((fineEnd[0] - fineOrigin[0]) / (fine.width - 1), (fineEnd[1] - fineOrigin[1]) / (fine.height - 1)) },
-      fineSize: { value: new THREE.Vector2(fine.width - 1, fine.height - 1) },
-      fineTiles: { value: new THREE.Vector2(tilesX, tilesY) },
-      fineTile: { value: fine.tile },
+      [`${p}Mask`]: { value: level.mask },
+      [`${p}Origin`]: { value: new THREE.Vector2(...origin) },
+      [`${p}Step`]: { value: new THREE.Vector2((end[0] - origin[0]) / (level.region.width - 1), (end[1] - origin[1]) / (level.region.height - 1)) },
+      [`${p}Size`]: { value: new THREE.Vector2(level.region.width - 1, level.region.height - 1) },
+      [`${p}Tiles`]: { value: new THREE.Vector2(level.tilesX, level.tilesY) },
+      [`${p}Tile`]: { value: level.region.tile },
     });
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xz;");
+    if (!shader.vertexShader.includes("varying vec2 vGround;"))
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xz;");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec2 vGround;\nuniform sampler2D fineMask;\nuniform vec2 fineOrigin, fineStep, fineSize, fineTiles;\nuniform float fineTile;\nbool fineAt(vec2 t) { return all(greaterThanEqual(t, vec2(0.0))) && all(lessThan(t, fineTiles)) && texture2D(fineMask, (t + 0.5) / fineTiles).r > 0.5; }"
+        `#include <common>\n${shader.fragmentShader.includes("varying vec2 vGround;") ? "" : "varying vec2 vGround;\n"}uniform sampler2D ${p}Mask;\nuniform vec2 ${p}Origin, ${p}Step, ${p}Size, ${p}Tiles;\nuniform float ${p}Tile;\nbool ${p}At(vec2 t) { return all(greaterThanEqual(t, vec2(0.0))) && all(lessThan(t, ${p}Tiles)) && texture2D(${p}Mask, (t + 0.5) / ${p}Tiles).r > 0.5; }`
       )
       .replace(
         "void main() {",
         [
           "void main() {",
-          "  vec2 s = (vGround - fineOrigin) / fineStep;",
-          "  if (all(greaterThanEqual(s, vec2(0.0))) && all(lessThanEqual(s, fineSize))) {",
-          "    vec2 t = floor(min(s, fineSize - 0.001) / fineTile);",
-          "    if (fineAt(t)) {",
+          `  { vec2 s = (vGround - ${p}Origin) / ${p}Step;`,
+          `  if (all(greaterThanEqual(s, vec2(0.0))) && all(lessThanEqual(s, ${p}Size))) {`,
+          `    vec2 t = floor(min(s, ${p}Size - 0.001) / ${p}Tile);`,
+          `    if (${p}At(t)) {`,
           // Along an edge with no loaded neighbour, this map stays drawn under
           // the tile's edge, so the step between the two never shows a gap.
-          "      vec2 f = s - t * fineTile;",
+          `      vec2 f = s - t * ${p}Tile;`,
           "      float inset = 2.0;",
-          "      bool keep = (f.x < inset && !fineAt(t - vec2(1.0, 0.0))) || (f.x > fineTile - inset && !fineAt(t + vec2(1.0, 0.0)))",
-          "        || (f.y < inset && !fineAt(t - vec2(0.0, 1.0))) || (f.y > fineTile - inset && !fineAt(t + vec2(0.0, 1.0)));",
+          `      bool keep = (f.x < inset && !${p}At(t - vec2(1.0, 0.0))) || (f.x > ${p}Tile - inset && !${p}At(t + vec2(1.0, 0.0)))`,
+          `        || (f.y < inset && !${p}At(t - vec2(0.0, 1.0))) || (f.y > ${p}Tile - inset && !${p}At(t + vec2(0.0, 1.0)));`,
           "      if (!keep) discard;",
           "    }",
-          "  }",
+          "  } }",
         ].join("\n")
       );
+  };
+  detailMaterial.onBeforeCompile = (shader) => {
+    holeUnder(shader, fineLevel);
     addLife(shader, detailKind);
   };
 
-  type FineState = {
-    center: THREE.Vector3;
-    box: THREE.Box3;
-    status: "idle" | "loading" | "ready";
-    wanted: boolean;
-    lod?: THREE.LOD;
-    release?: () => void;
-  };
-  const fineTiles = new Map<string, FineState>();
-  for (const key of Object.keys(fine.tiles)) {
-    const { tx, ty, cols, rows } = fineTile(fine, key);
-    const a = sampleAt(tx * fine.tile, ty * fine.tile);
-    const b = sampleAt(tx * fine.tile + cols - 1, ty * fine.tile + rows - 1);
-    const box = new THREE.Box3(new THREE.Vector3(Math.min(a[0], b[0]), -1, Math.min(a[1], b[1])), new THREE.Vector3(Math.max(a[0], b[0]), 3, Math.max(a[1], b[1])));
-    fineTiles.set(key, { center: box.getCenter(new THREE.Vector3()).setY(0), box, status: "idle", wanted: false });
-  }
-  // Loaded within LOAD units of the camera (a cell of the detailed map
-  // covers several pixels from there), let go beyond UNLOAD, at most MAX.
   // When a fine tile comes or goes, what stands on the ground follows it
   // (once, after a burst of tiles).
   let groundTimer = 0;
@@ -320,88 +329,155 @@ export async function createMapScene(
       requestRender();
     }, 120);
   };
-  const LOAD = 16;
-  const UNLOAD = 24;
-  const MAX_TILES = 64;
-  const PARALLEL = 3;
-  let loading = 0;
   let disposed = false;
-  // Heights of tiles let go lately, so coming back doesn't fetch them again.
-  const heightsCache = new Map<string, Int16Array>();
-  const fetchHeights = async (key: string) => {
-    const cached = heightsCache.get(key);
-    if (cached) {
-      heightsCache.delete(key);
-      heightsCache.set(key, cached);
-      return cached;
+  let loading = 0;
+  const PARALLEL = 3;
+
+  type FineState = {
+    center: THREE.Vector3;
+    box: THREE.Box3;
+    status: "idle" | "loading" | "ready";
+    wanted: boolean;
+    lod?: THREE.LOD;
+    release?: () => void;
+  };
+  /**
+   * One streamed level: tiles loaded within `load` units of the camera, let
+   * go beyond `unload`, at most `max`; `grounds` gets each loaded tile's
+   * heights; `under`: a finer level its tiles leave a hole for.
+   */
+  const createStream = (level: Level, opts: { load: number; unload: number; max: number; grounds: Map<string, (lat: number, lon: number) => number | null>; under?: Level | null }) => {
+    const region = level.region;
+    const tiles = new Map<string, FineState>();
+    for (const key of Object.keys(region.tiles)) {
+      const { tx, ty, cols, rows } = fineTile(region, key);
+      const a = level.sampleAt(tx * region.tile, ty * region.tile);
+      const b = level.sampleAt(tx * region.tile + cols - 1, ty * region.tile + rows - 1);
+      const box = new THREE.Box3(new THREE.Vector3(Math.min(a[0], b[0]), -1, Math.min(a[1], b[1])), new THREE.Vector3(Math.max(a[0], b[0]), 3, Math.max(a[1], b[1])));
+      tiles.set(key, { center: box.getCenter(new THREE.Vector3()).setY(0), box, status: "idle", wanted: false });
     }
-    const response = await fetch(fine.tiles[key]);
-    if (!response.ok) throw new Error(String(response.status));
-    const heights = await unpack(response, fine.tile + 2);
-    heightsCache.set(key, heights);
-    if (heightsCache.size > MAX_TILES) heightsCache.delete(heightsCache.keys().next().value!);
-    return heights;
-  };
-  const setMask = (key: string, on: boolean) => {
-    const { tx, ty } = fineTile(fine, key);
-    maskData[ty * tilesX + tx] = on ? 255 : 0;
-    mask.needsUpdate = true;
-  };
-  const loadTile = async (key: string, state: FineState) => {
-    state.status = "loading";
-    loading++;
-    try {
-      const heights = await fetchHeights(key);
-      // Painting takes a few milliseconds: one tile per turn, so the map keeps moving.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      // Kept unless the camera has gone far away meanwhile (a fly-over).
-      if (disposed || camera.position.distanceTo(state.center) > UNLOAD) {
-        state.status = "idle";
-        return;
+    // Heights of tiles let go lately, so coming back doesn't fetch them again.
+    const heightsCache = new Map<string, Int16Array>();
+    const fetchHeights = async (key: string) => {
+      const cached = heightsCache.get(key);
+      if (cached) {
+        heightsCache.delete(key);
+        heightsCache.set(key, cached);
+        return cached;
       }
-      const { canvas, kind, chunk } = buildFineTile(terrain, fine, key, heights, built.rivers, fineColors);
-      const map = new THREE.CanvasTexture(canvas);
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      const material = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
-      const kindMap = kindTexture(kind);
-      material.onBeforeCompile = (shader) => addLife(shader, kindMap);
-      // Every tile's shader is the same program: no recompiling per tile.
-      material.customProgramCacheKey = () => "fine-tile";
-      const geometries: THREE.BufferGeometry[] = [];
-      const lod = makeLod(chunk, material, geometries);
-      terrainGroup.add(lod);
-      state.lod = lod;
-      fineGrounds.set(key, fineGround(terrain, fine, key, heights));
-      groundChanged();
-      state.release = () => {
-        terrainGroup.remove(lod);
-        occluded.delete(lod);
-        fineGrounds.delete(key);
+      const response = await fetch(region.tiles[key]);
+      if (!response.ok) throw new Error(String(response.status));
+      const heights = await unpack(response, region.tile + 2);
+      heightsCache.set(key, heights);
+      if (heightsCache.size > opts.max) heightsCache.delete(heightsCache.keys().next().value!);
+      return heights;
+    };
+    const setMask = (key: string, on: boolean) => {
+      const { tx, ty } = fineTile(region, key);
+      level.maskData[ty * level.tilesX + tx] = on ? 255 : 0;
+      level.mask.needsUpdate = true;
+    };
+    const loadTile = async (key: string, state: FineState) => {
+      state.status = "loading";
+      loading++;
+      try {
+        const heights = await fetchHeights(key);
+        // Painting takes a few milliseconds: one tile per turn, so the map keeps moving.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        // Kept unless the camera has gone far away meanwhile (a fly-over).
+        if (disposed || camera.position.distanceTo(state.center) > opts.unload) {
+          state.status = "idle";
+          return;
+        }
+        const { canvas, kind, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors);
+        const map = new THREE.CanvasTexture(canvas);
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        const material = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+        const kindMap = kindTexture(kind);
+        material.onBeforeCompile = (shader) => {
+          if (opts.under) holeUnder(shader, opts.under);
+          addLife(shader, kindMap);
+        };
+        // Every tile's shader of a level is the same program: no recompiling per tile.
+        material.customProgramCacheKey = () => `${level.name}-tile`;
+        const geometries: THREE.BufferGeometry[] = [];
+        const lod = makeLod(chunk, material, geometries);
+        terrainGroup.add(lod);
+        state.lod = lod;
+        opts.grounds.set(key, fineGround(terrain, region, key, heights));
         groundChanged();
-        for (const g of geometries) g.dispose();
-        material.dispose();
-        map.dispose();
-        kindMap.dispose();
-      };
-      state.status = "ready";
-      setMask(key, true);
-    } catch {
-      // Offline and never saved, or a network hiccup: the detailed map stays.
+        state.release = () => {
+          terrainGroup.remove(lod);
+          occluded.delete(lod);
+          opts.grounds.delete(key);
+          groundChanged();
+          for (const g of geometries) g.dispose();
+          material.dispose();
+          map.dispose();
+          kindMap.dispose();
+        };
+        state.status = "ready";
+        setMask(key, true);
+      } catch {
+        // Offline and never saved, or a network hiccup: the coarser map stays.
+        state.status = "idle";
+      } finally {
+        loading--;
+        if (!disposed) requestStream();
+        requestRender();
+      }
+    };
+    const unloadTile = (key: string, state: FineState) => {
+      state.release?.();
+      state.release = undefined;
+      state.lod = undefined;
       state.status = "idle";
-    } finally {
-      loading--;
-      if (!disposed) requestStream();
-      requestRender();
-    }
+      setMask(key, false);
+    };
+    return {
+      stream(frustum: THREE.Frustum) {
+        const near: [string, FineState, number][] = [];
+        for (const [key, state] of tiles) {
+          const d = camera.position.distanceTo(state.center);
+          state.wanted = d < opts.load && frustum.intersectsBox(state.box);
+          if (state.wanted) near.push([key, state, d]);
+          else if (state.status === "ready" && d > opts.unload) unloadTile(key, state);
+        }
+        near.sort((a, b) => a[2] - b[2]);
+        // Over the budget: let go of the farthest loaded ones first.
+        const ready = [...tiles].filter(([, st]) => st.status === "ready");
+        if (ready.length > opts.max) {
+          ready
+            .map(([key, st]) => [key, st, camera.position.distanceTo(st.center)] as const)
+            .sort((a, b) => b[2] - a[2])
+            .slice(0, ready.length - opts.max)
+            .forEach(([key, st]) => {
+              st.wanted = false;
+              unloadTile(key, st);
+            });
+          requestRender();
+        }
+        for (const [key, state] of near.slice(0, opts.max)) {
+          if (loading >= PARALLEL) break;
+          if (state.status === "idle") loadTile(key, state);
+        }
+      },
+      /** For checking: how many tiles, wanted, loading, ready, and the nearest. */
+      report() {
+        const list = [...tiles.values()];
+        const nearest = Math.min(...list.map((t) => camera.position.distanceTo(t.center)));
+        return { tiles: list.length, wanted: list.filter((t) => t.wanted).length, ready: list.filter((t) => t.status === "ready").length, nearest };
+      },
+      dispose() {
+        for (const [key, state] of tiles) if (state.status === "ready") unloadTile(key, state);
+      },
+    };
   };
-  const unloadTile = (key: string, state: FineState) => {
-    state.release?.();
-    state.release = undefined;
-    state.lod = undefined;
-    state.status = "idle";
-    setMask(key, false);
-  };
+  // Fine within 160 km (a cell of the detailed map covers several pixels
+  // from there); ultra within 25 km (a 30 m cell is about a pixel there).
+  const fineStream = createStream(fineLevel, { load: 16, unload: 24, max: 64, grounds: fineGrounds, under: ultraLevel });
+  const ultraStream = ultraLevel ? createStream(ultraLevel, { load: 2.5, unload: 3.5, max: 24, grounds: ultraGrounds }) : null;
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   let streamTimer = 0;
@@ -410,31 +486,9 @@ export async function createMapScene(
     if (disposed) return;
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
-    const near: [string, FineState, number][] = [];
-    for (const [key, state] of fineTiles) {
-      const d = camera.position.distanceTo(state.center);
-      state.wanted = d < LOAD && frustum.intersectsBox(state.box);
-      if (state.wanted) near.push([key, state, d]);
-      else if (state.status === "ready" && d > UNLOAD) unloadTile(key, state);
-    }
-    near.sort((a, b) => a[2] - b[2]);
-    // Over the budget: let go of the farthest loaded ones first.
-    const ready = [...fineTiles].filter(([, st]) => st.status === "ready");
-    if (ready.length > MAX_TILES) {
-      ready
-        .map(([key, st]) => [key, st, camera.position.distanceTo(st.center)] as const)
-        .sort((a, b) => b[2] - a[2])
-        .slice(0, ready.length - MAX_TILES)
-        .forEach(([key, st]) => {
-          st.wanted = false;
-          unloadTile(key, st);
-        });
-      requestRender();
-    }
-    for (const [key, state] of near.slice(0, MAX_TILES)) {
-      if (loading >= PARALLEL) break;
-      if (state.status === "idle") loadTile(key, state);
-    }
+    // The finest first: close in, it is what the eye sees.
+    ultraStream?.stream(frustum);
+    fineStream.stream(frustum);
   };
   // At most a few times a second, and once more after the camera stops.
   const requestStream = () => {
@@ -1118,7 +1172,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ camera, controls, scene, renderer, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -1215,7 +1269,8 @@ export async function createMapScene(
       story.dispose();
       clearInterval(lifeTimer);
       clearTimeout(streamTimer);
-      for (const [key, state] of fineTiles) if (state.status === "ready") unloadTile(key, state);
+      fineStream.dispose();
+      ultraStream?.dispose();
       cancelAnimationFrame(frame);
     clearTimeout(settle);
       observer.disconnect();

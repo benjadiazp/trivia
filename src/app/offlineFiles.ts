@@ -27,7 +27,7 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
       }
     : {
         // The study tools: the genealogy and the map, with all its terrain,
-        // the fine tiles of the land of Israel included.
+        // the fine tiles of the land of Israel included (~100 m and ~30 m).
         pages: ["/", "/estudio/genealogia", "/estudio/mapa"],
         files: [
           "/terrain/terrain.json",
@@ -37,6 +37,8 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           terrain.regions.detail.color.file,
           terrain.regions.fine.color.file,
           ...Object.values(terrain.regions.fine.tiles),
+          // The land of Israel at ~30 m (about 17 MB).
+          ...Object.values(terrain.regions.ultra.tiles),
           // The narrator, and the 3D models at every level of detail.
           ...Object.values(recordedClips.mapa ?? {}),
           ...Object.values(models).flatMap((m) => m.files),

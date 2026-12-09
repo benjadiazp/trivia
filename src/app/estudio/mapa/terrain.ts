@@ -41,7 +41,7 @@ const LINEAR = new Float32Array(256).map((_, i) => {
   const c = i / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 });
-export type TerrainMeta = { midLat: number; source: string; regions: { wide: Region; detail: Region; fine: FineRegion } };
+export type TerrainMeta = { midLat: number; source: string; regions: { wide: Region; detail: Region; fine: FineRegion; ultra?: FineRegion } };
 
 /** Heights as the build script stores them: row differences, gzipped. */
 export async function unpack(response: Response, width: number) {
