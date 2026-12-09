@@ -41,7 +41,10 @@ localStorage.
     (`events.json`) on a timeline. Events name the people in them, which
     links the map and the genealogy (`?persona=<id>` on both pages).
     `npm run check:mapa` checks the data. The terrain in `public/terrain/` is
-    built by hand with `scripts/build-terrain.mjs`, never in the build.
+    built by hand with `scripts/build-terrain.mjs`, never in the build: coarse
+    maps loaded at once, and fine tiles of the land of Israel that the map
+    streams near the camera. Its file names carry a hash, so rerunning the
+    script replaces them all.
 
 ## Stack and commands
 
@@ -158,9 +161,10 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
   come first (least recently played; nothing is excluded).
 - Offline: `public/sw.js` is a service worker, registered only in production
   builds. Pages load from the network first; files whose names change with
-  their content load from the saved copy. The home page's save button
-  downloads everything listed in `src/app/offlineFiles.ts`. Add new kinds of
-  files there.
+  their content load from the saved copy. The home page has two save
+  buttons, one for the games and one for the study tools; each downloads its
+  group in `src/app/offlineFiles.ts`. Add new kinds of files there, in the
+  right group.
 - Test offline and the service worker on a production build on another port
   (`npm run build && npx next start -p 3001`), never on the user's
   `localhost:3000`.

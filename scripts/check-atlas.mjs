@@ -1,5 +1,6 @@
 // Sanity checks for the map (places, journeys, events). Usage: npm run check:mapa
 import { readFileSync } from "fs";
+import { gunzipSync } from "zlib";
 import { events, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
 
@@ -7,12 +8,23 @@ const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people
 const terrain = JSON.parse(readFileSync(new URL("../public/terrain/terrain.json", import.meta.url), "utf8"));
 const problems = [];
 
-// Heights, to check that every place is on land.
+// Heights, to check that every place is on land. The files hold row
+// differences, gzipped (see scripts/build-terrain.mjs).
+const unpacked = new Map();
+const heightsOf = (r) => {
+  if (!unpacked.has(r.file)) {
+    const raw = gunzipSync(readFileSync(new URL(`../public${r.file}`, import.meta.url)));
+    const delta = new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2);
+    const h = new Int16Array(delta.length);
+    for (let i = 0; i < delta.length; i++) h[i] = i % r.width === 0 ? delta[i] + (i >= r.width ? h[i - r.width] : 0) : delta[i] + h[i - 1];
+    unpacked.set(r.file, h);
+  }
+  return unpacked.get(r.file);
+};
 const heightAt = (name, lon, lat) => {
   const r = terrain.regions[name];
   if (lon < r.lon[0] || lon > r.lon[1] || lat < r.lat[0] || lat > r.lat[1]) return null;
-  const buffer = readFileSync(new URL(`../public${r.file}`, import.meta.url));
-  const heights = new Int16Array(buffer.buffer, buffer.byteOffset, buffer.length / 2);
+  const heights = heightsOf(r);
   const col = Math.floor(((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width);
   const row = Math.floor(((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height);
   return heights[row * r.width + col];

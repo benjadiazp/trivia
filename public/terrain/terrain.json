@@ -1,6 +1,7 @@
 {
   "midLat": 32.5,
   "source": "Terrain Tiles en AWS Open Data (SRTM, GMTED2010, ETOPO1 y otros)",
+  "encoding": "row-delta-gzip",
   "regions": {
     "wide": {
       "lon": [
@@ -13,7 +14,7 @@
       ],
       "width": 1600,
       "height": 996,
-      "file": "/terrain/wide.bin"
+      "file": "/terrain/wide.5c536b88ec.bin"
     },
     "detail": {
       "lon": [
@@ -26,7 +27,104 @@
       ],
       "width": 720,
       "height": 1105,
-      "file": "/terrain/detail.bin"
+      "file": "/terrain/detail.50a9e30f92.bin"
+    },
+    "fine": {
+      "lon": [
+        34.2,
+        36
+      ],
+      "lat": [
+        30.5,
+        33.5
+      ],
+      "width": 1690,
+      "height": 3340,
+      "tile": 256,
+      "tiles": {
+        "3-0": "/terrain/fine/3-0.29ca0bea99.bin",
+        "4-0": "/terrain/fine/4-0.f40306cd86.bin",
+        "5-0": "/terrain/fine/5-0.c6393c7884.bin",
+        "6-0": "/terrain/fine/6-0.e8f64fabc6.bin",
+        "3-1": "/terrain/fine/3-1.8baf747611.bin",
+        "4-1": "/terrain/fine/4-1.9a6c0f8236.bin",
+        "5-1": "/terrain/fine/5-1.16cb5b9ba1.bin",
+        "6-1": "/terrain/fine/6-1.6165cc7409.bin",
+        "2-2": "/terrain/fine/2-2.537f6105fa.bin",
+        "3-2": "/terrain/fine/3-2.bb6e226e27.bin",
+        "4-2": "/terrain/fine/4-2.ccd7ee3cae.bin",
+        "5-2": "/terrain/fine/5-2.35a2c2108d.bin",
+        "6-2": "/terrain/fine/6-2.78c92e6d6c.bin",
+        "2-3": "/terrain/fine/2-3.2c6cd7a63d.bin",
+        "3-3": "/terrain/fine/3-3.b94fce2890.bin",
+        "4-3": "/terrain/fine/4-3.d066a1707a.bin",
+        "5-3": "/terrain/fine/5-3.ec0e0c46ae.bin",
+        "6-3": "/terrain/fine/6-3.4be1f74597.bin",
+        "2-4": "/terrain/fine/2-4.27268fc374.bin",
+        "3-4": "/terrain/fine/3-4.c733c23b75.bin",
+        "4-4": "/terrain/fine/4-4.f984dc1366.bin",
+        "5-4": "/terrain/fine/5-4.de7918a6f7.bin",
+        "6-4": "/terrain/fine/6-4.04b8395353.bin",
+        "2-5": "/terrain/fine/2-5.c6a42cbd8a.bin",
+        "3-5": "/terrain/fine/3-5.0f811d345f.bin",
+        "4-5": "/terrain/fine/4-5.5cf55e8b41.bin",
+        "5-5": "/terrain/fine/5-5.2ed98e8e02.bin",
+        "6-5": "/terrain/fine/6-5.176009d3b8.bin",
+        "1-6": "/terrain/fine/1-6.ef6a82071b.bin",
+        "2-6": "/terrain/fine/2-6.3cd10332d0.bin",
+        "3-6": "/terrain/fine/3-6.cc9c9de335.bin",
+        "4-6": "/terrain/fine/4-6.6006c55174.bin",
+        "5-6": "/terrain/fine/5-6.77b4ff1585.bin",
+        "6-6": "/terrain/fine/6-6.9cd0f2c2f5.bin",
+        "1-7": "/terrain/fine/1-7.f03be31c01.bin",
+        "2-7": "/terrain/fine/2-7.18cf763640.bin",
+        "3-7": "/terrain/fine/3-7.18e0b3628b.bin",
+        "4-7": "/terrain/fine/4-7.bfc8862e51.bin",
+        "5-7": "/terrain/fine/5-7.e290ad4d12.bin",
+        "6-7": "/terrain/fine/6-7.9240f4eef0.bin",
+        "0-8": "/terrain/fine/0-8.e2e40c965a.bin",
+        "1-8": "/terrain/fine/1-8.3d69172a22.bin",
+        "2-8": "/terrain/fine/2-8.b211447056.bin",
+        "3-8": "/terrain/fine/3-8.a96b18a6a0.bin",
+        "4-8": "/terrain/fine/4-8.fff63f481d.bin",
+        "5-8": "/terrain/fine/5-8.0c9607b26b.bin",
+        "6-8": "/terrain/fine/6-8.79d78b5fbf.bin",
+        "0-9": "/terrain/fine/0-9.7cef9f10e1.bin",
+        "1-9": "/terrain/fine/1-9.e7dfa5a0dd.bin",
+        "2-9": "/terrain/fine/2-9.8c229eecaf.bin",
+        "3-9": "/terrain/fine/3-9.213d861a84.bin",
+        "4-9": "/terrain/fine/4-9.238ef3d1f8.bin",
+        "5-9": "/terrain/fine/5-9.7837c77819.bin",
+        "6-9": "/terrain/fine/6-9.988534ca62.bin",
+        "0-10": "/terrain/fine/0-10.87e7216b92.bin",
+        "1-10": "/terrain/fine/1-10.d912f42835.bin",
+        "2-10": "/terrain/fine/2-10.525a86f88f.bin",
+        "3-10": "/terrain/fine/3-10.a6efb07f75.bin",
+        "4-10": "/terrain/fine/4-10.529e50e116.bin",
+        "5-10": "/terrain/fine/5-10.0db5968e57.bin",
+        "6-10": "/terrain/fine/6-10.4b5b22041a.bin",
+        "0-11": "/terrain/fine/0-11.5ead4ec1f9.bin",
+        "1-11": "/terrain/fine/1-11.371acc070c.bin",
+        "2-11": "/terrain/fine/2-11.c33b00b693.bin",
+        "3-11": "/terrain/fine/3-11.eead8d0672.bin",
+        "4-11": "/terrain/fine/4-11.415c09befa.bin",
+        "5-11": "/terrain/fine/5-11.c84ee68a70.bin",
+        "6-11": "/terrain/fine/6-11.69eb2bd2de.bin",
+        "0-12": "/terrain/fine/0-12.d024261da7.bin",
+        "1-12": "/terrain/fine/1-12.3fb7c3bfdb.bin",
+        "2-12": "/terrain/fine/2-12.c5812fcb09.bin",
+        "3-12": "/terrain/fine/3-12.fec2ac0920.bin",
+        "4-12": "/terrain/fine/4-12.a2109f2c66.bin",
+        "5-12": "/terrain/fine/5-12.994b1de81a.bin",
+        "6-12": "/terrain/fine/6-12.5f2109ddb9.bin",
+        "0-13": "/terrain/fine/0-13.04de5a764f.bin",
+        "1-13": "/terrain/fine/1-13.cce915d69a.bin",
+        "2-13": "/terrain/fine/2-13.5e4c92689c.bin",
+        "3-13": "/terrain/fine/3-13.2dd30cbfac.bin",
+        "4-13": "/terrain/fine/4-13.1d4d6acb4f.bin",
+        "5-13": "/terrain/fine/5-13.06a188f599.bin",
+        "6-13": "/terrain/fine/6-13.04ba300417.bin"
+      }
     }
   }
 }

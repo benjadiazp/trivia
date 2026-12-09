@@ -9,10 +9,21 @@
 // map. Downloaded tiles stay in the cache folder; only the processed heights
 // are kept in public/terrain/.
 //
-// Output: an equal-area-ish grid (longitude scaled by the cosine of the
-// middle latitude) of heights in meters, little-endian Int16, row 0 = north.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+// Output: equal-area-ish grids (longitude scaled by the cosine of the middle
+// latitude) of heights in meters, Int16, row 0 = north, stored as
+// differences along each row and gzipped (heights change little from one
+// sample to the next, so this packs them small; the browser unzips them with
+// DecompressionStream). Each file's name carries a hash of its content, so
+// the offline cache can keep it forever; terrain.json names the current ones.
+//
+// - wide: the whole Bible world, coarse; detail: Israel and Sinai.
+// - fine: the land of Israel at ~100 m, in tiles of 256×256 samples (each
+//   with a one-sample border, so shading and meshes match their neighbours).
+//   The map loads them only near the camera.
+import { createHash } from "crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
+import { gzipSync } from "zlib";
 import { PNG } from "pngjs";
 
 const cache = process.argv[2];
@@ -22,14 +33,30 @@ if (!cache) {
 }
 mkdirSync(cache, { recursive: true });
 const out = new URL("../public/terrain/", import.meta.url);
-mkdirSync(out, { recursive: true });
+// Old outputs go: every file is written again under its new name.
+rmSync(out, { recursive: true, force: true });
+mkdirSync(new URL("fine/", out), { recursive: true });
+
+/** Row differences, gzipped, under a name with the content's hash. */
+const writeHeights = (dir, base, heights, width) => {
+  const delta = new Int16Array(heights.length);
+  for (let i = 0; i < heights.length; i++) delta[i] = i % width === 0 ? heights[i] - (i >= width ? heights[i - width] : 0) : heights[i] - heights[i - 1];
+  const packed = gzipSync(Buffer.from(delta.buffer), { level: 9 });
+  const hash = createHash("sha256").update(packed).digest("hex").slice(0, 10);
+  const name = `${base}.${hash}.bin`;
+  writeFileSync(new URL(dir + name, out), packed);
+  return { file: `/terrain/${dir}${name}`, bytes: packed.length };
+};
 
 // Wide: from Rome to Mesopotamia, Egypt to Anatolia (Pablo's journeys, the
 // patriarchs). Detail: Israel and Sinai, where most events happened.
 const REGIONS = {
   wide: { lon: [10, 50], lat: [22, 43], zoom: 7, width: 1600 },
   detail: { lon: [33.6, 37.0], lat: [29.3, 33.7], zoom: 10, width: 720 },
+  // Beer-Seba to Dan, the coast to the hills east of the Jordan, at ~100 m.
+  fine: { lon: [34.2, 36.0], lat: [30.5, 33.5], zoom: 11, spacingKm: 0.1 },
 };
+const FINE_TILE = 256;
 // The map's projection uses one cosine for both grids, so they line up.
 const MID_LAT = 32.5;
 const COS = Math.cos((MID_LAT * Math.PI) / 180);
@@ -56,7 +83,7 @@ for (const [name, region] of Object.entries(REGIONS)) {
   const { zoom: z } = region;
   const [lon0, lon1] = region.lon;
   const [lat0, lat1] = region.lat; // south, north
-  const width = region.width;
+  const width = region.width ?? Math.round(((lon1 - lon0) * COS * 111.32) / region.spacingKm);
   const height = Math.round((width * (lat1 - lat0)) / ((lon1 - lon0) * COS));
 
   const x0 = Math.floor(tileX(lon0, z));
@@ -104,9 +131,35 @@ for (const [name, region] of Object.entries(REGIONS)) {
       heights[row * width + col] = Math.max(-32768, Math.min(32767, Math.round(sample(lon, lat))));
     }
   }
-  writeFileSync(new URL(`${name}.bin`, out), Buffer.from(heights.buffer));
-  REGIONS[name] = { ...region, height, file: `/terrain/${name}.bin` };
-  console.log(`${name}: ${width}×${height} heights`);
+  if (name !== "fine") {
+    const { file, bytes } = writeHeights("", name, heights, width);
+    REGIONS[name] = { ...region, width, height, file };
+    console.log(`${name}: ${width}×${height} heights, ${(bytes / 1e6).toFixed(2)} MB`);
+    continue;
+  }
+  // Fine: tiles with a one-sample border, clamped at the region's edges.
+  const files = {};
+  let total = 0;
+  const S = FINE_TILE + 2;
+  for (let ty = 0; ty * FINE_TILE < height - 1; ty++) {
+    for (let tx = 0; tx * FINE_TILE < width - 1; tx++) {
+      const tile = new Int16Array(S * S);
+      for (let r = 0; r < S; r++) {
+        const row = Math.min(height - 1, Math.max(0, ty * FINE_TILE - 1 + r));
+        for (let c = 0; c < S; c++) {
+          const col = Math.min(width - 1, Math.max(0, tx * FINE_TILE - 1 + c));
+          tile[r * S + c] = heights[row * width + col];
+        }
+      }
+      // Open sea gains nothing from finer data: the coarse map shows it.
+      if (tile.every((h) => h <= 0)) continue;
+      const { file, bytes } = writeHeights("fine/", `${tx}-${ty}`, tile, S);
+      files[`${tx}-${ty}`] = file;
+      total += bytes;
+    }
+  }
+  REGIONS[name] = { ...region, width, height, tile: FINE_TILE, tiles: files };
+  console.log(`fine: ${width}×${height} heights in ${Object.keys(files).length} tiles, ${(total / 1e6).toFixed(2)} MB`);
 }
 
 writeFileSync(
@@ -115,8 +168,12 @@ writeFileSync(
     {
       midLat: MID_LAT,
       source: "Terrain Tiles en AWS Open Data (SRTM, GMTED2010, ETOPO1 y otros)",
+      encoding: "row-delta-gzip",
       regions: Object.fromEntries(
-        Object.entries(REGIONS).map(([k, r]) => [k, { lon: r.lon, lat: r.lat, width: r.width, height: r.height, file: r.file }])
+        Object.entries(REGIONS).map(([k, r]) => [
+          k,
+          { lon: r.lon, lat: r.lat, width: r.width, height: r.height, ...(r.file ? { file: r.file } : { tile: r.tile, tiles: r.tiles }) },
+        ])
       ),
     },
     null,

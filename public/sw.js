@@ -3,9 +3,9 @@
 //
 // - Pages and their data: network first, so a new deploy shows up right
 //   away; the saved copy is used only when the network fails.
-// - Files whose name changes with their content (/_next/static, /audio):
-//   saved copy first, they never change.
-// - Sound effects, prize photos and the map's terrain: saved copy first,
+// - Files whose name changes with their content (/_next/static, /audio, the
+//   map's height files, named with a hash): saved copy first, they never change.
+// - Sound effects, prize photos and terrain.json: saved copy first,
 //   refreshed in the background.
 // Registered only in production builds (see src/app/OfflineSupport.tsx).
 
@@ -14,7 +14,10 @@ const CACHE = "trivia-v1";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-const isImmutable = (url) => url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/audio/");
+const isImmutable = (url) =>
+  url.pathname.startsWith("/_next/static/") ||
+  url.pathname.startsWith("/audio/") ||
+  /^\/terrain\/.*\.[0-9a-f]{10}\.bin$/.test(url.pathname);
 const isRefreshable = (url) => url.pathname.startsWith("/sfx/") || url.pathname.startsWith("/prizes/") || url.pathname.startsWith("/terrain/");
 
 // Full responses only: a partial (206) answer can't be stored or sliced.
@@ -98,12 +101,14 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// "Save everything": the page sends the list of files; the worker downloads
-// the missing ones and reports progress. Pages are fetched again (they may
-// have changed) along with the scripts and styles they use.
+// "Save": the page sends a list of files (the games, or the study tools);
+// the worker downloads the missing ones and reports progress. Pages are
+// fetched again (they may have changed) along with the scripts and styles
+// they use. `prune`: folders whose saved files not in the list are old
+// versions, deleted (the games' recordings, the map's height files).
 const pageAssets = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\s)\\]+/g) ?? [])];
 
-const saveAll = async ({ pages, files }, report) => {
+const saveAll = async ({ pages, files, prune = [] }, report) => {
   const cache = await caches.open(CACHE);
   let assets = [];
   for (const page of pages) {
@@ -112,12 +117,11 @@ const saveAll = async ({ pages, files }, report) => {
     assets.push(...pageAssets(await response.text()));
   }
   const all = [...new Set([...assets, ...files])];
-  // Drop old recordings that the games no longer use.
+  // Drop old versions that are no longer used.
   const wanted = new Set(all.map((path) => new URL(path, self.location.origin).href));
   for (const request of await cache.keys()) {
-    if (new URL(request.url).pathname.startsWith("/audio/") && !wanted.has(request.url)) {
-      await cache.delete(request);
-    }
+    const path = new URL(request.url).pathname;
+    if (prune.some((folder) => path.startsWith(folder)) && !wanted.has(request.url)) await cache.delete(request);
   }
   let done = 0;
   let failed = 0;

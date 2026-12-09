@@ -9,8 +9,21 @@
 // chunks off screen. The texture carries the fine look (coasts, rivers,
 // shading), so a coarse mesh far away loses nothing visible.
 
-export type Region = { lon: [number, number]; lat: [number, number]; width: number; height: number; file: string };
-export type TerrainMeta = { midLat: number; source: string; regions: { wide: Region; detail: Region } };
+/** A grid of samples: sample (col, row) sits at the centre of its cell. */
+export type Grid = { lon: [number, number]; lat: [number, number]; width: number; height: number };
+export type Region = Grid & { file: string };
+/** The fine heights, in tiles of `tile`×`tile` samples (plus a one-sample border). */
+export type FineRegion = Grid & { tile: number; tiles: Record<string, string> };
+export type TerrainMeta = { midLat: number; source: string; regions: { wide: Region; detail: Region; fine: FineRegion } };
+
+/** Heights as the build script stores them: row differences, gzipped. */
+export async function unpack(response: Response, width: number) {
+  const stream = response.body!.pipeThrough(new DecompressionStream("gzip"));
+  const delta = new Int16Array(await new Response(stream).arrayBuffer());
+  const h = new Int16Array(delta.length);
+  for (let i = 0; i < delta.length; i++) h[i] = i % width === 0 ? delta[i] + (i >= width ? h[i - width] : 0) : delta[i] + h[i - 1];
+  return h;
+}
 
 // World units: 1 unit = 10 km. Heights are exaggerated so the hills show.
 export const KM_PER_DEGREE = 111.32;
@@ -87,7 +100,7 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
   };
   // How far a point of the wide map is from its edge (0 at the edge, 1 well
   // inside): the map fades into the sky and flattens toward its edges.
-  const edgeFade = (col: number, row: number, r: Region) => {
+  const edgeFade = (col: number, row: number, r: Grid) => {
     const e = Math.min(col / r.width, 1 - col / r.width, (row / r.height) * 1.4, (1 - row / r.height) * 1.4);
     return smoothstep(0, 0.06, e);
   };
@@ -101,6 +114,8 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
   return { cos, project, yOf, yRift, heightAt, waterAt, groundY, edgeFade, hole, wideHeights, detailHeights, meta };
 }
 type TerrainMath = ReturnType<typeof terrainMath>;
+
+export type Rivers = { width: number; points: [number, number][] }[];
 
 // --- Painting --------------------------------------------------------------------
 // three.js mixes colors in linear light; the map was designed that way, so
@@ -127,7 +142,7 @@ const STOPS: [number, [number, number, number]][] = [
 const DESERT = linear("#e6d4a2");
 
 /** Snaps the rivers to the lowest ground near each point, then smooths them. */
-function snapRivers(m: TerrainMath) {
+export function snapRivers(m: TerrainMath): Rivers {
   const snapRiver = (points: [number, number][]) => {
     const dense: [number, number][] = [];
     for (let i = 0; i < points.length - 1; i++) {
@@ -177,11 +192,16 @@ function snapRivers(m: TerrainMath) {
  * Paints a region at full resolution: colors, relief shading, water and
  * rivers. `fade`: the wide map fades into the sky at its edges.
  */
-export function paint(m: TerrainMath, which: "wide" | "detail", canvas: HTMLCanvasElement, rivers: ReturnType<typeof snapRivers>) {
-  const r = m.meta.regions[which];
-  const data = which === "wide" ? m.wideHeights : m.detailHeights;
-  const fade = which === "wide";
-  const riverScale = fade ? 1 : 2.2;
+export function paint(
+  m: TerrainMath,
+  r: Grid,
+  data: Int16Array,
+  canvas: HTMLCanvasElement,
+  rivers: Rivers,
+  // z: how strong the relief shading is (more on the coarse map, where
+  // slopes look flatter); riverScale: river width in pixels per unit.
+  { fade, riverScale, z }: { fade: boolean; riverScale: number; z: number }
+) {
   canvas.width = r.width;
   canvas.height = r.height;
   const ctx = canvas.getContext("2d")!;
@@ -190,8 +210,6 @@ export function paint(m: TerrainMath, which: "wide" | "detail", canvas: HTMLCanv
   // Meters per pixel, for slopes.
   const dxm = ((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE * 1000;
   const dym = ((r.lat[1] - r.lat[0]) / r.height) * KM_PER_DEGREE * 1000;
-  // More relief on the coarse map, where slopes look flatter.
-  const z = fade ? 5 : 2.5;
   // Light from the north-west, 45° high: the classic relief map.
   const L0 = -0.5;
   const L1 = 0.5;
@@ -283,22 +301,20 @@ const CHUNK = 128;
 const SWITCH = 240;
 
 /**
- * The terrain of a region in chunks, each with STEPS.length levels. Each
- * level has a skirt, a strip hanging down from its edges, so the seams
- * between a fine chunk and a coarse neighbour show no gaps.
+ * A patch of a grid, samples [x0..x1] × [y0..y1], at every level of
+ * detail. Each level has a skirt, a strip hanging down from its edges, so
+ * the seam between a fine patch and a coarse neighbour shows no gap.
  */
-export function buildChunks(m: TerrainMath, which: "wide" | "detail"): Chunk[] {
-  const r = m.meta.regions[which];
-  const data = which === "wide" ? m.wideHeights : m.detailHeights;
-  const fade = which === "wide";
+function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number, y0: number, y1: number, fade: boolean): Chunk {
   // World units between two samples (east–west; north–south is similar).
   const unitsPerSample = (((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE) / UNIT_KM;
-  const chunks: Chunk[] = [];
-  const xOf = (px: number) => (((r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]) - CENTER.lon) * m.cos * KM_PER_DEGREE) / UNIT_KM);
-  const zOf = (py: number) => (-(r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]) - CENTER.lat) * KM_PER_DEGREE) / UNIT_KM;
+  const lonOf = (px: number) => r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
+  const latOf = (py: number) => r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]);
+  const xOf = (px: number) => ((lonOf(px) - CENTER.lon) * m.cos * KM_PER_DEGREE) / UNIT_KM;
+  const zOf = (py: number) => (-(latOf(py) - CENTER.lat) * KM_PER_DEGREE) / UNIT_KM;
   const yAt = (px: number, py: number) => {
-    const lat = r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]);
-    const lon = r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
+    const lat = latOf(py);
+    const lon = lonOf(px);
     const h = data[py * r.width + px];
     const y = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? 0 : m.yOf(h);
     // Flatten toward the faded edges, so no cliff shows against the sky.
@@ -310,91 +326,136 @@ export function buildChunks(m: TerrainMath, which: "wide" | "detail"): Chunk[] {
     out.push(to);
     return out;
   };
+  const center: [number, number, number] = [xOf(Math.round((x0 + x1) / 2)), 0, zOf(Math.round((y0 + y1) / 2))];
+  const levels: ChunkLevel[] = STEPS.map((step, li) => {
+    const xs = samples(x0, x1, step);
+    const ys = samples(y0, y1, step);
+    const cols = xs.length;
+    const rows = ys.length;
+    // The skirt hangs a little deeper than the coarsest gap it must hide.
+    const skirt = Math.max(0.15, step * unitsPerSample * 1.5);
+    const edge: number[] = [];
+    for (let c = 0; c < cols; c++) edge.push(c);
+    for (let rr = 1; rr < rows; rr++) edge.push(rr * cols + cols - 1);
+    for (let c = cols - 2; c >= 0; c--) edge.push((rows - 1) * cols + c);
+    for (let rr = rows - 2; rr > 0; rr--) edge.push(rr * cols);
+    const count = cols * rows + edge.length;
+    const positions = new Float32Array(count * 3);
+    const uvs = new Float32Array(count * 2);
+    let n = 0;
+    for (const py of ys) {
+      const z = zOf(py) - center[2];
+      const v = 1 - (py + 0.5) / r.height;
+      for (const px of xs) {
+        positions[n * 3] = xOf(px) - center[0];
+        positions[n * 3 + 1] = yAt(px, py);
+        positions[n * 3 + 2] = z;
+        uvs[n * 2] = (px + 0.5) / r.width;
+        uvs[n * 2 + 1] = v;
+        n++;
+      }
+    }
+    for (const e of edge) {
+      positions[n * 3] = positions[e * 3];
+      positions[n * 3 + 1] = positions[e * 3 + 1] - skirt;
+      positions[n * 3 + 2] = positions[e * 3 + 2];
+      uvs[n * 2] = uvs[e * 2];
+      uvs[n * 2 + 1] = uvs[e * 2 + 1];
+      n++;
+    }
+    const index = new Uint16Array((cols - 1) * (rows - 1) * 6 + edge.length * 6);
+    let k = 0;
+    for (let row = 0; row < rows - 1; row++) {
+      for (let col = 0; col < cols - 1; col++) {
+        const a = row * cols + col;
+        const b = a + 1;
+        const c = a + cols;
+        const d = c + 1;
+        index[k++] = a;
+        index[k++] = c;
+        index[k++] = b;
+        index[k++] = b;
+        index[k++] = c;
+        index[k++] = d;
+      }
+    }
+    const base = cols * rows;
+    for (let i = 0; i < edge.length; i++) {
+      const a = edge[i];
+      const b = edge[(i + 1) % edge.length];
+      const a2 = base + i;
+      const b2 = base + ((i + 1) % edge.length);
+      index[k++] = a;
+      index[k++] = a2;
+      index[k++] = b;
+      index[k++] = b;
+      index[k++] = a2;
+      index[k++] = b2;
+    }
+    const distance = li === 0 ? 0 : SWITCH * STEPS[li - 1] * unitsPerSample;
+    return { distance, positions, uvs, index };
+  });
+  return { center, levels };
+}
 
+/** The terrain of a whole region in chunks. */
+export function buildChunks(m: TerrainMath, which: "wide" | "detail"): Chunk[] {
+  const r = m.meta.regions[which];
+  const data = which === "wide" ? m.wideHeights : m.detailHeights;
+  const fade = which === "wide";
+  const lonOf = (px: number) => r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
+  const latOf = (py: number) => r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]);
+  const chunks: Chunk[] = [];
   for (let y0 = 0; y0 < r.height - 1; y0 += CHUNK) {
     for (let x0 = 0; x0 < r.width - 1; x0 += CHUNK) {
       const x1 = Math.min(x0 + CHUNK, r.width - 1);
       const y1 = Math.min(y0 + CHUNK, r.height - 1);
       // Chunks of the wide map that lie inside the detailed patch are never seen.
       if (fade) {
-        const [ax, az] = [xOf(x0), zOf(y0)];
-        const [bx, bz] = [xOf(x1), zOf(y1)];
+        const [ax, az] = m.project(latOf(y0), lonOf(x0));
+        const [bx, bz] = m.project(latOf(y1), lonOf(x1));
         const { min, max } = m.hole;
         if (Math.min(ax, bx) > min[0] && Math.max(ax, bx) < max[0] && Math.min(az, bz) > min[1] && Math.max(az, bz) < max[1]) continue;
       }
-      const center: [number, number, number] = [xOf(Math.round((x0 + x1) / 2)), 0, zOf(Math.round((y0 + y1) / 2))];
-      const levels: ChunkLevel[] = STEPS.map((step, li) => {
-        const xs = samples(x0, x1, step);
-        const ys = samples(y0, y1, step);
-        const cols = xs.length;
-        const rows = ys.length;
-        // The skirt hangs a little deeper than the coarsest gap it must hide.
-        const skirt = Math.max(0.15, step * unitsPerSample * 1.5);
-        const edge: number[] = [];
-        for (let c = 0; c < cols; c++) edge.push(c);
-        for (let rr = 1; rr < rows; rr++) edge.push(rr * cols + cols - 1);
-        for (let c = cols - 2; c >= 0; c--) edge.push((rows - 1) * cols + c);
-        for (let rr = rows - 2; rr > 0; rr--) edge.push(rr * cols);
-        const count = cols * rows + edge.length;
-        const positions = new Float32Array(count * 3);
-        const uvs = new Float32Array(count * 2);
-        let n = 0;
-        for (const py of ys) {
-          const z = zOf(py) - center[2];
-          const v = 1 - (py + 0.5) / r.height;
-          for (const px of xs) {
-            positions[n * 3] = xOf(px) - center[0];
-            positions[n * 3 + 1] = yAt(px, py);
-            positions[n * 3 + 2] = z;
-            uvs[n * 2] = (px + 0.5) / r.width;
-            uvs[n * 2 + 1] = v;
-            n++;
-          }
-        }
-        for (const e of edge) {
-          positions[n * 3] = positions[e * 3];
-          positions[n * 3 + 1] = positions[e * 3 + 1] - skirt;
-          positions[n * 3 + 2] = positions[e * 3 + 2];
-          uvs[n * 2] = uvs[e * 2];
-          uvs[n * 2 + 1] = uvs[e * 2 + 1];
-          n++;
-        }
-        const index = new Uint16Array((cols - 1) * (rows - 1) * 6 + edge.length * 6);
-        let k = 0;
-        for (let row = 0; row < rows - 1; row++) {
-          for (let col = 0; col < cols - 1; col++) {
-            const a = row * cols + col;
-            const b = a + 1;
-            const c = a + cols;
-            const d = c + 1;
-            index[k++] = a;
-            index[k++] = c;
-            index[k++] = b;
-            index[k++] = b;
-            index[k++] = c;
-            index[k++] = d;
-          }
-        }
-        const base = cols * rows;
-        for (let i = 0; i < edge.length; i++) {
-          const a = edge[i];
-          const b = edge[(i + 1) % edge.length];
-          const a2 = base + i;
-          const b2 = base + ((i + 1) % edge.length);
-          index[k++] = a;
-          index[k++] = a2;
-          index[k++] = b;
-          index[k++] = b;
-          index[k++] = a2;
-          index[k++] = b2;
-        }
-        const distance = li === 0 ? 0 : SWITCH * STEPS[li - 1] * unitsPerSample;
-        return { distance, positions, uvs, index };
-      });
-      chunks.push({ center, levels });
+      chunks.push(patch(m, r, data, x0, x1, y0, y1, fade));
     }
   }
   return chunks;
+}
+
+// --- Fine tiles ------------------------------------------------------------------
+
+/** Where a fine tile sits: its grid (with the border) and the samples it covers. */
+export function fineTile(f: FineRegion, key: string) {
+  const [tx, ty] = key.split("-").map(Number);
+  const T = f.tile;
+  const S = T + 2;
+  // Sample j of the tile is sample tx*T − 1 + j of the region.
+  const c0 = tx * T - 1;
+  const r0 = ty * T - 1;
+  const lonSpan = f.lon[1] - f.lon[0];
+  const latSpan = f.lat[1] - f.lat[0];
+  const grid: Grid = {
+    lon: [f.lon[0] + (c0 / f.width) * lonSpan, f.lon[0] + ((c0 + S) / f.width) * lonSpan],
+    lat: [f.lat[1] - ((r0 + S) / f.height) * latSpan, f.lat[1] - (r0 / f.height) * latSpan],
+    width: S,
+    height: S,
+  };
+  // The last tiles stop at the region's edge.
+  const cols = Math.min(T + 1, f.width - tx * T);
+  const rows = Math.min(T + 1, f.height - ty * T);
+  return { tx, ty, grid, cols, rows };
+}
+
+/** A fine tile's painted texture and meshes, once its heights are loaded. */
+export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers) {
+  const { grid, cols, rows } = fineTile(f, key);
+  const canvas = document.createElement("canvas");
+  // Rivers as wide on the ground as on the coarser maps.
+  const detail = m.meta.regions.detail;
+  const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
+  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2 });
+  return { canvas, chunk: patch(m, grid, data, 1, cols, 1, rows, false) };
 }
 
 // Lets the browser draw a frame (the loading message) between steps.
@@ -406,12 +467,13 @@ export async function buildTerrain(meta: TerrainMeta, wideHeights: Int16Array, d
   const rivers = snapRivers(m);
   const wideCanvas = document.createElement("canvas");
   const detailCanvas = document.createElement("canvas");
-  paint(m, "wide", wideCanvas, rivers);
+  const { wide, detail } = meta.regions;
+  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5 });
   await breathe();
-  paint(m, "detail", detailCanvas, rivers);
+  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5 });
   await breathe();
   const wideChunks = buildChunks(m, "wide");
   await breathe();
   const detailChunks = buildChunks(m, "detail");
-  return { m, wideCanvas, detailCanvas, wideChunks, detailChunks };
+  return { m, rivers, wideCanvas, detailCanvas, wideChunks, detailChunks };
 }

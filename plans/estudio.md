@@ -260,7 +260,24 @@ optimizations?"). Measured on an M-series Mac before → after:
 - On a slow device (frames over 22 ms while moving) the map moves at 1×
   resolution and sharpens when it stops.
 - Not done: occlusion culling (from above, hills hide little; WebGL
-  occlusion queries arrive a frame late and cost more than they save) and
-  detail streaming (worth it only with finer elevation data near the
-  camera: needs build-terrain.mjs to cut tiles, and the offline download
-  grows).
+  occlusion queries arrive a frame late and cost more than they save).
+
+Detail streaming (owner: "yes please", 2026-12-08):
+- build-terrain.mjs also cuts the land of Israel (lon 34.2–36, lat
+  30.5–33.5) at ~100 m (the detailed map is ~470 m) into 82 tiles of 256×256
+  samples with a one-sample border (open-sea tiles skipped), 3.45 MB.
+- All height files are now row differences, gzipped, unpacked in the
+  browser with DecompressionStream: the two loaded at start went 4.8 →
+  2.6 MB. Their names carry a hash, so the offline cache keeps them for good
+  (terrain.json, refreshed, names the current ones).
+- The map loads tiles within 16 units of the camera and in view, 3 at a
+  time, paints them with the same colors (rivers as wide on the ground), and
+  lets them go beyond 24 units (at most 64; recent heights kept in memory).
+  The detailed map isn't drawn under a loaded tile (a mask, one texel per
+  tile). Tested: 41 tiles on zooming into Jerusalén, each fetched once, no
+  seams; the fine-to-coarse edge shows only as smoother relief.
+
+Offline (owner: "separate buttons to download either the games or the
+study materials"): two buttons on the home page. Saving a group deletes
+only its own old files (recordings for the games, height files for the
+study), so saving the study doesn't drop the games' recordings.
