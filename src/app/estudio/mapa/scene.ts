@@ -1236,6 +1236,7 @@ export async function createMapScene(
     requestRender: () => requestRender(),
     project: terrain.project,
     extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances()],
+    viewDistance: () => camera.position.distanceTo(controls.target),
   });
   spikeShown.add(inspect.group);
   disposables.push(inspect);

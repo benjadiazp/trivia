@@ -599,7 +599,8 @@ export default function BibleMap() {
       </div>
 
       {/* What is this, who is that: the card and the "¿Qué es esto?" helper.
-          Hidden in Hoy; the cinematic mode should hide it too. */}
+          Hidden in Hoy; once the cinematic mode is merged, also while it
+          films: hidden={today || (cine && filming)}. */}
       <Inspector sceneRef={sceneRef} ready={ready} hidden={today} />
 
       {/* Walking: how to move, and the way back */}

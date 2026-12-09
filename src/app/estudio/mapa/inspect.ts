@@ -48,6 +48,8 @@ export type InspectContext = {
   project: (lat: number, lon: number) => [number, number];
   /** More copies to look at with the helper on (trees, travellers, boats): asked for only then. */
   extra: () => ModelInstance[][];
+  /** How far the camera is from the point it looks at (world units). */
+  viewDistance: () => number;
 };
 
 type Box = { x: number; y: number; z: number; hw: number; h: number; hd: number; yaw: number };
@@ -63,6 +65,8 @@ type Target = {
   /** The furthest it is tagged from (world units). */
   range: number;
   flat?: boolean;
+  /** A story's named person: tagged however small, so the viewer can follow them. */
+  story?: boolean;
 };
 
 type Building = { id: string; name: string; lat: number; lon: number; model?: string; flat?: boolean; from?: number; until?: number; w: number; d: number };
@@ -187,9 +191,21 @@ export function createInspect(ctx: InspectContext) {
 
   /** The researched towns' buildings, gates and pools standing this year, matched to what the towns built. */
   let townBlocks: Instance[] = [];
+  const CELL = 200 * METER;
+  const cellKey = (i: number, j: number) => i * 100003 + j;
+  const townGrid = new Map<number, ModelInstance[]>();
   const setTown = (models: ModelInstance[], blocks: Instance[]) => {
     townModels = models;
     townBlocks = blocks;
+    // Every town's copies in cells, so the helper only looks near the camera
+    // (the whole map holds tens of thousands of them).
+    townGrid.clear();
+    for (const m of models) {
+      const key = cellKey(Math.floor(m.position.x / CELL), Math.floor(m.position.z / CELL));
+      const l = townGrid.get(key);
+      if (l) l.push(m);
+      else townGrid.set(key, [m]);
+    }
     const list: Target[] = [];
     const byModel = new Map<string, ModelInstance[]>();
     for (const m of models) {
@@ -297,7 +313,8 @@ export function createInspect(ctx: InspectContext) {
       const id = personOf(inst.model);
       if (!id || seen.has(id)) continue;
       seen.add(id);
-      list.push(personTarget(inst, id));
+      // Followed from afar in a story, like the place names.
+      list.push({ ...personTarget(inst, id), story: true, range: 2500 * METER * Math.max(1, inst.scale) });
     }
     return list;
   };
@@ -337,7 +354,16 @@ export function createInspect(ctx: InspectContext) {
     const reach2 = reach * reach;
     const best = new Map<string, { inst: ModelInstance; d: number }[]>();
     const counts = new Map<string, number>();
-    const lists = [townModels, storyModels, ...ctx.extra()];
+    // The town cells within reach (one more, for walkers that left their cell).
+    const lists: ModelInstance[][] = [storyModels, ...ctx.extra()];
+    const n = Math.ceil(reach / CELL) + 1;
+    const ci = Math.floor(eye.x / CELL);
+    const cj = Math.floor(eye.z / CELL);
+    for (let i = ci - n; i <= ci + n; i++)
+      for (let j = cj - n; j <= cj + n; j++) {
+        const l = townGrid.get(cellKey(i, j));
+        if (l) lists.push(l);
+      }
     for (const list of lists)
       for (const inst of list) {
         if (inst.visible === false) continue;
@@ -432,6 +458,21 @@ export function createInspect(ctx: InspectContext) {
     }
     return t0;
   };
+  // Only buildings that rise above the point can hide it: a courtyard wall
+  // round the temple doesn't hide the temple's top.
+  const sight = new THREE.Ray();
+  const hiddenBehind = (t: Target, at: THREE.Vector3, d: number) => {
+    sight.origin.copy(eye);
+    sight.direction.copy(at).sub(eye).normalize();
+    for (const o of townTargets) {
+      if (o === t || o.flat || o.kind === "person") continue;
+      const b = o.box();
+      if (b.y + b.h < at.y) continue;
+      const hit = hitBox(sight, b, 1);
+      if (hit < d - 2 * METER) return true;
+    }
+    return false;
+  };
   const pickAt = (clientX: number, clientY: number): Target | null => {
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left;
@@ -500,7 +541,7 @@ export function createInspect(ctx: InspectContext) {
   const projected = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   const taken: number[] = [];
-  const stats = { ms: 0, candidates: 0, shown: 0 };
+  const stats = { ms: 0, gatherMs: 0, candidates: 0, shown: 0 };
   const smooth = (a: number, b: number, x: number) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
@@ -529,13 +570,16 @@ export function createInspect(ctx: InspectContext) {
     if (helper) {
       const now = performance.now();
       const turned = 1 - Math.abs(lastGatherLook.dot(camera.quaternion)) > 1e-5;
-      const moved = eye.distanceTo(lastGatherEye) > Math.max(2 * METER, eye.y * 0.002);
+      const view = ctx.viewDistance();
+      const moved = eye.distanceTo(lastGatherEye) > Math.max(2 * METER, view * 0.05);
       if (now - gatherAt > 1000 || ((moved || turned) && now - gatherAt > 250)) {
         gatherAt = now;
         lastGatherEye.copy(eye);
         lastGatherLook.copy(camera.quaternion);
-        // Around the camera: further from higher up, but never a whole region.
-        gather(THREE.MathUtils.clamp(eye.y * 3, 300 * METER, 1500 * METER));
+        // Around what the camera looks at: further from higher up, but never a whole region.
+        const g0 = performance.now();
+        gather(THREE.MathUtils.clamp(view * 1.5, 250 * METER, 900 * METER));
+        stats.gatherMs = performance.now() - g0;
       }
     }
     if (pendingHover) {
@@ -557,12 +601,14 @@ export function createInspect(ctx: InspectContext) {
       const pinned = t === chosen || t.key === chosen?.key || t.key === hovered?.key;
       if (!pinned && (d > t.range || (!helper && t.kind === "kind"))) continue;
       // Too small on screen to tell what it is.
-      if (!pinned && ((Math.max(b.hw, b.hd, b.h / 2) * 2) / Math.max(1e-9, d)) * pixels < (t.kind === "person" ? 5 : 10)) continue;
+      if (!pinned && !t.story && ((Math.max(b.hw, b.hd, b.h / 2) * 2) / Math.max(1e-9, d)) * pixels < (t.kind === "person" ? 5 : 10)) continue;
       projected.copy(anchor).project(camera);
       if (projected.z > 1 || projected.z < -1) continue;
       const x = ((projected.x + 1) / 2) * w;
       const y = ((1 - projected.y) / 2) * h;
       if (x < -40 || x > w + 40 || y < 10 || y > h + 30) continue;
+      // Behind a taller building (a gate behind the Antonia): not named.
+      if (!pinned && hiddenBehind(t, anchor, d)) continue;
       const fade = pinned ? 1 : 1 - smooth(t.range * 0.7, t.range, d);
       const score = (pinned ? 1000 : 0) + t.priority * 10 - d / t.range;
       scored.push({ t, x, y, d, fade, score });
