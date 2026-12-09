@@ -930,6 +930,57 @@ export function createTowns(ctx: TownContext) {
       });
       return moved;
     },
+    /**
+     * For the walk: whether a body of radius r (world units) at x, z would be
+     * inside a house, a great building, a wall or a tower (a gate lets
+     * people through, its sides don't).
+     */
+    blocked(x: number, z: number, r: number) {
+      const inBox = (cx: number, cz: number, yaw: number, hw: number, hd: number) => {
+        const dx = x - cx;
+        const dz = z - cz;
+        const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        const lz = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        return Math.abs(lx) < hw + r && Math.abs(lz) < hd + r;
+      };
+      for (const b of built) {
+        if (Math.hypot(b.center[0] - x, b.center[1] - z) > 0.3) continue;
+        for (const [hx, hz] of b.houses) if (Math.abs(hx - x) < 5 * METER && Math.abs(hz - z) < 5 * METER && Math.hypot(hx - x, hz - z) < 3.4 * METER + r) return true;
+        for (const k of b.blocks) if (!k.monument || k.monument.height > 1.5) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;
+        for (const m of b.wallPieces) {
+          const p = m.position;
+          if (Math.abs(p.x - x) > 0.004 || Math.abs(p.z - z) > 0.004) continue;
+          const size = MODELS[m.model]?.meters ?? [10, 10, 8];
+          const sx = (m.stretch?.[0] ?? 1) * m.scale;
+          if (m.model === "city-gate") {
+            // The two sides of the gate, the way through between them.
+            const half = (size[0] * sx * METER) / 2;
+            const along = Math.cos(m.yaw);
+            const across = -Math.sin(m.yaw);
+            for (const side of [-1, 1])
+              if (inBox(p.x + along * side * half * 0.7, p.z + across * side * half * 0.7, m.yaw, half * 0.3, (size[2] * METER) / 2)) return true;
+            continue;
+          }
+          if (inBox(p.x, p.z, m.yaw, (size[0] * sx * METER) / 2, (size[2] * m.scale * METER) / 2)) return true;
+        }
+      }
+      return false;
+    },
+    /** For the walk: the street point nearest x, z in a town close by, if any. */
+    streetNear(x: number, z: number) {
+      let best: [number, number] | null = null;
+      let bd = 0.02;
+      for (const b of built)
+        for (const st of b.streets)
+          for (const [px, pz] of st.points) {
+            const d = Math.hypot(px - x, pz - z);
+            if (d < bd) {
+              bd = d;
+              best = [px, pz];
+            }
+          }
+      return best;
+    },
     /** For ?depurar: where a town's crowd is and what each one is doing. */
     people(id: string) {
       const b = built.find((t) => t.id === id);

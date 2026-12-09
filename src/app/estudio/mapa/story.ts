@@ -169,43 +169,83 @@ class Path {
 
 // --- Scenes ------------------------------------------------------------------
 
-type Member = { kind: "person" | "camel" | "donkey" | "sheep"; behind: number; across: number; robe: string; phase: number };
+type Member = { kind: "person" | "camel" | "donkey" | "sheep"; behind: number; across: number; robe: string; phase: number; turn: number };
 
-/** Who walks in each kind of travel, in formation units (1 ≈ one person's width). */
+// How much road each kind takes up, in formation units (1 ≈ 1.35 m): a
+// camel is long, a sheep short.
+const LENGTH: Record<Member["kind"], number> = { person: 0.6, donkey: 1.6, camel: 2.6, sheep: 0.9 };
+
+/**
+ * Who walks in each kind of travel, in formation units. Nobody stands in a
+ * perfect row: each has a little offset, its own heading, its own sway, and
+ * the flocks spread loose behind (lfb lesson 8).
+ */
 function company(travel: Travel): Member[] {
+  let seed = 977;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const robe = (i: number) => ROBES[(i * 7 + 3) % ROBES.length];
   const m: Member[] = [];
-  const add = (kind: Member["kind"], behind: number, across: number, i: number) => m.push({ kind, behind, across, robe: robe(i), phase: i * 1.7 });
+  const add = (kind: Member["kind"], behind: number, across: number, i: number) =>
+    m.push({ kind, behind: behind + (rnd() - 0.5) * 0.25, across: across + (rnd() - 0.5) * 0.2, robe: robe(i), phase: i * 1.7 + rnd() * 3, turn: (rnd() - 0.5) * (kind === "sheep" ? 1.2 : 0.3) });
+  // A line of travellers, each one its own length behind the one before.
+  const line = (kinds: Member["kind"][], start: number, offset: (i: number) => number, i0: number) => {
+    let at = start;
+    kinds.forEach((k, i) => {
+      at += LENGTH[k] / 2;
+      add(k, at, offset(i), i0 + i);
+      at += LENGTH[k] / 2 + 0.35 + rnd() * 0.3;
+    });
+    return at;
+  };
+  // A flock: scattered in a loose blob, no two sheep closer than a body.
+  const flock = (count: number, start: number, i0: number) => {
+    const placed: [number, number][] = [];
+    for (let i = 0; i < count; i++) {
+      for (let tries = 0; tries < 20; tries++) {
+        const b = start + rnd() * (2 + count * 0.25);
+        const a = (rnd() - 0.5) * 3.2;
+        if (placed.every(([pb, pa]) => Math.hypot((pb - b) / 1.1, (pa - a) / 0.75) > 1)) {
+          placed.push([b, a]);
+          add("sheep", b, a, i0 + i);
+          break;
+        }
+      }
+    }
+  };
   switch (travel) {
     case "single":
       add("person", 0, 0, 0);
       break;
     case "pair":
       add("person", 0, -0.5, 0);
-      add("person", 0.2, 0.5, 1);
+      add("person", 0.3, 0.5, 1);
       break;
     case "family":
-      add("person", 0, 0.6, 0);
-      add("donkey", 0.1, -0.4, 1);
-      add("person", 1.6, 0, 2);
+      add("person", 0, 0.5, 0);
+      add("donkey", 0.9, -0.5, 1);
+      add("person", 2.3, 0.1, 2);
       break;
     case "group":
       for (let i = 0; i < 5; i++) add("person", Math.floor(i / 2) * 1.2, (i % 2) - 0.5, i);
       break;
     case "caravan": {
-      // People, camels and donkeys in a line, the flocks behind (lfb lesson 8).
+      // People, camels and donkeys in a line, the flocks behind.
       const order: Member["kind"][] = ["person", "camel", "person", "camel", "donkey", "person", "camel", "donkey"];
-      order.forEach((k, i) => add(k, i * 1.6, (i % 2) * 0.4 - 0.2, i));
-      for (let i = 0; i < 14; i++) add("sheep", order.length * 1.6 + Math.floor(i / 3) * 0.8, (i % 3) - 1, i + 20);
+      const end = line(order, 0, (i) => (order[i] === "person" ? 0.7 : 0) * (i % 2 ? 1 : -1), 0);
+      flock(14, end + 0.8, 20);
       break;
     }
     case "crowd": {
-      // A multitude: families walking eight abreast, donkeys and flocks among them.
+      // A multitude, about eight abreast, families with donkeys and flocks
+      // among them; a donkey takes two places in its file.
+      const taken = new Set<string>();
       for (let row = 0; row < 34; row++) {
         for (let col = 0; col < 8; col++) {
+          if (taken.has(`${row},${col}`)) continue;
           const i = row * 8 + col;
           const kind: Member["kind"] = i % 23 === 5 ? "donkey" : i % 9 === 4 ? "sheep" : "person";
-          add(kind, row * 1.15 + ((col * 37) % 5) * 0.08, col - 3.5 + (((i * 13) % 7) - 3) * 0.05, i);
+          if (kind === "donkey") taken.add(`${row + 1},${col}`);
+          add(kind, row * 1.25 + (kind === "donkey" ? 0.6 : 0) + (rnd() - 0.5) * 0.5, (col - 3.5) * 1.15 + (rnd() - 0.5) * 0.45, i);
         }
       }
       break;
@@ -488,8 +528,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       // Those who haven't left yet wait at the start; those who arrived gather.
       if (d > L) pos.addScaledVector(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), -Math.min(d - L, 6 * spacing) * 0.3);
       const bob = walking ? t * 9 + m.phase : 0;
-      if (m.kind === "person") actors.person(pos, yaw, s, m.robe, bob);
-      else actors.animal(m.kind, pos, yaw, m.kind === "camel" ? s * 1.3 : m.kind === "donkey" ? s * 1.1 : s * 0.8, bob);
+      // Each sways a little across the way and doesn't face exactly along it.
+      pos.addScaledVector(right, Math.sin(t * 0.6 + m.phase) * 0.12 * spacing);
+      const own = yaw + m.turn + (m.kind === "sheep" ? Math.sin(t * 0.4 + m.phase) * 0.4 : 0);
+      if (m.kind === "person") actors.person(pos, own, s, m.robe, bob);
+      else actors.animal(m.kind, pos, own, m.kind === "camel" ? s * 1.3 : m.kind === "donkey" ? s * 1.1 : s * 0.8, bob);
     }
 
     // The sea opens at night with a strong east wind (Éxodo 14:21) and closes

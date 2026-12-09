@@ -14,7 +14,7 @@ the rounds below.
 | 1 | Crowd system: groups of people moving realistically (steering, avoiding each other, gathering) | done (crowd.ts) |
 | 2 | City system: each city its own look and feel (architecture mix, density, colours, landmarks) | in progress (cityProfiles.ts: regional stone, markets, shore) |
 | 3 | People behave differently by city (fishermen, soldiers, merchants, market crowds, pilgrims) | done (roles per city profile) |
-| 4 | First-person walk through a city (mouse/keys on the Mac, touch on the iPad) | to do |
+| 4 | First-person walk through a city (mouse/keys on the Mac, touch on the iPad) | done (walk.ts; collisions with houses, buildings, walls) |
 | 5 | Shadows the M5/M4 can afford (sun shadow map near the camera) | to do |
 | 6 | Baked occlusion culling (what the terrain hides, worked out once and kept) | to do |
 | 7 | Forests from afar (trees as cards out to ~12 km) | to do |
@@ -25,6 +25,8 @@ the rounds below.
 | 12 | Profiler (`?depurar`) and dynamic resolution | done |
 | 13 | Camera clips the terrain; orbit point inside the mountain | done (target kept on the ground, camera floor) |
 | 14 | Thin cloud layers repeat from afar | done (fade out far, warped) |
+| 15 | Story groups too regular, overlapping | done (spacing by animal length, loose flocks, sway) |
+| 16 | People of every background and job; each relevant character their own model | in progress (Meshy batch: 12 characters + 13 types; ~250 more credits for the rest) |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.

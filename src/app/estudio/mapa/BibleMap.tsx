@@ -112,6 +112,7 @@ export default function BibleMap() {
   const [timeOpen, setTimeOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [walking, setWalking] = useState(false);
   // Leaving today is moving in time.
   const today = todayYear === year && !journeyId;
   const speech = useSpeech("mapa");
@@ -142,6 +143,7 @@ export default function BibleMap() {
         if (disposed) return created.dispose();
         scene = created;
         sceneRef.current = created;
+        created.onWalk(setWalking);
         created.onPick((id) => setPlaceId(id));
         setReady(true);
       })
@@ -595,6 +597,17 @@ export default function BibleMap() {
         </AnimatePresence>
       </div>
 
+      {/* Walking: how to move, and the way back */}
+      {walking && (
+        <div className={`absolute left-1/2 -translate-x-1/2 top-3 md:top-4 flex items-center gap-3 px-4 py-2 rounded-2xl ${glass} text-sm text-violet-950`}>
+          <span className="hidden md:inline">W A S D o flechas para caminar · arrastra para mirar · Mayús para correr</span>
+          <span className="md:hidden">Izquierda: caminar · derecha: mirar</span>
+          <button onClick={() => sceneRef.current?.walk(false)} className="px-3 py-1 rounded-xl bg-violet-600 text-white font-semibold">
+            Volver al mapa
+          </button>
+        </div>
+      )}
+
       {/* Right edge: the map's own controls, as in a map app */}
       <div className={`absolute right-3 md:right-4 flex flex-col gap-1 p-1 rounded-2xl ${glass} ${fullscreen ? "top-3 md:top-4" : "top-16"}`}>
         <button onClick={() => sceneRef.current?.zoomBy(0.6)} className={tool} title="Acercar (+)">
@@ -608,6 +621,14 @@ export default function BibleMap() {
         </button>
         <button onClick={toggleFullscreen} className={tool} title={fullscreen ? "Salir de pantalla completa (F)" : "Pantalla completa (F)"}>
           {fullscreen ? <ArrowsPointingInIcon className="w-5 h-5" /> : <ArrowsPointingOutIcon className="w-5 h-5" />}
+        </button>
+        <button
+          onClick={() => sceneRef.current?.walk(!walking)}
+          className={`${tool} ${walking ? "bg-violet-600 text-white" : ""}`}
+          title={walking ? "Volver al mapa (Esc)" : "Caminar por la ciudad"}
+          aria-pressed={walking}
+        >
+          <WalkIcon className="w-5 h-5" />
         </button>
         <span className="mx-2 my-0.5 h-px bg-violet-100" />
         <button
@@ -905,5 +926,15 @@ export default function BibleMap() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** A person walking, for the walk button. */
+function WalkIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <circle cx="13" cy="4" r="1.8" />
+      <path d="M10 21l2-6 3 3v3M12 15l-1-5 4 1 3 3M11 10l-3 2-1 4" />
+    </svg>
   );
 }

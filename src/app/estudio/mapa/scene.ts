@@ -20,6 +20,7 @@ import { createGrass } from "./grass";
 import { createVfx } from "./vfx";
 import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
+import { createWalk } from "./walk";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels, METER } from "./models";
@@ -62,6 +63,10 @@ export type MapScene = {
   stopStory: () => void;
   /** Turns the moving water, clouds, grass and birds on or off. */
   setLife: (on: boolean) => void;
+  /** Walks through the town at eye height, or back to the map view. */
+  walk: (on: boolean) => void;
+  /** Called when walking starts or stops (Escape stops it too). */
+  onWalk: (fn: (on: boolean) => void) => void;
   reset: () => void;
   onPick: (fn: (placeId: string) => void) => void;
   dispose: () => void;
@@ -1173,7 +1178,10 @@ export async function createMapScene(
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, ease);
       if (t >= 1) flight = null;
     }
-    const moving = controls.update();
+    const walkNow = performance.now();
+    const walkMoving = walking && walker.update(Math.min(0.1, (walkNow - lastWalk) / 1000), camera, controls.target);
+    lastWalk = walkNow;
+    const moving = walking ? walkMoving : controls.update();
     keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
@@ -1325,6 +1333,48 @@ export async function createMapScene(
   // would swing the camera through the hills), and the camera itself never
   // goes below the ground. A sudden step is eased over a few frames.
   const groundXZ = (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon);
+  let lastWalk = 0;
+  const walker = createWalk({ dom: renderer.domElement, groundAt: (x, z) => groundXZ(x, z), blocked: (x, z, r) => towns.blocked(x, z, r) });
+  let walkListener: ((on: boolean) => void) | null = null;
+  let beforeWalk: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
+  const setWalk = (on: boolean) => {
+    if (on === walking) return;
+    if (on) {
+      flight = null;
+      const t = controls.target;
+      const start = towns.streetNear(t.x, t.z) ?? [t.x, t.z];
+      beforeWalk = { position: camera.position.clone(), target: t.clone() };
+      // Facing the way the camera looked.
+      const heading = Math.atan2(-(t.x - camera.position.x), -(t.z - camera.position.z));
+      walker.start(start[0], start[1], heading);
+      controls.enabled = false;
+      labels.domElement.style.visibility = "hidden";
+      // The journeys' arcs belong to the map, not to the street.
+      routeGroup.visible = false;
+      walking = true;
+    } else {
+      walker.stop();
+      walking = false;
+      controls.enabled = true;
+      labels.domElement.style.visibility = "";
+      routeGroup.visible = true;
+      if (beforeWalk) {
+        camera.position.copy(beforeWalk.position);
+        controls.target.copy(beforeWalk.target);
+        controls.update();
+      }
+    }
+    lastWalk = performance.now();
+    walkListener?.(on);
+    requestRender();
+  };
+  const walkKeys = (e: KeyboardEvent) => {
+    if (walking && e.key === "Escape") {
+      e.stopPropagation();
+      setWalk(false);
+    }
+  };
+  window.addEventListener("keydown", walkKeys, true);
   const keepToGround = () => {
     if (flight || walking) return;
     const t = controls.target;
@@ -1491,6 +1541,10 @@ export async function createMapScene(
       story.stop();
     },
     setLife,
+    walk: setWalk,
+    onWalk: (fn) => {
+      walkListener = fn;
+    },
     zoomBy(factor) {
       const offset = camera.position.clone().sub(controls.target);
       const distance = Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() * factor));
@@ -1510,6 +1564,8 @@ export async function createMapScene(
       clearInterval(lifeTimer);
       cancelAnimationFrame(lifeFrame);
       prof.dispose();
+      walker.dispose();
+      window.removeEventListener("keydown", walkKeys, true);
       clearTimeout(streamTimer);
       fineStream.dispose();
       ultraStream?.dispose();

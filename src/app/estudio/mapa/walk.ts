@@ -1,0 +1,179 @@
+// Walking through a city at eye height. On the Mac: W A S D or the arrows
+// to walk, the mouse dragged to look about, Shift to hurry. On the iPad: a
+// thumb on the left half of the screen walks (a stick that appears where it
+// touches), one on the right half looks. Houses, great buildings, walls and
+// towers stop the walker; gates let them through.
+import * as THREE from "three";
+import { METER } from "./models";
+
+export type WalkContext = {
+  dom: HTMLElement;
+  groundAt: (x: number, z: number) => number;
+  blocked: (x: number, z: number, r: number) => boolean;
+};
+
+const EYE = 1.62 * METER;
+const PACE = 1.4 * METER; // a walk, in world units a second
+const HURRY = 3.6 * METER;
+const BODY = 0.3 * METER;
+
+export function createWalk(ctx: WalkContext) {
+  let on = false;
+  let yaw = 0; // 0 looks toward -z (north)
+  let pitch = 0;
+  const at = new THREE.Vector2();
+  const keys = new Set<string>();
+  let hurry = false;
+  let bob = 0;
+  // Touch: the walking stick and the looking finger.
+  let stick: { id: number; x0: number; y0: number; x: number; y: number } | null = null;
+  let look: { id: number; x: number; y: number } | null = null;
+  let mouse: { x: number; y: number } | null = null;
+  const stickEl = document.createElement("div");
+  Object.assign(stickEl.style, {
+    position: "absolute",
+    width: "96px",
+    height: "96px",
+    marginLeft: "-48px",
+    marginTop: "-48px",
+    borderRadius: "50%",
+    border: "2px solid rgba(255,255,255,0.7)",
+    background: "rgba(255,255,255,0.15)",
+    pointerEvents: "none",
+    display: "none",
+    zIndex: "40",
+  });
+  ctx.dom.parentElement?.appendChild(stickEl);
+
+  const keyDown = (e: KeyboardEvent) => {
+    if (!on) return;
+    const k = e.key.toLowerCase();
+    if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+      keys.add(k);
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (e.key === "Shift") hurry = true;
+  };
+  const keyUp = (e: KeyboardEvent) => {
+    keys.delete(e.key.toLowerCase());
+    if (e.key === "Shift") hurry = false;
+  };
+  const down = (e: PointerEvent) => {
+    if (!on) return;
+    const r = ctx.dom.getBoundingClientRect();
+    if (e.pointerType === "touch") {
+      if (e.clientX - r.left < r.width / 2 && !stick) {
+        stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+        Object.assign(stickEl.style, { display: "block", left: `${e.clientX - r.left}px`, top: `${e.clientY - r.top}px` });
+      } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    } else mouse = { x: e.clientX, y: e.clientY };
+    ctx.dom.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  };
+  const turn = (dx: number, dy: number) => {
+    yaw -= dx * 0.004;
+    pitch = THREE.MathUtils.clamp(pitch - dy * 0.004, -1.2, 1.2);
+  };
+  const move = (e: PointerEvent) => {
+    if (!on) return;
+    if (stick && e.pointerId === stick.id) {
+      stick.x = e.clientX;
+      stick.y = e.clientY;
+    } else if (look && e.pointerId === look.id) {
+      turn(e.clientX - look.x, e.clientY - look.y);
+      look.x = e.clientX;
+      look.y = e.clientY;
+    } else if (mouse) {
+      turn(e.clientX - mouse.x, e.clientY - mouse.y);
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    }
+  };
+  const up = (e: PointerEvent) => {
+    if (stick && e.pointerId === stick.id) {
+      stick = null;
+      stickEl.style.display = "none";
+    }
+    if (look && e.pointerId === look.id) look = null;
+    if (e.pointerType !== "touch") mouse = null;
+  };
+  window.addEventListener("keydown", keyDown, true);
+  window.addEventListener("keyup", keyUp, true);
+  ctx.dom.addEventListener("pointerdown", down);
+  ctx.dom.addEventListener("pointermove", move);
+  ctx.dom.addEventListener("pointerup", up);
+  ctx.dom.addEventListener("pointercancel", up);
+
+  const dir = new THREE.Vector3();
+  return {
+    get on() {
+      return on;
+    },
+    /** Starts walking at x, z, looking along yaw. */
+    start(x: number, z: number, heading: number) {
+      on = true;
+      at.set(x, z);
+      yaw = heading;
+      pitch = -0.05;
+      keys.clear();
+    },
+    stop() {
+      on = false;
+      stick = look = mouse = null;
+      stickEl.style.display = "none";
+      keys.clear();
+    },
+    /** Moves on by dt seconds; places the camera and the point it looks at. True while moving. */
+    update(dt: number, camera: THREE.PerspectiveCamera, target: THREE.Vector3) {
+      if (!on) return false;
+      let fwd = 0;
+      let side = 0;
+      if (keys.has("w") || keys.has("arrowup")) fwd += 1;
+      if (keys.has("s") || keys.has("arrowdown")) fwd -= 1;
+      if (keys.has("a")) side -= 1;
+      if (keys.has("d")) side += 1;
+      if (keys.has("arrowleft")) yaw += dt * 1.6;
+      if (keys.has("arrowright")) yaw -= dt * 1.6;
+      let fast = hurry;
+      if (stick) {
+        const dx = (stick.x - stick.x0) / 48;
+        const dy = (stick.y - stick.y0) / 48;
+        const len = Math.hypot(dx, dy);
+        if (len > 0.15) {
+          fwd -= THREE.MathUtils.clamp(dy, -1.5, 1.5);
+          side += THREE.MathUtils.clamp(dx, -1.5, 1.5);
+          fast = len > 1.2;
+        }
+      }
+      const len = Math.hypot(fwd, side);
+      const moving = len > 0.01;
+      if (moving) {
+        const speed = (fast ? HURRY : PACE) * Math.min(1, len) * dt;
+        const fx = -Math.sin(yaw);
+        const fz = -Math.cos(yaw);
+        const vx = ((fx * fwd + -fz * side) / len) * speed;
+        const vz = ((fz * fwd + fx * side) / len) * speed;
+        // Slide along what stops us, one axis at a time.
+        if (!ctx.blocked(at.x + vx, at.y, BODY)) at.x += vx;
+        if (!ctx.blocked(at.x, at.y + vz, BODY)) at.y += vz;
+        bob += speed / METER * (fast ? 2.4 : 3.2);
+      }
+      const ground = ctx.groundAt(at.x, at.y);
+      camera.position.set(at.x, ground + EYE + Math.sin(bob) * 0.03 * METER, at.y);
+      dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+      target.copy(camera.position).addScaledVector(dir, 5 * METER);
+      camera.lookAt(target);
+      return moving || !!look || !!mouse || keys.size > 0;
+    },
+    dispose() {
+      window.removeEventListener("keydown", keyDown, true);
+      window.removeEventListener("keyup", keyUp, true);
+      ctx.dom.removeEventListener("pointerdown", down);
+      ctx.dom.removeEventListener("pointermove", move);
+      ctx.dom.removeEventListener("pointerup", up);
+      ctx.dom.removeEventListener("pointercancel", up);
+      stickEl.remove();
+    },
+  };
+}
