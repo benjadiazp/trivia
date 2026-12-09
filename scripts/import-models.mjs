@@ -13,7 +13,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
-import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { ALL_EXTENSIONS, EXTTextureWebP } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune, textureCompress } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
@@ -48,10 +48,20 @@ for (const m of entries) {
     before += readFileSync(input).length;
     const doc = await io.read(input);
     if (anim) unskin(doc, anim.bones, m.id);
+    const pbr = await addPbrMaps(doc, `${source}/${m.id}/lod${level}`, m.metal === true);
+    if (pbr && level > 0) addTangents(doc);
+    // A level without maps (lod2) takes the mean roughness of the one before,
+    // so the switch between them doesn't show.
+    const prevOrm = `${source}/${m.id}/lod${level - 1}_orm.png`;
+    if (!pbr && level > 0 && existsSync(prevOrm)) {
+      const { channels } = await sharp(prevOrm).stats();
+      for (const mat of doc.getRoot().listMaterials()) if (!mat.getMetallicRoughnessTexture()) mat.setRoughnessFactor(+(channels[1].mean / 255).toFixed(3));
+    }
     await doc.transform(
       prune(),
       dedup(),
-      textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82 }),
+      // The baked maps come already encoded (addPbrMaps); only the colour is compressed here.
+      textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82, slots: pbr ? /^baseColorTexture$/ : null }),
       meshopt({ encoder: MeshoptEncoder, level: "medium" })
     );
     const bytes = await io.writeBinary(doc);
@@ -87,6 +97,105 @@ for (const m of entries) {
 }
 writeFileSync(listFile, JSON.stringify(list, null, 1) + "\n");
 console.log(`\n${(before / 1e6).toFixed(1)} MB → ${(after / 1e6).toFixed(1)} MB`);
+
+/**
+ * The PBR maps baked for a level (scripts/models/blender-pbr.py), if any:
+ * `<base>_normal.png` as the normal map and `<base>_orm.png` (occlusion,
+ * roughness, metal) as both the occlusion and the metal-roughness map, on
+ * every material of the level. Encoded here as WebP: the normals at their
+ * size, the ORM at half (occlusion and roughness change slowly). Returns
+ * whether it added them.
+ */
+async function addPbrMaps(doc, base, metal) {
+  const normalPath = `${base}_normal.png`;
+  const ormPath = `${base}_orm.png`;
+  if (!existsSync(normalPath) || !existsSync(ormPath)) return false;
+  const normalBytes = await sharp(normalPath).webp({ quality: 85 }).toBuffer();
+  const { width } = await sharp(ormPath).metadata();
+  const ormBytes = await sharp(ormPath).resize(Math.max(64, width >> 1)).webp({ quality: 85 }).toBuffer();
+  doc.createExtension(EXTTextureWebP).setRequired(true);
+  const normal = doc.createTexture("normal").setImage(normalBytes).setMimeType("image/webp").setURI("normal.webp");
+  const orm = doc.createTexture("orm").setImage(ormBytes).setMimeType("image/webp").setURI("orm.webp");
+  for (const mat of doc.getRoot().listMaterials()) {
+    mat.setNormalTexture(normal).setNormalScale(1);
+    mat.setOcclusionTexture(orm).setOcclusionStrength(1);
+    mat.setMetallicRoughnessTexture(orm).setRoughnessFactor(1).setMetallicFactor(metal ? 1 : 0);
+  }
+  return true;
+}
+
+/**
+ * Per-vertex tangents (TANGENT, xyz and handedness w) for a level whose
+ * normal map was baked from another mesh: the bake is in Blender's tangent
+ * frame, smooth across each vertex's faces, and the browser's own frame
+ * (from screen derivatives, per triangle) would show every triangle's edge.
+ * Lengyel's method, close to Blender's MikkTSpace: the faces' dP/du and
+ * dP/dv summed per vertex, made orthogonal to its normal. Blender's v runs
+ * up the picture, glTF's down, so the bitangent is −dP/dv here.
+ */
+function addTangents(doc) {
+  for (const mesh of doc.getRoot().listMeshes())
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute("POSITION");
+      const nor = prim.getAttribute("NORMAL");
+      const uv = prim.getAttribute("TEXCOORD_0");
+      const idx = prim.getIndices();
+      if (!pos || !nor || !uv || prim.getAttribute("TANGENT")) continue;
+      const n = pos.getCount();
+      const t = new Float64Array(n * 3);
+      const b = new Float64Array(n * 3);
+      const P = [[], [], []].map(() => [0, 0, 0]);
+      const U = [[], [], []].map(() => [0, 0]);
+      const count = idx ? idx.getCount() : n;
+      for (let f = 0; f < count; f += 3) {
+        const v = [0, 1, 2].map((k) => (idx ? idx.getScalar(f + k) : f + k));
+        v.forEach((vi, k) => {
+          pos.getElement(vi, P[k]);
+          uv.getElement(vi, U[k]);
+        });
+        const e1 = [0, 1, 2].map((c) => P[1][c] - P[0][c]);
+        const e2 = [0, 1, 2].map((c) => P[2][c] - P[0][c]);
+        const du1 = U[1][0] - U[0][0];
+        const dv1 = U[1][1] - U[0][1];
+        const du2 = U[2][0] - U[0][0];
+        const dv2 = U[2][1] - U[0][1];
+        const det = du1 * dv2 - du2 * dv1;
+        if (Math.abs(det) < 1e-12) continue;
+        const r = 1 / det;
+        for (const vi of v)
+          for (let c = 0; c < 3; c++) {
+            t[vi * 3 + c] += (e1[c] * dv2 - e2[c] * dv1) * r;
+            b[vi * 3 + c] += (e2[c] * du1 - e1[c] * du2) * r;
+          }
+      }
+      const out = new Float32Array(n * 4);
+      const N = [0, 0, 0];
+      for (let i = 0; i < n; i++) {
+        nor.getElement(i, N);
+        let [tx, ty, tz] = [t[i * 3], t[i * 3 + 1], t[i * 3 + 2]];
+        const d = tx * N[0] + ty * N[1] + tz * N[2];
+        tx -= N[0] * d;
+        ty -= N[1] * d;
+        tz -= N[2] * d;
+        let l = Math.hypot(tx, ty, tz);
+        if (l < 1e-9) {
+          // No UV gradient here: any direction across the normal.
+          [tx, ty, tz] = Math.abs(N[0]) < 0.9 ? [0, -N[2], N[1]] : [N[2], 0, -N[0]];
+          l = Math.hypot(tx, ty, tz) || 1;
+        }
+        tx /= l;
+        ty /= l;
+        tz /= l;
+        // Handedness: does cross(N, T) point along −dP/dv (up the picture)?
+        const cx = N[1] * tz - N[2] * ty;
+        const cy = N[2] * tx - N[0] * tz;
+        const cz = N[0] * ty - N[1] * tx;
+        const w = cx * -b[i * 3] + cy * -b[i * 3 + 1] + cz * -b[i * 3 + 2] < 0 ? -1 : 1;
+        out.set([tx, ty, tz, w], i * 4);
+      }
+      prim.setAttribute("TANGENT", doc.createAccessor().setType("VEC4").setArray(out).setBuffer(pos.getBuffer()));
+    }
+}
 
 /**
  * Renumbers each vertex's bones (JOINTS_0) to the order of the baked

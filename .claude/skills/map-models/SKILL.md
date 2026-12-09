@@ -58,12 +58,43 @@ spent. Check the balance with `get_balance` first.
    ```
    Sizes are real: `["height", 1.76]` for a man, the building's real height
    for landmarks. Look at the previews (`models/<id>/preview.jpg`) together.
+   Before `import`, bake the PBR maps (free, see "PBR maps" below):
+   `python3 scripts/models/batch.py <batch.json> pbr` (or `-` for every
+   model in `src/data/models.json`).
 5. **Use it.** Characters are picked by the people a story step names
    (`charactersOf` in `story.ts`); kinds of people by land and role
    (`dressOf` in `cityProfiles.ts`); a researched building uses a model with
    `model` and `fit` in `towns.json` (stretched to its real size).
 6. Build, look at it on the map (map-test skill), commit `public/models/*`
    and `src/data/models.json` with the code.
+
+## PBR maps
+
+Meshy's `meshy-n1` and smart-topology models carry only a colour picture.
+`scripts/models/blender-pbr.py` (step `pbr` of batch.py, headless Blender,
+CPU, ~10 s a model) adds, from what the model already has, next to its levels
+in the work folder:
+
+- `lod<i>_normal.png`: lod1 gets the full mesh's (lod0's) shape baked onto
+  it (tangent space, a short ray so other cloth layers aren't hit; where the
+  bake strays more than ~55° it falls back to flat); every level gets fine
+  relief from the albedo's high-passed luminance, gently, and none near UV
+  island edges;
+- `lod<i>_orm.png`: occlusion baked from lod0 (Cycles AO, 1 outside the
+  islands), roughness from the albedo (saturated dark cloth and bright
+  plaster rougher), metal 0 (`"metal": true` in the batch for a polished
+  metal thing).
+
+Sizes: lod0 1024, lod1 512, lod2 none (`PBR_SIZES`). `import` puts them in
+each level as WebP (normals at their size, the ORM at half: occlusion and
+roughness change slowly) and compresses only the colour itself. Levels are
+not exported again, so a walking person keeps its bones.
+
+Meshy's own PBR (`texture_model`, `meshy-7`, `enable_pbr`, 10 credits) was
+tried on the seven great buildings (`<id>-pbr`, see plans/estudio.md): a
+model whose task is not `texturable` must be uploaded (`create_upload`, the
+raw `dl/<id>/model/meshy.glb`) and retextured from its `model_upload_id`
+with the original picture (`source_image_url` of the task) as reference.
 
 ## Animation
 

@@ -31,6 +31,7 @@ import {
   mat3,
   mat4,
   normalLocal,
+  tangentLocal,
   positionLocal,
   storage,
   textureLoad,
@@ -251,12 +252,15 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const local: N = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }: N) => object.userData.local);
     const localNormal: N = uniform(new THREE.Matrix3()).onObjectUpdate(({ object }: N) => object.userData.localNormal);
     const localInverse: N = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }: N) => object.userData.localInverse);
-    return Fn(() => {
+    return Fn((builder: N) => {
+      // A level with a baked normal map carries tangents: they turn with the copy too.
+      const tangents = builder.hasGeometryAttribute("tangent") as boolean;
       const idx = vertex.list.element(listBase.add(instanceIndex));
       const py = vertex.pos.element(idx);
       const ss = vertex.scale.element(idx);
       const p = vec4(positionLocal, 1).toVar();
       const n = vec3(normalLocal).toVar();
+      const tg: N = tangents ? vec3(tangentLocal).toVar() : null;
       if (anim) {
         // animation.ts, in TSL: the bones of the frame each copy is at.
         const walk = anim.data.clips.walk;
@@ -307,6 +311,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         });
         p.assign(animM.mul(p));
         n.assign(mat3(animM).mul(n));
+        if (tg) tg.assign(mat3(animM).mul(tg));
       }
       // The part's own transform, then the copy's size, stretch, facing, place.
       const q = local.mul(p).xyz.mul(ss.yzw).mul(ss.x);
@@ -315,6 +320,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const world = vec3(c.mul(q.x).add(s.mul(q.z)), q.y, s.negate().mul(q.x).add(c.mul(q.z))).add(py.xyz);
       const nl = localNormal.mul(n).div(ss.yzw);
       normalLocal.assign(vec3(c.mul(nl.x).add(s.mul(nl.z)), nl.y, s.negate().mul(nl.x).add(c.mul(nl.z))).normalize());
+      if (tg) {
+        const tl: N = mat3(local).mul(tg).mul(ss.yzw);
+        tangentLocal.assign(vec3(c.mul(tl.x).add(s.mul(tl.z)), tl.y, s.negate().mul(tl.x).add(c.mul(tl.z))).normalize());
+      }
       return world;
     })();
   };

@@ -8,6 +8,8 @@ ids given (or every id of the batch that is ready):
   1. download   each finished model's GLB (links from a saved list_tasks answer)
   2. lods       real size, three levels of detail and a preview (headless Blender)
   3. manifest   add it to the work folder's manifest.json
+  3b. pbr       bake normal, roughness and occlusion maps next to the levels
+                (blender-pbr.py; batch "-" = every model in models.json)
   4. import     compress it into public/models and list it in src/data/models.json
 
   python3 scripts/models/batch.py <batch.json> <step> [--tasks tasks.json] [id ...]
@@ -42,6 +44,9 @@ LODS = {
     "l": ([30000, 8000, 1500], [2048, 1024, 512]),  # a landmark
     "prop": ([4000, 1200, 300], [512, 256, 128]),
 }
+# Baked PBR maps per level (normals; occlusion-roughness at half): none for
+# lod2, seen too far away for them to show.
+PBR_SIZES = [1024, 512, 0]
 
 
 def main():
@@ -56,7 +61,8 @@ def main():
         i = rest.index("--tasks")
         tasks_path = rest[i + 1]
         rest = rest[:i] + rest[i + 2 :]
-    batch = json.load(open(batch_path))
+    # "-" stands for every model already in the app (src/data/models.json).
+    batch = {k: {} for k in json.load(open(f"{REPO}/src/data/models.json"))} if batch_path == "-" else json.load(open(batch_path))
     ids = rest or list(batch)
 
     if step == "download":
@@ -93,6 +99,26 @@ def main():
             r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{REPO}/scripts/models/blender-lods.py", "--", json.dumps(cfg)], capture_output=True, text=True)
             stats = [l for l in r.stdout.splitlines() if l.startswith("STATS")]
             print(k, stats[0] if stats else (r.stdout + r.stderr)[-500:])
+
+    elif step == "pbr":
+        # Normal, roughness and occlusion maps baked from what each model
+        # already has (blender-pbr.py), next to its levels; `import` puts
+        # them in. "metal": true in the batch marks a polished metal thing.
+        path = f"{WORK}/models/manifest.json"
+        man = json.load(open(path))
+        for k in ids:
+            d = f"{WORK}/models/{k}"
+            if not os.path.exists(f"{d}/lod2.glb"):
+                continue
+            metal = batch[k].get("metal", False)
+            cfg = {"dir": d, "sizes": PBR_SIZES, "metal": metal}
+            r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{REPO}/scripts/models/blender-pbr.py", "--", json.dumps(cfg)], capture_output=True, text=True)
+            out = [l for l in r.stdout.splitlines() if l.startswith(("PBR", "NOALBEDO"))]
+            print(k, out[0] if out else (r.stdout + r.stderr)[-600:], flush=True)
+            e = next((e for e in man if e["id"] == k), None)
+            if e is not None and metal:
+                e["metal"] = True
+        json.dump(man, open(path, "w"), indent=1, ensure_ascii=False)
 
     elif step == "manifest":
         path = f"{WORK}/models/manifest.json"
