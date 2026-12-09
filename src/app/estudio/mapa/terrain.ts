@@ -554,6 +554,43 @@ export function fineTile(f: FineRegion, key: string) {
   return { tx, ty, grid, cols, rows };
 }
 
+/**
+ * The fine tile's ground exactly as its mesh draws it (scene units, full
+ * relief), edge blending included, so things set on the ground up close
+ * stand on what is seen and not on the coarser map.
+ */
+export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int16Array) {
+  const { grid, cols, rows } = fineTile(f, key);
+  const y = new Float32Array(grid.width * grid.height);
+  const lonOf = (px: number) => grid.lon[0] + ((px + 0.5) / grid.width) * (grid.lon[1] - grid.lon[0]);
+  const latOf = (py: number) => grid.lat[1] - ((py + 0.5) / grid.height) * (grid.lat[1] - grid.lat[0]);
+  for (let py = 0; py < grid.height; py++)
+    for (let px = 0; px < grid.width; px++) {
+      const lat = latOf(py);
+      const lon = lonOf(px);
+      const h = data[py * grid.width + px];
+      let v = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? 0 : m.yOf(h);
+      const d = Math.min(px - 1, cols - px, py - 1, rows - py);
+      if (d < 4) {
+        const t = Math.max(0, d) / 4;
+        v = m.groundY(lat, lon) * (1 - t) + v * t;
+      }
+      y[py * grid.width + px] = v;
+    }
+  // Bilinear, like the mesh between its samples; null outside the tile's inner part.
+  return (lat: number, lon: number): number | null => {
+    const fx = ((lon - grid.lon[0]) / (grid.lon[1] - grid.lon[0])) * grid.width - 0.5;
+    const fy = ((grid.lat[1] - lat) / (grid.lat[1] - grid.lat[0])) * grid.height - 0.5;
+    if (fx < 1 || fy < 1 || fx > cols || fy > rows) return null;
+    const x0 = Math.min(grid.width - 2, Math.floor(fx));
+    const y0 = Math.min(grid.height - 2, Math.floor(fy));
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const at = (x: number, yy: number) => y[yy * grid.width + x];
+    return (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+  };
+}
+
 /** A fine tile's painted texture and meshes, once its heights are loaded. */
 export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid) {
   const { grid, cols, rows } = fineTile(f, key);

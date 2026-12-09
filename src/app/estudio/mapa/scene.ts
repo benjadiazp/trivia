@@ -13,10 +13,12 @@ import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
-import { addLife, createBirds, kindTexture, lifeTime } from "./life";
+import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime } from "./life";
 import { createStory, type StoryStep } from "./story";
 import { createCities } from "./cities";
-import { SKY, buildFineTile, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
+import { createModels } from "./models";
+import { createTowns } from "./towns";
+import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
 
@@ -41,6 +43,8 @@ export type MapScene = {
   reset: () => void;
   onPick: (fn: (placeId: string) => void) => void;
   dispose: () => void;
+  /** For ?depurar: the camera, controls and layers. */
+  debug: () => Record<string, unknown>;
 };
 
 /** `importance`: how many events happen at each place; busier places keep their names first. */
@@ -75,11 +79,21 @@ export async function createMapScene(
   // cliff, so the height eases down to the real one as the camera comes
   // down: everything placed on the ground uses this factor.
   let relief = 1;
-  const groundY = (lat: number, lon: number) => terrain.groundY(lat, lon) * relief;
+  // The ground as drawn: a loaded fine tile's own heights where there is one.
+  const fineGrounds = new Map<string, (lat: number, lon: number) => number | null>();
+  const groundFull = (lat: number, lon: number) => {
+    for (const g of fineGrounds.values()) {
+      const y = g(lat, lon);
+      if (y != null) return y;
+    }
+    return terrain.groundY(lat, lon);
+  };
+  const groundY = (lat: number, lon: number) => groundFull(lat, lon) * relief;
   const SKY_COLOR = new THREE.Color(SKY);
 
   // --- Renderer, camera, controls -------------------------------------------
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // A logarithmic depth buffer: precise from a street to the whole map.
+  const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
   // Full sharpness at rest. On a device too slow to keep up while the map
   // moves (frames over ~22 ms), it moves at normal resolution and sharpens
   // again when it stops.
@@ -112,7 +126,7 @@ export async function createMapScene(
   controls.dampingFactor = 0.12;
   controls.screenSpacePanning = false;
   // Close enough to walk among a town's houses (half a world unit is 5 km).
-  controls.minDistance = 0.6;
+  controls.minDistance = 0.006;
   controls.maxDistance = 420;
   controls.maxPolarAngle = toRad(72);
   controls.zoomToCursor = true;
@@ -254,6 +268,19 @@ export async function createMapScene(
   }
   // Loaded within LOAD units of the camera (a cell of the detailed map
   // covers several pixels from there), let go beyond UNLOAD, at most MAX.
+  // When a fine tile comes or goes, what stands on the ground follows it
+  // (once, after a burst of tiles).
+  let groundTimer = 0;
+  const groundChanged = () => {
+    clearTimeout(groundTimer);
+    groundTimer = window.setTimeout(() => {
+      if (disposed) return;
+      cities.refreshGround();
+      regroundTowns();
+      setRelief(relief);
+      requestRender();
+    }, 120);
+  };
   const LOAD = 16;
   const UNLOAD = 24;
   const MAX_TILES = 64;
@@ -306,8 +333,12 @@ export async function createMapScene(
       const lod = makeLod(chunk, material, geometries);
       terrainGroup.add(lod);
       state.lod = lod;
+      fineGrounds.set(key, fineGround(terrain, fine, key, heights));
+      groundChanged();
       state.release = () => {
-        scene.remove(lod);
+        terrainGroup.remove(lod);
+        fineGrounds.delete(key);
+        groundChanged();
         for (const g of geometries) g.dispose();
         material.dispose();
         map.dispose();
@@ -426,6 +457,21 @@ export async function createMapScene(
   });
   let lastRoutes: Parameters<MapScene["setRoutes"]>[0] | null = null;
   const setRelief = (k: number) => {
+    // The view keeps looking at the same spot on the ground, and the camera
+    // keeps its height above it.
+    const t = controls.target;
+    const lat = (t.z - z0) / perLat;
+    const lon = (t.x - x0) / perLon;
+    const dy = groundFull(lat, lon) * (k - relief);
+    t.y += dy;
+    camera.position.y += dy;
+    // A flight on its way lands on the ground as it now is.
+    if (flight) {
+      flight.to.y += dy;
+      flight.toTarget.y += dy;
+      flight.from.y += dy;
+      flight.fromTarget.y += dy;
+    }
     relief = k;
     terrainGroup.scale.y = k;
     for (const place of places) {
@@ -435,6 +481,7 @@ export async function createMapScene(
     }
     for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + 0.05);
     cities.setRelief(k);
+    regroundTowns();
     if (lastRoutes) api.setRoutes(lastRoutes);
   };
   // Seas first, then lands, deserts, lakes and rivers.
@@ -501,14 +548,42 @@ export async function createMapScene(
       scene,
       project: terrain.project,
       // At full relief: the towns apply the current factor themselves.
-      groundAt: (x, z) => Math.max(0, terrain.groundY((z - z0) / perLat, (x - x0) / perLon)),
+      groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     },
     places
   );
   disposables.push(cities);
 
+  // --- Real-size towns and the 3D models ----------------------------------------
+  const models = createModels(scene, camera, () => requestRender());
+  const towns = createTowns({
+    scene,
+    project: terrain.project,
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    centerOf: (id) => {
+      const p = places.find((q) => q.id === id);
+      return p ? [p.lat, p.lon] : undefined;
+    },
+  });
+  towns.onModels((list) => models.set(list));
+  disposables.push(models, towns);
+  let currentYear = NaN;
+  let lastTick = performance.now() / 1000;
+  // Building a town again on new ground, at most every so often while zooming.
+  let townTimer = 0;
+  const regroundTowns = () => {
+    clearTimeout(townTimer);
+    townTimer = window.setTimeout(() => {
+      towns.reground();
+      requestRender();
+    }, 150);
+  };
+
   // --- Life: birds, and the clock of the moving water, clouds and grass ------------
   const birds = createBirds(terrain.project, groundY);
+  const clouds = createClouds();
+  scene.add(clouds.mesh);
+  disposables.push(clouds);
   scene.add(birds.mesh);
   disposables.push(birds);
   // While on, the map redraws ~30 times a second (15 on a slow device); off,
@@ -590,6 +665,17 @@ export async function createMapScene(
     if (lifeOn) birds.update(distance);
     // From very high up the towns are specks that would only flicker.
     cities.group.visible = distance < 140;
+    // Close in, the real-size towns replace their small symbols.
+    const close = distance < 0.5;
+    towns.setNear(close);
+    cities.setHidden(close ? towns.standing(currentYear) : new Set());
+    // People and flocks move while the map is alive.
+    const seconds = performance.now() / 1000;
+    if (lifeOn && towns.tick(Math.min(0.1, seconds - lastTick))) requestRender();
+    // The wind: the same slow drift on screen from any height.
+    if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
+    lastTick = seconds;
+    models.update();
     // About 1.5× from some 15 km up (a little more than real, so the hills
     // still read), the full 7× from about 300 km.
     const nearRelief = 1.5 / 7;
@@ -597,15 +683,26 @@ export async function createMapScene(
     if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === nearRelief))) setRelief(k);
     // The near and far planes follow the zoom, so depth stays precise from a
     // street to the whole map.
-    const near = Math.max(0.01, distance * 0.02);
-    const far = distance * 8 + 400;
+    const near = Math.max(0.00002, distance * 0.02);
+    // A soft haze toward the horizon: the far hills pale into the sky, more
+    // so when the camera is low and looks across the land.
+    const low = 1 - THREE.MathUtils.smoothstep(Math.abs(camera.position.y - controls.target.y) / distance, 0.3, 0.9);
+    fog.near = distance * (1.3 - low * 0.8);
+    fog.far = distance * (3.6 + 2 * (1 - low)) + 60 - low * 45;
+    // Nothing is drawn past the point where the fog is complete: it would
+    // only be sky colour. The far plane follows the fog, and the terrain
+    // chunks and models beyond it are skipped.
+    const far = fog.far * 1.02;
     if (camera.near !== near || camera.far !== far) {
       camera.near = near;
       camera.far = far;
       camera.updateProjectionMatrix();
     }
-    fog.near = distance * 1.3;
-    fog.far = distance * 3.6 + 60;
+    // Light clouds: higher with the relief, gone when the camera is at their height.
+    const cloudY = 0.15 + 0.35 * relief;
+    const cloudDepth = 0.03 + 0.07 * relief;
+    const fromLayer = Math.max(cloudY - camera.position.y, camera.position.y - cloudY - cloudDepth, 0);
+    clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) : 0, cloudDepth);
     renderer.render(scene, camera);
     labels.render(scene, camera);
     placeLabels();
@@ -687,6 +784,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
+    debug: () => ({ camera, controls, scene, renderer, relief, models, towns, cities }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -696,6 +794,8 @@ export async function createMapScene(
       requestRender();
     },
     setYear(year) {
+      currentYear = year;
+      towns.setYear(year);
       for (const f of featureLabels) f.object.visible = existsAt(f.feature, year);
       cities.setYear(year);
       requestRender();

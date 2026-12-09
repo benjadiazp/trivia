@@ -1,0 +1,216 @@
+// The 3D models (src/data/models.json): people, soldiers, animals, houses,
+// walls, gates, temples, boats... made from descriptions of the JW
+// illustrations (see plans/estudio.md), each in three levels of detail.
+//
+// Many copies of a model are drawn as one instanced mesh per level. Every
+// frame, the copies nearest the camera get the full model, those a little
+// further the lighter one, the far ones the lightest, and beyond that none
+// (the map's simple shapes stand in for them). Caps keep the triangle count
+// low enough for a TV: only a handful of full models at once.
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import modelData from "@/data/models.json";
+import { KIND, createBlockLayer, type Instance } from "./cities";
+
+// Beyond the last level, houses are drawn as plain blocks with the facade
+// shader: a whole city of them costs almost nothing.
+const STAND_IN: Record<string, { color: string; kind: number }> = {
+  "house-israelite": { color: "#cdb48c", kind: KIND.house },
+  "house-egypt": { color: "#d6c49b", kind: KIND.brick },
+  "house-greco-roman": { color: "#ece6d8", kind: KIND.house },
+};
+const STAND_IN_RANGE = 1;
+
+export type ModelId = keyof typeof modelData;
+export const MODELS = modelData as Record<string, { kind: string; meters: number[]; tris: number[]; files: string[] }>;
+
+/** One placed copy: world position (feet on the ground), facing, size. */
+export type ModelInstance = {
+  model: string;
+  position: THREE.Vector3;
+  yaw: number;
+  scale: number;
+  /** Stretch along the model's own axes (a wall piece fitted to its stretch of wall). */
+  stretch?: [number, number, number];
+  visible?: boolean;
+};
+
+// World units are 10 km: one metre is 0.0001.
+export const METER = 0.0001;
+
+// The distance (world units) up to which each level is used, and how many
+// copies of one model may use it at once (the nearest first).
+const LEVELS = [
+  { until: 0.015, cap: 8 }, // under ~150 m: full detail
+  { until: 0.06, cap: 60 }, // under ~600 m
+  { until: 0.2, cap: 700 }, // under ~2 km
+];
+// Large pieces (temples, the ark) are seen from further away.
+const HERO_RANGE = 3;
+
+type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
+type Level = { parts: Part[]; meshes: THREE.InstancedMesh[] };
+
+const loader = new GLTFLoader();
+
+export function createModels(scene: THREE.Scene, camera: THREE.Camera, requestRender: () => void) {
+  const group = new THREE.Group();
+  scene.add(group);
+  const standIns = createBlockLayer(group);
+  const levels = new Map<string, (Level | "loading" | "failed")[]>();
+  let instances: ModelInstance[] = [];
+  const dummy = new THREE.Object3D();
+  const matrix = new THREE.Matrix4();
+  const stretch = new THREE.Vector3();
+
+  const load = (model: string, level: number) => {
+    const list = levels.get(model) ?? [];
+    levels.set(model, list);
+    if (list[level]) return;
+    list[level] = "loading";
+    loader.load(
+      MODELS[model].files[level],
+      (gltf) => {
+        const parts: Part[] = [];
+        gltf.scene.updateMatrixWorld(true);
+        gltf.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
+          // No environment map on the map: metal would look black.
+          material.envMapIntensity = 0;
+          parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
+        });
+        list[level] = { parts, meshes: [] };
+        update();
+        requestRender();
+      },
+      undefined,
+      () => (list[level] = "failed")
+    );
+  };
+
+  const meshesFor = (lvl: Level, count: number) => {
+    if (!lvl.meshes.length || lvl.meshes[0].instanceMatrix.count < count) {
+      for (const m of lvl.meshes) {
+        group.remove(m);
+        m.dispose();
+      }
+      const size = Math.max(8, Math.ceil(count * 1.5));
+      lvl.meshes = lvl.parts.map((p) => {
+        const m = new THREE.InstancedMesh(p.geometry, p.material, size);
+        m.frustumCulled = false;
+        group.add(m);
+        return m;
+      });
+    }
+    return lvl.meshes;
+  };
+
+  const eye = new THREE.Vector3();
+  const frustum = new THREE.Frustum();
+  const projScreen = new THREE.Matrix4();
+  const sphere = new THREE.Sphere();
+  /** Chooses each copy's level by its distance to the camera. Cheap enough per frame. */
+  const update = () => {
+    camera.getWorldPosition(eye);
+    // Only what the camera can see: inside the view, and nearer than the far
+    // plane (where the fog is complete).
+    camera.updateMatrixWorld();
+    projScreen.multiplyMatrices((camera as THREE.PerspectiveCamera).projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projScreen);
+    const byModel = new Map<string, { inst: ModelInstance; d: number }[]>();
+    const far: Instance[] = [];
+    for (const inst of instances) {
+      if (inst.visible === false) continue;
+      const m = MODELS[inst.model].meters;
+      sphere.center.copy(inst.position);
+      sphere.radius = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (inst.stretch ? Math.max(...inst.stretch) : 1);
+      if (!frustum.intersectsSphere(sphere)) continue;
+      const d = inst.position.distanceTo(eye) / (MODELS[inst.model].kind === "hero" ? HERO_RANGE : 1);
+      if (d > LEVELS[LEVELS.length - 1].until) {
+        const s = STAND_IN[inst.model];
+        if (s && d < STAND_IN_RANGE) {
+          const m = MODELS[inst.model].meters;
+          const k = inst.scale * METER;
+          far.push({ part: "box", x: inst.position.x, y: inst.position.y, z: inst.position.z, w: m[0] * k * 0.92, h: m[1] * k * 0.85, d: m[2] * k * 0.92, yaw: inst.yaw, color: s.color, kind: s.kind });
+        }
+        continue;
+      }
+      let list = byModel.get(inst.model);
+      if (!list) byModel.set(inst.model, (list = []));
+      list.push({ inst, d });
+    }
+    const used = new Set<THREE.InstancedMesh>();
+    for (const [model, list] of byModel) {
+      list.sort((a, b) => a.d - b.d);
+      const chosen: ModelInstance[][] = LEVELS.map(() => []);
+      for (const { inst, d } of list) {
+        let l = LEVELS.findIndex((L, i) => d < L.until && chosen[i].length < L.cap);
+        if (l < 0) l = LEVELS.length - 1;
+        chosen[l].push(inst);
+      }
+      // Not loaded yet: those copies show a lighter level that is, if any.
+      const shown = new Map<Level, ModelInstance[]>();
+      chosen.forEach((copies, l) => {
+        if (!copies.length) return;
+        load(model, l);
+        let lvl = levels.get(model)?.[l];
+        for (let k = l + 1; typeof lvl !== "object" && k < LEVELS.length; k++) {
+          load(model, k);
+          lvl = levels.get(model)?.[k];
+        }
+        if (typeof lvl !== "object" || !lvl) return;
+        shown.set(lvl, [...(shown.get(lvl) ?? []), ...copies]);
+      });
+      for (const [lvl, copies] of shown)
+        meshesFor(lvl, copies.length).forEach((mesh, p) => {
+          copies.forEach((inst, n) => {
+            dummy.position.copy(inst.position);
+            dummy.rotation.set(0, inst.yaw, 0);
+            dummy.scale.setScalar(inst.scale * METER);
+            if (inst.stretch) dummy.scale.multiply(stretch.set(...inst.stretch));
+            dummy.updateMatrix();
+            mesh.setMatrixAt(n, matrix.multiplyMatrices(dummy.matrix, lvl.parts[p].local));
+          });
+          mesh.count = copies.length;
+          mesh.instanceMatrix.needsUpdate = true;
+          used.add(mesh);
+        });
+    }
+    for (const list of levels.values())
+      for (const lvl of list) if (typeof lvl === "object") for (const m of lvl.meshes) if (!used.has(m)) m.count = 0;
+    standIns.draw(far);
+  };
+
+  return {
+    group,
+    /** Replaces the set of copies on the map. */
+    set(list: ModelInstance[]) {
+      instances = list;
+      update();
+    },
+    update,
+    triangles: () => {
+      let t = 0;
+      for (const [model, list] of levels)
+        list.forEach((lvl, l) => {
+          if (typeof lvl === "object") for (const m of lvl.meshes.slice(0, 1)) t += m.count * MODELS[model].tris[l];
+        });
+      return t;
+    },
+    dispose() {
+      for (const list of levels.values())
+        for (const lvl of list)
+          if (typeof lvl === "object") {
+            for (const m of lvl.meshes) m.dispose();
+            for (const p of lvl.parts) {
+              p.geometry.dispose();
+              p.material.dispose();
+            }
+          }
+      standIns.dispose();
+      scene.remove(group);
+    },
+  };
+}

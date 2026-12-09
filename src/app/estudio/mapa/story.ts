@@ -367,7 +367,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const T = b.duration;
     const dist = ctx.camera.position.distanceTo(ctx.target());
     // Symbolic sizes, like a strategy game: people stay readable at any zoom.
-    const s = Math.min(0.6, Math.max(0.025, dist * 0.022));
+    // Never smaller than real people (1.8 m) when the camera is down among them.
+    const s = Math.min(0.6, Math.max(0.00018, dist * 0.022));
     const spacing = s * 0.75;
     const crossing = !!b.part;
     const hasPursuit = step.effects.some((e) => e.type === "pursuit");

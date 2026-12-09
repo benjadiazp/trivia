@@ -48,8 +48,8 @@ const seeded = (text: string) => {
  * courses, a door on its front, small high windows, a parapet), city wall,
  * tower, gate, fine temple ashlar, outside stair, or mud brick.
  */
-const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7 } as const;
-type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number };
+export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7 } as const;
+export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
   place: Place;
@@ -388,9 +388,13 @@ if (vKind > 0.5) {
 `;
 
 /** All the cities, drawn many at once; updated when the year changes. */
-export function createCities(ctx: CityContext, places: Place[]) {
-  const group = new THREE.Group();
-  ctx.scene.add(group);
+
+/**
+ * Boxes, roofs, domes and the like drawn many at once with the facade
+ * shader: the symbolic towns, and the buildings of the real-size towns that
+ * have no model.
+ */
+export function createBlockLayer(group: THREE.Object3D) {
   const meshes = new Map<string, THREE.InstancedMesh>();
   const material = new THREE.MeshLambertMaterial({ color: "#ffffff" });
   material.onBeforeCompile = (shader) => {
@@ -414,22 +418,9 @@ export function createCities(ctx: CityContext, places: Place[]) {
   };
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  const cities = new Map<string, CityModel>();
-  // Parts of a wall hidden by a story (Jericó's walls falling).
-  let hiddenWall: { id: string; keep: (i: number) => boolean; drop: number } | null = null;
-
-  const draw = () => {
+  /** Draws these blocks (and nothing else). `relief`: see Instance.g. */
+  const draw = (all: Instance[], relief = 1) => {
     const counts = new Map<string, number>();
-    const all: Instance[] = [];
-    for (const c of cities.values()) {
-      all.push(...c.instances);
-      c.wall.forEach((w, i) => {
-        if (hiddenWall?.id === c.place.id && !hiddenWall.keep(i)) {
-          // Falling: sinking into rubble.
-          if (hiddenWall.drop < 1) all.push({ ...w, h: w.h * (1 - hiddenWall.drop), w: w.w * (1 + hiddenWall.drop * 0.3), color: "#9c8a68" });
-        } else all.push(w);
-      });
-    }
     for (const i of all) counts.set(i.part, (counts.get(i.part) ?? 0) + 1);
     for (const [part, n] of counts) {
       let mesh = meshes.get(part);
@@ -468,6 +459,43 @@ export function createCities(ctx: CityContext, places: Place[]) {
     }
   };
 
+  return {
+    draw,
+    dispose() {
+      for (const mesh of meshes.values()) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      material.dispose();
+    },
+  };
+}
+
+export function createCities(ctx: CityContext, places: Place[]) {
+  const group = new THREE.Group();
+  ctx.scene.add(group);
+  const blocks = createBlockLayer(group);
+  const cities = new Map<string, CityModel>();
+  // Towns drawn at their real size instead (towns.ts), while the camera is close.
+  let hidden = new Set<string>();
+  // Parts of a wall hidden by a story (Jericó's walls falling).
+  let hiddenWall: { id: string; keep: (i: number) => boolean; drop: number } | null = null;
+
+  const draw = () => {
+    const all: Instance[] = [];
+    for (const c of cities.values()) {
+      if (hidden.has(c.place.id)) continue;
+      all.push(...c.instances);
+      c.wall.forEach((w, i) => {
+        if (hiddenWall?.id === c.place.id && !hiddenWall.keep(i)) {
+          // Falling: sinking into rubble.
+          if (hiddenWall.drop < 1) all.push({ ...w, h: w.h * (1 - hiddenWall.drop), w: w.w * (1 + hiddenWall.drop * 0.3), color: "#9c8a68" });
+        } else all.push(w);
+      });
+    }
+    blocks.draw(all, relief);
+  };
+
   // The relief's height factor (see scene.ts): buildings keep their own
   // height and stand on the lowered ground.
   let relief = 1;
@@ -483,6 +511,16 @@ export function createCities(ctx: CityContext, places: Place[]) {
       for (const p of places) if (p.kind === "city" && existsAt(p, year)) cities.set(p.id, buildCity(p, ctx, year));
       draw();
     },
+    /** The ground under the towns changed (a fine tile came or went). */
+    refreshGround() {
+      for (const c of cities.values())
+        for (const i of [...c.instances, ...c.wall]) {
+          const g = ctx.groundAt(i.x, i.z);
+          i.y += g - (i.g ?? 0);
+          i.g = g;
+        }
+      if (cities.size) draw();
+    },
     setRelief(k: number) {
       relief = k;
       if (cities.size) draw();
@@ -492,12 +530,14 @@ export function createCities(ctx: CityContext, places: Place[]) {
       hiddenWall = keep ? { id, keep, drop } : null;
       draw();
     },
+    /** Towns not to draw here (shown at their real size). */
+    setHidden(ids: Set<string>) {
+      if ([...ids].join() === [...hidden].join()) return;
+      hidden = ids;
+      draw();
+    },
     dispose() {
-      for (const mesh of meshes.values()) {
-        mesh.geometry.dispose();
-        mesh.dispose();
-      }
-      material.dispose();
+      blocks.dispose();
       ctx.scene.remove(group);
     },
   };

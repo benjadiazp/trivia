@@ -8,6 +8,74 @@ import * as THREE from "three";
 /** One clock for every animated shader, in seconds. */
 export const lifeTime = { value: 0 };
 
+// The clouds, the old-game way: one small tiling texture of soft noise used
+// as a height map. Two copies of it scroll in different directions and
+// blend, so the clouds change shape as they drift; the slope of the height
+// map lights their tops and greys their undersides; and the ground's cloud
+// shadows read the very same texture, so each shadow stays under its cloud.
+function cloudTexture() {
+  const N = 256;
+  const data = new Uint8Array(N * N * 4);
+  // Tiling value noise in several octaves.
+  const rand = (x: number, y: number, p: number) => {
+    const h = Math.sin(((x % p) + p) % p * 127.1 + (((y % p) + p) % p) * 311.7 + p * 17.3) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  const noise = (x: number, y: number, p: number) => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const fx = x - xi;
+    const fy = y - yi;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = rand(xi, yi, p);
+    const b = rand(xi + 1, yi, p);
+    const c = rand(xi, yi + 1, p);
+    const d = rand(xi + 1, yi + 1, p);
+    return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
+  };
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      let v = 0;
+      let amp = 0.55;
+      let total = 0;
+      for (let o = 0, p = 4; o < 5; o++, p *= 2) {
+        v += noise((x / N) * p, (y / N) * p, p) * amp;
+        total += amp;
+        amp *= 0.5;
+      }
+      const i = (y * N + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = Math.round((v / total) * 255);
+      data[i + 3] = 255;
+    }
+  const t = new THREE.DataTexture(data, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+/** Shared by the clouds and their shadows: the texture and how far the wind has carried it. */
+export const cloudUniforms = {
+  cloudMap: { value: null as THREE.Texture | null },
+  cloudOffset: { value: new THREE.Vector2() },
+};
+const ensureClouds = () => (cloudUniforms.cloudMap.value ??= cloudTexture());
+/** Moves the clouds with the wind: `speed` in world units a second (faster seen from higher). */
+export const blowClouds = (dt: number, speed: number) => cloudUniforms.cloudOffset.value.add(new THREE.Vector2(0.8, 0.3).multiplyScalar(dt * speed));
+// The cloud cover at a world position (density 0-1, and the height map's
+// slope for the light). Scales: one tile of the texture spans 25 units (250 km).
+const CLOUD_GLSL = /* glsl */ `
+uniform sampler2D cloudMap;
+uniform vec2 cloudOffset;
+float cloudDensity(vec2 w) {
+  vec2 a = (w - cloudOffset) / 25.0;
+  vec2 b = (w - cloudOffset * vec2(0.6, 1.7)) / 13.0 + 0.37;
+  return texture2D(cloudMap, a).r * 0.62 + texture2D(cloudMap, b).r * 0.38;
+}
+`;
+
 /**
  * Story effects drawn by the ground itself: a corridor where the sea opens
  * (from a to b, half `width` wide, `amount` 0 closed to 1 open), and a tint
@@ -21,13 +89,8 @@ export const storyUniforms = {
   tint: { value: new THREE.Color(1, 1, 1) },
 };
 
-const NOISE = /* glsl */ `
-uniform sampler2D kindMap;
-uniform float lifeTime;
-uniform vec2 partA, partB;
-uniform float partWidth, partAmount;
-uniform vec3 tint;
-varying vec2 vLife;
+// The noise the ground and the clouds share.
+const NOISE_ONLY = /* glsl */ `
 float lifeHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float lifeNoise(vec2 p) {
   vec2 i = floor(p);
@@ -36,6 +99,16 @@ float lifeNoise(vec2 p) {
   return mix(mix(lifeHash(i), lifeHash(i + vec2(1.0, 0.0)), f.x), mix(lifeHash(i + vec2(0.0, 1.0)), lifeHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 `;
+
+const NOISE = /* glsl */ `
+uniform sampler2D kindMap;
+uniform float lifeTime;
+` + CLOUD_GLSL + `
+uniform vec2 partA, partB;
+uniform float partWidth, partAmount;
+uniform vec3 tint;
+varying vec2 vLife;
+` + NOISE_ONLY + ``;
 
 // Runs right after the map's color is read. Colors here are linear light.
 // World units are 10 km; px is how many of them one screen pixel covers, so
@@ -46,9 +119,9 @@ const LIFE = /* glsl */ `
   float px = max(length(fwidth(vLife)), 1e-5);
   float t = lifeTime;
   // Cloud shadows, drifting slowly from the west.
-  vec2 cp = vLife * 0.09 + vec2(t * 0.012, t * 0.004);
-  float cloud = smoothstep(0.6, 0.82, lifeNoise(cp) * 0.65 + lifeNoise(cp * 2.3 + 4.0) * 0.35);
-  diffuseColor.rgb *= 1.0 - 0.14 * cloud;
+  // (a little offset from the cloud itself, as the sun is not overhead)
+  float cloud = smoothstep(0.55, 0.75, cloudDensity(vLife + vec2(0.6, 0.4)));
+  diffuseColor.rgb *= 1.0 - 0.16 * cloud;
   // Sea starts at 0.1 (see paint): below that, the texture is blending into
   // the coast, and the shore stays land.
   float sea = smoothstep(0.07, 0.1, kind.r);
@@ -128,6 +201,19 @@ const LIFE = /* glsl */ `
       }
     }
   }
+  // Up close the photo is a blur (a pixel of it is 100 m or more): the
+  // ground gets its own grain, soil and stones of a few metres, patches of
+  // tens of metres, and dark dots of scrub on the land, faded in only where
+  // the camera is close enough to see them.
+  float close = 1.0 - smoothstep(0.0004, 0.004, px);
+  if (close > 0.0 && water < 0.5) {
+    float grain = lifeNoise(vLife * 2600.0) * 0.5 + lifeNoise(vLife * 700.0) * 0.3 + lifeNoise(vLife * 160.0) * 0.2;
+    diffuseColor.rgb *= 1.0 + (grain - 0.5) * 0.32 * close;
+    vec2 sc = floor(vLife / 0.0009);
+    vec2 sf = fract(vLife / 0.0009) - 0.5 - (vec2(lifeHash(sc + 1.7), lifeHash(sc + 5.3)) - 0.5) * 0.6;
+    float bush = (1.0 - smoothstep(0.05, 0.11, length(sf))) * step(0.72 - kind.b * 0.4, lifeHash(sc + 9.1));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.78, 0.6), bush * close * 0.6);
+  }
   diffuseColor.rgb *= tint;
 }
 `;
@@ -140,7 +226,8 @@ const LIFE = /* glsl */ `
 export function addLife(shader: THREE.WebGLProgramParametersWithUniforms, kind: THREE.Texture) {
   shader.uniforms.kindMap = { value: kind };
   shader.uniforms.lifeTime = lifeTime;
-  Object.assign(shader.uniforms, storyUniforms);
+  ensureClouds();
+  Object.assign(shader.uniforms, storyUniforms, cloudUniforms);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec2 vLife;")
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLife = (modelMatrix * vec4(position, 1.0)).xz;");
@@ -270,6 +357,102 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
     },
     dispose() {
       geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/**
+ * Clouds with volume, the way recent games draw them, made light enough for
+ * a TV: the view ray is marched through a slab of sky in a dozen steps, and
+ * at each step the scrolling height map says whether that point is inside a
+ * cloud (flat bases, heaped tops, thicker where the map is higher). Light
+ * fades with depth into the cloud (bright tops, grey bases, glowing edges
+ * against the sun), and opacity builds up as the light would be absorbed.
+ * The shadows on the ground come from the same map. Seen from above or from
+ * below; they thin out when the camera is inside the layer.
+ */
+export function createClouds() {
+  const material = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  const slab = { value: new THREE.Vector3(0.3, 0.5, 1) }; // base, top, fade
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.slab = slab;
+    ensureClouds();
+    Object.assign(shader.uniforms, cloudUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCloudW;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCloudW = (modelMatrix * vec4(position, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 slab;\nvarying vec3 vCloudW;" + NOISE_ONLY + CLOUD_GLSL)
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        vec3 ro = cameraPosition;
+        vec3 rd = normalize(vCloudW - ro);
+        float base = slab.x;
+        float top = slab.y;
+        float depth = top - base;
+        // Where the view ray is inside the slab.
+        float ta = (base - ro.y) / rd.y;
+        float tb = (top - ro.y) / rd.y;
+        float t0 = max(0.0, min(ta, tb));
+        float t1 = max(ta, tb);
+        // Long grazing rays are cut short: they would only add haze.
+        t1 = min(t1, t0 + depth * 6.0);
+        const int STEPS = 12;
+        float dt = (t1 - t0) / float(STEPS);
+        // Jitter the start, so the steps never show as bands.
+        float t = t0 + dt * lifeHash(gl_FragCoord.xy);
+        float trans = 1.0;
+        vec3 light = vec3(0.0);
+        vec3 sun = normalize(vec3(-0.5, 0.8, 0.4));
+        float glow = pow(clamp(dot(rd, sun), 0.0, 1.0), 6.0);
+        for (int i = 0; i < STEPS; i++) {
+          vec3 p = ro + rd * t;
+          float n = cloudDensity(p.xz);
+          // The cloud's own top over its flat base: higher where denser.
+          float h = smoothstep(0.52, 0.85, n);
+          float rel = (p.y - base) / depth;
+          // A lens: the base rises toward the cloud's edge as its top falls,
+          // so clouds are rounded, not columns.
+          float bottom = (1.0 - h) * 0.45;
+          float topH = 0.35 + h * 0.65;
+          float inside = h * smoothstep(bottom, bottom + 0.12, rel) * (1.0 - smoothstep(topH - 0.2, topH, rel)) * step(0.001, h);
+          if (inside > 0.001) {
+            float a = 1.0 - exp(-inside * dt / depth * 9.0);
+            // Light reaching this point: less the deeper below the cloud's top.
+            float lit = exp(-max(0.0, h - rel) * 2.6);
+            vec3 col = mix(vec3(0.58, 0.63, 0.72), vec3(1.0, 0.98, 0.94), lit) + glow * 0.25 * (1.0 - h);
+            light += trans * a * col;
+            trans *= 1.0 - a;
+            if (trans < 0.03) break;
+          }
+          t += dt;
+        }
+        float alpha = (1.0 - trans) * slab.z * 0.85;
+        diffuseColor.rgb = light / max(1.0 - trans, 0.001);
+        diffuseColor.a = alpha;`
+      );
+  };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material);
+  mesh.renderOrder = 2;
+  mesh.frustumCulled = false;
+  return {
+    mesh,
+    /**
+     * Follows the camera. `height`: the base of the layer; `thickness`;
+     * `fade` 0-1 (0: gone). The plane sits on the side of the slab facing
+     * the camera, so the march always starts where the view enters it.
+     */
+    update(camera: THREE.Camera, height: number, size: number, fade: number, thickness = 0.2) {
+      const above = camera.position.y > height + thickness;
+      mesh.position.set(camera.position.x, above ? height + thickness : height, camera.position.z);
+      mesh.scale.set(size, 1, size);
+      slab.value.set(height, height + thickness, fade);
+      mesh.visible = fade > 0.01;
+    },
+    dispose() {
+      mesh.geometry.dispose();
       material.dispose();
     },
   };
