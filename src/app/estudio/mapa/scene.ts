@@ -25,7 +25,7 @@ import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
 import { createWalk } from "./walk";
 import { createStory, type StoryStep } from "./story";
-import { createCities, sizeOf, styleOf } from "./cities";
+import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createModels, METER } from "./models";
 import { createTowns } from "./towns";
 import { createVegetation } from "./vegetation";
@@ -933,6 +933,7 @@ export async function createMapScene(
   const [x0, z0] = terrain.project(0, 0);
   const perLon = terrain.project(0, 1)[0] - x0;
   const perLat = terrain.project(1, 0)[1] - z0;
+  setGpuBlocks(gpu ? (gpu.blockNodeMaterial as unknown as () => THREE.Material) : null);
   const cities = createCities(
     {
       scene,
@@ -948,6 +949,7 @@ export async function createMapScene(
     places
   );
   disposables.push(cities);
+  spikeShown.add(cities.group);
 
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
@@ -1065,6 +1067,7 @@ export async function createMapScene(
     greenAt: (lat, lon) => landAt(lat, lon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z),
+    gpu: gpu?.floraNodeMaterial,
   });
   scene.add(flora.mesh);
   disposables.push(flora);
@@ -1078,6 +1081,7 @@ export async function createMapScene(
       // Some grass even on dry land, thick where it is green.
       return Math.min(0.95, 0.35 + l.green * 1.1) * (1 - l.sand * 0.85);
     },
+    gpu: gpu?.grassNodeMaterial,
   });
   scene.add(grass.mesh);
   disposables.push(grass);
@@ -1086,13 +1090,15 @@ export async function createMapScene(
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     landAt: (x, z) => landAt((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z),
+    gpu: gpu?.coverNodeMaterial,
   });
   scene.add(cover.group);
+  spikeShown.add(grass.mesh).add(cover.group).add(flora.mesh);
   disposables.push(cover);
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
-  const vfx = createVfx(scene);
+  const vfx = createVfx(scene, gpu?.vfxNodeMaterial);
   // Things breaking apart in the stories (debris.ts).
-  const debris = createDebris(scene);
+  const debris = createDebris(scene, gpu?.masonryNodeMaterial);
   disposables.push(debris);
   disposables.push(vfx);
   let hearthKey = "";
@@ -1260,15 +1266,16 @@ export async function createMapScene(
   };
 
   // --- Life: birds, and the clock of the moving water, clouds and grass ------------
-  const birds = createBirds(terrain.project, groundY);
-  const clouds = createClouds();
+  const birds = createBirds(terrain.project, groundY, gpu?.birdsNodeMaterial);
+  const clouds = createClouds(gpu?.cloudsNodeMaterial);
   scene.add(clouds.mesh);
   // Two more layers, each with its own wind: high cirrus, low scud.
-  const cirrus = createCloudLayer("cirrus");
-  const scud = createCloudLayer("scud");
+  const cirrus = createCloudLayer("cirrus", gpu?.cloudLayerNodeMaterial);
+  const scud = createCloudLayer("scud", gpu?.cloudLayerNodeMaterial);
   scene.add(cirrus.mesh, scud.mesh);
   // The clouds show in the sky's cube map (what the water reflects).
-  if (!gpu) sky.reflect([clouds.mesh, cirrus.mesh, scud.mesh]);
+  sky.reflect([clouds.mesh, cirrus.mesh, scud.mesh]);
+  spikeShown.add(clouds.mesh).add(cirrus.mesh).add(scud.mesh).add(birds.mesh).add(routeGroup);
   disposables.push(cirrus, scud);
   let lastLayerTime = performance.now() / 1000;
   disposables.push(clouds);
@@ -1351,7 +1358,7 @@ export async function createMapScene(
     labels.setSize(w, h);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
-    for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution.set(w, h);
+    for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution?.set(w, h);
     requestRender();
   };
   let walking = false;
@@ -1745,13 +1752,13 @@ export async function createMapScene(
           if (points[i].distanceTo(points[i + 1]) < 0.01) continue;
           // As wide on screen at any zoom: a band up close would hide the story.
           const geometry = new LineGeometry().setPositions(arc(points[i], points[i + 1]).getPoints(32).flatMap((p) => [p.x, p.y, p.z]));
-          const routeMaterial = new LineMaterial({
-            color: route.color,
-            linewidth: route.emphasis ? 4 : 2,
-            transparent: true,
-            opacity: route.emphasis ? 0.9 : 0.45,
-            fog: false,
-          });
+          const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
+          if (gpu) {
+            // WebGPU: its own wide lines (they size themselves to the screen).
+            routeGroup.add(gpu.routeLine(geometry, look));
+            continue;
+          }
+          const routeMaterial = new LineMaterial(look);
           routeMaterial.resolution.set(container.clientWidth, container.clientHeight);
           routeGroup.add(new Line2(geometry, routeMaterial));
         }

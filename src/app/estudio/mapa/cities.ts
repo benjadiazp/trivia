@@ -427,10 +427,19 @@ if (vKind > 0.5) {
  * shader: the symbolic towns, and the buildings of the real-size towns that
  * have no model.
  */
+// On the WebGPU path (?webgpu): the facade's node material (webgpu/blocks.ts),
+// set once by scene.ts before any layer is made.
+let gpuBlocks: (() => THREE.Material) | null = null;
+export const setGpuBlocks = (make: (() => THREE.Material) | null) => {
+  gpuBlocks = make;
+};
+
 export function createBlockLayer(group: THREE.Object3D) {
   const meshes = new Map<string, THREE.InstancedMesh>();
-  const material = new THREE.MeshLambertMaterial({ color: "#ffffff" });
-  material.onBeforeCompile = (shader) => {
+  const material = gpuBlocks ? (gpuBlocks() as THREE.MeshLambertMaterial) : new THREE.MeshLambertMaterial({ color: "#ffffff" });
+  // The node material reads each copy's size from its own attribute.
+  const sized = !!gpuBlocks;
+  if (!sized) material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aKind;\nvarying vec3 vCityP;\nvarying vec3 vCityN;\nvarying vec3 vCitySize;\nvarying float vKind;")
       .replace(
@@ -465,6 +474,7 @@ export function createBlockLayer(group: THREE.Object3D) {
         mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * 1.3) + 16);
         mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
         mesh.geometry.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
+        if (sized) mesh.geometry.setAttribute("aSize", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3));
         group.add(mesh);
         meshes.set(part, mesh);
       }
@@ -481,6 +491,7 @@ export function createBlockLayer(group: THREE.Object3D) {
       mesh.setMatrixAt(k, dummy.matrix);
       mesh.setColorAt(k, color.set(i.color));
       (mesh.geometry.getAttribute("aKind") as THREE.InstancedBufferAttribute).setX(k, i.kind ?? 0);
+      if (sized) (mesh.geometry.getAttribute("aSize") as THREE.InstancedBufferAttribute).setXYZ(k, i.w, i.h, i.d);
       used.set(i.part, k + 1);
     }
     for (const [part, mesh] of meshes) {
@@ -488,6 +499,7 @@ export function createBlockLayer(group: THREE.Object3D) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.geometry.getAttribute("aKind").needsUpdate = true;
+      if (sized) mesh.geometry.getAttribute("aSize").needsUpdate = true;
       mesh.computeBoundingSphere();
     }
   };

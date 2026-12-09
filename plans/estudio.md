@@ -527,6 +527,23 @@ Ported:
   glint, shallows, whitecaps, breakers and shore surf: the port draws what
   WebGL really shows. The road strips close in draw on both paths.
 - Sky dome (`webgpu/sky.ts`): the sky below, in TSL.
+- Grass, ground cover and wildflowers (`webgpu/cover.ts`): same placement
+  in the vertex stage as WebGL (each copy finds its spot in the patch and
+  reads the small height and land maps). Moving it to a compute pass with
+  compaction and indirect draws is left for later: the patches are small.
+  Node materials flip the normal of a double-sided card's back face, which
+  WebGL doesn't show here (the backs went black): these use the geometry's
+  normal on both sides.
+- Clouds, cirrus and scud, birds (`webgpu/clouds.ts`); the journeys' arcs
+  (three's WebGPU Line2 with Line2NodeMaterial); the clouds show in the
+  sky's cube map on both paths.
+- Particles (`webgpu/vfx.ts`: cards facing the camera from its right and up
+  axes, so fog works) and debris (masonry node material, reading the
+  instance colour to tell stone from plaster). Still moved on the CPU.
+- The block layers (`webgpu/blocks.ts`, cities.ts facade in TSL): the
+  symbolic towns; each copy's size in an `aSize` attribute on this path.
+- Ported layers are listed in scene.ts (`spikeShown`, or `userData.webgpu`
+  for meshes added later), so `?spike` on WebGL draws the same set.
 
 ### The sky per hour (owner, 2026-12-09)
 
@@ -555,9 +572,10 @@ formula in JS gives the fog and the lights their colours):
 - The dome itself stays drawn every frame (sharp stars and sun at any
   size); the cube map is only what is reflected.
 
-Left: water (now owned by the water agent), grass, ground cover, flora,
-clouds, birds, journey lines, cards and stand-ins in the compute pass,
-particles, debris; towns, streets, fields and walls after the walls work.
+Left: water (owned by the water agent), cards and stand-ins in the compute
+pass with the shared nearest-first caps per level, particles and debris on
+the GPU, grass by compute; towns, streets, fields and walls after the walls
+work.
 
 Next if the port goes on: the ground's missing parts, cards and stand-ins in
 the same compute pass, then the other layers file by file (each gets its

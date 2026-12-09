@@ -1,0 +1,107 @@
+// cities.ts's facade shader on the WebGPU path (?webgpu), in TSL: boxes
+// drawn as houses, walls, towers, gates, stairs, ashlar, brick and footings,
+// by what kind each is. Used by the block layers (cities.ts
+// createBlockLayer: the symbolic towns) and by the houses' stand-ins past
+// the models' last level (webgpu/models.ts).
+import * as THREE from "three/webgpu";
+import { Fn, If, abs, attribute, dot, float, floor, fract, fwidth, instanceColor, length, max, min, mix, normalGeometry, positionGeometry, select, sin, smoothstep, sqrt, step, varying, vec2, vec3, vec4 } from "three/tsl";
+import type { N } from "./common";
+
+/**
+ * The facade's colour: `c` the block's own colour, `p` the point on the
+ * block in world units from its foot (unscaled box × size), `n` the box's
+ * normal, `size` the block's size, `kind` cities.ts KIND.
+ */
+export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
+  const c: N = vec3(c0).toVar();
+  // Derivatives before any branch (WGSL takes them only there).
+  const px = max(length(fwidth(p)), 1e-6);
+  If(kind.greaterThan(0.5), () => {
+    const h = size.y;
+    const top = n.y.greaterThan(0.5);
+    const alongZ = abs(n.x).greaterThan(0.5);
+    const u = select(alongZ, p.z, p.x);
+    const faceW = select(alongZ, size.z, size.x);
+    const k = floor(kind.add(0.5));
+    If(k.equal(6), () => {
+      // Stair steps.
+      const st = fract(p.y.div(h.div(9)));
+      c.mulAssign(float(1).sub(smoothstep(0.75, 0.95, st).mul(0.25).mul(float(1).sub(smoothstep(h.div(40), h.div(12), px)))));
+    })
+      .ElseIf(top, () => {
+        // The flat roof: a lighter parapet round the edge, beaten earth
+        // inside, and the hatch down into the house.
+        const edge = min(size.x.mul(0.5).sub(abs(p.x)), size.z.mul(0.5).sub(abs(p.z)));
+        const rim = min(size.x, size.z).mul(0.09);
+        const fine = float(1).sub(smoothstep(rim.mul(0.3), rim.mul(1.2), px));
+        c.mulAssign(mix(1, select(edge.lessThan(rim), float(1.08), float(0.86)), fine));
+        If(k.equal(1).or(k.equal(7)), () => {
+          const hatch: N = abs(p.xz.sub(vec2(size.x.mul(0.22), size.z.mul(-0.18))));
+          const hs = min(size.x, size.z).mul(0.09);
+          c.assign(mix(c, vec3(0.12, 0.09, 0.07), step(max(hatch.x, hatch.y), hs).mul(fine)));
+        });
+      })
+      .ElseIf(abs(n.y).lessThan(0.5), () => {
+        // Masonry: stone courses with staggered joints, or small mud bricks.
+        const course = select(k.equal(8), float(0.000055), select(k.equal(7), h.div(14), select(k.equal(5), h.div(12), select(k.equal(1), h.div(7), h.div(10)))));
+        const blockW = course.mul(select(k.equal(7), float(2.2), select(k.equal(5), float(3), select(k.equal(8), float(2), float(1.8)))));
+        const row = floor(p.y.div(course));
+        const fy = fract(p.y.div(course));
+        const bx = u.div(blockW).add(row.mul(0.5));
+        const fx = fract(bx);
+        const fine = float(1).sub(smoothstep(course.mul(0.12), course.mul(0.45), px));
+        const joint = max(float(1).sub(smoothstep(0, 0.1, min(fy, fy.oneMinus()))), float(1).sub(smoothstep(0, 0.06, min(fx, fx.oneMinus()))));
+        const r = fract(sin(dot(vec2(row, floor(bx)), vec2(12.9898, 78.233))).mul(43758.5453));
+        c.mulAssign(r.sub(0.5).mul(0.14).sub(joint.mul(0.2)).mul(fine).add(1));
+        // Walls: a sloping base of larger stones; the top course lighter.
+        If(k.equal(2).or(k.equal(3)).or(k.equal(7)).and(p.y.lessThan(h.mul(0.28))), () => c.mulAssign(mix(1, 0.9, fine)));
+        const big = float(1).sub(smoothstep(h.mul(0.03), h.mul(0.12), px));
+        If(p.y.greaterThan(h.mul(0.9)), () => c.mulAssign(mix(1, 1.07, big)));
+        If(k.equal(1).or(k.equal(7)), () => {
+          // The door on the front, with a lintel; small high windows.
+          const front = n.z.greaterThan(0.5);
+          const dw = faceW.mul(0.1);
+          const du = abs(u.add(faceW.mul(0.18)));
+          If(front.and(du.lessThan(dw)).and(p.y.lessThan(h.mul(0.52))), () => {
+            c.assign(mix(c, vec3(0.33, 0.21, 0.12).mul(step(0.5, fract(u.div(dw.mul(0.5)))).mul(0.15).add(0.85)), big));
+          });
+          If(front.and(du.lessThan(dw.mul(1.5))).and(abs(p.y.sub(h.mul(0.56))).lessThan(h.mul(0.04))), () => c.assign(mix(c, c.mul(1.15), big)));
+          const wu = min(abs(u.sub(faceW.mul(0.25))), abs(u.add(faceW.mul(select(front, float(0.6), float(0.2))))));
+          If(wu.lessThan(faceW.mul(0.045)).and(abs(p.y.sub(h.mul(0.72))).lessThan(h.mul(0.07))), () => c.assign(mix(c, vec3(0.1, 0.08, 0.06), big)));
+        });
+        If(k.equal(3), () => {
+          // Narrow arrow slits in the towers.
+          If(abs(u).lessThan(faceW.mul(0.035)).and(abs(p.y.sub(h.mul(0.7))).lessThan(h.mul(0.08))), () => c.assign(mix(c, vec3(0.1, 0.08, 0.06), big)));
+        });
+        If(k.equal(4).and(alongZ.not()), () => {
+          // The gate's passage, with its wooden doors.
+          const gw = faceW.mul(0.16);
+          const arch = h.mul(0.5).add(sqrt(max(0, gw.mul(gw).sub(u.mul(u)))).mul(0.6));
+          If(abs(u).lessThan(gw).and(p.y.lessThan(arch)), () => {
+            c.assign(mix(c, vec3(0.28, 0.18, 0.1).mul(step(0.5, fract(u.div(gw.mul(0.25)))).mul(0.2).add(0.8)), big));
+          });
+        });
+      });
+  });
+  return c;
+});
+
+/**
+ * The block layers' material (cities.ts createBlockLayer): copies of a
+ * shape, each with its own colour (instance colour), kind (`aKind`) and
+ * size (`aSize`, as its instance matrix scales it).
+ */
+export function blockNodeMaterial() {
+  const m = new THREE.MeshLambertNodeMaterial({ color: "#ffffff" });
+  const size: N = attribute("aSize", "vec3");
+  const kind: N = attribute("aKind", "float");
+  const p: N = varying(positionGeometry.mul(size));
+  const n: N = varying(normalGeometry);
+  const s: N = varying(size);
+  const k: N = varying(kind);
+  // The node material multiplies by the instance colour after: divided out
+  // here, so the facade's own colours (doors, hatches) stay as they are.
+  const own: N = max(instanceColor, vec3(1e-3));
+  m.colorNode = vec4(facade(own, p, n, s, k).div(own), 1);
+  return m;
+}

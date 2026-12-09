@@ -64,14 +64,15 @@ type Block = {
   landed: boolean;
 };
 
-export function createDebris(scene: THREE.Scene) {
+/** `gpu`: on the WebGPU path, the blocks' masonry node material (webgpu/materials.ts). */
+export function createDebris(scene: THREE.Scene, gpu?: typeof import("./webgpu/materials").masonryNodeMaterial) {
   // A unit block with white vertex colours (the instance colour tints it).
   const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
   box.setAttribute("color", new THREE.Float32BufferAttribute(new Array(box.attributes.position.count * 3).fill(1), 3));
   box.computeVertexNormals();
   // The block's own faces carry the masonry picture: a block is ~1.5 m, so
   // two units of its geometry make a metre-ish patch of stone.
-  const material = createMasonryMaterial(0.6);
+  const material = gpu ? (gpu(0.6, { instanced: true }) as unknown as THREE.MeshStandardMaterial) : createMasonryMaterial(0.6);
   const collapses = new Map<string, { mesh: THREE.InstancedMesh; blocks: Block[]; pieces: Breakable[]; opts: CollapseOptions; shown: number }>();
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
@@ -182,6 +183,8 @@ export function createDebris(scene: THREE.Scene) {
         color.set(p.color).multiplyScalar(0.8 + ((n * 2654435761) % 1000) / 2500);
         mesh.setColorAt(n, color);
       });
+      // Ported: drawn on the WebGPU path (and by ?spike).
+      mesh.userData.webgpu = true;
       scene.add(mesh);
       collapses.set(key, { mesh, blocks, pieces, opts, shown: 0 });
     },

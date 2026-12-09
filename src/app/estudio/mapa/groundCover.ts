@@ -17,6 +17,8 @@ export type GroundCoverContext = {
   landAt: (x: number, z: number) => { green: number; sand: number; water: boolean };
   /** Inside a town's buildings and streets: nothing grows there. */
   inTown: (x: number, z: number) => boolean;
+  /** On the WebGPU path: the stones' and shrubs' node material (webgpu/cover.ts). */
+  gpu?: typeof import("./webgpu/cover").coverNodeMaterial;
 };
 
 const TEX = 96;
@@ -173,7 +175,8 @@ varying vec3 vCoverTint;`;
     float slope = length(vec2(texture2D(coverHeight, uvC + vec2(texel.x, 0.0)).r - texture2D(coverHeight, uvC - vec2(texel.x, 0.0)).r,
                               texture2D(coverHeight, uvC + vec2(0.0, texel.y)).r - texture2D(coverHeight, uvC - vec2(0.0, texel.y)).r)) / (2.0 * coverSpan / ${TEX}.0);
     float c = cos(aRand.z * 6.2832), s = sin(aRand.z * 6.2832);`;
-  const makeMaterial = (kind: "stone" | "shrub", map?: THREE.Texture) => {
+  const makeMaterial = (kind: "stone" | "shrub", map?: THREE.Texture): THREE.Material => {
+    if (ctx.gpu) return ctx.gpu(uniforms, kind, map ?? null, TEX) as unknown as THREE.Material;
     const material = new THREE.MeshLambertMaterial({ map, alphaTest: map ? 0.5 : 0, side: map ? THREE.DoubleSide : THREE.FrontSide });
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);

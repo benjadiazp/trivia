@@ -413,7 +413,12 @@ const FLOCKS: Flock[] = [
  * the vertex shader from its own circle and phase, so nothing runs per frame
  * but the clock. Tiny from afar: hidden beyond `farthest` world units.
  */
-export function createBirds(project: (lat: number, lon: number) => [number, number], groundY: (lat: number, lon: number) => number) {
+export function createBirds(
+  project: (lat: number, lon: number) => [number, number],
+  groundY: (lat: number, lon: number) => number,
+  /** On the WebGPU path: their node material (webgpu/clouds.ts). */
+  gpu?: typeof import("./webgpu/clouds").birdsNodeMaterial
+) {
   // One bird: two wings and a small body, 1 unit wide (scaled in the shader).
   const shape = new Float32Array([
     // left wing
@@ -452,10 +457,10 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
   geometry.setAttribute("aColor0", new THREE.InterleavedBufferAttribute(colors, 3, 0));
   geometry.setAttribute("aColor1", new THREE.InterleavedBufferAttribute(colors, 3, 3));
   geometry.instanceCount = n;
-  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   // Birds keep a readable size on screen: smaller as the camera comes down.
   const birdScale = { value: 0.07 };
-  material.onBeforeCompile = (shader) => {
+  const material = gpu ? (gpu(birdScale) as unknown as THREE.MeshBasicMaterial) : new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  if (!gpu) material.onBeforeCompile = (shader) => {
     shader.uniforms.lifeTime = lifeTime;
     shader.uniforms.birdScale = birdScale;
     shader.vertexShader = shader.vertexShader
@@ -521,11 +526,11 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
  * or three per pixel. Seen against the clouds in between, their different
  * speeds and headings give the sky its depth.
  */
-export function createCloudLayer(kind: "cirrus" | "scud") {
+export function createCloudLayer(kind: "cirrus" | "scud", gpu?: typeof import("./webgpu/clouds").cloudLayerNodeMaterial) {
   const offset = { value: new THREE.Vector2(Math.random() * 50, Math.random() * 50) };
   const opacity = { value: 1 };
-  const material = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
-  material.onBeforeCompile = (shader) => {
+  const material = gpu ? (gpu(kind, offset, opacity) as unknown as THREE.MeshBasicMaterial) : new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  if (!gpu) material.onBeforeCompile = (shader) => {
     ensureClouds();
     Object.assign(shader.uniforms, { cloudMap: cloudUniforms.cloudMap, layerOffset: offset, layerOpacity: opacity, tint: storyUniforms.tint }, skyUniforms);
     shader.vertexShader = shader.vertexShader
@@ -590,10 +595,10 @@ export function createCloudLayer(kind: "cirrus" | "scud") {
   };
 }
 
-export function createClouds() {
-  const material = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+export function createClouds(gpu?: typeof import("./webgpu/clouds").cloudsNodeMaterial) {
   const slab = { value: new THREE.Vector3(0.3, 0.5, 1) }; // base, top, fade
-  material.onBeforeCompile = (shader) => {
+  const material = gpu ? (gpu(slab) as unknown as THREE.MeshBasicMaterial) : new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  if (!gpu) material.onBeforeCompile = (shader) => {
     shader.uniforms.slab = slab;
     ensureClouds();
     Object.assign(shader.uniforms, cloudUniforms, skyUniforms, { tint: storyUniforms.tint });

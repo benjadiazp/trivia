@@ -70,7 +70,9 @@ function atlas() {
 
 const MAX = 6000;
 
-function pool(texture: THREE.Texture, glow: boolean) {
+type Gpu = typeof import("./webgpu/vfx").vfxNodeMaterial;
+
+function pool(texture: THREE.Texture, glow: boolean, gpu?: Gpu) {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
@@ -83,14 +85,16 @@ function pool(texture: THREE.Texture, glow: boolean) {
   geometry.setAttribute("aLook", look);
   geometry.setAttribute("aColor", color);
   geometry.instanceCount = 0;
-  const material = new THREE.MeshBasicMaterial({
+  const material = gpu
+    ? (gpu(texture, glow) as unknown as THREE.MeshBasicMaterial)
+    : new THREE.MeshBasicMaterial({
     map: texture,
     transparent: true,
     depthWrite: false,
     blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
     fog: true,
   });
-  material.onBeforeCompile = (shader) => {
+  if (!gpu) material.onBeforeCompile = (shader) => {
     shader.uniforms.vfxTint = storyUniforms.tint;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 aCenter;\nattribute vec4 aLook;\nattribute vec3 aColor;\nvarying vec4 vLook;\nvarying vec3 vColor;")
@@ -123,15 +127,18 @@ function pool(texture: THREE.Texture, glow: boolean) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 3;
+  // Ported: drawn on the WebGPU path (and by ?spike).
+  mesh.userData.webgpu = true;
   return { mesh, geometry, material, center, look, color };
 }
 
 type Particle = { kind: VfxKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; spinV: number; r: number; g: number; b: number };
 
-export function createVfx(scene: THREE.Scene) {
+/** `gpu`: on the WebGPU path, the particles' node material (webgpu/vfx.ts). */
+export function createVfx(scene: THREE.Scene, gpu?: Gpu) {
   const texture = atlas();
-  const soft = pool(texture, false);
-  const glow = pool(texture, true);
+  const soft = pool(texture, false, gpu);
+  const glow = pool(texture, true, gpu);
   scene.add(soft.mesh, glow.mesh);
   const particles: Particle[] = [];
   const tmp = new THREE.Color();

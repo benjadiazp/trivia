@@ -3,7 +3,7 @@
 // doesn't run. Each says which GLSL it follows; what it leaves out is listed
 // with it.
 import * as THREE from "three/webgpu";
-import { Fn, abs, dFdx, dFdy, dot, float, fract, max, min, mix, normalGeometry, normalize, positionGeometry, select, smoothstep, texture, varying, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { Fn, abs, instanceColor, dFdx, dFdy, dot, float, fract, max, min, mix, normalGeometry, normalize, positionGeometry, select, smoothstep, texture, varying, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import { atlasTexture } from "../masonry";
 import type { N } from "./common";
 
@@ -21,12 +21,15 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
   return m;
 }
 
-/** masonry.ts in TSL: stone, plaster, brick and earth laid on each face by position. */
-export function masonryNodeMaterial(unitsPerMeter: number) {
+/**
+ * masonry.ts in TSL: stone, plaster, brick and earth laid on each face by
+ * position. `instanced`: copies with their own colour (InstancedMesh.setColorAt), read with the vertex colour to tell stone from plaster.
+ */
+export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: boolean } = {}) {
   const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
   const atlas = atlasTexture();
   m.colorNode = Fn(() => {
-    const base: N = vertexColor().rgb;
+    const base: N = opts.instanced ? vertexColor().rgb.mul(instanceColor) : vertexColor().rgb;
     const lum = dot(base, vec3(0.299, 0.587, 0.114));
     const hi = max(base.r, max(base.g, base.b));
     const sat = hi.sub(min(base.r, min(base.g, base.b))).div(max(1e-3, hi));
