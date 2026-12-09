@@ -22,7 +22,7 @@ import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
 import { resolvePeople } from "../genealogia/genealogy.mjs";
 import type { PersonData } from "../genealogia/genealogy.mjs";
-import { events, eventsOf, journeys, placeById, places } from "./atlas.mjs";
+import { events, eventsOf, existsAt, journeys, placeById, places } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene, MarkerState } from "./scene";
 
@@ -142,6 +142,8 @@ export default function BibleMap() {
         if (visits.some((e) => e.step === step)) state = "active";
         else if (visits.some((e) => (e.step ?? 0) < step)) state = "past";
         if (place.id === placeId && state !== "idle") state = "selected";
+        // A city not yet founded at this step isn't on the map.
+        if (state === "idle" && !existsAt(place, year)) state = "hidden";
         states.set(place.id, state);
         continue;
       }
@@ -150,6 +152,8 @@ export default function BibleMap() {
       const past = here.some((e) => e.when <= year);
       let state: MarkerState = active ? "active" : past ? "past" : "idle";
       if (focus && !focus.has(place.id)) state = "idle";
+      // Cities appear on the timeline when they were founded or first known.
+      if (!existsAt(place, year)) state = "hidden";
       if (place.id === placeId) state = "selected";
       states.set(place.id, state);
     }
@@ -466,6 +470,13 @@ export default function BibleMap() {
               <div className="flex-1">
                 <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{place.name}</h2>
                 {!place.certain && <p className="text-sm font-bold text-amber-700">Ubicación probable</p>}
+                {place.from != null && (
+                  <p className="text-sm font-semibold text-ink-soft" title={place.whenSource}>
+                    {place.fromApprox ? "Existe desde hacia " : "Existe desde "}
+                    {formatYear(place.from)}
+                    {place.until != null && ` hasta ${formatYear(place.until)}`}
+                  </p>
+                )}
               </div>
               <button onClick={() => setPlaceId(null)} title="Cerrar" className="p-1.5 rounded-full text-violet-500 hover:bg-violet-50">
                 <XMarkIcon className="w-6 h-6" />
@@ -624,7 +635,7 @@ export default function BibleMap() {
             ))}
           </div>
           <p className="text-[11px] text-ink-soft/80">
-            Relieve: Terrain Tiles (AWS Open Data: SRTM, GMTED2010, ETOPO1). Altura exagerada para que se vean los montes. Ríos aproximados.
+            Relieve: Terrain Tiles (AWS Open Data: SRTM, GMTED2010, ETOPO1). Colores: NASA Blue Marble. Altura exagerada para que se vean los montes. Ríos y fechas de las ciudades aproximados.
           </p>
         </div>
       </div>

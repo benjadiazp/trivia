@@ -11,9 +11,34 @@
 
 /** A grid of samples: sample (col, row) sits at the centre of its cell. */
 export type Grid = { lon: [number, number]; lat: [number, number]; width: number; height: number };
-export type Region = Grid & { file: string };
+/** A photo of the land on a region's area (Blue Marble): its file and size. */
+export type ColorFile = { file: string; width: number; height: number };
+export type Region = Grid & { file: string; color?: ColorFile };
 /** The fine heights, in tiles of `tile`×`tile` samples (plus a one-sample border). */
-export type FineRegion = Grid & { tile: number; tiles: Record<string, string> };
+export type FineRegion = Grid & { tile: number; tiles: Record<string, string>; color?: ColorFile };
+/** A loaded photo: its pixels (RGBA) over a region's area. */
+export type ColorGrid = Grid & { rgba: Uint8ClampedArray };
+
+/** Loads a region's photo into pixels. */
+export async function loadColors(region: Grid & { color?: ColorFile }): Promise<ColorGrid | undefined> {
+  if (!region.color) return undefined;
+  const response = await fetch(region.color.file);
+  if (!response.ok) throw new Error(`${region.color.file}: ${response.status}`);
+  const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none" });
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(image, 0, 0);
+  image.close();
+  return { lon: region.lon, lat: region.lat, width: canvas.width, height: canvas.height, rgba: ctx.getImageData(0, 0, canvas.width, canvas.height).data };
+}
+
+// sRGB byte → linear light, for mixing the photo the way three.js mixes colors.
+const LINEAR = new Float32Array(256).map((_, i) => {
+  const c = i / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+});
 export type TerrainMeta = { midLat: number; source: string; regions: { wide: Region; detail: Region; fine: FineRegion } };
 
 /** Heights as the build script stores them: row differences, gzipped. */
@@ -200,8 +225,26 @@ export function paint(
   rivers: Rivers,
   // z: how strong the relief shading is (more on the coarse map, where
   // slopes look flatter); riverScale: river width in pixels per unit.
-  { fade, riverScale, z }: { fade: boolean; riverScale: number; z: number }
+  { fade, riverScale, z, colors }: { fade: boolean; riverScale: number; z: number; colors?: ColorGrid }
 ) {
+  // The photo's color at a point (bilinear), into cr/cg/cb.
+  const photo = (lat: number, lon: number) => {
+    const c = colors!;
+    const fx = ((lon - c.lon[0]) / (c.lon[1] - c.lon[0])) * c.width - 0.5;
+    const fy = ((c.lat[1] - lat) / (c.lat[1] - c.lat[0])) * c.height - 0.5;
+    const x = Math.max(0, Math.min(c.width - 2, Math.floor(fx)));
+    const y = Math.max(0, Math.min(c.height - 2, Math.floor(fy)));
+    const tx = clamp01(fx - x);
+    const ty = clamp01(fy - y);
+    const o = (y * c.width + x) * 4;
+    const o2 = o + c.width * 4;
+    const px = c.rgba;
+    const mixed = (ch: number) =>
+      (LINEAR[px[o + ch]] * (1 - tx) + LINEAR[px[o + 4 + ch]] * tx) * (1 - ty) + (LINEAR[px[o2 + ch]] * (1 - tx) + LINEAR[px[o2 + 4 + ch]] * tx) * ty;
+    cr = mixed(0);
+    cg = mixed(1);
+    cb = mixed(2);
+  };
   canvas.width = r.width;
   canvas.height = r.height;
   const ctx = canvas.getContext("2d")!;
@@ -245,18 +288,24 @@ export function paint(
           mix(SEA_DEEP, Math.sqrt(clamp01(-h / 2500)));
         }
       } else {
-        let i = 0;
-        while (i < STOPS.length - 2 && h > STOPS[i + 1][0]) i++;
-        const a = STOPS[i];
-        const b = STOPS[i + 1];
-        set(a[1]);
-        mix(b[1], clamp01((h - a[0]) / (b[0] - a[0])));
-        if (h < 2000) mix(DESERT, dry);
+        if (colors) {
+          // The land as it looks from space (Blue Marble).
+          photo(lat, lon);
+        } else {
+          let i = 0;
+          while (i < STOPS.length - 2 && h > STOPS[i + 1][0]) i++;
+          const a = STOPS[i];
+          const b = STOPS[i + 1];
+          set(a[1]);
+          mix(b[1], clamp01((h - a[0]) / (b[0] - a[0])));
+          if (h < 2000) mix(DESERT, dry);
+        }
         const east = ((at(col + 1, row) - at(col - 1, row)) / (2 * dxm)) * z;
         const north = ((at(col, row - 1) - at(col, row + 1)) / (2 * dym)) * z;
         const len = Math.hypot(east, north, 1);
         const shade = Math.max(0, (-east * L0 - north * L1 + L2) / len);
-        const k = Math.min(1.3, 0.32 + (0.74 * shade) / Math.SQRT1_2);
+        // Over the photo the shading is gentler: it already has its own light.
+        const k = colors ? Math.min(1.25, 0.5 + (0.62 * shade) / Math.SQRT1_2) : Math.min(1.3, 0.32 + (0.74 * shade) / Math.SQRT1_2);
         cr *= k;
         cg *= k;
         cb *= k;
@@ -305,7 +354,7 @@ const SWITCH = 240;
  * detail. Each level has a skirt, a strip hanging down from its edges, so
  * the seam between a fine patch and a coarse neighbour shows no gap.
  */
-function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number, y0: number, y1: number, fade: boolean): Chunk {
+function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number, y0: number, y1: number, fade: boolean, blendEdge = 0): Chunk {
   // World units between two samples (east–west; north–south is similar).
   const unitsPerSample = (((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE) / UNIT_KM;
   const lonOf = (px: number) => r.lon[0] + ((px + 0.5) / r.width) * (r.lon[1] - r.lon[0]);
@@ -318,7 +367,17 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
     const h = data[py * r.width + px];
     const y = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? 0 : m.yOf(h);
     // Flatten toward the faded edges, so no cliff shows against the sky.
-    return fade ? y * m.edgeFade(px, py, r) : y;
+    if (fade) return y * m.edgeFade(px, py, r);
+    // A fine tile meets the coarser ground around it exactly at its edge,
+    // easing in over `blendEdge` samples, so no crack opens between them.
+    if (blendEdge) {
+      const d = Math.min(px - x0, x1 - px, py - y0, y1 - py);
+      if (d < blendEdge) {
+        const t = d / blendEdge;
+        return m.groundY(lat, lon) * (1 - t) + y * t;
+      }
+    }
+    return y;
   };
   const samples = (from: number, to: number, step: number) => {
     const out: number[] = [];
@@ -448,29 +507,34 @@ export function fineTile(f: FineRegion, key: string) {
 }
 
 /** A fine tile's painted texture and meshes, once its heights are loaded. */
-export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers) {
+export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid) {
   const { grid, cols, rows } = fineTile(f, key);
   const canvas = document.createElement("canvas");
   // Rivers as wide on the ground as on the coarser maps.
   const detail = m.meta.regions.detail;
   const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
-  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2 });
-  return { canvas, chunk: patch(m, grid, data, 1, cols, 1, rows, false) };
+  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors });
+  return { canvas, chunk: patch(m, grid, data, 1, cols, 1, rows, false, 4) };
 }
 
 // Lets the browser draw a frame (the loading message) between steps.
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** Everything the scene needs, built in steps. */
-export async function buildTerrain(meta: TerrainMeta, wideHeights: Int16Array, detailHeights: Int16Array) {
+export async function buildTerrain(
+  meta: TerrainMeta,
+  wideHeights: Int16Array,
+  detailHeights: Int16Array,
+  colors: { wide?: ColorGrid; detail?: ColorGrid } = {}
+) {
   const m = terrainMath(meta, wideHeights, detailHeights);
   const rivers = snapRivers(m);
   const wideCanvas = document.createElement("canvas");
   const detailCanvas = document.createElement("canvas");
   const { wide, detail } = meta.regions;
-  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5 });
+  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide });
   await breathe();
-  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5 });
+  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5, colors: colors.detail });
   await breathe();
   const wideChunks = buildChunks(m, "wide");
   await breathe();

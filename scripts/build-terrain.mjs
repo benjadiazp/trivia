@@ -17,6 +17,10 @@
 // the offline cache can keep it forever; terrain.json names the current ones.
 //
 // - wide: the whole Bible world, coarse; detail: Israel and Sinai.
+// - colors: what the land really looks like, from NASA's Blue Marble Next
+//   Generation (public domain, ~500 m, cloud-free, via NASA GIBS), one image
+//   per region on the same grid as its heights. The map shades it with its
+//   own relief; water still comes from the heights.
 // - fine: the land of Israel at ~100 m, in tiles of 256×256 samples (each
 //   with a one-sample border, so shading and meshes match their neighbours).
 //   The map loads them only near the camera.
@@ -25,6 +29,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { gzipSync } from "zlib";
 import { PNG } from "pngjs";
+import sharp from "sharp";
 
 const cache = process.argv[2];
 if (!cache) {
@@ -162,17 +167,104 @@ for (const [name, region] of Object.entries(REGIONS)) {
   console.log(`fine: ${width}×${height} heights in ${Object.keys(files).length} tiles, ${(total / 1e6).toFixed(2)} MB`);
 }
 
+// --- Natural colors (Blue Marble) ---------------------------------------------
+// GIBS serves it in plain longitude/latitude, like our grids: level 7 tiles
+// are 512 px over 2.25°.
+const BM = { level: 7, deg: 2.25, px: 512 };
+const bmTile = async (row, col) => {
+  const file = join(cache, `bm-${BM.level}-${row}-${col}.jpg`);
+  if (!existsSync(file)) {
+    const url = `https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/BlueMarble_NextGeneration/default/2004-08-01/500m/${BM.level}/${row}/${col}.jpeg`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+  }
+  return sharp(readFileSync(file)).removeAlpha().raw().toBuffer();
+};
+const { wide } = REGIONS;
+const c0 = Math.floor((wide.lon[0] + 180) / BM.deg);
+const c1 = Math.floor((wide.lon[1] + 180) / BM.deg);
+const r0 = Math.floor((90 - wide.lat[1]) / BM.deg);
+const r1 = Math.floor((90 - wide.lat[0]) / BM.deg);
+const MW = (c1 - c0 + 1) * BM.px;
+const MH = (r1 - r0 + 1) * BM.px;
+const mosaic = Buffer.alloc(MW * MH * 3);
+console.log(`colors: ${(c1 - c0 + 1) * (r1 - r0 + 1)} Blue Marble tiles…`);
+for (let r = r0; r <= r1; r++) {
+  const row = await Promise.all(Array.from({ length: c1 - c0 + 1 }, (_, i) => bmTile(r, c0 + i)));
+  row.forEach((tile, i) => {
+    for (let y = 0; y < BM.px; y++) tile.copy(mosaic, (((r - r0) * BM.px + y) * MW + i * BM.px) * 3, y * BM.px * 3, (y + 1) * BM.px * 3);
+  });
+}
+const lon0 = -180 + c0 * BM.deg;
+const lat0 = 90 - r0 * BM.deg;
+const perPx = BM.deg / BM.px;
+/** The mosaic's color at a point, bilinear. */
+const colorAt = (lon, lat, out, o) => {
+  const fx = (lon - lon0) / perPx - 0.5;
+  const fy = (lat0 - lat) / perPx - 0.5;
+  const x = Math.max(0, Math.min(MW - 2, Math.floor(fx)));
+  const y = Math.max(0, Math.min(MH - 2, Math.floor(fy)));
+  const tx = Math.min(1, Math.max(0, fx - x));
+  const ty = Math.min(1, Math.max(0, fy - y));
+  for (let ch = 0; ch < 3; ch++) {
+    const at = (xx, yy) => mosaic[(yy * MW + xx) * 3 + ch];
+    out[o + ch] = Math.round((at(x, y) * (1 - tx) + at(x + 1, y) * tx) * (1 - ty) + (at(x, y + 1) * (1 - tx) + at(x + 1, y + 1) * tx) * ty);
+  }
+};
+/** A region's colors, `scale` times its height grid, as a hashed JPEG. */
+const writeColors = async (name, r, scale) => {
+  const w = Math.round(r.width * scale);
+  const h = Math.round(r.height * scale);
+  const rgb = Buffer.alloc(w * h * 3);
+  for (let row = 0; row < h; row++) {
+    const lat = r.lat[1] - ((row + 0.5) / h) * (r.lat[1] - r.lat[0]);
+    for (let col = 0; col < w; col++) colorAt(r.lon[0] + ((col + 0.5) / w) * (r.lon[1] - r.lon[0]), lat, rgb, (row * w + col) * 3);
+  }
+  // South of the Dead Sea the photo shows today's evaporation ponds, bright
+  // green and turquoise: there, such pixels become the salt and marl flats
+  // the land was before.
+  for (let row = 0; row < h; row++) {
+    const lat = r.lat[1] - ((row + 0.5) / h) * (r.lat[1] - r.lat[0]);
+    if (lat < 30.8 || lat > 31.25) continue;
+    for (let col = 0; col < w; col++) {
+      const lon = r.lon[0] + ((col + 0.5) / w) * (r.lon[1] - r.lon[0]);
+      if (lon < 35.3 || lon > 35.6) continue;
+      const o = (row * w + col) * 3;
+      const [R, G, B] = [rgb[o], rgb[o + 1], rgb[o + 2]];
+      if (G > R * 0.98 || B > R * 0.98) {
+        const k = Math.max(0.88, Math.min(1.04, 0.96 + ((R + G + B) / 3 - 140) / 700)); // a little of the photo's light
+        rgb[o] = Math.min(255, Math.round(216 * k));
+        rgb[o + 1] = Math.min(255, Math.round(205 * k));
+        rgb[o + 2] = Math.min(255, Math.round(180 * k));
+      }
+    }
+  }
+  const jpg = await sharp(rgb, { raw: { width: w, height: h, channels: 3 } }).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+  const hash = createHash("sha256").update(jpg).digest("hex").slice(0, 10);
+  writeFileSync(new URL(`${name}-color.${hash}.jpg`, out), jpg);
+  console.log(`colors: ${name} ${w}×${h}, ${(jpg.length / 1e6).toFixed(2)} MB`);
+  return { file: `/terrain/${name}-color.${hash}.jpg`, width: w, height: h };
+};
+// Each region's colors on its height grid (the map paints one pixel per
+// height); the fine region at the photo's own size, a quarter of its grid
+// (its detail comes from the ~100 m relief).
+REGIONS.wide.color = await writeColors("wide", { ...REGIONS.wide }, 1);
+REGIONS.detail.color = await writeColors("detail", { ...REGIONS.detail }, 1);
+REGIONS.fine.color = await writeColors("fine", { ...REGIONS.fine }, 0.25);
+
 writeFileSync(
   new URL("terrain.json", out),
   JSON.stringify(
     {
       midLat: MID_LAT,
       source: "Terrain Tiles en AWS Open Data (SRTM, GMTED2010, ETOPO1 y otros)",
+      colorSource: "NASA Blue Marble Next Generation (dominio público), vía NASA GIBS",
       encoding: "row-delta-gzip",
       regions: Object.fromEntries(
         Object.entries(REGIONS).map(([k, r]) => [
           k,
-          { lon: r.lon, lat: r.lat, width: r.width, height: r.height, ...(r.file ? { file: r.file } : { tile: r.tile, tiles: r.tiles }) },
+          { lon: r.lon, lat: r.lat, width: r.width, height: r.height, color: r.color, ...(r.file ? { file: r.file } : { tile: r.tile, tiles: r.tiles }) },
         ])
       ),
     },

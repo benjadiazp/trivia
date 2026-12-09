@@ -1,6 +1,7 @@
 {
   "midLat": 32.5,
   "source": "Terrain Tiles en AWS Open Data (SRTM, GMTED2010, ETOPO1 y otros)",
+  "colorSource": "NASA Blue Marble Next Generation (dominio público), vía NASA GIBS",
   "encoding": "row-delta-gzip",
   "regions": {
     "wide": {
@@ -14,6 +15,11 @@
       ],
       "width": 1600,
       "height": 996,
+      "color": {
+        "file": "/terrain/wide-color.9ddc32b21f.jpg",
+        "width": 1600,
+        "height": 996
+      },
       "file": "/terrain/wide.5c536b88ec.bin"
     },
     "detail": {
@@ -27,6 +33,11 @@
       ],
       "width": 720,
       "height": 1105,
+      "color": {
+        "file": "/terrain/detail-color.8264986321.jpg",
+        "width": 720,
+        "height": 1105
+      },
       "file": "/terrain/detail.50a9e30f92.bin"
     },
     "fine": {
@@ -40,6 +51,11 @@
       ],
       "width": 1690,
       "height": 3340,
+      "color": {
+        "file": "/terrain/fine-color.2bd5fddfde.jpg",
+        "width": 423,
+        "height": 835
+      },
       "tile": 256,
       "tiles": {
         "3-0": "/terrain/fine/3-0.29ca0bea99.bin",

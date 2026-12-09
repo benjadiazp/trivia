@@ -10,7 +10,7 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import type { Place } from "./atlas.mjs";
 import styles from "./map.module.css";
-import { SKY, buildFineTile, buildTerrain, fineTile, unpack, type Chunk, type TerrainMeta } from "./terrain";
+import { SKY, buildFineTile, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
 
@@ -40,11 +40,16 @@ export async function createMapScene(
     if (!response.ok) throw new Error(`${file}: ${response.status}`);
     return unpack(response, width);
   };
-  const [wideData, detailData] = await Promise.all([
+  // A missing photo only costs the natural colors: the map paints by height then.
+  const photo = (r: Parameters<typeof loadColors>[0]) => loadColors(r).catch(() => undefined);
+  const [wideData, detailData, wideColors, detailColors, fineColors] = await Promise.all([
     load(meta.regions.wide.file, meta.regions.wide.width),
     load(meta.regions.detail.file, meta.regions.detail.width),
+    photo(meta.regions.wide),
+    photo(meta.regions.detail),
+    photo(meta.regions.fine),
   ]);
-  const built = await buildTerrain(meta, wideData, detailData);
+  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors });
   const terrain = built.m;
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
@@ -181,7 +186,7 @@ export async function createMapScene(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec2 vGround;\nuniform sampler2D fineMask;\nuniform vec2 fineOrigin, fineStep, fineSize, fineTiles;\nuniform float fineTile;"
+        "#include <common>\nvarying vec2 vGround;\nuniform sampler2D fineMask;\nuniform vec2 fineOrigin, fineStep, fineSize, fineTiles;\nuniform float fineTile;\nbool fineAt(vec2 t) { return all(greaterThanEqual(t, vec2(0.0))) && all(lessThan(t, fineTiles)) && texture2D(fineMask, (t + 0.5) / fineTiles).r > 0.5; }"
       )
       .replace(
         "void main() {",
@@ -190,7 +195,15 @@ export async function createMapScene(
           "  vec2 s = (vGround - fineOrigin) / fineStep;",
           "  if (all(greaterThanEqual(s, vec2(0.0))) && all(lessThanEqual(s, fineSize))) {",
           "    vec2 t = floor(min(s, fineSize - 0.001) / fineTile);",
-          "    if (texture2D(fineMask, (t + 0.5) / fineTiles).r > 0.5) discard;",
+          "    if (fineAt(t)) {",
+          // Along an edge with no loaded neighbour, this map stays drawn under
+          // the tile's edge, so the step between the two never shows a gap.
+          "      vec2 f = s - t * fineTile;",
+          "      float inset = 2.0;",
+          "      bool keep = (f.x < inset && !fineAt(t - vec2(1.0, 0.0))) || (f.x > fineTile - inset && !fineAt(t + vec2(1.0, 0.0)))",
+          "        || (f.y < inset && !fineAt(t - vec2(0.0, 1.0))) || (f.y > fineTile - inset && !fineAt(t + vec2(0.0, 1.0)));",
+          "      if (!keep) discard;",
+          "    }",
           "  }",
         ].join("\n")
       );
@@ -253,7 +266,7 @@ export async function createMapScene(
         state.status = "idle";
         return;
       }
-      const { canvas, chunk } = buildFineTile(terrain, fine, key, heights, built.rivers);
+      const { canvas, chunk } = buildFineTile(terrain, fine, key, heights, built.rivers, fineColors);
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = renderer.capabilities.getMaxAnisotropy();

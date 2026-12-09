@@ -281,3 +281,19 @@ Offline (owner: "separate buttons to download either the games or the
 study materials"): two buttons on the home page. Saving a group deletes
 only its own old files (recordings for the games, height files for the
 study), so saving the study doesn't drop the games' recordings.
+
+Map, round 3 (owner, 2026-12-08: why only part is detailed; "looks like a
+heatmap"; borders; cities by date; trees, landmarks, travellers. Owner
+allowed downloads, Meshy, Blender MCP, ElevenLabs and new MCPs or APIs):
+1. Cities by date (done): places.json has kind (city, region, natural),
+   from (founding or first mention, estimates marked), until, whenSource.
+   A city isn't drawn before it existed; check:mapa makes sure no event
+   happens at a place before its "from", and no city predates the Flood.
+2. Natural colors (done): NASA Blue Marble Next Generation (public domain,
+   ~500 m, via NASA GIBS) under our relief shading, gentler over the photo.
+   build-terrain.mjs writes one hashed JPEG per region (0.4 MB in all);
+   the modern evaporation ponds south of the Dead Sea become salt flats.
+   Fine-tile edges ease into the coarse ground, and the coarse ground stays
+   under a tile edge with no loaded neighbour, so no cracks.
+3. Next: trees and landmarks; 4. travellers on the journeys; 5. borders by
+   era; 6. finer terrain beyond Israel (tile pyramid).

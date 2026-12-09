@@ -1,7 +1,7 @@
 // Sanity checks for the map (places, journeys, events). Usage: npm run check:mapa
 import { readFileSync } from "fs";
 import { gunzipSync } from "zlib";
-import { events, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
+import { events, existsAt, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
@@ -84,6 +84,20 @@ for (const j of journeys) {
 }
 
 console.log(`${places.length} places, ${journeys.length} journeys, ${events.length} events`);
+// When places existed: cities from their founding or first mention, never
+// before the Flood, and never after an event that happens there.
+const FLOOD = -2370;
+for (const p of places) {
+  if (!["city", "region", "natural"].includes(p.kind)) problems.push(`${p.id}: kind missing`);
+  if (p.kind === "city" && p.from == null) problems.push(`${p.id}: a city needs "from"`);
+  if (p.from != null && p.from < FLOOD) problems.push(`${p.id}: founded before the Flood (${p.from})`);
+  if ((p.from != null || p.until != null) && !p.whenSource) problems.push(`${p.id}: "from"/"until" need whenSource`);
+}
+for (const e of events) {
+  const p = placeById.get(e.place);
+  if (p && !existsAt(p, e.when)) problems.push(`${e.id} (${e.title}): ${p.name} doesn't exist yet in ${formatYear(e.when)}`);
+}
+
 if (problems.length) {
   console.error(`\n${problems.length} problems:\n- ${problems.join("\n- ")}`);
   process.exit(1);

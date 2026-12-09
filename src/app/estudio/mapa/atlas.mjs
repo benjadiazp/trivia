@@ -7,7 +7,8 @@ import eventsData from "../../../data/events.json" with { type: "json" };
 
 /**
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
- *   about: string, refs: string[] }} Place
+ *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
+ *   fromApprox?: boolean, until?: number, whenSource?: string }} Place
  * @typedef {{ place: string, year?: number, around?: number, source?: string, note?: string,
  *   title: string, text: string, people: string[], refs: string[] }} EventData
  * @typedef {EventData & { id: string, when: number, exact: boolean, journey?: string,
@@ -19,6 +20,14 @@ import eventsData from "../../../data/events.json" with { type: "json" };
 /** @type {Place[]} */
 export const places = placesData;
 export const placeById = new Map(places.map((p) => [p.id, p]));
+
+/**
+ * Whether a place existed in a year: cities appear from their founding or
+ * first mention (estimates are fine) and go when destroyed; seas, mountains
+ * and lands are always there.
+ * @param {Place} place @param {number} year
+ */
+export const existsAt = (place, year) => (place.from == null || year >= place.from) && (place.until == null || year < place.until);
 /** @type {Journey[]} */
 export const journeys = journeysData;
 

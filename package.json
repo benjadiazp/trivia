@@ -45,7 +45,8 @@
     "@elevenlabs/elevenlabs-js": "^2.81.0",
     "@types/canvas-confetti": "^1.9.0",
     "@types/three": "^0.187.0",
-    "pngjs": "^7.0.0"
+    "pngjs": "^7.0.0",
+    "sharp": "^0.35.6"
   },
   "engines": {
     "node": "26.x"
