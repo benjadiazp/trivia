@@ -11,6 +11,7 @@ import { storyUniforms } from "./life";
 import { setStoryNight } from "./sky";
 import { METER, MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
+import type { MusicPlan } from "./score";
 
 type LatLon = [number, number];
 
@@ -31,7 +32,7 @@ export type Effect =
   // Israel marches around a town's walls and they fall (Jericó, Josué 6).
   | { type: "wallsFall"; town: string };
 
-export type StoryStep = { from?: LatLon; to: LatLon; travel: Travel; effects: Effect[]; people?: string[]; year?: number };
+export type StoryStep = { from?: LatLon; to: LatLon; travel: Travel; effects: Effect[]; people?: string[]; year?: number; music?: MusicPlan };
 
 export type StoryContext = {
   scene: THREE.Scene;
@@ -54,6 +55,8 @@ export type StoryContext = {
   /** Real 3D models (at their true size) shown for the scene. */
   showModels: (list: ModelInstance[]) => void;
   sound: (name: StorySound, volume?: number) => void;
+  /** Music (score.ts): a cue at second `at` of the step (now if left out); safe to call every frame. */
+  cue: (name: string, options?: { at?: number; fade?: number }) => void;
   /** Particles (vfx.ts): a burst at a point, `spread` metres across, sized by `scale`. */
   emit: (kind: "dust" | "smoke" | "fire" | "spark" | "spray", at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
 };
@@ -275,7 +278,7 @@ function durationOf(step: StoryStep, length: number) {
 // comes down to the town, they march around it with the horns (the seven
 // days and the seven times of the last day told in a lap and a half), the
 // long blast and the shout, the walls fall, and every man goes straight in.
-const JERICHO = { arrive: 6, march: 6.5, blast: 15, shout: 15.6, fall: 16, fallen: 19.5, end: 23.5 };
+export const JERICHO = { arrive: 6, march: 6.5, blast: 15, shout: 15.6, fall: 16, fallen: 19.5, end: 23.5 };
 // Who marches (Josué 6:8, 9, 13): armed men ahead, seven priests with
 // horns, the Ark, and the rear guard.
 const MARCHERS: string[] = [
@@ -292,6 +295,8 @@ export type StoryPlayer = {
   /** Shows a step at a given time, without playing it (for checking). */
   seek: (step: StoryStep, t: number) => void;
   stop: () => void;
+  /** When the step playing began (performance.now()), for the music's clock. */
+  startedAt: () => number;
   dispose: () => void;
 };
 
@@ -701,6 +706,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       ctx.requestRender();
     },
     stop,
+    startedAt: () => running?.start ?? performance.now(),
     dispose() {
       stop();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();

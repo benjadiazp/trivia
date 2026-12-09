@@ -21,7 +21,8 @@ export const hasFfmpeg = () => {
   }
 };
 
-export const normalizeLoudness = (path) => {
+// Voices stay mono at 128k; music passes { channels: 2, bitrate: "160k", rate: 48000 }.
+export const normalizeLoudness = (path, { channels = 1, bitrate = "128k", rate = 44100 } = {}) => {
   const filter = `loudnorm=I=${TARGET_LUFS}:TP=-1.5:LRA=11`;
   // The measurement goes to stderr: run through sh to capture it.
   const report = execFileSync(
@@ -35,7 +36,7 @@ export const normalizeLoudness = (path) => {
     "-y", "-i", path,
     "-af",
     `${filter}:measured_I=${measured.input_i}:measured_TP=${measured.input_tp}:measured_LRA=${measured.input_lra}:measured_thresh=${measured.input_thresh}:offset=${measured.target_offset}:linear=true`,
-    "-ar", "44100", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k",
+    "-ar", String(rate), "-ac", String(channels), "-c:a", "libmp3lame", "-b:a", bitrate,
     tmp,
   ]);
   renameSync(tmp, path);
