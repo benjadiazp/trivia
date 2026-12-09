@@ -373,7 +373,15 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - full screen (button and F);
   - the borders of each era, with their names;
   - the ambience is lowered while the narrator speaks.
+  - stories use the 3D models (people, animals, chariots, ships), scaled up from afar;
+  - Jericó: the march around the walls, the shout, the walls fall (Rahab's stretch stands);
+  - Play starts at the story's first place;
+  - a real-size town for every place on the fine terrain, built near the camera.
 - **To do:**
+  - the city symbols from afar are still simple shapes (could become model pieces);
+  - places beyond the fine terrain (Greece, Rome, Mesopotamia) have no real-size towns;
+  - the ground close in looks dark and flat brown;
+  - Jericó has no town after 1472 a.E.C. (Hiel rebuilt it some 940 a.E.C.);
   - modern borders in Hoy (needs a source such as Natural Earth: ask first);
   - the Jericó and Flood scenes with their sounds;
   - Saúl's reign has no borders (no JW map between −1117 and −1077).
