@@ -385,7 +385,7 @@ export type CityWall = {
   /** How long it took to build (ms), for ?depurar. */
   ms: number;
   /** For a new relief (regroundWall): the anchors (x, z, ground as built; local metres), each vertex's and piece's anchor, their heights as built. */
-  relief: { anchors: Float32Array; vertexAnchor: Uint32Array; baseY: Float32Array; baseStub: Float32Array; pieceAnchor: Uint32Array; pieceY: Float64Array };
+  relief: { anchors: Float32Array; vertexAnchor: Uint32Array; baseY: Float32Array; baseStub: Float32Array; pieceAnchor: Uint32Array; pieceY: Float64Array; applied: Float32Array };
 };
 
 /**
@@ -402,8 +402,12 @@ export function regroundWall(w: CityWall, groundWorld: (x: number, z: number) =>
   let moved = false;
   for (let i = 0; i < n; i++) {
     delta[i] = (groundWorld(cx + anchors[i * 3] * METER, cz + anchors[i * 3 + 1] * METER) - y0) / METER - anchors[i * 3 + 2];
-    moved ||= Math.abs(delta[i]) > 0.01;
+    moved ||= Math.abs(delta[i] - w.relief.applied[i]) > 0.01;
   }
+  // Most regrounds (finer tiles streaming in near the camera) leave a far
+  // town's ground as it was: nothing to move or upload.
+  if (!moved) return false;
+  w.relief.applied = delta;
   const pos = w.geometry.getAttribute("position") as THREE.BufferAttribute;
   const stub = w.geometry.getAttribute("aStub") as THREE.BufferAttribute;
   const p = pos.array as Float32Array;
@@ -943,6 +947,7 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     baseStub: (geometry.getAttribute("aStub").array as Float32Array).slice(),
     pieceAnchor: new Uint32Array(pieceAnchor),
     pieceY: new Float64Array(pieces.map((p) => p.y)),
+    applied: new Float32Array(anchors.length / 3),
   };
   return { geometry, detailStart: main.n, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: total / 3, ms: performance.now() - started, relief };
 }
