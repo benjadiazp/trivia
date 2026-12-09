@@ -38,6 +38,7 @@ import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene, MarkerState } from "./scene";
 import useSpeech from "../../useSpeech";
 import { storyStepToSpeech } from "../../spokenText.mjs";
+import Inspector from "./Inspector";
 
 const people = resolvePeople(peopleData as PersonData[]);
 const personName = (id: string) => people.get(id)?.name ?? id;
@@ -638,6 +639,10 @@ export default function BibleMap() {
           )}
         </AnimatePresence>
       </div>
+
+      {/* What is this, who is that: the card and the "¿Qué es esto?" helper.
+          Hidden in Hoy and while the cinematic mode films. */}
+      <Inspector sceneRef={sceneRef} ready={ready} hidden={today || (cine && filming)} />
 
       {/* Walking: how to move, and the way back */}
       {walking && (

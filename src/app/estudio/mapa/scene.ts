@@ -28,6 +28,7 @@ import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels, METER } from "./models";
 import { createTowns } from "./towns";
+import { createInspect, type Inspect } from "./inspect";
 import { createVegetation } from "./vegetation";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
@@ -83,6 +84,8 @@ export type MapScene = {
   onCinema: (fn: (directing: boolean) => void) => void;
   /** Gives the camera back from the shots, to the view the user had. */
   releaseCamera: () => void;
+  /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
+  inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople">;
 };
 
 /** `importance`: how many events happen at each place; busier places keep their names first. */
@@ -1231,10 +1234,24 @@ export async function createMapScene(
     ports: places.filter((p) => PORTS.includes(p.id)).map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined })),
     isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
   });
+  // Name tags, highlight and picking of buildings and people (inspect.ts).
+  const inspect = createInspect({
+    container,
+    canvas: renderer.domElement,
+    scene,
+    camera,
+    requestRender: () => requestRender(),
+    project: terrain.project,
+    extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances()],
+    viewDistance: () => camera.position.distanceTo(controls.target),
+  });
+  spikeShown.add(inspect.group);
+  disposables.push(inspect);
   const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances()]);
   inTown = (x, z) => towns.contains(x, z);
   towns.onModels((list) => {
     townModels = list;
+    inspect.setTown(list, towns.blocks());
     // The highways stop at the gates of the towns built now.
     roads.reground();
     // No trees in the streets of a town that has just been built.
@@ -1532,6 +1549,9 @@ export async function createMapScene(
     labels.render(scene, camera);
     placeLabels();
     prof.end("labels");
+    prof.begin("inspect");
+    inspect.update();
+    prof.end("inspect");
     prof.frame();
     requestStream();
     if (flight || moving) {
@@ -1728,6 +1748,7 @@ export async function createMapScene(
     },
     showModels: (list) => {
       storyModels = list;
+      inspect.setStory(list);
       pushModels();
     },
     sound: (name, volume) => void ambience.play(name, volume),
@@ -1740,7 +1761,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -1762,6 +1783,7 @@ export async function createMapScene(
     },
     setToday(on) {
       today = on;
+      inspect.setToday(on);
       roads.setVisible(!on);
       borders.setVisible(!on);
       for (const b of borderLabels) b.object.visible = !on && currentYear >= b.from && currentYear <= b.until;
@@ -1771,6 +1793,8 @@ export async function createMapScene(
     },
     setYear(year) {
       currentYear = year;
+      // Before the towns: they tell the tags what stands this year.
+      inspect.setYear(year);
       // The roads first: the towns join their gates to them.
       roads.setYear(year);
       towns.setYear(year);
@@ -1849,6 +1873,7 @@ export async function createMapScene(
     onPick(fn) {
       pick = fn;
     },
+    inspect,
     dispose() {
       disposed = true;
       story.dispose();

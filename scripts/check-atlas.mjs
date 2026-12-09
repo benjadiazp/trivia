@@ -4,6 +4,7 @@ import { gunzipSync } from "zlib";
 import { events, existsAt, features, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
 import { shotProblems } from "../src/app/estudio/mapa/shots.mjs";
+import { landmarkProblems } from "./check-landmarks.mjs";
 const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
@@ -141,6 +142,9 @@ for (const f of features) {
   if ((f.from != null || f.until != null) && !f.whenSource) problems.push(`${f.id}: "from"/"until" need whenSource`);
   if (!(f.lat > 22 && f.lat < 43 && f.lon > 10 && f.lon < 50)) problems.push(`${f.id}: outside the map`);
 }
+
+// The name tags and info cards (landmarks.json).
+problems.push(...landmarkProblems({ events, people }));
 
 if (problems.length) {
   console.error(`\n${problems.length} problems:\n- ${problems.join("\n- ")}`);

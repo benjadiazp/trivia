@@ -1284,6 +1284,8 @@ export function createTowns(ctx: TownContext) {
     onModels(fn: (models: ModelInstance[]) => void) {
       onChange = fn;
     },
+    /** The blocks built now (great buildings drawn in code, pools): the name tags find them here (inspect.ts). */
+    blocks: () => built.flatMap((b) => b.blocks),
     setYear(y: number) {
       if (y === year) return;
       year = y;
