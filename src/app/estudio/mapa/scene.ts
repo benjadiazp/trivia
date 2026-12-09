@@ -956,7 +956,8 @@ export async function createMapScene(
   disposables.push(borders);
 
   // --- Water: the sea and the lakes as their own surfaces (water.ts) -------------
-  const water = createWater({
+  // On WebGPU: meshes that follow the camera, with FFT waves (webgpu/water.ts).
+  const waterContext: Parameters<typeof createWater>[0] = {
     project: terrain.project,
     wide: terrain.meta.regions.wide,
     detail: terrain.meta.regions.detail,
@@ -968,8 +969,11 @@ export async function createMapScene(
     },
     lakeY: (meters) => terrain.yRift(meters),
     rift: RIFT,
-  });
+  };
+  const gpuWater = gpu ? gpu.createGpuWater({ ...waterContext, camera, environment: () => scene.environment, hour: () => sky.hour }) : null;
+  const water = gpuWater ?? createWater(waterContext);
   scene.add(water.group);
+  if (gpuWater) spikeShown.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
 
@@ -1506,6 +1510,7 @@ export async function createMapScene(
     prof.begin("sky");
     sky.update(camera);
     prof.end("sky");
+    gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
     prof.beginDraw();
     // The spike: what isn't ported yet is left out of this frame (and only this one).
@@ -1687,7 +1692,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
