@@ -341,9 +341,9 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     }
     for (let u = -extent; u <= extent; u += CROSS) lay(cx + ux * u + uz * extent, cz + uz * u - ux * extent, cx + ux * u - uz * extent, cz + uz * u + ux * extent, 3.5);
     // Houses in rows between the lanes. A big city gets fewer (gardens and
-    // courtyards between), so it stays light enough for a TV.
+    // courtyards between).
     const area = Math.abs(poly.reduce((a, [x, z], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z, 0) / 2);
-    const keep = area > (300 * METER) ** 2 ? 0.3 : 0.85;
+    const keep = area > (300 * METER) ** 2 ? 0.6 : 0.9;
     const nearStreet = (x: number, z: number, d: number) =>
       streets.some((st) => st.points.some(([px, pz]) => Math.abs(px - x) < d + st.width && Math.abs(pz - z) < d + st.width && Math.hypot(px - x, pz - z) < d + st.width / 2));
     const STEP = (era.open === "camp" ? 16 : 8.5) * METER;
@@ -678,12 +678,18 @@ export function createTowns(ctx: TownContext) {
   const allTowns = () => {
     const list: { id: string; era: Era }[] = [];
     if (!near) return list;
+    const planned = new Set<string>();
     for (const t of TOWNS) {
       const era = t.eras.find((e) => year >= e.from && year < e.until);
-      if (era && realCenter.has(t.id)) list.push({ id: t.id, era });
+      if (era && realCenter.has(t.id)) {
+        list.push({ id: t.id, era });
+        planned.add(t.id);
+      }
     }
     for (const p of ctx.places) {
-      if (REAL_TOWNS.has(p.id) || (p.from != null && year < p.from) || (p.until != null && year >= p.until)) continue;
+      // A researched town in years its plan doesn't cover (Jericó rebuilt) gets a generated one.
+      if (planned.has(p.id) || (p.from != null && year < p.from) || (p.until != null && year >= p.until)) continue;
+      if (p.id === "jerico" && year >= -1472 && year < -940) continue; // in ruins until Hiel rebuilt it (1 Reyes 16:34)
       list.push({ id: p.id, era: generatedFor(p).era });
     }
     return list;

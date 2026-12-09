@@ -15,8 +15,8 @@ export type GrassContext = {
   densityAt: (x: number, z: number) => number;
 };
 
-const SIDE = 220; // tufts along each side: ~48 000 tufts
-const PATCH = 80 * METER; // the patch, 80 m across
+const SIDE = 320; // tufts along each side: ~100 000 tufts
+const PATCH = 120 * METER; // the patch, 120 m across
 const TEX = 72; // samples of the height and density maps
 const SPAN = PATCH * 1.4; // what they cover: more than the patch, so it can move a little
 

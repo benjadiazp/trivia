@@ -9,7 +9,7 @@
 //   and a tint for the ground, whose relief shading is painted into its
 //   colours (it can't be lit again from a new direction, so it is tinted).
 // - A reflection of the sky ("probe") for the models' metal and polish,
-//   captured again only when the hour has moved on: cheap enough for a TV.
+//   captured again only when the hour has moved on.
 // - Fog the colour of the horizon, so far land fades into the sky.
 //
 // A story can bring the night (the Red Sea opening at night): it is blended

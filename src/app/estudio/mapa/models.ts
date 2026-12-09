@@ -6,7 +6,7 @@
 // frame, the copies nearest the camera get the full model, those a little
 // further the lighter one, the far ones the lightest, and beyond that none
 // (the map's simple shapes stand in for them). Caps keep the triangle count
-// low enough for a TV: only a handful of full models at once.
+// within what an M5 MacBook or M4 iPad draws smoothly.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -38,7 +38,7 @@ const STAND_IN: Record<string, { color: string; kind: number }> = {
 };
 const STAND_IN_RANGE = 1;
 // Beyond the models' range, copies are cards (impostors.ts) up to this distance.
-const IMPOSTOR_RANGE = 1.5;
+const IMPOSTOR_RANGE = 4;
 
 export type ModelId = keyof typeof modelData;
 // The imported models, and those made in code (buildings.ts).
@@ -63,10 +63,11 @@ export const METER = 0.0001;
 
 // The distance (world units) up to which each level is used, and how many
 // copies of one model may use it at once (the nearest first).
+// Sized for an M5 MacBook and M4 iPads (Apple-silicon GPUs), not a TV.
 const LEVELS = [
-  { until: 0.015, cap: 8 }, // under ~150 m: full detail
-  { until: 0.06, cap: 60 }, // under ~600 m
-  { until: 0.12, cap: 500 }, // under ~1.2 km
+  { until: 0.03, cap: 60 }, // under ~300 m: full detail
+  { until: 0.1, cap: 600 }, // under ~1 km
+  { until: 0.25, cap: 4000 }, // under ~2.5 km
 ];
 // Detail follows how large a thing looks: the distances above are for a
 // thing about 8 m across; a person gets full detail only much nearer, a

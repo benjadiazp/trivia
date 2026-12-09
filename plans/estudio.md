@@ -386,6 +386,11 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - open villages, tent camps; wells, threshing floors, sheepfolds, fields;
   - particles (vfx.ts): Jericó's dust, chariot dust, fire, spray, oven smoke;
   - fishing boats on Galilee, ships off the ports.
+  - hardware: an M5 MacBook and M4 iPads, not a TV; budgets raised (more full models, longer
+    reach, ~100k grass tufts); animation on every display frame; dynamic resolution keeps ~60 fps;
+  - profiler (`?depurar`, profiler.ts): fps, GPU time, size, draw calls, triangles, CPU per part;
+  - clouds clear away near the ground; Jericó's ruins after the conquest, a generated town in the
+    years a researched plan doesn't cover;
 - **To do (owner's requests, 2026-12-09):**
   - a city system: each city its own look and feel, its people's behaviour;
   - first-person walk through a city;

@@ -469,7 +469,7 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
 
 /**
  * Clouds with volume, the way recent games draw them, made light enough for
- * a TV: the view ray is marched through a slab of sky in a dozen steps, and
+ * the map: the view ray is marched through a slab of sky in a dozen steps, and
  * at each step the scrolling height map says whether that point is inside a
  * cloud (flat bases, heaped tops, thicker where the map is higher). Light
  * fades with depth into the cloud (bright tops, grey bases, glowing edges

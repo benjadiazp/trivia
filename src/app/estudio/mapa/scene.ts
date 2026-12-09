@@ -19,6 +19,7 @@ import { createSky } from "./sky";
 import { createGrass } from "./grass";
 import { createVfx } from "./vfx";
 import { createTravel } from "./travel";
+import { createProfiler } from "./profiler";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels } from "./models";
@@ -128,6 +129,31 @@ export async function createMapScene(
   const MOVING_RATIO = Math.min(FULL_RATIO, 1);
   let slowDevice = false;
   renderer.setPixelRatio(FULL_RATIO);
+  const prof = createProfiler(renderer, container, new URLSearchParams(window.location.search).has("depurar"));
+  // Dynamic resolution: the sharpness the map can hold at a smooth frame
+  // rate. The painted ground at full Retina size is what the GPU feels most,
+  // so while frames come slower than ~50 a second it draws a little coarser
+  // (down to 1 pixel per point), and sharper again when there is room.
+  let bestRatio = FULL_RATIO;
+  let frameSum = 0;
+  let frameCount = 0;
+  let lastLife = 0;
+  const pace = (now: number) => {
+    if (lastLife && now - lastLife < 100) {
+      frameSum += now - lastLife;
+      frameCount++;
+    }
+    lastLife = now;
+    if (frameCount < 30) return;
+    const mean = frameSum / frameCount;
+    frameSum = frameCount = 0;
+    const next = mean > 20 ? Math.max(1, bestRatio - 0.25) : mean < 12 ? Math.min(FULL_RATIO, bestRatio + 0.25) : bestRatio;
+    if (next !== bestRatio) {
+      bestRatio = next;
+      setRatio(bestRatio);
+      lastLife = 0;
+    }
+  };
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = "block";
@@ -1066,10 +1092,25 @@ export async function createMapScene(
     lifeTime.value = performance.now() / 1000;
     requestRender();
   };
+  // While the map is alive it is drawn on every frame of the display (60 or
+  // 120 a second on the Macs and iPads it is made for); a slow device gets
+  // every other frame.
+  let lifeFrame = 0;
+  let lifeSkip = false;
+  const lifeLoop = () => {
+    lifeFrame = requestAnimationFrame(lifeLoop);
+    lifeSkip = !lifeSkip;
+    if (slowDevice && lifeSkip) return;
+    if (document.visibilityState === "visible") {
+      pace(performance.now());
+      tick();
+    }
+  };
   const setLife = (on: boolean) => {
     lifeOn = on;
     clearInterval(lifeTimer);
-    lifeTimer = on ? window.setInterval(() => document.visibilityState === "visible" && tick(), slowDevice ? 66 : 33) : 0;
+    cancelAnimationFrame(lifeFrame);
+    lifeFrame = on ? requestAnimationFrame(lifeLoop) : 0;
     birds.mesh.visible = on;
     tick();
   };
@@ -1152,16 +1193,26 @@ export async function createMapScene(
     cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.
     const seconds = performance.now() / 1000;
+    prof.begin("towns");
     if (lifeOn && towns.tick(Math.min(0.1, seconds - lastTick))) requestRender();
+    prof.end("towns");
     // The wind: the same slow drift on screen from any height.
     if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
     lastTick = seconds;
+    prof.begin("vegetation");
     if (vegetation.update(controls.target, distance < 0.8)) pushModels();
+    prof.end("vegetation");
     listen(distance, seconds);
+    prof.begin("flora");
     flora.update(controls.target, distance);
+    prof.end("flora");
+    prof.begin("grass");
     if (grass.update(controls.target, distance)) requestRender();
+    prof.end("grass");
     if (lifeOn && distance < 3) moveBoats(performance.now() / 1000);
+    prof.begin("travel");
     if (lifeOn && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
+    prof.end("travel");
     // Smoke and campfires only close in, and only while the map is alive.
     if (lifeOn && distance < 0.3 && !today) lightHearths();
     else if (hearthKey) {
@@ -1170,10 +1221,16 @@ export async function createMapScene(
       hearthKey = "";
     }
     const vfxNow = performance.now() / 1000;
+    prof.begin("vfx");
     if (vfx.update(Math.min(0.1, vfxNow - lastVfx))) requestRender();
+    prof.end("vfx");
     lastVfx = vfxNow;
+    prof.begin("roads");
     if (roads.update(controls.target, distance)) requestRender();
+    prof.end("roads");
+    prof.begin("models");
     models.update();
+    prof.end("models");
     hideBehindHills(distance);
     // About 1.5× from some 15 km up (a little more than real, so the hills
     // still read), the full 7× from about 300 km.
@@ -1201,7 +1258,10 @@ export async function createMapScene(
     const cloudY = 0.15 + 0.35 * relief;
     const cloudDepth = 0.03 + 0.07 * relief;
     const fromLayer = Math.max(cloudY - camera.position.y, camera.position.y - cloudY - cloudDepth, 0);
-    clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) : 0, cloudDepth);
+    // Close to the ground (a town, a valley) the clouds clear away, so they
+    // never hide what the camera is looking at.
+    const clearSky = THREE.MathUtils.smoothstep(distance, 0.15, 0.8);
+    clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) * clearSky : 0, cloudDepth);
     const layerNow = performance.now() / 1000;
     const layerDt = lifeOn ? Math.min(0.1, layerNow - lastLayerTime) : 0;
     lastLayerTime = layerNow;
@@ -1210,8 +1270,8 @@ export async function createMapScene(
     const cirrusY = cloudY + 0.6 + 0.9 * relief;
     const scudY = Math.max(0.05, cloudY * 0.55);
     const awayFrom = (y: number) => THREE.MathUtils.smoothstep(Math.abs(camera.position.y - y), 0.01, 0.2);
-    cirrus.update(camera, cirrusY, Math.max(60, distance * 14), layerDt, windSpeed, lifeOn ? awayFrom(cirrusY) : 0);
-    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * 0.9 : 0);
+    cirrus.update(camera, cirrusY, Math.max(60, distance * 14), layerDt, windSpeed, lifeOn ? awayFrom(cirrusY) * clearSky : 0);
+    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * 0.9 * clearSky : 0);
     // The hour moves on by itself while the map is alive and time flows
     // (a day in about three minutes).
     const skyNow = performance.now() / 1000;
@@ -1223,10 +1283,19 @@ export async function createMapScene(
       }
     }
     lastSkyTime = skyNow;
+    prof.begin("sky");
     sky.update(camera);
+    prof.end("sky");
+    prof.begin("render");
+    prof.beginDraw();
     renderer.render(scene, camera);
+    prof.endDraw();
+    prof.end("render");
+    prof.begin("labels");
     labels.render(scene, camera);
     placeLabels();
+    prof.end("labels");
+    prof.frame();
     requestStream();
     if (flight || moving) {
       if (slowDevice) setRatio(MOVING_RATIO);
@@ -1234,8 +1303,8 @@ export async function createMapScene(
       // Once still, draw once more at full sharpness.
       settle = window.setTimeout(() => {
         lastFrame = 0;
-        if (renderer.getPixelRatio() !== FULL_RATIO) {
-          setRatio(FULL_RATIO);
+        if (renderer.getPixelRatio() !== bestRatio) {
+          setRatio(bestRatio);
           requestRender();
         }
       }, 180);
@@ -1411,6 +1480,8 @@ export async function createMapScene(
       disposed = true;
       story.dispose();
       clearInterval(lifeTimer);
+      cancelAnimationFrame(lifeFrame);
+      prof.dispose();
       clearTimeout(streamTimer);
       fineStream.dispose();
       ultraStream?.dispose();
