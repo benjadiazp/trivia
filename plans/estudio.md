@@ -33,7 +33,7 @@ the rounds below.
 | 20 | Houses inconsistent: some textured, some flat | done: Meshy houses per style; masonry.ts draws stone, plaster, brick and earth on everything still built in code |
 | 21 | Landmarks and great buildings with Meshy | in progress: pictures for the temple mount, Antonia, Herodes' palace, Solomon's and David's palaces, the House of the Forest of Lebanon, the stronghold of Zion, Zerubbabel's temple, and pyramids, Ishtar gate, Parthenon, Artemis temple, theatre, aqueduct, lighthouse |
 | 22 | Performance for what is still to come | done: reversed depth buffer (the ground's GPU time halved), detail chosen once for all models, full pass only when the camera moves, grass in two layers; next: animation by vertex textures |
-| 23 | Animations for the models | to do: Meshy rig + walk/idle, baked to vertex animation textures for crowds |
+| 23 | Animations for the models | started: Meshy rig + walk/idle baked to a texture of bone matrices (animation.ts, scripts/models/blender-anim.py), played by the instancing shader at every level; walk follows the distance covered, idle the clock. Done for israelite-man, israelite-woman, israelite-shepherd; next: the other crowd people (child, farmer, water-carrier, elder, soldiers), falls for battles |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.

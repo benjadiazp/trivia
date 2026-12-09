@@ -12,6 +12,15 @@ ids given (or every id of the batch that is ready):
 
   python3 scripts/models/batch.py <batch.json> <step> [--tasks tasks.json] [id ...]
 
+People that walk (see the skill's "Animation"): an animation batch maps
+id -> {"rig_task", "idle_task", "urls": {"rig", "walk", "idle"}} (the Meshy
+rigging and animation tasks, and their download links), then
+
+  anim-download  the rigged model and its clips to dl/<id>/anim/
+  anim-bake      bake them (blender-anim.py) into models/<id>/ and update the
+                 manifest (size and levels as the model already has them in
+                 src/data/models.json); then `import` as usual
+
 The work folder (big source files, kept out of the repo) is
 ~/trivia-research-cache/scratchpad: dl/<id>/model/meshy.glb, models/<id>/lod*.glb.
 
@@ -107,8 +116,51 @@ def main():
         ready = [k for k in ids if os.path.exists(f"{WORK}/models/{k}/stats.json")]
         subprocess.run(["node", f"{REPO}/scripts/import-models.mjs", f"{WORK}/models", *ready], check=True, cwd=REPO)
 
+    elif step == "anim-download":
+        for k in ids:
+            d = f"{WORK}/dl/{k}/anim"
+            os.makedirs(d, exist_ok=True)
+            for name, url in batch[k].get("urls", {}).items():
+                path = f"{d}/{name}.glb"
+                if os.path.exists(path):
+                    continue
+                urllib.request.urlretrieve(url, path)
+                with open(path, "rb") as f:
+                    if f.read(4) != b"glTF":
+                        os.remove(path)
+                        print(k, name, "not a GLB: the link has expired, ask for a fresh one")
+                        continue
+                print(k, name, os.path.getsize(path))
+
+    elif step == "anim-bake":
+        models = json.load(open(f"{REPO}/src/data/models.json"))
+        path = f"{WORK}/models/manifest.json"
+        man = json.load(open(path))
+        for k in ids:
+            d = f"{WORK}/dl/{k}/anim"
+            clips = {c: f"{d}/{c}.glb" for c in ("walk", "idle", "fall") if os.path.exists(f"{d}/{c}.glb")}
+            if not os.path.exists(f"{d}/rig.glb") or "walk" not in clips:
+                print(k, "no rig.glb or walk.glb yet")
+                continue
+            have = models[k]
+            # Levels as the static model had them, so the map's budgets hold.
+            tris = [max(t, 300) for t in have["tris"]]
+            cfg = {"id": k, "rig": f"{d}/rig.glb", "clips": clips, "out": f"{WORK}/models/{k}", "size": ["height", have["meters"][1]], "lodTris": tris, "texSizes": LODS["p"][1]}
+            r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{REPO}/scripts/models/blender-anim.py", "--", json.dumps(cfg)], capture_output=True, text=True)
+            out = [l for l in r.stdout.splitlines() if l.startswith(("STATS", "CLIP"))]
+            print(k, "\n  ".join(out) if out else (r.stdout + r.stderr)[-800:])
+            if not any(l.startswith("STATS") for l in out):
+                continue
+            s = json.load(open(f"{WORK}/models/{k}/stats.json"))
+            e = next((e for e in man if e["id"] == k), None)
+            if e is None:
+                e = {"id": k, "kind": have["kind"], "referenceFrom": have.get("referenceFrom", "")}
+                man.append(e)
+            e.update({"meters": s["meters"], "tris": s["tris"], "bytes": s["bytes"]})
+        json.dump(man, open(path, "w"), indent=1, ensure_ascii=False)
+
     else:
-        print("step: download | lods | manifest | import")
+        print("step: download | lods | manifest | import | anim-download | anim-bake")
         sys.exit(1)
 
 

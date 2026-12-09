@@ -2,9 +2,9 @@
  "israelite-man": {
   "kind": "prop",
   "meters": [
-   0.79,
+   0.735,
    1.75,
-   0.5
+   0.59
   ],
   "tris": [
    15000,
@@ -12,29 +12,67 @@
    800
   ],
   "files": [
-   "/models/israelite-man-lod0-8eb2847bde79.glb",
-   "/models/israelite-man-lod1-8f7b6ab0c54f.glb",
-   "/models/israelite-man-lod2-d719c0275a9f.glb"
+   "/models/israelite-man-lod0-079ec325edb3.glb",
+   "/models/israelite-man-lod1-6b04a3485f4c.glb",
+   "/models/israelite-man-lod2-817929a89bc5.glb"
   ],
+  "anim": {
+   "file": "/models/israelite-man-anim-20f99e41edee.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5616
+    },
+    "idle": {
+     "start": 31,
+     "frames": 120,
+     "seconds": 4,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "No dedicated entry in the references: generalized from references-nt.md 'Characters' (head cloth, tunic, mantle, sash, sandals) and jericho.md my 45 multitude (bright robes)"
  },
  "israelite-woman": {
   "kind": "prop",
   "meters": [
-   0.605,
+   0.663,
    1.62,
-   0.446
+   0.428
   ],
   "tris": [
    14999,
    4000,
-   800
+   799
   ],
   "files": [
-   "/models/israelite-woman-lod0-0b3c3d73f362.glb",
-   "/models/israelite-woman-lod1-36c62197b1cf.glb",
-   "/models/israelite-woman-lod2-a96de02dff4d.glb"
+   "/models/israelite-woman-lod0-6bf4cdb0427c.glb",
+   "/models/israelite-woman-lod1-b48a3232faa1.glb",
+   "/models/israelite-woman-lod2-8b40180122fc.glb"
   ],
+  "anim": {
+   "file": "/models/israelite-woman-anim-ec58769cb0f0.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.4358
+    },
+    "idle": {
+     "start": 31,
+     "frames": 120,
+     "seconds": 4,
+     "stride": 0.0004
+    }
+   }
+  },
   "referenceFrom": "No dedicated entry: generalized from references-nt.md 'Characters' (Sara: veil, red robe; María: veil and robe) and jericho.md my 45 multitude"
  },
  "israelite-child": {
@@ -1338,9 +1376,9 @@
  "israelite-shepherd": {
   "kind": "prop",
   "meters": [
-   0.894,
+   0.767,
    1.72,
-   0.502
+   0.656
   ],
   "tris": [
    8000,
@@ -1348,10 +1386,29 @@
    600
   ],
   "files": [
-   "/models/israelite-shepherd-lod0-111760e38643.glb",
-   "/models/israelite-shepherd-lod1-85c87127e094.glb",
-   "/models/israelite-shepherd-lod2-7bf0a3c540cb.glb"
+   "/models/israelite-shepherd-lod0-1ed2e16f030f.glb",
+   "/models/israelite-shepherd-lod1-1b8e7e13c019.glb",
+   "/models/israelite-shepherd-lod2-1315cf9c9452.glb"
   ],
+  "anim": {
+   "file": "/models/israelite-shepherd-anim-043b0476af33.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.4222
+    },
+    "idle": {
+     "start": 31,
+     "frames": 120,
+     "seconds": 4,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "israelite-farmer": {
