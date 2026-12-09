@@ -28,7 +28,7 @@ export type Pad = {
   /** Fully level this far beyond the footprint, then back to the hill over `ramp`. */
   flat: number;
   ramp: number;
-  /** At most this much cut or fill (full relief): the rest is left to the building's base. */
+  /** At most this much cut or fill (full relief; the towns give it in metres): the rest is left to the building's base. */
   limit: number;
 };
 

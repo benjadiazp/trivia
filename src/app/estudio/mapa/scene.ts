@@ -442,7 +442,7 @@ export async function createMapScene(
   let othersTimer = 0;
   const updatePads = () => {
     allPads = [...padsByTown.values()].flat();
-    const key = allPads.map((p) => `${p.x.toFixed(6)},${p.z.toFixed(6)},${p.y.toFixed(6)},${p.hw.toFixed(6)},${p.hd.toFixed(6)}`).join(";");
+    const key = allPads.map((p) => `${p.x.toFixed(6)},${p.z.toFixed(6)},${p.y.toFixed(6)},${p.hw.toFixed(6)},${p.hd.toFixed(6)},${p.limit.toFixed(6)}`).join(";");
     if (key === padKey) return;
     padKey = key;
     for (const t of padTiles.values()) padOne(t);
@@ -931,15 +931,18 @@ export async function createMapScene(
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
-    // Pads come at the current relief; they are kept at full relief.
+    // Pads come at the current relief, their limit in metres; they are kept at full relief.
     setPads: (id, pads) => {
-      if (pads.length) padsByTown.set(id, pads.map((p) => ({ ...p, y: p.y / relief, limit: p.limit / relief })));
+      const kept = pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) }));
+      if (kept.length) padsByTown.set(id, kept);
       else padsByTown.delete(id);
       updatePads();
+      return kept;
     },
     roads: () => roads.lines(),
-    keepPads: (ids) => {
-      for (const id of [...padsByTown.keys()]) if (!ids.has(id)) padsByTown.delete(id);
+    keepPads: (pads) => {
+      padsByTown.clear();
+      for (const [id, list] of pads) if (list.length) padsByTown.set(id, list);
       updatePads();
     },
     centerOf: (id) => {

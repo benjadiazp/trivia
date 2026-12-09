@@ -71,10 +71,14 @@ export type TownContext = {
   groundAt: (x: number, z: number) => number;
   /** The ground before pads level it (pads.ts): where the pads' heights come from. */
   baseGroundAt: (x: number, z: number) => number;
-  /** Levels the ground under a town's great buildings (heights at the current relief); at once. */
-  setPads: (id: string, pads: Pad[]) => void;
-  /** Lets go of the pads of towns no longer built. */
-  keepPads: (ids: Set<string>) => void;
+  /**
+   * Levels the ground under a town's great buildings, at once: heights at
+   * the current relief, `limit` in real metres. Gives back the pads as kept
+   * (full relief), for the town to set again when it is shown again.
+   */
+  setPads: (id: string, pads: Pad[]) => Pad[];
+  /** The pads of the towns built now (as setPads gave them back); others' are let go. */
+  keepPads: (pads: Map<string, Pad[]>) => void;
   /** The highways of the year (world x, z lines) and a key that changes with them: the gates' roads join them. */
   roads: () => { key: string; list: [number, number][][] };
   /** Where each town is (its place on the map). */
@@ -253,7 +257,7 @@ type Walker = {
 };
 /** A field: centre, size, turn, and what grows (0 wheat, 1 barley, 2 ploughed, 3 fallow). */
 type Field = { x: number; z: number; w: number; d: number; yaw: number; kind: number };
-type Built = { houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
+type Built = { pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
 
 function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Built {
   const random = seeded(`${townId}/${era.id}`);
@@ -278,8 +282,12 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   };
   const exists = (b: { from?: number; until?: number }) => (b.from == null || year >= b.from) && (b.until == null || year < b.until);
   // Stone footings under the buildings on slopes (blocks, drawn many at once).
-  const footing = (model: string, x: number, z: number, yaw: number, w: number, d: number, bottom: number, top: number) =>
-    blocks.push({ part: "box", x, z, y: bottom - 0.3 * METER, w, h: top - bottom + 0.3 * METER, d, yaw, color: footingColor(model), kind: KIND.footing });
+  const footingOf = new Map<ModelInstance, Instance>();
+  const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number) => {
+    const block: Instance = { part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w, h: top - bottom + 0.3 * METER, d, yaw: inst.yaw, color: footingColor(inst.model), kind: KIND.footing };
+    blocks.push(block);
+    footingOf.set(inst, block);
+  };
   const model = (id: string, x: number, z: number, yaw: number, scale = 1, stretch?: [number, number, number]) => {
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
     const m = MODELS[id]?.meters;
@@ -297,7 +305,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
         const big = Math.max(hw, hd) > 20 * METER;
         const floor = id === "city-gate" ? ground(x, z) : Math.max(f.mean, f.max - (big ? 1.5 : BURY) * METER);
         inst.position.y = floor - 0.1 * METER;
-        if (floor - f.min > FOOTING_MIN * METER) footing(id, x, z, yaw, hw * 2 * 0.93, hd * 2 * 0.93, f.min, inst.position.y + 0.15 * METER);
+        if (floor - f.min > FOOTING_MIN * METER) footing(inst, hw * 2 * 0.93, hd * 2 * 0.93, f.min, inst.position.y + 0.15 * METER);
       } else if (LEANS.test(id)) {
         // Leaning with the ground under it, a little at most.
         const c = Math.cos(yaw);
@@ -334,7 +342,8 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     });
   for (const b of [...era.buildings].sort((a, c) => c.w * c.d - a.w * a.d)) {
     // Some tens of metres across at least: the ground's mesh has a vertex every 30 m.
-    if (!exists(b) || b.platform || b.ruin || Math.max(b.w, b.d) < 20) continue;
+    // (By the short side: a long narrow wall or stair follows the hill.)
+    if (!exists(b) || b.platform || b.ruin || Math.min(b.w, b.d) < 20) continue;
     const [x, z] = ctx.project(b.lat, b.lon);
     if (onPlatform(x, z) || onPad(x, z)) continue;
     const yaw = yawOfBearing(b.yaw);
@@ -343,9 +352,9 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     const f = sampleFootprint(ctx.baseGroundAt, x, z, yaw, hw, hd, samplesFor(hw, hd));
     // Flat a little beyond its walls (a cell of the mesh corner to corner),
     // back to the hill over two more.
-    pads.push({ x, z, hw, hd, yaw, y: f.mean, flat: 30 * METER, ramp: 60 * METER, limit: 12 * METER });
+    pads.push({ x, z, hw, hd, yaw, y: f.mean, flat: 30 * METER, ramp: 60 * METER, limit: 12 });
   }
-  ctx.setPads(townId, pads);
+  const kept = ctx.setPads(townId, pads);
   const poly = era.walls.length ? era.walls.map(([lat, lon]) => ctx.project(lat, lon)) : null;
   const [cx, cz] = poly
     ? [poly.reduce((a, p) => a + p[0], 0) / poly.length, poly.reduce((a, p) => a + p[1], 0) / poly.length]
@@ -604,6 +613,12 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       piece.model = "city-gate";
       piece.stretch = [(half * 2) / METER / MODELS["city-gate"].meters[0], 1, 1];
       piece.position.y = ground(piece.position.x, piece.position.z) - 0.1 * METER;
+      // Its footing again, to the gate's floor (the wall's stood higher, in the passage).
+      const old = footingOf.get(piece);
+      if (old) blocks.splice(blocks.indexOf(old), 1);
+      const gd = (MODELS["city-gate"].meters[2] * METER) / 2;
+      const f = sampleFootprint(ground, piece.position.x, piece.position.z, piece.yaw, half, gd, 3);
+      if (piece.position.y - f.min > FOOTING_MIN * METER) footing(piece, half * 2 * 0.93, gd * 2 * 0.93, f.min, piece.position.y);
     }
     // Out of each gate, a road to the nearest highway of the time.
     const highways = ctx.roads().list;
@@ -842,7 +857,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
   // The houses in cells, for the flocks to keep out of them cheaply.
   const houseGrid = pointGrid([{ points: houses, width: 0 }]);
-  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], houseGrid, exits, network, fields, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly, crowd };
+  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], pads: kept, houseGrid, exits, network, fields, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly, crowd };
 }
 
 const guardOf = (year: number) => (year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel");
@@ -1125,7 +1140,7 @@ export function createTowns(ctx: TownContext) {
       );
       return grid;
     });
-    ctx.keepPads(new Set(built.map((b) => b.id)));
+    ctx.keepPads(new Map(built.map((b) => [b.id, b.pads])));
     const allBlocks = built.flatMap((b) => b.blocks);
     blockLayer.draw(allBlocks.filter((k) => !k.monument));
     drawMonuments(allBlocks.filter((k) => k.monument));
@@ -1301,7 +1316,8 @@ export function createTowns(ctx: TownContext) {
       for (const b of built) {
         if (Math.hypot(b.center[0] - x, b.center[1] - z) > 0.3) continue;
         for (const [hx, hz] of b.houses) if (Math.abs(hx - x) < 5 * METER && Math.abs(hz - z) < 5 * METER && Math.hypot(hx - x, hz - z) < 3.4 * METER + r) return true;
-        for (const k of b.blocks) if (!k.monument || k.monument.height > 1.5) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;
+        // Not the footings: low, under what stands on them (and a gate's passage).
+        for (const k of b.blocks) if (k.kind !== KIND.footing && (!k.monument || k.monument.height > 1.5)) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;
         for (const m of b.wallPieces) {
           const p = m.position;
           if (Math.abs(p.x - x) > 0.004 || Math.abs(p.z - z) > 0.004) continue;
