@@ -326,7 +326,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     let m = nodeMaterials.get(key);
     if (!m) {
       const masonry = source.userData.masonry as number | undefined;
-      const node = masonry !== undefined ? masonryNodeMaterial(masonry) : standardNodeMaterial(source as THREE.MeshStandardMaterial);
+      const node = masonry !== undefined ? masonryNodeMaterial(masonry, source.userData.masonryDressed === true) : standardNodeMaterial(source as THREE.MeshStandardMaterial);
       node.positionNode = placeCopy(anim);
       nodeMaterials.set(key, (m = node));
     }

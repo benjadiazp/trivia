@@ -20,12 +20,16 @@ animals, houses, landmarks).
 - `monuments.ts`: the great buildings from `towns.json` sizes (courts, halls
   of pillars, palaces, fortresses, the temple mount, stoas), merged into one
   mesh in `towns.ts`.
-- `masonry.ts`: the surface of everything built in code. Pictures of
-  fieldstone, plaster, mud brick and packed earth are drawn in code and laid
-  on each face by position. The colour a piece is built with picks the
-  material (very dark = an opening, light = plaster, grey = stone, warm and
-  saturated = brick, tops = earth). Keep using colours that way, so built
-  things match the textured models.
+- `masonry.ts`: the surface of everything built in code. PBR sets (albedo,
+  normal, roughness, occlusion) of fieldstone, ashlar, plaster, mud brick,
+  fired brick, packed earth, basalt and wood are drawn in code
+  (`masonryTextures.ts`, in a worker at load) and laid on each face by
+  position. The colour a piece is built with (as written, sRGB) picks the
+  material: very dark = an opening, dark brown = wood, light = plaster, warm
+  and saturated = brick (red = fired, tan = mud), dark grey = basalt, grey
+  or grey-brown = fieldstone (ashlar in a `dressed` material, the great
+  buildings), tops = earth. Keep using colours that way, so built things
+  match the textured models. Its TSL twin is in `webgpu/materials.ts`.
 - `vfx.ts` (particles), `grass.ts`, `life.ts` (ground painting, clouds),
   `sky.ts`: their pictures and textures are made in code too.
 

@@ -41,6 +41,7 @@ import { RIFT, inRift as inRiftAt } from "./terrain";
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
+import { onMasonryMaps } from "./masonry";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
 
@@ -1581,6 +1582,8 @@ export async function createMapScene(
   const requestRender = () => {
     if (!frame) frame = requestAnimationFrame(render);
   };
+  // Masonry's pictures are drawn in a worker: show them when they come.
+  onMasonryMaps(() => requestRender());
   // The camera on the land: the point it turns about sits on the ground
   // under the middle of the view (not inside a mountain, where orbiting
   // would swing the camera through the hills), and the camera itself never

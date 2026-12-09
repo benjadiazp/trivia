@@ -984,7 +984,7 @@ export function createTowns(ctx: TownContext) {
   streetMaterial.onBeforeCompile = (shader) => withGroundDetail(shader, "soil", 0.8);
   let fieldMesh: THREE.Mesh | null = null;
   // The great buildings, each made by monuments.ts, merged into one mesh.
-  const monumentMaterial = createMasonryMaterial(METER);
+  const monumentMaterial = createMasonryMaterial(METER, {}, undefined, true);
   const monumentCache = new Map<string, THREE.BufferGeometry>();
   let monumentMesh: THREE.Mesh | null = null;
   const drawMonuments = (list: Instance[]) => {

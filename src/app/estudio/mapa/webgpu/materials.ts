@@ -23,8 +23,10 @@ import {
   mix,
   normalGeometry,
   normalize,
+  normalViewGeometry,
   positionGeometry,
   positionLocal,
+  positionView,
   positionWorld,
   pow,
   select,
@@ -40,7 +42,7 @@ import {
   vec4,
   vertexColor,
 } from "three/tsl";
-import { atlasTexture } from "../masonry";
+import { MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groundDetail";
 import { skyUniforms } from "../sky";
 import { storyUniforms } from "../life";
@@ -64,39 +66,92 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
   return m;
 }
 
-/** masonry.ts in TSL: stone, plaster, brick and earth laid on each face by position. */
-export function masonryNodeMaterial(unitsPerMeter: number) {
+/**
+ * masonry.ts in TSL: the PBR atlas (fieldstone, ashlar, plaster, mud and
+ * fired brick, earth, basalt, wood) laid on each face by position, one
+ * material per face from its vertex colour. The relief's tangent frame comes
+ * from screen derivatives (the compute pass places the copies, so their
+ * matrix is not at hand here); on models built in metres they are precise.
+ */
+export function masonryNodeMaterial(unitsPerMeter: number, dressed = false) {
   const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
-  const atlas = atlasTexture();
+  startMasonryMaps();
+  // The atlas starts neutral; swapping the base node's texture reaches every read of it.
+  const mapA: N = texture(masonryMaps.a.value);
+  const mapB: N = texture(masonryMaps.b.value);
+  onMasonryMaps(() => {
+    mapA.value = masonryMaps.a.value;
+    mapB.value = masonryMaps.b.value;
+  });
+  const I = MASONRY_INDEX;
+  const { cols, rows, tile } = MASONRY_ATLAS;
+  const scale = vec2(1 / cols, 1 / rows);
+
+  const base: N = vertexColor().rgb;
+  const opening = float(1).sub(smoothstep(0.035, 0.05, dot(base, vec3(0.299, 0.587, 0.114))));
+  const n = normalize(normalGeometry);
+  const top = smoothstep(0.6, 0.9, n.y);
+  // The material of the face (masonry.ts CLASSIFY), judged on the colour as written (sRGB).
+  const c: N = pow(max(base, vec3(0)), vec3(1 / 2.2));
+  const hi = max(c.r, max(c.g, c.b));
+  const lo = min(c.r, min(c.g, c.b));
+  const lum = dot(c, vec3(0.299, 0.587, 0.114));
+  const sat = hi.sub(lo).div(max(1e-3, hi));
+  const hue = select(c.r.greaterThanEqual(hi), c.g.sub(c.b).div(max(1e-3, c.r.sub(c.b))), float(2));
+  const brown = sat.greaterThan(0.38).and(hue.greaterThan(0.3)).and(hue.lessThan(0.7));
+  const plaster = dressed ? lum.greaterThan(0.86) : lum.greaterThan(0.68).and(sat.lessThan(0.36));
+  const stone = float(dressed ? I.ashlar : I.fieldstone);
+  const brick = select(hue.lessThan(0.45), float(I.firedbrick), float(I.mudbrick));
+  const basalt = select(lum.lessThan(0.42).and(sat.lessThan(0.2)), float(I.basalt), stone);
+  const kind: N = select(
+    brown.and(lum.lessThan(0.42)),
+    float(I.wood),
+    select(top.greaterThan(0.5).and(plaster.not()), float(I.earth), select(plaster, float(I.plaster), select(sat.greaterThan(0.36), brick, basalt)))
+  );
+
+  // Laid on each face from its own position: 2 m of wall per tile.
+  const P: N = varying(positionGeometry.div(unitsPerMeter));
+  const p = P.mul(0.5);
+  const an = abs(n);
+  const uvF: N = select(an.x.greaterThan(an.z), select(an.y.greaterThan(an.x), p.xz, p.zy), select(an.y.greaterThan(an.z), p.xz, p.xy));
+  const cell = vec2(kind.mod(cols), kind.div(cols).floor());
+  const f = fract(uvF).mul(0.98).add(0.01).add(cell).mul(scale);
+  const dx: N = dFdx(uvF);
+  const dy: N = dFdy(uvF);
+  const gx = dx.mul(0.98).mul(scale);
+  const gy = dy.mul(0.98).mul(scale);
+  const texA: N = mapA.sample(f).grad(gx, gy);
+  const texB: N = mapB.sample(f).grad(gx, gy);
+
   m.colorNode = Fn(() => {
-    const base: N = vertexColor().rgb;
-    const lum = dot(base, vec3(0.299, 0.587, 0.114));
-    const hi = max(base.r, max(base.g, base.b));
-    const sat = hi.sub(min(base.r, min(base.g, base.b))).div(max(1e-3, hi));
-    const opening = float(1).sub(smoothstep(0.035, 0.05, lum));
-    const n = normalize(normalGeometry);
-    const top = smoothstep(0.6, 0.9, n.y);
-    const wood = smoothstep(0.3, 0.4, sat).mul(float(1).sub(smoothstep(0.1, 0.14, lum)));
-    const wPlaster0 = max(smoothstep(0.62, 0.72, lum), wood);
-    const wBrick0 = wPlaster0.oneMinus().mul(smoothstep(0.28, 0.4, sat));
-    const wStone0 = wPlaster0.oneMinus().mul(wBrick0.oneMinus());
-    const wEarth = top.mul(float(1).sub(wPlaster0.mul(0.6)));
-    const wPlaster = wPlaster0.mul(wEarth.oneMinus());
-    const wBrick = wBrick0.mul(wEarth.oneMinus());
-    const wStone = wStone0.mul(wEarth.oneMinus());
-    const P: N = varying(positionGeometry.div(unitsPerMeter));
-    const p = P.mul(0.5);
-    const an = abs(n);
-    const uvF = select(an.x.greaterThan(an.z), select(an.y.greaterThan(an.x), p.xz, p.zy), select(an.y.greaterThan(an.z), p.xz, p.xy));
-    const f = fract(uvF).mul(0.49).add(0.005);
-    const gx = dFdx(uvF).mul(0.49);
-    const gy = dFdy(uvF).mul(0.49);
-    const t = (o: N) => (texture(atlas, f.add(o)) as N).grad(gx, gy).r;
-    const detail = t(vec2(0, 0)).mul(wStone).add(t(vec2(0.5, 0)).mul(wPlaster)).add(t(vec2(0, 0.5)).mul(wBrick)).add(t(vec2(0.5, 0.5)).mul(wEarth)).mul(2);
-    const wide = (texture(atlas, fract(P.xz.mul(0.037)).mul(0.49).add(0.505)) as N).grad(dFdx(P.xz).mul(0.018), dFdy(P.xz).mul(0.018)).r.mul(2);
+    // Large-scale variation over the building (the earth tile, wide), and grime near the ground.
+    const wideUV = P.xz.mul(0.037);
+    const wideCell = vec2(I.earth % cols, Math.floor(I.earth / cols));
+    const wide = (mapA.sample(fract(wideUV).mul(0.98).add(0.01).add(wideCell).mul(scale)) as N).grad(dFdx(wideUV).mul(scale), dFdy(wideUV).mul(scale)).r.mul(2);
     const grime = mix(0.72, 1, smoothstep(0, 1.4, P.y));
-    const k = mix(detail.mul(mix(1, wide, 0.35)).mul(mix(grime, 1, top)), 1, opening);
+    const k = mix(texA.r.mul(2).mul(mix(1, wide, 0.35)).mul(mix(grime, 1, top)), 1, opening);
     return vec4(vec3(k), 1);
+  })();
+  m.roughnessNode = mix(texA.g, 0.92, opening);
+  // The hollows (mortar joints, pits) see less of the sky.
+  m.aoNode = mix(texA.b, 1, opening);
+  m.normalNode = Fn(() => {
+    const N0: N = normalViewGeometry;
+    // Texels per pixel: the relief is gone by the time 8 texels share one.
+    const texels = max(length(dx), length(dy)).mul(tile);
+    const strength = float(MASONRY_RELIEF).mul(smoothstep(1.5, 8, texels).oneMinus()).mul(opening.oneMinus());
+    const nxy: N = texB.rg.mul(2).sub(1);
+    // The cotangent frame of the face's picture (Mikkelsen, "Bump mapping unparametrized surfaces").
+    const q0: N = dFdx(positionView);
+    const q1: N = dFdy(positionView);
+    const q1perp = cross(q1, N0);
+    const q0perp = cross(N0, q0);
+    const T: N = q1perp.mul(dx.x).add(q0perp.mul(dy.x));
+    const B: N = q1perp.mul(dx.y).add(q0perp.mul(dy.y));
+    const det = max(dot(T, T), dot(B, B));
+    const s = select(det.equal(0), float(0), det.inverseSqrt());
+    const nz = max(0.2, nxy.dot(nxy).oneMinus().max(0).sqrt());
+    return normalize(N0.add(T.mul(s).mul(nxy.x).add(B.mul(s).mul(nxy.y)).mul(strength).div(nz)));
   })();
   return m;
 }

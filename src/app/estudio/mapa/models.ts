@@ -14,6 +14,7 @@ import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
 import { bakeImpostor, impostorMesh, type Impostor } from "./impostors";
 import { PROCEDURAL } from "./buildings";
+import { onMasonryMaps } from "./masonry";
 import { animTexture, animTime, animateMaterial, gaitOf, type AnimData } from "./animation";
 
 // Beyond the last level, houses are drawn as plain blocks with the facade
@@ -127,11 +128,15 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       const parts = made.build(level);
       MODELS[model].tris[level] = parts.reduce((t, p) => t + p.geometry.getAttribute("position").count / 3, 0);
       list[level] = { parts, meshes: [] };
+      // The cards wait for masonry's pictures (drawn in a worker), or they
+      // would keep the plain stand-in for good.
       if (level === LEVELS.length - 1 && made.kind !== "hero")
-        setTimeout(() => {
-          bake(model, parts);
-          requestRender();
-        }, 0);
+        onMasonryMaps(() =>
+          setTimeout(() => {
+            bake(model, parts);
+            requestRender();
+          }, 0)
+        );
       return;
     }
     // A person that walks: its clips come with its first level.

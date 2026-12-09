@@ -1,190 +1,102 @@
 // The surface of everything built in code (houses of every land, the great
-// buildings, ruins, wells, folds), so it matches the textured models beside
-// it: fieldstone laid in mortar, lime plaster with its stains and cracks,
-// courses of mud brick, packed earth on the roofs. The pictures are drawn
-// here in code and laid on each face from its own position (no UVs needed),
-// a metre of wall always the same size; the colour each piece was built
-// with still decides its tone, and also which material it is:
+// buildings, ruins, wells, folds, debris, city walls), so it matches the
+// textured models beside it. Eight materials made in code as PBR sets
+// (masonryTextures.ts: albedo, normal, roughness, occlusion, all tiling):
+// fieldstone, dressed ashlar, lime plaster, mud brick, fired brick, packed
+// earth, basalt and wood. They are laid on each face from its own position
+// (no UVs needed), a metre of wall always the same size; the colour each
+// piece was built with still decides its tone, and also which material it is:
 //
 // - nearly black: a door or a window, left as it is;
-// - dark and warm: wood, with a faint grain;
-// - light: plaster;
-// - grey or grey-brown: stone;
-// - warm and saturated: mud brick;
-// - tops of things: packed earth (or the plaster or stone they are made of).
+// - dark and warm: wood;
+// - light: plaster (dressed stone in a material made `dressed`, the great
+//   buildings, up to the whitest tones, which stay plaster);
+// - warm and saturated: brick, fired if red, sun-dried if tan;
+// - dark grey: basalt;
+// - grey or grey-brown: fieldstone (ashlar when `dressed`);
+// - tops of things: packed earth (or the plaster or wood they are made of).
 //
-// Walls darken toward the ground (dust and rain splash) and vary over the
-// whole building, so no two look freshly painted.
+// Each face takes one material (its colour is the same all over), so the
+// shader reads one tile, not all eight. The relief (normal map) fades out
+// as a texel shrinks below a pixel, so houses don't shimmer from afar; the
+// mipmaps flatten it too. Walls darken toward the ground (dust and rain
+// splash) and vary over the whole building, so no two look freshly painted.
 import * as THREE from "three";
+import { COLS, MASONRY, ROWS, TILE, buildMasonryAtlas } from "./masonryTextures";
 
-const SIZE = 512;
+const neutral = (r: number, g: number, b: number) => {
+  const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+};
 
-/** A tileable picture drawn in a 2D canvas: a value around 0.5 is "no change". */
-function draw(paint: (g: CanvasRenderingContext2D, rnd: () => number) => void, seed: number) {
-  const c = document.createElement("canvas");
-  c.width = c.height = SIZE;
-  const g = c.getContext("2d")!;
-  let s = seed;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  paint(g, rnd);
-  return c;
+/**
+ * The atlas, shared by every masonry material of both renderers. It starts
+ * neutral (no relief, plain tone) and is swapped for the real one when the
+ * worker has drawn it.
+ */
+export const masonryMaps = {
+  /** R albedo, G roughness, B occlusion. */
+  a: { value: neutral(128, 235, 255) as THREE.Texture },
+  /** RG normal, B height. */
+  b: { value: neutral(128, 128, 128) as THREE.Texture },
+};
+let ready = false;
+let started = false;
+const waiting = new Set<() => void>();
+
+/** Runs `then` when the real atlas is in place (at once if it already is), e.g. to draw again. */
+export function onMasonryMaps(then: () => void) {
+  if (ready) then();
+  else waiting.add(then);
+  startMasonryMaps();
 }
 
-/** Fine grain over a whole tile, so close up nothing is flat. */
-function grain(g: CanvasRenderingContext2D, rnd: () => number, amount: number) {
-  const img = g.getImageData(0, 0, SIZE, SIZE);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const n = (rnd() - 0.5) * amount;
-    img.data[i] += n;
-    img.data[i + 1] += n;
-    img.data[i + 2] += n;
+function takeAtlas(r: { width: number; height: number; a: Uint8Array; b: Uint8Array }) {
+  const make = (data: Uint8Array) => {
+    const t = new THREE.DataTexture(data, r.width, r.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.colorSpace = THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  };
+  masonryMaps.a.value = make(r.a);
+  masonryMaps.b.value = make(r.b);
+  ready = true;
+  for (const f of waiting) f();
+  waiting.clear();
+}
+
+/** Starts drawing the atlas (once), in a worker where there is one. */
+export function startMasonryMaps() {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  try {
+    const worker = new Worker(new URL("./masonry.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (e) => {
+      takeAtlas(e.data);
+      worker.terminate();
+    };
+    worker.onerror = () => {
+      worker.terminate();
+      takeAtlas(buildMasonryAtlas());
+    };
+    worker.postMessage(0);
+  } catch {
+    setTimeout(() => takeAtlas(buildMasonryAtlas()), 0);
   }
-  g.putImageData(img, 0, 0);
 }
 
-/** Soft blotches (stains, damp, sun-bleaching), wrapped so the tile repeats. */
-function blotches(g: CanvasRenderingContext2D, rnd: () => number, count: number, dark: number, light: number) {
-  for (let i = 0; i < count; i++) {
-    const x = rnd() * SIZE;
-    const y = rnd() * SIZE;
-    const r = 20 + rnd() * 90;
-    const v = rnd() < 0.5 ? -dark : light;
-    for (const ox of [-SIZE, 0, SIZE])
-      for (const oy of [-SIZE, 0, SIZE]) {
-        const grad = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
-        const c = v < 0 ? "0,0,0" : "255,255,255";
-        grad.addColorStop(0, `rgba(${c},${Math.abs(v)})`);
-        grad.addColorStop(1, `rgba(${c},0)`);
-        g.fillStyle = grad;
-        g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
-      }
-  }
-}
-
-// One tile is 2 m of wall. Fieldstone: rough stones in uneven courses, mortar between.
-const stone = () =>
-  draw((g, rnd) => {
-    g.fillStyle = "rgb(150,150,150)"; // mortar, a little lighter than the stones' mean
-    g.fillRect(0, 0, SIZE, SIZE);
-    let y = 0;
-    while (y < SIZE) {
-      const h = 34 + rnd() * 40;
-      let x = -rnd() * 60;
-      while (x < SIZE) {
-        const w = h * (1 + rnd() * 1.4);
-        const v = 95 + rnd() * 55;
-        g.fillStyle = `rgb(${v},${v},${v})`;
-        for (const ox of [0, SIZE, -SIZE])
-          for (const oy of [0, SIZE, -SIZE]) {
-            g.beginPath();
-            g.ellipse(x + w / 2 + ox, y + h / 2 + oy, w / 2 - 3, h / 2 - 3, (rnd() - 0.5) * 0.2, 0, Math.PI * 2);
-            g.fill();
-          }
-        // A lit top edge and a shadowed bottom edge give the stones relief.
-        g.strokeStyle = "rgba(255,255,255,0.12)";
-        g.beginPath();
-        g.ellipse(x + w / 2, y + h / 2 - 2, w / 2 - 5, h / 2 - 5, 0, Math.PI * 1.1, Math.PI * 1.9);
-        g.stroke();
-        g.strokeStyle = "rgba(0,0,0,0.22)";
-        g.beginPath();
-        g.ellipse(x + w / 2, y + h / 2 + 2, w / 2 - 4, h / 2 - 4, 0, Math.PI * 0.1, Math.PI * 0.9);
-        g.stroke();
-        x += w;
-      }
-      y += h;
-    }
-    blotches(g, rnd, 20, 0.12, 0.08);
-    grain(g, rnd, 26);
-  }, 101);
-
-// Lime plaster: smooth but never even, stains, a few hairline cracks.
-const plaster = () =>
-  draw((g, rnd) => {
-    g.fillStyle = "rgb(128,128,128)";
-    g.fillRect(0, 0, SIZE, SIZE);
-    blotches(g, rnd, 50, 0.1, 0.1);
-    // Streaks where rain ran down.
-    for (let i = 0; i < 14; i++) {
-      const x = rnd() * SIZE;
-      const grad = g.createLinearGradient(0, 0, 0, SIZE);
-      grad.addColorStop(0, "rgba(0,0,0,0)");
-      grad.addColorStop(1, "rgba(0,0,0,0.12)");
-      g.fillStyle = grad;
-      g.fillRect(x, 0, 3 + rnd() * 8, SIZE);
-    }
-    g.strokeStyle = "rgba(0,0,0,0.3)";
-    g.lineWidth = 1;
-    for (let i = 0; i < 6; i++) {
-      let x = rnd() * SIZE;
-      let y = rnd() * SIZE;
-      g.beginPath();
-      g.moveTo(x, y);
-      for (let k = 0; k < 8; k++) {
-        x += (rnd() - 0.5) * 30;
-        y += rnd() * 22;
-        g.lineTo(x, y);
-      }
-      g.stroke();
-    }
-    grain(g, rnd, 14);
-  }, 202);
-
-// Mud brick: courses of sun-dried bricks, thick mud mortar, patches of plaster left.
-const brick = () =>
-  draw((g, rnd) => {
-    g.fillStyle = "rgb(112,112,112)";
-    g.fillRect(0, 0, SIZE, SIZE);
-    const bh = SIZE / 16;
-    const bw = SIZE / 5;
-    for (let r = 0; r < 16; r++) {
-      const off = r % 2 ? bw / 2 : 0;
-      for (let k = -1; k < 6; k++) {
-        const v = 118 + rnd() * 40;
-        g.fillStyle = `rgb(${v},${v},${v})`;
-        g.fillRect(off + k * bw + 3, r * bh + 3, bw - 6, bh - 5);
-      }
-    }
-    blotches(g, rnd, 18, 0.12, 0.16);
-    grain(g, rnd, 22);
-  }, 303);
-
-// Packed earth with straw, for roofs and courtyards.
-const earth = () =>
-  draw((g, rnd) => {
-    g.fillStyle = "rgb(128,128,128)";
-    g.fillRect(0, 0, SIZE, SIZE);
-    blotches(g, rnd, 60, 0.12, 0.1);
-    g.strokeStyle = "rgba(255,240,200,0.25)";
-    for (let i = 0; i < 400; i++) {
-      const x = rnd() * SIZE;
-      const y = rnd() * SIZE;
-      const a = rnd() * Math.PI;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8);
-      g.stroke();
-    }
-    grain(g, rnd, 30);
-  }, 404);
-
-let atlas: THREE.Texture | null = null;
-/** The four pictures in one texture, two by two. */
-export function atlasTexture() {
-  if (atlas) return atlas;
-  const c = document.createElement("canvas");
-  c.width = c.height = SIZE * 2;
-  const g = c.getContext("2d")!;
-  g.drawImage(stone(), 0, 0);
-  g.drawImage(plaster(), SIZE, 0);
-  g.drawImage(brick(), 0, SIZE);
-  g.drawImage(earth(), SIZE, SIZE);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.NoColorSpace;
-  t.generateMipmaps = true;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.anisotropy = 8;
-  return (atlas = t);
-}
+/** Where each material's tile is in the atlas (index → column, row), for the shaders. */
+export const MASONRY_INDEX = Object.fromEntries(MASONRY.map((k, i) => [k, i])) as Record<(typeof MASONRY)[number], number>;
+/** One tile is 2 m of wall; the atlas is COLS × ROWS tiles of TILE texels. */
+export const MASONRY_ATLAS = { cols: COLS, rows: ROWS, tile: TILE, metersPerTile: 2 };
+/** How strong the relief is, up close. */
+export const MASONRY_RELIEF = 1;
 
 /**
  * A change to where a masonry material's vertices go (cityWalls.ts: walls
@@ -194,68 +106,139 @@ export function atlasTexture() {
  */
 export type MasonryVertexHook = { key: string; head: string; body: string; uniforms: Record<string, THREE.IUniform> };
 
+const I = MASONRY_INDEX;
+/** The material of a face from its colour, in GLSL (the TSL twin is in webgpu/materials.ts). */
+const CLASSIFY = /* glsl */ `
+  float masonryKind(vec3 linear, float top, bool dressed) {
+    // Judged on the colour as written in the code (sRGB), not as lit.
+    vec3 c = pow(max(linear, vec3(0.0)), vec3(1.0 / 2.2));
+    float hi = max(c.r, max(c.g, c.b));
+    float lo = min(c.r, min(c.g, c.b));
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    float sat = (hi - lo) / max(1e-3, hi);
+    // Hue from red (0) to yellow (1), for colours with red on top.
+    float hue = c.r >= hi ? (c.g - c.b) / max(1e-3, c.r - c.b) : 2.0;
+    bool brown = sat > 0.38 && hue > 0.3 && hue < 0.7;
+    if (brown && lum < 0.42) return ${I.wood}.0;
+    bool plaster = dressed ? lum > 0.86 : lum > 0.68 && sat < 0.36;
+    if (top > 0.5 && !plaster) return ${I.earth}.0;
+    if (plaster) return ${I.plaster}.0;
+    if (sat > 0.36) return hue < 0.45 ? ${I.firedbrick}.0 : ${I.mudbrick}.0;
+    if (lum < 0.42 && sat < 0.2) return ${I.basalt}.0;
+    return dressed ? ${I.ashlar}.0 : ${I.fieldstone}.0;
+  }`;
+
 /**
  * A material for code-built things with vertex colours. `unitsPerMeter`:
  * how many of the geometry's own units make a metre (1 for models built in
- * metres, 1/METER for geometry already placed in the world).
+ * metres, 1/METER for geometry already placed in the world). `dressed`:
+ * stone is dressed ashlar (the great buildings), not fieldstone.
  */
-export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStandardMaterialParameters = {}, hook?: MasonryVertexHook) {
+export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStandardMaterialParameters = {}, hook?: MasonryVertexHook, dressed = false) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.45, ...options });
   const perMeter = { value: unitsPerMeter };
   // The WebGPU path (webgpu/materials.ts) draws it with its own node material.
   material.userData.masonry = unitsPerMeter;
+  material.userData.masonryDressed = dressed;
+  startMasonryMaps();
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.masonryMap = { value: atlasTexture() };
+    shader.uniforms.masonryA = masonryMaps.a;
+    shader.uniforms.masonryB = masonryMaps.b;
     shader.uniforms.masonryPerMeter = perMeter;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float masonryPerMeter;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMasonryP = position / masonryPerMeter;\nvMasonryN = normal;");
+      .replace("#include <common>", "#include <common>\nuniform float masonryPerMeter;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;\nvarying vec3 vMasonryT;\nvarying vec3 vMasonryB;")
+      .replace(
+        "#include <begin_vertex>",
+        /* glsl */ `#include <begin_vertex>
+        vMasonryP = position / masonryPerMeter;
+        vMasonryN = normal;
+        {
+          // The directions u and v of this face's picture (the same choice
+          // of axis as in the fragment shader), carried to view space here,
+          // where the instance and model matrices are known exactly.
+          vec3 an = abs(normal);
+          vec3 mT = vec3(1.0, 0.0, 0.0);
+          vec3 mB = vec3(0.0, 1.0, 0.0);
+          if (an.x > an.z) {
+            if (an.y > an.x) mB = vec3(0.0, 0.0, 1.0);
+            else mT = vec3(0.0, 0.0, 1.0);
+          } else if (an.y > an.z) mB = vec3(0.0, 0.0, 1.0);
+          #ifdef USE_INSTANCING
+            mT = mat3(instanceMatrix) * mT;
+            mB = mat3(instanceMatrix) * mB;
+          #endif
+          vMasonryT = (modelViewMatrix * vec4(mT, 0.0)).xyz;
+          vMasonryB = (modelViewMatrix * vec4(mB, 0.0)).xyz;
+        }`
+      );
     if (hook) {
       Object.assign(shader.uniforms, hook.uniforms);
       shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${hook.head}`).replace("vMasonryN = normal;", `vMasonryN = normal;\n${hook.body}`);
     }
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D masonryMap;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;")
+      .replace(
+        "#include <common>",
+        `#include <common>\nuniform sampler2D masonryA;\nuniform sampler2D masonryB;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;\nvarying vec3 vMasonryT;\nvarying vec3 vMasonryB;\n${CLASSIFY}`
+      )
       .replace(
         "#include <color_fragment>",
         /* glsl */ `#include <color_fragment>
+        // Doors and windows (nearly black) keep their colour, flat.
+        float masonryOpening = 1.0 - smoothstep(0.035, 0.05, dot(vColor.rgb, vec3(0.299, 0.587, 0.114)));
+        vec3 masonryN = normalize(vMasonryN);
+        float masonryTop = smoothstep(0.6, 0.9, masonryN.y);
+        float masonryK = masonryKind(vColor.rgb, masonryTop, ${dressed ? "true" : "false"});
+        // Laid on each face from its own position: 2 m of wall per tile.
+        vec3 masonryP = vMasonryP * 0.5;
+        vec3 masonryAn = abs(masonryN);
+        vec2 masonryUV = masonryAn.x > masonryAn.z ? (masonryAn.y > masonryAn.x ? masonryP.xz : masonryP.zy) : (masonryAn.y > masonryAn.z ? masonryP.xz : masonryP.xy);
+        // The tile in the atlas, with a margin so mipmaps don't bleed.
+        vec2 masonryCell = vec2(mod(masonryK, ${COLS}.0), floor(masonryK / ${COLS}.0));
+        vec2 masonryScale = vec2(${(1 / COLS).toFixed(6)}, ${(1 / ROWS).toFixed(6)});
+        vec2 masonryF = (fract(masonryUV) * 0.98 + 0.01 + masonryCell) * masonryScale;
+        vec2 masonryDx = dFdx(masonryUV);
+        vec2 masonryDy = dFdy(masonryUV);
+        vec2 masonryGx = masonryDx * 0.98 * masonryScale;
+        vec2 masonryGy = masonryDy * 0.98 * masonryScale;
+        vec4 masonryTexA = textureGrad(masonryA, masonryF, masonryGx, masonryGy);
         {
-          vec3 base = vColor.rgb;
-          float lum = dot(base, vec3(0.299, 0.587, 0.114));
-          float sat = (max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b))) / max(1e-3, max(base.r, max(base.g, base.b)));
-          // Doors and windows (nearly black) keep their colour.
-          float opening = 1.0 - smoothstep(0.035, 0.05, lum);
-          vec3 n = normalize(vMasonryN);
-          float top = smoothstep(0.6, 0.9, n.y);
-          // Which material, from the colour it was built with.
-          // Dark and warm is wood (beams, doors, posts): the plaster's faint
-          // grain suits it better than courses of brick.
-          float wood = smoothstep(0.3, 0.4, sat) * (1.0 - smoothstep(0.1, 0.14, lum));
-          float wPlaster = max(smoothstep(0.62, 0.72, lum), wood);
-          float wBrick = (1.0 - wPlaster) * smoothstep(0.28, 0.4, sat);
-          float wStone = (1.0 - wPlaster) * (1.0 - wBrick);
-          float wEarth = top * (1.0 - wPlaster * 0.6);
-          wPlaster *= 1.0 - wEarth; wBrick *= 1.0 - wEarth; wStone *= 1.0 - wEarth;
-          // Laid on each face from its own position: 2 m of wall per tile.
-          vec3 p = vMasonryP * 0.5;
-          vec3 an = abs(n);
-          vec2 uv = an.x > an.z ? (an.y > an.x ? p.xz : p.zy) : (an.y > an.z ? p.xz : p.xy);
-          vec2 f = fract(uv) * 0.49 + 0.005;
-          vec2 gx = dFdx(uv) * 0.49;
-          vec2 gy = dFdy(uv) * 0.49;
-          float s = textureGrad(masonryMap, f, gx, gy).r;
-          float pl = textureGrad(masonryMap, f + vec2(0.5, 0.0), gx, gy).r;
-          float br = textureGrad(masonryMap, f + vec2(0.0, 0.5), gx, gy).r;
-          float ea = textureGrad(masonryMap, f + vec2(0.5, 0.5), gx, gy).r;
-          float detail = (s * wStone + pl * wPlaster + br * wBrick + ea * wEarth) * 2.0;
-          // Large-scale variation over the building, and grime near the ground.
-          float wide = textureGrad(masonryMap, fract(vMasonryP.xz * 0.037) * 0.49 + 0.505, dFdx(vMasonryP.xz) * 0.018, dFdy(vMasonryP.xz) * 0.018).r * 2.0;
-          float grime = mix(0.72, 1.0, smoothstep(0.0, 1.4, vMasonryP.y)) ;
-          float k = mix(detail * mix(1.0, wide, 0.35) * mix(grime, 1.0, top), 1.0, opening);
-          diffuseColor.rgb *= k;
+          // Large-scale variation over the building (the earth tile, wide), and grime near the ground.
+          vec2 wideUV = vMasonryP.xz * 0.037;
+          vec2 wideCell = vec2(${I.earth % COLS}.0, ${Math.floor(I.earth / COLS)}.0);
+          float wide = textureGrad(masonryA, (fract(wideUV) * 0.98 + 0.01 + wideCell) * masonryScale, dFdx(wideUV) * masonryScale, dFdy(wideUV) * masonryScale).r * 2.0;
+          float grime = mix(0.72, 1.0, smoothstep(0.0, 1.4, vMasonryP.y));
+          float k = masonryTexA.r * 2.0 * mix(1.0, wide, 0.35) * mix(grime, 1.0, masonryTop);
+          diffuseColor.rgb *= mix(k, 1.0, masonryOpening);
+        }`
+      )
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(masonryTexA.g, roughnessFactor, masonryOpening);")
+      .replace(
+        "#include <normal_fragment_maps>",
+        /* glsl */ `#include <normal_fragment_maps>
+        {
+          // Texels per pixel: the relief is gone by the time 8 texels share one.
+          float texels = max(length(masonryDx), length(masonryDy)) * ${TILE}.0;
+          float strength = ${MASONRY_RELIEF.toFixed(2)} * (1.0 - smoothstep(1.5, 8.0, texels)) * (1.0 - masonryOpening);
+          if (strength > 0.0) {
+            vec2 nxy = textureGrad(masonryB, masonryF, masonryGx, masonryGy).rg * 2.0 - 1.0;
+            vec3 T = normalize(vMasonryT - normal * dot(normal, vMasonryT));
+            vec3 B = vMasonryB - normal * dot(normal, vMasonryB);
+            B = normalize(B - T * dot(T, B));
+            normal = normalize(normal + (T * nxy.x + B * nxy.y) * strength / max(0.2, sqrt(max(0.0, 1.0 - dot(nxy, nxy)))));
+          }
+        }`
+      )
+      .replace(
+        "#include <aomap_fragment>",
+        /* glsl */ `#include <aomap_fragment>
+        {
+          // The hollows (mortar joints, pits) see less of the sky.
+          float masonryAO = mix(masonryTexA.b, 1.0, masonryOpening);
+          reflectedLight.indirectDiffuse *= masonryAO;
+          reflectedLight.indirectSpecular *= masonryAO;
         }`
       );
   };
-  material.customProgramCacheKey = () => `masonry-${unitsPerMeter === 1 ? "m" : "w"}${hook ? `-${hook.key}` : ""}`;
+  material.customProgramCacheKey = () => `masonry-${unitsPerMeter === 1 ? "m" : "w"}${dressed ? "-d" : ""}${hook ? `-${hook.key}` : ""}`;
   return material;
 }
