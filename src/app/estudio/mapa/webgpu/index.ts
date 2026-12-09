@@ -36,4 +36,8 @@ export async function createRenderer(timing: boolean) {
 /** The sky's reflection probe on this renderer. */
 export const pmremFor = (renderer: THREE.WebGPURenderer) => new THREE.PMREMGenerator(renderer);
 
+/** The sky's cube map (sky.ts skyEnvironment) on this renderer. */
+export const skyCubeTarget = (size: number) =>
+  new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+
 export type Gpu = typeof import("./index");

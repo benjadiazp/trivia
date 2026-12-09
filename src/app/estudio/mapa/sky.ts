@@ -1,34 +1,80 @@
-// The sky and the light of the hour: one place sets where the sun is, what
-// colour the sky and the light are, and what the water, the clouds, the
-// ground and the models see.
+// The sky and the light of the hour: one place sets where the sun and the
+// moon are, what colour the sky and the light are, and what the water, the
+// clouds, the ground and the models see.
 //
-// - A sky dome, drawn before everything: blue above, hazy at the horizon,
-//   the sun and its glow by day, warm at dawn and dusk, stars and the moon
-//   at night.
-// - The light: a soft light from the sky, the sun (or the moon at night),
-//   and a tint for the ground, whose relief shading is painted into its
-//   colours (it can't be lit again from a new direction, so it is tinted).
-// - A reflection of the sky ("probe") for the models' metal and polish,
-//   captured again only when the hour has moved on.
+// - A sky dome, drawn before everything: the daylight sky scattered by the
+//   air (Preetham's model, as three's Sky: deep blue overhead, pale and hazy
+//   at the horizon, gold and red around a low sun), the sun's disc; at night
+//   a dark blue sky, the stars turning about the pole and the Milky Way; the
+//   moon with its phase, pale by day when it is up.
+// - The sky as a cube map ("skyEnvironment"), drawn again only when the
+//   light changes (and every few seconds for the clouds, which show in it):
+//   what the water and the rivers reflect, and, blurred, the models'
+//   surroundings for their metal and polish.
+// - The light: a soft light from the sky, the sun and the moon as two
+//   directional lights (each with its colour and strength by the hour), and
+//   a tint for the ground, whose relief shading is painted into its colours
+//   (it can't be lit again from a new direction, so it is tinted).
 // - Fog the colour of the horizon, so far land fades into the sky.
 //
 // A story can bring the night (the Red Sea opening at night): it is blended
-// over the hour of the map.
+// over the hour of the map. It can also hold the sun still and place the
+// moon (Josué 10:12-14): setCelestialOverride.
+//
+// The sky's formula is here three times, once per language: JS (skyColor,
+// for the fog and the lights), GLSL (the WebGL dome) and TSL (webgpu/sky.ts).
 import * as THREE from "three";
 
 /** Shared by the water, the ground's rivers and the clouds. */
 export const skyUniforms = {
+  /** Where the glints come from: the sun by day, the moon by night. */
   sunDirection: { value: new THREE.Vector3(-0.5, 0.8, 0.4).normalize() },
   sunColor: { value: new THREE.Color(1, 0.95, 0.85) },
+  /** The sky's average colour (for what has no reflection of its own). */
   skyReflect: { value: new THREE.Color(0.45, 0.6, 0.78) },
+  /** The sun and the moon themselves, wherever they are. */
+  sun: { value: new THREE.Vector3(-0.5, 0.8, 0.4).normalize() },
+  moon: { value: new THREE.Vector3(0.5, 0.5, -0.3).normalize() },
+  moonColor: { value: new THREE.Color(0.45, 0.5, 0.65) },
+  /** The sky as a cube map (skyEnvironment): sample it by world direction. */
+  skyEnv: { value: null as THREE.Texture | null },
 };
 export const SKY_GLSL = "uniform vec3 sunDirection;\nuniform vec3 sunColor;\nuniform vec3 skyReflect;\n";
+
+/** The sky as a cube map of world directions, redrawn when the light changes; null until the first frame. */
+export const skyEnvironment = () => skyUniforms.skyEnv.value;
 
 let storyNight = 0;
 /** How dark a story's scene makes it, 0 to 1. */
 export const setStoryNight = (k: number) => {
   storyNight = k;
 };
+
+export type CelestialOverride = {
+  /** The sun held at this hour's place (0–24) while the map's own clock goes on; null lets it go. */
+  hour?: number | null;
+  /** The moon at this direction (normalized, y up); null puts it back on its path. */
+  moonDir?: THREE.Vector3 | null;
+  /** The moon drawn clearly in daylight (not only pale). */
+  moonDay?: boolean;
+};
+let override: { hour: number | null; moonDir: THREE.Vector3 | null; moonDay: boolean } = { hour: null, moonDir: null, moonDay: false };
+let overrideKey = "";
+/**
+ * For stories: holds the sun still at an hour's place for as long as it
+ * is set, places the moon, shows it by day. Fields left out keep their
+ * value; `setCelestialOverride(null)` clears everything.
+ */
+export function setCelestialOverride(o: CelestialOverride | null) {
+  override = o
+    ? {
+        hour: o.hour !== undefined ? o.hour : override.hour,
+        moonDir: o.moonDir !== undefined ? (o.moonDir ? o.moonDir.clone().normalize() : null) : override.moonDir,
+        moonDay: o.moonDay ?? override.moonDay,
+      }
+    : { hour: null, moonDir: null, moonDay: false };
+  overrideKey = JSON.stringify([override.hour, override.moonDir?.toArray(), override.moonDay]);
+}
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -44,10 +90,85 @@ export function sunAt(hour: number) {
   return new THREE.Vector3(Math.cos(a), Math.sin(a) * 0.94, Math.sin(a) * 0.4).normalize();
 }
 
+/**
+ * The moon's direction at an hour, `age` days after the new moon: on a
+ * path like the sun's, lagging behind it by some 49 minutes a day (full
+ * when opposite), a little higher in the south.
+ */
+export function moonAt(hour: number, age: number) {
+  const a = ((hour - (age / 29.53) * 24 - 6) / 12) * Math.PI;
+  return new THREE.Vector3(Math.cos(a), Math.sin(a) * 0.9 + 0.05, Math.sin(a) * 0.5).normalize();
+}
+// Days since the new moon: a waxing gibbous moon, up in the afternoon and
+// most of the night.
+const MOON_AGE = 10;
+// The latitude of the land (degrees): the stars turn about a pole this high in the north (-z).
+const LATITUDE = 32;
+
 const C = (hex: string) => new THREE.Color(hex);
-const DAY = { zenith: C("#8fb9de"), horizon: C("#e4eef4"), tint: C("#ffffff") };
-const GOLD = { zenith: C("#6d86b8"), horizon: C("#f3b98a"), tint: C("#ffdcb8") };
+const GOLD = { tint: C("#ffdcb8") };
+const DAY = { tint: C("#ffffff") };
 const NIGHT = { zenith: C("#050913"), horizon: C("#1a2538"), tint: new THREE.Color(0.16, 0.2, 0.36) };
+
+// --- The daylight sky (Preetham, as three's Sky.js) ----------------------------------
+/** The air: haze (turbidity), how blue (rayleigh), the glow round the sun (mie), and how bright it is drawn. */
+export const SKY_AIR = { turbidity: 3, rayleigh: 1.6, mie: 0.005, mieG: 0.8, exposure: 0.36 };
+export const TOTAL_RAYLEIGH = [5.804542996261093e-6, 1.3562911419845635e-5, 3.0265902468824876e-5];
+export const MIE_CONST = [1.8399918514433978e14, 2.7798023919660528e14, 4.0790479543861094e14];
+const betaR = TOTAL_RAYLEIGH.map((v) => v * SKY_AIR.rayleigh);
+const betaM = MIE_CONST.map((v) => 0.434 * 0.2 * SKY_AIR.turbidity * 1e-17 * v * SKY_AIR.mie);
+const sunE = (cosZ: number) => 1000 * Math.max(0, 1 - Math.exp(-((1.6110731556870734 - Math.acos(Math.min(1, Math.max(-1, cosZ)))) / 1.5)));
+const aces = (x: number) => Math.min(1, Math.max(0, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)));
+/** How much light the air lets through along a direction (red stays, blue scatters away near the horizon). */
+function extinction(d: THREE.Vector3) {
+  const z = Math.acos(Math.max(0, d.y));
+  const inv = 1 / (Math.cos(z) + 0.15 * Math.pow(93.885 - (z * 180) / Math.PI, -1.253));
+  return [0, 1, 2].map((i) => Math.exp(-(betaR[i] * 8400 * inv + betaM[i] * 1250 * inv)));
+}
+/** The daylight sky's colour (linear, as drawn) toward `d` with the sun at `sun`, without the sun's disc. */
+export function skyColor(d: THREE.Vector3, sun: THREE.Vector3, out = new THREE.Color()) {
+  const fex = extinction(d);
+  const ct = d.dot(sun);
+  const rPhase = (3 / (16 * Math.PI)) * (1 + Math.pow(ct * 0.5 + 0.5, 2));
+  const g = SKY_AIR.mieG;
+  const mPhase = ((1 / (4 * Math.PI)) * (1 - g * g)) / Math.pow(1 - 2 * g * ct + g * g, 1.5);
+  const e = sunE(sun.y);
+  const k = Math.min(1, Math.max(0, Math.pow(1 - sun.y, 5)));
+  const c = [0, 1, 2].map((i) => {
+    const ratio = (betaR[i] * rPhase + betaM[i] * mPhase) / (betaR[i] + betaM[i]);
+    let lin = Math.pow(e * ratio * (1 - fex[i]), 1.5);
+    lin *= 1 - k + k * Math.pow(e * ratio * fex[i], 0.5);
+    const tex = (lin + 0.1 * fex[i]) * 0.04 + [0, 0.0003, 0.00075][i];
+    return aces(Math.pow(tex, 1 / 2.4) * SKY_AIR.exposure);
+  });
+  return out.setRGB(c[0], c[1], c[2]);
+}
+
+// The same in GLSL (Sky.js's shader, with the curve above).
+const SKY_FORMULA_GLSL = /* glsl */ `
+const vec3 totalRayleigh = vec3(${TOTAL_RAYLEIGH.join(", ")});
+const vec3 mieConst = vec3(${MIE_CONST.map((v) => v.toExponential()).join(", ")});
+vec3 skyAces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+// The daylight sky toward d, with the sun's disc.
+vec3 daySky(vec3 d, vec3 sunD) {
+  vec3 bR = totalRayleigh * ${SKY_AIR.rayleigh.toFixed(4)};
+  vec3 bM = 0.434 * 0.2 * ${SKY_AIR.turbidity.toFixed(4)} * 1e-17 * mieConst * ${SKY_AIR.mie.toFixed(6)};
+  float sunE = 1000.0 * max(0.0, 1.0 - exp(-((1.6110731556870734 - acos(clamp(sunD.y, -1.0, 1.0))) / 1.5)));
+  float zen = acos(max(0.0, d.y));
+  float inv = 1.0 / (cos(zen) + 0.15 * pow(93.885 - zen * 57.29577951, -1.253));
+  vec3 fex = exp(-(bR * 8400.0 * inv + bM * 1250.0 * inv));
+  float ct = dot(d, sunD);
+  float rPhase = 0.05968310365946075 * (1.0 + pow(ct * 0.5 + 0.5, 2.0));
+  float g = ${SKY_AIR.mieG.toFixed(4)};
+  float mPhase = 0.07957747154594767 * (1.0 - g * g) / pow(1.0 - 2.0 * g * ct + g * g, 1.5);
+  vec3 ratio = (bR * rPhase + bM * mPhase) / (bR + bM);
+  vec3 lin = pow(sunE * ratio * (1.0 - fex), vec3(1.5));
+  lin *= mix(vec3(1.0), pow(sunE * ratio * fex, vec3(0.5)), clamp(pow(1.0 - sunD.y, 5.0), 0.0, 1.0));
+  float disc = clamp((ct - 0.99995) * 30000.0, 0.0, 1.0);
+  vec3 tex = (lin + 0.1 * fex) * 0.04 + vec3(0.0, 0.0003, 0.00075) + disc * min(sunE * fex, vec3(80.0)) * 0.6;
+  return skyAces(pow(tex, vec3(1.0 / 2.4)) * ${SKY_AIR.exposure.toFixed(4)});
+}
+`;
 
 const DOME_VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -57,62 +178,108 @@ void main() {
 }`;
 
 const DOME_FRAGMENT = /* glsl */ `
-uniform vec3 zenith;
-uniform vec3 horizon;
 uniform vec3 sunDir;
 uniform vec3 moonDir;
-uniform vec3 sunTint;
 uniform float night;
+uniform float day;
+uniform float moonShow;
+uniform vec3 nightZenith;
+uniform vec3 nightHorizon;
+uniform mat3 starTurn;
 varying vec3 vDir;
-float hash(vec3 p) {
+${SKY_FORMULA_GLSL}
+float skyHash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
+float skyNoise(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(skyHash(i), skyHash(i + vec3(1, 0, 0)), f.x), mix(skyHash(i + vec3(0, 1, 0)), skyHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(skyHash(i + vec3(0, 0, 1)), skyHash(i + vec3(1, 0, 1)), f.x), mix(skyHash(i + vec3(0, 1, 1)), skyHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+// A star in the cell of a grid of n cells a radian where d falls (one cell in
+// so many, rare): a round point somewhere in it, brighter or fainter.
+float skyStar(vec3 d, float n, float rare, float seed) {
+  vec3 cell = floor(d * n);
+  vec3 at = (cell + 0.5 + (vec3(skyHash(cell + seed + 1.0), skyHash(cell + seed + 2.0), skyHash(cell + seed + 3.0)) - 0.5) * 0.6) / n;
+  float r = length(d - normalize(at)) * n;
+  return step(rare, skyHash(cell + seed)) * pow(skyHash(cell + seed + 7.0), 3.0) * (1.0 - smoothstep(0.1, 0.24, r));
+}
 void main() {
   vec3 d = normalize(vDir);
   float up = clamp(d.y, -0.2, 1.0);
-  // Hazy toward the horizon, deeper overhead; below the horizon the haze.
-  vec3 col = mix(horizon, zenith, pow(smoothstep(-0.02, 0.9, up), 0.6));
-  // The sun: a soft glow around a bright disk, warm when low.
-  float s = max(dot(d, sunDir), 0.0);
-  col += sunTint * (pow(s, 12.0) * 0.35 + pow(s, 900.0) * 6.0) * (1.0 - night);
-  // At night: stars (fewer near the horizon) and the moon.
+  // The day's sky, faded by a story's night; under it the night's own blue.
+  vec3 col = daySky(d, sunDir) * day;
+  col += mix(nightHorizon, nightZenith, pow(smoothstep(-0.02, 0.9, up), 0.6)) * night;
   if (night > 0.01) {
-    vec3 cell = floor(d * 420.0);
-    float star = step(0.9975, hash(cell)) * hash(cell + 7.0);
-    col += vec3(0.85, 0.9, 1.0) * star * night * smoothstep(0.02, 0.25, d.y) * 1.4;
-    float m = max(dot(d, moonDir), 0.0);
-    col += vec3(0.85, 0.88, 0.95) * (smoothstep(0.9996, 0.99975, m) * 1.2 + pow(m, 40.0) * 0.06) * night;
+    // The stars, turning about the pole with the hour: a few bright ones and
+    // many faint, fewer toward the horizon; the Milky Way a band of light.
+    vec3 s = starTurn * d;
+    float star = skyStar(s, 300.0, 0.9965, 0.0) * 2.2 + skyStar(s, 700.0, 0.996, 3.0) * 0.35;
+    float band = dot(s, normalize(vec3(0.35, 0.55, 0.76)));
+    float milky = exp(-band * band * 40.0) * (0.35 + 0.65 * skyNoise(s * 9.0)) * (0.6 + 0.4 * skyNoise(s * 31.0));
+    float clear = night * smoothstep(0.02, 0.25, d.y) * (1.0 - smoothstep(0.05, 0.3, dot(col, vec3(0.33)) - 0.05));
+    col += (vec3(0.85, 0.9, 1.0) * star + vec3(0.11, 0.12, 0.16) * milky) * clear;
   }
+  // The moon: lit on the side facing the sun (its phase), pale by day.
+  float mc = dot(d, moonDir);
+  if (mc > 0.999) {
+    vec3 o = (d - moonDir * mc) / 0.022;
+    float r = length(o);
+    float disc = 1.0 - smoothstep(0.92, 1.0, r);
+    vec3 n = o - moonDir * sqrt(max(0.0, 1.0 - r * r));
+    float lit = smoothstep(-0.06, 0.06, dot(n, sunDir));
+    float maria = 0.78 + 0.22 * skyNoise(o * 3.0 + 4.0);
+    vec3 face = vec3(0.95, 0.94, 0.88) * maria;
+    float show = disc * smoothstep(-0.01, 0.02, d.y) * mix(moonShow, 1.0, night);
+    col = mix(col, max(col, face * lit * mix(0.9, 0.8, night)) + vec3(0.012, 0.014, 0.02) * night, show);
+  }
+  float glow = pow(max(mc, 0.0), 60.0) * 0.08 * night * smoothstep(-0.02, 0.1, moonDir.y);
+  col += vec3(0.75, 0.8, 0.95) * glow;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
 
 type Probe = { texture: THREE.Texture; dispose: () => void };
-/** On the WebGPU path (?webgpu): the dome's node material and its probe maker (webgpu/). */
+type Pmrem = { fromCubemap: (cube: THREE.Texture) => Probe; dispose: () => void };
+type CubeTarget = THREE.RenderTarget & { texture: THREE.Texture };
 export type SkyDomeUniforms = {
-  zenith: { value: THREE.Color };
-  horizon: { value: THREE.Color };
   sunDir: { value: THREE.Vector3 };
   moonDir: { value: THREE.Vector3 };
-  sunTint: { value: THREE.Color };
   night: { value: number };
+  day: { value: number };
+  moonShow: { value: number };
+  nightZenith: { value: THREE.Color };
+  nightHorizon: { value: THREE.Color };
+  starTurn: { value: THREE.Matrix3 };
 };
+/** On the WebGPU path (?webgpu): the dome's node material, its probe maker and its cube target (webgpu/). */
 export type SkyGpu = {
   dome: (u: SkyDomeUniforms) => THREE.Material;
-  pmrem: () => { fromScene: (scene: THREE.Scene, sigma: number, near: number, far: number) => Probe; dispose: () => void };
+  pmrem: () => Pmrem;
+  cubeTarget: (size: number) => CubeTarget;
 };
+
+// The cube map's size: enough for reflections on moving water (the dome
+// itself is drawn at full sharpness).
+const CUBE = 256;
+// How often the cube map follows the clouds (seconds).
+const CLOUD_REFRESH = 2;
 
 /** `tint`: the colour the ground and water are multiplied by (life.ts). */
 export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog: THREE.Fog, tint: THREE.Color, gpu?: SkyGpu) {
-  const domeUniforms = {
-    zenith: { value: DAY.zenith.clone() },
-    horizon: { value: DAY.horizon.clone() },
+  const domeUniforms: SkyDomeUniforms = {
     sunDir: { value: new THREE.Vector3() },
     moonDir: { value: new THREE.Vector3() },
-    sunTint: { value: new THREE.Color() },
     night: { value: 0 },
+    day: { value: 1 },
+    moonShow: { value: 0.5 },
+    nightZenith: { value: NIGHT.zenith.clone() },
+    nightHorizon: { value: NIGHT.horizon.clone() },
+    starTurn: { value: new THREE.Matrix3() },
   };
   const domeMaterial = gpu
     ? gpu.dome(domeUniforms)
@@ -125,7 +292,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
         depthWrite: false,
         fog: false,
       });
-  const domeGeometry = new THREE.SphereGeometry(1, 48, 24);
+  const domeGeometry = new THREE.SphereGeometry(1, 64, 32);
   const dome = new THREE.Mesh(domeGeometry, domeMaterial);
   // Drawn first, behind everything, wherever the camera is.
   dome.renderOrder = -1000;
@@ -139,59 +306,125 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   const moon = new THREE.DirectionalLight("#9fb4e0", 0);
   scene.add(hemi, sun, sun.target, moon, moon.target);
 
-  // The reflection probe: the sky alone, as the models' surroundings.
-  const pmrem = gpu ? gpu.pmrem() : new THREE.PMREMGenerator(renderer);
-  const probeScene = new THREE.Scene();
-  const probeDome = new THREE.Mesh(domeGeometry, domeMaterial);
-  probeDome.scale.setScalar(50);
-  probeScene.add(probeDome);
+  // The sky as a cube map, drawn from where the camera is: a scene of its
+  // own (the dome again), lent the clouds while it is drawn (walking the
+  // whole map six times for it would cost more than drawing it).
+  const cubeTarget: CubeTarget = gpu
+    ? gpu.cubeTarget(CUBE)
+    : new THREE.WebGLCubeRenderTarget(CUBE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const cubeCamera = new THREE.CubeCamera(0.1, 4000, cubeTarget as THREE.WebGLCubeRenderTarget);
+  const skyScene = new THREE.Scene();
+  skyScene.fog = fog;
+  const skyDome = new THREE.Mesh(domeGeometry, domeMaterial);
+  skyDome.renderOrder = -1000;
+  skyDome.frustumCulled = false;
+  skyScene.add(skyDome, cubeCamera);
+  let reflected: THREE.Object3D[] = [];
+  skyUniforms.skyEnv.value = cubeTarget.texture;
+  // Blurred, for the models.
+  const pmrem: Pmrem = gpu ? gpu.pmrem() : (new THREE.PMREMGenerator(renderer) as unknown as Pmrem);
   let probe: Probe | null = null;
 
   let hour = 15;
-  let applied = { hour: NaN, night: NaN };
+  let applied = { hour: NaN, night: NaN, override: "" };
+  let lastCube = -Infinity;
+  /** Time spent on the last cube map and on the last blur, ms of CPU (to measure). */
+  let cubeMs = 0;
+  let blurMs = 0;
+
+  const dir = new THREE.Vector3();
+  const pole = new THREE.Vector3(0, Math.sin((LATITUDE * Math.PI) / 180), -Math.cos((LATITUDE * Math.PI) / 180));
+  const turn = new THREE.Matrix4();
+  const zenithC = new THREE.Color();
+  const horizonC = new THREE.Color();
+  const c = new THREE.Color();
 
   const apply = () => {
-    const sunDir = sunAt(hour);
+    const sunDir = sunAt(override.hour ?? hour);
     const e = sunDir.y;
     // 0 by day, 1 at night (sun well below the horizon), with the story's night.
     const dark = Math.max(1 - smooth(-0.18, 0.02, e), storyNight);
+    const day = 1 - storyNight;
     // Golden around sunrise and sunset.
     const gold = (1 - smooth(0.05, 0.35, e)) * (1 - dark);
-    const zenith = DAY.zenith.clone().lerp(GOLD.zenith, gold).lerp(NIGHT.zenith, dark);
-    const horizon = DAY.horizon.clone().lerp(GOLD.horizon, gold).lerp(NIGHT.horizon, dark);
-    domeUniforms.zenith.value.copy(zenith);
-    domeUniforms.horizon.value.copy(horizon);
+    const moonDir = override.moonDir ?? moonAt(hour, MOON_AGE);
+    // How much of the moon is lit (0 new, 1 full), from its angle to the sun.
+    const phase = (1 - moonDir.dot(sunDir)) / 2;
+
     domeUniforms.sunDir.value.copy(sunDir);
-    const moonDir = new THREE.Vector3(-sunDir.x, Math.max(0.35, -sunDir.y), -sunDir.z * 0.5).normalize();
     domeUniforms.moonDir.value.copy(moonDir);
-    domeUniforms.sunTint.value.setRGB(1, 0.92 - gold * 0.25, 0.8 - gold * 0.45);
     domeUniforms.night.value = dark;
-    fog.color.copy(horizon);
+    domeUniforms.day.value = day;
+    domeUniforms.moonShow.value = override.moonDay ? 0.95 : 0.5;
+    // The stars turn westward about the pole, a turn a day.
+    turn.makeRotationAxis(pole, ((hour - 12) / 24) * Math.PI * 2);
+    domeUniforms.starTurn.value.setFromMatrix4(turn);
+
+    // The colours of the day's sky, as the dome draws them: overhead, and at
+    // the horizon all round (the fog's colour).
+    skyColor(dir.set(0, 1, 0), sunDir, zenithC).multiplyScalar(day);
+    horizonC.setRGB(0, 0, 0);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      horizonC.add(skyColor(dir.set(Math.cos(a), 0.04, Math.sin(a)).normalize(), sunDir, c));
+    }
+    horizonC.multiplyScalar(day / 8);
+    zenithC.add(c.copy(NIGHT.zenith).multiplyScalar(dark));
+    horizonC.add(c.copy(NIGHT.horizon).multiplyScalar(dark));
+    fog.color.copy(horizonC);
 
     // The ground and the water: tinted by the light of the hour.
     tint.copy(DAY.tint).lerp(GOLD.tint, gold).lerp(NIGHT.tint, dark);
     // Glints come from the sun by day, the moon by night.
     const lightDir = dark > 0.5 ? moonDir : sunDir;
+    // Sunlight through the air: redder the lower the sun.
+    const through = extinction(sunDir.clone().setY(Math.max(0.02, sunDir.y)).normalize());
+    const top = Math.max(...through);
+    const sunLight = new THREE.Color(through[0] / top, through[1] / top, through[2] / top).lerp(new THREE.Color(1, 0.95, 0.85), 0.35);
+    skyUniforms.sun.value.copy(sunDir);
+    skyUniforms.moon.value.copy(moonDir);
+    skyUniforms.moonColor.value.setRGB(0.45, 0.5, 0.65).multiplyScalar(0.4 + 0.6 * phase);
     skyUniforms.sunDirection.value.copy(lightDir);
-    skyUniforms.sunColor.value.setRGB(1, 0.95 - gold * 0.3, 0.85 - gold * 0.5).lerp(new THREE.Color(0.45, 0.5, 0.65), dark);
-    skyUniforms.skyReflect.value.copy(horizon).lerp(zenith, 0.5);
+    skyUniforms.sunColor.value.copy(sunLight).lerp(skyUniforms.moonColor.value, dark);
+    skyUniforms.skyReflect.value.copy(horizonC).lerp(zenithC, 0.5);
 
-    // The lights for the models.
-    const day = 1 - dark;
-    hemi.color.copy(horizon).lerp(new THREE.Color("#fff6e6"), 0.6 * day);
-    hemi.groundColor.set("#6b5a44").multiplyScalar(0.3 + 0.7 * day);
-    hemi.intensity = 0.35 + 1.05 * day;
+    // The lights for the models: the sky's own colour, the sun and the moon.
+    const sunUp = smooth(-0.04, 0.12, e) * (1 - storyNight);
+    hemi.color.copy(zenithC).lerp(new THREE.Color("#fff6e6"), 0.6 * (1 - dark));
+    hemi.groundColor.set("#6b5a44").multiplyScalar(0.3 + 0.7 * (1 - dark));
+    hemi.intensity = 0.35 + 1.05 * (1 - dark);
     sun.position.copy(sunDir).multiplyScalar(10);
-    sun.color.setRGB(1, 0.94 - gold * 0.25, 0.84 - gold * 0.4);
-    sun.intensity = 1.6 * smooth(-0.04, 0.12, e) * day;
+    sun.color.copy(sunLight);
+    sun.intensity = 1.6 * sunUp;
     moon.position.copy(moonDir).multiplyScalar(10);
-    moon.intensity = 0.45 * dark;
+    moon.color.set("#9fb4e0");
+    moon.intensity = 0.45 * phase * smooth(-0.02, 0.1, moonDir.y) * Math.max(dark, 0.15 * (1 - sunUp));
+    applied = { hour, night: storyNight, override: overrideKey };
+  };
 
-    // A new reflection only when the light has really changed.
-    probe?.dispose();
-    probe = pmrem.fromScene(probeScene, 0, 0.1, 100);
-    scene.environment = probe.texture;
-    applied = { hour, night: storyNight };
+  // The cube map, from where the camera is; the models' blurred copy only
+  // when the light changed enough to show on them (the clouds in it don't
+  // matter to them): half an hour of the sun, the night, a story's sky.
+  let blurred = { hour: NaN, night: NaN, override: "" };
+  const drawCube = (camera: THREE.Camera, light: boolean) => {
+    const t0 = performance.now();
+    cubeCamera.position.copy(camera.position);
+    skyDome.position.copy(camera.position);
+    skyDome.scale.setScalar(1000);
+    const lent = reflected.filter((o) => o.visible && o.parent).map((o) => [o, o.parent!] as const);
+    for (const [o] of lent) skyScene.add(o);
+    cubeCamera.update(renderer, skyScene);
+    for (const [o, parent] of lent) parent.add(o);
+    const t1 = performance.now();
+    cubeMs = t1 - t0;
+    const sunHour = override.hour ?? hour;
+    if (light && (!probe || !(Math.abs(sunHour - blurred.hour) < 0.5 && Math.abs(storyNight - blurred.night) < 0.1 && overrideKey === blurred.override))) {
+      probe?.dispose();
+      probe = pmrem.fromCubemap(cubeTarget.texture);
+      scene.environment = probe.texture;
+      blurred = { hour: sunHour, night: storyNight, override: overrideKey };
+      blurMs = performance.now() - t1;
+    }
   };
 
   return {
@@ -202,17 +435,40 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     get hour() {
       return hour;
     },
-    /** Each frame: follows the camera; returns true when the light changed. */
-    update(camera: THREE.PerspectiveCamera) {
+    /** What else shows in the cube map besides the sky (the clouds). */
+    reflect(objects: THREE.Object3D[]) {
+      reflected = objects;
+    },
+    /** The last cube map's and the last blur's cost (ms of CPU to record them). */
+    get cubeMs() {
+      return { cube: cubeMs, blur: blurMs };
+    },
+    /**
+     * Each frame: follows the camera; returns true when the light changed.
+     * `clouds`: the clouds are showing and moving, so the cube map follows
+     * them every few seconds.
+     */
+    update(camera: THREE.PerspectiveCamera, clouds = false) {
       dome.position.copy(camera.position);
       dome.scale.setScalar((camera.near + camera.far) / 2);
-      if (Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03) return false;
-      apply();
-      return true;
+      const now = performance.now() / 1000;
+      // (Written as "not the same", so the first frame, against NaN, applies.)
+      const changed = !(Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03 && overrideKey === applied.override);
+      if (changed) apply();
+      if (changed || !probe) {
+        lastCube = now;
+        drawCube(camera, true);
+      } else if (clouds && now - lastCube > CLOUD_REFRESH) {
+        lastCube = now;
+        drawCube(camera, false);
+      }
+      return changed;
     },
     dispose() {
       probe?.dispose();
       pmrem.dispose();
+      cubeTarget.dispose();
+      skyUniforms.skyEnv.value = null;
       domeGeometry.dispose();
       domeMaterial.dispose();
       scene.remove(dome, hemi, sun, sun.target, moon, moon.target);

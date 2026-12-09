@@ -7,7 +7,7 @@
 // derivatives) in uniform control flow: inside an If or a Loop, textures are
 // read at an explicit level (`.level`) or gradient (`.grad`).
 import * as THREE from "three/webgpu";
-import { Fn, dot, float, fract, mat2, mix, normalize, sin, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
+import { Fn, cubeTexture, dot, float, fract, mat2, mix, normalize, sin, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
 import { cloudUniforms, ensureClouds, lifeTime, storyUniforms } from "../life";
 import { skyUniforms } from "../sky";
 
@@ -32,6 +32,16 @@ export function sharedTexture(u: { value: THREE.Texture | null }, uv: N, at: "au
   if (at !== "auto") node = "level" in at ? node.level(at.level) : node.grad(at.grad[0], at.grad[1]);
   return node.onRenderUpdate(() => u.value ?? placeholder);
 }
+
+// A cube not made yet reads as this.
+const placeholderCube = new THREE.CubeRenderTarget(1).texture;
+
+/** The sky's cube map (sky.ts skyEnvironment) toward a world direction, at a mip level. */
+export const skyAt = (dir: N, level: N): N => {
+  const node: N = (cubeTexture((skyUniforms.skyEnv.value ?? placeholderCube) as THREE.CubeTexture, dir) as N).level(level);
+  node.onRenderUpdate(() => skyUniforms.skyEnv.value ?? placeholderCube);
+  return node.rgb;
+};
 
 // --- Uniforms every effect reads ---------------------------------------------------
 // Made once: every material reads the same nodes.

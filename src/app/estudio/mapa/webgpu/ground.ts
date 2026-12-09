@@ -8,11 +8,11 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, clamp, cross, dFdx, dFdy, dot, float, fract, fwidth, ivec2, length, mat2, max, min, mix, normalize, positionWorld, pow, select, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, fwidth, ivec2, length, mat2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groundDetail";
 import { roadUniforms } from "../roads";
 import { borderUniforms } from "../borders";
-import { cloudDensity, noise, parting, shared, sharedTexture, u, waves, type N } from "./common";
+import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
 export type HoleMask = {
@@ -118,7 +118,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // Rivers and lakes: the waves' light moving on them.
     If(water.greaterThan(0.01), () => {
       const { normal } = waves(ground, px);
-      const moving = color.mul(clamp(dot(normal, u.sunDirection), 0, 1).mul(0.2).add(0.9));
+      const moving: N = color.mul(clamp(dot(normal, u.sunDirection), 0, 1).mul(0.2).add(0.9)).toVar();
+      // The sky itself reflected (sky.ts skyEnvironment), more at grazing
+      // angles, and the sun's glint on the ripples.
+      const view = normalize(cameraPosition.sub(world));
+      const fres = pow(float(1).sub(clamp(dot(normal, view), 0, 1)), 4);
+      const r = reflect(view.negate(), normal);
+      moving.assign(mix(moving, skyAt(r, float(1)), fres.mul(0.6).add(0.08)));
+      moving.addAssign(u.sunColor.mul(pow(clamp(dot(r, u.sunDirection), 0, 1), 180).mul(0.8)));
       color.assign(mix(color, moving, water.mul(0.55)));
     });
 

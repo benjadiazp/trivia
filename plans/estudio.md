@@ -526,7 +526,34 @@ Ported:
   the rivers' branch shadows `sea` with 0, which turns off its reflection,
   glint, shallows, whitecaps, breakers and shore surf: the port draws what
   WebGL really shows. The road strips close in draw on both paths.
-- Sky dome (`webgpu/sky.ts`): stars and moon at night too.
+- Sky dome (`webgpu/sky.ts`): the sky below, in TSL.
+
+### The sky per hour (owner, 2026-12-09)
+
+sky.ts, both paths (GLSL dome on WebGL, TSL in `webgpu/sky.ts`; the same
+formula in JS gives the fog and the lights their colours):
+- The daylight sky is Preetham's scattering model (as three's Sky.js) with
+  an exposure and a filmic curve: deep blue overhead, pale haze at the
+  horizon, gold and red round a low sun, the sun's disc. At night a dark
+  blue sky, stars drawn in code (round points, bright and faint) turning
+  about the pole with the hour, and the Milky Way. The moon has its own
+  path (`moonAt`: a waxing gibbous moon, 10 days old), its phase lit from
+  the sun, pale by day when it is up.
+- The sun and the moon are two DirectionalLights, each with its colour
+  (sunlight reddened through the air when low) and strength by the hour.
+- The sky is drawn into a cube map (256 a face, half float, mipmapped) from
+  the camera, with the clouds lent to it (WebGL; on WebGPU once the clouds
+  are ported), when the light changes and every 2 s while the clouds move.
+  `skyEnvironment()` / `skyUniforms.skyEnv` give it to the water (the water
+  agent's reflections) and the ground's rivers sample it (Fresnel, the
+  waves' normals, the sun's glint), on both paths. The models' environment
+  is its blur (PMREM), made again only every half hour of the sun.
+- Stories: `setCelestialOverride({ hour, moonDir, moonDay })` holds the sun
+  at an hour's place while the clock goes on, puts the moon anywhere, and
+  shows it clearly by day (Josué 10:12-14); `setStoryNight` as before.
+  `window.mapa.setCelestialOverride` with `?depurar`.
+- The dome itself stays drawn every frame (sharp stars and sun at any
+  size); the cube map is only what is reflected.
 
 Left: water (now owned by the water agent), grass, ground cover, flora,
 clouds, birds, journey lines, cards and stand-ins in the compute pass,

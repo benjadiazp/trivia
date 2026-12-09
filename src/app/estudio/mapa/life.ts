@@ -128,6 +128,7 @@ uniform vec4 borderWideBox, borderDetailBox;
 uniform vec2 borderTexel;
 uniform float borderOn;
 uniform float lifeTime;
+uniform samplerCube skyEnv;
 ` + CLOUD_GLSL + `
 uniform vec2 partA, partB;
 uniform float partWidth, partAmount;
@@ -186,13 +187,18 @@ const LIFE = /* glsl */ `
     slope += (vec2(lifeNoise(cq), lifeNoise(cq + 5.3)) - 0.5) * 0.6 * nearSea;
     vec3 nrm = normalize(vec3(-slope.x * 0.18, 1.0, -slope.y * 0.18));
     // Sky reflected more at grazing angles; the sun's path sparkles.
-    vec3 view = normalize(cameraPosition - vec3(vLife.x, 0.0, vLife.y));
+    vec3 view = normalize(cameraPosition - vLifeP);
     float fres = pow(1.0 - clamp(dot(nrm, view), 0.0, 1.0), 4.0);
     vec3 sunDir = sunDirection;
     float spec = pow(clamp(dot(reflect(-view, nrm), sunDir), 0.0, 1.0), 180.0);
     vec3 moving = still * (0.9 + 0.2 * clamp(dot(nrm, sunDir), 0.0, 1.0));
     moving = mix(moving, skyReflect, fres * 0.2 * sea);
     moving += sunColor * spec * 1.6 * sea;
+    // The sky itself reflected on the rivers and lakes (sky.ts skyEnvironment),
+    // more at grazing angles, and the sun's glint on the ripples.
+    vec3 skyR = textureLod(skyEnv, reflect(-view, nrm), 1.0).rgb;
+    moving = mix(moving, skyR, 0.08 + fres * 0.6);
+    moving += sunColor * spec * 0.8;
     // Turquoise shallows with shimmering light on the bottom, up close.
     float shallow = sea * (1.0 - smoothstep(0.0, 0.12, deep));
     moving = mix(moving, moving * vec3(0.75, 1.15, 1.1) + vec3(0.0, 0.03, 0.03), shallow * 0.6);

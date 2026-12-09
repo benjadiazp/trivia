@@ -244,7 +244,13 @@ export async function createMapScene(
     renderer,
     fog,
     storyUniforms.tint.value,
-    gpu && gpuRenderer ? { dome: gpu.skyDomeMaterial, pmrem: () => gpu.pmremFor(gpuRenderer) as unknown as ReturnType<NonNullable<Parameters<typeof createSky>[4]>["pmrem"]> } : undefined
+    gpu && gpuRenderer
+      ? {
+          dome: gpu.skyDomeMaterial,
+          pmrem: () => gpu.pmremFor(gpuRenderer) as unknown as ReturnType<NonNullable<Parameters<typeof createSky>[4]>["pmrem"]>,
+          cubeTarget: gpu.skyCubeTarget as unknown as NonNullable<Parameters<typeof createSky>[4]>["cubeTarget"],
+        }
+      : undefined
   );
   // What the spike draws: these (the sky and its lights), the terrain and the models.
   const spikeShown = new Set<THREE.Object3D>(scene.children);
@@ -1261,6 +1267,8 @@ export async function createMapScene(
   const cirrus = createCloudLayer("cirrus");
   const scud = createCloudLayer("scud");
   scene.add(cirrus.mesh, scud.mesh);
+  // The clouds show in the sky's cube map (what the water reflects).
+  if (!gpu) sky.reflect([clouds.mesh, cirrus.mesh, scud.mesh]);
   disposables.push(cirrus, scud);
   let lastLayerTime = performance.now() / 1000;
   disposables.push(clouds);
@@ -1504,7 +1512,7 @@ export async function createMapScene(
     }
     lastSkyTime = skyNow;
     prof.begin("sky");
-    sky.update(camera);
+    sky.update(camera, lifeOn && clouds.mesh.visible);
     prof.end("sky");
     prof.begin("render");
     prof.beginDraw();
@@ -1687,7 +1695,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, sky, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
