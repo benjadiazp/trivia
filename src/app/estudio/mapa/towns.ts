@@ -12,6 +12,7 @@ import { METER, MODELS, type ModelInstance } from "./models";
 import { housesOf, type HouseStyle } from "./buildings";
 import { monument } from "./monuments";
 import { createMasonryMaterial } from "./masonry";
+import type { Breakable } from "./debris";
 import { cityProfile, dressOf, type CityProfile } from "./cityProfiles";
 import { createCrowd, type Poi } from "./crowd";
 
@@ -608,25 +609,20 @@ export function createTowns(ctx: TownContext) {
   let near = false;
   let built: Built[] = [];
   let onChange: (models: ModelInstance[]) => void = () => {};
-  // Walls brought down by a story (Jericó), 0 standing to 1 fallen. Kept
-  // here so a rebuild (new ground, new relief) keeps them down.
+  // Walls brought down by a story (Jericó): seconds since they gave way.
+  // Kept here so a rebuild (new ground, new relief) keeps them down.
   const fallen = new Map<string, number>();
-  let standingAs = new WeakMap<ModelInstance, { y: number; stretch: [number, number, number] }>();
+  // Each stretch of wall goes in its own moment, so the ring crumbles
+  // around: seconds after the start.
+  const delayOf = (i: number) => ((((i * 2654435761) >>> 0) % 1000) / 1000) * 1.6;
   const applyFall = () => {
     for (const b of built) {
-      const k = fallen.get(b.id) ?? 0;
+      const since = fallen.get(b.id);
       b.wallPieces.forEach((p, i) => {
         // The part of the wall with Rahab's house stood (Josué 6:22, 23).
         if (p === b.wallHouse) return;
-        let base = standingAs.get(p);
-        if (!base) standingAs.set(p, (base = { y: p.position.y, stretch: p.stretch ?? [1, 1, 1] }));
-        // Each stretch goes in its own moment, so the ring crumbles around.
-        const delay = (((i * 2654435761) >>> 0) % 1000) / 1000 * 0.45;
-        const t = Math.min(1, Math.max(0, (k - delay) / 0.4));
-        const down = t * t * (3 - 2 * t);
-        // Down into a low heap of rubble, spread wider than the wall stood.
-        p.stretch = [base.stretch[0] * (1 + down * 0.08), base.stretch[1] * (1 - down * 0.86), base.stretch[2] * (1 + down * 0.6)];
-        p.position.y = base.y - down * 0.6 * METER;
+        // Gone once its blocks take over (debris.ts draws them falling).
+        p.visible = since == null || since < delayOf(i) + 0.05;
       });
     }
   };
@@ -840,14 +836,7 @@ export function createTowns(ctx: TownContext) {
       .join(",")}|${era.inner.filter((w) => w.from == null || year >= w.from).length}`;
   // Walls brought down go back up before anything is measured again.
   const raiseWalls = () => {
-    for (const b of cache.values())
-      for (const p of b.wallPieces) {
-        const base = standingAs.get(p);
-        if (!base) continue;
-        p.stretch = base.stretch;
-        p.position.y = base.y;
-      }
-    standingAs = new WeakMap();
+    for (const b of cache.values()) for (const p of b.wallPieces) p.visible = true;
   };
   const regroundOne = (b: Built) => {
     b.models.forEach((m, i) => (m.position.y = ctx.groundAt(m.position.x, m.position.z) + b.modelOff[i]));
@@ -899,12 +888,44 @@ export function createTowns(ctx: TownContext) {
     contains(x: number, z: number) {
       return built.some((b) => b.poly != null && inside(x, z, b.poly));
     },
-    /** Brings a town's walls down (0 standing, 1 fallen). */
-    fall(id: string, k: number) {
-      if ((fallen.get(id) ?? 0) === k) return;
-      if (k > 0) fallen.set(id, k);
+    /** Brings a town's walls down: seconds since they gave way, or null standing. */
+    fall(id: string, since: number | null) {
+      if (fallen.get(id) === (since ?? undefined)) return;
+      if (since != null) fallen.set(id, since);
       else fallen.delete(id);
       applyFall();
+    },
+    /**
+     * A town's walls as pieces to break (debris.ts): each stretch, tower and
+     * gate with its size, when it gives way and which way is out. Not the
+     * part with Rahab's house, which stood.
+     */
+    breakables(id: string, color: string): Breakable[] {
+      const b = built.find((t) => t.id === id);
+      if (!b) return [];
+      const [cx, cz] = b.center;
+      const out: Breakable[] = [];
+      b.wallPieces.forEach((p, i) => {
+        if (p === b.wallHouse) return;
+        const m = MODELS[p.model].meters;
+        const st = p.stretch ?? [1, 1, 1];
+        const ox = p.position.x - cx;
+        const oz = p.position.z - cz;
+        const len = Math.hypot(ox, oz) || 1;
+        out.push({
+          x: p.position.x,
+          z: p.position.z,
+          y: ctx.groundAt(p.position.x, p.position.z),
+          yaw: p.yaw,
+          w: m[0] * st[0] * p.scale,
+          h: m[1] * st[1] * p.scale,
+          d: m[2] * st[2] * p.scale,
+          delay: delayOf(i),
+          out: [ox / len, oz / len],
+          color,
+        });
+      });
+      return out;
     },
     /** A built town's wall, as world x, z points (none when it isn't built). */
     outline: (id: string) => built.find((b) => b.id === id)?.poly ?? null,

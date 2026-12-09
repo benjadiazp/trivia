@@ -17,6 +17,7 @@ import modern from "@/data/modern.json";
 import { addLife, blowClouds, createBirds, createCloudLayer, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createSky } from "./sky";
 import { createGrass } from "./grass";
+import { createDebris } from "./debris";
 import { createVfx } from "./vfx";
 import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
@@ -934,6 +935,9 @@ export async function createMapScene(
   disposables.push(grass);
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
   const vfx = createVfx(scene);
+  // Things breaking apart in the stories (debris.ts).
+  const debris = createDebris(scene);
+  disposables.push(debris);
   disposables.push(vfx);
   let hearthKey = "";
   let hearthStops: (() => void)[] = [];
@@ -1465,7 +1469,22 @@ export async function createMapScene(
     requestRender: () => requestRender(),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     townOutline: (id) => towns.outline(id),
-    fallWalls: (id, k) => towns.fall(id, k),
+    fallWalls: (id, since) => {
+      towns.fall(id, since);
+      models.touch();
+      const key = `walls-${id}`;
+      if (since == null) {
+        debris.clear(key);
+        return;
+      }
+      // Jericó's walls: mud brick on a stone base, the colour of its earth.
+      if (!debris.has(key))
+        debris.collapse(key, towns.breakables(id, "#b39470"), {
+          seed: 31,
+          onLand: (at, count) => vfx.emit("dust", at, Math.min(6, 1 + Math.floor(count / 20)), 14, 1.4),
+        });
+      debris.at(key, since);
+    },
     showModels: (list) => {
       storyModels = list;
       pushModels();

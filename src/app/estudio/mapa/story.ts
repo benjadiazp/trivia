@@ -50,7 +50,7 @@ export type StoryContext = {
   /** A real-size town's wall (world x, z), once it is built close in. */
   townOutline: (id: string) => [number, number][] | null;
   /** Brings a town's walls down, 0 standing to 1 fallen. */
-  fallWalls: (id: string, k: number) => void;
+  fallWalls: (id: string, since: number | null) => void;
   /** Real 3D models (at their true size) shown for the scene. */
   showModels: (list: ModelInstance[]) => void;
   sound: (name: StorySound, volume?: number) => void;
@@ -426,9 +426,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     cue("longBlast", J.blast, 0.8);
     cue("warCry", J.shout, 0.8);
     cue("wallsFall", J.fall, 0.9);
-    const k = smooth(J.fall, J.fallen, t);
-    ctx.fallWalls(w.town, k);
-    fallenTown = k > 0 ? w.town : fallenTown;
+    // Seconds since the walls gave way: debris.ts brings them down block by block.
+    ctx.fallWalls(w.town, t >= J.fall ? t - J.fall : null);
+    fallenTown = t >= J.fall ? w.town : fallenTown;
 
     // Clouds of dust roll up all along the wall as it comes down, and drift.
     const dt = Math.max(0, Math.min(0.1, t - w.lastT));
@@ -641,7 +641,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     actors.begin();
     publish(null);
     for (const m of [...walls, ...crests, pillar, glow]) m.visible = false;
-    if (fallenTown) ctx.fallWalls(fallenTown, 0);
+    if (fallenTown) ctx.fallWalls(fallenTown, null);
     fallenTown = null;
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);

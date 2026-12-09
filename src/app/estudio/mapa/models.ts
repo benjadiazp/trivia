@@ -336,6 +336,10 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       dirty = true;
       update();
     },
+    /** Something shown or hidden in place (a wall falling): choose again next frame. */
+    touch() {
+      dirty = true;
+    },
     update,
     triangles: () => {
       let t = 0;
