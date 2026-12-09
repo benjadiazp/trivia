@@ -18,7 +18,7 @@ the rounds below.
 | 5 | Shadows the M5/M4 can afford (sun shadow map near the camera) | to do |
 | 6 | Baked occlusion culling (what the terrain hides, worked out once and kept) | to do |
 | 7 | Forests from afar (trees as cards out to ~12 km) | to do |
-| 8 | Jerusalén's houses all alike: more variety | to do |
+| 8 | Jerusalén's houses all alike: more variety | done: houses modelled with Meshy per style (hill country, Galilee basalt, Judean limestone; Canaanite, Egyptian, Mesopotamian, Greek and Roman under way). A style with modelled houses uses only those |
 | 9 | Solomon's palace blocks on slopes | done (monuments stand on a stone base) |
 | 10 | Travellers between cities (roads, ships) | done |
 | 11 | Cloud layers with their own winds; clouds clear near the ground | done |
@@ -26,10 +26,14 @@ the rounds below.
 | 13 | Camera clips the terrain; orbit point inside the mountain | done (target kept on the ground, camera floor) |
 | 14 | Thin cloud layers repeat from afar | done (fade out far, warped) |
 | 15 | Story groups too regular, overlapping | done (spacing by animal length, loose flocks, sway) |
-| 16 | People of every background and job; each relevant character their own model | in progress (Meshy batch: 12 characters + 13 types; ~250 more credits for the rest) |
+| 16 | People of every background and job; each relevant character their own model | in progress: 35 people modelled (Jesús as JW illustrations show him); 48 more pictured, waiting for 3D (~15 credits each) |
 | 17 | Decorative assets | done in code: jars, carts, olive and wine presses, looms, field booths, woodpiles, market stalls, net racks |
 | 18 | Cities that disappear leave ruins by what happened to them | done: places carry `until` and `fate` (ruins, burned, fire); Nínive, Hai, Sodoma added; Jericó burned until rebuilt, Jerusalén after 70 |
-| 19 | Skills to generate models, sound effects and other assets | to do |
+| 19 | Skills to generate models, sound effects and other assets | done: .claude/skills (map-models, map-sounds, map-code-assets, map-test, bible-research); scripts/models |
+| 20 | Houses inconsistent: some textured, some flat | done: Meshy houses per style; masonry.ts draws stone, plaster, brick and earth on everything still built in code |
+| 21 | Landmarks and great buildings with Meshy | in progress: pictures for the temple mount, Antonia, Herodes' palace, Solomon's and David's palaces, the House of the Forest of Lebanon, the stronghold of Zion, Zerubbabel's temple, and pyramids, Ishtar gate, Parthenon, Artemis temple, theatre, aqueduct, lighthouse |
+| 22 | Performance for what is still to come | done: reversed depth buffer (the ground's GPU time halved), detail chosen once for all models, full pass only when the camera moves, grass in two layers; next: animation by vertex textures |
+| 23 | Animations for the models | to do: Meshy rig + walk/idle, baked to vertex animation textures for crowds |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.

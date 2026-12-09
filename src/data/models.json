@@ -1923,5 +1923,290 @@
    "/models/house-jud-m1-lod2-50c567f5ee8f.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-jud-m2": {
+  "kind": "prop",
+  "meters": [
+   7.5,
+   3.795,
+   7.5
+  ],
+  "tris": [
+   5213,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-jud-m2-lod0-371e565ab28e.glb",
+   "/models/house-jud-m2-lod1-09d9d5901c1e.glb",
+   "/models/house-jud-m2-lod2-53afd6b47f5e.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-can-m0": {
+  "kind": "prop",
+  "meters": [
+   7.5,
+   4.306,
+   7.467
+  ],
+  "tris": [
+   5374,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-can-m0-lod0-8d6741c52eab.glb",
+   "/models/house-can-m0-lod1-afe218b63f10.glb",
+   "/models/house-can-m0-lod2-902bc84e13b5.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-can-m1": {
+  "kind": "prop",
+  "meters": [
+   7.5,
+   5.957,
+   7.25
+  ],
+  "tris": [
+   6000,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-can-m1-lod0-88519a7a5d8a.glb",
+   "/models/house-can-m1-lod1-5b5adb0bbfae.glb",
+   "/models/house-can-m1-lod2-397f6744f54a.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-can-m2": {
+  "kind": "prop",
+  "meters": [
+   5.795,
+   3.157,
+   7.5
+  ],
+  "tris": [
+   5861,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-can-m2-lod0-1ac3efed7169.glb",
+   "/models/house-can-m2-lod1-10bafada4b90.glb",
+   "/models/house-can-m2-lod2-4d050fee7d32.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-egy-m0": {
+  "kind": "prop",
+  "meters": [
+   7.5,
+   5.051,
+   7.252
+  ],
+  "tris": [
+   5139,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-egy-m0-lod0-a968346ec73c.glb",
+   "/models/house-egy-m0-lod1-d5101597673c.glb",
+   "/models/house-egy-m0-lod2-36ddb5fab0af.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-egy-m1": {
+  "kind": "prop",
+  "meters": [
+   7.347,
+   5.787,
+   7.5
+  ],
+  "tris": [
+   5436,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-egy-m1-lod0-035bb4a73a19.glb",
+   "/models/house-egy-m1-lod1-9508506ddfd0.glb",
+   "/models/house-egy-m1-lod2-7a71e4d73ef4.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-egy-m2": {
+  "kind": "prop",
+  "meters": [
+   7.5,
+   6.282,
+   7.135
+  ],
+  "tris": [
+   5760,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-egy-m2-lod0-d09d6ce1fe38.glb",
+   "/models/house-egy-m2-lod1-15851ed91a55.glb",
+   "/models/house-egy-m2-lod2-35d2fd4cd22d.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-egy-m3": {
+  "kind": "prop",
+  "meters": [
+   13,
+   4.307,
+   10.789
+  ],
+  "tris": [
+   3632,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-egy-m3-lod0-0a8bdc7302f6.glb",
+   "/models/house-egy-m3-lod1-48925c9130d1.glb",
+   "/models/house-egy-m3-lod2-dfdd7750cfd0.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-cla-m0": {
+  "kind": "prop",
+  "meters": [
+   10.31,
+   5.219,
+   12
+  ],
+  "tris": [
+   3622,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-cla-m0-lod0-5455700b519c.glb",
+   "/models/house-cla-m0-lod1-ae3069e9dd96.glb",
+   "/models/house-cla-m0-lod2-9611674c337e.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-mes-m0": {
+  "kind": "prop",
+  "meters": [
+   10,
+   5.958,
+   10
+  ],
+  "tris": [
+   5298,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-mes-m0-lod0-089b102bdbc0.glb",
+   "/models/house-mes-m0-lod1-e11d3e5a14bb.glb",
+   "/models/house-mes-m0-lod2-c4239dce3923.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-mes-m1": {
+  "kind": "prop",
+  "meters": [
+   7.5,
+   6.311,
+   7.298
+  ],
+  "tris": [
+   5030,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-mes-m1-lod0-4ea8e405fa04.glb",
+   "/models/house-mes-m1-lod1-cb776068fbdd.glb",
+   "/models/house-mes-m1-lod2-2f484a9778f2.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-mes-m2": {
+  "kind": "prop",
+  "meters": [
+   7.5,
+   3.624,
+   7.5
+  ],
+  "tris": [
+   6000,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-mes-m2-lod0-13912d1a4814.glb",
+   "/models/house-mes-m2-lod1-ea9b3c512221.glb",
+   "/models/house-mes-m2-lod2-ef42a559de57.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-mes-m3": {
+  "kind": "prop",
+  "meters": [
+   11.317,
+   5.043,
+   12
+  ],
+  "tris": [
+   4616,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-mes-m3-lod0-2461021d12fc.glb",
+   "/models/house-mes-m3-lod1-dae93dcf09f6.glb",
+   "/models/house-mes-m3-lod2-aeffe61ccfaf.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-cla-m1": {
+  "kind": "prop",
+  "meters": [
+   11,
+   8.717,
+   8.576
+  ],
+  "tris": [
+   4258,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-cla-m1-lod0-690a5232a15e.glb",
+   "/models/house-cla-m1-lod1-08f55505ff7e.glb",
+   "/models/house-cla-m1-lod2-c1dc6a95c3b6.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "house-cla-m2": {
+  "kind": "prop",
+  "meters": [
+   10.72,
+   6.189,
+   12
+  ],
+  "tris": [
+   4477,
+   1500,
+   300
+  ],
+  "files": [
+   "/models/house-cla-m2-lod0-dda67128c78e.glb",
+   "/models/house-cla-m2-lod1-4e1da901a1d4.glb",
+   "/models/house-cla-m2-lod2-d886b3557bc4.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  }
 }
