@@ -34,6 +34,8 @@ export async function loadColors(region: Grid & { color?: ColorFile }): Promise<
   return { lon: region.lon, lat: region.lat, width: canvas.width, height: canvas.height, rgba: ctx.getImageData(0, 0, canvas.width, canvas.height).data };
 }
 
+// Irrigated fields, in linear light (sRGB about 103, 126, 60).
+const FIELDS: [number, number, number] = [0.135, 0.21, 0.045];
 // sRGB byte → linear light, for mixing the photo the way three.js mixes colors.
 const LINEAR = new Float32Array(256).map((_, i) => {
   const c = i / 255;
@@ -116,7 +118,10 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
   };
   const heightAt = (lat: number, lon: number) =>
     inside(detail, lat, lon) ? sampleFrom(detail, detailHeights, lat, lon) : sampleFrom(wide, wideHeights, lat, lon);
-  const waterAt = (h: number, lat: number, lon: number) => (inRift(lat, lon) ? isLake(h, lat, lon) : h <= 0);
+  // The Nile Delta is farmland lying at about sea level: there only what is
+  // below it is water (its lagoons), or its fields would show as sea.
+  const inDelta = (lat: number, lon: number) => lat > 30 && lat < 31.7 && lon > 29.8 && lon < 32.4;
+  const waterAt = (h: number, lat: number, lon: number) => (inRift(lat, lon) ? isLake(h, lat, lon) : inDelta(lat, lon) ? h < -1 : h <= 0);
   // The ground's height in the scene: the sea is flat at 0, but the Jordan
   // valley and its lakes are drawn at their real height, below sea level.
   const groundY = (lat: number, lon: number) => {
@@ -320,6 +325,10 @@ export function paint(
         if (colors) {
           // The land as it looks from space (Blue Marble).
           photo(lat, lon);
+          // Dense farmland (the Nile Delta and valley) is almost black in the
+          // photo; it is lifted toward the green of irrigated fields.
+          const dark = (cr + cg + cb) / 3;
+          if (dark < 0.075 && cg >= cr * 0.9) mix(FIELDS, clamp01((0.075 - dark) / 0.035));
           if (kp) {
             // Green where plants grow; sand where it's bright and yellow.
             const lum = (cr + cg + cb) / 3;

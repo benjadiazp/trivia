@@ -555,7 +555,7 @@ export async function createMapScene(
   disposables.push(cities);
 
   // --- Real-size towns and the 3D models ----------------------------------------
-  const models = createModels(scene, camera, () => requestRender());
+  const models = createModels(scene, camera, renderer, () => requestRender());
   const towns = createTowns({
     scene,
     project: terrain.project,

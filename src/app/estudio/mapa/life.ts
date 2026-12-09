@@ -70,9 +70,20 @@ const CLOUD_GLSL = /* glsl */ `
 uniform sampler2D cloudMap;
 uniform vec2 cloudOffset;
 float cloudDensity(vec2 w) {
-  vec2 a = (w - cloudOffset) / 25.0;
-  vec2 b = (w - cloudOffset * vec2(0.6, 1.7)) / 13.0 + 0.37;
-  return texture2D(cloudMap, a).r * 0.62 + texture2D(cloudMap, b).r * 0.38;
+  vec2 o = cloudOffset;
+  // Weather: wide regions of clear sky and of cloud, drifting slowly. At
+  // this size one tile of the texture is larger than the whole map, so it
+  // never repeats.
+  float weather = texture2D(cloudMap, (w - o * 0.3) / 420.0 + 0.13).r;
+  // Bend the coordinates with a slow noise, so no shape comes back twice.
+  vec2 wp = (w - o * 0.5) / 90.0;
+  vec2 warp = vec2(texture2D(cloudMap, wp + 0.71).r, texture2D(cloudMap, wp.yx + 0.29).r) - 0.5;
+  vec2 q = w + warp * 16.0;
+  // Two layers of unrelated sizes, one turned, drifting at different speeds.
+  vec2 a = (q - o) / 41.0;
+  vec2 b = mat2(0.8, -0.6, 0.6, 0.8) * (q - o * vec2(0.7, 1.4)) / 17.3 + 0.37;
+  float d = texture2D(cloudMap, a).r * 0.6 + texture2D(cloudMap, b).r * 0.4;
+  return d + (weather - 0.5) * 0.6;
 }
 `;
 
@@ -411,7 +422,7 @@ export function createClouds() {
           vec3 p = ro + rd * t;
           float n = cloudDensity(p.xz);
           // The cloud's own top over its flat base: higher where denser.
-          float h = smoothstep(0.52, 0.85, n);
+          float h = smoothstep(0.5, 0.92, n);
           float rel = (p.y - base) / depth;
           // A lens: the base rises toward the cloud's edge as its top falls,
           // so clouds are rounded, not columns.
@@ -419,7 +430,7 @@ export function createClouds() {
           float topH = 0.35 + h * 0.65;
           float inside = h * smoothstep(bottom, bottom + 0.12, rel) * (1.0 - smoothstep(topH - 0.2, topH, rel)) * step(0.001, h);
           if (inside > 0.001) {
-            float a = 1.0 - exp(-inside * dt / depth * 9.0);
+            float a = 1.0 - exp(-inside * dt / depth * 6.0);
             // Light reaching this point: less the deeper below the cloud's top.
             float lit = exp(-max(0.0, h - rel) * 2.6);
             vec3 col = mix(vec3(0.58, 0.63, 0.72), vec3(1.0, 0.98, 0.94), lit) + glow * 0.25 * (1.0 - h);
@@ -429,7 +440,7 @@ export function createClouds() {
           }
           t += dt;
         }
-        float alpha = (1.0 - trans) * slab.z * 0.85;
+        float alpha = (1.0 - trans) * slab.z * 0.72;
         diffuseColor.rgb = light / max(1.0 - trans, 0.001);
         diffuseColor.a = alpha;`
       );

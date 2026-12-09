@@ -11,6 +11,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
+import { bakeImpostor, impostorMesh, type Impostor } from "./impostors";
 
 // Beyond the last level, houses are drawn as plain blocks with the facade
 // shader: a whole city of them costs almost nothing.
@@ -20,6 +21,8 @@ const STAND_IN: Record<string, { color: string; kind: number }> = {
   "house-greco-roman": { color: "#ece6d8", kind: KIND.house },
 };
 const STAND_IN_RANGE = 1;
+// Beyond the models' range, copies are cards (impostors.ts) up to this distance.
+const IMPOSTOR_RANGE = 1.5;
 
 export type ModelId = keyof typeof modelData;
 export const MODELS = modelData as Record<string, { kind: string; meters: number[]; tris: number[]; files: string[] }>;
@@ -43,7 +46,7 @@ export const METER = 0.0001;
 const LEVELS = [
   { until: 0.015, cap: 8 }, // under ~150 m: full detail
   { until: 0.06, cap: 60 }, // under ~600 m
-  { until: 0.2, cap: 700 }, // under ~2 km
+  { until: 0.12, cap: 500 }, // under ~1.2 km
 ];
 // Large pieces (temples, the ark) are seen from further away.
 const HERO_RANGE = 3;
@@ -53,11 +56,26 @@ type Level = { parts: Part[]; meshes: THREE.InstancedMesh[] };
 
 const loader = new GLTFLoader();
 
-export function createModels(scene: THREE.Scene, camera: THREE.Camera, requestRender: () => void) {
+export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void) {
   const group = new THREE.Group();
   scene.add(group);
   const standIns = createBlockLayer(group);
   const levels = new Map<string, (Level | "loading" | "failed")[]>();
+  // Each model's cards, baked when its lightest level arrives.
+  const impostors = new Map<string, { imp: Impostor; mesh: THREE.InstancedMesh }>();
+  const bake = (model: string, parts: Part[]) => {
+    const object = new THREE.Group();
+    for (const p of parts) {
+      const m = new THREE.Mesh(p.geometry, p.material);
+      m.matrixAutoUpdate = false;
+      m.matrix.copy(p.local);
+      object.add(m);
+    }
+    const imp = bakeImpostor(renderer, object);
+    const mesh = impostorMesh(imp, 256);
+    group.add(mesh);
+    impostors.set(model, { imp, mesh });
+  };
   let instances: ModelInstance[] = [];
   const dummy = new THREE.Object3D();
   const matrix = new THREE.Matrix4();
@@ -82,6 +100,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, requestRe
           parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
         });
         list[level] = { parts, meshes: [] };
+        if (level === LEVELS.length - 1 && MODELS[model].kind !== "hero") bake(model, parts);
         update();
         requestRender();
       },
@@ -121,6 +140,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, requestRe
     frustum.setFromProjectionMatrix(projScreen);
     const byModel = new Map<string, { inst: ModelInstance; d: number }[]>();
     const far: Instance[] = [];
+    const cards = new Map<string, ModelInstance[]>();
     for (const inst of instances) {
       if (inst.visible === false) continue;
       const m = MODELS[inst.model].meters;
@@ -129,6 +149,15 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, requestRe
       if (!frustum.intersectsSphere(sphere)) continue;
       const d = inst.position.distanceTo(eye) / (MODELS[inst.model].kind === "hero" ? HERO_RANGE : 1);
       if (d > LEVELS[LEVELS.length - 1].until) {
+        // A card, if the model's has been baked (and it isn't stretched to fit).
+        const card = impostors.get(inst.model);
+        if (!card && !inst.stretch && d < IMPOSTOR_RANGE) load(inst.model, LEVELS.length - 1);
+        if (card && !inst.stretch && d < IMPOSTOR_RANGE) {
+          let list = cards.get(inst.model);
+          if (!list) cards.set(inst.model, (list = []));
+          list.push(inst);
+          continue;
+        }
         const s = STAND_IN[inst.model];
         if (s && d < STAND_IN_RANGE) {
           const m = MODELS[inst.model].meters;
@@ -181,6 +210,28 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, requestRe
     for (const list of levels.values())
       for (const lvl of list) if (typeof lvl === "object") for (const m of lvl.meshes) if (!used.has(m)) m.count = 0;
     standIns.draw(far);
+    for (const [model, { mesh }] of impostors) {
+      const list = cards.get(model) ?? [];
+      let target = mesh;
+      if (list.length > mesh.instanceMatrix.count) {
+        // Grow: a new mesh with room for more.
+        group.remove(mesh);
+        mesh.dispose();
+        const imp = impostors.get(model)!.imp;
+        target = impostorMesh(imp, Math.ceil(list.length * 1.5));
+        group.add(target);
+        impostors.set(model, { imp, mesh: target });
+      }
+      list.forEach((inst, n) => {
+        dummy.position.copy(inst.position);
+        dummy.rotation.set(0, inst.yaw, 0);
+        dummy.scale.setScalar(inst.scale * METER);
+        dummy.updateMatrix();
+        target.setMatrixAt(n, dummy.matrix);
+      });
+      target.count = list.length;
+      target.instanceMatrix.needsUpdate = true;
+    }
   };
 
   return {
@@ -210,6 +261,11 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, requestRe
             }
           }
       standIns.dispose();
+      for (const { imp, mesh } of impostors.values()) {
+        imp.dispose();
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      }
       scene.remove(group);
     },
   };

@@ -1,0 +1,123 @@
+// Impostors: a model seen from afar drawn as one flat card. Each model is
+// baked once, in the browser, into a small atlas of views (8 directions
+// around it × 3 heights of the eye), lit like the scene. A card turns to face
+// the camera and shows the view nearest to where the camera stands, so a
+// house, a tree or a sheep still looks like itself from any side, for two
+// triangles. Up close the real model takes over (models.ts).
+import * as THREE from "three";
+
+const COLS = 8;
+const ROWS = 3;
+// The eye's height for each row of the atlas (degrees above the horizon).
+const ELEVATIONS = [12, 40, 72];
+const TILE = 128;
+
+export type Impostor = {
+  texture: THREE.Texture;
+  /** Size of a tile's square, and the height of its middle, in the model's metres. */
+  size: number;
+  middle: number;
+  dispose: () => void;
+};
+
+/** Bakes the atlas of a model's views (its lightest level is enough). */
+export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D): Impostor {
+  const box = new THREE.Box3().setFromObject(object);
+  const dims = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const size = Math.max(dims.x, dims.y, dims.z) * 1.05;
+  const target = new THREE.WebGLRenderTarget(COLS * TILE, ROWS * TILE, {
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+  });
+  const scene = new THREE.Scene();
+  // The same light as the actors on the map (story.ts).
+  const sun = new THREE.DirectionalLight("#fff1d6", 1.6);
+  sun.position.set(-1, 2, -0.6);
+  scene.add(new THREE.HemisphereLight("#fff6e6", "#6b5a44", 1.6), sun);
+  const holder = new THREE.Group();
+  holder.add(object);
+  scene.add(holder);
+  // A narrow, far camera: nearly orthographic. (A true orthographic one
+  // would break the map's logarithmic depth buffer.)
+  const fov = 6;
+  const distance = size / 2 / Math.tan(((fov / 2) * Math.PI) / 180);
+  const camera = new THREE.PerspectiveCamera(fov, 1, distance - size, distance + size);
+
+  const previousTarget = renderer.getRenderTarget();
+  const previousClear = renderer.getClearColor(new THREE.Color());
+  const previousAlpha = renderer.getClearAlpha();
+  const previousScissor = renderer.getScissorTest();
+  const previousViewport = renderer.getViewport(new THREE.Vector4());
+  const previousScissorBox = renderer.getScissor(new THREE.Vector4());
+  renderer.setRenderTarget(target);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.setScissorTest(true);
+  for (let row = 0; row < ROWS; row++)
+    for (let col = 0; col < COLS; col++) {
+      // Column 0 looks at the model's front (+Z); columns go round it.
+      const a = (col / COLS) * Math.PI * 2;
+      const e = (ELEVATIONS[row] * Math.PI) / 180;
+      const dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+      camera.position.copy(center).addScaledVector(dir, distance);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(center);
+      camera.updateMatrixWorld();
+      // Sun fixed to the world, as on the map.
+      renderer.setViewport(col * TILE, row * TILE, TILE, TILE);
+      renderer.setScissor(col * TILE, row * TILE, TILE, TILE);
+      renderer.render(scene, camera);
+    }
+  renderer.setScissorTest(previousScissor);
+  renderer.setViewport(previousViewport);
+  renderer.setScissor(previousScissorBox);
+  renderer.setRenderTarget(previousTarget);
+  renderer.setClearColor(previousClear, previousAlpha);
+  holder.remove(object);
+  return { texture: target.texture, size, middle: center.y, dispose: () => target.dispose() };
+}
+
+/**
+ * The cards of one model: an instanced quad whose vertex shader faces the
+ * camera and picks the atlas tile. The instance matrix carries position,
+ * facing and scale, as for the real model.
+ */
+export function impostorMesh(imp: Impostor, capacity: number) {
+  const material = new THREE.MeshBasicMaterial({ map: imp.texture, alphaTest: 0.45, transparent: false, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.impSize = { value: imp.size };
+    shader.uniforms.impMiddle = { value: imp.middle };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float impSize;\nuniform float impMiddle;")
+      .replace(
+        "#include <project_vertex>",
+        `
+        // Where the copy stands, how it is turned and how large it is.
+        vec3 base = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        float scale = length(instanceMatrix[0].xyz);
+        float yaw = atan(-instanceMatrix[0].z, instanceMatrix[0].x);
+        vec3 middle = base + vec3(0.0, impMiddle * length(instanceMatrix[1].xyz), 0.0);
+        vec3 toCam = cameraPosition - middle;
+        vec3 dir = normalize(toCam);
+        // The view nearest to where the camera stands, around and above.
+        float around = atan(dir.x, dir.z) - yaw;
+        float col = mod(floor(around / (6.2831853 / ${COLS}.0) + 0.5), ${COLS}.0);
+        float elev = degrees(asin(clamp(dir.y, -1.0, 1.0)));
+        float row = elev < ${(ELEVATIONS[0] + ELEVATIONS[1]) / 2}.0 ? 0.0 : elev < ${(ELEVATIONS[1] + ELEVATIONS[2]) / 2}.0 ? 1.0 : 2.0;
+        vMapUv = (vec2(col, row) + uv) / vec2(${COLS}.0, ${ROWS}.0);
+        // The card faces the camera.
+        vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), dir));
+        vec3 up = cross(dir, right);
+        vec3 world = middle + (right * position.x + up * position.y) * impSize * scale;
+        vec4 mvPosition = viewMatrix * vec4(world, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        `
+      );
+  };
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, capacity);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  return mesh;
+}
