@@ -22,7 +22,8 @@ export type Impostor = {
 
 /** Bakes the atlas of a model's views (its lightest level is enough). */
 export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D): Impostor {
-  const box = new THREE.Box3().setFromObject(object);
+  object.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(object, true);
   const dims = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const size = Math.max(dims.x, dims.y, dims.z) * 1.05;

@@ -49,8 +49,10 @@ const LEVELS = [
   { until: 0.06, cap: 60 }, // under ~600 m
   { until: 0.12, cap: 500 }, // under ~1.2 km
 ];
-// Large pieces (temples, the ark) are seen from further away.
-const HERO_RANGE = 3;
+// Detail follows how large a thing looks: the distances above are for a
+// thing about 8 m across; a person gets full detail only much nearer, a
+// temple from much further.
+const sizeFactor = (model: string) => Math.min(4, Math.max(0.25, Math.max(...MODELS[model].meters) / 8));
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 type Level = { parts: Part[]; meshes: THREE.InstancedMesh[] };
@@ -97,8 +99,10 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
           const mesh = o as THREE.Mesh;
           if (!mesh.isMesh) return;
           const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-          // No environment map on the map: metal would look black.
+          // No environment map on the map: full metal would look black, so
+          // gold and copper keep only a little of it.
           material.envMapIntensity = 0;
+          if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
           parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
         });
         list[level] = { parts, meshes: [] };
@@ -149,7 +153,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       sphere.center.copy(inst.position);
       sphere.radius = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (inst.stretch ? Math.max(...inst.stretch) : 1);
       if (!frustum.intersectsSphere(sphere)) continue;
-      const d = inst.position.distanceTo(eye) / (MODELS[inst.model].kind === "hero" ? HERO_RANGE : 1);
+      const d = inst.position.distanceTo(eye) / sizeFactor(inst.model);
       if (d > LEVELS[LEVELS.length - 1].until) {
         // A card, if the model's has been baked (and it isn't stretched to fit).
         const card = impostors.get(inst.model);

@@ -158,61 +158,62 @@
  "wall-tower": {
   "kind": "prop",
   "meters": [
-   10.15,
+   9.173,
    14,
-   9.98
+   9.13
   ],
   "tris": [
-   14667,
+   14999,
    4000,
    800
   ],
   "files": [
-   "/models/wall-tower-lod0-6db27a44be8b.glb",
-   "/models/wall-tower-lod1-0e95b07393cb.glb",
-   "/models/wall-tower-lod2-0c484a33b2dc.glb"
+   "/models/wall-tower-lod0-0b1b6c8903f3.glb",
+   "/models/wall-tower-lod1-92ce32b626f3.glb",
+   "/models/wall-tower-lod2-83ae4a80166e.glb"
   ],
-  "referenceFrom": "references.md §16 Jericó (rectangular towers on the glacis wall, lfb 306)"
+  "referenceFrom": "references.md §16 Jericó (rectangular towers, stone lower part, mud brick above, square merlons; lfb 306, wcg 319)",
+  "note": "Redo (old files in models/wall-tower/old/): straight walls, flush battlements, coursed stone base, open top. Credits include the first attempt (19). Height 14 m as before; 9.2 m square (old 10.2). LOD2 was rebuilt by voxel remesh (0.25 m) of LOD1 plus nearest-face UV transfer (pipeline/lod2remesh.py), because plain Decimate scattered the separate stone blocks of the base; it has some texture streaks."
  },
  "city-gate": {
   "kind": "prop",
   "meters": [
-   19.669,
+   16.842,
    13,
-   7.961
+   7.663
   ],
   "tris": [
-   13443,
-   3999,
+   14403,
+   4000,
    800
   ],
   "files": [
-   "/models/city-gate-lod0-ea2acccc75dc.glb",
-   "/models/city-gate-lod1-5b09a731c27a.glb",
-   "/models/city-gate-lod2-c70aabe3028b.glb"
+   "/models/city-gate-lod0-1566027a581f.glb",
+   "/models/city-gate-lod1-0be6f41bc0f2.glb",
+   "/models/city-gate-lod2-cced39c209ea.glb"
   ],
-  "referenceFrom": "references.md §14 Nínive gate (two towers joined above a round arch, plank doors) in the Jericó materials of §16; no JW picture of Jericó's gate",
-  "note": "A generated ground slab was cut off (bottom 5% of the height)."
+  "referenceFrom": "references.md §14 Nínive gate (two towers joined above a round arch, recessed band, wooden doors; lfb 549) and §16 Jericó (mud brick on stone)",
+  "note": "Redo (old files in models/city-gate/old/): flush battlements, no overhanging parapet. Credits include the first attempt (19). Height 13 m as before; now 16.8 m wide (old 19.7) and 7.7 m deep."
  },
  "chariot-egypt": {
   "kind": "prop",
   "meters": [
-   0.934,
-   2.412,
-   4.6
+   2.116,
+   2.4,
+   3.418
   ],
   "tris": [
-   14999,
-   3999,
+   15000,
+   4000,
    800
   ],
   "files": [
-   "/models/chariot-egypt-lod0-db8dc1c285c7.glb",
-   "/models/chariot-egypt-lod1-862f5f818a63.glb",
-   "/models/chariot-egypt-lod2-7cf4c5aab260.glb"
+   "/models/chariot-egypt-lod0-9fa06e0b9b6b.glb",
+   "/models/chariot-egypt-lod1-3a7d46b695e3.glb",
+   "/models/chariot-egypt-lod2-92e2ab11bee0.glb"
   ],
-  "referenceFrom": "references.md §1 Egyptian chariot (lfb 225; daylight colours from my 179)",
-  "note": "One horse as the task asked; the JW art shows a pair. No driver."
+  "referenceFrom": "references.md §1 Egyptian chariot (lfb 225: two horses, six-spoke wheels, quiver, open back; daylight colours from my 179)",
+  "note": "Redo (old files in models/chariot-egypt/old/): now two horses abreast and a standing driver. Credits include the first attempt (19). Scaled by height 2.4 m (driver's head), same height as the old model; length 3.4 m, width 2.1 m. Horses face +Z."
  },
  "soldier-egypt": {
   "kind": "prop",
@@ -906,5 +907,185 @@
   ],
   "referenceFrom": "references.md §9 courtyard: molten sea on 12 oxen (B8)",
   "note": "Optional courtyard prop of temple-salomon. 5.0 m across, 2.6 m high; metallic 0.85, roughness 0.4. The oxen stand in a ring rather than in four clear groups of three."
+ },
+ "date-palm": {
+  "kind": "prop",
+  "meters": [
+   8.146,
+   12,
+   8.161
+  ],
+  "tris": [
+   11776,
+   4000,
+   800
+  ],
+  "files": [
+   "/models/date-palm-lod0-b48c79b2495e.glb",
+   "/models/date-palm-lod1-36cddaeb445a.glb",
+   "/models/date-palm-lod2-496ef392c4bc.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; prompt written from the Bible scenes (Jericó, 'city of palm trees', Dt 34:3; references.md §16 'palm trees around the city')",
+  "note": "Fronds are solid opaque blades (no alpha). Scaled to 12 m height."
+ },
+ "olive-tree": {
+  "kind": "prop",
+  "meters": [
+   6.852,
+   6,
+   6.574
+  ],
+  "tris": [
+   6520,
+   4000,
+   800
+  ],
+  "files": [
+   "/models/olive-tree-lod0-ffb3b5be7d99.glb",
+   "/models/olive-tree-lod1-cf8b4de1078c.glb",
+   "/models/olive-tree-lod2-5483864df5c7.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; general Bible-scene olive (Getsemaní, Mount of Olives)",
+  "note": "Scaled to 6 m height; crown ~6.9 m wide. Texture is silvery grey-green (flat render matches the picture)."
+ },
+ "cedar": {
+  "kind": "prop",
+  "meters": [
+   27.837,
+   25,
+   27.236
+  ],
+  "tris": [
+   8586,
+   4000,
+   800
+  ],
+  "files": [
+   "/models/cedar-lod0-1cf10f75c5a5.glb",
+   "/models/cedar-lod1-0f235447e291.glb",
+   "/models/cedar-lod2-2f2795058cea.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; cedar of Lebanon as in the temple-building scenes (1 Ki 5)",
+  "note": "Scaled to 25 m height; tiers spread ~27.8 m wide."
+ },
+ "acacia": {
+  "kind": "prop",
+  "meters": [
+   9.495,
+   6,
+   8.201
+  ],
+  "tris": [
+   5723,
+   4000,
+   800
+  ],
+  "files": [
+   "/models/acacia-lod0-495057502340.glb",
+   "/models/acacia-lod1-a9620abc8f82.glb",
+   "/models/acacia-lod2-7e690cebe9c6.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; Sinai acacia (shittim wood of the tabernacle, Ex 25:10)",
+  "note": "Scaled to 6 m height; crown ~9.5 x 8.2 m."
+ },
+ "sycamore-fig": {
+  "kind": "prop",
+  "meters": [
+   13.454,
+   10,
+   11.39
+  ],
+  "tris": [
+   9694,
+   4000,
+   800
+  ],
+  "files": [
+   "/models/sycamore-fig-lod0-8ac39dac1a69.glb",
+   "/models/sycamore-fig-lod1-1d7a3282e765.glb",
+   "/models/sycamore-fig-lod2-ff889b59736c.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; sycamore fig (Zaqueo, Lu 19:4; Amós 7:14)",
+  "note": "Scaled to 10 m height; crown ~13.5 x 11.4 m. Dark green, as in its picture."
+ },
+ "tamarisk": {
+  "kind": "prop",
+  "meters": [
+   4.515,
+   5,
+   4.574
+  ],
+  "tris": [
+   5554,
+   4000,
+   800
+  ],
+  "files": [
+   "/models/tamarisk-lod0-1140932dc00e.glb",
+   "/models/tamarisk-lod1-f05bbcaf2dcb.glb",
+   "/models/tamarisk-lod2-15baa88ef960.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; tamarisk (Gé 21:33, Beer-seba)",
+  "note": "Scaled to 5 m height. Several trunks from one base."
+ },
+ "shrub": {
+  "kind": "prop",
+  "meters": [
+   1.774,
+   1,
+   1.788
+  ],
+  "tris": [
+   4842,
+   4000,
+   799
+  ],
+  "files": [
+   "/models/shrub-lod0-2369f6f4e445.glb",
+   "/models/shrub-lod1-d4f024468603.glb",
+   "/models/shrub-lod2-4b3ee90def8c.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; Judean hill scrub (broom, 1 Ki 19:4)",
+  "note": "Scaled to 1 m height, ~1.8 m wide. Texture is a little more olive-brown than the grey picture."
+ },
+ "papyrus": {
+  "kind": "prop",
+  "meters": [
+   2.96,
+   3,
+   2.928
+  ],
+  "tris": [
+   4161,
+   4000,
+   800
+  ],
+  "files": [
+   "/models/papyrus-lod0-58656c30cbf7.glb",
+   "/models/papyrus-lod1-ff600e0c3d30.glb",
+   "/models/papyrus-lod2-e97591e13a7d.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; Nile papyrus (Ex 2:3, Moisés' basket)",
+  "note": "Scaled to 3 m height. Stems merge into one solid fan; umbrella heads read as one dense canopy."
+ },
+ "grapevine": {
+  "kind": "prop",
+  "meters": [
+   4,
+   1.5,
+   1.1
+  ],
+  "tris": [
+   5447,
+   4000,
+   800
+  ],
+  "files": [
+   "/models/grapevine-lod0-c32b6de90d50.glb",
+   "/models/grapevine-lod1-cd097dbe7746.glb",
+   "/models/grapevine-lod2-7e05d5f049db.glb"
+  ],
+  "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; vineyard row (Isa 5:1-7)",
+  "note": "Generated taller than asked (2 m at 4 m length); fitted non-uniformly to 4 x 1.5 x 1.1 m. Long side along X."
  }
 }

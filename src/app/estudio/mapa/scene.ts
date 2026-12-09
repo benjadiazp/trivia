@@ -18,6 +18,7 @@ import { createStory, type StoryStep } from "./story";
 import { createCities } from "./cities";
 import { createModels } from "./models";
 import { createTowns } from "./towns";
+import { createVegetation } from "./vegetation";
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
@@ -630,7 +631,38 @@ export async function createMapScene(
       return p ? [p.lat, p.lon] : undefined;
     },
   });
-  towns.onModels((list) => models.set(list));
+  // Trees and plants near the camera, where they grow (vegetation.ts).
+  const kindPixels = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+  const kinds = [
+    { r: terrain.meta.regions.detail, img: kindPixels(built.detailKind) },
+    { r: terrain.meta.regions.wide, img: kindPixels(built.wideKind) },
+  ];
+  const vegetation = createVegetation({
+    project: terrain.project,
+    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    land: (lat, lon) => {
+      for (const { r, img } of kinds) {
+        if (lon < r.lon[0] || lon > r.lon[1] || lat < r.lat[0] || lat > r.lat[1]) continue;
+        const px = Math.min(img.width - 1, Math.floor(((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * img.width));
+        const py = Math.min(img.height - 1, Math.floor(((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * img.height));
+        const o = (py * img.width + px) * 4;
+        const b = img.data[o + 2] / 255;
+        return { water: img.data[o] > 20 || img.data[o + 1] > 120, green: Math.max(0, (b - 0.5) * 2), sand: Math.max(0, (0.5 - b) * 2), height: terrain.heightAt(lat, lon) };
+      }
+      return { water: true, green: 0, sand: 0, height: 0 };
+    },
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    inTown: (x, z) => towns.contains(x, z),
+  });
+  let townModels: import("./models").ModelInstance[] = [];
+  const pushModels = () => models.set([...townModels, ...vegetation.instances()]);
+  towns.onModels((list) => {
+    townModels = list;
+    // No trees in the streets of a town that has just been built.
+    vegetation.reset();
+    requestRender();
+    pushModels();
+  });
   disposables.push(models, towns);
   let currentYear = NaN;
   let lastTick = performance.now() / 1000;
@@ -640,6 +672,7 @@ export async function createMapScene(
     clearTimeout(townTimer);
     townTimer = window.setTimeout(() => {
       towns.reground();
+      vegetation.reground();
       requestRender();
     }, 150);
   };
@@ -740,6 +773,7 @@ export async function createMapScene(
     // The wind: the same slow drift on screen from any height.
     if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
     lastTick = seconds;
+    if (vegetation.update(controls.target, distance < 0.8)) pushModels();
     models.update();
     hideBehindHills(distance);
     // About 1.5× from some 15 km up (a little more than real, so the hills
