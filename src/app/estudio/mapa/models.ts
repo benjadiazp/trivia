@@ -64,6 +64,8 @@ export type ModelInstance = {
   visible?: boolean;
   /** It moves (people, animals, boats): its place is written again every frame. */
   dynamic?: boolean;
+  /** Leaning with the ground under it (a cart on a slope): forward and sideways, in radians. */
+  tilt?: [number, number];
 };
 
 import { METER } from "./units";
@@ -201,7 +203,8 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
   let dirty = true;
   const place = (inst: ModelInstance, local: THREE.Matrix4 | null) => {
     dummy.position.copy(inst.position);
-    dummy.rotation.set(0, inst.yaw, 0);
+    if (inst.tilt) dummy.rotation.set(inst.tilt[0], inst.yaw, inst.tilt[1], "YXZ");
+    else dummy.rotation.set(0, inst.yaw, 0, "XYZ");
     dummy.scale.setScalar(inst.scale * METER);
     if (inst.stretch) dummy.scale.multiply(stretch.set(...inst.stretch));
     dummy.updateMatrix();

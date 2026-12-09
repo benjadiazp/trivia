@@ -433,7 +433,17 @@ export function paint(
 // --- Meshes ------------------------------------------------------------------------
 
 /** One level of a chunk: positions relative to the chunk's centre. */
-export type ChunkLevel = { distance: number; positions: Float32Array; uvs: Float32Array; index: Uint16Array | Uint32Array };
+export type ChunkLevel = {
+  distance: number;
+  positions: Float32Array;
+  uvs: Float32Array;
+  index: Uint16Array | Uint32Array;
+  /** The grid samples of its columns and rows, its edge vertices and how deep its skirt hangs: to set its heights again (pads.ts). */
+  xs: number[];
+  ys: number[];
+  edge: number[];
+  skirt: number;
+};
 export type Chunk = { center: [number, number, number]; levels: ChunkLevel[] };
 
 // Samples between vertices at each level, and the chunk size in samples
@@ -553,7 +563,7 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
     }
     // Every sample only where towns can stand on it (some 6 km around).
     const distance = li === 0 ? 0 : steps[li - 1] === 1 ? SWITCH * 0.25 * unitsPerSample : SWITCH * steps[li - 1] * unitsPerSample;
-    return { distance, positions, uvs, index };
+    return { distance, positions, uvs, index, xs, ys, edge, skirt };
   });
   return { center, levels };
 }
@@ -610,11 +620,13 @@ export function fineTile(f: FineRegion, key: string) {
 /**
  * The fine tile's ground exactly as its mesh draws it (scene units, full
  * relief), edge blending included, so things set on the ground up close
- * stand on what is seen and not on the coarser map.
+ * stand on what is seen and not on the coarser map. `base` is the ground
+ * as the data has it; `y` the ground drawn, which pads.ts may level under
+ * great buildings (a copy of `base` until then).
  */
 export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int16Array) {
   const { grid, cols, rows } = fineTile(f, key);
-  const y = new Float32Array(grid.width * grid.height);
+  const base = new Float32Array(grid.width * grid.height);
   const lonOf = (px: number) => grid.lon[0] + ((px + 0.5) / grid.width) * (grid.lon[1] - grid.lon[0]);
   const latOf = (py: number) => grid.lat[1] - ((py + 0.5) / grid.height) * (grid.lat[1] - grid.lat[0]);
   for (let py = 0; py < grid.height; py++)
@@ -628,11 +640,12 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
         const t = Math.max(0, d) / 4;
         v = m.groundY(lat, lon) * (1 - t) + v * t;
       }
-      y[py * grid.width + px] = v;
+      base[py * grid.width + px] = v;
     }
+  const y = base.slice();
   // On the mesh's own triangles (every sample, split as the mesh is); null
   // outside the tile's inner part.
-  return (lat: number, lon: number): number | null => {
+  const sampler = (heights: Float32Array) => (lat: number, lon: number): number | null => {
     const fx = ((lon - grid.lon[0]) / (grid.lon[1] - grid.lon[0])) * grid.width - 0.5;
     const fy = ((grid.lat[1] - lat) / (grid.lat[1] - grid.lat[0])) * grid.height - 0.5;
     if (fx < 1 || fy < 1 || fx > cols || fy > rows) return null;
@@ -640,7 +653,7 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
     const y0 = Math.min(grid.height - 2, Math.floor(fy));
     const u = fx - x0;
     const v = fy - y0;
-    const at = (x: number, yy: number) => y[yy * grid.width + x];
+    const at = (x: number, yy: number) => heights[yy * grid.width + x];
     const b = at(x0 + 1, y0);
     const c = at(x0, y0 + 1);
     if (u + v <= 1) {
@@ -650,7 +663,9 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
     const d = at(x0 + 1, y0 + 1);
     return d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
+  return { grid, base, y, at: sampler(y), baseAt: sampler(base), lonOf, latOf };
 }
+export type FineGround = ReturnType<typeof fineGround>;
 
 /** A fine tile's painted texture and meshes, once its heights are loaded. */
 export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid) {
