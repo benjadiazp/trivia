@@ -465,9 +465,13 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const shore = here.shore;
       const hs = waves.height;
       const fn = noise(pm.mul(0.35)).mul(0.55).add(noise((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(pm).mul(1.7).add(t.mul(0.05))).mul(0.45));
-      const band = fract(shore.div(22).add(t.div(7)).add(noise(pm.mul(0.02)).mul(0.8)));
-      const surfZone = float(1).sub(smoothstep(15, max(hs.mul(60), 20).add(25), shore)).mul(smoothstep(0, 4, shore));
-      const breaker = smoothstep(0.82, 0.97, band).add(pow(band, 8).mul(0.5)).mul(surfZone).mul(clamp(hs.mul(1.2), 0.15, 1));
+      // A breaker every ~25 m, rolling in; each crest broken along its length
+      // (where its wave is high enough to break), and only the last few
+      // before the shore.
+      const band = fract(shore.div(25).add(t.div(7)).add(noise(pm.mul(0.015)).mul(1.2)));
+      const surfZone = float(1).sub(smoothstep(8, max(hs.mul(30), 12).add(18), shore)).mul(smoothstep(0, 3, shore));
+      const broken = smoothstep(0.35, 0.7, noise(pm.mul(0.03).add(vec2(shore.div(25).floor().mul(7.3), 0))));
+      const breaker = smoothstep(0.86, 0.96, band).add(pow(band, 10).mul(0.4)).mul(surfZone).mul(broken).mul(clamp(hs.mul(1.2), 0.15, 1));
       const lap = sin(t.mul(0.9).add(shore.mul(0.08)).add(noise(pm.mul(0.05)).mul(6))).mul(0.5).add(0.5);
       const wash = float(1).sub(smoothstep(0.5, lap.mul(6).add(3).mul(clamp(hs, 0.3, 1.5)), shore));
       const amount = max(max(surf.foam, breaker.mul(0.9)), wash.mul(0.9)).mul(float(1).sub(mineral * 0.4));
