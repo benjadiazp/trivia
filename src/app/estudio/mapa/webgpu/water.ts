@@ -14,8 +14,21 @@
 //
 // The coast is where the terrain rises through the water: the land is
 // always drawn above it and the sea floor below (terrain.ts), so the
-// shoreline is the terrain's own, at its resolution. Near the shore the
-// waves die down with the depth, so they never wash over the land.
+// shoreline is the terrain's own, at its resolution. Around the camera a
+// small picture of the water's depth and of the distance to the shore is
+// taken from the ground as drawn ("shallows", remade as the camera moves
+// on); farther out the elevation data stands in. With it:
+// - the waves die down over the shallows and never wash over the land;
+// - the seabed shows through, its colour taken away with depth (red first:
+//   turquoise over sand, deep blue far out), and bent by the waves;
+// - breakers roll in toward the shore and foam laps at the waterline.
+// And everywhere: the sky reflected (Fresnel), blurred by the waves too
+// small to see; the sun's (or moon's) glitter; light through the crests;
+// whitecaps from the waves themselves; cloud shadows; the night of a story;
+// the sea opening when it opened.
+//
+// The scene's depth can't be read here (the canvas is multisampled, and its
+// depth can't be copied), so the depth comes from the ground itself.
 import * as THREE from "three/webgpu";
 import {
   Discard,
@@ -31,6 +44,7 @@ import {
   fract,
   fwidth,
   length,
+  mat2,
   max,
   min,
   mix,
@@ -39,7 +53,9 @@ import {
   pow,
   reflect,
   round,
+  screenUV,
   select,
+  sin,
   smoothstep,
   texture,
   uniform,
@@ -48,9 +64,10 @@ import {
   vec2,
   vec3,
   vec4,
+  viewportSharedTexture,
 } from "three/tsl";
 import { METER } from "../units";
-import { LAKES, depthTexture, seaWeatherAt, setSeaWeather, type WaterBodyId, type WaterContext } from "../water";
+import { LAKES, depthTexture, seaWeatherAt, setSeaWeather, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
@@ -63,6 +80,8 @@ const GRID = 128;
 const RINGS = 10;
 /** How far the last ring's edge is pushed out (it is flat there). */
 const SKIRT = 256;
+/** Samples across the shallows picture. */
+const NEAR = 256;
 
 /** A shared `{ value }` uniform of the GLSL side, read each frame by a node. */
 const shared = <T>(u: { value: T }, initial: T): N => uniform(initial as N).onRenderUpdate(() => u.value as N);
@@ -107,6 +126,15 @@ function clipmapGeometry() {
   return g;
 }
 
+const hash = (p: N): N => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
+/** Value noise, 0–1. */
+const noise = (p: N): N => {
+  const i: N = p.floor();
+  const f0: N = fract(p);
+  const f: N = f0.mul(f0).mul(f0.mul(-2).add(3));
+  return mix(mix(hash(i), hash(i.add(vec2(1, 0))), f.x), mix(hash(i.add(vec2(0, 1))), hash(i.add(vec2(1, 1))), f.x), f.y);
+};
+
 type Body = {
   id: WaterBodyId;
   mesh: THREE.Mesh;
@@ -114,24 +142,24 @@ type Body = {
   level: number | null;
   /** Its box, world x0, z0, x1, z1. */
   box: THREE.Vector4;
-  u: {
-    cell: N;
-    origins: N;
-    originsArr: THREE.Vector2[];
-    camera: N;
-    box: N;
-    origin: N;
-  };
+  u: { cell: N; origins: N; originsArr: THREE.Vector2[]; camera: N; box: N; origin: N; near: N; relief: N };
 };
 
 export type GpuWaterContext = WaterContext & {
   renderer: THREE.WebGPURenderer;
   camera: THREE.PerspectiveCamera;
+  /** The ground as drawn at a world x/z, at full relief (scene.ts groundFull). */
+  groundAt: (x: number, z: number) => number;
   /** The sky's reflection, as a cube or PMREM texture (sky.ts; scene.environment until it has one of its own). */
   environment: () => THREE.Texture | null;
   /** The hour of the day, 0–24. */
   hour: () => number;
 };
+
+// How the lakes deepen away from their shores, for their colour: the data
+// records only their surface (Galilea some 43 m at most, the Mar Salado
+// some 300 m; Perspicacia, "Galilea, Mar de" and "Salado, Mar").
+const LAKE_FLOOR: Record<string, { max: number; slope: number }> = { galilea: { max: 43, slope: 0.012 }, salado: { max: 300, slope: 0.04 } };
 
 export function createGpuWater(ctx: GpuWaterContext) {
   const group = new THREE.Group();
@@ -146,6 +174,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const riftBox = box(ctx.rift.lat, ctx.rift.lon);
   const depthWide = depthTexture(ctx.wide, ctx.depthAt, 1);
   const depthDetail = depthTexture(ctx.detail, ctx.depthAt, 1);
+  // A metre of real height in the scene at full relief (the relief is drawn 7× higher).
+  const RISE = ctx.lakeY(1);
 
   const params = new URLSearchParams(window.location.search);
   // ?olas=gerstner: the fallback waves, to compare.
@@ -165,8 +195,90 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const partWidth = shared(storyUniforms.partWidth, 0);
   const partAmount = shared(storyUniforms.partAmount, 0);
   const cloudOffset = shared(cloudUniforms.cloudOffset, new THREE.Vector2());
-  void time;
-  void cloudOffset;
+  const storm = uniform(0);
+  const view_: N = uniform(0);
+
+  // --- The shallows: depth and distance to the shore around the camera ---------
+  // A new texture each time (its nodes are pointed at it): rewriting a data
+  // texture in place didn't reach the GPU on this path.
+  const nearTexture = (data: Uint16Array) => {
+    const t = new THREE.DataTexture(data, NEAR, NEAR, THREE.RGBAFormat, THREE.HalfFloatType);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  };
+  let nearData = new Uint16Array(NEAR * NEAR * 4);
+  let nearTex = nearTexture(nearData);
+  const nearNodes: N[] = [];
+  // x0, z0 (world), size (world), on (0/1).
+  const nearBox = uniform(new THREE.Vector4(0, 0, 1, 0));
+  let nearBody: WaterBodyId | null = null;
+  type Job = { x0: number; z0: number; size: number; body: Body; water: number; row: number; depth: Float32Array };
+  let job: Job | null = null;
+  let nearAt: { x: number; z: number; size: number; body: Body; relief: number; depth: Float32Array; water: number; checked: number } | null = null;
+  // Finer terrain tiles stream in after the picture was taken: a few of its
+  // samples are checked now and then, and it is taken again if the ground moved.
+  const groundMoved = (a: NonNullable<typeof nearAt>) => {
+    const step = a.size / NEAR;
+    const x0 = a.x - a.size / 2;
+    const z0 = a.z - a.size / 2;
+    for (let j = 8; j < NEAR; j += 16)
+      for (let i = 8; i < NEAR; i += 16) {
+        const d = (a.water - ctx.groundAt(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step)) / RISE;
+        if (Math.abs(d - a.depth[j * NEAR + i]) > 0.5) return true;
+      }
+    return false;
+  };
+  const runJob = (j: Job, rows: number) => {
+    const step = j.size / NEAR;
+    for (let end = Math.min(NEAR, j.row + rows); j.row < end; j.row++) {
+      const z = j.z0 + (j.row + 0.5) * step;
+      for (let i = 0; i < NEAR; i++) j.depth[j.row * NEAR + i] = (j.water - ctx.groundAt(j.x0 + (i + 0.5) * step, z)) / RISE;
+    }
+    if (j.row < NEAR) return false;
+    // Distance to the shore (two passes of a chamfer), metres.
+    const metres = (j.size / METER) / NEAR;
+    const dist = new Float32Array(NEAR * NEAR);
+    for (let k = 0; k < dist.length; k++) dist[k] = j.depth[k] <= 0 ? 0 : 1e9;
+    const D = 1.4142;
+    for (let y = 0; y < NEAR; y++)
+      for (let x = 0; x < NEAR; x++) {
+        const k = y * NEAR + x;
+        let d = dist[k];
+        if (x > 0) d = Math.min(d, dist[k - 1] + 1);
+        if (y > 0) {
+          d = Math.min(d, dist[k - NEAR] + 1);
+          if (x > 0) d = Math.min(d, dist[k - NEAR - 1] + D);
+          if (x < NEAR - 1) d = Math.min(d, dist[k - NEAR + 1] + D);
+        }
+        dist[k] = d;
+      }
+    for (let y = NEAR - 1; y >= 0; y--)
+      for (let x = NEAR - 1; x >= 0; x--) {
+        const k = y * NEAR + x;
+        let d = dist[k];
+        if (x < NEAR - 1) d = Math.min(d, dist[k + 1] + 1);
+        if (y < NEAR - 1) {
+          d = Math.min(d, dist[k + NEAR] + 1);
+          if (x < NEAR - 1) d = Math.min(d, dist[k + NEAR + 1] + D);
+          if (x > 0) d = Math.min(d, dist[k + NEAR - 1] + D);
+        }
+        dist[k] = d;
+      }
+    const half = THREE.DataUtils.toHalfFloat;
+    nearData = new Uint16Array(NEAR * NEAR * 4);
+    for (let k = 0; k < dist.length; k++) {
+      nearData[k * 4] = half(Math.max(-50, Math.min(4000, j.depth[k])));
+      nearData[k * 4 + 1] = half(Math.min(60000, dist[k] * metres));
+    }
+    const old = nearTex;
+    nearTex = nearTexture(nearData);
+    for (const n of nearNodes) n.value = nearTex;
+    old.dispose();
+    (nearBox.value as THREE.Vector4).set(j.x0, j.z0, j.size, 1);
+    nearBody = j.body.id;
+    return true;
+  };
 
   /** How deep the water is at a world x/z, metres (from the elevation data). */
   const dataDepth = (w: N): N => {
@@ -178,23 +290,54 @@ export function createGpuWater(ctx: GpuWaterContext) {
     return r.mul(r).mul(1500);
   };
 
+  /**
+   * At a world x/z: the water's depth as drawn (real metres), the depth for
+   * its colour (the lakes' beds deepen away from their shores), and the
+   * distance to the shore (metres).
+   */
+  const waterAt = (w: N, useNear: N, lake?: { max: number; slope: number }) => {
+    const data = dataDepth(w);
+    const uvN: N = w.sub(nearBox.xy).div(nearBox.z);
+    const n: N = (texture(nearTex, uvN) as N).level(0);
+    nearNodes.push(n);
+    const inside = min(min(uvN.x, uvN.x.oneMinus()), min(uvN.y, uvN.y.oneMinus()));
+    const k: N = smoothstep(0, 0.06, inside).mul(nearBox.w).mul(useNear);
+    const depth: N = mix(data, n.x, k);
+    // Away from the picture: the coast is some way off, the slope of a shelf.
+    const shore: N = mix(data.mul(40).add(60), n.y, k);
+    // The lakes' data depth is made up (their beds aren't in the data): their
+    // colour deepens with the distance to the shore instead.
+    const colour: N = lake ? max(n.x.mul(k), min(lake.max, shore.mul(lake.slope))) : max(depth, data.mul(k.oneMinus()));
+    return { depth, colour, shore, near: k, debug: vec3(k, n.x.div(10), n.y.div(500)) };
+  };
+
+  const nearProbe = () => {
+    const n: N = texture(nearTex, screenUV);
+    nearNodes.push(n);
+    return vec3(n.x.div(10), n.y.div(500), 0.2);
+  };
   const geometry = clipmapGeometry();
   // Waves die down over the shallows (metres of water).
-  const shoal = (deep: N) => smoothstep(0.3, 6, deep);
+  const shoal = (deep: N) => smoothstep(0.2, 5, deep);
+  const cloudMap = cloudUniforms.cloudMap.value;
 
-  const makeBody = (env: THREE.Texture, id: WaterBodyId, level: number | null, bodyBox: THREE.Vector4, calm: number, mineral: number): Body => {
+  const makeBody = (env: THREE.Texture, id: WaterBodyId, level: number | null, bodyBox: THREE.Vector4, mineral: number): Body => {
     const originsArr = Array.from({ length: RINGS }, () => new THREE.Vector2());
     const u = {
       cell: uniform(1),
       origins: uniformArray(originsArr, "vec2"),
       originsArr,
-      // The camera from the mesh origin (world units).
+      // The camera from the mesh origin (world units; y above the water).
       camera: uniform(new THREE.Vector3()),
       // The water's box from the mesh origin.
       box: uniform(new THREE.Vector4()),
       // The mesh origin, world units.
       origin: uniform(new THREE.Vector3()),
+      // Whether the shallows picture is of this water.
+      near: uniform(0),
+      relief: uniform(1),
     };
+    const lake = LAKE_FLOOR[id];
     const meshOrigin: N = u.origin;
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: true });
     const g: N = attribute("position");
@@ -212,11 +355,14 @@ export function createGpuWater(ctx: GpuWaterContext) {
     const flat: N = clamp(origin.add(grid.mul(cell).mul(skirt)), u.box.xy, u.box.zw);
     const vFlat: N = varying(flat, "vWaterFlat");
     const far = length(vec3(flat.x.sub(u.camera.x), u.camera.y, flat.y.sub(u.camera.z))).div(METER);
-    // Waves die down where the water is shallow, so they never climb the shore.
-    const depthM = dataDepth(flat.add(meshOrigin.xz));
-    const disp: N = waves.displacement(flat.div(METER), far).mul(shoal(depthM));
+    // Waves die down where the water is shallow, so they never climb the
+    // shore, and their troughs never sink below the bed as drawn.
+    const at = waterAt(flat.add(meshOrigin.xz), u.near, lake);
+    const disp0: N = waves.displacement(flat.div(METER), far).mul(shoal(at.colour));
+    const bed = at.depth.mul(u.relief).mul(7).mul(0.85);
+    const disp: N = vec3(disp0.x, max(disp0.y, bed.negate()), disp0.z);
+    const vHeight: N = varying(disp.y, "vWaterHeight");
     m.positionNode = vec3(flat.x, 0, flat.y).add(disp.mul(METER));
-    void calm;
 
     m.colorNode = Fn(() => {
       const ringF: N = round(varying(ring, "vWaterRing"));
@@ -231,7 +377,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
         });
       });
       const w: N = p.add(meshOrigin.xz);
-      const deep = dataDepth(w);
+      const here = waterAt(w, u.near, lake);
       // The sea doesn't reach into the rift: its lakes have their own surfaces.
       if (level === null) {
         const r0 = vec2(Math.min(riftBox.x, riftBox.z), Math.min(riftBox.y, riftBox.w));
@@ -240,8 +386,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
           Discard();
         });
       } else {
-        // A lake only over its own basin (the valley around it lies lower).
-        If(deep.lessThan(0.5), () => {
+        // A lake only over its own basin (the valley around it lies lower);
+        // in the shallows picture the ground as drawn says where it is.
+        If(dataDepth(w).lessThan(0.5).and(here.near.lessThan(0.5).or(here.depth.lessThan(-0.5))), () => {
           Discard();
         });
       }
@@ -253,40 +400,78 @@ export function createGpuWater(ctx: GpuWaterContext) {
           Discard();
         });
       });
-      // How much ground a pixel covers, for fading what is too small to see.
+      const t = time;
+      const pm: N = p.div(METER);
+      // How much ground a pixel covers (metres), for fading what is too small to see.
       const px = max(length(fwidth(p)), 1e-9).div(METER);
-      const surf = waves.surface(p.div(METER), px);
-      const slope: N = surf.slope.mul(shoal(deep).mul(0.7).add(0.3));
+      const deep: N = here.colour;
+      const surf = waves.surface(pm, px);
+      const calmShore = shoal(deep).mul(0.75).add(0.25);
+      const slope: N = surf.slope.mul(calmShore);
       const nrm = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
       const view = normalize(u.camera.sub(vec3(p.x, 0, p.y)));
       // Fresnel (water's index 1.33: 2 % head-on, all at grazing angles).
       const cosV = clamp(dot(nrm, view), 0, 1);
       const fres = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5)));
       // The sky reflected, blurred by the waves too small to see.
-      const rough = clamp(surf.variance.mul(4).add(0.04), 0.04, 0.6);
+      const rough = clamp(surf.variance.mul(3).add(0.03).add(storm.mul(0.1)), 0.03, 0.6);
       const R = reflect(view.negate(), nrm);
-      const Rup = vec3(R.x, abs(R.y), R.z);
-      const sky: N = pmremTexture(env, Rup, rough);
+      const sky: N = pmremTexture(env, vec3(R.x, abs(R.y), R.z), rough);
       envNodes.push(sky);
-      // The water's own colour: turquoise over sand in the shallows, deep blue far out.
-      const shallowC = mix(vec3(0.04, 0.32, 0.4), vec3(0.3, 0.6, 0.55), mineral);
-      const deepC = mix(vec3(0.01, 0.07, 0.16), vec3(0.12, 0.36, 0.42), mineral);
-      const body = mix(shallowC, deepC, smoothstep(2, 60, deep)).mul(tint);
-      const col: N = mix(body, sky, fres).toVar();
+      // Under the surface: the seabed, bent by the waves, its light taken
+      // away with the depth (red first, then green), and the water's own
+      // blue scattered back in.
+      const lightK = clamp(sunDirection.y.mul(1.5).add(0.25), 0.05, 1);
+      const scatter = mix(vec3(0.004, 0.035, 0.07), vec3(0.06, 0.2, 0.22), mineral).mul(sunColor).mul(lightK).mul(storm.mul(-0.4).add(1)).mul(tint);
+      const path = here.colour.div(max(cosV, 0.2));
+      const absorb = mix(vec3(0.38, 0.075, 0.045), vec3(0.12, 0.05, 0.05), mineral).mul(storm.add(1));
+      const trans = exp(absorb.mul(path).negate());
+      const bend = slope.mul(0.03).mul(clamp(here.colour.div(3), 0, 1)).div(max(length(u.camera), 1e-6).div(METER).mul(0.002).add(1));
+      const seabed: N = (viewportSharedTexture(screenUV.add(bend)) as N).rgb;
+      const under = seabed.mul(trans).add(scatter.mul(trans.oneMinus()));
+      const col: N = mix(under, sky, fres).toVar();
+      // Light through the crests, toward the sun.
+      const toSun = normalize(vec3(sunDirection.x, 0, sunDirection.z));
+      const back = pow(clamp(dot(vec3(view.x.negate(), 0, view.z.negate()), toSun), 0, 1), 3);
+      const crest = smoothstep(0, max(waves.height.mul(0.35), 0.05), vHeight);
+      col.addAssign(vec3(0.05, 0.3, 0.26).mul(sunColor).mul(crest).mul(back.mul(0.8).add(0.2)).mul(fres.oneMinus()).mul(lightK).mul(0.5).mul(tint));
       // The sun's glitter, as rough as the waves are.
       const Hh = normalize(sunDirection.add(view));
       const nh = clamp(dot(nrm, Hh), 0.001, 1);
       const m2 = rough.mul(rough).add(0.0015);
       const tan2 = float(1).sub(nh.mul(nh)).div(nh.mul(nh));
       const beck = exp(tan2.negate().div(m2)).div(m2.mul(3.14159).mul(pow(nh, 4)));
-      col.addAssign(sunColor.mul(beck).mul(fres).mul(0.25).mul(clamp(dot(nrm, sunDirection), 0, 1)).mul(smoothstep(-0.02, 0.05, sunDirection.y)));
-      // Whitecaps.
-      col.assign(mix(col, vec3(0.92, 0.95, 0.97).mul(tint), clamp(surf.foam, 0, 1).mul(0.85)));
-      const alpha = mix(0.55, 0.97, smoothstep(1, 25, deep)).max(fres);
+      col.addAssign(sunColor.mul(beck).mul(fres).mul(0.25).mul(clamp(dot(nrm, sunDirection), 0, 1)).mul(smoothstep(-0.02, 0.05, sunDirection.y)).mul(storm.oneMinus()));
+      // Foam: whitecaps from the waves, breakers rolling in over the
+      // shallows, and the wash at the waterline, coming and going. Its
+      // texture: blotches and streaks, finer close in.
+      const shore = here.shore;
+      const hs = waves.height;
+      const fn = noise(pm.mul(0.35)).mul(0.55).add(noise((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(pm).mul(1.7).add(t.mul(0.05))).mul(0.45));
+      const band = fract(shore.div(22).add(t.div(7)).add(noise(pm.mul(0.02)).mul(0.8)));
+      const surfZone = float(1).sub(smoothstep(15, max(hs.mul(60), 20).add(25), shore)).mul(smoothstep(0, 4, shore));
+      const breaker = smoothstep(0.82, 0.97, band).add(pow(band, 8).mul(0.5)).mul(surfZone).mul(clamp(hs.mul(1.2), 0.15, 1));
+      const lap = sin(t.mul(0.9).add(shore.mul(0.08)).add(noise(pm.mul(0.05)).mul(6))).mul(0.5).add(0.5);
+      const wash = float(1).sub(smoothstep(0.5, lap.mul(6).add(3).mul(clamp(hs, 0.3, 1.5)), shore));
+      const amount = max(max(surf.foam, breaker.mul(0.9)), wash.mul(0.9)).mul(float(1).sub(mineral * 0.4));
+      const foam = smoothstep(float(1).sub(amount), float(1).sub(amount).add(0.35), fn.add(amount.mul(0.35)));
+      // Far away the foam's texture averages into a paler sea.
+      const foamK = mix(foam, amount.mul(0.6), smoothstep(0.3, 3, px));
+      const foamC = mix(vec3(0.9, 0.94, 0.95), vec3(0.95, 0.94, 0.88), mineral).mul(sunColor.mul(lightK).mul(0.8).add(0.2)).mul(tint);
+      col.assign(mix(col, foamC, clamp(foamK, 0, 1).mul(0.9)));
+      // Cloud shadows, as on the land.
+      if (cloudMap) {
+        const a = w.add(vec2(0.6, 0.4)).sub(cloudOffset).div(41);
+        const b2 = (mat2(0.8, -0.6, 0.6, 0.8) as N).mul(w.add(vec2(0.6, 0.4)).sub(cloudOffset.mul(vec2(0.7, 1.4)))).div(17.3).add(0.37);
+        const cl = smoothstep(0.55, 0.75, (texture(cloudMap, a) as N).r.mul(0.6).add((texture(cloudMap, b2) as N).r.mul(0.4)));
+        col.mulAssign(float(1).sub(cl.mul(0.14)));
+      }
       // Fades into the sky at the edges of the map, like the land.
       const e = w.sub(vec2(wideBox.x, wideBox.y)).div(vec2(wideBox.z - wideBox.x, wideBox.w - wideBox.y));
       const edge = smoothstep(0, 0.06, min(min(e.x, e.x.oneMinus()), min(e.y, e.y.oneMinus()).mul(1.4)));
-      return vec4(col, alpha.mul(edge));
+      // ?depurar: one part of the shading alone (water.view = 1 under, 2 sky, 3 foam).
+      const shown: N = select(view_.equal(1), under, select(view_.equal(2), sky, select(view_.equal(3), vec3(foamK), select(view_.equal(4), vec3(surf.foam), select(view_.equal(5), vec3(breaker), select(view_.equal(6), vec3(wash), select(view_.equal(7), vec3(shore.div(500)), select(view_.equal(8), here.debug, select(view_.equal(9), nearProbe(), col)))))))));
+      return vec4(shown, edge);
     })();
     const mesh = new THREE.Mesh(geometry, m);
     mesh.frustumCulled = false;
@@ -299,7 +484,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
   // Made once the sky has its first reflection (their shaders sample it).
   const bodies: Body[] = [];
   const makeBodies = (env: THREE.Texture) => {
-    bodies.push(makeBody(env, "mar", null, wideBox, 0, 0), ...LAKES.map((l) => makeBody(env, l.id, l.level, box(l.lat, l.lon), l.calm, l.mineral)));
+    bodies.push(makeBody(env, "mar", null, wideBox, 0), ...LAKES.map((l) => makeBody(env, l.id, l.level, box(l.lat, l.lon), l.mineral)));
   };
 
   let relief = 1;
@@ -321,6 +506,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
   };
   let lastTime = NaN;
   let lastOrigin = [NaN, NaN];
+  // The weather moves toward what it should be over some seconds.
+  let weather: SeaWeather | null = null;
+  let lastClock = performance.now();
 
   return {
     group,
@@ -328,10 +516,15 @@ export function createGpuWater(ctx: GpuWaterContext) {
     /** For ?depurar: a story's weather (water.ts setSeaWeather), and the waves' compute on or off (to measure it). */
     setWeather: setSeaWeather,
     computeOn: true,
+    set view(v: number) {
+      view_.value = v;
+    },
+    /** For ?depurar: the shallows picture (depth, distance to the shore) at its texel i, j. */
+    shallows: (i: number, j: number) => ({ box: (nearBox.value as THREE.Vector4).toArray(), body: nearBody, depth: THREE.DataUtils.fromHalfFloat(nearData[(j * NEAR + i) * 4]), shore: THREE.DataUtils.fromHalfFloat(nearData[(j * NEAR + i) * 4 + 1]) }),
     setRelief(k: number) {
       relief = k;
     },
-    /** Once a frame, before drawing. `target`: where the camera looks (for the weather). */
+    /** Once a frame, before drawing. `target`: where the camera looks (for the weather and the shallows). */
     update(target: THREE.Vector3, latLon: (x: number, z: number) => [number, number]) {
       const env = ctx.environment();
       if (!env) return;
@@ -345,7 +538,45 @@ export function createGpuWater(ctx: GpuWaterContext) {
       frustum.setFromProjectionMatrix(projScreen);
       const here = bodyOf(target.x, target.z);
       const [lat, lon] = latLon(target.x, target.z);
-      const weather = seaWeatherAt(here.id, lat, lon, ctx.hour());
+      const goal = seaWeatherAt(here.id, lat, lon, ctx.hour());
+      const now = performance.now();
+      const k = weather ? 1 - Math.exp(-Math.min(0.5, (now - lastClock) / 1000) / 1.5) : 1;
+      lastClock = now;
+      if (!weather) weather = { ...goal };
+      else {
+        const near = (a: number, b: number) => (Math.abs(a - b) < 1e-3 ? b : a + (b - a) * k);
+        let dd = goal.direction - weather.direction;
+        dd = Math.atan2(Math.sin(dd), Math.cos(dd));
+        weather = { wind: near(weather.wind, goal.wind), fetch: near(weather.fetch, goal.fetch), swell: near(weather.swell, goal.swell), storm: near(weather.storm, goal.storm), direction: Math.abs(dd) < 1e-3 ? goal.direction : weather.direction + dd * k };
+      }
+      storm.value = weather.storm;
+
+      // The shallows picture: around where the camera looks, about as wide
+      // as the view close in, made again (over a few frames) when the
+      // camera has moved on.
+      const dist = cam.position.distanceTo(target);
+      const size = Math.min(6, Math.max(0.16, dist * 3));
+      const water = here.level === null ? 0 : ctx.lakeY(here.level);
+      if (!job) {
+        const stale =
+          !nearAt ||
+          (now - nearAt.checked > 1500 && ((nearAt.checked = now), groundMoved(nearAt))) ||
+          nearAt.body !== here ||
+          Math.abs(nearAt.relief - relief) > 0.05 ||
+          size / nearAt.size > 1.6 ||
+          size / nearAt.size < 0.5 ||
+          Math.max(Math.abs(target.x - nearAt.x), Math.abs(target.z - nearAt.z)) > nearAt.size * 0.25;
+        if (stale) {
+          const s = size / NEAR;
+          const x = Math.round(target.x / s) * s;
+          const z = Math.round(target.z / s) * s;
+          const depth = new Float32Array(NEAR * NEAR);
+          nearAt = { x, z, size, body: here, relief, depth, water, checked: now };
+          job = { x0: x - size / 2, z0: z - size / 2, size, body: here, water, row: 0, depth };
+        }
+      }
+      if (job && runJob(job, 48)) job = null;
+
       // One origin for every water, near the camera (to the nearest 5 km):
       // positions from it stay small, so precise, anywhere on the map.
       const ox = Math.round(cam.position.x * 2) / 2;
@@ -362,6 +593,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
         b.mesh.position.set(ox, y, oz);
         (b.u.origin.value as THREE.Vector3).set(ox, y, oz);
         b.u.cell.value = cell;
+        b.u.near.value = nearBody === b.id ? 1 : 0;
+        b.u.relief.value = relief;
         for (let r = 0; r < RINGS; r++) {
           const s = cell * Math.pow(2, r) * 2;
           b.u.originsArr[r].set(Math.floor(cam.position.x / s) * s - ox, Math.floor(cam.position.z / s) * s - oz);
@@ -383,6 +616,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       for (const b of bodies) (b.mesh.material as THREE.Material).dispose();
       depthWide.dispose();
       depthDetail.dispose();
+      nearTex.dispose();
       waves.dispose();
     },
   };

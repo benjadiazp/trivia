@@ -426,13 +426,13 @@ export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
         CASCADES.forEach((L, c) => {
           const dk = (2 * Math.PI) / L;
           let v = 0;
-          for (let j = 0; j < SIZE; j += 2)
-            for (let i = 0; i < SIZE; i += 2) {
+          for (let j = 0; j < SIZE; j += 4)
+            for (let i = 0; i < SIZE; i += 4) {
               const kx = (i - SIZE / 2) * dk;
               const kz = (j - SIZE / 2) * dk;
               const k = Math.hypot(kx, kz);
               if (k < K_CUT[c] || k >= K_CUT[c + 1]) continue;
-              const e = energy(s, kx, kz, dk) * 4;
+              const e = energy(s, kx, kz, dk) * 16;
               v += k * k * e;
               m0 += e;
             }

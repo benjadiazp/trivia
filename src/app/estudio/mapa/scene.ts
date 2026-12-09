@@ -970,7 +970,7 @@ export async function createMapScene(
     lakeY: (meters) => terrain.yRift(meters),
     rift: RIFT,
   };
-  const gpuWater = gpu && gpuRenderer ? gpu.createGpuWater({ ...waterContext, renderer: gpuRenderer, camera, environment: () => scene.environment, hour: () => sky.hour }) : null;
+  const gpuWater = gpu && gpuRenderer ? gpu.createGpuWater({ ...waterContext, renderer: gpuRenderer, camera, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), environment: () => scene.environment, hour: () => sky.hour }) : null;
   const water = gpuWater ?? createWater(waterContext);
   scene.add(water.group);
   if (gpuWater) spikeShown.add(water.group);
