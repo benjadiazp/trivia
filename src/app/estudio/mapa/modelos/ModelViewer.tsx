@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import useKeyboard from "../../../useKeyboard";
 import type { SavedScene, Viewer, ViewerState } from "../viewer";
+import type { PathKey, Shot } from "../cinema";
 
 type Item = { id: string; kind: string; source: "meshy" | "code"; meters: number[] };
 const SAVED_KEY = "mapa-escenas-prueba";
@@ -58,6 +59,13 @@ export default function ModelViewer() {
   const [json, setJson] = useState("");
   const [saved, setSaved] = useState<Record<string, SavedScene>>({});
   const [name, setName] = useState("");
+  // Camera keyframes for a story's shot: a path through them (cinema.ts).
+  const [keys, setKeys] = useState<PathKey[]>([]);
+  const [filmOn, setFilmOn] = useState(false);
+  const [shotJson, setShotJson] = useState("");
+  // The path as a story carries it (journeys.json `scene.shots`): metres
+  // from the step's place, which is the middle of this scene.
+  const pathShots = (): Shot[] => [{ kind: "path", at: 0, keys }];
 
   useEffect(() => {
     let disposed = false;
@@ -357,6 +365,58 @@ export default function ModelViewer() {
                 <div className="font-mono text-xs">{wallTime < 0 ? "en pie" : `${wallTime.toFixed(2)} s después`}</div>
               </section>
             )}
+
+            <section>
+              <h3 className="text-xs font-bold uppercase text-stone-500">Tomas de cámara · {keys.length}</h3>
+              <div className="mt-1 flex flex-wrap gap-1">
+                <button
+                  className={button(false)}
+                  disabled={!v}
+                  onClick={() => setKeys((k) => [...k, v!.cameraKey(k.length ? k[k.length - 1].t + 2 : 0)])}
+                  title="Guarda la vista de ahora como toma, 2 s después de la anterior"
+                >
+                  Añadir toma
+                </button>
+                <button
+                  className={button(filmOn)}
+                  disabled={!v || keys.length < 2}
+                  onClick={() => {
+                    if (filmOn) return v?.stopShots();
+                    setFilmOn(true);
+                    v!.playShots(pathShots()).then(() => setFilmOn(false));
+                  }}
+                >
+                  {filmOn ? "Detener" : "Reproducir"}
+                </button>
+                <button className={button(false)} disabled={!keys.length} onClick={() => setShotJson(JSON.stringify(pathShots()))}>
+                  Exportar JSON
+                </button>
+              </div>
+              <ul className="mt-1 max-h-40 overflow-y-auto">
+                {keys.map((k, i) => (
+                  <li key={i} className="flex items-center gap-1 text-xs">
+                    <input
+                      type="number"
+                      step={0.5}
+                      min={0}
+                      value={k.t}
+                      onChange={(e) => setKeys((all) => all.map((x, j) => (j === i ? { ...x, t: +e.target.value } : x)))}
+                      className="w-14 rounded border border-stone-300 bg-white px-1"
+                      aria-label="Segundo de la toma"
+                    />
+                    <span className="text-stone-500">s</span>
+                    <button className="flex-1 truncate text-left text-violet-800 hover:underline" onClick={() => v?.goToKey(k)}>
+                      ({k.pos.map((x) => x.toFixed(0)).join(", ")}) · {k.fov}°
+                    </button>
+                    <button className="text-stone-500 hover:text-red-600" onClick={() => setKeys((all) => all.filter((_, j) => j !== i))} title="Quitar">
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {keys.some((k, i) => i > 0 && k.t <= keys[i - 1].t) && <p className="text-xs text-red-700">Los segundos deben ir en aumento.</p>}
+              {shotJson && <textarea readOnly value={shotJson} rows={4} className="mt-1 w-full rounded border border-stone-300 bg-white p-1 font-mono text-[10px]" onFocus={(e) => e.target.select()} />}
+            </section>
 
             <section>
               <h3 className="text-xs font-bold uppercase text-stone-500">Guardar</h3>

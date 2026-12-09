@@ -11,6 +11,7 @@ import { storyUniforms } from "./life";
 import { setStoryNight } from "./sky";
 import { METER, MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
+import type { Cinema, Shot, ShotEnv, Subject, SubjectRef } from "./cinema";
 
 type LatLon = [number, number];
 
@@ -31,7 +32,18 @@ export type Effect =
   // Israel marches around a town's walls and they fall (Jericó, Josué 6).
   | { type: "wallsFall"; town: string };
 
-export type StoryStep = { from?: LatLon; to: LatLon; travel: Travel; effects: Effect[]; people?: string[]; year?: number };
+export type StoryStep = {
+  from?: LatLon;
+  to: LatLon;
+  travel: Travel;
+  effects: Effect[];
+  people?: string[];
+  year?: number;
+  /** Its camera (cinema.ts); Jericó's is in code. */
+  shots?: Shot[];
+  /** Directed scenes: how many times life size its people are drawn (and its shots' metres with them). */
+  scale?: number;
+};
 
 export type StoryContext = {
   scene: THREE.Scene;
@@ -56,6 +68,12 @@ export type StoryContext = {
   sound: (name: StorySound, volume?: number) => void;
   /** Particles (vfx.ts): a burst at a point, `spread` metres across, sized by `scale`. */
   emit: (kind: "dust" | "smoke" | "fire" | "spark" | "spray", at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
+  /** Directs the camera through a step's shots, if the map has a cinema. */
+  cinema?: Cinema;
+  /** What the shots need from the map (ground, water, buildings, screen). */
+  shotEnv?: () => Omit<ShotEnv, "subject" | "unit" | "end">;
+  /** A place's position in the world, by id. */
+  place?: (id: string) => THREE.Vector3 | null;
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -285,6 +303,27 @@ const MARCHERS: string[] = [
   "priest-with-ark",
   ...Array(28).fill("soldier-israel"),
 ];
+const HORNS = MARCHERS.findIndex((m, i) => i > 0 && m !== "soldier-israel");
+const ARK = MARCHERS.indexOf("priest-with-ark");
+
+// Jericó on film (cinema.ts), on the same clock as the scene: over the
+// plain from the east as Israel comes up from the Jordan, behind the Ark as
+// they march round, among the priests with the horns, low at the foot of
+// the wall for the blast and the shout, wide as the walls fall outward, and
+// in over the rubble. The march is the seven days told in seconds, so the
+// camera keeps close to the column (little lag).
+const JERICHO_SHOTS: Shot[] = [
+  { kind: "establish", at: 0, subject: "@town", distance: [5200, 2400], height: [2200, 800], angle: [108, 98], fov: [40, 36], ease: "out" },
+  { kind: "track", at: JERICHO.march - 0.3, subject: "@ark", distance: 28, height: 9, angle: 140, lag: 0.08, lead: 0.15, aim: 1.2, handheld: 0.15 },
+  { kind: "ground", at: 10.3, subject: "@horns", distance: 3.6, height: 2.4, angle: 200, side: 0.7, lag: 0, lead: 0.12, aim: 1.5, handheld: 0.3 },
+  { kind: "locked", at: 13.3, subject: "@wall", relative: true, distance: 36, height: 1.2, angle: 180, aim: 6, tilt: [4, 8], fov: [52, 46], handheld: 0.1 },
+  { kind: "crane", at: JERICHO.fall - 0.15, subject: "@wall", look: "@town", relative: true, distance: [150, 210], height: [40, 95], angle: 180, fov: 46, handheld: 0.5, ease: "out" },
+  { kind: "dolly", at: JERICHO.fallen, subject: "@wall", look: "@town", relative: true, distance: [210, 95], height: [95, 45], angle: [180, 205], fov: [46, 38], blend: 1.2 },
+];
+// The company on the way to Jericó, drawn some 8 times life size: from the
+// plain they read as people, and they are gone (replaced by the real-size
+// march) when the camera comes down.
+const JERICHO_SIZE = 15 * METER;
 
 export type StoryPlayer = {
   /** Plays a step; resolves when its scene has finished (or was stopped). */
@@ -353,6 +392,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     ship: boolean;
     lastT: number;
     walls?: { town: string; marchers: ModelInstance[]; shown: boolean; framed: boolean; fired: Set<string>; lastT: number };
+    /** Its shots, when the camera is directed (cinema.ts). */
+    shots?: Shot[];
+    /** Directed: the people's size, fixed for the step (not from the camera). */
+    size?: number;
   };
   const build = (step: StoryStep): Built => {
     const part = step.effects.find((e): e is Extract<Effect, { type: "partSea" }> => e.type === "partSea");
@@ -385,6 +428,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       duration: durationOf({ ...step, travel }, path.length),
       ship: travel === "ship",
       lastT: 0,
+      shots: step.shots ?? (step.effects.some((e) => e.type === "wallsFall") ? JERICHO_SHOTS : undefined),
       walls: ((w) =>
         w && {
           town: w.town,
@@ -397,7 +441,184 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     };
   };
 
+  // --- What the camera films: pure functions of the time ----------------------
+  // The shots (cinema.ts) sample these at any second, ahead and behind, so
+  // they hold no state: the same t gives the same place.
+
+  let current: Built | null = null;
+  /** Whether shots direct the camera in the step playing. */
+  const directed = () => !!ctx.cinema?.directing && !!current?.shots;
+  /** Whether the step playing is one for shots: then the old framing and
+   *  following stay out, even once the user has taken the camera back. */
+  const filmed = () => !!ctx.cinema && !!current?.shots;
+
+  /** How far along its way the company is at t, and its shape. */
+  const motion = (b: Built, t: number, s: number) => {
+    // Jericó: the travelling ends as they reach the town; the march follows.
+    const travelEnd = b.walls ? JERICHO.arrive : b.duration;
+    const spacing = s * 0.75;
+    const L = b.path.length;
+    const column = b.members.reduce((m, x) => Math.max(m, x.behind), 0) * spacing;
+    // Where the sea opens: the near shore, and the far one.
+    const shoreA = b.part ? b.path.lengths[1] : 0;
+    const shoreB = b.part ? b.path.lengths[2] : 0;
+    // To the shore (0-3 s), wait while the sea opens (3-5 s), and all of
+    // them across before it closes (5-11 s): the last one reaches the far
+    // shore as the first walks on.
+    const lead = b.part
+      ? t < 3
+        ? smooth(0, 3, t) * shoreA
+        : t < 5
+          ? shoreA
+          : shoreA + smooth(5, 11, t) * (shoreB - shoreA + column)
+      : smooth(0.3, travelEnd - 0.6, t) * (L + column);
+    return { lead, L, column, spacing, shoreA, shoreB, travelEnd };
+  };
+  /** How far along the way the army's lead chariots are at t. */
+  const chaseAt = (b: Built, t: number, s: number) => {
+    const { L, shoreA, shoreB } = motion(b, t, s);
+    // To the shore by 8 s, then into the sea after them, two thirds across when it closes.
+    return b.part ? smooth(1.5, 8, t) * shoreA + smooth(8, 12.5, t) * (shoreB - shoreA) * 0.7 : smooth(1, b.duration, t) * L * 0.8;
+  };
+  /** The pillar stands behind the last of the company. */
+  const pillarAt = (lead: number, column: number, spacing: number) => lead - column - spacing * 4;
+
+  // Jericó's march: the wall pushed out some 18 m all around, kept while the town stays built.
+  type Ring = { cx: number; cz: number; total: number; along: (d: number) => { x: number; z: number; yaw: number }; outline: [number, number][] };
+  let ringCache: Ring | null = null;
+  const marchRing = (town: string): Ring | null => {
+    const outline = ctx.townOutline(town);
+    if (!outline) return null;
+    if (ringCache?.outline === outline) return ringCache;
+    const cx = outline.reduce((a, p) => a + p[0], 0) / outline.length;
+    const cz = outline.reduce((a, p) => a + p[1], 0) / outline.length;
+    const ring = outline.map(([x, z]) => {
+      const d = Math.hypot(x - cx, z - cz) || 1;
+      return [x + ((x - cx) / d) * 18 * METER, z + ((z - cz) / d) * 18 * METER] as [number, number];
+    });
+    const lengths = [0];
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, az] = ring[i];
+      const [bx, bz] = ring[(i + 1) % ring.length];
+      lengths.push(lengths[i] + Math.hypot(bx - ax, bz - az));
+    }
+    const total = lengths[ring.length];
+    const along = (d: number) => {
+      d = ((d % total) + total) % total;
+      let i = 0;
+      while (i < ring.length - 1 && lengths[i + 1] < d) i++;
+      const [ax, az] = ring[i];
+      const [bx, bz] = ring[(i + 1) % ring.length];
+      const f = (d - lengths[i]) / (lengths[i + 1] - lengths[i] || 1);
+      return { x: ax + (bx - ax) * f, z: az + (bz - az) * f, yaw: Math.atan2(bx - ax, bz - az) };
+    };
+    return (ringCache = { cx, cz, total, along, outline });
+  };
+  /** Where marcher i is at t (into out), and which way they face. */
+  const marcherAt = (r: Ring, i: number, t: number, out: THREE.Vector3) => {
+    const J = JERICHO;
+    const gap = 2.6 * METER;
+    const lead = smooth(J.march, J.blast - 0.5, t) * r.total * 1.5;
+    // After the shout, every man straight ahead into the town (Josué 6:20).
+    const inward = smooth(J.fallen - 0.5, J.end - 0.5, t);
+    // Two abreast, so the column reads as an army.
+    const p = r.along(lead + (MARCHERS.length - i - (i % 2)) * gap * 0.5);
+    const side = (i % 2 ? 1 : -1) * 1.1 * METER;
+    p.x += Math.cos(p.yaw) * side;
+    p.z -= Math.sin(p.yaw) * side;
+    const x = p.x + (r.cx - p.x) * inward * 0.75;
+    const z = p.z + (r.cz - p.z) * inward * 0.75;
+    out.set(x, ctx.groundAt(x, z), z);
+    return inward > 0.02 ? Math.atan2(r.cx - p.x, r.cz - p.z) : p.yaw;
+  };
+
+  /** The subjects a step's shots can name (shots.mjs), as functions of t. */
+  const subjects = (step: StoryStep, b: Built, s: number) => {
+    const out = new THREE.Vector3();
+    const ground = (x: number, z: number) => out.set(x, ctx.groundAt(x, z), z);
+    const placeAt = (ll: LatLon): Subject => {
+      const [x, z] = ctx.project(ll[0], ll[1]);
+      return () => ({ pos: out.set(x, ctx.groundY(ll[0], ll[1]), z) });
+    };
+    const onWay = (d: (t: number) => number): Subject => (t) => ({ pos: out.copy(b.path.at(Math.max(0, Math.min(d(t), b.path.length)), out).pos) });
+    const town = (): Subject => (t) => {
+      const r = b.walls && marchRing(b.walls.town);
+      if (r) return { pos: out.set(r.cx, ctx.groundAt(r.cx, r.cz), r.cz) };
+      return placeAt(step.to)(t);
+    };
+    const marcher = (i: number): Subject => (t) => {
+      const r = b.walls && marchRing(b.walls.town);
+      if (!r || t < JERICHO.march) return town()(t);
+      marcherAt(r, i, t, out);
+      return { pos: out };
+    };
+    const byRef = (ref: SubjectRef | undefined): Subject => {
+      if (ref == null) return placeAt(step.to);
+      if (Array.isArray(ref)) return placeAt(ref);
+      switch (ref) {
+        case "@from":
+          return placeAt(step.from ?? step.to);
+        case "@to":
+          return placeAt(step.to);
+        case "@leader":
+          return onWay((t) => motion(b, t, s).lead);
+        case "@company":
+          return onWay((t) => ((m) => m.lead - m.column / 2)(motion(b, t, s)));
+        case "@rear":
+          return onWay((t) => ((m) => m.lead - m.column)(motion(b, t, s)));
+        case "@army":
+          return onWay((t) => chaseAt(b, t, s));
+        case "@pillar":
+          return onWay((t) => ((m) => pillarAt(m.lead, m.column, m.spacing))(motion(b, t, s)));
+        case "@sea":
+          return (t) => (b.part ? { pos: out.set((b.part.a.x + b.part.b.x) / 2, 0, (b.part.a.y + b.part.b.y) / 2) } : placeAt(step.to)(t));
+        case "@town":
+          return town();
+        case "@wall":
+          // The foot of the wall where the head of the column is at the long
+          // blast, facing into the town.
+          return (t) => {
+            const r = b.walls && marchRing(b.walls.town);
+            if (!r) return town()(t);
+            marcherAt(r, 0, JERICHO.blast, out);
+            let best = r.outline[0];
+            for (const p of r.outline) if (Math.hypot(p[0] - out.x, p[1] - out.z) < Math.hypot(best[0] - out.x, best[1] - out.z)) best = p;
+            return { pos: ground(best[0], best[1]), yaw: Math.atan2(r.cx - best[0], r.cz - best[1]) };
+          };
+        case "@marchers":
+          return marcher(Math.floor(MARCHERS.length / 2));
+        case "@horns":
+          return marcher(HORNS + 3);
+        case "@ark":
+          return marcher(ARK);
+      }
+      const p = ctx.place?.(ref);
+      return p ? () => ({ pos: out.copy(p) }) : placeAt(step.to);
+    };
+    return byRef;
+  };
+
+  /** Hands the camera to a step's shots (or takes it back when it has none). */
+  const direct = (step: StoryStep, b: Built) => {
+    current = b;
+    if (!b.shots || !ctx.cinema) {
+      ctx.cinema?.release("none");
+      return false;
+    }
+    // People drawn `scale` times life size, and the shots' metres with them;
+    // Jericó's company a little larger than life (the march is real size).
+    b.size = step.scale ? step.scale * 1.8 * METER : b.walls ? JERICHO_SIZE : Math.min(0.6, Math.max(0.00018, framingDistance(step, b) * 0.022));
+    ctx.cinema.direct(b.shots, {
+      ...ctx.shotEnv?.(),
+      subject: subjects(step, b, b.size),
+      unit: step.scale ? b.size / 1.8 : METER,
+      end: b.duration,
+    });
+    return true;
+  };
+
   const tmp = new THREE.Vector3();
+
   /** Draws a step's scene at time t (seconds). */
   let fallenTown: string | null = null;
   const jericho = (to: LatLon, w: NonNullable<Built["walls"]>, t: number, live: boolean) => {
@@ -409,8 +630,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       // Only near its moment: seeking past it stays silent.
       if (t - time < 0.5) ctx.sound(name, volume);
     };
-    // Down to the town, close enough for its real walls to be built.
-    if (t >= J.arrive && !w.framed) {
+    // Down to the town, close enough for its real walls to be built (shots
+    // bring the camera there themselves).
+    if (t >= J.arrive && !w.framed && !filmed()) {
       w.framed = true;
       const outline = ctx.townOutline(w.town);
       const [x, z] = outline
@@ -446,79 +668,24 @@ export function createStory(ctx: StoryContext): StoryPlayer {
         ctx.emit("dust", new THREE.Vector3(x, ctx.groundAt(x, z) + 2 * METER, z), 1, 6, 1.2);
       }
     }
-    const outline = t >= J.march ? ctx.townOutline(w.town) : null;
-    if (!outline) {
+    const ring = t >= J.march ? marchRing(w.town) : null;
+    if (!ring) {
       w.shown = false;
       return;
     }
-    // Their way: the wall pushed out some 18 m, all around.
-    const cx = outline.reduce((a, p) => a + p[0], 0) / outline.length;
-    const cz = outline.reduce((a, p) => a + p[1], 0) / outline.length;
-    const ring = outline.map(([x, z]) => {
-      const d = Math.hypot(x - cx, z - cz) || 1;
-      return [x + ((x - cx) / d) * 18 * METER, z + ((z - cz) / d) * 18 * METER] as [number, number];
-    });
-    const lengths = [0];
-    for (let i = 0; i < ring.length; i++) {
-      const [ax, az] = ring[i];
-      const [bx, bz] = ring[(i + 1) % ring.length];
-      lengths.push(lengths[i] + Math.hypot(bx - ax, bz - az));
-    }
-    const total = lengths[ring.length];
-    const along = (d: number) => {
-      d = ((d % total) + total) % total;
-      let i = 0;
-      while (i < ring.length - 1 && lengths[i + 1] < d) i++;
-      const [ax, az] = ring[i];
-      const [bx, bz] = ring[(i + 1) % ring.length];
-      const f = (d - lengths[i]) / (lengths[i + 1] - lengths[i] || 1);
-      return { x: ax + (bx - ax) * f, z: az + (bz - az) * f, yaw: Math.atan2(bx - ax, bz - az) };
-    };
-    const gap = 2.6 * METER;
-    const lead = smooth(J.march, J.blast - 0.5, t) * total * 1.5;
-    // After the shout, every man straight ahead into the town (Josué 6:20).
-    const inward = smooth(J.fallen - 0.5, J.end - 0.5, t);
-    w.marchers.forEach((m, i) => {
-      // Two abreast, so the column reads as an army.
-      const p = along(lead + (w.marchers.length - i - (i % 2)) * gap * 0.5);
-      const side = (i % 2 ? 1 : -1) * 1.1 * METER;
-      p.x += Math.cos(p.yaw) * side;
-      p.z -= Math.sin(p.yaw) * side;
-      const x = p.x + (cx - p.x) * inward * 0.75;
-      const z = p.z + (cz - p.z) * inward * 0.75;
-      m.position.set(x, ctx.groundAt(x, z), z);
-      m.yaw = inward > 0.02 ? Math.atan2(cx - p.x, cz - p.z) : p.yaw;
-    });
+    w.marchers.forEach((m, i) => (m.yaw = marcherAt(ring, i, t, m.position)));
     w.shown = true;
   };
   const at = (step: StoryStep, b: Built, t: number, live = true) => {
     const T = b.duration;
-    // Jericó: the travelling ends as they reach the town; the march follows.
-    const travelEnd = b.walls ? JERICHO.arrive : T;
-    const dist = ctx.camera.position.distanceTo(ctx.target());
     // Symbolic sizes, like a strategy game: people stay readable at any zoom.
     // Never smaller than real people (1.8 m) when the camera is down among them.
-    const s = Math.min(0.6, Math.max(0.00018, dist * 0.022));
-    const spacing = s * 0.75;
+    // A directed step keeps one size: its shots move the camera, not the people.
+    const s = b.size ?? Math.min(0.6, Math.max(0.00018, ctx.camera.position.distanceTo(ctx.target()) * 0.022));
     const crossing = !!b.part;
     const hasPursuit = step.effects.some((e) => e.type === "pursuit");
     const night = step.effects.some((e) => e.type === "night");
-
-    // How far along the way the head of the company is.
-    let lead: number;
-    const L = b.path.length;
-    const column = b.members.reduce((m, x) => Math.max(m, x.behind), 0) * spacing;
-    // Where the sea opens: the near shore, and the far one.
-    const shoreA = crossing ? b.path.lengths[1] : 0;
-    const shoreB = crossing ? b.path.lengths[2] : 0;
-    if (crossing) {
-      // To the shore (0-3 s), wait while the sea opens (3-5 s), and all of
-      // them across before it closes (5-11 s): the last one reaches the far
-      // shore as the first walks on.
-      lead = t < 3 ? smooth(0, 3, t) * shoreA : t < 5 ? shoreA : shoreA + smooth(5, 11, t) * (shoreB - shoreA + column);
-    } else {
-      lead = smooth(0.3, travelEnd - 0.6, t) * (L + b.members.reduce((m, x) => Math.max(m, x.behind), 0) * spacing);
-    }
+    const { lead, L, column, spacing, shoreA, shoreB, travelEnd } = motion(b, t, s);
 
     actors.begin();
     const walking = t > 0.3 && t < travelEnd - 0.6;
@@ -528,7 +695,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       actors.ship(pos, yaw, s * 2.2, t * 2);
     }
     // On the crossing the view stays on the sea; elsewhere it follows them.
-    if ((b.members.length || b.ship) && !crossing) {
+    if ((b.members.length || b.ship) && !crossing && !filmed()) {
       const head = b.path.at(Math.min(lead, L), new THREE.Vector3()).pos;
       if (t > 0.4 && t < travelEnd - 0.4) ctx.follow(head);
     }
@@ -547,6 +714,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       if (m.kind === "person") actors.person(pos, own, s, m.robe, bob, m.character);
       else actors.animal(m.kind, pos, own, m.kind === "camel" ? s * 1.3 : m.kind === "donkey" ? s * 1.1 : s * 0.8, bob);
     }
+
+    // How long since the last frame drawn (for the particles), only when
+    // playing. Before the sea, whose spray uses it.
+    const fdt = live ? Math.max(0, Math.min(0.1, t - b.lastT)) : 0;
+    b.lastT = t;
 
     // The sea opens at night with a strong east wind (Éxodo 14:21) and closes
     // over the army at dawn (14:27).
@@ -585,16 +757,13 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       });
     } else for (const m of [...walls, ...crests]) m.visible = false;
 
-    // How long since the last frame drawn (for the particles), only when playing.
-    const fdt = live ? Math.max(0, Math.min(0.1, t - b.lastT)) : 0;
-    b.lastT = t;
     // The army: chariots coming from the start of the way, gaining on the
     // people, and swallowed by the sea when it closes.
     if (hasPursuit) {
       const appear = smooth(1.5, 3, t);
       // To the shore by 8 s, then into the sea after them, two thirds across
       // when it closes.
-      const chase = crossing ? smooth(1.5, 8, t) * shoreA + smooth(8, 12.5, t) * (shoreB - shoreA) * 0.7 : smooth(1, T, t) * L * 0.8;
+      const chase = chaseAt(b, t, s);
       const sink = crossing ? smooth(12.8, 14.8, t) : 0;
       if (appear > 0 && sink < 1)
         for (let i = 0; i < 12; i++) {
@@ -613,7 +782,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const pillarOn = step.effects.some((e) => e.type === "pillar") && (!crossing || t < 9);
     pillar.visible = glow.visible = pillarOn;
     if (pillarOn) {
-      const tail = lead - column - spacing * 4;
+      const tail = pillarAt(lead, column, spacing);
       const { pos } = b.path.at(Math.max(0, tail), tmp);
       const h = Math.max(0.6, s * 14);
       pillar.position.copy(pos);
@@ -635,6 +804,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
     setStoryNight(dark);
     publish(b.walls?.shown ? b.walls.marchers : null);
+    if (directed()) ctx.cinema!.at(t);
   };
 
   const clear = () => {
@@ -671,24 +841,29 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     frame = requestAnimationFrame(tick);
   };
 
-  const framing = (step: StoryStep, b: Built) => {
+  const framingPoints = (step: StoryStep, b: Built) => {
     const pts: THREE.Vector3[] = [];
     if (b.part) {
       // The shore and the way across, with a little of the way there.
       const shore = b.path.lengths[1];
       pts.push(new THREE.Vector3(b.part.a.x, 0, b.part.a.y), new THREE.Vector3(b.part.b.x, 0, b.part.b.y), b.path.at(Math.max(0, shore - b.part.a.distanceTo(b.part.b) * 0.6)).pos.clone());
     } else for (const ll of [step.from, step.to]) if (ll) pts.push(new THREE.Vector3(...((p) => [p[0], 0, p[1]] as const)(ctx.project(...ll))));
-    const box = new THREE.Box3().setFromPoints(pts);
-    const size = box.getSize(new THREE.Vector3());
-    ctx.frame(pts, b.part ? Math.max(7, Math.max(size.x, size.z) * 1.6) : Math.min(380, Math.max(16, Math.max(size.x, size.z) * 1.5)));
+    return pts;
   };
+  /** How far the camera stands to see the whole step. */
+  function framingDistance(step: StoryStep, b: Built) {
+    const size = new THREE.Box3().setFromPoints(framingPoints(step, b)).getSize(new THREE.Vector3());
+    return b.part ? Math.max(7, Math.max(size.x, size.z) * 1.6) : Math.min(380, Math.max(16, Math.max(size.x, size.z) * 1.5));
+  }
+  const framing = (step: StoryStep, b: Built) => ctx.frame(framingPoints(step, b), framingDistance(step, b));
 
   return {
     play(step) {
       stop();
       const b = build(step);
-      // A step with nobody travelling keeps the view it was given.
-      if (step.from || b.part) framing(step, b);
+      // A step with nobody travelling keeps the view it was given; one
+      // with shots is filmed by them.
+      if (!direct(step, b) && (step.from || b.part)) framing(step, b);
       return new Promise<void>((resolve) => {
         running = { step, start: performance.now(), resolve, duration: b.duration, build: b };
         frame = requestAnimationFrame(tick);
@@ -697,6 +872,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     seek(step, t) {
       stop();
       const b = build(step);
+      direct(step, b);
       at(step, b, t, false);
       ctx.requestRender();
     },

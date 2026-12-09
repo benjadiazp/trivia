@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { gunzipSync } from "zlib";
 import { events, existsAt, features, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
+import { shotProblems } from "../src/app/estudio/mapa/shots.mjs";
 const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
@@ -106,6 +107,9 @@ for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
     if (s.scene?.travel && !TRAVELS.includes(s.scene.travel)) problems.push(`${j.id} step ${i}: travel "${s.scene.travel}" unknown`);
+    // The camera: a shot list (shots.mjs), and the people's size it is measured in.
+    if (s.scene?.shots != null) for (const p of shotProblems(s.scene.shots, (id) => placeById.has(id))) problems.push(`${j.id} step ${i}: ${p}`);
+    if (s.scene?.scale != null && !(typeof s.scene.scale === "number" && s.scene.scale >= 1)) problems.push(`${j.id} step ${i}: scale must be a number ≥ 1 (times life size)`);
     for (const e of s.scene?.effects ?? []) {
       if (!EFFECTS.includes(e.type)) problems.push(`${j.id} step ${i}: effect "${e.type}" unknown`);
       // The sea opens between two shores: both on land, water between them.
@@ -124,6 +128,10 @@ for (const j of journeys) {
     }
   });
 }
+
+// Events outside the journeys may carry shots too (for when they play as scenes).
+for (const e of events)
+  if (!e.journey && e.scene?.shots != null) for (const p of shotProblems(e.scene.shots, (id) => placeById.has(id))) problems.push(`${e.id}: ${p}`);
 
 // Named seas, rivers and lands: on the map, with a Bible reference when the
 // Bible names them, and no id shared with a place.
