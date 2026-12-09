@@ -2512,5 +2512,119 @@
    "/models/templo-zorobabel-lod2-c331e520bcea.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "sauropod": {
+  "kind": "prop",
+  "meters": [
+   4.275,
+   12.062,
+   22
+  ],
+  "tris": [
+   6000,
+   2000,
+   500
+  ],
+  "files": [
+   "/models/sauropod-lod0-9e03e5edd9f2.glb",
+   "/models/sauropod-lod1-2186678dd6c9.glb",
+   "/models/sauropod-lod2-072373d2af30.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "theropod": {
+  "kind": "prop",
+  "meters": [
+   3.215,
+   5.757,
+   12
+  ],
+  "tris": [
+   6000,
+   2000,
+   500
+  ],
+  "files": [
+   "/models/theropod-lod0-715d9d787763.glb",
+   "/models/theropod-lod1-e28febf93a88.glb",
+   "/models/theropod-lod2-008b2ab9996f.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "ceratopsian": {
+  "kind": "prop",
+  "meters": [
+   2.211,
+   3.874,
+   8
+  ],
+  "tris": [
+   5999,
+   1999,
+   500
+  ],
+  "files": [
+   "/models/ceratopsian-lod0-ff54c2d0fb12.glb",
+   "/models/ceratopsian-lod1-f87b57bb3c2e.glb",
+   "/models/ceratopsian-lod2-bfc4d045b55e.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "stegosaur": {
+  "kind": "prop",
+  "meters": [
+   1.679,
+   4.13,
+   8
+  ],
+  "tris": [
+   5999,
+   2000,
+   500
+  ],
+  "files": [
+   "/models/stegosaur-lod0-37705a580199.glb",
+   "/models/stegosaur-lod1-31ceb411cdcf.glb",
+   "/models/stegosaur-lod2-40e9936e5a8d.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "pterosaur": {
+  "kind": "prop",
+  "meters": [
+   7,
+   3.249,
+   4.678
+  ],
+  "tris": [
+   6000,
+   2000,
+   500
+  ],
+  "files": [
+   "/models/pterosaur-lod0-4454b4c66443.glb",
+   "/models/pterosaur-lod1-ed97d33c854e.glb",
+   "/models/pterosaur-lod2-85bf7a3d6fdb.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "plesiosaur": {
+  "kind": "prop",
+  "meters": [
+   4.912,
+   3.904,
+   10
+  ],
+  "tris": [
+   6000,
+   2000,
+   500
+  ],
+  "files": [
+   "/models/plesiosaur-lod0-0492d94cd833.glb",
+   "/models/plesiosaur-lod1-ae7a924f2ca4.glb",
+   "/models/plesiosaur-lod2-7b13e7648c64.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  }
 }

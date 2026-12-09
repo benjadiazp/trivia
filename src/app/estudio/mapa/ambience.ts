@@ -9,8 +9,8 @@
 // has touched the page, as browsers require.
 import { audioContext, sfxEnabled, subscribeSfx } from "../../sfx";
 
-export const AMBIENCE = ["sea", "surf", "lake", "river", "wind", "desertWind", "birds", "gulls", "town", "flock", "palms", "crickets"] as const;
-export const STORY_SOUNDS = ["ramsHorn", "longBlast", "warCry", "wallsFall", "march", "rainWood", "downpour", "seaOpens", "seaCloses", "chariots", "crowd", "fire"] as const;
+export const AMBIENCE = ["sea", "surf", "lake", "river", "wind", "desertWind", "birds", "gulls", "town", "flock", "palms", "crickets", "storm"] as const;
+export const STORY_SOUNDS = ["ramsHorn", "longBlast", "warCry", "wallsFall", "march", "rainWood", "downpour", "seaOpens", "seaCloses", "chariots", "crowd", "fire", "eruption", "dinoCalls"] as const;
 export type Ambience = (typeof AMBIENCE)[number];
 export type StorySound = (typeof STORY_SOUNDS)[number];
 export type Levels = Partial<Record<Ambience, number>>;
@@ -32,6 +32,8 @@ const MAX: Record<Ambience, number> = {
   flock: 0.3,
   palms: 0.28,
   crickets: 0.3,
+  // The storm over the deep of the creative days (creation.ts).
+  storm: 0.35,
 };
 
 export function createAmbience() {
