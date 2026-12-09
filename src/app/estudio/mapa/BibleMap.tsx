@@ -327,13 +327,22 @@ export default function BibleMap() {
     let cancelled = false;
     const event = journey ? events.find((e) => e.journey === journey.id && e.step === step) : events.find((e) => e.id === played.current);
     const text = event?.text ?? "";
-    const narrated = new Promise<void>((done) => (event && speech.enabled ? speech.speak(storyStepToSpeech(event), done) : done()));
+    const narrated = new Promise<void>((done) => {
+      if (!event || !speech.enabled) return done();
+      // The land's sounds step back so the narrator is easy to follow.
+      sceneRef.current?.duck(true);
+      speech.speak(storyStepToSpeech(event), () => {
+        sceneRef.current?.duck(false);
+        done();
+      });
+    });
     Promise.all([journey ? storyDone.current : Promise.resolve(), narrated, wait(speech.enabled ? 1200 : readingTime(text))]).then(() => {
       if (!cancelled && !moveEvent(1)) setPlaying(false);
     });
     return () => {
       cancelled = true;
       speech.cancel();
+      sceneRef.current?.duck(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, step, year, journey, personId]);

@@ -370,8 +370,10 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - the map's controls in a column on the right;
   - eras over the timeline's track;
   - sources behind an info button;
-  - full screen (button and F).
+  - full screen (button and F);
+  - the borders of each era, with their names;
+  - the ambience is lowered while the narrator speaks.
 - **To do:**
-  - the borders by era, then modern ones in Hoy;
+  - modern borders in Hoy (needs a source such as Natural Earth: ask first);
   - the Jericó and Flood scenes with their sounds;
-  - lowering the ambience while the narrator speaks (`ambience.duck` exists, not wired yet).
+  - Saúl's reign has no borders (no JW map between −1117 and −1077).

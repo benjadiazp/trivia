@@ -39,6 +39,8 @@ export type MapScene = {
   setYear: (year: number) => void;
   /** Today's countries, cities and landmarks instead of the Bible's. */
   setToday: (on: boolean) => void;
+  /** Lowers the sounds of the land while the narrator speaks. */
+  duck: (on: boolean) => void;
   setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
   /** shiftX: move the places right on screen by this share of its width,
    *  to clear a card on the left. */
@@ -1069,6 +1071,9 @@ export async function createMapScene(
         m.object.visible = state !== "hidden";
       }
       requestRender();
+    },
+    duck(on) {
+      ambience.duck(on);
     },
     setToday(on) {
       today = on;
