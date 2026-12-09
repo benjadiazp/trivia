@@ -4,6 +4,7 @@
 // terrain's own shaders and one small mesh, so it costs almost nothing; the
 // page only keeps redrawing while the animation is on.
 import { ROAD_GLSL, roadUniforms } from "./roads";
+import { BORDER_GLSL, borderUniforms } from "./borders";
 import * as THREE from "three";
 
 /** One clock for every animated shader, in seconds. */
@@ -118,6 +119,10 @@ uniform sampler2D roadWide, roadDetail;
 uniform vec4 roadWideBox, roadDetailBox;
 uniform vec2 roadTexel;
 uniform float roadOn;
+uniform sampler2D borderFillWide, borderFillDetail, borderLineWide, borderLineDetail;
+uniform vec4 borderWideBox, borderDetailBox;
+uniform vec2 borderTexel;
+uniform float borderOn;
 uniform float lifeTime;
 ` + CLOUD_GLSL + `
 uniform vec2 partA, partB;
@@ -266,6 +271,7 @@ const LIFE = /* glsl */ `
     float bush = (1.0 - smoothstep(0.05, 0.11, length(sf))) * step(0.72 - kind.b * 0.4, lifeHash(sc + 9.1));
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.78, 0.6), bush * close * 0.6);
   }
+  ${BORDER_GLSL}
   ${ROAD_GLSL}
   diffuseColor.rgb *= tint;
 }
@@ -280,7 +286,7 @@ export function addLife(shader: THREE.WebGLProgramParametersWithUniforms, kind: 
   shader.uniforms.kindMap = { value: kind };
   shader.uniforms.lifeTime = lifeTime;
   ensureClouds();
-  Object.assign(shader.uniforms, storyUniforms, cloudUniforms, roadUniforms);
+  Object.assign(shader.uniforms, storyUniforms, cloudUniforms, roadUniforms, borderUniforms);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec2 vLife;")
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLife = (modelMatrix * vec4(position, 1.0)).xz;");

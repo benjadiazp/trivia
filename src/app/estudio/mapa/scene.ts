@@ -23,6 +23,8 @@ import { createVegetation } from "./vegetation";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
+import { createBorders } from "./borders";
+import borderEras from "@/data/borders.json";
 import { createAmbience, levelsFor } from "./ambience";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
@@ -502,6 +504,29 @@ export async function createMapScene(
     return { object, width: 0, name: m.name, rank: MODERN_RANK[m.kind] ?? 0 };
   });
 
+  // The names of the nations, kingdoms, tribes and provinces of each era.
+  const borderLabels = borderEras.flatMap((era) =>
+    [
+      ...era.regions.filter((r) => r.labelAt).map((r) => ({ name: r.name.replace(/ \(.*\)$/, ""), at: r.labelAt as number[], kind: r.kind })),
+      ...era.labels.map((l) => ({ name: l.name, at: l.at, kind: l.kind })),
+    ].map((l) => {
+      const el = document.createElement("span");
+      el.className = styles.feature;
+      el.dataset.kind = "nation";
+      el.dataset.label = "0";
+      el.textContent = l.name;
+      const p = project(l.at[0], l.at[1]);
+      const object = new CSS2DObject(el);
+      object.position.set(p.x, Math.max(0, groundY(l.at[0], l.at[1])) + 0.05, p.y);
+      object.center.set(0.5, 0.5);
+      object.visible = false;
+      scene.add(object);
+      // Empires named first, then kingdoms, provinces, tribes, peoples.
+      const rank = { empire: 6, kingdom: 5, province: 5, tribe: 4, people: 4 }[l.kind] ?? 4;
+      return { object, width: 0, name: l.name, rank, from: era.from, until: era.until };
+    }),
+  );
+
   // Hiding what hills cover: seen from low down, a terrain chunk whose
   // every top corner is hidden from the eye by higher ground in between is
   // not drawn. A few height samples along each line are enough; checked a
@@ -614,7 +639,7 @@ export async function createMapScene(
       const value = show ? "1" : "0";
       if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
     }
-    for (const f of modernLabels.filter((m) => m.object.visible).sort((a, b) => b.rank - a.rank)) {
+    for (const f of [...modernLabels, ...borderLabels].filter((m) => m.object.visible).sort((a, b) => b.rank - a.rank)) {
       projected.copy(f.object.position).project(camera);
       const x = ((projected.x + 1) / 2) * w;
       const y = ((1 - projected.y) / 2) * h;
@@ -674,6 +699,11 @@ export async function createMapScene(
   const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon));
   roads.setVisible(true);
   disposables.push(roads);
+  // Borders of each era, painted the same way (borders.ts); their names are
+  // labels, below.
+  const borders = createBorders(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
+  borders.setVisible(true);
+  disposables.push(borders);
 
   // --- Water: the sea and the lakes as their own surfaces (water.ts) -------------
   const water = createWater({
@@ -1043,6 +1073,8 @@ export async function createMapScene(
     setToday(on) {
       today = on;
       roads.setVisible(!on);
+      borders.setVisible(!on);
+      for (const b of borderLabels) b.object.visible = !on && currentYear >= b.from && currentYear <= b.until;
       for (const m of modernLabels) m.object.visible = on;
       for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear);
       requestRender();
@@ -1051,6 +1083,8 @@ export async function createMapScene(
       currentYear = year;
       towns.setYear(year);
       roads.setYear(year);
+      borders.setYear(year);
+      for (const b of borderLabels) b.object.visible = !today && year >= b.from && year <= b.until;
       for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year);
       cities.setYear(year);
       requestRender();
@@ -1123,6 +1157,7 @@ export async function createMapScene(
       for (const m of markers.values()) m.object.element.remove();
       for (const f of featureLabels) f.object.element.remove();
       for (const m of modernLabels) m.object.element.remove();
+      for (const b of borderLabels) b.object.element.remove();
       renderer.dispose();
       renderer.domElement.remove();
       labels.domElement.remove();

@@ -1,10 +1,10 @@
 // The roads of each era, painted into the ground (src/data/roads.json, from
 // the TNM appendix maps: plans/research/roads.md). They are drawn on two
 // masks over the map's regions (the whole map, and the land of Israel in
-// more detail) as soft ridges, highest on the road's middle line. The
-// ground's shader (life.ts) cuts each ridge where the road's edge is: its
-// real width up close (a few metres), about a pixel from afar. So the roads
-// lie on the terrain at any relief and cost nothing to draw. The masks are
+// more detail) as thin lines, which the ground's shader (life.ts) paints.
+// So the roads
+// lie on the terrain at any relief and cost nothing to draw. A mask can't
+// draw a line thinner than its texel, so close in the roads become strips. The masks are
 // redrawn only when the year crosses the start or end of a road.
 //
 // Channels: red = highways and Roman roads, green = tracks, blue = paved
@@ -15,16 +15,13 @@ import roads from "@/data/roads.json";
 type Road = { id: string; kind: string; from: number | null; until: number | null; points: number[][]; pavedFrom?: number };
 type Region = { lon: [number, number]; lat: [number, number] };
 
-// Wide enough that the ridge spans two texels either side of the line: the
-// shader can then place the edge anywhere inside it.
-const RIDGE = [4, 3, 2, 1];
 
 export const roadUniforms = {
   roadWide: { value: null as THREE.Texture | null },
   roadDetail: { value: null as THREE.Texture | null },
   roadWideBox: { value: new THREE.Vector4() },
   roadDetailBox: { value: new THREE.Vector4() },
-  // Texel size of each mask, in world units: how far the ridge reaches.
+  // Texel size of each mask, in world units.
   roadTexel: { value: new THREE.Vector2(1, 1) },
   roadOn: { value: 0 },
 };
@@ -35,18 +32,9 @@ export const ROAD_GLSL = /* glsl */ `
     vec2 dU = (vLife - roadDetailBox.xy) / (roadDetailBox.zw - roadDetailBox.xy);
     bool inDetail = dU.x > 0.0 && dU.x < 1.0 && dU.y > 0.0 && dU.y < 1.0;
     vec4 rm = inDetail ? texture2D(roadDetail, dU) : texture2D(roadWide, (vLife - roadWideBox.xy) / (roadWideBox.zw - roadWideBox.xy));
-    float reach = (inDetail ? roadTexel.y : roadTexel.x) * 2.0;
-    // Half-widths: highways about 4 m, tracks 1.5 m; never under a pixel.
-    float hMain = max(0.0004, px * 0.8);
-    float hTrack = max(0.00015, px * 0.55);
-    // Never below 0.35: once a pixel is wider than the ridge, the whole
-    // ridge is the line (and the ground between roads stays ground).
-    float tMain = max(1.0 - hMain / reach, 0.35);
-    float tTrack = max(1.0 - hTrack / reach, 0.35);
-    float fwM = max(fwidth(rm.r), 0.004);
-    float fwT = max(fwidth(rm.g), 0.004);
-    float main_ = smoothstep(tMain - fwM, tMain + fwM, rm.r);
-    float track = smoothstep(tTrack - fwT, tTrack + fwT, rm.g) * 0.8;
+    // A thin line one texel of the mask wide; close in, strips take over.
+    float main_ = smoothstep(0.15, 0.6, rm.r);
+    float track = smoothstep(0.15, 0.6, rm.g) * 0.7;
     // From very high up, only the great roads, and faintly.
     float far = smoothstep(0.02, 0.2, px);
     track *= 1.0 - far;
@@ -55,7 +43,7 @@ export const ROAD_GLSL = /* glsl */ `
     vec3 stone = vec3(0.56, 0.54, 0.5) * (0.85 + 0.3 * lifeNoise(vLife * 9000.0));
     vec3 roadC = mix(earth, stone, smoothstep(0.5, 0.9, rm.b));
     // Close in, the roads are real strips on the ground instead (roadStrips).
-    float handOff = smoothstep(0.0003, 0.0009, px);
+    float handOff = smoothstep(0.0025, 0.0035, px);
     diffuseColor.rgb = mix(diffuseColor.rgb, roadC, max(main_, track) * 0.75 * handOff);
   }
 `;
@@ -75,6 +63,8 @@ export function createRoads(
     canvas.height = height;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.NoColorSpace;
+    // Row 0 is the north edge, as the shader reads it.
+    texture.flipY = false;
     texture.generateMipmaps = false;
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
@@ -105,15 +95,11 @@ export function createRoads(
     for (const road of list) {
       const track = road.kind === "track";
       const paved = road.kind === "paved-roman" || (road.pavedFrom != null && year >= road.pavedFrom);
-      // Each stroke adds a quarter: the ridge rises to 1 on the middle line.
-      const color = track ? "rgb(0,64,0)" : paved ? "rgb(64,0,64)" : "rgb(64,0,0)";
-      g.strokeStyle = color;
-      for (const w of RIDGE) {
-        g.lineWidth = w;
-        g.beginPath();
-        road.points.forEach(([lat, lon], i) => (i ? g.lineTo(toX(lon), toY(lat)) : g.moveTo(toX(lon), toY(lat))));
-        g.stroke();
-      }
+      g.strokeStyle = track ? "rgb(0,255,0)" : paved ? "rgb(255,0,255)" : "rgb(255,0,0)";
+      g.lineWidth = 1.2;
+      g.beginPath();
+      road.points.forEach(([lat, lon], i) => (i ? g.lineTo(toX(lon), toY(lat)) : g.moveTo(toX(lon), toY(lat))));
+      g.stroke();
     }
     mask.texture.needsUpdate = true;
   };
@@ -133,6 +119,7 @@ export function createRoads(
     strip.geometry.dispose();
     strip = null;
   };
+  let stripPixel = 0;
   const buildStrips = (cx: number, cz: number, radius: number) => {
     clearStrip();
     const pos: number[] = [];
@@ -143,7 +130,8 @@ export function createRoads(
     for (const road of current) {
       const track = road.kind === "track";
       const paved = road.kind === "paved-roman" || (road.pavedFrom != null && currentYear >= road.pavedFrom);
-      const half = (track ? 1.6 : paved ? 3.5 : 3) * METER;
+      // Real width, but never thinner than about two pixels on screen.
+      const half = Math.max((track ? 1.6 : paved ? 3.5 : 3) * METER, stripPixel * (track ? 0.8 : 1.1));
       // The road resampled every few metres, only where it is near.
       const pts: [number, number][] = [];
       const flush = () => {
@@ -198,12 +186,16 @@ export function createRoads(
   return {
     /** Road strips around the camera's target when it is close. */
     update(target: THREE.Vector3, distance: number) {
-      if (distance > 0.6 || roadUniforms.roadOn.value < 0.5) {
+      if (distance > 2.5 || roadUniforms.roadOn.value < 0.5) {
         if (strip) clearStrip();
         stripKey = "";
         return false;
       }
-      const radius = Math.max(0.03, distance * 3);
+      // In steps (×1.5), so zooming rebuilds them only now and then.
+      const level = Math.pow(1.5, Math.round(Math.log(Math.max(distance, 0.01)) / Math.log(1.5)));
+      const radius = Math.max(0.03, level * 3);
+      // About the world size of a screen pixel at the target.
+      stripPixel = level * 0.0004;
       const cell = radius / 3;
       const key = `${shown}|${Math.round(target.x / cell)},${Math.round(target.z / cell)},${radius.toFixed(3)}`;
       if (key === stripKey) return false;

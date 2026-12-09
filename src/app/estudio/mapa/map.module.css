@@ -181,3 +181,14 @@
   background: none;
   padding: 0;
 }
+
+/* Nations, kingdoms, tribes and provinces of the era shown (borders.ts). */
+.feature[data-kind="nation"] {
+  color: #fff6e0;
+  text-shadow: 0 1px 3px rgb(60 30 10 / 0.9);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+}
