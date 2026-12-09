@@ -410,6 +410,10 @@ export function createClouds() {
         float t1 = max(ta, tb);
         // Long grazing rays are cut short: they would only add haze.
         t1 = min(t1, t0 + depth * 6.0);
+        // Clear sky along this ray: stop before the march (most of the map).
+        vec3 pa = ro + rd * t0;
+        vec3 pb = ro + rd * t1;
+        if (max(cloudDensity(pa.xz), max(cloudDensity(pb.xz), cloudDensity(mix(pa.xz, pb.xz, 0.5)))) < 0.48) discard;
         const int STEPS = 12;
         float dt = (t1 - t0) / float(STEPS);
         // Jitter the start, so the steps never show as bands.

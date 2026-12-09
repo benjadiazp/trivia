@@ -12,9 +12,9 @@
    800
   ],
   "files": [
-   "/models/israelite-man-lod0-aeb384386ba9.glb",
-   "/models/israelite-man-lod1-fe27d31db50e.glb",
-   "/models/israelite-man-lod2-5f04e8b50a18.glb"
+   "/models/israelite-man-lod0-8eb2847bde79.glb",
+   "/models/israelite-man-lod1-8f7b6ab0c54f.glb",
+   "/models/israelite-man-lod2-d719c0275a9f.glb"
   ],
   "referenceFrom": "No dedicated entry in the references: generalized from references-nt.md 'Characters' (head cloth, tunic, mantle, sash, sandals) and jericho.md my 45 multitude (bright robes)"
  },
@@ -31,9 +31,9 @@
    800
   ],
   "files": [
-   "/models/israelite-woman-lod0-dc269ad5fc4d.glb",
-   "/models/israelite-woman-lod1-c4763b8665a6.glb",
-   "/models/israelite-woman-lod2-c450edfef15e.glb"
+   "/models/israelite-woman-lod0-0b3c3d73f362.glb",
+   "/models/israelite-woman-lod1-36c62197b1cf.glb",
+   "/models/israelite-woman-lod2-a96de02dff4d.glb"
   ],
   "referenceFrom": "No dedicated entry: generalized from references-nt.md 'Characters' (Sara: veil, red robe; María: veil and robe) and jericho.md my 45 multitude"
  },
@@ -50,9 +50,9 @@
    799
   ],
   "files": [
-   "/models/israelite-child-lod0-3263ab4bcfe7.glb",
-   "/models/israelite-child-lod1-9afa71be9764.glb",
-   "/models/israelite-child-lod2-b9e2256b8c49.glb"
+   "/models/israelite-child-lod0-9a960755d3c2.glb",
+   "/models/israelite-child-lod1-08cda4bdc540.glb",
+   "/models/israelite-child-lod2-856ceac4bb5a.glb"
   ],
   "referenceFrom": "No dedicated entry: generalized from references-nt.md 'Characters' (plain tunic and sash) and jericho.md my 45 multitude"
  },
@@ -69,9 +69,9 @@
    800
   ],
   "files": [
-   "/models/priest-with-ark-lod0-0a6868e9d5cd.glb",
-   "/models/priest-with-ark-lod1-2c41ade87ae7.glb",
-   "/models/priest-with-ark-lod2-2fd84dd1f706.glb"
+   "/models/priest-with-ark-lod0-9c0da67478f6.glb",
+   "/models/priest-with-ark-lod1-90b4a0a521ed.glb",
+   "/models/priest-with-ark-lod2-7a096b348e55.glb"
   ],
   "referenceFrom": "jericho.md 'The crossing' (lfb 29, my 45: priests in white linen, Ark under a blue cloth on poles, barefoot)",
   "note": "Two priests as the task asked; the JW art (lfb 29, my 45) shows four. Poles are held at shoulder height by hand. Use two copies or reposition for four."
@@ -89,9 +89,9 @@
    800
   ],
   "files": [
-   "/models/soldier-israel-lod0-6a11b79306bf.glb",
-   "/models/soldier-israel-lod1-cf8f40d4d8e4.glb",
-   "/models/soldier-israel-lod2-b7826fe4291b.glb"
+   "/models/soldier-israel-lod0-9970fa4eeabf.glb",
+   "/models/soldier-israel-lod1-876a06cf257e.glb",
+   "/models/soldier-israel-lod2-486024588e22.glb"
   ],
   "referenceFrom": "references.md §6 Israelite soldier (wcg 665/690 common soldier)",
   "note": "Height 1.83 m includes the upright spear tip; the man is about 1.75 m."
@@ -109,9 +109,9 @@
    800
   ],
   "files": [
-   "/models/soldier-canaan-lod0-ec0f312e3692.glb",
-   "/models/soldier-canaan-lod1-24caea4e2570.glb",
-   "/models/soldier-canaan-lod2-cecbfed62c2d.glb"
+   "/models/soldier-canaan-lod0-0f9cccb4f9aa.glb",
+   "/models/soldier-canaan-lod1-c8ecebd3e9d0.glb",
+   "/models/soldier-canaan-lod2-2683db0da057.glb"
   ],
   "referenceFrom": "references.md §7 Canaanite soldier (wcg 319, lfb 305)"
  },
@@ -128,9 +128,9 @@
    800
   ],
   "files": [
-   "/models/rahab-house-lod0-c97007b968a8.glb",
-   "/models/rahab-house-lod1-a955278b588b.glb",
-   "/models/rahab-house-lod2-93fad485703a.glb"
+   "/models/rahab-house-lod0-191f28d8b751.glb",
+   "/models/rahab-house-lod1-2ac0b1736721.glb",
+   "/models/rahab-house-lod2-9508e85a4e8b.glb"
   ],
   "referenceFrom": "references.md §16 Jericó wall + jericho.md 'Rahab's house, the window and the cord' (lfb 305/306, ijwis 11)",
   "note": "Includes a small patch of ground under it. Outer (city-outside) face with the window and red cord faces +Z."
@@ -148,9 +148,9 @@
    800
   ],
   "files": [
-   "/models/wall-section-lod0-897f10bc20ea.glb",
-   "/models/wall-section-lod1-95708893f49b.glb",
-   "/models/wall-section-lod2-7bee039c4c2e.glb"
+   "/models/wall-section-lod0-ffad8929109c.glb",
+   "/models/wall-section-lod1-29c67b2d2bc6.glb",
+   "/models/wall-section-lod2-a303e014a0a6.glb"
   ],
   "referenceFrom": "references.md §16 Jericó (lfb 306 glacis + mud-brick wall, wcg 319 parapet)",
   "note": "Tileable along X: both ends cut flat in Blender. Exact length 28.93 m at 10 m height (scaled by height). Outer face (glacis) faces +Z."
@@ -227,9 +227,9 @@
    800
   ],
   "files": [
-   "/models/soldier-egypt-lod0-fb19a10a06c8.glb",
-   "/models/soldier-egypt-lod1-3f512cf57fdf.glb",
-   "/models/soldier-egypt-lod2-634e12e9be20.glb"
+   "/models/soldier-egypt-lod0-3795cef388df.glb",
+   "/models/soldier-egypt-lod1-c26062d17bf6.glb",
+   "/models/soldier-egypt-lod2-9e87cb8155db.glb"
   ],
   "referenceFrom": "references.md §1 Egyptian soldier (wcg 219/269)",
   "note": "Height 1.90 m includes the spear tip; the man is about 1.72 m. Kilt texture came out light grey rather than bright white."
@@ -247,9 +247,9 @@
    800
   ],
   "files": [
-   "/models/donkey-lod0-5d4e3770e5e0.glb",
-   "/models/donkey-lod1-de4a3e3a0c93.glb",
-   "/models/donkey-lod2-a6ddf3070e86.glb"
+   "/models/donkey-lod0-2eef9cb50cf1.glb",
+   "/models/donkey-lod1-6ac2ce655c63.glb",
+   "/models/donkey-lod2-df7483be3ebc.glb"
   ],
   "referenceFrom": "references-nt.md Donkey (nwtsty 728; lfb 21 donkey with bundles)",
   "note": "Height 1.55 m to the ear tips; the side baskets make it 1.4+ m wide."
@@ -267,9 +267,9 @@
    800
   ],
   "files": [
-   "/models/sheep-lod0-306c5d20c0c9.glb",
-   "/models/sheep-lod1-c81433cf0080.glb",
-   "/models/sheep-lod2-5ed48e8031a3.glb"
+   "/models/sheep-lod0-8b5a5044d789.glb",
+   "/models/sheep-lod1-da8e368d88a8.glb",
+   "/models/sheep-lod2-056223ee8d20.glb"
   ],
   "referenceFrom": "No JW art description in the references beyond 'sheep' in caravans and flocks (references-nt.md Camel; jericho.md my 45); breed chosen as the local fat-tailed sheep"
  },
@@ -286,9 +286,9 @@
    800
   ],
   "files": [
-   "/models/goat-lod0-a6ad1ec50b49.glb",
-   "/models/goat-lod1-13fa7ee5d26f.glb",
-   "/models/goat-lod2-fa4d028c649b.glb"
+   "/models/goat-lod0-c9ff39c601e4.glb",
+   "/models/goat-lod1-5faf5fa75503.glb",
+   "/models/goat-lod2-90c5f645b8df.glb"
   ],
   "referenceFrom": "No JW art description in the references beyond 'goats' in flocks (references-nt.md Camel; jericho.md my 45); black long-haired goat as kept in Israel"
  },
@@ -305,9 +305,9 @@
    800
   ],
   "files": [
-   "/models/camel-lod0-e8342c9dbc35.glb",
-   "/models/camel-lod1-ad80b839b41e.glb",
-   "/models/camel-lod2-f1922c2c9427.glb"
+   "/models/camel-lod0-464458ddf3ba.glb",
+   "/models/camel-lod1-f024eb4fce01.glb",
+   "/models/camel-lod2-43b46e212c59.glb"
   ],
   "referenceFrom": "references-nt.md Camel (nwtsty 580; lfb 8: red and green saddle cloth and bundles)"
  },
@@ -324,9 +324,9 @@
    800
   ],
   "files": [
-   "/models/ox-lod0-2646472e5cc7.glb",
-   "/models/ox-lod1-ec3395aff73e.glb",
-   "/models/ox-lod2-14ac2fc911eb.glb"
+   "/models/ox-lod0-55eede41776f.glb",
+   "/models/ox-lod1-ec0c3a2c6b50.glb",
+   "/models/ox-lod2-7e7644641dd6.glb"
   ],
   "referenceFrom": "references.md §8 (oxen #6B4A30 brown, filled from a relief photo, not JW art); jericho.md my 45 (oxen in the crossing)"
  },
@@ -343,9 +343,9 @@
    800
   ],
   "files": [
-   "/models/tent-lod0-341733a9c226.glb",
-   "/models/tent-lod1-eabe5f8bc14c.glb",
-   "/models/tent-lod2-950bd84ac06a.glb"
+   "/models/tent-lod0-1be954aa0106.glb",
+   "/models/tent-lod1-6d443efeeaac.glb",
+   "/models/tent-lod2-f763e81b04b2.glb"
   ],
   "referenceFrom": "No JW art description in the references; built from the Bible's goat-hair tents (Song 1:5) and general Bedouin form",
   "note": "First picture came out see-through; one picture redo (4 credits)."
@@ -363,9 +363,9 @@
    800
   ],
   "files": [
-   "/models/house-israelite-lod0-81929a877843.glb",
-   "/models/house-israelite-lod1-f741014afa62.glb",
-   "/models/house-israelite-lod2-54838b83f263.glb"
+   "/models/house-israelite-lod0-14eec82b3dc0.glb",
+   "/models/house-israelite-lod1-3e3afa80cd45.glb",
+   "/models/house-israelite-lod2-ee9491294d24.glb"
   ],
   "referenceFrom": "references-nt.md First-century house (nwtsty 2026/518); jericho.md (outside stairs, roof parapets)"
  },
@@ -382,9 +382,9 @@
    800
   ],
   "files": [
-   "/models/house-egypt-lod0-3cb132ffc7a5.glb",
-   "/models/house-egypt-lod1-3586db1e5c7e.glb",
-   "/models/house-egypt-lod2-b3e66722d4a6.glb"
+   "/models/house-egypt-lod0-20a9b1032d15.glb",
+   "/models/house-egypt-lod1-58bc3836a531.glb",
+   "/models/house-egypt-lod2-25b36a4b4446.glb"
   ],
   "referenceFrom": "references.md §13 Egyptian town (wcg 219: flat-roofed mud brick, small dark windows, plank doors in thick frames); walls whitewashed as the task asked (the art shows sand-tan plaster)"
  },
@@ -401,9 +401,9 @@
    800
   ],
   "files": [
-   "/models/house-greco-roman-lod0-d0210ac5ffdc.glb",
-   "/models/house-greco-roman-lod1-5513b7cd7143.glb",
-   "/models/house-greco-roman-lod2-04eabd3b6338.glb"
+   "/models/house-greco-roman-lod0-78c8f61609bc.glb",
+   "/models/house-greco-roman-lod1-45259989a52c.glb",
+   "/models/house-greco-roman-lod2-229eb0c32bfc.glb"
   ],
   "referenceFrom": "No JW art description in the references; follows the task (white walls, red tile roof) and general first-century eastern Mediterranean houses"
  },
@@ -420,9 +420,9 @@
    2000
   ],
   "files": [
-   "/models/temple-herodes-lod0-d5d921fa8130.glb",
-   "/models/temple-herodes-lod1-818fa3cc18c2.glb",
-   "/models/temple-herodes-lod2-92344db8959f.glb"
+   "/models/temple-herodes-lod0-1df171abb331.glb",
+   "/models/temple-herodes-lod1-701e1b4eefdb.glb",
+   "/models/temple-herodes-lod2-ecd765ec678d.glb"
   ],
   "referenceFrom": "references-nt.md Herod's temple (nwtsty 2026/780: white block, taller front facade, gold-covered front)",
   "note": "Includes its own low base with front steps. Height 46 m (porch about 100 cubits). The body behind the porch came out about twice as long as the porch is wide (122 m deep with the base); Middot gives 100 cubits, so scale Z in code (about 0.6) if it must fit the platform."
@@ -440,9 +440,9 @@
    2000
   ],
   "files": [
-   "/models/tabernacle-lod0-09928397753f.glb",
-   "/models/tabernacle-lod1-5cdc01905067.glb",
-   "/models/tabernacle-lod2-f310a2ca4d61.glb"
+   "/models/tabernacle-lod0-7df3b213425f.glb",
+   "/models/tabernacle-lod1-96f5ca883052.glb",
+   "/models/tabernacle-lod2-69f1fa383b8e.glb"
   ],
   "referenceFrom": "references.md §12 Tabernacle (nwt B5, lfb 255)",
   "note": "Courtyard 44.5 m long (100 cubits) but only about 26.6 m wide (Bible: 50 cubits = 22.25 m); the tent is a little tall at 6.7 m overall. Fence and gate came out whole. Gate and tent entrance face +Z."
@@ -460,9 +460,9 @@
    2000
   ],
   "files": [
-   "/models/ark-noah-lod0-b5df3d1b4e69.glb",
-   "/models/ark-noah-lod1-790b44504e17.glb",
-   "/models/ark-noah-lod2-ce79867b09ea.glb"
+   "/models/ark-noah-lod0-22ea8a39c175.glb",
+   "/models/ark-noah-lod1-24f5947f1848.glb",
+   "/models/ark-noah-lod2-5ba24c75f6f3.glb"
   ],
   "referenceFrom": "references.md §11 Noah's ark + flood.md §1 (wcg 1359, lfb 55: dark pitched box, shallow gable, slot under the eaves, one side door)",
   "note": "Scaled non-uniformly to exactly 133 x 13 x 22 m. Door side faces +Z."
@@ -480,9 +480,9 @@
    2000
   ],
   "files": [
-   "/models/ziggurat-lod0-20be3630d32b.glb",
-   "/models/ziggurat-lod1-51c4131d8fd5.glb",
-   "/models/ziggurat-lod2-55c776084c72.glb"
+   "/models/ziggurat-lod0-90e7fa717897.glb",
+   "/models/ziggurat-lod1-df8bbe4e2436.glb",
+   "/models/ziggurat-lod2-15245596ee13.glb"
   ],
   "referenceFrom": "references.md §10 A Tower of Babel (wcg 39, lfb 67: tiers, wide central stair with two side stairs) with a plain flat top as asked",
   "note": "A small gate block sits where the stairs meet (as on the Ur reconstruction in §10 C); nothing on the top. Base 91 m, height 36 m."
@@ -500,9 +500,9 @@
    2000
   ],
   "files": [
-   "/models/merchant-ship-lod0-3e2ca093f20d.glb",
-   "/models/merchant-ship-lod1-e48e35768a3f.glb",
-   "/models/merchant-ship-lod2-10a76e31f3c0.glb"
+   "/models/merchant-ship-lod0-6182880a4492.glb",
+   "/models/merchant-ship-lod1-bbf1da35914c.glb",
+   "/models/merchant-ship-lod2-30db20548a67.glb"
   ],
   "referenceFrom": "references-nt.md Roman merchant ship (nwtsty 2026/795)",
   "note": "Bow faces +Z. 30 m long, 17.6 m to the masthead."
@@ -520,9 +520,9 @@
    2000
   ],
   "files": [
-   "/models/temple-salomon-lod0-dd064f70dcba.glb",
-   "/models/temple-salomon-lod1-a3356adbece8.glb",
-   "/models/temple-salomon-lod2-2adad546743c.glb"
+   "/models/temple-salomon-lod0-a7379b8b4f09.glb",
+   "/models/temple-salomon-lod1-98738c183e09.glb",
+   "/models/temple-salomon-lod2-1303e529e6ce.glb"
   ],
   "referenceFrom": "references.md §9 Solomon's temple (nwt B8 2019, wcg 1395, lfb 537)",
   "note": "Picture edited once (4 credits) to give Jaquín and Boaz lily-bowl capitals. 32 m long incl. steps, 11.2 m high, 19.3 m wide. Capitals came out as open copper bowls; the net band is faint. Porch and pillars face +Z."
@@ -540,9 +540,9 @@
    800
   ],
   "files": [
-   "/models/soldier-assyria-lod0-79a1b675e77b.glb",
-   "/models/soldier-assyria-lod1-e06df4d2859a.glb",
-   "/models/soldier-assyria-lod2-fab06f8e2f71.glb"
+   "/models/soldier-assyria-lod0-cece76b865ea.glb",
+   "/models/soldier-assyria-lod1-49e2f20877aa.glb",
+   "/models/soldier-assyria-lod2-ac9d4c4dbc4a.glb"
   ],
   "referenceFrom": "references.md §2 Assyrian soldier (wcg 1399; tall oval shield from mwb17 45/49)",
   "note": "Height 1.95 m to the helmet point."
@@ -560,9 +560,9 @@
    800
   ],
   "files": [
-   "/models/soldier-babylon-lod0-2eb529ba1531.glb",
-   "/models/soldier-babylon-lod1-c9c664b9941b.glb",
-   "/models/soldier-babylon-lod2-81b8c9ca41c5.glb"
+   "/models/soldier-babylon-lod0-966595d64d4f.glb",
+   "/models/soldier-babylon-lod1-f1c5adb34fe6.glb",
+   "/models/soldier-babylon-lod2-16a3f624706d.glb"
   ],
   "referenceFrom": "references.md §3 Babylonian soldier (wcg 935/937)",
   "note": "Height 2.0 m includes the spear tip."
@@ -580,9 +580,9 @@
    800
   ],
   "files": [
-   "/models/soldier-persia-lod0-292756bae14e.glb",
-   "/models/soldier-persia-lod1-72f655560181.glb",
-   "/models/soldier-persia-lod2-3bfe051e1f02.glb"
+   "/models/soldier-persia-lod0-1438f7d143f1.glb",
+   "/models/soldier-persia-lod1-8127c99ef01d.glb",
+   "/models/soldier-persia-lod2-cf11d584318a.glb"
   ],
   "referenceFrom": "references.md §4 Medo-Persian common guard (lfb 647; quiver from lfb 628)",
   "note": "Height 1.92 m includes the spear tip."
@@ -600,9 +600,9 @@
    800
   ],
   "files": [
-   "/models/soldier-philistine-lod0-927c96cc7bac.glb",
-   "/models/soldier-philistine-lod1-5926684a54a8.glb",
-   "/models/soldier-philistine-lod2-426ef1a7fffc.glb"
+   "/models/soldier-philistine-lod0-8698d16bc6c1.glb",
+   "/models/soldier-philistine-lod1-0aeac4201102.glb",
+   "/models/soldier-philistine-lod2-db4bc1d87d58.glb"
   ],
   "referenceFrom": "references.md §5 Philistine soldier (lfb 406/403, rr 151)",
   "note": "Ordinary Philistine at 2.05 m to the feather tips; scale up for Goliat."
@@ -620,9 +620,9 @@
    800
   ],
   "files": [
-   "/models/soldier-rome-lod0-bec514ef61aa.glb",
-   "/models/soldier-rome-lod1-904552b3f29e.glb",
-   "/models/soldier-rome-lod2-ef70b24f466c.glb"
+   "/models/soldier-rome-lod0-505cbd23e30d.glb",
+   "/models/soldier-rome-lod1-529b1c1d9040.glb",
+   "/models/soldier-rome-lod2-b824ef966af6.glb"
   ],
   "referenceFrom": "references-nt.md Roman soldier (nwtsty 2026/536, lfb 90: ordinary soldier with rectangular red shield)",
   "note": "Height 1.88 m includes the spear tip."
@@ -640,9 +640,9 @@
    800
   ],
   "files": [
-   "/models/centurion-lod0-f72ab72c796e.glb",
-   "/models/centurion-lod1-7530f3c2cf8a.glb",
-   "/models/centurion-lod2-9a546ae62f37.glb"
+   "/models/centurion-lod0-55a197b5cea5.glb",
+   "/models/centurion-lod1-3bcad002de64.glb",
+   "/models/centurion-lod2-1d609477ca78.glb"
   ],
   "referenceFrom": "references-nt.md Roman centurion (nwtsty 2026/536, lfb 90/100)",
   "note": "Height 1.93 m to the top of the crest."
@@ -660,9 +660,9 @@
    800
   ],
   "files": [
-   "/models/fishing-boat-lod0-d037bc649655.glb",
-   "/models/fishing-boat-lod1-a8e01886962b.glb",
-   "/models/fishing-boat-lod2-cf759ece4098.glb"
+   "/models/fishing-boat-lod0-28701453ee8f.glb",
+   "/models/fishing-boat-lod1-bc84b2f4e5e1.glb",
+   "/models/fishing-boat-lod2-360a08609588.glb"
   ],
   "referenceFrom": "references-nt.md Galilean fishing boat (nwtsty 2026/622)",
   "note": "8 m long; bow faces +Z. Thin rigging lines from the picture were kept; the yard makes it 4.7 m wide."
@@ -680,9 +680,9 @@
    800
   ],
   "files": [
-   "/models/elephant-lod0-5a7a2b7bcd14.glb",
-   "/models/elephant-lod1-ea4f58c67b55.glb",
-   "/models/elephant-lod2-6aa6f35aacb2.glb"
+   "/models/elephant-lod0-18d4028bb74d.glb",
+   "/models/elephant-lod1-3e2022ceb81d.glb",
+   "/models/elephant-lod2-4bb41ee6eae6.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146)",
   "note": "3.3 m tall."
@@ -700,9 +700,9 @@
    800
   ],
   "files": [
-   "/models/giraffe-lod0-9349c054521b.glb",
-   "/models/giraffe-lod1-0fa088005c8f.glb",
-   "/models/giraffe-lod2-c54b6fefda08.glb"
+   "/models/giraffe-lod0-59d30082d249.glb",
+   "/models/giraffe-lod1-5b57be2a8015.glb",
+   "/models/giraffe-lod2-cab504fa9338.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146)",
   "note": "5.2 m tall."
@@ -720,9 +720,9 @@
    800
   ],
   "files": [
-   "/models/zebra-lod0-9de2c9d603b7.glb",
-   "/models/zebra-lod1-00169890f256.glb",
-   "/models/zebra-lod2-2db6c8d7b400.glb"
+   "/models/zebra-lod0-18db341d6fed.glb",
+   "/models/zebra-lod1-b6249b559c4b.glb",
+   "/models/zebra-lod2-0b9500808753.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146)",
   "note": "1.7 m to the ears."
@@ -740,9 +740,9 @@
    800
   ],
   "files": [
-   "/models/bear-lod0-18aa8fcda4cf.glb",
-   "/models/bear-lod1-f968a55f43ab.glb",
-   "/models/bear-lod2-be3fd6c262ab.glb"
+   "/models/bear-lod0-b0bd8bff5209.glb",
+   "/models/bear-lod1-c638af66e514.glb",
+   "/models/bear-lod2-a37acc2528b6.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146) (brown bears in lfb 56)",
   "note": "Syrian brown bear, 2.0 m long."
@@ -760,9 +760,9 @@
    800
   ],
   "files": [
-   "/models/ostrich-lod0-6f6e2b718291.glb",
-   "/models/ostrich-lod1-e6b7031aa041.glb",
-   "/models/ostrich-lod2-d2af9f225dce.glb"
+   "/models/ostrich-lod0-022fd8c5c9c1.glb",
+   "/models/ostrich-lod1-a857614f4cbc.glb",
+   "/models/ostrich-lod2-6f44c80206ad.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146) (ostriches in lfb 56, w13 1146)",
   "note": "2.5 m tall."
@@ -780,9 +780,9 @@
    800
   ],
   "files": [
-   "/models/horse-lod0-904c6691340f.glb",
-   "/models/horse-lod1-ae262b3fc860.glb",
-   "/models/horse-lod2-094c50c494c4.glb"
+   "/models/horse-lod0-0ac235f20d33.glb",
+   "/models/horse-lod1-eaa850c6ec31.glb",
+   "/models/horse-lod2-7d321a1fc11b.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146) (grey horse in lfb 56)",
   "note": "2.0 m to the ears."
@@ -800,9 +800,9 @@
    800
   ],
   "files": [
-   "/models/deer-lod0-85af43c5b347.glb",
-   "/models/deer-lod1-18d977dfa096.glb",
-   "/models/deer-lod2-db7d0bbff1aa.glb"
+   "/models/deer-lod0-88c4aa3870f7.glb",
+   "/models/deer-lod1-dbf8ea8608c1.glb",
+   "/models/deer-lod2-01e7cba69894.glb"
   ],
   "referenceFrom": "No deer in the flood.md list of JW art; Persian fallow deer chosen as native to the Bible lands (Dt 14:5)",
   "note": "1.7 m to the antler tips. A thin dark sliver runs from the belly to the ground (generation artifact); hide it or ignore at distance."
@@ -820,9 +820,9 @@
    800
   ],
   "files": [
-   "/models/whale-lod0-64a6112b6385.glb",
-   "/models/whale-lod1-36d6a78c9886.glb",
-   "/models/whale-lod2-d9b212ecf40c.glb"
+   "/models/whale-lod0-15b7b38a3e5f.glb",
+   "/models/whale-lod1-60baec9b7daa.glb",
+   "/models/whale-lod2-068b9cb87d7f.glb"
   ],
   "referenceFrom": "flood.md §3 (whales stayed outside the ark); no JW art description; humpback chosen",
   "note": "14 m long; origin at the bottom of the body like the rest."
@@ -840,9 +840,9 @@
    799
   ],
   "files": [
-   "/models/dolphin-lod0-fed32a9f14d0.glb",
-   "/models/dolphin-lod1-41c3d9fdfedd.glb",
-   "/models/dolphin-lod2-c6b9f4394a7b.glb"
+   "/models/dolphin-lod0-3ce710cad00e.glb",
+   "/models/dolphin-lod1-fac0488b9205.glb",
+   "/models/dolphin-lod2-81551be7af4f.glb"
   ],
   "referenceFrom": "flood.md §3 (porpoises stayed outside the ark); no JW art description; bottlenose dolphin chosen",
   "note": "2.6 m long."
@@ -860,9 +860,9 @@
    800
   ],
   "files": [
-   "/models/temple-altar-lod0-6908e799012d.glb",
-   "/models/temple-altar-lod1-5fc4c3cae66b.glb",
-   "/models/temple-altar-lod2-75336bf29033.glb"
+   "/models/temple-altar-lod0-8f06dae3bf70.glb",
+   "/models/temple-altar-lod1-5e8b82776e6f.glb",
+   "/models/temple-altar-lod2-f0e122696286.glb"
   ],
   "referenceFrom": "references.md §9 courtyard: copper altar (B8, lfb 447/450: square box with railing, long ramp)",
   "note": "Optional courtyard prop of temple-salomon. 8.7 m square, 4.5 m high, ramp toward +Z (B8 puts the ramp on the south: rotate in code). Metallic left at 0 because the stone ramp shares the texture."
@@ -880,9 +880,9 @@
    800
   ],
   "files": [
-   "/models/lion-lod0-fd2b4ac58300.glb",
-   "/models/lion-lod1-cf7624d60d60.glb",
-   "/models/lion-lod2-de64a4fb096e.glb"
+   "/models/lion-lod0-573d3ee50f55.glb",
+   "/models/lion-lod1-2ba43f0c5227.glb",
+   "/models/lion-lod2-3de5a8bd1cfc.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (lions in ijwbq 1376, lfb 56)",
   "note": "One redo: the first model's long mane came out as untextured grey flaps; remade from a new picture with a compact mane. 2.8 m long incl. tail."
@@ -900,9 +900,9 @@
    800
   ],
   "files": [
-   "/models/temple-molten-sea-lod0-87902dcf3d66.glb",
-   "/models/temple-molten-sea-lod1-4a64b63306fc.glb",
-   "/models/temple-molten-sea-lod2-63aab73449c0.glb"
+   "/models/temple-molten-sea-lod0-43114fa898f9.glb",
+   "/models/temple-molten-sea-lod1-a03c139a45f1.glb",
+   "/models/temple-molten-sea-lod2-86e23cefce0a.glb"
   ],
   "referenceFrom": "references.md §9 courtyard: molten sea on 12 oxen (B8)",
   "note": "Optional courtyard prop of temple-salomon. 5.0 m across, 2.6 m high; metallic 0.85, roughness 0.4. The oxen stand in a ring rather than in four clear groups of three."

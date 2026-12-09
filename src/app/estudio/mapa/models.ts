@@ -9,6 +9,7 @@
 // low enough for a TV: only a handful of full models at once.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
 import { bakeImpostor, impostorMesh, type Impostor } from "./impostors";
@@ -54,7 +55,8 @@ const HERO_RANGE = 3;
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 type Level = { parts: Part[]; meshes: THREE.InstancedMesh[] };
 
-const loader = new GLTFLoader();
+// The models are compressed with meshopt (scripts/import-models.mjs).
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void) {
   const group = new THREE.Group();

@@ -166,6 +166,9 @@ export async function createMapScene(
   // Level of detail: each chunk shows a finer mesh near the camera and a
   // coarser one far away, and chunks off screen aren't drawn at all. The
   // whole map at once used to be 1.2 million triangles on every frame.
+  // Terrain chunks and their boxes: those behind a ridge, seen from low
+  // down, are not drawn (see hideBehindHills).
+  const occluded = new Map<THREE.Object3D, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
   const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[]) => {
     const lod = new THREE.LOD();
     lod.position.set(...chunk.center);
@@ -181,6 +184,18 @@ export async function createMapScene(
     }
     lod.matrixAutoUpdate = false;
     lod.updateMatrix();
+    // Its box (full relief), for hiding it when a ridge stands in between.
+    const p = chunk.levels[chunk.levels.length - 1].positions;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, top = -Infinity;
+    for (let i = 0; i < p.length; i += 3) {
+      minX = Math.min(minX, p[i]);
+      maxX = Math.max(maxX, p[i]);
+      top = Math.max(top, p[i + 1]);
+      minZ = Math.min(minZ, p[i + 2]);
+      maxZ = Math.max(maxZ, p[i + 2]);
+    }
+    const [cx, cy, cz] = chunk.center;
+    occluded.set(lod, { minX: cx + minX, maxX: cx + maxX, minZ: cz + minZ, maxZ: cz + maxZ, top: cy + top });
     return lod;
   };
   const terrainGeometries: THREE.BufferGeometry[] = [];
@@ -337,6 +352,7 @@ export async function createMapScene(
       groundChanged();
       state.release = () => {
         terrainGroup.remove(lod);
+        occluded.delete(lod);
         fineGrounds.delete(key);
         groundChanged();
         for (const g of geometries) g.dispose();
@@ -455,6 +471,55 @@ export async function createMapScene(
     scene.add(object);
     return { object, width: 0, feature };
   });
+  // Hiding what hills cover: seen from low down, a terrain chunk whose
+  // every top corner is hidden from the eye by higher ground in between is
+  // not drawn. A few height samples along each line are enough; checked a
+  // few times a second while the view moves.
+  let lastHide = 0;
+  let hidePending = false;
+  const eyeAt = new THREE.Vector3();
+  const blocked = (qx: number, qy: number, qz: number) => {
+    for (let k = 1; k <= 7; k++) {
+      const t = k / 8;
+      const x = eyeAt.x + (qx - eyeAt.x) * t;
+      const z = eyeAt.z + (qz - eyeAt.z) * t;
+      const y = eyeAt.y + (qy - eyeAt.y) * t;
+      if (groundY((z - z0) / perLat, (x - x0) / perLon) > y + 0.002) return true;
+    }
+    return false;
+  };
+  const hideBehindHills = (distance: number) => {
+    const now = performance.now();
+    if (now - lastHide < 200) {
+      // Check again once the view has settled (frames are drawn on demand).
+      if (!hidePending) {
+        hidePending = true;
+        setTimeout(() => {
+          hidePending = false;
+          requestRender();
+        }, 220);
+      }
+      return;
+    }
+    lastHide = now;
+    eyeAt.copy(camera.position);
+    // Only worth it when looking across the land, not down on it.
+    const across = (camera.position.y - controls.target.y) / distance < 0.5;
+    for (const [lod, b] of occluded) {
+      if (!across) {
+        lod.visible = true;
+        continue;
+      }
+      const top = b.top * relief + 0.001;
+      lod.visible = !(
+        blocked(b.minX, top, b.minZ) &&
+        blocked(b.maxX, top, b.minZ) &&
+        blocked(b.minX, top, b.maxZ) &&
+        blocked(b.maxX, top, b.maxZ) &&
+        blocked((b.minX + b.maxX) / 2, top, (b.minZ + b.maxZ) / 2)
+      );
+    }
+  };
   let lastRoutes: Parameters<MapScene["setRoutes"]>[0] | null = null;
   const setRelief = (k: number) => {
     // The view keeps looking at the same spot on the ground, and the camera
@@ -676,6 +741,7 @@ export async function createMapScene(
     if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
     lastTick = seconds;
     models.update();
+    hideBehindHills(distance);
     // About 1.5× from some 15 km up (a little more than real, so the hills
     // still read), the full 7× from about 300 km.
     const nearRelief = 1.5 / 7;
