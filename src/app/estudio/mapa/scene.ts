@@ -1441,7 +1441,8 @@ export async function createMapScene(
     prof.end("vegetation");
     listen(distance, seconds);
     const plants = !pv || !!world?.plants;
-    flora.mesh.visible = grass.mesh.visible = cover.group.visible = plants;
+    // Hidden before the plants; otherwise each layer shows itself by distance in its update.
+    if (!plants) flora.mesh.visible = grass.mesh.visible = cover.group.visible = false;
     prof.begin("flora");
     if (plants) flora.update(controls.target, distance);
     prof.end("flora");
@@ -1804,6 +1805,8 @@ export async function createMapScene(
             emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
             sound: (name, volume) => void ambience.play(name, volume),
           });
+          // Stock materials only: drawn on the WebGPU path (?webgpu) too.
+          spikeShown.add(creation.group);
           creation.setYear(currentYear, creationStage(currentYear));
           pendingCreation?.();
           pendingCreation = null;

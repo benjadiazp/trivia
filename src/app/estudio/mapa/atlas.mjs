@@ -56,7 +56,8 @@ export const storyStep = (journey, i) => {
   const step = journey.steps[i];
   const here = placeById.get(step.place);
   const before = i > 0 ? placeById.get(journey.steps[i - 1].place) : undefined;
-  const moved = before && before.id !== here?.id;
+  // A step with a view of its own (the creative days, Edén) frames itself: nobody travels to it.
+  const moved = before && before.id !== here?.id && !step.scene?.view;
   return {
     from: moved ? [before.lat, before.lon] : undefined,
     to: [here?.lat ?? 0, here?.lon ?? 0],

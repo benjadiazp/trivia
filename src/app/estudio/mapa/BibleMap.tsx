@@ -340,6 +340,12 @@ export default function BibleMap() {
     if (!target) return false;
     played.current = target.id;
     setYear(target.when);
+    // Before Adán no place panel: the step frames its own view.
+    if (isCreation(target.when)) {
+      setPlaceId(null);
+      frameStep(target);
+      return true;
+    }
     setPlaceId(target.place);
     sceneRef.current?.flyTo([target.place], { distance: 60 });
     return true;
@@ -392,7 +398,9 @@ export default function BibleMap() {
     played.current = null;
     setYear(eraYear);
     const soon = (personId ? personEvents : events).filter((e) => e.when >= eraYear && e.when < eraYear + ACTIVE_YEARS);
-    if (soon.length) sceneRef.current?.flyTo(soon.map((e) => e.place));
+    // The creative days: the first one's own view, not a place.
+    if (soon[0] && isCreation(soon[0].when)) frameStep(soon[0]);
+    else if (soon.length) sceneRef.current?.flyTo(soon.map((e) => e.place));
   };
 
   // Today: the map of now over the same land.
