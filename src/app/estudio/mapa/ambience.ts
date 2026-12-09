@@ -40,6 +40,8 @@ export function createAmbience() {
   let master: GainNode | null = null;
   let levels: Levels = {};
   let ducked = false;
+  // Lower under the story's music (score.ts).
+  let under = 1;
   let disposed = false;
 
   const load = (name: string) => {
@@ -92,7 +94,7 @@ export function createAmbience() {
     const c = audioContext();
     if (!c) return;
     for (const [name, loop] of loops) {
-      const v = (levels[name] ?? 0) * MAX[name] * (ducked ? 0.45 : 1);
+      const v = (levels[name] ?? 0) * MAX[name] * (ducked ? 0.45 : 1) * under;
       loop.gain.gain.setTargetAtTime(v, c.currentTime, 0.6);
     }
   };
@@ -115,6 +117,12 @@ export function createAmbience() {
     duck(on: boolean) {
       if (ducked === on) return;
       ducked = on;
+      apply();
+    },
+    /** Under the music: the loops' share while it plays (1 when it stops). */
+    under(level: number) {
+      if (under === level) return;
+      under = level;
       apply();
     },
     /** A story's sound, once. */

@@ -36,6 +36,7 @@ import { createRoads } from "./roads";
 import { createBorders } from "./borders";
 import borderEras from "@/data/borders.json";
 import { createAmbience, levelsFor } from "./ambience";
+import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
@@ -1118,6 +1119,9 @@ export async function createMapScene(
   // --- Sounds of the land (ambience.ts) ------------------------------------------
   const ambience = createAmbience();
   disposables.push(ambience);
+  // The stories' music (score.ts), with the land's sounds stepping back under it.
+  const score = createScore((level) => ambience.under(level));
+  disposables.push(score);
   let lastListen = 0;
   let heard: import("./ambience").Levels = {};
   let lastPart = 0;
@@ -1670,6 +1674,7 @@ export async function createMapScene(
   // Stories: scenes played on the map, step by step. The camera follows the
   // travellers, until the user moves the map themselves.
   let storyShift = 0;
+  let lastPlayed: StoryStep | null = null;
   let userMoved = false;
   controls.addEventListener("start", () => (userMoved = true));
   const follow = (to: THREE.Vector3) => {
@@ -1752,6 +1757,7 @@ export async function createMapScene(
       pushModels();
     },
     sound: (name, volume) => void ambience.play(name, volume),
+    cue: (name, options) => score.cue(name, options),
     emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
   });
 
@@ -1761,7 +1767,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -1772,6 +1778,7 @@ export async function createMapScene(
     },
     duck(on) {
       ambience.duck(on);
+      score.duck(on);
     },
     setTime(hour, flowing) {
       sky.setHour(hour);
@@ -1836,13 +1843,21 @@ export async function createMapScene(
     playStory(step, options) {
       storyShift = options?.shiftX ?? 0;
       userMoved = false;
-      return story.play(step);
+      const done = story.play(step);
+      // The music on the story's own clock.
+      score.play(step, story.startedAt());
+      const playing = step;
+      done.then(() => playing === lastPlayed && score.ended());
+      lastPlayed = step;
+      return done;
     },
     seekStory(step, t) {
       story.seek(step, t);
+      score.seek(step, t);
     },
     stopStory() {
       story.stop();
+      score.stop();
       cinema.release("inPlace");
     },
     setCine(on) {

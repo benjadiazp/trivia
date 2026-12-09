@@ -366,6 +366,9 @@ const stopMusic = () => {
 
 export const setMusicEnabled = musicSetting.set;
 export const useMusicEnabled = musicSetting.useValue;
+// For the map's score (estudio/mapa/score.ts): the same setting, read and followed live.
+export const musicEnabled = musicSetting.get;
+export const subscribeMusic = musicSetting.subscribe;
 
 // Plays the loop while `active` is true (and music is on), faster when
 // `urgent`. Stops when the component unmounts, e.g. when leaving the page.

@@ -1,6 +1,6 @@
 "use client";
 
-import { unlockSfx } from "../../sfx";
+import { setMusicEnabled, unlockSfx, useMusicEnabled } from "../../sfx";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -17,6 +17,7 @@ import {
   MagnifyingGlassIcon,
   MinusIcon,
   MoonIcon,
+  MusicalNoteIcon,
   PauseIcon,
   PlayIcon,
   PlusIcon,
@@ -123,6 +124,8 @@ export default function BibleMap() {
   // Leaving today is moving in time.
   const today = todayYear === year && !journeyId;
   const speech = useSpeech("mapa");
+  // The stories' music (score.ts) follows the games' music setting.
+  const musicOn = useMusicEnabled();
   // The scene of the step on screen; play waits for it before going on.
   const storyDone = useRef<Promise<void>>(Promise.resolve());
 
@@ -701,6 +704,14 @@ export default function BibleMap() {
           aria-pressed={speech.enabled}
         >
           {speech.enabled ? <SpeakerWaveIcon className="w-5 h-5" /> : <SpeakerXMarkIcon className="w-5 h-5" />}
+        </button>
+        <button
+          onClick={() => setMusicEnabled(!musicOn)}
+          className={`${tool} ${musicOn ? "" : "text-violet-300"}`}
+          title={musicOn ? "Quitar la música" : "Poner música"}
+          aria-pressed={musicOn}
+        >
+          <MusicalNoteIcon className="w-5 h-5" />
         </button>
         <button
           onClick={() => {

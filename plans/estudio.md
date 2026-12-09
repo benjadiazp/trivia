@@ -47,6 +47,7 @@ the rounds below.
 | 34 | Walls that adapt to the terrain and stay contiguous | done: cityWalls.ts builds each town's walls in code, one mesh per town in metres around its middle. Stations every 4 m, mitred corners, the foot below the lowest ground across the wall, the top smoothed along it and stepped in courses; parts follow a new relief by anchors along the wall. A parapet with merlons (dropped beyond 1.5 km by draw range), towers at corners and every 22–45 m. Gates: in stone walls built in code (two towers, a passage at street height); in mud-brick walls (Jericó, Egypt, Mesopotamia) the Meshy city-gate, made in that style; both tried. Rahab's house in Jericó's gap. Stone or mud brick by land and era (plans/research/walls.md). Each ~10 m stretch carries its fall time; the vertex shader takes it down to a stub (cityWallMaterial.ts: one uniform per falling town; a TSL positionNode later). Walk collisions follow the wall line, with a clear passage at every gate (91 gates in 41 towns probed in 30 E.C.). Gates far from the ring (the temple mount's own) no longer cut it; gates onto the temple courts get no street; inner walls along the ring are left to the ring. Jerusalén in 30 E.C.: 80k triangles, built in 50–100 ms |
 | 35 | Cinematic cameras for storytelling (owner, 2026-12-09) | done (cinema.ts): shots on the story clock (establish, dolly, orbit, crane, track, ground, path, locked, lookUp), cuts and blends, handheld, clearance over ground, sea and buildings; Jericó and the Red Sea filmed; "Cine" mode (bars, no panels, C; Esc or a touch gives the camera back); camera keyframes in the workbench. Next: shots for more steps, depth of field on ?webgpu |
 | 36 | UI to show what is what and who is who: name tags, highlight, info cards | done (inspect.ts, Inspector.tsx, src/data/landmarks.json): tags over the great buildings, named gates, pools and named people when close (by importance, faded by distance, no overlaps, 12 at most); hover (Mac) or tap (iPad) highlights a building or person with a box; a tap opens a card (what it is, years it stood or the periods it is shown in, a summary, references, sources, related events; people link to the genealogy and list their events); "¿Qué es esto?" (Q) labels one or two of each kind of thing in view and lists the kinds; hidden in Hoy. Content for the owner to review: 51 buildings, 15 gates, 80 kinds. Next: a rim glow in TSL on the picked model, tags for the countryside's workplaces once they exist |
+| 37 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -483,6 +484,53 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - modern borders in Hoy (needs a source such as Natural Earth: ask first);
   - the Jericó and Flood scenes with their sounds;
   - Saúl's reign has no borders (no JW map between −1117 and −1077).
+
+### Music (2026-12-09)
+
+- **Cues** (`scripts/generate-music.mjs`, ElevenLabs `music_v2_5`, instrumental,
+  ancient Near Eastern colour, no imitation of any film or composer):
+  `npm run music -- --dry-run`, then `--only <name>`. Raw takes are kept in
+  `~/trivia-research-cache/music-raw/`; `--reprocess` redoes the processing
+  from them for free (leading silence trimmed, a bed's faded tail cut,
+  loudness evened out by `normalize-audio.mjs` in stereo). Files go to
+  `public/audio/musica/<name>.<hash>.mp3`, listed in `src/data/music.json`
+  with their length and, for a hit, `hitAt` (where its peak comes). They are in
+  the study tools' offline group. About 14 credits a second.
+  - Beds (loop under a step): `journey` (travel, hopeful), `pastoral`
+    (village, Galilee), `sacred` (Sinaí, the tabernacle, God speaking),
+    `creation` (calm, vast wonder), `lament` (a death, mourning), `pursuit`
+    (suspense at night), `battle` (march, battle; no horn calls, so the
+    recorded shofars carry), `storm` (danger at sea), `explore` (very soft,
+    for exploring; off: `EXPLORE_BED` in score.ts).
+  - Hits (once, on a moment): `miracle` (a swell; the sea standing open, the
+    pillar), `triumph` (walls falling, victory), `stillness` (the calm after
+    a storm).
+- **Director** (`score.ts`, created in scene.ts): a step's music comes from
+  `scene.music` in journeys.json (a bed's name, or a list
+  `[{ "cue": "battle", "at": 0, "fade": 2 }, { "cue": "silence", "at": 14.6 },
+  { "cue": "triumph", "at": 16 }]`, seconds of the step; for a hit, `at` is
+  when its peak lands), else the journey's `music`, else defaults by effect:
+  Jericó (battle, silence for the long blast and the shout, triumph exactly at
+  `JERICHO.fall`), the Red Sea (pursuit, the miracle swell as the sea stands
+  open, pursuit again as the army follows, triumph as it closes), pursuit,
+  pillar; otherwise `journey`. `npm run check:mapa` checks the names.
+  The same bed carried into the next step keeps playing; another crossfades.
+  A bed lingers 30 s after its scene ends, then fades. Seeking plays the bed
+  at the right place and no hits. The music follows the music setting
+  (button on the map's toolbar), drops under the narrator, and the land's
+  ambience drops under it. `scene.debug().score` logs what played and when.
+- **For new stories** (Creation, Gabaón, the camp at Sinaí, the storm on
+  Galilee, the shipwreck): either put `scene.music` on the step, or call
+  `ctx.cue(name, { at, fade })` from the story's code (StoryContext): `at`
+  is the step's second (now if left out), `fade` the crossfade for a bed;
+  safe to call every frame (each name and second plays once per step).
+  E.g. the storm calmed: `ctx.cue("storm", { at: 0 })`, `ctx.cue("silence",
+  { at: 9, fade: 1 })`, `ctx.cue("stillness", { at: 9.5 })`. A new mood is a new
+  entry in `CUES` (generate-music.mjs) and a volume in `VOLUME` (score.ts).
+- **Open:** the owner has not listened yet (triumph ends on a cut near
+  9.5 s, softened by a fade; lament has quiet gaps); `creation` and
+  `stillness` wait for their stories; cues added by `ctx.cue` are not
+  restored when seeking (only `scene.music` and the defaults are).
 
 ### WebGPU spike (2026-12-09)
 

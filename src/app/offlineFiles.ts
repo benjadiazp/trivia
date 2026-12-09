@@ -4,6 +4,7 @@ import terrain from "../../public/terrain/terrain.json";
 import models from "@/data/models.json";
 import { SFX_FILES } from "./sfx";
 import { MAP_SOUND_FILES } from "./estudio/mapa/ambience";
+import music from "@/data/music.json";
 
 // What each "save for offline" button downloads. The service worker adds the
 // scripts and styles the pages use. Loaded only when needed: the recordings
@@ -44,6 +45,8 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           ...Object.values(models).flatMap((m) => [...m.files, ...("anim" in m ? [m.anim.file] : [])]),
           // The sounds of the land and of the stories.
           ...MAP_SOUND_FILES,
+          // The stories' music (named by content, so old takes are pruned).
+          ...Object.values(music).map((m) => m.file),
         ],
-        prune: ["/terrain/", "/audio/mapa/", "/models/"],
+        prune: ["/terrain/", "/audio/mapa/", "/audio/musica/", "/models/"],
       };

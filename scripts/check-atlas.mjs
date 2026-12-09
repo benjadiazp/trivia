@@ -133,6 +133,37 @@ for (const j of journeys) {
 // Events outside the journeys may carry shots too (for when they play as scenes).
 for (const e of events)
   if (!e.journey && e.scene?.shots != null) for (const p of shotProblems(e.scene.shots, (id) => placeById.has(id))) problems.push(`${e.id}: ${p}`);
+// Music (score.ts): every cue named must be recorded (src/data/music.json,
+// scripts/generate-music.mjs); a journey's or a step's single cue is a bed
+// that loops; a list of cues goes in time order within the step.
+const music = JSON.parse(readFileSync(new URL("../src/data/music.json", import.meta.url), "utf8"));
+for (const f of Object.values(music)) {
+  try {
+    readFileSync(new URL(`../public${f.file}`, import.meta.url));
+  } catch {
+    problems.push(`music: ${f.file} is missing`);
+  }
+}
+const checkMusic = (where, plan) => {
+  if (plan == null) return;
+  if (typeof plan === "string") {
+    if (music[plan]?.kind !== "bed") problems.push(`${where}: music "${plan}" is not a recorded bed`);
+    return;
+  }
+  if (!Array.isArray(plan)) return problems.push(`${where}: music should be a cue name or a list of { cue, at, fade }`);
+  let last = -Infinity;
+  for (const c of plan) {
+    if (c.cue !== "silence" && !music[c.cue]) problems.push(`${where}: music cue "${c.cue}" is not recorded`);
+    if (c.at != null && (typeof c.at !== "number" || c.at < 0)) problems.push(`${where}: music "${c.cue}" at ${c.at}`);
+    if ((c.at ?? 0) < last) problems.push(`${where}: music cues out of order`);
+    last = c.at ?? 0;
+  }
+};
+for (const j of journeys) {
+  checkMusic(j.id, j.music);
+  j.steps.forEach((s, i) => checkMusic(`${j.id} step ${i}`, s.scene?.music));
+}
+for (const e of events) if (!e.journey) checkMusic(e.id, e.scene?.music);
 
 // Named seas, rivers and lands: on the map, with a Bible reference when the
 // Bible names them, and no id shared with a place.
