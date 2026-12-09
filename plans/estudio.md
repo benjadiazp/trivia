@@ -44,6 +44,7 @@ the rounds below.
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | in progress (WebGPU porting agent): physical sky into a cube map per hour (background, models' environment, water reflections), stars and moon phase in code, moon by day, `setCelestialOverride` for stories |
 | 32 | Realistic water | in progress (water agent, TSL on ?webgpu): camera-following clipmap mesh, FFT waves in compute with wind per region and story, sky reflections, depth-based colour and refraction, whitecaps, shore foam, boat wakes, caustics |
 | 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | researched (~/trivia-research-cache/research/stories/gabaon.md); to build on the sky override: night march from Guilgal, rout at Gabaón, flight down Bet-Horón, hailstones to Azecá, sun held over Gabaón and moon over the valley of Ayalón for about a day |
+| 34 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -480,6 +481,49 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - modern borders in Hoy (needs a source such as Natural Earth: ask first);
   - the Jericó and Flood scenes with their sounds;
   - Saúl's reign has no borders (no JW map between −1117 and −1077).
+
+### Music (2026-12-09)
+
+- **Cues** (`scripts/generate-music.mjs`, ElevenLabs `music_v2_5`, instrumental,
+  ancient Near Eastern colour, no imitation of any film or composer):
+  `npm run music -- --dry-run`, then `--only <name>`. Raw takes are kept in
+  `~/trivia-research-cache/music-raw/`; `--reprocess` redoes the processing
+  from them for free (leading silence trimmed, a bed's faded tail cut,
+  loudness evened out by `normalize-audio.mjs` in stereo). Files go to
+  `public/audio/musica/<name>.<hash>.mp3`, listed in `src/data/music.json`
+  with their length and, for a hit, `hitAt` (where its peak comes). They are in
+  the study tools' offline group. About 14 credits a second.
+  - Beds (loop under a step): `journey` (travel, hopeful), `pastoral`
+    (village, Galilee), `sacred` (Sinaí, the tabernacle, God speaking),
+    `creation` (calm, vast wonder), `lament` (a death, mourning), `pursuit`
+    (suspense at night), `battle` (march, battle; no horn calls, so the
+    recorded shofars carry), `storm` (danger at sea), `explore` (very soft,
+    for exploring; off: `EXPLORE_BED` in score.ts).
+  - Hits (once, on a moment): `miracle` (a swell; the sea standing open, the
+    pillar), `triumph` (walls falling, victory), `stillness` (the calm after
+    a storm).
+- **Director** (`score.ts`, created in scene.ts): a step's music comes from
+  `scene.music` in journeys.json (a bed's name, or a list
+  `[{ "cue": "battle", "at": 0, "fade": 2 }, { "cue": "silence", "at": 14.6 },
+  { "cue": "triumph", "at": 16 }]`, seconds of the step; for a hit, `at` is
+  when its peak lands), else the journey's `music`, else defaults by effect:
+  Jericó (battle, silence for the long blast and the shout, triumph exactly at
+  `JERICHO.fall`), the Red Sea (pursuit, the miracle swell as the sea stands
+  open, pursuit again as the army follows, triumph as it closes), pursuit,
+  pillar; otherwise `journey`. `npm run check:mapa` checks the names.
+  The same bed carried into the next step keeps playing; another crossfades.
+  A bed lingers 30 s after its scene ends, then fades. Seeking plays the bed
+  at the right place and no hits. The music follows the music setting
+  (button on the map's toolbar), drops under the narrator, and the land's
+  ambience drops under it. `scene.debug().score` logs what played and when.
+- **For new stories** (Creation, Gabaón, the camp at Sinaí, the storm on
+  Galilee, the shipwreck): either put `scene.music` on the step, or call
+  `ctx.cue(name, { at, fade })` from the story's code (StoryContext): `at`
+  is the step's second (now if left out), `fade` the crossfade for a bed;
+  safe to call every frame (each name and second plays once per step).
+  E.g. the storm calmed: `ctx.cue("storm", { at: 0 })`, `ctx.cue("silence",
+  { at: 9, fade: 1 })`, `ctx.cue("stillness", { at: 9.5 })`. A new mood is a new
+  entry in `CUES` (generate-music.mjs) and a volume in `VOLUME` (score.ts).
 
 ### WebGPU spike (2026-12-09)
 

@@ -553,6 +553,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       else actors.animal(m.kind, pos, own, m.kind === "camel" ? s * 1.3 : m.kind === "donkey" ? s * 1.1 : s * 0.8, bob);
     }
 
+    // How long since the last frame drawn (for the particles), only when playing
+    // (before the sea's walls, which blow spray with it).
+    const fdt = live ? Math.max(0, Math.min(0.1, t - b.lastT)) : 0;
+    b.lastT = t;
     // The sea opens at night with a strong east wind (Éxodo 14:21) and closes
     // over the army at dawn (14:27).
     const open = crossing ? smooth(3, 5, t) * (1 - smooth(12.5, 14.5, t)) : 0;
@@ -590,9 +594,6 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       });
     } else for (const m of [...walls, ...crests]) m.visible = false;
 
-    // How long since the last frame drawn (for the particles), only when playing.
-    const fdt = live ? Math.max(0, Math.min(0.1, t - b.lastT)) : 0;
-    b.lastT = t;
     // The army: chariots coming from the start of the way, gaining on the
     // people, and swallowed by the sea when it closes.
     if (hasPursuit) {

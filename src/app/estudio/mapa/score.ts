@@ -269,8 +269,10 @@ export function createScore(ambienceUnder: (level: number) => void) {
 
   // --- The step's timeline ----------------------------------------------------
 
-  // Cues are started a little ahead, so they land exactly.
-  const LOOKAHEAD = 1.2;
+  // Cues are scheduled a little ahead, so they land exactly; not more, as
+  // the audio clock can fall behind the page's (a busy machine, seen at
+  // 0.84×) and each tick maps the story's clock to it again.
+  const LOOKAHEAD = 0.35;
   const run = (c: AudioContext, entry: MusicCue, storyAt: number) => {
     const at = audioTime(storyAt);
     const fade = entry.fade ?? 1.5;
@@ -294,8 +296,9 @@ export function createScore(ambienceUnder: (level: number) => void) {
     const c = ctx();
     if (!c) return;
     // Each bed's next pass, before the current one ends.
-    for (const b of beds) if (!b.ending && b.next < c.currentTime + LOOKAHEAD) pass(c, b, b.next, 0);
+    for (const b of beds) if (!b.ending && b.next < c.currentTime + 1.5) pass(c, b, b.next, 0);
     if (!live) return;
+    anchorTo(c, perfStart);
     const now = c.currentTime - anchor;
     for (const p of pending.filter((p) => (p.at ?? 0) <= now + LOOKAHEAD)) {
       fired.add(p.key);
@@ -304,7 +307,7 @@ export function createScore(ambienceUnder: (level: number) => void) {
     pending = pending.filter((p) => !fired.has(p.key));
   };
   const ensureTimer = () => {
-    timer ??= setInterval(tick, 100);
+    timer ??= setInterval(tick, 50);
   };
 
   const clearPending = () => {
@@ -395,6 +398,7 @@ export function createScore(ambienceUnder: (level: number) => void) {
       const keep = last && last.cue !== "silence" ? beds.find((b) => b.name === last.cue && !b.ending) : undefined;
       for (const b of beds) if (b !== keep) endBed(b, c.currentTime, 0.4);
       if (last && last.cue !== "silence" && !keep) void startBed(last.cue, c.currentTime + 0.05, 0.4, t - (last.at ?? 0));
+      log.push({ cue: `seek:${last?.cue ?? "silence"}`, at: t, audioAt: c.currentTime, storyAt: t, perfStart });
       ensureTimer();
     },
     /** No story: the music fades (or the exploring bed, when it is turned on). */
@@ -412,7 +416,7 @@ export function createScore(ambienceUnder: (level: number) => void) {
       if (master && c) master.gain.setTargetAtTime(on ? UNDER_VOICE : 1, c.currentTime, 0.3);
     },
     /** What played and when (story seconds), for checking sync. */
-    log: () => log.slice(-40),
+    log: () => [...log.slice(-40), { cue: `playing:${beds.filter((b) => !b.ending).map((b) => b.name).join(",")}`, at: 0, audioAt: audioContext()?.currentTime ?? 0, storyAt: 0, perfStart }],
     dispose() {
       unsubscribe();
       clearPending();
