@@ -117,6 +117,8 @@ export function createScore(ambienceUnder: (level: number) => void) {
   let pending: (MusicCue & { key: string })[] = [];
   let fired = new Set<string>();
   let live = false;
+  // Bumped by every new step, seek or stop: a cue still loading from before is dropped.
+  let gen = 0;
   let lingerTimer: ReturnType<typeof setTimeout> | null = null;
   let voice = false;
   const log: CueLog[] = [];
@@ -173,16 +175,18 @@ export function createScore(ambienceUnder: (level: number) => void) {
   // --- Beds -------------------------------------------------------------------
 
   // One pass of a bed's take from `from` seconds into it, at audio time `when`.
-  const pass = (c: AudioContext, bed: Bed, when: number, from: number) => {
+  const pass = (c: AudioContext, bed: Bed, when: number, from: number, first = false) => {
     const D = bed.buffer.duration;
     const X = Math.min(LOOP_OVERLAP, D / 4);
     const source = c.createBufferSource();
     source.buffer = bed.buffer;
     const env = c.createGain();
-    // Equal power: in over the first X seconds (unless starting past them), out over the last X.
+    // Equal power: in over the first X seconds (unless starting past them, or
+    // the bed's first pass, which has its own fade in), out over the last X.
     const start = when - from;
-    env.gain.value = from < X ? 0 : 1;
-    if (from < X) env.gain.setValueCurveAtTime(curve(true), when, X - from);
+    const fadeIn = !first && from < X;
+    env.gain.value = fadeIn ? 0 : 1;
+    if (fadeIn) env.gain.setValueCurveAtTime(curve(true), when, X - from);
     env.gain.setValueCurveAtTime(curve(false), start + D - X, X);
     source.connect(env).connect(bed.gain);
     source.start(Math.max(when, c.currentTime), from);
@@ -196,9 +200,11 @@ export function createScore(ambienceUnder: (level: number) => void) {
   };
 
   const startBed = async (name: string, when: number, fade: number, from = 0) => {
+    const g = gen;
     const buffer = await load(name);
     const c = ctx();
-    if (!buffer || !c || !musicEnabled()) return;
+    // Another step (or a stop) came while it loaded: it is no longer wanted.
+    if (!buffer || !c || !musicEnabled() || g !== gen) return;
     // Late (still loading): join it where it would be by now.
     const late = Math.max(0, c.currentTime + 0.05 - when);
     when += late;
@@ -208,7 +214,7 @@ export function createScore(ambienceUnder: (level: number) => void) {
     gain.gain.linearRampToValueAtTime(VOLUME[name] ?? 0.3, when + Math.max(0.05, fade));
     gain.connect(out(c));
     const bed: Bed = { name, gain, passStart: when, next: when, sources: [], buffer, ending: false };
-    pass(c, bed, when, from);
+    pass(c, bed, when, from, true);
     beds.push(bed);
     underAmbience();
   };
@@ -234,9 +240,10 @@ export function createScore(ambienceUnder: (level: number) => void) {
   // --- Hits -------------------------------------------------------------------
 
   const playHit = async (name: string, peakAt: number, storyAt: number) => {
+    const g = gen;
     const buffer = await load(name);
     const c = ctx();
-    if (!buffer || !c || !musicEnabled()) return;
+    if (!buffer || !c || !musicEnabled() || g !== gen) return;
     const hitAt = RECORDED[name]?.hitAt ?? 0;
     let when = peakAt - hitAt;
     let from = 0;
@@ -311,6 +318,7 @@ export function createScore(ambienceUnder: (level: number) => void) {
   };
 
   const clearPending = () => {
+    gen++;
     pending = [];
     fired = new Set();
     if (lingerTimer) clearTimeout(lingerTimer);
@@ -337,42 +345,67 @@ export function createScore(ambienceUnder: (level: number) => void) {
     stopHits(fade);
   };
 
+  // What is on screen, to pick the music up again when it is turned on.
+  let current: (() => void) | null = null;
   const unsubscribe = subscribeMusic(() => {
     if (!musicEnabled()) {
       live = false;
       clearPending();
       stopAll(0.6);
-    }
+    } else current?.();
   });
 
+  type Step = StoryStep & { music?: MusicPlan };
+  /**
+   * A step starts playing: its music from second 0, on the story's clock
+   * (`perfStart`: the story's performance.now() at its second 0). Joined
+   * late if the sound was still locked or the music off when it began.
+   */
+  const play = (step: Step, start: number, ended = false) => {
+    current = () => play(step, start, ended);
+    clearPending();
+    const a = audioContext();
+    if (a && a.state !== "running" && musicEnabled()) {
+      // The browser lets sound start once the page has been touched anywhere.
+      const g = gen;
+      void a.resume().then(() => g === gen && play(step, start, ended));
+      return;
+    }
+    const c = ctx();
+    live = !!c && musicEnabled();
+    if (!c || !live) return;
+    anchorTo(c, start);
+    const plan = planFor(step);
+    // A bed carried over from the step before keeps playing; anything else stops.
+    const first = plan[0];
+    const keep = first && (first.at ?? 0) <= 0.01 ? beds.find((b) => b.name === first.cue && !b.ending) : undefined;
+    for (const b of beds) if (b !== keep) endBed(b, c.currentTime, first?.fade ?? 1.5);
+    stopHits(1);
+    pending = plan.map((p, i) => ({ ...p, key: `${p.cue}@${p.at ?? 0}#${i}` }));
+    for (const p of pending) if (p.cue !== "silence") void load(p.cue);
+    ensureTimer();
+    tick();
+    if (ended) linger();
+  };
+  // The step on screen, to start it again with ended = true.
+  let shown: { step: Step; start: number } | null = null;
+  const linger = () => {
+    if (lingerTimer) clearTimeout(lingerTimer);
+    lingerTimer = setTimeout(() => {
+      if (!pending.length) stopAll(4);
+    }, LINGER * 1000);
+  };
+
   return {
-    /**
-     * A step starts playing: its music from second 0, on the story's clock
-     * (`perfStart`: the story's performance.now() at its second 0).
-     */
-    play(step: StoryStep & { music?: MusicPlan }, perfStart = performance.now()) {
-      clearPending();
-      const c = ctx();
-      live = !!c && musicEnabled();
-      if (!c || !live) return;
-      anchorTo(c, perfStart);
-      const plan = planFor(step);
-      // A bed carried over from the step before keeps playing; anything else stops.
-      const first = plan[0];
-      const keep = first && (first.at ?? 0) <= 0.01 ? beds.find((b) => b.name === first.cue && !b.ending) : undefined;
-      for (const b of beds) if (b !== keep) endBed(b, c.currentTime, first?.fade ?? 1.5);
-      stopHits(1);
-      pending = plan.map((p, i) => ({ ...p, key: `${p.cue}@${p.at ?? 0}#${i}` }));
-      for (const p of pending) if (p.cue !== "silence") void load(p.cue);
-      ensureTimer();
-      tick();
+    play(step: Step, start = performance.now()) {
+      shown = { step, start };
+      play(step, start);
     },
     /** The step's scene has ended: the bed lingers a while, then fades unless another step starts. */
     ended() {
-      if (lingerTimer) clearTimeout(lingerTimer);
-      lingerTimer = setTimeout(() => {
-        if (!pending.length) stopAll(4);
-      }, LINGER * 1000);
+      const s = shown;
+      if (s) current = () => play(s.step, s.start, true);
+      linger();
     },
     /**
      * A story's own cue, at second `at` of the step playing (now if left out).
@@ -388,7 +421,9 @@ export function createScore(ambienceUnder: (level: number) => void) {
       tick();
     },
     /** A step shown still at second t (scrubbing): its bed at the right place, no hits. */
-    seek(step: StoryStep & { music?: MusicPlan }, t: number) {
+    seek(step: Step, t: number) {
+      current = () => this.seek(step, t);
+      shown = null;
       clearPending();
       live = false;
       const c = ctx();
@@ -403,6 +438,8 @@ export function createScore(ambienceUnder: (level: number) => void) {
     },
     /** No story: the music fades (or the exploring bed, when it is turned on). */
     stop(fade = 2) {
+      current = null;
+      shown = null;
       clearPending();
       live = false;
       stopAll(fade);

@@ -524,6 +524,10 @@ deserts; Play at storytelling pace; a narrator reading each step):
   E.g. the storm calmed: `ctx.cue("storm", { at: 0 })`, `ctx.cue("silence",
   { at: 9, fade: 1 })`, `ctx.cue("stillness", { at: 9.5 })`. A new mood is a new
   entry in `CUES` (generate-music.mjs) and a volume in `VOLUME` (score.ts).
+- **Open:** the owner has not listened yet (triumph ends on a cut near
+  9.5 s, softened by a fade; lament has quiet gaps); `creation` and
+  `stillness` wait for their stories; cues added by `ctx.cue` are not
+  restored when seeking (only `scene.music` and the defaults are).
 
 ### WebGPU spike (2026-12-09)
 
