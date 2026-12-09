@@ -10,6 +10,7 @@ import { MapControls } from "three/addons/controls/MapControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import type { Place } from "./atlas.mjs";
 import styles from "./map.module.css";
+import { addLife, createBirds, kindTexture, lifeTime } from "./life";
 import { SKY, buildFineTile, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
@@ -23,6 +24,8 @@ export type MapScene = {
    *  to clear a card on the left. */
   flyTo: (placeIds: string[], options?: { distance?: number; shiftX?: number }) => void;
   zoomBy: (factor: number) => void;
+  /** Turns the moving water, clouds, grass and birds on or off. */
+  setLife: (on: boolean) => void;
   reset: () => void;
   onPick: (fn: (placeId: string) => void) => void;
   dispose: () => void;
@@ -105,6 +108,8 @@ export async function createMapScene(
   };
   const wideTexture = texture(built.wideCanvas);
   const detailTexture = texture(built.detailCanvas);
+  const wideKind = kindTexture(built.wideKind);
+  const detailKind = kindTexture(built.detailKind);
 
   // Both sides: the skirts under the chunk edges are seen from either side.
   const detailMaterial = new THREE.MeshBasicMaterial({ map: detailTexture, side: THREE.DoubleSide });
@@ -122,8 +127,9 @@ export async function createMapScene(
         "void main() {",
         "void main() {\n  if (vGround.x > holeMin.x && vGround.x < holeMax.x && vGround.y > holeMin.y && vGround.y < holeMax.y) discard;"
       );
+    addLife(shader, wideKind);
   };
-  const disposables: { dispose: () => void }[] = [detailMaterial, wideMaterial, wideTexture, detailTexture];
+  const disposables: { dispose: () => void }[] = [detailMaterial, wideMaterial, wideTexture, detailTexture, wideKind, detailKind];
 
   // Level of detail: each chunk shows a finer mesh near the camera and a
   // coarser one far away, and chunks off screen aren't drawn at all. The
@@ -207,6 +213,7 @@ export async function createMapScene(
           "  }",
         ].join("\n")
       );
+    addLife(shader, detailKind);
   };
 
   type FineState = {
@@ -266,11 +273,15 @@ export async function createMapScene(
         state.status = "idle";
         return;
       }
-      const { canvas, chunk } = buildFineTile(terrain, fine, key, heights, built.rivers, fineColors);
+      const { canvas, kind, chunk } = buildFineTile(terrain, fine, key, heights, built.rivers, fineColors);
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = renderer.capabilities.getMaxAnisotropy();
       const material = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+      const kindMap = kindTexture(kind);
+      material.onBeforeCompile = (shader) => addLife(shader, kindMap);
+      // Every tile's shader is the same program: no recompiling per tile.
+      material.customProgramCacheKey = () => "fine-tile";
       const geometries: THREE.BufferGeometry[] = [];
       const lod = makeLod(chunk, material, geometries);
       scene.add(lod);
@@ -280,6 +291,7 @@ export async function createMapScene(
         for (const g of geometries) g.dispose();
         material.dispose();
         map.dispose();
+        kindMap.dispose();
       };
       state.status = "ready";
       setMask(key, true);
@@ -406,6 +418,26 @@ export async function createMapScene(
   // --- Routes ---------------------------------------------------------------------
   const routeGroup = new THREE.Group();
   scene.add(routeGroup);
+
+  // --- Life: birds, and the clock of the moving water, clouds and grass ------------
+  const birds = createBirds(terrain.project, groundY);
+  scene.add(birds.mesh);
+  disposables.push(birds);
+  // While on, the map redraws ~30 times a second (15 on a slow device); off,
+  // it draws only when something changes, as before.
+  let lifeOn = false;
+  let lifeTimer = 0;
+  const tick = () => {
+    lifeTime.value = performance.now() / 1000;
+    requestRender();
+  };
+  const setLife = (on: boolean) => {
+    lifeOn = on;
+    clearInterval(lifeTimer);
+    lifeTimer = on ? window.setInterval(() => document.visibilityState === "visible" && tick(), slowDevice ? 66 : 33) : 0;
+    birds.mesh.visible = on;
+    tick();
+  };
   const clearRoutes = () => {
     for (const child of [...routeGroup.children]) {
       const mesh = child as THREE.Mesh;
@@ -437,6 +469,9 @@ export async function createMapScene(
   let lastFrame = 0;
   let slowFrames = 0;
   let settle = 0;
+  // Whether this frame was asked for by the one before it (the map moving):
+  // only those come as fast as the device can draw, so only those are timed.
+  let chained = false;
   const setRatio = (ratio: number) => {
     if (renderer.getPixelRatio() === ratio) return;
     renderer.setPixelRatio(ratio);
@@ -446,7 +481,9 @@ export async function createMapScene(
     frame = 0;
     const now = performance.now();
     // Frame times while moving tell a slow device apart.
-    if (lastFrame && now - lastFrame < 200) {
+    const timed = chained;
+    chained = false;
+    if (timed && lastFrame && now - lastFrame < 200) {
       slowFrames = now - lastFrame > 22 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
       if (slowFrames > 8) slowDevice = true;
     }
@@ -461,6 +498,7 @@ export async function createMapScene(
     const moving = controls.update();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
+    if (lifeOn) birds.update(distance);
     fog.near = distance * 1.3;
     fog.far = distance * 3.6 + 60;
     renderer.render(scene, camera);
@@ -479,6 +517,7 @@ export async function createMapScene(
         }
       }, 180);
       requestRender();
+      chained = true;
     }
   };
   const requestRender = () => {
@@ -541,6 +580,7 @@ export async function createMapScene(
       }
       fly(center.clone().add(direction.multiplyScalar(distance)), center);
     },
+    setLife,
     zoomBy(factor) {
       const offset = camera.position.clone().sub(controls.target);
       const distance = Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() * factor));
@@ -554,6 +594,7 @@ export async function createMapScene(
     },
     dispose() {
       disposed = true;
+      clearInterval(lifeTimer);
       clearTimeout(streamTimer);
       for (const [key, state] of fineTiles) if (state.status === "ready") unloadTile(key, state);
       cancelAnimationFrame(frame);

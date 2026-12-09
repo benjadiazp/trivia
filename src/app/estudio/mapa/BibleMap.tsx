@@ -14,6 +14,7 @@ import {
   PauseIcon,
   PlayIcon,
   PlusIcon,
+  SparklesIcon,
   XMarkIcon,
 } from "@heroicons/react/24/solid";
 import useKeyboard from "../../useKeyboard";
@@ -73,6 +74,9 @@ export default function BibleMap() {
   const container = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<MapScene | null>(null);
   const [ready, setReady] = useState(false);
+  // The moving water, clouds, flowers and birds. Unset: on, unless the device
+  // asks for less motion.
+  const [life, setLife] = useState<boolean | null>(null);
   // Why the map can't show: no WebGL, or the terrain didn't load (offline
   // without the saved files).
   const [failed, setFailed] = useState<"webgl" | "load" | null>(null);
@@ -125,6 +129,11 @@ export default function BibleMap() {
       setPersonId(id);
     }
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    sceneRef.current?.setLife(life ?? !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, [ready, life]);
 
   // What each marker looks like at this moment.
   useEffect(() => {
@@ -553,6 +562,14 @@ export default function BibleMap() {
                 : "Mueve la línea del tiempo o elige un viaje"}
             </div>
             <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => setLife((on) => !(on ?? !window.matchMedia("(prefers-reduced-motion: reduce)").matches))}
+                className={`grid place-items-center w-10 h-10 rounded-xl hover:bg-violet-100 ${life === false ? "bg-violet-50 text-violet-300" : "bg-violet-50 text-violet-600"}`}
+                title={life === false ? "Animar el mapa (agua, nubes, aves)" : "Detener la animación del mapa"}
+                aria-pressed={life !== false}
+              >
+                <SparklesIcon className="w-5 h-5" />
+              </button>
               <button
                 onClick={() => sceneRef.current?.zoomBy(1.6)}
                 className="grid place-items-center w-10 h-10 rounded-xl bg-violet-50 text-violet-600 hover:bg-violet-100"

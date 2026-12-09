@@ -225,7 +225,23 @@ export function paint(
   rivers: Rivers,
   // z: how strong the relief shading is (more on the coarse map, where
   // slopes look flatter); riverScale: river width in pixels per unit.
-  { fade, riverScale, z, colors }: { fade: boolean; riverScale: number; z: number; colors?: ColorGrid }
+  {
+    fade,
+    riverScale,
+    z,
+    colors,
+    kind,
+    coarseSea,
+  }: {
+    fade: boolean;
+    riverScale: number;
+    z: number;
+    colors?: ColorGrid;
+    kind?: HTMLCanvasElement;
+    // The fine heights have no sea floor (the sea reads 0): take its depth
+    // from the coarser maps, so the sea's color matches theirs.
+    coarseSea?: boolean;
+  }
 ) {
   // The photo's color at a point (bilinear), into cr/cg/cb.
   const photo = (lat: number, lon: number) => {
@@ -250,6 +266,12 @@ export function paint(
   const ctx = canvas.getContext("2d")!;
   const image = ctx.createImageData(r.width, r.height);
   const px = image.data;
+  // What the ground is, for the map's living shaders (water that moves, sand,
+  // flowers): R = sea (depth, 0 on land), G = fresh water, B = 0.5 for plain
+  // land, toward 0 for sand, toward 1 for green land. Alpha stays opaque:
+  // canvases store colors premultiplied, so a low alpha would lose them.
+  const kindImage = kind ? new ImageData(r.width, r.height) : undefined;
+  const kp = kindImage?.data;
   // Meters per pixel, for slopes.
   const dxm = ((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE * 1000;
   const dym = ((r.lat[1] - r.lat[0]) / r.height) * KM_PER_DEGREE * 1000;
@@ -281,17 +303,32 @@ export function paint(
     for (let col = 0; col < W; col++) {
       const lon = r.lon[0] + ((col + 0.5) / W) * (r.lon[1] - r.lon[0]);
       const h = data[row * W + col];
+      const ko = (row * W + col) * 4;
+      if (kp) kp[ko + 3] = 255;
       if (m.waterAt(h, lat, lon)) {
-        if (inRift(lat, lon)) set(LAKE);
-        else {
+        if (inRift(lat, lon)) {
+          set(LAKE);
+          if (kp) kp[ko + 1] = 255;
+        } else {
+          const depth = Math.sqrt(clamp01(-(coarseSea ? Math.min(h, m.heightAt(lat, lon)) : h) / 2500));
           set(SEA_SHALLOW);
-          mix(SEA_DEEP, Math.sqrt(clamp01(-h / 2500)));
+          mix(SEA_DEEP, depth);
+          if (kp) kp[ko] = byte(0.1 + 0.9 * depth);
         }
+        if (kp) kp[ko + 2] = 128;
       } else {
         if (colors) {
           // The land as it looks from space (Blue Marble).
           photo(lat, lon);
+          if (kp) {
+            // Green where plants grow; sand where it's bright and yellow.
+            const lum = (cr + cg + cb) / 3;
+            const green = clamp01(((cg - cr * 0.95) / (lum + 0.02)) * 3);
+            const sand = clamp01((lum - 0.22) * 5) * clamp01(((cr - cb) / (cr + 0.01)) * 2) * (1 - green);
+            kp[ko + 2] = byte(0.5 + 0.5 * green - 0.5 * sand);
+          }
         } else {
+          if (kp) kp[ko + 2] = byte(0.5 - 0.5 * (dry / 0.65) * (h < 600 ? 1 : 0));
           let i = 0;
           while (i < STOPS.length - 2 && h > STOPS[i + 1][0]) i++;
           const a = STOPS[i];
@@ -319,19 +356,30 @@ export function paint(
     }
   }
   ctx.putImageData(image, 0, 0);
+  const kctx = kind && kindImage ? kind.getContext("2d")! : undefined;
+  if (kind && kctx && kindImage) {
+    kind.width = r.width;
+    kind.height = r.height;
+    kctx.putImageData(kindImage, 0, 0);
+    kctx.strokeStyle = "rgb(0, 255, 128)";
+    kctx.lineCap = "round";
+    kctx.lineJoin = "round";
+  }
   ctx.strokeStyle = RIVER;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const river of rivers) {
-    ctx.lineWidth = river.width * riverScale;
-    ctx.beginPath();
-    river.points.forEach(([lat, lon], i) => {
-      const x = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width;
-      const y = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
+    for (const c of kctx ? [ctx, kctx] : [ctx]) {
+      c.lineWidth = river.width * riverScale;
+      c.beginPath();
+      river.points.forEach(([lat, lon], i) => {
+        const x = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width;
+        const y = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height;
+        if (i === 0) c.moveTo(x, y);
+        else c.lineTo(x, y);
+      });
+      c.stroke();
+    }
   }
 }
 
@@ -513,8 +561,9 @@ export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: 
   // Rivers as wide on the ground as on the coarser maps.
   const detail = m.meta.regions.detail;
   const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
-  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors });
-  return { canvas, chunk: patch(m, grid, data, 1, cols, 1, rows, false, 4) };
+  const kind = document.createElement("canvas");
+  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true });
+  return { canvas, kind, chunk: patch(m, grid, data, 1, cols, 1, rows, false, 4) };
 }
 
 // Lets the browser draw a frame (the loading message) between steps.
@@ -531,13 +580,15 @@ export async function buildTerrain(
   const rivers = snapRivers(m);
   const wideCanvas = document.createElement("canvas");
   const detailCanvas = document.createElement("canvas");
+  const wideKind = document.createElement("canvas");
+  const detailKind = document.createElement("canvas");
   const { wide, detail } = meta.regions;
-  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide });
+  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide, kind: wideKind });
   await breathe();
-  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5, colors: colors.detail });
+  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5, colors: colors.detail, kind: detailKind });
   await breathe();
   const wideChunks = buildChunks(m, "wide");
   await breathe();
   const detailChunks = buildChunks(m, "detail");
-  return { m, rivers, wideCanvas, detailCanvas, wideChunks, detailChunks };
+  return { m, rivers, wideCanvas, detailCanvas, wideKind, detailKind, wideChunks, detailChunks };
 }

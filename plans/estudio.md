@@ -297,3 +297,22 @@ allowed downloads, Meshy, Blender MCP, ElevenLabs and new MCPs or APIs):
    under a tile edge with no loaded neighbour, so no cracks.
 3. Next: trees and landmarks; 4. travellers on the journeys; 5. borders by
    era; 6. finer terrain beyond Israel (tile pyramid).
+
+Map, round 4 (owner, 2026-12-08: "fauna and shaders to make the map feel
+more alive": birds, flowers where they belong, whales and other animals,
+water and sand shaders; more features welcome):
+- life.ts (done): the terrain shaders read a second small texture of what
+  the ground is (sea depth, fresh water, sand or green, from paint) and add
+  moving water with glints, a thin surf line where a texel is small on screen,
+  dunes and sand ripples, swaying grass and wildflowers up close, and cloud
+  shadows. Flocks of birds (storks, cranes, gulls) circle where they gather
+  (Hula, Jordan, Nile delta, Mesopotamian rivers, coasts), moved entirely in
+  the vertex shader. A button on the map turns it on or off; off by default
+  when the device asks for reduced motion. While on, the map redraws ~30 times
+  a second (15 on a slow device); only chained frames count as slow.
+- Fine tiles take their sea depth from the coarse maps (the fine data reads 0
+  at sea), so the sea's color matches across tiles.
+- Next: Meshy models (travellers, soldiers by nation and era, characters,
+  landmarks, animals: whales and dolphins, herds), following JW
+  illustrations described in our own words (references in the scratchpad;
+  owner approves the list and credits first).
