@@ -136,8 +136,11 @@ const LIFE = /* glsl */ `
   // Sea starts at 0.1 (see paint): below that, the texture is blending into
   // the coast, and the shore stays land.
   float sea = smoothstep(0.07, 0.1, kind.r);
-  float water = max(sea, smoothstep(0.4, 0.6, kind.g));
+  // The sea is its own surface now (water.ts): here the ground under it is
+  // the seabed. Rivers and lakes are still painted, and move here.
+  float water = smoothstep(0.4, 0.6, kind.g);
   if (water > 0.01) {
+    float sea = 0.0;
     vec3 still = diffuseColor.rgb;
     // How deep: 0 at the shore, 1 far out (see paint).
     float deep = clamp((kind.r - 0.1) / 0.9, 0.0, 1.0);
@@ -211,7 +214,7 @@ const LIFE = /* glsl */ `
     // Rivers and lakes: calmer, only the ripples and the light.
     diffuseColor.rgb = mix(still, moving, water * mix(0.55, 1.0, sea));
   }
-  if (partAmount > 0.001 && water > 0.01) {
+  if (partAmount > 0.001 && sea > 0.01) {
     // The sea opened: wet sea floor between two walls of water, foam along them.
     vec2 ab = partB - partA;
     float h = clamp(dot(vLife - partA, ab) / dot(ab, ab), 0.0, 1.0);
@@ -219,11 +222,11 @@ const LIFE = /* glsl */ `
     float half_ = partWidth * partAmount;
     float floor_ = 1.0 - smoothstep(half_ * 0.85, half_, d);
     vec3 seabed = vec3(0.30, 0.24, 0.15) * (0.85 + 0.15 * lifeNoise(vLife * 40.0));
-    diffuseColor.rgb = mix(diffuseColor.rgb, seabed, floor_ * water);
+    diffuseColor.rgb = mix(diffuseColor.rgb, seabed, floor_ * sea);
     float foam = smoothstep(half_ * 0.7, half_, d) * (1.0 - smoothstep(half_, half_ * 1.25, d));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.92, 0.95), foam * water * partAmount);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.92, 0.95), foam * sea * partAmount);
   }
-  if (water < 0.99) {
+  if (max(water, sea) < 0.99) {
     float sv = kind.b * 2.0 - 1.0;
     float sand = clamp(-sv * 1.6, 0.0, 1.0);
     float green = clamp(sv * 1.4, 0.0, 1.0);
@@ -243,20 +246,6 @@ const LIFE = /* glsl */ `
       // Grass swaying: waves of light moving with the wind.
       float sway = lifeNoise(vLife * 5.0 + vec2(t * 0.35, t * 0.15));
       diffuseColor.rgb *= 1.0 + (sway - 0.5) * 0.08 * green;
-      // Wildflowers (anemones, daisies, crocus), one in some cells of ~100 m,
-      // seen only when a cell covers a few pixels.
-      float cell = 0.01;
-      vec2 c = floor(vLife / cell);
-      // Gone again very close, where the plants themselves take over: a
-      // flower drawn 30 m wide would look like a coloured disc.
-      float fade = (1.0 - smoothstep(cell * 0.06, cell * 0.14, px)) * smoothstep(cell * 0.01, cell * 0.03, px);
-      if (fade > 0.0 && lifeHash(c) > 1.0 - 0.3 * green) {
-        vec2 f = fract(vLife / cell) - 0.5 - (vec2(lifeHash(c + 3.1), lifeHash(c + 7.7)) - 0.5) * 0.5;
-        float dot_ = 1.0 - smoothstep(0.1, 0.2, length(f));
-        float pick = lifeHash(c + 11.3);
-        vec3 col = pick < 0.45 ? vec3(0.8, 0.03, 0.04) : pick < 0.72 ? vec3(0.9, 0.65, 0.03) : pick < 0.9 ? vec3(0.9, 0.9, 0.85) : vec3(0.35, 0.12, 0.6);
-        diffuseColor.rgb = mix(diffuseColor.rgb, col, dot_ * fade * 0.9);
-      }
     }
   }
   // Up close the photo is a blur (a pixel of it is 100 m or more): the
@@ -264,7 +253,7 @@ const LIFE = /* glsl */ `
   // tens of metres, and dark dots of scrub on the land, faded in only where
   // the camera is close enough to see them.
   float close = 1.0 - smoothstep(0.0004, 0.004, px);
-  if (close > 0.0 && water < 0.5) {
+  if (close > 0.0 && max(water, sea) < 0.5) {
     float grain = lifeNoise(vLife * 2600.0) * 0.5 + lifeNoise(vLife * 700.0) * 0.3 + lifeNoise(vLife * 160.0) * 0.2;
     diffuseColor.rgb *= 1.0 + (grain - 0.5) * 0.32 * close;
     vec2 sc = floor(vLife / 0.0009);

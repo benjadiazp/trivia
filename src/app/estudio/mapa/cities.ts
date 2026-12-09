@@ -67,7 +67,37 @@ export type CityContext = {
   project: (lat: number, lon: number) => [number, number];
   /** Height of the ground at a world position. */
   groundAt: (x: number, z: number) => number;
+  /** Whether there is water at a world position. */
+  waterAt?: (x: number, z: number) => boolean;
 };
+
+/** A town on a shore is drawn larger than life: move it inland, away from
+ * the water, so its houses don't stand in the sea. */
+function onLand(cx: number, cz: number, radius: number, waterAt?: (x: number, z: number) => boolean): [number, number] {
+  if (!waterAt) return [cx, cz];
+  for (let step = 0; step < 8; step++) {
+    let wx = 0;
+    let wz = 0;
+    let wet = 0;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      for (const f of [0.4, 0.8, 1.1]) {
+        const x = cx + Math.cos(a) * radius * f;
+        const z = cz + Math.sin(a) * radius * f;
+        if (waterAt(x, z)) {
+          wx += Math.cos(a);
+          wz += Math.sin(a);
+          wet++;
+        }
+      }
+    }
+    if (!wet && !waterAt(cx, cz)) break;
+    const len = Math.hypot(wx, wz) || 1;
+    cx -= (wx / len) * radius * 0.25;
+    cz -= (wz / len) * radius * 0.25;
+  }
+  return [cx, cz];
+}
 
 // One shape per part, 1 unit in size, standing on the ground.
 const SHAPES: Record<string, () => THREE.BufferGeometry> = {
@@ -86,9 +116,9 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
 export function buildCity(place: Place, ctx: CityContext, year: number): CityModel {
   const style = styleOf(place.id);
   const random = seeded(place.id);
-  const [cx, cz] = ctx.project(place.lat, place.lon);
   const size = sizeOf(place.id, year);
   const radius = 0.24 * size + 0.06;
+  const [cx, cz] = onLand(...ctx.project(place.lat, place.lon), radius * 0.6, ctx.waterAt);
   const pal = PALETTE[style];
   const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)];
   const instances: Instance[] = [];

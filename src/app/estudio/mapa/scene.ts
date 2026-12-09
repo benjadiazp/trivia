@@ -19,6 +19,9 @@ import { createCities } from "./cities";
 import { createModels } from "./models";
 import { createTowns } from "./towns";
 import { createVegetation } from "./vegetation";
+import { createWater } from "./water";
+import { createFlora } from "./flora";
+import { RIFT, inRift as inRiftAt } from "./terrain";
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
@@ -547,6 +550,7 @@ export async function createMapScene(
     }
     for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + 0.05);
     cities.setRelief(k);
+    water.setRelief(k);
     regroundTowns();
     if (lastRoutes) api.setRoutes(lastRoutes);
   };
@@ -615,10 +619,33 @@ export async function createMapScene(
       project: terrain.project,
       // At full relief: the towns apply the current factor themselves.
       groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
+      waterAt: (x, z) => {
+        const lat = (z - z0) / perLat;
+        const lon = (x - x0) / perLon;
+        return terrain.waterAt(terrain.heightAt(lat, lon), lat, lon);
+      },
     },
     places
   );
   disposables.push(cities);
+
+  // --- Water: the sea and the lakes as their own surfaces (water.ts) -------------
+  const water = createWater({
+    project: terrain.project,
+    wide: terrain.meta.regions.wide,
+    detail: terrain.meta.regions.detail,
+    depthAt: (lat, lon) => {
+      const h = terrain.heightAt(lat, lon);
+      if (!terrain.waterAt(h, lat, lon)) return 0;
+      // The lakes' depth isn't in the data (it records their surface).
+      return inRiftAt(lat, lon) ? 150 : Math.max(6, -h);
+    },
+    lakeY: (meters) => terrain.yRift(meters),
+    rift: RIFT,
+  });
+  scene.add(water.group);
+  disposables.push(water);
+  water.setRelief(relief);
 
   // --- Real-size towns and the 3D models ----------------------------------------
   const models = createModels(scene, camera, renderer, () => requestRender());
@@ -637,10 +664,7 @@ export async function createMapScene(
     { r: terrain.meta.regions.detail, img: kindPixels(built.detailKind) },
     { r: terrain.meta.regions.wide, img: kindPixels(built.wideKind) },
   ];
-  const vegetation = createVegetation({
-    project: terrain.project,
-    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
-    land: (lat, lon) => {
+  const landAt = (lat: number, lon: number) => {
       for (const { r, img } of kinds) {
         if (lon < r.lon[0] || lon > r.lon[1] || lat < r.lat[0] || lat > r.lat[1]) continue;
         const px = Math.min(img.width - 1, Math.floor(((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * img.width));
@@ -650,10 +674,23 @@ export async function createMapScene(
         return { water: img.data[o] > 20 || img.data[o + 1] > 120, green: Math.max(0, (b - 0.5) * 2), sand: Math.max(0, (0.5 - b) * 2), height: terrain.heightAt(lat, lon) };
       }
       return { water: true, green: 0, sand: 0, height: 0 };
-    },
+  };
+  const vegetation = createVegetation({
+    project: terrain.project,
+    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    land: landAt,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z),
   });
+  // Wildflowers and grass on the ground right around the camera (flora.ts).
+  const flora = createFlora({
+    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    greenAt: (lat, lon) => landAt(lat, lon),
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    inTown: (x, z) => towns.contains(x, z),
+  });
+  scene.add(flora.mesh);
+  disposables.push(flora);
   let townModels: import("./models").ModelInstance[] = [];
   const pushModels = () => models.set([...townModels, ...vegetation.instances()]);
   towns.onModels((list) => {
@@ -673,6 +710,7 @@ export async function createMapScene(
     townTimer = window.setTimeout(() => {
       towns.reground();
       vegetation.reground();
+      flora.reground();
       requestRender();
     }, 150);
   };
@@ -774,6 +812,7 @@ export async function createMapScene(
     if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
     lastTick = seconds;
     if (vegetation.update(controls.target, distance < 0.8)) pushModels();
+    flora.update(controls.target, distance);
     models.update();
     hideBehindHills(distance);
     // About 1.5× from some 15 km up (a little more than real, so the hills

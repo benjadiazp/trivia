@@ -1,6 +1,6 @@
 // Records the games' sound effects and music loops with ElevenLabs.
 //
-//   node --env-file=.env scripts/generate-sfx.mjs [--only tick,wrong] [--force] [--dry-run]
+//   node --env-file=.env scripts/generate-sfx.mjs [--set mapa] [--only tick,wrong] [--force] [--dry-run]
 //   (or: npm run sfx -- --only tick)
 //
 // Each sound is saved as public/sfx/<name>.mp3. Existing files are kept
@@ -73,27 +73,59 @@ export const SOUNDS = {
   },
 };
 
+// The Bible map's sounds (--set mapa), saved in public/sfx/mapa/: ambience
+// loops that grow louder near their source, and the sounds of the stories.
+// Natural sound only: no music, no voices saying words.
+export const MAP_SOUNDS = {
+  sea: { prompt: "Open sea ambience, gentle rolling waves in deep water, soft wind over the water, no shore, no gulls, calm and continuous", duration: 20, loop: true },
+  surf: { prompt: "Waves breaking gently on a sandy Mediterranean beach, foam washing up and pulling back over pebbles, steady rhythm, natural", duration: 20, loop: true },
+  lake: { prompt: "Small waves lapping on the stony shore of a freshwater lake, quiet, a light breeze, calm afternoon", duration: 20, loop: true },
+  river: { prompt: "A river flowing steadily between reeds and stones, gentle current, natural water sounds", duration: 20, loop: true },
+  wind: { prompt: "Light wind over open hills and grass, soft gusts, airy and calm, natural outdoor ambience, no birds", duration: 20, loop: true },
+  desertWind: { prompt: "Dry desert wind over sand and rock, hollow gusts, fine sand hissing, vast empty landscape", duration: 20, loop: true },
+  birds: { prompt: "Songbirds in olive trees on a spring morning in the Middle East, varied chirps and warbles, light breeze, natural", duration: 20, loop: true },
+  gulls: { prompt: "Seagulls calling over a harbour by the sea, distant waves, a few gull cries at a time, natural", duration: 20, loop: true },
+  town: { prompt: "Ancient Middle Eastern town ambience, distant indistinct voices and murmur without words, footsteps on dirt, a donkey braying far off, a dog, clay pots, a hammer tapping, no music, no modern sounds", duration: 20, loop: true },
+  flock: { prompt: "A flock of sheep and goats grazing on a hillside, occasional bleating, small bells, grass being chewed, light wind", duration: 20, loop: true },
+  palms: { prompt: "Wind rustling through the dry fronds of date palms in an oasis, soft rattling leaves, warm breeze", duration: 20, loop: true },
+  crickets: { prompt: "Night ambience in a warm dry land, crickets chirping steadily, a distant owl, very calm", duration: 20, loop: true },
+  // The stories.
+  ramsHorn: { prompt: "A ram's horn shofar blown outdoors, rough brassy natural horn call, several short blasts, ancient", duration: 4 },
+  longBlast: { prompt: "Seven ram's horn shofars sounding one long sustained blast together outdoors, powerful, rough and brassy, ancient", duration: 6 },
+  warCry: { prompt: "A great army of thousands of men raising a loud war cry shout together outdoors, a roar of voices without words", duration: 4 },
+  wallsFall: { prompt: "Massive ancient city walls of mud brick and stone collapsing, deep rumble, ground shaking, bricks cracking and sliding, long roar of rubble, dust settling", duration: 6 },
+  march: { prompt: "A large army marching on dry ground in silence, many footsteps in rhythm, spears and shields clinking softly, no voices", duration: 8, loop: true },
+  rainWood: { prompt: "Heavy rain drumming on a large wooden roof, water running off timbers, wood creaking softly, from inside", duration: 10, loop: true },
+  downpour: { prompt: "Torrential rain pouring down without end, rushing water everywhere, deep continuous downpour, no thunder", duration: 15, loop: true },
+  seaOpens: { prompt: "A strong east wind blowing at night as huge walls of sea water part and rise, roaring wind, surging water pulling back, deep rumble", duration: 8 },
+  seaCloses: { prompt: "Enormous walls of sea water crashing back together, a thunderous surge of waves, rushing water, then the sea settling", duration: 8 },
+  chariots: { prompt: "Ancient war chariots racing, galloping horses, wooden wheels rattling over ground, harness jingling, many chariots", duration: 6, loop: true },
+  crowd: { prompt: "A great multitude walking across a dry stony riverbed, many footsteps, sheep and goats bleating, ox carts creaking, children, murmur without words", duration: 10, loop: true },
+  fire: { prompt: "A city burning, roaring flames, crackling timber, beams collapsing, wind", duration: 10, loop: true },
+};
+
 const args = process.argv.slice(2);
 const arg = (name) => {
   const i = args.indexOf(`--${name}`);
   return i === -1 ? undefined : args[i + 1];
 };
 const only = arg("only")?.split(",");
+const set = arg("set") === "mapa" ? MAP_SOUNDS : SOUNDS;
 const force = args.includes("--force");
 const dryRun = args.includes("--dry-run");
 
-const unknown = (only ?? []).filter((name) => !SOUNDS[name]);
+const unknown = (only ?? []).filter((name) => !set[name]);
 if (unknown.length) {
-  console.error(`Unknown sound: ${unknown.join(", ")}. Known: ${Object.keys(SOUNDS).join(", ")}`);
+  console.error(`Unknown sound: ${unknown.join(", ")}. Known: ${Object.keys(set).join(", ")}`);
   process.exit(1);
 }
 
-const dir = new URL("../public/sfx/", import.meta.url);
+const dir = new URL(set === MAP_SOUNDS ? "../public/sfx/mapa/" : "../public/sfx/", import.meta.url);
 const fileFor = (name) => new URL(`${name}.mp3`, dir);
-const todo = Object.keys(SOUNDS)
+const todo = Object.keys(set)
   .filter((name) => !only || only.includes(name))
   .filter((name) => force || !existsSync(fileFor(name)));
-const seconds = todo.reduce((sum, name) => sum + SOUNDS[name].duration, 0);
+const seconds = todo.reduce((sum, name) => sum + set[name].duration, 0);
 
 console.log(`To generate: ${todo.length} sounds (${todo.join(", ") || "none"}), ${seconds} s of audio.`);
 if (dryRun || !todo.length) process.exit(0);
@@ -107,7 +139,7 @@ mkdirSync(dir, { recursive: true });
 
 let failed = 0;
 for (const name of todo) {
-  const { prompt, duration, loop = false } = SOUNDS[name];
+  const { prompt, duration, loop = false } = set[name];
   try {
     const audio = await client.textToSoundEffects.convert({
       text: prompt,

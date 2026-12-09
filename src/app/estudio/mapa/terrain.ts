@@ -64,8 +64,8 @@ export const SKY = "#e4eef4";
 // The Jordan valley is below sea level: there the sea level isn't the
 // waterline. The lakes are flat in the elevation data, so their real shores
 // come from their surface height.
-const RIFT = { lon: [35.2, 35.8], lat: [29.5, 33.4] };
-const inRift = (lat: number, lon: number) => lon >= RIFT.lon[0] && lon <= RIFT.lon[1] && lat >= RIFT.lat[0] && lat <= RIFT.lat[1];
+export const RIFT = { lon: [35.2, 35.8], lat: [29.5, 33.4] };
+export const inRift = (lat: number, lon: number) => lon >= RIFT.lon[0] && lon <= RIFT.lon[1] && lat >= RIFT.lat[0] && lat <= RIFT.lat[1];
 const isLake = (h: number, lat: number, lon: number) =>
   // Mar Muerto (northern basin, surface about −415 m)
   (lat > 31.2 && lat < 31.85 && lon > 35.3 && lon < 35.65 && h <= -405) ||
@@ -120,8 +120,10 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
     inside(detail, lat, lon) ? sampleFrom(detail, detailHeights, lat, lon) : sampleFrom(wide, wideHeights, lat, lon);
   // The Nile Delta is farmland lying at about sea level: there only what is
   // below it is water (its lagoons), or its fields would show as sea.
+  // The Delta's fields are at or below sea level in the data, with noise of a
+  // few metres: south of its coastal lagoons all of it is land.
   const inDelta = (lat: number, lon: number) => lat > 30 && lat < 31.7 && lon > 29.8 && lon < 32.4;
-  const waterAt = (h: number, lat: number, lon: number) => (inRift(lat, lon) ? isLake(h, lat, lon) : inDelta(lat, lon) ? h < -1 : h <= 0);
+  const waterAt = (h: number, lat: number, lon: number) => (inRift(lat, lon) ? isLake(h, lat, lon) : inDelta(lat, lon) ? h < -1 && lat > 31.2 : h <= 0);
   // The ground's height in the scene: the sea is flat at 0, but the Jordan
   // valley and its lakes are drawn at their real height, below sea level.
   const groundY = (lat: number, lon: number) => {
@@ -156,8 +158,10 @@ const linear = (hex: string): [number, number, number] =>
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   }) as [number, number, number];
 const SKY_C = linear(SKY);
-const SEA_SHALLOW = linear("#8fd0ea");
-const SEA_DEEP = linear("#3b80b0");
+// The seabed, seen through the water (water.ts): sand in the shallows,
+// darker further out.
+const SEABED_SAND = linear("#cdb995");
+const SEABED_DEEP = linear("#203f52");
 const LAKE = linear("#5aaed6");
 const RIVER = "#4a9fd0";
 const STOPS: [number, [number, number, number]][] = [
@@ -316,8 +320,8 @@ export function paint(
           if (kp) kp[ko + 1] = 255;
         } else {
           const depth = Math.sqrt(clamp01(-(coarseSea ? Math.min(h, m.heightAt(lat, lon)) : h) / 2500));
-          set(SEA_SHALLOW);
-          mix(SEA_DEEP, depth);
+          set(SEABED_SAND);
+          mix(SEABED_DEEP, Math.min(1, depth * 1.6));
           if (kp) kp[ko] = byte(0.1 + 0.9 * depth);
         }
         if (kp) kp[ko + 2] = 128;
@@ -422,7 +426,7 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
     const lat = latOf(py);
     const lon = lonOf(px);
     const h = data[py * r.width + px];
-    const y = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? 0 : m.yOf(h);
+    const y = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
     // Flatten toward the faded edges, so no cliff shows against the sky.
     if (fade) return y * m.edgeFade(px, py, r);
     // A fine tile meets the coarser ground around it exactly at its edge,
@@ -578,7 +582,7 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
       const lat = latOf(py);
       const lon = lonOf(px);
       const h = data[py * grid.width + px];
-      let v = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? 0 : m.yOf(h);
+      let v = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
       const d = Math.min(px - 1, cols - px, py - 1, rows - py);
       if (d < 4) {
         const t = Math.max(0, d) / 4;
