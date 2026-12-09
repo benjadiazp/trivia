@@ -8,9 +8,13 @@
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { Line2 } from "three/addons/lines/Line2.js";
+import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import { addLife, createBirds, kindTexture, lifeTime } from "./life";
+import { createStory, type StoryStep } from "./story";
 import { SKY, buildFineTile, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
@@ -26,6 +30,11 @@ export type MapScene = {
    *  to clear a card on the left. */
   flyTo: (placeIds: string[], options?: { distance?: number; shiftX?: number }) => void;
   zoomBy: (factor: number) => void;
+  /** Plays a step of a story on the map; resolves when its scene ends. */
+  playStory: (step: StoryStep, options?: { shiftX?: number }) => Promise<void>;
+  /** Shows a story step at time t (seconds), still. */
+  seekStory: (step: StoryStep, t: number) => void;
+  stopStory: () => void;
   /** Turns the moving water, clouds, grass and birds on or off. */
   setLife: (on: boolean) => void;
   reset: () => void;
@@ -485,7 +494,7 @@ export async function createMapScene(
   // An arc between two places, higher for longer hops (sea voyages).
   const arc = (a: THREE.Vector3, b: THREE.Vector3) => {
     const mid = a.clone().add(b).multiplyScalar(0.5);
-    mid.y = Math.max(a.y, b.y) + Math.min(14, a.distanceTo(b) * 0.18) + 0.4;
+    mid.y = Math.max(a.y, b.y) + Math.min(8, a.distanceTo(b) * 0.12) + 0.3;
     return new THREE.QuadraticBezierCurve3(a.clone().setY(a.y + 0.15), mid, b.clone().setY(b.y + 0.15));
   };
 
@@ -499,6 +508,7 @@ export async function createMapScene(
     labels.setSize(w, h);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
+    for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution.set(w, h);
     requestRender();
   };
   let flight: { from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null = null;
@@ -564,6 +574,50 @@ export async function createMapScene(
   observer.observe(container);
   resize();
 
+  /** Frames these points on screen (see flyTo). */
+  const frameView = (points: THREE.Vector3[], options?: { distance?: number; shiftX?: number }) => {
+    if (!points.length) return;
+    const box = new THREE.Box3().setFromPoints(points);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const distance = options?.distance ?? Math.min(380, Math.max(18, Math.max(size.x, size.z) * 1.35));
+    // Look a little south of the middle, so the places sit above the
+    // timeline card at the bottom of the screen.
+    center.z += distance * 0.12;
+    const direction = camera.position.clone().sub(controls.target).normalize();
+    if (direction.y < 0.55) direction.set(direction.x, 0.8, direction.z).normalize();
+    if (options?.shiftX) {
+      // Aim left of the places, so they appear right of the card.
+      const right = new THREE.Vector3().crossVectors(direction.clone().negate(), new THREE.Vector3(0, 1, 0)).normalize();
+      const visibleWidth = 2 * distance * Math.tan(toRad(camera.fov / 2)) * camera.aspect;
+      center.addScaledVector(right, -options.shiftX * visibleWidth);
+    }
+    fly(center.clone().add(direction.multiplyScalar(distance)), center);
+  };
+  // Stories: scenes played on the map, step by step. The camera follows the
+  // travellers, until the user moves the map themselves.
+  let storyShift = 0;
+  let userMoved = false;
+  controls.addEventListener("start", () => (userMoved = true));
+  const follow = (to: THREE.Vector3) => {
+    if (userMoved || flight) return;
+    const delta = to.clone().sub(controls.target).multiplyScalar(0.035);
+    delta.y = 0;
+    controls.target.add(delta);
+    camera.position.add(delta);
+  };
+  const story = createStory({
+    scene,
+    camera,
+    target: () => controls.target,
+    project: terrain.project,
+    groundY,
+    isWater: (lat, lon) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon),
+    frame: (points, distance) => frameView(points, { distance, shiftX: storyShift }),
+    follow,
+    requestRender: () => requestRender(),
+  });
+
   const fly = (to: THREE.Vector3, toTarget: THREE.Vector3) => {
     flight = { from: camera.position.clone(), to, fromTarget: controls.target.clone(), toTarget, start: performance.now() };
     requestRender();
@@ -588,37 +642,37 @@ export async function createMapScene(
         const points = route.points.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
         for (let i = 0; i < points.length - 1 && i < route.visibleSegments; i++) {
           if (points[i].distanceTo(points[i + 1]) < 0.01) continue;
-          const geometry = new THREE.TubeGeometry(arc(points[i], points[i + 1]), 32, route.emphasis ? 0.32 : 0.16, 6, false);
-          const routeMaterial = new THREE.MeshBasicMaterial({
+          // As wide on screen at any zoom: a band up close would hide the story.
+          const geometry = new LineGeometry().setPositions(arc(points[i], points[i + 1]).getPoints(32).flatMap((p) => [p.x, p.y, p.z]));
+          const routeMaterial = new LineMaterial({
             color: route.color,
-            transparent: !route.emphasis,
-            opacity: route.emphasis ? 1 : 0.45,
+            linewidth: route.emphasis ? 4 : 2,
+            transparent: true,
+            opacity: route.emphasis ? 0.9 : 0.45,
             fog: false,
           });
-          routeGroup.add(new THREE.Mesh(geometry, routeMaterial));
+          routeMaterial.resolution.set(container.clientWidth, container.clientHeight);
+          routeGroup.add(new Line2(geometry, routeMaterial));
         }
       }
       requestRender();
     },
     flyTo(placeIds, options) {
-      const points = placeIds.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
-      if (!points.length) return;
-      const box = new THREE.Box3().setFromPoints(points);
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
-      const distance = options?.distance ?? Math.min(380, Math.max(18, Math.max(size.x, size.z) * 1.35));
-      // Look a little south of the middle, so the places sit above the
-      // timeline card at the bottom of the screen.
-      center.z += distance * 0.12;
-      const direction = camera.position.clone().sub(controls.target).normalize();
-      if (direction.y < 0.55) direction.set(direction.x, 0.8, direction.z).normalize();
-      if (options?.shiftX) {
-        // Aim left of the places, so they appear right of the card.
-        const right = new THREE.Vector3().crossVectors(direction.clone().negate(), new THREE.Vector3(0, 1, 0)).normalize();
-        const visibleWidth = 2 * distance * Math.tan(toRad(camera.fov / 2)) * camera.aspect;
-        center.addScaledVector(right, -options.shiftX * visibleWidth);
-      }
-      fly(center.clone().add(direction.multiplyScalar(distance)), center);
+      frameView(
+        placeIds.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p),
+        options
+      );
+    },
+    playStory(step, options) {
+      storyShift = options?.shiftX ?? 0;
+      userMoved = false;
+      return story.play(step);
+    },
+    seekStory(step, t) {
+      story.seek(step, t);
+    },
+    stopStory() {
+      story.stop();
     },
     setLife,
     zoomBy(factor) {
@@ -634,6 +688,7 @@ export async function createMapScene(
     },
     dispose() {
       disposed = true;
+      story.dispose();
       clearInterval(lifeTimer);
       clearTimeout(streamTimer);
       for (const [key, state] of fineTiles) if (state.status === "ready") unloadTile(key, state);

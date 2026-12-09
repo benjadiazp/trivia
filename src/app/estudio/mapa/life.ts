@@ -8,9 +8,25 @@ import * as THREE from "three";
 /** One clock for every animated shader, in seconds. */
 export const lifeTime = { value: 0 };
 
+/**
+ * Story effects drawn by the ground itself: a corridor where the sea opens
+ * (from a to b, half `width` wide, `amount` 0 closed to 1 open), and a tint
+ * over everything (night falls during the crossing of the Red Sea).
+ */
+export const storyUniforms = {
+  partA: { value: new THREE.Vector2() },
+  partB: { value: new THREE.Vector2() },
+  partWidth: { value: 0 },
+  partAmount: { value: 0 },
+  tint: { value: new THREE.Color(1, 1, 1) },
+};
+
 const NOISE = /* glsl */ `
 uniform sampler2D kindMap;
 uniform float lifeTime;
+uniform vec2 partA, partB;
+uniform float partWidth, partAmount;
+uniform vec3 tint;
 varying vec2 vLife;
 float lifeHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float lifeNoise(vec2 p) {
@@ -66,6 +82,18 @@ const LIFE = /* glsl */ `
     moving = mix(moving, vec3(0.8, 0.88, 0.92), shore * (0.25 + 0.2 * sin(t * 1.3 + vLife.x * 8.0 + vLife.y * 6.0)) * near);
     diffuseColor.rgb = mix(still, moving, water);
   }
+  if (partAmount > 0.001 && water > 0.01) {
+    // The sea opened: wet sea floor between two walls of water, foam along them.
+    vec2 ab = partB - partA;
+    float h = clamp(dot(vLife - partA, ab) / dot(ab, ab), 0.0, 1.0);
+    float d = length(vLife - partA - ab * h);
+    float half_ = partWidth * partAmount;
+    float floor_ = 1.0 - smoothstep(half_ * 0.85, half_, d);
+    vec3 seabed = vec3(0.30, 0.24, 0.15) * (0.85 + 0.15 * lifeNoise(vLife * 40.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, seabed, floor_ * water);
+    float foam = smoothstep(half_ * 0.7, half_, d) * (1.0 - smoothstep(half_, half_ * 1.25, d));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.85, 0.92, 0.95), foam * water * partAmount);
+  }
   if (water < 0.99) {
     float sv = kind.b * 2.0 - 1.0;
     float sand = clamp(-sv * 1.6, 0.0, 1.0);
@@ -100,6 +128,7 @@ const LIFE = /* glsl */ `
       }
     }
   }
+  diffuseColor.rgb *= tint;
 }
 `;
 
@@ -111,6 +140,7 @@ const LIFE = /* glsl */ `
 export function addLife(shader: THREE.WebGLProgramParametersWithUniforms, kind: THREE.Texture) {
   shader.uniforms.kindMap = { value: kind };
   shader.uniforms.lifeTime = lifeTime;
+  Object.assign(shader.uniforms, storyUniforms);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec2 vLife;")
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLife = (modelMatrix * vec4(position, 1.0)).xz;");

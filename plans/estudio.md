@@ -316,3 +316,24 @@ water and sand shaders; more features welcome):
   landmarks, animals: whales and dolphins, herds), following JW
   illustrations described in our own words (references in the scratchpad;
   owner approves the list and credits first).
+
+Map, round 5 (owner, 2026-12-08: storytelling is the focus; cities as simple
+3D models with detail up close; the Exodus with Egypt's army and the sea
+opening; every Bible story animated in time; labels for seas, rivers,
+deserts; Play at storytelling pace; a narrator reading each step):
+- Labels (done): src/data/features.json, TNM names with refs, quieter style,
+  never over a city's name; regions with from/until.
+- Terrain (done): detail and fine tiles widened over the Nile delta, the Gulf
+  of Suez and Sinai (fine: 284 tiles, 12.5 MB, streamed).
+- Stories (story.ts, first version done): every journey step plays as a
+  scene: the company (single, pair, family, caravan, crowd, group, or a ship
+  when the way is over water) travels from the last place, the camera
+  frames it and follows; effects partSea, pursuit, pillar, night. Steps
+  declare scene.travel / scene.effects in journeys.json; check:mapa checks
+  them (partSea from shore to shore over water). Play waits for the scene
+  and the reading time. ?depurar exposes window.mapa.seek(t).
+- Next: city models (procedural, by culture and era, more detail up close),
+  effects for the other stories (Jericó's walls, Sodoma, the Flood, Babel,
+  Elías on Carmel, the destruction of Jerusalén, Pablo's shipwreck...),
+  narration (ElevenLabs: dry run and the owner's yes first), Meshy models
+  replacing the simple actors (list and credits approved first).

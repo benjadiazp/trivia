@@ -10,12 +10,13 @@ import featuresData from "../../../data/features.json" with { type: "json" };
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
  *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
  *   fromApprox?: boolean, until?: number, whenSource?: string }} Place
+ * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[] }} SceneData
  * @typedef {{ place: string, year?: number, around?: number, source?: string, note?: string,
- *   title: string, text: string, people: string[], refs: string[] }} EventData
+ *   title: string, text: string, people: string[], refs: string[], scene?: SceneData }} EventData
  * @typedef {EventData & { id: string, when: number, exact: boolean, journey?: string,
  *   step?: number }} AtlasEvent
  * @typedef {{ id: string, title: string, color: string, people: string[],
- *   steps: EventData[] }} Journey
+ *   travel: import("./story").Travel, steps: EventData[] }} Journey
  */
 
 /** @type {Place[]} */
@@ -40,6 +41,25 @@ export const features = /** @type {Feature[]} */ (featuresData);
 export const existsAt = (place, year) => (place.from == null || year >= place.from) && (place.until == null || year < place.until);
 /** @type {Journey[]} */
 export const journeys = journeysData;
+
+/**
+ * A journey's step as a scene for the map: who travels there from the step
+ * before, and what happens.
+ * @param {Journey} journey @param {number} i
+ * @returns {import("./story").StoryStep}
+ */
+export const storyStep = (journey, i) => {
+  const step = journey.steps[i];
+  const here = placeById.get(step.place);
+  const before = i > 0 ? placeById.get(journey.steps[i - 1].place) : undefined;
+  const moved = before && before.id !== here?.id;
+  return {
+    from: moved ? [before.lat, before.lon] : undefined,
+    to: [here?.lat ?? 0, here?.lon ?? 0],
+    travel: moved ? (step.scene?.travel ?? journey.travel) : "none",
+    effects: step.scene?.effects ?? [],
+  };
+};
 
 /** Every event, journeys' steps included, in time order. */
 /** @type {AtlasEvent[]} */

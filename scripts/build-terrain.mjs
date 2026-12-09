@@ -57,9 +57,12 @@ const writeHeights = (dir, base, heights, width) => {
 // patriarchs). Detail: Israel and Sinai, where most events happened.
 const REGIONS = {
   wide: { lon: [10, 50], lat: [22, 43], zoom: 7, width: 1600 },
-  detail: { lon: [33.6, 37.0], lat: [29.3, 33.7], zoom: 10, width: 720 },
-  // Beer-Seba to Dan, the coast to the hills east of the Jordan, at ~100 m.
-  fine: { lon: [34.2, 36.0], lat: [30.5, 33.5], zoom: 11, spacingKm: 0.1 },
+  // The land of the Bible from the Nile delta to Damascus, Sinai included
+  // (the Exodus is told on it), at ~470 m.
+  detail: { lon: [30.9, 37.0], lat: [27.8, 33.7], zoom: 10, width: 1292 },
+  // Dan to Beer-Seba, the coast to the hills east of the Jordan, and the way
+  // out of Egypt (Ramesés, the Red Sea, Mount Sinai), at ~100 m.
+  fine: { lon: [31.4, 36.0], lat: [28.3, 33.5], zoom: 11, spacingKm: 0.1 },
 };
 const FINE_TILE = 256;
 // The map's projection uses one cosine for both grids, so they line up.

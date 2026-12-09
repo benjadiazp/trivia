@@ -23,7 +23,7 @@ import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
 import { resolvePeople } from "../genealogia/genealogy.mjs";
 import type { PersonData } from "../genealogia/genealogy.mjs";
-import { events, eventsOf, existsAt, journeys, placeById, places } from "./atlas.mjs";
+import { events, eventsOf, existsAt, journeys, placeById, places, storyStep } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene, MarkerState } from "./scene";
 
@@ -70,6 +70,11 @@ const ERAS = [
 
 const when = (e: AtlasEvent) => (e.exact ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
 
+// Time to read a step's text calmly on a TV, in milliseconds: about 14
+// letters a second, never under 3 seconds.
+const readingTime = (text: string) => Math.max(3000, 1200 + (text.length / 14) * 1000);
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export default function BibleMap() {
   const container = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<MapScene | null>(null);
@@ -88,6 +93,8 @@ export default function BibleMap() {
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [personId, setPersonId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  // The scene of the step on screen; play waits for it before going on.
+  const storyDone = useRef<Promise<void>>(Promise.resolve());
 
   const journey = journeys.find((j) => j.id === journeyId) ?? null;
   const personEvents = useMemo(() => (personId ? eventsOf(personId) : []), [personId]);
@@ -225,10 +232,33 @@ export default function BibleMap() {
     setStep(clamped);
     setYear(e.when);
     // The step card already tells the story; the place's own panel would
-    // cover the map on a tablet. It opens when the place is tapped.
+    // cover the map on a tablet. It opens when the place is tapped. A step
+    // with travelling frames its own way (the story does).
     setPlaceId(null);
-    sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
+    if (!storyStep(journey, clamped).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
   };
+
+  // Each step of a journey plays as a scene on the map: the people travel
+  // there, and what happened there is shown.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!ready || !scene) return;
+    if (!journey) {
+      scene.stopStory();
+      storyDone.current = Promise.resolve();
+      return;
+    }
+    storyDone.current = scene.playStory(storyStep(journey, step), { shiftX: cardShift() });
+  }, [ready, journey, step]);
+
+  // ?depurar: scenes can be frozen at any second from the console, to check
+  // them frame by frame (window.mapa.seek(8)).
+  useEffect(() => {
+    if (!ready || !journey || !new URLSearchParams(window.location.search).has("depurar")) return;
+    import("./life").then(({ storyUniforms }) => {
+      (window as unknown as { mapa: object }).mapa = { seek: (t: number) => sceneRef.current?.seekStory(storyStep(journey, step), t), storyUniforms };
+    });
+  }, [ready, journey, step]);
 
   // Following a person: fly over all their places.
   useEffect(() => {
@@ -261,13 +291,18 @@ export default function BibleMap() {
     return true;
   };
 
-  // Play: one step (or the next event) every 2 seconds.
+  // Play tells the story at its own pace: each step waits for its scene to
+  // end and for its text to be read, then goes on.
   useEffect(() => {
     if (!playing) return;
-    const timer = setInterval(() => {
-      if (!moveEvent(1)) setPlaying(false);
-    }, 2000);
-    return () => clearInterval(timer);
+    let cancelled = false;
+    const text = journey ? (events.find((e) => e.journey === journey.id && e.step === step)?.text ?? "") : (events.find((e) => e.id === played.current)?.text ?? "");
+    Promise.all([journey ? storyDone.current : Promise.resolve(), wait(readingTime(text))]).then(() => {
+      if (!cancelled && !moveEvent(1)) setPlaying(false);
+    });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, step, year, journey, personId]);
 

@@ -98,6 +98,25 @@ for (const e of events) {
   if (p && !existsAt(p, e.when)) problems.push(`${e.id} (${e.title}): ${p.name} doesn't exist yet in ${formatYear(e.when)}`);
 }
 
+// Scenes: who travels, and effects that the map knows how to play.
+const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night"];
+for (const j of journeys) {
+  if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
+  j.steps.forEach((s, i) => {
+    if (s.scene?.travel && !TRAVELS.includes(s.scene.travel)) problems.push(`${j.id} step ${i}: travel "${s.scene.travel}" unknown`);
+    for (const e of s.scene?.effects ?? []) {
+      if (!EFFECTS.includes(e.type)) problems.push(`${j.id} step ${i}: effect "${e.type}" unknown`);
+      // The sea opens between two shores: both on land, water between them.
+      if (e.type === "partSea") {
+        const h = (lat, lon) => heightAt("detail", lon, lat) ?? heightAt("wide", lon, lat);
+        const water = [0.25, 0.5, 0.75].filter((t) => h(e.a[0] + (e.b[0] - e.a[0]) * t, e.a[1] + (e.b[1] - e.a[1]) * t) <= 0).length;
+        if (h(...e.a) <= 0 || h(...e.b) <= 0 || water < 3) problems.push(`${j.id} step ${i}: partSea should go from shore to shore over water`);
+      }
+    }
+  });
+}
+
 // Named seas, rivers and lands: on the map, with a Bible reference when the
 // Bible names them, and no id shared with a place.
 for (const f of features) {
