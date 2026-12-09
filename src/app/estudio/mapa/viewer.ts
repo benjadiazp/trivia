@@ -15,6 +15,7 @@ import { METER } from "./units";
 import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
 import { animTexture, animateMaterial, type AnimData } from "./animation";
+import { applyPose, evaluateShots, makePose, prepareShots, type PathKey, type Shot } from "./cinema";
 
 type Entry = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData; referenceFrom?: string };
 const IMPORTED = modelData as Record<string, Entry>;
@@ -488,6 +489,10 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
   observer.observe(container);
   resize();
 
+  let film: { shots: ReturnType<typeof prepareShots>; env: Parameters<typeof evaluateShots>[2]; start: number; done: () => void } | null = null;
+  const filmPose = makePose();
+  const origin = { pos: new THREE.Vector3() };
+
   const clock = new THREE.Clock();
   let frames = 0;
   let since = performance.now();
@@ -503,7 +508,20 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
           poseBaked(o);
         }
       }
-    orbit.update();
+    // A camera path playing (the shot tool): the same code as the stories,
+    // here in metres from the middle of the scene.
+    if (film) {
+      const t = (performance.now() - film.start) / 1000;
+      evaluateShots(film.shots, t, film.env, filmPose);
+      applyPose(camera, filmPose);
+      orbit.target.copy(filmPose.look);
+      if (t > film.env.end) {
+        film.done();
+        film = null;
+        camera.fov = 40;
+        camera.updateProjectionMatrix();
+      }
+    } else orbit.update();
     updateWall();
     if (showBox) updateBox();
     renderer.render(scene, camera);
@@ -625,6 +643,30 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
       clear();
       await Promise.all(saved.objects.map((s) => add(s.model, { level: s.level ?? 0, position: new THREE.Vector3(...s.position), yaw: s.yaw, scale: s.scale, clip: s.clip, select: false })));
       focus();
+    },
+    /** The camera now, as a keyframe of a path at time t (metres from the middle). */
+    cameraKey(t: number): PathKey {
+      const r = (v: THREE.Vector3) => v.toArray().map((x) => +x.toFixed(2)) as [number, number, number];
+      return { t, pos: r(camera.position), look: r(orbit.target), fov: +camera.fov.toFixed(1) };
+    },
+    /** Puts the camera at a keyframe. */
+    goToKey(k: PathKey) {
+      camera.position.set(...k.pos);
+      orbit.target.set(...k.look);
+      camera.fov = k.fov ?? 40;
+      camera.updateProjectionMatrix();
+    },
+    /** Plays shots (a path from the keyframes, or any list) from the start; resolves at the end. */
+    playShots(shots: Shot[]) {
+      film?.done();
+      const end = Math.max(...shots.map((s) => s.at + (s.keys ? s.keys[s.keys.length - 1].t : 3)));
+      return new Promise<void>((done) => {
+        film = { shots: prepareShots(shots, end), env: { subject: () => () => origin, unit: 1, end, groundAt: () => 0, aspect: camera.aspect }, start: performance.now(), done };
+      });
+    },
+    stopShots() {
+      film?.done();
+      film = null;
     },
     /** For scripts and tests: the three.js pieces. */
     debug: () => ({ scene, camera, orbit, renderer, objects }),

@@ -12,6 +12,7 @@ import {
   BackwardIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  FilmIcon,
   ForwardIcon,
   MagnifyingGlassIcon,
   MinusIcon,
@@ -26,6 +27,7 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/solid";
 import useKeyboard from "../../useKeyboard";
+import styles from "./map.module.css";
 import peopleData from "@/data/people.json";
 import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
@@ -113,6 +115,10 @@ export default function BibleMap() {
   const root = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [walking, setWalking] = useState(false);
+  // "Cine": the stories' shots fill the screen (bars, no panels); `filming`
+  // while shots direct the camera.
+  const [cine, setCine] = useState(false);
+  const [filming, setFilming] = useState(false);
   // Leaving today is moving in time.
   const today = todayYear === year && !journeyId;
   const speech = useSpeech("mapa");
@@ -144,6 +150,7 @@ export default function BibleMap() {
         scene = created;
         sceneRef.current = created;
         created.onWalk(setWalking);
+        created.onCinema(setFilming);
         created.onPick((id) => setPlaceId(id));
         setReady(true);
       })
@@ -273,6 +280,10 @@ export default function BibleMap() {
     setPlaceId(null);
     if (!storyStep(journey, clamped).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
   };
+
+  useEffect(() => {
+    if (ready) sceneRef.current?.setCine(cine);
+  }, [ready, cine]);
 
   // Each step of a journey plays as a scene on the map: the people travel
   // there, and what happened there is shown.
@@ -439,7 +450,15 @@ export default function BibleMap() {
       case "f":
         toggleFullscreen();
         return true;
+      case "c":
+        setCine((on) => !on);
+        return true;
       case "escape":
+        // The story's camera first (its button is on screen while it films).
+        if (filming) {
+          sceneRef.current?.releaseCamera();
+          return true;
+        }
         if (!placeId) return false;
         setPlaceId(null);
         return true;
@@ -476,9 +495,32 @@ export default function BibleMap() {
   const glass = "bg-white/75 backdrop-blur-md border border-white/70 shadow-soft";
 
   return (
-    <div ref={root} className="relative h-dvh w-full overflow-hidden bg-[#dfe9f2]">
+    <div ref={root} className={`relative h-dvh w-full overflow-hidden bg-[#dfe9f2] ${cine && filming ? styles.filming : ""}`}>
       {/* isolate: the labels' z-indexes stay under the panels */}
-      <div ref={container} className="absolute inset-0 isolate" />
+      <div ref={container} className={`absolute inset-0 isolate ${styles.stage}`} />
+
+      {/* Cine: bars top and bottom while the story's shots play; Esc or a touch gives the camera back */}
+      <AnimatePresence>
+        {cine && filming && (
+          <motion.div key="cine" className={`${styles.stage} pointer-events-none absolute inset-0`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6 }}>
+            <div className={styles.vignette} />
+            <div className="absolute inset-x-0 top-0 h-[10%] bg-black" />
+            <div className="absolute inset-x-0 bottom-0 h-[10%] bg-black flex items-center justify-end px-6">
+              <button onClick={() => sceneRef.current?.releaseCamera()} className="pointer-events-auto text-sm font-semibold text-white/50 hover:text-white">
+                Salir del cine (Esc)
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {filming && !cine && (
+        <button
+          onClick={() => sceneRef.current?.releaseCamera()}
+          className={`absolute left-1/2 -translate-x-1/2 bottom-44 md:bottom-40 px-3 py-1 rounded-xl ${glass} text-sm font-semibold text-violet-900`}
+        >
+          Tomar la cámara (Esc)
+        </button>
+      )}
 
       {failed && (
         <div className="absolute inset-0 grid place-items-center p-8 text-center">
@@ -621,6 +663,14 @@ export default function BibleMap() {
         </button>
         <button onClick={toggleFullscreen} className={tool} title={fullscreen ? "Salir de pantalla completa (F)" : "Pantalla completa (F)"}>
           {fullscreen ? <ArrowsPointingInIcon className="w-5 h-5" /> : <ArrowsPointingOutIcon className="w-5 h-5" />}
+        </button>
+        <button
+          onClick={() => setCine((on) => !on)}
+          className={`${tool} ${cine ? "bg-violet-600 text-white" : ""}`}
+          title={cine ? "Salir del modo cine (C)" : "Modo cine: las historias a pantalla completa, con tomas de película (C)"}
+          aria-pressed={cine}
+        >
+          <FilmIcon className="w-5 h-5" />
         </button>
         <button
           onClick={() => sceneRef.current?.walk(!walking)}

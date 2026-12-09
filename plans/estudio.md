@@ -44,6 +44,7 @@ the rounds below.
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | in progress (WebGPU porting agent): physical sky into a cube map per hour (background, models' environment, water reflections), stars and moon phase in code, moon by day, `setCelestialOverride` for stories |
 | 32 | Realistic water | in progress (water agent, TSL on ?webgpu): camera-following clipmap mesh, FFT waves in compute with wind per region and story, sky reflections, depth-based colour and refraction, whitecaps, shore foam, boat wakes, caustics |
 | 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | researched (~/trivia-research-cache/research/stories/gabaon.md); to build on the sky override: night march from Guilgal, rout at Gabaón, flight down Bet-Horón, hailstones to Azecá, sun held over Gabaón and moon over the valley of Ayalón for about a day |
+| 34 | Cinematic cameras for storytelling (owner, 2026-12-09) | done (cinema.ts): shots on the story clock (establish, dolly, orbit, crane, track, ground, path, locked, lookUp), cuts and blends, handheld, clearance over ground, sea and buildings; Jericó and the Red Sea filmed; "Cine" mode (bars, no panels, C; Esc or a touch gives the camera back); camera keyframes in the workbench. Next: shots for more steps, depth of field on ?webgpu |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -525,3 +526,46 @@ Next if the port goes on: the ground's missing parts, cards and stand-ins in
 the same compute pass, then the other layers file by file (each gets its
 node material in webgpu/materials.ts and leaves the spike's hidden list).
 
+### Cinematic cameras (2026-12-09)
+
+- cinema.ts directs the camera through a story step's shot list. Where the
+  camera is at second t comes from t alone (subjects at t, lag as the
+  subject at t − lag, handheld as sines of t), so `seek(t)` always shows
+  the same frame. It moves the real camera and `controls.target` (kept on
+  the ground under what is filmed), so tiles, towns, grass and every level
+  of detail follow it. While it directs, OrbitControls and keepToGround
+  are off (they would clamp low and close shots and undo the roll).
+- Shot format (shots.mjs, checked by `npm run check:mapa`), in a step's
+  `scene.shots` (journeys.json; events.json too) or in code:
+  - `kind`: establish, dolly, orbit, crane, track, ground (eye height,
+    over the shoulder), path (Catmull-Rom through `keys`), locked, lookUp.
+    Each kind is a preset of one rig: what a shot leaves out comes from it.
+  - `at`: second the shot starts; it lasts until the next one. `blend`:
+    seconds to blend in from the shot before (0 is a cut). `ease`.
+  - `subject` / `look`: a place id, [lat, lon], or a story subject
+    (`@from @to @company @leader @rear @army @pillar @sea @town @wall
+    @marchers @horns @ark`).
+  - `distance`, `height` (metres), `angle` (compass bearing to the camera,
+    or from the subject's heading with `relative`), `tilt`, `fov`, `roll`
+    (degrees): a number, or [from, to] eased over the shot. `side`, `aim`
+    (metres), `shift` [x, y] (screen share), `lag`/`lead` (seconds),
+    `handheld` (0–1).
+  - `keys` (path): `{ t, pos, look, fov?, roll? }`, metres from the
+    subject, seconds from the shot's start. The workbench (modelos,
+    "Tomas de cámara") records them: its middle is the subject.
+  - `scene.scale`: people drawn that many times life size for the whole
+    step (fixed, not from the camera), and the shots' metres with them.
+    The Red Sea is 400.
+- Showcases: Jericó in story.ts on the JERICHO clock (wide over the plain,
+  behind the Ark, among the horn priests, low at the wall for the blast,
+  wide as the walls fall, in over the rubble); the Red Sea in
+  journeys.json (wide from Egypt's side, up at the pillar from among the
+  last, behind Moisés between the walls of water, among the last of
+  them, ahead of the chariots, crane up as the sea closes).
+- "Cine" (film button, C): black bars, a vignette, the panels, names and
+  journey lines step aside while shots play. Esc, a click, a touch or the
+  wheel gives the camera back, easing to the view the user had. A step
+  with no shots eases the field of view back and frames as before.
+- Not done: depth of field and film grain (only worth it in TSL on
+  ?webgpu); the clearance lifts the camera over buildings found by
+  `towns.blocked`, which misses some wall pieces close in.
