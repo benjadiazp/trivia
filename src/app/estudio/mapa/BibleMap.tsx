@@ -252,11 +252,17 @@ export default function BibleMap() {
   }, [ready, journey, step]);
 
   // ?depurar: scenes can be frozen at any second from the console, to check
-  // them frame by frame (window.mapa.seek(8)).
+  // them frame by frame (window.mapa.seek(8)), and the view sent anywhere
+  // (window.mapa.scene.flyTo(["jerusalen"], { distance: 1 })).
   useEffect(() => {
-    if (!ready || !journey || !new URLSearchParams(window.location.search).has("depurar")) return;
+    if (!ready || !new URLSearchParams(window.location.search).has("depurar")) return;
     import("./life").then(({ storyUniforms }) => {
-      (window as unknown as { mapa: object }).mapa = { seek: (t: number) => sceneRef.current?.seekStory(storyStep(journey, step), t), storyUniforms };
+      (window as unknown as { mapa: object }).mapa = {
+        seek: (t: number) => journey && sceneRef.current?.seekStory(storyStep(journey, step), t),
+        storyUniforms,
+        scene: sceneRef.current,
+        setYear,
+      };
     });
   }, [ready, journey, step]);
 

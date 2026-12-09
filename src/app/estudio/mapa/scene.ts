@@ -15,6 +15,7 @@ import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import { addLife, createBirds, kindTexture, lifeTime } from "./life";
 import { createStory, type StoryStep } from "./story";
+import { createCities } from "./cities";
 import { SKY, buildFineTile, buildTerrain, fineTile, loadColors, unpack, type Chunk, type TerrainMeta } from "./terrain";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
@@ -105,7 +106,8 @@ export async function createMapScene(
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.screenSpacePanning = false;
-  controls.minDistance = 5;
+  // Close enough to walk among a town's houses (half a world unit is 5 km).
+  controls.minDistance = 0.6;
   controls.maxDistance = 420;
   controls.maxPolarAngle = toRad(72);
   controls.zoomToCursor = true;
@@ -387,6 +389,11 @@ export async function createMapScene(
       e.stopPropagation();
       pick(place.id);
     });
+    // Zooming over a name zooms the map, as anywhere else.
+    el.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      renderer.domElement.dispatchEvent(new WheelEvent("wheel", e));
+    }, { passive: false });
     const object = new CSS2DObject(el);
     object.position.copy(position);
     object.center.set(0.5, 1);
@@ -463,6 +470,21 @@ export async function createMapScene(
   // --- Routes ---------------------------------------------------------------------
   const routeGroup = new THREE.Group();
   scene.add(routeGroup);
+
+  // --- Cities: small 3D towns, as they were in the year shown ---------------------
+  // The map's projection is linear: back from world x/z to longitude/latitude.
+  const [x0, z0] = terrain.project(0, 0);
+  const perLon = terrain.project(0, 1)[0] - x0;
+  const perLat = terrain.project(1, 0)[1] - z0;
+  const cities = createCities(
+    {
+      scene,
+      project: terrain.project,
+      groundAt: (x, z) => Math.max(0, groundY((z - z0) / perLat, (x - x0) / perLon)),
+    },
+    places
+  );
+  disposables.push(cities);
 
   // --- Life: birds, and the clock of the moving water, clouds and grass ------------
   const birds = createBirds(terrain.project, groundY);
@@ -545,6 +567,17 @@ export async function createMapScene(
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
     if (lifeOn) birds.update(distance);
+    // From very high up the towns are specks that would only flicker.
+    cities.group.visible = distance < 140;
+    // The near and far planes follow the zoom, so depth stays precise from a
+    // street to the whole map.
+    const near = Math.max(0.01, distance * 0.02);
+    const far = distance * 8 + 400;
+    if (camera.near !== near || camera.far !== far) {
+      camera.near = near;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
     fog.near = distance * 1.3;
     fog.far = distance * 3.6 + 60;
     renderer.render(scene, camera);
@@ -574,6 +607,9 @@ export async function createMapScene(
   observer.observe(container);
   resize();
 
+  // The middle of what was last framed: zooming with the buttons keeps it in view.
+  let focus: THREE.Vector3 | null = null;
+  controls.addEventListener("start", () => (focus = null));
   /** Frames these points on screen (see flyTo). */
   const frameView = (points: THREE.Vector3[], options?: { distance?: number; shiftX?: number }) => {
     if (!points.length) return;
@@ -581,6 +617,7 @@ export async function createMapScene(
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     const distance = options?.distance ?? Math.min(380, Math.max(18, Math.max(size.x, size.z) * 1.35));
+    focus = center.clone();
     // Look a little south of the middle, so the places sit above the
     // timeline card at the bottom of the screen.
     center.z += distance * 0.12;
@@ -634,6 +671,7 @@ export async function createMapScene(
     },
     setYear(year) {
       for (const f of featureLabels) f.object.visible = existsAt(f.feature, year);
+      cities.setYear(year);
       requestRender();
     },
     setRoutes(routes) {
@@ -678,7 +716,9 @@ export async function createMapScene(
     zoomBy(factor) {
       const offset = camera.position.clone().sub(controls.target);
       const distance = Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() * factor));
-      fly(controls.target.clone().add(offset.setLength(distance)), controls.target.clone());
+      // Toward what was framed, so a place being shown stays on screen.
+      const target = focus ? focus.clone().add(controls.target.clone().sub(focus).multiplyScalar(distance / offset.length())) : controls.target.clone();
+      fly(target.clone().add(offset.setLength(distance)), target);
     },
     reset() {
       fly(HOME.position.clone(), HOME.target.clone());

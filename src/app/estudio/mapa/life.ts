@@ -224,12 +224,15 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
   geometry.setAttribute("aColor1", new THREE.InterleavedBufferAttribute(colors, 3, 3));
   geometry.instanceCount = n;
   const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  // Birds keep a readable size on screen: smaller as the camera comes down.
+  const birdScale = { value: 0.07 };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.lifeTime = lifeTime;
+    shader.uniforms.birdScale = birdScale;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float lifeTime;\nattribute vec4 aCircle;\nattribute vec2 aHeight;\nattribute vec3 aColor0;\nattribute vec3 aColor1;\nvarying vec3 vBird;"
+        "#include <common>\nuniform float lifeTime;\nuniform float birdScale;\nattribute vec4 aCircle;\nattribute vec2 aHeight;\nattribute vec3 aColor0;\nattribute vec3 aColor1;\nvarying vec3 vBird;"
       )
       .replace(
         "#include <begin_vertex>",
@@ -247,7 +250,7 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
         mat2 yaw = mat2(dir.y, -dir.x, dir.x, dir.y);
         local.y += local.x * 0.25;
         local.xz = yaw * local.xz;
-        vec3 transformed = local * 0.07;
+        vec3 transformed = local * birdScale;
         transformed += vec3(aCircle.x + cos(a) * aCircle.z, aHeight.x + sin(lifeTime * 0.7 + aCircle.w) * 0.05, aCircle.y + sin(a) * aCircle.z);
         `
       );
@@ -263,6 +266,7 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
     /** Shows the birds only when the camera is close enough to see them. */
     update(cameraDistance: number) {
       mesh.visible = cameraDistance < 50;
+      birdScale.value = Math.min(0.07, Math.max(0.004, cameraDistance * 0.004));
     },
     dispose() {
       geometry.dispose();
