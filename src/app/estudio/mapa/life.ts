@@ -131,6 +131,7 @@ uniform float partWidth, partAmount;
 uniform vec3 tint;
 ${SKY_GLSL}
 varying vec2 vLife;
+varying vec3 vLifeP;
 ` + NOISE_ONLY + ``;
 
 // Runs right after the map's color is read. Colors here are linear light.
@@ -260,18 +261,61 @@ const LIFE = /* glsl */ `
       diffuseColor.rgb *= 1.0 + (sway - 0.5) * 0.08 * green;
     }
   }
-  // Up close the photo is a blur (a pixel of it is 100 m or more): the
-  // ground gets its own grain, soil and stones of a few metres, patches of
-  // tens of metres, and dark dots of scrub on the land, faded in only where
-  // the camera is close enough to see them.
-  float close = 1.0 - smoothstep(0.0004, 0.004, px);
+  // Up close the photo is a blur (a pixel of it is 30 m or more): the ground
+  // is painted, as terrain editors do, from a few materials made here in
+  // code (no image files): terra rossa soil, pale limestone on the slopes
+  // (in ledges, with its strata), sand, dry grass and dark scrub, gravel at
+  // the foot of the slopes. Each is chosen by the slope (from the drawn
+  // surface itself), by what the map says the land is, and by noise so the
+  // patches look natural; each has its own grain at several sizes, faded
+  // out before it would shimmer. Lit by the sun (or moon) of the hour.
+  float close = 1.0 - smoothstep(0.0008, 0.005, px);
   if (close > 0.0 && max(water, sea) < 0.5) {
-    float grain = lifeNoise(vLife * 2600.0) * 0.5 + lifeNoise(vLife * 700.0) * 0.3 + lifeNoise(vLife * 160.0) * 0.2;
-    diffuseColor.rgb *= 1.0 + (grain - 0.5) * 0.32 * close;
-    vec2 sc = floor(vLife / 0.0009);
-    vec2 sf = fract(vLife / 0.0009) - 0.5 - (vec2(lifeHash(sc + 1.7), lifeHash(sc + 5.3)) - 0.5) * 0.6;
-    float bush = (1.0 - smoothstep(0.05, 0.11, length(sf))) * step(0.72 - kind.b * 0.4, lifeHash(sc + 9.1));
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.78, 0.6), bush * close * 0.6);
+    vec3 nrm = normalize(cross(dFdx(vLifeP), dFdy(vLifeP)));
+    if (nrm.y < 0.0) nrm = -nrm;
+    float steep = 1.0 - nrm.y;
+    float sv = kind.b * 2.0 - 1.0;
+    float sandK = clamp(-sv * 1.6, 0.0, 1.0);
+    float greenK = clamp(sv * 1.4, 0.0, 1.0);
+    // Noise at several sizes, each only while larger than a few pixels.
+    float f1 = 1.0 - smoothstep(0.0006, 0.002, px);   // details of ~5 m
+    float f2 = 1.0 - smoothstep(0.00015, 0.0006, px); // details of ~1 m
+    float n30 = lifeNoise(vLife * 330.0);
+    float n10 = lifeNoise(vLife * 1000.0 + 3.1);
+    float n3 = lifeNoise(vLife * 3300.0 + 7.7) * f1;
+    float n1 = lifeNoise(vLife * 11000.0 + 1.3) * f2;
+    float patchN = n30 * 0.6 + n10 * 0.4;
+    // The materials, in linear light.
+    vec3 soil = mix(vec3(0.24, 0.15, 0.09), vec3(0.33, 0.23, 0.15), n10) * (0.85 + 0.3 * n3);
+    vec3 stone = mix(vec3(0.40, 0.37, 0.31), vec3(0.54, 0.50, 0.42), n10 * 0.7 + n1 * 0.3);
+    // Limestone lies in beds: light and dark strata across the slope.
+    float strata = sin(vLifeP.y * 9000.0 + n10 * 3.0) * 0.5 + 0.5;
+    stone *= 0.85 + 0.2 * strata * f1 + 0.15 * (n3 - 0.5);
+    vec3 sandC = mix(vec3(0.62, 0.47, 0.25), vec3(0.74, 0.60, 0.36), n10) * (0.92 + 0.12 * n1);
+    vec3 grass = mix(vec3(0.33, 0.29, 0.11), vec3(0.42, 0.37, 0.16), n3) * (0.85 + 0.25 * n1);
+    vec3 scrub = vec3(0.11, 0.13, 0.05) * (0.8 + 0.4 * n3);
+    vec3 gravel = mix(vec3(0.30, 0.26, 0.19), vec3(0.46, 0.41, 0.33), n1 * 0.6 + n3 * 0.4);
+    // The weights.
+    float rock = smoothstep(0.28, 0.5, steep + (patchN - 0.5) * 0.35);
+    rock = max(rock, smoothstep(0.74, 0.9, patchN) * 0.6);      // outcrops on the gentle slopes
+    float scree = smoothstep(0.12, 0.25, steep) * (1.0 - rock) * smoothstep(0.45, 0.6, n10);
+    float sandW = sandK * (1.0 - rock * 0.7);
+    float greenW = greenK * (1.0 - rock) * (1.0 - sandW);
+    vec3 ground = soil;
+    ground = mix(ground, grass, greenW * smoothstep(0.3, 0.6, n30 + 0.25));
+    ground = mix(ground, scrub, greenW * smoothstep(0.62, 0.8, n10 * 0.6 + n3 * 0.4) * 0.85);
+    ground = mix(ground, gravel, scree);
+    ground = mix(ground, sandC, sandW);
+    ground = mix(ground, stone, rock);
+    // A little of the photo's own hue, so regions keep their colour.
+    vec3 photo = diffuseColor.rgb;
+    float pl = max(dot(photo, vec3(0.33)), 1e-3);
+    ground = mix(ground, ground * clamp(photo / pl, 0.6, 1.5), 0.45);
+    // Lit by the sun or moon of the hour (the photo's own shading is from a
+    // fixed sun), with the sky's light in the shadows.
+    float lit = clamp(dot(nrm, sunDirection), 0.0, 1.0);
+    vec3 shaded = ground * (0.45 + 0.9 * lit);
+    diffuseColor.rgb = mix(diffuseColor.rgb, shaded, close * 0.9);
   }
   ${BORDER_GLSL}
   ${ROAD_GLSL}
@@ -290,8 +334,8 @@ export function addLife(shader: THREE.WebGLProgramParametersWithUniforms, kind: 
   ensureClouds();
   Object.assign(shader.uniforms, storyUniforms, skyUniforms, cloudUniforms, roadUniforms, borderUniforms);
   shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nvarying vec2 vLife;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLife = (modelMatrix * vec4(position, 1.0)).xz;");
+    .replace("#include <common>", "#include <common>\nvarying vec2 vLife;\nvarying vec3 vLifeP;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLifeP = (modelMatrix * vec4(position, 1.0)).xyz;\nvLife = vLifeP.xz;");
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <common>", "#include <common>\n" + NOISE)
     .replace("#include <map_fragment>", "#include <map_fragment>\n" + LIFE);
