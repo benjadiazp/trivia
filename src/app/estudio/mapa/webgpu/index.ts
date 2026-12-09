@@ -1,0 +1,37 @@
+// The WebGPU path of the map (?webgpu), loaded only when asked for: the
+// default WebGL path never downloads three/webgpu.
+//
+// Porting a part of the map is file by file: each module that draws with a
+// GLSL patch gets its node material here (materials.ts), and scene.ts picks
+// it when `gpu` is set. Until a part is ported, scene.ts hides it on this
+// path (see SPIKE_HIDDEN there), so it never shows unpatched.
+import * as THREE from "three/webgpu";
+export { createGpuModels } from "./models";
+export { groundNodeMaterial, masonryNodeMaterial, skyDomeMaterial, type HoleMask } from "./materials";
+
+/**
+ * A WebGPURenderer on the WebGPU backend (three would silently fall back to
+ * WebGL 2 otherwise: then this path refuses, and the map uses WebGL).
+ * `timing`: GPU timestamps for the profiler (?depurar).
+ */
+export async function createRenderer(timing: boolean) {
+  if (!("gpu" in navigator)) return null;
+  const renderer = new THREE.WebGPURenderer({ antialias: true, reversedDepthBuffer: true, trackTimestamp: timing });
+  try {
+    await renderer.init();
+  } catch {
+    renderer.dispose();
+    return null;
+  }
+  const backend = renderer.backend as unknown as { isWebGPUBackend?: boolean };
+  if (!backend.isWebGPUBackend) {
+    renderer.dispose();
+    return null;
+  }
+  return renderer;
+}
+
+/** The sky's reflection probe on this renderer. */
+export const pmremFor = (renderer: THREE.WebGPURenderer) => new THREE.PMREMGenerator(renderer);
+
+export type Gpu = typeof import("./index");

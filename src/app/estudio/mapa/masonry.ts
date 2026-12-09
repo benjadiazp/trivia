@@ -169,7 +169,7 @@ const earth = () =>
 
 let atlas: THREE.Texture | null = null;
 /** The four pictures in one texture, two by two. */
-function atlasTexture() {
+export function atlasTexture() {
   if (atlas) return atlas;
   const c = document.createElement("canvas");
   c.width = c.height = SIZE * 2;
@@ -194,6 +194,8 @@ function atlasTexture() {
 export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStandardMaterialParameters = {}) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.45, ...options });
   const perMeter = { value: unitsPerMeter };
+  // The WebGPU path (webgpu/materials.ts) draws it with its own node material.
+  material.userData.masonry = unitsPerMeter;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.masonryMap = { value: atlasTexture() };
     shader.uniforms.masonryPerMeter = perMeter;

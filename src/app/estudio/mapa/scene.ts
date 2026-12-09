@@ -160,8 +160,22 @@ export async function createMapScene(
   // browser can't reverse depth, the logarithmic one it is.
   // ?profundidad-log forces the old way, to compare.
   const forceLog = new URLSearchParams(window.location.search).has("profundidad-log");
-  let renderer = new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: !forceLog, logarithmicDepthBuffer: forceLog });
-  if (!forceLog && !renderer.capabilities.reversedDepthBuffer) {
+  // ?webgpu: WebGPURenderer, with compute passes choosing the models to
+  // draw (webgpu/). A spike on the way to a full port: only the parts ported
+  // so far are drawn (the terrain, the sky and the models). Where WebGPU
+  // isn't there, the map stays on WebGL. ?spike draws the same parts on
+  // WebGL, to compare like with like.
+  const params = new URLSearchParams(window.location.search);
+  const gpuModule = params.has("webgpu") ? await import("./webgpu") : null;
+  const gpuRenderer = gpuModule ? await gpuModule.createRenderer(params.has("depurar")) : null;
+  // Its materials only with its renderer.
+  const gpu = gpuRenderer ? gpuModule : null;
+  const spike = !!gpuRenderer || params.has("spike");
+  // Typed as the WebGL one: the calls the map makes on it exist on both;
+  // where they differ (anisotropy, the profiler, the sky) it is asked for.
+  let renderer = gpuRenderer ? (gpuRenderer as unknown as THREE.WebGLRenderer) : new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: !forceLog, logarithmicDepthBuffer: forceLog });
+  const maxAnisotropy = () => (gpuRenderer ? gpuRenderer.getMaxAnisotropy() : renderer.capabilities.getMaxAnisotropy());
+  if (!gpuRenderer && !forceLog && !renderer.capabilities.reversedDepthBuffer) {
     renderer.dispose();
     renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
   }
@@ -177,13 +191,17 @@ export async function createMapScene(
   // rate. The painted ground at full Retina size is what the GPU feels most,
   // so while frames come slower than ~50 a second it draws a little coarser
   // (down to 1 pixel per point), and sharper again when there is room.
-  let bestRatio = FULL_RATIO;
+  // ?nitidez=1.5 (with ?depurar) holds the sharpness still, for measuring
+  // (and keeps every frame, even on a device found slow).
+  const pinnedRatio = params.has("depurar") ? Number(params.get("nitidez")) || 0 : 0;
+  let bestRatio = pinnedRatio || FULL_RATIO;
+  if (pinnedRatio) renderer.setPixelRatio(pinnedRatio);
   let frameSum = 0;
   let frameCount = 0;
   let lastLife = 0;
   let lastProbe = 0;
   const pace = (now: number) => {
-    if (prof.busy()) return;
+    if (prof.busy() || pinnedRatio) return;
     if (lastLife && now - lastLife < 100) {
       frameSum += now - lastLife;
       frameCount++;
@@ -221,7 +239,15 @@ export async function createMapScene(
   const fog = new THREE.Fog(SKY, 260, 620);
   scene.fog = fog;
   // The sky, the light of the hour and its reflections (sky.ts).
-  const sky = createSky(scene, renderer, fog, storyUniforms.tint.value);
+  const sky = createSky(
+    scene,
+    renderer,
+    fog,
+    storyUniforms.tint.value,
+    gpu && gpuRenderer ? { dome: gpu.skyDomeMaterial, pmrem: () => gpu.pmremFor(gpuRenderer) as unknown as ReturnType<NonNullable<Parameters<typeof createSky>[4]>["pmrem"]> } : undefined
+  );
+  // What the spike draws: these (the sky and its lights), the terrain and the models.
+  const spikeShown = new Set<THREE.Object3D>(scene.children);
   let timeFlowing = false;
   let lastSkyTime = performance.now() / 1000;
   let hourListener: (hour: number) => void = () => {};
@@ -245,7 +271,7 @@ export async function createMapScene(
   const texture = (canvas: HTMLCanvasElement) => {
     const t = new THREE.CanvasTexture(canvas);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.anisotropy = maxAnisotropy();
     return t;
   };
   const wideTexture = texture(built.wideCanvas);
@@ -395,6 +421,32 @@ export async function createMapScene(
     holeUnder(shader, fineLevel);
     addLife(shader, detailKind);
   };
+  /** A level's tiles as the WebGPU ground material reads them (as holeUnder). */
+  const holeMask = (level: Level) => {
+    const origin = level.sampleAt(0, 0);
+    const end = level.sampleAt(level.region.width - 1, level.region.height - 1);
+    return {
+      mask: level.mask,
+      origin: new THREE.Vector2(...origin),
+      step: new THREE.Vector2((end[0] - origin[0]) / (level.region.width - 1), (end[1] - origin[1]) / (level.region.height - 1)),
+      size: new THREE.Vector2(level.region.width - 1, level.region.height - 1),
+      tiles: new THREE.Vector2(level.tilesX, level.tilesY),
+      tile: level.region.tile,
+    };
+  };
+  if (gpu) {
+    // WebGPU: the ground's node material in place of the patched GLSL.
+    const swap = new Map<THREE.Material, THREE.Material>([
+      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] } })],
+      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, under: holeMask(fineLevel) })],
+    ]);
+    terrainGroup.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      const next = mesh.isMesh && swap.get(mesh.material as THREE.Material);
+      if (next) mesh.material = next;
+    });
+    disposables.push(...swap.values());
+  }
 
   // When a fine tile comes or goes, what stands on the ground follows it
   // (once, after a burst of tiles).
@@ -505,15 +557,17 @@ export async function createMapScene(
         const { canvas, kind, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors);
         const map = new THREE.CanvasTexture(canvas);
         map.colorSpace = THREE.SRGBColorSpace;
-        map.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        const material = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+        map.anisotropy = maxAnisotropy();
         const kindMap = kindTexture(kind);
-        material.onBeforeCompile = (shader) => {
-          if (opts.under) holeUnder(shader, opts.under);
-          addLife(shader, kindMap);
-        };
-        // Every tile's shader of a level is the same program: no recompiling per tile.
-        material.customProgramCacheKey = () => `${level.name}-tile`;
+        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, under: opts.under ? holeMask(opts.under) : null }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+        if (!gpu) {
+          material.onBeforeCompile = (shader) => {
+            if (opts.under) holeUnder(shader, opts.under);
+            addLife(shader, kindMap);
+          };
+          // Every tile's shader of a level is the same program: no recompiling per tile.
+          material.customProgramCacheKey = () => `${level.name}-tile`;
+        }
         const geometries: THREE.BufferGeometry[] = [];
         // Levelled under the great buildings already standing, before it is drawn.
         const ground = fineGround(terrain, region, key, heights);
@@ -920,7 +974,10 @@ export async function createMapScene(
   water.setRelief(relief);
 
   // --- Real-size towns and the 3D models ----------------------------------------
-  const models = createModels(scene, camera, renderer, () => requestRender());
+  const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender()) : null;
+  const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender(), { levelsOnly: spike });
+  if (gpuModels) prof.setExtra(gpuModels.stats);
+  spikeShown.add(models.group).add(terrainGroup);
   const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos"]);
   const CAMPS = new Set(["madian", "mara", "elim", "cades", "sucot-egipto"]);
   const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan"]);
@@ -1247,7 +1304,7 @@ export async function createMapScene(
   const lifeLoop = () => {
     lifeFrame = requestAnimationFrame(lifeLoop);
     lifeSkip = !lifeSkip;
-    if (slowDevice && lifeSkip) return;
+    if (slowDevice && lifeSkip && !pinnedRatio) return;
     if (document.visibilityState === "visible") {
       pace(performance.now());
       tick();
@@ -1451,7 +1508,11 @@ export async function createMapScene(
     prof.end("sky");
     prof.begin("render");
     prof.beginDraw();
+    // The spike: what isn't ported yet is left out of this frame (and only this one).
+    const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
+    for (const o of left) o.visible = false;
     renderer.render(scene, camera);
+    for (const o of left) o.visible = true;
     prof.endDraw();
     prof.end("render");
     prof.begin("labels");
@@ -1461,7 +1522,7 @@ export async function createMapScene(
     prof.frame();
     requestStream();
     if (flight || moving) {
-      if (slowDevice) setRatio(MOVING_RATIO);
+      if (slowDevice && !pinnedRatio) setRatio(MOVING_RATIO);
       clearTimeout(settle);
       // Once still, draw once more at full sharpness.
       settle = window.setTimeout(() => {
