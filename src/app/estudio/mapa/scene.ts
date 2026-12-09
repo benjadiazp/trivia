@@ -960,7 +960,58 @@ export async function createMapScene(
   };
   // A story's own models (the march around Jericó) join the town's.
   let storyModels: import("./models").ModelInstance[] = [];
-  const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels]);
+  // Boats: fishing boats drifting on the Mar de Galilea (Lucas 5:2), and
+  // merchant ships at anchor off the ports of the coast.
+  type Boat = { inst: import("./models").ModelInstance; home: [number, number]; r: number; phase: number; speed: number; lake: boolean };
+  const boats: Boat[] = [];
+  const isWaterAt = (lat: number, lon: number) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon);
+  {
+    let seed = 99;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    // Off Capernaúm, Betsaida, Magdala and Tiberíades.
+    const lakeSpots: [number, number][] = [
+      [32.875, 35.578],
+      [32.868, 35.62],
+      [32.835, 35.525],
+      [32.8, 35.545],
+      [32.84, 35.59],
+      [32.81, 35.6],
+    ];
+    for (const [la, lo] of lakeSpots)
+      for (let k = 0; k < 2; k++) {
+        const lat = la + (rnd() - 0.5) * 0.01;
+        const lon = lo + (rnd() - 0.5) * 0.01;
+        if (!isWaterAt(lat, lon)) continue;
+        const [x, z] = terrain.project(lat, lon);
+        boats.push({ inst: { model: "fishing-boat", position: new THREE.Vector3(x, 0, z), yaw: rnd() * 6.28, scale: 1 }, home: [x, z], r: (60 + rnd() * 120) * 0.0001, phase: rnd() * 6.28, speed: 0.01 + rnd() * 0.015, lake: true });
+      }
+    // Ships at anchor off the ports (a little out to sea).
+    for (const id of ["tiro", "sidon", "cesarea"]) {
+      const p = places.find((q) => q.id === id);
+      if (!p) continue;
+      for (let k = 0; k < 3; k++) {
+        const lat = p.lat + (rnd() - 0.5) * 0.012;
+        const lon = p.lon - 0.012 - rnd() * 0.015;
+        if (!isWaterAt(lat, lon)) continue;
+        const [x, z] = terrain.project(lat, lon);
+        boats.push({ inst: { model: "merchant-ship", position: new THREE.Vector3(x, 0, z), yaw: rnd() * 6.28, scale: 1 }, home: [x, z], r: 0.0004, phase: rnd() * 6.28, speed: 0.004, lake: false });
+      }
+    }
+  }
+  const moveBoats = (seconds: number) => {
+    // The lake's surface, at its own level below the sea.
+    const lakeY = terrain.yRift(-212) * relief;
+    for (const b of boats) {
+      const a = b.phase + seconds * b.speed;
+      const x = b.home[0] + Math.cos(a) * b.r;
+      const z = b.home[1] + Math.sin(a) * b.r * 0.6;
+      b.inst.position.set(x, b.lake ? lakeY : 0, z);
+      // Heading along the way it drifts.
+      b.inst.yaw = Math.atan2(-Math.sin(a) * b.r, Math.cos(a) * b.r * 0.6);
+    }
+  };
+  moveBoats(0);
+  const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst)]);
   towns.onModels((list) => {
     townModels = list;
     // No trees in the streets of a town that has just been built.
@@ -1094,6 +1145,7 @@ export async function createMapScene(
     listen(distance, seconds);
     flora.update(controls.target, distance);
     if (grass.update(controls.target, distance)) requestRender();
+    if (lifeOn && distance < 3) moveBoats(performance.now() / 1000);
     // Smoke and campfires only close in, and only while the map is alive.
     if (lifeOn && distance < 0.3 && !today) lightHearths();
     else if (hearthKey) {

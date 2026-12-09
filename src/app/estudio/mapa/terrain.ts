@@ -123,7 +123,10 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
   // The Delta's fields are at or below sea level in the data, with noise of a
   // few metres: south of its coastal lagoons all of it is land.
   const inDelta = (lat: number, lon: number) => lat > 30 && lat < 31.7 && lon > 29.8 && lon < 32.4;
-  const waterAt = (h: number, lat: number, lon: number) => (inRift(lat, lon) ? isLake(h, lat, lon) : inDelta(lat, lon) ? h < -1 && lat > 31.2 : h <= 0);
+  // North of the lagoons the sea is at 0 m or just under in the data (it
+  // showed as green fields on the finer tiles): there, sea level is water.
+  const waterAt = (h: number, lat: number, lon: number) =>
+    inRift(lat, lon) ? isLake(h, lat, lon) : inDelta(lat, lon) ? (lat > 31.3 ? h <= 0 : h < -1 && lat > 31.2) : h <= 0;
   // How far a point of the wide map is from its edge (0 at the edge, 1 well
   // inside): the map fades into the sky and flattens toward its edges.
   const edgeFade = (col: number, row: number, r: Grid) => {
