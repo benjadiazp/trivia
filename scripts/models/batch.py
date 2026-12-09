@@ -138,16 +138,20 @@ def main():
         man = json.load(open(path))
         for k in ids:
             d = f"{WORK}/dl/{k}/anim"
-            clips = {c: f"{d}/{c}.glb" for c in ("walk", "idle", "fall") if os.path.exists(f"{d}/{c}.glb")}
+            # The idle is made in Blender (breathing in the model's own pose)
+            # unless the batch asks for Meshy's ("meshyIdle": true).
+            meshy_idle = batch[k].get("meshyIdle", False)
+            names = ("walk", "idle", "fall") if meshy_idle else ("walk", "fall")
+            clips = {c: f"{d}/{c}.glb" for c in names if os.path.exists(f"{d}/{c}.glb")}
             if not os.path.exists(f"{d}/rig.glb") or "walk" not in clips:
                 print(k, "no rig.glb or walk.glb yet")
                 continue
             have = models[k]
             # Levels as the static model had them, so the map's budgets hold.
             tris = [max(t, 300) for t in have["tris"]]
-            cfg = {"id": k, "rig": f"{d}/rig.glb", "clips": clips, "out": f"{WORK}/models/{k}", "size": ["height", have["meters"][1]], "lodTris": tris, "texSizes": LODS["p"][1]}
+            cfg = {"id": k, "rig": f"{d}/rig.glb", "clips": clips, "out": f"{WORK}/models/{k}", "size": ["height", have["meters"][1]], "lodTris": tris, "texSizes": LODS["p"][1], "breathe": not meshy_idle}
             r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{REPO}/scripts/models/blender-anim.py", "--", json.dumps(cfg)], capture_output=True, text=True)
-            out = [l for l in r.stdout.splitlines() if l.startswith(("STATS", "CLIP"))]
+            out = [l for l in r.stdout.splitlines() if l.startswith(("STATS", "CLIP", "PROP"))]
             print(k, "\n  ".join(out) if out else (r.stdout + r.stderr)[-800:])
             if not any(l.startswith("STATS") for l in out):
                 continue

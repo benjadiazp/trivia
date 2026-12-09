@@ -69,23 +69,26 @@ spent. Check the balance with `get_balance` first.
 
 Crowds can't each be a skinned mesh with a skeleton. A person's clips are
 baked in Blender into a small texture of bone matrices (a row per frame, 3
-texels per bone, half floats: ~100 KB for walk + idle), its levels keep 4
+texels per bone, half floats: ~60 KB for walk + idle), its levels keep 4
 bones and weights per vertex, and the instancing shader moves the vertices
 (`animation.ts`). One texture drives all three levels; the cards stay still.
 The walk advances with the distance a copy covers (no sliding feet), the idle
 with the clock; standing and walking blend. A model without `anim` in
-`models.json` is drawn as before. About 9 credits a person:
+`models.json` is drawn as before. The workbench (`/estudio/mapa/modelos`)
+plays the baked clips. About 6 credits a person:
 
 1. `check_rigging` (1) on the model's Meshy task (`m3d_task` in the batch
    files of `~/trivia-research-cache/scratchpad/pipeline/`, or `list_tasks`),
    then `rig_model` (5) with `animation_type: biped` and the height. The rig
    comes with a walking clip (`download_model` with `animation: walking`).
-2. `animate_model` (3 an action) on the rigging task: idle is action 0
-   (`list_animations` lists the rest).
-3. Keep it in `pipeline/animation.json`: id → `rig_task`, `idle_task` and
-   `urls` (`rig`: the rigging task's `preview_glb_url`, `walk`, `idle`: the
-   animation task's `preview_glb_url`). Save each task id as soon as it is
-   made, and never retry with a new request id.
+   A model with arms touching the body is refused (`limbs_not_separated`).
+2. The idle is made in the bake, free: breathing, a little sway and a turn of
+   the head in the model's own pose. Meshy's idles (0, 11, 12, 243...) lift
+   the forearms or twist the body on these models; one can still be used
+   with `"meshyIdle": true` in the batch and `idle.glb` (`animate_model`, 3).
+3. Keep it in `pipeline/animation.json`: id → `rig_task` and `urls` (`rig`:
+   the rigging task's `preview_glb_url`, `walk`). Save each task id as soon
+   as it is made, and never retry with a new request id.
 4. Then:
    ```sh
    python3 scripts/models/batch.py <animation.json> anim-download <id>
@@ -94,11 +97,14 @@ with the clock; standing and walking blend. A model without `anim` in
    ```
    The bake keeps the levels' triangles and the height the model already
    has in `models.json`, prints each clip's loop error (should be ~0) and
-   pace, and replaces `models/<id>/` (copy the static one aside first).
-   Look at `models/<id>/preview.jpg`, then on the map (map-test skill).
+   pace, and replaces `models/<id>/` (copy the static one aside first:
+   running plain `lods` on it again would drop the skin). Look at it walking
+   and standing in the workbench.
 
-Props held in a hand (a staff, a crook) are skinned to the nearest bones and
-bend a little as the legs move. A "fall" clip (a dying soldier) can be added
-the same way: an action from `list_animations` saved as `fall.glb` next to
-the others is baked as its own clip; the shader still needs a way to play
-it once and hold the last frame.
+A long thin loose piece weighted mostly to a hand (a staff, a crook) is bound
+to that forearm alone, so it stays straight (`PROP` in the bake's output).
+Things merged into the body don't get that: the water carrier's jar bends
+with her arm, so she stays still for now. A "fall" clip (a dying soldier,
+actions 180-188 in `list_animations`) saved as `fall.glb` next to the others
+is baked as its own clip; the workbench plays it once and holds the last
+frame, the map's shader still needs a per-copy clip and start time.
