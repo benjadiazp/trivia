@@ -377,10 +377,21 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - Jericó: the march around the walls, the shout, the walls fall (Rahab's stretch stands);
   - Play starts at the story's first place;
   - a real-size town for every place on the fine terrain, built near the camera.
-- **To do:**
-  - the city symbols from afar are still simple shapes (could become model pieces);
-  - places beyond the fine terrain (Greece, Rome, Mesopotamia) have no real-size towns;
-  - the ground close in looks dark and flat brown;
+  - cities are the real-size towns at every distance (no symbols), every place gets one;
+  - the ground's height follows the drawn triangles exactly;
+  - sky dome, hour of the day, light and reflection probe (sky.ts);
+  - ~30 m terrain of the land of Israel, streamed (ultra level);
+  - the ground painted close in from materials made in code;
+  - grass tufts (grass.ts); houses made in code by land and age (buildings.ts);
+  - open villages, tent camps; wells, threshing floors, sheepfolds, fields;
+  - particles (vfx.ts): Jericó's dust, chariot dust, fire, spray, oven smoke;
+  - fishing boats on Galilee, ships off the ports.
+- **To do (owner's requests, 2026-12-09):**
+  - a city system: each city its own look and feel, its people's behaviour;
+  - first-person walk through a city;
+  - shadows that a TV can afford, and baked occlusion culling;
+  - forests from afar (the near trees extended as cards);
+  - Solomon's palace blocks rise to their highest corner on slopes;
   - Jericó has no town after 1472 a.E.C. (Hiel rebuilt it some 940 a.E.C.);
   - modern borders in Hoy (needs a source such as Natural Earth: ask first);
   - the Jericó and Flood scenes with their sounds;
