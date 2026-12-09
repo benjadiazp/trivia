@@ -1,0 +1,398 @@
+// Houses and village structures made in code, so each land and age looks
+// like itself, with several variants of each (no two streets alike):
+//
+// - Israelite: the "four-room house" of the hill country (Perspicacia,
+//   «Casa»): a broad room across the back, two long rooms on the sides of an
+//   open courtyard, a row of pillars, fieldstone below and plastered mud
+//   brick above, a flat roof of beams and packed earth with a parapet
+//   (Deuteronomio 22:8), an outside stair, sometimes an upper room.
+// - Canaanite: houses round a courtyard, mud brick, more irregular.
+// - Egyptian: whitewashed mud brick, a roof terrace with a wind catcher,
+//   a porch on palm-trunk posts, round granaries in the yard.
+// - Mesopotamian: tall blank brick walls round an inner court, one door,
+//   two storeys, a bitumen-dark base.
+// - Greek and Roman: plastered walls under red tiled roofs: a house round an
+//   atrium, and a block of flats (insula) of two or three storeys.
+// - Around the towns: a well with its frame and bucket, a threshing floor,
+//   a sheepfold of stacked stones.
+//
+// Each is built in metres (feet on the ground, door toward +z) at three
+// levels of detail, with flat-shaded vertex colours; models.ts draws them as
+// it draws the imported models, cards from afar included.
+import * as THREE from "three";
+
+type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
+
+/** A model made here: its size (metres) and its parts at a level of detail (0 full, 2 lightest). */
+export type Procedural = { kind: string; meters: [number, number, number]; build: (level: number) => Part[] };
+
+const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
+
+/** Collects boxes and other shapes into one geometry with vertex colours. */
+class Builder {
+  pos: number[] = [];
+  col: number[] = [];
+  private c = new THREE.Color();
+  private seed: number;
+  constructor(seed: number) {
+    this.seed = seed;
+  }
+  rnd() {
+    this.seed = (this.seed * 16807) % 2147483647;
+    return this.seed / 2147483647;
+  }
+  private tri(a: number[], b: number[], c: number[], color: THREE.Color) {
+    this.pos.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) this.col.push(color.r, color.g, color.b);
+  }
+  private quad(a: number[], b: number[], c: number[], d: number[], color: THREE.Color) {
+    this.tri(a, b, c, color);
+    this.tri(a, c, d, color);
+  }
+  /** A box from (x0,y0,z0) to (x1,y1,z1), each face a little lighter or darker. */
+  box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, hex: string, jitter = 0.06) {
+    const base = this.c.set(hex).clone();
+    const k = 1 + (this.rnd() - 0.5) * jitter * 2;
+    base.multiplyScalar(k);
+    const top = base.clone().multiplyScalar(1.08);
+    const side = base.clone();
+    const p = (x: number, y: number, z: number) => [x, y, z];
+    this.quad(p(x0, y1, z0), p(x0, y1, z1), p(x1, y1, z1), p(x1, y1, z0), top); // top
+    this.quad(p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1), side); // front
+    this.quad(p(x1, y0, z0), p(x0, y0, z0), p(x0, y1, z0), p(x1, y1, z0), side); // back
+    this.quad(p(x0, y0, z0), p(x0, y0, z1), p(x0, y1, z1), p(x0, y1, z0), side); // left
+    this.quad(p(x1, y0, z1), p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), side); // right
+  }
+  /** A gable roof along x over [x0,x1]×[z0,z1], from height y up by h. */
+  gable(x0: number, z0: number, x1: number, z1: number, y: number, h: number, hex: string) {
+    const c = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * 0.1);
+    const zm = (z0 + z1) / 2;
+    this.quad([x0, y, z1], [x1, y, z1], [x1, y + h, zm], [x0, y + h, zm], c);
+    this.quad([x1, y, z0], [x0, y, z0], [x0, y + h, zm], [x1, y + h, zm], c.clone().multiplyScalar(0.85));
+    const end = c.clone().multiplyScalar(0.75);
+    this.tri([x0, y, z0], [x0, y, z1], [x0, y + h, zm], end);
+    this.tri([x1, y, z1], [x1, y, z0], [x1, y + h, zm], end);
+  }
+  /** A hipped roof over [x0,x1]×[z0,z1]. */
+  hip(x0: number, z0: number, x1: number, z1: number, y: number, h: number, hex: string) {
+    const c = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * 0.1);
+    const inset = Math.min(x1 - x0, z1 - z0) / 2;
+    const ra = [x0 + inset, y + h, (z0 + z1) / 2];
+    const rb = [x1 - inset, y + h, (z0 + z1) / 2];
+    this.quad([x0, y, z1], [x1, y, z1], rb, ra, c);
+    this.quad([x1, y, z0], [x0, y, z0], ra, rb, c.clone().multiplyScalar(0.85));
+    this.tri([x0, y, z0], [x0, y, z1], ra, c.clone().multiplyScalar(0.92));
+    this.tri([x1, y, z1], [x1, y, z0], rb, c.clone().multiplyScalar(0.92));
+  }
+  /** A cylinder (or dome when `dome`) standing at x,z. */
+  round(x: number, z: number, r: number, y0: number, y1: number, hex: string, sides = 10, dome = false) {
+    const c = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * 0.1);
+    for (let i = 0; i < sides; i++) {
+      const a0 = (i / sides) * Math.PI * 2;
+      const a1 = ((i + 1) / sides) * Math.PI * 2;
+      const p0 = [x + Math.cos(a0) * r, y0, z + Math.sin(a0) * r];
+      const p1 = [x + Math.cos(a1) * r, y0, z + Math.sin(a1) * r];
+      const q0 = [x + Math.cos(a0) * r, y1, z + Math.sin(a0) * r];
+      const q1 = [x + Math.cos(a1) * r, y1, z + Math.sin(a1) * r];
+      this.quad(p1, p0, q0, q1, c.clone().multiplyScalar(0.85 + 0.15 * Math.cos(a0 - 0.8)));
+      if (dome) this.tri(q1, q0, [x, y1 + r * 0.9, z], c.clone().multiplyScalar(1.05));
+      else this.tri(q1, q0, [x, y1, z], c.clone().multiplyScalar(1.08));
+    }
+  }
+  /** A ring wall (a sheepfold, a well's curb) of `n` stones. */
+  ring(x: number, z: number, r: number, h: number, thick: number, hex: string, n: number, gap = 0) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      if (gap && a < gap) continue;
+      const cx = x + Math.cos(a) * r;
+      const cz = z + Math.sin(a) * r;
+      const s = ((Math.PI * 2 * r) / n) * 0.55;
+      this.box(cx - s, 0, cz - s, cx + s, h * (0.85 + this.rnd() * 0.3), cz + s, hex, 0.12);
+      void thick;
+    }
+  }
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+}
+
+const part = (b: Builder): Part[] => [{ geometry: b.geometry(), material, local: new THREE.Matrix4() }];
+
+// --- The houses ----------------------------------------------------------------
+
+/** The Israelite four-room house; `v` picks the variant. */
+function israelite(v: number, level: number) {
+  const b = new Builder(1000 + v * 77);
+  const W = 9 + (v % 3) * 1.2; // across
+  const D = 11 + ((v >> 1) % 2) * 1.5; // deep
+  const H = 3.0;
+  const stone = ["#a9997c", "#b3a283", "#9d8f74"][v % 3];
+  const plaster = ["#d5c6a4", "#cbb994", "#dccfb1"][(v + 1) % 3];
+  const roof = "#a48b62";
+  const x0 = -W / 2;
+  const x1 = W / 2;
+  const z0 = -D / 2;
+  const z1 = D / 2;
+  const t = 0.6; // wall thickness
+  const back = z0 + 3.2; // the broad room across the back
+  if (level >= 2) {
+    b.box(x0, 0, z0, x1, H, z1, plaster);
+    return part(b);
+  }
+  // The broad room across the back, the two side rooms, the courtyard between.
+  const side = W * 0.3;
+  for (const [ax0, az0, ax1, az1] of [
+    [x0, z0, x1, back],
+    [x0, back, x0 + side, z1],
+    [x1 - side, back, x1, z1],
+  ]) {
+    b.box(ax0, 0, az0, ax1, 1.3, az1, stone, 0.1);
+    b.box(ax0, 1.3, az0, ax1, H, az1, plaster);
+    // The roof of beams and packed earth, with a parapet round it.
+    b.box(ax0 - 0.05, H, az0 - 0.05, ax1 + 0.05, H + 0.25, az1 + 0.05, roof);
+    if (level === 0) {
+      b.box(ax0, H + 0.25, az0, ax1, H + 0.75, az0 + 0.2, plaster);
+      b.box(ax0, H + 0.25, az1 - 0.2, ax1, H + 0.75, az1, plaster);
+      b.box(ax0, H + 0.25, az0, ax0 + 0.2, H + 0.75, az1, plaster);
+      b.box(ax1 - 0.2, H + 0.25, az0, ax1, H + 0.75, az1, plaster);
+      // Beam ends along the top of the wall.
+      for (let x = ax0 + 0.4; x < ax1 - 0.2; x += 0.7) b.box(x, H - 0.15, az1, x + 0.15, H, az1 + 0.15, "#6b5236", 0.1);
+    }
+  }
+  // The courtyard's low front wall and gate.
+  b.box(x0 + side, 0, z1 - t, -0.7, 1.6, z1, stone, 0.1);
+  b.box(0.7, 0, z1 - t, x1 - side, 1.6, z1, stone, 0.1);
+  if (level === 0) {
+    // The row of pillars along one side of the courtyard, and a lean-to roof over them.
+    for (let z = back + 0.6; z < z1 - 0.8; z += 1.5) b.box(x0 + side + 0.15, 0, z, x0 + side + 0.45, 2.3, z + 0.3, "#9a8a70", 0.1);
+    b.box(x0 + side, 2.3, back, x0 + side + 1.4, 2.5, z1 - t, roof);
+    // An oven and a cistern mouth in the courtyard.
+    b.round(1.0, z1 - 2.2, 0.45, 0, 0.6, "#a3825c", 8, true);
+    b.round(-0.6, back + 1.6, 0.35, 0, 0.15, "#8f826d", 8);
+    // The doors and the small high windows, dark.
+    b.box(-0.45, 0, back - 0.05, 0.45, 1.8, back + 0.02, "#3b2c20", 0);
+    b.box(x0 - 0.02, 2.2, -1, x0 + 0.02, 2.6, -0.6, "#2e241a", 0);
+    b.box(x1 - 0.02, 2.2, 1, x1 + 0.02, 2.6, 1.4, "#2e241a", 0);
+  }
+  // The outside stair up to the roof, against a side wall.
+  const sx = v % 2 ? x1 : x0 - 1.0;
+  for (let i = 0; i < 6; i++) b.box(sx, 0, back + 0.2 + i * 0.55, sx + 1.0, (H / 6) * (i + 1), back + 0.75 + i * 0.55, stone, 0.08);
+  // Some houses have an upper room on the roof of the broad room (2 Reyes 4:10).
+  if (v % 3 === 0) {
+    b.box(x0 + 0.5, H + 0.25, z0 + 0.3, x0 + W * 0.45, H + 2.6, back - 0.3, plaster);
+    b.box(x0 + 0.4, H + 2.6, z0 + 0.2, x0 + W * 0.45 + 0.1, H + 2.8, back - 0.2, roof);
+  }
+  // A shade of branches on the roof of some.
+  if (v % 4 === 1 && level === 0) {
+    for (const [px, pz] of [
+      [x1 - 2.6, z0 + 0.4],
+      [x1 - 0.4, z0 + 0.4],
+      [x1 - 2.6, back - 0.4],
+      [x1 - 0.4, back - 0.4],
+    ])
+      b.box(px, H + 0.25, pz, px + 0.12, H + 2.1, pz + 0.12, "#6b5236", 0.1);
+    b.box(x1 - 2.7, H + 2.1, z0 + 0.3, x1 - 0.3, H + 2.25, back - 0.3, "#8c7a48", 0.2);
+  }
+  return part(b);
+}
+
+/** A Canaanite courtyard house: mud brick, rooms round a yard, irregular. */
+function canaanite(v: number, level: number) {
+  const b = new Builder(2000 + v * 91);
+  const brick = ["#b9976c", "#c4a477", "#ad8c62"][v % 3];
+  const roof = "#9c8259";
+  const W = 10 + (v % 2) * 2;
+  const D = 10 + ((v >> 1) % 2) * 2;
+  if (level >= 2) {
+    b.box(-W / 2, 0, -D / 2, W / 2, 3, D / 2, brick);
+    return part(b);
+  }
+  // Three or four rooms of different sizes round the yard.
+  const rooms = [
+    [-W / 2, -D / 2, W / 2, -D / 2 + 3.5, 3.2],
+    [-W / 2, -D / 2 + 3.5, -W / 2 + 3.5, D / 2, 2.8],
+    [W / 2 - 3, -D / 2 + 3.5, W / 2, D / 2 - 2.5, 3.0 + (v % 2) * 0.6],
+  ];
+  for (const [ax0, az0, ax1, az1, h] of rooms) {
+    b.box(ax0, 0, az0, ax1, h, az1, brick);
+    b.box(ax0 - 0.05, h, az0 - 0.05, ax1 + 0.05, h + 0.25, az1 + 0.05, roof);
+    if (level === 0) b.box(ax0, h + 0.25, az0, ax1, h + 0.55, az0 + 0.25, brick);
+  }
+  b.box(-W / 2 + 3.5, 0, D / 2 - 0.5, W / 2, 1.8, D / 2, brick);
+  if (level === 0) {
+    b.box(-0.4, 0, -D / 2 + 3.48, 0.4, 1.7, -D / 2 + 3.55, "#3b2c20", 0);
+    b.round(0.5, 1, 0.5, 0, 0.7, "#a3825c", 8, true);
+  }
+  return part(b);
+}
+
+/** An Egyptian house: whitewashed mud brick, a roof terrace with a wind catcher, granaries. */
+function egyptian(v: number, level: number) {
+  const b = new Builder(3000 + v * 53);
+  const wall = ["#e6dcc4", "#ded1b2", "#cdb48a"][v % 3];
+  const W = 9 + (v % 2) * 2;
+  const D = 9 + ((v >> 1) % 2) * 2;
+  const H = 3.4 + (v % 3) * 0.5;
+  b.box(-W / 2, 0, -D / 2, W / 2, H, D / 2 - 2.5, wall);
+  if (level >= 2) return part(b);
+  b.box(-W / 2 - 0.05, H, -D / 2 - 0.05, W / 2 + 0.05, H + 0.2, D / 2 - 2.45, "#b89c70");
+  // A roof room and the wind catcher facing the north wind.
+  b.box(-W / 2 + 0.4, H + 0.2, -D / 2 + 0.4, -W / 2 + 3.4, H + 2.3, -D / 2 + 3.2, wall);
+  b.box(-W / 2 + 0.8, H + 2.3, -D / 2 + 0.5, -W / 2 + 2.2, H + 3.3, -D / 2 + 1.2, "#c9b28a");
+  // A porch on palm-trunk posts over the door.
+  if (level === 0) {
+    for (const x of [-W / 2 + 1, -1, 1, W / 2 - 1]) b.round(x, D / 2 - 0.6, 0.15, 0, 2.6, "#8a6a45", 6);
+    b.box(-W / 2 + 0.6, 2.6, D / 2 - 2.5, W / 2 - 0.6, 2.8, D / 2 - 0.3, "#9c8a5c", 0.2);
+    b.box(-0.5, 0, D / 2 - 2.52, 0.5, 2.0, D / 2 - 2.45, "#3b2c20", 0);
+    for (const x of [-2.5, 2.5]) b.box(x - 0.3, H - 1.0, D / 2 - 2.52, x + 0.3, H - 0.6, D / 2 - 2.45, "#2e241a", 0);
+  }
+  // Round granaries in the yard (Génesis 41:48).
+  if (v % 2 === 0) for (const x of [W / 2 + 1.2, W / 2 + 2.6]) b.round(x, 0, 0.7, 0, 1.8, "#d6c49b", 10, true);
+  return part(b);
+}
+
+/** A Mesopotamian courtyard house: tall blank walls, one door, two storeys. */
+function mesopotamian(v: number, level: number) {
+  const b = new Builder(4000 + v * 61);
+  const brick = ["#b58d5f", "#a97f52", "#c09a6a"][v % 3];
+  const S = 11 + (v % 2) * 2;
+  const H = 5.5 + (v % 3) * 0.6;
+  if (level >= 2) {
+    b.box(-S / 2, 0, -S / 2, S / 2, H, S / 2, brick);
+    return part(b);
+  }
+  // Four wings round an open court.
+  const c = 3.4;
+  for (const [ax0, az0, ax1, az1] of [
+    [-S / 2, -S / 2, S / 2, -S / 2 + c],
+    [-S / 2, S / 2 - c, S / 2, S / 2],
+    [-S / 2, -S / 2 + c, -S / 2 + c, S / 2 - c],
+    [S / 2 - c, -S / 2 + c, S / 2, S / 2 - c],
+  ]) {
+    b.box(ax0, 0, az0, ax1, 0.6, az1, "#4a3a2c", 0.05); // bitumen-coated base
+    b.box(ax0, 0.6, az0, ax1, H, az1, brick);
+    b.box(ax0, H, az0, ax1, H + 0.2, az1, "#8f7048");
+  }
+  if (level === 0) {
+    // Its one door, and a parapet with little steps along the top.
+    b.box(-0.6, 0, S / 2 - 0.02, 0.6, 2.2, S / 2 + 0.05, "#2f241a", 0);
+    for (let x = -S / 2 + 0.3; x < S / 2; x += 1.1) b.box(x, H + 0.2, S / 2 - 0.3, x + 0.6, H + 0.7, S / 2, brick);
+  }
+  return part(b);
+}
+
+/** Greek and Roman houses: a house round an atrium, or a block of flats. */
+function classical(v: number, level: number) {
+  const b = new Builder(5000 + v * 37);
+  const wall = ["#ece6d8", "#e2d6bf", "#efe9dc", "#d9c9a8"][v % 4];
+  const tile = ["#b5532e", "#a6482a", "#c0613a"][v % 3];
+  if (v % 3 === 2) {
+    // An insula: two or three storeys of rooms, shops on the street.
+    const W = 14;
+    const D = 10;
+    const floors = 2 + (v % 2);
+    const H = floors * 3.2;
+    b.box(-W / 2, 0, -D / 2, W / 2, H, D / 2, wall);
+    if (level < 2) b.hip(-W / 2 - 0.4, -D / 2 - 0.4, W / 2 + 0.4, D / 2 + 0.4, H, 2.0, tile);
+    if (level === 0) {
+      for (let x = -W / 2 + 1; x < W / 2 - 1; x += 3) {
+        b.box(x, 0, D / 2 - 0.02, x + 2, 2.4, D / 2 + 0.05, "#3a2a1c", 0);
+        for (let f = 1; f < floors; f++) b.box(x + 0.6, f * 3.2 + 1, D / 2 - 0.02, x + 1.4, f * 3.2 + 2, D / 2 + 0.05, "#2e241a", 0);
+      }
+      b.box(-W / 2, 3.1, D / 2, W / 2, 3.3, D / 2 + 1.2, "#8a6a45");
+    }
+    return part(b);
+  }
+  // A domus: rooms round an atrium open to the sky, a tiled roof sloping inward.
+  const W = 12;
+  const D = 15;
+  const H = 4;
+  if (level >= 2) {
+    b.box(-W / 2, 0, -D / 2, W / 2, H, D / 2, wall);
+    return part(b);
+  }
+  const a = 2.2;
+  for (const [ax0, az0, ax1, az1] of [
+    [-W / 2, -D / 2, W / 2, -a],
+    [-W / 2, a, W / 2, D / 2],
+    [-W / 2, -a, -a, a],
+    [a, -a, W / 2, a],
+  ]) {
+    b.box(ax0, 0, az0, ax1, H, az1, wall);
+    b.hip(ax0 - 0.3, az0 - 0.3, ax1 + 0.3, az1 + 0.3, H, 1.4, tile);
+  }
+  if (level === 0) {
+    b.box(-a, 0.01, -a, a, 0.05, a, "#9ab0b8", 0); // the pool under the open roof
+    b.box(-0.8, 0, D / 2 - 0.02, 0.8, 2.6, D / 2 + 0.05, "#3a2a1c", 0);
+    for (const x of [-1.5, 1.5]) b.round(x, D / 2 + 0.5, 0.22, 0, 3.2, "#f3efe6", 8);
+    b.gable(-2, D / 2 - 0.2, 2, D / 2 + 1.0, 3.2, 0.8, tile);
+  }
+  return part(b);
+}
+
+// --- Around the towns ------------------------------------------------------------
+
+function well(level: number) {
+  const b = new Builder(6001);
+  b.round(0, 0, 0.9, 0, 0.8, "#9d8f74", level ? 8 : 14);
+  b.round(0, 0, 0.62, 0.79, 0.81, "#1d2a30", level ? 8 : 14);
+  if (level < 2) {
+    // The frame and its beam, a rope and a bucket.
+    b.box(-0.95, 0, -0.08, -0.8, 2.1, 0.08, "#6b5236");
+    b.box(0.8, 0, -0.08, 0.95, 2.1, 0.08, "#6b5236");
+    b.box(-1.0, 2.0, -0.1, 1.0, 2.15, 0.1, "#5a4530");
+    if (level === 0) {
+      b.box(-0.02, 1.0, -0.02, 0.02, 2.0, 0.02, "#c9b48a", 0);
+      b.round(0, 0, 0.16, 0.85, 1.1, "#4a3a2c", 8);
+      // A water trough beside it for the flocks (Génesis 24:20).
+      b.box(1.1, 0, -0.4, 2.6, 0.45, 0.4, "#8f826d");
+    }
+  }
+  return part(b);
+}
+
+function threshingFloor(level: number) {
+  const b = new Builder(6002);
+  // A round floor of beaten earth with a stone edge, a heap of grain.
+  b.round(0, 0, 7, 0, 0.12, "#c7b088", level ? 12 : 24);
+  if (level < 2) b.ring(0, 0, 7.1, 0.35, 0.4, "#a4957a", level ? 14 : 28);
+  b.round(1.5, -1, 1.4, 0.12, 0.6, "#d9c27a", 10, true);
+  if (level === 0) b.round(-2, 2, 0.9, 0.12, 0.4, "#cdb46a", 10, true);
+  return part(b);
+}
+
+function sheepfold(level: number) {
+  const b = new Builder(6003);
+  // A ring of stacked stones with one gap, the door the shepherd lies across (Juan 10:7).
+  b.ring(0, 0, 8, 1.2, 0.6, "#a09279", level ? 18 : 40, 0.35);
+  return part(b);
+}
+
+// --- The catalogue -------------------------------------------------------------
+
+const VARIANTS = 4;
+export const PROCEDURAL: Record<string, Procedural> = {};
+const add = (id: string, kind: string, meters: [number, number, number], build: (level: number) => Part[]) => (PROCEDURAL[id] = { kind, meters, build });
+for (let v = 0; v < VARIANTS; v++) {
+  add(`house-isr-${v}`, "prop", [12, 6, 13], (l) => israelite(v, l));
+  add(`house-can-${v}`, "prop", [12, 4, 12], (l) => canaanite(v, l));
+  add(`house-egy-${v}`, "prop", [13, 7, 11], (l) => egyptian(v, l));
+  add(`house-mes-${v}`, "prop", [13, 7, 13], (l) => mesopotamian(v, l));
+  add(`house-cla-${v}`, "prop", [15, 10, 16], (l) => classical(v, l));
+}
+add("well", "prop", [5, 2.2, 2], well);
+add("threshing-floor", "prop", [15, 1, 15], threshingFloor);
+add("sheepfold", "prop", [17, 1.4, 17], sheepfold);
+
+export type HouseStyle = "israelite" | "canaanite" | "egypt" | "mesopotamia" | "classical";
+const PREFIX: Record<HouseStyle, string> = { israelite: "house-isr", canaanite: "house-can", egypt: "house-egy", mesopotamia: "house-mes", classical: "house-cla" };
+/** The house models of a style, procedural variants and the imported model alike. */
+export function housesOf(style: HouseStyle): string[] {
+  const own = Array.from({ length: VARIANTS }, (_, v) => `${PREFIX[style]}-${v}`);
+  const imported = style === "israelite" || style === "canaanite" ? "house-israelite" : style === "egypt" || style === "mesopotamia" ? "house-egypt" : "house-greco-roman";
+  return [...own, imported];
+}

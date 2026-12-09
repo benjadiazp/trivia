@@ -9,6 +9,7 @@ import * as THREE from "three";
 import townData from "@/data/towns.json";
 import { KIND, createBlockLayer, onLand, type Instance, type Style } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
+import { housesOf, type HouseStyle } from "./buildings";
 
 type LatLon = [number, number];
 type Building = {
@@ -40,8 +41,10 @@ type Era = {
   wallHouse?: { lat: number; lon: number };
   buildings: Building[];
   water: { id: string; name: string; lat: number; lon: number; w: number; d: number }[];
-  /** The houses' model (the land's style); Israelite houses if not given. */
-  house?: string;
+  /** The land's style of houses; Israelite (Canaanite before the conquest) if not given. */
+  look?: { style: Style; israel: boolean };
+  /** An open village (no walls), or a camp of tents. */
+  open?: "village" | "camp";
 };
 const TOWNS = (townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns;
 
@@ -62,9 +65,15 @@ export type TownContext = {
 };
 
 /** A place without a researched plan: it gets a walled town in its land's style. */
-export type TownPlace = { id: string; lat: number; lon: number; from?: number; until?: number; size: number; style: Style };
+export type TownPlace = { id: string; lat: number; lon: number; from?: number; until?: number; size: number; style: Style; israel: boolean; open?: "village" | "camp" };
 
-const HOUSE: Record<Style, string> = { levant: "house-israelite", egypt: "house-egypt", mesopotamia: "house-egypt", classical: "house-greco-roman" };
+/** The houses a town has in a year: Israel's own after the conquest, its neighbours' theirs. */
+function housesFor(era: Era, year: number): string[] {
+  const look = era.look ?? { style: "levant" as Style, israel: true };
+  const style: HouseStyle =
+    look.style === "classical" ? "classical" : look.style === "egypt" ? "egypt" : look.style === "mesopotamia" ? "mesopotamia" : look.israel && year >= -1473 ? "israelite" : "canaanite";
+  return housesOf(style);
+}
 
 /**
  * A town for a place with no researched plan: an uneven oval of wall (some
@@ -74,7 +83,7 @@ const HOUSE: Record<Style, string> = { levant: "house-israelite", egypt: "house-
  */
 function generatedEra(p: TownPlace, ctx: TownContext): { era: Era; center: [number, number]; radius: number } {
   const random = seeded(`auto/${p.id}`);
-  const radius = (60 + p.size * 200) * METER;
+  const radius = (p.open === "camp" ? 70 : p.open === "village" ? 55 + p.size * 90 : 60 + p.size * 200) * METER;
   const [cx, cz] = onLand(...ctx.project(p.lat, p.lon), radius, ctx.waterAt);
   const squash = 0.62 + random() * 0.3;
   const turn = random() * Math.PI;
@@ -90,7 +99,18 @@ function generatedEra(p: TownPlace, ctx: TownContext): { era: Era; center: [numb
     return { name: "Puerta", lat, lon };
   };
   return {
-    era: { id: "auto", from: p.from ?? -100000, until: p.until ?? 100000, walls, inner: [], gates: [gate(0.3), gate(Math.PI + 0.3)], buildings: [], water: [], house: HOUSE[p.style] },
+    era: {
+      id: "auto",
+      from: p.from ?? -100000,
+      until: p.until ?? 100000,
+      walls,
+      inner: [],
+      gates: [gate(0.3), gate(Math.PI + 0.3)],
+      buildings: [],
+      water: [],
+      look: { style: p.style, israel: p.israel },
+      open: p.open,
+    },
     center: [cx, cz],
     radius,
   };
@@ -139,7 +159,9 @@ type Walker = {
   dir?: number;
   side?: number;
 };
-type Built = { id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null };
+/** A field: centre, size, turn, and what grows (0 wheat, 1 barley, 2 ploughed, 3 fallow). */
+type Field = { x: number; z: number; w: number; d: number; yaw: number; kind: number };
+type Built = { fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null };
 
 function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Built {
   const random = seeded(`${townId}/${era.id}`);
@@ -201,7 +223,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       }
     });
   };
-  if (poly) {
+  if (poly && !era.open) {
     wallAlong(
       poly,
       true,
@@ -322,7 +344,8 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     const keep = area > (300 * METER) ** 2 ? 0.3 : 0.85;
     const nearStreet = (x: number, z: number, d: number) =>
       streets.some((st) => st.points.some(([px, pz]) => Math.abs(px - x) < d + st.width && Math.abs(pz - z) < d + st.width && Math.hypot(px - x, pz - z) < d + st.width / 2));
-    const STEP = 8.5 * METER;
+    const STEP = (era.open === "camp" ? 16 : 8.5) * METER;
+    const houseKinds = housesFor(era, year);
     for (let v = -extent; v <= extent; v += LANE)
       for (const [off, facing] of [
         [6.5, -1],
@@ -340,13 +363,18 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
           const fx = uz * facing;
           const fz = -ux * facing;
           if (ctx.waterAt(x, z)) continue;
-          model(era.house ?? "house-israelite", x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, 0.85 + random() * 0.35);
+          const kind = era.open === "camp" ? "tent" : houseKinds[Math.floor(random() * houseKinds.length)];
+          // The houses made in code are full-size family houses (10-13 m):
+          // in a crowded town the plots were smaller.
+          const fit = /^house-(isr|can|egy|mes|cla)-/.test(kind) ? 0.62 : 1;
+          model(kind, x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, (0.85 + random() * 0.35) * fit);
         }
   }
 
   // Life: people walking the streets, donkeys led along them, soldiers of
   // the time at the gates, and flocks grazing outside the walls.
   const walkers: Walker[] = [];
+  const fields: Field[] = [];
   if (poly && !era.razed && streets.length) {
     const people = ["israelite-man", "israelite-woman", "israelite-man", "israelite-child", "israelite-woman", "donkey"];
     const count = Math.min(90, Math.max(16, Math.round(houses.length * 0.35)));
@@ -373,7 +401,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     // Soldiers at the gates: Canaanites before the conquest, Israelites in
     // the kingdom, Romans in the first century.
     const guard = guardOf(year);
-    for (const [gx, gz] of era.gates.map((g) => ctx.project(g.lat, g.lon))) {
+    for (const [gx, gz] of era.open ? [] : era.gates.map((g) => ctx.project(g.lat, g.lon))) {
       const out = Math.atan2(gx - cx, gz - cz);
       for (const side of [-1, 1]) {
         const x = gx - Math.sin(out) * 7 * METER + Math.cos(out) * side * 4 * METER;
@@ -396,13 +424,43 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
         const heading = random() * Math.PI * 2;
         walkers.push({ inst: model(random() < 0.65 ? "sheep" : "goat", x, z, heading), heading, speed: 0.25 * METER, poly: null, home: [fx, fz], range: 30 * METER, wait: random() * 6 });
       }
+      // Their fold of stacked stones for the night, close by.
+      if (f === 0 && !ctx.waterAt(fx + 30 * METER, fz)) model("sheepfold", fx + 30 * METER, fz, random() * Math.PI);
+    }
+    // The well outside the first gate (or in the middle of a village), where
+    // the women draw water, a trough beside it.
+    const gate0 = era.gates[0] ? ctx.project(era.gates[0].lat, era.gates[0].lon) : null;
+    const [wx, wz] = era.open || !gate0 ? [cx + 6 * METER, cz + 4 * METER] : [gate0[0] + (gate0[0] - cx) * 0.12, gate0[1] + (gate0[1] - cz) * 0.12];
+    if (!ctx.waterAt(wx, wz)) {
+      model("well", wx, wz, random() * Math.PI);
+      for (let k = 0; k < 2; k++)
+        walkers.push({ inst: model("israelite-woman", wx + (k ? 2 : -2) * METER, wz + 1.5 * METER, 0), heading: random() * 6, speed: 0.3 * METER, poly: null, home: [wx, wz], range: 6 * METER, wait: random() * 5 });
+    }
+    if (era.open !== "camp") {
+      // A threshing floor on open ground, where the wind can blow the chaff away.
+      const ta = random() * Math.PI * 2;
+      const tx = cx + Math.cos(ta) * radius * 1.45;
+      const tz = cz + Math.sin(ta) * radius * 1.45;
+      if (!ctx.waterAt(tx, tz)) model("threshing-floor", tx, tz, 0);
+      // The fields round the town: grain, ploughed land and fallow, in strips
+      // that follow the slope outward (each family's share).
+      const count = 10 + Math.round(radius / METER / 20);
+      for (let k = 0; k < count; k++) {
+        const a = (k / count) * Math.PI * 2 + random() * 0.4;
+        const r = radius * (1.35 + random() * 1.8) + 30 * METER;
+        const fx = cx + Math.cos(a) * r;
+        const fz = cz + Math.sin(a) * r;
+        if (ctx.waterAt(fx, fz) || Math.hypot(fx - tx, fz - tz) < 30 * METER) continue;
+        const crop = random();
+        fields.push({ x: fx, z: fz, w: (40 + random() * 60) * METER, d: (18 + random() * 25) * METER, yaw: a + (random() - 0.5) * 0.4, kind: crop < 0.45 ? 0 : crop < 0.7 ? 1 : crop < 0.88 ? 2 : 3 });
+      }
     }
   }
   // How high each thing stands over the ground, so a new relief only moves
   // them up or down (no new layout while zooming).
   const modelOff = models.map((m) => m.position.y - ctx.groundAt(m.position.x, m.position.z));
   const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
-  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly };
+  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], fields, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly };
 }
 
 const guardOf = (year: number) => (year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel");
@@ -440,6 +498,69 @@ export function createTowns(ctx: TownContext) {
   // The streets: ribbons of packed earth laid on the ground.
   const streetMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   let streetMesh: THREE.Mesh | null = null;
+  // The fields: draped on the ground, in rows (furrows, or the lines of grain).
+  const fieldMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  fieldMaterial.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aRow;\nvarying float vRow;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRow = aRow;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vRow;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        // A row every metre and a half, faded before it would shimmer.
+        float rowFade = 1.0 - smoothstep(0.15, 0.5, fwidth(vRow));
+        diffuseColor.rgb *= 1.0 + (sin(vRow * 4.19) * 0.5 - 0.1) * 0.22 * rowFade;`
+      );
+  };
+  let fieldMesh: THREE.Mesh | null = null;
+  const FIELD_COLORS = ["#c9ad5e", "#b9b070", "#7d5a3c", "#9c9466"];
+  const drawFields = () => {
+    if (fieldMesh) {
+      group.remove(fieldMesh);
+      fieldMesh.geometry.dispose();
+      fieldMesh = null;
+    }
+    const pos: number[] = [];
+    const col: number[] = [];
+    const row: number[] = [];
+    const idx: number[] = [];
+    const c = new THREE.Color();
+    for (const b of built)
+      for (const f of b.fields) {
+        const nu = Math.max(2, Math.ceil(f.w / (10 * METER)));
+        const nv = Math.max(2, Math.ceil(f.d / (10 * METER)));
+        const base = pos.length / 3;
+        const cos = Math.cos(f.yaw);
+        const sin = Math.sin(f.yaw);
+        c.set(FIELD_COLORS[f.kind]).multiplyScalar(0.92 + ((f.x * 7919) % 1) * 0.0 + Math.abs(Math.sin(f.x * 1e4)) * 0.16);
+        for (let j = 0; j <= nv; j++)
+          for (let i = 0; i <= nu; i++) {
+            const lu = (i / nu - 0.5) * f.w;
+            const lv = (j / nv - 0.5) * f.d;
+            const x = f.x + lu * cos - lv * sin;
+            const z = f.z + lu * sin + lv * cos;
+            pos.push(x, ctx.groundAt(x, z) + 0.15 * METER, z);
+            col.push(c.r, c.g, c.b);
+            row.push(f.kind === 3 ? 0 : lv / METER);
+          }
+        for (let j = 0; j < nv; j++)
+          for (let i = 0; i < nu; i++) {
+            const a = base + j * (nu + 1) + i;
+            idx.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2);
+          }
+      }
+    if (!pos.length) return;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geometry.setAttribute("aRow", new THREE.Float32BufferAttribute(row, 1));
+    geometry.setIndex(idx);
+    geometry.computeVertexNormals();
+    fieldMesh = new THREE.Mesh(geometry, fieldMaterial);
+    group.add(fieldMesh);
+  };
   // Where streets cross: a grid of cells listing the street points in each.
   let crossings: Map<string, [number, number][]>[] = [];
   const CELL = 5 * METER;
@@ -577,6 +698,7 @@ export function createTowns(ctx: TownContext) {
     blockLayer.draw(built.flatMap((b) => b.blocks));
     applyFall();
     drawStreets();
+    drawFields();
     onChange(built.flatMap((b) => b.models));
   };
 
@@ -692,6 +814,8 @@ export function createTowns(ctx: TownContext) {
       blockLayer.dispose();
       streetMesh?.geometry.dispose();
       streetMaterial.dispose();
+      fieldMesh?.geometry.dispose();
+      fieldMaterial.dispose();
       ctx.scene.remove(group);
     },
   };

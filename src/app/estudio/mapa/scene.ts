@@ -799,6 +799,11 @@ export async function createMapScene(
 
   // --- Real-size towns and the 3D models ----------------------------------------
   const models = createModels(scene, camera, renderer, () => requestRender());
+  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos"]);
+  const CAMPS = new Set(["madian", "mara", "elim", "cades", "sucot-egipto"]);
+  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan"]);
+  // Israel's own towns: Israelite houses after the conquest (Canaanite before).
+  const ISRAEL = new Set(["siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania"]);
   const towns = createTowns({
     scene,
     project: terrain.project,
@@ -813,7 +818,21 @@ export async function createMapScene(
       const lon = (x - x0) / perLon;
       return terrain.waterAt(terrain.heightAt(lat, lon), lat, lon);
     },
-    places: places.map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined, size: sizeOf(p.id, 0), style: styleOf(p.id) })),
+    // Mountains, seas and regions get no town; the camps of the wilderness
+    // get tents; the villages are open, without walls.
+    places: places
+      .filter((p) => !NOT_TOWNS.has(p.id))
+      .map((p) => ({
+        id: p.id,
+        lat: p.lat,
+        lon: p.lon,
+        from: p.from ?? undefined,
+        until: p.until ?? undefined,
+        size: sizeOf(p.id, 0),
+        style: styleOf(p.id),
+        israel: ISRAEL.has(p.id),
+        open: CAMPS.has(p.id) ? ("camp" as const) : VILLAGES.has(p.id) ? ("village" as const) : undefined,
+      })),
   });
   // Trees and plants near the camera, where they grow (vegetation.ts).
   const kindPixels = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);

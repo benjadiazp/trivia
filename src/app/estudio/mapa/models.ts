@@ -13,6 +13,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
 import { bakeImpostor, impostorMesh, type Impostor } from "./impostors";
+import { PROCEDURAL } from "./buildings";
 
 // Beyond the last level, houses are drawn as plain blocks with the facade
 // shader: a whole city of them costs almost nothing.
@@ -20,13 +21,31 @@ const STAND_IN: Record<string, { color: string; kind: number }> = {
   "house-israelite": { color: "#cdb48c", kind: KIND.house },
   "house-egypt": { color: "#d6c49b", kind: KIND.brick },
   "house-greco-roman": { color: "#ece6d8", kind: KIND.house },
+  ...Object.fromEntries(
+    Object.keys(PROCEDURAL)
+      .filter((id) => id.startsWith("house-"))
+      .map((id) => [
+        id,
+        id.startsWith("house-cla")
+          ? { color: "#ece6d8", kind: KIND.house }
+          : id.startsWith("house-egy")
+            ? { color: "#e0d4b8", kind: KIND.brick }
+            : id.startsWith("house-mes")
+              ? { color: "#b58d5f", kind: KIND.brick }
+              : { color: "#cdb48c", kind: KIND.house },
+      ])
+  ),
 };
 const STAND_IN_RANGE = 1;
 // Beyond the models' range, copies are cards (impostors.ts) up to this distance.
 const IMPOSTOR_RANGE = 1.5;
 
 export type ModelId = keyof typeof modelData;
-export const MODELS = modelData as Record<string, { kind: string; meters: number[]; tris: number[]; files: string[] }>;
+// The imported models, and those made in code (buildings.ts).
+export const MODELS: Record<string, { kind: string; meters: number[]; tris: number[]; files: string[] }> = {
+  ...(modelData as Record<string, { kind: string; meters: number[]; tris: number[]; files: string[] }>),
+  ...Object.fromEntries(Object.entries(PROCEDURAL).map(([id, p]) => [id, { kind: p.kind, meters: p.meters, tris: [0, 0, 0], files: [] }])),
+};
 
 /** One placed copy: world position (feet on the ground), facing, size. */
 export type ModelInstance = {
@@ -90,6 +109,19 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
     levels.set(model, list);
     if (list[level]) return;
     list[level] = "loading";
+    const made = PROCEDURAL[model];
+    if (made) {
+      // Made in code: ready at once (its cards are baked a moment later).
+      const parts = made.build(level);
+      MODELS[model].tris[level] = parts.reduce((t, p) => t + p.geometry.getAttribute("position").count / 3, 0);
+      list[level] = { parts, meshes: [] };
+      if (level === LEVELS.length - 1 && made.kind !== "hero")
+        setTimeout(() => {
+          bake(model, parts);
+          requestRender();
+        }, 0);
+      return;
+    }
     loader.load(
       MODELS[model].files[level],
       (gltf) => {
