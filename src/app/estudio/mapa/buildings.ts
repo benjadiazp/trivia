@@ -440,6 +440,174 @@ function netRack(level: number) {
   return part(b);
 }
 
+// --- Everyday things -----------------------------------------------------------
+
+/** Storage jars by a house: tall jars for grain, oil and wine, a few small ones. */
+function jars(level: number) {
+  const b = new Builder(7301);
+  const spots: [number, number, number][] = [
+    [0, 0, 1.1],
+    [0.7, 0.2, 0.95],
+    [0.3, 0.75, 1.05],
+    [-0.6, 0.45, 0.6],
+  ];
+  for (const [x, z, h] of spots.slice(0, level === 2 ? 2 : 4)) {
+    b.round(x, z, 0.28, 0, h * 0.75, "#b07a52", level ? 6 : 10);
+    b.round(x, z, 0.2, h * 0.75, h, "#a06e48", level ? 6 : 10);
+    if (level === 0) b.round(x, z, 0.13, h, h + 0.06, "#8a5c3a", 8);
+  }
+  return part(b);
+}
+
+/** A two-wheeled cart of planks, its shafts for an ox or a donkey. */
+function cart(level: number) {
+  const b = new Builder(7302);
+  b.box(-0.9, 0.7, -1.2, 0.9, 0.85, 1.2, "#7a5a3a");
+  if (level < 2) {
+    b.box(-0.9, 0.85, -1.2, -0.82, 1.25, 1.2, "#6b4e33");
+    b.box(0.82, 0.85, -1.2, 0.9, 1.25, 1.2, "#6b4e33");
+  }
+  // The two wheels, solid planks.
+  for (const x of [-1.0, 0.95]) b.box(x, 0, -0.62, x + 0.1, 1.24, 0.62, "#5a4530");
+  b.box(-0.08, 0.6, 1.2, 0.08, 0.72, 3.0, "#6b4e33");
+  if (level === 0) {
+    // A load of sacks and a jar.
+    b.round(-0.4, -0.5, 0.32, 0.85, 1.3, "#c9b48a", 8);
+    b.round(0.35, 0.3, 0.3, 0.85, 1.25, "#b8a274", 8);
+    b.round(0.1, -0.8, 0.22, 0.85, 1.45, "#b07a52", 8);
+  }
+  return part(b);
+}
+
+/** An olive press: a round stone basin with a crushing wheel, and a beam press with stone weights (Perspicacia «Olivo»). */
+function olivePress(level: number) {
+  const b = new Builder(7303);
+  b.round(0, 0, 1.6, 0, 0.7, "#a4957a", level ? 10 : 18);
+  b.round(0, 0, 0.4, 0.7, 0.9, "#9a8b70", 8);
+  if (level < 2) {
+    b.box(-0.25, 0.7, -0.9, 0.25, 1.9, 0.9, "#8f826d"); // the crushing wheel on edge
+    b.box(-0.06, 1.2, -1.6, 0.06, 1.35, 1.6, "#6b5236"); // its axle beam
+  }
+  if (level === 0) {
+    // The beam press beside it: a long beam, baskets of pulp, hanging stones.
+    b.box(2.2, 0, -0.4, 2.5, 2.2, -0.1, "#6b5236");
+    b.box(2.3, 1.4, -0.3, 6.5, 1.6, -0.1, "#5a4530");
+    for (const x of [5.4, 6.1]) b.round(x, -0.2, 0.32, 0.3, 0.9, "#9d8f74", 8);
+    b.round(3.2, -0.2, 0.5, 0, 0.5, "#4f3f2c", 10);
+  }
+  return part(b);
+}
+
+/** A winepress cut in the rock: a treading floor and a lower vat (Isaías 5:2). */
+function winePress(level: number) {
+  const b = new Builder(7304);
+  b.box(-2, 0, -2, 2, 0.5, 2, "#b3a283", 0.1);
+  b.box(-1.7, 0.45, -1.7, 1.7, 0.5, 1.7, "#7a3a3a", 0); // stained floor
+  b.box(-1, 0, 2, 1, 0.3, 3.4, "#a9997c", 0.1);
+  if (level === 0) b.box(-0.8, 0.28, 2.2, 0.8, 0.3, 3.2, "#5a1e28", 0);
+  return part(b);
+}
+
+/** An upright loom against a wall, its warp held taut by stone weights. */
+function loom(level: number) {
+  const b = new Builder(7305);
+  for (const x of [-0.8, 0.8]) b.box(x, 0, -0.05, x + 0.1, 2.0, 0.05, "#6b5236");
+  b.box(-0.85, 1.9, -0.06, 0.95, 2.0, 0.06, "#5a4530");
+  if (level < 2) b.box(-0.7, 0.5, -0.01, 0.8, 1.9, 0.01, "#c9b48a", 0.05);
+  if (level === 0) {
+    b.box(-0.7, 1.2, -0.012, 0.8, 1.9, 0.012, "#8a3a3a", 0.05); // the woven part
+    for (let x = -0.6; x < 0.8; x += 0.2) b.round(x, 0.05, 0.06, 0.35, 0.5, "#8f826d", 6);
+  }
+  return part(b);
+}
+
+/** A booth of poles and leafy branches, a watchman's shelter in the fields (Isaías 1:8). */
+function booth(level: number) {
+  const b = new Builder(7306);
+  for (const [x, z] of [
+    [-1.2, -1],
+    [1.1, -1],
+    [-1.2, 1],
+    [1.1, 1],
+  ])
+    b.box(x, 0, z, x + 0.1, 2.2, z + 0.1, "#6b5236");
+  b.box(-1.4, 2.2, -1.2, 1.4, 2.45, 1.3, level ? "#7d8a4a" : "#6f7d40", 0.15);
+  if (level === 0) b.box(-1.3, 2.45, -1.1, 1.3, 2.55, 1.2, "#8a9a52", 0.2);
+  return part(b);
+}
+
+/** Firewood stacked by a wall, and baskets. */
+function woodpile(level: number) {
+  const b = new Builder(7307);
+  for (let i = 0; i < (level ? 3 : 6); i++) b.box(-0.8, i * 0.16, -0.3 + (i % 2) * 0.05, 0.8, i * 0.16 + 0.15, 0.3, i % 2 ? "#6b5236" : "#7a5c3c", 0.15);
+  if (level === 0) {
+    b.round(1.2, 0, 0.3, 0, 0.4, "#b8a274", 8);
+    b.round(1.3, 0.6, 0.25, 0, 0.35, "#a68f5e", 8);
+  }
+  return part(b);
+}
+
+// --- Ruins ---------------------------------------------------------------------
+
+// What is left of a city: stubs of its wall, the shells of houses without
+// their roofs, heaps of stones. A burned city's stones are blackened
+// (Josué 8:28, «un montón de ruinas»).
+const RUIN = { stone: "#a39680", dark: "#4a4038", earth: "#8f7c62" };
+const shade = (burned: boolean, hex: string) => (burned ? new THREE.Color(hex).lerp(new THREE.Color(RUIN.dark), 0.7).getStyle() : hex);
+
+function rubble(v: number, burned: boolean, level: number) {
+  const b = new Builder(7400 + v * 17 + (burned ? 5 : 0));
+  b.round(0, 0, 2.2 + v * 0.4, 0, 0.5, shade(burned, RUIN.earth), level ? 8 : 12, true);
+  for (let i = 0; i < (level === 2 ? 3 : level ? 6 : 12); i++) {
+    const x = (b.rnd() - 0.5) * 3.4;
+    const z = (b.rnd() - 0.5) * 3.4;
+    const s = 0.3 + b.rnd() * 0.5;
+    b.box(x, 0, z, x + s, s * 0.7 + b.rnd() * 0.3, z + s * 0.8, shade(burned, RUIN.stone), 0.2);
+  }
+  return part(b);
+}
+
+function houseShell(v: number, burned: boolean, level: number) {
+  const b = new Builder(7500 + v * 23 + (burned ? 7 : 0));
+  const W = 8 + v;
+  const D = 9;
+  const stone = shade(burned, RUIN.stone);
+  // Four walls broken to uneven heights, a gap where the door was.
+  const wall = (x0: number, z0: number, x1: number, z1: number) => {
+    const along = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+    const len = along ? x1 - x0 : z1 - z0;
+    const steps = level ? 2 : 4;
+    for (let k = 0; k < steps; k++) {
+      const a = (k / steps) * len;
+      const c = ((k + 1) / steps) * len;
+      const h = 0.4 + b.rnd() * (level ? 1.2 : 2.2);
+      if (along) b.box(x0 + a, 0, z0, x0 + c, h, z1, stone, 0.15);
+      else b.box(x0, 0, z0 + a, x1, h, z0 + c, stone, 0.15);
+    }
+  };
+  wall(-W / 2, -D / 2, W / 2, -D / 2 + 0.6);
+  wall(-W / 2, -D / 2, -W / 2 + 0.6, D / 2);
+  wall(W / 2 - 0.6, -D / 2, W / 2, D / 2);
+  wall(-W / 2, D / 2 - 0.6, -0.8, D / 2);
+  wall(0.8, D / 2 - 0.6, W / 2, D / 2);
+  if (level < 2) b.round(1, 0, 1.6, 0, 0.45, shade(burned, RUIN.earth), 8, true);
+  if (level === 0 && burned) b.box(-2, 0.01, -2, 1, 0.04, 1, RUIN.dark, 0); // ash
+  return part(b);
+}
+
+function wallStub(burned: boolean, level: number) {
+  const b = new Builder(7601 + (burned ? 3 : 0));
+  // A stretch of fallen wall: the lowest courses still in line, the rest tumbled outward.
+  const stone = shade(burned, RUIN.stone);
+  for (let k = 0; k < (level ? 3 : 6); k++) {
+    const x0 = -14 + (k * 28) / (level ? 3 : 6);
+    const x1 = -14 + ((k + 1) * 28) / (level ? 3 : 6);
+    b.box(x0, 0, -2, x1, 0.8 + b.rnd() * 2.2, 2, stone, 0.15);
+  }
+  if (level < 2) b.round(0, 3.5, 3.5, 0, 0.7, shade(burned, RUIN.earth), 10, true);
+  return part(b);
+}
+
 // --- The catalogue -------------------------------------------------------------
 
 const VARIANTS = 6;
@@ -460,6 +628,21 @@ add("sheepfold", "prop", [17, 1.4, 17], sheepfold);
 for (let v = 0; v < 4; v++) add(`market-stall-${v}`, "prop", [3.4, 2.6, 2.6], (l) => marketStall(v, l));
 add("net-rack", "prop", [6, 2, 1.2], netRack);
 add("market-awning", "prop", [8, 3, 5], marketAwning);
+add("jars", "prop", [1.6, 1.2, 1.4], jars);
+add("cart", "prop", [2.2, 1.4, 4.2], cart);
+add("olive-press", "prop", [8, 2, 3.4], olivePress);
+add("wine-press", "prop", [4, 0.6, 5.4], winePress);
+add("loom", "prop", [1.8, 2, 0.2], loom);
+add("booth", "prop", [2.8, 2.6, 2.6], booth);
+add("woodpile", "prop", [3, 1, 1], woodpile);
+for (const burned of [false, true]) {
+  const tag = burned ? "-burned" : "";
+  for (let v = 0; v < 3; v++) {
+    add(`rubble${tag}-${v}`, "prop", [5, 1.2, 5], (l) => rubble(v, burned, l));
+    add(`house-shell${tag}-${v}`, "prop", [10, 2.6, 9], (l) => houseShell(v, burned, l));
+  }
+  add(`wall-stub${tag}`, "prop", [28, 3, 8], (l) => wallStub(burned, l));
+}
 
 export type HouseStyle = "israelite" | "basalt" | "judean" | "canaanite" | "egypt" | "mesopotamia" | "classical";
 const PREFIX: Record<HouseStyle, string> = { israelite: "house-isr", basalt: "house-bas", judean: "house-jud", canaanite: "house-can", egypt: "house-egy", mesopotamia: "house-mes", classical: "house-cla" };

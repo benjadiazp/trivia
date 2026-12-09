@@ -38,6 +38,8 @@ type Era = {
   from: number;
   until: number;
   razed?: boolean;
+  /** What happened to a city that is no more: its ruins, burned ruins, or nothing but scorched ground. */
+  fate?: "ruins" | "burned" | "fire";
   walls: LatLon[];
   inner: { name: string; path: LatLon[]; from?: number }[];
   gates: { name: string; lat: number; lon: number }[];
@@ -68,7 +70,7 @@ export type TownContext = {
 };
 
 /** A place without a researched plan: it gets a walled town in its land's style. */
-export type TownPlace = { id: string; lat: number; lon: number; from?: number; until?: number; size: number; style: Style; israel: boolean; open?: "village" | "camp" };
+export type TownPlace = { id: string; lat: number; lon: number; from?: number; until?: number; size: number; style: Style; israel: boolean; open?: "village" | "camp"; fate?: "ruins" | "burned" | "fire" };
 
 /** The houses a town has in a year: Israel's own after the conquest, its neighbours' theirs. */
 function housesFor(era: Era, year: number, profile: CityProfile): string[] {
@@ -126,6 +128,14 @@ function generatedEra(p: TownPlace, ctx: TownContext): { era: Era; center: [numb
     radius,
   };
 }
+
+// Researched towns in the years they lay in ruins (their plans stop then):
+// Jericó burned by Josué until Hiel rebuilt it (Josué 6:24; 1 Reyes 16:34);
+// Jerusalén after the Romans destroyed it in 70 (Lucas 19:43, 44).
+const RUINED: Record<string, { from: number; until: number; fate: "ruins" | "burned" }[]> = {
+  jerico: [{ from: -1472, until: -940, fate: "burned" }],
+  jerusalen: [{ from: 70, until: 100000, fate: "burned" }],
+};
 
 /** A small random generator, so a town is always built the same way. */
 const seeded = (text: string) => {
@@ -236,7 +246,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       }
     });
   };
-  if (poly && !era.open) {
+  if (poly && !era.open && !era.fate) {
     wallAlong(
       poly,
       true,
@@ -385,6 +395,44 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
         }
   }
 
+  // A city that is no more: broken walls, roofless houses, heaps of stones,
+  // grass growing over them. Fire leaves only scorched ground (Génesis 19:28).
+  if (poly && era.fate) {
+    const burned = era.fate !== "ruins";
+    const tag = burned ? "-burned" : "";
+    const radius = Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz)));
+    if (era.fate !== "fire")
+      for (let i = 0; i < poly.length; i++) {
+        if (random() < 0.35) continue; // whole stretches gone
+        const [x0, z0] = poly[i];
+        const [x1, z1] = poly[(i + 1) % poly.length];
+        model(`wall-stub${tag}`, (x0 + x1) / 2, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0), 1, [Math.hypot(x1 - x0, z1 - z0) / METER / 28, 1, 1]);
+      }
+    const count = Math.round((radius / METER) ** 2 / (era.fate === "fire" ? 2600 : 520));
+    for (let k = 0; k < count; k++) {
+      const a = random() * Math.PI * 2;
+      const r = Math.sqrt(random()) * radius * 0.9;
+      const x = cx + Math.cos(a) * r;
+      const z = cz + Math.sin(a) * r;
+      if (ctx.waterAt(x, z)) continue;
+      const v = Math.floor(random() * 3);
+      model(era.fate !== "fire" && random() < 0.45 ? `house-shell${tag}-${v}` : `rubble${tag}-${v}`, x, z, random() * Math.PI * 2, 0.8 + random() * 0.5);
+    }
+  }
+
+  // Everyday things in the yards: storage jars, firewood, a loom.
+  if (poly && !era.razed && era.open !== "camp") {
+    const yard = ["jars", "jars", "woodpile", "loom"];
+    for (const [hx, hz] of houses) {
+      if (random() > 0.4) continue;
+      const a = random() * Math.PI * 2;
+      const x = hx + Math.cos(a) * 6 * METER;
+      const z = hz + Math.sin(a) * 6 * METER;
+      if (ctx.waterAt(x, z) || streets.some((st) => st.points.some(([px, pz]) => Math.abs(px - x) < st.width && Math.abs(pz - z) < st.width && Math.hypot(px - x, pz - z) < st.width / 2 + 1.2 * METER)) || houses.some(([ox, oz]) => (ox !== hx || oz !== hz) && Math.hypot(ox - x, oz - z) < 5 * METER)) continue;
+      model(yard[Math.floor(random() * yard.length)], x, z, random() * Math.PI * 2);
+    }
+  }
+
   // Life: people walking the streets, donkeys led along them, soldiers of
   // the time at the gates, and flocks grazing outside the walls.
   const walkers: Walker[] = [];
@@ -436,6 +484,23 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       const tx = cx + Math.cos(ta) * radius * 1.45;
       const tz = cz + Math.sin(ta) * radius * 1.45;
       if (!ctx.waterAt(tx, tz)) model("threshing-floor", tx, tz, 0);
+      // Presses for the olives and the grapes, out among the groves and vineyards.
+      for (const [kind, k] of [
+        ["olive-press", 0.9],
+        ["wine-press", 1.25],
+      ] as const) {
+        const pa = ta + k * 2;
+        const px = cx + Math.cos(pa) * radius * 1.6;
+        const pz = cz + Math.sin(pa) * radius * 1.6;
+        if (!ctx.waterAt(px, pz)) model(kind, px, pz, random() * Math.PI);
+      }
+      // Carts waiting by the main gate.
+      if (gate0)
+        for (let k = 0; k < 2; k++) {
+          const gx = gate0[0] + (gate0[0] - cx) * (0.1 + k * 0.03) + (k ? 6 : -6) * METER;
+          const gz = gate0[1] + (gate0[1] - cz) * (0.1 + k * 0.03);
+          if (!ctx.waterAt(gx, gz)) model("cart", gx, gz, Math.atan2(gate0[0] - cx, gate0[1] - cz) + (random() - 0.5));
+        }
       // The fields round the town: grain, ploughed land and fallow, in strips
       // that follow the slope outward (each family's share).
       const count = 10 + Math.round(radius / METER / 20);
@@ -447,6 +512,8 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
         if (ctx.waterAt(fx, fz) || Math.hypot(fx - tx, fz - tz) < 30 * METER) continue;
         const crop = random();
         fields.push({ x: fx, z: fz, w: (40 + random() * 60) * METER, d: (18 + random() * 25) * METER, yaw: a + (random() - 0.5) * 0.4, kind: crop < 0.45 ? 0 : crop < 0.7 ? 1 : crop < 0.88 ? 2 : 3 });
+        // A watchman's booth in some of the grain fields.
+        if (crop < 0.7 && random() < 0.25) model("booth", fx, fz, a);
       }
     }
   }
@@ -742,10 +809,14 @@ export function createTowns(ctx: TownContext) {
       }
     }
     for (const p of ctx.places) {
+      if (planned.has(p.id) || (p.from != null && year < p.from)) continue;
+      // A city that is no more: its ruins, as what happened to it left them.
+      const ruined = RUINED[p.id]?.find((r) => year >= r.from && year < r.until);
+      const fate = ruined?.fate ?? (p.until != null && year >= p.until ? p.fate : undefined);
+      if (p.until != null && year >= p.until && !fate) continue;
+      const base = generatedFor(p).era;
       // A researched town in years its plan doesn't cover (Jericó rebuilt) gets a generated one.
-      if (planned.has(p.id) || (p.from != null && year < p.from) || (p.until != null && year >= p.until)) continue;
-      if (p.id === "jerico" && year >= -1472 && year < -940) continue; // in ruins until Hiel rebuilt it (1 Reyes 16:34)
-      list.push({ id: p.id, era: generatedFor(p).era });
+      list.push({ id: p.id, era: fate ? { ...base, id: `ruins-${fate}`, fate, razed: true, look: base.look } : base });
     }
     return list;
   };

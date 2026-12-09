@@ -865,6 +865,7 @@ export async function createMapScene(
         style: styleOf(p.id),
         israel: ISRAEL.has(p.id),
         open: CAMPS.has(p.id) ? ("camp" as const) : VILLAGES.has(p.id) ? ("village" as const) : undefined,
+        fate: p.fate,
       })),
   });
   // Trees and plants near the camera, where they grow (vegetation.ts).

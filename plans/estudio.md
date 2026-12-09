@@ -27,6 +27,9 @@ the rounds below.
 | 14 | Thin cloud layers repeat from afar | done (fade out far, warped) |
 | 15 | Story groups too regular, overlapping | done (spacing by animal length, loose flocks, sway) |
 | 16 | People of every background and job; each relevant character their own model | in progress (Meshy batch: 12 characters + 13 types; ~250 more credits for the rest) |
+| 17 | Decorative assets | done in code: jars, carts, olive and wine presses, looms, field booths, woodpiles, market stalls, net racks |
+| 18 | Cities that disappear leave ruins by what happened to them | done: places carry `until` and `fate` (ruins, burned, fire); Nínive, Hai, Sodoma added; Jericó burned until rebuilt, Jerusalén after 70 |
+| 19 | Skills to generate models, sound effects and other assets | to do |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.

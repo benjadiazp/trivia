@@ -9,7 +9,7 @@ import featuresData from "../../../data/features.json" with { type: "json" };
 /**
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
  *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
- *   fromApprox?: boolean, until?: number, whenSource?: string }} Place
+ *   fromApprox?: boolean, until?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
  * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[] }} SceneData
  * @typedef {{ place: string, year?: number, around?: number, source?: string, note?: string,
  *   title: string, text: string, people: string[], refs: string[], scene?: SceneData }} EventData

@@ -21,10 +21,10 @@ const CLASSICAL = new Set([
   "tarso", "antioquia", "seleucia", "salamina", "pafos", "perga", "antioquia-pisidia", "iconio", "listra", "derbe", "atalia", "troas",
   "neapolis", "filipos", "tesalonica", "berea", "atenas", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "roma", "cesarea",
 ]);
-const MESOPOTAMIA = new Set(["ur", "haran", "babilonia"]);
+const MESOPOTAMIA = new Set(["ninive", "ur", "haran", "babilonia"]);
 const EGYPT = new Set(["rameses"]);
 // The great cities, drawn larger.
-const LARGE = new Set(["babilonia", "jerusalen", "roma", "ur", "efeso", "antioquia", "corinto", "atenas", "damasco", "tiro", "sidon", "rameses"]);
+const LARGE = new Set(["ninive", "babilonia", "jerusalen", "roma", "ur", "efeso", "antioquia", "corinto", "atenas", "damasco", "tiro", "sidon", "rameses"]);
 const MEDIUM = new Set(["hebron", "siquem", "jerico", "haran", "tarso", "tesalonica", "filipos", "cesarea", "beer-seba", "betel", "capernaum", "nazaret", "mileto", "pafos", "salamina", "siracusa", "puteoli"]);
 
 export const styleOf = (id: string): Style => (CLASSICAL.has(id) ? "classical" : MESOPOTAMIA.has(id) ? "mesopotamia" : EGYPT.has(id) ? "egypt" : "levant");
