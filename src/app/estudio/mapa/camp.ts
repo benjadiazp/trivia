@@ -660,6 +660,9 @@ type Block = {
   mid?: THREE.InstancedMesh;
   glow?: THREE.Points;
   epoch: number;
+  /** The ground it was set on (the terrain's level of detail drawn there then). */
+  ground?: (x: number, z: number) => number;
+  drawnKey?: object | null;
   /** Instance index of each of its tents in its mesh. */
   index?: Map<number, number>;
 };
@@ -671,6 +674,8 @@ export type CampOptions = {
   unproject: (x: number, z: number) => [number, number];
   /** Ground height (world units, current relief) at a world x, z. */
   groundAt: (x: number, z: number) => number;
+  /** The ground as drawn now around a point (the terrain's level of detail there); `key` changes with it. */
+  drawnGround?: (x: number, z: number) => { key: object | null; at: (x: number, z: number) => number };
   /** Where a place of places.json is. */
   placeAt: (id: string) => LatLon | undefined;
   vfx: Vfx;
@@ -735,6 +740,14 @@ export function createCamp(o: CampOptions) {
   const eye = new THREE.Vector3();
   const world = (e: number, s: number): [number, number] => [layout!.cx + e * METER, layout!.cz + s * METER];
   const groundLocal = (e: number, s: number) => o.groundAt(layout!.cx + e * METER, layout!.cz + s * METER);
+  /** The ground a block stands on: as the terrain is drawn there now. */
+  const groundFor = (b: Block) => {
+    const [x, z] = world(b.e0 + b.size / 2, b.s0 + b.size / 2);
+    const g = o.drawnGround?.(x, z);
+    b.drawnKey = g?.key ?? null;
+    b.ground = g?.at ?? o.groundAt;
+    return b.ground;
+  };
 
   const stayFor = (): { stay: Stay; year: number } | null => {
     if (story) {
@@ -886,12 +899,13 @@ export function createCamp(o: CampOptions) {
     const arr = mesh.instanceMatrix.array as Float32Array;
     const colors = new Float32Array(n * 3);
     const [bx, bz] = world(b.e0, b.s0);
+    const ground = groundFor(b);
     const index = new Map<number, number>();
     b.tents.forEach((t, k) => {
       const [x, z] = world(l.e[t], l.s[t]);
       const sc = METER * l.size[t];
       const hidden = nearSet.has(t);
-      matrix(arr, k * 16, x - bx, o.groundAt(x, z), z - bz, l.yaw[t], hidden ? 0 : sc, hidden ? 0 : sc, hidden ? 0 : sc);
+      matrix(arr, k * 16, x - bx, ground(x, z), z - bz, l.yaw[t], hidden ? 0 : sc, hidden ? 0 : sc, hidden ? 0 : sc);
       const c = TONES[l.tone[t]];
       colors.set([c.r, c.g, c.b], k * 3);
       index.set(t, k);
@@ -934,6 +948,7 @@ export function createCamp(o: CampOptions) {
     const arr = mesh.instanceMatrix.array as Float32Array;
     const colors = new Float32Array(runs.length * 3);
     const [bx, bz] = world(b.e0, b.s0);
+    const ground = groundFor(b);
     runs.forEach((run, k) => {
       const a = run[0];
       const z1 = run[run.length - 1];
@@ -944,10 +959,10 @@ export function createCamp(o: CampOptions) {
       const mx = (x0 + x1) / 2;
       const mz = (zz0 + zz1) / 2;
       // Laid along the ground from its first tent to its last.
-      const y0 = o.groundAt(x0, zz0);
-      const y1 = o.groundAt(x1, zz1);
+      const y0 = ground(x0, zz0);
+      const y1 = ground(x1, zz1);
       const rise = run.length > 1 ? ((y1 - y0) * len) / (len - 10) : 0;
-      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, o.groundAt(mx, mz) - 0.5 * METER), mz - bz, yaw, len * METER, METER, METER, rise);
+      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, ground(mx, mz) - 0.5 * METER), mz - bz, yaw, len * METER, METER, METER, rise);
       const c = TONES[l.tone[a] % 6];
       colors.set([c.r, c.g, c.b], k * 3);
     });
@@ -966,7 +981,7 @@ export function createCamp(o: CampOptions) {
       const fe = l.e[t] + Math.sin(l.yaw[t]) * 5;
       const fs = l.s[t] + Math.cos(l.yaw[t]) * 5;
       const [x, z] = world(fe, fs);
-      pts.push(x - bx, o.groundAt(x, z) + 0.6 * METER, z - bz);
+      pts.push(x - bx, (b.ground ?? o.groundAt)(x, z) + 0.6 * METER, z - bz);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
@@ -1002,7 +1017,7 @@ export function createCamp(o: CampOptions) {
         const [x, z] = world(l.e[t], l.s[t]);
         const [bx, bz] = world(b.e0, b.s0);
         const sc = hide ? 0 : METER * l.size[t];
-        matrix(arr, k * 16, x - bx, o.groundAt(x, z), z - bz, l.yaw[t], sc, sc, sc);
+        matrix(arr, k * 16, x - bx, (b.ground ?? o.groundAt)(x, z), z - bz, l.yaw[t], sc, sc, sc);
         m.instanceMatrix.needsUpdate = true;
       }
     }
@@ -1188,6 +1203,7 @@ export function createCamp(o: CampOptions) {
   };
 
   let eyeHeight = 0;
+  let check = 0;
   const tierOf = (b: Block, current: number) => {
     // From the camera to the nearest point of the block.
     const [x0, z0] = world(b.e0, b.s0);
@@ -1264,6 +1280,18 @@ export function createCamp(o: CampOptions) {
       eyeHeight = Math.max(0, eye.y - o.groundAt(eye.x, eye.z));
       // Blocks: the far ones as rows, nearer as small tents, the cells near
       // the camera as tents in code. Building is spread over the frames.
+      // A block whose ground is now drawn at another level of detail is set again.
+      if (o.drawnGround) {
+        const all = blocks.length + cellBlocks.size;
+        const cellList = [...cellBlocks.values()];
+        for (let k = 0; k < 12 && all; k++) {
+          check = (check + 1) % all;
+          const b = check < blocks.length ? blocks[check] : cellList[check - blocks.length];
+          if (b.epoch !== epoch || (!b.mini && !b.rows && !b.mid)) continue;
+          const [x, z] = world(b.e0 + b.size / 2, b.s0 + b.size / 2);
+          if (o.drawnGround(x, z).key !== b.drawnKey) b.epoch = -1;
+        }
+      }
       const want: { b: Block; tier: number; d: number }[] = [];
       for (const b of [...blocks, ...cellBlocks.values()]) {
         const tier = tierOf(b, b.tier);

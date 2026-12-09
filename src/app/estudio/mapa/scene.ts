@@ -306,6 +306,56 @@ export async function createMapScene(
   // Terrain chunks and their boxes: those behind a ridge, seen from low
   // down, are not drawn (see hideBehindHills).
   const occluded = new Map<THREE.Object3D, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
+  /**
+   * The ground as it is drawn now around a point: the finest chunk there at
+   * the level of detail it shows. Far from the camera a chunk is coarser than
+   * the samples groundY reads, and in a valley its surface can stand metres
+   * above them: what stands far off (Israel's camp, camp.ts) is set on this.
+   * `key` changes when the chunk switches level.
+   */
+  const drawnGround = (x: number, z: number) => {
+    let best: THREE.Mesh | null = null;
+    let bestCell = Infinity;
+    let bestLod: THREE.LOD | null = null;
+    for (const [o, b] of occluded) {
+      if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ || !o.parent) continue;
+      const lod = o as THREE.LOD;
+      const mesh = lod.levels[lod.getCurrentLevel()]?.object as THREE.Mesh | undefined;
+      if (!mesh) continue;
+      const p = mesh.geometry.getAttribute("position").array;
+      const cell = Math.abs(p[3] - p[0]);
+      if (cell < bestCell) {
+        bestCell = cell;
+        best = mesh;
+        bestLod = lod;
+      }
+    }
+    if (!best || !bestLod) return { key: null, at: (px: number, pz: number) => groundY((pz - z0) / perLat, (px - x0) / perLon) };
+    const p = best.geometry.getAttribute("position").array;
+    const [cx, cy, cz] = bestLod.position.toArray();
+    // The grid of the level: columns along the first row, rows down the first column.
+    let cols = 1;
+    while (cols * 3 + 2 < p.length && p[cols * 3 + 2] === p[2]) cols++;
+    const dx = p[3] - p[0];
+    // After the grid come the skirt's vertices, one for each edge vertex: 2 (cols + rows) - 4.
+    const rows = Math.round((p.length / 3 - 2 * cols + 4) / (cols + 2));
+    const dz = p[cols * 3 + 2] - p[2];
+    const fallback = (px: number, pz: number) => groundY((pz - z0) / perLat, (px - x0) / perLon);
+    const at = (px: number, pz: number) => {
+      const u = (px - cx - p[0]) / dx;
+      const v = (pz - cz - p[2]) / dz;
+      const c = Math.floor(u);
+      const r = Math.floor(v);
+      if (c < 0 || r < 0 || c >= cols - 1 || r >= rows - 1) return fallback(px, pz);
+      const fu = u - c;
+      const fv = v - r;
+      const y = (rr: number, cc: number) => p[(rr * cols + cc) * 3 + 1];
+      // The two triangles of a cell (a c b, b c d).
+      const h = fu + fv <= 1 ? y(r, c) + (y(r, c + 1) - y(r, c)) * fu + (y(r + 1, c) - y(r, c)) * fv : y(r + 1, c + 1) + (y(r + 1, c) - y(r + 1, c + 1)) * (1 - fu) + (y(r, c + 1) - y(r + 1, c + 1)) * (1 - fv);
+      return (cy + h) * relief;
+    };
+    return { key: best as object, at };
+  };
   const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[]) => {
     const lod = new THREE.LOD();
     lod.position.set(...chunk.center);
@@ -1105,6 +1155,7 @@ export async function createMapScene(
     project: terrain.project,
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    drawnGround,
     placeAt: (id) => {
       const p = places.find((q) => q.id === id);
       return p ? [p.lat, p.lon] : undefined;
