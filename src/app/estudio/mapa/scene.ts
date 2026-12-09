@@ -28,6 +28,7 @@ import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels, METER } from "./models";
 import { createTowns } from "./towns";
+import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
@@ -978,11 +979,18 @@ export async function createMapScene(
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender(), { levelsOnly: spike });
   if (gpuModels) prof.setExtra(gpuModels.stats);
   spikeShown.add(models.group).add(terrainGroup);
-  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos"]);
-  const CAMPS = new Set(["madian", "mara", "elim", "cades", "sucot-egipto"]);
-  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan"]);
+  // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
+  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal"]);
+  const CAMPS = new Set(["madian"]);
+  // A Midianite herders' camp while Madián is heard of: from the traders who
+  // bought José (Génesis 37:28, about 1750 a.E.C.) to the days of the Judges,
+  // after Gedeón (Jueces 8:28).
+  const CAMP_YEARS: Record<string, [number, number]> = { madian: [-1750, -1117] };
+  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan", "cades"]);
   // Israel's own towns: Israelite houses after the conquest (Canaanite before).
   const ISRAEL = new Set(["siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania"]);
+  // Inside Israel's camp (camp.ts, made below): no trees, grass or stones among the tents.
+  let campContains = (x: number, z: number) => (void x, void z, false);
   const towns = createTowns({
     scene,
     project: terrain.project,
@@ -1020,8 +1028,8 @@ export async function createMapScene(
         id: p.id,
         lat: p.lat,
         lon: p.lon,
-        from: p.from ?? undefined,
-        until: p.until ?? undefined,
+        from: CAMP_YEARS[p.id]?.[0] ?? p.from ?? undefined,
+        until: CAMP_YEARS[p.id]?.[1] ?? p.until ?? undefined,
         size: sizeOf(p.id, 0),
         style: styleOf(p.id),
         israel: ISRAEL.has(p.id),
@@ -1051,14 +1059,14 @@ export async function createMapScene(
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     land: landAt,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
   });
   // Wildflowers and grass on the ground right around the camera (flora.ts).
   const flora = createFlora({
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     greenAt: (lat, lon) => landAt(lat, lon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
   });
   scene.add(flora.mesh);
   disposables.push(flora);
@@ -1066,7 +1074,7 @@ export async function createMapScene(
   const grass = createGrass({
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     densityAt: (x, z) => {
-      if (towns.contains(x, z)) return 0;
+      if (towns.contains(x, z) || campContains(x, z)) return 0;
       const l = landAt((z - z0) / perLat, (x - x0) / perLon);
       if (l.water) return 0;
       // Some grass even on dry land, thick where it is green.
@@ -1079,7 +1087,7 @@ export async function createMapScene(
   const cover = createGroundCover({
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     landAt: (x, z) => landAt((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
   });
   scene.add(cover.group);
   disposables.push(cover);
@@ -1089,6 +1097,24 @@ export async function createMapScene(
   const debris = createDebris(scene);
   disposables.push(debris);
   disposables.push(vfx);
+  // Israel's camp in the wilderness (camp.ts), where and when the people were there.
+  let campChanged = (ground: boolean) => void ground;
+  const camp = createCamp({
+    scene,
+    camera,
+    project: terrain.project,
+    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    placeAt: (id) => {
+      const p = places.find((q) => q.id === id);
+      return p ? [p.lat, p.lon] : undefined;
+    },
+    vfx,
+    changed: (ground) => campChanged(ground),
+  });
+  campContains = (x, z) => camp.contains(x, z);
+  disposables.push(camp);
+  let lastCamp = performance.now() / 1000;
   let hearthKey = "";
   let hearthStops: (() => void)[] = [];
   const lightHearths = () => {
@@ -1224,7 +1250,18 @@ export async function createMapScene(
     ports: places.filter((p) => PORTS.includes(p.id)).map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined })),
     isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
   });
-  const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances()]);
+  const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances()]);
+  campChanged = (ground) => {
+    pushModels();
+    // No trees or grass among the tents of a camp that has just come.
+    if (ground) {
+      vegetation.reset();
+      grass.reground();
+      cover.reground();
+      flora.reground();
+    }
+    requestRender();
+  };
   inTown = (x, z) => towns.contains(x, z);
   towns.onModels((list) => {
     townModels = list;
@@ -1249,6 +1286,7 @@ export async function createMapScene(
       grass.reground();
       cover.reground();
       roads.reground();
+      camp.reground();
       requestRender();
     }, 150);
   };
@@ -1268,12 +1306,13 @@ export async function createMapScene(
   // What the GPU breakdown (G with ?depurar) measures; "other" is the rest
   // (sky, roads, borders, particles, debris, story pieces).
   {
-    const named = (): THREE.Object3D[][] => [[terrainGroup], [water.group], [models.group], [towns.group], [grass.mesh], [cover.group], [flora.mesh], [clouds.mesh, cirrus.mesh, scud.mesh, birds.mesh]];
+    const named = (): THREE.Object3D[][] => [[terrainGroup], [water.group], [models.group], [towns.group], [camp.group], [grass.mesh], [cover.group], [flora.mesh], [clouds.mesh, cirrus.mesh, scud.mesh, birds.mesh]];
     prof.setParts([
       { name: "terrain", objects: () => [terrainGroup] },
       { name: "water", objects: () => [water.group] },
       { name: "models", objects: () => [models.group] },
       { name: "towns", objects: () => [towns.group] },
+      { name: "camp", objects: () => [camp.group] },
       { name: "grass", objects: () => [grass.mesh] },
       { name: "cover", objects: () => [cover.group] },
       { name: "flora", objects: () => [flora.mesh] },
@@ -1430,6 +1469,11 @@ export async function createMapScene(
     prof.begin("travel");
     if (lifeOn && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
     prof.end("travel");
+    prof.begin("camp");
+    const campNow = performance.now() / 1000;
+    if (camp.update(controls.target, sky.hour, lifeOn && !today, campNow - lastCamp)) requestRender();
+    lastCamp = campNow;
+    prof.end("camp");
     // Smoke and campfires only close in, and only while the map is alive.
     if (lifeOn && distance < 0.3 && !today) lightHearths();
     else if (hearthKey) {
@@ -1687,7 +1731,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, camp, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -1710,6 +1754,7 @@ export async function createMapScene(
     setToday(on) {
       today = on;
       roads.setVisible(!on);
+      camp.setShown(!on);
       borders.setVisible(!on);
       for (const b of borderLabels) b.object.visible = !on && currentYear >= b.from && currentYear <= b.until;
       for (const m of modernLabels) m.object.visible = on;
@@ -1721,6 +1766,7 @@ export async function createMapScene(
       // The roads first: the towns join their gates to them.
       roads.setYear(year);
       towns.setYear(year);
+      camp.setYear(year);
       travel.setYear(year);
       borders.setYear(year);
       for (const b of borderLabels) b.object.visible = !today && year >= b.from && year <= b.until;
@@ -1759,6 +1805,7 @@ export async function createMapScene(
     playStory(step, options) {
       storyShift = options?.shiftX ?? 0;
       userMoved = false;
+      camp.setStory(step.to, step.year);
       return story.play(step);
     },
     seekStory(step, t) {
@@ -1766,6 +1813,7 @@ export async function createMapScene(
     },
     stopStory() {
       story.stop();
+      camp.setStory(null);
     },
     setLife,
     walk: setWalk,
