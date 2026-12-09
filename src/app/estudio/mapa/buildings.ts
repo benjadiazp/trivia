@@ -29,7 +29,7 @@ export type Procedural = { kind: string; meters: [number, number, number]; build
 const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
 
 /** Collects boxes and other shapes into one geometry with vertex colours. */
-class Builder {
+export class Builder {
   pos: number[] = [];
   col: number[] = [];
   private c = new THREE.Color();

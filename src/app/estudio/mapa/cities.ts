@@ -49,7 +49,7 @@ const seeded = (text: string) => {
  * tower, gate, fine temple ashlar, outside stair, or mud brick.
  */
 export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7 } as const;
-export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number };
+export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number; /** A great building drawn by monuments.ts: its id, its own height and the slope under it (m). */ monument?: { id: string; height: number; slope: number } };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
   place: Place;

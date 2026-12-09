@@ -10,6 +10,7 @@ import townData from "@/data/towns.json";
 import { KIND, createBlockLayer, onLand, type Instance, type Style } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { housesOf, type HouseStyle } from "./buildings";
+import { monument } from "./monuments";
 
 type LatLon = [number, number];
 type Building = {
@@ -273,6 +274,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       yaw,
       color: b.ruin ? "#8f8170" : b.flat ? "#d9d1c0" : "#e6dfcf",
       kind: b.flat ? KIND.plain : b.ruin ? KIND.wall : KIND.ashlar,
+      monument: { id: b.id, height: b.flat ? b.h : b.ruin ? Math.min(b.h, 3) : b.h, slope: (high - low) / METER },
     });
   }
   for (const w of era.water) {
@@ -515,6 +517,50 @@ export function createTowns(ctx: TownContext) {
       );
   };
   let fieldMesh: THREE.Mesh | null = null;
+  // The great buildings, each made by monuments.ts, merged into one mesh.
+  const monumentMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, flatShading: true, envMapIntensity: 0.45 });
+  const monumentCache = new Map<string, THREE.BufferGeometry>();
+  let monumentMesh: THREE.Mesh | null = null;
+  const drawMonuments = (list: Instance[]) => {
+    if (monumentMesh) {
+      group.remove(monumentMesh);
+      monumentMesh.geometry.dispose();
+      monumentMesh = null;
+    }
+    const parts: THREE.BufferGeometry[] = [];
+    const m = new THREE.Matrix4();
+    for (const k of list) {
+      const mo = k.monument!;
+      const W = k.w / METER;
+      const D = k.d / METER;
+      const key = `${mo.id}|${W.toFixed(1)}|${D.toFixed(1)}|${mo.height}|${mo.slope.toFixed(1)}`;
+      let g = monumentCache.get(key);
+      if (!g) monumentCache.set(key, (g = monument(mo.id, W, D, mo.height, mo.slope)));
+      // Metres to world units, turned and set where the block stands.
+      m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(k.x, k.y, k.z)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
+      parts.push(g.clone().applyMatrix4(m));
+    }
+    if (!parts.length) return;
+    let count = 0;
+    for (const p of parts) count += p.getAttribute("position").count;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const nor = new Float32Array(count * 3);
+    let o = 0;
+    for (const p of parts) {
+      pos.set(p.getAttribute("position").array as Float32Array, o * 3);
+      col.set(p.getAttribute("color").array as Float32Array, o * 3);
+      nor.set(p.getAttribute("normal").array as Float32Array, o * 3);
+      o += p.getAttribute("position").count;
+      p.dispose();
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
+    group.add(monumentMesh);
+  };
   const FIELD_COLORS = ["#c9ad5e", "#b9b070", "#7d5a3c", "#9c9466"];
   const drawFields = () => {
     if (fieldMesh) {
@@ -594,7 +640,7 @@ export function createTowns(ctx: TownContext) {
             const pz = z + nz * side;
             pos.push(px, ctx.groundAt(px, pz) + 0.25 * METER, pz);
             // Packed earth, a little uneven, worn lighter in the middle.
-            c.set("#a68d68").multiplyScalar(0.92 + rnd() * 0.12);
+            c.set("#8f7a5a").multiplyScalar(0.92 + rnd() * 0.12);
             col.push(c.r, c.g, c.b);
           }
           if (i > 0) idx.push(base - 2, base - 1, base, base - 1, base + 1, base);
@@ -695,7 +741,9 @@ export function createTowns(ctx: TownContext) {
       );
       return grid;
     });
-    blockLayer.draw(built.flatMap((b) => b.blocks));
+    const allBlocks = built.flatMap((b) => b.blocks);
+    blockLayer.draw(allBlocks.filter((k) => !k.monument));
+    drawMonuments(allBlocks.filter((k) => k.monument));
     applyFall();
     drawStreets();
     drawFields();
@@ -831,6 +879,9 @@ export function createTowns(ctx: TownContext) {
       streetMaterial.dispose();
       fieldMesh?.geometry.dispose();
       fieldMaterial.dispose();
+      monumentMesh?.geometry.dispose();
+      monumentMaterial.dispose();
+      for (const g of monumentCache.values()) g.dispose();
       ctx.scene.remove(group);
     },
   };

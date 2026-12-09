@@ -14,10 +14,11 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
-import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
+import { addLife, blowClouds, createBirds, createCloudLayer, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createSky } from "./sky";
 import { createGrass } from "./grass";
 import { createVfx } from "./vfx";
+import { createTravel } from "./travel";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels } from "./models";
@@ -1011,7 +1012,15 @@ export async function createMapScene(
     }
   };
   moveBoats(0);
-  const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst)]);
+  // Travellers on the roads and ships between the ports (travel.ts).
+  const PORTS = ["tiro", "sidon", "cesarea", "seleucia", "salamina", "pafos", "atalia", "troas", "neapolis", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "bellos-puertos", "malta"];
+  const travel = createTravel({
+    project: terrain.project,
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    ports: places.filter((p) => PORTS.includes(p.id)).map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined })),
+    isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
+  });
+  const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances()]);
   towns.onModels((list) => {
     townModels = list;
     // No trees in the streets of a town that has just been built.
@@ -1040,6 +1049,12 @@ export async function createMapScene(
   const birds = createBirds(terrain.project, groundY);
   const clouds = createClouds();
   scene.add(clouds.mesh);
+  // Two more layers, each with its own wind: high cirrus, low scud.
+  const cirrus = createCloudLayer("cirrus");
+  const scud = createCloudLayer("scud");
+  scene.add(cirrus.mesh, scud.mesh);
+  disposables.push(cirrus, scud);
+  let lastLayerTime = performance.now() / 1000;
   disposables.push(clouds);
   scene.add(birds.mesh);
   disposables.push(birds);
@@ -1146,6 +1161,7 @@ export async function createMapScene(
     flora.update(controls.target, distance);
     if (grass.update(controls.target, distance)) requestRender();
     if (lifeOn && distance < 3) moveBoats(performance.now() / 1000);
+    if (lifeOn && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
     // Smoke and campfires only close in, and only while the map is alive.
     if (lifeOn && distance < 0.3 && !today) lightHearths();
     else if (hearthKey) {
@@ -1186,6 +1202,16 @@ export async function createMapScene(
     const cloudDepth = 0.03 + 0.07 * relief;
     const fromLayer = Math.max(cloudY - camera.position.y, camera.position.y - cloudY - cloudDepth, 0);
     clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) : 0, cloudDepth);
+    const layerNow = performance.now() / 1000;
+    const layerDt = lifeOn ? Math.min(0.1, layerNow - lastLayerTime) : 0;
+    lastLayerTime = layerNow;
+    const windSpeed = 0.06 + distance * 0.012;
+    // The cirrus far above the heaped clouds; the scud below them.
+    const cirrusY = cloudY + 0.6 + 0.9 * relief;
+    const scudY = Math.max(0.05, cloudY * 0.55);
+    const awayFrom = (y: number) => THREE.MathUtils.smoothstep(Math.abs(camera.position.y - y), 0.01, 0.2);
+    cirrus.update(camera, cirrusY, Math.max(60, distance * 14), layerDt, windSpeed, lifeOn ? awayFrom(cirrusY) : 0);
+    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * 0.9 : 0);
     // The hour moves on by itself while the map is alive and time flows
     // (a day in about three minutes).
     const skyNow = performance.now() / 1000;
@@ -1320,6 +1346,7 @@ export async function createMapScene(
     setYear(year) {
       currentYear = year;
       towns.setYear(year);
+      travel.setYear(year);
       roads.setYear(year);
       borders.setYear(year);
       for (const b of borderLabels) b.object.visible = !today && year >= b.from && year <= b.until;

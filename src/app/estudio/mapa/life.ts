@@ -477,6 +477,77 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
  * The shadows on the ground come from the same map. Seen from above or from
  * below; they thin out when the camera is inside the layer.
  */
+/**
+ * A thin layer of cloud at its own height, moved by its own wind: high
+ * cirrus streaks racing ahead of the weather, or low ragged scud blown fast
+ * under the heaped clouds. Flat and cheap (no marching): one texture read
+ * or three per pixel. Seen against the clouds in between, their different
+ * speeds and headings give the sky its depth.
+ */
+export function createCloudLayer(kind: "cirrus" | "scud") {
+  const offset = { value: new THREE.Vector2(Math.random() * 50, Math.random() * 50) };
+  const opacity = { value: 1 };
+  const material = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    ensureClouds();
+    Object.assign(shader.uniforms, { cloudMap: cloudUniforms.cloudMap, layerOffset: offset, layerOpacity: opacity, tint: storyUniforms.tint }, skyUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLayerW;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLayerW = (modelMatrix * vec4(position, 1.0)).xyz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D cloudMap;\nuniform vec2 layerOffset;\nuniform float layerOpacity;\nuniform vec3 tint;\nvarying vec3 vLayerW;\n" + SKY_GLSL)
+      .replace(
+        "#include <color_fragment>",
+        kind === "cirrus"
+          ? `#include <color_fragment>
+        // Streaks drawn out along the high wind, combed by a finer noise.
+        vec2 w = vLayerW.xz - layerOffset;
+        mat2 turn = mat2(0.94, -0.34, 0.34, 0.94);
+        vec2 q = turn * w;
+        float broad = texture2D(cloudMap, vec2(q.x / 160.0, q.y / 22.0) + 0.41).r;
+        float comb = texture2D(cloudMap, vec2(q.x / 45.0, q.y / 4.0) + 0.77).r;
+        float patchC = texture2D(cloudMap, w / 300.0 + 0.2).r;
+        float d = smoothstep(0.5, 0.75, broad * 0.6 + comb * 0.4) * smoothstep(0.35, 0.6, patchC);
+        // Faded toward the layer's edge, so its end never shows.
+        float edge = 1.0 - smoothstep(0.3, 0.5, length((vLayerW.xz - cameraPosition.xz) / ${"max(1.0, abs(cameraPosition.y - vLayerW.y) * 8.0 + 60.0)"}));
+        float glow = pow(clamp(dot(normalize(vLayerW - cameraPosition), sunDirection), 0.0, 1.0), 8.0);
+        diffuseColor.rgb = (vec3(0.97, 0.98, 1.0) + sunColor * glow * 0.4) * tint;
+        diffuseColor.a = d * 0.42 * edge * layerOpacity;`
+          : `#include <color_fragment>
+        // Small ragged clouds low down, torn by the wind.
+        vec2 w = vLayerW.xz - layerOffset;
+        float big = texture2D(cloudMap, w / 9.0 + 0.53).r;
+        float rag = texture2D(cloudMap, w / 2.3 + 0.19).r;
+        float patchC = texture2D(cloudMap, w / 120.0 + 0.6).r;
+        float d = smoothstep(0.62, 0.82, big * 0.7 + rag * 0.3) * smoothstep(0.45, 0.7, patchC);
+        float edge = 1.0 - smoothstep(0.3, 0.5, length((vLayerW.xz - cameraPosition.xz) / ${"max(1.0, abs(cameraPosition.y - vLayerW.y) * 8.0 + 40.0)"}));
+        diffuseColor.rgb = mix(vec3(0.7, 0.72, 0.76), vec3(0.98), 0.6 + 0.4 * rag) * tint;
+        diffuseColor.a = d * 0.6 * edge * layerOpacity;`
+      );
+  };
+  material.customProgramCacheKey = () => `cloud-layer-${kind}`;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material);
+  mesh.renderOrder = kind === "cirrus" ? 1 : 3;
+  mesh.frustumCulled = false;
+  // Each layer's own wind: cirrus fast from the south-west, scud fast from the west.
+  const wind = kind === "cirrus" ? new THREE.Vector2(0.75, -0.66).multiplyScalar(3.2) : new THREE.Vector2(0.95, 0.2).multiplyScalar(2.2);
+  return {
+    mesh,
+    /** Follows the camera at `height`; `dt` seconds of wind at `speed` (as blowClouds); `fade` 0-1. */
+    update(camera: THREE.Camera, height: number, size: number, dt: number, speed: number, fade: number) {
+      mesh.position.set(camera.position.x, height, camera.position.z);
+      mesh.scale.set(size, 1, size);
+      offset.value.addScaledVector(wind, dt * speed);
+      opacity.value = fade;
+      mesh.visible = fade > 0.01;
+    },
+    dispose() {
+      mesh.geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
 export function createClouds() {
   const material = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
   const slab = { value: new THREE.Vector3(0.3, 0.5, 1) }; // base, top, fade
