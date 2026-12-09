@@ -89,8 +89,15 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+type Probe = { texture: THREE.Texture; dispose: () => void };
+/** On the WebGPU path (?webgpu): the dome's node material and its probe maker (webgpu/). */
+export type SkyGpu = {
+  dome: (u: { zenith: { value: THREE.Color }; horizon: { value: THREE.Color }; sunDir: { value: THREE.Vector3 }; sunTint: { value: THREE.Color }; night: { value: number } }) => THREE.Material;
+  pmrem: () => { fromScene: (scene: THREE.Scene, sigma: number, near: number, far: number) => Probe; dispose: () => void };
+};
+
 /** `tint`: the colour the ground and water are multiplied by (life.ts). */
-export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog: THREE.Fog, tint: THREE.Color) {
+export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog: THREE.Fog, tint: THREE.Color, gpu?: SkyGpu) {
   const domeUniforms = {
     zenith: { value: DAY.zenith.clone() },
     horizon: { value: DAY.horizon.clone() },
@@ -99,15 +106,17 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     sunTint: { value: new THREE.Color() },
     night: { value: 0 },
   };
-  const domeMaterial = new THREE.ShaderMaterial({
-    uniforms: domeUniforms,
-    vertexShader: DOME_VERTEX,
-    fragmentShader: DOME_FRAGMENT,
-    side: THREE.BackSide,
-    depthTest: false,
-    depthWrite: false,
-    fog: false,
-  });
+  const domeMaterial = gpu
+    ? gpu.dome(domeUniforms)
+    : new THREE.ShaderMaterial({
+        uniforms: domeUniforms,
+        vertexShader: DOME_VERTEX,
+        fragmentShader: DOME_FRAGMENT,
+        side: THREE.BackSide,
+        depthTest: false,
+        depthWrite: false,
+        fog: false,
+      });
   const domeGeometry = new THREE.SphereGeometry(1, 48, 24);
   const dome = new THREE.Mesh(domeGeometry, domeMaterial);
   // Drawn first, behind everything, wherever the camera is.
@@ -123,12 +132,12 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   scene.add(hemi, sun, sun.target, moon, moon.target);
 
   // The reflection probe: the sky alone, as the models' surroundings.
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = gpu ? gpu.pmrem() : new THREE.PMREMGenerator(renderer);
   const probeScene = new THREE.Scene();
   const probeDome = new THREE.Mesh(domeGeometry, domeMaterial);
   probeDome.scale.setScalar(50);
   probeScene.add(probeDome);
-  let probe: THREE.WebGLRenderTarget | null = null;
+  let probe: Probe | null = null;
 
   let hour = 15;
   let applied = { hour: NaN, night: NaN };

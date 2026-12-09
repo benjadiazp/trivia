@@ -4,7 +4,8 @@
 // queries; Safari has none), and how long each part of the frame takes on
 // the CPU (towns, models, travellers, particles...). Averaged over half a
 // second so the numbers can be read. Off, it costs nothing: every call
-// returns at once.
+// returns at once. On the WebGPU path (?webgpu) the GPU time comes from
+// three's timestamp queries (render and compute passes).
 import type * as THREE from "three";
 
 /** A part of the scene whose GPU cost the breakdown measures (press G with ?depurar). */
@@ -12,7 +13,18 @@ export type ProfiledPart = { name: string; objects: () => THREE.Object3D[] };
 
 type Timer = { query: WebGLQuery; started: number };
 
+/** What the WebGPU renderer offers the profiler (three/webgpu's WebGPURenderer). */
+type GpuTimed = {
+  isWebGPURenderer: true;
+  resolveTimestampsAsync: (type: "render" | "compute") => Promise<number | undefined>;
+  info: { render: { drawCalls: number; triangles: number } };
+};
+
 export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLElement, on: boolean, requestRender: () => void = () => {}) {
+  const webgpu = (renderer as unknown as Partial<GpuTimed>).isWebGPURenderer ? (renderer as unknown as GpuTimed) : null;
+  // Draws the renderer doesn't count (the WebGPU path's indirect draws).
+  let extra: () => { draws: number; tris: number } = () => ({ draws: 0, tris: 0 });
+  let computeSum = 0;
   const sections = new Map<string, number>();
   const open = new Map<string, number>();
   let frames = 0;
@@ -85,8 +97,11 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
 
   // GPU time: a timer query round each frame's drawing, read back a few
   // frames later when the GPU has finished.
-  const gl = renderer.getContext() as WebGL2RenderingContext;
-  const ext = on ? (gl.getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null) : null;
+  const gl = webgpu ? null : (renderer.getContext() as WebGL2RenderingContext);
+  const ext = on && gl ? (gl.getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null) : on && webgpu ? ({} as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }) : null;
+  // WebGPU: the queries of the frames since the last read, read together.
+  let resolving = false;
+  let unresolved = 0;
   const pending: Timer[] = [];
   let current: Timer | null = null;
 
@@ -114,13 +129,14 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     const now = performance.now();
     const span = now - windowStart;
     if (span < 500 || !frames) return;
-    const info = renderer.info.render;
+    const info = webgpu ? { calls: webgpu.info.render.drawCalls, triangles: webgpu.info.render.triangles } : renderer.info.render;
+    const more = extra();
     const ms = frameTime / frames;
     const lines = [
       `${(1000 / ms).toFixed(0).padStart(4)} fps  ${ms.toFixed(1).padStart(5)} ms/frame`,
-      `gpu   ${ext ? (gpuCount ? (gpuSum / gpuCount).toFixed(1) + " ms" : "…") : "n/a (no timer queries)"}`,
+      `gpu   ${ext ? (gpuCount ? (gpuSum / gpuCount).toFixed(1) + " ms" + (webgpu ? ` (compute ${(computeSum / gpuCount).toFixed(2)})` : "") : "…") : "n/a (no timer queries)"}`,
       `size  ${renderer.domElement.width}×${renderer.domElement.height} @${renderer.getPixelRatio()}x`,
-      `draws ${info.calls}  tris ${(info.triangles / 1000).toFixed(0)}k`,
+      `draws ${info.calls + more.draws}  tris ${((info.triangles + more.tris) / 1000).toFixed(0)}k${webgpu ? "  (webgpu)" : ""}`,
       `cpu per frame:`,
       ...[...sections.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `  ${k.padEnd(12)}${(v / frames).toFixed(2).padStart(6)} ms`),
       ...(breakdown
@@ -136,6 +152,7 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     frames = 0;
     frameTime = 0;
     gpuSum = 0;
+    computeSum = 0;
     gpuCount = 0;
     windowStart = now;
   };
@@ -157,14 +174,33 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     },
     /** Round the drawing itself (GPU time). */
     beginDraw() {
-      if (!ext || current) return;
+      if (!ext || current || !gl) return;
       const query = gl.createQuery();
       if (!query) return;
       gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
       current = { query, started: performance.now() };
     },
     endDraw() {
-      if (!ext || !current) return;
+      if (webgpu && ext) {
+        // Every pass of the frame is timed; read them all every few frames.
+        unresolved++;
+        if (resolving || unresolved < 4) return;
+        resolving = true;
+        const n = unresolved;
+        unresolved = 0;
+        Promise.all([webgpu.resolveTimestampsAsync("render"), webgpu.resolveTimestampsAsync("compute")])
+          .then(([r, c]) => {
+            const ms = ((r ?? 0) + (c ?? 0)) / n;
+            gpuSum += ms;
+            computeSum += (c ?? 0) / n;
+            gpuCount++;
+            gpuMean = gpuMean === null ? ms : gpuMean * 0.8 + ms * 0.2;
+            if (breakdown) samples.push(ms);
+          })
+          .finally(() => (resolving = false));
+        return;
+      }
+      if (!ext || !current || !gl) return;
       gl.endQuery(ext.TIME_ELAPSED_EXT);
       pending.push(current);
       current = null;
@@ -195,6 +231,10 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
       lastFrame = now;
       show();
     },
+    /** Draws and triangles the renderer doesn't count (indirect draws). */
+    setExtra(fn: () => { draws: number; tris: number }) {
+      extra = fn;
+    },
     /** The parts the GPU breakdown measures. */
     setParts(list: ProfiledPart[]) {
       parts = list;
@@ -203,7 +243,7 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
       window.removeEventListener("keydown", onKey);
       if (breakdown) restore(breakdown.hidden);
       panel?.remove();
-      for (const q of pending) gl.deleteQuery(q.query);
+      if (gl) for (const q of pending) gl.deleteQuery(q.query);
     },
   };
 }
