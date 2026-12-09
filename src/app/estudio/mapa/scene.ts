@@ -28,6 +28,7 @@ import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createModels, METER } from "./models";
 import { createTowns } from "./towns";
+import { createInspect, type Inspect } from "./inspect";
 import { createVegetation } from "./vegetation";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
@@ -35,9 +36,11 @@ import { createRoads } from "./roads";
 import { createBorders } from "./borders";
 import borderEras from "@/data/borders.json";
 import { createAmbience, levelsFor } from "./ambience";
+import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
+import { createCinema } from "./cinema";
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
 
@@ -76,6 +79,14 @@ export type MapScene = {
   dispose: () => void;
   /** For ?depurar: the camera, controls and layers. */
   debug: () => Record<string, unknown>;
+  /** "Cine": while shots direct the camera, the place names and journey lines step aside. */
+  setCine: (on: boolean) => void;
+  /** Hears when a story's shots start and stop directing the camera. */
+  onCinema: (fn: (directing: boolean) => void) => void;
+  /** Gives the camera back from the shots, to the view the user had. */
+  releaseCamera: () => void;
+  /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
+  inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople">;
 };
 
 /** `importance`: how many events happen at each place; busier places keep their names first. */
@@ -964,7 +975,8 @@ export async function createMapScene(
   disposables.push(borders);
 
   // --- Water: the sea and the lakes as their own surfaces (water.ts) -------------
-  const water = createWater({
+  // On WebGPU: meshes that follow the camera, with FFT waves (webgpu/water.ts).
+  const waterContext: Parameters<typeof createWater>[0] = {
     project: terrain.project,
     wide: terrain.meta.regions.wide,
     detail: terrain.meta.regions.detail,
@@ -976,8 +988,11 @@ export async function createMapScene(
     },
     lakeY: (meters) => terrain.yRift(meters),
     rift: RIFT,
-  });
+  };
+  const gpuWater = gpu && gpuRenderer ? gpu.createGpuWater({ ...waterContext, renderer: gpuRenderer, camera, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour }) : null;
+  const water = gpuWater ?? createWater(waterContext);
   scene.add(water.group);
+  if (gpuWater) spikeShown.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
 
@@ -1120,6 +1135,9 @@ export async function createMapScene(
   // --- Sounds of the land (ambience.ts) ------------------------------------------
   const ambience = createAmbience();
   disposables.push(ambience);
+  // The stories' music (score.ts), with the land's sounds stepping back under it.
+  const score = createScore((level) => ambience.under(level));
+  disposables.push(score);
   let lastListen = 0;
   let heard: import("./ambience").Levels = {};
   let lastPart = 0;
@@ -1236,10 +1254,24 @@ export async function createMapScene(
     ports: places.filter((p) => PORTS.includes(p.id)).map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined })),
     isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
   });
+  // Name tags, highlight and picking of buildings and people (inspect.ts).
+  const inspect = createInspect({
+    container,
+    canvas: renderer.domElement,
+    scene,
+    camera,
+    requestRender: () => requestRender(),
+    project: terrain.project,
+    extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances()],
+    viewDistance: () => camera.position.distanceTo(controls.target),
+  });
+  spikeShown.add(inspect.group);
+  disposables.push(inspect);
   const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances()]);
   inTown = (x, z) => towns.contains(x, z);
   towns.onModels((list) => {
     townModels = list;
+    inspect.setTown(list, towns.blocks());
     // The highways stop at the gates of the towns built now.
     roads.reground();
     // No trees in the streets of a town that has just been built.
@@ -1385,6 +1417,8 @@ export async function createMapScene(
       if (slowFrames > 8) slowDevice = true;
     }
     lastFrame = now;
+    // Shots direct the camera: no flight pulls it elsewhere.
+    if (flight && cinema.directing) flight = null;
     if (flight) {
       const t = Math.min(1, (performance.now() - flight.start) / 1100);
       const ease = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -1395,7 +1429,11 @@ export async function createMapScene(
     const walkNow = performance.now();
     const walkMoving = walking && walker.update(Math.min(0.1, (walkNow - lastWalk) / 1000), camera, controls.target);
     lastWalk = walkNow;
-    const moving = walking ? walkMoving : controls.update();
+    // The cinema moves the camera itself (the controls would clamp its low
+    // and close shots, and their aim would undo its roll).
+    const cineMoved = cinema.update(now);
+    controls.enabled = !walking && !cinema.owns;
+    const moving = cinema.owns ? cineMoved : walking ? walkMoving : controls.update();
     keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
@@ -1521,6 +1559,7 @@ export async function createMapScene(
     prof.begin("sky");
     sky.update(camera, lifeOn && clouds.mesh.visible);
     prof.end("sky");
+    gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
     prof.beginDraw();
     // The spike: what isn't ported yet is left out of this frame (and only this one).
@@ -1534,6 +1573,9 @@ export async function createMapScene(
     labels.render(scene, camera);
     placeLabels();
     prof.end("labels");
+    prof.begin("inspect");
+    inspect.update();
+    prof.end("inspect");
     prof.frame();
     requestStream();
     if (flight || moving) {
@@ -1567,6 +1609,7 @@ export async function createMapScene(
     if (on === walking) return;
     if (on) {
       flight = null;
+      cinema.release("none");
       const t = controls.target;
       const start = towns.streetNear(t.x, t.z) ?? [t.x, t.z];
       beforeWalk = { position: camera.position.clone(), target: t.clone() };
@@ -1602,7 +1645,7 @@ export async function createMapScene(
   };
   window.addEventListener("keydown", walkKeys, true);
   const keepToGround = () => {
-    if (flight || walking) return;
+    if (flight || walking || cinema.owns) return;
     const t = controls.target;
     const gy = groundXZ(t.x, t.z);
     const dy = gy - t.y;
@@ -1651,6 +1694,7 @@ export async function createMapScene(
   // Stories: scenes played on the map, step by step. The camera follows the
   // travellers, until the user moves the map themselves.
   let storyShift = 0;
+  let lastPlayed: StoryStep | null = null;
   let userMoved = false;
   controls.addEventListener("start", () => (userMoved = true));
   const follow = (to: THREE.Vector3) => {
@@ -1660,7 +1704,46 @@ export async function createMapScene(
     controls.target.add(delta);
     camera.position.add(delta);
   };
+  // Cinematic shots for the stories (cinema.ts). While they direct the
+  // camera, "Cine" clears the place names and journey lines from the frame.
+  let cine = false;
+  let cinemaListener: ((directing: boolean) => void) | null = null;
+  const present = () => {
+    const clean = cine && cinema.directing && !walking;
+    labels.domElement.style.visibility = clean || walking ? "hidden" : "";
+    routeGroup.visible = !clean && !walking;
+    requestRender();
+  };
+  const cinema = createCinema({
+    camera,
+    target: controls.target,
+    dom: renderer.domElement,
+    limits: { minDistance: controls.minDistance, maxDistance: controls.maxDistance, maxPolar: controls.maxPolarAngle },
+    groundAt: (x, z) => groundXZ(x, z),
+    requestRender: () => requestRender(),
+    onChange: (on) => {
+      present();
+      cinemaListener?.(on);
+    },
+  });
   const story = createStory({
+    cinema,
+    // The sea is flat at 0; the lakes of the rift lie at their own height (its ground).
+    shotEnv: () => ({
+      aspect: camera.aspect,
+      groundAt: (x, z) => groundXZ(x, z),
+      waterLevel: (x, z) => {
+        const lat = (z - z0) / perLat;
+        const lon = (x - x0) / perLon;
+        return !inRiftAt(lat, lon) && terrain.waterAt(terrain.heightAt(lat, lon), lat, lon) ? 0 : null;
+      },
+      blocked: (x, z, r) => towns.blocked(x, z, r),
+      shiftX: cine ? 0 : storyShift * 0.5,
+    }),
+    place: (id) => {
+      const p = placePosition.get(id);
+      return p ? new THREE.Vector3(p.x, groundXZ(p.x, p.z), p.z) : null;
+    },
     scene,
     camera,
     target: () => controls.target,
@@ -1690,9 +1773,11 @@ export async function createMapScene(
     },
     showModels: (list) => {
       storyModels = list;
+      inspect.setStory(list);
       pushModels();
     },
     sound: (name, volume) => void ambience.play(name, volume),
+    cue: (name, options) => score.cue(name, options),
     emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
   });
 
@@ -1702,7 +1787,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, sky, relief, models, towns, cities, heard, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, sky, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -1713,6 +1798,7 @@ export async function createMapScene(
     },
     duck(on) {
       ambience.duck(on);
+      score.duck(on);
     },
     setTime(hour, flowing) {
       sky.setHour(hour);
@@ -1724,6 +1810,7 @@ export async function createMapScene(
     },
     setToday(on) {
       today = on;
+      inspect.setToday(on);
       roads.setVisible(!on);
       borders.setVisible(!on);
       for (const b of borderLabels) b.object.visible = !on && currentYear >= b.from && currentYear <= b.until;
@@ -1733,6 +1820,8 @@ export async function createMapScene(
     },
     setYear(year) {
       currentYear = year;
+      // Before the towns: they tell the tags what stands this year.
+      inspect.setYear(year);
       // The roads first: the towns join their gates to them.
       roads.setYear(year);
       towns.setYear(year);
@@ -1774,13 +1863,32 @@ export async function createMapScene(
     playStory(step, options) {
       storyShift = options?.shiftX ?? 0;
       userMoved = false;
-      return story.play(step);
+      const done = story.play(step);
+      // The music on the story's own clock.
+      score.play(step, story.startedAt());
+      const playing = step;
+      done.then(() => playing === lastPlayed && score.ended());
+      lastPlayed = step;
+      return done;
     },
     seekStory(step, t) {
       story.seek(step, t);
+      score.seek(step, t);
     },
     stopStory() {
       story.stop();
+      score.stop();
+      cinema.release("inPlace");
+    },
+    setCine(on) {
+      cine = on;
+      present();
+    },
+    onCinema(fn) {
+      cinemaListener = fn;
+    },
+    releaseCamera() {
+      cinema.release("restore");
     },
     setLife,
     walk: setWalk,
@@ -1800,9 +1908,11 @@ export async function createMapScene(
     onPick(fn) {
       pick = fn;
     },
+    inspect,
     dispose() {
       disposed = true;
       story.dispose();
+      cinema.dispose();
       clearInterval(lifeTimer);
       cancelAnimationFrame(lifeFrame);
       prof.dispose();

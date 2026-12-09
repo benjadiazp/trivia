@@ -1,0 +1,235 @@
+"use client";
+
+// The "what is this, who is that" side of the map: the card for a building,
+// gate, person or kind of thing that was tapped (inspect.ts picks it), and
+// the "¿Qué es esto?" helper that labels everything notable in view, with a
+// legend of the kinds of things in the scene.
+import Link from "next/link";
+import { useEffect, useState, type RefObject } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { QuestionMarkCircleIcon, XMarkIcon } from "@heroicons/react/24/solid";
+import useKeyboard from "../../useKeyboard";
+import peopleData from "@/data/people.json";
+import { springPop } from "../../ui/motion";
+import { formatYear } from "../years.mjs";
+import { resolvePeople, type PersonData } from "../genealogia/genealogy.mjs";
+import { events, eventsOf, placeById } from "./atlas.mjs";
+import type { AtlasEvent } from "./atlas.mjs";
+import type { MapScene } from "./scene";
+import type { LegendGroup, Picked } from "./inspect";
+import { GATES, GROUPS, LANDMARKS, gateEras, kindOf, shortName, standing } from "./landmarks";
+
+const people = resolvePeople(peopleData as PersonData[]);
+const when = (e: AtlasEvent) => (e.exact ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
+const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);
+
+type Card = {
+  title: string;
+  what: string;
+  uncertain?: boolean;
+  /** When it stood, or when the person lived. */
+  time?: string;
+  timeSource?: string;
+  about: string;
+  refs: string[];
+  sources?: string[];
+  events: AtlasEvent[];
+  person?: string;
+};
+
+/** What the card says about what was picked, all from the data. */
+function cardOf(picked: Picked): Card | null {
+  if (picked.type === "landmark") {
+    const info = LANDMARKS[picked.id];
+    const s = standing(picked.id);
+    const own = [s.own.from != null ? `desde ${formatYear(s.own.from)}` : "", s.own.until != null ? `hasta ${formatYear(s.own.until)}` : ""].filter(Boolean).join(" ");
+    return {
+      title: info?.tag ?? shortName(picked.name),
+      what: info?.what ?? "Edificio",
+      uncertain: info?.uncertain ?? picked.name.includes("(?)"),
+      // Its own years if known; otherwise only the periods in which the map shows it.
+      time: info?.stood ?? (own ? `En pie ${own}` : s.eras.length ? `En el mapa: ${list(s.eras)}` : undefined),
+      timeSource: info?.stoodSource,
+      about: info?.summary ?? "",
+      refs: info?.refs ?? [],
+      sources: info?.sources,
+      events: (info?.events ?? []).map((t) => events.find((e) => e.title === t)).filter((e): e is AtlasEvent => !!e),
+    };
+  }
+  if (picked.type === "gate") {
+    const info = GATES[picked.key];
+    const eras = gateEras(picked.key);
+    return {
+      title: info?.tag ?? "Puerta",
+      what: "Puerta de la ciudad",
+      uncertain: picked.name.includes("(?)"),
+      time: eras.length ? `En el mapa: ${list(eras)}` : undefined,
+      about: info?.summary ?? kindOf("city-gate")?.about ?? "",
+      refs: info?.refs ?? kindOf("city-gate")?.refs ?? [],
+      sources: info?.sources,
+      events: [],
+    };
+  }
+  if (picked.type === "person") {
+    const p = people.get(picked.id);
+    if (!p) return null;
+    const born = p.birthYear != null ? `${p.birthExact ? "" : "hacia "}${formatYear(p.birthYear)}` : "";
+    const died = p.deathYear != null ? `${p.deathExact ? "" : "hacia "}${formatYear(p.deathYear)}` : "";
+    return {
+      title: p.name,
+      what: p.note ? p.note.charAt(0).toUpperCase() + p.note.slice(1) : "Personaje bíblico",
+      time: born || died ? `${born ? `Nació ${born}` : ""}${born && died ? " · " : ""}${died ? `murió ${died}` : ""}` : undefined,
+      about: p.about ?? "",
+      refs: p.refs ?? [],
+      events: eventsOf(picked.id),
+      person: picked.id,
+    };
+  }
+  const kind = kindOf(picked.model);
+  if (!kind) return null;
+  return { title: kind.name, what: GROUPS[kind.group] ?? "", about: kind.about, refs: kind.refs, events: [] };
+}
+
+export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefObject<MapScene | null>; ready: boolean; hidden: boolean }) {
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [helper, setHelper] = useState(false);
+  const [legend, setLegend] = useState<LegendGroup[]>([]);
+
+  useEffect(() => {
+    const inspect = sceneRef.current?.inspect;
+    if (!ready || !inspect) return;
+    inspect.setPeople((id) => people.get(id)?.name);
+    inspect.onSelect(setPicked);
+    inspect.onLegend(setLegend);
+  }, [ready, sceneRef]);
+
+  useEffect(() => {
+    if (ready) sceneRef.current?.inspect.setHelper(helper);
+  }, [ready, helper, sceneRef]);
+
+  // The cinematic mode shows the film alone.
+  useEffect(() => {
+    if (ready) sceneRef.current?.inspect.setHidden(hidden);
+  }, [ready, hidden, sceneRef]);
+
+  const close = () => {
+    setPicked(null);
+    sceneRef.current?.inspect.clear();
+  };
+
+  // Q: the helper on and off; Esc closes the card.
+  useKeyboard((key) => {
+    if (!ready || hidden) return false;
+    if (key === "q") {
+      setHelper((on) => !on);
+      return true;
+    }
+    if (key === "escape" && picked) {
+      close();
+      return true;
+    }
+    return false;
+  });
+
+  const card = picked && !hidden ? cardOf(picked) : null;
+  if (!ready || hidden) return null;
+  return (
+    <div className="pointer-events-none absolute left-3 md:left-4 bottom-40 md:bottom-36 flex flex-col-reverse items-start gap-2 w-[min(24rem,calc(100%-5.5rem))] max-h-[calc(100dvh-14rem)]">
+      <button
+        onClick={() => setHelper((on) => !on)}
+        aria-pressed={helper}
+        title="Nombrar lo que se ve: edificios, personas, animales y cosas (Q)"
+        className={`pointer-events-auto flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full font-display font-bold text-sm shadow-soft border transition-colors ${
+          helper ? "bg-amber-400 border-amber-500 text-stone-900" : "bg-white/80 backdrop-blur-md border-white/70 text-violet-800 hover:bg-white"
+        }`}
+      >
+        <QuestionMarkCircleIcon className="w-5 h-5" />
+        ¿Qué es esto?
+      </button>
+
+      <AnimatePresence>
+        {helper && !card && legend.length > 0 && (
+          <motion.div
+            key="legend"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={springPop}
+            className="pointer-events-auto w-full max-h-[40dvh] overflow-y-auto rounded-2xl px-3 py-2 bg-white/80 backdrop-blur-md border border-white/70 shadow-soft text-sm"
+          >
+            <p className="font-display font-bold text-ink mb-1">En esta vista</p>
+            {legend.map((g) => (
+              <div key={g.group} className="mb-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{g.name}</p>
+                <p className="flex flex-wrap gap-1 mt-0.5">
+                  {g.kinds.map((k) => (
+                    <button
+                      key={k.name}
+                      onClick={() => setPicked({ type: "kind", model: k.model })}
+                      className="px-2 py-0.5 rounded-full bg-slate-800/80 text-white font-semibold hover:bg-slate-900"
+                    >
+                      {k.name}
+                      {k.count > 1 && <span className="ml-1 text-slate-300 tabular-nums">{k.count}</span>}
+                    </button>
+                  ))}
+                </p>
+              </div>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {card && picked && (
+          <motion.aside
+            key={JSON.stringify(picked)}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={springPop}
+            className="pointer-events-auto w-full max-h-[min(30rem,calc(100dvh-16rem))] overflow-y-auto card p-4 flex flex-col gap-2 border-l-8 border-amber-400"
+          >
+            <div className="flex items-start gap-2">
+              <div className="flex-1">
+                <p className="text-sm font-bold text-amber-700">{card.what}</p>
+                <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{card.title}</h2>
+                {card.uncertain && <p className="text-sm font-bold text-amber-700">Ubicación probable</p>}
+                {card.time && (
+                  <p className="text-sm font-semibold text-ink-soft" title={card.timeSource}>
+                    {card.time}
+                  </p>
+                )}
+              </div>
+              <button onClick={close} title="Cerrar (Esc)" className="p-1.5 rounded-full text-violet-500 hover:bg-violet-50">
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+            {card.about && <p className="text-ink">{card.about}</p>}
+            {card.person && (
+              <Link
+                href={`/estudio/genealogia?persona=${card.person}`}
+                className="self-start px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-display font-bold text-sm text-emerald-800 hover:bg-emerald-100"
+              >
+                🌳 Ver en la genealogía
+              </Link>
+            )}
+            {card.events.length > 0 && (
+              <ol className="flex flex-col gap-1.5">
+                {card.events.map((e) => (
+                  <li key={e.id} className="rounded-2xl px-3 py-1.5 bg-violet-50">
+                    <span className="block text-xs font-bold text-violet-600">
+                      {when(e)} · {placeById.get(e.place)?.name}
+                    </span>
+                    <span className="block font-display font-bold text-ink">{e.title}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {card.refs.length > 0 && <p className="text-sm text-ink-soft">{card.refs.join("; ")}</p>}
+            {card.sources && card.sources.length > 0 && <p className="text-xs text-ink-soft/80">Fuentes: {card.sources.join("; ")}</p>}
+          </motion.aside>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

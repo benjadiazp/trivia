@@ -1,0 +1,1590 @@
+{
+  "about": "What the map's name tags and info cards say about its great buildings, gates, pools, named people and kinds of things (inspect.ts, Inspector.tsx). Building ids are those of towns.json (plans/research/jerusalem.json); gates are keyed by town and the slug of their name there. Summaries are written in our own words from the research notes (plans/research/, ~/trivia-research-cache/) and the sources given. Checked by npm run check:mapa.",
+  "eras": {
+    "jerusalen/ciudad-de-david": "la Ciudad de David",
+    "jerusalen/salomon": "la Jerusalén de Salomón",
+    "jerusalen/reino-dividido": "el reino de Judá",
+    "jerusalen/ezequias-manases": "la Jerusalén de Ezequías y Manasés",
+    "jerusalen/destruida": "la Jerusalén destruida por Babilonia",
+    "jerusalen/nehemias": "la Jerusalén de Nehemías",
+    "jerusalen/siglo-primero": "la Jerusalén del siglo primero",
+    "jerico/jerico-josue": "la Jericó de Josué"
+  },
+  "landmarks": {
+    "fortaleza-sion": {
+      "tag": "Fortaleza de Sión",
+      "what": "Fortaleza",
+      "summary": "La fortaleza jebusea en lo alto de la colina que David conquistó. Desde entonces se llamó Ciudad de David. Dentro estaban el palacio del rey y, por un tiempo, la tienda del Arca.",
+      "refs": [
+        "2 Samuel 5:7, 9",
+        "1 Crónicas 11:5, 7"
+      ],
+      "sources": [
+        "Perspicacia «Sión»",
+        "Perspicacia «Ciudad de David»"
+      ],
+      "events": [
+        "Jerusalén, capital"
+      ],
+      "priority": 8
+    },
+    "palacio-david": {
+      "tag": "Palacio de David",
+      "what": "Palacio",
+      "summary": "La casa del rey David, de madera de cedro y piedra labrada. La construyeron obreros que envió Hiram, rey de Tiro. Desde su azotea David vio a Bat-seba.",
+      "refs": [
+        "2 Samuel 5:11",
+        "2 Samuel 11:2",
+        "1 Crónicas 14:1"
+      ],
+      "sources": [
+        "Perspicacia «Palacio»"
+      ],
+      "priority": 8
+    },
+    "tienda-arca": {
+      "tag": "Tienda del Arca",
+      "what": "Tienda sagrada",
+      "summary": "La tienda que David levantó en su ciudad para el arca del pacto cuando la trajo con alegría desde la casa de Obed-edom. Allí estuvo el Arca hasta que Salomón la llevó al templo.",
+      "refs": [
+        "2 Samuel 6:12, 17",
+        "1 Crónicas 15:1",
+        "1 Reyes 8:1, 6"
+      ],
+      "sources": [
+        "Perspicacia «Arca del pacto»"
+      ],
+      "priority": 7
+    },
+    "era-arauna": {
+      "tag": "Era de Arauna",
+      "what": "Era y altar",
+      "summary": "La era del jebuseo Arauna (u Ornán), en el monte Moria. David la compró y construyó allí un altar a Jehová. Más tarde Salomón edificó el templo en ese mismo lugar.",
+      "refs": [
+        "2 Samuel 24:18-25",
+        "1 Crónicas 21:18-28",
+        "2 Crónicas 3:1"
+      ],
+      "sources": [
+        "Perspicacia «Moria»"
+      ],
+      "priority": 6
+    },
+    "templo-salomon": {
+      "tag": "Templo",
+      "what": "Templo de Jehová",
+      "summary": "La casa de Jehová que construyó Salomón con piedra labrada en la cantera. Por dentro estaba forrada de cedro y oro, con el Santo y, detrás de una cortina, el Santísimo, donde estaba el Arca. Los babilonios lo quemaron en 607 a.E.C.",
+      "stood": "1027–607 a.E.C.",
+      "stoodSource": "1 Reyes 6:38; 2 Reyes 25:8, 9; Toda Escritura, Estudio 3",
+      "refs": [
+        "1 Reyes 6:1-38",
+        "2 Crónicas 3:1-14",
+        "2 Reyes 25:9"
+      ],
+      "sources": [
+        "Perspicacia «Templo»",
+        "TNM, apéndice B8"
+      ],
+      "events": [
+        "El templo de Salomón",
+        "Jerusalén destruida"
+      ],
+      "priority": 10
+    },
+    "altar-cobre": {
+      "tag": "Altar de cobre",
+      "what": "Altar",
+      "summary": "El gran altar cuadrado de cobre delante del templo de Salomón, donde los sacerdotes ofrecían los sacrificios: 20 codos de lado y 10 de alto.",
+      "refs": [
+        "2 Crónicas 4:1",
+        "1 Reyes 8:64"
+      ],
+      "sources": [
+        "Perspicacia «Altar»",
+        "TNM, apéndice B8"
+      ],
+      "priority": 6
+    },
+    "mar-fundido": {
+      "tag": "Mar de metal fundido",
+      "what": "Pila de cobre",
+      "summary": "Una pila enorme de cobre fundido sobre doce toros. Los sacerdotes tomaban de ella agua para lavarse.",
+      "refs": [
+        "1 Reyes 7:23-26",
+        "2 Crónicas 4:2-6"
+      ],
+      "sources": [
+        "Perspicacia «Mar fundido»"
+      ],
+      "priority": 5
+    },
+    "patio-interior": {
+      "tag": "Patio interior",
+      "what": "Patio del templo",
+      "summary": "El patio de los sacerdotes alrededor de la casa de Jehová, con el altar y el mar de metal. Su muro tenía tres hileras de piedra labrada y una de vigas de cedro.",
+      "refs": [
+        "1 Reyes 6:36",
+        "2 Crónicas 4:9"
+      ],
+      "sources": [
+        "Perspicacia «Templo»",
+        "TNM, apéndice B8"
+      ],
+      "priority": 3
+    },
+    "gran-patio": {
+      "tag": "Gran patio",
+      "what": "Patio",
+      "summary": "El patio grande que rodeaba el templo y los edificios del rey. Su muro era como el del patio interior.",
+      "refs": [
+        "1 Reyes 7:12"
+      ],
+      "sources": [
+        "Perspicacia «Templo»"
+      ],
+      "priority": 2
+    },
+    "portico-trono": {
+      "tag": "Pórtico del Trono",
+      "what": "Sala del trono",
+      "summary": "La sala de Salomón, forrada de cedro, donde estaba su gran trono de marfil y oro con leones en los escalones. Allí juzgaba al pueblo.",
+      "refs": [
+        "1 Reyes 7:7",
+        "1 Reyes 10:18-20"
+      ],
+      "sources": [
+        "Perspicacia «Pórtico»"
+      ],
+      "priority": 7
+    },
+    "portico-columnas": {
+      "tag": "Pórtico de las Columnas",
+      "what": "Pórtico",
+      "summary": "Una sala de columnas de 50 por 30 codos que servía de entrada a la sala del trono de Salomón.",
+      "refs": [
+        "1 Reyes 7:6"
+      ],
+      "sources": [
+        "Perspicacia «Pórtico»"
+      ],
+      "priority": 5
+    },
+    "casa-bosque-libano": {
+      "tag": "Casa del Bosque del Líbano",
+      "what": "Edificio real",
+      "summary": "Un gran edificio de Salomón con filas de columnas de cedro, tantas que parecían un bosque. Allí se guardaban los escudos de oro, y servía también de arsenal.",
+      "refs": [
+        "1 Reyes 7:2-5",
+        "1 Reyes 10:16, 17",
+        "Isaías 22:8"
+      ],
+      "sources": [
+        "Perspicacia «Casa del Bosque del Líbano»"
+      ],
+      "priority": 7
+    },
+    "palacio-salomon": {
+      "tag": "Palacio de Salomón",
+      "what": "Palacio",
+      "summary": "La casa del rey Salomón, con su propio patio. Era de piedras costosas, labradas a medida, sobre cimientos de piedras enormes. Tardó 13 años en construirla.",
+      "refs": [
+        "1 Reyes 7:1, 8-12"
+      ],
+      "sources": [
+        "Perspicacia «Palacio»"
+      ],
+      "priority": 8
+    },
+    "casa-hija-faraon": {
+      "tag": "Casa de la hija de Faraón",
+      "what": "Casa real",
+      "summary": "La casa que Salomón hizo para su esposa egipcia, la hija de Faraón, del mismo estilo que el pórtico.",
+      "refs": [
+        "1 Reyes 7:8",
+        "1 Reyes 9:24"
+      ],
+      "sources": [
+        "Perspicacia «Palacio»"
+      ],
+      "priority": 4
+    },
+    "escalera-templo": {
+      "tag": "Subida al templo",
+      "what": "Escalera",
+      "summary": "La subida escalonada que iba de los palacios del rey hacia el gran patio del templo. Su trazado es aproximado.",
+      "refs": [
+        "1 Reyes 7:12"
+      ],
+      "sources": [
+        "Perspicacia «Jerusalén» (mapa)"
+      ],
+      "priority": 2
+    },
+    "estanque-inferior": {
+      "tag": "Estanque inferior",
+      "what": "Estanque",
+      "summary": "Un depósito de agua en el extremo sur de la ciudad, en la boca del valle que la cruza. También se lo llama Estanque del Canal.",
+      "refs": [
+        "Isaías 22:9",
+        "Nehemías 3:15"
+      ],
+      "sources": [
+        "Perspicacia «Estanque del Canal»"
+      ],
+      "priority": 4
+    },
+    "muro-ancho": {
+      "tag": "Muro Ancho",
+      "what": "Muralla",
+      "summary": "Un tramo grueso del muro norte de la ciudad, entre la Puerta de Efraín y la de la Esquina. En tiempos de Nehemías se reparó el muro hasta allí.",
+      "refs": [
+        "2 Reyes 14:13",
+        "Nehemías 3:8",
+        "Nehemías 12:38"
+      ],
+      "sources": [
+        "Perspicacia «Muro»"
+      ],
+      "priority": 4
+    },
+    "torre-contrafuerte": {
+      "tag": "Torre del Contrafuerte",
+      "what": "Torre",
+      "summary": "Una de las torres que el rey Uzías construyó y fortificó en el muro, cerca de los edificios del rey.",
+      "refs": [
+        "2 Crónicas 26:9",
+        "Nehemías 3:19, 24, 25"
+      ],
+      "sources": [
+        "Perspicacia «Torre»"
+      ],
+      "priority": 4
+    },
+    "torre-hananel": {
+      "tag": "Torre de Hananel",
+      "what": "Torre",
+      "summary": "Una torre del muro norte, que se reparó en los días de Nehemías. Los profetas la mencionan al hablar de la reconstrucción de la ciudad.",
+      "refs": [
+        "Nehemías 3:1",
+        "Jeremías 31:38",
+        "Zacarías 14:10"
+      ],
+      "sources": [
+        "Perspicacia «Torre»"
+      ],
+      "priority": 5
+    },
+    "torre-meah": {
+      "tag": "Torre de Meah",
+      "what": "Torre",
+      "summary": "Una torre del muro norte, cerca de la Puerta de las Ovejas. Su nombre significa «Centenar».",
+      "refs": [
+        "Nehemías 3:1",
+        "Nehemías 12:39"
+      ],
+      "sources": [
+        "Perspicacia «Torre»"
+      ],
+      "priority": 4
+    },
+    "torre-hornos": {
+      "tag": "Torre de los Hornos de Cocer",
+      "what": "Torre",
+      "summary": "Una torre de la esquina noroeste del muro, junto a la Puerta de la Esquina. Quizás debía su nombre a los hornos de los panaderos de la zona.",
+      "refs": [
+        "Nehemías 3:11",
+        "Nehemías 12:38"
+      ],
+      "sources": [
+        "Perspicacia «Torre»"
+      ],
+      "priority": 4
+    },
+    "patio-guardia": {
+      "tag": "Patio de la Guardia",
+      "what": "Patio y prisión",
+      "summary": "Un patio junto a la casa del rey donde se custodiaba a los presos. Allí estuvo encerrado el profeta Jeremías hasta que la ciudad cayó.",
+      "refs": [
+        "Jeremías 32:2",
+        "Jeremías 38:28",
+        "Nehemías 3:25"
+      ],
+      "sources": [
+        "Perspicacia «Patio de la Guardia»"
+      ],
+      "priority": 5
+    },
+    "estanque-siloam": {
+      "tag": "Estanque de Siloam",
+      "what": "Estanque",
+      "summary": "El estanque al final del túnel que el rey Ezequías hizo excavar en la roca para llevar dentro de la ciudad el agua de la fuente de Guihón.",
+      "refs": [
+        "2 Reyes 20:20",
+        "2 Crónicas 32:30"
+      ],
+      "sources": [
+        "Perspicacia «Estanque»",
+        "Perspicacia «Guihón»"
+      ],
+      "priority": 5
+    },
+    "estanque-rey": {
+      "tag": "Estanque del Rey",
+      "what": "Estanque",
+      "uncertain": true,
+      "summary": "Un estanque junto al Jardín del Rey que Nehemías vio al recorrer de noche los muros derribados.",
+      "refs": [
+        "Nehemías 2:14"
+      ],
+      "sources": [
+        "Perspicacia «Estanque»"
+      ],
+      "priority": 3
+    },
+    "ruinas-templo": {
+      "tag": "Ruinas del templo",
+      "what": "Ruinas",
+      "summary": "Lo que quedó del templo de Salomón después de que los babilonios lo saquearan y lo quemaran en 607 a.E.C. La tierra quedó desolada 70 años.",
+      "refs": [
+        "2 Reyes 25:9, 13-17",
+        "Jeremías 52:13",
+        "2 Crónicas 36:19-21"
+      ],
+      "sources": [
+        "Perspicacia «Templo»"
+      ],
+      "events": [
+        "Jerusalén destruida"
+      ],
+      "priority": 8
+    },
+    "altar-retorno": {
+      "tag": "Altar reconstruido",
+      "what": "Altar",
+      "summary": "El altar que los judíos que volvieron de Babilonia levantaron en su antiguo lugar el séptimo mes de 537 a.E.C., antes de poner los cimientos del templo.",
+      "refs": [
+        "Esdras 3:1-3"
+      ],
+      "sources": [
+        "Perspicacia «Templo»"
+      ],
+      "priority": 6
+    },
+    "templo-zorobabel": {
+      "tag": "Templo",
+      "what": "Templo de Jehová",
+      "summary": "El templo que reconstruyeron los judíos que volvieron del destierro, bajo el gobernador Zorobabel. Era mucho menos glorioso que el de Salomón y ya no tenía el Arca. Se terminó en 515 a.E.C.",
+      "stood": "Terminado en 515 a.E.C.",
+      "stoodSource": "Esdras 6:15; Perspicacia «Templo»",
+      "refs": [
+        "Esdras 3:8-13",
+        "Esdras 6:3, 4, 15",
+        "Hageo 2:3"
+      ],
+      "sources": [
+        "Perspicacia «Templo»"
+      ],
+      "events": [
+        "Decreto de Ciro"
+      ],
+      "priority": 10
+    },
+    "castillo": {
+      "tag": "Castillo del templo",
+      "what": "Fortaleza",
+      "summary": "La fortaleza al norte del templo para la que Nehemías pidió madera al rey de Persia. Más tarde, en ese mismo lugar, se levantó la Fortaleza Antonia.",
+      "refs": [
+        "Nehemías 2:8",
+        "Nehemías 7:2"
+      ],
+      "sources": [
+        "Perspicacia «Antonia, Fortaleza»"
+      ],
+      "priority": 7
+    },
+    "recinto-templo": {
+      "tag": "Patios del templo",
+      "what": "Patio del templo",
+      "summary": "Los patios del templo reconstruido. Su trazado en el mapa es muy aproximado.",
+      "refs": [
+        "Nehemías 13:7"
+      ],
+      "sources": [
+        "Perspicacia «Templo»"
+      ],
+      "priority": 2
+    },
+    "monte-templo": {
+      "tag": "Monte del templo",
+      "what": "Explanada del templo",
+      "summary": "La gran plataforma de piedra que Herodes amplió con enormes muros de contención. Encima, el Patio de los Gentiles: una explanada abierta a todos, rodeada de pórticos de columnas.",
+      "refs": [
+        "Juan 2:13-16, 20"
+      ],
+      "sources": [
+        "Perspicacia «Templo»",
+        "TNM, apéndice B11"
+      ],
+      "priority": 6
+    },
+    "portico-real": {
+      "tag": "Pórtico Real",
+      "what": "Pórtico",
+      "summary": "La gran sala de columnas que ocupaba todo el lado sur del monte del templo, con cuatro filas de columnas y la nave del centro más alta.",
+      "refs": [
+        "Juan 2:14"
+      ],
+      "sources": [
+        "Perspicacia «Templo»",
+        "TNM, apéndice B11"
+      ],
+      "priority": 6
+    },
+    "portico-salomon": {
+      "tag": "Pórtico de Salomón",
+      "what": "Pórtico",
+      "summary": "Un corredor cubierto con columnas en el lado este del Patio de los Gentiles. Allí caminaba Jesús en invierno, y allí se reunían los primeros cristianos.",
+      "refs": [
+        "Juan 10:22-24",
+        "Hechos 3:11",
+        "Hechos 5:12"
+      ],
+      "sources": [
+        "Perspicacia «Columnata de Salomón»",
+        "TNM, apéndice B11"
+      ],
+      "priority": 7
+    },
+    "porticos-norte-oeste": {
+      "tag": "Pórticos",
+      "what": "Pórtico",
+      "summary": "Columnatas más sencillas que bordeaban el Patio de los Gentiles por el oeste y el norte.",
+      "refs": [
+        "Juan 10:23"
+      ],
+      "sources": [
+        "Perspicacia «Templo»"
+      ],
+      "priority": 3
+    },
+    "soreg": {
+      "tag": "Barrera",
+      "what": "Muro bajo",
+      "summary": "Un muro bajo de piedra calada alrededor de los patios interiores. Unas losas advertían a los que no eran judíos que no pasaran de allí. Pablo lo usó como ejemplo del muro que separaba a judíos y gentiles.",
+      "refs": [
+        "Efesios 2:14",
+        "Hechos 21:28, 29"
+      ],
+      "sources": [
+        "Perspicacia «Templo»",
+        "TNM, apéndice B11"
+      ],
+      "priority": 4
+    },
+    "patio-mujeres": {
+      "tag": "Patio de las Mujeres",
+      "what": "Patio del templo",
+      "summary": "Un patio al que podían entrar hombres y mujeres. Allí estaban las arcas de la tesorería, donde Jesús vio a la viuda pobre echar dos monedas pequeñas.",
+      "refs": [
+        "Marcos 12:41-44",
+        "Juan 8:20"
+      ],
+      "sources": [
+        "Perspicacia «Templo»",
+        "TNM, apéndice B11"
+      ],
+      "priority": 6
+    },
+    "patios-israel-sacerdotes": {
+      "tag": "Patio de los Sacerdotes",
+      "what": "Patio del templo",
+      "summary": "El patio interior rodeado de un muro alto. En la franja del este estaba el Patio de Israel; dentro, el Patio de los Sacerdotes, con el altar.",
+      "refs": [
+        "Lucas 1:8-10"
+      ],
+      "sources": [
+        "Perspicacia «Templo»",
+        "TNM, apéndice B11"
+      ],
+      "priority": 4
+    },
+    "altar-herodes": {
+      "tag": "Altar",
+      "what": "Altar",
+      "summary": "El altar de la ofrenda quemada, de piedras sin labrar, con una rampa para subir a él. Estaba delante del santuario.",
+      "refs": [
+        "Mateo 5:23, 24",
+        "Mateo 23:35"
+      ],
+      "sources": [
+        "Perspicacia «Altar»",
+        "Perspicacia «Templo»"
+      ],
+      "priority": 6
+    },
+    "santuario-herodes": {
+      "tag": "Templo",
+      "what": "Templo de Jehová",
+      "summary": "El templo que Herodes reconstruyó, de piedra blanca y oro. Dentro estaban el Santo y, tras una cortina gruesa, el Santísimo. Cuando Jesús murió, la cortina se rasgó en dos. Los romanos lo destruyeron en el año 70.",
+      "stood": "Reconstruido desde hacia 18 a.E.C.; destruido en 70 E.C.",
+      "stoodSource": "Juan 2:20; Perspicacia «Templo»",
+      "refs": [
+        "Juan 2:20",
+        "Lucas 1:9",
+        "Mateo 27:51",
+        "Lucas 21:5, 6"
+      ],
+      "sources": [
+        "Perspicacia «Templo»",
+        "TNM, apéndice B11"
+      ],
+      "events": [
+        "Muere y resucita"
+      ],
+      "priority": 10
+    },
+    "antonia": {
+      "tag": "Fortaleza Antonia",
+      "what": "Fortaleza romana",
+      "summary": "El cuartel de los soldados romanos junto al monte del templo, con una torre en cada esquina. Desde allí salieron soldados a rescatar a Pablo, y desde sus escalones él le habló a la multitud.",
+      "refs": [
+        "Hechos 21:31-40",
+        "Hechos 23:10, 16"
+      ],
+      "sources": [
+        "Perspicacia «Antonia, Fortaleza»",
+        "TNM, apéndice B11"
+      ],
+      "events": [
+        "Arrestado en Jerusalén"
+      ],
+      "priority": 9
+    },
+    "palacio-herodes": {
+      "tag": "Palacio de Herodes",
+      "what": "Palacio",
+      "summary": "El palacio fortificado de Herodes en la parte alta de la ciudad, con murallas, torres, patios con columnas y jardines. Probablemente fue la residencia del gobernador donde Pilato juzgó a Jesús.",
+      "refs": [
+        "Mateo 27:2, 27",
+        "Juan 18:28",
+        "Juan 19:13"
+      ],
+      "sources": [
+        "Perspicacia «Palacio del gobernador»",
+        "TNM, apéndice B12"
+      ],
+      "events": [
+        "Muere y resucita"
+      ],
+      "priority": 9
+    },
+    "torre-fasael": {
+      "tag": "Torre de Fasael",
+      "what": "Torre",
+      "summary": "Una de las tres grandes torres que Herodes levantó junto a su palacio.",
+      "refs": [],
+      "sources": [
+        "Perspicacia «Torre»",
+        "Perspicacia «Jerusalén»"
+      ],
+      "priority": 4
+    },
+    "torre-herodes-2": {
+      "tag": "Torre de Herodes",
+      "what": "Torre",
+      "summary": "Otra de las tres grandes torres de Herodes junto a su palacio.",
+      "refs": [],
+      "sources": [
+        "Perspicacia «Torre»"
+      ],
+      "priority": 3
+    },
+    "torre-herodes-3": {
+      "tag": "Torre de Herodes",
+      "what": "Torre",
+      "summary": "La tercera de las grandes torres de Herodes junto a su palacio.",
+      "refs": [],
+      "sources": [
+        "Perspicacia «Torre»"
+      ],
+      "priority": 3
+    },
+    "sanedrin": {
+      "tag": "Sala del Sanedrín",
+      "what": "Tribunal",
+      "uncertain": true,
+      "summary": "La sala donde se reunía el Sanedrín, el tribunal supremo de los judíos. Ante él llevaron a Jesús, y después a Pedro, a Juan y a Pablo.",
+      "refs": [
+        "Lucas 22:66",
+        "Hechos 4:15",
+        "Hechos 22:30"
+      ],
+      "sources": [
+        "Estudio de «El Sanedrín» (nwtsty)"
+      ],
+      "priority": 6
+    },
+    "palacio-antipas": {
+      "tag": "Palacio de Herodes Antipas",
+      "what": "Palacio",
+      "uncertain": true,
+      "summary": "El lugar donde se alojaba Herodes Antipas en Jerusalén. Pilato le envió allí a Jesús, y Herodes y sus soldados se burlaron de él.",
+      "refs": [
+        "Lucas 23:7-11"
+      ],
+      "sources": [
+        "TNM, apéndice B12"
+      ],
+      "priority": 5
+    },
+    "casa-caifas": {
+      "tag": "Casa de Caifás",
+      "what": "Casa del sumo sacerdote",
+      "uncertain": true,
+      "summary": "La casa del sumo sacerdote Caifás. Allí llevaron a Jesús de noche, y en su patio Pedro lo negó tres veces junto al fuego.",
+      "refs": [
+        "Mateo 26:57, 58, 69-75",
+        "Juan 18:15-18"
+      ],
+      "sources": [
+        "TNM, apéndice B12"
+      ],
+      "priority": 6
+    },
+    "betzata": {
+      "tag": "Estanque de Betzata",
+      "what": "Estanque",
+      "summary": "Un estanque doble con cinco pórticos, cerca de la Puerta de las Ovejas. Allí Jesús curó a un hombre que llevaba 38 años enfermo.",
+      "refs": [
+        "Juan 5:2-9"
+      ],
+      "sources": [
+        "Perspicacia «Betzata»"
+      ],
+      "priority": 6
+    },
+    "siloam": {
+      "tag": "Estanque de Siloam",
+      "what": "Estanque",
+      "summary": "Un estanque grande con escalones de piedra que bajaban al agua. Jesús envió allí a lavarse a un hombre que había nacido ciego, y el hombre volvió viendo.",
+      "refs": [
+        "Juan 9:7, 11"
+      ],
+      "sources": [
+        "Perspicacia «Estanque»",
+        "Estudio de «Estanque de Siloam» (nwtsty)"
+      ],
+      "priority": 6
+    },
+    "casa-rahab": {
+      "tag": "Casa de Rahab",
+      "what": "Casa en el muro",
+      "summary": "La casa de Rahab estaba construida en el muro de Jericó. Desde su ventana bajó con una cuerda a los dos espías, y colgó en ella el cordón escarlata. Cuando cayeron las murallas, ella y su familia se salvaron.",
+      "refs": [
+        "Josué 2:6, 15, 18",
+        "Josué 6:22, 23",
+        "Hebreos 11:31"
+      ],
+      "sources": [
+        "Perspicacia «Rahab»",
+        "Perspicacia «Jericó»"
+      ],
+      "events": [
+        "Caen las murallas"
+      ],
+      "priority": 9
+    },
+    "tabernaculo": {
+      "tag": "Tabernáculo",
+      "what": "Tienda sagrada",
+      "summary": "La tienda de reunión que los israelitas hicieron en el desierto según el modelo que Jehová dio a Moisés. Se desmontaba y se llevaba de un campamento a otro.",
+      "refs": [
+        "Éxodo 25:8, 9",
+        "Éxodo 40:17-34",
+        "Números 9:15-23"
+      ],
+      "sources": [
+        "Perspicacia «Tabernáculo»"
+      ],
+      "priority": 10
+    },
+    "arca-noe": {
+      "tag": "Arca de Noé",
+      "what": "Arca",
+      "summary": "La gran caja de madera que Noé construyó por mandato de Dios: 300 codos de largo, 50 de ancho y 30 de alto. En ella se salvaron su familia y los animales durante el Diluvio.",
+      "refs": [
+        "Génesis 6:14-16",
+        "Génesis 7:1-3",
+        "Génesis 8:4",
+        "Hebreos 11:7"
+      ],
+      "sources": [
+        "Perspicacia «Arca»"
+      ],
+      "events": [
+        "El arca se detiene"
+      ],
+      "priority": 10
+    }
+  },
+  "gates": {
+    "jerusalen/puerta-de-las-ovejas": {
+      "tag": "Puerta de las Ovejas",
+      "summary": "Una puerta del norte de la ciudad, cerca del templo. Los sacerdotes la reconstruyeron en tiempos de Nehemías. Junto a ella estaba el estanque de Betzata.",
+      "refs": [
+        "Nehemías 3:1",
+        "Nehemías 12:39",
+        "Juan 5:2"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 6
+    },
+    "jerusalen/puerta-del-pescado": {
+      "tag": "Puerta del Pescado",
+      "summary": "Una puerta del norte de la ciudad. Probablemente cerca de ella se vendía el pescado que traían los comerciantes de Tiro.",
+      "refs": [
+        "2 Crónicas 33:14",
+        "Nehemías 3:3",
+        "Nehemías 13:16"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 5
+    },
+    "jerusalen/puerta-de-la-ciudad-vieja": {
+      "tag": "Puerta de la Ciudad Vieja",
+      "summary": "Una puerta del muro norte que se reparó en tiempos de Nehemías.",
+      "refs": [
+        "Nehemías 3:6",
+        "Nehemías 12:39"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 4
+    },
+    "jerusalen/puerta-de-efrain": {
+      "tag": "Puerta de Efraín",
+      "summary": "Una puerta del muro norte, que miraba hacia el territorio de Efraín. Cerca de ella se hicieron cabañas para la Fiesta de las Cabañas en días de Nehemías.",
+      "refs": [
+        "2 Reyes 14:13",
+        "Nehemías 8:16",
+        "Nehemías 12:39"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 5
+    },
+    "jerusalen/puerta-de-la-esquina": {
+      "tag": "Puerta de la Esquina",
+      "summary": "Una puerta en la esquina noroeste del muro. El rey Uzías construyó una torre junto a ella.",
+      "refs": [
+        "2 Reyes 14:13",
+        "2 Crónicas 26:9",
+        "Jeremías 31:38"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 5
+    },
+    "jerusalen/puerta-del-valle": {
+      "tag": "Puerta del Valle",
+      "summary": "Una puerta que daba al valle de Hinón. Por ella salió Nehemías de noche a inspeccionar los muros derribados.",
+      "refs": [
+        "2 Crónicas 26:9",
+        "Nehemías 2:13-15",
+        "Nehemías 3:13"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 5
+    },
+    "jerusalen/puerta-de-los-montones-de-ceniza": {
+      "tag": "Puerta de los Montones de Ceniza",
+      "summary": "Una puerta del sur, junto al valle de Hinón, por donde probablemente se sacaban los desechos de la ciudad.",
+      "refs": [
+        "Nehemías 2:13",
+        "Nehemías 3:14",
+        "Jeremías 19:2"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 4
+    },
+    "jerusalen/puerta-de-la-fuente": {
+      "tag": "Puerta de la Fuente",
+      "summary": "Una puerta del sureste, cerca del estanque y de los jardines del rey.",
+      "refs": [
+        "Nehemías 2:14",
+        "Nehemías 3:15",
+        "Nehemías 12:37"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 4
+    },
+    "jerusalen/puerta-del-agua": {
+      "tag": "Puerta del Agua",
+      "summary": "Una puerta del lado este, hacia la fuente de Guihón. En la plaza que había delante, Esdras leyó la Ley al pueblo.",
+      "refs": [
+        "Nehemías 3:26",
+        "Nehemías 8:1-3"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 5
+    },
+    "jerusalen/puerta-de-los-caballos": {
+      "tag": "Puerta de los Caballos",
+      "summary": "Una puerta del muro este, cerca del templo. Los sacerdotes la repararon frente a sus casas.",
+      "refs": [
+        "Nehemías 3:28",
+        "Jeremías 31:40"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 4
+    },
+    "jerusalen/puerta-de-la-inspeccion": {
+      "tag": "Puerta de la Inspección",
+      "summary": "Una puerta del muro este, frente al templo.",
+      "refs": [
+        "Nehemías 3:31"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 4
+    },
+    "jerusalen/puerta-de-la-guardia": {
+      "tag": "Puerta de la Guardia",
+      "summary": "Una puerta del norte, cerca del templo, donde se detuvo uno de los coros en la inauguración del muro de Nehemías.",
+      "refs": [
+        "Nehemías 12:39"
+      ],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 4
+    },
+    "jerusalen/puertas-de-julda-doble": {
+      "tag": "Puertas de Julda",
+      "summary": "Entradas del muro sur del monte del templo. Por sus escalinatas subía la gente al Patio de los Gentiles. El nombre viene de la tradición judía.",
+      "refs": [],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 4
+    },
+    "jerusalen/puertas-de-julda-triple": {
+      "tag": "Puertas de Julda",
+      "summary": "Entradas del muro sur del monte del templo. Por sus escalinatas subía la gente al Patio de los Gentiles. El nombre viene de la tradición judía.",
+      "refs": [],
+      "sources": [
+        "Perspicacia «Puerta»"
+      ],
+      "priority": 4
+    },
+    "jerico/puerta-de-la-ciudad": {
+      "tag": "Puerta de Jericó",
+      "summary": "La puerta de la ciudad, que se cerraba al anochecer. Los hombres del rey salieron por ella a buscar a los espías hacia el Jordán. Su lugar en el mapa es aproximado.",
+      "refs": [
+        "Josué 2:5, 7"
+      ],
+      "sources": [
+        "Perspicacia «Jericó»"
+      ],
+      "priority": 5
+    }
+  },
+  "models": {
+    "rahab-house": "casa-rahab",
+    "tabernacle": "tabernaculo",
+    "ark-noah": "arca-noe"
+  },
+  "people": {
+    "elias": "elias-1"
+  },
+  "groups": {
+    "people": "Personas",
+    "animals": "Animales",
+    "buildings": "Casas y construcciones",
+    "work": "Trabajo y vida diaria",
+    "plants": "Árboles y plantas",
+    "boats": "Barcos"
+  },
+  "kinds": {
+    "house-isr": {
+      "name": "Casa israelita",
+      "group": "buildings",
+      "about": "Casa de piedra de una o dos plantas, con techo plano de vigas y barro al que se subía por una escalera. La Ley mandaba ponerle un pretil.",
+      "refs": [
+        "Deuteronomio 22:8",
+        "Marcos 2:4"
+      ]
+    },
+    "house-israelite": {
+      "name": "Casa israelita",
+      "group": "buildings",
+      "about": "Casa de piedra de una o dos plantas, con techo plano de vigas y barro al que se subía por una escalera. La Ley mandaba ponerle un pretil.",
+      "refs": [
+        "Deuteronomio 22:8",
+        "Marcos 2:4"
+      ]
+    },
+    "house-bas": {
+      "name": "Casa de basalto",
+      "group": "buildings",
+      "about": "En Galilea las casas se hacían con la piedra negra volcánica de la zona, con techo plano.",
+      "refs": [
+        "Marcos 2:1-4"
+      ]
+    },
+    "house-jud": {
+      "name": "Casa de Judea",
+      "group": "buildings",
+      "about": "Casa de piedra caliza clara, la piedra de los montes de Judea, con techo plano.",
+      "refs": [
+        "Lucas 1:39, 40"
+      ]
+    },
+    "house-can": {
+      "name": "Casa cananea",
+      "group": "buildings",
+      "about": "Casa de las ciudades de Canaán antes de que Israel entrara en la tierra: de piedra y adobe, con techo plano.",
+      "refs": [
+        "Deuteronomio 6:10, 11"
+      ]
+    },
+    "house-egy": {
+      "name": "Casa egipcia",
+      "group": "buildings",
+      "about": "Casa de ladrillos de barro secados al sol, enlucida y con azotea.",
+      "refs": [
+        "Éxodo 1:14",
+        "Éxodo 12:7"
+      ]
+    },
+    "house-egypt": {
+      "name": "Casa egipcia",
+      "group": "buildings",
+      "about": "Casa de ladrillos de barro secados al sol, enlucida y con azotea.",
+      "refs": [
+        "Éxodo 1:14",
+        "Éxodo 12:7"
+      ]
+    },
+    "house-mes": {
+      "name": "Casa mesopotámica",
+      "group": "buildings",
+      "about": "Casa de ladrillos de barro, como las de Ur y Babilonia, con un patio en medio.",
+      "refs": [
+        "Génesis 11:3, 31"
+      ]
+    },
+    "house-cla": {
+      "name": "Casa grecorromana",
+      "group": "buildings",
+      "about": "Casa de las ciudades griegas y romanas, enlucida, a veces con tejado de tejas y patio con columnas.",
+      "refs": [
+        "Hechos 12:12, 13"
+      ]
+    },
+    "house-greco-roman": {
+      "name": "Casa grecorromana",
+      "group": "buildings",
+      "about": "Casa de las ciudades griegas y romanas, enlucida, a veces con tejado de tejas y patio con columnas.",
+      "refs": [
+        "Hechos 12:12, 13"
+      ]
+    },
+    "tent": {
+      "name": "Tienda",
+      "group": "buildings",
+      "about": "Tienda de tela de pelo de cabra, la casa de los pastores que iban de un lugar a otro, como Abrahán.",
+      "refs": [
+        "Génesis 18:1",
+        "Hebreos 11:9"
+      ]
+    },
+    "wall-section": {
+      "name": "Muralla",
+      "group": "buildings",
+      "about": "El muro que rodeaba la ciudad y la protegía de los enemigos.",
+      "refs": [
+        "Josué 6:20",
+        "Nehemías 2:17"
+      ]
+    },
+    "wall-tower": {
+      "name": "Torre del muro",
+      "group": "buildings",
+      "about": "Torre de vigilancia y defensa en el muro de la ciudad.",
+      "refs": [
+        "2 Crónicas 26:9"
+      ]
+    },
+    "city-gate": {
+      "name": "Puerta de la ciudad",
+      "group": "buildings",
+      "about": "La entrada de la ciudad, que se cerraba de noche. En la puerta se reunían los ancianos para juzgar los asuntos del pueblo.",
+      "refs": [
+        "Rut 4:1, 2",
+        "Josué 2:5"
+      ]
+    },
+    "well": {
+      "name": "Pozo",
+      "group": "work",
+      "about": "Pozo de donde se sacaba agua con un cántaro, casi siempre a las afueras del pueblo.",
+      "refs": [
+        "Génesis 24:11",
+        "Juan 4:6, 7"
+      ]
+    },
+    "threshing-floor": {
+      "name": "Era",
+      "group": "work",
+      "about": "Lugar plano y duro, al aire libre, donde se trillaba el grano y luego se aventaba para que el viento se llevara la paja.",
+      "refs": [
+        "Rut 3:2",
+        "Mateo 3:12"
+      ]
+    },
+    "sheepfold": {
+      "name": "Redil",
+      "group": "work",
+      "about": "Corral con muro de piedra donde se guardaban las ovejas por la noche.",
+      "refs": [
+        "Juan 10:1-3"
+      ]
+    },
+    "net-rack": {
+      "name": "Tendedero de redes",
+      "group": "work",
+      "about": "Donde los pescadores tendían y arreglaban sus redes.",
+      "refs": [
+        "Ezequiel 26:5",
+        "Marcos 1:19"
+      ]
+    },
+    "market-awning": {
+      "name": "Puesto del mercado",
+      "group": "work",
+      "about": "Puesto con toldo en la plaza del mercado, donde se vendían alimentos y mercancías.",
+      "refs": [
+        "Hechos 17:17"
+      ]
+    },
+    "jars": {
+      "name": "Tinajas",
+      "group": "work",
+      "about": "Vasijas grandes de barro para guardar agua, aceite, vino o grano.",
+      "refs": [
+        "Juan 2:6",
+        "1 Reyes 17:12"
+      ]
+    },
+    "cart": {
+      "name": "Carreta",
+      "group": "work",
+      "about": "Carro de madera tirado por animales para llevar cargas.",
+      "refs": [
+        "1 Samuel 6:7"
+      ]
+    },
+    "olive-press": {
+      "name": "Prensa de aceite",
+      "group": "work",
+      "about": "Piedra pesada que aplastaba las aceitunas para sacarles el aceite.",
+      "refs": [
+        "Miqueas 6:15"
+      ]
+    },
+    "wine-press": {
+      "name": "Lagar",
+      "group": "work",
+      "about": "Pila de piedra donde se pisaban las uvas; el jugo corría a otra pila más baja.",
+      "refs": [
+        "Isaías 5:2",
+        "Nehemías 13:15"
+      ]
+    },
+    "loom": {
+      "name": "Telar",
+      "group": "work",
+      "about": "Armazón de madera para tejer telas de lana o de lino.",
+      "refs": [
+        "Jueces 16:13, 14"
+      ]
+    },
+    "booth": {
+      "name": "Cabaña del campo",
+      "group": "work",
+      "about": "Cobertizo sencillo de ramas donde el guarda vigilaba la viña o el campo.",
+      "refs": [
+        "Isaías 1:8"
+      ]
+    },
+    "woodpile": {
+      "name": "Leña",
+      "group": "work",
+      "about": "Leña para cocinar y calentarse.",
+      "refs": [
+        "1 Reyes 17:10"
+      ]
+    },
+    "israelite-man": {
+      "name": "Israelita",
+      "group": "people",
+      "about": "Un hombre del pueblo, con túnica, manto, cinturón y sandalias.",
+      "refs": []
+    },
+    "israelite-woman": {
+      "name": "Israelita",
+      "group": "people",
+      "about": "Una mujer del pueblo, con túnica larga y la cabeza cubierta.",
+      "refs": []
+    },
+    "israelite-child": {
+      "name": "Niño",
+      "group": "people",
+      "about": "Los niños ayudaban en casa y en el campo, y sus padres les enseñaban la Ley.",
+      "refs": [
+        "Deuteronomio 6:6, 7"
+      ]
+    },
+    "israelite-elder": {
+      "name": "Anciano",
+      "group": "people",
+      "about": "Un hombre mayor. Los ancianos de la ciudad se sentaban en la puerta para juzgar.",
+      "refs": [
+        "Rut 4:2"
+      ]
+    },
+    "israelite-shepherd": {
+      "name": "Pastor",
+      "group": "people",
+      "about": "Cuidaba las ovejas y las cabras, de día en los pastos y de noche en el redil.",
+      "refs": [
+        "Lucas 2:8",
+        "Juan 10:11"
+      ]
+    },
+    "israelite-farmer": {
+      "name": "Agricultor",
+      "group": "people",
+      "about": "Araba, sembraba y cosechaba el grano, y cuidaba viñas y olivares.",
+      "refs": [
+        "2 Timoteo 2:6"
+      ]
+    },
+    "israelite-fisherman": {
+      "name": "Pescador",
+      "group": "people",
+      "about": "Pescaba con redes desde una barca, como Pedro, Andrés, Santiago y Juan en el mar de Galilea.",
+      "refs": [
+        "Mateo 4:18-22"
+      ]
+    },
+    "water-carrier": {
+      "name": "Mujer con cántaro",
+      "group": "people",
+      "about": "Ir al pozo a buscar agua era una tarea diaria, casi siempre de las mujeres.",
+      "refs": [
+        "Génesis 24:11",
+        "Juan 4:7"
+      ]
+    },
+    "levite-priest": {
+      "name": "Sacerdote",
+      "group": "people",
+      "about": "Los sacerdotes, descendientes de Aarón, ofrecían los sacrificios y servían en el templo.",
+      "refs": [
+        "Éxodo 28:1",
+        "Lucas 1:8, 9"
+      ]
+    },
+    "priest-with-ark": {
+      "name": "Sacerdotes con el Arca",
+      "group": "people",
+      "about": "Los sacerdotes llevaban el arca del pacto sobre los hombros, con varas.",
+      "refs": [
+        "Josué 3:6",
+        "Josué 6:6"
+      ]
+    },
+    "pharisee": {
+      "name": "Fariseo",
+      "group": "people",
+      "about": "Un miembro de un grupo religioso judío que se tenía por muy justo y añadía muchas tradiciones a la Ley.",
+      "refs": [
+        "Mateo 23:2-7",
+        "Lucas 18:10-12"
+      ]
+    },
+    "merchant": {
+      "name": "Comerciante",
+      "group": "people",
+      "about": "Compraba y vendía mercancías en los mercados y entre ciudades.",
+      "refs": [
+        "Mateo 13:45"
+      ]
+    },
+    "roman-citizen": {
+      "name": "Romano",
+      "group": "people",
+      "about": "Un ciudadano del Imperio romano, que en tiempos de Jesús gobernaba la tierra.",
+      "refs": [
+        "Hechos 22:25-28"
+      ]
+    },
+    "roman-woman": {
+      "name": "Romana",
+      "group": "people",
+      "about": "Una mujer del Imperio romano.",
+      "refs": []
+    },
+    "greek-man": {
+      "name": "Griego",
+      "group": "people",
+      "about": "Un hombre de habla griega, la lengua común del Imperio en tiempos de los apóstoles.",
+      "refs": [
+        "Juan 12:20",
+        "Hechos 17:21"
+      ]
+    },
+    "egyptian-man": {
+      "name": "Egipcio",
+      "group": "people",
+      "about": "Un hombre de Egipto, la tierra donde Israel vivió como esclavo.",
+      "refs": [
+        "Éxodo 1:13, 14"
+      ]
+    },
+    "egyptian-woman": {
+      "name": "Egipcia",
+      "group": "people",
+      "about": "Una mujer de Egipto.",
+      "refs": []
+    },
+    "soldier-israel": {
+      "name": "Soldado israelita",
+      "group": "people",
+      "about": "Un hombre de guerra del ejército de Israel.",
+      "refs": [
+        "Josué 6:3",
+        "1 Samuel 17:2"
+      ]
+    },
+    "soldier-canaan": {
+      "name": "Soldado cananeo",
+      "group": "people",
+      "about": "Un guerrero de las ciudades de Canaán.",
+      "refs": [
+        "Josué 10:5"
+      ]
+    },
+    "soldier-egypt": {
+      "name": "Soldado egipcio",
+      "group": "people",
+      "about": "Un soldado del ejército de Faraón.",
+      "refs": [
+        "Éxodo 14:9"
+      ]
+    },
+    "soldier-assyria": {
+      "name": "Soldado asirio",
+      "group": "people",
+      "about": "Un soldado del ejército de Asiria.",
+      "refs": [
+        "2 Reyes 18:17"
+      ]
+    },
+    "soldier-babylon": {
+      "name": "Soldado babilonio",
+      "group": "people",
+      "about": "Un soldado del ejército de Babilonia, que destruyó Jerusalén en 607 a.E.C.",
+      "refs": [
+        "2 Reyes 25:1, 10"
+      ]
+    },
+    "soldier-persia": {
+      "name": "Soldado persa",
+      "group": "people",
+      "about": "Un soldado del Imperio persa, el de Ciro.",
+      "refs": [
+        "Esdras 1:1"
+      ]
+    },
+    "soldier-philistine": {
+      "name": "Soldado filisteo",
+      "group": "people",
+      "about": "Un guerrero filisteo, del pueblo de Goliat.",
+      "refs": [
+        "1 Samuel 17:1-4"
+      ]
+    },
+    "soldier-rome": {
+      "name": "Soldado romano",
+      "group": "people",
+      "about": "Un soldado del ejército romano.",
+      "refs": [
+        "Juan 19:23",
+        "Hechos 21:32"
+      ]
+    },
+    "centurion": {
+      "name": "Centurión",
+      "group": "people",
+      "about": "Un oficial romano al mando de unos cien soldados.",
+      "refs": [
+        "Mateo 8:5",
+        "Hechos 10:1"
+      ]
+    },
+    "chariot-egypt": {
+      "name": "Carro de guerra",
+      "group": "people",
+      "about": "Un carro de guerra egipcio tirado por caballos.",
+      "refs": [
+        "Éxodo 14:7"
+      ]
+    },
+    "donkey": {
+      "name": "Burro",
+      "group": "animals",
+      "about": "El animal de carga de todos los días. Jesús entró en Jerusalén montado en un burro joven.",
+      "refs": [
+        "Números 22:21",
+        "Mateo 21:5-7"
+      ]
+    },
+    "sheep": {
+      "name": "Oveja",
+      "group": "animals",
+      "about": "Las ovejas daban lana, leche y carne, y se ofrecían en sacrificio. Conocen la voz de su pastor.",
+      "refs": [
+        "Juan 10:3, 4"
+      ]
+    },
+    "goat": {
+      "name": "Cabra",
+      "group": "animals",
+      "about": "Las cabras daban leche y pelo para las tiendas.",
+      "refs": [
+        "Génesis 27:9",
+        "Éxodo 26:7"
+      ]
+    },
+    "camel": {
+      "name": "Camello",
+      "group": "animals",
+      "about": "Animal de carga para los viajes largos por el desierto.",
+      "refs": [
+        "Génesis 24:10"
+      ]
+    },
+    "ox": {
+      "name": "Buey",
+      "group": "animals",
+      "about": "Tiraba del arado y trillaba el grano en la era.",
+      "refs": [
+        "Deuteronomio 25:4",
+        "1 Reyes 19:19"
+      ]
+    },
+    "horse": {
+      "name": "Caballo",
+      "group": "animals",
+      "about": "En tiempos bíblicos se usaba sobre todo en la guerra.",
+      "refs": [
+        "Éxodo 15:1",
+        "Proverbios 21:31"
+      ]
+    },
+    "lion": {
+      "name": "León",
+      "group": "animals",
+      "about": "En tiempos bíblicos había leones en la tierra de Israel.",
+      "refs": [
+        "Jueces 14:5",
+        "1 Samuel 17:34"
+      ]
+    },
+    "bear": {
+      "name": "Oso",
+      "group": "animals",
+      "about": "David defendió a sus ovejas de un oso y de un león.",
+      "refs": [
+        "1 Samuel 17:34, 35"
+      ]
+    },
+    "deer": {
+      "name": "Ciervo",
+      "group": "animals",
+      "about": "Animal veloz y de pies seguros en los montes.",
+      "refs": [
+        "Salmo 42:1",
+        "Habacuc 3:19"
+      ]
+    },
+    "ostrich": {
+      "name": "Avestruz",
+      "group": "animals",
+      "about": "Ave grande que no vuela pero corre más que un caballo.",
+      "refs": [
+        "Job 39:13-18"
+      ]
+    },
+    "elephant": {
+      "name": "Elefante",
+      "group": "animals",
+      "about": "De sus colmillos venía el marfil.",
+      "refs": [
+        "1 Reyes 10:22"
+      ]
+    },
+    "giraffe": {
+      "name": "Jirafa",
+      "group": "animals",
+      "about": "Uno de los animales que Dios creó.",
+      "refs": [
+        "Génesis 1:24, 25"
+      ]
+    },
+    "zebra": {
+      "name": "Cebra",
+      "group": "animals",
+      "about": "Uno de los animales que Dios creó.",
+      "refs": [
+        "Génesis 1:24, 25"
+      ]
+    },
+    "whale": {
+      "name": "Ballena",
+      "group": "animals",
+      "about": "Uno de los grandes animales del mar que Dios creó.",
+      "refs": [
+        "Génesis 1:21"
+      ]
+    },
+    "dolphin": {
+      "name": "Delfín",
+      "group": "animals",
+      "about": "Uno de los animales del mar que Dios creó.",
+      "refs": [
+        "Génesis 1:21"
+      ]
+    },
+    "date-palm": {
+      "name": "Palmera datilera",
+      "group": "plants",
+      "about": "Daba dátiles y sombra. Con sus hojas la gente recibió a Jesús en Jerusalén. A Jericó la llamaban la ciudad de las palmeras.",
+      "refs": [
+        "Deuteronomio 34:3",
+        "Juan 12:13"
+      ]
+    },
+    "olive-tree": {
+      "name": "Olivo",
+      "group": "plants",
+      "about": "Árbol de vida larga; de sus aceitunas se sacaba el aceite.",
+      "refs": [
+        "Salmo 52:8",
+        "Romanos 11:17"
+      ]
+    },
+    "cedar": {
+      "name": "Cedro",
+      "group": "plants",
+      "about": "Árbol alto del Líbano, de madera fina y olorosa. Con él se construyó el templo.",
+      "refs": [
+        "1 Reyes 5:6",
+        "Salmo 92:12"
+      ]
+    },
+    "acacia": {
+      "name": "Acacia",
+      "group": "plants",
+      "about": "Árbol del desierto. Con su madera se hicieron el Arca y el tabernáculo.",
+      "refs": [
+        "Éxodo 25:10"
+      ]
+    },
+    "sycamore-fig": {
+      "name": "Sicómoro",
+      "group": "plants",
+      "about": "Una higuera de ramas bajas y anchas. Zaqueo se subió a uno para ver a Jesús.",
+      "refs": [
+        "Lucas 19:4",
+        "Amós 7:14"
+      ]
+    },
+    "tamarisk": {
+      "name": "Tamarisco",
+      "group": "plants",
+      "about": "Árbol de tierras secas. Abrahán plantó uno en Beerseba.",
+      "refs": [
+        "Génesis 21:33"
+      ]
+    },
+    "shrub": {
+      "name": "Arbusto",
+      "group": "plants",
+      "about": "Matorral de los montes y del desierto.",
+      "refs": []
+    },
+    "papyrus": {
+      "name": "Papiro",
+      "group": "plants",
+      "about": "Junco alto de las orillas del Nilo. De papiro era la cesta en la que pusieron al niño Moisés.",
+      "refs": [
+        "Éxodo 2:3"
+      ]
+    },
+    "grapevine": {
+      "name": "Vid",
+      "group": "plants",
+      "about": "Planta que da las uvas; con ellas se hacía el vino.",
+      "refs": [
+        "Juan 15:1",
+        "Isaías 5:1, 2"
+      ]
+    },
+    "fishing-boat": {
+      "name": "Barca de pesca",
+      "group": "boats",
+      "about": "Barca de madera con vela y remos, como las del mar de Galilea.",
+      "refs": [
+        "Lucas 5:2, 3"
+      ]
+    },
+    "merchant-ship": {
+      "name": "Barco mercante",
+      "group": "boats",
+      "about": "Barco de carga con vela cuadrada. Pablo viajó en barcos así.",
+      "refs": [
+        "Hechos 27:6"
+      ]
+    },
+    "ziggurat": {
+      "name": "Zigurat",
+      "group": "buildings",
+      "about": "Torre escalonada de ladrillo, como las que se hacían en Mesopotamia.",
+      "refs": [
+        "Génesis 11:3, 4"
+      ]
+    }
+  }
+}

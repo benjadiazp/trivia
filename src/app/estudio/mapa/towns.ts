@@ -18,6 +18,20 @@ import { cityProfile, dressOf, type CityProfile } from "./cityProfiles";
 import { createCrowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathField, resample } from "./streets";
+import { buildCityWall, gatesOnRing, regroundWall, wallBlocks, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
+import { createWallMaterial } from "./cityWallMaterial";
+
+// Gates: in walls of mud brick on a stone base (Jericó, Egypt, Mesopotamia)
+// the Meshy city-gate model, made in that very style, set in a gap of its
+// width at street height; in stone walls (Jerusalén's limestone, basalt,
+// ashlar) gates built in code with the walls, two towers in the same stone
+// and a passage at street height: there the model's red brick clashed and
+// stood lower than the wall (both tried, 2026-12-09).
+const GATE_MODEL_WIDTH = 16;
+const gateModelFor = (spec: WallSpec) => spec.baseH > 0;
+
+/** Each stretch of wall goes in its own moment, so the ring crumbles around: seconds after the start. */
+const fallDelay = (i: number) => ((((i * 2654435761) >>> 0) % 1000) / 1000) * 1.6;
 
 type LatLon = [number, number];
 type Building = {
@@ -257,7 +271,7 @@ type Walker = {
 };
 /** A field: centre, size, turn, and what grows (0 wheat, 1 barley, 2 ploughed, 3 fallow). */
 type Field = { x: number; z: number; w: number; d: number; yaw: number; kind: number };
-type Built = { pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
+type Built = { pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
 
 function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Built {
   const random = seeded(`${townId}/${era.id}`);
@@ -265,7 +279,6 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   const profile = cityProfile(townId, year, look.style, look.israel, era.open);
   const models: ModelInstance[] = [];
   const blocks: Instance[] = [];
-  const wallPieces: ModelInstance[] = [];
   let wallHouse: ModelInstance | undefined;
   // Platforms (the temple mount): what stands inside them stands on their top.
   const platforms: { x: number; z: number; w: number; d: number; yaw: number; top: number }[] = [];
@@ -282,11 +295,8 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   };
   const exists = (b: { from?: number; until?: number }) => (b.from == null || year >= b.from) && (b.until == null || year < b.until);
   // Stone footings under the buildings on slopes (blocks, drawn many at once).
-  const footingOf = new Map<ModelInstance, Instance>();
   const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number) => {
-    const block: Instance = { part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w, h: top - bottom + 0.3 * METER, d, yaw: inst.yaw, color: footingColor(inst.model), kind: KIND.footing };
-    blocks.push(block);
-    footingOf.set(inst, block);
+    blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w, h: top - bottom + 0.3 * METER, d, yaw: inst.yaw, color: footingColor(inst.model), kind: KIND.footing });
   };
   const model = (id: string, x: number, z: number, yaw: number, scale = 1, stretch?: [number, number, number]) => {
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
@@ -360,54 +370,27 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     ? [poly.reduce((a, p) => a + p[0], 0) / poly.length, poly.reduce((a, p) => a + p[1], 0) / poly.length]
     : ctx.project(...(ctx.centerOf(townId) ?? [0, 0]));
 
-  // A wall along a line, in pieces of about one model's length; towers at the corners.
-  const sectionLength = MODELS["wall-section"].meters[0];
-  // Where each gate of the walls stands, and its way out (its model faces out).
-  const gateSpots: { x: number; z: number; yaw: number }[] = [];
-  // The inner walls' pieces: where a street must go through one, it gets a gate.
-  const innerPieces: ModelInstance[] = [];
-  const wallAlong = (points: [number, number][], closed: boolean, gates: [number, number][] = [], house?: [number, number]) => {
-    const pieces: { x: number; z: number; len: number; yaw: number; corner: boolean }[] = [];
-    const n = closed ? points.length : points.length - 1;
-    for (let i = 0; i < n; i++) {
-      const [x0, z0] = points[i];
-      const [x1, z1] = points[(i + 1) % points.length];
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      const k = Math.max(1, Math.round(len / (sectionLength * METER)));
-      for (let j = 0; j < k; j++) {
-        const t = (j + 0.5) / k;
-        pieces.push({ x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, len: len / k, yaw: -Math.atan2(z1 - z0, x1 - x0), corner: j === 0 });
-      }
-    }
-    if (!pieces.length) return;
-    const nearest = ([x, z]: [number, number]) =>
-      pieces.reduce((best, p, i) => (Math.hypot(p.x - x, p.z - z) < Math.hypot(pieces[best].x - x, pieces[best].z - z) ? i : best), 0);
-    const gateSet = new Set(gates.map(nearest));
-    const houseAt = house ? nearest(house) : -1;
-    const outward = (x: number, z: number) => Math.atan2(x - cx, z - cz);
-    pieces.forEach((p, i) => {
-      if (gateSet.has(i)) {
-        wallPieces.push(model("city-gate", p.x, p.z, outward(p.x, p.z)));
-        if (closed) gateSpots.push({ x: p.x, z: p.z, yaw: outward(p.x, p.z) });
-      }
-      else if (i === houseAt) wallPieces.push((wallHouse = model("rahab-house", p.x, p.z, outward(p.x, p.z))));
-      else {
-        const piece = model("wall-section", p.x, p.z, p.yaw, 1, [p.len / METER / sectionLength, 1, 1]);
-        wallPieces.push(piece);
-        if (!closed) innerPieces.push(piece);
-        if (p.corner && !gateSet.has(i - 1)) wallPieces.push(model("wall-tower", p.x, p.z, p.yaw));
-      }
-    });
+  // The walls (cityWalls.ts): planned here, built once the streets are laid
+  // (a street through an inner wall makes a gate in it).
+  const walled = !!poly && !era.open && !era.fate;
+  const radius0 = poly ? Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz))) / METER : 0;
+  const spec = wallSpec({ town: townId, era: era.id, style: look.style, basalt: profile.houses === "basalt", judean: profile.houses === "judean", radius: radius0 });
+  const half = spec.thick / 2;
+  const gateModel = gateModelFor(spec);
+  const planGatePoints = era.gates.map((g) => ctx.project(g.lat, g.lon));
+  // Where each gate of the ring stands and its way out, square to the wall.
+  const gateSpots = walled ? gatesOnRing(poly!, planGatePoints, spec, gateModel ? GATE_MODEL_WIDTH : 0) : [];
+  // The plan's gates not on the ring: an inner wall's own.
+  const ringGates = new Set(gateSpots.map((g) => g.index));
+  const innerPlanGates = planGatePoints.filter((_, i) => !ringGates.has(i));
+  const innerLines = era.inner.filter(exists).map((w) => w.path.map(([lat, lon]) => ctx.project(lat, lon)));
+  // The inner walls' gates where the streets go through them.
+  const innerGates: [number, number][][] = innerLines.map(() => []);
+  // A gate that opens onto the temple mount leads into its courts, not to a street.
+  const platformGate = (g: { x: number; z: number; out: [number, number] }) => {
+    const d = (half + 8) * METER;
+    return onPlatform(g.x - g.out[0] * d, g.z - g.out[1] * d);
   };
-  if (poly && !era.open && !era.fate) {
-    wallAlong(
-      poly,
-      true,
-      era.gates.map((g) => ctx.project(g.lat, g.lon)),
-      era.wallHouse ? ctx.project(era.wallHouse.lat, era.wallHouse.lon) : undefined
-    );
-  }
-  for (const w of era.inner) if (exists(w)) wallAlong(w.path.map(([lat, lon]) => ctx.project(lat, lon)), false);
 
   // The buildings, where and as large as the maps show them.
   // Where the great buildings and pools stand: their footprints, turned as they are.
@@ -477,8 +460,8 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   // The gates and their way out: the walls' gate pieces, or for an open
   // town the plan's gates, outward from its middle.
   const gateWays = (
-    gateSpots.length
-      ? gateSpots.map((g) => ({ x: g.x, z: g.z, out: [Math.sin(g.yaw), Math.cos(g.yaw)] }))
+    walled
+      ? gateSpots.map((g) => ({ x: g.x, z: g.z, out: g.out }))
       : era.gates.map((g) => {
           const [x, z] = ctx.project(g.lat, g.lon);
           const len = Math.hypot(x - cx, z - cz) || 1;
@@ -491,12 +474,15 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   const [mx, mz] = profile.market === "gate" && planGates.length ? [planGates[0][0] + (cx - planGates[0][0]) * 0.22, planGates[0][1] + (cz - planGates[0][1]) * 0.22] : [cx, cz];
   let streetGrid = pointGrid([]);
   if (poly && !era.razed) {
-    const walls: [number, number][][] = [poly, ...era.inner.filter(exists).map((w) => w.path.map(([lat, lon]) => ctx.project(lat, lon)))];
+    const walls: [number, number][][] = [[...poly, poly[0]], ...innerLines];
     const nearWall = (x: number, z: number, d: number) => walls.some((line) => line.some((p, i) => i + 1 < line.length && distToSegment(x, z, p, line[i + 1]) < d));
     const closedPoly = [...poly, poly[0]];
     const nearOuter = (x: number, z: number, d: number) => closedPoly.some((p, i) => i + 1 < closedPoly.length && distToSegment(x, z, p, closedPoly[i + 1]) < d);
     const onBuilding = inTaken;
-    const open = (x: number, z: number) => inside(x, z, poly) && !nearWall(x, z, 4 * METER) && !onBuilding(x, z);
+    // Clear of the walls by their thickness (Babilonia's are 6.5 m) and the
+    // gates' towers, which stand out on the inside too.
+    const clear = Math.max(4, half + 2.5) * METER;
+    const open = (x: number, z: number) => inside(x, z, poly) && !nearWall(x, z, clear) && !onBuilding(x, z);
     // Lays a straight street, kept where it is in the open, in runs.
     const lay = (ax: number, az: number, bx: number, bz: number, width: number) => {
       const len = Math.hypot(bx - ax, bz - az);
@@ -524,9 +510,9 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       minZ: Math.min(...zs),
       maxZ: Math.max(...zs),
       cell: 6 * METER,
-      free: (x, z) => inside(x, z, poly) && !nearOuter(x, z, 3 * METER) && !onBuilding(x, z, 2.5 * METER),
+      free: (x, z) => inside(x, z, poly) && !nearOuter(x, z, Math.max(3, half + 2) * METER) && !onBuilding(x, z, 2.5 * METER),
       // Through an inner wall only where there is no way round.
-      cost: (x, z) => (walls.length > 1 && nearWall(x, z, 4 * METER) ? 25 : 1),
+      cost: (x, z) => (walls.length > 1 && nearWall(x, z, clear) ? 25 : 1),
       to: [mx, mz],
     });
     // The main streets: from the gate's passage straight in, then on to the
@@ -545,8 +531,11 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       });
       return best as [number, number] | null;
     };
+    // In past the gate's towers, square to the wall.
+    const inset = Math.max(12, half + 9) * METER;
     for (const g of gateWays) {
-      const inner: [number, number] = [g.x - g.out[0] * 12 * METER, g.z - g.out[1] * 12 * METER];
+      if (walled && platformGate(g)) continue;
+      const inner: [number, number] = [g.x - g.out[0] * inset, g.z - g.out[1] * inset];
       const route = field.route(field.nearestFree(inner[0], inner[1]), main.size ? (c) => nearMain(...field.centre(c), 5 * METER) != null : undefined);
       const pts: [number, number][] = [[g.x, g.z], inner, ...route];
       const end = pts[pts.length - 1];
@@ -596,35 +585,33 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     });
     streets.length = 0;
     streets.push(...joined);
-    // Where a street goes through an inner wall, that stretch of wall is a
-    // gate (the plans don't name the inner walls' gates; Nehemías 3 names
-    // many more gates than the outer wall has).
-    const through = pointGrid(streets);
-    for (const piece of innerPieces) {
-      const half = ((piece.stretch?.[0] ?? 1) * sectionLength * METER) / 2;
-      let hit = false;
-      through.near(piece.position.x, piece.position.z, half + 2 * METER, (st, i) => {
-        const [px, pz] = streets[st].points[i];
-        const dx = px - piece.position.x;
-        const dz = pz - piece.position.z;
-        hit ||= Math.abs(dx * Math.cos(piece.yaw) - dz * Math.sin(piece.yaw)) < half && Math.abs(dx * Math.sin(piece.yaw) + dz * Math.cos(piece.yaw)) < 4 * METER;
-      });
-      if (!hit) continue;
-      piece.model = "city-gate";
-      piece.stretch = [(half * 2) / METER / MODELS["city-gate"].meters[0], 1, 1];
-      piece.position.y = ground(piece.position.x, piece.position.z) - 0.1 * METER;
-      // Its footing again, to the gate's floor (the wall's stood higher, in the passage).
-      const old = footingOf.get(piece);
-      if (old) blocks.splice(blocks.indexOf(old), 1);
-      const gd = (MODELS["city-gate"].meters[2] * METER) / 2;
-      const f = sampleFootprint(ground, piece.position.x, piece.position.z, piece.yaw, half, gd, 3);
-      if (piece.position.y - f.min > FOOTING_MIN * METER) footing(piece, half * 2 * 0.93, gd * 2 * 0.93, f.min, piece.position.y);
-    }
+    // Where a street goes through an inner wall, the wall has a gate there
+    // (the plans don't name the inner walls' gates; Nehemías 3 names many
+    // more gates than the outer wall has).
+    innerGates.forEach((list, w) => {
+      const line = innerLines[w];
+      for (const st of streets)
+        for (let i = 0; i + 1 < st.points.length; i++) {
+          const [ax, az] = st.points[i];
+          const [bx, bz] = st.points[i + 1];
+          for (let j = 0; j + 1 < line.length; j++) {
+            const [cx2, cz2] = line[j];
+            const [dx2, dz2] = line[j + 1];
+            // Where the two segments cross, if they do.
+            const den = (bx - ax) * (dz2 - cz2) - (bz - az) * (dx2 - cx2);
+            if (Math.abs(den) < 1e-14) continue;
+            const t = ((cx2 - ax) * (dz2 - cz2) - (cz2 - az) * (dx2 - cx2)) / den;
+            const u = ((cx2 - ax) * (bz - az) - (cz2 - az) * (bx - ax)) / den;
+            if (t >= 0 && t <= 1 && u >= 0 && u <= 1) list.push([ax + (bx - ax) * t, az + (bz - az) * t]);
+          }
+        }
+    });
     // Out of each gate, a road to the nearest highway of the time.
     const highways = ctx.roads().list;
     const outside = (x: number, z: number) => inside(x, z, poly) || ctx.waterAt(x, z);
     for (const g of gateWays) exits.push({ points: exitRoad([g.x, g.z], g.out, highways, outside), width: 4.5 * METER });
-    network = networkStats(streets, gateWays.map((g) => [g.x, g.z] as [number, number]), [mx, mz]);
+    // The gates with a street in (not those onto the temple mount's courts).
+    network = networkStats(streets, gateWays.filter((g) => !walled || !platformGate(g)).map((g) => [g.x, g.z] as [number, number]), [mx, mz]);
     streetGrid = pointGrid(streets);
     // Houses in rows between the lanes. A big city gets fewer (gardens and
     // courtyards between).
@@ -647,7 +634,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
           const vv = v + bend(u, v) + (off + (random() - 0.5) * 2.5) * METER;
           const x = cx + ux * u - uz * vv;
           const z = cz + uz * u + ux * vv;
-          if (!inside(x, z, poly) || nearWall(x, z, 9 * METER) || onBuilding(x, z, 5 * METER)) continue;
+          if (!inside(x, z, poly) || nearWall(x, z, Math.max(9, half + 6) * METER) || onBuilding(x, z, 5 * METER)) continue;
           if (nearStreet(x, z, 2.5 * METER)) continue;
           houses.push([x, z]);
           // The door faces the lane it stands on.
@@ -660,6 +647,38 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
           const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1;
           model(kind, x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, (0.85 + random() * 0.35) * fit);
         }
+  }
+
+  // The walls themselves, now the gates are known; Rahab's house in Jericó's
+  // (Josué 2:15) and, in mud-brick walls, the gate model in each gate.
+  let wall: CityWall | null = null;
+  const wallModels: { inst: ModelInstance; delay: number }[] = [];
+  if (walled) {
+    const platformsNow = platformBoxes;
+    const ring: WallLine = { points: poly!, closed: true, inner: false, gates: planGatePoints, house: era.wallHouse ? ctx.project(era.wallHouse.lat, era.wallHouse.lon) : undefined };
+    wall = buildCityWall({
+      lines: [ring, ...innerLines.map((points, w): WallLine => ({ points, closed: false, inner: true, gates: [...innerPlanGates, ...innerGates[w]] }))],
+      spec,
+      ground: ctx.groundAt,
+      // The temple mount's retaining walls are the town's wall where the line runs along them.
+      skip: platformsNow.length
+        ? (x, z) =>
+            platformsNow.some(({ c: [px, pz], hw, hd, yaw }) => {
+              const dx = x - px;
+              const dz = z - pz;
+              const pad = 6 * METER;
+              return Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < hw + pad && Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < hd + pad;
+            })
+        : undefined,
+      delayOf: fallDelay,
+      gateModelWidth: gateModel ? GATE_MODEL_WIDTH : 0,
+      houseWidth: MODELS["rahab-house"].meters[0] * 0.9,
+    });
+    if (wall) {
+      for (const g of gateModel ? wall.gates : [])
+        wallModels.push({ inst: model("city-gate", g.x, g.z, Math.atan2(g.out[0], g.out[1])), delay: fallDelay(wall.pieces.length + wallModels.length) });
+      if (wall.house) wallHouse = model("rahab-house", wall.house.x, wall.house.z, Math.atan2(wall.house.out[0], wall.house.out[1]));
+    }
   }
 
   // A city that is no more: broken walls, roofless houses, heaps of stones,
@@ -713,11 +732,13 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     // Soldiers at the gates: Canaanites before the conquest, Israelites in
     // the kingdom, Romans in the first century.
     const guard = guardOf(year);
-    for (const [gx, gz] of era.open ? [] : era.gates.map((g) => ctx.project(g.lat, g.lon))) {
-      const out = Math.atan2(gx - cx, gz - cz);
+    // Just inside each gate, either side of the way in.
+    const back = (half + 5) * METER;
+    for (const g of era.open ? [] : gateSpots.filter((g) => !platformGate(g))) {
+      const out = Math.atan2(g.out[0], g.out[1]);
       for (const side of [-1, 1]) {
-        const x = gx - Math.sin(out) * 7 * METER + Math.cos(out) * side * 4 * METER;
-        const z = gz - Math.cos(out) * 7 * METER - Math.sin(out) * side * 4 * METER;
+        const x = g.x - g.out[0] * back - g.out[1] * side * 3 * METER;
+        const z = g.z - g.out[1] * back + g.out[0] * side * 3 * METER;
         model(guard, x, z, out);
       }
     }
@@ -857,7 +878,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
   // The houses in cells, for the flocks to keep out of them cheaply.
   const houseGrid = pointGrid([{ points: houses, width: 0 }]);
-  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], pads: kept, houseGrid, exits, network, fields, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly, crowd };
+  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], pads: kept, houseGrid, exits, network, fields, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd };
 }
 
 const guardOf = (year: number) => (year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel");
@@ -873,18 +894,69 @@ export function createTowns(ctx: TownContext) {
   // Walls brought down by a story (Jericó): seconds since they gave way.
   // Kept here so a rebuild (new ground, new relief) keeps them down.
   const fallen = new Map<string, number>();
-  // Each stretch of wall goes in its own moment, so the ring crumbles
-  // around: seconds after the start.
-  const delayOf = (i: number) => ((((i * 2654435761) >>> 0) % 1000) / 1000) * 1.6;
+  // The walls (cityWalls.ts): one mesh for each town, built in metres around
+  // its middle and placed there.
+  const wallMaterial = createWallMaterial();
+  // A town whose walls are falling gets a material of its own (the same
+  // shader), with its own time since they gave way.
+  const fallMaterials = new Map<string, ReturnType<typeof createWallMaterial>>();
+  const wallMeshes = new Map<Built, THREE.Mesh>();
+  // Merlons and doors are drawn only this close to the town's edge (world units).
+  const WALL_DETAIL = 1500 * METER;
+  const wallMesh = (b: Built) => {
+    let m = wallMeshes.get(b);
+    if (!m && b.wall) {
+      m = new THREE.Mesh(b.wall.geometry, wallMaterial.material);
+      m.position.set(...b.wall.origin);
+      m.scale.setScalar(METER);
+      const c = b.wall.collider;
+      m.userData.reach = Math.hypot(c.maxX - c.minX, c.maxZ - c.minZ) / 2 + WALL_DETAIL;
+      m.userData.detail = true;
+      wallMeshes.set(b, m);
+    }
+    return m;
+  };
+  const dropWall = (b: Built) => {
+    const m = wallMeshes.get(b);
+    if (m) group.remove(m);
+    wallMeshes.delete(b);
+    b.wall?.geometry.dispose();
+  };
+  /** Merlons and small detail only near the camera's focus (by draw range: nothing to do per frame). */
+  const wallDetail = () => {
+    if (!focus) return;
+    for (const [b, m] of wallMeshes) {
+      const near = Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < m.userData.reach;
+      if (near === m.userData.detail) continue;
+      m.userData.detail = near;
+      m.geometry.setDrawRange(0, near ? Infinity : b.wall!.detailStart);
+    }
+  };
+  const drawWalls = () => {
+    const now = new Set(built);
+    for (const [b, m] of wallMeshes) if (!now.has(b)) group.remove(m);
+    for (const b of built) {
+      const m = wallMesh(b);
+      if (m && !m.parent) group.add(m);
+    }
+    wallDetail();
+  };
   const applyFall = () => {
     for (const b of built) {
       const since = fallen.get(b.id);
-      b.wallPieces.forEach((p, i) => {
-        // The part of the wall with Rahab's house stood (Josué 6:22, 23).
-        if (p === b.wallHouse) return;
-        // Gone once its blocks take over (debris.ts draws them falling).
-        p.visible = since == null || since < delayOf(i) + 0.05;
-      });
+      const m = wallMeshes.get(b);
+      if (m) {
+        if (since == null) m.material = wallMaterial.material;
+        else {
+          let f = fallMaterials.get(b.id);
+          if (!f) fallMaterials.set(b.id, (f = createWallMaterial()));
+          f.since.value = since;
+          m.material = f.material;
+        }
+      }
+      // The gate models, gone once their blocks take over (debris.ts draws
+      // them falling). Rahab's house stood (Josué 6:22, 23).
+      for (const w of b.wallModels) w.inst.visible = since == null || since < w.delay + 0.05;
     }
   };
   // The streets: ribbons of packed earth laid on the ground.
@@ -1103,11 +1175,13 @@ export function createTowns(ctx: TownContext) {
       .join(",")}|${era.inner.filter((w) => w.from == null || year >= w.from).length}|${ctx.roads().key}`;
   // Walls brought down go back up before anything is measured again.
   const raiseWalls = () => {
-    for (const b of cache.values()) for (const p of b.wallPieces) p.visible = true;
+    for (const b of cache.values()) for (const w of b.wallModels) w.inst.visible = true;
   };
   const regroundOne = (b: Built) => {
     b.models.forEach((m, i) => (m.position.y = ctx.groundAt(m.position.x, m.position.z) + b.modelOff[i]));
     b.blocks.forEach((k, i) => (k.y = ctx.groundAt(k.x, k.z) + b.blockOff[i]));
+    // The walls, each part with the ground at its own place along them.
+    if (b.wall) regroundWall(b.wall, ctx.groundAt);
     b.epoch = epoch;
     // Close enough to the old ground for afar; built again when the camera comes.
     b.exact = false;
@@ -1121,6 +1195,7 @@ export function createTowns(ctx: TownContext) {
       const key = keyOf(t.id, t.era);
       let b = cache.get(t.id);
       if (!b || b.key !== key || stale(b)) {
+        if (b) dropWall(b);
         b = buildEra(t.id, t.era, year, ctx);
         b.key = key;
         b.epoch = epoch;
@@ -1144,6 +1219,7 @@ export function createTowns(ctx: TownContext) {
     const allBlocks = built.flatMap((b) => b.blocks);
     blockLayer.draw(allBlocks.filter((k) => !k.monument));
     drawMonuments(allBlocks.filter((k) => k.monument));
+    drawWalls();
     applyFall();
     drawStreets();
     drawFields();
@@ -1171,28 +1247,13 @@ export function createTowns(ctx: TownContext) {
     breakables(id: string, color: string): Breakable[] {
       const b = built.find((t) => t.id === id);
       if (!b) return [];
-      const [cx, cz] = b.center;
-      const out: Breakable[] = [];
-      b.wallPieces.forEach((p, i) => {
-        if (p === b.wallHouse) return;
+      // Each stretch of wall (~10 m) and each tower, at the ground under it.
+      const out: Breakable[] = (b.wall?.pieces ?? []).map((p) => ({ ...p, color }));
+      for (const { inst: p, delay } of b.wallModels) {
         const m = MODELS[p.model].meters;
         const st = p.stretch ?? [1, 1, 1];
-        const ox = p.position.x - cx;
-        const oz = p.position.z - cz;
-        const len = Math.hypot(ox, oz) || 1;
-        out.push({
-          x: p.position.x,
-          z: p.position.z,
-          y: p.position.y,
-          yaw: p.yaw,
-          w: m[0] * st[0] * p.scale,
-          h: m[1] * st[1] * p.scale,
-          d: m[2] * st[2] * p.scale,
-          delay: delayOf(i),
-          out: [ox / len, oz / len],
-          color,
-        });
-      });
+        out.push({ x: p.position.x, z: p.position.z, y: p.position.y, yaw: p.yaw, w: m[0] * st[0] * p.scale, h: m[1] * st[1] * p.scale, d: m[2] * st[2] * p.scale, delay, out: [Math.sin(p.yaw), Math.cos(p.yaw)], color });
+      }
       return out;
     },
     /** A built town's wall, as world x, z points (none when it isn't built). */
@@ -1218,10 +1279,13 @@ export function createTowns(ctx: TownContext) {
     setFocus(x: number, z: number) {
       focus = { x, z };
       if (near && built.some(stale)) rebuild();
+      wallDetail();
     },
     onModels(fn: (models: ModelInstance[]) => void) {
       onChange = fn;
     },
+    /** The blocks built now (great buildings drawn in code, pools): the name tags find them here (inspect.ts). */
+    blocks: () => built.flatMap((b) => b.blocks),
     setYear(y: number) {
       if (y === year) return;
       year = y;
@@ -1318,7 +1382,8 @@ export function createTowns(ctx: TownContext) {
         for (const [hx, hz] of b.houses) if (Math.abs(hx - x) < 5 * METER && Math.abs(hz - z) < 5 * METER && Math.hypot(hx - x, hz - z) < 3.4 * METER + r) return true;
         // Not the footings: low, under what stands on them (and a gate's passage).
         for (const k of b.blocks) if (k.kind !== KIND.footing && (!k.monument || k.monument.height > 1.5)) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;
-        for (const m of b.wallPieces) {
+        if (b.wall && wallBlocks(b.wall.collider, x, z, r)) return true;
+        for (const m of [...b.wallModels.map((w) => w.inst), ...(b.wallHouse ? [b.wallHouse] : [])]) {
           const p = m.position;
           if (Math.abs(p.x - x) > 0.004 || Math.abs(p.z - z) > 0.004) continue;
           const size = MODELS[m.model]?.meters ?? [10, 10, 8];
@@ -1354,6 +1419,11 @@ export function createTowns(ctx: TownContext) {
     },
     /** For ?depurar: how a town's streets hold together (parts, share of the largest, gates that reach the market). */
     network: (id: string) => built.find((t) => t.id === id)?.network ?? null,
+    /** For ?depurar: a town's walls (gates, pieces, triangles) and its mesh. */
+    wall(id: string) {
+      const b = built.find((t) => t.id === id);
+      return b?.wall ? { ...b.wall, mesh: wallMeshes.get(b) ?? null, houseModel: b.wallHouse ?? null } : null;
+    },
     /** For ?depurar: a town's streets and the roads out of its gates. */
     streets: (id: string) => {
       const b = built.find((t) => t.id === id);
@@ -1378,6 +1448,9 @@ export function createTowns(ctx: TownContext) {
       monumentMesh?.geometry.dispose();
       monumentMaterial.dispose();
       for (const g of monumentCache.values()) g.dispose();
+      for (const b of cache.values()) dropWall(b);
+      wallMaterial.material.dispose();
+      for (const f of fallMaterials.values()) f.material.dispose();
       ctx.scene.remove(group);
     },
   };

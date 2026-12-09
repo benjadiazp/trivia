@@ -41,6 +41,13 @@ the rounds below.
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
 | 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
 | 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | spike done (`?webgpu`, see "WebGPU spike" below); full port to decide |
+| 31 | Textured sky per hour; sun and moon as lights; story control of the sky | in progress (WebGPU porting agent): physical sky into a cube map per hour (background, models' environment, water reflections), stars and moon phase in code, moon by day, `setCelestialOverride` for stories |
+| 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Next: boat wakes, caustics, spray in storms, sky.ts's cube of the sky in the reflection |
+| 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | researched (~/trivia-research-cache/research/stories/gabaon.md); to build on the sky override: night march from Guilgal, rout at Gabaón, flight down Bet-Horón, hailstones to Azecá, sun held over Gabaón and moon over the valley of Ayalón for about a day |
+| 34 | Walls that adapt to the terrain and stay contiguous | done: cityWalls.ts builds each town's walls in code, one mesh per town in metres around its middle. Stations every 4 m, mitred corners, the foot below the lowest ground across the wall, the top smoothed along it and stepped in courses; parts follow a new relief by anchors along the wall. A parapet with merlons (dropped beyond 1.5 km by draw range), towers at corners and every 22–45 m. Gates: in stone walls built in code (two towers, a passage at street height); in mud-brick walls (Jericó, Egypt, Mesopotamia) the Meshy city-gate, made in that style; both tried. Rahab's house in Jericó's gap. Stone or mud brick by land and era (plans/research/walls.md). Each ~10 m stretch carries its fall time; the vertex shader takes it down to a stub (cityWallMaterial.ts: one uniform per falling town; a TSL positionNode later). Walk collisions follow the wall line, with a clear passage at every gate (91 gates in 41 towns probed in 30 E.C.). Gates far from the ring (the temple mount's own) no longer cut it; gates onto the temple courts get no street; inner walls along the ring are left to the ring. Jerusalén in 30 E.C.: 80k triangles, built in 50–100 ms |
+| 35 | Cinematic cameras for storytelling (owner, 2026-12-09) | done (cinema.ts): shots on the story clock (establish, dolly, orbit, crane, track, ground, path, locked, lookUp), cuts and blends, handheld, clearance over ground, sea and buildings; Jericó and the Red Sea filmed; "Cine" mode (bars, no panels, C; Esc or a touch gives the camera back); camera keyframes in the workbench. Next: shots for more steps, depth of field on ?webgpu |
+| 36 | UI to show what is what and who is who: name tags, highlight, info cards | done (inspect.ts, Inspector.tsx, src/data/landmarks.json): tags over the great buildings, named gates, pools and named people when close (by importance, faded by distance, no overlaps, 12 at most); hover (Mac) or tap (iPad) highlights a building or person with a box; a tap opens a card (what it is, years it stood or the periods it is shown in, a summary, references, sources, related events; people link to the genealogy and list their events); "¿Qué es esto?" (Q) labels one or two of each kind of thing in view and lists the kinds; hidden in Hoy. Content for the owner to review: 51 buildings, 15 gates, 80 kinds. Next: a rim glow in TSL on the picked model, tags for the countryside's workplaces once they exist |
+| 37 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -204,6 +211,13 @@ is a bit broken", "how deep are the generations"):
   needs the COOP and COEP headers).
 - Rust compiled to WebAssembly only for one hot CPU function, if profiling
   ever shows one worth it.
+
+### Creation era (owner, 2026-12-09)
+
+- Before Adán the timeline shows no dates or year numbers: the creative days
+  are not literal and may span millions of years. Only labels: "En el
+  principio", "Primer día creativo" … "Sexto día creativo" (Adán and Eva at
+  its end). Dated history starts with Adán (4026 a.E.C.).
 
 ## Genealogy: plan
 
@@ -471,6 +485,53 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - the Jericó and Flood scenes with their sounds;
   - Saúl's reign has no borders (no JW map between −1117 and −1077).
 
+### Music (2026-12-09)
+
+- **Cues** (`scripts/generate-music.mjs`, ElevenLabs `music_v2_5`, instrumental,
+  ancient Near Eastern colour, no imitation of any film or composer):
+  `npm run music -- --dry-run`, then `--only <name>`. Raw takes are kept in
+  `~/trivia-research-cache/music-raw/`; `--reprocess` redoes the processing
+  from them for free (leading silence trimmed, a bed's faded tail cut,
+  loudness evened out by `normalize-audio.mjs` in stereo). Files go to
+  `public/audio/musica/<name>.<hash>.mp3`, listed in `src/data/music.json`
+  with their length and, for a hit, `hitAt` (where its peak comes). They are in
+  the study tools' offline group. About 14 credits a second.
+  - Beds (loop under a step): `journey` (travel, hopeful), `pastoral`
+    (village, Galilee), `sacred` (Sinaí, the tabernacle, God speaking),
+    `creation` (calm, vast wonder), `lament` (a death, mourning), `pursuit`
+    (suspense at night), `battle` (march, battle; no horn calls, so the
+    recorded shofars carry), `storm` (danger at sea), `explore` (very soft,
+    for exploring; off: `EXPLORE_BED` in score.ts).
+  - Hits (once, on a moment): `miracle` (a swell; the sea standing open, the
+    pillar), `triumph` (walls falling, victory), `stillness` (the calm after
+    a storm).
+- **Director** (`score.ts`, created in scene.ts): a step's music comes from
+  `scene.music` in journeys.json (a bed's name, or a list
+  `[{ "cue": "battle", "at": 0, "fade": 2 }, { "cue": "silence", "at": 14.6 },
+  { "cue": "triumph", "at": 16 }]`, seconds of the step; for a hit, `at` is
+  when its peak lands), else the journey's `music`, else defaults by effect:
+  Jericó (battle, silence for the long blast and the shout, triumph exactly at
+  `JERICHO.fall`), the Red Sea (pursuit, the miracle swell as the sea stands
+  open, pursuit again as the army follows, triumph as it closes), pursuit,
+  pillar; otherwise `journey`. `npm run check:mapa` checks the names.
+  The same bed carried into the next step keeps playing; another crossfades.
+  A bed lingers 30 s after its scene ends, then fades. Seeking plays the bed
+  at the right place and no hits. The music follows the music setting
+  (button on the map's toolbar), drops under the narrator, and the land's
+  ambience drops under it. `scene.debug().score` logs what played and when.
+- **For new stories** (Creation, Gabaón, the camp at Sinaí, the storm on
+  Galilee, the shipwreck): either put `scene.music` on the step, or call
+  `ctx.cue(name, { at, fade })` from the story's code (StoryContext): `at`
+  is the step's second (now if left out), `fade` the crossfade for a bed;
+  safe to call every frame (each name and second plays once per step).
+  E.g. the storm calmed: `ctx.cue("storm", { at: 0 })`, `ctx.cue("silence",
+  { at: 9, fade: 1 })`, `ctx.cue("stillness", { at: 9.5 })`. A new mood is a new
+  entry in `CUES` (generate-music.mjs) and a volume in `VOLUME` (score.ts).
+- **Open:** the owner has not listened yet (triumph ends on a cut near
+  9.5 s, softened by a fade; lament has quiet gaps); `creation` and
+  `stillness` wait for their stories; cues added by `ctx.cue` are not
+  restored when seeking (only `scene.music` and the defaults are).
+
 ### WebGPU spike (2026-12-09)
 
 Switches (all with `?depurar` to read the profiler):
@@ -581,3 +642,84 @@ Next if the port goes on: the ground's missing parts, cards and stand-ins in
 the same compute pass, then the other layers file by file (each gets its
 node material in webgpu/materials.ts and leaves the spike's hidden list).
 
+### Cinematic cameras (2026-12-09)
+
+- cinema.ts directs the camera through a story step's shot list. Where the
+  camera is at second t comes from t alone (subjects at t, lag as the
+  subject at t − lag, handheld as sines of t), so `seek(t)` always shows
+  the same frame. It moves the real camera and `controls.target` (kept on
+  the ground under what is filmed), so tiles, towns, grass and every level
+  of detail follow it. While it directs, OrbitControls and keepToGround
+  are off (they would clamp low and close shots and undo the roll).
+- Shot format (shots.mjs, checked by `npm run check:mapa`), in a step's
+  `scene.shots` (journeys.json; events.json too) or in code:
+  - `kind`: establish, dolly, orbit, crane, track, ground (eye height,
+    over the shoulder), path (Catmull-Rom through `keys`), locked, lookUp.
+    Each kind is a preset of one rig: what a shot leaves out comes from it.
+  - `at`: second the shot starts; it lasts until the next one. `blend`:
+    seconds to blend in from the shot before (0 is a cut). `ease`.
+  - `subject` / `look`: a place id, [lat, lon], or a story subject
+    (`@from @to @company @leader @rear @army @pillar @sea @town @wall
+    @marchers @horns @ark`).
+  - `distance`, `height` (metres), `angle` (compass bearing to the camera,
+    or from the subject's heading with `relative`), `tilt`, `fov`, `roll`
+    (degrees): a number, or [from, to] eased over the shot. `side`, `aim`
+    (metres), `shift` [x, y] (screen share), `lag`/`lead` (seconds),
+    `handheld` (0–1).
+  - `keys` (path): `{ t, pos, look, fov?, roll? }`, metres from the
+    subject, seconds from the shot's start. The workbench (modelos,
+    "Tomas de cámara") records them: its middle is the subject.
+  - `scene.scale`: people drawn that many times life size for the whole
+    step (fixed, not from the camera), and the shots' metres with them.
+    The Red Sea is 400.
+- Showcases: Jericó in story.ts on the JERICHO clock (wide over the plain,
+  behind the Ark, among the horn priests, low at the wall for the blast,
+  wide as the walls fall, in over the rubble); the Red Sea in
+  journeys.json (wide from Egypt's side, up at the pillar from among the
+  last, behind Moisés between the walls of water, among the last of
+  them, ahead of the chariots, crane up as the sea closes).
+- "Cine" (film button, C): black bars, a vignette, the panels, names and
+  journey lines step aside while shots play. Esc, a click, a touch or the
+  wheel gives the camera back, easing to the view the user had. A step
+  with no shots eases the field of view back and frames as before.
+- Not done: depth of field and film grain (only worth it in TSL on
+  ?webgpu); the clearance lifts the camera over buildings found by
+  `towns.blocked`, which misses some wall pieces close in.
+### WebGPU water (2026-12-09)
+
+On `?webgpu` the sea, the Mar de Galilea and the Mar Salado are new
+(`webgpu/water.ts`, `webgpu/waterWaves.ts`); the WebGL path keeps `water.ts`.
+- **Mesh:** a clipmap that follows the camera (10 rings of 128×128 cells,
+  each twice as coarse; the finest cell ~1/48 of the camera's height),
+  rings snapped to their own cells, vertices sliding onto the coarser ring
+  near the edge (no cracks), the last ring out to the horizon, all held in
+  each water's box. Waves move the vertices close in, flat far away. The
+  coast is the terrain's own (land drawn above the water, seabed below).
+- **Waves:** an FFT ocean in compute shaders: JONSWAP spectrum from wind,
+  direction, fetch, plus swell; three patches (500, 85, 13 m) of 128²;
+  Stockham inverse FFT; choppy displacement, slopes, whitecaps from the
+  Jacobian kept a few seconds; mipmapped. `?olas=gerstner` for 12 Gerstner
+  waves instead.
+- **Weather:** `water.ts` `seaWeatherAt` (usual wind per water and hour:
+  Galilea glassy at dawn, breeze by afternoon; north winds in the Red Sea
+  gulfs) and `setSeaWeather` for stories. Story effect `storm` (Pablo off
+  Malta); the Red Sea crossing blows a strong east wind.
+- **Shading:** a "shallows" picture of depth and distance to the shore
+  around the camera, taken from the ground as drawn (remade as the camera
+  moves and when finer tiles arrive; the elevation data farther out);
+  seabed seen through (screen copy) and bent by the waves, light taken away
+  with depth; sky Fresnel reflection blurred by the waves too small to see;
+  sun/moon glitter with wave roughness; light through the crests; foam
+  (whitecaps, breakers broken along their crests, wash at the waterline);
+  cloud shadows; story night and tint; the parting corridor.
+- The scene's depth can't be read (multisampled canvas), hence the shallows
+  picture. The sky probe (scene.environment) sampled black on this path, so
+  the reflection is the dome's gradient worked out in the shader, behind one
+  function (`?reflejo=sonda` for the probe) for sky.ts's cube when it comes.
+- Measured (production build, `?webgpu&depurar&nitidez=1`, 1470×692, M-series
+  Mac shared with 2–6 other agents' map tabs, so ±0.3 ms): water (mesh +
+  FFT) ~0.45 ms at Galilee close up, within noise at the Jope coast, ~0.8 ms
+  with open sea filling the screen from 2 km; the FFT compute ~0.12–0.15 ms.
+- Not done: boat wakes, caustics, spray in storms, the lakes' real beds
+  (Galilea's bed is ~1 m under its surface in the data: storm troughs are
+  clamped there), trees standing in the lake near Capernaúm (vegetation).

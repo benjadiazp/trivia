@@ -3,6 +3,8 @@ import { readFileSync } from "fs";
 import { gunzipSync } from "zlib";
 import { events, existsAt, features, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
+import { shotProblems } from "../src/app/estudio/mapa/shots.mjs";
+import { landmarkProblems } from "./check-landmarks.mjs";
 const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
@@ -101,11 +103,14 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
     if (s.scene?.travel && !TRAVELS.includes(s.scene.travel)) problems.push(`${j.id} step ${i}: travel "${s.scene.travel}" unknown`);
+    // The camera: a shot list (shots.mjs), and the people's size it is measured in.
+    if (s.scene?.shots != null) for (const p of shotProblems(s.scene.shots, (id) => placeById.has(id))) problems.push(`${j.id} step ${i}: ${p}`);
+    if (s.scene?.scale != null && !(typeof s.scene.scale === "number" && s.scene.scale >= 1)) problems.push(`${j.id} step ${i}: scale must be a number ≥ 1 (times life size)`);
     for (const e of s.scene?.effects ?? []) {
       if (!EFFECTS.includes(e.type)) problems.push(`${j.id} step ${i}: effect "${e.type}" unknown`);
       // The sea opens between two shores: both on land, water between them.
@@ -125,6 +130,41 @@ for (const j of journeys) {
   });
 }
 
+// Events outside the journeys may carry shots too (for when they play as scenes).
+for (const e of events)
+  if (!e.journey && e.scene?.shots != null) for (const p of shotProblems(e.scene.shots, (id) => placeById.has(id))) problems.push(`${e.id}: ${p}`);
+// Music (score.ts): every cue named must be recorded (src/data/music.json,
+// scripts/generate-music.mjs); a journey's or a step's single cue is a bed
+// that loops; a list of cues goes in time order within the step.
+const music = JSON.parse(readFileSync(new URL("../src/data/music.json", import.meta.url), "utf8"));
+for (const f of Object.values(music)) {
+  try {
+    readFileSync(new URL(`../public${f.file}`, import.meta.url));
+  } catch {
+    problems.push(`music: ${f.file} is missing`);
+  }
+}
+const checkMusic = (where, plan) => {
+  if (plan == null) return;
+  if (typeof plan === "string") {
+    if (music[plan]?.kind !== "bed") problems.push(`${where}: music "${plan}" is not a recorded bed`);
+    return;
+  }
+  if (!Array.isArray(plan)) return problems.push(`${where}: music should be a cue name or a list of { cue, at, fade }`);
+  let last = -Infinity;
+  for (const c of plan) {
+    if (c.cue !== "silence" && !music[c.cue]) problems.push(`${where}: music cue "${c.cue}" is not recorded`);
+    if (c.at != null && (typeof c.at !== "number" || c.at < 0)) problems.push(`${where}: music "${c.cue}" at ${c.at}`);
+    if ((c.at ?? 0) < last) problems.push(`${where}: music cues out of order`);
+    last = c.at ?? 0;
+  }
+};
+for (const j of journeys) {
+  checkMusic(j.id, j.music);
+  j.steps.forEach((s, i) => checkMusic(`${j.id} step ${i}`, s.scene?.music));
+}
+for (const e of events) if (!e.journey) checkMusic(e.id, e.scene?.music);
+
 // Named seas, rivers and lands: on the map, with a Bible reference when the
 // Bible names them, and no id shared with a place.
 for (const f of features) {
@@ -133,6 +173,9 @@ for (const f of features) {
   if ((f.from != null || f.until != null) && !f.whenSource) problems.push(`${f.id}: "from"/"until" need whenSource`);
   if (!(f.lat > 22 && f.lat < 43 && f.lon > 10 && f.lon < 50)) problems.push(`${f.id}: outside the map`);
 }
+
+// The name tags and info cards (landmarks.json).
+problems.push(...landmarkProblems({ events, people }));
 
 if (problems.length) {
   console.error(`\n${problems.length} problems:\n- ${problems.join("\n- ")}`);

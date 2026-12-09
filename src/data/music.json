@@ -1,0 +1,65 @@
+{
+  "journey": {
+    "file": "/audio/musica/journey.f877086801.mp3",
+    "kind": "bed",
+    "duration": 40.029
+  },
+  "pastoral": {
+    "file": "/audio/musica/pastoral.b649094ba2.mp3",
+    "kind": "bed",
+    "duration": 40.03
+  },
+  "sacred": {
+    "file": "/audio/musica/sacred.9d97bf551b.mp3",
+    "kind": "bed",
+    "duration": 39.95
+  },
+  "creation": {
+    "file": "/audio/musica/creation.5200bcde3e.mp3",
+    "kind": "bed",
+    "duration": 48.021
+  },
+  "lament": {
+    "file": "/audio/musica/lament.5143468228.mp3",
+    "kind": "bed",
+    "duration": 32.6
+  },
+  "pursuit": {
+    "file": "/audio/musica/pursuit.863213caf1.mp3",
+    "kind": "bed",
+    "duration": 32.037
+  },
+  "battle": {
+    "file": "/audio/musica/battle.3bad29aa3e.mp3",
+    "kind": "bed",
+    "duration": 30.75
+  },
+  "storm": {
+    "file": "/audio/musica/storm.d743a85e39.mp3",
+    "kind": "bed",
+    "duration": 32.041
+  },
+  "explore": {
+    "file": "/audio/musica/explore.41b3090c67.mp3",
+    "kind": "bed",
+    "duration": 58.672
+  },
+  "miracle": {
+    "file": "/audio/musica/miracle.333312cad5.mp3",
+    "kind": "hit",
+    "duration": 11.59,
+    "hitAt": 2.85
+  },
+  "triumph": {
+    "file": "/audio/musica/triumph.adb8b1fc65.mp3",
+    "kind": "hit",
+    "duration": 12.016,
+    "hitAt": 0.05
+  },
+  "stillness": {
+    "file": "/audio/musica/stillness.6c2fbdfcd3.mp3",
+    "kind": "hit",
+    "duration": 11.6,
+    "hitAt": 0
+  }
+}

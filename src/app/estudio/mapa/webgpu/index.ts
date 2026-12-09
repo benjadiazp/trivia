@@ -20,6 +20,7 @@ export { blockNodeMaterial } from "./blocks";
 /** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
 export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>
   new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], new THREE.Line2NodeMaterial(look)) as unknown as import("three").Object3D;
+export { createGpuWater } from "./water";
 
 /**
  * A WebGPURenderer on the WebGPU backend (three would silently fall back to

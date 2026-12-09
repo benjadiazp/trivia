@@ -28,8 +28,8 @@ export type WaterContext = {
 };
 
 // How deep, as a texture over a region: sqrt of the depth, so the shallows
-// get most of the range; 0 is land.
-function depthTexture(r: Region, depthAt: (lat: number, lon: number) => number, scale: number) {
+// get most of the range; 0 is land. Shared with the WebGPU water.
+export function depthTexture(r: Region, depthAt: (lat: number, lon: number) => number, scale: number) {
   const w = Math.round(r.width * scale);
   const h = Math.round(r.height * scale);
   const data = new Uint8Array(w * h);
@@ -200,12 +200,7 @@ export function createWater(ctx: WaterContext) {
   // The sea, over the whole map.
   const sea = plane(wideBox.x, wideBox.y, wideBox.z, wideBox.w, waterMaterial(uniforms, 0, 0));
   // The lakes of the rift, each at its own level, over its own basin.
-  const lakes = [
-    // Mar de Galilea (about −212 m): a lake, smaller waves (and its storms in the stories).
-    { level: -212, lat: [32.69, 32.93], lon: [35.5, 35.67], calm: 0.5, mineral: 0 },
-    // Mar Salado (about −415 m): still, milky and mineral, salt on its shores.
-    { level: -415, lat: [31.0, 31.85], lon: [35.3, 35.65], calm: 0.85, mineral: 1 },
-  ].map((l) => {
+  const lakes = LAKES.map((l) => {
     const [x0, z0] = ctx.project(l.lat[1], l.lon[0]);
     const [x1, z1] = ctx.project(l.lat[0], l.lon[1]);
     const mesh = plane(x0, z0, x1, z1, waterMaterial(uniforms, l.calm, l.mineral));
@@ -227,4 +222,67 @@ export function createWater(ctx: WaterContext) {
       uniforms.depthDetail.value.dispose();
     },
   };
+}
+
+// --- Shared with the WebGPU water (webgpu/water.ts) -------------------------------
+
+/** The lakes of the rift, each a surface of its own at its level. */
+export const LAKES = [
+  // Mar de Galilea (about −212 m): a lake, smaller waves (and its storms in the stories).
+  { id: "galilea", level: -212, lat: [32.69, 32.93], lon: [35.5, 35.67], calm: 0.5, mineral: 0 },
+  // Mar Salado (about −415 m): still, milky and mineral, salt on its shores.
+  { id: "salado", level: -415, lat: [31.0, 31.85], lon: [35.3, 35.65], calm: 0.85, mineral: 1 },
+] as const;
+export type WaterBodyId = "mar" | (typeof LAKES)[number]["id"];
+
+/**
+ * The wind on the water, which makes the waves (webgpu/waterWaves.ts):
+ * - `wind`: its speed 10 m over the water, m/s (3 a breeze, 8 a fresh
+ *   wind with whitecaps, 15 a gale, 25 a storm);
+ * - `direction`: where it blows toward, radians in the map's x/z plane
+ *   (0 east, π/2 south);
+ * - `fetch`: how far it has blown over open water, km (a lake's waves stay
+ *   short however strong the wind);
+ * - `swell`: 0–1, long waves from a storm far away, at an angle;
+ * - `storm`: 0–1, how stormy it looks (darker, wilder water, more spray).
+ */
+export type SeaWeather = { wind: number; direction: number; fetch: number; swell: number; storm: number };
+
+// Each water's usual wind (Perspicacia, "Galilea, Mar de": sudden storms come
+// down onto the lake from the heights around it; "Viento": the
+// Mediterranean's westerlies, the Euroaquilón of Hechos 27:14).
+const USUAL: Record<"mar" | "rojo" | WaterBodyId, SeaWeather> = {
+  // The westerlies of the Mediterranean, toward the coast of Israel.
+  mar: { wind: 7, direction: Math.atan2(0.35, 1), fetch: 400, swell: 0.35, storm: 0 },
+  // The gulfs of the Red Sea: north winds down their length.
+  rojo: { wind: 8, direction: Math.PI / 2, fetch: 150, swell: 0.1, storm: 0 },
+  // The lake: glassy at dawn, a westerly breeze down from the hills by afternoon.
+  galilea: { wind: 5, direction: 0.15, fetch: 12, swell: 0, storm: 0 },
+  salado: { wind: 3, direction: Math.PI / 2, fetch: 15, swell: 0, storm: 0 },
+};
+
+let storyWeather: Partial<SeaWeather> | null = null;
+/**
+ * The weather a story brings (null: back to the usual), e.g.
+ * `setSeaWeather({ wind: 18, storm: 1 })` for the storm Jesús calmed on the
+ * lake (Mateo 8:23-27), or `{ wind: 25, direction: …, storm: 1 }` for
+ * Pablo's ship off Malta (Hechos 27). What isn't given stays as usual.
+ */
+export const setSeaWeather = (w: Partial<SeaWeather> | null) => {
+  storyWeather = w;
+};
+
+const smooth01 = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The weather on a water, where the camera looks (lat, lon), at an hour (0–24). */
+export function seaWeatherAt(body: WaterBodyId, lat: number, lon: number, hour: number): SeaWeather {
+  const usual = { ...USUAL[body === "mar" && lat < 30.2 && lon > 32.2 ? "rojo" : body] };
+  // The wind rises through the day and drops in the night (sea breezes;
+  // the lake is calmest at dawn, Juan 21:4).
+  const day = smooth01(7, 13, hour) * (1 - smooth01(18, 23, hour));
+  usual.wind *= body === "mar" ? 0.7 + 0.3 * day : 0.25 + 0.75 * day;
+  return { ...usual, ...storyWeather };
 }
