@@ -13,6 +13,8 @@ export type GrassContext = {
   groundAt: (x: number, z: number) => number;
   /** How much grass grows at a world spot, 0 to 1. */
   densityAt: (x: number, z: number) => number;
+  /** On the WebGPU path: the blades' node material (webgpu/cover.ts). */
+  gpu?: typeof import("./webgpu/cover").grassNodeMaterial;
 };
 
 // Two layers: full tufts close by, and beyond them a sparse layer of plain
@@ -93,6 +95,11 @@ export function createGrass(ctx: GrassContext) {
   const makeLayer = (layer: { side: number; patch: number; seg: number }, hole: number) => {
   const geometry = tufts(layer.side, layer.patch, layer.seg);
   const own = { grassPatch: { value: layer.patch }, grassHole: { value: hole }, grassEdge: { value: hole > 0 ? 0.12 : 0.3 } };
+  if (ctx.gpu) {
+    const mesh = new THREE.Mesh(geometry, ctx.gpu(uniforms, layer.patch, hole, own.grassEdge.value) as unknown as THREE.Material);
+    mesh.frustumCulled = false;
+    return mesh;
+  }
   const material = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
   material.customProgramCacheKey = () => `grass-${layer.seg}`;
   material.onBeforeCompile = (shader) => {

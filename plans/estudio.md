@@ -573,6 +573,85 @@ machine shared with other agents, so fps moved ±30 % between runs):
 - Same triangles and draws on both (±2 %).
 - GPU time can't be compared yet: the WebGPU ground is a subset.
 
+### WebGPU port (2026-12-09, after the decision)
+
+Layer by layer, each in TSL under `webgpu/` (one function per effect in
+`webgpu/common.ts`: noise, the clouds' density, the trains of waves, the
+parting of the sea, shared uniforms and textures), so the GLSL path can be
+deleted at parity. The default stays WebGL.
+
+Ported:
+- Ground (`webgpu/ground.ts`): everything life.ts and groundDetail.ts draw
+  on it: cloud shadows, the waves' light on rivers and lakes, the parting of
+  the sea, dunes, ripples, heat shimmer, swaying grass, the painted ground
+  up close, borders and roads of the year, the tint of the hour. In life.ts
+  the rivers' branch shadows `sea` with 0, which turns off its reflection,
+  glint, shallows, whitecaps, breakers and shore surf: the port draws what
+  WebGL really shows. The road strips close in draw on both paths.
+- Sky dome (`webgpu/sky.ts`): the sky below, in TSL.
+- Grass, ground cover and wildflowers (`webgpu/cover.ts`): same placement
+  in the vertex stage as WebGL (each copy finds its spot in the patch and
+  reads the small height and land maps). Moving it to a compute pass with
+  compaction and indirect draws is left for later: the patches are small.
+  Node materials flip the normal of a double-sided card's back face, which
+  WebGL doesn't show here (the backs went black): these use the geometry's
+  normal on both sides.
+- Clouds, cirrus and scud, birds (`webgpu/clouds.ts`); the journeys' arcs
+  (three's WebGPU Line2 with Line2NodeMaterial); the clouds show in the
+  sky's cube map on both paths.
+- Particles (`webgpu/vfx.ts`: cards facing the camera from its right and up
+  axes, so fog works) and debris (masonry node material, reading the
+  instance colour to tell stone from plaster). Still moved on the CPU.
+- The block layers (`webgpu/blocks.ts`, cities.ts facade in TSL): the
+  symbolic towns; each copy's size in an `aSize` attribute on this path.
+- The ground lit by the hour (owner, 2026-12-09; WebGPU only, WebGL as
+  it was): terrain.ts paints, on this path, a normal map from the elevation
+  data at each map's and tile's resolution (normal x, z, and the relief
+  shading it baked into the colours). The shader divides that shading out
+  and lights the hills with the sun where it is (the moon at night, a
+  story's held sun), the sky's cube map tinting the shadows; with the sun in
+  the north-west the map looks as before. Up close the ground pictures are
+  a PBR set made in code (grain as albedo, height, a normal from the
+  height, roughness per ground, AO from the height), height-blended between
+  soil, rock, sand, gravel, grass and scrub, lit through the ground's normal
+  bent by the pictures' one, with a little sheen on rock. Cost: one more
+  texture read per pixel (the normal map) and one tiny cube read; up close
+  no extra reads (the normals ride in the pictures' B and A channels).
+- Ported layers are listed in scene.ts (`spikeShown`, or `userData.webgpu`
+  for meshes added later), so `?spike` on WebGL draws the same set.
+
+### The sky per hour (owner, 2026-12-09)
+
+sky.ts, both paths (GLSL dome on WebGL, TSL in `webgpu/sky.ts`; the same
+formula in JS gives the fog and the lights their colours):
+- The daylight sky is Preetham's scattering model (as three's Sky.js) with
+  an exposure and a filmic curve: deep blue overhead, pale haze at the
+  horizon, gold and red round a low sun, the sun's disc. At night a dark
+  blue sky, stars drawn in code (round points, bright and faint) turning
+  about the pole with the hour, and the Milky Way. The moon has its own
+  path (`moonAt`: a waxing gibbous moon, 10 days old), its phase lit from
+  the sun, pale by day when it is up.
+- The sun and the moon are two DirectionalLights, each with its colour
+  (sunlight reddened through the air when low) and strength by the hour.
+- The sky is drawn into a cube map (256 a face, half float, mipmapped) from
+  the camera, with the clouds lent to it (WebGL; on WebGPU once the clouds
+  are ported), when the light changes and every 2 s while the clouds move.
+  `skyEnvironment()` / `skyUniforms.skyEnv` give it to the water (the water
+  agent's reflections) and the ground's rivers sample it (Fresnel, the
+  waves' normals, the sun's glint), on both paths. The models' environment
+  is its blur (PMREM), made again only every half hour of the sun.
+- Stories: `setCelestialOverride({ hour, moonDir, moonDay })` holds the sun
+  at an hour's place while the clock goes on, puts the moon anywhere, and
+  shows it clearly by day (Josué 10:12-14); `setStoryNight` as before.
+  `window.mapa.setCelestialOverride` with `?depurar`.
+- The dome itself stays drawn every frame (sharp stars and sun at any
+  size); the cube map is only what is reflected.
+
+Left: water (owned by the water agent), cards and stand-ins in the compute
+pass with the shared nearest-first caps per level, particles and debris on
+the GPU, grass by compute; towns, streets, fields and walls after the walls
+work.
+
 Next if the port goes on: the ground's missing parts, cards and stand-ins in
 the same compute pass, then the other layers file by file (each gets its
 node material in webgpu/materials.ts and leaves the spike's hidden list).

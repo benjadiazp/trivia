@@ -70,6 +70,7 @@ import { METER } from "../units";
 import { LAKES, depthTexture, seaWeatherAt, setSeaWeather, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
+import { skyAt } from "./common";
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
 
 type N = any;
@@ -187,25 +188,17 @@ export function createGpuWater(ctx: GpuWaterContext) {
   // it is made again when the hour moves on). One node per material.
   const envNodes: N[] = [];
   let envSet: THREE.Texture | null = null;
-  // The sky seen in the water, in one place to switch over. The probe of
-  // sky.ts (scene.environment) sampled black on this path, so by default the
-  // sky is worked out here as the dome draws it: the horizon's haze up to
-  // the zenith's blue, softer with rougher water (?reflejo=sonda: the
-  // probe). When sky.ts offers its cube of the sky for each hour, it goes
-  // here.
+  // The sky seen in the water, in one place: the sky's cube map for the
+  // hour (sky.ts skyEnvironment, with its clouds), blurrier with rougher
+  // water (its mip levels). ?reflejo=sonda: the models' probe instead.
   const probe = params.get("reflejo") === "sonda";
-  const horizon = shared({ value: ctx.horizon }, new THREE.Color());
-  const skyMid = shared(skyUniforms.skyReflect, new THREE.Color());
   const skyReflection = (env: THREE.Texture, dir: N, rough: N): N => {
     if (probe) {
       const n: N = pmremTexture(env, dir, rough);
       envNodes.push(n);
       return n;
     }
-    const zenith = skyMid.mul(2).sub(horizon).max(0);
-    const up = clamp(dir.y, 0, 1);
-    const k = pow(smoothstep(-0.02, 0.9, up), mix(0.6, 1.2, rough));
-    return mix(horizon, zenith, k);
+    return skyAt(dir, rough.mul(6));
   };
 
   const time = shared(lifeTime, 0);

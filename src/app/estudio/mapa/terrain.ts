@@ -275,6 +275,7 @@ export function paint(
     colors,
     kind,
     coarseSea,
+    normals,
   }: {
     fade: boolean;
     riverScale: number;
@@ -284,6 +285,10 @@ export function paint(
     // The fine heights have no sea floor (the sea reads 0): take its depth
     // from the coarser maps, so the sea's color matches theirs.
     coarseSea?: boolean;
+    // The WebGPU path relights the ground with the sun of the hour: the
+    // surface's normal (world x, z in R, G) and the relief shading painted
+    // into the colours (B, ÷ 1.5), so its shader can take it out again.
+    normals?: HTMLCanvasElement;
   }
 ) {
   // The photo's color at a point (bilinear), into cr/cg/cb.
@@ -315,6 +320,8 @@ export function paint(
   // canvases store colors premultiplied, so a low alpha would lose them.
   const kindImage = kind ? new ImageData(r.width, r.height) : undefined;
   const kp = kindImage?.data;
+  const normalImage = normals ? new ImageData(r.width, r.height) : undefined;
+  const np = normalImage?.data;
   // Meters per pixel, for slopes.
   const dxm = ((r.lon[1] - r.lon[0]) / r.width) * m.cos * KM_PER_DEGREE * 1000;
   const dym = ((r.lat[1] - r.lat[0]) / r.height) * KM_PER_DEGREE * 1000;
@@ -348,6 +355,7 @@ export function paint(
       const h = data[row * W + col];
       const ko = (row * W + col) * 4;
       if (kp) kp[ko + 3] = 255;
+      if (np) np.set([128, 128, byte(1 / 1.5), 255], ko);
       if (m.waterAt(h, lat, lon)) {
         if (inRift(lat, lon)) {
           set(LAKE);
@@ -393,6 +401,7 @@ export function paint(
         cr *= k;
         cg *= k;
         cb *= k;
+        if (np) np.set([byte(-east / len / 2 + 0.5), byte(north / len / 2 + 0.5), byte(k / 1.5), 255], ko);
       }
       if (fade) mix(SKY_C, 1 - m.edgeFade(col, row, r));
       const o = (row * W + col) * 4;
@@ -403,6 +412,11 @@ export function paint(
     }
   }
   ctx.putImageData(image, 0, 0);
+  if (normals && normalImage) {
+    normals.width = r.width;
+    normals.height = r.height;
+    normals.getContext("2d")!.putImageData(normalImage, 0, 0);
+  }
   const kctx = kind && kindImage ? kind.getContext("2d")! : undefined;
   if (kind && kctx && kindImage) {
     kind.width = r.width;
@@ -668,15 +682,17 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
 export type FineGround = ReturnType<typeof fineGround>;
 
 /** A fine tile's painted texture and meshes, once its heights are loaded. */
-export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid) {
+/** `withNormals`: also the normal map (the WebGPU path's lighting, see paint). */
+export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid, withNormals = false) {
   const { grid, cols, rows } = fineTile(f, key);
   const canvas = document.createElement("canvas");
   // Rivers as wide on the ground as on the coarser maps.
   const detail = m.meta.regions.detail;
   const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
   const kind = document.createElement("canvas");
-  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true });
-  return { canvas, kind, chunk: patch(m, grid, data, 1, cols, 1, rows, false, 4, FINE_STEPS) };
+  const normals = withNormals ? document.createElement("canvas") : undefined;
+  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true, normals });
+  return { canvas, kind, normals, chunk: patch(m, grid, data, 1, cols, 1, rows, false, 4, FINE_STEPS) };
 }
 
 // Lets the browser draw a frame (the loading message) between steps.
@@ -687,7 +703,9 @@ export async function buildTerrain(
   meta: TerrainMeta,
   wideHeights: Int16Array,
   detailHeights: Int16Array,
-  colors: { wide?: ColorGrid; detail?: ColorGrid } = {}
+  colors: { wide?: ColorGrid; detail?: ColorGrid } = {},
+  /** Also the normal maps (the WebGPU path's lighting, see paint). */
+  withNormals = false
 ) {
   const m = terrainMath(meta, wideHeights, detailHeights);
   const rivers = snapRivers(m);
@@ -696,12 +714,14 @@ export async function buildTerrain(
   const wideKind = document.createElement("canvas");
   const detailKind = document.createElement("canvas");
   const { wide, detail } = meta.regions;
-  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide, kind: wideKind });
+  const wideNormals = withNormals ? document.createElement("canvas") : undefined;
+  const detailNormals = withNormals ? document.createElement("canvas") : undefined;
+  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide, kind: wideKind, normals: wideNormals });
   await breathe();
-  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5, colors: colors.detail, kind: detailKind });
+  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5, colors: colors.detail, kind: detailKind, normals: detailNormals });
   await breathe();
   const wideChunks = buildChunks(m, "wide");
   await breathe();
   const detailChunks = buildChunks(m, "detail");
-  return { m, rivers, wideCanvas, detailCanvas, wideKind, detailKind, wideChunks, detailChunks };
+  return { m, rivers, wideCanvas, detailCanvas, wideKind, detailKind, wideNormals, detailNormals, wideChunks, detailChunks };
 }

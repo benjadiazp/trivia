@@ -319,8 +319,9 @@ export default function BibleMap() {
   // (window.mapa.scene.flyTo(["jerusalen"], { distance: 1 })).
   useEffect(() => {
     if (!ready || !new URLSearchParams(window.location.search).has("depurar")) return;
-    import("./life").then(({ storyUniforms }) => {
+    Promise.all([import("./life"), import("./sky")]).then(([{ storyUniforms }, { setCelestialOverride }]) => {
       (window as unknown as { mapa: object }).mapa = {
+        setCelestialOverride,
         seek: (t: number) => journey && sceneRef.current?.seekStory(storyStep(journey, step), t),
         storyUniforms,
         scene: sceneRef.current,

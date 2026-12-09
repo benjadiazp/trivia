@@ -25,7 +25,7 @@ import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
 import { createWalk } from "./walk";
 import { createStory, type StoryStep } from "./story";
-import { createCities, sizeOf, styleOf } from "./cities";
+import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createModels, METER } from "./models";
 import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
@@ -120,7 +120,9 @@ export async function createMapScene(
     photo(meta.regions.detail),
     photo(meta.regions.fine),
   ]);
-  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors });
+  // ?webgpu lights the ground by the hour: it needs the normal maps too.
+  const wantNormals = new URLSearchParams(window.location.search).has("webgpu");
+  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors }, wantNormals);
   const terrain = built.m;
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
@@ -265,7 +267,13 @@ export async function createMapScene(
     renderer,
     fog,
     storyUniforms.tint.value,
-    gpu && gpuRenderer ? { dome: gpu.skyDomeMaterial, pmrem: () => gpu.pmremFor(gpuRenderer) as unknown as ReturnType<NonNullable<Parameters<typeof createSky>[4]>["pmrem"]> } : undefined
+    gpu && gpuRenderer
+      ? {
+          dome: gpu.skyDomeMaterial,
+          pmrem: () => gpu.pmremFor(gpuRenderer) as unknown as ReturnType<NonNullable<Parameters<typeof createSky>[4]>["pmrem"]>,
+          cubeTarget: gpu.skyCubeTarget as unknown as NonNullable<Parameters<typeof createSky>[4]>["cubeTarget"],
+        }
+      : undefined
   );
   // What the spike draws: these (the sky and its lights), the terrain and the models.
   const spikeShown = new Set<THREE.Object3D>(scene.children);
@@ -299,6 +307,8 @@ export async function createMapScene(
   const detailTexture = texture(built.detailCanvas);
   const wideKind = kindTexture(built.wideKind);
   const detailKind = kindTexture(built.detailKind);
+  const wideNormals = built.wideNormals ? kindTexture(built.wideNormals) : null;
+  const detailNormals = built.detailNormals ? kindTexture(built.detailNormals) : null;
 
   // Both sides: the skirts under the chunk edges are seen from either side.
   const detailMaterial = new THREE.MeshBasicMaterial({ map: detailTexture, side: THREE.DoubleSide });
@@ -458,8 +468,8 @@ export async function createMapScene(
   if (gpu) {
     // WebGPU: the ground's node material in place of the patched GLSL.
     const swap = new Map<THREE.Material, THREE.Material>([
-      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] } })],
-      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, under: holeMask(fineLevel) })],
+      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] } })],
+      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, under: holeMask(fineLevel) })],
     ]);
     terrainGroup.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -575,12 +585,13 @@ export async function createMapScene(
           state.status = "idle";
           return;
         }
-        const { canvas, kind, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors);
+        const { canvas, kind, normals, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu);
         const map = new THREE.CanvasTexture(canvas);
         map.colorSpace = THREE.SRGBColorSpace;
         map.anisotropy = maxAnisotropy();
         const kindMap = kindTexture(kind);
-        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, under: opts.under ? holeMask(opts.under) : null }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+        const normalMap = normals ? kindTexture(normals) : null;
+        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, under: opts.under ? holeMask(opts.under) : null }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
         if (!gpu) {
           material.onBeforeCompile = (shader) => {
             if (opts.under) holeUnder(shader, opts.under);
@@ -612,6 +623,7 @@ export async function createMapScene(
           material.dispose();
           map.dispose();
           kindMap.dispose();
+          normalMap?.dispose();
         };
         state.status = "ready";
         setMask(key, true);
@@ -948,6 +960,7 @@ export async function createMapScene(
   const [x0, z0] = terrain.project(0, 0);
   const perLon = terrain.project(0, 1)[0] - x0;
   const perLat = terrain.project(1, 0)[1] - z0;
+  setGpuBlocks(gpu ? (gpu.blockNodeMaterial as unknown as () => THREE.Material) : null);
   const cities = createCities(
     {
       scene,
@@ -963,6 +976,7 @@ export async function createMapScene(
     places
   );
   disposables.push(cities);
+  spikeShown.add(cities.group);
 
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
@@ -1084,6 +1098,7 @@ export async function createMapScene(
     greenAt: (lat, lon) => landAt(lat, lon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z),
+    gpu: gpu?.floraNodeMaterial,
   });
   scene.add(flora.mesh);
   disposables.push(flora);
@@ -1097,6 +1112,7 @@ export async function createMapScene(
       // Some grass even on dry land, thick where it is green.
       return Math.min(0.95, 0.35 + l.green * 1.1) * (1 - l.sand * 0.85);
     },
+    gpu: gpu?.grassNodeMaterial,
   });
   scene.add(grass.mesh);
   disposables.push(grass);
@@ -1105,13 +1121,15 @@ export async function createMapScene(
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     landAt: (x, z) => landAt((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z),
+    gpu: gpu?.coverNodeMaterial,
   });
   scene.add(cover.group);
+  spikeShown.add(grass.mesh).add(cover.group).add(flora.mesh);
   disposables.push(cover);
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
-  const vfx = createVfx(scene);
+  const vfx = createVfx(scene, gpu?.vfxNodeMaterial);
   // Things breaking apart in the stories (debris.ts).
-  const debris = createDebris(scene);
+  const debris = createDebris(scene, gpu?.masonryNodeMaterial);
   disposables.push(debris);
   disposables.push(vfx);
   let hearthKey = "";
@@ -1309,13 +1327,16 @@ export async function createMapScene(
   };
 
   // --- Life: birds, and the clock of the moving water, clouds and grass ------------
-  const birds = createBirds(terrain.project, groundY);
-  const clouds = createClouds();
+  const birds = createBirds(terrain.project, groundY, gpu?.birdsNodeMaterial);
+  const clouds = createClouds(gpu?.cloudsNodeMaterial);
   scene.add(clouds.mesh);
   // Two more layers, each with its own wind: high cirrus, low scud.
-  const cirrus = createCloudLayer("cirrus");
-  const scud = createCloudLayer("scud");
+  const cirrus = createCloudLayer("cirrus", gpu?.cloudLayerNodeMaterial);
+  const scud = createCloudLayer("scud", gpu?.cloudLayerNodeMaterial);
   scene.add(cirrus.mesh, scud.mesh);
+  // The clouds show in the sky's cube map (what the water reflects).
+  sky.reflect([clouds.mesh, cirrus.mesh, scud.mesh]);
+  spikeShown.add(clouds.mesh).add(cirrus.mesh).add(scud.mesh).add(birds.mesh).add(routeGroup);
   disposables.push(cirrus, scud);
   let lastLayerTime = performance.now() / 1000;
   disposables.push(clouds);
@@ -1398,7 +1419,7 @@ export async function createMapScene(
     labels.setSize(w, h);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
-    for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution.set(w, h);
+    for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution?.set(w, h);
     requestRender();
   };
   let walking = false;
@@ -1589,13 +1610,13 @@ export async function createMapScene(
     }
     lastSkyTime = skyNow;
     prof.begin("sky");
-    sky.update(camera);
+    sky.update(camera, lifeOn && clouds.mesh.visible);
     prof.end("sky");
     gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
     prof.beginDraw();
     // The spike: what isn't ported yet is left out of this frame (and only this one).
-    const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
+    const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !o.userData.webgpu && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
     for (const o of left) o.visible = false;
     renderer.render(scene, camera);
     for (const o of left) o.visible = true;
@@ -1913,13 +1934,13 @@ export async function createMapScene(
           if (points[i].distanceTo(points[i + 1]) < 0.01) continue;
           // As wide on screen at any zoom: a band up close would hide the story.
           const geometry = new LineGeometry().setPositions(arc(points[i], points[i + 1]).getPoints(32).flatMap((p) => [p.x, p.y, p.z]));
-          const routeMaterial = new LineMaterial({
-            color: route.color,
-            linewidth: route.emphasis ? 4 : 2,
-            transparent: true,
-            opacity: route.emphasis ? 0.9 : 0.45,
-            fog: false,
-          });
+          const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
+          if (gpu) {
+            // WebGPU: its own wide lines (they size themselves to the screen).
+            routeGroup.add(gpu.routeLine(geometry, look));
+            continue;
+          }
+          const routeMaterial = new LineMaterial(look);
           routeMaterial.resolution.set(container.clientWidth, container.clientHeight);
           routeGroup.add(new Line2(geometry, routeMaterial));
         }
