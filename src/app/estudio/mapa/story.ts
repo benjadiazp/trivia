@@ -8,6 +8,8 @@
 // all behind `Actors`, so finer 3D models can take their place later.
 import * as THREE from "three";
 import { storyUniforms } from "./life";
+import { METER, type ModelInstance } from "./models";
+import type { StorySound } from "./ambience";
 
 type LatLon = [number, number];
 
@@ -24,7 +26,9 @@ export type Effect =
   // The pillar of cloud and fire, between the people and the army.
   | { type: "pillar" }
   // Night over the land while the step plays.
-  | { type: "night" };
+  | { type: "night" }
+  // Israel marches around a town's walls and they fall (Jericó, Josué 6).
+  | { type: "wallsFall"; town: string };
 
 export type StoryStep = { from?: LatLon; to: LatLon; travel: Travel; effects: Effect[] };
 
@@ -40,6 +44,15 @@ export type StoryContext = {
   /** Moves the view a little toward this point (the head of the company). */
   follow: (point: THREE.Vector3) => void;
   requestRender: () => void;
+  /** The ground's height at a world x, z. */
+  groundAt: (x: number, z: number) => number;
+  /** A real-size town's wall (world x, z), once it is built close in. */
+  townOutline: (id: string) => [number, number][] | null;
+  /** Brings a town's walls down, 0 standing to 1 fallen. */
+  fallWalls: (id: string, k: number) => void;
+  /** Real 3D models (at their true size) shown for the scene. */
+  showModels: (list: ModelInstance[]) => void;
+  sound: (name: StorySound, volume?: number) => void;
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -49,145 +62,75 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// --- Actors: simple low-poly shapes, one instanced mesh per part -------------
+// --- Actors: the real 3D models, scaled up from afar ------------------------
 
-type Part = { mesh: THREE.InstancedMesh; count: number };
 const ROBES = ["#8a3b2e", "#6b4f3a", "#3f5f7a", "#7a6a3a", "#5a3d5c", "#8c7a5b", "#4d6b4a", "#a0522d", "#c9b99a", "#3b4a6b"];
+// Who a member of the company is, by their robe: mostly men, with women and children.
+const PEOPLE = ["israelite-man", "israelite-man", "israelite-woman", "israelite-man", "israelite-child", "israelite-woman", "israelite-man", "israelite-woman", "israelite-man", "israelite-child"];
 
-/** People, animals, chariots and ships, drawn many at once. */
+/**
+ * People, animals, chariots and ships, as copies of the map's 3D models.
+ * Sizes are given as a person's height in world units (`s`): from afar they
+ * are scaled up like pieces on a board, so a company stays readable; close
+ * in they are true to size. The copies are kept and reused frame to frame,
+ * so the model layer only hears of a change when their number changes.
+ */
 class Actors {
-  private parts = new Map<string, Part>();
-  private dummy = new THREE.Object3D();
-  private color = new THREE.Color();
-  constructor(private group: THREE.Group) {}
-
-  private part(name: string, geometry: THREE.BufferGeometry, color: string, max = 400, opts: THREE.MeshLambertMaterialParameters = {}) {
-    let p = this.parts.get(name);
-    if (!p) {
-      const material = new THREE.MeshLambertMaterial({ color, ...opts });
-      const mesh = new THREE.InstancedMesh(geometry, material, max);
-      mesh.frustumCulled = false;
-      mesh.count = 0;
-      this.group.add(mesh);
-      p = { mesh, count: 0 };
-      this.parts.set(name, p);
-    }
-    return p;
-  }
-
+  private pool: ModelInstance[] = [];
+  private used = 0;
   begin() {
-    for (const p of this.parts.values()) p.count = 0;
+    this.used = 0;
   }
-  end() {
-    for (const p of this.parts.values()) {
-      p.mesh.count = p.count;
-      p.mesh.instanceMatrix.needsUpdate = true;
-      if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
-    }
+  /** The copies in use this frame. */
+  list() {
+    return this.pool.slice(0, this.used);
+  }
+  get count() {
+    return this.used;
+  }
+  private put(model: string, pos: THREE.Vector3, yaw: number, scale: number) {
+    let inst = this.pool[this.used];
+    if (!inst) this.pool.push((inst = { model, position: new THREE.Vector3(), yaw: 0, scale: 1 }));
+    inst.model = model;
+    inst.position.copy(pos);
+    inst.yaw = yaw;
+    inst.scale = Math.max(1, scale);
+    this.used++;
+  }
+  /** Scale for a model whose people would be `s` tall. */
+  private k(s: number) {
+    return s / (1.8 * METER);
   }
 
-  private put(p: Part, pos: THREE.Vector3, yaw: number, scale: number, offset: [number, number, number] = [0, 0, 0], color?: THREE.Color, tilt = 0) {
-    if (p.count >= p.mesh.instanceMatrix.count) return;
-    this.dummy.position.set(pos.x, pos.y, pos.z);
-    this.dummy.rotation.set(tilt, yaw, 0);
-    this.dummy.scale.setScalar(scale);
-    this.dummy.updateMatrix();
-    this.dummy.matrix.multiply(new THREE.Matrix4().makeTranslation(...offset));
-    p.mesh.setMatrixAt(p.count, this.dummy.matrix);
-    if (color) p.mesh.setColorAt(p.count, color);
-    p.count++;
-  }
-
-  /** A person 1 unit tall (scaled): robe, head, head cloth. */
   person(pos: THREE.Vector3, yaw: number, s: number, robe: string, bob: number) {
-    const body = this.part("robe", new THREE.ConeGeometry(0.28, 0.82, 7).translate(0, 0.41, 0), "#ffffff");
-    const head = this.part("head", new THREE.SphereGeometry(0.13, 8, 6).translate(0, 0.92, 0), "#c08a5e");
-    const cloth = this.part("cloth", new THREE.ConeGeometry(0.16, 0.16, 7).translate(0, 1.02, 0), "#ffffff");
     const p = pos.clone();
-    p.y += Math.abs(Math.sin(bob)) * 0.05 * s;
-    this.put(body, p, yaw, s, [0, 0, 0], this.color.set(robe));
-    this.put(head, p, yaw, s);
-    this.put(cloth, p, yaw, s, [0, 0, 0], this.color.set(ROBES[(robe.length * 7 + Math.round(bob)) % ROBES.length]).lerp(new THREE.Color("#ffffff"), 0.5));
+    p.y += Math.abs(Math.sin(bob)) * 0.04 * s;
+    this.put(PEOPLE[Math.max(0, ROBES.indexOf(robe))] ?? "israelite-man", p, yaw, this.k(s));
   }
 
-  /** A soldier: as a person, with a helmet and a spear. */
-  soldier(pos: THREE.Vector3, yaw: number, s: number, tunic: string, bob: number) {
-    this.person(pos, yaw, s, tunic, bob);
-    const spear = this.part("spear", new THREE.CylinderGeometry(0.015, 0.015, 1.4, 4).translate(0.22, 0.7, 0), "#6b5236");
-    this.put(spear, pos, yaw, s);
+  soldier(pos: THREE.Vector3, yaw: number, s: number, model = "soldier-israel") {
+    this.put(model, pos, yaw, this.k(s));
   }
 
-  /** Four-legged animals, 1 unit long: camel, donkey, sheep. */
   animal(kind: "camel" | "donkey" | "sheep", pos: THREE.Vector3, yaw: number, s: number, bob: number) {
-    const spec = {
-      camel: { color: "#c8a36a", body: [0.9, 0.32, 0.3], legs: 0.55, neck: true, hump: true },
-      donkey: { color: "#7d7268", body: [0.62, 0.26, 0.24], legs: 0.34, neck: true, hump: false },
-      sheep: { color: "#ece6d8", body: [0.45, 0.26, 0.28], legs: 0.16, neck: false, hump: false },
-    }[kind];
-    const body = this.part(`${kind}-body`, new THREE.BoxGeometry(...(spec.body as [number, number, number])).translate(0, spec.legs + spec.body[1] / 2, 0), spec.color);
-    const legs = this.part(
-      `${kind}-legs`,
-      new THREE.BoxGeometry(spec.body[0] * 0.8, spec.legs, spec.body[2] * 0.6).translate(0, spec.legs / 2, 0),
-      new THREE.Color(spec.color).multiplyScalar(0.7).getStyle()
-    );
     const p = pos.clone();
-    p.y += Math.abs(Math.sin(bob)) * 0.03 * s;
-    // Bodies are drawn along x: turn them to face along the way.
-    const yawX = yaw - Math.PI / 2;
-    this.put(body, p, yawX, s);
-    this.put(legs, p, yawX, s);
-    if (spec.neck) {
-      const neck = this.part(
-        `${kind}-neck`,
-        new THREE.BoxGeometry(0.14, kind === "camel" ? 0.55 : 0.32, 0.14).translate(spec.body[0] / 2, spec.legs + spec.body[1] + (kind === "camel" ? 0.2 : 0.1), 0),
-        spec.color
-      );
-      this.put(neck, p, yawX, s);
-    }
-    if (spec.hump) {
-      const hump = this.part("camel-hump", new THREE.SphereGeometry(0.2, 7, 5).scale(1, 0.7, 0.9).translate(0, spec.legs + spec.body[1], 0), spec.color);
-      this.put(hump, p, yawX, s);
-    }
+    p.y += Math.abs(Math.sin(bob)) * 0.02 * s;
+    // The callers size animals by length; the models are true to life.
+    this.put(kind, p, yaw, this.k(s * 0.8));
   }
 
-  /** An Egyptian war chariot with its horse and two men. */
+  /** An Egyptian war chariot with its horse (the model carries both). */
   chariot(pos: THREE.Vector3, yaw: number, s: number, bob: number, sink = 0) {
     const p = pos.clone();
-    p.y -= sink * s;
-    const yawX = yaw - Math.PI / 2;
-    const horse = this.part("horse", new THREE.BoxGeometry(0.75, 0.3, 0.24).translate(0.75, 0.62, 0), "#3a2a20");
-    const horseLegs = this.part("horse-legs", new THREE.BoxGeometry(0.6, 0.47, 0.18).translate(0.75, 0.24, 0), "#2a1d16");
-    const horseHead = this.part("horse-head", new THREE.BoxGeometry(0.16, 0.4, 0.14).translate(1.12, 0.88, 0), "#3a2a20");
-    const car = this.part("chariot-car", new THREE.BoxGeometry(0.42, 0.34, 0.5).translate(0, 0.42, 0), "#b8893a");
-    const wheel = this.part("chariot-wheel", new THREE.CylinderGeometry(0.24, 0.24, 0.05, 10).rotateX(Math.PI / 2).translate(0, 0.24, 0.28), "#5a3d20");
-    const wheel2 = this.part("chariot-wheel2", new THREE.CylinderGeometry(0.24, 0.24, 0.05, 10).rotateX(Math.PI / 2).translate(0, 0.24, -0.28), "#5a3d20");
-    const gallop = Math.sin(bob * 2) * 0.04;
-    p.y += Math.abs(gallop) * s;
-    for (const part of [horse, horseLegs, horseHead, car, wheel, wheel2]) this.put(part, p, yawX, s);
-    // The driver and the warrior, in white linen (lfb lesson 22).
-    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(0.12 * s);
-    this.person(p.clone().add(right).setY(p.y + 0.25 * s), yaw, s * 0.85, "#efe9dc", 0);
-    this.person(p.clone().sub(right).setY(p.y + 0.25 * s), yaw, s * 0.85, "#e8e0cc", 0);
+    p.y += Math.abs(Math.sin(bob * 2)) * 0.03 * s - sink * s * 1.4;
+    this.put("chariot-egypt", p, yaw, this.k(s));
   }
 
-  /** A merchant ship, as the study edition draws them: deep hull, one big square sail. */
+  /** A merchant ship with its square sail. */
   ship(pos: THREE.Vector3, yaw: number, s: number, roll: number) {
-    const yawX = yaw - Math.PI / 2;
-    const tilt = Math.sin(roll) * 0.06;
-    const hull = this.part("hull", new THREE.CylinderGeometry(0.22, 0.12, 1.6, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI).translate(0, 0.12, 0), "#6b4a2e");
-    const mast = this.part("mast", new THREE.CylinderGeometry(0.025, 0.025, 1.2, 5).translate(0, 0.72, 0), "#4a3420");
-    const sail = this.part("sail", new THREE.BoxGeometry(0.04, 0.62, 0.9).translate(0.02, 0.78, 0), "#efe3c8");
-    const stern = this.part("stern", new THREE.BoxGeometry(0.3, 0.2, 0.34).translate(-0.62, 0.3, 0), "#5a3d24");
-    for (const part of [hull, mast, sail, stern]) this.put(part, pos, yawX, s, [0, 0, 0], undefined, tilt);
-  }
-
-  dispose() {
-    for (const p of this.parts.values()) {
-      p.mesh.geometry.dispose();
-      (p.mesh.material as THREE.Material).dispose();
-      this.group.remove(p.mesh);
-    }
-    this.parts.clear();
+    void roll;
+    // About as long as the old symbol (1.6 units): readable from afar.
+    this.put("merchant-ship", pos, yaw, Math.max(1, (s * 1.6) / (30 * METER)));
   }
 }
 
@@ -270,10 +213,25 @@ function company(travel: Travel): Member[] {
 
 /** How long a step's scene lasts, in seconds. */
 function durationOf(step: StoryStep, length: number) {
+  if (step.effects.some((e) => e.type === "wallsFall")) return JERICHO.end;
   if (step.effects.some((e) => e.type === "partSea")) return 16;
   if (step.travel === "none" || !step.from) return 3;
   return Math.min(9, Math.max(3.5, 2.5 + length * 0.06));
 }
+
+// Jericó (Josué 6), in seconds: the people come over the Jordan, the view
+// comes down to the town, they march around it with the horns (the seven
+// days and the seven times of the last day told in a lap and a half), the
+// long blast and the shout, the walls fall, and every man goes straight in.
+const JERICHO = { arrive: 6, march: 6.5, blast: 15, shout: 15.6, fall: 16, fallen: 19.5, end: 23.5 };
+// Who marches (Josué 6:8, 9, 13): armed men ahead, seven priests with
+// horns, the Ark, and the rear guard.
+const MARCHERS: string[] = [
+  ...Array(36).fill("soldier-israel"),
+  ...Array(7).fill("israelite-man"),
+  "priest-with-ark",
+  ...Array(28).fill("soldier-israel"),
+];
 
 export type StoryPlayer = {
   /** Plays a step; resolves when its scene has finished (or was stopped). */
@@ -293,7 +251,16 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   const sun = new THREE.DirectionalLight("#fff1d6", 1.6);
   sun.position.set(-1, 2, -0.6);
   group.add(hemi, sun);
-  const actors = new Actors(group);
+  const actors = new Actors();
+  // The model layer hears of the scene's copies only when their number changes.
+  let shownCount = -1;
+  let shownMarch: ModelInstance[] | null = null;
+  const publish = (march: ModelInstance[] | null) => {
+    if (actors.count === shownCount && march === shownMarch) return;
+    shownCount = actors.count;
+    shownMarch = march;
+    ctx.showModels(march ? [...actors.list(), ...march] : actors.list());
+  };
 
   // The walls of water on both sides of the opened sea, and the pillar.
   // Each wall: deep blue at the foot, light where it curls at the top, its
@@ -330,7 +297,14 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
   let frame = 0;
 
-  type Built = { path: Path; members: Member[]; part?: { a: THREE.Vector2; b: THREE.Vector2; ll: [LatLon, LatLon] }; duration: number; ship: boolean };
+  type Built = {
+    path: Path;
+    members: Member[];
+    part?: { a: THREE.Vector2; b: THREE.Vector2; ll: [LatLon, LatLon] };
+    duration: number;
+    ship: boolean;
+    walls?: { town: string; marchers: ModelInstance[]; shown: boolean; framed: boolean; fired: Set<string> };
+  };
   const build = (step: StoryStep): Built => {
     const part = step.effects.find((e): e is Extract<Effect, { type: "partSea" }> => e.type === "partSea");
     const lls: LatLon[] = [];
@@ -358,13 +332,99 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       part: part ? { a: new THREE.Vector2(...ctx.project(...part.a)), b: new THREE.Vector2(...ctx.project(...part.b)), ll: [part.a, part.b] } : undefined,
       duration: durationOf({ ...step, travel }, path.length),
       ship: travel === "ship",
+      walls: ((w) =>
+        w && {
+          town: w.town,
+          marchers: MARCHERS.map((model) => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1 })),
+          shown: false,
+          framed: false,
+          fired: new Set<string>(),
+        })(step.effects.find((e): e is Extract<Effect, { type: "wallsFall" }> => e.type === "wallsFall")),
     };
   };
 
   const tmp = new THREE.Vector3();
   /** Draws a step's scene at time t (seconds). */
-  const at = (step: StoryStep, b: Built, t: number) => {
+  let fallenTown: string | null = null;
+  const jericho = (to: LatLon, w: NonNullable<Built["walls"]>, t: number, live: boolean) => {
+    const J = JERICHO;
+    const cue = (name: StorySound, time: number, volume = 0.7) => {
+      const key = `${name}@${time}`;
+      if (!live || t < time || w.fired.has(key)) return;
+      w.fired.add(key);
+      // Only near its moment: seeking past it stays silent.
+      if (t - time < 0.5) ctx.sound(name, volume);
+    };
+    // Down to the town, close enough for its real walls to be built.
+    if (t >= J.arrive && !w.framed) {
+      w.framed = true;
+      const outline = ctx.townOutline(w.town);
+      const [x, z] = outline
+        ? [outline.reduce((a, p) => a + p[0], 0) / outline.length, outline.reduce((a, p) => a + p[1], 0) / outline.length]
+        : ctx.project(...to);
+      ctx.frame([new THREE.Vector3(x, ctx.groundAt(x, z), z)], 0.022);
+    }
+    cue("march", J.march, 0.5);
+    cue("ramsHorn", 7.5);
+    cue("march", 10.5, 0.5);
+    cue("ramsHorn", 10.8);
+    cue("ramsHorn", 13.6);
+    cue("longBlast", J.blast, 0.8);
+    cue("warCry", J.shout, 0.8);
+    cue("wallsFall", J.fall, 0.9);
+    const k = smooth(J.fall, J.fallen, t);
+    ctx.fallWalls(w.town, k);
+    fallenTown = k > 0 ? w.town : fallenTown;
+
+    const outline = t >= J.march ? ctx.townOutline(w.town) : null;
+    if (!outline) {
+      w.shown = false;
+      return;
+    }
+    // Their way: the wall pushed out some 18 m, all around.
+    const cx = outline.reduce((a, p) => a + p[0], 0) / outline.length;
+    const cz = outline.reduce((a, p) => a + p[1], 0) / outline.length;
+    const ring = outline.map(([x, z]) => {
+      const d = Math.hypot(x - cx, z - cz) || 1;
+      return [x + ((x - cx) / d) * 18 * METER, z + ((z - cz) / d) * 18 * METER] as [number, number];
+    });
+    const lengths = [0];
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, az] = ring[i];
+      const [bx, bz] = ring[(i + 1) % ring.length];
+      lengths.push(lengths[i] + Math.hypot(bx - ax, bz - az));
+    }
+    const total = lengths[ring.length];
+    const along = (d: number) => {
+      d = ((d % total) + total) % total;
+      let i = 0;
+      while (i < ring.length - 1 && lengths[i + 1] < d) i++;
+      const [ax, az] = ring[i];
+      const [bx, bz] = ring[(i + 1) % ring.length];
+      const f = (d - lengths[i]) / (lengths[i + 1] - lengths[i] || 1);
+      return { x: ax + (bx - ax) * f, z: az + (bz - az) * f, yaw: Math.atan2(bx - ax, bz - az) };
+    };
+    const gap = 2.6 * METER;
+    const lead = smooth(J.march, J.blast - 0.5, t) * total * 1.5;
+    // After the shout, every man straight ahead into the town (Josué 6:20).
+    const inward = smooth(J.fallen - 0.5, J.end - 0.5, t);
+    w.marchers.forEach((m, i) => {
+      // Two abreast, so the column reads as an army.
+      const p = along(lead + (w.marchers.length - i - (i % 2)) * gap * 0.5);
+      const side = (i % 2 ? 1 : -1) * 1.1 * METER;
+      p.x += Math.cos(p.yaw) * side;
+      p.z -= Math.sin(p.yaw) * side;
+      const x = p.x + (cx - p.x) * inward * 0.75;
+      const z = p.z + (cz - p.z) * inward * 0.75;
+      m.position.set(x, ctx.groundAt(x, z), z);
+      m.yaw = inward > 0.02 ? Math.atan2(cx - p.x, cz - p.z) : p.yaw;
+    });
+    w.shown = true;
+  };
+  const at = (step: StoryStep, b: Built, t: number, live = true) => {
     const T = b.duration;
+    // Jericó: the travelling ends as they reach the town; the march follows.
+    const travelEnd = b.walls ? JERICHO.arrive : T;
     const dist = ctx.camera.position.distanceTo(ctx.target());
     // Symbolic sizes, like a strategy game: people stay readable at any zoom.
     // Never smaller than real people (1.8 m) when the camera is down among them.
@@ -387,11 +447,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       // shore as the first walks on.
       lead = t < 3 ? smooth(0, 3, t) * shoreA : t < 5 ? shoreA : shoreA + smooth(5, 11, t) * (shoreB - shoreA + column);
     } else {
-      lead = smooth(0.3, T - 0.6, t) * (L + b.members.reduce((m, x) => Math.max(m, x.behind), 0) * spacing);
+      lead = smooth(0.3, travelEnd - 0.6, t) * (L + b.members.reduce((m, x) => Math.max(m, x.behind), 0) * spacing);
     }
 
     actors.begin();
-    const walking = t > 0.3 && t < T - 0.6;
+    const walking = t > 0.3 && t < travelEnd - 0.6;
     if (b.ship) {
       // By ship.
       const { pos, yaw } = b.path.at(smooth(0.3, T - 0.6, t) * L, tmp);
@@ -400,9 +460,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // On the crossing the view stays on the sea; elsewhere it follows them.
     if ((b.members.length || b.ship) && !crossing) {
       const head = b.path.at(Math.min(lead, L), new THREE.Vector3()).pos;
-      if (t > 0.4 && t < T - 0.4) ctx.follow(head);
+      if (t > 0.4 && t < travelEnd - 0.4) ctx.follow(head);
     }
-    for (const m of b.members) {
+    // At Jericó the symbols give way to the real-size marchers.
+    if (!b.walls || t < JERICHO.arrive) for (const m of b.members) {
       const d = lead - m.behind * spacing;
       const { pos, yaw } = b.path.at(Math.min(d, L), tmp);
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -477,18 +538,22 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       pillarMaterial.opacity = 0.55 + Math.sin(t * 7) * 0.08;
     }
 
+    if (b.walls) jericho(step.to, b.walls, t, live);
+
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
     storyUniforms.tint.value.setRGB(lerp(1, 0.16, dark), lerp(1, 0.2, dark), lerp(1, 0.36, dark));
     hemi.intensity = lerp(1.6, 0.35, dark);
     sun.intensity = lerp(1.6, 0.1, dark);
-    actors.end();
+    publish(b.walls?.shown ? b.walls.marchers : null);
   };
 
   const clear = () => {
     actors.begin();
-    actors.end();
+    publish(null);
     for (const m of [...walls, ...crests, pillar, glow]) m.visible = false;
+    if (fallenTown) ctx.fallWalls(fallenTown, 0);
+    fallenTown = null;
     storyUniforms.partAmount.value = 0;
     storyUniforms.tint.value.setRGB(1, 1, 1);
     hemi.intensity = 1.6;
@@ -545,13 +610,12 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     seek(step, t) {
       stop();
       const b = build(step);
-      at(step, b, t);
+      at(step, b, t, false);
       ctx.requestRender();
     },
     stop,
     dispose() {
       stop();
-      actors.dispose();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
       for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();
       ctx.scene.remove(group);

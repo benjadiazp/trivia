@@ -319,6 +319,16 @@ export default function BibleMap() {
     return true;
   };
 
+  // Pressing Play starts where the story starts: the camera comes down to
+  // the step's place (Madián for the Exodus) instead of staying on the
+  // overview of the whole route. A step that travels frames itself.
+  useEffect(() => {
+    if (!playing || !journey) return;
+    const e = events.find((x) => x.journey === journey.id && x.step === step);
+    if (e && !storyStep(journey, step).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when Play is pressed
+  }, [playing]);
+
   // Play tells the story at its own pace: the narrator reads each step
   // while its scene plays, and the next step waits for both to end. With the
   // voice off, the step stays up long enough to be read.

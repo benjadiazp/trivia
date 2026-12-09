@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { gunzipSync } from "zlib";
 import { events, existsAt, features, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
+const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
 const terrain = JSON.parse(readFileSync(new URL("../public/terrain/terrain.json", import.meta.url), "utf8"));
@@ -100,7 +101,7 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -112,6 +113,13 @@ for (const j of journeys) {
         const h = (lat, lon) => heightAt("detail", lon, lat) ?? heightAt("wide", lon, lat);
         const water = [0.25, 0.5, 0.75].filter((t) => h(e.a[0] + (e.b[0] - e.a[0]) * t, e.a[1] + (e.b[1] - e.a[1]) * t) <= 0).length;
         if (h(...e.a) <= 0 || h(...e.b) <= 0 || water < 3) problems.push(`${j.id} step ${i}: partSea should go from shore to shore over water`);
+      }
+      // The walls that fall must be a real-size town standing in that year.
+      if (e.type === "wallsFall") {
+        const town = (townData.towns ?? townData).find((t) => t.id === e.town);
+        const year = s.year ?? s.around;
+        if (!town?.eras.some((era) => year >= era.from && year < era.until && era.walls.length && !era.razed))
+          problems.push(`${j.id} step ${i}: wallsFall needs the walls of "${e.town}" standing in ${year}`);
       }
     }
   });

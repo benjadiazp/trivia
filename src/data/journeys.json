@@ -68,7 +68,7 @@
       { "place": "cades", "around": -1512, "note": "Poco después de salir del Sinaí; la Biblia no da el año.", "title": "Los 12 espías", "text": "Desde Cadés salen los 12 espías. Solo Josué y Caleb dan un buen informe.", "people": ["moises", "josue"], "refs": ["Números 13:1-3, 26", "Números 14:6-9"] },
       { "place": "hor", "year": -1474, "source": "Perspicacia, «Aarón»; Números 33:38, 39", "title": "Muere Aarón", "text": "Aarón muere en el monte Hor a los 123 años.", "people": ["aaron", "moises"], "refs": ["Números 20:22-29", "Números 33:38, 39"] },
       { "place": "nebo", "year": -1473, "source": "Moisés nace en 1593 a.E.C. (Toda Escritura, Estudio 3) y muere a los 120 años (Deuteronomio 34:7)", "title": "Muere Moisés", "text": "Desde el monte Nebo, Moisés ve la Tierra Prometida y muere a los 120 años.", "people": ["moises", "josue"], "refs": ["Deuteronomio 34:1-7"] },
-      { "place": "jerico", "around": -1473, "note": "Poco después de la muerte de Moisés.", "title": "Caen las murallas", "text": "Israel cruza el Jordán y, bajo Josué, las murallas de Jericó caen.", "people": ["josue"], "refs": ["Josué 3:14-17", "Josué 6:15-20"] }
+      { "place": "jerico", "around": -1473, "note": "Poco después de la muerte de Moisés.", "title": "Caen las murallas", "text": "Israel cruza el Jordán y, bajo Josué, las murallas de Jericó caen.", "people": ["josue"], "refs": ["Josué 3:14-17", "Josué 6:15-20"], "scene": { "effects": [{ "type": "wallsFall", "town": "jerico" }] } }
     ]
   },
   {

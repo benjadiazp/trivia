@@ -431,13 +431,18 @@ export async function createMapScene(
   };
 
   // --- Places ------------------------------------------------------------------
+  // Places are kept on the ground, so the camera frames the town itself.
+  // Their names float above it by an amount that follows the zoom: high
+  // enough to clear the hills from afar, only metres up close (a fixed
+  // 500 m left the camera circling a point in the air above the town).
   const placePosition = new Map<string, THREE.Vector3>();
+  let labelLift = 0.05;
   type Marker = { object: CSS2DObject; label: HTMLElement; width: number; name: string; importance: number };
   const markers = new Map<string, Marker>();
   let pick: (id: string) => void = () => {};
   for (const place of places) {
     const p = project(place.lat, place.lon);
-    const position = new THREE.Vector3(p.x, groundY(place.lat, place.lon) + 0.05, p.y);
+    const position = new THREE.Vector3(p.x, groundY(place.lat, place.lon), p.y);
     placePosition.set(place.id, position);
     const el = document.createElement("button");
     el.className = styles.marker;
@@ -462,7 +467,7 @@ export async function createMapScene(
       renderer.domElement.dispatchEvent(new WheelEvent("wheel", e));
     }, { passive: false });
     const object = new CSS2DObject(el);
-    object.position.copy(position);
+    object.position.copy(position).setY(position.y + labelLift);
     object.center.set(0.5, 1);
     scene.add(object);
     markers.set(place.id, { object, label, width: 0, name: place.name, importance: importance.get(place.id) ?? 0 });
@@ -479,14 +484,14 @@ export async function createMapScene(
     el.textContent = feature.name;
     const p = project(feature.lat, feature.lon);
     const object = new CSS2DObject(el);
-    object.position.set(p.x, Math.max(0, groundY(feature.lat, feature.lon)) + 0.05, p.y);
+    object.position.set(p.x, Math.max(0, groundY(feature.lat, feature.lon)) + labelLift, p.y);
     object.center.set(0.5, 0.5);
     scene.add(object);
     return { object, width: 0, feature };
   });
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
   // the Bible's. Shown only in that mode.
-  type ModernLabel = { object: CSS2DObject; width: number; name: string; rank: number };
+  type ModernLabel = { object: CSS2DObject; width: number; name: string; rank: number; at: [number, number] };
   const MODERN_RANK: Record<string, number> = { country: 6, capital: 5, territory: 4, sea: 4, city: 3, landmark: 3, lake: 2, town: 1 };
   let today = false;
   const modernLabels: ModernLabel[] = modern.map((m) => {
@@ -499,11 +504,11 @@ export async function createMapScene(
     el.append(text);
     const p = project(m.lat, m.lon);
     const object = new CSS2DObject(el);
-    object.position.set(p.x, Math.max(0, groundY(m.lat, m.lon)) + 0.05, p.y);
+    object.position.set(p.x, Math.max(0, groundY(m.lat, m.lon)) + labelLift, p.y);
     object.center.set(0.5, 0.5);
     object.visible = false;
     scene.add(object);
-    return { object, width: 0, name: m.name, rank: MODERN_RANK[m.kind] ?? 0 };
+    return { object, width: 0, name: m.name, rank: MODERN_RANK[m.kind] ?? 0, at: [m.lat, m.lon] as [number, number] };
   });
 
   // The names of the nations, kingdoms, tribes and provinces of each era.
@@ -519,13 +524,13 @@ export async function createMapScene(
       el.textContent = l.name;
       const p = project(l.at[0], l.at[1]);
       const object = new CSS2DObject(el);
-      object.position.set(p.x, Math.max(0, groundY(l.at[0], l.at[1])) + 0.05, p.y);
+      object.position.set(p.x, Math.max(0, groundY(l.at[0], l.at[1])) + labelLift, p.y);
       object.center.set(0.5, 0.5);
       object.visible = false;
       scene.add(object);
       // Empires named first, then kingdoms, provinces, tribes, peoples.
       const rank = { empire: 6, kingdom: 5, province: 5, tribe: 4, people: 4 }[l.kind] ?? 4;
-      return { object, width: 0, name: l.name, rank, from: era.from, until: era.until };
+      return { object, width: 0, name: l.name, rank, from: era.from, until: era.until, at: [l.at[0], l.at[1]] as [number, number] };
     }),
   );
 
@@ -599,10 +604,11 @@ export async function createMapScene(
     terrainGroup.scale.y = k;
     for (const place of places) {
       const position = placePosition.get(place.id)!;
-      position.y = groundY(place.lat, place.lon) + 0.05;
-      markers.get(place.id)?.object.position.setY(position.y);
+      position.y = groundY(place.lat, place.lon);
+      markers.get(place.id)?.object.position.setY(position.y + labelLift);
     }
-    for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + 0.05);
+    for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + labelLift);
+    for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + labelLift);
     cities.setRelief(k);
     water.setRelief(k);
     regroundTowns();
@@ -829,7 +835,9 @@ export async function createMapScene(
     heard = levelsFor({ distance, sea: sea / 25, lake: lake / 25, river: Math.min(1, (river / 25) * 4), green: green / 25, sand: sand / 25, town, palms: Math.min(1, palms / 15), night });
     ambience.set(heard);
   };
-  const pushModels = () => models.set([...townModels, ...vegetation.instances()]);
+  // A story's own models (the march around Jericó) join the town's.
+  let storyModels: import("./models").ModelInstance[] = [];
+  const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels]);
   towns.onModels((list) => {
     townModels = list;
     // No trees in the streets of a town that has just been built.
@@ -936,6 +944,15 @@ export async function createMapScene(
     const moving = controls.update();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
+    const lift = THREE.MathUtils.clamp(distance * 0.04, 0.0003, 0.05);
+    if (Math.abs(lift - labelLift) > labelLift * 0.1) {
+      const dy = lift - labelLift;
+      labelLift = lift;
+      for (const m of markers.values()) m.object.position.y += dy;
+      for (const f of featureLabels) f.object.position.y += dy;
+      for (const m of modernLabels) m.object.position.y += dy;
+      for (const b of borderLabels) b.object.position.y += dy;
+    }
     if (lifeOn) birds.update(distance);
     // From very high up the towns are specks that would only flicker.
     cities.group.visible = distance < 140 && !today;
@@ -1055,6 +1072,14 @@ export async function createMapScene(
     frame: (points, distance) => frameView(points, { distance, shiftX: storyShift }),
     follow,
     requestRender: () => requestRender(),
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    townOutline: (id) => towns.outline(id),
+    fallWalls: (id, k) => towns.fall(id, k),
+    showModels: (list) => {
+      storyModels = list;
+      pushModels();
+    },
+    sound: (name, volume) => void ambience.play(name, volume),
   });
 
   const fly = (to: THREE.Vector3, toTarget: THREE.Vector3) => {

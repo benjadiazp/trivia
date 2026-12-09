@@ -97,7 +97,7 @@ type Walker = {
   dir?: number;
   side?: number;
 };
-type Built = { models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null };
+type Built = { id: string; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wallPieces: ModelInstance[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null };
 
 function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Built {
   const random = seeded(`${townId}/${era.id}`);
@@ -355,7 +355,7 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       }
     }
   }
-  return { models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly };
+  return { id: townId, models, blocks, wallHouse, wallPieces, walkers, houses, streets, poly };
 }
 
 export function createTowns(ctx: TownContext) {
@@ -366,6 +366,28 @@ export function createTowns(ctx: TownContext) {
   let near = false;
   let built: Built[] = [];
   let onChange: (models: ModelInstance[]) => void = () => {};
+  // Walls brought down by a story (Jericó), 0 standing to 1 fallen. Kept
+  // here so a rebuild (new ground, new relief) keeps them down.
+  const fallen = new Map<string, number>();
+  const standingAs = new WeakMap<ModelInstance, { y: number; stretch: [number, number, number] }>();
+  const applyFall = () => {
+    for (const b of built) {
+      const k = fallen.get(b.id) ?? 0;
+      b.wallPieces.forEach((p, i) => {
+        // The part of the wall with Rahab's house stood (Josué 6:22, 23).
+        if (p === b.wallHouse) return;
+        let base = standingAs.get(p);
+        if (!base) standingAs.set(p, (base = { y: p.position.y, stretch: p.stretch ?? [1, 1, 1] }));
+        // Each stretch goes in its own moment, so the ring crumbles around.
+        const delay = (((i * 2654435761) >>> 0) % 1000) / 1000 * 0.45;
+        const t = Math.min(1, Math.max(0, (k - delay) / 0.4));
+        const down = t * t * (3 - 2 * t);
+        // Down into a low heap of rubble, spread wider than the wall stood.
+        p.stretch = [base.stretch[0] * (1 + down * 0.08), base.stretch[1] * (1 - down * 0.86), base.stretch[2] * (1 + down * 0.6)];
+        p.position.y = base.y - down * 0.6 * METER;
+      });
+    }
+  };
   // The streets: ribbons of packed earth laid on the ground.
   const streetMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   let streetMesh: THREE.Mesh | null = null;
@@ -438,6 +460,7 @@ export function createTowns(ctx: TownContext) {
       return grid;
     });
     blockLayer.draw(built.flatMap((b) => b.blocks));
+    applyFall();
     drawStreets();
     onChange(built.flatMap((b) => b.models));
   };
@@ -448,6 +471,15 @@ export function createTowns(ctx: TownContext) {
     contains(x: number, z: number) {
       return built.some((b) => b.poly != null && inside(x, z, b.poly));
     },
+    /** Brings a town's walls down (0 standing, 1 fallen). */
+    fall(id: string, k: number) {
+      if ((fallen.get(id) ?? 0) === k) return;
+      if (k > 0) fallen.set(id, k);
+      else fallen.delete(id);
+      applyFall();
+    },
+    /** A built town's wall, as world x, z points (none when it isn't built). */
+    outline: (id: string) => built.find((b) => b.id === id)?.poly ?? null,
     /** The towns that have a real-size version in this year. */
     standing: (y: number) => new Set(TOWNS.filter((t) => t.eras.some((e) => y >= e.from && y < e.until)).map((t) => t.id)),
     onModels(fn: (models: ModelInstance[]) => void) {

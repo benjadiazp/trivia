@@ -153,7 +153,9 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       sphere.center.copy(inst.position);
       sphere.radius = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (inst.stretch ? Math.max(...inst.stretch) : 1);
       if (!frustum.intersectsSphere(sphere)) continue;
-      const d = inst.position.distanceTo(eye) / sizeFactor(inst.model);
+      // By how large it is on screen: a copy scaled up (a story's people seen
+      // from afar) is as detailed as a true-size one that much closer.
+      const d = inst.position.distanceTo(eye) / (sizeFactor(inst.model) * inst.scale);
       if (d > LEVELS[LEVELS.length - 1].until) {
         // A card, if the model's has been baked (and it isn't stretched to fit).
         const card = impostors.get(inst.model);
