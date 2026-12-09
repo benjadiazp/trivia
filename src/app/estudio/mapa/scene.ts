@@ -17,6 +17,7 @@ import modern from "@/data/modern.json";
 import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createSky } from "./sky";
 import { createGrass } from "./grass";
+import { createVfx } from "./vfx";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf } from "./cities";
 import { createModels } from "./models";
@@ -880,6 +881,23 @@ export async function createMapScene(
   });
   scene.add(grass.mesh);
   disposables.push(grass);
+  // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
+  const vfx = createVfx(scene);
+  disposables.push(vfx);
+  let hearthKey = "";
+  let hearthStops: (() => void)[] = [];
+  const lightHearths = () => {
+    const list = towns.hearths();
+    const key = list.map((h) => `${h.x.toFixed(4)},${h.z.toFixed(4)}`).join(";");
+    if (key === hearthKey) return;
+    hearthKey = key;
+    for (const stop of hearthStops) stop();
+    hearthStops = list.flatMap((h) => {
+      const at = new THREE.Vector3(h.x, groundY((h.z - z0) / perLat, (h.x - x0) / perLon) + (h.camp ? 0.3 : 3.5) * 0.0001, h.z);
+      return h.camp ? [vfx.source("fire", at, 14, 0.6, 1), vfx.source("smoke", at, 2, 0.5, 1.5)] : [vfx.source("smoke", at, 0.6, 0.3, 1)];
+    });
+  };
+  let lastVfx = performance.now() / 1000;
   let townModels: import("./models").ModelInstance[] = [];
 
   // --- Sounds of the land (ambience.ts) ------------------------------------------
@@ -1076,6 +1094,16 @@ export async function createMapScene(
     listen(distance, seconds);
     flora.update(controls.target, distance);
     if (grass.update(controls.target, distance)) requestRender();
+    // Smoke and campfires only close in, and only while the map is alive.
+    if (lifeOn && distance < 0.3 && !today) lightHearths();
+    else if (hearthKey) {
+      for (const stop of hearthStops) stop();
+      hearthStops = [];
+      hearthKey = "";
+    }
+    const vfxNow = performance.now() / 1000;
+    if (vfx.update(Math.min(0.1, vfxNow - lastVfx))) requestRender();
+    lastVfx = vfxNow;
     if (roads.update(controls.target, distance)) requestRender();
     models.update();
     hideBehindHills(distance);
@@ -1199,6 +1227,7 @@ export async function createMapScene(
       pushModels();
     },
     sound: (name, volume) => void ambience.play(name, volume),
+    emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
   });
 
   const fly = (to: THREE.Vector3, toTarget: THREE.Vector3) => {

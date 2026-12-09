@@ -717,6 +717,21 @@ export function createTowns(ctx: TownContext) {
     },
     /** A built town's wall, as world x, z points (none when it isn't built). */
     outline: (id: string) => built.find((b) => b.id === id)?.poly ?? null,
+    /**
+     * Where smoke rises in the towns near the camera: a few bread ovens in
+     * each town, a campfire in each camp. Key changes when the set changes.
+     */
+    hearths() {
+      const out: { x: number; z: number; camp: boolean }[] = [];
+      for (const b of built) {
+        if (!isNear(b)) continue;
+        const camp = cache.get(b.id)?.models.some((m) => m.model === "tent") ?? false;
+        if (camp) out.push({ x: b.center[0], z: b.center[1], camp: true });
+        const step = Math.max(1, Math.floor(b.houses.length / 5));
+        for (let i = 0; i < b.houses.length && out.length < 40; i += step) out.push({ x: b.houses[i][0], z: b.houses[i][1], camp: false });
+      }
+      return out;
+    },
     /** The towns built at real size now (their symbols step aside). */
     standing: () => new Set(built.map((b) => b.id)),
     /** Where the camera looks: the towns within reach are built. */

@@ -1,0 +1,252 @@
+// Particles: dust, smoke, fire, sparks and spray, for the stories (the walls
+// of Jericó falling in clouds of dust, the chariots' dust, the pillar of
+// fire, spray off the walls of water) and for life on the map (smoke from
+// the bread ovens of the towns nearby, campfires in the camps).
+//
+// One pool of particles, drawn as camera-facing cards in two instanced
+// meshes: one blended normally (dust, smoke, spray), one added as light
+// (fire, sparks). Their pictures are drawn here in code: a soft, lumpy
+// puff and a flame tongue. Particles live a few seconds; the CPU moves them
+// (a few thousand at most) and the GPU turns each card to the camera.
+import * as THREE from "three";
+import { METER } from "./models";
+import { storyUniforms } from "./life";
+
+export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray";
+
+type Spec = { life: [number, number]; size: [number, number]; grow: number; rise: number; drag: number; color: [string, string]; alpha: number; glow: boolean; frame: number };
+// Sizes and speeds in metres (and metres a second).
+const SPECS: Record<VfxKind, Spec> = {
+  dust: { life: [4, 8], size: [9, 20], grow: 2.2, rise: 1.4, drag: 0.6, color: ["#a88d66", "#c4ad88"], alpha: 0.8, glow: false, frame: 0 },
+  smoke: { life: [4, 8], size: [1.2, 2.5], grow: 3, rise: 1.6, drag: 0.3, color: ["#8a8580", "#bdb7ae"], alpha: 0.35, glow: false, frame: 0 },
+  fire: { life: [0.5, 1.1], size: [0.8, 1.6], grow: -0.4, rise: 2.2, drag: 0.2, color: ["#ffb347", "#ff6a1a"], alpha: 0.9, glow: true, frame: 1 },
+  spark: { life: [0.8, 1.8], size: [0.12, 0.25], grow: -0.5, rise: 3.5, drag: 0.1, color: ["#ffd27a", "#ff9a3a"], alpha: 1, glow: true, frame: 2 },
+  spray: { life: [1, 2], size: [2, 5], grow: 1.5, rise: 0.5, drag: 0.8, color: ["#e3eef2", "#ffffff"], alpha: 0.5, glow: false, frame: 0 },
+};
+
+/** The pictures, side by side: a lumpy puff, a flame tongue, a spark. */
+function atlas() {
+  const S = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = S * 3;
+  canvas.height = S;
+  const g = canvas.getContext("2d")!;
+  // A puff: overlapping soft blobs.
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 14; i++) {
+    const x = S / 2 + (rnd() - 0.5) * S * 0.4;
+    const y = S / 2 + (rnd() - 0.5) * S * 0.4;
+    const r = S * (0.15 + rnd() * 0.2);
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, "rgba(255,255,255,0.55)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, S, S);
+  }
+  // A flame tongue: bright at the root, pointed at the top.
+  const fx = S + S / 2;
+  const grad = g.createRadialGradient(fx, S * 0.7, 2, fx, S * 0.62, S * 0.42);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.4, "rgba(255,255,255,0.7)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.beginPath();
+  g.moveTo(fx, S * 0.05);
+  g.quadraticCurveTo(fx + S * 0.38, S * 0.6, fx, S * 0.95);
+  g.quadraticCurveTo(fx - S * 0.38, S * 0.6, fx, S * 0.05);
+  g.fill();
+  // A spark: a small hot dot.
+  const sx = S * 2 + S / 2;
+  const sg = g.createRadialGradient(sx, S / 2, 0, sx, S / 2, S * 0.3);
+  sg.addColorStop(0, "rgba(255,255,255,1)");
+  sg.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = sg;
+  g.fillRect(S * 2, 0, S, S);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const MAX = 6000;
+
+function pool(texture: THREE.Texture, glow: boolean) {
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  const center = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+  const look = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); // size, alpha, frame, spin
+  const color = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3);
+  for (const a of [center, look, color]) a.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute("aCenter", center);
+  geometry.setAttribute("aLook", look);
+  geometry.setAttribute("aColor", color);
+  geometry.instanceCount = 0;
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+    blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
+    fog: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.vfxTint = storyUniforms.tint;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 aCenter;\nattribute vec4 aLook;\nattribute vec3 aColor;\nvarying vec4 vLook;\nvarying vec3 vColor;")
+      .replace(
+        "#include <uv_vertex>",
+        `#include <uv_vertex>
+        // The atlas has three pictures side by side.
+        vMapUv = vec2((uv.x + aLook.z) / 3.0, uv.y);`
+      )
+      .replace(
+        "#include <project_vertex>",
+        `// Turned to face the camera, spun a little, sized.
+        float c = cos(aLook.w), s = sin(aLook.w);
+        vec2 corner = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * aLook.x;
+        vec4 mvPosition = viewMatrix * vec4(aCenter, 1.0);
+        mvPosition.xy += corner;
+        gl_Position = projectionMatrix * mvPosition;
+        vLook = aLook;
+        vColor = aColor;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec4 vLook;\nvarying vec3 vColor;\nuniform vec3 vfxTint;`)
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        diffuseColor.rgb *= vColor * ${glow ? "1.0" : "vfxTint"};
+        diffuseColor.a *= vLook.y;`
+      );
+  };
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3;
+  return { mesh, geometry, material, center, look, color };
+}
+
+type Particle = { kind: VfxKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; spinV: number; r: number; g: number; b: number };
+
+export function createVfx(scene: THREE.Scene) {
+  const texture = atlas();
+  const soft = pool(texture, false);
+  const glow = pool(texture, true);
+  scene.add(soft.mesh, glow.mesh);
+  const particles: Particle[] = [];
+  const tmp = new THREE.Color();
+  const tmp2 = new THREE.Color();
+  type Emitter = { kind: VfxKind; at: THREE.Vector3; rate: number; spread: number; carry: number; scale: number };
+  const emitters = new Set<Emitter>();
+
+  const emit = (kind: VfxKind, at: THREE.Vector3, count: number, spread = 1, scale = 1, push: THREE.Vector3 | null = null) => {
+    const sp = SPECS[kind];
+    for (let i = 0; i < count && particles.length < MAX; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * spread * METER;
+      tmp.set(sp.color[0]).lerp(tmp2.set(sp.color[1]), Math.random());
+      const out = (kind === "dust" || kind === "spray" ? 2.5 : kind === "spark" ? 2 : 0.4) * METER;
+      particles.push({
+        kind,
+        x: at.x + Math.cos(a) * r,
+        y: at.y + Math.random() * spread * 0.3 * METER,
+        z: at.z + Math.sin(a) * r,
+        vx: Math.cos(a) * out * Math.random() + (push?.x ?? 0),
+        vy: sp.rise * METER * (0.5 + Math.random()),
+        vz: Math.sin(a) * out * Math.random() + (push?.z ?? 0),
+        age: 0,
+        life: sp.life[0] + Math.random() * (sp.life[1] - sp.life[0]),
+        size: (sp.size[0] + Math.random() * (sp.size[1] - sp.size[0])) * METER * scale,
+        spin: Math.random() * Math.PI * 2,
+        spinV: (Math.random() - 0.5) * 0.6,
+        r: tmp.r,
+        g: tmp.g,
+        b: tmp.b,
+      });
+    }
+  };
+
+  const write = () => {
+    let ns = 0;
+    let ng = 0;
+    for (const p of particles) {
+      const sp = SPECS[p.kind];
+      const t = p.age / p.life;
+      const target = sp.glow ? glow : soft;
+      const n = sp.glow ? ng++ : ns++;
+      target.center.setXYZ(n, p.x, p.y, p.z);
+      // Fades in quickly, out slowly; grows (or, a flame, shrinks) as it ages.
+      const fade = Math.min(1, t * 6) * (1 - t) * (1 - t * 0.3);
+      const flicker = p.kind === "fire" ? 0.75 + 0.25 * Math.sin(p.age * 40 + p.spin * 10) : 1;
+      target.look.setXYZW(n, p.size * Math.max(0.15, 1 + sp.grow * t), sp.alpha * fade * flicker, sp.frame, p.spin);
+      target.color.setXYZ(n, p.r, p.g, p.b);
+    }
+    for (const [target, n] of [
+      [soft, ns],
+      [glow, ng],
+    ] as const) {
+      target.geometry.instanceCount = n;
+      target.center.needsUpdate = true;
+      target.look.needsUpdate = true;
+      target.color.needsUpdate = true;
+    }
+  };
+
+  return {
+    /** A burst of `count` particles around a point, `spread` metres across. */
+    emit,
+    /** A lasting source (smoke from an oven, a campfire); returns a way to stop it. */
+    source(kind: VfxKind, at: THREE.Vector3, rate: number, spread = 0.5, scale = 1) {
+      const e: Emitter = { kind, at: at.clone(), rate, spread, carry: 0, scale };
+      emitters.add(e);
+      return () => emitters.delete(e);
+    },
+    /** Moves everything on by dt seconds. Returns true while anything shows. */
+    update(dt: number) {
+      for (const e of emitters) {
+        e.carry += e.rate * dt;
+        const n = Math.floor(e.carry);
+        e.carry -= n;
+        if (n) emit(e.kind, e.at, n, e.spread, e.scale);
+      }
+      // A gentle breeze from the west carries smoke and dust away.
+      const wind = 0.6 * METER;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+          particles[i] = particles[particles.length - 1];
+          particles.pop();
+          continue;
+        }
+        const sp = SPECS[p.kind];
+        const drag = Math.exp(-sp.drag * dt);
+        p.vx = p.vx * drag + wind * dt * 0.5;
+        p.vz *= drag;
+        p.vy *= p.kind === "spark" ? 0.98 : drag;
+        if (p.kind === "spark") p.vy -= 2.5 * METER * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.spin += p.spinV * dt;
+      }
+      write();
+      return particles.length > 0;
+    },
+    clear() {
+      particles.length = 0;
+      emitters.clear();
+      write();
+    },
+    dispose() {
+      scene.remove(soft.mesh, glow.mesh);
+      for (const p of [soft, glow]) {
+        p.geometry.dispose();
+        p.material.dispose();
+      }
+      texture.dispose();
+    },
+  };
+}
+
+export type Vfx = ReturnType<typeof createVfx>;

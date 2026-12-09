@@ -54,6 +54,8 @@ export type StoryContext = {
   /** Real 3D models (at their true size) shown for the scene. */
   showModels: (list: ModelInstance[]) => void;
   sound: (name: StorySound, volume?: number) => void;
+  /** Particles (vfx.ts): a burst at a point, `spread` metres across, sized by `scale`. */
+  emit: (kind: "dust" | "smoke" | "fire" | "spark" | "spray", at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -299,7 +301,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     part?: { a: THREE.Vector2; b: THREE.Vector2; ll: [LatLon, LatLon] };
     duration: number;
     ship: boolean;
-    walls?: { town: string; marchers: ModelInstance[]; shown: boolean; framed: boolean; fired: Set<string> };
+    lastT: number;
+    walls?: { town: string; marchers: ModelInstance[]; shown: boolean; framed: boolean; fired: Set<string>; lastT: number };
   };
   const build = (step: StoryStep): Built => {
     const part = step.effects.find((e): e is Extract<Effect, { type: "partSea" }> => e.type === "partSea");
@@ -328,6 +331,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       part: part ? { a: new THREE.Vector2(...ctx.project(...part.a)), b: new THREE.Vector2(...ctx.project(...part.b)), ll: [part.a, part.b] } : undefined,
       duration: durationOf({ ...step, travel }, path.length),
       ship: travel === "ship",
+      lastT: 0,
       walls: ((w) =>
         w && {
           town: w.town,
@@ -335,6 +339,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
           shown: false,
           framed: false,
           fired: new Set<string>(),
+          lastT: 0,
         })(step.effects.find((e): e is Extract<Effect, { type: "wallsFall" }> => e.type === "wallsFall")),
     };
   };
@@ -372,6 +377,22 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     ctx.fallWalls(w.town, k);
     fallenTown = k > 0 ? w.town : fallenTown;
 
+    // Clouds of dust roll up all along the wall as it comes down, and drift.
+    const dt = Math.max(0, Math.min(0.1, t - w.lastT));
+    w.lastT = t;
+    const ringNow = live && t > J.fall - 0.2 && t < J.fallen + 1.5 ? ctx.townOutline(w.town) : null;
+    if (ringNow && dt > 0) {
+      const n = Math.round(dt * (t < J.fallen ? 160 : 40));
+      for (let i = 0; i < n; i++) {
+        const k = Math.random() * ringNow.length;
+        const a = ringNow[Math.floor(k)];
+        const b = ringNow[(Math.floor(k) + 1) % ringNow.length];
+        const f = k % 1;
+        const x = a[0] + (b[0] - a[0]) * f;
+        const z = a[1] + (b[1] - a[1]) * f;
+        ctx.emit("dust", new THREE.Vector3(x, ctx.groundAt(x, z) + 2 * METER, z), 1, 6, 1.2);
+      }
+    }
     const outline = t >= J.march ? ctx.townOutline(w.town) : null;
     if (!outline) {
       w.shown = false;
@@ -492,6 +513,13 @@ export function createStory(ctx: StoryContext): StoryPlayer {
         w.rotation.set(0, yaw, 0);
         w.scale.set(Math.max(0.02, s * 0.6), Math.max(0.001, height), len);
         w.visible = open > 0.01;
+        // Spray blowing off the top of the walls of water in the east wind.
+        if (fdt > 0 && open > 0.3)
+          for (let i = 0; i < Math.round(fdt * 30); i++) {
+            const along = (Math.random() - 0.5) * len;
+            const p = new THREE.Vector3(mid.x + Math.sin(yaw) * along, height, mid.y + Math.cos(yaw) * along);
+            ctx.emit("spray", p, 1, (s / METER) * 0.5, (s / METER) / 1.8 * 0.5);
+          }
         const c = crests[i];
         c.position.set(mid.x, height, mid.y);
         c.rotation.set(0, yaw, 0);
@@ -501,6 +529,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       });
     } else for (const m of [...walls, ...crests]) m.visible = false;
 
+    // How long since the last frame drawn (for the particles), only when playing.
+    const fdt = live ? Math.max(0, Math.min(0.1, t - b.lastT)) : 0;
+    b.lastT = t;
     // The army: chariots coming from the start of the way, gaining on the
     // people, and swallowed by the sea when it closes.
     if (hasPursuit) {
@@ -517,6 +548,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
           const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
           pos.addScaledVector(right, ((i % 3) - 1) * spacing * 1.6);
           actors.chariot(pos, yaw, s * 1.2, t * 6 + i, sink * 1.5);
+          // Dust behind the wheels (on dry ground; spray once in the sea).
+          if (fdt > 0 && Math.random() < fdt * 6) ctx.emit(sink > 0 || d > shoreA ? "spray" : "dust", pos.clone(), 1, (s / METER) * 0.6, (s / METER) / 1.8 * 0.35);
         }
     }
 
@@ -532,6 +565,12 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       glow.position.copy(pos);
       glow.scale.set(s * 1.2, h * 1.02, s * 1.2);
       pillarMaterial.opacity = 0.55 + Math.sin(t * 7) * 0.08;
+      // Flames licking up it, sparks flying off.
+      if (fdt > 0) {
+        const k = s / METER / 1.8;
+        for (let i = 0; i < Math.round(fdt * 40); i++) ctx.emit("fire", pos.clone().setY(pos.y + Math.random() * h * 0.9), 1, k * 0.8, k * 0.9);
+        for (let i = 0; i < Math.round(fdt * 25); i++) ctx.emit("spark", pos.clone().setY(pos.y + Math.random() * h), 1, k * 0.6, k);
+      }
     }
 
     if (b.walls) jericho(step.to, b.walls, t, live);

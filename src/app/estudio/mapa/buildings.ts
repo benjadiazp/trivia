@@ -203,7 +203,7 @@ function israelite(v: number, level: number) {
 /** A Canaanite courtyard house: mud brick, rooms round a yard, irregular. */
 function canaanite(v: number, level: number) {
   const b = new Builder(2000 + v * 91);
-  const brick = ["#b9976c", "#c4a477", "#ad8c62"][v % 3];
+  const brick = ["#a5865e", "#b09167", "#9a7c56"][v % 3];
   const roof = "#9c8259";
   const W = 10 + (v % 2) * 2;
   const D = 10 + ((v >> 1) % 2) * 2;
