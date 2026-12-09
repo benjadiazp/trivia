@@ -187,11 +187,19 @@ function atlasTexture() {
 }
 
 /**
+ * A change to where a masonry material's vertices go (cityWalls.ts: walls
+ * brought down to a stub): GLSL declarations, code run after
+ * `begin_vertex` on `transformed`, its uniforms, and a key that names it
+ * (it gets a shader program of its own).
+ */
+export type MasonryVertexHook = { key: string; head: string; body: string; uniforms: Record<string, THREE.IUniform> };
+
+/**
  * A material for code-built things with vertex colours. `unitsPerMeter`:
  * how many of the geometry's own units make a metre (1 for models built in
  * metres, 1/METER for geometry already placed in the world).
  */
-export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStandardMaterialParameters = {}) {
+export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStandardMaterialParameters = {}, hook?: MasonryVertexHook) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, envMapIntensity: 0.45, ...options });
   const perMeter = { value: unitsPerMeter };
   material.onBeforeCompile = (shader) => {
@@ -200,6 +208,10 @@ export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStan
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nuniform float masonryPerMeter;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMasonryP = position / masonryPerMeter;\nvMasonryN = normal;");
+    if (hook) {
+      Object.assign(shader.uniforms, hook.uniforms);
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${hook.head}`).replace("vMasonryN = normal;", `vMasonryN = normal;\n${hook.body}`);
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform sampler2D masonryMap;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;")
       .replace(
@@ -242,6 +254,6 @@ export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStan
         }`
       );
   };
-  material.customProgramCacheKey = () => `masonry-${unitsPerMeter === 1 ? "m" : "w"}`;
+  material.customProgramCacheKey = () => `masonry-${unitsPerMeter === 1 ? "m" : "w"}${hook ? `-${hook.key}` : ""}`;
   return material;
 }
