@@ -591,9 +591,9 @@ export async function createMapScene(
     cities.group.visible = distance < 140;
     // About 1.5× from some 15 km up (a little more than real, so the hills
     // still read), the full 7× from about 300 km.
-    const near = 1.5 / 7;
-    const k = near + (1 - near) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
-    if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === near))) setRelief(k);
+    const nearRelief = 1.5 / 7;
+    const k = nearRelief + (1 - nearRelief) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
+    if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === nearRelief))) setRelief(k);
     // The near and far planes follow the zoom, so depth stays precise from a
     // street to the whole map.
     const near = Math.max(0.01, distance * 0.02);
