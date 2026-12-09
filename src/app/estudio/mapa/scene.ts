@@ -110,7 +110,9 @@ export async function createMapScene(
     photo(meta.regions.detail),
     photo(meta.regions.fine),
   ]);
-  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors });
+  // ?webgpu lights the ground by the hour: it needs the normal maps too.
+  const wantNormals = new URLSearchParams(window.location.search).has("webgpu");
+  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors }, wantNormals);
   const terrain = built.m;
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
@@ -295,6 +297,8 @@ export async function createMapScene(
   const detailTexture = texture(built.detailCanvas);
   const wideKind = kindTexture(built.wideKind);
   const detailKind = kindTexture(built.detailKind);
+  const wideNormals = built.wideNormals ? kindTexture(built.wideNormals) : null;
+  const detailNormals = built.detailNormals ? kindTexture(built.detailNormals) : null;
 
   // Both sides: the skirts under the chunk edges are seen from either side.
   const detailMaterial = new THREE.MeshBasicMaterial({ map: detailTexture, side: THREE.DoubleSide });
@@ -454,8 +458,8 @@ export async function createMapScene(
   if (gpu) {
     // WebGPU: the ground's node material in place of the patched GLSL.
     const swap = new Map<THREE.Material, THREE.Material>([
-      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] } })],
-      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, under: holeMask(fineLevel) })],
+      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] } })],
+      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, under: holeMask(fineLevel) })],
     ]);
     terrainGroup.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -571,12 +575,13 @@ export async function createMapScene(
           state.status = "idle";
           return;
         }
-        const { canvas, kind, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors);
+        const { canvas, kind, normals, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu);
         const map = new THREE.CanvasTexture(canvas);
         map.colorSpace = THREE.SRGBColorSpace;
         map.anisotropy = maxAnisotropy();
         const kindMap = kindTexture(kind);
-        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, under: opts.under ? holeMask(opts.under) : null }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+        const normalMap = normals ? kindTexture(normals) : null;
+        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, under: opts.under ? holeMask(opts.under) : null }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
         if (!gpu) {
           material.onBeforeCompile = (shader) => {
             if (opts.under) holeUnder(shader, opts.under);
@@ -608,6 +613,7 @@ export async function createMapScene(
           material.dispose();
           map.dispose();
           kindMap.dispose();
+          normalMap?.dispose();
         };
         state.status = "ready";
         setMask(key, true);

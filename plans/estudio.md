@@ -603,6 +603,19 @@ Ported:
   instance colour to tell stone from plaster). Still moved on the CPU.
 - The block layers (`webgpu/blocks.ts`, cities.ts facade in TSL): the
   symbolic towns; each copy's size in an `aSize` attribute on this path.
+- The ground lit by the hour (owner, 2026-12-09; WebGPU only, WebGL as
+  it was): terrain.ts paints, on this path, a normal map from the elevation
+  data at each map's and tile's resolution (normal x, z, and the relief
+  shading it baked into the colours). The shader divides that shading out
+  and lights the hills with the sun where it is (the moon at night, a
+  story's held sun), the sky's cube map tinting the shadows; with the sun in
+  the north-west the map looks as before. Up close the ground pictures are
+  a PBR set made in code (grain as albedo, height, a normal from the
+  height, roughness per ground, AO from the height), height-blended between
+  soil, rock, sand, gravel, grass and scrub, lit through the ground's normal
+  bent by the pictures' one, with a little sheen on rock. Cost: one more
+  texture read per pixel (the normal map) and one tiny cube read; up close
+  no extra reads (the normals ride in the pictures' B and A channels).
 - Ported layers are listed in scene.ts (`spikeShown`, or `userData.webgpu`
   for meshes added later), so `?spike` on WebGL draws the same set.
 

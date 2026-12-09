@@ -8,8 +8,49 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, fwidth, ivec2, length, mat2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, fwidth, ivec2, length, mat2, max, min, mix, normalize, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groundDetail";
+
+/**
+ * The ground pictures (groundDetail.ts) as a PBR set, for this path: grain
+ * (albedo) in R and height in G as drawn, and in B, A the normal each
+ * picture's height gives (x, z), worked out once here. Each of the four
+ * pictures wraps on itself, so its normals do too.
+ */
+let pbr: THREE.DataTexture | null = null;
+function detailPbr() {
+  if (pbr) return pbr;
+  const source = (groundDetailUniforms.groundDetailMap.value ??= groundDetailTexture()).image as HTMLCanvasElement;
+  const W = source.width;
+  const S = W / 2;
+  const px = source.getContext("2d")!.getImageData(0, 0, W, W).data;
+  const out = new Uint8Array(W * W * 4);
+  // How steep a step of the height makes the normal (pictures are 3 m wide).
+  const strength = 6;
+  for (let y = 0; y < W; y++)
+    for (let x = 0; x < W; x++) {
+      const qx = x - (x % S);
+      const qy = y - (y % S);
+      const at = (dx: number, dy: number) => px[(((qy + ((y - qy + dy + S) % S)) * W + qx + ((x - qx + dx + S) % S)) * 4) + 1] / 255;
+      const hx = (at(1, 0) - at(-1, 0)) * strength;
+      const hz = (at(0, 1) - at(0, -1)) * strength;
+      const len = Math.hypot(hx, hz, 1);
+      const o = (y * W + x) * 4;
+      out[o] = px[o];
+      out[o + 1] = px[o + 1];
+      out[o + 2] = Math.round((-hx / len / 2 + 0.5) * 255);
+      out[o + 3] = Math.round((-hz / len / 2 + 0.5) * 255);
+    }
+  pbr = new THREE.DataTexture(out, W, W);
+  pbr.wrapS = pbr.wrapT = THREE.RepeatWrapping;
+  pbr.colorSpace = THREE.NoColorSpace;
+  pbr.minFilter = THREE.LinearMipmapLinearFilter;
+  pbr.magFilter = THREE.LinearFilter;
+  pbr.generateMipmaps = true;
+  pbr.anisotropy = 8;
+  pbr.needsUpdate = true;
+  return pbr;
+}
 import { roadUniforms } from "../roads";
 import { borderUniforms } from "../borders";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
@@ -48,9 +89,9 @@ const inside01 = (p: N): N => p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.gr
  * drawn (the wide map under the detailed one); `under`: a finer level whose
  * loaded tiles this one leaves to it.
  */
-export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null }) {
+export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null }) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
-  const detailMap = (groundDetailUniforms.groundDetailMap.value ??= groundDetailTexture());
+  const detailMap = detailPbr();
   const origin = shared(groundDetailUniforms.groundDetailOrigin, new THREE.Vector2());
   const world: N = positionWorld;
   const ground = world.xz;
@@ -114,6 +155,24 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     color.mulAssign(float(1).sub(cloud.mul(0.16)));
     const sea = smoothstep(0.07, 0.1, kind.r);
     const water = smoothstep(0.4, 0.6, kind.g);
+
+    // Lit by the hour: the relief shading painted into the photo (from a
+    // fixed light in the north-west) is taken out again, and the hills are
+    // lit by the sun where it is now (the moon at night, a story's sun held
+    // still), with the sky's own colour in the shadows. With the sun in the
+    // north-west the map looks as it always did.
+    const demN: N = nrm.toVar();
+    if (opts.normals) {
+      const nm: N = texture(opts.normals, uv());
+      const nx = nm.r.mul(2).sub(1);
+      const nz = nm.g.mul(2).sub(1);
+      demN.assign(normalize(vec3(nx, sqrt(max(0, float(1).sub(nx.mul(nx)).sub(nz.mul(nz)))), nz)));
+      const baked = max(nm.b.mul(1.5), 0.2);
+      const skyLight: N = skyAt(demN, float(6));
+      const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
+      const light = mix(vec3(1), hue, 0.3).mul(0.5).add(max(dot(demN, u.sunDirection), 0).mul(0.877));
+      color.assign(mix(color, color.div(baked).mul(light), float(1).sub(max(water, sea))));
+    }
 
     // Rivers and lakes: the waves' light moving on them.
     If(water.greaterThan(0.01), () => {
@@ -195,11 +254,23 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const fd = float(1).sub(smoothstep(0.00008, 0.0004, px));
       const gA = fract(groundUV).mul(0.49).add(0.005);
       const gB = fract((mat2(0.8, 0.6, -0.6, 0.8) as N).mul(groundUV).mul(0.37).add(0.31)).mul(0.49).add(0.005);
-      const gd = (o: N) => (texture(detailMap, gA.add(o)) as N).grad(dA, dA).rg.add((texture(detailMap, gB.add(o)) as N).grad(dB, dB).rg).mul(0.5);
+      // Each picture's PBR set (detailPbr): albedo grain, height and normal;
+      // the second size is turned, so its normals are turned back.
+      const gd = (o: N) => {
+        const a: N = (texture(detailMap, gA.add(o)) as N).grad(dA, dA);
+        const b: N = (texture(detailMap, gB.add(o)) as N).grad(dB, dB);
+        const nb: N = b.zw.mul(2).sub(1);
+        const n = a.zw.mul(2).sub(1).add(vec2(nb.x.mul(0.8).sub(nb.y.mul(0.6)), nb.x.mul(0.6).add(nb.y.mul(0.8)))).mul(0.5);
+        const t: N = a.xy.add(b.xy).mul(0.5);
+        return { x: t.x, y: t.y, n };
+      };
       const tSoil = gd(vec2(0, 0));
       const tRock = gd(vec2(0.5, 0));
       const tSand = gd(vec2(0, 0.5));
       const tLitter = gd(vec2(0.5, 0.5));
+      // Height blending: where two grounds meet, the higher one's stones and
+      // tufts stand over the other's (only while the pictures show).
+      const over = (w: N, hi: N, lo: N): N => mix(w, smoothstep(0.15, 0.85, w.add(hi.sub(lo).mul(0.8))), fd.mul(step(0.001, w)));
       const soil = soil0.mul(mix(1, pow(tSoil.x.mul(2), 1.5).mul(smoothstep(0.6, 0.8, tSoil.y).mul(0.25).add(1)), fd));
       const gravel = gravel0.mul(mix(1, tSoil.x.mul(2.1), fd));
       const stone = stone0.mul(mix(1, pow(tRock.x.mul(2), 1.5), fd));
@@ -207,16 +278,35 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const grass = grass0.mul(mix(1, pow(tLitter.x.mul(2), 1.5), fd));
       const scrub = scrub0.mul(mix(1, tLitter.x.mul(2.2), fd));
       const g: N = soil.toVar();
-      g.assign(mix(g, grass, greenW.mul(smoothstep(0.3, 0.6, n30.add(0.25)))));
-      g.assign(mix(g, scrub, greenW.mul(smoothstep(0.62, 0.8, n10.mul(0.6).add(n3.mul(0.4)))).mul(0.85)));
-      g.assign(mix(g, gravel, scree));
-      g.assign(mix(g, sandC, sandW));
-      g.assign(mix(g, stone, rock));
+      // The same weights for the height, the normal and the roughness.
+      const h: N = tSoil.y.toVar();
+      const bump: N = tSoil.n.toVar();
+      const rough: N = float(0.95).toVar();
+      const layer = (w: N, c: N, t: { y: N; n: N }, r: number) => {
+        const k = over(w, t.y, h);
+        g.assign(mix(g, c, k));
+        h.assign(mix(h, t.y, k));
+        bump.assign(mix(bump, t.n, k));
+        rough.assign(mix(rough, r, k));
+      };
+      layer(greenW.mul(smoothstep(0.3, 0.6, n30.add(0.25))), grass, tLitter, 0.9);
+      layer(greenW.mul(smoothstep(0.62, 0.8, n10.mul(0.6).add(n3.mul(0.4)))).mul(0.85), scrub, tLitter, 0.92);
+      layer(scree, gravel, tSoil, 0.85);
+      layer(sandW, sandC, tSand, 0.88);
+      layer(rock, stone, tRock, 0.7);
       // A little of the photo's own hue, so regions keep their colour.
       const pl = max(dot(color, vec3(0.33)), 1e-3);
       g.assign(mix(g, g.mul(clamp(color.div(pl), 0.6, 1.5)), 0.45));
-      const lit = clamp(dot(nrm, u.sunDirection), 0, 1);
-      color.assign(mix(color, g.mul(lit.mul(0.9).add(0.45)), close.mul(0.9)));
+      // Lit through its own normal: the ground's, bent by the pictures'
+      // stones and grain; shadowed in its hollows (AO from the height); a
+      // little sheen on the smoother rock.
+      const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(0.6))));
+      const lit = clamp(dot(n, u.sunDirection), 0, 1);
+      const ao = mix(1, mix(0.7, 1.05, h), fd);
+      const view = normalize(cameraPosition.sub(world));
+      const half = normalize(view.add(u.sunDirection));
+      const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
+      color.assign(mix(color, g.mul(lit.mul(0.9).add(0.45)).mul(ao).add(u.sunColor.mul(sheen)), close.mul(0.9)));
     });
 
     // The borders of the year (borders.ts): a faint wash of each area's
