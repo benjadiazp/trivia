@@ -357,3 +357,21 @@ deserts; Play at storytelling pace; a narrator reading each step):
   hill, Ofel, the western hill), not the generic round town. Then the scenes
   for Jericó, the wilderness (58 stops, 98 events) and the Flood, from the
   research files.
+
+### Round 7 (2026-12-09): water, sound, roads, today, UI
+
+- **Water is its own surface** (`water.ts`): the sea at sea level, the Mar de Galilea and the Mar Salado at their own levels. The terrain under them is the seabed. Land is always drawn above the water (at least 2 m), and the Delta's fields inland of the coastal lagoons are dry, so the two never cut through each other. Shore towns are moved inland until they stand on land (`cities.ts`, `onLand`).
+- **Flowers:** real wildflowers and grass up close (`flora.ts`: crossed cards, 70 m around the camera); no painted dots or colour drifts from afar.
+- **Sound** (`ambience.ts`): 12 ambience loops and 12 story sounds, recorded with `npm run sfx -- --set mapa` (into `public/sfx/mapa/`). Each loop's volume follows what is around the camera's target; the games' sound setting turns them off. Story sounds so far: the sea opening and closing. The rest wait for their scenes (Jericó, the Flood).
+- **Roads** (`roads.ts`, `src/data/roads.json`, research in `plans/research/roads.md`): from the TNM appendix maps' own vector roads, by era. They are painted into the ground through two masks; the shader cuts them to their real width.
+- **Hoy:** today's countries, capitals, cities, seas and landmarks (`src/data/modern.json`) instead of the Bible's names. Modern borders are still to draw: they will use the same painting as the ancient borders.
+- **UI:**
+  - compact glass panels;
+  - the map's controls in a column on the right;
+  - eras over the timeline's track;
+  - sources behind an info button;
+  - full screen (button and F).
+- **To do:**
+  - the borders by era, then modern ones in Hoy;
+  - the Jericó and Flood scenes with their sounds;
+  - lowering the ambience while the narrator speaks (`ambience.duck` exists, not wired yet).
