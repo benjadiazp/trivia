@@ -148,8 +148,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const r = data.x;
       const ok: N = data.w.greaterThan(0.5).toVar();
       // Outside one of the view's four side planes, or past the far plane
-      // (by distance: the planes three makes for a reversed depth buffer
-      // swap near and far).
+      // by distance (the near plane culls nothing that matters, and the
+      // far one this way needs no care for the reversed depth).
       for (let k = 0; k < 4; k++) {
         const pl: N = planes.element(k);
         ok.assign(ok.and(pl.xyz.dot(p).add(pl.w).greaterThanEqual(r.negate())));
@@ -356,8 +356,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
       const mesh = new THREE.Mesh(g, materialFor(p.material, anim));
       mesh.frustumCulled = false;
-      // The instance count comes from the arguments; this only marks it
-      // instanced (with 1, three draws it as a single mesh).
+      // The instance count comes from the arguments; this marks it
+      // instanced, as in the test it was proven with.
       mesh.count = capacity;
       mesh.userData = {
         source: p.material,
@@ -536,6 +536,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         }
       });
       stats = { draws: dc, tris, copies };
+    } catch {
+      // The renderer went away meanwhile (the page closed).
     } finally {
       reading = false;
     }
@@ -548,6 +550,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     animTime.value = now;
     if (!capacity) return;
     // The moving copies: their stretch of the buffers.
+    let resized = false;
     if (firstDynamic < instances.length) {
       for (let n = firstDynamic; n < instances.length; n++) {
         const inst = instances[n];
@@ -557,8 +560,18 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         a[o + 1] = inst.position.y;
         a[o + 2] = inst.position.z;
         a[o + 3] = inst.yaw;
+        // Grown or shrunk in place (a story's people seen from afar).
+        if (scaleStretch.array[o] !== Math.fround(inst.scale * METER)) {
+          write(n, inst);
+          writeInfo(n, inst);
+          resized = true;
+        }
       }
       upload(posYaw, firstDynamic, instances.length);
+      if (resized) {
+        upload(scaleStretch, firstDynamic, instances.length);
+        upload(info, firstDynamic, instances.length);
+      }
     }
     dt.value = lastUpdate ? now - lastUpdate : 0;
     lastUpdate = now;

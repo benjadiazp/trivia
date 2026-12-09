@@ -40,6 +40,7 @@ the rounds below.
 | 27 | Streets connected; clear exits through the gates | in progress (same subagent): one street network, a main street from each gate, roads out to the regional roads |
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
 | 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
+| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | spike done (`?webgpu`, see "WebGPU spike" below); full port to decide |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -441,3 +442,48 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - modern borders in Hoy (needs a source such as Natural Earth: ask first);
   - the Jericó and Flood scenes with their sounds;
   - Saúl's reign has no borders (no JW map between −1117 and −1077).
+
+### WebGPU spike (2026-12-09)
+
+Switches (all with `?depurar` to read the profiler):
+- `?webgpu`: WebGPURenderer (loaded only then, its own 665 KB chunk; where
+  WebGPU is missing the map stays on WebGL). Only the ported parts are drawn:
+  the sky, the terrain and the models.
+- `?spike`: the same parts on WebGL (models without cards or stand-ins), to
+  compare like with like.
+- `?nitidez=1.5`: holds the drawing size still (no dynamic resolution, no
+  frame skipping on a device found slow).
+
+Ported (`src/app/estudio/mapa/webgpu/`):
+- Models (`models.ts`): every copy in storage buffers, sent only when the
+  copies change (`set`) or, for the moving ones, their positions each frame.
+  Compute passes cull by view and size, choose the level by distance, append
+  each copy to its model's list and write the counts into indirect draw
+  arguments (`IndirectStorageBufferAttribute` + `setIndirect`: works in
+  three r187). Levels load when the GPU asks for them (read back 3 times a
+  second). The walking gait (animation.ts `gaitOf`) runs on the GPU too.
+- Materials (`materials.ts`): glTF materials as node materials, masonry.ts,
+  the bone-texture skinning of animation.ts, the ground of life.ts (photo,
+  holes under finer tiles, the painted ground up close with the detail
+  pictures, sun, tint), and the sky dome.
+
+Missing for parity: the shared cap per level (the nearest 120 / 1500 /
+12000; the level is by distance alone, no difference seen in Jerusalén),
+cards and house stand-ins past the last level; on the ground: rivers, surf,
+dunes, swaying grass, cloud shadows, the parting of the sea, roads and
+borders; stars and moon; and every other layer (water, grass, ground cover,
+flora, clouds, birds, towns' blocks, walls, streets and fields, roads,
+particles, debris, story pieces, journey lines).
+
+Measured (M-series Mac, 2205×1038, orbiting Jerusalén in the year 30; the
+machine shared with other agents, so fps moved ±30 % between runs):
+- CPU for the models: 5–13 ms a frame on WebGL, 0.8–1.7 ms on WebGPU. At
+  rest WebGL does less (0.2–0.9 ms) than WebGPU (~1 ms).
+- CPU to render: 1.2–2.3 ms on WebGL, 2.6–5.2 ms on WebGPU.
+- Same triangles and draws on both (±2 %).
+- GPU time can't be compared yet: the WebGPU ground is a subset.
+
+Next if the port goes on: the ground's missing parts, cards and stand-ins in
+the same compute pass, then the other layers file by file (each gets its
+node material in webgpu/materials.ts and leaves the spike's hidden list).
+

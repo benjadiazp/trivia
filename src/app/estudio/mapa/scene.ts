@@ -142,8 +142,10 @@ export async function createMapScene(
   // isn't there, the map stays on WebGL. ?spike draws the same parts on
   // WebGL, to compare like with like.
   const params = new URLSearchParams(window.location.search);
-  const gpu = params.has("webgpu") ? await import("./webgpu") : null;
-  const gpuRenderer = gpu ? await gpu.createRenderer(params.has("depurar")) : null;
+  const gpuModule = params.has("webgpu") ? await import("./webgpu") : null;
+  const gpuRenderer = gpuModule ? await gpuModule.createRenderer(params.has("depurar")) : null;
+  // Its materials only with its renderer.
+  const gpu = gpuRenderer ? gpuModule : null;
   const spike = !!gpuRenderer || params.has("spike");
   // Typed as the WebGL one: the calls the map makes on it exist on both;
   // where they differ (anisotropy, the profiler, the sky) it is asked for.

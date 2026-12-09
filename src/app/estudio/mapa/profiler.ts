@@ -197,6 +197,8 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
             gpuMean = gpuMean === null ? ms : gpuMean * 0.8 + ms * 0.2;
             if (breakdown) samples.push(ms);
           })
+          // The renderer went away meanwhile (the page closed).
+          .catch(() => {})
           .finally(() => (resolving = false));
         return;
       }
