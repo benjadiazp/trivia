@@ -39,8 +39,10 @@ export const ROAD_GLSL = /* glsl */ `
     // Half-widths: highways about 4 m, tracks 1.5 m; never under a pixel.
     float hMain = max(0.0004, px * 0.8);
     float hTrack = max(0.00015, px * 0.55);
-    float tMain = 1.0 - hMain / reach;
-    float tTrack = 1.0 - hTrack / reach;
+    // Never below 0.35: once a pixel is wider than the ridge, the whole
+    // ridge is the line (and the ground between roads stays ground).
+    float tMain = max(1.0 - hMain / reach, 0.35);
+    float tTrack = max(1.0 - hTrack / reach, 0.35);
     float fwM = max(fwidth(rm.r), 0.004);
     float fwT = max(fwidth(rm.g), 0.004);
     float main_ = smoothstep(tMain - fwM, tMain + fwM, rm.r);
