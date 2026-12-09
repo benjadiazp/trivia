@@ -13,6 +13,7 @@ import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
+import modern from "@/data/modern.json";
 import { addLife, blowClouds, createBirds, createClouds, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createStory, type StoryStep } from "./story";
 import { createCities } from "./cities";
@@ -33,6 +34,8 @@ export type MapScene = {
   setMarkers: (states: Map<string, MarkerState>) => void;
   /** Shows the names of seas, rivers and lands that existed in this year. */
   setYear: (year: number) => void;
+  /** Today's countries, cities and landmarks instead of the Bible's. */
+  setToday: (on: boolean) => void;
   setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
   /** shiftX: move the places right on screen by this share of its width,
    *  to clear a card on the left. */
@@ -476,6 +479,28 @@ export async function createMapScene(
     scene.add(object);
     return { object, width: 0, feature };
   });
+  // Today ("Hoy"): the countries, cities and landmarks of now, in place of
+  // the Bible's. Shown only in that mode.
+  type ModernLabel = { object: CSS2DObject; width: number; name: string; rank: number };
+  const MODERN_RANK: Record<string, number> = { country: 6, capital: 5, territory: 4, sea: 4, city: 3, landmark: 3, lake: 2, town: 1 };
+  let today = false;
+  const modernLabels: ModernLabel[] = modern.map((m) => {
+    const el = document.createElement("span");
+    el.className = styles.modern;
+    el.dataset.kind = m.kind;
+    el.dataset.label = "0";
+    const text = document.createElement("span");
+    text.textContent = m.name;
+    el.append(text);
+    const p = project(m.lat, m.lon);
+    const object = new CSS2DObject(el);
+    object.position.set(p.x, Math.max(0, groundY(m.lat, m.lon)) + 0.05, p.y);
+    object.center.set(0.5, 0.5);
+    object.visible = false;
+    scene.add(object);
+    return { object, width: 0, name: m.name, rank: MODERN_RANK[m.kind] ?? 0 };
+  });
+
   // Hiding what hills cover: seen from low down, a terrain chunk whose
   // every top corner is hidden from the eye by higher ground in between is
   // not drawn. A few height samples along each line are enough; checked a
@@ -587,6 +612,20 @@ export async function createMapScene(
       }
       const value = show ? "1" : "0";
       if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
+    }
+    for (const f of modernLabels.filter((m) => m.object.visible).sort((a, b) => b.rank - a.rank)) {
+      projected.copy(f.object.position).project(camera);
+      const x = ((projected.x + 1) / 2) * w;
+      const y = ((1 - projected.y) / 2) * h;
+      let show = projected.z < 1 && x > 0 && x < w && y > 0 && y < h;
+      if (show) {
+        if (!f.width) f.width = (f.object.element as HTMLElement).offsetWidth || f.name.length * 8 + 16;
+        const box: [number, number, number, number] = [x - f.width / 2 - 6, y - 11, x + f.width / 2 + 6, y + 11];
+        show = !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+        if (show) taken.push(box);
+      }
+      const value = show ? "1" : "0";
+      if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
     }
     const features = featureLabels.filter((f) => f.object.visible).sort((a, b) => FEATURE_RANK[b.feature.kind] - FEATURE_RANK[a.feature.kind]);
     for (const f of features) {
@@ -860,10 +899,10 @@ export async function createMapScene(
     const distance = camera.position.distanceTo(controls.target);
     if (lifeOn) birds.update(distance);
     // From very high up the towns are specks that would only flicker.
-    cities.group.visible = distance < 140;
+    cities.group.visible = distance < 140 && !today;
     // Close in, the real-size towns replace their small symbols.
     const close = distance < 0.5;
-    towns.setNear(close);
+    towns.setNear(close && !today);
     cities.setHidden(close ? towns.standing(currentYear) : new Set());
     // People and flocks move while the map is alive.
     const seconds = performance.now() / 1000;
@@ -993,10 +1032,16 @@ export async function createMapScene(
       }
       requestRender();
     },
+    setToday(on) {
+      today = on;
+      for (const m of modernLabels) m.object.visible = on;
+      for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear);
+      requestRender();
+    },
     setYear(year) {
       currentYear = year;
       towns.setYear(year);
-      for (const f of featureLabels) f.object.visible = existsAt(f.feature, year);
+      for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year);
       cities.setYear(year);
       requestRender();
     },
@@ -1067,6 +1112,7 @@ export async function createMapScene(
       for (const d of disposables) d.dispose();
       for (const m of markers.values()) m.object.element.remove();
       for (const f of featureLabels) f.object.element.remove();
+      for (const m of modernLabels) m.object.element.remove();
       renderer.dispose();
       renderer.domElement.remove();
       labels.domElement.remove();

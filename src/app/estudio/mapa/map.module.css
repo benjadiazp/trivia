@@ -97,3 +97,87 @@
   letter-spacing: 0.22em;
   font-size: 11px;
 }
+
+/* Today ("Hoy"): the countries, cities and landmarks of now. Square, upright
+   lettering, so they don't read as the Bible names. */
+.modern {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  color: #1f2937;
+}
+.modern[data-label="1"] {
+  opacity: 1;
+}
+.modern::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: #334155;
+  border: 1.5px solid white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+.modern span {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.85);
+}
+.modern[data-kind="capital"] {
+  font-weight: 800;
+  font-size: 13px;
+}
+.modern[data-kind="capital"]::before {
+  border-radius: 9999px;
+  background: #b91c1c;
+  width: 9px;
+  height: 9px;
+}
+.modern[data-kind="landmark"]::before {
+  border-radius: 0;
+  transform: rotate(45deg);
+  background: #0f766e;
+}
+.modern[data-kind="landmark"] span {
+  background: rgb(240 253 250 / 0.9);
+  color: #115e59;
+}
+.modern[data-kind="country"],
+.modern[data-kind="territory"],
+.modern[data-kind="sea"],
+.modern[data-kind="lake"] {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  color: white;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
+}
+.modern[data-kind="territory"] {
+  font-size: 11px;
+}
+.modern[data-kind="sea"],
+.modern[data-kind="lake"] {
+  text-transform: none;
+  letter-spacing: 0.12em;
+  font-style: italic;
+  color: #e8f4fb;
+  text-shadow: 0 1px 3px rgb(15 50 90 / 0.8);
+}
+.modern[data-kind="country"]::before,
+.modern[data-kind="territory"]::before,
+.modern[data-kind="sea"]::before,
+.modern[data-kind="lake"]::before {
+  display: none;
+}
+.modern[data-kind="country"] span,
+.modern[data-kind="territory"] span,
+.modern[data-kind="sea"] span,
+.modern[data-kind="lake"] span {
+  background: none;
+  padding: 0;
+}
