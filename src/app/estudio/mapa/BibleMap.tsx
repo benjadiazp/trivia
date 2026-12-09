@@ -15,6 +15,8 @@ import {
   PlayIcon,
   PlusIcon,
   SparklesIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
   XMarkIcon,
 } from "@heroicons/react/24/solid";
 import useKeyboard from "../../useKeyboard";
@@ -26,6 +28,8 @@ import type { PersonData } from "../genealogia/genealogy.mjs";
 import { events, eventsOf, existsAt, journeys, placeById, places, storyStep } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene, MarkerState } from "./scene";
+import useSpeech from "../../useSpeech";
+import { storyStepToSpeech } from "../../spokenText.mjs";
 
 const people = resolvePeople(peopleData as PersonData[]);
 const personName = (id: string) => people.get(id)?.name ?? id;
@@ -93,6 +97,7 @@ export default function BibleMap() {
   const [placeId, setPlaceId] = useState<string | null>(null);
   const [personId, setPersonId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  const speech = useSpeech("mapa");
   // The scene of the step on screen; play waits for it before going on.
   const storyDone = useRef<Promise<void>>(Promise.resolve());
 
@@ -297,17 +302,21 @@ export default function BibleMap() {
     return true;
   };
 
-  // Play tells the story at its own pace: each step waits for its scene to
-  // end and for its text to be read, then goes on.
+  // Play tells the story at its own pace: the narrator reads each step
+  // while its scene plays, and the next step waits for both to end. With the
+  // voice off, the step stays up long enough to be read.
   useEffect(() => {
     if (!playing) return;
     let cancelled = false;
-    const text = journey ? (events.find((e) => e.journey === journey.id && e.step === step)?.text ?? "") : (events.find((e) => e.id === played.current)?.text ?? "");
-    Promise.all([journey ? storyDone.current : Promise.resolve(), wait(readingTime(text))]).then(() => {
+    const event = journey ? events.find((e) => e.journey === journey.id && e.step === step) : events.find((e) => e.id === played.current);
+    const text = event?.text ?? "";
+    const narrated = new Promise<void>((done) => (event && speech.enabled ? speech.speak(storyStepToSpeech(event), done) : done()));
+    Promise.all([journey ? storyDone.current : Promise.resolve(), narrated, wait(speech.enabled ? 1200 : readingTime(text))]).then(() => {
       if (!cancelled && !moveEvent(1)) setPlaying(false);
     });
     return () => {
       cancelled = true;
+      speech.cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, step, year, journey, personId]);
@@ -613,6 +622,14 @@ export default function BibleMap() {
                 <SparklesIcon className="w-5 h-5" />
               </button>
               <button
+                onClick={() => speech.setEnabled(!speech.enabled)}
+                className={`grid place-items-center w-10 h-10 rounded-xl hover:bg-violet-100 ${speech.enabled ? "bg-violet-50 text-violet-600" : "bg-violet-50 text-violet-300"}`}
+                title={speech.enabled ? "Silenciar al narrador" : "Activar al narrador"}
+                aria-pressed={speech.enabled}
+              >
+                {speech.enabled ? <SpeakerWaveIcon className="w-5 h-5" /> : <SpeakerXMarkIcon className="w-5 h-5" />}
+              </button>
+              <button
                 onClick={() => sceneRef.current?.zoomBy(1.6)}
                 className="grid place-items-center w-10 h-10 rounded-xl bg-violet-50 text-violet-600 hover:bg-violet-100"
                 title="Alejar (−)"
@@ -694,7 +711,7 @@ export default function BibleMap() {
             ))}
           </div>
           <p className="text-[11px] text-ink-soft/80">
-            Relieve: Terrain Tiles (AWS Open Data: SRTM, GMTED2010, ETOPO1). Colores: NASA Blue Marble. Altura exagerada para que se vean los montes. Ríos y fechas de las ciudades aproximados.
+            Relieve: Terrain Tiles (AWS Open Data: SRTM, GMTED2010, ETOPO1). Colores: NASA Blue Marble. Altura exagerada de lejos para que se vean los montes; de cerca, casi la real. Ríos y fechas de las ciudades aproximados.
           </p>
         </div>
       </div>

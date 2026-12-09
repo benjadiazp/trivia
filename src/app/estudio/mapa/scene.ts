@@ -70,7 +70,12 @@ export async function createMapScene(
     const [x, z] = terrain.project(lat, lon);
     return new THREE.Vector2(x, z);
   };
-  const groundY = terrain.groundY;
+  // The relief is drawn 7 times higher than real so the hills read from afar
+  // (terrain.ts). Close to the ground that turns a town on a slope into a
+  // cliff, so the height eases down to the real one as the camera comes
+  // down: everything placed on the ground uses this factor.
+  let relief = 1;
+  const groundY = (lat: number, lon: number) => terrain.groundY(lat, lon) * relief;
   const SKY_COLOR = new THREE.Color(SKY);
 
   // --- Renderer, camera, controls -------------------------------------------
@@ -165,8 +170,10 @@ export async function createMapScene(
     return lod;
   };
   const terrainGeometries: THREE.BufferGeometry[] = [];
-  for (const chunk of built.wideChunks) scene.add(makeLod(chunk, wideMaterial, terrainGeometries));
-  for (const chunk of built.detailChunks) scene.add(makeLod(chunk, detailMaterial, terrainGeometries));
+  const terrainGroup = new THREE.Group();
+  scene.add(terrainGroup);
+  for (const chunk of built.wideChunks) terrainGroup.add(makeLod(chunk, wideMaterial, terrainGeometries));
+  for (const chunk of built.detailChunks) terrainGroup.add(makeLod(chunk, detailMaterial, terrainGeometries));
   disposables.push(...terrainGeometries);
 
   // --- Fine terrain, streamed -------------------------------------------------------
@@ -297,7 +304,7 @@ export async function createMapScene(
       material.customProgramCacheKey = () => "fine-tile";
       const geometries: THREE.BufferGeometry[] = [];
       const lod = makeLod(chunk, material, geometries);
-      scene.add(lod);
+      terrainGroup.add(lod);
       state.lod = lod;
       state.release = () => {
         scene.remove(lod);
@@ -417,6 +424,19 @@ export async function createMapScene(
     scene.add(object);
     return { object, width: 0, feature };
   });
+  let lastRoutes: Parameters<MapScene["setRoutes"]>[0] | null = null;
+  const setRelief = (k: number) => {
+    relief = k;
+    terrainGroup.scale.y = k;
+    for (const place of places) {
+      const position = placePosition.get(place.id)!;
+      position.y = groundY(place.lat, place.lon) + 0.05;
+      markers.get(place.id)?.object.position.setY(position.y);
+    }
+    for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + 0.05);
+    cities.setRelief(k);
+    if (lastRoutes) api.setRoutes(lastRoutes);
+  };
   // Seas first, then lands, deserts, lakes and rivers.
   const FEATURE_RANK = { sea: 4, region: 3, desert: 2, lake: 1, river: 0 };
 
@@ -569,6 +589,11 @@ export async function createMapScene(
     if (lifeOn) birds.update(distance);
     // From very high up the towns are specks that would only flicker.
     cities.group.visible = distance < 140;
+    // About 1.5× from some 15 km up (a little more than real, so the hills
+    // still read), the full 7× from about 300 km.
+    const near = 1.5 / 7;
+    const k = near + (1 - near) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
+    if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === near))) setRelief(k);
     // The near and far planes follow the zoom, so depth stays precise from a
     // street to the whole map.
     const near = Math.max(0.01, distance * 0.02);
@@ -660,7 +685,7 @@ export async function createMapScene(
     requestRender();
   };
 
-  return {
+  const api: MapScene = {
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -675,6 +700,7 @@ export async function createMapScene(
       requestRender();
     },
     setRoutes(routes) {
+      lastRoutes = routes;
       clearRoutes();
       for (const route of routes) {
         const points = route.points.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
@@ -745,4 +771,5 @@ export async function createMapScene(
       labels.domElement.remove();
     },
   };
+  return api;
 }

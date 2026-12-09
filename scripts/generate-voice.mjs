@@ -41,7 +41,9 @@ import {
   toSpokenText,
   turnToSpeech,
   winnerToSpeech,
+  storyStepToSpeech,
 } from "../src/app/spokenText.mjs";
+import { events as mapEvents } from "../src/app/estudio/mapa/atlas.mjs";
 
 const MODEL = "eleven_v4";
 const OUTPUT_FORMAT = "mp3_44100_128";
@@ -49,6 +51,8 @@ const VOICES = {
   trivia: { id: "Czw3Dn181ypdrCOnPfif", name: "Brian C" },
   rosco: { id: "5DNzTfqDG1Uzjm14YPS0", name: "Ale" },
   quien: { id: "Czw3Dn181ypdrCOnPfif", name: "Brian C" },
+  // The map's narrator reads each step of a story as Play tells it.
+  mapa: { id: "Czw3Dn181ypdrCOnPfif", name: "Brian C" },
 };
 const DEFAULT_TEAMS = ["Equipo 1", "Equipo 2"];
 const SOLO_QUESTIONS = 15; // longest possible streak
@@ -65,8 +69,8 @@ const arg = (name) => {
 const game = arg("game");
 const limit = arg("limit") ? Number(arg("limit")) : Infinity;
 const dryRun = args.includes("--dry-run");
-if (!["trivia", "rosco", "quien"].includes(game)) {
-  console.error("Usage: --game trivia|rosco|quien [--limit N] [--dry-run]");
+if (!["trivia", "rosco", "quien", "mapa"].includes(game)) {
+  console.error("Usage: --game trivia|rosco|quien|mapa [--limit N] [--dry-run]");
   process.exit(1);
 }
 const voice = VOICES[game];
@@ -229,9 +233,15 @@ const quienClips = () => {
   return clips;
 };
 
+// The map: every event, journeys' steps first, in story order.
+const mapaClips = () =>
+  [...mapEvents]
+    .sort((a, b) => (a.journey ? 0 : 1) - (b.journey ? 0 : 1) || a.when - b.when)
+    .map((e) => ({ key: storyStepToSpeech(e), script: storyStepToSpeech(e) }));
+
 // One clip per distinct line.
 const unique = (clips) => [...new Map(clips.map((c) => [c.key, c])).values()];
-const CLIPS = { trivia: triviaClips, rosco: roscoClips, quien: quienClips };
+const CLIPS = { trivia: triviaClips, rosco: roscoClips, quien: quienClips, mapa: mapaClips };
 const allClips = unique(CLIPS[game]());
 
 // A clip may use another voice than the game's (see quienClips).

@@ -9,6 +9,9 @@ export const toSpokenText = (/** @type {string} */ text) =>
     .replace(/\bE\.\s?C\./g, "de la era común")
     .replace(/(\d+):(\d+)/g, "$1, versículo $2");
 
+/** The narrator's reading of a step of a story on the map: its title, then its text. @param {{ title: string, text: string }} event */
+export const storyStepToSpeech = (event) => toSpokenText(`${event.title}. ${event.text}`);
+
 /** One option as read aloud: "A: Moisés." @param {string} answer @param {number} index */
 export const optionToSpeech = (answer, index) => `${String.fromCharCode(65 + index)}: ${answer}.`;
 

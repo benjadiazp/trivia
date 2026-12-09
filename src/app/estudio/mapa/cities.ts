@@ -49,7 +49,7 @@ const seeded = (text: string) => {
  * tower, gate, fine temple ashlar, outside stair, or mud brick.
  */
 const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7 } as const;
-type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number };
+type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
   place: Place;
@@ -94,7 +94,10 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
   const instances: Instance[] = [];
   const wall: Instance[] = [];
   const at = (x: number, z: number) => ctx.groundAt(cx + x, cz + z);
-  const add = (i: Omit<Instance, "y"> & { y?: number }, list = instances) => list.push({ ...i, x: cx + i.x, z: cz + i.z, y: i.y ?? at(i.x, i.z) });
+  const add = (i: Omit<Instance, "y"> & { y?: number }, list = instances) => {
+    const g = at(i.x, i.z);
+    list.push({ ...i, x: cx + i.x, z: cz + i.z, y: i.y ?? g, g });
+  };
 
   // The main building in the middle, by land and age.
   let core = 0;
@@ -446,7 +449,8 @@ export function createCities(ctx: CityContext, places: Place[]) {
     for (const i of all) {
       const mesh = meshes.get(i.part)!;
       const k = used.get(i.part) ?? 0;
-      dummy.position.set(i.x, i.y, i.z);
+      const g = i.g ?? 0;
+      dummy.position.set(i.x, i.y - g + g * relief, i.z);
       dummy.rotation.set(0, i.yaw, 0);
       dummy.scale.set(i.w, i.h, i.d);
       dummy.updateMatrix();
@@ -464,6 +468,9 @@ export function createCities(ctx: CityContext, places: Place[]) {
     }
   };
 
+  // The relief's height factor (see scene.ts): buildings keep their own
+  // height and stand on the lowered ground.
+  let relief = 1;
   let lastYear = NaN;
   return {
     group,
@@ -475,6 +482,10 @@ export function createCities(ctx: CityContext, places: Place[]) {
       cities.clear();
       for (const p of places) if (p.kind === "city" && existsAt(p, year)) cities.set(p.id, buildCity(p, ctx, year));
       draw();
+    },
+    setRelief(k: number) {
+      relief = k;
+      if (cities.size) draw();
     },
     /** For stories: which of a city's wall segments still stand, and how far the rest has fallen (0-1). */
     setWall(id: string, keep: ((i: number) => boolean) | null, drop = 1) {
