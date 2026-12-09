@@ -1,0 +1,2176 @@
+{
+ "meta": {
+  "topic": "Israel en el desierto, de Ramesés (1513 a.E.C.) a Jericó (1473 a.E.C.)",
+  "years": "Negative numbers = a.E.C., as in the repo. JW chronology: exodus 15 Nisan 1513; Sinai 3rd month 1513; tabernacle 1 Nisan 1512; leave Sinai 20 Iyar 1512; spies 1512; back at Cadés 1st month of year 40 = 1474; Aarón dies 1 Ab 1474 (Perspicacia «Aarón»); Moses' discourses 11th month of year 40 and Josué named, spring 1473; Jordan crossed 10 Nisan 1473. The 40th year runs from spring 1474 to spring 1473.",
+  "coords": "Rounded to 2 decimals. Most come from markers and labels on TNM appendix map B3 («El éxodo de Egipto», SVG from jw.org), georeferenced with an affine fit on 9 known places (residuals 1-10 km; Arad the worst at ~9 km). 'certain' is true only when B3 has no (?) AND Perspicacia states the identification without hedging.",
+  "orderingQuestion": "Stops follow Perspicacia («Qadés»): Hazerot → Cadés (spies, 1512) → the 18 stages of Números 33:18-35 (Ritmá … Ezión-Guéber) during the 38 years → Cadés again (1474). But B3's markers for Ritmá, Rimón-Pérez, Libná and Risá lie SOUTH of Cadés (B3 seems to draw Hazerot → Ritmá → Rimón-Pérez → Libná → Risá heading north to Cadés). So animating this order makes the multitude walk ~150 km south from Cadés to Ritmá, then north again. Neither source draws that exact path. Decision for the caller: (a) keep Perspicacia order (and accept the doubling back), or (b) follow B3 and put Ritmá–Risá before the first Cadés.",
+  "spelling": "Names in current TNM spelling; Perspicacia (older) spells Qadés, Dofqá, Mitqá, Amaleq, Bene-jaaqán, Edrei.",
+  "conflictsWithRepo": [
+   "rameses: places.json 30.8,31.83 (Delta); B3 puts 'Ramesés (?)' near Menfis (~29.89,31.33) and writes 'Gosén, Ramesés' as a Delta region; Perspicacia «Éxodo» favours a start near Menfis.",
+   "sucot-egipto: places.json 30.55,32.10; B3 marker ~30.07,32.12 (~50 km south).",
+   "mara: places.json 29.60,32.75; B3 marker ~29.34,32.98 (Perspicacia: ʽEin Hawwara, 80 km SSE of Suez).",
+   "hor: places.json 30.317,35.408 is Jebel Harun (Petra); Perspicacia rejects it (inside Edom) and B3 draws Mt Hor at Jebel Madurah ~30.84,35.07.",
+   "cades: places.json 30.65,34.42 vs B3 ~30.59,34.50 (close).",
+   "elim, sinai, nebo, jerico: consistent within ~5 km."
+  ]
+ },
+ "stops": [
+  {
+   "id": "rameses",
+   "name": "Ramesés",
+   "lat": 29.89,
+   "lon": 31.32,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). B3 pone el punto de partida cerca de Menfis y escribe «Gosén, Ramesés» como región en el delta. Perspicacia «Raamsés, Ramesés»: no se sabe si es ciudad o distrito, ubicación incierta; «Éxodo» (Ruta del éxodo) prefiere un punto de partida cerca de Menfis.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 12:37",
+    "Números 33:3-5"
+   ],
+   "events": [
+    {
+     "title": "Salen de Egipto",
+     "text": "El día 15 del primer mes, después de la Pascua, los israelitas salen de Ramesés con confianza, mientras los egipcios entierran a sus primogénitos.",
+     "refs": [
+      "Números 33:3, 4",
+      "Éxodo 12:29-31"
+     ],
+     "show": "Dawn after Passover night: a huge column (600,000 men on foot plus women, children, a mixed crowd) streams out east; flocks and herds; Egyptian families burying their dead in the background."
+    },
+    {
+     "title": "Llevan riquezas de Egipto",
+     "text": "Los egipcios les dan objetos de plata, oro y ropa, y así Israel sale con muchos bienes.",
+     "refs": [
+      "Éxodo 12:35, 36"
+     ],
+     "show": "People carrying bundles, gold and silver vessels and garments handed over by Egyptians."
+    },
+    {
+     "title": "Los huesos de José",
+     "text": "Moisés se lleva los huesos de José, como él lo había pedido antes de morir.",
+     "refs": [
+      "Éxodo 13:19",
+      "Génesis 50:25"
+     ],
+     "show": "A coffin / bone chest carried in the procession near Moses."
+    },
+    {
+     "title": "Una gran multitud",
+     "text": "Salen unos 600.000 hombres a pie, además de las mujeres, los niños y mucha gente que no era israelita; quizás más de tres millones de personas.",
+     "refs": [
+      "Éxodo 12:37, 38"
+     ],
+     "show": "Wide aerial shot of the multitude; streams of people joining from different parts of Goshen."
+    }
+   ]
+  },
+  {
+   "id": "sucot-egipto",
+   "name": "Sucot",
+   "lat": 30.07,
+   "lon": 32.12,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). Perspicacia «Sucot» n.º 2: ubicación desconocida; a un día de viaje del desierto de Ezam. Quizás fue el punto de reunión de los que venían de todo Gosén.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 12:37",
+    "Números 33:5"
+   ],
+   "events": [
+    {
+     "title": "Pan sin levadura",
+     "text": "Salieron tan de prisa que cocinan tortas de la masa que sacaron sin levadura.",
+     "refs": [
+      "Éxodo 12:34, 39"
+     ],
+     "show": "Women kneading-troughs wrapped in cloaks on shoulders; flat round loaves baked on hot stones at the camp."
+    },
+    {
+     "title": "Se juntan los grupos",
+     "text": "Los israelitas que vienen de distintos lugares de Gosén se van uniendo al grupo principal.",
+     "refs": [
+      "Éxodo 12:37"
+     ],
+     "show": "Several streams of people converging (B3 draws three arrows from Gosén to Sucot)."
+    }
+   ]
+  },
+  {
+   "id": "ezam",
+   "name": "Ezam",
+   "lat": 30.05,
+   "lon": 32.57,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). Perspicacia «Ezam»: al borde del desierto, al N. del mar Rojo; ubicación incierta.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 13:20",
+    "Números 33:6"
+   ],
+   "events": [
+    {
+     "title": "La columna de nube y de fuego",
+     "text": "Desde aquí Jehová los guía con una columna de nube de día y una columna de fuego de noche, para que puedan viajar a toda hora.",
+     "refs": [
+      "Éxodo 13:20-22"
+     ],
+     "show": "Tall pillar of cloud leading the column by day; at dusk it glows into a pillar of fire lighting the camp."
+    },
+    {
+     "title": "El camino más corto, no",
+     "text": "Dios no los lleva por el camino de los filisteos, aunque era más corto, para que no se desanimen si tienen que pelear.",
+     "refs": [
+      "Éxodo 13:17, 18"
+     ],
+     "show": "Show the coastal 'Camino a la tierra de los filisteos' faded/blocked while the column turns south."
+    }
+   ]
+  },
+  {
+   "id": "pihahirot",
+   "name": "Pihahirot",
+   "lat": 29.89,
+   "lon": 32.49,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Pihahirot»: probablemente en la llanura al SE. de Jebel ʽAtaqah, a unos 20 km al SO. de Suez; Migdol y Baal-Zefón, sus referencias, no se ubican con seguridad (B3 los marca con ?).",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 14:1, 2",
+    "Números 33:7"
+   ],
+   "events": [
+    {
+     "title": "Dan la vuelta",
+     "text": "Jehová les manda volver y acampar junto al mar, frente a Pihahirot, entre Migdol y el mar. El faraón cree que están perdidos.",
+     "refs": [
+      "Éxodo 14:1-3"
+     ],
+     "show": "The column reverses direction and camps on a narrow plain between mountains and the sea."
+    },
+    {
+     "title": "Los carros del faraón",
+     "text": "El faraón sale a perseguirlos con 600 carros escogidos y todo su ejército, y los alcanza junto al mar.",
+     "refs": [
+      "Éxodo 14:6-10"
+     ],
+     "show": "Dust cloud of 600 chariots approaching from the north-west; frightened people on the shore."
+    },
+    {
+     "title": "La nube se pone detrás",
+     "text": "La columna de nube se coloca entre los dos campamentos: oscura para los egipcios y alumbrando la noche para Israel.",
+     "refs": [
+      "Éxodo 14:19, 20"
+     ],
+     "show": "The pillar moves from front to rear; dark wall on the Egyptian side, glowing light on the Israelite side."
+    }
+   ],
+   "nearbyMarks": [
+    {
+     "name": "Migdol",
+     "lat": 29.97,
+     "lon": 32.38,
+     "certain": false,
+     "refs": [
+      "Éxodo 14:2"
+     ]
+    },
+    {
+     "name": "Baal-Zefón",
+     "lat": 29.54,
+     "lon": 32.25,
+     "certain": false,
+     "refs": [
+      "Éxodo 14:2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mar-rojo",
+   "name": "Mar Rojo",
+   "lat": 29.87,
+   "lon": 32.56,
+   "certain": false,
+   "locationSource": "Perspicacia «Pihahirot» y «Éxodo»: se cree que cruzaron desde Ras ʽAtaqah hasta cerca de ʽAyun Musa (unos 10 km de orilla a orilla); B3 dibuja la ruta cruzando la punta del golfo de Suez. Punto medio aproximado del cruce.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 14:21-31",
+    "Números 33:8"
+   ],
+   "events": [
+    {
+     "title": "Se abre el mar",
+     "text": "Moisés extiende la mano y Jehová abre el mar con un fuerte viento del este durante toda la noche; las aguas quedan como muros y el pueblo cruza por suelo seco.",
+     "refs": [
+      "Éxodo 14:21, 22",
+      "Hebreos 11:29"
+     ],
+     "show": "Night: strong east wind, water walls on both sides, the multitude crossing on dry seabed under the glowing pillar."
+    },
+    {
+     "title": "Se cierran las aguas",
+     "text": "Al amanecer, Moisés extiende otra vez la mano y el mar vuelve a su lugar. No sobrevive ni uno del ejército del faraón.",
+     "refs": [
+      "Éxodo 14:24-28"
+     ],
+     "show": "Morning watch: chariot wheels stuck, panic, then the walls collapse over the army."
+    },
+    {
+     "title": "Canción de victoria",
+     "text": "Moisés e Israel cantan a Jehová, y Míriam y las mujeres salen con panderetas y bailando.",
+     "refs": [
+      "Éxodo 15:1, 20, 21"
+     ],
+     "show": "On the eastern shore: crowd singing, Míriam and women with tambourines dancing."
+    }
+   ]
+  },
+  {
+   "id": "mara",
+   "name": "Mará",
+   "lat": 29.34,
+   "lon": 32.98,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Marah»: generalmente se identifica con ʽEin Hawwara, a 80 km al SSE. de Suez.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 15:22-26",
+    "Números 33:8"
+   ],
+   "events": [
+    {
+     "title": "Tres días sin agua",
+     "text": "Caminan tres días por el desierto de Sur sin encontrar agua.",
+     "refs": [
+      "Éxodo 15:22",
+      "Números 33:8"
+     ],
+     "show": "Long dusty march, empty waterskins, heat shimmer."
+    },
+    {
+     "title": "El agua amarga se vuelve dulce",
+     "text": "El agua de Mará es amarga y el pueblo se queja. Jehová le muestra a Moisés un árbol; él lo echa al agua y el agua se vuelve dulce.",
+     "refs": [
+      "Éxodo 15:23-25"
+     ],
+     "show": "Moses throws a piece of tree into a pool; the water changes colour and people drink."
+    }
+   ]
+  },
+  {
+   "id": "elim",
+   "name": "Elim",
+   "lat": 29.27,
+   "lon": 33.02,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). Perspicacia «Elim»: tradicionalmente Wadi Gharandel, a unos 88 km al SSE. de Suez; ubicación exacta desconocida.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 15:27",
+    "Números 33:9"
+   ],
+   "events": [
+    {
+     "title": "Un oasis",
+     "text": "En Elim hay 12 manantiales y 70 palmeras, y acampan junto al agua.",
+     "refs": [
+      "Éxodo 15:27",
+      "Números 33:9"
+     ],
+     "show": "Green oasis: twelve springs, seventy palm trees, tents pitched in the shade."
+    }
+   ]
+  },
+  {
+   "id": "junto-al-mar-rojo",
+   "name": "Junto al mar Rojo",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "Ni B3 ni Perspicacia lo ubican; solo se sabe que estaba en la costa entre Elim y el desierto de Sin (Perspicacia «Sin»).",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Números 33:10"
+   ],
+   "events": [
+    {
+     "title": "Otra vez junto al mar",
+     "text": "Salen de Elim y acampan a orillas del mar Rojo antes de entrar al desierto de Sin.",
+     "refs": [
+      "Números 33:10"
+     ],
+     "show": "Camp on the Gulf of Suez shore; the route hugs the coast."
+    }
+   ]
+  },
+  {
+   "id": "desierto-de-sin",
+   "name": "Desierto de Sin",
+   "lat": 29.24,
+   "lon": 33.41,
+   "certain": false,
+   "locationSource": "Rótulo del mapa B3 (región, sin marcador). Perspicacia «Sin» n.º 1: en la orilla SO. de la península del Sinaí; quizás la llanura de Debbet er-Ramleh.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 16:1",
+    "Números 33:11"
+   ],
+   "events": [
+    {
+     "title": "Echan de menos Egipto",
+     "text": "El día 15 del segundo mes, todo el pueblo se queja de que en Egipto comían carne y pan hasta llenarse.",
+     "refs": [
+      "Éxodo 16:1-3"
+     ],
+     "show": "Grumbling crowd around Moses and Aarón."
+    },
+    {
+     "title": "Codornices al atardecer",
+     "text": "Esa tarde llegan tantas codornices que cubren el campamento.",
+     "refs": [
+      "Éxodo 16:12, 13"
+     ],
+     "show": "Evening: flocks of quail falling into the camp."
+    },
+    {
+     "title": "El maná",
+     "text": "Por la mañana, cuando se evapora el rocío, queda en el suelo algo fino como la escarcha: el maná, blanco como semilla de cilantro y con sabor a galletas con miel.",
+     "refs": [
+      "Éxodo 16:13-15, 31"
+     ],
+     "show": "Morning: dew lifts, the ground is covered with white flakes like frost; people gather it in jars."
+    },
+    {
+     "title": "El sábado",
+     "text": "El sexto día recogen el doble, porque el séptimo no cae maná. El que se guardaba otros días se llenaba de gusanos, pero el del sábado no.",
+     "refs": [
+      "Éxodo 16:22-30"
+     ],
+     "show": "Day 6: double baskets; day 7: empty ground, people resting in tents."
+    },
+    {
+     "title": "Una jarra de recuerdo",
+     "text": "Aarón guarda una jarra con maná para que las siguientes generaciones vean el pan que Dios les dio. Comerán maná durante 40 años.",
+     "refs": [
+      "Éxodo 16:32-35"
+     ],
+     "show": "A jar filled with manna set aside."
+    }
+   ]
+  },
+  {
+   "id": "dofca",
+   "name": "Dofcá",
+   "lat": 29.05,
+   "lon": 33.46,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Dofqá»: muchos la relacionan con Mafqat, la zona de minas de turquesa de Sarabit el-Khadim; la Biblia no da su ubicación.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Números 33:12, 13"
+   ],
+   "events": [
+    {
+     "title": "Primera parada tras el desierto de Sin",
+     "text": "El pueblo acampa en Dofcá, camino al monte Sinaí.",
+     "refs": [
+      "Números 33:12"
+     ],
+     "show": "Camp in a rocky wadi among red mountains."
+    }
+   ]
+  },
+  {
+   "id": "alus",
+   "name": "Alús",
+   "lat": 28.88,
+   "lon": 33.65,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). Perspicacia «Alús»: ubicación desconocida.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Números 33:13, 14"
+   ],
+   "events": [
+    {
+     "title": "Alús",
+     "text": "Siguen acampando, etapa por etapa, según se mueve la nube.",
+     "refs": [
+      "Números 33:13, 14",
+      "Números 9:17"
+     ],
+     "show": "Brief camp; the cloud lifts and the column moves on."
+    }
+   ]
+  },
+  {
+   "id": "refidim",
+   "name": "Refidim",
+   "lat": 28.64,
+   "lon": 33.87,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Refidim»: ubicación no segura; muchos la ponen en Wadi Refayied, un poco al NO. del monte Sinaí tradicional. B3 marca aparte «Masá, Meribá (?)».",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 17:1",
+    "Números 33:14, 15"
+   ],
+   "events": [
+    {
+     "title": "Agua de la roca",
+     "text": "No hay agua y el pueblo discute con Moisés. Jehová le manda golpear una roca en Horeb con su vara, y sale agua para todos. Al lugar lo llaman Masá y Meribá.",
+     "refs": [
+      "Éxodo 17:1-7"
+     ],
+     "show": "Moses with some elders strikes a rock with his staff; water gushes out and flows toward the camp.",
+     "where": {
+      "name": "Masá, Meribá",
+      "lat": 28.67,
+      "lon": 33.92,
+      "certain": false
+     }
+    },
+    {
+     "title": "Batalla contra Amalec",
+     "text": "Los amalequitas atacan sin motivo. Josué pelea abajo; mientras Moisés mantiene las manos levantadas en la colina, gana Israel. Aarón y Hur le sostienen las manos hasta la puesta del sol.",
+     "refs": [
+      "Éxodo 17:8-13"
+     ],
+     "show": "Battle in the valley; on a hill Moses sits on a stone with arms raised, Aarón and Hur holding them up; sun setting."
+    },
+    {
+     "title": "Altar a Jehová",
+     "text": "Moisés construye un altar y lo llama Jehová-Nisí.",
+     "refs": [
+      "Éxodo 17:15, 16"
+     ],
+     "show": "Stone altar built after the battle."
+    },
+    {
+     "title": "Visita de Jetró",
+     "text": "Jetró, el suegro de Moisés, le trae a su esposa Ziporá y a sus dos hijos, y le aconseja nombrar jefes para que lo ayuden a juzgar al pueblo.",
+     "refs": [
+      "Éxodo 18:1-27"
+     ],
+     "show": "Jethro's small caravan arrives from Midian; Moses appointing chiefs over thousands, hundreds, fifties and tens.",
+     "note": "Perspicacia («Refidim») dice que el orden del relato hace suponer que fue en Refidim; Éxodo 18:5 dice que acampaban junto a la montaña del Dios verdadero."
+    }
+   ]
+  },
+  {
+   "id": "sinai",
+   "name": "Monte Sinaí (Horeb)",
+   "lat": 28.56,
+   "lon": 33.97,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km) (triángulo de montaña, sin ?). Perspicacia «Sinaí»: no se sabe con seguridad; la tradición lo pone en Jebel Musa / Ras Safsafa, con la llanura de er-Raha delante.",
+   "when": -1513,
+   "whenApprox": false,
+   "refs": [
+    "Éxodo 19:1, 2",
+    "Números 33:15"
+   ],
+   "events": [
+    {
+     "title": "Llegan al Sinaí",
+     "text": "En el tercer mes después de salir de Egipto acampan delante de la montaña. Se quedarán casi un año.",
+     "refs": [
+      "Éxodo 19:1, 2",
+      "Números 10:11"
+     ],
+     "show": "The camp spreads over a wide plain in front of a granite mountain.",
+     "when": -1513
+    },
+    {
+     "title": "La montaña tiembla",
+     "text": "Al tercer día hay truenos, relámpagos, una nube espesa y un sonido de cuerno muy fuerte. El monte humea como un horno y tiembla.",
+     "refs": [
+      "Éxodo 19:16-19"
+     ],
+     "show": "Dark cloud on the summit, lightning, smoke rising like a furnace, the ground shaking; people at a distance.",
+     "when": -1513
+    },
+    {
+     "title": "Los Diez Mandamientos",
+     "text": "Jehová da los Diez Mandamientos y el pueblo acepta el pacto de la Ley.",
+     "refs": [
+      "Éxodo 20:1-17",
+      "Éxodo 24:3-8"
+     ],
+     "show": "Two stone tablets; the people answering together.",
+     "when": -1513
+    },
+    {
+     "title": "El becerro de oro",
+     "text": "Moisés pasa 40 días en el monte. El pueblo hace un becerro de oro; Moisés baja, rompe las tablas y destruye el ídolo.",
+     "refs": [
+      "Éxodo 24:18",
+      "Éxodo 32:1-20"
+     ],
+     "show": "Golden calf, dancing; Moses on the slope smashing the tablets.",
+     "when": -1513
+    },
+    {
+     "title": "Se levanta el tabernáculo",
+     "text": "El primer día del primer mes del segundo año se monta el tabernáculo, y la nube lo cubre y la gloria de Jehová lo llena.",
+     "refs": [
+      "Éxodo 40:17, 34, 35"
+     ],
+     "show": "The tent of meeting assembled in the centre of the camp; the cloud descends and covers it.",
+     "when": -1512
+    },
+    {
+     "title": "Fuego no autorizado",
+     "text": "Nadab y Abihú, hijos de Aarón, ofrecen un fuego que Jehová no había mandado; sale fuego de delante de Jehová y mueren.",
+     "refs": [
+      "Levítico 10:1, 2"
+     ],
+     "show": "Two priests with censers before the tabernacle; a flash of fire from the sanctuary.",
+     "when": -1512
+    },
+    {
+     "title": "Pascua en el desierto",
+     "text": "El día 14 del primer mes del segundo año celebran la Pascua en el desierto de Sinaí.",
+     "refs": [
+      "Números 9:1-5"
+     ],
+     "show": "Evening: families eating the Passover lamb among the tents.",
+     "when": -1512
+    },
+    {
+     "title": "Un censo",
+     "text": "Se cuentan los hombres de 20 años para arriba: 603.550, sin contar a los levitas.",
+     "refs": [
+      "Números 1:1-3, 46, 47"
+     ],
+     "show": "Tribal banners; men being counted by family.",
+     "when": -1512
+    },
+    {
+     "title": "Hobab, el guía",
+     "text": "Moisés le pide a Hobab, su pariente madianita, que vaya con ellos, porque conoce dónde acampar en el desierto.",
+     "refs": [
+      "Números 10:29-32"
+     ],
+     "show": "Moses talking with a Midianite man pointing out the desert routes.",
+     "when": -1512
+    },
+    {
+     "title": "Parten del Sinaí",
+     "text": "El día 20 del segundo mes del segundo año la nube se eleva; suenan las trompetas y el arca va delante buscando dónde descansar.",
+     "refs": [
+      "Números 10:11-13, 33"
+     ],
+     "show": "Silver trumpets; the ark leads; tribes move out in order under the cloud.",
+     "when": -1512
+    }
+   ]
+  },
+  {
+   "id": "tabera",
+   "name": "Taberá",
+   "lat": 28.62,
+   "lon": 34.1,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). Perspicacia «Taberá»: en el desierto del Sinaí, ubicación concreta desconocida. No figura en Números 33.",
+   "when": -1512,
+   "whenApprox": false,
+   "refs": [
+    "Números 11:1-3",
+    "Deuteronomio 9:22"
+   ],
+   "events": [
+    {
+     "title": "Fuego en el campamento",
+     "text": "El pueblo se queja y un fuego de Jehová quema una parte del borde del campamento. Moisés ruega y el fuego se apaga.",
+     "refs": [
+      "Números 11:1-3"
+     ],
+     "show": "Fire sweeping the edge of the camp, then dying down as Moses prays."
+    }
+   ]
+  },
+  {
+   "id": "quibrot-hataava",
+   "name": "Quibrot-Hataavá",
+   "lat": 28.78,
+   "lon": 34.26,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Quibrot-hataavá»: por lo general se relaciona con Rueis el-Eberij, a medio camino entre Jebel Musa y Hazerot.",
+   "when": -1512,
+   "whenApprox": false,
+   "refs": [
+    "Números 11:34",
+    "Números 33:16"
+   ],
+   "events": [
+    {
+     "title": "Quieren carne",
+     "text": "La gente extraña el pescado, los pepinos, las sandías, los puerros, las cebollas y el ajo de Egipto, y se queja del maná.",
+     "refs": [
+      "Números 11:4-6"
+     ],
+     "show": "People sitting at tent doors weeping; daydream images of Egyptian food."
+    },
+    {
+     "title": "70 ancianos",
+     "text": "Jehová pone su espíritu sobre 70 ancianos para que ayuden a Moisés; también Eldad y Medad profetizan en el campamento.",
+     "refs": [
+      "Números 11:16, 17, 24-29"
+     ],
+     "show": "Seventy elders gathered around the tent; two men prophesying back in the camp."
+    },
+    {
+     "title": "Una lluvia de codornices",
+     "text": "Un viento trae codornices del mar; caen por todo el alrededor del campamento, a un día de camino por cada lado.",
+     "refs": [
+      "Números 11:31, 32"
+     ],
+     "show": "Wind from the sea driving huge flocks of quail; birds covering the ground around the camp for miles."
+    },
+    {
+     "title": "Tumbas del deseo",
+     "text": "Los que se dejaron llevar por la avaricia mueren y los entierran allí; por eso el lugar se llama Quibrot-Hataavá.",
+     "refs": [
+      "Números 11:33, 34"
+     ],
+     "show": "Graves being dug at the edge of the camp."
+    }
+   ]
+  },
+  {
+   "id": "hazerot",
+   "name": "Hazerot",
+   "lat": 28.91,
+   "lon": 34.43,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Hazerot»: la mayoría lo relaciona con el oasis ʽAin Khadra, a unos 60 km al NE. del Sinaí tradicional.",
+   "when": -1512,
+   "whenApprox": false,
+   "refs": [
+    "Números 11:35",
+    "Números 33:17"
+   ],
+   "events": [
+    {
+     "title": "Míriam y Aarón critican a Moisés",
+     "text": "Míriam y Aarón hablan contra Moisés. Míriam queda leprosa y la dejan siete días fuera del campamento; el pueblo la espera antes de seguir.",
+     "refs": [
+      "Números 12:1-15"
+     ],
+     "show": "Míriam with white leprous skin sitting alone outside the camp; the cloud waiting over the tent."
+    }
+   ]
+  },
+  {
+   "id": "cades",
+   "name": "Cadés (Cadés-Barnea)",
+   "lat": 30.59,
+   "lon": 34.49,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km) (sin ?). Perspicacia «Qadés»: posiblemente ʽAin Qedeis, unos 80 km al SSO. de Beer-Seba; cerca están ʽAin el-Qudeirat y ʽAin el-Qeseimeh, y quizás usaron las tres fuentes. Números 33 no nombra esta primera estancia: Perspicacia lo explica como omisión, o porque Cadés y Ritmá serían el mismo lugar.",
+   "when": -1512,
+   "whenApprox": false,
+   "refs": [
+    "Números 12:16",
+    "Números 13:26",
+    "Deuteronomio 1:19"
+   ],
+   "events": [
+    {
+     "title": "Los 12 espías",
+     "text": "Desde el desierto de Parán, Moisés envía 12 hombres, uno de cada tribu, a explorar Canaán. Vuelven después de 40 días.",
+     "refs": [
+      "Números 13:1-3, 25"
+     ],
+     "show": "Twelve men setting out north toward the hills of Canaan."
+    },
+    {
+     "title": "El racimo de Escol",
+     "text": "En el valle de Escol cortan un racimo de uvas tan grande que lo cargan dos hombres en una barra, junto con granadas e higos.",
+     "refs": [
+      "Números 13:23, 24"
+     ],
+     "show": "Two men carrying a huge cluster of grapes on a pole between them, plus pomegranates and figs.",
+     "where": {
+      "name": "Valle de Escol",
+      "lat": null,
+      "lon": null,
+      "certain": false,
+      "note": "Perspicacia «Escol»: tal vez un poco al N. de Hebrón."
+     }
+    },
+    {
+     "title": "Miedo a los gigantes",
+     "text": "Diez espías dicen que la gente es muy fuerte y que ellos parecían saltamontes. Solo Josué y Caleb confían en Jehová.",
+     "refs": [
+      "Números 13:31-33",
+      "Números 14:6-9"
+     ],
+     "show": "Ten spies spreading fear; Joshua and Caleb tearing their garments, pleading."
+    },
+    {
+     "title": "40 años en el desierto",
+     "text": "El pueblo quiere volver a Egipto. Jehová decide que vagarán 40 años, un año por cada día que espiaron, hasta que muera esa generación.",
+     "refs": [
+      "Números 14:1-4, 33, 34"
+     ],
+     "show": "Night of weeping in the camp; then the column turns back toward the desert."
+    },
+    {
+     "title": "Derrota hasta Hormá",
+     "text": "Sin permiso de Jehová, algunos suben a pelear; los amalequitas y los cananeos los derrotan y los persiguen hasta Hormá.",
+     "refs": [
+      "Números 14:40-45",
+      "Deuteronomio 1:41-44"
+     ],
+     "show": "A group marching up into the hills without the ark; routed and chased back."
+    },
+    {
+     "title": "Mucho tiempo en Cadés",
+     "text": "Después de la derrota se quedan viviendo mucho tiempo en Cadés.",
+     "refs": [
+      "Deuteronomio 1:46"
+     ],
+     "show": "Long-term camp around desert springs."
+    }
+   ]
+  },
+  {
+   "id": "desierto-de-paran",
+   "name": "Desierto de Parán (los años de vagar)",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "Sin punto: es una región, no un campamento (su rótulo está en nearby). Perspicacia «Parán»: la mayor parte de la región desértica por la que Israel vagó unos 38 años. Entrada sin lugar exacto para hechos cuyo lugar la Biblia no dice.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 10:12",
+    "Deuteronomio 2:14"
+   ],
+   "events": [
+    {
+     "title": "La rebelión de Coré",
+     "text": "Coré, Datán, Abiram y 250 principales se rebelan contra Moisés y Aarón. La tierra se abre y se los traga, y un fuego consume a los 250.",
+     "refs": [
+      "Números 16:1-35"
+     ],
+     "show": "Ground splitting open under rebels' tents; fire from Jehovah consuming men holding incense burners.",
+     "placeUnknown": true,
+     "note": "La Biblia no dice dónde fue; Perspicacia «Coré» solo dice que fue mientras Israel vagaba por el desierto."
+    },
+    {
+     "title": "La vara de Aarón florece",
+     "text": "Cada tribu deja una vara en la tienda. Al día siguiente, la de Aarón tiene brotes, flores y almendras maduras.",
+     "refs": [
+      "Números 17:1-10"
+     ],
+     "show": "Twelve staffs lying before the ark; one sprouting buds, blossoms and ripe almonds overnight.",
+     "placeUnknown": true
+    },
+    {
+     "title": "Ropa que no se gasta",
+     "text": "Durante los 40 años no se les gastó la ropa ni las sandalias, ni se les hincharon los pies.",
+     "refs": [
+      "Deuteronomio 8:4",
+      "Deuteronomio 29:5"
+     ],
+     "show": "Close-up of ordinary sandals and cloaks still whole after years of walking.",
+     "placeUnknown": true
+    }
+   ]
+  },
+  {
+   "id": "ritma",
+   "name": "Ritmá",
+   "lat": 29.27,
+   "lon": 34.54,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). Perspicacia «Ritmá»: ubicación desconocida.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:18, 19"
+   ],
+   "events": []
+  },
+  {
+   "id": "rimon-perez",
+   "name": "Rimón-Pérez",
+   "lat": 29.51,
+   "lon": 34.73,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Rimón-pérez»: no precisada; algunos proponen Naqb el-Biyar, a unos 25 km al OSO. del extremo norte del golfo de ʽAqaba.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:19, 20"
+   ],
+   "events": []
+  },
+  {
+   "id": "libna",
+   "name": "Libná",
+   "lat": 29.77,
+   "lon": 34.64,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). Perspicacia «Libná» n.º 1: no se conoce su ubicación.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:20, 21"
+   ],
+   "events": []
+  },
+  {
+   "id": "risa",
+   "name": "Risá",
+   "lat": 30.0,
+   "lon": 34.7,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Risá»: no puede precisarse; hay quien la relaciona con Kuntilla, unos 55 km al NNO. del golfo de ʽAqaba.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:21, 22"
+   ],
+   "events": []
+  },
+  {
+   "id": "quehelata",
+   "name": "Quehelatá",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Perspicacia «Quehelatá»: ubicación exacta desconocida.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:22, 23"
+   ],
+   "events": []
+  },
+  {
+   "id": "monte-sefer",
+   "name": "Monte Séfer",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Perspicacia «Séfer, Monte»: una montaña de la península del Sinaí; sin ubicación.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:23, 24"
+   ],
+   "events": []
+  },
+  {
+   "id": "harada",
+   "name": "Haradá",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Perspicacia «Haradá»: ubicación desconocida.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:24, 25"
+   ],
+   "events": []
+  },
+  {
+   "id": "maquelot",
+   "name": "Maquelot",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Sin artículo de ubicación en Perspicacia.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:25, 26"
+   ],
+   "events": []
+  },
+  {
+   "id": "tahat",
+   "name": "Táhat",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Perspicacia «Táhat» n.º 4: ubicación desconocida.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:26, 27"
+   ],
+   "events": []
+  },
+  {
+   "id": "tare",
+   "name": "Taré",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Perspicacia «Taré» n.º 2: ubicación desconocida.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:27, 28"
+   ],
+   "events": []
+  },
+  {
+   "id": "mitca",
+   "name": "Mitcá",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Perspicacia «Mitqá»: emplazamiento desconocido; si el nombre significa «dulzura», quizás aluda a buena agua.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:28, 29"
+   ],
+   "events": [
+    {
+     "title": "¿Agua dulce?",
+     "text": "Su nombre quizás signifique «dulzura», tal vez por el agua buena del lugar.",
+     "refs": [
+      "Números 33:28"
+     ],
+     "show": "Small spring among rocks.",
+     "note": "Perspicacia lo da como posibilidad."
+    }
+   ]
+  },
+  {
+   "id": "hasmona",
+   "name": "Hasmoná",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Perspicacia «Hasmoná»: desconocida; se ha vinculado con Wadi Hashim, cerca de Cadés, o con Azmón.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:29, 30"
+   ],
+   "events": []
+  },
+  {
+   "id": "moserot",
+   "name": "Moserot",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "El mapa B3 lo pone en una lista con (?) y flechas hacia la zona de Cadés, sin marcador. Perspicacia «Moserá, Moserot»: cerca del monte Hor (Deuteronomio 10:6 dice que Aarón murió estando acampados en Moserá); ubicación exacta desconocida.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:30, 31"
+   ],
+   "events": [
+    {
+     "title": "Moserá, junto al monte Hor",
+     "text": "Años después volverán a acampar aquí: Deuteronomio dice que Aarón murió cuando estaban en Moserá.",
+     "refs": [
+      "Deuteronomio 10:6"
+     ],
+     "show": "Marker revisited later in the journey (link to Mount Hor scene)."
+    }
+   ]
+  },
+  {
+   "id": "bene-jaacan",
+   "name": "Bene-Jaacán",
+   "lat": 30.74,
+   "lon": 34.59,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Bene-jaaqán» / «Beerot Bene-jaaqán» («pozos de los hijos de Jaacán»): se suele identificar con el-Birein, unos km al N. de Cadés; identificación tentativa.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:31, 32",
+    "Deuteronomio 10:6"
+   ],
+   "events": [
+    {
+     "title": "Pozos",
+     "text": "Su nombre completo significa «pozos de los hijos de Jaacán». Parece que Israel pasó por esta zona dos veces, la segunda en sentido contrario.",
+     "refs": [
+      "Deuteronomio 10:6",
+      "Números 33:31"
+     ],
+     "show": "Several wells in a valley; the column passing once north-to-south and later back."
+    }
+   ]
+  },
+  {
+   "id": "hor-haguidgad",
+   "name": "Hor-Haguidgad (Gudgoda)",
+   "lat": 30.09,
+   "lon": 34.7,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Hor-haguidgad» y «Gudgoda»: probablemente el mismo lugar; algunos lo ponen en Wadi Khadakhid, unos 65 km al NNO. del golfo de ʽAqaba, con serias dudas.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:32, 33",
+    "Deuteronomio 10:7"
+   ],
+   "events": []
+  },
+  {
+   "id": "jotbata",
+   "name": "Jotbatá",
+   "lat": 29.88,
+   "lon": 35.07,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Jotbatá»: hay quien la identifica con ʽAin Tabah (ʽEn Yotvata), unos 40 km al N. de Ezión-Guéber.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:33, 34",
+    "Deuteronomio 10:7"
+   ],
+   "events": [
+    {
+     "title": "Arroyos de agua",
+     "text": "Deuteronomio la describe como una tierra de arroyos con agua.",
+     "refs": [
+      "Deuteronomio 10:7"
+     ],
+     "show": "Marshy depression with streams and green reeds in the Arabah."
+    }
+   ]
+  },
+  {
+   "id": "abrona",
+   "name": "Abroná",
+   "lat": 29.68,
+   "lon": 35.02,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Abroná»: se ha identificado con el oasis ʽAin Defiyeh (ʽEn ʽAvrona), 14,5 km al NNE. de Ezión-Guéber.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:34, 35"
+   ],
+   "events": []
+  },
+  {
+   "id": "ezion-gueber",
+   "name": "Ezión-Guéber",
+   "lat": 29.57,
+   "lon": 35.0,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Ezión-guéber»: a orillas del mar Rojo, tal vez en la cabecera del golfo de ʽAqaba, junto a Elat.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:35, 36"
+   ],
+   "events": [
+    {
+     "title": "En la punta del golfo",
+     "text": "Al final de los años de vagar acampan junto al golfo; desde aquí vuelven al norte, a Cadés. Siglos después Salomón construirá aquí sus barcos.",
+     "refs": [
+      "Números 33:35, 36",
+      "1 Reyes 9:26"
+     ],
+     "show": "Camp at the head of the Gulf of Aqaba; then the column turns north up the Arabah."
+    }
+   ]
+  },
+  {
+   "id": "cades-regreso",
+   "name": "Cadés (otra vez)",
+   "lat": 30.59,
+   "lon": 34.49,
+   "certain": false,
+   "locationSource": "Mismo lugar que la primera estancia (ver «cades»). B3 marca aparte «Meribá (?)» junto a Cadés.",
+   "when": -1474,
+   "whenApprox": false,
+   "refs": [
+    "Números 20:1",
+    "Números 33:36, 37"
+   ],
+   "events": [
+    {
+     "title": "Muere Míriam",
+     "text": "En el primer mes del año 40 llegan otra vez a Cadés, en el desierto de Zin. Allí muere y es enterrada Míriam.",
+     "refs": [
+      "Números 20:1"
+     ],
+     "show": "Small burial among the tents."
+    },
+    {
+     "title": "Moisés golpea la roca dos veces",
+     "text": "Falta agua y el pueblo se queja. Jehová manda hablarle a la roca, pero Moisés la golpea dos veces. Sale mucha agua, pero Moisés y Aarón pierden el derecho a entrar en la Tierra Prometida.",
+     "refs": [
+      "Números 20:2-13",
+      "Números 27:14"
+     ],
+     "show": "Moses, angry, striking the rock twice; water bursts out; a shadow over Moses and Aarón.",
+     "where": {
+      "name": "Meribá",
+      "lat": 30.54,
+      "lon": 34.51,
+      "certain": false
+     }
+    },
+    {
+     "title": "Edom no los deja pasar",
+     "text": "Moisés le pide al rey de Edom pasar por el Camino del Rey sin tocar sus campos ni sus pozos. Edom se niega y sale con un ejército.",
+     "refs": [
+      "Números 20:14-21"
+     ],
+     "show": "Messengers riding east; Edomite army lined up on the heights; Israel turns away."
+    }
+   ],
+   "whenSource": "Perspicacia «Qadés» (primer mes del año 40) y «Aarón» (murió en 1474)"
+  },
+  {
+   "id": "hor",
+   "name": "Monte Hor",
+   "lat": 30.84,
+   "lon": 35.07,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km) (triángulo de montaña). Perspicacia «Hor» n.º 1: muchos eruditos prefieren Jebel Madurah, en la frontera de Edom, unos 40 km al SO. del mar Muerto; rechaza la tradición de Jebel Harun (junto a Petra) porque está dentro de Edom.",
+   "when": -1474,
+   "whenApprox": false,
+   "refs": [
+    "Números 20:22-29",
+    "Números 33:37-39"
+   ],
+   "events": [
+    {
+     "title": "Muere Aarón",
+     "text": "Aarón, Moisés y Eleazar suben al monte a la vista de todos. Moisés le pone a Eleazar la ropa de sumo sacerdote y Aarón muere allí, a los 123 años, el primer día del quinto mes del año 40.",
+     "refs": [
+      "Números 20:25-28",
+      "Números 33:38, 39"
+     ],
+     "show": "Three figures climbing an isolated white limestone mountain; on the summit priestly garments transferred; two come down."
+    },
+    {
+     "title": "30 días de luto",
+     "text": "Todo Israel llora a Aarón durante 30 días.",
+     "refs": [
+      "Números 20:29"
+     ],
+     "show": "Silent camp at the foot of the mountain."
+    },
+    {
+     "title": "El rey de Arad",
+     "text": "El rey cananeo de Arad ataca a Israel. Israel le hace una promesa a Jehová, destruye sus ciudades y llama al lugar Hormá.",
+     "refs": [
+      "Números 21:1-3",
+      "Números 33:40"
+     ],
+     "show": "Raid from the north (Arad); then Israel's counterattack and burning towns.",
+     "where": {
+      "name": "Arad",
+      "lat": 31.23,
+      "lon": 35.03,
+      "certain": false
+     }
+    }
+   ],
+   "whenSource": "Perspicacia «Qadés» (primer mes del año 40) y «Aarón» (murió en 1474)"
+  },
+  {
+   "id": "rodeo-de-edom",
+   "name": "Camino del mar Rojo, rodeando Edom",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "La Biblia no nombra el lugar; fue después del monte Hor y antes de Obot. Perspicacia («Ezión-guéber») explica que «el camino del mar Rojo» pudo llevarlos al sur hacia el golfo de ʽAqaba para rodear Edom.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:4"
+   ],
+   "events": [
+    {
+     "title": "Serpientes venenosas",
+     "text": "Cansados, se quejan del maná y del agua. Jehová envía serpientes venenosas y muere mucha gente.",
+     "refs": [
+      "Números 21:4-6"
+     ],
+     "show": "Snakes in the sand among the tents; people bitten.",
+     "placeUnknown": true
+    },
+    {
+     "title": "La serpiente de cobre",
+     "text": "Moisés hace una serpiente de cobre y la pone en un poste. El que la miraba después de ser mordido seguía vivo.",
+     "refs": [
+      "Números 21:7-9",
+      "Juan 3:14, 15"
+     ],
+     "show": "A copper serpent shining on a tall pole in the middle of the camp; bitten people looking up and recovering.",
+     "placeUnknown": true
+    }
+   ],
+   "whenNote": "Sin año publicado: entre la muerte de Aarón (1474, Perspicacia «Aarón») y Almón-Diblataim (1473, Perspicacia «Almón-diblataim»)."
+  },
+  {
+   "id": "zalmona",
+   "name": "Zalmoná",
+   "lat": 30.79,
+   "lon": 35.41,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Zalmoná»: Aharoni la identifica tentativamente con es-Salmaneh, unos 20 km al NNO. de Punón.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:41, 42"
+   ],
+   "events": [],
+   "whenNote": "Sin año publicado: entre la muerte de Aarón (1474, Perspicacia «Aarón») y Almón-Diblataim (1473, Perspicacia «Almón-diblataim»)."
+  },
+  {
+   "id": "punon",
+   "name": "Punón",
+   "lat": 30.63,
+   "lon": 35.51,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Punón»: por lo general se identifica con Feinan, zona de minas de cobre (Perspicacia «Edom»).",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:42, 43"
+   ],
+   "events": [
+    {
+     "title": "Tierra de cobre",
+     "text": "Cerca de aquí, en Feinan, se sacaba y se fundía cobre en la antigüedad.",
+     "refs": [
+      "Números 33:42"
+     ],
+     "show": "Copper-coloured hills, old mining slag heaps.",
+     "note": "Dato de Perspicacia «Edom»; no lo relaciona con la serpiente de cobre."
+    }
+   ],
+   "whenNote": "Sin año publicado: entre la muerte de Aarón (1474, Perspicacia «Aarón») y Almón-Diblataim (1473, Perspicacia «Almón-diblataim»)."
+  },
+  {
+   "id": "obot",
+   "name": "Obot",
+   "lat": 30.86,
+   "lon": 35.73,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km); el mapa lo marca con (?). Perspicacia «Obot»: ubicación desconocida.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:10, 11",
+    "Números 33:43, 44"
+   ],
+   "events": [],
+   "whenNote": "Sin año publicado: entre la muerte de Aarón (1474, Perspicacia «Aarón») y Almón-Diblataim (1473, Perspicacia «Almón-diblataim»)."
+  },
+  {
+   "id": "iye-abarim",
+   "name": "Iyé-Abarim",
+   "lat": 30.97,
+   "lon": 35.78,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Iyé-abarim»: incierta; en el límite sur de Moab, cerca del valle de Zered (Aharoni: el-Medeiyineh).",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:11",
+    "Números 33:44, 45"
+   ],
+   "events": [
+    {
+     "title": "En la frontera de Moab",
+     "text": "Acampan en el desierto frente a Moab, hacia el este. Jehová les dice que no ataquen a Moab, porque esa tierra se la dio a los descendientes de Lot.",
+     "refs": [
+      "Números 21:11",
+      "Deuteronomio 2:8, 9"
+     ],
+     "show": "Camp on the eastern desert edge; Moabite towns watching from the plateau."
+    }
+   ],
+   "whenNote": "Sin año publicado: entre la muerte de Aarón (1474, Perspicacia «Aarón») y Almón-Diblataim (1473, Perspicacia «Almón-diblataim»)."
+  },
+  {
+   "id": "valle-de-zered",
+   "name": "Valle de Zered",
+   "lat": 31.07,
+   "lon": 35.69,
+   "certain": false,
+   "locationSource": "Rótulo del mapa B3 (posición del rótulo, aproximada). Perspicacia «Zered»: por lo general se identifica con Wadi el-Hesa, límite entre Edom y Moab, que desemboca en el SE. del mar Muerto.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:12",
+    "Deuteronomio 2:13, 14"
+   ],
+   "events": [
+    {
+     "title": "Se cumplen los 38 años",
+     "text": "Al cruzar el valle de Zered ya han pasado 38 años desde Cadés; ha muerto toda la generación de hombres de guerra.",
+     "refs": [
+      "Deuteronomio 2:13-16"
+     ],
+     "show": "Column crossing a deep canyon; an old generation fading, young people leading."
+    }
+   ],
+   "routeNote": "Números 21 nombra Zered, Arnón, Beer, Mataná, Nahaliel y Bamot; Números 33 nombra Dibón-Gad y Almón-Diblataim. El orden combinado de esta parte no es seguro.",
+   "whenNote": "Sin año publicado: entre la muerte de Aarón (1474, Perspicacia «Aarón») y Almón-Diblataim (1473, Perspicacia «Almón-diblataim»)."
+  },
+  {
+   "id": "arnon",
+   "name": "Valle del Arnón",
+   "lat": 31.4,
+   "lon": 35.68,
+   "certain": true,
+   "locationSource": "Rótulo del mapa B3 (posición del rótulo, aproximada; el río es seguro). Perspicacia «Arnón»: Wadi Mujib, el gran cañón que desemboca en medio de la costa este del mar Muerto.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:13-15",
+    "Deuteronomio 2:24"
+   ],
+   "events": [
+    {
+     "title": "El cañón del Arnón",
+     "text": "Llegan al Arnón, frontera entre Moab y los amorreos: un cañón de más de medio kilómetro de profundidad.",
+     "refs": [
+      "Números 21:13",
+      "Deuteronomio 2:24"
+     ],
+     "show": "Huge red-and-yellow sandstone gorge with a clear stream; column crossing near its upper end."
+    }
+   ],
+   "whenNote": "Sin año publicado: entre la muerte de Aarón (1474, Perspicacia «Aarón») y Almón-Diblataim (1473, Perspicacia «Almón-diblataim»)."
+  },
+  {
+   "id": "dibon-gad",
+   "name": "Dibón-Gad",
+   "lat": 31.51,
+   "lon": 35.79,
+   "certain": true,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km) (ciudad, sin ?). Perspicacia «Dibón»: Dhiban, al N. del Arnón.",
+   "when": null,
+   "whenApprox": true,
+   "refs": [
+    "Números 33:45, 46"
+   ],
+   "events": [],
+   "whenNote": "Sin año publicado: entre la muerte de Aarón (1474, Perspicacia «Aarón») y Almón-Diblataim (1473, Perspicacia «Almón-diblataim»)."
+  },
+  {
+   "id": "almon-diblataim",
+   "name": "Almón-Diblataim",
+   "lat": 31.64,
+   "lon": 35.83,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia «Almón-diblataim»: incierta; algunos la relacionan con Khirbet Deleilat esh-Sherqiyeh, unos 16 km al NNE. de Dibón.",
+   "when": -1473,
+   "whenApprox": false,
+   "refs": [
+    "Números 33:46, 47"
+   ],
+   "events": [],
+   "whenSource": "Perspicacia «Almón-diblataim»: año cuadragésimo (1473 a.E.C.)"
+  },
+  {
+   "id": "beer",
+   "name": "Beer",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "Perspicacia «Beer» n.º 1: ubicación desconocida; quizás en Wadi Thamad, al N. del Arnón. No figura en el mapa B3.",
+   "when": -1473,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:16-18"
+   ],
+   "events": [
+    {
+     "title": "¡Brota, pozo!",
+     "text": "Jehová le dice a Moisés que reúna al pueblo para darles agua. Los príncipes cavan un pozo con sus bastones e Israel canta.",
+     "refs": [
+      "Números 21:16-18"
+     ],
+     "show": "Tribal leaders digging in a dry riverbed with their staffs; water rising; people singing around it."
+    }
+   ],
+   "whenSource": "Después de Almón-Diblataim (1473); Perspicacia «Job, Libro de»: en 1473 Israel llegó cerca de Uz"
+  },
+  {
+   "id": "matana",
+   "name": "Mataná",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "Perspicacia «Mataná»: tentativamente Khirbet el-Medeiyineh, unos 15 km al NE. de Dibón. No figura en B3.",
+   "when": -1473,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:18, 19"
+   ],
+   "events": [],
+   "whenSource": "Después de Almón-Diblataim (1473); Perspicacia «Job, Libro de»: en 1473 Israel llegó cerca de Uz"
+  },
+  {
+   "id": "nahaliel",
+   "name": "Nahaliel",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "Perspicacia «Nahaliel»: un valle cerca del Arnón (Wadi Wala o Zarqa Maʽin); sin ubicación fija.",
+   "when": -1473,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:19"
+   ],
+   "events": [],
+   "whenSource": "Después de Almón-Diblataim (1473); Perspicacia «Job, Libro de»: en 1473 Israel llegó cerca de Uz"
+  },
+  {
+   "id": "bamot",
+   "name": "Bamot",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "Perspicacia «Bamot» / «Bamot-baal»: probablemente el mismo lugar; tentativamente Khirbet Quweijiya, unos 14 km al E. del mar Muerto, cerca del Nebo.",
+   "when": -1473,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:19, 20"
+   ],
+   "events": [],
+   "whenSource": "Después de Almón-Diblataim (1473); Perspicacia «Job, Libro de»: en 1473 Israel llegó cerca de Uz"
+  },
+  {
+   "id": "montanas-de-abarim",
+   "name": "Montañas de Abarim, frente a Nebo",
+   "lat": null,
+   "lon": null,
+   "certain": false,
+   "locationSource": "Perspicacia «Abarim»: cordillera al E. del mar Muerto; Nebo es una de sus cumbres. Sin punto propio en B3 (ver «nebo»).",
+   "when": -1473,
+   "whenApprox": true,
+   "refs": [
+    "Números 21:20",
+    "Números 33:47, 48"
+   ],
+   "events": [
+    {
+     "title": "Sehón no los deja pasar",
+     "text": "Israel pide pasar por la tierra del rey amorreo Sehón por el Camino del Rey. Sehón se niega y sale a pelear en Jáhaz; Israel lo vence y toma su tierra, desde el Arnón hasta el Jaboc.",
+     "refs": [
+      "Números 21:21-25",
+      "Deuteronomio 2:26-36"
+     ],
+     "show": "Amorite army meeting Israel in open country; Israel victorious; towns from the Arnon to the Jabbok taken.",
+     "where": {
+      "name": "Jáhaz",
+      "lat": null,
+      "lon": null,
+      "certain": false,
+      "note": "Perspicacia «Jáhaz»: al N. del Arnón, ubicación desconocida."
+     }
+    },
+    {
+     "title": "Hesbón, la capital de Sehón",
+     "text": "Israel conquista Hesbón, la ciudad desde donde reinaba Sehón.",
+     "refs": [
+      "Números 21:25-31"
+     ],
+     "show": "Walled hill city taken.",
+     "where": {
+      "name": "Hesbón",
+      "lat": 31.81,
+      "lon": 35.82,
+      "certain": true
+     }
+    },
+    {
+     "title": "Og, el rey gigante de Basán",
+     "text": "Og, rey de Basán, uno de los últimos refaím, sale a pelear en Edréi. Jehová le da la victoria a Israel. Su ataúd de hierro medía nueve codos de largo, unos 4 metros.",
+     "refs": [
+      "Números 21:33-35",
+      "Deuteronomio 3:1-11"
+     ],
+     "show": "Army marching north to Bashan; a giant king defeated; huge iron/basalt coffin.",
+     "where": {
+      "name": "Edréi",
+      "lat": 32.62,
+      "lon": 36.1,
+      "certain": false,
+      "note": "Perspicacia «Edrei»: se suele relacionar con Derʽa, unos 50 km al ESE. del sur del mar de Galilea. Coordenada aproximada a partir de esa descripción."
+     }
+    }
+   ],
+   "routeNote": "Las batallas contra Sehón y Og se cuentan en Números 21 entre Bamot y las llanuras de Moab; el ejército fue al norte, el campamento no.",
+   "whenSource": "Después de Almón-Diblataim (1473); Perspicacia «Job, Libro de»: en 1473 Israel llegó cerca de Uz"
+  },
+  {
+   "id": "llanuras-de-moab",
+   "name": "Llanuras desérticas de Moab (de Bet-Jesimot a Abel-Sitim)",
+   "lat": 31.84,
+   "lon": 35.68,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km) para Abel-Sitim. Perspicacia «Sitim»: se prefiere Tell el-Hammam. «Bet-jesimot»: Tell el-ʽAzeimeh, cerca del extremo NE. del mar Muerto, 19 km al SE. de Jericó. El campamento iba de uno a otro, unos 8 km.",
+   "when": -1473,
+   "whenApprox": true,
+   "refs": [
+    "Números 22:1",
+    "Números 33:48, 49"
+   ],
+   "events": [
+    {
+     "title": "Un campamento de 8 kilómetros",
+     "text": "El último campamento antes del Jordán se extiende desde Bet-Jesimot hasta Abel-Sitim.",
+     "refs": [
+      "Números 33:49"
+     ],
+     "show": "Aerial view: tents filling the plain along the Jordan, ~8 km long, opposite Jericho."
+    },
+    {
+     "title": "Balac llama a Balaam",
+     "text": "Balac, rey de Moab, tiene miedo y contrata al profeta Balaam para maldecir a Israel.",
+     "refs": [
+      "Números 22:2-7"
+     ],
+     "show": "Moabite and Midianite elders travelling far north-east with payment."
+    },
+    {
+     "title": "La burra que habla",
+     "text": "En el camino, un ángel con una espada le cierra el paso a Balaam. Su burra lo ve y se detiene; Balaam la golpea y Jehová hace que la burra hable.",
+     "refs": [
+      "Números 22:21-31"
+     ],
+     "show": "Narrow vineyard path between walls; donkey crushing Balaam's foot, then lying down; angel with drawn sword appears.",
+     "placeUnknown": true
+    },
+    {
+     "title": "Bendiciones en vez de maldiciones",
+     "text": "Desde lugares altos (Bamot-Baal, la cima de Pisgá y la cima de Peor) Balaam mira el campamento. En cada sitio Balac construye siete altares, pero Balaam solo puede bendecir a Israel.",
+     "refs": [
+      "Números 22:41",
+      "Números 23:13, 14, 27, 28",
+      "Números 24:1-9"
+     ],
+     "show": "Seven altars smoking on a hilltop; Balaam looking down at the tents arranged by tribe; Balak furious."
+    },
+    {
+     "title": "El pecado de Baal de Peor",
+     "text": "Mujeres moabitas y madianitas llevan a muchos israelitas a la inmoralidad y a adorar a Baal de Peor. Muere mucha gente; Finehás actúa con celo y la plaga se detiene.",
+     "refs": [
+      "Números 25:1-9",
+      "1 Corintios 10:8"
+     ],
+     "show": "Pagan feast near the camp; plague; Phinehas with a spear at the tent; the plague stopping."
+    },
+    {
+     "title": "Otro censo",
+     "text": "Se cuenta de nuevo al pueblo: de los contados en el Sinaí solo quedan Josué y Caleb.",
+     "refs": [
+      "Números 26:1-4, 63-65"
+     ],
+     "show": "New generation lined up by tribes."
+    },
+    {
+     "title": "Las hijas de Zelofehad",
+     "text": "Cinco hermanas piden la herencia de su padre, que murió sin hijos varones, y Jehová les da la razón.",
+     "refs": [
+      "Números 27:1-7"
+     ],
+     "show": "Five women standing before Moses and Eleazar at the tent entrance."
+    },
+    {
+     "title": "Josué, el sucesor",
+     "text": "Moisés pone las manos sobre Josué delante de Eleazar y de todo el pueblo.",
+     "refs": [
+      "Números 27:18-23",
+      "Deuteronomio 31:7, 8"
+     ],
+     "show": "Moses laying hands on Joshua before the assembly.",
+     "when": -1473
+    },
+    {
+     "title": "Guerra contra Madián",
+     "text": "Israel venga lo de Peor contra Madián; mueren los cinco reyes madianitas y también Balaam.",
+     "refs": [
+      "Números 31:1-12"
+     ],
+     "show": "12,000 soldiers (1,000 per tribe) with Phinehas and the trumpets; return with spoils."
+    },
+    {
+     "title": "Tierra al este del Jordán",
+     "text": "Rubén, Gad y la mitad de Manasés, que tienen mucho ganado, piden quedarse al este del Jordán; prometen cruzar a pelear con sus hermanos.",
+     "refs": [
+      "Números 32:1-6, 16-22, 33"
+     ],
+     "show": "Herds on green plateau; men promising to cross armed."
+    },
+    {
+     "title": "Los discursos de Moisés",
+     "text": "En el mes 11 del año 40, Moisés repasa la Ley ante todo el pueblo: es el libro de Deuteronomio.",
+     "refs": [
+      "Deuteronomio 1:3-5"
+     ],
+     "show": "Moses addressing the whole nation in the plain.",
+     "when": -1473
+    }
+   ],
+   "whenSource": "Después de Almón-Diblataim (1473); Perspicacia «Job, Libro de»: en 1473 Israel llegó cerca de Uz"
+  },
+  {
+   "id": "nebo",
+   "name": "Monte Nebo (Pisgá)",
+   "lat": 31.78,
+   "lon": 35.75,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km) (triángulo). Perspicacia «Nebo» n.º 3 y «Pisgá»: por lo general Jebel en-Neba; Pisgá quizás Ras es-Siyaghah, justo al NO.",
+   "when": -1473,
+   "whenApprox": false,
+   "refs": [
+    "Deuteronomio 34:1-8"
+   ],
+   "events": [
+    {
+     "title": "Moisés ve la Tierra Prometida",
+     "text": "Moisés sube al monte Nebo, a la cima de Pisgá, y Jehová le muestra toda la tierra, desde Galaad hasta Dan y hasta el mar.",
+     "refs": [
+      "Deuteronomio 34:1-4"
+     ],
+     "show": "Camera rises with Moses to the summit, then pans across the Dead Sea, Jordan valley, Jericho and distant hills to the north."
+    },
+    {
+     "title": "Muere Moisés",
+     "text": "Muere a los 120 años, con buena vista y fuerzas. Lo entierran en un valle de Moab y nadie sabe dónde está su tumba. Israel lo llora 30 días.",
+     "refs": [
+      "Deuteronomio 34:5-8"
+     ],
+     "show": "Moses alone on the summit at sunset; the camp mourning below."
+    }
+   ]
+  },
+  {
+   "id": "sitim",
+   "name": "Sitim",
+   "lat": 31.84,
+   "lon": 35.68,
+   "certain": false,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km) (Abel-Sitim). Perspicacia «Sitim»: forma corta de Abel-Sitim; se prefiere Tell el-Hammam.",
+   "when": -1473,
+   "whenApprox": false,
+   "refs": [
+    "Josué 2:1",
+    "Josué 3:1"
+   ],
+   "events": [
+    {
+     "title": "Espías a Jericó",
+     "text": "Josué envía en secreto a dos espías desde Sitim. Rahab los esconde en el techo, bajo tallos de lino, y los baja por una ventana con una cuerda.",
+     "refs": [
+      "Josué 2:1-15"
+     ],
+     "show": "Two men crossing toward Jericho; flat roof with flax stalks; scarlet cord hanging from a window in the wall."
+    },
+    {
+     "title": "Al borde del Jordán",
+     "text": "Josué y el pueblo salen de Sitim, llegan al Jordán y pasan allí la noche antes de cruzar.",
+     "refs": [
+      "Josué 3:1"
+     ],
+     "show": "Camp along the flooded river at night."
+    }
+   ]
+  },
+  {
+   "id": "cruce-del-jordan",
+   "name": "Cruce del Jordán, frente a Jericó",
+   "lat": 31.86,
+   "lon": 35.55,
+   "certain": false,
+   "locationSource": "Josué 3:16 dice que cruzaron frente a Jericó. Punto aproximado en el Jordán al E. de Jericó (los mapas JW no marcan un vado exacto).",
+   "when": -1473,
+   "whenApprox": false,
+   "refs": [
+    "Josué 3:14-17"
+   ],
+   "events": [
+    {
+     "title": "Se detiene el Jordán",
+     "text": "Es tiempo de cosecha y el río va desbordado. En cuanto los sacerdotes que llevan el arca meten los pies, el agua se detiene como una represa muy lejos, en Adán, y el pueblo cruza por suelo seco.",
+     "refs": [
+      "Josué 3:15-17"
+     ],
+     "show": "Priests with the ark stepping into a flooded river; water stopping and piling up far upstream; the river bed drying; the nation crossing while the priests stand in the middle; people keep ~2,000 cubits from the ark."
+    },
+    {
+     "title": "Doce piedras",
+     "text": "Un hombre de cada tribu saca una piedra del medio del río, y Josué pone otras 12 en el lugar donde estuvieron los sacerdotes.",
+     "refs": [
+      "Josué 4:1-9"
+     ],
+     "show": "Twelve men each shouldering a stone from the riverbed."
+    },
+    {
+     "title": "Vuelve el agua",
+     "text": "Cuando los sacerdotes salen del río, el Jordán vuelve a desbordarse como antes.",
+     "refs": [
+      "Josué 4:18"
+     ],
+     "show": "Water rushing back as the last priest steps out."
+    }
+   ]
+  },
+  {
+   "id": "guilgal",
+   "name": "Guilgal",
+   "lat": 31.89,
+   "lon": 35.46,
+   "certain": false,
+   "locationSource": "Perspicacia «Guilgal»: se ha propuesto Khirbet el-Mafjir, unos 2 km al NE. de la antigua Jericó. No figura en B3; coordenada aproximada a partir de esa descripción.",
+   "when": -1473,
+   "whenApprox": false,
+   "refs": [
+    "Josué 4:19"
+   ],
+   "events": [
+    {
+     "title": "Primer campamento en Canaán",
+     "text": "El día 10 del primer mes acampan en Guilgal, al este de Jericó, y Josué coloca allí las 12 piedras del Jordán.",
+     "refs": [
+      "Josué 4:19-24"
+     ],
+     "show": "Twelve stones set up in a circle at the new camp."
+    },
+    {
+     "title": "La Pascua",
+     "text": "El día 14 celebran la Pascua en las llanuras de Jericó.",
+     "refs": [
+      "Josué 5:10"
+     ],
+     "show": "Evening Passover meal by families."
+    },
+    {
+     "title": "Se acaba el maná",
+     "text": "Comen del grano de la tierra, y al día siguiente deja de caer el maná: después de 40 años ya no hace falta.",
+     "refs": [
+      "Josué 5:11, 12",
+      "Éxodo 16:35"
+     ],
+     "show": "Morning: bare ground, no manna; people eating roasted grain."
+    }
+   ]
+  },
+  {
+   "id": "jerico",
+   "name": "Jericó",
+   "lat": 31.88,
+   "lon": 35.45,
+   "certain": true,
+   "locationSource": "Mapa B3 de la TNM («El éxodo de Egipto»), marcador georreferenciado (error ~5-10 km). Perspicacia: Tell es-Sultan.",
+   "when": -1473,
+   "whenApprox": false,
+   "refs": [
+    "Josué 5:13-15",
+    "Josué 6:1"
+   ],
+   "events": [
+    {
+     "title": "Jericó cerrada",
+     "text": "Jericó está bien cerrada por miedo a Israel; nadie entra ni sale.",
+     "refs": [
+      "Josué 6:1"
+     ],
+     "show": "Walled city with shut gates; watchmen on the walls."
+    },
+    {
+     "title": "El príncipe del ejército de Jehová",
+     "text": "Cerca de Jericó, Josué ve a un hombre con una espada en la mano: es el príncipe del ejército de Jehová, y Josué se quita las sandalias.",
+     "refs": [
+      "Josué 5:13-15"
+     ],
+     "show": "Joshua facing a figure with drawn sword; Joshua kneeling and removing sandals."
+    }
+   ],
+   "note": "Aquí termina el viaje por el desierto; la caída de Jericó ya está en el viaje «exodo» existente."
+  }
+ ],
+ "nearby": [
+  {
+   "name": "Gosén",
+   "lat": 30.84,
+   "lon": 31.59,
+   "kind": "land",
+   "note": "Región del delta donde vivían los israelitas; desde allí salieron los grupos que se juntaron en el camino. Rótulo del mapa B3.",
+   "refs": [
+    "Génesis 47:27",
+    "Éxodo 12:37"
+   ],
+   "until": -1513
+  },
+  {
+   "name": "Filistea",
+   "lat": null,
+   "lon": null,
+   "kind": "people",
+   "note": "Dios no llevó a Israel por el camino corto de la costa, el de los filisteos, para que no se desanimara ante una guerra. B3 dibuja ese «Camino a la tierra de los filisteos».",
+   "refs": [
+    "Éxodo 13:17"
+   ],
+   "labelFromMap": "FILISTEA (B3)"
+  },
+  {
+   "name": "Amalec (amalequitas)",
+   "lat": 31.09,
+   "lon": 34.81,
+   "kind": "people",
+   "note": "Descendientes de Amalec, nieto de Esaú. Su centro estaba en el Négueb, al norte de Cadés, con campamentos hacia el Sinaí y el norte de Arabia. Fueron la primera nación que atacó a Israel (en Refidim) y luego lo derrotaron cuando quiso entrar sin permiso. Punto aproximado: rótulo «Négueb» de B3.",
+   "refs": [
+    "Éxodo 17:8-16",
+    "Números 14:43-45",
+    "Números 24:20",
+    "Génesis 36:12"
+   ],
+   "locationSource": "Perspicacia «Amaleq, amalequitas»; posición en el rótulo Négueb del mapa B3"
+  },
+  {
+   "name": "Madián (madianitas)",
+   "lat": 29.24,
+   "lon": 35.41,
+   "kind": "people",
+   "note": "Descendientes de Madián, hijo de Abrahán y Queturá; vivían sobre todo al este del golfo de ʽAqaba. Moisés vivió allí 40 años y se casó con Ziporá, hija de Jetró. Al final del viaje, algunos madianitas vivían cerca de Moab, se unieron a Balac contra Israel y luego Israel los atacó.",
+   "refs": [
+    "Éxodo 2:15-21",
+    "Éxodo 18:1",
+    "Números 22:4, 7",
+    "Números 25:16-18",
+    "Números 31:1-12"
+   ],
+   "locationSource": "Rótulo MADIÁN del mapa B3; Perspicacia «Madián»"
+  },
+  {
+   "name": "Quenitas (Hobab)",
+   "lat": null,
+   "lon": null,
+   "kind": "people",
+   "note": "Hobab, pariente madianita de Moisés,, conocía el desierto y Moisés le pidió que les sirviera de guía. Más tarde sus descendientes, los quenitas, vivieron al sur de Arad.",
+   "refs": [
+    "Números 10:29-32",
+    "Jueces 1:16"
+   ]
+  },
+  {
+   "name": "Edom, Seír (edomitas)",
+   "lat": 30.33,
+   "lon": 35.13,
+   "kind": "people",
+   "note": "Descendientes de Esaú, hermano de Jacob. Su tierra iba del valle de Zered a Elat, y al oeste llegaba hasta cerca de Cadés. Jehová les mandó no atacarlos, pero Edom no dejó pasar a Israel, que tuvo que rodearlo.",
+   "refs": [
+    "Génesis 36:1, 8",
+    "Números 20:14-21",
+    "Números 21:4",
+    "Deuteronomio 2:4-8"
+   ],
+   "locationSource": "Rótulo EDOM, SEÍR del mapa B3; Perspicacia «Edom»"
+  },
+  {
+   "name": "Horeos",
+   "lat": 30.33,
+   "lon": 35.13,
+   "kind": "people",
+   "note": "Antes de Edom, en Seír vivían los horeos; los descendientes de Esaú los expulsaron.",
+   "refs": [
+    "Deuteronomio 2:12, 22",
+    "Génesis 36:20"
+   ],
+   "locationNote": "Mismo punto que Edom: no tienen ubicación propia."
+  },
+  {
+   "name": "Moab (moabitas)",
+   "lat": 31.25,
+   "lon": 35.69,
+   "kind": "people",
+   "note": "Descendientes de Lot. Su tierra iba del Zered al Arnón, al este del mar Muerto. Jehová no dejó que Israel los atacara; Israel los rodeó. Al final, su rey Balac contrató a Balaam.",
+   "refs": [
+    "Génesis 19:36, 37",
+    "Números 21:11-13",
+    "Números 22:2-6",
+    "Deuteronomio 2:9"
+   ],
+   "locationSource": "Rótulo MOAB del mapa B3; Perspicacia «Moab»"
+  },
+  {
+   "name": "Emim",
+   "lat": 31.25,
+   "lon": 35.69,
+   "kind": "people",
+   "note": "Pueblo de gente alta que había vivido antes en Moab; los moabitas los llamaban emim.",
+   "refs": [
+    "Deuteronomio 2:10, 11"
+   ]
+  },
+  {
+   "name": "Ammón (ammonitas)",
+   "lat": null,
+   "lon": null,
+   "kind": "people",
+   "note": "Otros descendientes de Lot, al noreste de Moab. Jehová mandó no atacarlos. Antes, en su tierra vivían los refaím, a quienes llamaban zamzumim.",
+   "refs": [
+    "Deuteronomio 2:19-21"
+   ],
+   "locationSource": "No figura en B3; Perspicacia «Arnón»/«Moab» la sitúa al N. y E. de las tierras de Sehón"
+  },
+  {
+   "name": "Amorreos de Sehón",
+   "lat": 31.81,
+   "lon": 35.82,
+   "kind": "people",
+   "note": "El rey amorreo Sehón reinaba desde Hesbón, del Arnón al Jaboc; le había quitado esa tierra a Moab. No dejó pasar a Israel y fue vencido en Jáhaz.",
+   "refs": [
+    "Números 21:21-31",
+    "Deuteronomio 2:24-36"
+   ],
+   "locationSource": "Hesbón, marcador del mapa B3"
+  },
+  {
+   "name": "Basán (rey Og)",
+   "lat": 32.62,
+   "lon": 36.1,
+   "kind": "land",
+   "note": "Reino del gigante Og, del Jaboc al monte Hermón, con 60 ciudades fortificadas. Israel lo venció en Edréi.",
+   "refs": [
+    "Números 21:33-35",
+    "Deuteronomio 3:1-11"
+   ],
+   "locationSource": "Edréi según Perspicacia («Edrei»: Derʽa); aproximado"
+  },
+  {
+   "name": "Cananeos de Arad (Négueb)",
+   "lat": 31.23,
+   "lon": 35.03,
+   "kind": "people",
+   "note": "El rey cananeo de Arad, en el Négueb, atacó a Israel cuando se acercaba; Israel destruyó sus ciudades y llamó al lugar Hormá.",
+   "refs": [
+    "Números 21:1-3",
+    "Números 33:40"
+   ],
+   "locationSource": "Marcador Arad del mapa B3"
+  },
+  {
+   "name": "Desierto de Ezam / Sur",
+   "lat": 29.97,
+   "lon": 32.96,
+   "kind": "land",
+   "note": "Primer desierto después del mar Rojo; allí caminaron tres días sin agua.",
+   "refs": [
+    "Éxodo 15:22",
+    "Números 33:8"
+   ],
+   "locationSource": "Rótulo del mapa B3"
+  },
+  {
+   "name": "Desierto de Sinaí",
+   "lat": 28.26,
+   "lon": 34.05,
+   "kind": "land",
+   "note": "Desierto al pie del monte Sinaí donde acamparon casi un año.",
+   "refs": [
+    "Éxodo 19:1, 2",
+    "Números 1:1"
+   ],
+   "locationSource": "Rótulo del mapa B3"
+  },
+  {
+   "name": "Desierto de Parán",
+   "lat": 30.42,
+   "lon": 33.45,
+   "kind": "land",
+   "note": "El gran desierto donde Israel vagó unos 38 años; de aquí salieron los espías.",
+   "refs": [
+    "Números 10:12",
+    "Números 13:3",
+    "Deuteronomio 1:19"
+   ],
+   "locationSource": "Rótulo del mapa B3"
+  },
+  {
+   "name": "Desierto de Zin",
+   "lat": 30.66,
+   "lon": 35.0,
+   "kind": "land",
+   "note": "Desierto junto a Edom donde estaba Cadés; no confundir con el desierto de Sin.",
+   "refs": [
+    "Números 20:1",
+    "Números 34:3"
+   ],
+   "locationSource": "Rótulo del mapa B3"
+  },
+  {
+   "name": "Arabá",
+   "lat": 30.62,
+   "lon": 35.32,
+   "kind": "land",
+   "note": "El gran valle entre el mar Muerto y el golfo de ʽAqaba; Israel subió y bajó por él al rodear Edom.",
+   "refs": [
+    "Deuteronomio 2:8"
+   ],
+   "locationSource": "Rótulo del mapa B3"
+  },
+  {
+   "name": "Camino del Rey",
+   "lat": 30.28,
+   "lon": 35.63,
+   "kind": "land",
+   "note": "Ruta principal por las mesetas al este del Arabá. Israel pidió usarlo a Edom y a Sehón, y ambos se negaron.",
+   "refs": [
+    "Números 20:17",
+    "Números 21:22"
+   ],
+   "locationSource": "Rótulo del mapa B3"
+  },
+  {
+   "name": "Petor (casa de Balaam)",
+   "lat": null,
+   "lon": null,
+   "kind": "land",
+   "note": "Balaam vivía en Petor, junto al río Éufrates; viajó desde allí hasta Moab.",
+   "refs": [
+    "Números 22:5",
+    "Deuteronomio 23:4"
+   ],
+   "locationSource": "Perspicacia «Petor»: quizás Pitru, junto al río Sajur, al S. de Carquemis; sin punto en los mapas JW"
+  },
+  {
+   "name": "Tierra de Uz (Job)",
+   "lat": null,
+   "lon": null,
+   "kind": "land",
+   "note": "Tierra de Job. Su ubicación exacta se desconoce; al parecer estaba cerca de Edom, al este de la Tierra Prometida, en el norte de Arabia. Perspicacia dice que Israel llegó «cerca de Uz» al final del viaje, en 1473 a.E.C.",
+   "refs": [
+    "Job 1:1",
+    "Lamentaciones 4:21",
+    "Jeremías 25:20, 21"
+   ],
+   "locationSource": "Perspicacia «Uz» y «Job»; ningún mapa JW encontrado la marca",
+   "labelOnly": true
+  }
+ ],
+ "job": {
+  "summary": "Las publicaciones dicen que Job vivió en la tierra de Uz, cuya ubicación exacta no se conoce: al parecer estaba cerca de Edom, al este de la Tierra Prometida, en el norte de Arabia (Perspicacia «Uz»: Lamentaciones 4:21 habla de edomitas en Uz; Jeremías 25:20, 21 menciona a los reyes de Uz junto a Edom, Moab y Ammón; Job sufrió ataques de sabeos desde el sur y caldeos desde el este). En cuanto a la época: Job vivió durante el tiempo en que los israelitas eran esclavos en Egipto, entre la muerte de José (1657 a.E.C.) y los días de Moisés; ningún otro humano mostró una integridad como la suya en ese período (Perspicacia «Job»; La Atalaya, diciembre de 2025). Se cree que Moisés escribió el libro. Pudo haber oído de Job durante sus 40 años en Madián, a poca distancia de Uz (La Atalaya 15/3/2006), y tal vez se enteró de cómo terminó su vida cuando Israel estaba cerca de Uz, al final de los 40 años en el desierto. Si Moisés terminó el libro hacia 1473 a.E.C., probablemente poco después de que Job muriera, la prueba de Job habría sido alrededor de 1613 a.E.C., porque después vivió otros 140 años (Perspicacia «Job» y «Job, Libro de»).",
+  "refs": [
+   "Job 1:1-3",
+   "Job 42:16, 17",
+   "Lamentaciones 4:21",
+   "Jeremías 25:20, 21",
+   "Ezequiel 14:14",
+   "Santiago 5:11"
+  ],
+  "sources": [
+   "Perspicacia «Uz» n.º 4",
+   "Perspicacia «Job»",
+   "Perspicacia «Job, Libro de»",
+   "La Atalaya 15/3/2006 «Puntos sobresalientes del libro de Job»",
+   "La Atalaya (estudio) diciembre 2025 «Cómo nos ayuda el libro de Job cuando estamos sufriendo»"
+  ],
+  "dates": {
+   "jobTrialAround": -1613,
+   "jobTrialApprox": true,
+   "josephDied": -1657,
+   "mosesInMidianFrom": -1553,
+   "bookFinishedAround": -1473
+  },
+  "usable": "Como mucho, un rótulo difuso «Tierra de Uz (?)» al este de Edom, en el norte de Arabia, sin punto ni ruta (ningún mapa JW la marca). Puede aparecer cuando la multitud llega a la frontera de Edom y Moab (1474-1473 a.E.C.), con una nota con matices: Moisés tal vez supo entonces cómo terminó la vida de Job y quizás terminó de escribir el libro. No mostrar un desvío ni una visita: la Biblia no dice que Israel pasara por Uz.",
+  "noConnectionInvented": "Ninguna publicación dice que Israel atravesara Uz o se encontrara con Job; solo que estuvo 'cerca de Uz' y que Moisés 'pudo haber' o 'tal vez' se enteró del final de Job entonces."
+ },
+ "camp": {
+  "summary": "El tabernáculo estaba en el centro, con la entrada hacia el este. Lo rodeaban los levitas: Moisés, Aarón y los sacerdotes al este; los cohatitas al sur, los guersonitas al oeste y los meraritas al norte. Detrás de ellos, a cierta distancia (quizás unos 900 m, según Josué 3:4), acampaban las 12 tribus en cuatro grupos de tres, cada uno con su estandarte y mirando hacia la tienda: al este Judá con Isacar y Zabulón (186.400 hombres); al sur Rubén con Simeón y Gad (151.450); al oeste Efraín con Manasés y Benjamín (108.100); al norte Dan con Aser y Neftalí (157.600). En total 603.550 hombres de guerra, más 22.000 levitas, mujeres, niños y una gran multitud mixta: quizás más de 3 millones de personas. La columna de nube cubría el tabernáculo de día y se veía como fuego de noche; mientras se quedaba encima, el campamento no se movía, fueran dos días, un mes o más; cuando se elevaba, de día o de noche, partían. Dos trompetas de plata daban las señales: la primera serie de toques movía a los del este, la segunda a los del sur. Para viajar, Aarón y sus hijos cubrían el arca y los objetos santos; los cohatitas los llevaban en los hombros (sin carretas y sin tocarlos); los guersonitas llevaban las telas y cubiertas en 2 carretas con 4 toros; los meraritas, los armazones, postes y bases en 4 carretas con 8 toros. Orden de marcha: el arca delante; la división de Judá; los guersonitas y meraritas con el tabernáculo desmontado (para montarlo antes de que llegaran los objetos santos); la división de Rubén; los cohatitas con el santuario; la división de Efraín; y en la retaguardia la división de Dan. Cuando el arca partía, Moisés decía «Levántate, oh, Jehová»; cuando se detenía, «Regresa, oh, Jehová».",
+  "layout": {
+   "center": "tabernacle (entrance east)",
+   "innerRing": {
+    "east": "Moisés, Aarón y los sacerdotes",
+    "south": "cohatitas",
+    "west": "guersonitas",
+    "north": "meraritas"
+   },
+   "outerRing": {
+    "east": {
+     "lead": "Judá",
+     "with": [
+      "Isacar",
+      "Zabulón"
+     ],
+     "men": 186400
+    },
+    "south": {
+     "lead": "Rubén",
+     "with": [
+      "Simeón",
+      "Gad"
+     ],
+     "men": 151450
+    },
+    "west": {
+     "lead": "Efraín",
+     "with": [
+      "Manasés",
+      "Benjamín"
+     ],
+     "men": 108100
+    },
+    "north": {
+     "lead": "Dan",
+     "with": [
+      "Aser",
+      "Neftalí"
+     ],
+     "men": 157600
+    }
+   },
+   "gapToTabernacle": "unknown; Perspicacia mentions some commentators suggest ~900 m (2,000 cubits, Josué 3:4)"
+  },
+  "marchOrder": [
+   "arca del pacto (delante)",
+   "Judá, Isacar, Zabulón",
+   "guersonitas y meraritas con el tabernáculo (6 carretas, 12 toros)",
+   "Rubén, Simeón, Gad",
+   "cohatitas con los objetos santos en los hombros",
+   "Efraín, Manasés, Benjamín",
+   "Dan, Aser, Neftalí (retaguardia)"
+  ],
+  "cloud": "Day: cloud over the tabernacle; night: looks like fire. Stays → camp stays (2 days, a month or more). Lifts → camp moves, day or night. At the Red Sea it moved behind them, dark to Egypt and lit for Israel.",
+  "refs": [
+   "Números 2:1-34",
+   "Números 3:23, 29, 35, 38, 39",
+   "Números 4:5-15, 24-33",
+   "Números 7:6-9",
+   "Números 9:15-23",
+   "Números 10:1-6, 11-28, 33-36",
+   "Éxodo 13:21, 22",
+   "Éxodo 14:19, 20",
+   "Josué 3:4"
+  ],
+  "sources": [
+   "Perspicacia «Campamento»",
+   "Perspicacia «Nube»",
+   "Perspicacia «Éxodo»"
+  ]
+ }
+}

@@ -1,0 +1,5682 @@
+{
+ "about": "Jerusalén por épocas, para el mapa 3D. Todas las posiciones son APROXIMADAS: salen de mapas esquemáticos de publicaciones JW, georreferenciados con puntos reales (ver jerusalem.md).",
+ "conventions": {
+  "coords": "[lat, lon] en grados WGS84, 5 decimales",
+  "years": "enteros con signo: negativo = a.E.C., positivo = E.C. (como events.json)",
+  "walls": "anillo exterior cerrado implícitamente (el último punto une con el primero), en sentido horario",
+  "inner_walls": "polilíneas abiertas (muros interiores, más viejos o más nuevos)",
+  "yaw_deg": "rumbo, en grados desde el norte en sentido horario, hacia donde mira el frente del edificio (su puerta principal o el lado abierto de un pórtico). w_m = medida a lo ancho del frente; d_m = fondo, de frente a atrás; h_m = altura. Una escalera o tramo de muro tiene el yaw a lo largo de su recorrido, así que su largo es d_m.",
+  "codo": "44,5 cm (el que usa Perspicacia para los templos)",
+  "from_until": "en edificios y muros: años dentro de la era en que existe (si faltan, toda la era)",
+  "images": "URL de wol.jw.org (solo como referencia, no copiar en la app)"
+ },
+ "georef": {
+  "DS": {
+   "m_per_px": [
+    0.488,
+    0.503
+   ],
+   "residuals": [
+    {
+     "name": "templo",
+     "err_m": 0
+    },
+    {
+     "name": "guihon",
+     "err_m": 0
+    },
+    {
+     "name": "estanque inferior",
+     "err_m": 0
+    }
+   ]
+  },
+  "GH": {
+   "m_per_px": [
+    0.283,
+    0.283
+   ],
+   "residuals": [
+    {
+     "name": "guihon",
+     "err_m": 5
+    },
+    {
+     "name": "siloam",
+     "err_m": 31
+    },
+    {
+     "name": "inferior",
+     "err_m": 26
+    }
+   ]
+  },
+  "PU": {
+   "m_per_px": [
+    1.455,
+    1.455
+   ],
+   "residuals": [
+    {
+     "name": "templo",
+     "err_m": 31
+    },
+    {
+     "name": "guihon",
+     "err_m": 48
+    },
+    {
+     "name": "enroguel",
+     "err_m": 17
+    }
+   ]
+  },
+  "FC": {
+   "m_per_px": [
+    1.245,
+    1.197
+   ],
+   "residuals": [
+    {
+     "name": "SW",
+     "err_m": 35
+    },
+    {
+     "name": "SE",
+     "err_m": 22
+    },
+    {
+     "name": "NE",
+     "err_m": 11
+    },
+    {
+     "name": "NW",
+     "err_m": 7
+    },
+    {
+     "name": "Betzata",
+     "err_m": 10
+    },
+    {
+     "name": "torre Fasael",
+     "err_m": 17
+    }
+   ]
+  },
+  "B12": {
+   "m_per_px": [
+    3.318,
+    3.429
+   ],
+   "residuals": [
+    {
+     "name": "SW",
+     "err_m": 8
+    },
+    {
+     "name": "SE",
+     "err_m": 9
+    },
+    {
+     "name": "NE",
+     "err_m": 9
+    },
+    {
+     "name": "NW",
+     "err_m": 8
+    }
+   ]
+  }
+ },
+ "eras": [
+  {
+   "id": "ciudad-de-david",
+   "name": "Ciudad de David (Sión)",
+   "from": -1070,
+   "until": -1027,
+   "note": "David toma la fortaleza jebusea de Sión en 1070 a.E.C. Antes de esa fecha el mismo anillo era la ciudad jebusea (Jebús). Los muros siguen el mapa de Perspicacia «Jerusalén durante los reinados de David y Salomón» (solo el lóbulo sur, hasta el muro transversal).",
+   "walls": [
+    [
+     31.77408,
+     35.23554
+    ],
+    [
+     31.77392,
+     35.2359
+    ],
+    [
+     31.77375,
+     35.23629
+    ],
+    [
+     31.77358,
+     35.23639
+    ],
+    [
+     31.77333,
+     35.23642
+    ],
+    [
+     31.77308,
+     35.23638
+    ],
+    [
+     31.77302,
+     35.23634
+    ],
+    [
+     31.77266,
+     35.23617
+    ],
+    [
+     31.77221,
+     35.23608
+    ],
+    [
+     31.77171,
+     35.23594
+    ],
+    [
+     31.7714,
+     35.23575
+    ],
+    [
+     31.77104,
+     35.23556
+    ],
+    [
+     31.77082,
+     35.23544
+    ],
+    [
+     31.77073,
+     35.23532
+    ],
+    [
+     31.77078,
+     35.23519
+    ],
+    [
+     31.77094,
+     35.235
+    ],
+    [
+     31.7712,
+     35.23483
+    ],
+    [
+     31.77156,
+     35.23471
+    ],
+    [
+     31.77197,
+     35.23465
+    ],
+    [
+     31.77224,
+     35.23463
+    ],
+    [
+     31.77256,
+     35.23471
+    ],
+    [
+     31.77278,
+     35.23483
+    ],
+    [
+     31.77309,
+     35.23498
+    ],
+    [
+     31.77341,
+     35.23518
+    ],
+    [
+     31.77372,
+     35.23537
+    ]
+   ],
+   "inner_walls": [],
+   "gates": [
+    {
+     "name": "Puerta del norte de la Ciudad de David (sin nombre)",
+     "lat": 31.77392,
+     "lon": 35.2359,
+     "refs": [
+      "Mapa it-1 pág. 752"
+     ]
+    },
+    {
+     "name": "Puerta del Agua",
+     "lat": 31.77305,
+     "lon": 35.23633,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 11)",
+      "Nehemías 3:26"
+     ]
+    },
+    {
+     "name": "Puerta de la Fuente",
+     "lat": 31.77082,
+     "lon": 35.23543,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 12)"
+     ]
+    },
+    {
+     "name": "Puerta Occidental",
+     "lat": 31.7731,
+     "lon": 35.23498,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 13)"
+     ]
+    }
+   ],
+   "buildings": [
+    {
+     "id": "fortaleza-sion",
+     "name": "Fortaleza de Sión / recinto del palacio de David",
+     "lat": 31.77323,
+     "lon": 35.23554,
+     "w_m": 60,
+     "d_m": 57,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "polygon": [
+      [
+       31.77347,
+       35.23523
+      ],
+      [
+       31.77349,
+       35.23572
+      ],
+      [
+       31.7733,
+       35.23584
+      ],
+      [
+       31.77297,
+       35.23586
+      ],
+      [
+       31.77296,
+       35.23526
+      ]
+     ],
+     "description": "Recinto amurallado en lo alto de la colina, con torres redondeadas en las esquinas (así lo dibuja el mapa «Guihón durante los reinados de David y Salomón»). Dentro, el palacio y la tienda del Arca.",
+     "refs": [
+      "2 Samuel 5:7, 9",
+      "Mapas it-1 págs. 752 y 1068"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/437"
+     ]
+    },
+    {
+     "id": "palacio-david",
+     "name": "Palacio (casa) de David",
+     "lat": 31.77332,
+     "lon": 35.23548,
+     "w_m": 22,
+     "d_m": 21,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "description": "Casa real de cedro y piedra labrada que hicieron obreros de Hiram, rey de Tiro. Tenía azotea: David paseaba por ella al atardecer y desde allí se veían otras casas. Dos pisos y techo plano con pretil.",
+     "refs": [
+      "2 Samuel 5:11",
+      "2 Samuel 11:2",
+      "1 Crónicas 14:1",
+      "Perspicacia «Muros»",
+      "Mapa it-1 pág. 752 (núm. 9)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "tienda-arca",
+     "name": "Tienda del Arca",
+     "from": -1070,
+     "until": -1026,
+     "lat": 31.77308,
+     "lon": 35.23554,
+     "w_m": 8,
+     "d_m": 15,
+     "h_m": 4,
+     "yaw_deg": 90,
+     "description": "La tienda que David levantó para el arca del pacto cuando la trajo de la casa de Obed-edom (algo después de tomar la ciudad; la fecha exacta no se da). Tienda de telas y pieles, como el tabernáculo pero sin medidas en la Biblia.",
+     "refs": [
+      "2 Samuel 6:12, 17",
+      "1 Crónicas 15:1",
+      "Mapa it-1 pág. 752 (núm. 10)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "era-arauna",
+     "name": "Era de Arauna (Ornán) y altar de David",
+     "from": -1040,
+     "lat": 31.77802,
+     "lon": 35.2353,
+     "w_m": 15,
+     "d_m": 15,
+     "h_m": 1,
+     "yaw_deg": 84,
+     "description": "Era (lugar plano de roca para trillar) que David compró al jebuseo Arauna al norte de la ciudad, en el monte Moria; allí construyó un altar. Luego fue el sitio del templo. Fecha aproximada: hacia el final del reinado de David.",
+     "refs": [
+      "2 Samuel 24:18-25",
+      "1 Crónicas 21:18-28",
+      "2 Crónicas 3:1",
+      "Perspicacia «Jebús», «Moria»"
+     ],
+     "images": []
+    }
+   ],
+   "water": [
+    {
+     "id": "tunel-del-agua",
+     "name": "Túnel del agua (pozo de Warren)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77312,
+       35.23633
+      ],
+      [
+       31.77318,
+       35.23622
+      ],
+      [
+       31.77309,
+       35.23618
+      ]
+     ],
+     "description": "Desde la cueva de Guihón un canal de unos 20 m llega a un depósito; encima, un pozo vertical de unos 11 m; de arriba sale un pasadizo inclinado de unos 39 m hasta dentro de la ciudad. Muchos creen que Joab entró por aquí. El trazado es esquemático.",
+     "refs": [
+      "2 Samuel 5:8",
+      "1 Crónicas 11:6",
+      "Perspicacia «Guihón»"
+     ]
+    }
+   ],
+   "houses": {
+    "description": "Ciudad pequeña y apretada en la cresta, de casas de piedra (Jerusalén tiene buena piedra caliza) de una o dos plantas, techos planos de vigas, ramas y barro con pretil, escalera exterior o de mano, patio con horno, ventanas pequeñas. Perspicacia no da una ilustración de este periodo; se usa la descripción de «Casa».",
+    "images": [
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/542",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/518"
+    ]
+   },
+   "extras": []
+  },
+  {
+   "id": "salomon",
+   "name": "Jerusalén de Salomón",
+   "from": -1027,
+   "until": -830,
+   "note": "El templo se edificó de 1034 a 1027 a.E.C. y se inauguró en 1026; los edificios del gobierno tardaron 13 años más (1027-1014). El fin de esta era es aproximado: Perspicacia dice que antes de Amasías (858-830) la ciudad pudo extenderse a la colina occidental. Anillo según el mapa it-1 pág. 752.",
+   "walls": [
+    [
+     31.77913,
+     35.23417
+    ],
+    [
+     31.77951,
+     35.23462
+    ],
+    [
+     31.77959,
+     35.23533
+    ],
+    [
+     31.77952,
+     35.2358
+    ],
+    [
+     31.77939,
+     35.23635
+    ],
+    [
+     31.77913,
+     35.23695
+    ],
+    [
+     31.77878,
+     35.23744
+    ],
+    [
+     31.77841,
+     35.23771
+    ],
+    [
+     31.77796,
+     35.23784
+    ],
+    [
+     31.7775,
+     35.23794
+    ],
+    [
+     31.77696,
+     35.238
+    ],
+    [
+     31.77655,
+     35.23801
+    ],
+    [
+     31.77596,
+     35.23799
+    ],
+    [
+     31.77551,
+     35.23791
+    ],
+    [
+     31.7752,
+     35.23769
+    ],
+    [
+     31.77489,
+     35.23732
+    ],
+    [
+     31.77454,
+     35.23693
+    ],
+    [
+     31.77414,
+     35.23656
+    ],
+    [
+     31.77375,
+     35.23629
+    ],
+    [
+     31.77358,
+     35.23639
+    ],
+    [
+     31.77333,
+     35.23642
+    ],
+    [
+     31.77308,
+     35.23638
+    ],
+    [
+     31.77302,
+     35.23634
+    ],
+    [
+     31.77266,
+     35.23617
+    ],
+    [
+     31.77221,
+     35.23608
+    ],
+    [
+     31.77171,
+     35.23594
+    ],
+    [
+     31.7714,
+     35.23575
+    ],
+    [
+     31.77104,
+     35.23556
+    ],
+    [
+     31.77082,
+     35.23544
+    ],
+    [
+     31.77073,
+     35.23532
+    ],
+    [
+     31.77078,
+     35.23519
+    ],
+    [
+     31.77094,
+     35.235
+    ],
+    [
+     31.7712,
+     35.23483
+    ],
+    [
+     31.77156,
+     35.23471
+    ],
+    [
+     31.77197,
+     35.23465
+    ],
+    [
+     31.77224,
+     35.23463
+    ],
+    [
+     31.77256,
+     35.23471
+    ],
+    [
+     31.77278,
+     35.23483
+    ],
+    [
+     31.77309,
+     35.23498
+    ],
+    [
+     31.77341,
+     35.23518
+    ],
+    [
+     31.77372,
+     35.23537
+    ],
+    [
+     31.77408,
+     35.23554
+    ],
+    [
+     31.77426,
+     35.23554
+    ],
+    [
+     31.77444,
+     35.23549
+    ],
+    [
+     31.77471,
+     35.23537
+    ],
+    [
+     31.77503,
+     35.23526
+    ],
+    [
+     31.77553,
+     35.23512
+    ],
+    [
+     31.77569,
+     35.23507
+    ],
+    [
+     31.77613,
+     35.23479
+    ],
+    [
+     31.77654,
+     35.23456
+    ],
+    [
+     31.77705,
+     35.2343
+    ],
+    [
+     31.77751,
+     35.2341
+    ],
+    [
+     31.77792,
+     35.23399
+    ],
+    [
+     31.77846,
+     35.23392
+    ],
+    [
+     31.77878,
+     35.23398
+    ]
+   ],
+   "inner_walls": [
+    {
+     "name": "Antiguo muro norte de la Ciudad de David",
+     "path": [
+      [
+       31.77408,
+       35.23554
+      ],
+      [
+       31.77392,
+       35.2359
+      ],
+      [
+       31.77375,
+       35.23629
+      ]
+     ]
+    }
+   ],
+   "gates": [
+    {
+     "name": "Puerta de las Ovejas",
+     "lat": 31.77939,
+     "lon": 35.23635,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 14)"
+     ]
+    },
+    {
+     "name": "Puerta de la Inspección",
+     "lat": 31.77788,
+     "lon": 35.23787,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 15)"
+     ]
+    },
+    {
+     "name": "Puerta de los Caballos",
+     "lat": 31.77652,
+     "lon": 35.238,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 16)"
+     ]
+    },
+    {
+     "name": "Puerta del Agua",
+     "lat": 31.77305,
+     "lon": 35.23633,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 11)"
+     ]
+    },
+    {
+     "name": "Puerta de la Fuente",
+     "lat": 31.77082,
+     "lon": 35.23543,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 12)"
+     ]
+    },
+    {
+     "name": "Puerta Occidental",
+     "lat": 31.7731,
+     "lon": 35.23498,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 13)"
+     ]
+    },
+    {
+     "name": "Puerta del antiguo muro norte (interior)",
+     "lat": 31.77392,
+     "lon": 35.2359,
+     "refs": [
+      "Mapa it-1 pág. 752"
+     ]
+    }
+   ],
+   "buildings": [
+    {
+     "id": "templo-salomon",
+     "name": "Templo de Jehová (casa)",
+     "lat": 31.77802,
+     "lon": 35.2353,
+     "w_m": 22,
+     "d_m": 37,
+     "h_m": 17.8,
+     "yaw_deg": 84,
+     "description": "Casa rectangular de piedra blanca labrada en la cantera, de frente al este. Por dentro: el Santo, 40 × 20 codos (17,8 × 8,9 m) y unos 30 codos de alto (13,4 m), y detrás el Santísimo, un cubo de 20 codos (8,9 m), separados por puertas de madera de árbol oleífero y una cortina. Paredes interiores de cedro tallado con querubines, palmeras y flores, todo revestido de oro; suelo de enebro. Alrededor, por tres lados (norte, oeste y sur), un edificio de tres pisos de habitaciones laterales con entrada lateral en el sur; sobre el Santísimo, habitaciones de la azotea de unos 10 codos. Techo plano. Ventanas altas y estrechas (en B8 son ranuras rectangulares en la pared exterior). Medidas exteriores aproximadas: unos 37 m de largo con el pórtico y 22 m de ancho con las habitaciones laterales.",
+     "refs": [
+      "1 Reyes 6:2-10, 15-22, 29-35",
+      "2 Crónicas 3:3-9",
+      "Perspicacia «Templo»",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/414",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/416"
+     ],
+     "from": -1027
+    },
+    {
+     "id": "portico-salomon-templo",
+     "name": "Pórtico del templo",
+     "lat": 31.77804,
+     "lon": 35.23547,
+     "w_m": 8.9,
+     "d_m": 4.5,
+     "h_m": 8.9,
+     "yaw_deg": 84,
+     "description": "Vestíbulo delante del Santo, tan ancho como la casa: 20 codos de ancho y 10 de fondo. Altura: la TNM (2 Crónicas 3:4) da 20 codos (8,9 m); una nota dice que algunos manuscritos dicen 120, y Perspicacia «Pórtico» usa 120 codos (una torre). Aquí se usa la TNM, que coincide con el dibujo de B8. Puertas revestidas de oro.",
+     "refs": [
+      "1 Reyes 6:3",
+      "2 Crónicas 3:4 (TNM, nota)",
+      "Perspicacia «Pórtico»",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "jakin",
+     "name": "Columna Jakín",
+     "lat": 31.77801,
+     "lon": 35.23551,
+     "w_m": 1.7,
+     "d_m": 1.7,
+     "h_m": 10.2,
+     "yaw_deg": 84,
+     "description": "Columna de cobre a la derecha (sur) de la entrada: 18 codos de alto más un capitel de 5 codos, unos 12 codos de circunferencia (1,7 m de diámetro). En B8 es cobriza, con un capitel ancho en forma de lirio cubierto por una red.",
+     "refs": [
+      "1 Reyes 7:15-22",
+      "2 Crónicas 3:15-17"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "boaz",
+     "name": "Columna Boaz",
+     "lat": 31.77807,
+     "lon": 35.23551,
+     "w_m": 1.7,
+     "d_m": 1.7,
+     "h_m": 10.2,
+     "yaw_deg": 84,
+     "description": "La columna de cobre de la izquierda (norte), gemela de Jakín.",
+     "refs": [
+      "1 Reyes 7:21",
+      "2 Crónicas 3:17"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "altar-cobre",
+     "name": "Altar de cobre",
+     "lat": 31.77805,
+     "lon": 35.23562,
+     "w_m": 8.9,
+     "d_m": 8.9,
+     "h_m": 4.5,
+     "yaw_deg": 84,
+     "description": "Altar cuadrado de cobre de 20 × 20 codos y 10 de alto, delante del templo. En B8 tiene una rampa larga de piedra con barandas que baja hacia el sur.",
+     "refs": [
+      "2 Crónicas 4:1",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/447"
+     ]
+    },
+    {
+     "id": "mar-fundido",
+     "name": "Mar de metal fundido",
+     "lat": 31.77787,
+     "lon": 35.23542,
+     "w_m": 4.5,
+     "d_m": 4.5,
+     "h_m": 3.7,
+     "yaw_deg": 84,
+     "description": "Gran pila redonda de cobre de 10 codos de diámetro y 5 de alto, sobre 12 toros de cobre que miran hacia fuera de tres en tres. Al sureste de la casa.",
+     "refs": [
+      "1 Reyes 7:23-26, 39"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/439"
+     ]
+    },
+    {
+     "id": "carritos",
+     "name": "Diez carritos con palanganas",
+     "lat": 31.77787,
+     "lon": 35.2353,
+     "w_m": 1.8,
+     "d_m": 30,
+     "h_m": 2.3,
+     "yaw_deg": 84,
+     "description": "Diez carritos de cobre con ruedas y una palangana encima, cinco a cada lado de la casa (aquí se da el grupo del sur; el del norte es simétrico). Cada uno de 4 × 4 codos y 3 de alto.",
+     "refs": [
+      "1 Reyes 7:27-39"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "plataforma-cobre",
+     "name": "Plataforma de cobre",
+     "lat": 31.77806,
+     "lon": 35.23572,
+     "w_m": 2.2,
+     "d_m": 2.2,
+     "h_m": 1.3,
+     "yaw_deg": 84,
+     "description": "Plataforma de cobre de 5 × 5 codos y 3 de alto, en medio del patio, donde Salomón se puso de pie para orar.",
+     "refs": [
+      "2 Crónicas 6:13"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "patio-interior",
+     "name": "Patio interior",
+     "lat": 31.77805,
+     "lon": 35.23562,
+     "w_m": 79,
+     "d_m": 129,
+     "h_m": 2.5,
+     "yaw_deg": 84,
+     "description": "Patio de los sacerdotes alrededor del templo, con muro de tres hileras de piedra labrada y una hilera de vigas de cedro. Puertas con escalones al norte, al sur y al este (plano B8). A lo largo de los muros, comedores con columnas (B8 núm. 14). Suelo de piedra. Medidas sacadas del mapa (aproximadas).",
+     "refs": [
+      "1 Reyes 6:36",
+      "1 Crónicas 28:12",
+      "TNM apéndice B8",
+      "Mapa it-1 pág. 752"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/414"
+     ]
+    },
+    {
+     "id": "gran-patio",
+     "name": "Gran patio",
+     "lat": 31.77773,
+     "lon": 35.23596,
+     "w_m": 227,
+     "d_m": 259,
+     "h_m": 2.5,
+     "yaw_deg": 84,
+     "description": "Patio grande que rodea el templo y su patio interior; su muro es igual: tres hileras de piedra labrada y una de vigas de cedro. Medidas sacadas del mapa (núm. 2), muy aproximadas.",
+     "refs": [
+      "1 Reyes 7:12",
+      "Mapa it-1 pág. 752 (núm. 2)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "portico-trono",
+     "name": "Pórtico del Trono (pórtico de juicio)",
+     "from": -1014,
+     "lat": 31.77609,
+     "lon": 35.23656,
+     "w_m": 44,
+     "d_m": 26,
+     "h_m": 12,
+     "yaw_deg": 180,
+     "description": "Sala cerrada (sin lados abiertos) forrada de cedro del suelo a las vigas, donde estaba el trono de marfil y oro con seis escalones y leones. Se entraba por el Pórtico de las Columnas, viniendo del sur.",
+     "refs": [
+      "1 Reyes 7:7",
+      "1 Reyes 10:18-20",
+      "Perspicacia «Pórtico»",
+      "Mapa it-1 pág. 752 (núm. 3)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "portico-columnas",
+     "name": "Pórtico de las Columnas",
+     "from": -1014,
+     "lat": 31.77587,
+     "lon": 35.23668,
+     "w_m": 13.3,
+     "d_m": 22.3,
+     "h_m": 9,
+     "yaw_deg": 180,
+     "description": "50 × 30 codos (22,3 × 13,4 m). Filas de columnas imponentes y, delante, otro pórtico con columnas y un cobertizo (techo saliente). Servía de entrada al Pórtico del Trono.",
+     "refs": [
+      "1 Reyes 7:6",
+      "Perspicacia «Pórtico»",
+      "Mapa it-1 pág. 752 (núm. 4)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "casa-bosque-libano",
+     "name": "Casa del Bosque del Líbano",
+     "from": -1014,
+     "lat": 31.77552,
+     "lon": 35.23667,
+     "w_m": 44.5,
+     "d_m": 22.3,
+     "h_m": 13.3,
+     "yaw_deg": 180,
+     "description": "100 × 50 codos (44 × 22 m) y 30 de alto (13 m). Muros de piedra costosa; dentro, cuatro filas de columnas de cedro (tres según la Septuaginta) que sostienen vigas de cedro y, encima, cámaras forradas de cedro en tres pisos con aberturas para la luz enfrentadas. Puertas y ventanas cuadradas, no en arco. Arsenal: 200 escudos grandes y 300 pequeños de oro.",
+     "refs": [
+      "1 Reyes 7:2-5",
+      "1 Reyes 10:16, 17",
+      "Isaías 22:8",
+      "Perspicacia «Casa del Bosque del Líbano»",
+      "Mapa it-1 pág. 752 (núm. 5)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "palacio-salomon",
+     "name": "Palacio de Salomón",
+     "from": -1014,
+     "lat": 31.77617,
+     "lon": 35.23539,
+     "w_m": 64,
+     "d_m": 27,
+     "h_m": 12,
+     "yaw_deg": 90,
+     "description": "Casa del rey, en un patio propio detrás del Pórtico. Muros de piedra costosa labrada por dentro y por fuera, con piedras de fundamento de 8 y 10 codos (3,6 y 4,5 m). Muy rico por dentro (marfil, cedro).",
+     "refs": [
+      "1 Reyes 7:1, 8-12",
+      "Perspicacia «Palacio»",
+      "Mapa it-1 pág. 752 (núm. 6)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "casa-hija-faraon",
+     "name": "Casa de la hija de Faraón",
+     "from": -1014,
+     "lat": 31.77576,
+     "lon": 35.2353,
+     "w_m": 27,
+     "d_m": 20,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "description": "Casa para la esposa egipcia de Salomón, hecha como el Pórtico (de piedra costosa).",
+     "refs": [
+      "1 Reyes 7:8",
+      "1 Reyes 9:24",
+      "Mapa it-1 pág. 752 (núm. 7)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "escalera-templo",
+     "name": "Escalera que subía al patio del templo",
+     "from": -1014,
+     "lat": 31.77593,
+     "lon": 35.2361,
+     "w_m": 16,
+     "d_m": 173,
+     "h_m": 2,
+     "yaw_deg": 0,
+     "description": "Escalera o calzada escalonada larga que sube de norte a sur entre los palacios hasta el gran patio. Medidas del mapa (aproximadas).",
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 8)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "fortaleza-sion",
+     "name": "Fortaleza de Sión / recinto del palacio de David",
+     "lat": 31.77323,
+     "lon": 35.23554,
+     "w_m": 60,
+     "d_m": 57,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "polygon": [
+      [
+       31.77347,
+       35.23523
+      ],
+      [
+       31.77349,
+       35.23572
+      ],
+      [
+       31.7733,
+       35.23584
+      ],
+      [
+       31.77297,
+       35.23586
+      ],
+      [
+       31.77296,
+       35.23526
+      ]
+     ],
+     "description": "Recinto amurallado en lo alto de la colina, con torres redondeadas en las esquinas (así lo dibuja el mapa «Guihón durante los reinados de David y Salomón»). Dentro, el palacio y la tienda del Arca.",
+     "refs": [
+      "2 Samuel 5:7, 9",
+      "Mapas it-1 págs. 752 y 1068"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/437"
+     ]
+    },
+    {
+     "id": "palacio-david",
+     "name": "Palacio (casa) de David",
+     "lat": 31.77332,
+     "lon": 35.23548,
+     "w_m": 22,
+     "d_m": 21,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "description": "Casa real de cedro y piedra labrada que hicieron obreros de Hiram, rey de Tiro. Tenía azotea: David paseaba por ella al atardecer y desde allí se veían otras casas. Dos pisos y techo plano con pretil.",
+     "refs": [
+      "2 Samuel 5:11",
+      "2 Samuel 11:2",
+      "1 Crónicas 14:1",
+      "Perspicacia «Muros»",
+      "Mapa it-1 pág. 752 (núm. 9)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "tienda-arca",
+     "name": "Tienda del Arca",
+     "from": -1070,
+     "until": -1026,
+     "lat": 31.77308,
+     "lon": 35.23554,
+     "w_m": 8,
+     "d_m": 15,
+     "h_m": 4,
+     "yaw_deg": 90,
+     "description": "La tienda que David levantó para el arca del pacto cuando la trajo de la casa de Obed-edom (algo después de tomar la ciudad; la fecha exacta no se da). Tienda de telas y pieles, como el tabernáculo pero sin medidas en la Biblia.",
+     "refs": [
+      "2 Samuel 6:12, 17",
+      "1 Crónicas 15:1",
+      "Mapa it-1 pág. 752 (núm. 10)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    }
+   ],
+   "water": [
+    {
+     "id": "canal-siloe",
+     "name": "Canal de Siloé (las aguas que van apaciblemente)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77296,
+       35.23652
+      ],
+      [
+       31.77263,
+       35.23643
+      ],
+      [
+       31.77237,
+       35.2364
+      ],
+      [
+       31.77204,
+       35.23635
+      ],
+      [
+       31.77191,
+       35.23632
+      ],
+      [
+       31.77166,
+       35.23623
+      ],
+      [
+       31.7714,
+       35.23617
+      ],
+      [
+       31.77115,
+       35.23602
+      ],
+      [
+       31.77099,
+       35.23588
+      ],
+      [
+       31.77074,
+       35.23571
+      ],
+      [
+       31.77064,
+       35.23547
+      ],
+      [
+       31.77063,
+       35.23523
+      ],
+      [
+       31.77059,
+       35.23508
+      ],
+      [
+       31.77051,
+       35.23499
+      ]
+     ],
+     "description": "Zanja cubierta con losas, a veces excavada en la roca, que baja desde Guihón por la ladera del Cedrón hasta un estanque en la punta sur (estanque inferior). Pendiente de 4 a 5 mm por metro; aberturas para regar las terrazas. Se cree que es del reinado de Salomón.",
+     "refs": [
+      "Isaías 8:6",
+      "Perspicacia «Jerusalén», «Siloé», «Estanque del Canal»"
+     ]
+    },
+    {
+     "id": "estanque-inferior",
+     "name": "Estanque inferior (Estanque del Canal)",
+     "point": [
+      31.77034,
+      35.23475
+     ],
+     "description": "Embalse en la boca del Tiropeón (Birket el-Hamra).",
+     "refs": [
+      "Isaías 22:9",
+      "Nehemías 3:15",
+      "Perspicacia «Estanque del Canal»"
+     ]
+    },
+    {
+     "id": "tunel-del-agua",
+     "name": "Túnel del agua (pozo de Warren)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77312,
+       35.23633
+      ],
+      [
+       31.77318,
+       35.23622
+      ],
+      [
+       31.77309,
+       35.23618
+      ]
+     ],
+     "description": "Desde la cueva de Guihón un canal de unos 20 m llega a un depósito; encima, un pozo vertical de unos 11 m; de arriba sale un pasadizo inclinado de unos 39 m hasta dentro de la ciudad. Muchos creen que Joab entró por aquí. El trazado es esquemático.",
+     "refs": [
+      "2 Samuel 5:8",
+      "1 Crónicas 11:6",
+      "Perspicacia «Guihón»"
+     ]
+    }
+   ],
+   "houses": {
+    "description": "Como en la era anterior, más casas en la ladera del Ofel entre la Ciudad de David y el templo. Casas de piedra de una y dos plantas con techo plano y pretil; las de los ricos forradas de cedro y pintadas de bermellón. Perspicacia «Casa»: habitaciones de 3,5 a 4,5 m en cuadro; muros de casi 1 m de grueso; ventanas rectangulares con celosías hacia la calle; puertas de madera sobre quicios.",
+    "images": [
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/542",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/518",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/496"
+    ]
+   },
+   "extras": []
+  },
+  {
+   "id": "reino-dividido",
+   "name": "Reino de Judá: la ciudad cruza a la colina occidental",
+   "from": -830,
+   "until": -732,
+   "note": "Fechas aproximadas. Amasías (858-830) vio derribar 400 codos del Muro Ancho, entre la Puerta de la Esquina y la de Efraín, así que la colina occidental ya estaba amurallada; Uzías (829-778) puso torres en la Puerta de la Esquina, la del Valle y el Contrafuerte. Anillo empalmado: oeste, sur y este del mapa «Puertas de Jerusalén»; norte por el «antiguo muro del norte» y el arco norte del mapa de David y Salomón (el empalme junto al templo es inventado y puede fallar unos 50 m).",
+   "walls": [
+    [
+     31.77776,
+     35.23748
+    ],
+    [
+     31.77629,
+     35.23747
+    ],
+    [
+     31.77547,
+     35.23743
+    ],
+    [
+     31.7752,
+     35.23716
+    ],
+    [
+     31.77474,
+     35.23662
+    ],
+    [
+     31.77409,
+     35.23604
+    ],
+    [
+     31.7738,
+     35.23588
+    ],
+    [
+     31.77304,
+     35.2357
+    ],
+    [
+     31.77265,
+     35.23554
+    ],
+    [
+     31.77147,
+     35.23551
+    ],
+    [
+     31.77114,
+     35.23531
+    ],
+    [
+     31.77052,
+     35.2349
+    ],
+    [
+     31.76989,
+     35.23447
+    ],
+    [
+     31.76908,
+     35.23395
+    ],
+    [
+     31.7693,
+     35.23281
+    ],
+    [
+     31.7696,
+     35.23032
+    ],
+    [
+     31.76989,
+     35.22786
+    ],
+    [
+     31.77015,
+     35.22752
+    ],
+    [
+     31.7714,
+     35.22655
+    ],
+    [
+     31.77396,
+     35.22671
+    ],
+    [
+     31.77658,
+     35.22704
+    ],
+    [
+     31.77649,
+     35.22832
+    ],
+    [
+     31.77634,
+     35.22963
+    ],
+    [
+     31.77629,
+     35.23001
+    ],
+    [
+     31.77642,
+     35.23039
+    ],
+    [
+     31.77668,
+     35.23072
+    ],
+    [
+     31.777,
+     35.23139
+    ],
+    [
+     31.77721,
+     35.23262
+    ],
+    [
+     31.77727,
+     35.23401
+    ],
+    [
+     31.77751,
+     35.2341
+    ],
+    [
+     31.77792,
+     35.23399
+    ],
+    [
+     31.77846,
+     35.23392
+    ],
+    [
+     31.77878,
+     35.23398
+    ],
+    [
+     31.77913,
+     35.23417
+    ],
+    [
+     31.77951,
+     35.23462
+    ],
+    [
+     31.77959,
+     35.23533
+    ],
+    [
+     31.77952,
+     35.2358
+    ],
+    [
+     31.77939,
+     35.23635
+    ],
+    [
+     31.77913,
+     35.23695
+    ],
+    [
+     31.77878,
+     35.23744
+    ],
+    [
+     31.77841,
+     35.23771
+    ],
+    [
+     31.77796,
+     35.23784
+    ]
+   ],
+   "inner_walls": [
+    {
+     "name": "Antiguo muro occidental de la Ciudad de David (línea punteada del mapa)",
+     "path": [
+      [
+       31.77411,
+       35.23521
+      ],
+      [
+       31.77265,
+       35.23416
+      ],
+      [
+       31.77133,
+       35.23413
+      ],
+      [
+       31.77061,
+       35.23485
+      ]
+     ]
+    }
+   ],
+   "gates": [
+    {
+     "name": "Puerta de la Esquina",
+     "lat": 31.77658,
+     "lon": 35.22704,
+     "refs": [
+      "2 Reyes 14:13",
+      "2 Crónicas 26:9",
+      "Jeremías 31:38",
+      "Perspicacia «Puerta»"
+     ],
+     "tower": "Torre de Uzías (y Torre de los Hornos de Cocer, Nehemías 3:11)"
+    },
+    {
+     "name": "Puerta de Efraín",
+     "lat": 31.77634,
+     "lon": 35.22963,
+     "refs": [
+      "2 Reyes 14:13",
+      "Nehemías 8:16",
+      "Nehemías 12:39",
+      "Perspicacia «Puerta»"
+     ]
+    },
+    {
+     "name": "Puerta de la Ciudad Vieja",
+     "lat": 31.77668,
+     "lon": 35.23072,
+     "refs": [
+      "Nehemías 3:6",
+      "Nehemías 12:39",
+      "Perspicacia «Puerta»"
+     ],
+     "note": "Quizás la «Puerta del Medio» (Jeremías 39:3) y la «Primera Puerta» (Zacarías 14:10)."
+    },
+    {
+     "name": "Puerta del Valle",
+     "lat": 31.77015,
+     "lon": 35.22752,
+     "refs": [
+      "2 Crónicas 26:9",
+      "Nehemías 2:13-15",
+      "Nehemías 3:13"
+     ],
+     "tower": "Torre de Uzías"
+    },
+    {
+     "name": "Puerta de los Montones de Ceniza",
+     "lat": 31.76908,
+     "lon": 35.23395,
+     "refs": [
+      "Nehemías 2:13",
+      "Nehemías 3:14",
+      "Jeremías 19:2"
+     ],
+     "note": "También «Puerta de los Tiestos». Daba al valle de Hinón."
+    },
+    {
+     "name": "Puerta de la Fuente",
+     "lat": 31.77052,
+     "lon": 35.2349,
+     "refs": [
+      "Nehemías 2:14",
+      "Nehemías 3:15",
+      "Nehemías 12:37"
+     ]
+    },
+    {
+     "name": "Puerta del Agua",
+     "lat": 31.7738,
+     "lon": 35.23588,
+     "refs": [
+      "Nehemías 3:26",
+      "Nehemías 8:1, 3, 16"
+     ]
+    },
+    {
+     "name": "Puerta de los Caballos",
+     "lat": 31.77629,
+     "lon": 35.23747,
+     "refs": [
+      "Nehemías 3:28",
+      "Jeremías 31:40"
+     ]
+    },
+    {
+     "name": "Puerta de la Inspección",
+     "lat": 31.77776,
+     "lon": 35.23748,
+     "refs": [
+      "Nehemías 3:31"
+     ]
+    },
+    {
+     "name": "Puerta de las Ovejas",
+     "lat": 31.77939,
+     "lon": 35.23635,
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 14)"
+     ]
+    }
+   ],
+   "buildings": [
+    {
+     "id": "templo-salomon",
+     "name": "Templo de Jehová (casa)",
+     "lat": 31.77802,
+     "lon": 35.2353,
+     "w_m": 22,
+     "d_m": 37,
+     "h_m": 17.8,
+     "yaw_deg": 84,
+     "description": "Casa rectangular de piedra blanca labrada en la cantera, de frente al este. Por dentro: el Santo, 40 × 20 codos (17,8 × 8,9 m) y unos 30 codos de alto (13,4 m), y detrás el Santísimo, un cubo de 20 codos (8,9 m), separados por puertas de madera de árbol oleífero y una cortina. Paredes interiores de cedro tallado con querubines, palmeras y flores, todo revestido de oro; suelo de enebro. Alrededor, por tres lados (norte, oeste y sur), un edificio de tres pisos de habitaciones laterales con entrada lateral en el sur; sobre el Santísimo, habitaciones de la azotea de unos 10 codos. Techo plano. Ventanas altas y estrechas (en B8 son ranuras rectangulares en la pared exterior). Medidas exteriores aproximadas: unos 37 m de largo con el pórtico y 22 m de ancho con las habitaciones laterales.",
+     "refs": [
+      "1 Reyes 6:2-10, 15-22, 29-35",
+      "2 Crónicas 3:3-9",
+      "Perspicacia «Templo»",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/414",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/416"
+     ],
+     "from": -1027
+    },
+    {
+     "id": "portico-salomon-templo",
+     "name": "Pórtico del templo",
+     "lat": 31.77804,
+     "lon": 35.23547,
+     "w_m": 8.9,
+     "d_m": 4.5,
+     "h_m": 8.9,
+     "yaw_deg": 84,
+     "description": "Vestíbulo delante del Santo, tan ancho como la casa: 20 codos de ancho y 10 de fondo. Altura: la TNM (2 Crónicas 3:4) da 20 codos (8,9 m); una nota dice que algunos manuscritos dicen 120, y Perspicacia «Pórtico» usa 120 codos (una torre). Aquí se usa la TNM, que coincide con el dibujo de B8. Puertas revestidas de oro.",
+     "refs": [
+      "1 Reyes 6:3",
+      "2 Crónicas 3:4 (TNM, nota)",
+      "Perspicacia «Pórtico»",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "jakin",
+     "name": "Columna Jakín",
+     "lat": 31.77801,
+     "lon": 35.23551,
+     "w_m": 1.7,
+     "d_m": 1.7,
+     "h_m": 10.2,
+     "yaw_deg": 84,
+     "description": "Columna de cobre a la derecha (sur) de la entrada: 18 codos de alto más un capitel de 5 codos, unos 12 codos de circunferencia (1,7 m de diámetro). En B8 es cobriza, con un capitel ancho en forma de lirio cubierto por una red.",
+     "refs": [
+      "1 Reyes 7:15-22",
+      "2 Crónicas 3:15-17"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "boaz",
+     "name": "Columna Boaz",
+     "lat": 31.77807,
+     "lon": 35.23551,
+     "w_m": 1.7,
+     "d_m": 1.7,
+     "h_m": 10.2,
+     "yaw_deg": 84,
+     "description": "La columna de cobre de la izquierda (norte), gemela de Jakín.",
+     "refs": [
+      "1 Reyes 7:21",
+      "2 Crónicas 3:17"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "altar-cobre",
+     "name": "Altar de cobre",
+     "lat": 31.77805,
+     "lon": 35.23562,
+     "w_m": 8.9,
+     "d_m": 8.9,
+     "h_m": 4.5,
+     "yaw_deg": 84,
+     "description": "Altar cuadrado de cobre de 20 × 20 codos y 10 de alto, delante del templo. En B8 tiene una rampa larga de piedra con barandas que baja hacia el sur.",
+     "refs": [
+      "2 Crónicas 4:1",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/447"
+     ]
+    },
+    {
+     "id": "mar-fundido",
+     "name": "Mar de metal fundido",
+     "lat": 31.77787,
+     "lon": 35.23542,
+     "w_m": 4.5,
+     "d_m": 4.5,
+     "h_m": 3.7,
+     "yaw_deg": 84,
+     "description": "Gran pila redonda de cobre de 10 codos de diámetro y 5 de alto, sobre 12 toros de cobre que miran hacia fuera de tres en tres. Al sureste de la casa.",
+     "refs": [
+      "1 Reyes 7:23-26, 39"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/439"
+     ]
+    },
+    {
+     "id": "carritos",
+     "name": "Diez carritos con palanganas",
+     "lat": 31.77787,
+     "lon": 35.2353,
+     "w_m": 1.8,
+     "d_m": 30,
+     "h_m": 2.3,
+     "yaw_deg": 84,
+     "description": "Diez carritos de cobre con ruedas y una palangana encima, cinco a cada lado de la casa (aquí se da el grupo del sur; el del norte es simétrico). Cada uno de 4 × 4 codos y 3 de alto.",
+     "refs": [
+      "1 Reyes 7:27-39"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "plataforma-cobre",
+     "name": "Plataforma de cobre",
+     "lat": 31.77806,
+     "lon": 35.23572,
+     "w_m": 2.2,
+     "d_m": 2.2,
+     "h_m": 1.3,
+     "yaw_deg": 84,
+     "description": "Plataforma de cobre de 5 × 5 codos y 3 de alto, en medio del patio, donde Salomón se puso de pie para orar.",
+     "refs": [
+      "2 Crónicas 6:13"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "patio-interior",
+     "name": "Patio interior",
+     "lat": 31.77805,
+     "lon": 35.23562,
+     "w_m": 79,
+     "d_m": 129,
+     "h_m": 2.5,
+     "yaw_deg": 84,
+     "description": "Patio de los sacerdotes alrededor del templo, con muro de tres hileras de piedra labrada y una hilera de vigas de cedro. Puertas con escalones al norte, al sur y al este (plano B8). A lo largo de los muros, comedores con columnas (B8 núm. 14). Suelo de piedra. Medidas sacadas del mapa (aproximadas).",
+     "refs": [
+      "1 Reyes 6:36",
+      "1 Crónicas 28:12",
+      "TNM apéndice B8",
+      "Mapa it-1 pág. 752"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/414"
+     ]
+    },
+    {
+     "id": "gran-patio",
+     "name": "Gran patio",
+     "lat": 31.77773,
+     "lon": 35.23596,
+     "w_m": 227,
+     "d_m": 259,
+     "h_m": 2.5,
+     "yaw_deg": 84,
+     "description": "Patio grande que rodea el templo y su patio interior; su muro es igual: tres hileras de piedra labrada y una de vigas de cedro. Medidas sacadas del mapa (núm. 2), muy aproximadas.",
+     "refs": [
+      "1 Reyes 7:12",
+      "Mapa it-1 pág. 752 (núm. 2)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "portico-trono",
+     "name": "Pórtico del Trono (pórtico de juicio)",
+     "from": -1014,
+     "lat": 31.77609,
+     "lon": 35.23656,
+     "w_m": 44,
+     "d_m": 26,
+     "h_m": 12,
+     "yaw_deg": 180,
+     "description": "Sala cerrada (sin lados abiertos) forrada de cedro del suelo a las vigas, donde estaba el trono de marfil y oro con seis escalones y leones. Se entraba por el Pórtico de las Columnas, viniendo del sur.",
+     "refs": [
+      "1 Reyes 7:7",
+      "1 Reyes 10:18-20",
+      "Perspicacia «Pórtico»",
+      "Mapa it-1 pág. 752 (núm. 3)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "portico-columnas",
+     "name": "Pórtico de las Columnas",
+     "from": -1014,
+     "lat": 31.77587,
+     "lon": 35.23668,
+     "w_m": 13.3,
+     "d_m": 22.3,
+     "h_m": 9,
+     "yaw_deg": 180,
+     "description": "50 × 30 codos (22,3 × 13,4 m). Filas de columnas imponentes y, delante, otro pórtico con columnas y un cobertizo (techo saliente). Servía de entrada al Pórtico del Trono.",
+     "refs": [
+      "1 Reyes 7:6",
+      "Perspicacia «Pórtico»",
+      "Mapa it-1 pág. 752 (núm. 4)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "casa-bosque-libano",
+     "name": "Casa del Bosque del Líbano",
+     "from": -1014,
+     "lat": 31.77552,
+     "lon": 35.23667,
+     "w_m": 44.5,
+     "d_m": 22.3,
+     "h_m": 13.3,
+     "yaw_deg": 180,
+     "description": "100 × 50 codos (44 × 22 m) y 30 de alto (13 m). Muros de piedra costosa; dentro, cuatro filas de columnas de cedro (tres según la Septuaginta) que sostienen vigas de cedro y, encima, cámaras forradas de cedro en tres pisos con aberturas para la luz enfrentadas. Puertas y ventanas cuadradas, no en arco. Arsenal: 200 escudos grandes y 300 pequeños de oro.",
+     "refs": [
+      "1 Reyes 7:2-5",
+      "1 Reyes 10:16, 17",
+      "Isaías 22:8",
+      "Perspicacia «Casa del Bosque del Líbano»",
+      "Mapa it-1 pág. 752 (núm. 5)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "palacio-salomon",
+     "name": "Palacio de Salomón",
+     "from": -1014,
+     "lat": 31.77617,
+     "lon": 35.23539,
+     "w_m": 64,
+     "d_m": 27,
+     "h_m": 12,
+     "yaw_deg": 90,
+     "description": "Casa del rey, en un patio propio detrás del Pórtico. Muros de piedra costosa labrada por dentro y por fuera, con piedras de fundamento de 8 y 10 codos (3,6 y 4,5 m). Muy rico por dentro (marfil, cedro).",
+     "refs": [
+      "1 Reyes 7:1, 8-12",
+      "Perspicacia «Palacio»",
+      "Mapa it-1 pág. 752 (núm. 6)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "casa-hija-faraon",
+     "name": "Casa de la hija de Faraón",
+     "from": -1014,
+     "lat": 31.77576,
+     "lon": 35.2353,
+     "w_m": 27,
+     "d_m": 20,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "description": "Casa para la esposa egipcia de Salomón, hecha como el Pórtico (de piedra costosa).",
+     "refs": [
+      "1 Reyes 7:8",
+      "1 Reyes 9:24",
+      "Mapa it-1 pág. 752 (núm. 7)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "escalera-templo",
+     "name": "Escalera que subía al patio del templo",
+     "from": -1014,
+     "lat": 31.77593,
+     "lon": 35.2361,
+     "w_m": 16,
+     "d_m": 173,
+     "h_m": 2,
+     "yaw_deg": 0,
+     "description": "Escalera o calzada escalonada larga que sube de norte a sur entre los palacios hasta el gran patio. Medidas del mapa (aproximadas).",
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 8)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "fortaleza-sion",
+     "name": "Fortaleza de Sión / recinto del palacio de David",
+     "lat": 31.77323,
+     "lon": 35.23554,
+     "w_m": 60,
+     "d_m": 57,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "polygon": [
+      [
+       31.77347,
+       35.23523
+      ],
+      [
+       31.77349,
+       35.23572
+      ],
+      [
+       31.7733,
+       35.23584
+      ],
+      [
+       31.77297,
+       35.23586
+      ],
+      [
+       31.77296,
+       35.23526
+      ]
+     ],
+     "description": "Recinto amurallado en lo alto de la colina, con torres redondeadas en las esquinas (así lo dibuja el mapa «Guihón durante los reinados de David y Salomón»). Dentro, el palacio y la tienda del Arca.",
+     "refs": [
+      "2 Samuel 5:7, 9",
+      "Mapas it-1 págs. 752 y 1068"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/437"
+     ]
+    },
+    {
+     "id": "palacio-david",
+     "name": "Palacio (casa) de David",
+     "lat": 31.77332,
+     "lon": 35.23548,
+     "w_m": 22,
+     "d_m": 21,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "description": "Casa real de cedro y piedra labrada que hicieron obreros de Hiram, rey de Tiro. Tenía azotea: David paseaba por ella al atardecer y desde allí se veían otras casas. Dos pisos y techo plano con pretil.",
+     "refs": [
+      "2 Samuel 5:11",
+      "2 Samuel 11:2",
+      "1 Crónicas 14:1",
+      "Perspicacia «Muros»",
+      "Mapa it-1 pág. 752 (núm. 9)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "muro-ancho",
+     "name": "Muro Ancho",
+     "lat": 31.77649,
+     "lon": 35.22832,
+     "w_m": 8,
+     "d_m": 247,
+     "h_m": 10,
+     "yaw_deg": 95,
+     "description": "Tramo grueso del muro norte de la colina occidental, entre la Puerta de la Esquina y la de Efraín (400 codos según 2 Reyes 14:13; en el mapa sale más largo).",
+     "refs": [
+      "2 Reyes 14:13",
+      "Nehemías 3:8",
+      "Nehemías 12:38"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "torre-contrafuerte",
+     "name": "Torre del Contrafuerte",
+     "approx": "solo por el texto",
+     "lat": 31.77527,
+     "lon": 35.23693,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 90,
+     "description": "Torre de Uzías en un ángulo del muro oriental, cerca de los edificios reales. Posición solo aproximada.",
+     "refs": [
+      "2 Crónicas 26:9",
+      "Nehemías 3:19, 24, 25"
+     ],
+     "images": []
+    }
+   ],
+   "water": [
+    {
+     "id": "canal-siloe",
+     "name": "Canal de Siloé (las aguas que van apaciblemente)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77296,
+       35.23652
+      ],
+      [
+       31.77263,
+       35.23643
+      ],
+      [
+       31.77237,
+       35.2364
+      ],
+      [
+       31.77204,
+       35.23635
+      ],
+      [
+       31.77191,
+       35.23632
+      ],
+      [
+       31.77166,
+       35.23623
+      ],
+      [
+       31.7714,
+       35.23617
+      ],
+      [
+       31.77115,
+       35.23602
+      ],
+      [
+       31.77099,
+       35.23588
+      ],
+      [
+       31.77074,
+       35.23571
+      ],
+      [
+       31.77064,
+       35.23547
+      ],
+      [
+       31.77063,
+       35.23523
+      ],
+      [
+       31.77059,
+       35.23508
+      ],
+      [
+       31.77051,
+       35.23499
+      ]
+     ],
+     "description": "Zanja cubierta con losas, a veces excavada en la roca, que baja desde Guihón por la ladera del Cedrón hasta un estanque en la punta sur (estanque inferior). Pendiente de 4 a 5 mm por metro; aberturas para regar las terrazas. Se cree que es del reinado de Salomón.",
+     "refs": [
+      "Isaías 8:6",
+      "Perspicacia «Jerusalén», «Siloé», «Estanque del Canal»"
+     ]
+    },
+    {
+     "id": "estanque-inferior",
+     "name": "Estanque inferior (Estanque del Canal)",
+     "point": [
+      31.77034,
+      35.23475
+     ],
+     "description": "Embalse en la boca del Tiropeón (Birket el-Hamra).",
+     "refs": [
+      "Isaías 22:9",
+      "Nehemías 3:15",
+      "Perspicacia «Estanque del Canal»"
+     ]
+    },
+    {
+     "id": "tunel-del-agua",
+     "name": "Túnel del agua (pozo de Warren)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77312,
+       35.23633
+      ],
+      [
+       31.77318,
+       35.23622
+      ],
+      [
+       31.77309,
+       35.23618
+      ]
+     ],
+     "description": "Desde la cueva de Guihón un canal de unos 20 m llega a un depósito; encima, un pozo vertical de unos 11 m; de arriba sale un pasadizo inclinado de unos 39 m hasta dentro de la ciudad. Muchos creen que Joab entró por aquí. El trazado es esquemático.",
+     "refs": [
+      "2 Samuel 5:8",
+      "1 Crónicas 11:6",
+      "Perspicacia «Guihón»"
+     ]
+    }
+   ],
+   "houses": {
+    "description": "Como en la era anterior, más casas en la ladera del Ofel entre la Ciudad de David y el templo. Casas de piedra de una y dos plantas con techo plano y pretil; las de los ricos forradas de cedro y pintadas de bermellón. Perspicacia «Casa»: habitaciones de 3,5 a 4,5 m en cuadro; muros de casi 1 m de grueso; ventanas rectangulares con celosías hacia la calle; puertas de madera sobre quicios.",
+    "images": [
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/542",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/518",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/496"
+    ]
+   },
+   "extras": []
+  },
+  {
+   "id": "ezequias-manases",
+   "name": "Jerusalén de Ezequías y Manasés",
+   "from": -732,
+   "until": -607,
+   "note": "Perspicacia fecha a Ezequías en 745-717 a.E.C. y el ataque de Senaquerib en 732 (no hacia 700). Ezequías hizo el muro de afuera del «segundo barrio» por el oeste hasta la Puerta del Pescado (línea de puntos); Manasés (716-662) añadió el muro de rayas por el norte, el noreste y el este, «al oeste de Guihón». El túnel a Siloam puede ser anterior. Anillo completo del mapa «Puertas de Jerusalén».",
+   "walls": [
+    [
+     31.77658,
+     35.22704
+    ],
+    [
+     31.77649,
+     35.22832
+    ],
+    [
+     31.77634,
+     35.22963
+    ],
+    [
+     31.77629,
+     35.23001
+    ],
+    [
+     31.77642,
+     35.23039
+    ],
+    [
+     31.77668,
+     35.23072
+    ],
+    [
+     31.77789,
+     35.23086
+    ],
+    [
+     31.7794,
+     35.23101
+    ],
+    [
+     31.77992,
+     35.2317
+    ],
+    [
+     31.78038,
+     35.23232
+    ],
+    [
+     31.78037,
+     35.23324
+    ],
+    [
+     31.78036,
+     35.23416
+    ],
+    [
+     31.78038,
+     35.23501
+    ],
+    [
+     31.78009,
+     35.2357
+    ],
+    [
+     31.77978,
+     35.2362
+    ],
+    [
+     31.77918,
+     35.23728
+    ],
+    [
+     31.77894,
+     35.23747
+    ],
+    [
+     31.77776,
+     35.23748
+    ],
+    [
+     31.77629,
+     35.23747
+    ],
+    [
+     31.77547,
+     35.23743
+    ],
+    [
+     31.7752,
+     35.23716
+    ],
+    [
+     31.77474,
+     35.23662
+    ],
+    [
+     31.77409,
+     35.23604
+    ],
+    [
+     31.7738,
+     35.23588
+    ],
+    [
+     31.77304,
+     35.2357
+    ],
+    [
+     31.77265,
+     35.23554
+    ],
+    [
+     31.77147,
+     35.23551
+    ],
+    [
+     31.77114,
+     35.23531
+    ],
+    [
+     31.77052,
+     35.2349
+    ],
+    [
+     31.76989,
+     35.23447
+    ],
+    [
+     31.76908,
+     35.23395
+    ],
+    [
+     31.7693,
+     35.23281
+    ],
+    [
+     31.7696,
+     35.23032
+    ],
+    [
+     31.76989,
+     35.22786
+    ],
+    [
+     31.77015,
+     35.22752
+    ],
+    [
+     31.7714,
+     35.22655
+    ],
+    [
+     31.77396,
+     35.22671
+    ]
+   ],
+   "inner_walls": [
+    {
+     "name": "Antiguo muro del norte",
+     "path": [
+      [
+       31.77668,
+       35.23072
+      ],
+      [
+       31.777,
+       35.23139
+      ],
+      [
+       31.77721,
+       35.23262
+      ],
+      [
+       31.77727,
+       35.23401
+      ],
+      [
+       31.77726,
+       35.2347
+      ]
+     ]
+    },
+    {
+     "name": "Muro de Ezequías (oeste del segundo barrio)",
+     "path": [
+      [
+       31.77668,
+       35.23072
+      ],
+      [
+       31.77789,
+       35.23086
+      ],
+      [
+       31.7794,
+       35.23101
+      ],
+      [
+       31.77992,
+       35.2317
+      ],
+      [
+       31.78038,
+       35.23232
+      ]
+     ],
+     "from": -732
+    },
+    {
+     "name": "Muro de Manasés (norte y este)",
+     "path": [
+      [
+       31.78038,
+       35.23232
+      ],
+      [
+       31.78037,
+       35.23324
+      ],
+      [
+       31.78036,
+       35.23416
+      ],
+      [
+       31.78038,
+       35.23501
+      ],
+      [
+       31.78009,
+       35.2357
+      ],
+      [
+       31.77978,
+       35.2362
+      ],
+      [
+       31.77918,
+       35.23728
+      ],
+      [
+       31.77894,
+       35.23747
+      ],
+      [
+       31.77776,
+       35.23748
+      ],
+      [
+       31.77629,
+       35.23747
+      ],
+      [
+       31.77547,
+       35.23743
+      ],
+      [
+       31.7752,
+       35.23716
+      ],
+      [
+       31.77474,
+       35.23662
+      ],
+      [
+       31.77409,
+       35.23604
+      ],
+      [
+       31.7738,
+       35.23588
+      ],
+      [
+       31.77304,
+       35.2357
+      ],
+      [
+       31.77265,
+       35.23554
+      ],
+      [
+       31.77147,
+       35.23551
+      ],
+      [
+       31.77114,
+       35.23531
+      ],
+      [
+       31.77052,
+       35.2349
+      ],
+      [
+       31.76989,
+       35.23447
+      ],
+      [
+       31.76908,
+       35.23395
+      ]
+     ],
+     "from": -680,
+     "note": "fecha aproximada, después de su vuelta de Babilonia"
+    },
+    {
+     "name": "Antiguo muro occidental de la Ciudad de David",
+     "path": [
+      [
+       31.77411,
+       35.23521
+      ],
+      [
+       31.77265,
+       35.23416
+      ],
+      [
+       31.77133,
+       35.23413
+      ],
+      [
+       31.77061,
+       35.23485
+      ]
+     ]
+    }
+   ],
+   "gates": [
+    {
+     "name": "Puerta de la Esquina",
+     "lat": 31.77658,
+     "lon": 35.22704,
+     "refs": [
+      "2 Reyes 14:13",
+      "2 Crónicas 26:9",
+      "Jeremías 31:38",
+      "Perspicacia «Puerta»"
+     ],
+     "tower": "Torre de Uzías (y Torre de los Hornos de Cocer, Nehemías 3:11)"
+    },
+    {
+     "name": "Puerta de Efraín",
+     "lat": 31.77634,
+     "lon": 35.22963,
+     "refs": [
+      "2 Reyes 14:13",
+      "Nehemías 8:16",
+      "Nehemías 12:39",
+      "Perspicacia «Puerta»"
+     ]
+    },
+    {
+     "name": "Puerta de la Ciudad Vieja",
+     "lat": 31.77668,
+     "lon": 35.23072,
+     "refs": [
+      "Nehemías 3:6",
+      "Nehemías 12:39",
+      "Perspicacia «Puerta»"
+     ],
+     "note": "Quizás la «Puerta del Medio» (Jeremías 39:3) y la «Primera Puerta» (Zacarías 14:10)."
+    },
+    {
+     "name": "Puerta del Valle",
+     "lat": 31.77015,
+     "lon": 35.22752,
+     "refs": [
+      "2 Crónicas 26:9",
+      "Nehemías 2:13-15",
+      "Nehemías 3:13"
+     ],
+     "tower": "Torre de Uzías"
+    },
+    {
+     "name": "Puerta de los Montones de Ceniza",
+     "lat": 31.76908,
+     "lon": 35.23395,
+     "refs": [
+      "Nehemías 2:13",
+      "Nehemías 3:14",
+      "Jeremías 19:2"
+     ],
+     "note": "También «Puerta de los Tiestos». Daba al valle de Hinón."
+    },
+    {
+     "name": "Puerta de la Fuente",
+     "lat": 31.77052,
+     "lon": 35.2349,
+     "refs": [
+      "Nehemías 2:14",
+      "Nehemías 3:15",
+      "Nehemías 12:37"
+     ]
+    },
+    {
+     "name": "Puerta del Agua",
+     "lat": 31.7738,
+     "lon": 35.23588,
+     "refs": [
+      "Nehemías 3:26",
+      "Nehemías 8:1, 3, 16"
+     ]
+    },
+    {
+     "name": "Puerta de los Caballos",
+     "lat": 31.77629,
+     "lon": 35.23747,
+     "refs": [
+      "Nehemías 3:28",
+      "Jeremías 31:40"
+     ]
+    },
+    {
+     "name": "Puerta de la Inspección",
+     "lat": 31.77776,
+     "lon": 35.23748,
+     "refs": [
+      "Nehemías 3:31"
+     ]
+    },
+    {
+     "name": "Puerta del Pescado",
+     "lat": 31.78038,
+     "lon": 35.23232,
+     "refs": [
+      "2 Crónicas 33:14",
+      "Nehemías 3:3",
+      "Nehemías 13:16",
+      "Sofonías 1:10"
+     ]
+    },
+    {
+     "name": "Puerta de las Ovejas",
+     "lat": 31.77978,
+     "lon": 35.2362,
+     "refs": [
+      "Nehemías 3:1, 32",
+      "Nehemías 12:39",
+      "Juan 5:2"
+     ],
+     "note": "Quizás la Puerta de Benjamín (Jeremías 37:13; 38:7)."
+    },
+    {
+     "name": "Puerta de la Guardia",
+     "lat": 31.77914,
+     "lon": 35.23728,
+     "refs": [
+      "Nehemías 12:39"
+     ]
+    }
+   ],
+   "buildings": [
+    {
+     "id": "templo-salomon",
+     "name": "Templo de Jehová (casa)",
+     "lat": 31.77802,
+     "lon": 35.2353,
+     "w_m": 22,
+     "d_m": 37,
+     "h_m": 17.8,
+     "yaw_deg": 84,
+     "description": "Casa rectangular de piedra blanca labrada en la cantera, de frente al este. Por dentro: el Santo, 40 × 20 codos (17,8 × 8,9 m) y unos 30 codos de alto (13,4 m), y detrás el Santísimo, un cubo de 20 codos (8,9 m), separados por puertas de madera de árbol oleífero y una cortina. Paredes interiores de cedro tallado con querubines, palmeras y flores, todo revestido de oro; suelo de enebro. Alrededor, por tres lados (norte, oeste y sur), un edificio de tres pisos de habitaciones laterales con entrada lateral en el sur; sobre el Santísimo, habitaciones de la azotea de unos 10 codos. Techo plano. Ventanas altas y estrechas (en B8 son ranuras rectangulares en la pared exterior). Medidas exteriores aproximadas: unos 37 m de largo con el pórtico y 22 m de ancho con las habitaciones laterales.",
+     "refs": [
+      "1 Reyes 6:2-10, 15-22, 29-35",
+      "2 Crónicas 3:3-9",
+      "Perspicacia «Templo»",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/414",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/416"
+     ],
+     "from": -1027
+    },
+    {
+     "id": "portico-salomon-templo",
+     "name": "Pórtico del templo",
+     "lat": 31.77804,
+     "lon": 35.23547,
+     "w_m": 8.9,
+     "d_m": 4.5,
+     "h_m": 8.9,
+     "yaw_deg": 84,
+     "description": "Vestíbulo delante del Santo, tan ancho como la casa: 20 codos de ancho y 10 de fondo. Altura: la TNM (2 Crónicas 3:4) da 20 codos (8,9 m); una nota dice que algunos manuscritos dicen 120, y Perspicacia «Pórtico» usa 120 codos (una torre). Aquí se usa la TNM, que coincide con el dibujo de B8. Puertas revestidas de oro.",
+     "refs": [
+      "1 Reyes 6:3",
+      "2 Crónicas 3:4 (TNM, nota)",
+      "Perspicacia «Pórtico»",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "jakin",
+     "name": "Columna Jakín",
+     "lat": 31.77801,
+     "lon": 35.23551,
+     "w_m": 1.7,
+     "d_m": 1.7,
+     "h_m": 10.2,
+     "yaw_deg": 84,
+     "description": "Columna de cobre a la derecha (sur) de la entrada: 18 codos de alto más un capitel de 5 codos, unos 12 codos de circunferencia (1,7 m de diámetro). En B8 es cobriza, con un capitel ancho en forma de lirio cubierto por una red.",
+     "refs": [
+      "1 Reyes 7:15-22",
+      "2 Crónicas 3:15-17"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "boaz",
+     "name": "Columna Boaz",
+     "lat": 31.77807,
+     "lon": 35.23551,
+     "w_m": 1.7,
+     "d_m": 1.7,
+     "h_m": 10.2,
+     "yaw_deg": 84,
+     "description": "La columna de cobre de la izquierda (norte), gemela de Jakín.",
+     "refs": [
+      "1 Reyes 7:21",
+      "2 Crónicas 3:17"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "altar-cobre",
+     "name": "Altar de cobre",
+     "lat": 31.77805,
+     "lon": 35.23562,
+     "w_m": 8.9,
+     "d_m": 8.9,
+     "h_m": 4.5,
+     "yaw_deg": 84,
+     "description": "Altar cuadrado de cobre de 20 × 20 codos y 10 de alto, delante del templo. En B8 tiene una rampa larga de piedra con barandas que baja hacia el sur.",
+     "refs": [
+      "2 Crónicas 4:1",
+      "TNM apéndice B8"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/447"
+     ]
+    },
+    {
+     "id": "mar-fundido",
+     "name": "Mar de metal fundido",
+     "lat": 31.77787,
+     "lon": 35.23542,
+     "w_m": 4.5,
+     "d_m": 4.5,
+     "h_m": 3.7,
+     "yaw_deg": 84,
+     "description": "Gran pila redonda de cobre de 10 codos de diámetro y 5 de alto, sobre 12 toros de cobre que miran hacia fuera de tres en tres. Al sureste de la casa.",
+     "refs": [
+      "1 Reyes 7:23-26, 39"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/439"
+     ]
+    },
+    {
+     "id": "carritos",
+     "name": "Diez carritos con palanganas",
+     "lat": 31.77787,
+     "lon": 35.2353,
+     "w_m": 1.8,
+     "d_m": 30,
+     "h_m": 2.3,
+     "yaw_deg": 84,
+     "description": "Diez carritos de cobre con ruedas y una palangana encima, cinco a cada lado de la casa (aquí se da el grupo del sur; el del norte es simétrico). Cada uno de 4 × 4 codos y 3 de alto.",
+     "refs": [
+      "1 Reyes 7:27-39"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "plataforma-cobre",
+     "name": "Plataforma de cobre",
+     "lat": 31.77806,
+     "lon": 35.23572,
+     "w_m": 2.2,
+     "d_m": 2.2,
+     "h_m": 1.3,
+     "yaw_deg": 84,
+     "description": "Plataforma de cobre de 5 × 5 codos y 3 de alto, en medio del patio, donde Salomón se puso de pie para orar.",
+     "refs": [
+      "2 Crónicas 6:13"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100"
+     ]
+    },
+    {
+     "id": "patio-interior",
+     "name": "Patio interior",
+     "lat": 31.77805,
+     "lon": 35.23562,
+     "w_m": 79,
+     "d_m": 129,
+     "h_m": 2.5,
+     "yaw_deg": 84,
+     "description": "Patio de los sacerdotes alrededor del templo, con muro de tres hileras de piedra labrada y una hilera de vigas de cedro. Puertas con escalones al norte, al sur y al este (plano B8). A lo largo de los muros, comedores con columnas (B8 núm. 14). Suelo de piedra. Medidas sacadas del mapa (aproximadas).",
+     "refs": [
+      "1 Reyes 6:36",
+      "1 Crónicas 28:12",
+      "TNM apéndice B8",
+      "Mapa it-1 pág. 752"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/100",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/414"
+     ]
+    },
+    {
+     "id": "gran-patio",
+     "name": "Gran patio",
+     "lat": 31.77773,
+     "lon": 35.23596,
+     "w_m": 227,
+     "d_m": 259,
+     "h_m": 2.5,
+     "yaw_deg": 84,
+     "description": "Patio grande que rodea el templo y su patio interior; su muro es igual: tres hileras de piedra labrada y una de vigas de cedro. Medidas sacadas del mapa (núm. 2), muy aproximadas.",
+     "refs": [
+      "1 Reyes 7:12",
+      "Mapa it-1 pág. 752 (núm. 2)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "portico-trono",
+     "name": "Pórtico del Trono (pórtico de juicio)",
+     "from": -1014,
+     "lat": 31.77609,
+     "lon": 35.23656,
+     "w_m": 44,
+     "d_m": 26,
+     "h_m": 12,
+     "yaw_deg": 180,
+     "description": "Sala cerrada (sin lados abiertos) forrada de cedro del suelo a las vigas, donde estaba el trono de marfil y oro con seis escalones y leones. Se entraba por el Pórtico de las Columnas, viniendo del sur.",
+     "refs": [
+      "1 Reyes 7:7",
+      "1 Reyes 10:18-20",
+      "Perspicacia «Pórtico»",
+      "Mapa it-1 pág. 752 (núm. 3)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "portico-columnas",
+     "name": "Pórtico de las Columnas",
+     "from": -1014,
+     "lat": 31.77587,
+     "lon": 35.23668,
+     "w_m": 13.3,
+     "d_m": 22.3,
+     "h_m": 9,
+     "yaw_deg": 180,
+     "description": "50 × 30 codos (22,3 × 13,4 m). Filas de columnas imponentes y, delante, otro pórtico con columnas y un cobertizo (techo saliente). Servía de entrada al Pórtico del Trono.",
+     "refs": [
+      "1 Reyes 7:6",
+      "Perspicacia «Pórtico»",
+      "Mapa it-1 pág. 752 (núm. 4)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "casa-bosque-libano",
+     "name": "Casa del Bosque del Líbano",
+     "from": -1014,
+     "lat": 31.77552,
+     "lon": 35.23667,
+     "w_m": 44.5,
+     "d_m": 22.3,
+     "h_m": 13.3,
+     "yaw_deg": 180,
+     "description": "100 × 50 codos (44 × 22 m) y 30 de alto (13 m). Muros de piedra costosa; dentro, cuatro filas de columnas de cedro (tres según la Septuaginta) que sostienen vigas de cedro y, encima, cámaras forradas de cedro en tres pisos con aberturas para la luz enfrentadas. Puertas y ventanas cuadradas, no en arco. Arsenal: 200 escudos grandes y 300 pequeños de oro.",
+     "refs": [
+      "1 Reyes 7:2-5",
+      "1 Reyes 10:16, 17",
+      "Isaías 22:8",
+      "Perspicacia «Casa del Bosque del Líbano»",
+      "Mapa it-1 pág. 752 (núm. 5)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "palacio-salomon",
+     "name": "Palacio de Salomón",
+     "from": -1014,
+     "lat": 31.77617,
+     "lon": 35.23539,
+     "w_m": 64,
+     "d_m": 27,
+     "h_m": 12,
+     "yaw_deg": 90,
+     "description": "Casa del rey, en un patio propio detrás del Pórtico. Muros de piedra costosa labrada por dentro y por fuera, con piedras de fundamento de 8 y 10 codos (3,6 y 4,5 m). Muy rico por dentro (marfil, cedro).",
+     "refs": [
+      "1 Reyes 7:1, 8-12",
+      "Perspicacia «Palacio»",
+      "Mapa it-1 pág. 752 (núm. 6)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "casa-hija-faraon",
+     "name": "Casa de la hija de Faraón",
+     "from": -1014,
+     "lat": 31.77576,
+     "lon": 35.2353,
+     "w_m": 27,
+     "d_m": 20,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "description": "Casa para la esposa egipcia de Salomón, hecha como el Pórtico (de piedra costosa).",
+     "refs": [
+      "1 Reyes 7:8",
+      "1 Reyes 9:24",
+      "Mapa it-1 pág. 752 (núm. 7)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "escalera-templo",
+     "name": "Escalera que subía al patio del templo",
+     "from": -1014,
+     "lat": 31.77593,
+     "lon": 35.2361,
+     "w_m": 16,
+     "d_m": 173,
+     "h_m": 2,
+     "yaw_deg": 0,
+     "description": "Escalera o calzada escalonada larga que sube de norte a sur entre los palacios hasta el gran patio. Medidas del mapa (aproximadas).",
+     "refs": [
+      "Mapa it-1 pág. 752 (núm. 8)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "fortaleza-sion",
+     "name": "Fortaleza de Sión / recinto del palacio de David",
+     "lat": 31.77323,
+     "lon": 35.23554,
+     "w_m": 60,
+     "d_m": 57,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "polygon": [
+      [
+       31.77347,
+       35.23523
+      ],
+      [
+       31.77349,
+       35.23572
+      ],
+      [
+       31.7733,
+       35.23584
+      ],
+      [
+       31.77297,
+       35.23586
+      ],
+      [
+       31.77296,
+       35.23526
+      ]
+     ],
+     "description": "Recinto amurallado en lo alto de la colina, con torres redondeadas en las esquinas (así lo dibuja el mapa «Guihón durante los reinados de David y Salomón»). Dentro, el palacio y la tienda del Arca.",
+     "refs": [
+      "2 Samuel 5:7, 9",
+      "Mapas it-1 págs. 752 y 1068"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/437"
+     ]
+    },
+    {
+     "id": "palacio-david",
+     "name": "Palacio (casa) de David",
+     "lat": 31.77332,
+     "lon": 35.23548,
+     "w_m": 22,
+     "d_m": 21,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "description": "Casa real de cedro y piedra labrada que hicieron obreros de Hiram, rey de Tiro. Tenía azotea: David paseaba por ella al atardecer y desde allí se veían otras casas. Dos pisos y techo plano con pretil.",
+     "refs": [
+      "2 Samuel 5:11",
+      "2 Samuel 11:2",
+      "1 Crónicas 14:1",
+      "Perspicacia «Muros»",
+      "Mapa it-1 pág. 752 (núm. 9)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/423"
+     ]
+    },
+    {
+     "id": "muro-ancho",
+     "name": "Muro Ancho",
+     "lat": 31.77649,
+     "lon": 35.22832,
+     "w_m": 8,
+     "d_m": 247,
+     "h_m": 10,
+     "yaw_deg": 95,
+     "description": "Tramo grueso del muro norte de la colina occidental, entre la Puerta de la Esquina y la de Efraín (400 codos según 2 Reyes 14:13; en el mapa sale más largo).",
+     "refs": [
+      "2 Reyes 14:13",
+      "Nehemías 3:8",
+      "Nehemías 12:38"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "torre-contrafuerte",
+     "name": "Torre del Contrafuerte",
+     "approx": "solo por el texto",
+     "lat": 31.77527,
+     "lon": 35.23693,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 90,
+     "description": "Torre de Uzías en un ángulo del muro oriental, cerca de los edificios reales. Posición solo aproximada.",
+     "refs": [
+      "2 Crónicas 26:9",
+      "Nehemías 3:19, 24, 25"
+     ],
+     "images": []
+    },
+    {
+     "id": "torre-hananel",
+     "name": "Torre de Hananel",
+     "lat": 31.78036,
+     "lon": 35.23416,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 0,
+     "description": "Torre del muro norte.",
+     "refs": [
+      "Jeremías 31:38",
+      "Zacarías 14:10",
+      "Nehemías 3:1"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "torre-meah",
+     "name": "Torre de Meah",
+     "lat": 31.78038,
+     "lon": 35.23501,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 0,
+     "description": "Torre del muro norte, cerca de la Puerta de las Ovejas. «Meah» = «Centenar».",
+     "refs": [
+      "Nehemías 3:1",
+      "Nehemías 12:39"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "torre-hornos",
+     "name": "Torre de los Hornos de Cocer",
+     "lat": 31.77662,
+     "lon": 35.22709,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 0,
+     "description": "En la esquina noroeste, junto a la Puerta de la Esquina; quizás una de las torres de Uzías; quizás por los panaderos de la zona.",
+     "refs": [
+      "Nehemías 3:11",
+      "Nehemías 12:38",
+      "2 Crónicas 26:9",
+      "Perspicacia «Torre»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "patio-guardia",
+     "name": "Patio de la Guardia y Casa del Rey",
+     "approx": "solo por el texto",
+     "lat": 31.77461,
+     "lon": 35.23662,
+     "w_m": 30,
+     "d_m": 30,
+     "h_m": 8,
+     "yaw_deg": 90,
+     "description": "Patio unido a la casa del rey, cerca de la torre que sale, en el lado este (Ofel); allí estuvo preso Jeremías.",
+     "refs": [
+      "Jeremías 32:2",
+      "Jeremías 38:28",
+      "Nehemías 3:25"
+     ],
+     "images": []
+    }
+   ],
+   "water": [
+    {
+     "id": "tunel-ezequias",
+     "name": "Túnel de Ezequías (conducto de Siloam)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77306,
+       35.23633
+      ],
+      [
+       31.77304,
+       35.23606
+      ],
+      [
+       31.77301,
+       35.23585
+      ],
+      [
+       31.77293,
+       35.23579
+      ],
+      [
+       31.77278,
+       35.23585
+      ],
+      [
+       31.77265,
+       35.23603
+      ],
+      [
+       31.77252,
+       35.23613
+      ],
+      [
+       31.77237,
+       35.23613
+      ],
+      [
+       31.77222,
+       35.23605
+      ],
+      [
+       31.77212,
+       35.23613
+      ],
+      [
+       31.77191,
+       35.23617
+      ],
+      [
+       31.77171,
+       35.23614
+      ],
+      [
+       31.77148,
+       35.23617
+      ],
+      [
+       31.77132,
+       35.23617
+      ],
+      [
+       31.77115,
+       35.23605
+      ],
+      [
+       31.77106,
+       35.2359
+      ],
+      [
+       31.7711,
+       35.23572
+      ],
+      [
+       31.77117,
+       35.23548
+      ],
+      [
+       31.77125,
+       35.23524
+      ],
+      [
+       31.77123,
+       35.23506
+      ],
+      [
+       31.7711,
+       35.23494
+      ],
+      [
+       31.77095,
+       35.23489
+      ],
+      [
+       31.77087,
+       35.23492
+      ]
+     ],
+     "description": "Túnel excavado en la roca desde Guihón hasta el estanque de Siloam, en el lado oeste de la Ciudad de David: unos 533 m de largo, 1,8 m de alto de media, a veces solo 50 cm de ancho; lo cavaron dos equipos desde los dos extremos (inscripción de Siloam). En el mapa el trazado es esquemático (mide unos 440 m).",
+     "refs": [
+      "2 Reyes 20:20",
+      "2 Crónicas 32:30",
+      "Perspicacia «Guihón»"
+     ]
+    },
+    {
+     "id": "estanque-siloam",
+     "name": "Estanque de Siloam (de Ezequías, Birket Silwan)",
+     "point": [
+      31.77087,
+      35.23492
+     ],
+     "description": "Estanque al final del túnel, en el límite suroeste de la Ciudad de David.",
+     "refs": [
+      "Perspicacia «Estanque»"
+     ]
+    },
+    {
+     "id": "canal-siloe",
+     "name": "Canal de Siloé (las aguas que van apaciblemente)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77296,
+       35.23652
+      ],
+      [
+       31.77263,
+       35.23643
+      ],
+      [
+       31.77237,
+       35.2364
+      ],
+      [
+       31.77204,
+       35.23635
+      ],
+      [
+       31.77191,
+       35.23632
+      ],
+      [
+       31.77166,
+       35.23623
+      ],
+      [
+       31.7714,
+       35.23617
+      ],
+      [
+       31.77115,
+       35.23602
+      ],
+      [
+       31.77099,
+       35.23588
+      ],
+      [
+       31.77074,
+       35.23571
+      ],
+      [
+       31.77064,
+       35.23547
+      ],
+      [
+       31.77063,
+       35.23523
+      ],
+      [
+       31.77059,
+       35.23508
+      ],
+      [
+       31.77051,
+       35.23499
+      ]
+     ],
+     "description": "Zanja cubierta con losas, a veces excavada en la roca, que baja desde Guihón por la ladera del Cedrón hasta un estanque en la punta sur (estanque inferior). Pendiente de 4 a 5 mm por metro; aberturas para regar las terrazas. Se cree que es del reinado de Salomón.",
+     "refs": [
+      "Isaías 8:6",
+      "Perspicacia «Jerusalén», «Siloé», «Estanque del Canal»"
+     ]
+    },
+    {
+     "id": "estanque-inferior",
+     "name": "Estanque inferior (Estanque del Canal)",
+     "point": [
+      31.77034,
+      35.23475
+     ],
+     "description": "Embalse en la boca del Tiropeón (Birket el-Hamra).",
+     "refs": [
+      "Isaías 22:9",
+      "Nehemías 3:15",
+      "Perspicacia «Estanque del Canal»"
+     ]
+    },
+    {
+     "id": "estanque-rey",
+     "name": "Estanque del Rey (?)",
+     "approx": true,
+     "point": [
+      31.76976,
+      35.2347
+     ],
+     "description": "Quizás entre la Puerta de los Montones de Ceniza y la de la Fuente, junto al Jardín del Rey.",
+     "refs": [
+      "Nehemías 2:14",
+      "Perspicacia «Estanque»"
+     ]
+    }
+   ],
+   "extras": [
+    {
+     "id": "jardin-rey",
+     "name": "Jardín del Rey",
+     "polygon": [
+      [
+       31.76974,
+       35.23428
+      ],
+      [
+       31.77047,
+       35.23481
+      ],
+      [
+       31.77039,
+       35.23496
+      ],
+      [
+       31.76966,
+       35.23444
+      ]
+     ],
+     "refs": [
+      "2 Reyes 25:4",
+      "Nehemías 3:15",
+      "Jeremías 52:7"
+     ],
+     "note": "Junto al «muro doble» por donde huyó Sedequías."
+    },
+    {
+     "id": "segundo-barrio",
+     "name": "Segundo barrio",
+     "district": true,
+     "description": "Barrio nuevo al oeste y noroeste del templo, dentro de los muros de Ezequías y Manasés. Casas, el mercado de pescado cerca de la puerta del mismo nombre.",
+     "refs": [
+      "2 Reyes 22:14",
+      "Sofonías 1:10",
+      "Perspicacia «Jerusalén», «Puerta»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ],
+     "point": [
+      31.77828,
+      35.23262
+     ],
+     "w_m": 349,
+     "d_m": 351
+    }
+   ],
+   "houses": {
+    "description": "Ciudad densa, ya en las dos colinas. La ilustración de Perspicacia del representante de Senaquerib ante Jerusalén muestra murallas altas de sillares claros con torres cuadradas y almenas escalonadas. Casas de piedra con techo plano. Calle de los panaderos (Jeremías 37:21).",
+    "images": [
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/523",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/584",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/542"
+    ]
+   }
+  },
+  {
+   "id": "destruida",
+   "name": "Jerusalén destruida por Babilonia",
+   "from": -607,
+   "until": -455,
+   "note": "El 9 de Tamuz de 607 a.E.C. se abrió brecha; el 10 de Ab Nebuzaradán quemó el templo, el palacio y las casas grandes y derribó los muros. 70 años de desolación. En 537 vuelven los judíos y levantan el altar; en 536 ponen los cimientos del templo; se termina en 515. Los muros siguen derribados hasta 455. Mismo anillo que la era anterior, pero en ruinas (state: \"razed\").",
+   "state": "razed",
+   "walls": [
+    [
+     31.77658,
+     35.22704
+    ],
+    [
+     31.77649,
+     35.22832
+    ],
+    [
+     31.77634,
+     35.22963
+    ],
+    [
+     31.77629,
+     35.23001
+    ],
+    [
+     31.77642,
+     35.23039
+    ],
+    [
+     31.77668,
+     35.23072
+    ],
+    [
+     31.77789,
+     35.23086
+    ],
+    [
+     31.7794,
+     35.23101
+    ],
+    [
+     31.77992,
+     35.2317
+    ],
+    [
+     31.78038,
+     35.23232
+    ],
+    [
+     31.78037,
+     35.23324
+    ],
+    [
+     31.78036,
+     35.23416
+    ],
+    [
+     31.78038,
+     35.23501
+    ],
+    [
+     31.78009,
+     35.2357
+    ],
+    [
+     31.77978,
+     35.2362
+    ],
+    [
+     31.77918,
+     35.23728
+    ],
+    [
+     31.77894,
+     35.23747
+    ],
+    [
+     31.77776,
+     35.23748
+    ],
+    [
+     31.77629,
+     35.23747
+    ],
+    [
+     31.77547,
+     35.23743
+    ],
+    [
+     31.7752,
+     35.23716
+    ],
+    [
+     31.77474,
+     35.23662
+    ],
+    [
+     31.77409,
+     35.23604
+    ],
+    [
+     31.7738,
+     35.23588
+    ],
+    [
+     31.77304,
+     35.2357
+    ],
+    [
+     31.77265,
+     35.23554
+    ],
+    [
+     31.77147,
+     35.23551
+    ],
+    [
+     31.77114,
+     35.23531
+    ],
+    [
+     31.77052,
+     35.2349
+    ],
+    [
+     31.76989,
+     35.23447
+    ],
+    [
+     31.76908,
+     35.23395
+    ],
+    [
+     31.7693,
+     35.23281
+    ],
+    [
+     31.7696,
+     35.23032
+    ],
+    [
+     31.76989,
+     35.22786
+    ],
+    [
+     31.77015,
+     35.22752
+    ],
+    [
+     31.7714,
+     35.22655
+    ],
+    [
+     31.77396,
+     35.22671
+    ]
+   ],
+   "inner_walls": [],
+   "gates": [
+    {
+     "name": "Puerta de la Esquina",
+     "lat": 31.77658,
+     "lon": 35.22704,
+     "refs": [
+      "2 Reyes 14:13",
+      "2 Crónicas 26:9",
+      "Jeremías 31:38",
+      "Perspicacia «Puerta»"
+     ],
+     "tower": "Torre de Uzías (y Torre de los Hornos de Cocer, Nehemías 3:11)",
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta de Efraín",
+     "lat": 31.77634,
+     "lon": 35.22963,
+     "refs": [
+      "2 Reyes 14:13",
+      "Nehemías 8:16",
+      "Nehemías 12:39",
+      "Perspicacia «Puerta»"
+     ],
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta de la Ciudad Vieja",
+     "lat": 31.77668,
+     "lon": 35.23072,
+     "refs": [
+      "Nehemías 3:6",
+      "Nehemías 12:39",
+      "Perspicacia «Puerta»"
+     ],
+     "note": "Quizás la «Puerta del Medio» (Jeremías 39:3) y la «Primera Puerta» (Zacarías 14:10).",
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta del Valle",
+     "lat": 31.77015,
+     "lon": 35.22752,
+     "refs": [
+      "2 Crónicas 26:9",
+      "Nehemías 2:13-15",
+      "Nehemías 3:13"
+     ],
+     "tower": "Torre de Uzías",
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta de los Montones de Ceniza",
+     "lat": 31.76908,
+     "lon": 35.23395,
+     "refs": [
+      "Nehemías 2:13",
+      "Nehemías 3:14",
+      "Jeremías 19:2"
+     ],
+     "note": "También «Puerta de los Tiestos». Daba al valle de Hinón.",
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta de la Fuente",
+     "lat": 31.77052,
+     "lon": 35.2349,
+     "refs": [
+      "Nehemías 2:14",
+      "Nehemías 3:15",
+      "Nehemías 12:37"
+     ],
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta del Agua",
+     "lat": 31.7738,
+     "lon": 35.23588,
+     "refs": [
+      "Nehemías 3:26",
+      "Nehemías 8:1, 3, 16"
+     ],
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta de los Caballos",
+     "lat": 31.77629,
+     "lon": 35.23747,
+     "refs": [
+      "Nehemías 3:28",
+      "Jeremías 31:40"
+     ],
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta de la Inspección",
+     "lat": 31.77776,
+     "lon": 35.23748,
+     "refs": [
+      "Nehemías 3:31"
+     ],
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta del Pescado",
+     "lat": 31.78038,
+     "lon": 35.23232,
+     "refs": [
+      "2 Crónicas 33:14",
+      "Nehemías 3:3",
+      "Nehemías 13:16",
+      "Sofonías 1:10"
+     ],
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta de las Ovejas",
+     "lat": 31.77978,
+     "lon": 35.2362,
+     "refs": [
+      "Nehemías 3:1, 32",
+      "Nehemías 12:39",
+      "Juan 5:2"
+     ],
+     "note": "Quizás la Puerta de Benjamín (Jeremías 37:13; 38:7).",
+     "state": "quemada"
+    },
+    {
+     "name": "Puerta de la Guardia",
+     "lat": 31.77914,
+     "lon": 35.23728,
+     "refs": [
+      "Nehemías 12:39"
+     ],
+     "state": "quemada"
+    }
+   ],
+   "buildings": [
+    {
+     "id": "ruinas-templo",
+     "name": "Ruinas del templo de Salomón",
+     "until": -537,
+     "lat": 31.77802,
+     "lon": 35.2353,
+     "w_m": 22,
+     "d_m": 37,
+     "h_m": 3,
+     "yaw_deg": 84,
+     "description": "Escombros quemados de la casa y los patios.",
+     "refs": [
+      "2 Reyes 25:9, 13-17",
+      "Jeremías 52:13"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/584"
+     ]
+    },
+    {
+     "id": "altar-retorno",
+     "name": "Altar reconstruido",
+     "from": -537,
+     "lat": 31.77805,
+     "lon": 35.23562,
+     "w_m": 9,
+     "d_m": 9,
+     "h_m": 4,
+     "yaw_deg": 84,
+     "description": "Altar de piedras levantado en el séptimo mes de 537, en su antiguo lugar.",
+     "refs": [
+      "Esdras 3:1-3"
+     ],
+     "images": []
+    },
+    {
+     "id": "templo-zorobabel",
+     "name": "Templo de Zorobabel",
+     "from": -515,
+     "lat": 31.77802,
+     "lon": 35.2353,
+     "w_m": 26.7,
+     "d_m": 36.7,
+     "h_m": 26.7,
+     "yaw_deg": 84,
+     "description": "Cimientos en 536, terminado en marzo de 515. El decreto de Ciro: 60 codos de alto y 60 de ancho (27 m), con tres hileras de piedras grandes y una hilera de maderas; largo no dado. Mucho menos glorioso que el de Salomón; sin arca. Comedores y almacenes alrededor.",
+     "refs": [
+      "Esdras 3:8-13",
+      "Esdras 6:3, 4, 15",
+      "Hageo 2:3",
+      "Perspicacia «Templo»"
+     ],
+     "images": []
+    }
+   ],
+   "water": [],
+   "houses": {
+    "description": "Casas quemadas y derrumbadas; a partir de 537 algunas casas nuevas («casas con paneles», Hageo 1:4), pero la ciudad sigue casi vacía.",
+    "images": [
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/584"
+    ]
+   },
+   "extras": []
+  },
+  {
+   "id": "nehemias",
+   "name": "Jerusalén de Nehemías",
+   "from": -455,
+   "until": -37,
+   "note": "En 455 a.E.C. el muro y sus puertas se reconstruyen en 52 días. Nehemías 3 empieza en la Puerta de las Ovejas y da la vuelta hacia el oeste; Nehemías 12 describe dos coros que salen (al parecer) de la Puerta del Valle en direcciones opuestas y se juntan en el templo. Anillo del mapa «Puertas de Jerusalén» de Perspicacia, hecho para esta época. Los cambios de los asmoneos (siglos II-I a.E.C.) no se modelan.",
+   "walls": [
+    [
+     31.77658,
+     35.22704
+    ],
+    [
+     31.77649,
+     35.22832
+    ],
+    [
+     31.77634,
+     35.22963
+    ],
+    [
+     31.77629,
+     35.23001
+    ],
+    [
+     31.77642,
+     35.23039
+    ],
+    [
+     31.77668,
+     35.23072
+    ],
+    [
+     31.77789,
+     35.23086
+    ],
+    [
+     31.7794,
+     35.23101
+    ],
+    [
+     31.77992,
+     35.2317
+    ],
+    [
+     31.78038,
+     35.23232
+    ],
+    [
+     31.78037,
+     35.23324
+    ],
+    [
+     31.78036,
+     35.23416
+    ],
+    [
+     31.78038,
+     35.23501
+    ],
+    [
+     31.78009,
+     35.2357
+    ],
+    [
+     31.77978,
+     35.2362
+    ],
+    [
+     31.77918,
+     35.23728
+    ],
+    [
+     31.77894,
+     35.23747
+    ],
+    [
+     31.77776,
+     35.23748
+    ],
+    [
+     31.77629,
+     35.23747
+    ],
+    [
+     31.77547,
+     35.23743
+    ],
+    [
+     31.7752,
+     35.23716
+    ],
+    [
+     31.77474,
+     35.23662
+    ],
+    [
+     31.77409,
+     35.23604
+    ],
+    [
+     31.7738,
+     35.23588
+    ],
+    [
+     31.77304,
+     35.2357
+    ],
+    [
+     31.77265,
+     35.23554
+    ],
+    [
+     31.77147,
+     35.23551
+    ],
+    [
+     31.77114,
+     35.23531
+    ],
+    [
+     31.77052,
+     35.2349
+    ],
+    [
+     31.76989,
+     35.23447
+    ],
+    [
+     31.76908,
+     35.23395
+    ],
+    [
+     31.7693,
+     35.23281
+    ],
+    [
+     31.7696,
+     35.23032
+    ],
+    [
+     31.76989,
+     35.22786
+    ],
+    [
+     31.77015,
+     35.22752
+    ],
+    [
+     31.7714,
+     35.22655
+    ],
+    [
+     31.77396,
+     35.22671
+    ]
+   ],
+   "inner_walls": [
+    {
+     "name": "Antiguo muro del norte",
+     "path": [
+      [
+       31.77668,
+       35.23072
+      ],
+      [
+       31.777,
+       35.23139
+      ],
+      [
+       31.77721,
+       35.23262
+      ],
+      [
+       31.77727,
+       35.23401
+      ],
+      [
+       31.77726,
+       35.2347
+      ]
+     ]
+    }
+   ],
+   "gates": [
+    {
+     "name": "Puerta de la Esquina",
+     "lat": 31.77658,
+     "lon": 35.22704,
+     "refs": [
+      "2 Reyes 14:13",
+      "2 Crónicas 26:9",
+      "Jeremías 31:38",
+      "Perspicacia «Puerta»"
+     ],
+     "tower": "Torre de Uzías (y Torre de los Hornos de Cocer, Nehemías 3:11)"
+    },
+    {
+     "name": "Puerta de Efraín",
+     "lat": 31.77634,
+     "lon": 35.22963,
+     "refs": [
+      "2 Reyes 14:13",
+      "Nehemías 8:16",
+      "Nehemías 12:39",
+      "Perspicacia «Puerta»"
+     ]
+    },
+    {
+     "name": "Puerta de la Ciudad Vieja",
+     "lat": 31.77668,
+     "lon": 35.23072,
+     "refs": [
+      "Nehemías 3:6",
+      "Nehemías 12:39",
+      "Perspicacia «Puerta»"
+     ],
+     "note": "Quizás la «Puerta del Medio» (Jeremías 39:3) y la «Primera Puerta» (Zacarías 14:10)."
+    },
+    {
+     "name": "Puerta del Valle",
+     "lat": 31.77015,
+     "lon": 35.22752,
+     "refs": [
+      "2 Crónicas 26:9",
+      "Nehemías 2:13-15",
+      "Nehemías 3:13"
+     ],
+     "tower": "Torre de Uzías"
+    },
+    {
+     "name": "Puerta de los Montones de Ceniza",
+     "lat": 31.76908,
+     "lon": 35.23395,
+     "refs": [
+      "Nehemías 2:13",
+      "Nehemías 3:14",
+      "Jeremías 19:2"
+     ],
+     "note": "También «Puerta de los Tiestos». Daba al valle de Hinón."
+    },
+    {
+     "name": "Puerta de la Fuente",
+     "lat": 31.77052,
+     "lon": 35.2349,
+     "refs": [
+      "Nehemías 2:14",
+      "Nehemías 3:15",
+      "Nehemías 12:37"
+     ]
+    },
+    {
+     "name": "Puerta del Agua",
+     "lat": 31.7738,
+     "lon": 35.23588,
+     "refs": [
+      "Nehemías 3:26",
+      "Nehemías 8:1, 3, 16"
+     ]
+    },
+    {
+     "name": "Puerta de los Caballos",
+     "lat": 31.77629,
+     "lon": 35.23747,
+     "refs": [
+      "Nehemías 3:28",
+      "Jeremías 31:40"
+     ]
+    },
+    {
+     "name": "Puerta de la Inspección",
+     "lat": 31.77776,
+     "lon": 35.23748,
+     "refs": [
+      "Nehemías 3:31"
+     ]
+    },
+    {
+     "name": "Puerta del Pescado",
+     "lat": 31.78038,
+     "lon": 35.23232,
+     "refs": [
+      "2 Crónicas 33:14",
+      "Nehemías 3:3",
+      "Nehemías 13:16",
+      "Sofonías 1:10"
+     ]
+    },
+    {
+     "name": "Puerta de las Ovejas",
+     "lat": 31.77978,
+     "lon": 35.2362,
+     "refs": [
+      "Nehemías 3:1, 32",
+      "Nehemías 12:39",
+      "Juan 5:2"
+     ],
+     "note": "Quizás la Puerta de Benjamín (Jeremías 37:13; 38:7)."
+    },
+    {
+     "name": "Puerta de la Guardia",
+     "lat": 31.77914,
+     "lon": 35.23728,
+     "refs": [
+      "Nehemías 12:39"
+     ]
+    }
+   ],
+   "nehemiah3_order": [
+    "Puerta de las Ovejas",
+    "Torre de Meah",
+    "Torre de Hananel",
+    "Puerta del Pescado",
+    "Puerta de la Ciudad Vieja",
+    "Muro Ancho",
+    "Torre de los Hornos de Cocer",
+    "Puerta del Valle",
+    "Puerta de los Montones de Ceniza (1.000 codos más allá)",
+    "Puerta de la Fuente",
+    "Estanque del Canal, Jardín del Rey, Escalera de la Ciudad de David",
+    "Sepulcros de David, estanque hecho, Casa de los Poderosos",
+    "Contrafuerte / ángulo",
+    "Torre que sale de la Casa del Rey, Patio de la Guardia",
+    "Ofel",
+    "Puerta del Agua",
+    "Puerta de los Caballos",
+    "Puerta Oriental (del templo)",
+    "Puerta de la Inspección",
+    "Cámara del techo de la esquina",
+    "Puerta de las Ovejas"
+   ],
+   "buildings": [
+    {
+     "id": "templo-zorobabel",
+     "name": "Templo de Zorobabel",
+     "lat": 31.77802,
+     "lon": 35.2353,
+     "w_m": 26.7,
+     "d_m": 36.7,
+     "h_m": 26.7,
+     "yaw_deg": 84,
+     "description": "Ver era anterior. En el patio, el altar de piedra.",
+     "refs": [
+      "Esdras 6:3, 4"
+     ],
+     "images": []
+    },
+    {
+     "id": "castillo",
+     "name": "Castillo de la casa (fortaleza del templo)",
+     "lat": 31.78009,
+     "lon": 35.23458,
+     "w_m": 87,
+     "d_m": 47,
+     "h_m": 14,
+     "yaw_deg": 180,
+     "description": "Fortaleza al norte del templo, entre la Torre de Hananel y la de Meah; Nehemías pidió madera para sus puertas. Más tarde, en el mismo lugar, la Fortaleza Antonia.",
+     "refs": [
+      "Nehemías 2:8",
+      "Nehemías 7:2",
+      "Perspicacia «Antonia, Fortaleza»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "recinto-templo",
+     "name": "Recinto del templo",
+     "lat": 31.7778,
+     "lon": 35.23554,
+     "w_m": 121,
+     "d_m": 160,
+     "h_m": 3,
+     "yaw_deg": 84,
+     "description": "Patios del templo como los dibuja el mapa (muy aproximado).",
+     "refs": [
+      "Mapa it-2 pág. 759"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "muro-ancho",
+     "name": "Muro Ancho",
+     "lat": 31.77649,
+     "lon": 35.22832,
+     "w_m": 8,
+     "d_m": 247,
+     "h_m": 10,
+     "yaw_deg": 95,
+     "description": "Tramo grueso del muro norte de la colina occidental, entre la Puerta de la Esquina y la de Efraín (400 codos según 2 Reyes 14:13; en el mapa sale más largo).",
+     "refs": [
+      "2 Reyes 14:13",
+      "Nehemías 3:8",
+      "Nehemías 12:38"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "torre-contrafuerte",
+     "name": "Torre del Contrafuerte",
+     "approx": "solo por el texto",
+     "lat": 31.77527,
+     "lon": 35.23693,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 90,
+     "description": "Torre de Uzías en un ángulo del muro oriental, cerca de los edificios reales. Posición solo aproximada.",
+     "refs": [
+      "2 Crónicas 26:9",
+      "Nehemías 3:19, 24, 25"
+     ],
+     "images": []
+    },
+    {
+     "id": "torre-hananel",
+     "name": "Torre de Hananel",
+     "lat": 31.78036,
+     "lon": 35.23416,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 0,
+     "description": "Torre del muro norte.",
+     "refs": [
+      "Jeremías 31:38",
+      "Zacarías 14:10",
+      "Nehemías 3:1"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "torre-meah",
+     "name": "Torre de Meah",
+     "lat": 31.78038,
+     "lon": 35.23501,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 0,
+     "description": "Torre del muro norte, cerca de la Puerta de las Ovejas. «Meah» = «Centenar».",
+     "refs": [
+      "Nehemías 3:1",
+      "Nehemías 12:39"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "torre-hornos",
+     "name": "Torre de los Hornos de Cocer",
+     "lat": 31.77662,
+     "lon": 35.22709,
+     "w_m": 10,
+     "d_m": 10,
+     "h_m": 16,
+     "yaw_deg": 0,
+     "description": "En la esquina noroeste, junto a la Puerta de la Esquina; quizás una de las torres de Uzías; quizás por los panaderos de la zona.",
+     "refs": [
+      "Nehemías 3:11",
+      "Nehemías 12:38",
+      "2 Crónicas 26:9",
+      "Perspicacia «Torre»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ]
+    },
+    {
+     "id": "patio-guardia",
+     "name": "Patio de la Guardia y Casa del Rey",
+     "approx": "solo por el texto",
+     "lat": 31.77461,
+     "lon": 35.23662,
+     "w_m": 30,
+     "d_m": 30,
+     "h_m": 8,
+     "yaw_deg": 90,
+     "description": "Patio unido a la casa del rey, cerca de la torre que sale, en el lado este (Ofel); allí estuvo preso Jeremías.",
+     "refs": [
+      "Jeremías 32:2",
+      "Jeremías 38:28",
+      "Nehemías 3:25"
+     ],
+     "images": []
+    }
+   ],
+   "water": [
+    {
+     "id": "tunel-ezequias",
+     "name": "Túnel de Ezequías (conducto de Siloam)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77306,
+       35.23633
+      ],
+      [
+       31.77304,
+       35.23606
+      ],
+      [
+       31.77301,
+       35.23585
+      ],
+      [
+       31.77293,
+       35.23579
+      ],
+      [
+       31.77278,
+       35.23585
+      ],
+      [
+       31.77265,
+       35.23603
+      ],
+      [
+       31.77252,
+       35.23613
+      ],
+      [
+       31.77237,
+       35.23613
+      ],
+      [
+       31.77222,
+       35.23605
+      ],
+      [
+       31.77212,
+       35.23613
+      ],
+      [
+       31.77191,
+       35.23617
+      ],
+      [
+       31.77171,
+       35.23614
+      ],
+      [
+       31.77148,
+       35.23617
+      ],
+      [
+       31.77132,
+       35.23617
+      ],
+      [
+       31.77115,
+       35.23605
+      ],
+      [
+       31.77106,
+       35.2359
+      ],
+      [
+       31.7711,
+       35.23572
+      ],
+      [
+       31.77117,
+       35.23548
+      ],
+      [
+       31.77125,
+       35.23524
+      ],
+      [
+       31.77123,
+       35.23506
+      ],
+      [
+       31.7711,
+       35.23494
+      ],
+      [
+       31.77095,
+       35.23489
+      ],
+      [
+       31.77087,
+       35.23492
+      ]
+     ],
+     "description": "Túnel excavado en la roca desde Guihón hasta el estanque de Siloam, en el lado oeste de la Ciudad de David: unos 533 m de largo, 1,8 m de alto de media, a veces solo 50 cm de ancho; lo cavaron dos equipos desde los dos extremos (inscripción de Siloam). En el mapa el trazado es esquemático (mide unos 440 m).",
+     "refs": [
+      "2 Reyes 20:20",
+      "2 Crónicas 32:30",
+      "Perspicacia «Guihón»"
+     ]
+    },
+    {
+     "id": "estanque-siloam",
+     "name": "Estanque de Siloam (de Ezequías, Birket Silwan)",
+     "point": [
+      31.77087,
+      35.23492
+     ],
+     "description": "Estanque al final del túnel, en el límite suroeste de la Ciudad de David.",
+     "refs": [
+      "Perspicacia «Estanque»"
+     ]
+    },
+    {
+     "id": "canal-siloe",
+     "name": "Canal de Siloé (las aguas que van apaciblemente)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77296,
+       35.23652
+      ],
+      [
+       31.77263,
+       35.23643
+      ],
+      [
+       31.77237,
+       35.2364
+      ],
+      [
+       31.77204,
+       35.23635
+      ],
+      [
+       31.77191,
+       35.23632
+      ],
+      [
+       31.77166,
+       35.23623
+      ],
+      [
+       31.7714,
+       35.23617
+      ],
+      [
+       31.77115,
+       35.23602
+      ],
+      [
+       31.77099,
+       35.23588
+      ],
+      [
+       31.77074,
+       35.23571
+      ],
+      [
+       31.77064,
+       35.23547
+      ],
+      [
+       31.77063,
+       35.23523
+      ],
+      [
+       31.77059,
+       35.23508
+      ],
+      [
+       31.77051,
+       35.23499
+      ]
+     ],
+     "description": "Zanja cubierta con losas, a veces excavada en la roca, que baja desde Guihón por la ladera del Cedrón hasta un estanque en la punta sur (estanque inferior). Pendiente de 4 a 5 mm por metro; aberturas para regar las terrazas. Se cree que es del reinado de Salomón.",
+     "refs": [
+      "Isaías 8:6",
+      "Perspicacia «Jerusalén», «Siloé», «Estanque del Canal»"
+     ]
+    },
+    {
+     "id": "estanque-inferior",
+     "name": "Estanque inferior (Estanque del Canal)",
+     "point": [
+      31.77034,
+      35.23475
+     ],
+     "description": "Embalse en la boca del Tiropeón (Birket el-Hamra).",
+     "refs": [
+      "Isaías 22:9",
+      "Nehemías 3:15",
+      "Perspicacia «Estanque del Canal»"
+     ]
+    },
+    {
+     "id": "estanque-rey",
+     "name": "Estanque del Rey (?)",
+     "approx": true,
+     "point": [
+      31.76976,
+      35.2347
+     ],
+     "description": "Quizás entre la Puerta de los Montones de Ceniza y la de la Fuente, junto al Jardín del Rey.",
+     "refs": [
+      "Nehemías 2:14",
+      "Perspicacia «Estanque»"
+     ]
+    }
+   ],
+   "extras": [
+    {
+     "id": "jardin-rey",
+     "name": "Jardín del Rey",
+     "polygon": [
+      [
+       31.76974,
+       35.23428
+      ],
+      [
+       31.77047,
+       35.23481
+      ],
+      [
+       31.77039,
+       35.23496
+      ],
+      [
+       31.76966,
+       35.23444
+      ]
+     ],
+     "refs": [
+      "2 Reyes 25:4",
+      "Nehemías 3:15",
+      "Jeremías 52:7"
+     ],
+     "note": "Junto al «muro doble» por donde huyó Sedequías."
+    },
+    {
+     "id": "segundo-barrio",
+     "name": "Segundo barrio",
+     "district": true,
+     "description": "Barrio nuevo al oeste y noroeste del templo, dentro de los muros de Ezequías y Manasés. Casas, el mercado de pescado cerca de la puerta del mismo nombre.",
+     "refs": [
+      "2 Reyes 22:14",
+      "Sofonías 1:10",
+      "Perspicacia «Jerusalén», «Puerta»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ],
+     "point": [
+      31.77828,
+      35.23262
+     ],
+     "w_m": 349,
+     "d_m": 351
+    },
+    {
+     "id": "plaza-agua",
+     "name": "Plaza pública delante de la Puerta del Agua",
+     "polygon": [
+      [
+       31.77418,
+       35.23521
+      ],
+      [
+       31.77409,
+       35.23588
+      ],
+      [
+       31.77333,
+       35.2357
+      ],
+      [
+       31.77334,
+       35.23539
+      ]
+     ],
+     "description": "Allí Esdras leyó la Ley desde una plataforma de madera; luego se hicieron cabañas para la fiesta.",
+     "refs": [
+      "Nehemías 8:1-4, 16"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ],
+     "point": [
+      31.77376,
+      35.23554
+     ],
+     "w_m": 40,
+     "d_m": 60
+    },
+    {
+     "id": "plaza-efrain",
+     "name": "Plaza pública de la Puerta de Efraín",
+     "polygon": [
+      [
+       31.77632,
+       35.22932
+      ],
+      [
+       31.77632,
+       35.22983
+      ],
+      [
+       31.77596,
+       35.22983
+      ],
+      [
+       31.77596,
+       35.22932
+      ]
+     ],
+     "description": "Plaza donde se levantaron cabañas.",
+     "refs": [
+      "Nehemías 8:16"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/9"
+     ],
+     "point": [
+      31.77615,
+      35.22956
+     ],
+     "w_m": 45,
+     "d_m": 40
+    }
+   ],
+   "houses": {
+    "description": "Ciudad «ancha y grande» pero con pocas casas edificadas (Nehemías 7:4). Muros y torres de bloques de piedra caliza grandes y escuadrados, de color arena, con almenas (ilustraciones de lfb 67 y wcg 40, con andamios de madera, sogas y poleas mientras se construye). Casas de piedra con techo plano; cabañas en las azoteas en la fiesta (Nehemías 8:16).",
+    "images": [
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/wcg/2025/987",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/665"
+    ]
+   }
+  },
+  {
+   "id": "siglo-primero",
+   "name": "Jerusalén en el siglo primero (año 33)",
+   "from": -37,
+   "until": 70,
+   "note": "Herodes controla Jerusalén desde 37/36 a.E.C. y empieza a reedificar el templo en el año 18 de su reinado (el santuario en 18 meses; los patios siguen hasta unos 6 años antes de 70). Instantánea de 33 E.C.: dos muros; el estanque de Betzata queda fuera. El tercer muro (Herodes Agripa I, c. 41-44 E.C.) va como muro aparte con from: 41. Destruida por Tito en 70 E.C.; solo quedaron las torres del palacio de Herodes y parte del muro occidental. Muros según el mapa de Perspicacia «La Jerusalén del primer siglo» (it-2 pág. 542), comparado con TNM B12.",
+   "walls": [
+    [
+     31.77665,
+     35.22856
+    ],
+    [
+     31.77675,
+     35.22903
+    ],
+    [
+     31.77792,
+     35.22903
+    ],
+    [
+     31.77811,
+     35.23042
+    ],
+    [
+     31.78142,
+     35.22976
+    ],
+    [
+     31.78187,
+     35.23041
+    ],
+    [
+     31.78263,
+     35.23162
+    ],
+    [
+     31.7826,
+     35.23242
+    ],
+    [
+     31.78272,
+     35.2325
+    ],
+    [
+     31.78291,
+     35.23329
+    ],
+    [
+     31.7818,
+     35.23462
+    ],
+    [
+     31.78082,
+     35.23476
+    ],
+    [
+     31.78011,
+     35.23486
+    ],
+    [
+     31.7803,
+     35.23706
+    ],
+    [
+     31.7792,
+     35.23719
+    ],
+    [
+     31.77608,
+     35.23756
+    ],
+    [
+     31.77526,
+     35.23713
+    ],
+    [
+     31.77434,
+     35.23624
+    ],
+    [
+     31.77356,
+     35.23572
+    ],
+    [
+     31.77158,
+     35.23543
+    ],
+    [
+     31.77036,
+     35.23524
+    ],
+    [
+     31.76914,
+     35.23441
+    ],
+    [
+     31.76921,
+     35.23419
+    ],
+    [
+     31.76956,
+     35.23174
+    ],
+    [
+     31.76983,
+     35.23029
+    ],
+    [
+     31.76993,
+     35.22851
+    ],
+    [
+     31.77001,
+     35.22831
+    ],
+    [
+     31.77012,
+     35.22784
+    ],
+    [
+     31.77118,
+     35.22708
+    ],
+    [
+     31.77292,
+     35.22742
+    ],
+    [
+     31.77551,
+     35.22751
+    ],
+    [
+     31.77595,
+     35.22759
+    ],
+    [
+     31.77645,
+     35.22797
+    ]
+   ],
+   "inner_walls": [
+    {
+     "name": "Primer muro, tramo norte (separa la ciudad alta del segundo barrio)",
+     "path": [
+      [
+       31.77665,
+       35.22856
+      ],
+      [
+       31.77675,
+       35.22903
+      ],
+      [
+       31.77667,
+       35.2302
+      ],
+      [
+       31.77668,
+       35.23144
+      ],
+      [
+       31.77683,
+       35.2327
+      ],
+      [
+       31.77703,
+       35.2337
+      ],
+      [
+       31.77706,
+       35.23435
+      ]
+     ]
+    },
+    {
+     "name": "Muro interior junto al Tiropeón (entre ciudad alta y baja)",
+     "path": [
+      [
+       31.77005,
+       35.22836
+      ],
+      [
+       31.77053,
+       35.22896
+      ],
+      [
+       31.77105,
+       35.23026
+      ],
+      [
+       31.77159,
+       35.23028
+      ],
+      [
+       31.77179,
+       35.23163
+      ],
+      [
+       31.77266,
+       35.23168
+      ],
+      [
+       31.77331,
+       35.23224
+      ],
+      [
+       31.77449,
+       35.23344
+      ],
+      [
+       31.77564,
+       35.23356
+      ],
+      [
+       31.77681,
+       35.23365
+      ]
+     ]
+    },
+    {
+     "name": "Tercer muro (Herodes Agripa I)",
+     "from": 41,
+     "path": [
+      [
+       31.77666,
+       35.22856
+      ],
+      [
+       31.7771,
+       35.22815
+      ],
+      [
+       31.77709,
+       35.2269
+      ],
+      [
+       31.77793,
+       35.22555
+      ],
+      [
+       31.77866,
+       35.22483
+      ],
+      [
+       31.77935,
+       35.22407
+      ],
+      [
+       31.78226,
+       35.22288
+      ],
+      [
+       31.78372,
+       35.22344
+      ],
+      [
+       31.78709,
+       35.23316
+      ],
+      [
+       31.78666,
+       35.2361
+      ],
+      [
+       31.7848,
+       35.23628
+      ],
+      [
+       31.78375,
+       35.23694
+      ],
+      [
+       31.78039,
+       35.23723
+      ]
+     ],
+     "note": "empezado c. 41-44 E.C.; parte del trazado está fuera del recuadro del mapa"
+    }
+   ],
+   "gates": [
+    {
+     "name": "Puerta del segundo muro (noroeste)",
+     "lat": 31.78187,
+     "lon": 35.23041,
+     "refs": [
+      "Mapa it-2 pág. 542"
+     ]
+    },
+    {
+     "name": "Puerta de Genat (del Jardín) (?)",
+     "lat": 31.77673,
+     "lon": 35.22899,
+     "refs": [
+      "Perspicacia «Puerta» (Josefo)",
+      "Mapa it-2 pág. 542"
+     ],
+     "note": "Perspicacia la relaciona con la antigua Puerta de Efraín."
+    },
+    {
+     "name": "Puerta del primer muro norte",
+     "lat": 31.77668,
+     "lon": 35.23144,
+     "refs": [
+      "Mapa it-2 pág. 542"
+     ]
+    },
+    {
+     "name": "Puerta de los esenios (?)",
+     "lat": 31.77001,
+     "lon": 35.22831,
+     "refs": [
+      "Perspicacia «Puerta» (Josefo)"
+     ],
+     "note": "En o cerca de la antigua Puerta del Valle."
+    },
+    {
+     "name": "Puerta sur (cerca de la antigua de los Montones de Ceniza)",
+     "lat": 31.76921,
+     "lon": 35.23419,
+     "refs": [
+      "Mapa it-2 pág. 542"
+     ]
+    },
+    {
+     "name": "Puerta sureste (cerca de la antigua de la Fuente)",
+     "lat": 31.77036,
+     "lon": 35.23524,
+     "refs": [
+      "Mapa it-2 pág. 542"
+     ]
+    },
+    {
+     "name": "Puertas de Julda (doble)",
+     "lat": 31.77588,
+     "lon": 35.23548,
+     "refs": [
+      "Perspicacia «Puerta» (Misná)"
+     ],
+     "temple": true
+    },
+    {
+     "name": "Puertas de Julda (triple)",
+     "lat": 31.77597,
+     "lon": 35.23608,
+     "refs": [
+      "Perspicacia «Puerta» (Misná)"
+     ],
+     "temple": true
+    },
+    {
+     "name": "Puerta del Arco de Robinson (escalera al Tiropeón)",
+     "lat": 31.77582,
+     "lon": 35.23459,
+     "refs": [
+      "Perspicacia «Puerta» (Josefo)"
+     ],
+     "temple": true
+    },
+    {
+     "name": "Puerta de Barclay",
+     "lat": 31.77625,
+     "lon": 35.2345,
+     "refs": [
+      "Perspicacia «Puerta»"
+     ],
+     "temple": true
+    },
+    {
+     "name": "Puerta del Arco de Wilson (puente sobre el Tiropeón)",
+     "lat": 31.77707,
+     "lon": 35.23432,
+     "refs": [
+      "Perspicacia «Puerta», «Jerusalén»"
+     ],
+     "temple": true,
+     "note": "Quizás la de Coponio."
+    },
+    {
+     "name": "Puerta de Warren",
+     "lat": 31.7784,
+     "lon": 35.234,
+     "refs": [
+      "Perspicacia «Puerta»"
+     ],
+     "temple": true
+    },
+    {
+     "name": "Puerta de Tadi (norte)",
+     "lat": 31.78022,
+     "lon": 35.2356,
+     "refs": [
+      "Perspicacia «Puerta» (Misná)"
+     ],
+     "temple": true,
+     "approx": "posición en el muro norte inventada"
+    },
+    {
+     "name": "Puerta oriental del monte del templo",
+     "lat": 31.77896,
+     "lon": 35.23709,
+     "refs": [
+      "Perspicacia «Puerta» (Misná)"
+     ],
+     "temple": true,
+     "note": "En el sitio de la actual Puerta Dorada (tradición)."
+    }
+   ],
+   "buildings": [
+    {
+     "id": "monte-templo",
+     "name": "Monte del templo (explanada de Herodes) y Patio de los Gentiles",
+     "lat": 31.77801,
+     "lon": 35.23575,
+     "polygon": [
+      [
+       31.78001,
+       35.23377
+      ],
+      [
+       31.7803,
+       35.23706
+      ],
+      [
+       31.77608,
+       35.23756
+      ],
+      [
+       31.77567,
+       35.23462
+      ]
+     ],
+     "w_m": 485,
+     "d_m": 280,
+     "h_m": 30,
+     "yaw_deg": 84,
+     "description": "Plataforma enorme de piedra que Herodes duplicó en tamaño con muros de contención. Sillares gigantes de piedra caliza clara con el borde rebajado; las hiladas de abajo del Muro de las Lamentaciones son de Herodes, de unos 90 cm de alto cada una. Encima, el Patio de los Gentiles: gran explanada enlosada abierta, rodeada de pórticos (columnatas) por los cuatro lados. Medidas reales del monte (no de la Misná, que da 500 × 500 codos). Altura del muro sobre el valle: muy variable; 30 m es una media para el sur.",
+     "refs": [
+      "Juan 2:20",
+      "Perspicacia «Templo», «Jerusalén»",
+      "TNM apéndice B11"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/116",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/780",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/670",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/642"
+     ]
+    },
+    {
+     "id": "portico-real",
+     "name": "Pórtico Real (Columnata real)",
+     "lat": 31.77604,
+     "lon": 35.23609,
+     "w_m": 280,
+     "d_m": 32,
+     "h_m": 30,
+     "yaw_deg": 354,
+     "description": "Sala larga en todo el lado sur: cuatro filas de columnas corintias (162), tres naves, la del centro más alta, con techo a dos aguas de tejas rojizas (así en B11 y en las animaciones). Columnas tan gruesas que tres hombres con los brazos abiertos apenas las rodeaban. Debajo, en el muro sur, las Puertas de Julda con grandes escalinatas.",
+     "refs": [
+      "Perspicacia «Templo»",
+      "TNM apéndice B11 (núm. 10)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/116",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/780",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/670"
+     ]
+    },
+    {
+     "id": "portico-salomon",
+     "name": "Pórtico (Columnata) de Salomón",
+     "lat": 31.77819,
+     "lon": 35.2372,
+     "w_m": 460,
+     "d_m": 15,
+     "h_m": 12,
+     "yaw_deg": 264,
+     "description": "Corredor ancho y cubierto en todo el lado este del Patio de los Gentiles: dos pasillos con hileras de columnas de mármol y techo plano de cedro. Allí Jesús caminaba en invierno y se reunían los primeros cristianos.",
+     "refs": [
+      "Juan 10:22-24",
+      "Hechos 3:11",
+      "Hechos 5:12",
+      "Perspicacia «Columnata de Salomón»",
+      "TNM apéndice B11 (núm. 11)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/780",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/116"
+     ]
+    },
+    {
+     "id": "porticos-norte-oeste",
+     "name": "Pórticos del norte y del oeste",
+     "lat": 31.77784,
+     "lon": 35.2343,
+     "w_m": 470,
+     "d_m": 15,
+     "h_m": 10,
+     "yaw_deg": 84,
+     "description": "Columnatas más sencillas en los lados oeste y norte (aquí el del oeste; el del norte corre a lo largo del muro norte).",
+     "refs": [
+      "Perspicacia «Templo»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/116"
+     ]
+    },
+    {
+     "id": "soreg",
+     "name": "Barrera (Soreg)",
+     "lat": 31.77806,
+     "lon": 35.23573,
+     "w_m": 100,
+     "d_m": 175,
+     "h_m": 1.3,
+     "yaw_deg": 84,
+     "description": "Muro bajo de 3 codos (1,3 m), de celosía de piedra, alrededor de los patios interiores, con aberturas y losas con la advertencia en griego y latín para los no judíos. Medidas de planta aproximadas.",
+     "refs": [
+      "Efesios 2:14",
+      "Hechos 21:28, 29",
+      "Perspicacia «Templo»",
+      "TNM apéndice B11 (núm. 9)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/1057"
+     ]
+    },
+    {
+     "id": "patio-mujeres",
+     "name": "Patio de las Mujeres",
+     "lat": 31.7781,
+     "lon": 35.23617,
+     "w_m": 60,
+     "d_m": 60,
+     "h_m": 12,
+     "yaw_deg": 84,
+     "description": "Patio cuadrado 14 escalones más arriba, con un edificio-almacén en cada esquina (plano B11) y las 13 arcas de la tesorería con forma de trompeta. Entrada del este: probablemente la Puerta Hermosa (Hechos 3:2), de bronce de Corinto, 50 codos de alto según Josefo. Al oeste, 15 grandes escalones semicirculares suben a la puerta del Patio de Israel. Medidas de planta aproximadas (según el plano B11).",
+     "refs": [
+      "Marcos 12:41-44",
+      "Hechos 3:2",
+      "Perspicacia «Templo», «Puerta»",
+      "TNM apéndice B11 (núm. 7)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/116",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/653",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/709"
+     ]
+    },
+    {
+     "id": "patios-israel-sacerdotes",
+     "name": "Patio de Israel y Patio de los Sacerdotes",
+     "lat": 31.77803,
+     "lon": 35.23542,
+     "w_m": 60,
+     "d_m": 83,
+     "h_m": 14,
+     "yaw_deg": 84,
+     "description": "Patio interior rodeado de un muro alto con almacenes y puertas-torre (tres al norte, tres al sur en B11). La franja del este es el Patio de Israel (hombres limpios); dentro, el Patio de los Sacerdotes con el altar de piedras no labradas (32 × 32 codos según la Misná), la rampa y el mar fundido. Medidas aproximadas.",
+     "refs": [
+      "Perspicacia «Templo»",
+      "TNM apéndice B11 (núms. 3-6)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/116",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/653"
+     ]
+    },
+    {
+     "id": "altar-herodes",
+     "name": "Altar de la ofrenda quemada",
+     "lat": 31.77805,
+     "lon": 35.23567,
+     "w_m": 14.2,
+     "d_m": 14.2,
+     "h_m": 7,
+     "yaw_deg": 84,
+     "description": "De piedras no labradas, base de 32 × 32 codos (Misná; Josefo dice que era mayor), con rampa (al sur).",
+     "refs": [
+      "Perspicacia «Templo», «Altar»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/653"
+     ]
+    },
+    {
+     "id": "santuario-herodes",
+     "name": "Santuario (templo de Herodes)",
+     "lat": 31.77802,
+     "lon": 35.2353,
+     "w_m": 44,
+     "d_m": 44,
+     "h_m": 44,
+     "yaw_deg": 84,
+     "description": "Casa de piedra blanca con la fachada del este más ancha que el resto (alas de 20 codos a cada lado), recubierta de oro y deslumbrante al amanecer. Puertas de oro de 55 × 16 codos (24,5 × 7,1 m). Suelo 12 escalones sobre el Patio de los Sacerdotes. Santo de 40 × 20 codos, Santísimo de 20 × 20 tras una cortina gruesa; cuartos laterales y piso superior. Altura: «algunas fuentes» dicen 15 pisos; aquí 100 codos (44 m), como el ancho de la fachada (cifra de Josefo, no de JW).",
+     "refs": [
+      "Mateo 27:51",
+      "Lucas 1:9",
+      "Perspicacia «Templo»",
+      "nwtsty «Entrada al templo de Herodes»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/653",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/116",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/297"
+     ],
+     "note": "Los mapas JW lo dibujan unos 90 m al norte (it-2 pág. 542) o al este (B12) de la Cúpula de la Roca; aquí se deja en el mismo sitio que el de Salomón."
+    },
+    {
+     "id": "antonia",
+     "name": "Fortaleza Antonia",
+     "lat": 31.78044,
+     "lon": 35.23406,
+     "w_m": 141,
+     "d_m": 74,
+     "h_m": 18,
+     "yaw_deg": 180,
+     "description": "Cuartel romano en la esquina noroeste del monte del templo, sobre una roca de 50 codos (22 m). Murallas de más de 40 codos (18 m), torres en las cuatro esquinas: tres de 50 codos (22 m) y la del sureste de 70 codos (31 m), que dominaba el templo. Probablemente con patio central; dentro, habitaciones, baños y alojamiento. Escaleras bajaban al patio del templo (Pablo habló desde ellas). Antes, el castillo de Nehemías / la Baris.",
+     "refs": [
+      "Hechos 21:31-40",
+      "Hechos 23:10, 16",
+      "Perspicacia «Antonia, Fortaleza»",
+      "TNM apéndice B11 (núm. 12)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/116",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/293"
+     ]
+    },
+    {
+     "id": "palacio-herodes",
+     "name": "Palacio de Herodes (residencia del gobernador)",
+     "lat": 31.77429,
+     "lon": 35.22808,
+     "polygon": [
+      [
+       31.77645,
+       35.22797
+      ],
+      [
+       31.77646,
+       35.2285
+      ],
+      [
+       31.77296,
+       35.22861
+      ],
+      [
+       31.77292,
+       35.22742
+      ],
+      [
+       31.77551,
+       35.22751
+      ],
+      [
+       31.77595,
+       35.22759
+      ]
+     ],
+     "w_m": 299,
+     "d_m": 93,
+     "h_m": 13,
+     "yaw_deg": 90,
+     "description": "Palacio fortificado en el ángulo noroeste de la ciudad alta: murallas de 30 codos (13 m) con torres a distancias iguales; dentro, peristilos (patios con columnas), arboledas, salones lujosos con oro, plata y mármol, y dormitorios para cien huéspedes. Allí Pilato juzgó a Jesús (residencia del gobernador; El Empedrado, Gábbatha, delante).",
+     "refs": [
+      "Mateo 27:2, 27",
+      "Juan 18:28",
+      "Juan 19:13",
+      "Perspicacia «Palacio del gobernador», «Jerusalén»",
+      "TNM B12 (núm. 3)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/293",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/117"
+     ]
+    },
+    {
+     "id": "torre-fasael",
+     "name": "Torre de Fasael",
+     "lat": 31.7763,
+     "lon": 35.22848,
+     "w_m": 18,
+     "d_m": 18,
+     "h_m": 40,
+     "yaw_deg": 0,
+     "description": "Una de las tres torres de Herodes en la esquina noroeste del palacio; su base sigue en la llamada Torre de David. Torres macizas de sillares, cuadradas.",
+     "refs": [
+      "Perspicacia «Torre», «Jerusalén»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/293"
+     ]
+    },
+    {
+     "id": "torre-herodes-2",
+     "name": "Segunda torre de Herodes",
+     "lat": 31.77628,
+     "lon": 35.228,
+     "w_m": 15,
+     "d_m": 15,
+     "h_m": 35,
+     "yaw_deg": 0,
+     "description": "Torre del palacio (Perspicacia no da su nombre).",
+     "refs": [
+      "Perspicacia «Torre»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/293"
+     ]
+    },
+    {
+     "id": "torre-herodes-3",
+     "name": "Tercera torre de Herodes",
+     "lat": 31.77598,
+     "lon": 35.22849,
+     "w_m": 12,
+     "d_m": 12,
+     "h_m": 30,
+     "yaw_deg": 0,
+     "description": "Torre del palacio (Perspicacia no da su nombre).",
+     "refs": [
+      "Perspicacia «Torre»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-2/2020/293"
+     ]
+    },
+    {
+     "id": "sanedrin",
+     "name": "Salón del Sanedrín (?)",
+     "lat": 31.7767,
+     "lon": 35.2341,
+     "w_m": 18,
+     "d_m": 25,
+     "h_m": 10,
+     "yaw_deg": 90,
+     "description": "Sala con muros de grandes sillares y tres filas de asientos de piedra en semicírculo para 71 miembros; dos mesas de secretarios. Ubicación dudosa, junto al muro oeste del templo.",
+     "refs": [
+      "Lucas 22:66",
+      "Hechos 4:15",
+      "Hechos 22:30",
+      "nwtsty «El Sanedrín»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/648"
+     ]
+    },
+    {
+     "id": "palacio-antipas",
+     "name": "Palacio usado por Herodes Antipas (?)",
+     "lat": 31.77594,
+     "lon": 35.23269,
+     "w_m": 30,
+     "d_m": 30,
+     "h_m": 12,
+     "yaw_deg": 90,
+     "description": "Ubicación dudosa (B12).",
+     "refs": [
+      "Lucas 23:7",
+      "TNM B12 (núm. 5)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/117"
+     ]
+    },
+    {
+     "id": "casa-caifas",
+     "name": "Casa de Caifás (?)",
+     "lat": 31.77231,
+     "lon": 35.22974,
+     "w_m": 30,
+     "d_m": 30,
+     "h_m": 10,
+     "yaw_deg": 0,
+     "description": "Casa grande del sumo sacerdote en la ciudad alta (ubicación dudosa): patio central con fuego, arcadas y galería alta con baranda (ilustración de lfb 89).",
+     "refs": [
+      "Mateo 26:57, 58, 69",
+      "Juan 18:15-18",
+      "TNM B12 (núm. 4)"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/871",
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/117"
+     ]
+    }
+   ],
+   "water": [
+    {
+     "id": "betzata",
+     "name": "Estanque de Betzata",
+     "point": [
+      31.78142,
+      35.23591
+     ],
+     "w_m": 46,
+     "d_m": 92,
+     "description": "Estanque doble de unos 46 × 92 m, dividido por un tabique de roca, con cinco pórticos: cuatro alrededor y uno en medio (la ilustración los pinta con columnas y techo de tejas rojas). Fuera del muro en 33 E.C., cerca de la Puerta de las Ovejas.",
+     "refs": [
+      "Juan 5:2, 3",
+      "Perspicacia «Betzata»",
+      "nwtsty «Estanque de Betzata»"
+     ]
+    },
+    {
+     "id": "siloam",
+     "name": "Estanque de Siloam (siglo primero)",
+     "point": [
+      31.76996,
+      35.23466
+     ],
+     "description": "Estanque grande hallado en 2004, a menos de 100 m al sureste del pequeño Birket Silwan: escalones y descansos de piedra que bajan al agua por los lados. Recibe el agua de Guihón por el túnel.",
+     "refs": [
+      "Juan 9:7",
+      "nwtsty «Estanque de Siloam»",
+      "Perspicacia «Estanque»"
+     ]
+    },
+    {
+     "id": "tunel-ezequias",
+     "name": "Túnel de Ezequías",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77306,
+       35.23633
+      ],
+      [
+       31.77304,
+       35.23606
+      ],
+      [
+       31.77301,
+       35.23585
+      ],
+      [
+       31.77293,
+       35.23579
+      ],
+      [
+       31.77278,
+       35.23585
+      ],
+      [
+       31.77265,
+       35.23603
+      ],
+      [
+       31.77252,
+       35.23613
+      ],
+      [
+       31.77237,
+       35.23613
+      ],
+      [
+       31.77222,
+       35.23605
+      ],
+      [
+       31.77212,
+       35.23613
+      ],
+      [
+       31.77191,
+       35.23617
+      ],
+      [
+       31.77171,
+       35.23614
+      ],
+      [
+       31.77148,
+       35.23617
+      ],
+      [
+       31.77132,
+       35.23617
+      ],
+      [
+       31.77115,
+       35.23605
+      ],
+      [
+       31.77106,
+       35.2359
+      ],
+      [
+       31.7711,
+       35.23572
+      ],
+      [
+       31.77117,
+       35.23548
+      ],
+      [
+       31.77125,
+       35.23524
+      ],
+      [
+       31.77123,
+       35.23506
+      ],
+      [
+       31.7711,
+       35.23494
+      ],
+      [
+       31.77095,
+       35.23489
+      ],
+      [
+       31.77087,
+       35.23492
+      ]
+     ],
+     "refs": [
+      "Perspicacia «Guihón»"
+     ]
+    },
+    {
+     "id": "acueducto",
+     "name": "Acueducto",
+     "path": [
+      [
+       31.77242,
+       35.23165
+      ],
+      [
+       31.77341,
+       35.23228
+      ],
+      [
+       31.77453,
+       35.23343
+      ],
+      [
+       31.77529,
+       35.23354
+      ],
+      [
+       31.77638,
+       35.23366
+      ],
+      [
+       31.77682,
+       35.23388
+      ]
+     ],
+     "description": "Acueducto que entraba al monte del templo por el puente del Arco de Wilson (trazado del mapa).",
+     "refs": [
+      "Perspicacia «Jerusalén»",
+      "Mapa it-2 pág. 542"
+     ]
+    }
+   ],
+   "extras": [
+    {
+     "id": "getsemani",
+     "name": "Jardín de Getsemaní (?)",
+     "point": [
+      31.77946,
+      35.23947
+     ],
+     "refs": [
+      "Mateo 26:36",
+      "Juan 18:1",
+      "Perspicacia «Getsemaní»",
+      "TNM B12 (núm. 2)"
+     ]
+    },
+    {
+     "id": "akeldama",
+     "name": "Akéldama (?)",
+     "point": [
+      31.76776,
+      35.23408
+     ],
+     "refs": [
+      "Mateo 27:7, 8",
+      "Hechos 1:19",
+      "TNM B12 (núm. 10)"
+     ]
+    },
+    {
+     "id": "ciudad-alta",
+     "name": "Ciudad alta (casas ricas)",
+     "point": [
+      31.77299,
+      35.2294
+     ]
+    },
+    {
+     "id": "ciudad-baja",
+     "name": "Ciudad baja",
+     "point": [
+      31.77208,
+      35.23443
+     ]
+    },
+    {
+     "id": "segundo-barrio-1",
+     "name": "Segundo barrio (casas)",
+     "point": [
+      31.78014,
+      35.23022
+     ]
+    },
+    {
+     "id": "golgota",
+     "name": "Gólgota (?)",
+     "note": "B12 pone el punto justo fuera de la cara oeste del segundo muro; como el muro aquí sale del mapa de Perspicacia y el punto de B12 caía encima de él, se coloca unos 40 m al oeste de ese muro, a la misma altura.",
+     "description": "Fuera del muro, probablemente al norte/noroeste; cerca había un camino y una tumba nueva en un jardín. La Biblia no dice que fuera una colina. Ubicación dudosa (punto de B12).",
+     "refs": [
+      "Mateo 27:33, 39",
+      "Juan 19:17, 20, 41",
+      "Hebreos 13:12",
+      "Perspicacia «Gólgotha»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/117"
+     ],
+     "point": [
+      31.77751,
+      35.2286
+     ],
+     "w_m": 20,
+     "d_m": 20
+    }
+   ],
+   "houses": {
+    "description": "Una casa del siglo primero (nwtsty): adobes o piedras cortadas, paredes enlucidas, suelo de tierra apisonada o enlosado; techo de vigas sobre postes, cubiertas con cañas y ramas y una capa de tierra apisonada; escalera de mano por fuera en las casas pobres, escalera de piedra en las mejores. Casas de techo plano apiñadas, con pretiles, jarras, esteras, lino secándose, pérgolas con parras, hornos de barro en las azoteas. Algunas casas con cuarto de arriba (el aposento alto de la última cena y de Pentecostés). En la ciudad alta, casas grandes con patio central y galerías. Mercados en calles estrechas con toldos y puestos.",
+    "images": [
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/518",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/542",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/616",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/nwtsty/2026/614",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/871"
+    ]
+   }
+  }
+ ],
+ "jerico": {
+  "note": "Tell es-Sultan. Ningún texto JW da el tamaño ni el trazado del muro; solo que Jericó «no era tan grande», estaba «rodeada por una enorme muralla» alta, de adobe (en las tierras bajas) sobre base de piedra según las ilustraciones, con casas encima del muro. El anillo es una elipse de unos 300 × 150 m (tamaño típico de un tell así), elegida para el modelo: no es dato JW. Ver jericho.md para el resto.",
+  "year": -1473,
+  "walls": [
+   [
+    31.87232,
+    35.44438
+   ],
+   [
+    31.87223,
+    35.44457
+   ],
+   [
+    31.87207,
+    35.44471
+   ],
+   [
+    31.87184,
+    35.44481
+   ],
+   [
+    31.87156,
+    35.44485
+   ],
+   [
+    31.87125,
+    35.44484
+   ],
+   [
+    31.87093,
+    35.44477
+   ],
+   [
+    31.87062,
+    35.44464
+   ],
+   [
+    31.87034,
+    35.44447
+   ],
+   [
+    31.87011,
+    35.44427
+   ],
+   [
+    31.86996,
+    35.44405
+   ],
+   [
+    31.86988,
+    35.44383
+   ],
+   [
+    31.86988,
+    35.44362
+   ],
+   [
+    31.86997,
+    35.44343
+   ],
+   [
+    31.87013,
+    35.44329
+   ],
+   [
+    31.87036,
+    35.44319
+   ],
+   [
+    31.87064,
+    35.44315
+   ],
+   [
+    31.87095,
+    35.44316
+   ],
+   [
+    31.87127,
+    35.44323
+   ],
+   [
+    31.87158,
+    35.44336
+   ],
+   [
+    31.87186,
+    35.44353
+   ],
+   [
+    31.87209,
+    35.44373
+   ],
+   [
+    31.87224,
+    35.44395
+   ],
+   [
+    31.87232,
+    35.44417
+   ]
+  ],
+  "buildings": [
+   {
+    "id": "casa-rahab",
+    "name": "Casa de Rahab (en el muro)",
+    "lat": 31.8711,
+    "lon": 35.4432,
+    "w_m": 6,
+    "d_m": 8,
+    "h_m": 6,
+    "yaw_deg": 270,
+    "approx": "lado elegido",
+    "description": "Casa construida en el muro, con una ventana hacia fuera de la ciudad; azotea plana con tallos de lino secándose y escalera de mano. Se pone en el lado oeste porque los espías huyeron a la región montañosa (al oeste); la Biblia no dice qué lado. Es el único tramo de muro que queda en pie.",
+    "refs": [
+     "Josué 2:6, 15, 16",
+     "Josué 6:22, 23",
+     "Perspicacia «Jericó», «Rahab», «Casa»"
+    ],
+    "images": [
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/305",
+     "https://wol.jw.org/es/wol/mp/r4/lp-s/lfb/2020/306"
+    ]
+   },
+   {
+    "id": "puerta-jerico",
+    "name": "Puerta de la ciudad",
+    "approx": "posición elegida",
+    "lat": 31.87092,
+    "lon": 35.44474,
+    "w_m": 8,
+    "d_m": 15,
+    "h_m": 9,
+    "yaw_deg": 90,
+    "description": "La puerta que se cerraba al anochecer (Josué 2:5, 7). Se pone hacia el este (camino del Jordán), sin fuente JW.",
+    "refs": [
+     "Josué 2:5, 7"
+    ],
+    "images": []
+   }
+  ]
+ }
+}

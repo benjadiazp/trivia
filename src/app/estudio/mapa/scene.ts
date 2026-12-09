@@ -500,7 +500,8 @@ export async function createMapScene(
     {
       scene,
       project: terrain.project,
-      groundAt: (x, z) => Math.max(0, groundY((z - z0) / perLat, (x - x0) / perLon)),
+      // At full relief: the towns apply the current factor themselves.
+      groundAt: (x, z) => Math.max(0, terrain.groundY((z - z0) / perLat, (x - x0) / perLon)),
     },
     places
   );

@@ -1,6 +1,7 @@
 import recordedClips from "@/data/voice-clips.json";
 import { PHOTOS_PER_ANIMAL, animals, photoPath } from "@/data/prizes";
 import terrain from "../../public/terrain/terrain.json";
+import models from "@/data/models.json";
 import { SFX_FILES } from "./sfx";
 
 // What each "save for offline" button downloads. The service worker adds the
@@ -16,11 +17,12 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
         // The games: every voice recording, the sound effects and every prize photo.
         pages: ["/", "/trivia", "/rosco", "/quien-soy"],
         files: [
-          ...Object.values(recordedClips).flatMap((clips) => Object.values(clips)),
+          ...Object.entries(recordedClips).flatMap(([game, clips]) => (game === "mapa" ? [] : Object.values(clips))),
           ...SFX_FILES,
           ...animals.flatMap((animal) => Array.from({ length: PHOTOS_PER_ANIMAL }, (_, i) => photoPath(animal.slug, i + 1))),
         ],
-        prune: ["/audio/"],
+        // Not /audio/mapa/: the map's narration belongs to the study tools.
+        prune: ["/audio/trivia/", "/audio/rosco/", "/audio/quien/"],
       }
     : {
         // The study tools: the genealogy and the map, with all its terrain,
@@ -34,6 +36,9 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           terrain.regions.detail.color.file,
           terrain.regions.fine.color.file,
           ...Object.values(terrain.regions.fine.tiles),
+          // The narrator, and the 3D models at every level of detail.
+          ...Object.values(recordedClips.mapa ?? {}),
+          ...Object.values(models).flatMap((m) => m.files),
         ],
-        prune: ["/terrain/"],
+        prune: ["/terrain/", "/audio/mapa/", "/models/"],
       };
