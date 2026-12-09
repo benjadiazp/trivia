@@ -165,7 +165,8 @@ export async function createMapScene(
   // rate. The painted ground at full Retina size is what the GPU feels most,
   // so while frames come slower than ~50 a second it draws a little coarser
   // (down to 1 pixel per point), and sharper again when there is room.
-  // ?nitidez=1.5 (with ?depurar) holds the sharpness still, for measuring.
+  // ?nitidez=1.5 (with ?depurar) holds the sharpness still, for measuring
+  // (and keeps every frame, even on a device found slow).
   const pinnedRatio = params.has("depurar") ? Number(params.get("nitidez")) || 0 : 0;
   let bestRatio = pinnedRatio || FULL_RATIO;
   if (pinnedRatio) renderer.setPixelRatio(pinnedRatio);
@@ -1216,7 +1217,7 @@ export async function createMapScene(
   const lifeLoop = () => {
     lifeFrame = requestAnimationFrame(lifeLoop);
     lifeSkip = !lifeSkip;
-    if (slowDevice && lifeSkip) return;
+    if (slowDevice && lifeSkip && !pinnedRatio) return;
     if (document.visibilityState === "visible") {
       pace(performance.now());
       tick();
@@ -1434,7 +1435,7 @@ export async function createMapScene(
     prof.frame();
     requestStream();
     if (flight || moving) {
-      if (slowDevice) setRatio(MOVING_RATIO);
+      if (slowDevice && !pinnedRatio) setRatio(MOVING_RATIO);
       clearTimeout(settle);
       // Once still, draw once more at full sharpness.
       settle = window.setTimeout(() => {
