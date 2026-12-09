@@ -182,10 +182,14 @@ is a bit broken", "how deep are the generations"):
 - Stay on three.js in TypeScript. No engine rewrite in Rust or anything
   else: the costs are on the GPU and in a few CPU loops, not in the
   language, and a rewrite would stop the content for weeks.
-- Move to WebGPU step by step: a `?webgpu` switch on `WebGPURenderer`,
-  shaders ported to TSL one file at a time, the WebGL path the default
-  until WebGPU measures better (Jerusalén and Capernaúm in `?depurar`).
-  It falls back to WebGL 2 where WebGPU is missing.
+- WebGPU is the target (owner, 2026-12-09, after the spike): the map moves
+  fully to `WebGPURenderer` with TSL materials, which also compile to
+  WebGL 2 where WebGPU is missing, so the old `WebGLRenderer` path and its
+  GLSL patches are deleted once every layer is ported. No new
+  `onBeforeCompile` GLSL: new materials are written in TSL. Until parity,
+  `?webgpu` turns it on and WebGL stays the default; the default switches
+  after both are measured on an idle machine (Jerusalén and Capernaúm in
+  `?depurar`, one tab).
 - Then move per-copy work to compute shaders: picking which copies to draw
   and at what detail (now 3-5 ms of CPU per frame in Jerusalén), grass and
   ground cover with compaction, debris physics and falling bodies in
