@@ -46,6 +46,62 @@ for o in new:
     if o not in (arm, body):
         bpy.data.objects.remove(o, do_unlink=True)
 body.name = cfg["id"]
+
+
+def stiffen_props():
+    """
+    A staff or a crook held in a hand is skinned by Meshy to the hand and to
+    the leg beside it, so it bends as the legs move. A loose piece of the mesh
+    (an island) that is long and thin and mostly weighted to a hand is bound
+    to that forearm alone (the wrist turns a lot in some clips): it then
+    swings with the arm, rigid.
+    """
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.verts.ensure_lookup_table()
+    co = np.array([v.co[:] for v in bm.verts])
+    # glTF splits vertices at seams: join them by position first.
+    first = {}
+    rep = np.array([first.setdefault(tuple(c), i) for i, c in enumerate(np.round(co, 5))])
+    parent = np.arange(len(co))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for e in bm.edges:
+        a, b = find(rep[e.verts[0].index]), find(rep[e.verts[1].index])
+        if a != b:
+            parent[a] = b
+    bm.free()
+    roots = np.array([find(rep[i]) for i in range(len(co))])
+    names = {g.index: g.name for g in body.vertex_groups}
+    for r in np.unique(roots):
+        idx = np.where(roots == r)[0]
+        ext = np.sort(np.ptp(co[idx], axis=0))
+        if len(idx) < 20 or ext[2] < 0.3 or ext[2] < 3 * ext[1]:
+            continue
+        w = {}
+        for i in idx:
+            for g in body.data.vertices[i].groups:
+                w[names[g.group]] = w.get(names[g.group], 0) + g.weight
+        top, share = max(w.items(), key=lambda x: x[1])
+        if not top.endswith("Hand") or share / len(idx) < 0.4:
+            continue
+        top = top.replace("Hand", "ForeArm") if top.replace("Hand", "ForeArm") in body.vertex_groups else top
+        hand = body.vertex_groups[top]
+        ids = [int(i) for i in idx]
+        for g in body.vertex_groups:
+            g.remove(ids)
+        hand.add(ids, 1.0, "REPLACE")
+        print(f"PROP {len(ids)} vertices, {ext[2]:.2f} m long, bound to {top}")
+
+
+stiffen_props()
+
 # Keyframes come in at the scene's rate at import time.
 import_fps = sc.render.fps / sc.render.fps_base
 
@@ -156,6 +212,46 @@ for name, act in actions.items():
     clips[name] = {"start": start, "frames": n, "seconds": round(seconds, 4), "stride": round(max(0.0, speed) * seconds, 4)}
     print(f"CLIP {name}: {n} frames, {seconds:.3f} s, pace {speed:.2f} m/s")
     start += n
+
+
+def breathe(seconds=3.0):
+    """
+    A standing idle made here rather than by Meshy: the model's own pose
+    (arms as sculpted, a staff upright) with slow breathing in the chest, a
+    little sway of the hips and a turn of the head. Meshy's idles lift the
+    forearms or twist the whole body, which looks odd on these models.
+    """
+    global start
+    rest()
+    if arm.animation_data:
+        arm.animation_data.action = None
+    n = round(seconds * FPS)
+    moves = {
+        # bone: (axis, degrees, cycles per loop, phase)
+        "mixamorig:Spine1": ("X", 1.2, 1, 0.0),
+        "mixamorig:Spine2": ("X", 1.0, 1, 0.1),
+        "mixamorig:Neck": ("X", -0.8, 1, 0.2),
+        "mixamorig:Head": ("Y", 4.0, 1, 0.35),
+        "mixamorig:Hips": ("Y", 1.2, 1, 0.6),
+        "mixamorig:LeftShoulder": ("X", 0.8, 1, 0.1),
+        "mixamorig:RightShoulder": ("X", 0.8, 1, 0.1),
+    }
+    for k in range(n):
+        for name, (axis, deg, cyc, ph) in moves.items():
+            pb = arm.pose.bones.get(name)
+            if pb:
+                a = math.radians(deg) * math.sin(2 * math.pi * (k / n * cyc + ph))
+                pb.matrix_basis = Matrix.Rotation(a, 4, axis)
+        bpy.context.view_layer.update()
+        rows.append([[K[r][c] for r in range(3) for c in range(4)] for K in (G @ N @ aw @ pb.matrix @ pb.bone.matrix_local.inverted() @ aw.inverted() @ Ninv @ Ginv for pb in arm.pose.bones)])
+    clips["idle"] = {"start": start, "frames": n, "seconds": seconds, "stride": 0}
+    print(f"CLIP idle: {n} frames, {seconds:.3f} s, made here (breathing)")
+    start += n
+    rest()
+
+
+if cfg.get("breathe", True):
+    breathe()
 
 data = np.array(rows, dtype=np.float32)  # frames x bones x 12
 data.astype(np.float16).tofile(os.path.join(out, "anim.bin"))
