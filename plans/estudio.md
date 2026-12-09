@@ -337,3 +337,23 @@ deserts; Play at storytelling pace; a narrator reading each step):
   Elías on Carmel, the destruction of Jerusalén, Pablo's shipwreck...),
   narration (ElevenLabs: dry run and the owner's yes first), Meshy models
   replacing the simple actors (list and credits approved first).
+
+### Round 6 (2026-12-09): detailed cities and real models
+
+- The owner's standard: "low poly" means optimized for the browser, not a
+  stylized look. Models must be good quality, with LODs (detailed up close,
+  light from afar), textures and dedicated shaders, following the JW
+  publications (the Study Bible's media included).
+- Done: a facade shader on the code-built towns (masonry courses, mud
+  bricks, a door with its lintel, small high windows, parapets, roof
+  hatches, gate passages, arrow slits). Its detail fades with distance.
+  Also real battlements, gatehouses, outside stairs, Jerusalén's size by era,
+  and Rahab's house in Jericó's wall.
+- Approved and running: about 1,270 Meshy credits for 42 models (6 hero
+  pieces and 36 props), each exported in 3 LODs from Blender. At runtime:
+  far = code-built boxes, mid = lod2, near = lod0 only for the nearest
+  instances; crowds always on lod2; keep a triangle budget.
+- Next: Jerusalén laid out by era from the JW maps (walls, gates, the temple
+  hill, Ofel, the western hill), not the generic round town. Then the scenes
+  for Jericó, the wilderness (58 stops, 98 events) and the Flood, from the
+  research files.

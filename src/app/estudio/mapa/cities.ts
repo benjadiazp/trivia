@@ -43,7 +43,13 @@ const seeded = (text: string) => {
   return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
 };
 
-type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string };
+/**
+ * What the facade shader draws on a box (see FACADE): plain, a house (stone
+ * courses, a door on its front, small high windows, a parapet), city wall,
+ * tower, gate, fine temple ashlar, outside stair, or mud brick.
+ */
+const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7 } as const;
+type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
   place: Place;
@@ -70,6 +76,9 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   roof: () => new THREE.CylinderGeometry(0.62, 0.62, 1, 3, 1).rotateZ(Math.PI / 2).scale(1, 0.55, 1).translate(0, 0.27, 0),
   dome: () => new THREE.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
   column: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 8).translate(0, 0.5, 0),
+  // An outside stair up to a flat roof: a wedge, high at -x.
+  wedge: () =>
+    new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(1, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false }).translate(-0.5, 0, -0.5),
   // A pyramid: four sides.
   pyramid: () => new THREE.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
 };
@@ -78,7 +87,7 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
   const style = styleOf(place.id);
   const random = seeded(place.id);
   const [cx, cz] = ctx.project(place.lat, place.lon);
-  const size = LARGE.has(place.id) ? 1 : MEDIUM.has(place.id) ? 0.7 : 0.5;
+  const size = sizeOf(place.id, year);
   const radius = 0.24 * size + 0.06;
   const pal = PALETTE[style];
   const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)];
@@ -89,7 +98,7 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
 
   // The main building in the middle, by land and age.
   let core = 0;
-  if (place.id === "jerusalen") core = jerusalemTemple(year, add);
+  if (place.id === "jerusalen") core = jerusalemTemple(year, (i) => add({ kind: KIND.ashlar, ...i }));
   else if (place.id === "babilonia" || place.id === "ur") {
     // A stepped brick tower (Babel in lfb lesson 7; Babylon's in "Seamos
     // valientes"): plain, with no shrine on top.
@@ -141,7 +150,14 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
     const d = 0.016 + random() * 0.014;
     const h = (style === "classical" ? 0.016 : 0.012) + random() * 0.01 + (r < radius * 0.4 ? 0.006 : 0);
     const yaw = Math.round(random() * 4) * (Math.PI / 2) + (random() - 0.5) * 0.3;
-    add({ part: "box", x, z, w, h, d, yaw, color: pick(pal.walls) });
+    const kind = style === "egypt" || style === "mesopotamia" ? KIND.brick : KIND.house;
+    add({ part: "box", x, z, w, h, d, yaw, color: pick(pal.walls), kind });
+    // Flat-roofed houses had an outside stair up to the roof (study
+    // edition, "Una casa del siglo primero"; Jericó's in lfb lesson 30).
+    if (!pal.roof && random() < 0.55) {
+      const side = d / 2 + 0.0022;
+      add({ part: "wedge", x: x - Math.sin(yaw) * side, z: z - Math.cos(yaw) * side, w: w * 0.62, h: h * 0.98, d: 0.0042, yaw, color: pick(pal.walls), kind: KIND.stair });
+    }
     if (pal.roof) add({ part: "roof", x, z, y: at(x, z) + h, w: w * 1.05, h: 0.012, d: d * 1.1, yaw, color: pick(pal.roof) });
     i++;
   }
@@ -149,6 +165,19 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
   // The city wall with towers (not in Egypt's open towns, nor in a city whose
   // walls were down at the time).
   const walled = style !== "egypt" && wallsStand(place.id, year);
+  // Merlons along the top of a wall or tower, so it has real battlements.
+  const battlements = (x: number, z: number, top: number, len: number, depth: number, yaw: number, color: string) => {
+    const n = Math.max(2, Math.round(len / 0.0075));
+    const step = len / n;
+    for (let k = 0; k < n; k++) {
+      const t = -len / 2 + step * (k + 0.5);
+      for (const face of [-1, 1]) {
+        const ox = Math.cos(-yaw) * t - Math.sin(-yaw) * face * (depth / 2 - 0.0015);
+        const oz = Math.sin(-yaw) * t + Math.cos(-yaw) * face * (depth / 2 - 0.0015);
+        add({ part: "box", x: x + ox, z: z + oz, y: at(x, z) + top, w: step * 0.5, h: 0.0045, d: 0.003, yaw, color }, wall);
+      }
+    }
+  };
   let rahab: CityModel["rahab"];
   if (walled) {
     const segments = Math.round(20 + size * 16);
@@ -156,6 +185,8 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
     // city (Josué 2:15; lfb lesson 30). Which side isn't known: the west,
     // toward the hills where the spies hid (2:16).
     const rahabAt = place.id === "jerico" ? Math.round(segments * 0.5) : -1;
+    // Gates: one to the east, and a second to the west in the large cities.
+    const gates = new Set([0, size >= 1 ? Math.round(segments / 2) : -1].filter((g) => g >= 0 && g !== rahabAt));
     for (let i = 0; i < segments; i++) {
       const a0 = (i / segments) * Math.PI * 2;
       const a1 = ((i + 1) / segments) * Math.PI * 2;
@@ -185,11 +216,35 @@ export function buildCity(place: Place, ctx: CityContext, year: number): CityMod
         };
         continue;
       }
-      add({ part: "box", x: mx, z: mz, w: len * 1.02, h: 0.028, d: 0.012, yaw: yawW, color: pal.wall }, wall);
-      if (i % 3 === 0) add({ part: "box", x: x0, z: z0, w: 0.026, h: 0.042, d: 0.026, yaw: -a0, color: pal.tower }, wall);
+      if (gates.has(i)) {
+        // A gatehouse: a deep, tall block with its passage, between two towers.
+        add({ part: "box", x: mx, z: mz, w: len * 1.02, h: 0.036, d: 0.024, yaw: yawW, color: pal.tower, kind: KIND.gate }, wall);
+        for (const t of [-0.5, 0.5]) {
+          const tx = mx + Math.cos(-yawW) * len * t;
+          const tz = mz + Math.sin(-yawW) * len * t;
+          add({ part: "box", x: tx, z: tz, w: 0.024, h: 0.046, d: 0.028, yaw: yawW, color: pal.tower, kind: KIND.tower }, wall);
+          battlements(tx, tz, 0.046, 0.024, 0.028, yawW, pal.tower);
+        }
+        continue;
+      }
+      const brick = style === "mesopotamia" || place.id === "jerico";
+      add({ part: "box", x: mx, z: mz, w: len * 1.02, h: 0.028, d: 0.012, yaw: yawW, color: pal.wall, kind: brick ? KIND.brick : KIND.wall }, wall);
+      battlements(mx, mz, 0.028, len, 0.012, yawW, pal.wall);
+      if (i % 3 === 0 && !gates.has(i - 1) && !gates.has((i + segments - 1) % segments)) {
+        add({ part: "box", x: x0, z: z0, w: 0.026, h: 0.042, d: 0.026, yaw: -a0, color: pal.tower, kind: KIND.tower }, wall);
+        battlements(x0, z0, 0.042, 0.026, 0.026, -a0, pal.tower);
+      }
     }
   }
   return { place, center: new THREE.Vector3(cx, at(0, 0), cz), radius, instances, wall, rahab };
+}
+
+/** How large a city is drawn in a year. */
+function sizeOf(id: string, year: number) {
+  // Jerusalén grew: a small walled town in Melquisedec's and the Jebusites'
+  // days, David's city on its ridge, then from Salomón on the temple hill too.
+  if (id === "jerusalen") return year < -1070 ? 0.45 : year < -1027 ? 0.6 : 1;
+  return LARGE.has(id) ? 1 : MEDIUM.has(id) ? 0.7 : 0.5;
 }
 
 /** Whether a city's walls stood in a year. */
@@ -253,12 +308,107 @@ function jerusalemTemple(year: number, add: (i: Omit<Instance, "y"> & { y?: numb
   return 0;
 }
 
+// The facade shader: draws on each building what is too small to model,
+// sized from the building's own measures, so a house always has one door
+// and a wall its courses. Up close it shows the masonry (stone courses with
+// staggered joints, mud bricks), the plank door on a house's front with its
+// lintel, small high windows (study edition, "Una casa del siglo primero"),
+// a lighter parapet and the roof hatch; gates get their dark passage. From
+// afar the detail fades into the plain colour, so it never shimmers.
+const FACADE = /* glsl */ `
+if (vKind > 0.5) {
+  vec3 p = vCityP;
+  float h = vCitySize.y;
+  bool top = vCityN.y > 0.5;
+  bool alongZ = abs(vCityN.x) > 0.5;
+  float u = alongZ ? p.z : p.x;
+  float faceW = alongZ ? vCitySize.z : vCitySize.x;
+  float k = floor(vKind + 0.5);
+  // World units per pixel: how much detail this pixel can carry.
+  float px = max(length(fwidth(p)), 1e-6);
+  vec3 c = diffuseColor.rgb;
+  if (k == 6.0) {
+    // Stair steps.
+    float st = fract(p.y / (h / 9.0));
+    c *= 1.0 - 0.25 * smoothstep(0.75, 0.95, st) * (1.0 - smoothstep(h / 40.0, h / 12.0, px));
+  } else if (top) {
+    // The flat roof: a lighter parapet round the edge, beaten earth inside,
+    // and the hatch down into the house.
+    float edge = min(vCitySize.x * 0.5 - abs(p.x), vCitySize.z * 0.5 - abs(p.z));
+    float rim = min(vCitySize.x, vCitySize.z) * 0.09;
+    float fine = 1.0 - smoothstep(rim * 0.3, rim * 1.2, px);
+    c *= mix(1.0, edge < rim ? 1.08 : 0.86, fine);
+    if (k == 1.0 || k == 7.0) {
+      vec2 hatch = abs(p.xz - vec2(vCitySize.x * 0.22, -vCitySize.z * 0.18));
+      float hs = min(vCitySize.x, vCitySize.z) * 0.09;
+      c = mix(c, vec3(0.12, 0.09, 0.07), step(max(hatch.x, hatch.y), hs) * fine);
+    }
+  } else if (abs(vCityN.y) < 0.5) {
+    // Masonry: stone courses with staggered joints, or small mud bricks.
+    float course = k == 7.0 ? h / 14.0 : k == 5.0 ? h / 12.0 : k == 1.0 ? h / 7.0 : h / 10.0;
+    float blockW = course * (k == 7.0 ? 2.2 : k == 5.0 ? 3.0 : 1.8);
+    float row = floor(p.y / course);
+    float fy = fract(p.y / course);
+    float bx = u / blockW + row * 0.5;
+    float fx = fract(bx);
+    float fine = 1.0 - smoothstep(course * 0.12, course * 0.45, px);
+    float joint = max(1.0 - smoothstep(0.0, 0.1, min(fy, 1.0 - fy)), 1.0 - smoothstep(0.0, 0.06, min(fx, 1.0 - fx)));
+    float n = fract(sin(dot(vec2(row, floor(bx)), vec2(12.9898, 78.233))) * 43758.5453);
+    c *= 1.0 + ((n - 0.5) * 0.14 - joint * 0.2) * fine;
+    // Walls: a sloping base of larger stones (lfb lesson 30); the top course lighter.
+    if ((k == 2.0 || k == 3.0 || k == 7.0) && p.y < h * 0.28) c *= mix(1.0, 0.9, fine);
+    float big = 1.0 - smoothstep(h * 0.03, h * 0.12, px);
+    if (p.y > h * 0.9) c *= mix(1.0, 1.07, big);
+    if (k == 1.0 || k == 7.0) {
+      // The door on the front, with a lintel; small high windows.
+      bool front = vCityN.z > 0.5;
+      float dw = faceW * 0.1;
+      float du = abs(u + faceW * 0.18);
+      if (front && du < dw && p.y < h * 0.52) c = mix(c, vec3(0.33, 0.21, 0.12) * (0.85 + 0.15 * step(0.5, fract(u / (dw * 0.5)))), big);
+      if (front && du < dw * 1.5 && abs(p.y - h * 0.56) < h * 0.04) c = mix(c, c * 1.15, big);
+      float wu = min(abs(u - faceW * 0.25), abs(u + faceW * (front ? 0.6 : 0.2)));
+      if (wu < faceW * 0.045 && abs(p.y - h * 0.72) < h * 0.07) c = mix(c, vec3(0.1, 0.08, 0.06), big);
+    }
+    if (k == 3.0) {
+      // Narrow arrow slits in the towers.
+      if (abs(u) < faceW * 0.035 && abs(p.y - h * 0.7) < h * 0.08) c = mix(c, vec3(0.1, 0.08, 0.06), big);
+    }
+    if (k == 4.0 && !alongZ) {
+      // The gate's passage, with its wooden doors.
+      float gw = faceW * 0.16;
+      float arch = h * 0.5 + sqrt(max(0.0, gw * gw - u * u)) * 0.6;
+      if (abs(u) < gw && p.y < arch) c = mix(c, vec3(0.28, 0.18, 0.1) * (0.8 + 0.2 * step(0.5, fract(u / (gw * 0.25)))), big);
+    }
+  }
+  diffuseColor.rgb = c;
+}
+`;
+
 /** All the cities, drawn many at once; updated when the year changes. */
 export function createCities(ctx: CityContext, places: Place[]) {
   const group = new THREE.Group();
   ctx.scene.add(group);
   const meshes = new Map<string, THREE.InstancedMesh>();
   const material = new THREE.MeshLambertMaterial({ color: "#ffffff" });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aKind;\nvarying vec3 vCityP;\nvarying vec3 vCityN;\nvarying vec3 vCitySize;\nvarying float vKind;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vCitySize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        #else
+          vCitySize = vec3(1.0);
+        #endif
+        vCityP = position * vCitySize;
+        vCityN = normal;
+        vKind = aKind;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCityP;\nvarying vec3 vCityN;\nvarying vec3 vCitySize;\nvarying float vKind;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\n" + FACADE);
+  };
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   const cities = new Map<string, CityModel>();
@@ -287,6 +437,7 @@ export function createCities(ctx: CityContext, places: Place[]) {
         }
         mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * 1.3) + 16);
         mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
+        mesh.geometry.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
         group.add(mesh);
         meshes.set(part, mesh);
       }
@@ -301,12 +452,14 @@ export function createCities(ctx: CityContext, places: Place[]) {
       dummy.updateMatrix();
       mesh.setMatrixAt(k, dummy.matrix);
       mesh.setColorAt(k, color.set(i.color));
+      (mesh.geometry.getAttribute("aKind") as THREE.InstancedBufferAttribute).setX(k, i.kind ?? 0);
       used.set(i.part, k + 1);
     }
     for (const [part, mesh] of meshes) {
       mesh.count = used.get(part) ?? 0;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.geometry.getAttribute("aKind").needsUpdate = true;
       mesh.computeBoundingSphere();
     }
   };
