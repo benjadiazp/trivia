@@ -27,6 +27,19 @@ const MODEL_FOR = {
   "tienda-arca": { model: "tent", fit: true },
   "casa-rahab": { model: "rahab-house", fit: false },
   "puerta-jerico": { model: "city-gate", fit: false },
+  // Modelled with Meshy from how the Bible and the publications describe
+  // them, fitted to the plan; Zerubbabel's temple comes with its walled
+  // court, so it keeps its own proportions (along: turned to the plan).
+  // `top`: the height of the model's highest part (its tallest tower), which
+  // the plan's height (the walls) would squash: the Antonia's south-east
+  // tower rose some 70 cubits; Herodes' palace had Fasael's tower, about 40 m.
+  antonia: { model: "antonia", fit: true, top: 32 },
+  "palacio-herodes": { model: "palacio-herodes", fit: true, top: 40 },
+  "palacio-salomon": { model: "palacio-salomon", fit: true },
+  "palacio-david": { model: "palacio-david", fit: true },
+  "portico-trono": { model: "portico-trono", fit: true },
+  "casa-bosque-libano": { model: "casa-bosque-libano", fit: true },
+  "templo-zorobabel": { model: "templo-zorobabel", fit: false, along: true },
 };
 // Parts of a building already in its model.
 const SKIP = new Set(["portico-salomon-templo", "jakin", "boaz", "carritos", "plataforma-cobre"]);
@@ -48,7 +61,7 @@ const building = (b) => {
     d: b.d_m,
     h: b.h_m,
     yaw: b.yaw_deg ?? 0,
-    ...(m ? { model: m.model, fit: m.fit } : {}),
+    ...(m ? { model: m.model, fit: m.fit, ...(m.along ? { along: true } : {}), ...(m.top ? { top: m.top } : {}) } : {}),
     ...(FLAT.has(b.id) ? { flat: true } : {}),
     ...(PLATFORM.has(b.id) ? { platform: true } : {}),
     ...(b.state === "ruin" || /ruina/i.test(b.id) ? { ruin: true } : {}),

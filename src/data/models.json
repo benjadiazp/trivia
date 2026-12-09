@@ -2284,5 +2284,138 @@
    "/models/elias-lod2-c2dadbcc78aa.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "antonia": {
+  "kind": "hero",
+  "meters": [
+   140.557,
+   104.782,
+   141
+  ],
+  "tris": [
+   15000,
+   5000,
+   1200
+  ],
+  "files": [
+   "/models/antonia-lod0-a6164557b2aa.glb",
+   "/models/antonia-lod1-7c8057bd133b.glb",
+   "/models/antonia-lod2-c7fc862689e1.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "palacio-david": {
+  "kind": "hero",
+  "meters": [
+   22,
+   11.841,
+   22
+  ],
+  "tris": [
+   11656,
+   4999,
+   1200
+  ],
+  "files": [
+   "/models/palacio-david-lod0-f9cafe0483f0.glb",
+   "/models/palacio-david-lod1-a087d5dc1ea4.glb",
+   "/models/palacio-david-lod2-90359af2c17a.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "palacio-herodes": {
+  "kind": "hero",
+  "meters": [
+   188.76,
+   111.507,
+   299
+  ],
+  "tris": [
+   12120,
+   5000,
+   1200
+  ],
+  "files": [
+   "/models/palacio-herodes-lod0-6a28244299fa.glb",
+   "/models/palacio-herodes-lod1-cdf13f62136d.glb",
+   "/models/palacio-herodes-lod2-8e438dfab05c.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "palacio-salomon": {
+  "kind": "hero",
+  "meters": [
+   61.261,
+   15.863,
+   64
+  ],
+  "tris": [
+   8558,
+   5000,
+   1200
+  ],
+  "files": [
+   "/models/palacio-salomon-lod0-7dd1d3807bcd.glb",
+   "/models/palacio-salomon-lod1-a046df87a1d3.glb",
+   "/models/palacio-salomon-lod2-b613f78bfdd0.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "portico-trono": {
+  "kind": "hero",
+  "meters": [
+   37.975,
+   23.05,
+   44
+  ],
+  "tris": [
+   7582,
+   4999,
+   1200
+  ],
+  "files": [
+   "/models/portico-trono-lod0-df2ab2722e57.glb",
+   "/models/portico-trono-lod1-d89e657e42d4.glb",
+   "/models/portico-trono-lod2-237761f134b1.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "casa-bosque-libano": {
+  "kind": "hero",
+  "meters": [
+   18.089,
+   14.678,
+   44.5
+  ],
+  "tris": [
+   12711,
+   5000,
+   1200
+  ],
+  "files": [
+   "/models/casa-bosque-libano-lod0-909418182856.glb",
+   "/models/casa-bosque-libano-lod1-0529b3aa6cda.glb",
+   "/models/casa-bosque-libano-lod2-f3e3124a62d4.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "templo-zorobabel": {
+  "kind": "hero",
+  "meters": [
+   68.463,
+   28.114,
+   95
+  ],
+  "tris": [
+   12828,
+   5000,
+   1200
+  ],
+  "files": [
+   "/models/templo-zorobabel-lod0-21f3619db5c1.glb",
+   "/models/templo-zorobabel-lod1-eb175b4b5b32.glb",
+   "/models/templo-zorobabel-lod2-c331e520bcea.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  }
 }

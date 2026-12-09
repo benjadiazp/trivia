@@ -27,6 +27,10 @@ type Building = {
   yaw: number;
   model?: string;
   fit?: boolean;
+  /** Turned so its long side follows the plan, but not stretched (a building with towers). */
+  along?: boolean;
+  /** A fitted model's highest part (its tallest tower), when the plan's height is the walls'. */
+  top?: number;
   flat?: boolean;
   /** Other buildings inside it stand on its top. */
   platform?: boolean;
@@ -267,8 +271,13 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     if (b.model) {
       const m = MODELS[b.model].meters;
       // Fitted: as wide and deep as the maps say, as tall as the text says.
-      const stretch: [number, number, number] | undefined = b.fit ? [b.w / m[0], (b.h || m[1]) / m[1], b.d / m[2]] : undefined;
-      model(b.model, x, z, yaw, 1, stretch);
+      // A modelled building whose long side runs the other way is turned a
+      // quarter round rather than squashed into the plan (`along`: turned
+      // so, but kept in its own proportions, towers and all).
+      const turn = (b.fit || b.along) && b.w !== b.d && b.w > b.d !== m[0] > m[2];
+      const [w, d] = turn ? [b.d, b.w] : [b.w, b.d];
+      const stretch: [number, number, number] | undefined = b.fit ? [w / m[0], (b.top ?? (b.h || m[1])) / m[1], d / m[2]] : undefined;
+      model(b.model, x, z, yaw + (turn ? Math.PI / 2 : 0), 1, stretch);
       continue;
     }
     // On a slope a building stands on a base: from the lowest corner up.
