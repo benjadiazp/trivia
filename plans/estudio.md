@@ -176,6 +176,30 @@ is a bit broken", "how deep are the generations"):
 - The UI is in Spanish, like the games. It must work on a laptop, a tablet
   and a TV via AirPlay.
 
+### Map engine (owner, 2026-12-09)
+
+- Stay on three.js in TypeScript. No engine rewrite in Rust or anything
+  else: the costs are on the GPU and in a few CPU loops, not in the
+  language, and a rewrite would stop the content for weeks.
+- Move to WebGPU step by step: a `?webgpu` switch on `WebGPURenderer`,
+  shaders ported to TSL one file at a time, the WebGL path the default
+  until WebGPU measures better (Jerusalén and Capernaúm in `?depurar`).
+  It falls back to WebGL 2 where WebGPU is missing.
+- Then move per-copy work to compute shaders: picking which copies to draw
+  and at what detail (now 3-5 ms of CPU per frame in Jerusalén), grass and
+  ground cover with compaction, debris physics and falling bodies in
+  battles, crowds steering, particles.
+- Keep drawing everything instanced and pooled: one instanced mesh per
+  model and level, buffers allocated once and rewritten in place, story
+  copies reused, only `dynamic` copies rewritten each frame.
+- When the countryside and battles add tens of thousands of entities,
+  keep them data-oriented, ECS style (like Unity DOTS): components in
+  typed arrays (structure of arrays) the GPU can read directly, and town
+  building, terrain sampling and paths in Web Workers (SharedArrayBuffer
+  needs the COOP and COEP headers).
+- Rust compiled to WebAssembly only for one hot CPU function, if profiling
+  ever shows one worth it.
+
 ## Genealogy: plan
 
 1. **First version (started 2026-12-08):**
