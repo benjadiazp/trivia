@@ -44,6 +44,7 @@ the rounds below.
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | in progress (WebGPU porting agent): physical sky into a cube map per hour (background, models' environment, water reflections), stars and moon phase in code, moon by day, `setCelestialOverride` for stories |
 | 32 | Realistic water | in progress (water agent, TSL on ?webgpu): camera-following clipmap mesh, FFT waves in compute with wind per region and story, sky reflections, depth-based colour and refraction, whitecaps, shore foam, boat wakes, caustics |
 | 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | researched (~/trivia-research-cache/research/stories/gabaon.md); to build on the sky override: night march from Guilgal, rout at Gabaón, flight down Bet-Horón, hailstones to Azecá, sun held over Gabaón and moon over the valley of Ayalón for about a day |
+| 34 | The Earth before Adán: the creative days of Génesis 1 on the timeline, with dinosaurs and volcanoes (owner, 2026-12-09) | done (see "Creation" below): a "Creación" era without dates, a 10-step story, creation.ts, six dinosaur models; to do: narration clips, animated dinosaurs, the WebGPU materials adopting the hooks |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -518,3 +519,85 @@ Next if the port goes on: the ground's missing parts, cards and stand-ins in
 the same compute pass, then the other layers file by file (each gets its
 node material in webgpu/materials.ts and leaves the spike's hidden list).
 
+
+### Creation (2026-12-09)
+
+Owner: "see the Earth before Adán and Eva, rewinding thousands and millions
+of years ... dinosaurs, volcanoes erupting". Research in
+`~/trivia-research-cache/research/stories/creation.md` (Perspicacia
+«Creación» and «Día», ijwbq 138 on dinosaurs, ¡Despertad! 2021 núm. 3).
+
+**No dates before Adán** (owner, 2026-12-09): the creative days aren't
+literal 24-hour days and may span millions of years, so nothing before Adán
+(4026 a.E.C.) shows or reads a year: not the axis, the ticks, the readout,
+the cards or the narration. Only the names: "En el principio", "Primer día
+creativo" ... "Sexto día creativo", and the note "La Biblia no dice cuánto
+duró cada día creativo; cada uno duró al menos miles de años."
+- `years.mjs`: `ADAN_YEAR`, `CREATION_PERIODS`, `creationStage`; the
+  timeline's knots and weights (`TIMELINE`, the era takes about a sixth of
+  the bar). Inside, the periods are stand-in numbers before Adán (1,000 a
+  period), never shown: `formatYear` turns any of them into the period's
+  name.
+- Data: a step before Adán has `period` (0 to 6.99) instead of a year
+  (`journeys.json`, journey `creacion`), and `scene.view` for its camera.
+- `check:mapa` rejects a year or `around` before Adán, a digit or "a.E.C."
+  in a period step's title, text or note, and sweeps every slider position
+  and knot label for a date before Adán.
+
+**What the sources say, and what is illustration:**
+
+| Period | Sources (own words) | On the map | Illustration |
+|---|---|---|---|
+| En el principio (Gé 1:1, 2) | heavens and earth created, undated (perhaps billions of years); earth formless, empty, dark, a watery deep; cloud as its garment (Job 38:9); waters above the mountains (Sal 104:6) | dark, a deep above every mountain (5,600 m), mist, grey cloud ceiling, storm sound | the exact look |
+| Día 1 (1:3-5) | light through the cloud cover, gradually; day and night | the light comes up, grey and diffuse, no sun disk | |
+| Día 2 (1:6-8) | the expanse: waters below parted from the vapour above | the mist lifts: clear air under the cloud ceiling | |
+| Día 3 (1:9-13; Sal 104:6-9) | dry land appears; grass, plants, trees by kinds | the deep goes down to the seas; bare rock, then green; trees | **volcanoes**: not in the sources; erupting in the Golán and Haurán (Basán) where the basalt shows real old lava, and at Ararat, Süphan and Nemrut; the step's text says it is an illustration |
+| Día 4 (1:14-19) | sun, moon and stars made visible from the earth (created "in the beginning"); the haze clears to a blue sky (g21.3) | the cloud cover clears, a night with stars and moon, then day | |
+| Día 5 (1:20-23) | sea creatures, "great sea creatures", flying creatures | plesiosaurs off Carmel and Jope, pterosaurs over the coast, birds | the kinds (fossil animals as museum reconstructions) |
+| Día 6 (1:24-25) | land animals; the Bible doesn't name dinosaurs but God made all things; they fit days 5 and 6; the Bible doesn't say when or how they disappeared | herds of sauropods, ceratopsians, stegosaurs and theropods in the valleys of Jezreel and Hula and on the Golán | the kinds, places and herds |
+| Adán, 4026 a.E.C. (2:7, 8, 21, 22) | Adán formed, then Eva; Edén's traditional site south of Lake Van (Perspicacia «Edén»), gone with the Flood | a garden of trees at Edén until 2370 a.E.C.; links to Adán and Eva in the genealogy; no people models | where exactly |
+
+The dinosaurs are gone in the Adán step: the map never shows them with
+humans (the sources say Job lived long after them; not when they ended).
+
+**Built:**
+- `creation.ts`, loaded only when the timeline goes before the Flood
+  (`import()` in `scene.ts`): `lookAt(stage)` is a pure function of the
+  stage (gloom, overcast, mist, the deep's level, volcanoes, bare rock,
+  plants, which animals); scrubbing eases to it, a story step plays from its
+  period to the next one's in 10 s. Its own deep (a wide standard-material
+  plane with code-made ripples), cloud ceiling over the camera, volcano
+  glows and particles, herds that wander loops (bigger from afar, like the
+  stories' pieces), the third day's groves and Edén's garden. Only stock
+  three.js materials, so the WebGPU renderer draws them as they are.
+- In the creative days the map hides towns, roads' travellers, boats,
+  hearths, orchards (vegetation), place and feature names, and the birds
+  until the fifth day; grass, flowers and ground cover come with the plants.
+  The camera rides on the deep's water while it covers the land.
+- Models (Meshy, nano-banana-2 picture then meshy-t2 + meshy-n1, 6,000 /
+  2,000 / 500 triangles): `sauropod` (22 m), `theropod` (12 m),
+  `ceratopsian` (8 m), `stegosaur` (8 m), `pterosaur` (7 m wingspan),
+  `plesiosaur` (10 m). Static: the ceratopsian rigged as a quadruped, but
+  Meshy's animation library refused its skeleton ("not recognized"), so no
+  clip was made; the bake (blender-anim.py) is also only proven on bipeds.
+  They drift slowly and sway.
+- Sounds: `storm` (ambience loop), `eruption`, `dinoCalls` (story sounds).
+
+**Hooks added to shared files** (for the agents porting to WebGPU and
+reworking the sky):
+- `sky.ts`: `setStoryWeather(overcast, gloom)`: overcast greys the sky and
+  hides the sun's disk, stars and moon; gloom darkens like night without
+  stars under the clouds. Changes values only, no shader change.
+- `life.ts`: `storyUniforms.barren` and 4 lines in the ground's GLSL
+  (desaturate to rock). The WebGPU ground (`webgpu/materials.ts`) still
+  needs it.
+- `vfx.ts`: kinds `ash`, `lava`, `cinder`; optional `gravity` and `out`.
+- `ambience.ts`: `storm` loop, `eruption` and `dinoCalls` sounds.
+- `scene.ts`: `frameAt(lat, lon, distance)` (with a pitch), `playCreation`,
+  the creation layer's look applied in the frame loop.
+
+**Left to do:** narration clips (`npm run voice -- --game mapa`, owner's
+call: the browser voice reads them now); animated dinosaurs (another rig
+attempt or a quadruped bake); the barren ground and new particles in the
+WebGPU materials; more creatures (fish, a small herd dinosaur); a lava
+flow on the ground.

@@ -988,7 +988,7 @@ export async function createMapScene(
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender(), { levelsOnly: spike });
   if (gpuModels) prof.setExtra(gpuModels.stats);
   spikeShown.add(models.group).add(terrainGroup);
-  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos"]);
+  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "basan", "eden"]);
   const CAMPS = new Set(["madian", "mara", "elim", "cades", "sucot-egipto"]);
   const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan"]);
   // Israel's own towns: Israelite houses after the conquest (Canaanite before).

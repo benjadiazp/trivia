@@ -115,8 +115,8 @@ type Herd = { model: string; lat: number; lon: number; count: number; kind: "lan
 const HERDS: Herd[] = [
   // The valley of Jezreel, where the sixth day's view looks.
   { model: "sauropod", lat: 32.607, lon: 35.312, count: 5, kind: "land", radius: 350, speed: 1.0 },
-  { model: "ceratopsian", lat: 32.592, lon: 35.292, count: 8, kind: "land", radius: 250, speed: 0.8 },
-  { model: "stegosaur", lat: 32.613, lon: 35.288, count: 4, kind: "land", radius: 200, speed: 0.6 },
+  { model: "ceratopsian", lat: 32.597, lon: 35.296, count: 8, kind: "land", radius: 250, speed: 0.8 },
+  { model: "stegosaur", lat: 32.609, lon: 35.293, count: 4, kind: "land", radius: 200, speed: 0.6 },
   { model: "theropod", lat: 32.598, lon: 35.305, count: 2, kind: "land", radius: 600, speed: 1.5 },
   // The Hula valley and the Golán.
   { model: "sauropod", lat: 33.08, lon: 35.6, count: 4, kind: "land", radius: 500, speed: 1.0 },
@@ -142,7 +142,7 @@ const GROVES = [
   { lat: 32.95, lon: 35.75, r: 0.05, n: 100 },
   { lat: 32.78, lon: 34.98, r: 0.04, n: 90 },
 ];
-const EDEN = { lat: 38.25, lon: 42.45, r: 0.035, n: 320 };
+const EDEN = { lat: 38.25, lon: 42.45, r: 0.02, n: 700 };
 
 /** Seeded random numbers, so every visit shows the same world. */
 const random = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -356,7 +356,7 @@ export function createCreation(ctx: CreationContext) {
 
   const placeAnimals = (seconds: number, distance: number) => {
     members ??= makeMembers();
-    const k = Math.max(1, (distance * 0.02) / READABLE);
+    const k = Math.max(1, (distance * 0.04) / READABLE);
     const out: ModelInstance[] = [];
     for (const m of members) {
       const h = m.herd;
@@ -376,7 +376,7 @@ export function createCreation(ctx: CreationContext) {
       const z = cz + (-m.ox * s + m.oz * c) * spacing;
       let y: number;
       if (h.kind === "land") y = ctx.groundAt(x, z);
-      else if (h.kind === "sea") y = (Math.sin(seconds * 0.8 + m.phase) * 0.4 - 1.6) * METER * k;
+      else if (h.kind === "sea") y = (Math.sin(seconds * 0.8 + m.phase) * 0.3 - 0.3) * METER * k;
       else y = Math.max(0, ctx.groundAt(x, z)) + (160 + 60 * Math.sin(seconds * 0.4 + m.phase)) * METER * k;
       m.inst.position.set(x, y, z);
       m.inst.yaw = heading + (FACING[h.model] ?? 0) + Math.sin(seconds * 0.5 + m.phase) * (h.kind === "land" ? 0.25 : 0.1);
