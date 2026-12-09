@@ -28,7 +28,7 @@ import {
 import useKeyboard from "../../useKeyboard";
 import peopleData from "@/data/people.json";
 import { springPop } from "../../ui/motion";
-import { formatYear } from "../years.mjs";
+import { ADAN_YEAR, CREATION_START, TIMELINE, TIMELINE_END, TIMELINE_STEPS, formatYear, knotPos, posToYear, yearToPos } from "../years.mjs";
 import { resolvePeople } from "../genealogia/genealogy.mjs";
 import type { PersonData } from "../genealogia/genealogy.mjs";
 import { events, eventsOf, existsAt, journeys, placeById, places, storyStep } from "./atlas.mjs";
@@ -40,25 +40,19 @@ import { storyStepToSpeech } from "../../spokenText.mjs";
 const people = resolvePeople(peopleData as PersonData[]);
 const personName = (id: string) => people.get(id)?.name ?? id;
 
-// The timeline: from before Abrahán to the end of Hechos. The slider isn't
-// linear: each stretch between these years gets the same width, so the busy
-// first century (Jesús, Pablo's journeys) isn't squeezed into a few pixels.
-const KNOTS = [-2400, -2018, -1700, -1450, -1000, -500, -5, 40, 65];
-const END = KNOTS[KNOTS.length - 1];
-const STEPS = 1000;
-const yearToPos = (year: number) => {
-  const i = Math.max(0, KNOTS.findIndex((k, j) => j < KNOTS.length - 1 && year >= k && year <= KNOTS[j + 1]));
-  const [a, b] = [KNOTS[i], KNOTS[i + 1]];
-  return ((i + (year - a) / (b - a)) / (KNOTS.length - 1)) * STEPS;
-};
-const posToYear = (pos: number) => {
-  const t = (pos / STEPS) * (KNOTS.length - 1);
-  const i = Math.min(KNOTS.length - 2, Math.floor(t));
-  return Math.round(KNOTS[i] + (t - i) * (KNOTS[i + 1] - KNOTS[i]));
-};
+// The timeline, from the beginning to the end of Hechos, isn't linear (its
+// stretches and weights are in years.mjs). Before Adán it has no years: the
+// creative days are named periods, and formatYear gives their names.
+const END = TIMELINE_END;
+const STEPS = TIMELINE_STEPS;
+/** Before Adán: the creative days, which have no dates. */
+const isCreation = (year: number) => year < ADAN_YEAR;
+// The story of the creative days: its steps frame their own views, and its
+// place (only to have one) is no place where things happened.
+const CREATION_JOURNEY = "creacion";
 // Busier places keep their names on screen first.
 const importance = new Map<string, number>();
-for (const e of events) importance.set(e.place, (importance.get(e.place) ?? 0) + 1);
+for (const e of events) if (!isCreation(e.when)) importance.set(e.place, (importance.get(e.place) ?? 0) + 1);
 const fold = (text: string) =>
   text
     .toLowerCase()
@@ -68,6 +62,8 @@ const fold = (text: string) =>
 const ACTIVE_YEARS = 35;
 // Quick jumps along the timeline.
 const ERAS = [
+  { label: "Creación", year: CREATION_START },
+  { label: "Adán", year: ADAN_YEAR },
   { label: "Diluvio", year: -2369 },
   { label: "Patriarcas", year: -1943 },
   { label: "Egipto", year: -1728 },
@@ -78,7 +74,8 @@ const ERAS = [
   { label: "Apóstoles", year: 49 },
 ];
 
-const when = (e: AtlasEvent) => (e.exact ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
+// Before Adán, the period's name alone (never "hacia" a year).
+const when = (e: AtlasEvent) => (e.exact || isCreation(e.when) ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
 
 // Time to read a step's text calmly on a TV, in milliseconds: about 14
 // letters a second, never under 3 seconds.
@@ -207,7 +204,8 @@ export default function BibleMap() {
       if (place.id === placeId) state = "selected";
       states.set(place.id, state);
     }
-    if (today) for (const id of states.keys()) states.set(id, "hidden");
+    // Before Adán no place has a name yet.
+    if (today || isCreation(year)) for (const id of states.keys()) states.set(id, "hidden");
     scene.setMarkers(states);
     scene.setYear(year);
     scene.setToday(today);
@@ -219,7 +217,8 @@ export default function BibleMap() {
     const scene = sceneRef.current;
     if (!scene) return;
     const reached = (steps: { when: number }[]) => steps.filter((s) => s.when <= year).length - 1;
-    const routes = journeys.map((j) => {
+    // The creative days aren't a journey over the land: no route.
+    const routes = journeys.filter((j) => j.id !== CREATION_JOURNEY).map((j) => {
       const steps = events.filter((e) => e.journey === j.id).sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
       return {
         id: j.id,
@@ -254,12 +253,19 @@ export default function BibleMap() {
     setStep(0);
     const first = events.find((e) => e.journey === j.id && e.step === 0)!;
     setYear(first.when);
-    sceneRef.current?.flyTo(j.steps.map((s) => s.place), { shiftX: cardShift() });
+    if (!frameStep(first)) sceneRef.current?.flyTo(j.steps.map((s) => s.place), { shiftX: cardShift() });
   };
 
   // The journey card covers about 25rem on the left: half of that, as a
   // share of the screen, keeps the place in the free part.
   const cardShift = () => Math.min(0.3, 210 / Math.max(1, container.current?.clientWidth ?? window.innerWidth));
+  // A step with a view of its own (the creative days) frames it.
+  const frameStep = (e: AtlasEvent) => {
+    const v = e.scene?.view;
+    if (!v) return false;
+    sceneRef.current?.frameAt(v.lat, v.lon, v.distance, cardShift());
+    return true;
+  };
 
   const goToStep = (i: number) => {
     if (!journey) return;
@@ -271,7 +277,7 @@ export default function BibleMap() {
     // cover the map on a tablet. It opens when the place is tapped. A step
     // with travelling frames its own way (the story does).
     setPlaceId(null);
-    if (!storyStep(journey, clamped).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
+    if (!frameStep(e) && !storyStep(journey, clamped).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
   };
 
   // Each step of a journey plays as a scene on the map: the people travel
@@ -284,7 +290,13 @@ export default function BibleMap() {
       storyDone.current = Promise.resolve();
       return;
     }
-    storyDone.current = scene.playStory(storyStep(journey, step), { shiftX: cardShift() });
+    const played = scene.playStory(storyStep(journey, step), { shiftX: cardShift() });
+    // A creative day plays the world changing, from its own period to the next one's.
+    const here = journey.steps[step];
+    if (here.period !== undefined) {
+      const next = journey.steps[step + 1]?.period ?? 7;
+      storyDone.current = Promise.all([played, scene.playCreation(here.period, next)]).then(() => undefined);
+    } else storyDone.current = played;
   }, [ready, journey, step]);
 
   // ?depurar: scenes can be frozen at any second from the console, to check
@@ -339,7 +351,7 @@ export default function BibleMap() {
   useEffect(() => {
     if (!playing || !journey) return;
     const e = events.find((x) => x.journey === journey.id && x.step === step);
-    if (e && !storyStep(journey, step).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
+    if (e && !frameStep(e) && !storyStep(journey, step).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when Play is pressed
   }, [playing]);
 
@@ -452,7 +464,7 @@ export default function BibleMap() {
     : (personId ? personEvents : events).filter((e) => e.when <= year && e.when > year - ACTIVE_YEARS);
   const personPlaces = new Set(personEvents.map((e) => e.place)).size;
   const place = placeId ? placeById.get(placeId) ?? null : null;
-  const placeEvents = place ? events.filter((e) => e.place === place.id) : [];
+  const placeEvents = place ? events.filter((e) => e.place === place.id && !isCreation(e.when)) : [];
   const currentStep = journey ? events.find((e) => e.journey === journey.id && e.step === step) ?? null : null;
 
   const journeyChip = (j: (typeof journeys)[number]) => {
@@ -570,9 +582,24 @@ export default function BibleMap() {
               </p>
               <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{currentStep.title}</h2>
               <p className="text-ink-soft font-semibold">
-                {placeById.get(currentStep.place)?.name} · {when(currentStep)}
+                {/* The creative days happen over the whole earth, at no place in particular. */}
+                {isCreation(currentStep.when) ? when(currentStep) : `${placeById.get(currentStep.place)?.name} · ${when(currentStep)}`}
               </p>
               <p className="text-lg text-ink">{currentStep.text}</p>
+              {isCreation(currentStep.when) && currentStep.note && <p className="text-sm text-ink-soft italic">{currentStep.note}</p>}
+              {journey.id === CREATION_JOURNEY && currentStep.people.length > 0 && (
+                <span className="flex flex-wrap gap-1">
+                  {currentStep.people.map((id) => (
+                    <Link
+                      key={id}
+                      href={`/estudio/genealogia?persona=${id}`}
+                      className="px-2 py-0.5 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
+                    >
+                      {personName(id)}
+                    </Link>
+                  ))}
+                </span>
+              )}
               <p className="text-sm text-ink-soft">{currentStep.refs.join("; ")}</p>
               <div className="flex items-center gap-2 mt-1">
                 <button
@@ -827,6 +854,7 @@ export default function BibleMap() {
                   ? recent
                       .slice(-3)
                       .map((e) => {
+                        if (isCreation(e.when)) return e.title;
                         const where = placeById.get(e.place)?.name ?? "";
                         return where.startsWith(e.title) || e.title.startsWith(where) ? where : `${e.title} (${where})`;
                       })
@@ -900,13 +928,14 @@ export default function BibleMap() {
               </div>
               {/* The scale isn't linear: mark where each stretch starts */}
               <div className="relative h-3.5 mt-0.5 text-[10px] font-semibold text-ink-soft/70">
-                {KNOTS.slice(0, -1).map((k, i) => (
+                {TIMELINE.slice(0, -1).map((k, i) => (
                   <span
-                    key={k}
+                    key={k.from}
                     className={`absolute whitespace-nowrap ${i === 0 ? "" : "-translate-x-1/2"}`}
-                    style={{ left: `${(i / (KNOTS.length - 1)) * 100}%` }}
+                    style={{ left: `${(knotPos(i) / STEPS) * 100}%` }}
                   >
-                    {formatYear(k)}
+                    {/* Before Adán: the name of the era, never a year. */}
+                    {i === 0 ? "Creación" : formatYear(k.from)}
                   </span>
                 ))}
               </div>

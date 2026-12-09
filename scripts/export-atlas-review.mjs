@@ -5,7 +5,8 @@ import { writeFileSync } from "fs";
 import { events, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
 import { formatYear } from "../src/app/estudio/years.mjs";
 
-const when = (e) => (e.exact ? `${formatYear(e.when)} (${e.source})` : `hacia ${formatYear(e.when)} — ${e.note}`);
+// Before Adán: the period by name, never "hacia" a year.
+const when = (e) => (e.period !== undefined ? `${formatYear(e.when)} — ${e.note}` : e.exact ? `${formatYear(e.when)} (${e.source})` : `hacia ${formatYear(e.when)} — ${e.note}`);
 const lines = ["# Mapa bíblico: revisión", "", "Generado por `npm run review:mapa`. No editar a mano.", ""];
 lines.push(`## Lugares (${places.length})`, "", "Los marcados con (probable) no tienen una ubicación segura.", "");
 for (const p of places) lines.push(`- **${p.name}**${p.certain ? "" : " (probable)"}: ${p.about} _${p.refs.join("; ")}_`);

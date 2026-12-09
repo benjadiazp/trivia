@@ -30,6 +30,17 @@ export const setStoryNight = (k: number) => {
   storyNight = k;
 };
 
+// The weather of the creative days (creation.ts): `overcast` 0-1 hides the
+// sun's disk behind a grey cloud cover (diffuse light, Génesis 1:3); `gloom`
+// 0-1 darkens like night but, under the clouds, without stars or moon.
+let storyOvercast = 0;
+let storyGloom = 0;
+export const setStoryWeather = (overcast: number, gloom: number) => {
+  storyOvercast = overcast;
+  storyGloom = gloom;
+};
+const OVERCAST = { zenith: new THREE.Color("#8b929b"), horizon: new THREE.Color("#a9aeb3") };
+
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -140,24 +151,25 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   let probe: Probe | null = null;
 
   let hour = 15;
-  let applied = { hour: NaN, night: NaN };
+  let applied = { hour: NaN, night: NaN, overcast: NaN, gloom: NaN };
 
   const apply = () => {
     const sunDir = sunAt(hour);
     const e = sunDir.y;
     // 0 by day, 1 at night (sun well below the horizon), with the story's night.
-    const dark = Math.max(1 - smooth(-0.18, 0.02, e), storyNight);
+    const dark = Math.max(1 - smooth(-0.18, 0.02, e), storyNight, storyGloom);
     // Golden around sunrise and sunset.
-    const gold = (1 - smooth(0.05, 0.35, e)) * (1 - dark);
-    const zenith = DAY.zenith.clone().lerp(GOLD.zenith, gold).lerp(NIGHT.zenith, dark);
-    const horizon = DAY.horizon.clone().lerp(GOLD.horizon, gold).lerp(NIGHT.horizon, dark);
+    const gold = (1 - smooth(0.05, 0.35, e)) * (1 - dark) * (1 - storyOvercast);
+    const zenith = DAY.zenith.clone().lerp(GOLD.zenith, gold).lerp(OVERCAST.zenith, storyOvercast).lerp(NIGHT.zenith, dark);
+    const horizon = DAY.horizon.clone().lerp(GOLD.horizon, gold).lerp(OVERCAST.horizon, storyOvercast).lerp(NIGHT.horizon, dark);
     domeUniforms.zenith.value.copy(zenith);
     domeUniforms.horizon.value.copy(horizon);
     domeUniforms.sunDir.value.copy(sunDir);
     const moonDir = new THREE.Vector3(-sunDir.x, Math.max(0.35, -sunDir.y), -sunDir.z * 0.5).normalize();
     domeUniforms.moonDir.value.copy(moonDir);
-    domeUniforms.sunTint.value.setRGB(1, 0.92 - gold * 0.25, 0.8 - gold * 0.45);
-    domeUniforms.night.value = dark;
+    domeUniforms.sunTint.value.setRGB(1, 0.92 - gold * 0.25, 0.8 - gold * 0.45).multiplyScalar(1 - storyOvercast);
+    // Under the cloud cover, no stars or moon either.
+    domeUniforms.night.value = dark * (1 - storyOvercast);
     fog.color.copy(horizon);
 
     // The ground and the water: tinted by the light of the hour.
@@ -175,7 +187,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     hemi.intensity = 0.35 + 1.05 * day;
     sun.position.copy(sunDir).multiplyScalar(10);
     sun.color.setRGB(1, 0.94 - gold * 0.25, 0.84 - gold * 0.4);
-    sun.intensity = 1.6 * smooth(-0.04, 0.12, e) * day;
+    sun.intensity = 1.6 * smooth(-0.04, 0.12, e) * day * (1 - 0.75 * storyOvercast);
     moon.position.copy(moonDir).multiplyScalar(10);
     moon.intensity = 0.45 * dark;
 
@@ -183,7 +195,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     probe?.dispose();
     probe = pmrem.fromScene(probeScene, 0, 0.1, 100);
     scene.environment = probe.texture;
-    applied = { hour, night: storyNight };
+    applied = { hour, night: storyNight, overcast: storyOvercast, gloom: storyGloom };
   };
 
   return {
@@ -198,7 +210,13 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     update(camera: THREE.PerspectiveCamera) {
       dome.position.copy(camera.position);
       dome.scale.setScalar((camera.near + camera.far) / 2);
-      if (Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03) return false;
+      if (
+        Math.abs(hour - applied.hour) < 0.1 &&
+        Math.abs(storyNight - applied.night) < 0.03 &&
+        Math.abs(storyOvercast - applied.overcast) < 0.03 &&
+        Math.abs(storyGloom - applied.gloom) < 0.03
+      )
+        return false;
       apply();
       return true;
     },

@@ -12,9 +12,10 @@ import * as THREE from "three";
 import { METER } from "./models";
 import { storyUniforms } from "./life";
 
-export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray";
+export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray" | "ash" | "lava" | "cinder";
 
-type Spec = { life: [number, number]; size: [number, number]; grow: number; rise: number; drag: number; color: [string, string]; alpha: number; glow: boolean; frame: number };
+// `gravity` (m/s²) pulls a particle down; `out` (m/s) throws it sideways.
+type Spec = { life: [number, number]; size: [number, number]; grow: number; rise: number; drag: number; color: [string, string]; alpha: number; glow: boolean; frame: number; gravity?: number; out?: number };
 // Sizes and speeds in metres (and metres a second).
 const SPECS: Record<VfxKind, Spec> = {
   dust: { life: [4, 8], size: [9, 20], grow: 2.2, rise: 1.4, drag: 0.6, color: ["#a88d66", "#c4ad88"], alpha: 0.8, glow: false, frame: 0 },
@@ -22,6 +23,11 @@ const SPECS: Record<VfxKind, Spec> = {
   fire: { life: [0.5, 1.1], size: [0.8, 1.6], grow: -0.4, rise: 2.2, drag: 0.2, color: ["#ffb347", "#ff6a1a"], alpha: 0.9, glow: true, frame: 1 },
   spark: { life: [0.8, 1.8], size: [0.12, 0.25], grow: -0.5, rise: 3.5, drag: 0.1, color: ["#ffd27a", "#ff9a3a"], alpha: 1, glow: true, frame: 2 },
   spray: { life: [1, 2], size: [2, 5], grow: 1.5, rise: 0.5, drag: 0.8, color: ["#e3eef2", "#ffffff"], alpha: 0.5, glow: false, frame: 0 },
+  // An eruption, seen from kilometres away (creation.ts): the ash column
+  // boiling up, glowing lava thrown out of the vent, and cinders raining down.
+  ash: { life: [12, 20], size: [250, 600], grow: 2.5, rise: 260, drag: 0.08, color: ["#3b3734", "#6d6661"], alpha: 0.75, glow: false, frame: 0, out: 15 },
+  lava: { life: [2, 4], size: [50, 110], grow: -0.5, rise: 120, drag: 0.05, color: ["#ffb04a", "#ff4a12"], alpha: 1, glow: true, frame: 2, gravity: 60, out: 50 },
+  cinder: { life: [6, 10], size: [60, 140], grow: 0.8, rise: -12, drag: 0.3, color: ["#2c2a29", "#57514c"], alpha: 0.45, glow: false, frame: 0, out: 6 },
 };
 
 /** The pictures, side by side: a lumpy puff, a flame tongue, a spark. */
@@ -145,7 +151,7 @@ export function createVfx(scene: THREE.Scene) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.sqrt(Math.random()) * spread * METER;
       tmp.set(sp.color[0]).lerp(tmp2.set(sp.color[1]), Math.random());
-      const out = (kind === "dust" || kind === "spray" ? 2.5 : kind === "spark" ? 2 : 0.4) * METER;
+      const out = (sp.out ?? (kind === "dust" || kind === "spray" ? 2.5 : kind === "spark" ? 2 : 0.4)) * METER;
       particles.push({
         kind,
         x: at.x + Math.cos(a) * r,
@@ -225,6 +231,7 @@ export function createVfx(scene: THREE.Scene) {
         p.vz *= drag;
         p.vy *= p.kind === "spark" ? 0.98 : drag;
         if (p.kind === "spark") p.vy -= 2.5 * METER * dt;
+        if (sp.gravity) p.vy -= sp.gravity * METER * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.z += p.vz * dt;

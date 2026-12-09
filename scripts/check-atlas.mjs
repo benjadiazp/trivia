@@ -1,7 +1,8 @@
 // Sanity checks for the map (places, journeys, events). Usage: npm run check:mapa
 import { readFileSync } from "fs";
 import { gunzipSync } from "zlib";
-import { events, existsAt, features, journeys, placeById, places } from "../src/app/estudio/mapa/atlas.mjs";
+import { events, existsAt, features, journeys, placeById, places, whenOf } from "../src/app/estudio/mapa/atlas.mjs";
+import { ADAN_YEAR, CREATION_PERIODS, TIMELINE, TIMELINE_STEPS, posToYear } from "../src/app/estudio/years.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
 const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
 
@@ -49,7 +50,7 @@ for (const p of places) {
 for (const e of events) {
   const where = `${e.journey ?? "evento"} · ${e.title}`;
   if (!placeById.has(e.place)) problems.push(`${where}: unknown place ${e.place}`);
-  if (e.year === undefined && e.around === undefined) problems.push(`${where}: no year`);
+  if (e.year === undefined && e.around === undefined && e.period === undefined) problems.push(`${where}: no year`);
   if (e.year !== undefined && !e.source) problems.push(`${where}: a year needs its source`);
   if (e.around !== undefined && !e.note) problems.push(`${where}: an approximate year needs a note`);
   if (!e.refs?.length) problems.push(`${where}: no Bible reference`);
@@ -78,7 +79,7 @@ for (const e of events) {
 // A journey's steps go forward in time.
 for (const j of journeys) {
   for (const id of j.people) if (!people.has(id)) problems.push(`${j.id}: unknown person ${id}`);
-  const whens = j.steps.map((s) => s.year ?? s.around);
+  const whens = j.steps.map(whenOf);
   for (let i = 1; i < whens.length; i++) {
     if (whens[i] < whens[i - 1]) problems.push(`${j.id}: step ${i + 1} (${j.steps[i].title}) goes back in time`);
   }
@@ -133,6 +134,30 @@ for (const f of features) {
   if ((f.from != null || f.until != null) && !f.whenSource) problems.push(`${f.id}: "from"/"until" need whenSource`);
   if (!(f.lat > 22 && f.lat < 43 && f.lon > 10 && f.lon < 50)) problems.push(`${f.id}: outside the map`);
 }
+
+// Before Adán there are no dates (owner, 2026-12-09): the creative days are
+// long periods of unknown length, shown and read aloud by name only.
+const DIGIT = /\d|a\.?\s?E\.?\s?C/;
+for (const e of events) {
+  const where = `${e.journey ?? "evento"} · ${e.title}`;
+  for (const key of ["year", "around"]) if (e[key] !== undefined && e[key] < ADAN_YEAR) problems.push(`${where}: a ${key} before Adán; use "period" (no dates before ${ADAN_YEAR})`);
+  if (e.period === undefined) continue;
+  if (e.year !== undefined || e.around !== undefined) problems.push(`${where}: "period" with a year`);
+  if (!(e.period >= 0 && e.period < CREATION_PERIODS.length)) problems.push(`${where}: period ${e.period} out of range`);
+  if (!e.note) problems.push(`${where}: a period needs a note (how long, or that the Bible doesn't say)`);
+  // Shown and read aloud: no numbers at all (the refs are exempt).
+  for (const key of ["title", "text", "note"]) if (DIGIT.test(e[key] ?? "")) problems.push(`${where}: a number in its ${key} ("${e[key]}"): no dates before Adán`);
+  const v = e.scene?.view;
+  if (v && !(v.distance > 0 && v.lat > 22 && v.lat < 43 && v.lon > 10 && v.lon < 50)) problems.push(`${where}: scene.view off the map`);
+}
+// What the timeline shows: every position of the slider, and the names of
+// its knots, read as a period's name before Adán.
+for (let pos = 0; pos <= TIMELINE_STEPS; pos++) {
+  const year = posToYear(pos);
+  if (year < ADAN_YEAR && DIGIT.test(formatYear(year))) problems.push(`timeline: "${formatYear(year)}" shows a date before Adán`);
+}
+for (const k of TIMELINE) if (k.from < ADAN_YEAR && DIGIT.test(formatYear(k.from))) problems.push(`timeline: knot "${formatYear(k.from)}" shows a date`);
+for (const p of [...places, ...features]) for (const key of ["from", "until"]) if (p[key] != null && p[key] < ADAN_YEAR) problems.push(`${p.id}: "${key}" before Adán`);
 
 if (problems.length) {
   console.error(`\n${problems.length} problems:\n- ${problems.join("\n- ")}`);

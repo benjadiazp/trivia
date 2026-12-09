@@ -103,6 +103,9 @@ export const storyUniforms = {
   partWidth: { value: 0 },
   partAmount: { value: 0 },
   tint: { value: new THREE.Color(1, 1, 1) },
+  // The creative days (creation.ts): 1 is bare rock before the plants of
+  // the third day (Génesis 1:11), 0 the land as it is.
+  barren: { value: 0 },
 };
 
 // The noise the ground and the clouds share.
@@ -131,6 +134,7 @@ uniform float lifeTime;
 uniform vec2 partA, partB;
 uniform float partWidth, partAmount;
 uniform vec3 tint;
+uniform float barren;
 ${SKY_GLSL}
 varying vec2 vLife;
 varying vec3 vLifeP;
@@ -342,6 +346,11 @@ const LIFE = /* glsl */ `
   }
   ${BORDER_GLSL}
   ${ROAD_GLSL}
+  // Bare rock before the plants: no green, dark basalt and pale stone.
+  if (barren > 0.001) {
+    float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum * 0.85, lum * 0.8, lum * 0.74), barren);
+  }
   diffuseColor.rgb *= tint;
 }
 `;

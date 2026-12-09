@@ -1,0 +1,573 @@
+// The world before Adán: the creative days of Génesis 1, as states of the
+// map blended over time. Loaded only when the timeline goes back past Adán
+// (scene.ts imports it then), so the normal map pays nothing for it.
+//
+// What the sources say (Perspicacia «Creación» and «Día»; ¡Despertad! 2021
+// núm. 3; see plans/estudio.md, "Creation") and what is illustration:
+// - Génesis 1:2: a dark, formless earth, covered by a watery deep, wrapped in
+//   cloud (Job 38:9; Salmo 104:6, "the waters stood above the mountains").
+// - Day 1: diffuse light through the cloud cover; day and night.
+// - Day 2: the expanse: the waters below parted from the vapour above; clear
+//   air under a cloud ceiling.
+// - Day 3: dry land appears (the deep goes down to the seas: Salmo 104:8),
+//   then grass, plants and trees. The volcanoes are illustration: the Bible
+//   doesn't mention them, but the basalt of Basán (Golán, Haurán) is real
+//   volcanic rock, so they erupt where lava once flowed.
+// - Day 4: the cloud cover clears to a blue sky: the sun, moon and stars,
+//   made "in the beginning", are now seen from the earth.
+// - Day 5: life in the sea, among them great sea creatures, and flying
+//   creatures. Day 6: land animals. Dinosaurs aren't named in the Bible;
+//   they fit the creatures of days 5 and 6. Their kinds, looks and places
+//   here are illustration (museum reconstructions).
+// - The end of day 6: Adán and Eva in Edén, which is dated history (4026
+//   a.E.C.): the garden stands near its traditional site until the Flood.
+//
+// Stages: 0 the beginning, 1 to 6.99 the days (years.mjs), 7 Adán onward.
+// Everything here is a pure function of the stage (`lookAt`), so scrubbing
+// the timeline shows any moment, and a story step plays from one stage to
+// the next. Only stock three.js materials (no shader patches), so the
+// WebGPU renderer draws them as they are.
+import * as THREE from "three";
+import { METER } from "./units";
+import { MODELS, type ModelInstance } from "./models";
+import { storyUniforms } from "./life";
+import { setStoryWeather } from "./sky";
+import type { VfxKind } from "./vfx";
+import type { Levels, StorySound } from "./ambience";
+
+export type CreationContext = {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  target: () => THREE.Vector3;
+  project: (lat: number, lon: number) => [number, number];
+  /** The ground's height in metres (sea floor below 0). */
+  heightAt: (lat: number, lon: number) => number;
+  isWater: (lat: number, lon: number) => boolean;
+  /** The ground as drawn, at a world x, z. */
+  groundAt: (x: number, z: number) => number;
+  /** World y of a height in metres, as the terrain is drawn now. */
+  yOf: (metres: number) => number;
+  /** The map's extent in world units: x0, z0, x1, z1. */
+  box: [number, number, number, number];
+  emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
+  sound: (name: StorySound, volume?: number) => void;
+};
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const sm = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+// The watery deep of Génesis 1:2 stands above the highest mountains of the
+// map (Ararat, some 5,100 m), then goes down to the seas on the third day.
+const DEEP = 5600;
+
+/** The world at a stage: 0 the beginning ... 7 Adán (and after). */
+export function lookAt(s: number) {
+  const before = s < 7 ? 1 : 0;
+  // Day 4: a night under the clear sky, with the moon and the stars.
+  const night4 = 0.85 * sm(4.45, 4.55, s) * (1 - sm(4.8, 4.9, s));
+  const sea = s < 3 ? DEEP : DEEP * Math.pow(1 - sm(3.0, 3.35, s), 1.6);
+  return {
+    /** Darkness: Génesis 1:2, and the night of day 4. */
+    gloom: (0.8 * (1 - sm(1.0, 1.5, s)) + night4) * before,
+    /** The grey cloud cover over everything, until day 4. */
+    overcast: (1 - sm(4.0, 4.35, s)) * before,
+    /** Mist down to the water, until the expanse of day 2. */
+    mist: (1 - sm(2.0, 2.4, s)) * before,
+    /** The deep's level in metres, while it stands above the seas. */
+    sea: sea > 1 && before ? sea : null,
+    /** The eruptions of the third day (illustration). */
+    volcano: sm(3.38, 3.46, s) * (1 - sm(3.62, 3.7, s)),
+    /** Bare rock, before the plants. */
+    barren: (1 - sm(3.5, 3.85, s)) * before,
+    /** Grass, flowers and trees. */
+    plants: s >= 3.7,
+    /** Birds and pterosaurs, sea creatures (day 5); land animals (day 6). */
+    flying: s >= 5.15 && s < 7,
+    birds: s >= 5.15,
+    swimming: s >= 5.05 && s < 7,
+    land: s >= 6.05 && s < 7,
+    /** The storm over the deep, heard. */
+    storm: (1 - sm(2.0, 2.6, s)) * before,
+  };
+}
+export type CreationLook = ReturnType<typeof lookAt>;
+
+// --- Where things are ----------------------------------------------------------
+
+// The volcanic fields of the region, where basalt shows that lava flowed:
+// the Golán and the Haurán (Basán; Jebel el-Druze), and the great volcanoes
+// of eastern Turkey. The vents are the highest points of each field.
+const FIELDS: { lat: [number, number]; lon: [number, number]; vents: number }[] = [
+  { lat: [32.85, 33.16], lon: [35.7, 35.92], vents: 3 }, // Golán (south of the Hermón)
+  { lat: [32.45, 32.85], lon: [36.45, 36.85], vents: 2 }, // Haurán (Jebel el-Druze)
+  { lat: [39.6, 39.8], lon: [44.15, 44.45], vents: 1 }, // Ararat
+  { lat: [38.85, 39.0], lon: [42.7, 42.95], vents: 1 }, // Süphan, north of Lake Van
+  { lat: [38.55, 38.75], lon: [42.1, 42.35], vents: 1 }, // Nemrut, west of Lake Van
+];
+
+type Herd = { model: string; lat: number; lon: number; count: number; kind: "land" | "sea" | "air"; radius: number; speed: number };
+// Illustration: herds where the land is open and watered (the valleys of
+// Jezreel and Hula, the Golán's plateau), sea creatures off the coast of
+// Carmel and Jope, pterosaurs over the coast.
+const HERDS: Herd[] = [
+  // The valley of Jezreel, where the sixth day's view looks.
+  { model: "sauropod", lat: 32.607, lon: 35.312, count: 5, kind: "land", radius: 350, speed: 1.0 },
+  { model: "ceratopsian", lat: 32.592, lon: 35.292, count: 8, kind: "land", radius: 250, speed: 0.8 },
+  { model: "stegosaur", lat: 32.613, lon: 35.288, count: 4, kind: "land", radius: 200, speed: 0.6 },
+  { model: "theropod", lat: 32.598, lon: 35.305, count: 2, kind: "land", radius: 600, speed: 1.5 },
+  // The Hula valley and the Golán.
+  { model: "sauropod", lat: 33.08, lon: 35.6, count: 4, kind: "land", radius: 500, speed: 1.0 },
+  { model: "ceratopsian", lat: 32.95, lon: 35.78, count: 6, kind: "land", radius: 400, speed: 0.9 },
+  { model: "theropod", lat: 32.98, lon: 35.73, count: 1, kind: "land", radius: 900, speed: 1.5 },
+  // Off Carmel, where the fifth day's view looks, and off Jope.
+  { model: "plesiosaur", lat: 32.79, lon: 34.93, count: 4, kind: "sea", radius: 500, speed: 2.0 },
+  { model: "plesiosaur", lat: 32.08, lon: 34.69, count: 3, kind: "sea", radius: 800, speed: 2.0 },
+  { model: "pterosaur", lat: 32.775, lon: 34.95, count: 7, kind: "air", radius: 700, speed: 11 },
+  { model: "pterosaur", lat: 32.88, lon: 34.98, count: 5, kind: "air", radius: 1000, speed: 10 },
+];
+// Which way each model faces, if not +z (radians), found in the workbench.
+const FACING: Record<string, number> = {};
+// Sizes are true up close; from afar all of them grow by the same factor,
+// so they stay readable and keep their sizes relative to each other.
+const READABLE = 12 * METER;
+
+// The trees of the third day, around the places the story shows, and of
+// the garden of Edén near its traditional site (Perspicacia, «Edén»).
+const GROVES = [
+  { lat: 32.75, lon: 35.45, r: 0.05, n: 160 },
+  { lat: 32.6, lon: 35.3, r: 0.06, n: 160 },
+  { lat: 32.95, lon: 35.75, r: 0.05, n: 100 },
+  { lat: 32.78, lon: 34.98, r: 0.04, n: 90 },
+];
+const EDEN = { lat: 38.25, lon: 42.45, r: 0.035, n: 320 };
+
+/** Seeded random numbers, so every visit shows the same world. */
+const random = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+// --- Pictures made in code --------------------------------------------------------
+
+/** Ripples for the deep: a tiling normal map from a few crossing waves. */
+function waveNormals() {
+  const S = 128;
+  const data = new Uint8Array(S * S * 4);
+  const waves = [
+    [1, 0, 0.9],
+    [0, 2, 0.6],
+    [3, 1, 0.35],
+    [-2, 3, 0.3],
+    [5, -4, 0.15],
+  ];
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      let dx = 0;
+      let dy = 0;
+      for (const [kx, ky, a] of waves) {
+        const ph = ((kx * x + ky * y) / S) * Math.PI * 2;
+        dx += Math.cos(ph) * kx * a * 0.18;
+        dy += Math.cos(ph) * ky * a * 0.18;
+      }
+      const n = new THREE.Vector3(-dx, -dy, 1).normalize();
+      const o = (y * S + x) * 4;
+      data[o] = (n.x * 0.5 + 0.5) * 255;
+      data[o + 1] = (n.y * 0.5 + 0.5) * 255;
+      data[o + 2] = (n.z * 0.5 + 0.5) * 255;
+      data[o + 3] = 255;
+    }
+  const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** The underside of the cloud cover: soft grey lumps. */
+function cloudPicture() {
+  const S = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = S;
+  const g = canvas.getContext("2d")!;
+  g.fillStyle = "#9a9fa5";
+  g.fillRect(0, 0, S, S);
+  const rnd = random(7);
+  for (let i = 0; i < 220; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 10 + rnd() * 40;
+    const light = rnd() < 0.5;
+    // Drawn on all four sides, so the picture tiles.
+    for (const [ox, oy] of [
+      [0, 0],
+      [S, 0],
+      [-S, 0],
+      [0, S],
+      [0, -S],
+    ]) {
+      const grad = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      grad.addColorStop(0, light ? "rgba(205,208,212,0.35)" : "rgba(80,86,94,0.3)");
+      grad.addColorStop(1, "rgba(128,128,128,0)");
+      g.fillStyle = grad;
+      g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+    }
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// --- The module --------------------------------------------------------------------
+
+export function createCreation(ctx: CreationContext) {
+  const group = new THREE.Group();
+  ctx.scene.add(group);
+  const [bx0, bz0, bx1, bz1] = ctx.box;
+
+  // The deep: one wide surface over the whole map, lit like the models.
+  const normals = waveNormals();
+  normals.repeat.set((bx1 - bx0) / (6000 * METER), (bz1 - bz0) / (6000 * METER));
+  const deepMaterial = new THREE.MeshStandardMaterial({ color: "#123845", roughness: 0.3, metalness: 0.05, normalMap: normals, normalScale: new THREE.Vector2(0.3, 0.3) });
+  const deep = new THREE.Mesh(new THREE.PlaneGeometry(bx1 - bx0, bz1 - bz0).rotateX(-Math.PI / 2), deepMaterial);
+  deep.position.set((bx0 + bx1) / 2, 0, (bz0 + bz1) / 2);
+  deep.renderOrder = 1;
+  deep.visible = false;
+  group.add(deep);
+
+  // The cloud ceiling, always over the camera: seen when looking toward the
+  // horizon, the sky's own grey above.
+  const cloudTexture = cloudPicture();
+  cloudTexture.repeat.set(60, 60);
+  const ceilingMaterial = new THREE.MeshBasicMaterial({ map: cloudTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2), ceilingMaterial);
+  ceiling.visible = false;
+  ceiling.renderOrder = 2;
+  group.add(ceiling);
+
+  // Volcanoes: found on first use.
+  type Vent = { at: THREE.Vector3; lat: number; lon: number; carry: Record<string, number>; glow: THREE.Mesh };
+  let vents: Vent[] | null = null;
+  const glowMaterial = new THREE.MeshBasicMaterial({ color: "#ff6a1a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+  const glowGeometry = new THREE.SphereGeometry(1, 16, 8);
+  const findVents = () => {
+    const list: Vent[] = [];
+    for (const f of FIELDS) {
+      const peaks: { lat: number; lon: number; h: number }[] = [];
+      for (let lat = f.lat[0]; lat <= f.lat[1]; lat += 0.01)
+        for (let lon = f.lon[0]; lon <= f.lon[1]; lon += 0.01) {
+          const h = ctx.heightAt(lat, lon);
+          let top = true;
+          for (const [a, b] of [
+            [0.02, 0],
+            [-0.02, 0],
+            [0, 0.02],
+            [0, -0.02],
+          ])
+            if (ctx.heightAt(lat + a, lon + b) > h) top = false;
+          if (top && h > 0) peaks.push({ lat, lon, h });
+        }
+      peaks.sort((a, b) => b.h - a.h);
+      const chosen: typeof peaks = [];
+      for (const p of peaks) if (chosen.length < f.vents && chosen.every((c) => Math.hypot(c.lat - p.lat, c.lon - p.lon) > 0.08)) chosen.push(p);
+      for (const p of chosen) {
+        const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+        glow.visible = false;
+        group.add(glow);
+        list.push({ at: new THREE.Vector3(), lat: p.lat, lon: p.lon, carry: {}, glow });
+      }
+    }
+    return list;
+  };
+
+  // Animals, placed once; their copies are moved every frame.
+  type Member = { inst: ModelInstance; herd: Herd; home: [number, number]; ox: number; oz: number; phase: number; len: number };
+  let members: Member[] | null = null;
+  const makeMembers = () => {
+    const list: Member[] = [];
+    HERDS.forEach((h, k) => {
+      if (!MODELS[h.model]) return;
+      const rnd = random(101 + k * 37);
+      const len = Math.max(...MODELS[h.model].meters);
+      for (let i = 0; i < h.count; i++) {
+        // Loose, as a herd grazes: a few lengths apart.
+        const a = rnd() * Math.PI * 2;
+        const r = Math.sqrt(rnd()) * (h.kind === "air" ? 3 : 2.2);
+        list.push({
+          inst: { model: h.model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true },
+          herd: h,
+          home: ctx.project(h.lat, h.lon),
+          ox: Math.cos(a) * r,
+          oz: Math.sin(a) * r,
+          phase: rnd() * Math.PI * 2,
+          len,
+        });
+      }
+    });
+    return list;
+  };
+
+  // Trees: the third day's groves and Edén's garden.
+  let groves: ModelInstance[] | null = null;
+  let garden: ModelInstance[] | null = null;
+  const plant = (spot: { lat: number; lon: number; r: number; n: number }, seed: number, kinds: (h: number, rnd: () => number) => string) => {
+    const rnd = random(seed);
+    const list: ModelInstance[] = [];
+    for (let i = 0; i < spot.n * 3 && list.length < spot.n; i++) {
+      const a = rnd() * Math.PI * 2;
+      const r = Math.sqrt(rnd()) * spot.r;
+      const lat = spot.lat + Math.sin(a) * r;
+      const lon = spot.lon + Math.cos(a) * r * 1.2;
+      if (ctx.isWater(lat, lon)) continue;
+      const model = kinds(ctx.heightAt(lat, lon), rnd);
+      if (!MODELS[model]) continue;
+      const [x, z] = ctx.project(lat, lon);
+      list.push({ model, position: new THREE.Vector3(x, 0, z), yaw: rnd() * Math.PI * 2, scale: 0.8 + rnd() * 0.5 });
+    }
+    return list;
+  };
+  const wild = (h: number, rnd: () => number) => (h > 1100 ? "cedar" : h < 150 ? (rnd() < 0.5 ? "sycamore-fig" : "date-palm") : rnd() < 0.55 ? "olive-tree" : rnd() < 0.5 ? "sycamore-fig" : "acacia");
+  const edenKinds = (_: number, rnd: () => number) => ["sycamore-fig", "olive-tree", "date-palm", "cedar", "sycamore-fig"][Math.floor(rnd() * 5)];
+  const reground = (list: ModelInstance[]) => {
+    for (const t of list) t.position.y = ctx.groundAt(t.position.x, t.position.z);
+  };
+
+  // The stage shown, the one it eases toward, and a story's play.
+  let shown: number | null = null;
+  let target: number | null = null;
+  let year = 0;
+  let play: { from: number; to: number; start: number; seconds: number; done: () => void } | null = null;
+  let look = lookAt(7);
+  let lastVolcano = 0;
+  let lastLand = false;
+  let instances: ModelInstance[] = [];
+  let wasActive = false;
+  let playedFrom: number | null = null;
+  let changed = true;
+
+  const apply = () => {
+    look = lookAt(shown ?? 7);
+    const active = shown !== null;
+    setStoryWeather(active ? look.overcast : 0, active ? look.gloom : 0);
+    storyUniforms.barren.value = active ? look.barren : 0;
+  };
+
+  const placeAnimals = (seconds: number, distance: number) => {
+    members ??= makeMembers();
+    const k = Math.max(1, (distance * 0.02) / READABLE);
+    const out: ModelInstance[] = [];
+    for (const m of members) {
+      const h = m.herd;
+      const on = h.kind === "land" ? look.land : h.kind === "sea" ? look.swimming : look.flying;
+      if (!on) continue;
+      // The herd wanders round a loop; each member keeps its place in it.
+      const R = h.radius * METER;
+      const w = (h.speed * METER) / R;
+      const a = seconds * w + m.phase * 0.05 + (h.kind === "air" ? m.phase : 0);
+      const cx = m.home[0] + Math.cos(a) * R;
+      const cz = m.home[1] + Math.sin(a) * R * 0.6;
+      const heading = Math.atan2(-Math.sin(a) * R, Math.cos(a) * R * 0.6);
+      const spacing = m.len * METER * k;
+      const c = Math.cos(heading);
+      const s = Math.sin(heading);
+      const x = cx + (m.ox * c + m.oz * s) * spacing + Math.sin(seconds * 0.3 + m.phase) * spacing * 0.15;
+      const z = cz + (-m.ox * s + m.oz * c) * spacing;
+      let y: number;
+      if (h.kind === "land") y = ctx.groundAt(x, z);
+      else if (h.kind === "sea") y = (Math.sin(seconds * 0.8 + m.phase) * 0.4 - 1.6) * METER * k;
+      else y = Math.max(0, ctx.groundAt(x, z)) + (160 + 60 * Math.sin(seconds * 0.4 + m.phase)) * METER * k;
+      m.inst.position.set(x, y, z);
+      m.inst.yaw = heading + (FACING[h.model] ?? 0) + Math.sin(seconds * 0.5 + m.phase) * (h.kind === "land" ? 0.25 : 0.1);
+      m.inst.scale = k;
+      out.push(m.inst);
+    }
+    return out;
+  };
+
+  return {
+    group,
+    /** The timeline's value: the stage follows it, eased (null: after Edén). */
+    setYear(y: number, stage: number | null) {
+      year = y;
+      // The step being played (or played last) keeps its world: the timeline still reads its start.
+      if (playedFrom !== null && stage !== null && Math.abs(stage - playedFrom) < 1e-6) return;
+      playedFrom = null;
+      if (play) {
+        play.done();
+        play = null;
+      }
+      target = stage;
+      // Leaving: at once; arriving or moving: eased from where it is.
+      if (stage === null) shown = null;
+      else if (shown === null) shown = stage;
+      changed = true;
+    },
+    /** A story step: the world goes from one stage to the next over a few seconds. */
+    play(from: number, to: number, seconds = 10) {
+      play?.done();
+      shown = from;
+      target = from;
+      changed = true;
+      return new Promise<void>((done) => {
+        playedFrom = from;
+        play = { from, to: Math.max(from, to - 0.04), start: performance.now() / 1000, seconds, done };
+      });
+    },
+    /** For ?depurar: where the volcanoes are. */
+    get vents() {
+      return vents?.map((v) => [v.lat, v.lon]);
+    },
+    /** What the scene must hide or show now. */
+    get look() {
+      return { active: shown !== null, ...look };
+    },
+    /** The water's surface (world y) while the deep stands above the seas. */
+    floor() {
+      return deep.visible ? deep.position.y : -Infinity;
+    },
+    /** The models: animals and trees. */
+    models() {
+      return instances;
+    },
+    /** The sounds of the land, as they are before Adán. */
+    hear(levels: Levels): Levels {
+      if (shown === null) return levels;
+      const out: Levels = { ...levels, town: 0, flock: 0, palms: 0, crickets: 0, storm: look.storm };
+      if (!look.birds || look.barren > 0.5) out.birds = out.gulls = 0;
+      if (look.sea !== null) {
+        out.sea = Math.max(out.sea ?? 0, 0.8);
+        out.surf = out.lake = out.river = out.desertWind = 0;
+      }
+      return out;
+    },
+    /** Each frame. Returns true while the world is changing or alive. */
+    update(dt: number, distance: number, lifeOn: boolean) {
+      const now = performance.now() / 1000;
+      if (play) {
+        const t = clamp01((now - play.start) / play.seconds);
+        shown = play.from + (play.to - play.from) * sm(0, 1, t);
+        // The world stays where the step left it.
+        target = shown;
+        if (t >= 1) {
+          play.done();
+          play = null;
+        }
+        changed = true;
+      } else if (shown !== null && target !== null && shown !== target) {
+        // Scrubbing: at most two periods a second, so the changes read.
+        const step = Math.min(Math.abs(target - shown), dt * 2 + 0.002);
+        shown += Math.sign(target - shown) * step;
+        changed = true;
+      }
+      if (shown === null && !changed) return { render: false, models: false };
+      const stage = shown;
+      apply();
+      changed = false;
+      const active = stage !== null;
+      const t = ctx.target();
+      const cam = ctx.camera.position;
+
+      // The deep.
+      deep.visible = active && look.sea !== null;
+      if (deep.visible) {
+        deep.position.y = ctx.yOf(look.sea!);
+        if (lifeOn) normals.offset.set((now * 0.004) % 1, (now * 0.0025) % 1);
+      }
+      // The cloud ceiling, above the camera.
+      ceiling.visible = active && look.overcast > 0.02;
+      if (ceiling.visible) {
+        const span = Math.max(40, distance * 30);
+        ceiling.scale.set(span, 1, span);
+        ceiling.position.set(cam.x, cam.y + Math.max(0.02, distance * 0.35), cam.z);
+        cloudTexture.repeat.set(span / Math.max(0.5, distance * 0.8), span / Math.max(0.5, distance * 0.8));
+        cloudTexture.offset.set((cam.x / Math.max(0.5, distance * 0.8)) % 1, (-cam.z / Math.max(0.5, distance * 0.8)) % 1);
+        ceilingMaterial.opacity = look.overcast * 0.95;
+        // Dark in the beginning, grey once the light comes through.
+        ceilingMaterial.color.setScalar(0.25 + 0.75 * (1 - look.gloom));
+      }
+      // Volcanoes.
+      if (active && look.volcano > 0.01) {
+        vents ??= findVents();
+        const v = look.volcano;
+        for (const vent of vents) {
+          const [x, z] = ctx.project(vent.lat, vent.lon);
+          vent.at.set(x, ctx.groundAt(x, z), z);
+          vent.glow.visible = true;
+          vent.glow.position.copy(vent.at);
+          vent.glow.scale.setScalar(Math.max(260 * METER, distance * 0.004) * (0.8 + 0.2 * Math.sin(now * 7 + x)));
+          glowMaterial.opacity = 0.85 * v;
+          if (!lifeOn || dt <= 0) continue;
+          // Far vents puff less: the particles there would be specks.
+          const near = Math.hypot(x - t.x, z - t.z) < Math.max(3, distance * 2) ? 1 : 0.25;
+          for (const [kind, rate, spread, lift] of [
+            ["ash", 7, 300, 300],
+            ["lava", 16, 120, 50],
+            ["cinder", 4, 2500, 3500],
+          ] as const) {
+            vent.carry[kind] = (vent.carry[kind] ?? 0) + rate * v * near * dt;
+            const n = Math.floor(vent.carry[kind]);
+            vent.carry[kind] -= n;
+            if (!n) continue;
+            const at = vent.at.clone();
+            at.y += lift * METER;
+            // Cinders fall downwind (east) of the vent.
+            if (kind === "cinder") at.x += 2500 * METER;
+            ctx.emit(kind, at, n, spread);
+          }
+        }
+      } else if (vents) for (const vent of vents) vent.glow.visible = false;
+      if (active && lifeOn && look.volcano > 0.3 && lastVolcano <= 0.3 && vents?.some((v) => Math.hypot(v.at.x - t.x, v.at.z - t.z) < 8)) ctx.sound("eruption", 0.8);
+      lastVolcano = active ? look.volcano : 0;
+      if (active && lifeOn && look.land && !lastLand && distance < 6) ctx.sound("dinoCalls", 0.6);
+      lastLand = active && look.land;
+
+      // Models: the animals, the third day's trees, Edén's garden (until the Flood).
+      const list: ModelInstance[] = [];
+      if (active && (look.land || look.swimming || look.flying)) list.push(...placeAnimals(now, distance));
+      if (active && look.plants) {
+        if (!groves) {
+          groves = GROVES.flatMap((g, i) => plant(g, 500 + i * 13, wild));
+          reground(groves);
+        }
+        list.push(...groves);
+      }
+      if ((stage === null || stage >= 6.99) && year >= -4026 && year < -2370) {
+        if (!garden) {
+          garden = plant(EDEN, 977, edenKinds);
+          reground(garden);
+        }
+        list.push(...garden);
+      }
+      // The models are sent again only when the list changed: the moving
+      // copies are read again every frame by the model layer itself.
+      // Entering or leaving changes what else the map shows (orchards, boats...).
+      const same = active === wasActive && list.length === instances.length && list.every((m, i) => m === instances[i]);
+      instances = list;
+      wasActive = active;
+      return { render: active, models: !same };
+    },
+    /** The ground was drawn again (the relief changed): trees back on it. */
+    reground() {
+      if (groves) reground(groves);
+      if (garden) reground(garden);
+    },
+    dispose() {
+      play?.done();
+      setStoryWeather(0, 0);
+      storyUniforms.barren.value = 0;
+      ctx.scene.remove(group);
+      deep.geometry.dispose();
+      deepMaterial.dispose();
+      normals.dispose();
+      ceiling.geometry.dispose();
+      ceilingMaterial.dispose();
+      cloudTexture.dispose();
+      glowGeometry.dispose();
+      glowMaterial.dispose();
+    },
+  };
+}
+
+export type Creation = ReturnType<typeof createCreation>;
