@@ -595,7 +595,7 @@ export function createGabaon(g: GabaonContext) {
       for (let i = 0; i < rate(1100 * k); i++) {
         const p = spot();
         p.y += (55 + Math.random() * 45) * METER;
-        g.emit("hail", p, 1, 0, Math.max(1.5, scale * 1.1));
+        g.emit("hail", p, 1, 0, Math.max(2, scale * 2.5));
       }
       for (let i = 0; i < rate(160 * k); i++) g.emit("dust", spot(), 1, 1.5, 0.1 * Math.max(1, scale * 0.6));
     }
