@@ -119,7 +119,9 @@ export default function Timeline(p: Props) {
           clearTimeout(tapTimer.current);
           tapTimer.current = window.setTimeout(() => setTapped(false), 5000);
         }}
-        onFocus={() => setFocus(true)}
+        // Keyboard focus only: a click leaves the focus on Play or an era,
+        // and the timeline would stay open (and never slide away) after it.
+        onFocus={(e) => e.target.matches(":focus-visible") && setFocus(true)}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false);
         }}

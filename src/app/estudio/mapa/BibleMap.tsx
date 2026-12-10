@@ -593,11 +593,17 @@ export default function BibleMap() {
       el.removeEventListener("contextmenu", noMenu);
     };
   }, [ready, openMenu]);
+  // A tap on the map that closes a menu or a popover does only that: it
+  // doesn't also open a card or start a drag.
+  const swallowOnMap = (e: Event) => {
+    if (e.type === "pointerdown" && e.target instanceof Node && container.current?.contains(e.target)) e.stopPropagation();
+  };
   // The menu goes when the map is touched elsewhere or moves.
   useEffect(() => {
     if (!menu) return;
     const away = (e: Event) => {
       if (e.target instanceof Element && e.target.closest("[data-map-menu]")) return;
+      swallowOnMap(e);
       setMenu(null);
     };
     document.addEventListener("pointerdown", away, true);
@@ -612,17 +618,25 @@ export default function BibleMap() {
     if (!tool) return;
     const away = (e: Event) => {
       if (e.target instanceof Element && e.target.closest("[data-map-toolbar]")) return;
+      swallowOnMap(e);
       setTool(null);
     };
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, [tool]);
 
-  // A place tapped on the map (or found) closes the toolbar's popover.
+  // A place tapped on the map (or found) closes the toolbar's popover and
+  // the Inspector's card, and a card closes the place: one card at a time.
   useEffect(() => {
+    if (!placeId) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the place comes from the scene's own tap
-    if (placeId) setTool(null);
-  }, [placeId]);
+    setTool(null);
+    closeCard();
+  }, [placeId, closeCard]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the card comes from the scene's own tap
+    if (picked) setPlaceId(null);
+  }, [picked]);
 
   // ?depurar: the profiler's panel leaves the stage (where every panel
   // would cover it) for its own place under the toolbar.

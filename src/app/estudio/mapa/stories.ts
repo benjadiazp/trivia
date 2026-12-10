@@ -64,8 +64,9 @@ export const STORIES: Story[] = journeys.map((j) => {
   const route = first.place === last.place || first.when < ADAN_YEAR ? "" : `${name(first.place)} → ${name(last.place)}`;
   const span = years(first.when, last.when);
   // The narrator reads each step while its scene plays: a step takes about
-  // as long as its text, plus the pause before the next one.
-  const ms = steps.reduce((sum, s) => sum + Math.max(readingTime(s.text), 6000) + 1200, 0);
+  // as long as its text, at least 9 s (Abrahán played at about 10 s a
+  // step), plus the pause before the next one.
+  const ms = steps.reduce((sum, s) => sum + Math.max(readingTime(s.text), 9000) + 1200, 0);
   const who = j.people.map((id) => people.get(id)?.name ?? "").join(" ");
   return {
     id: j.id,

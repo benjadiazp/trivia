@@ -1580,7 +1580,7 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   search over titles, people, steps and places. journeys.json has no period
   or summary: both come from the steps, so new stories file themselves. An
   empty period (Reyes, for now) isn't listed. The duration is an estimate
-  (each step's reading time, at least 6 s, plus the pause). A drawer on the
+  (each step's reading time, at least 9 s, plus the pause; Abrahán measured at about 10 s a step). A drawer on the
   left on wide screens, a bottom sheet under 900 px (an iPad held upright).
   Opened from a place («Historias de este lugar», a place card's «N historias
   pasan por aquí») it lists only the stories through there.

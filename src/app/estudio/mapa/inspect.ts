@@ -537,7 +537,8 @@ export function createInspect(ctx: InspectContext) {
   };
   let down: { x: number; y: number; t: number } | null = null;
   const onDown = (e: PointerEvent) => {
-    down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+    // The main button only: a right click opens the map's menu (BibleMap.tsx), not a card.
+    down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
   };
   const onUp = (e: PointerEvent) => {
     if (!down || !e.isPrimary || hidden || today) return;
