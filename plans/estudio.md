@@ -901,3 +901,29 @@ another agent's (TSL, WebGPU). Done here:
   (`models-orig/<id>`); `pipeline/pbr-test.json` has `"replaces"`. Seen in
   the workbench and in place in Jerusalén in 30 E.C. and 1000 a.E.C., no
   errors. 70 credits in all (517 → 447).
+
+### Quiet-machine measurements (2026-12-09)
+
+Production build, 1470×692 at 1× (`?nitidez=1`), one tab, no other map
+servers, load ~3.7. Year 30. Medians of 6 one-second readings, camera still,
+then orbiting. GPU times come from different timers on the two renderers
+(WebGL timer queries vs WebGPU timestamps), so compare fps and CPU first.
+
+| View | Path | fps still / moving | GPU ms still / moving | CPU models ms moving | CPU render ms moving |
+|---|---|---|---|---|---|
+| Jerusalén ~1 km | WebGL, everything | 60 / 52 | 8.1 / 7.0 | 5.6 | 3.7 |
+| Jerusalén street | WebGL, everything | 60 / 43 | 6.2 / 15.9 | spikes (models 100, towns 56: to investigate) | 17.5 |
+| Capernaúm | WebGL, everything | 47 / 55 | 9.8 / 7.1 | 5.3 | 4.4 |
+| Jerusalén ~1 km | WebGL `?spike` (same layers as WebGPU) | 57 / 54 | 14.9 / 11.2 | 5.8 | 3.4 |
+| Capernaúm | WebGL `?spike` | 60 / 35 | 9.8 / 11.0 | 5.8 | 2.9 |
+| Jerusalén ~1 km | `?webgpu` | 60 / 63 | 3.8 / 3.1 | 1.2 | 4.9 |
+| Capernaúm | `?webgpu` | 59 / 59 | 4.0 / 3.2 | 1.7 | 6.6 |
+
+- WebGPU holds 60 fps while moving where WebGL drops (Capernaúm 35 → 59);
+  choosing what to draw costs 1.2-1.7 ms of CPU instead of ~5.8.
+- three's WebGPU renderer spends more CPU itself (render 4.9-6.6 vs 2.9-3.4 ms).
+- The towns, streets, fields and walls are not on WebGPU yet, so the full
+  map is not compared; WebGL stays the default until they are.
+- To investigate: at Jerusalén street level on WebGL, orbiting shows
+  `models` ~100 ms and `towns` ~56 ms per frame in the profiler while fps
+  reads 43 (likely rebuilds on some frames, or the profiler's window).
