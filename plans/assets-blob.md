@@ -1,7 +1,8 @@
 # Generated assets in Vercel Blob
 
-Status: planned, waiting for the owner to check Blob's prices for the account's
-plan and to create the store (2026-12-10).
+Status: on hold (owner, 2026-12-10: "let's wait, git is okay for now").
+Revisit when the repository nears GitHub's ~1 GB warning or regenerations
+become frequent; Cloudflare R2 is the preferred provider then.
 
 ## Why
 
@@ -60,9 +61,8 @@ advanced operations (writes, listing), 10 GB transfer. Our files: 3,170
 (models 464, terrain 871, audio 1,830). The first upload alone exceeds the
 month's 2,000 writes; a model re-bake is ~460 writes and a terrain rebuild
 ~870; 10 GB is less transfer than the plain CDN gives today. Blob on Hobby
-does not fit. Proposed instead: Cloudflare R2 (no transfer fees; check its
-free tier before creating anything), with the same plan below. Waiting for
-the owner.
+does not fit. If this is taken up again: Cloudflare R2 (no transfer fees;
+check its free tier before creating anything), with the same plan above.
 
 ## Open
 
