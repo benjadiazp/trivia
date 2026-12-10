@@ -1276,7 +1276,7 @@ export async function createMapScene(
     densityAt: grassAt,
     cropAt: (x, z) => {
       const c = farmland.cropAt(x, z);
-      if (c.cover <= 0.01 || noPlants(x, z)) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
+      if (c.cover <= 0.01 || noPlants(x, z) || ecology.roadDistance(x, z) < 3 * METER) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
       const look = cropLook(c.kind, fieldUniforms.fieldSeason.value, c.seed);
       if (!look) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
       return { ...look, density: look.density * smoothstep(0.25, 0.7, c.cover) };
@@ -1709,7 +1709,7 @@ export async function createMapScene(
     // The farmland first (its parcels keep the wild trees out).
     if (farmland.update(controls.target, !pv && !today && distance < 3)) vegetation.reset();
     if (!pv && vegetation.update(controls.target, distance < 0.8)) pushModels();
-    if (!pv && terraceWalls(controls.target, distance)) requestRender();
+    if (terraceWalls(controls.target, pv ? Infinity : distance)) requestRender();
     // Planting and laying out go on a little each frame until done.
     if (farmland.busy() || vegetation.busy()) requestRender();
     prof.end("vegetation");

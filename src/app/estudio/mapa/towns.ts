@@ -791,6 +791,22 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
           if (!ctx.waterAt(gx, gz)) model("cart", gx, gz, Math.atan2(gate0[0] - cx, gate0[1] - cz) + (random() - 0.5));
         }
       // The fields, groves and vineyards round the town are farmland.ts's.
+      // The draws the old strips of fields made are kept, so the seeded
+      // layout after them (crowds, stalls) stays as it was.
+      const count = 10 + Math.round(radius / METER / 20);
+      for (let k = 0; k < count; k++) {
+        const a = (k / count) * Math.PI * 2 + random() * 0.4;
+        const r = radius * (1.35 + random() * 1.8) + 30 * METER;
+        const fx = cx + Math.cos(a) * r;
+        const fz = cz + Math.sin(a) * r;
+        if (ctx.waterAt(fx, fz) || Math.hypot(fx - tx, fz - tz) < 30 * METER) continue;
+        const crop = random();
+        const w = (40 + random() * 60) * METER;
+        const d = (18 + random() * 25) * METER;
+        random();
+        if (onExit(fx, fz, Math.hypot(w, d) / 2)) continue;
+        if (crop < 0.7) random();
+      }
     }
   }
   // The crowd (crowd.ts): people with somewhere to go, by the city's profile.

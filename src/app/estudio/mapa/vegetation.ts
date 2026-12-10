@@ -278,6 +278,12 @@ export function createVegetation(ctx: VegetationContext) {
         lastPush = now;
         rebuild();
         busy = pending;
+        // Over the budget: thinned first, shown after (models.ts would
+        // otherwise take tens of thousands of copies for a moment).
+        if (again && crowd < 1) {
+          dirty = true;
+          return false;
+        }
         return true;
       }
       return false;

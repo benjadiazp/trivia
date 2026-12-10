@@ -550,6 +550,9 @@ export function createFarmland(ctx: FarmlandContext) {
         const [bx, bz] = cell[(n + 1) % cell.length];
         probes.push([ax, az], [(ax + bx) / 2, (az + bz) / 2]);
       }
+      // And inside, every 12 m (a road or a well can cross a cell's middle).
+      const step = 12 * METER;
+      for (let gx = cx - r; gx <= cx + r; gx += step) for (let gz = cz - r; gz <= cz + r; gz += step) if (inside(gx, gz, cell)) probes.push([gx, gz]);
       let ok = true;
       for (const [x, z] of probes) {
         if (blocked(x, z)) {
@@ -621,6 +624,8 @@ export function createFarmland(ctx: FarmlandContext) {
     const rnd = (a: number, b: number, k: number) => hash2(p.id * 977 + a, b, k);
     const put = (model: string, x: number, z: number, yaw: number, scale: number) => {
       if (!inside(x, z, p.poly) || edgeDistance(x, z, p.poly) < 2 * METER) return;
+      // Never on a road or in water.
+      if (eco.roadDistance(x, z) < 4 * METER || eco.sample(x, z).water > 0.3) return;
       list.push({ model, position: new THREE.Vector3(x, ctx.groundAt(x, z), z), yaw, scale });
     };
     const grid = (su: number, sv: number, each: (x: number, z: number, i: number, j: number) => void) => {
@@ -702,6 +707,7 @@ export function createFarmland(ctx: FarmlandContext) {
   texture.flipY = false;
   fieldUniforms.fieldMap.value = texture;
   let frontBox: { x0: number; z0: number } | null = null;
+  let frontVersion = -1;
   // The mask being drawn: where, and the parcels still to draw.
   let drawing: { x0: number; z0: number; queue: Parcel[]; version: number } | null = null;
 
@@ -804,7 +810,8 @@ export function createFarmland(ctx: FarmlandContext) {
       // The mask: drawn again round the camera when it has gone a fair way,
       // or when parcels came or went.
       const want = !frontBox || Math.abs(target.x - (frontBox.x0 + SPAN / 2)) > SPAN * 0.2 || Math.abs(target.z - (frontBox.z0 + SPAN / 2)) > SPAN * 0.2;
-      if (!drawing && (want || (frontBox && changed))) {
+      // Parcels came or went (a town laid out, or gone in another year).
+      if (!drawing && (want || (frontBox && frontVersion !== version))) {
         const x0 = want || !frontBox ? Math.round((target.x - SPAN / 2) / TEXEL) * TEXEL : frontBox.x0;
         const z0 = want || !frontBox ? Math.round((target.z - SPAN / 2) / TEXEL) * TEXEL : frontBox.z0;
         back.fill(0);
@@ -819,6 +826,7 @@ export function createFarmland(ctx: FarmlandContext) {
         if (!drawing.queue.length) {
           [front, back] = [back, front];
           frontBox = { x0: drawing.x0, z0: drawing.z0 };
+          frontVersion = drawing.version;
           fieldUniforms.fieldBox.value.set(frontBox.x0, frontBox.z0, frontBox.x0 + SPAN, frontBox.z0 + SPAN);
           drawing = null;
           pendingUpload = true;
@@ -903,7 +911,7 @@ export function createFarmland(ctx: FarmlandContext) {
      * read bilinearly, so edges are soft), for the crops up close and the grass.
      */
     cropAt(x: number, z: number): { kind: number; cover: number; seed: number } {
-      if (!frontBox) return { kind: 0, cover: 0, seed: 0 };
+      if (!frontBox || !fieldUniforms.fieldOn.value) return { kind: 0, cover: 0, seed: 0 };
       const fx = (x - frontBox.x0) / TEXEL - 0.5;
       const fz = (z - frontBox.z0) / TEXEL - 0.5;
       const i = Math.floor(fx);

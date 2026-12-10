@@ -989,5 +989,9 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   Jerusalén ~0.2 ms mean (WebGPU) / 1.4 ms mean, 7.5 ms worst (WebGL);
   laying out Jerusalén's ~1,500 parcels takes ~160 ms in all, spread over
   frames; an ecology tile ~1.3 ms. Plant copies near Jerusalén: ~4,400 (was
-  ~2,500). To do: measure fps and GPU on a quiet machine (the stalks add up
-  to ~840k triangles near the ground).
+  ~2,500). To do: measure fps and GPU on a quiet machine (the stalks' layer
+  is ~1.4 M triangles, 210² tufts of 32, drawn only when a field is in its
+  patch; the owner's 200 m spot read 3.6 M triangles before, 8.2 M after).
+- Known: fields depend on which ground tiles were loaded when a town was
+  laid out (heights from the mesh); the woods round Nazaret stay thin (the
+  photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.

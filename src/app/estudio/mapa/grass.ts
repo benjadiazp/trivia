@@ -240,7 +240,10 @@ varying vec3 vGrassColor;`
   mesh.visible = false;
 
   let filled: { x: number; z: number } | null = null;
+  // No field in the patch: the stalks' layer isn't drawn at all.
+  let anyCrop = false;
   const fill = (cx: number, cz: number) => {
+    anyCrop = false;
     for (let j = 0; j < TEX; j++)
       for (let i = 0; i < TEX; i++) {
         const x = cx + (i / (TEX - 1) - 0.5) * SPAN;
@@ -250,6 +253,7 @@ varying vec3 vGrassColor;`
         density[n] = ctx.densityAt(x, z);
         const c = ctx.cropAt?.(x, z);
         crop[n * 4] = c?.density ?? 0;
+        if (crop[n * 4] > 0) anyCrop = true;
         crop[n * 4 + 1] = c?.height ?? 0;
         if (c) {
           cropColor[n * 4] = Math.min(255, Math.round(c.r * 255));
@@ -261,6 +265,7 @@ varying vec3 vGrassColor;`
     heightTex.needsUpdate = true;
     densityTex.needsUpdate = true;
     cropTex.needsUpdate = true;
+    crops.visible = anyCrop;
     cropColorTex.needsUpdate = true;
     uniforms.grassTexCenter.value.set(cx, cz);
     filled = { x: cx, z: cz };
