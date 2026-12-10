@@ -70,7 +70,7 @@ import { METER } from "../units";
 import { LAKES, depthTexture, seaWeatherAt, setSeaWeather, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
-import { skyAt } from "./common";
+import { shared, skyAt } from "./common";
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
 
 type N = any;
@@ -83,9 +83,6 @@ const RINGS = 10;
 const SKIRT = 256;
 /** Samples across the shallows picture. */
 const NEAR = 256;
-
-/** A shared `{ value }` uniform of the GLSL side, read each frame by a node. */
-const shared = <T>(u: { value: T }, initial: T): N => uniform(initial as N).onRenderUpdate(() => u.value as N);
 
 /**
  * The rings in cell units: `position` is (column, ring, row). The finest is

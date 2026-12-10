@@ -182,6 +182,8 @@ export function createVfx(scene: THREE.Scene, gpu?: Gpu) {
     }
   };
 
+  // How many of each pool were last sent to the GPU (write).
+  const uploaded = new Map<object, number>();
   const write = () => {
     let ns = 0;
     let ng = 0;
@@ -202,10 +204,18 @@ export function createVfx(scene: THREE.Scene, gpu?: Gpu) {
       [soft, ns],
       [glow, ng],
     ] as const) {
+      // Only the live particles go to the GPU, and nothing while there are
+      // none: the whole pool (6,000 a kind) was sent every frame, ~0.15 ms of
+      // three's WebGPU renderer a draw even with the sky clear.
+      const last = uploaded.get(target) ?? -1;
+      uploaded.set(target, n);
       target.geometry.instanceCount = n;
-      target.center.needsUpdate = true;
-      target.look.needsUpdate = true;
-      target.color.needsUpdate = true;
+      if (n === 0 && last === 0) continue;
+      for (const a of [target.center, target.look, target.color]) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, Math.max(1, n) * a.itemSize);
+        a.needsUpdate = true;
+      }
     }
   };
 
