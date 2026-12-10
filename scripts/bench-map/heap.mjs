@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// Where the map's JS heap grows over year switches: node scripts/bench-map/heap.mjs
+//
+// Opens the map in the benchmarks' own headless Chrome (scripts/bench-map/chrome.mjs),
+// settles at Jerusalén, then switches years in rounds (-1943, -1000, 30,
+// -539, 50, as bench:mapa's year switch). The heap after a forced collection
+// is printed per round. The sampling heap profiler runs from the end of the
+// first round on, so what it still holds at the end is memory allocated in
+// the later rounds and still alive: a leak, listed by the code that
+// allocated it (named through the source maps when the build has them:
+// MAP_SOURCEMAPS=1 npm run build).
+//
+//   node scripts/bench-map/heap.mjs [--renderer webgpu|webgl] [--rounds 4]
+//     [--url http://localhost:3057] [--port 3057] [--snapshot]
+//
+// --snapshot also writes heap snapshots after the second and the last round
+// to /tmp/bench-map-heap/; compare them with scripts/bench-map/snapshot.mjs
+// (or DevTools' Memory panel, "Comparison", if they are small enough).
+import { spawn } from "node:child_process";
+import { createWriteStream, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { SourceMapConsumer } from "source-map-js";
+import { launchChrome, openPage, sleep, waitForMap, waitHttp } from "./chrome.mjs";
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : fallback;
+};
+const flag = (name) => args.includes(`--${name}`);
+const PORT = Number(opt("port", 3057));
+const BASE = opt("url", `http://localhost:${PORT}`);
+const RENDERER = opt("renderer", "webgpu");
+const ROUNDS = Number(opt("rounds", 4));
+const YEARS = (opt("years", "-1943,-1000,30,-539,50")).split(",").map(Number);
+const PAUSE = Number(opt("pause", 4000));
+const OUT = "/tmp/bench-map-heap";
+
+// Source maps of the built chunks, to name the allocating code.
+const maps = new Map();
+const original = (url, line, column) => {
+  const file = url.split("/_next/")[1];
+  if (!file) return null;
+  const path = join(".next", file.split("?")[0]);
+  if (!maps.has(path)) {
+    // Turbopack names the map by its own hash: read it from the chunk's comment.
+    const ref = existsSync(path) && readFileSync(path, "utf8").match(/sourceMappingURL=(\S+)\s*$/)?.[1];
+    const mapPath = ref && join(path, "..", ref);
+    maps.set(path, mapPath && existsSync(mapPath) ? new SourceMapConsumer(JSON.parse(readFileSync(mapPath, "utf8"))) : null);
+  }
+  const m = maps.get(path);
+  if (!m) return null;
+  const p = m.originalPositionFor({ line: line + 1, column });
+  return p.source ? `${p.source.replace(/^.*?(src\/|node_modules\/)/, "$1")}:${p.line}${p.name ? ` ${p.name}` : ""}` : null;
+};
+const frameName = (f) => {
+  const o = f.url ? original(f.url, f.lineNumber, f.columnNumber) : null;
+  return o ?? `${f.functionName || "(anonymous)"} ${f.url ? f.url.split("/").pop() + ":" + f.lineNumber + ":" + f.columnNumber : ""}`.trim();
+};
+
+async function snapshot(page, file) {
+  mkdirSync(OUT, { recursive: true });
+  const out = createWriteStream(file);
+  const onChunk = (msg) => {
+    if (msg.method === "HeapProfiler.addHeapSnapshotChunk") out.write(msg.params.chunk);
+  };
+  page.listeners.push(onChunk);
+  await page.send("HeapProfiler.takeHeapSnapshot", { reportProgress: false, captureNumericValue: false });
+  page.listeners.splice(page.listeners.indexOf(onChunk), 1);
+  await new Promise((r) => out.end(r));
+  console.log(`  snapshot ${file}`);
+}
+
+async function main() {
+  let server = null;
+  if (!opt("url", null)) {
+    // Something already there would be measured instead (an old build whose chunks are gone hangs at «Cargando»).
+    if (await waitHttp(`${BASE}/`, 500)) throw new Error(`port ${PORT} is taken: stop that server or pass --url`);
+    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" });
+    if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
+  }
+  const chrome = await launchChrome({ port: PORT + 1000, width: 1470, height: 745, extra: ["--js-flags=--expose-gc"] });
+  try {
+    const page = await openPage(chrome, 1470, 745);
+    const said = new Set();
+    const sayOnce = (...a) => {
+      const k = a.join(" ");
+      if (!said.has(k)) console.log(...a);
+      said.add(k);
+    };
+    page.listeners.push((msg) => {
+      if (msg.method === "Runtime.exceptionThrown") sayOnce("  page exception:", msg.params.exceptionDetails.exception?.description?.split("\n")[0] ?? msg.params.exceptionDetails.text);
+      else if (msg.method === "Runtime.consoleAPICalled" && (msg.params.type === "error" || msg.params.type === "warning")) sayOnce(`  page ${msg.params.type}:`, msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 300));
+    });
+    await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${RENDERER}&nitidez=1&medir` });
+    await waitForMap(page);
+    await page.send("HeapProfiler.enable");
+    const heap = async () => {
+      await page.send("HeapProfiler.collectGarbage");
+      await sleep(300);
+      await page.send("HeapProfiler.collectGarbage");
+      return page.eval(`Math.round(performance.memory.usedJSHeapSize / 1e6)`);
+    };
+    const round = (years) => page.eval(`(async () => { for (const y of ${JSON.stringify(years)}) { mapa.setYear(y); await new Promise((r) => setTimeout(r, ${PAUSE})); } })()`);
+    await page.eval(`(async () => { mapa.setYear(-1000); await new Promise((r) => setTimeout(r, 3000)); mapa.scene.flyTo(["jerusalen"], { distance: 0.1 }); await new Promise((r) => setTimeout(r, 12000)); })()`);
+    console.log(`${RENDERER}: settled, heap ${await heap()} MB`);
+    await round(YEARS);
+    const first = await heap();
+    console.log(`round 1: heap ${first} MB (after a collection)`);
+    await page.send("HeapProfiler.startSampling", { samplingInterval: 16384 });
+    const heaps = [first];
+    for (let i = 2; i <= ROUNDS; i++) {
+      await round(YEARS);
+      heaps.push(await heap());
+      console.log(`round ${i}: heap ${heaps.at(-1)} MB`);
+      // The first snapshot after round 2: caches by year are full by then.
+      if (i === 2 && flag("snapshot")) await snapshot(page, `${OUT}/${RENDERER}-round2.heapsnapshot`);
+    }
+    if (flag("snapshot")) await snapshot(page, `${OUT}/${RENDERER}-round${ROUNDS}.heapsnapshot`);
+    await page.send("HeapProfiler.collectGarbage");
+    const { profile } = await page.send("HeapProfiler.getSamplingProfile");
+    await page.send("HeapProfiler.stopSampling");
+
+    // Live samples by allocating stack (the top few frames of our own code).
+    const bySite = new Map();
+    const byTop = new Map();
+    let total = 0;
+    const walk = (node, stack) => {
+      const here = [...stack, node.callFrame];
+      const self = node.selfSize;
+      if (self) {
+        total += self;
+        const frames = here.filter((f) => f.url).reverse();
+        const top = frames[0] ? frameName(frames[0]) : "(native)";
+        byTop.set(top, (byTop.get(top) ?? 0) + self);
+        const site = frames.slice(0, 6).map(frameName).join(" ← ");
+        bySite.set(site, (bySite.get(site) ?? 0) + self);
+      }
+      for (const c of node.children) walk(c, here);
+    };
+    walk(profile.head, []);
+    const mb = (x) => (x / 1e6).toFixed(1);
+    console.log(`\nStill alive at the end, allocated after round 1: ${mb(total)} MB (heap ${heaps.join(" → ")} MB)`);
+    console.log("\nBy allocating function:");
+    for (const [k, v] of [...byTop].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${mb(v).padStart(7)} MB  ${k}`);
+    console.log("\nBy stack (6 frames):");
+    for (const [k, v] of [...bySite].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${mb(v).padStart(7)} MB  ${k}`);
+    page.close();
+  } finally {
+    await chrome.stop();
+    server?.kill();
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

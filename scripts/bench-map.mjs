@@ -20,14 +20,18 @@
 //   npm run bench:mapa -- --save-baseline   also write bench/baseline.json
 //   npm run bench:mapa -- --no-profiler     ?medir instead of ?depurar (no GPU timestamps)
 //   npm run bench:mapa -- --uncapped        frames not held to 60 a second (headroom)
+//   --memoria baja                the phones' memory budget (memory.ts, ?memoria=baja)
 //   --warm 30 --secs 10 --runs 1 --headed
+//   --rounds 4 --heap-growth 60   the year switch's rounds; --compare calls it a
+//                                 leak when the heap after a collection grows
+//                                 more than 60 MB from the first round to the last
 //
 // Results: bench/results/<date>T<time>-<commit>.json and .md (git-ignored). A
 // scenario that started with the load average at --quiet (4.5: the owner's own apps keep this machine at ~2.5-3.3 idle) or more, or ended 2 over it, is marked noisy.
 import { execSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { loadavg, tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { loadavg } from "node:os";
+import { CHROME_PATH, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
 
 const args = process.argv.slice(2);
@@ -44,12 +48,17 @@ const WARM = Number(opt("warm", 30));
 const SECS = Number(opt("secs", 10));
 const RUNS = Number(opt("runs", 1));
 const THRESHOLD = Number(opt("threshold", 10));
-const CHROME = opt("chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+const CHROME = opt("chrome", CHROME_PATH);
 const WIDTH = 1470;
 const HEIGHT = 745;
 const QUIET = Number(opt("quiet", 4.5));
+// Rounds of years in the year switch, and the heap growth over them (MB,
+// first round to last, after a forced collection) --compare calls a leak.
+const ROUNDS = Number(opt("rounds", 4));
+const HEAP_GROWTH = Number(opt("heap-growth", 60));
+// The memory budget (memory.ts): --memoria baja measures the phones' one on this machine.
+const MEMORIA = opt("memoria", null);
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const load1 = () => loadavg()[0];
 const sh = (cmd) => {
   try {
@@ -60,19 +69,6 @@ const sh = (cmd) => {
 };
 
 // --- The page side -----------------------------------------------------------
-// Installed before the page's own scripts: silences audio, keeps
-// localStorage as it is, collects long animation frames from the start.
-const PRELUDE = `
-(() => {
-  const AC = window.AudioContext;
-  if (AC) window.AudioContext = class extends AC { constructor(...a) { super(...a); const g = this.createGain(); g.gain.value = 0; g.connect(super.destination); Object.defineProperty(this, "destination", { get: () => g }); } };
-  const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
-  Storage.prototype.setItem = function () {};
-  window.__loaf = [];
-  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__loaf.push(e); }).observe({ type: "long-animation-frame", buffered: true }); } catch {}
-})();`;
-
 // Helpers in the page (B): go somewhere, pose the camera, orbit, measure.
 const PAGE = `
 window.B = (() => {
@@ -171,70 +167,39 @@ window.B = (() => {
       await sleep(12000);
       const f = frames;
       frames = null;
-      const freeze = { loaf: B.loaf(start), longestFrame: Math.max(...f), span: (performance.now() - start) / 1000 };
-      const rounds = [];
-      for (let round = 0; round < 3; round++) {
-        for (const y of [-1943, -1000, 30, -539, 50]) {
-          mapa.setYear(y);
-          await sleep(4000);
-        }
-        rounds.push(B.state());
+      return { loaf: B.loaf(start), longestFrame: Math.max(...f), span: (performance.now() - start) / 1000 };
+    },
+    // The timeline dragged (mapa.scrub, as the slider): 10 years in 2 s, then
+    // 15 s for the last to be built. The JS heap and GPU memory are sampled
+    // every 100 ms: their peaks are what a phone must hold (iOS reloads a
+    // tab that goes over its limit).
+    async scrub() {
+      const years = [-1000, -900, -700, -539, -400, -200, -4, 30, 50, 70];
+      const heap = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
+      const gpu = () => d().renderer.info?.memory?.total ?? 0;
+      const before = { heap: heap(), gpu: gpu() };
+      let peakHeap = before.heap, peakGpu = before.gpu;
+      const t = setInterval(() => { peakHeap = Math.max(peakHeap, heap()); peakGpu = Math.max(peakGpu, gpu()); }, 100);
+      const start = performance.now();
+      window.__loaf.length = 0;
+      for (const y of years) { (mapa.scrub ?? mapa.setYear)(y); await sleep(200); }
+      await sleep(15000);
+      clearInterval(t);
+      const mb = (x) => Math.round(x / 1e6);
+      return { beforeHeapMB: mb(before.heap), peakHeapMB: mb(peakHeap), afterHeapMB: mb(heap()), beforeGpuMB: mb(before.gpu), peakGpuMB: mb(peakGpu), longestTaskMs: Math.round(B.loaf(start).longest), state: B.state() };
+    },
+    // One round of years (the leak check); the heap is read after it by the
+    // runner, once it has forced a collection.
+    async yearRound() {
+      for (const y of [-1943, -1000, 30, -539, 50]) {
+        mapa.setYear(y);
+        await sleep(4000);
       }
-      return { freeze, rounds };
+      return B.state();
     },
   };
   return B;
 })();`;
-
-// --- DevTools protocol -------------------------------------------------------
-class Cdp {
-  constructor(url) {
-    this.ws = new WebSocket(url);
-    this.id = 0;
-    this.waiting = new Map();
-    this.listeners = [];
-    this.ws.addEventListener("message", (e) => {
-      const msg = JSON.parse(e.data);
-      if (msg.method) for (const fn of this.listeners) fn(msg);
-      const w = msg.id && this.waiting.get(msg.id);
-      if (!w) return;
-      this.waiting.delete(msg.id);
-      if (msg.error) w.reject(new Error(msg.error.message));
-      else w.resolve(msg.result);
-    });
-    this.open = new Promise((resolve, reject) => {
-      this.ws.addEventListener("open", resolve, { once: true });
-      this.ws.addEventListener("error", reject, { once: true });
-    });
-    // Closed before it opened (Chrome going away): only a send would care.
-    this.open.catch(() => {});
-  }
-  async send(method, params = {}) {
-    await this.open;
-    const id = ++this.id;
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return new Promise((resolve, reject) => this.waiting.set(id, { resolve, reject }));
-  }
-  async eval(expression) {
-    const r = await this.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-    return r.result.value;
-  }
-  close() {
-    this.ws.close();
-  }
-}
-
-const waitHttp = async (url, ms) => {
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
-    try {
-      if ((await fetch(url)).ok) return true;
-    } catch {}
-    await sleep(500);
-  }
-  return false;
-};
 
 const waitQuiet = async () => {
   const until = Date.now() + 60 * 60 * 1000;
@@ -287,6 +252,8 @@ async function main() {
   let server = null;
   if (!opt("url", null)) {
     if (flag("build")) execSync("npm run build", { stdio: "inherit" });
+    // Something already there would be measured instead (an old build whose chunks are gone hangs at «Cargando»).
+    if (await waitHttp(`${BASE}/`, 500)) throw new Error(`port ${PORT} is taken: stop that server or pass --url`);
     // next itself, not through npx: killing npx left the server running.
     server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" });
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
@@ -308,48 +275,14 @@ async function main() {
     }
   };
   const launchChrome = async () => {
-    const debugPort = PORT + 1000 + (launches++ % 100);
-    const profileDir = mkdtempSync(join(tmpdir(), "bench-map-chrome-"));
-    const proc = spawn(
-      CHROME,
-      [
-        ...(flag("headed") ? [] : ["--headless=new"]),
-        "--enable-unsafe-webgpu",
-        // Frames as fast as they come, not held to the display's 60: shows the
-        // headroom two renderers both at 60 would hide.
-        ...(flag("uncapped") ? ["--disable-gpu-vsync", "--disable-frame-rate-limit"] : []),
-        "--mute-audio",
-        `--user-data-dir=${profileDir}`,
-        `--remote-debugging-port=${debugPort}`,
-        `--window-size=${WIDTH},${HEIGHT}`,
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--disable-background-timer-throttling",
-        "--disable-renderer-backgrounding",
-        "--disable-backgrounding-occluded-windows",
-        "about:blank",
-      ],
-      { stdio: "ignore" }
-    );
-    chrome = { proc, profileDir, port: debugPort };
-    if (!(await waitHttp(`http://127.0.0.1:${debugPort}/json/version`, 30000))) throw new Error("Chrome did not start");
-    chrome.version = await (await fetch(`http://127.0.0.1:${debugPort}/json/version`)).json();
-    chrome.browser = new Cdp(chrome.version.webSocketDebuggerUrl);
+    chrome = await launch({ port: PORT + 1000 + (launches++ % 100), width: WIDTH, height: HEIGHT, headed: flag("headed"), uncapped: flag("uncapped"), chrome: CHROME });
     return chrome;
   };
   const stopChrome = async () => {
     if (!chrome) return;
-    const { proc, profileDir, browser } = chrome;
+    const c = chrome;
     chrome = null;
-    browser?.close();
-    if (proc.exitCode === null) {
-      const exited = new Promise((r) => proc.once("exit", r));
-      proc.kill();
-      await exited;
-    }
-    try {
-      rmSync(profileDir, { recursive: true, force: true });
-    } catch {}
+    await c.stop();
   };
   const cleanup = () => {
     chrome?.proc.kill();
@@ -381,6 +314,7 @@ async function main() {
       uncapped: flag("uncapped"),
       quiet: QUIET,
       profiler: !flag("no-profiler"),
+      memoria: MEMORIA ?? "auto",
     };
     const results = [];
     const scenarios = SCENARIOS.filter((s) => !ONLY || ONLY.includes(s.id));
@@ -393,9 +327,7 @@ async function main() {
           const loadStart = load1();
           const label = `${sc.id} ${renderer}${RUNS > 1 ? ` #${run + 1}` : ""}`;
           process.stdout.write(`${label.padEnd(36)} load ${loadStart.toFixed(1)} … `);
-          const { browser, port } = await startChrome();
-          const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
-          const page = new Cdp(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
+          const page = await openPage(await startChrome(), WIDTH, HEIGHT);
           let out;
           // The page's errors (an exception, a console error, a lost GPU device), kept with the result.
           const errors = [];
@@ -404,28 +336,32 @@ async function main() {
             else if (msg.method === "Runtime.consoleAPICalled" && (msg.params.type === "error" || msg.params.type === "warning")) errors.push(`${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200)}`);
           });
           try {
-            await page.send("Page.enable");
-            await page.send("Runtime.enable");
-            await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRELUDE });
-            await page.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
             const debugParam = flag("no-profiler") ? "medir" : "depurar";
-            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}&nitidez=1&${debugParam}` });
-            const ready = await page.eval(`(async () => { for (let i = 0; i < 600; i++) { if (window.mapa && window.mapa.scene) return true; await new Promise((r) => setTimeout(r, 200)); } return false; })()`);
-            if (!ready) {
-              const seen = await page.eval(`JSON.stringify({ url: location.href, mapa: typeof window.mapa, canvas: document.querySelectorAll("canvas").length, text: document.body?.innerText.slice(0, 160) })`).catch((e) => String(e));
-              throw new Error(`window.mapa never came: ${seen}`);
-            }
+            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}&nitidez=1&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}` });
+            await waitForMap(page);
             await page.eval(PAGE);
             if (!machine.gpu)
               machine.gpu = await page.eval(`(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? [a.info?.vendor, a.info?.architecture, a.info?.description].filter(Boolean).join(" ") || "adapter" : "no WebGPU adapter"; })()`);
             await page.eval(`(async () => { ${sc.setup} })()`);
             const got = await page.eval(`window.mapa.scene.debug().renderer.isWebGPURenderer ? "webgpu" : "webgl"`);
             if (got !== renderer) throw new Error(`asked for ${renderer}, got ${got}`);
-            if (sc.kind === "switch") {
-              const r = await page.eval(`B.yearSwitch()`);
+            if (sc.kind === "scrub") {
+              out = { scrub: await page.eval(`B.scrub()`) };
+            } else if (sc.kind === "switch") {
+              const f = await page.eval(`B.yearSwitch()`);
+              // Rounds of years, the heap read after a forced collection
+              // (usedJSHeapSize alone counts garbage not yet collected).
+              const rounds = [];
+              for (let i = 0; i < ROUNDS; i++) {
+                const state = await page.eval(`B.yearRound()`);
+                await page.send("HeapProfiler.collectGarbage");
+                await sleep(500);
+                state.heapGcMB = await page.eval(`performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null`);
+                rounds.push(state);
+              }
               out = {
-                freeze: { longestFrameMs: round(r.freeze.longestFrame, 0), longestTaskMs: round(r.freeze.loaf.longest, 0), blockingMs: round(r.freeze.loaf.blocking, 0), count: r.freeze.loaf.count, scripts: r.freeze.loaf.scripts.map(([k, v]) => [k, round(v, 0)]) },
-                rounds: r.rounds,
+                freeze: { longestFrameMs: round(f.longestFrame, 0), longestTaskMs: round(f.loaf.longest, 0), blockingMs: round(f.loaf.blocking, 0), count: f.loaf.count, scripts: f.loaf.scripts.map(([k, v]) => [k, round(v, 0)]) },
+                rounds,
               };
             } else {
               if (sc.motion !== "still") await page.eval(`B.orbit(true)`);
@@ -444,7 +380,7 @@ async function main() {
           const noisy = loadStart >= QUIET || loadEnd >= QUIET + 2;
           results.push({ scenario: sc.id, label: sc.label, renderer, run, load: [round(loadStart, 2), round(loadEnd, 2)], noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
-          console.log(out.error ? `error: ${out.error}` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
+          console.log(out.error ? `error: ${out.error}` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
         }
     const report = { machine, results };
     mkdirSync("bench/results", { recursive: true });
@@ -473,7 +409,7 @@ const slim = (report) => ({
 
 function markdown({ machine, results }) {
   const lines = [
-    `Map benchmark ${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} at 1×${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}.`,
+    `Map benchmark ${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} at 1×${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}${machine.memoria && machine.memoria !== "auto" ? `, memoria ${machine.memoria}` : ""}.`,
     "",
     "| Scenario | Renderer | fps | mean | p50 | p95 | p99 | >20 ms | LoAF ms/s | longest | GPU ms | CPU parts (ms) | draws | tris | GPU MB | heap MB | load |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -484,9 +420,14 @@ function markdown({ machine, results }) {
       continue;
     }
     const load = `${r.load[0]}${r.noisy ? " noisy" : ""}`;
+    if (r.scrub) {
+      const x = r.scrub;
+      lines.push(`| ${r.scenario} | ${r.renderer} | JS heap ${x.beforeHeapMB} → peak ${x.peakHeapMB} → ${x.afterHeapMB} MB; GPU ${x.beforeGpuMB} → peak ${x.peakGpuMB} MB; longest task ${x.longestTaskMs} ms |||||||||||||| ${load} |`);
+      continue;
+    }
     if (r.freeze) {
       const mem = r.rounds.map((x) => (x.gpuMemMB != null ? `${x.gpuMemMB} MB` : `${x.geometries} geometries, ${x.textures} textures`)).join(" → ");
-      lines.push(`| ${r.scenario} | ${r.renderer} | longest frame ${r.freeze.longestFrameMs} ms, longest task ${r.freeze.longestTaskMs} ms, blocking ${r.freeze.blockingMs} ms; after each round of years: ${mem}, heap ${r.rounds.map((x) => x.heapMB).join(" → ")} MB |||||||||||||| ${load} |`);
+      lines.push(`| ${r.scenario} | ${r.renderer} | longest frame ${r.freeze.longestFrameMs} ms, longest task ${r.freeze.longestTaskMs} ms, blocking ${r.freeze.blockingMs} ms; after each round of years: ${mem}, heap ${r.rounds.map((x) => x.heapMB).join(" → ")} MB, after a collection ${r.rounds.map((x) => x.heapGcMB ?? "?").join(" → ")} MB |||||||||||||| ${load} |`);
       continue;
     }
     const p = r.profiler;
@@ -528,6 +469,16 @@ function compare(base, now) {
       return [`${m} ${was} → ${is} ms${worse ? " REGRESSION" : ""}`];
     });
     console.log(`  ${key(r).padEnd(34)} ${cells.join(", ")}${r.noisy || b.noisy ? " (noisy)" : ""}`);
+  }
+  // The year switch: the heap after a collection should stay flat over the
+  // rounds (a leak grows it every round, whatever the baseline did).
+  for (const r of now.results) {
+    const heaps = r.rounds?.map((x) => x.heapGcMB).filter((x) => x != null);
+    if (!heaps || heaps.length < 2) continue;
+    const growth = heaps.at(-1) - heaps[0];
+    const leak = growth > HEAP_GROWTH;
+    if (leak) regressions++;
+    console.log(`  ${key(r).padEnd(34)} heap after a collection ${heaps.join(" → ")} MB (${growth >= 0 ? "+" : ""}${growth})${leak ? ` LEAK (over ${HEAP_GROWTH} MB)` : ""}`);
   }
   if (regressions) console.log(`${regressions} regression(s) over ${THRESHOLD} %`);
   return regressions > 0;
