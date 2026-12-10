@@ -737,7 +737,7 @@
         "La Atalaya 15/12/2004 págs. 26-29",
         "¡Despertad! 8/9/1976 págs. 12-15"
       ],
-      "stood": "Desde c. 550 a.E.C.; rehecho tras quemarse en 356 a.E.C.",
+      "stood": "c. 550 a.E.C.–c. 260 E.C.; rehecho tras quemarse en 356 a.E.C.",
       "stoodSource": "¡Despertad! 8/9/1976 págs. 12-15",
       "priority": 8
     },
@@ -754,8 +754,8 @@
         "La Atalaya 15/2/1997 págs. 25-29",
         "La Atalaya 15/1/2004 pág. 32"
       ],
-      "stood": "Terminado hacia 438 a.E.C.",
-      "stoodSource": "Perspicacia «Atenas» (siglo V a.E.C.)",
+      "stood": "Siglo V a.E.C. (terminado hacia 438, fecha estimada)",
+      "stoodSource": "Perspicacia «Atenas» (siglo V a.E.C.); el año, de la arqueología",
       "priority": 7
     },
     "puerta-istar": {
@@ -770,14 +770,14 @@
         "La Atalaya 1/11/2011 pág. 12",
         "Perspicacia «Arqueología»"
       ],
-      "stood": "Hacia 575 a.E.C.",
+      "stood": "Reinado de Nabucodonosor (hacia 575 a.E.C., fecha estimada)",
       "stoodSource": "La Atalaya 1/11/2011 pág. 12 (obra de Nabucodonosor)",
       "priority": 7
     },
     "teatro-cesarea": {
       "tag": "Teatro de Cesarea",
       "what": "Teatro",
-      "summary": "El teatro que Herodes el Grande levantó en su nueva ciudad junto al mar, con las gradas mirando hacia el agua. En él se halló una piedra con el nombre de Poncio Pilato, la primera inscripción encontrada que lo nombra.",
+      "summary": "El teatro que Herodes el Grande levantó en su nueva ciudad junto al mar. En él se halló una piedra con el nombre de Poncio Pilato, la primera inscripción encontrada que lo nombra.",
       "refs": [
         "Lucas 3:1"
       ],
@@ -812,7 +812,7 @@
         "Ayuda para entender la Biblia «Alejandría»",
         "¡Despertad! 8/9/1976 págs. 12-15"
       ],
-      "stood": "c. 280 a.E.C.–1303 E.C.",
+      "stood": "c. 270 a.E.C.–1303 E.C.",
       "stoodSource": "¡Despertad! 8/9/1976 págs. 12-15 (hecho hacia 270 a.E.C.; un terremoto lo derribó en 1303)",
       "priority": 7
     }

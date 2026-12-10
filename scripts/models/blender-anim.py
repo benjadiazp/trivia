@@ -98,6 +98,10 @@ def stiffen_props():
             # head: the hand needs only to lead.
             if not top.endswith("Hand") or share < 0.25:
                 continue
+            # A sleeved forearm is long and thin too, but carries the upper
+            # arm's weight near the elbow; a held thing doesn't.
+            if w.get(top.replace("Hand", "Arm"), 0) / len(idx) > 0.12:
+                continue
         else:
             # A broad piece: most of its weight on one hand and its forearm.
             side = top.replace("ForeArm", "").replace("Hand", "")

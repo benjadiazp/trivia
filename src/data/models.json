@@ -199,12 +199,12 @@
    800
   ],
   "files": [
-   "/models/soldier-canaan-lod0-679afbf59e70.glb",
-   "/models/soldier-canaan-lod1-e00e654247b9.glb",
-   "/models/soldier-canaan-lod2-cd867c16acc2.glb"
+   "/models/soldier-canaan-lod0-51bce9c7361d.glb",
+   "/models/soldier-canaan-lod1-5ff7f1eee4aa.glb",
+   "/models/soldier-canaan-lod2-b7ab33600c3d.glb"
   ],
   "anim": {
-   "file": "/models/soldier-canaan-anim-20d48fc3f8ae.bin",
+   "file": "/models/soldier-canaan-anim-a2c28d7eff4c.bin",
    "bones": 28,
    "fps": 30,
    "clips": {
