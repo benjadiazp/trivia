@@ -23,7 +23,7 @@
 //   --warm 30 --secs 10 --runs 1 --headed
 //
 // Results: bench/results/<date>-<commit>.json and .md (git-ignored). A
-// scenario run while the load average was 3 or more is marked noisy.
+// scenario that started with the load average at 3 or more (or ended over 5) is marked noisy.
 import { execSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
@@ -242,6 +242,7 @@ const waitQuiet = async () => {
     process.stdout.write(`  waiting for a quiet machine (load ${load1().toFixed(1)})\r`);
     await sleep(10000);
   }
+  process.stdout.write(" ".repeat(60) + "\r");
 };
 
 // --- Statistics --------------------------------------------------------------
@@ -289,11 +290,24 @@ async function main() {
     server = spawn("npx", ["next", "start", "-p", String(PORT)], { stdio: "ignore" });
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
-  const debugPort = PORT + 1000;
   // A fresh Chrome for every run: after a few WebGPU pages in one browser the
-  // next one's adapter request could hang, and so each run starts equal.
+  // next one's adapter request could hang, and so each run starts equal. Each
+  // on a port of its own (the last one may still hold its port a moment), and
+  // tried again if it doesn't answer (a slow start on a busy machine).
   let chrome = null;
+  let launches = 0;
   const startChrome = async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await launchChrome();
+      } catch (e) {
+        await stopChrome();
+        if (attempt === 2) throw e;
+      }
+    }
+  };
+  const launchChrome = async () => {
+    const debugPort = PORT + 1000 + (launches++ % 100);
     const profileDir = mkdtempSync(join(tmpdir(), "bench-map-chrome-"));
     const proc = spawn(
       CHROME,
@@ -316,8 +330,8 @@ async function main() {
       ],
       { stdio: "ignore" }
     );
-    chrome = { proc, profileDir };
-    if (!(await waitHttp(`http://127.0.0.1:${debugPort}/json/version`, 20000))) throw new Error("Chrome did not start");
+    chrome = { proc, profileDir, port: debugPort };
+    if (!(await waitHttp(`http://127.0.0.1:${debugPort}/json/version`, 30000))) throw new Error("Chrome did not start");
     chrome.version = await (await fetch(`http://127.0.0.1:${debugPort}/json/version`)).json();
     chrome.browser = new Cdp(chrome.version.webSocketDebuggerUrl);
     return chrome;
@@ -358,7 +372,7 @@ async function main() {
         .split("\n")
         .filter((l) => /:30\d\d\b/.test(l))
         .map((l) => l.replace(/\s+/g, " ").split(" ").slice(-2).join(" "))
-        .filter((l) => !l.includes(`:${PORT} `) && !l.includes(`:${debugPort} `)),
+        .filter((l) => !l.includes(`:${PORT} `)),
       gpu: null,
       warm: WARM,
       secs: SECS,
@@ -377,9 +391,9 @@ async function main() {
           const loadStart = load1();
           const label = `${sc.id} ${renderer}${RUNS > 1 ? ` #${run + 1}` : ""}`;
           process.stdout.write(`${label.padEnd(36)} load ${loadStart.toFixed(1)} … `);
-          const { browser } = await startChrome();
+          const { browser, port } = await startChrome();
           const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
-          const page = new Cdp(`ws://127.0.0.1:${debugPort}/devtools/page/${targetId}`);
+          const page = new Cdp(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
           let out;
           // The page's errors (an exception, a console error, a lost GPU device), kept with the result.
           const errors = [];
@@ -423,7 +437,9 @@ async function main() {
             await stopChrome();
           }
           const loadEnd = load1();
-          const noisy = Math.max(loadStart, loadEnd) >= QUIET;
+          // The bench's own Chrome lifts the load by about one while it runs,
+          // so the end is allowed more: noisy is someone else's work.
+          const noisy = loadStart >= QUIET || loadEnd >= QUIET + 2;
           results.push({ scenario: sc.id, label: sc.label, renderer, run, load: [round(loadStart, 2), round(loadEnd, 2)], noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
           console.log(out.error ? `error: ${out.error}` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
@@ -483,20 +499,31 @@ function markdown({ machine, results }) {
   return lines.join("\n") + "\n";
 }
 
-// Frame time (mean and p95) worse by more than THRESHOLD % and 0.5 ms.
+// Worse by more than THRESHOLD % and 0.5 ms: frame time (mean, p95) and,
+// since frames held to 60 a second all read 16.7 ms, the CPU parts' sum and
+// the GPU time too (with the profiler).
 function compare(base, now) {
   const key = (r) => `${r.scenario} ${r.renderer}`;
   const old = new Map(base.results.filter((r) => r.frameMs).map((r) => [key(r), r]));
+  const metrics = {
+    mean: (r) => r.frameMs.mean,
+    p95: (r) => r.frameMs.p95,
+    cpu: (r) => (r.profiler ? round(Object.values(r.profiler.cpuMs).reduce((a, b) => a + b, 0), 2) : null),
+    gpu: (r) => r.profiler?.gpuMs ?? null,
+  };
   let regressions = 0;
   console.log(`\nAgainst ${base.machine.commit} (${base.machine.date.slice(0, 16)}):`);
   for (const r of now.results) {
     const b = r.frameMs && old.get(key(r));
     if (!b) continue;
-    const cells = ["mean", "p95"].map((m) => {
-      const d = r.frameMs[m] - b.frameMs[m];
-      const worse = d > 0.5 && d / b.frameMs[m] > THRESHOLD / 100;
+    const cells = Object.entries(metrics).flatMap(([m, get]) => {
+      const was = get(b);
+      const is = get(r);
+      if (was == null || is == null) return [];
+      const d = is - was;
+      const worse = d > 0.5 && d / was > THRESHOLD / 100;
       if (worse) regressions++;
-      return `${m} ${b.frameMs[m]} → ${r.frameMs[m]} ms${worse ? " REGRESSION" : ""}`;
+      return [`${m} ${was} → ${is} ms${worse ? " REGRESSION" : ""}`];
     });
     console.log(`  ${key(r).padEnd(34)} ${cells.join(", ")}${r.noisy || b.noisy ? " (noisy)" : ""}`);
   }
