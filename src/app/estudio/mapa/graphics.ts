@@ -22,19 +22,27 @@ export type Graphics = {
 };
 
 export const GRAPHICS_KEY = "mapa-graficos";
-// WebGL stays the default (plans/estudio.md, "WebGPU the default"): every
-// layer is at parity on WebGPU and both hold 60 fps at Jerusalén, WebGPU on a
-// quarter of the GPU time, but with frames not held to 60 (npm run bench:mapa
-// -- --uncapped) WebGL is still faster: three's WebGPU renderer spends more
-// CPU per draw. Flip this to "webgpu" when the benchmarks say otherwise.
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgl", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2 };
+// WebGPU is the default (owner, 2026-12-10: the map targets 60 Hz). At 60 fps
+// both renderers hold every benchmark scene, WebGPU on a quarter of the GPU
+// time and half the CPU; uncapped, WebGL still draws more frames (three's
+// WebGPU renderer spends more CPU per draw). WebGL stays the fallback when the
+// browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
+export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2 };
+
+/** Bumped when a default changes in a way old saved settings must not hide. */
+const SAVED_VERSION = 2;
 
 /** What was saved, or the defaults (no URL overrides). */
 export function savedGraphics(): Graphics {
   try {
     const raw = window.localStorage.getItem(GRAPHICS_KEY);
     if (!raw) return { ...GRAPHICS_DEFAULTS };
-    return { ...GRAPHICS_DEFAULTS, ...(JSON.parse(raw) as Partial<Graphics>) };
+    const saved = JSON.parse(raw) as Partial<Graphics> & { v?: number };
+    // Settings saved before WebGPU became the default (2026-12-10) always
+    // held "webgl", chosen or not: they no longer decide the renderer.
+    if (saved.v !== SAVED_VERSION) delete saved.renderer;
+    delete saved.v;
+    return { ...GRAPHICS_DEFAULTS, ...saved };
   } catch {
     return { ...GRAPHICS_DEFAULTS };
   }
@@ -42,7 +50,7 @@ export function savedGraphics(): Graphics {
 
 export function saveGraphics(g: Graphics) {
   try {
-    window.localStorage.setItem(GRAPHICS_KEY, JSON.stringify(g));
+    window.localStorage.setItem(GRAPHICS_KEY, JSON.stringify({ ...g, v: SAVED_VERSION }));
   } catch {
     // Private mode or full storage: the settings last this visit only.
   }
