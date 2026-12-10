@@ -167,5 +167,8 @@ export function skyDomeMaterial(u: SkyDomeUniforms, clouds = true) {
     }
     return vec4(col, 1);
   })();
+  // The post-processing's glow (webgpu/post.ts): the sun's disc and a thin
+  // ring round it, not the bright day sky.
+  m.userData.glowNode = smoothstep(0.9999, 0.99997, dot(normalize(dir), sunDir)).mul(overcast.oneMinus()).mul(day);
   return m;
 }

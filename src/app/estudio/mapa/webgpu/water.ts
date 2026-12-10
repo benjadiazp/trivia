@@ -449,7 +449,27 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const trans = exp(absorb.mul(path).negate());
       const bend = slope.mul(0.03).mul(clamp(here.colour.div(3), 0, 1)).div(max(length(u.camera), 1e-6).div(METER).mul(0.002).add(1));
       const seabed: N = (viewportSharedTexture(screenUV.add(bend)) as N).rgb;
-      const under = seabed.mul(trans).add(scatter.mul(trans.oneMinus()));
+      // Caustics on the bed of the shallows (row 46): the waves gather the
+      // sunlight into a moving web of bright lines. Three wavy line sets a
+      // third of a turn apart, the brightest of them kept; seen only within
+      // a couple of metres of water, close in, under a sun that shines.
+      const causticK = exp(here.colour.div(-1.6))
+        .mul(smoothstep(0.03, 0.25, here.colour))
+        .mul(float(1).sub(smoothstep(0.08, 0.35, px)))
+        .mul(smoothstep(0.02, 0.2, sunDirection.y))
+        .mul(storm.oneMinus());
+      const caustic: N = float(0).toVar();
+      If(causticK.greaterThan(0.01), () => {
+        const q: N = pm.mul(1.3).add(slope.mul(4));
+        const lines = (dir: [number, number], speed: number, phase: number) => {
+          const along: N = dot(q, vec2(dir[0], dir[1]));
+          const across: N = dot(q, vec2(-dir[1], dir[0]));
+          return pow(float(1).sub(abs(sin(along.add(sin(across.mul(0.83).add(t.mul(speed))).mul(1.7)).add(t.mul(speed * 0.7)).add(phase)))), 7);
+        };
+        caustic.assign(max(lines([1, 0], 0.9, 0), max(lines([-0.5, 0.866], 0.75, 1.3), lines([-0.5, -0.866], 1.05, 2.6))).mul(causticK));
+      });
+      const lit: N = seabed.mul(caustic.mul(sunColor).mul(lightK).mul(tint).mul(0.9).add(1));
+      const under = lit.mul(trans).add(scatter.mul(trans.oneMinus()));
       const col: N = mix(under, sky, fres).toVar();
       // Light through the crests, toward the sun.
       const toSun = normalize(vec3(sunDirection.x, 0, sunDirection.z));

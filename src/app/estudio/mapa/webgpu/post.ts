@@ -70,7 +70,8 @@ export type PostFrame = {
 // --- The glow mask --------------------------------------------------------------
 // Decided once per material as it is compiled: additive blending is light
 // added to the picture (fire, sparks, hearths, flames, the bolt); a material
-// may say otherwise in `userData.glow` (0-1).
+// may say otherwise in `userData.glow` (0-1), or give a node of its own in
+// `userData.glowNode` (the sky: only the sun's disc).
 class GlowMask extends THREE.Node {
   static get type() {
     return "GlowMask";
@@ -80,6 +81,7 @@ class GlowMask extends THREE.Node {
   }
   setup(builder: N) {
     const m = builder.material as THREE.Material | undefined;
+    if (m?.userData?.glowNode) return m.userData.glowNode;
     const said = m?.userData?.glow;
     return float(typeof said === "number" ? said : m && m.blending === THREE.AdditiveBlending ? 1 : 0);
   }
@@ -254,7 +256,11 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   }
 
   // Bloom of the masked colour.
-  const bloomStrength: N = uniform(0.9);
+  const bloomStrength: N = uniform(0);
+  // Glow is drawn only where something may glow: at night, with the sun on
+  // screen, in a lightning flash, or in a story (fire, lamps, lava); the
+  // daylight streets pay nothing for it.
+  let bloomOn = false;
   // Cine: depth of field, grain, vignette; motion blur on fast moves.
   const film: N = uniform(0);
   const blur: N = uniform(0);
@@ -330,7 +336,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
           const wobble: N = vec2(
             sin(p.y.mul(0.9).add(time.mul(9)).add(sin(p.x.mul(0.07).add(time.mul(1.7))).mul(2.5))),
             sin(p.x.mul(0.31).add(time.mul(5.3)).add(p.y.mul(0.43)))
-          ).mul(vec2(1.4, 1.0));
+          ).mul(vec2(3.2, 2.2));
           out.assign(src.sample(uv().add(wobble.mul(amount).div(sizeU))).level(0));
         });
         return out;
@@ -394,8 +400,10 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       c = c.add(vec4(raySun.mul(raysNode.sample(uv()).r).mul(rayStrength), 0));
     }
     if (s.bloom) {
-      const b: N = bloom(color.mul(glow.r), 1, 0.45, 0.12);
+      // The sun's disc is ~80 in linear light: held to 8, or its glow would fill the sky.
+      const b: N = bloom(color.rgb.mul(glow.r).min(vec3(8)), 1, 0.45, 0.12);
       b.strength = bloomStrength;
+      gate(b, () => bloomOn);
       nodes.push(b);
       c = c.add(vec4(b.rgb, 0));
     }
@@ -507,17 +515,23 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     // In focus over about half the distance to the subject, never under 15 m.
     focusRange.value = Math.max(15 * METER, d * 0.6);
 
+    // Where the sun is on screen (0 off it, 1 on it).
+    const sun = skyUniforms.sun.value;
+    sunNdc.copy(camera.position).addScaledVector(sun, camera.far * 0.9).project(camera);
+    const facing = forward.dot(sun);
+    const onScreen = facing > 0 ? 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(sunNdc.x), Math.abs(sunNdc.y)), 1.1, 1.8) : 0;
+    const sunUp = THREE.MathUtils.smoothstep(sun.y, -0.03, 0.03);
+    bloomOn = s.bloom && (skyMood.dark > 0.15 || onScreen * sunUp * (1 - skyMood.cover) > 0.01 || weatherUniforms.wFlash.value > 0.01 || f.filming);
+    const target = bloomOn ? 0.9 : 0;
+    bloomStrength.value += (target - bloomStrength.value) * 0.25;
+    if (Math.abs(bloomStrength.value - target) < 0.02) bloomStrength.value = target;
+    if (bloomStrength.value > 0) bloomOn = s.bloom;
     // Light shafts: strongest at dawn and dusk and through dust or mist; the
     // sun above the horizon and not far off the screen.
     if (s.rays) {
-      const sun = skyUniforms.sun.value;
-      sunNdc.copy(camera.position).addScaledVector(sun, camera.far * 0.9).project(camera);
-      const facing = forward.dot(sun);
-      const onScreen = 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(sunNdc.x), Math.abs(sunNdc.y)), 1.1, 1.8);
       const w = currentWeather();
       const haze = Math.max(skyMood.haze, weatherUniforms.wMist.value, w.fog, weatherUniforms.wDust.value);
-      const up = THREE.MathUtils.smoothstep(sun.y, -0.03, 0.03);
-      const strength = up * (facing > 0 ? onScreen : 0) * (1 - skyMood.dark) * (1 - 0.85 * skyMood.cover) * (0.25 + 0.75 * skyMood.gold + 0.7 * haze);
+      const strength = sunUp * onScreen * (1 - skyMood.dark) * (1 - 0.85 * skyMood.cover) * (0.25 + 0.75 * skyMood.gold + 0.7 * haze);
       rayStrength.value = Math.min(1.2, strength);
       sunUV.value.set(sunNdc.x * 0.5 + 0.5, 0.5 - sunNdc.y * 0.5);
       raySun.value.copy(skyUniforms.sunColor.value);
@@ -526,7 +540,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     if (s.shimmer) {
       const w = currentWeather();
       const sunY = skyUniforms.sun.value.y;
-      const hot = THREE.MathUtils.smoothstep(w.temp, 27, 36);
+      const hot = THREE.MathUtils.smoothstep(w.temp, 24, 33);
       const midday = THREE.MathUtils.smoothstep(sunY, 0.5, 0.8);
       const low = 1 - THREE.MathUtils.smoothstep(f.distance, 0.2, 0.6);
       shimmer.value = hot * midday * low * (1 - w.rain) * (1 - w.wet) * (1 - skyMood.cover);

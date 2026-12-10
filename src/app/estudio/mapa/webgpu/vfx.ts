@@ -2,7 +2,7 @@
 // camera, spun and sized per particle, a picture of the atlas each. The CPU
 // still moves them (as on WebGL); a compute pass for them is for later.
 import * as THREE from "three/webgpu";
-import { attribute, cameraWorldMatrix, cos, positionGeometry, sin, texture, uv, varying, vec2, vec4 } from "three/tsl";
+import { attribute, cameraWorldMatrix, cos, float, mix, positionGeometry, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { u, type N } from "./common";
 
 /** One pool of particles (`glow`: added light, not tinted by the hour). */
@@ -23,9 +23,26 @@ export function vfxNodeMaterial(map: THREE.Texture, glow: boolean) {
   const up = (cameraWorldMatrix as N).element(1).xyz;
   m.positionNode = center.add(right.mul(corner.x)).add(up.mul(corner.y));
   // The atlas has three pictures side by side.
-  const picture: N = texture(map, vec2(uv().x.add(frame).div(3), uv().y));
-  const rgb = glow ? picture.rgb.mul(tint) : picture.rgb.mul(tint).mul(u.tint);
-  m.colorNode = vec4(rgb, picture.a.mul(alpha));
+  if (!glow) {
+    // Smoke and dust: the puff turns slowly as it rises, so no two look alike.
+    const st: N = uv().sub(0.5);
+    const turn: N = u.time.mul(0.15).add(look.w);
+    const rot: N = vec2(st.x.mul(cos(turn)).sub(st.y.mul(sin(turn))), st.x.mul(sin(turn)).add(st.y.mul(cos(turn)))).add(0.5);
+    const picture: N = texture(map, vec2(rot.x.clamp(0.01, 0.99).add(frame).div(3), rot.y.clamp(0.01, 0.99)));
+    m.colorNode = vec4(picture.rgb.mul(tint).mul(u.tint), picture.a.mul(alpha));
+    return m;
+  }
+  // Fire (row 46): the tongue licks and flickers, each in its own time (its
+  // spin is its seed), more at the tip than at the root; white-hot at the
+  // root, redder at the tip; and brighter than white, so the post-processing's
+  // glow takes it (webgpu/post.ts; the canvas clamps it to white without).
+  const fv: N = uv();
+  const seed: N = look.w.mul(7.3);
+  const lick: N = sin(fv.y.mul(9).add(u.time.mul(13)).add(seed)).mul(0.06).add(sin(fv.y.mul(17).sub(u.time.mul(21)).add(seed.mul(1.7))).mul(0.025)).mul(fv.y);
+  const picture: N = texture(map, vec2(fv.x.add(lick).clamp(0.01, 0.99).add(frame).div(3), fv.y));
+  const flicker: N = sin(u.time.mul(23).add(seed)).mul(0.08).add(sin(u.time.mul(37).add(seed.mul(2.3))).mul(0.06)).add(1);
+  const heat: N = mix(vec3(1.25, 1.1, 0.9), vec3(1, 0.75, 0.55), smoothstep(0.2, 0.9, fv.y));
+  m.colorNode = vec4(picture.rgb.mul(tint).mul(heat).mul(flicker).mul(float(1.3)), picture.a.mul(alpha));
   return m;
 }
 
