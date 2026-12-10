@@ -116,6 +116,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   const far = uniform(1000);
   const until = uniformArray(LEVELS.map((l) => l.until), "float");
   const dt = uniform(0);
+  // Shadows (shadows.ts): where they fall (away from the key light), how far
+  // a copy's shadow reaches per metre of its size, and out to what distance
+  // from the camera a copy can cast into the view (0: no shadows).
+  const sweepDir = uniform(new THREE.Vector3(0, -1, 0));
+  const sweepPer = uniform(0);
+  const sweepFar = uniform(0);
   const firstMoving = uniform(0, "uint");
 
   const build = (cap: number) => {
@@ -152,14 +158,19 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const p = cPos.element(i).xyz.toVar();
       const r = data.x;
       const ok: N = data.w.greaterThan(0.5).toVar();
+      const dist = p.sub(eye).length().max(1e-9).toVar();
+      // A copy out of view still casts into it: tested also where its
+      // shadow ends (its size times the shadow's length at this sun angle,
+      // capped), near enough for the shadow maps to hold it.
+      const sweep: N = sweepDir.mul(r.mul(sweepPer).min(sweepFar.mul(0.25))).mul(select(dist.lessThan(sweepFar), float(1), float(0))).toVar();
+      const tip = p.add(sweep).toVar();
       // Outside one of the view's four side planes, or past the far plane
       // by distance (the near plane culls nothing that matters, and the
       // far one this way needs no care for the reversed depth).
       for (let k = 0; k < 4; k++) {
         const pl: N = planes.element(k);
-        ok.assign(ok.and(pl.xyz.dot(p).add(pl.w).greaterThanEqual(r.negate())));
+        ok.assign(ok.and(pl.xyz.dot(p).add(pl.w).max(pl.xyz.dot(tip).add(pl.w)).greaterThanEqual(r.negate())));
       }
-      const dist = p.sub(eye).length().max(1e-9).toVar();
       ok.assign(ok.and(dist.sub(r).lessThan(far)));
       // Smaller than about a pixel: not drawn.
       ok.assign(ok.and(r.div(dist).mul(pixels).greaterThanEqual(0.7)));
@@ -389,6 +400,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
       const mesh = new THREE.Mesh(g, materialFor(p.material, anim));
       mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true;
       // The instance count comes from the arguments; this marks it
       // instanced, as in the test it was proven with.
       mesh.count = capacity;
@@ -657,6 +669,20 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
 
   return {
     group,
+    /**
+     * Shadows: `toLight` the key light's direction (null: none), `reach` how
+     * far from the camera the shadow maps go (world units).
+     */
+    setShadows(toLight: THREE.Vector3 | null, reach: number) {
+      if (!toLight || toLight.y <= 0.02) {
+        sweepFar.value = 0;
+        return;
+      }
+      sweepDir.value.copy(toLight).negate();
+      // A thing as tall as its radius x2 throws a shadow 2r/tan(elevation) long.
+      sweepPer.value = Math.min(12, (2 * Math.sqrt(1 - toLight.y * toLight.y)) / toLight.y);
+      sweepFar.value = reach;
+    },
     set(list: ModelInstance[]) {
       place(list);
       update();

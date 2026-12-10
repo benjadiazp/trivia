@@ -94,11 +94,13 @@ const inside01 = (p: N): N => p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.gr
  * ripples, heat shimmer and swaying grass), the ground painted up close from
  * materials made in code (soil, limestone in strata, sand, grass, scrub,
  * gravel, with the ground detail pictures) lit by the sun of the hour, the
- * borders and roads of the year, all tinted by the hour. `hole`: a box not
+ * borders and roads of the year, all tinted by the hour. `shadow`: the
+ * key light's cascaded shadows (shadows.ts), which darken only the light
+ * from the sun (or moon): the sky's light stays. `hole`: a box not
  * drawn (the wide map under the detailed one); `under`: a finer level whose
  * loaded tiles this one leaves to it.
  */
-export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null }) {
+export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null }) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
   const detailMap = detailPbr();
   const origin = shared(groundDetailUniforms.groundDetailOrigin, new THREE.Vector2());
@@ -141,6 +143,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     return k.greaterThan(0.5);
   });
   m.maskNode = keep();
+  // What casts the ground's shadows (shadows.ts): its shape and holes only.
+  // The ground itself reads the shadow maps in its colour, which a shadow
+  // pass evaluates too (for alpha): it can't draw into the maps it reads.
+  if (opts.shadow) {
+    const caster = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
+    caster.maskNode = keep();
+    m.userData.caster = caster;
+  }
 
   // The detail pictures are measured from near the camera, in the vertex
   // stage where the world position is still precise.
@@ -157,6 +167,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const nrm: N = select(nrm0.y.lessThan(0), nrm0.negate(), nrm0);
     const dA = fwidth(groundUV).mul(0.49);
     const dB = fwidth(groundUV.mul(0.37)).mul(0.49);
+    // How much of the key light reaches here (1 without shadows).
+    const sun: N = opts.shadow ? float((opts.shadow as N).r).toVar() : float(1);
     // The fields' terraces: how many walls a pixel spans.
     const fieldDl = fwidth(world.y).mul(field.meters).div(TERRACE_STEP);
 
@@ -181,7 +193,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const baked = max(nm.b.mul(1.5), 0.2);
       const skyLight: N = skyAt(demN, float(6));
       const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
-      const light = mix(vec3(1), hue, 0.3).mul(0.5).add(max(dot(demN, u.sunDirection), 0).mul(0.877));
+      const light = mix(vec3(1), hue, 0.3).mul(0.5).add(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun));
       color.assign(mix(color, color.div(baked).mul(light), float(1).sub(max(water, sea))));
     }
 
@@ -312,7 +324,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // stones and grain; shadowed in its hollows (AO from the height); a
       // little sheen on the smoother rock.
       const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(0.6))));
-      const lit = clamp(dot(n, u.sunDirection), 0, 1);
+      const lit = clamp(dot(n, u.sunDirection), 0, 1).mul(sun);
       const ao = mix(1, mix(0.7, 1.05, h), fd);
       const view = normalize(cameraPosition.sub(world));
       const half = normalize(view.add(u.sunDirection));

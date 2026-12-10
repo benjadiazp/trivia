@@ -1,0 +1,130 @@
+// Ambient occlusion per vertex for what is built in code (buildings.ts
+// Builder: houses, wells, folds, stalls; monuments.ts: the great buildings),
+// worked out once when a model is built, like a bake.
+//
+// Each vertex looks out over its side of the surface: points a little way
+// out in a dozen directions (cosine-weighted, two distances: 35 cm and 90 cm)
+// are tested against the solid blocks the model is made of. The share that
+// falls inside a block is its occlusion: corners where walls meet, the wall
+// under an eave or a roof's overhang, the floor of a courtyard by its walls,
+// the sill of a recess. The ground itself is left to the material, which
+// already darkens the foot of every wall by height (masonry.ts `grime`).
+//
+// Written as the attribute `aAO` (0: open, 1: shut in); masonry.ts puts part
+// of it in the colour (so it shows in sunlight too) and the rest on the
+// light from the sky, as the baked Meshy models do (scripts/models).
+// Geometry without it reads 0: nothing changes.
+//
+// Vertices only at a face's corners, so on a long wall the darkening of a
+// corner fades across the whole face: soft, as vertex AO is.
+
+/** A solid block, in the geometry's own units (metres). */
+export type Solid = { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number };
+
+const CELL = 2;
+const DIRS = 12;
+const DISTANCES = [0.35, 0.9];
+const WEIGHTS = [1, 0.6];
+
+// Directions over a hemisphere around +z, cosine-weighted (a spiral).
+const HEMI: [number, number, number][] = [];
+for (let i = 0; i < DIRS; i++) {
+  const r = Math.sqrt((i + 0.5) / DIRS);
+  const a = i * 2.399963;
+  HEMI.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(Math.max(0, 1 - r * r))]);
+}
+
+/**
+ * Occlusion (0-1) of each vertex of a triangle soup (`pos`, `nor`: 3 floats a
+ * vertex, three vertices a triangle) by `solids`. Vertices that share a place
+ * and a normal are worked out once.
+ */
+export function vertexOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, solids: Solid[]): Float32Array {
+  const n = pos.length / 3;
+  const out = new Float32Array(n);
+  if (!solids.length) return out;
+  // The blocks by cell of the ground plan.
+  const grid = new Map<number, number[]>();
+  const key = (cx: number, cz: number) => cx * 73856093 + cz * 19349663;
+  solids.forEach((s, i) => {
+    for (let cx = Math.floor(s.x0 / CELL); cx <= Math.floor(s.x1 / CELL); cx++)
+      for (let cz = Math.floor(s.z0 / CELL); cz <= Math.floor(s.z1 / CELL); cz++) {
+        const k = key(cx, cz);
+        const list = grid.get(k);
+        if (list) list.push(i);
+        else grid.set(k, [i]);
+      }
+  });
+  const inside = (x: number, y: number, z: number) => {
+    const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!list) return false;
+    for (const i of list) {
+      const s = solids[i];
+      if (x > s.x0 + 1e-3 && x < s.x1 - 1e-3 && y > s.y0 + 1e-3 && y < s.y1 - 1e-3 && z > s.z0 + 1e-3 && z < s.z1 - 1e-3) return true;
+    }
+    return false;
+  };
+  const seen = new Map<string, number>();
+  for (let v = 0; v < n; v++) {
+    const px = pos[v * 3];
+    const py = pos[v * 3 + 1];
+    const pz = pos[v * 3 + 2];
+    const nx = nor[v * 3];
+    const ny = nor[v * 3 + 1];
+    const nz = nor[v * 3 + 2];
+    const id = `${px.toFixed(2)},${py.toFixed(2)},${pz.toFixed(2)},${nx.toFixed(1)},${ny.toFixed(1)},${nz.toFixed(1)}`;
+    const known = seen.get(id);
+    if (known !== undefined) {
+      out[v] = known;
+      continue;
+    }
+    // Out from the surface, and a little into its own triangle, so a block
+    // that only touches this corner doesn't count as covering it.
+    const t = Math.floor(v / 3) * 3;
+    let cx = (pos[t * 3] + pos[t * 3 + 3] + pos[t * 3 + 6]) / 3 - px;
+    let cy = (pos[t * 3 + 1] + pos[t * 3 + 4] + pos[t * 3 + 7]) / 3 - py;
+    let cz = (pos[t * 3 + 2] + pos[t * 3 + 5] + pos[t * 3 + 8]) / 3 - pz;
+    const cl = Math.hypot(cx, cy, cz) || 1;
+    const nudge = Math.min(0.06, cl * 0.25) / cl;
+    cx *= nudge;
+    cy *= nudge;
+    cz *= nudge;
+    const ox = px + nx * 0.03 + cx;
+    const oy = py + ny * 0.03 + cy;
+    const oz = pz + nz * 0.03 + cz;
+    // A frame about the normal.
+    const ax = Math.abs(ny) < 0.9 ? 0 : 1;
+    const ay = Math.abs(ny) < 0.9 ? 1 : 0;
+    let tx = ay * nz - 0 * ny;
+    let ty = 0 * nx - ax * nz;
+    let tz = ax * ny - ay * nx;
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl;
+    ty /= tl;
+    tz /= tl;
+    const bx = ny * tz - nz * ty;
+    const by = nz * tx - nx * tz;
+    const bz = nx * ty - ny * tx;
+    let hit = 0;
+    let all = 0;
+    // A wall's own floor is left out: a wall has vertices only at its foot
+    // and top, so the floor's occlusion at the foot would spread up the whole
+    // wall. The material's grime darkens the foot instead.
+    const wall = Math.abs(ny) < 0.5;
+    for (const [hx, hy, hz] of HEMI) {
+      const dx = tx * hx + bx * hy + nx * hz;
+      const dy = ty * hx + by * hy + ny * hz;
+      const dz = tz * hx + bz * hy + nz * hz;
+      if (wall && dy < -0.25) continue;
+      all += WEIGHTS[0] + WEIGHTS[1];
+      for (let k = 0; k < DISTANCES.length; k++) {
+        const d = DISTANCES[k];
+        if (inside(ox + dx * d, oy + dy * d, oz + dz * d)) hit += WEIGHTS[k];
+      }
+    }
+    const occ = all ? hit / all : 0;
+    seen.set(id, occ);
+    out[v] = occ;
+  }
+  return out;
+}

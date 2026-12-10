@@ -6,6 +6,7 @@ import * as THREE from "three/webgpu";
 import {
   Fn,
   abs,
+  attribute,
   cross,
   dFdx,
   dFdy,
@@ -32,7 +33,7 @@ import {
   vec4,
   vertexColor,
 } from "three/tsl";
-import { MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
+import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import type { N } from "./common";
 
 /** A glTF model's material as a node material (same look, no onBeforeCompile). */
@@ -108,6 +109,8 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   const gx = dx.mul(0.98).mul(scale);
   const gy = dy.mul(0.98).mul(scale);
   const texA: N = mapA.sample(f).grad(gx, gy);
+  // Occlusion per vertex (vertexAO.ts `aAO`), 0 where the geometry has none.
+  const occ: N = Fn((builder: N) => (builder.hasGeometryAttribute("aAO") ? attribute("aAO", "float") : float(0)))();
   const texB: N = mapB.sample(f).grad(gx, gy);
 
   m.colorNode = Fn(() => {
@@ -117,11 +120,13 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const wide = (mapA.sample(fract(wideUV).mul(0.98).add(0.01).add(wideCell).mul(scale)) as N).grad(dFdx(wideUV).mul(scale), dFdy(wideUV).mul(scale)).r.mul(2);
     const grime = mix(0.72, 1, smoothstep(0, 1.4, P.y));
     const k = mix(texA.r.mul(2).mul(mix(1, wide, 0.35)).mul(mix(grime, 1, top)), 1, opening);
-    return vec4(vec3(k), 1);
+    // Part of the occlusion in the colour (masonry.ts MASONRY_AO_ALBEDO).
+    return vec4(vec3(k.mul(float(1).sub(occ.mul(MASONRY_AO_ALBEDO).mul(opening.oneMinus())))), 1);
   })();
   m.roughnessNode = mix(texA.g, 0.92, opening);
   // The hollows (mortar joints, pits) see less of the sky.
-  m.aoNode = mix(texA.b, 1, opening);
+  // The rest of the occlusion per vertex on the sky's light.
+  m.aoNode = mix(texA.b, 1, opening).mul(float(1).sub(occ).div(max(float(1).sub(occ.mul(MASONRY_AO_ALBEDO)), 1e-3)));
   m.normalNode = Fn(() => {
     const N0: N = normalViewGeometry;
     // Texels per pixel: the relief is gone by the time 8 texels share one.

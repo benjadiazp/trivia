@@ -61,7 +61,7 @@ spent. Check the balance with `get_balance` first.
    ```
    Sizes are real: `["height", 1.76]` for a man, the building's real height
    for landmarks. Look at the previews (`models/<id>/preview.jpg`) together.
-   Before `import`, bake the PBR maps (free, see "PBR maps" below):
+   Before `import`, bake the maps (free, see "PBR maps and the bake" below):
    `python3 scripts/models/batch.py <batch.json> pbr` (or `-` for every
    model in `src/data/models.json`).
 5. **Use it.** Characters are picked by the people a story step names
@@ -77,12 +77,40 @@ spent. Check the balance with `get_balance` first.
 6. Build, look at it on the map (map-test skill), commit `public/models/*`
    and `src/data/models.json` with the code.
 
-## PBR maps
+## PBR maps and the bake
 
 Meshy's `meshy-n1` and smart-topology models carry only a colour picture.
-`scripts/models/blender-pbr.py` (step `pbr` of batch.py, headless Blender,
-CPU, ~10 s a model) adds, from what the model already has, next to its levels
-in the work folder:
+`scripts/models/blender-pbr.py` (step `bake`, same as `pbr`, of batch.py,
+headless Blender, CPU, 30-60 s a model on a quiet machine, several minutes
+under load) adds, from what the model already has, next to its levels in the
+work folder:
+
+- **The Substance-style bake**, from the full Meshy mesh (the download in
+  `dl/<id>-pbr` or `dl/<id>`, or the rig for a person; picked when its UVs
+  match lod0's colour, else lod0 itself). Meshy's levels keep the full
+  mesh's UV layout, so maps baked once in UV space fit every level:
+  - ambient occlusion (16 samples, reach 10% of the model's size; the
+    maximum of both sides, because Meshy shells have faces turned inwards),
+  - cavity (a short-reach AO: cracks, joints, folds),
+  - thickness (AO from inside; light through thin cloth, leaves, ears; not
+    for stone),
+  - curvature (bevel normal against the true normal, and pointiness),
+  - ground contact (the model on a plane: darker toward its foot).
+  Composited into `lod0_bake.png`: R is the factor the colour is multiplied
+  by (40% of the occlusion and 50% of the cavity for things, 25% / 30% for
+  animated people, whose bake must not fight their moving limbs), G the
+  brightening of worn convex edges (stone 12%, the rest 4%); the rest of the
+  occlusion goes in the ORM's R so it only darkens the sky's light; convex
+  edges are a little smoother, cavities rougher. The single maps stay as
+  `bake_{ao,cavity,thickness,curvature,contact}.png` to look at.
+- `python3 scripts/models/batch.py - bake` bakes every model whose bake is
+  older than blender-pbr.py (several runs can share the list); `rebake`
+  bakes all again and imports them; then `import` as usual. The importer
+  multiplies the colour of every level by `lod0_bake.png` (skinning and
+  animation untouched: levels are not exported again). Heroes with Meshy's
+  own PBR keep their maps and get our occlusion as a separate texture.
+
+The PBR maps themselves:
 
 - `lod<i>_normal.png`: lod1 gets the full mesh's (lod0's) shape baked onto
   it (tangent space, a short ray so other cloth layers aren't hit; where the

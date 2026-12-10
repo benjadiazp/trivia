@@ -1,0 +1,189 @@
+// Real-time shadows on the WebGPU path (?webgpu): cascaded shadow maps from
+// the key light (sky.ts `keyLight`: the sun, or the moon at night, a story's
+// held sun included), with three's CSMShadowNode.
+//
+// The map's units are 10 km, so everything three assumes in metres is set
+// here: the cascades are sized by how high the camera is (from a street to a
+// few km), the light's margin reaches the hills between a cascade and the
+// sun (so they shade the valleys at a low sun), the biases are a few
+// centimetres. Cascade sizes change only in steps of a quarter octave, and
+// three snaps each cascade to its texels, so shadows don't shimmer while the
+// camera moves. The far cascades are drawn again every other frame.
+//
+// `?sombras=0|1|2`: off (the default for now); three 1024 maps; three 2048
+// maps. WebGL has none of this (it keeps the baked occlusion and the contact
+// shadows).
+//
+// NOT WORKING YET (2026-12-10): the maps are drawn (casters in them, the
+// cascades where they should be, the lookup's coordinates check out on the
+// CPU), but every lookup reads "lit", with three's PCF, with the filter
+// below, with the reversed depth buffer off, and with a plain shadow without
+// cascades; three's own CSM example works in the same browser. Next: draw
+// a cascade's depth map on screen to see whether the pass writes depth at
+// all, then look at the override material with our positionNode.
+// See plans/estudio.md, "Bakes, shadows and AO".
+import * as THREE from "three/webgpu";
+import { CSMShadowNode } from "three/examples/jsm/csm/CSMShadowNode.js";
+import { Fn, float, interleavedGradientNoise, ivec2, screenCoordinate, step as stepNode, textureLoad, vec2 } from "three/tsl";
+import { METER } from "../units";
+
+// Typed loosely: TSL's node types don't follow chained calls well.
+type N = any;
+
+export type ShadowQuality = 0 | 1 | 2;
+
+/** The quality asked for in the address (?sombras=0|1|2), off by default until they work. */
+export const shadowQuality = (params: URLSearchParams): ShadowQuality => {
+  const v = Number(params.get("sombras") ?? 0);
+  return v <= 0 ? 0 : v === 1 ? 1 : 2;
+};
+
+const CASCADES = 3;
+// Past this distance from the camera to the ground it looks at (world units),
+// shadows are too small to see: the maps stop being drawn.
+const OFF_ABOVE = 0.6;
+
+export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE.PerspectiveCamera; light: THREE.DirectionalLight; quality: ShadowQuality }) {
+  const { renderer, camera, light, quality } = o;
+  if (quality === 0) return null;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const size = quality === 2 ? 2048 : 1024;
+  light.castShadow = true;
+  light.shadow.mapSize.set(size, size);
+  // Soft edges: the filter's five taps spread over a few texels.
+  light.shadow.radius = quality === 2 ? 2.5 : 1.8;
+  const cam = light.shadow.camera as THREE.OrthographicCamera;
+  // Each cascade's camera sits `lightMargin` toward the light from the
+  // slice it covers: up to 6 km of hills in between, and as much beyond.
+  cam.near = 0;
+  cam.far = 1.6;
+  // In the depth buffer's 0..1 over `far`: about 3 cm, more for each farther
+  // cascade (CSMShadowNode multiplies it by the cascade's number).
+  light.shadow.bias = (-0.03 * METER) / cam.far;
+  // The maps see layer 1 too: the ground's casting twins (scene.ts), which
+  // the view's camera doesn't.
+  cam.layers.enable(1);
+
+  // The ends of the cascades (world units), by the camera's distance to
+  // what it looks at, in steps: 1.5×, 5× and 15× that distance, at least a
+  // street's 50 m, 200 m and 600 m, at most 10 km.
+  let ends = [0, 0, 0];
+  const csm = new CSMShadowNode(light, {
+    cascades: CASCADES,
+    maxFar: 1,
+    mode: "custom",
+    customSplitsCallback: (_n: number, _near: number, far: number, out: number[]) => {
+      for (const e of ends) out.push(Math.min(1, e / far));
+    },
+  });
+  csm.lightMargin = 0.6;
+  csm.fade = true;
+  light.shadow.shadowNode = csm;
+  // Soft edges: our own filter on each cascade (three's PCF compares in the
+  // sampler): taps on a rotated Vogel disc, each map texel read and compared
+  // by hand, so the depth convention is the one the lookup uses.
+  const reversed = renderer.reversedDepthBuffer;
+  const taps = quality === 2 ? 8 : 5;
+  const filter = Fn(({ depthTexture, shadowCoord, shadow }: N) => {
+    const mapSize = vec2(size, size);
+    const radius = float((shadow as THREE.LightShadow).radius);
+    const phi: N = interleavedGradientNoise(screenCoordinate.xy).mul(6.28318530718);
+    const sum: N = float(0).toVar();
+    for (let i = 0; i < taps; i++) {
+      const r = Math.sqrt((i + 0.5) / taps);
+      const a: N = phi.add(i * 2.39996323);
+      const uv = shadowCoord.xy.add(vec2(a.cos(), a.sin()).mul(r).mul(radius).div(mapSize));
+      const texel = ivec2(uv.mul(mapSize).floor().clamp(vec2(0), mapSize.sub(1)));
+      const stored = textureLoad(depthTexture, texel).x;
+      sum.addAssign(reversed ? stepNode(stored, shadowCoord.z) : stepNode(shadowCoord.z, stored));
+    }
+    return sum.div(taps);
+  });
+  // The cascades' shadows are made when the node is first built.
+  const inner = csm as unknown as { _init: (builder: unknown) => void };
+  const init = inner._init.bind(csm);
+  inner._init = (builder: unknown) => {
+    init(builder);
+    for (const l of csm.lights) (l.shadow as unknown as { filterNode: unknown }).filterNode = filter;
+  };
+
+  let step = NaN;
+  let aspect = NaN;
+  let fov = NaN;
+  let frame = 0;
+  let on = true;
+  let fitted = false;
+  const refit = (distance: number) => {
+    const s = Math.round(Math.log2(Math.max(distance, 1e-4)) * 4);
+    if (s === step && camera.aspect === aspect && camera.fov === fov) return false;
+    step = s;
+    aspect = camera.aspect;
+    fov = camera.fov;
+    const d = 2 ** (s / 4);
+    ends = [Math.max(50 * METER, 1.5 * d), Math.max(200 * METER, 5 * d), Math.min(1, Math.max(600 * METER, 15 * d))];
+    csm.maxFar = ends[2];
+    // Not before the first frame built it (it needs the camera from there).
+    if (csm.camera) {
+      csm.updateFrustums();
+      // The normal offset follows each cascade's texel: about one and a half.
+      csm.lights.forEach((l) => {
+        const c = l.shadow!.camera as THREE.OrthographicCamera;
+        l.shadow!.normalBias = ((c.right - c.left) / size) * 1.5;
+      });
+    }
+    return true;
+  };
+
+  return {
+    /** The shadow factor for materials that light themselves (the ground). */
+    node: csm,
+    /**
+     * Before each frame: `distance` from the camera to the ground it looks at.
+     * `moved`: the camera moved this frame (every cascade is drawn again).
+     */
+    update(distance: number, moved: boolean) {
+      // Built with the first frame: fitted again then, with the biases.
+      if (csm.camera && !fitted) {
+        fitted = true;
+        step = NaN;
+      }
+      const changed = refit(distance);
+      const want = distance < OFF_ABOVE && light.shadow.intensity > 0.01;
+      frame++;
+      csm.lights.forEach((l, i) => {
+        const shadow = l.shadow!;
+        shadow.intensity = light.shadow.intensity;
+        shadow.autoUpdate = false;
+        // The nearest every frame; the others every other frame while the
+        // view holds still (the people walking are near anyway).
+        shadow.needsUpdate = want && (i === 0 || moved || changed || (frame + i) % 2 === 0);
+        if (!want) shadow.intensity = 0;
+      });
+      on = want;
+    },
+    get active() {
+      return on;
+    },
+    /** How far from the camera the shadow maps reach (world units). */
+    get reach() {
+      return ends[2];
+    },
+    /** For ?depurar: the cascades' ends and texel sizes, in metres. */
+    report: () => ({
+      ends: ends.map((e) => Math.round(e / METER)),
+      texels: csm.lights.map((l) => {
+        const c = l.shadow!.camera as THREE.OrthographicCamera;
+        return +((c.right - c.left) / size / METER).toFixed(3);
+      }),
+      size,
+      on,
+    }),
+    dispose() {
+      csm.dispose();
+      light.castShadow = false;
+    },
+  };
+}
+
+export type Shadows = NonNullable<ReturnType<typeof createShadows>>;

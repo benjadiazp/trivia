@@ -426,7 +426,19 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     moon.position.copy(moonDir).multiplyScalar(10);
     moon.color.set("#9fb4e0");
     moon.intensity = (1 - storyOvercast) * 0.45 * phase * smooth(-0.02, 0.1, moonDir.y) * Math.max(dark, 0.15 * (1 - sunUp));
-    applied = { hour, night: storyNight, override: overrideKey, overcast: storyOvercast, gloom: storyGloom };
+    // The light that casts shadows (webgpu/shadows.ts) is `sun`: at night it
+    // carries the moon (the same switch as the glints', `lightDir`), so one
+    // set of shadow maps serves both. Shadows are as strong as the light
+    // that casts them is against the sky's: soft through twilight, faint by
+    // moonlight, gone under a story's cloud cover.
+    if (dark > 0.5) {
+      sun.position.copy(moonDir).multiplyScalar(10);
+      sun.color.copy(moon.color);
+      sun.intensity = moon.intensity;
+      moon.intensity = 0;
+    }
+    sun.shadow.intensity = Math.min(1, sun.intensity / (dark > 0.5 ? 0.6 : 0.8)) * (dark > 0.5 ? 0.55 : 0.85) * (1 - storyOvercast);
+    applied ={ hour, night: storyNight, override: overrideKey, overcast: storyOvercast, gloom: storyGloom };
   };
 
   // The cube map, from where the camera is; the models' blurred copy only
@@ -459,6 +471,8 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     setHour(h: number) {
       hour = ((h % 24) + 24) % 24;
     },
+    /** The light that casts the shadows: the sun, or the moon at night. */
+    keyLight: sun,
     get hour() {
       return hour;
     },

@@ -1063,11 +1063,14 @@ export function createTowns(ctx: TownContext) {
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     const nor = new Float32Array(count * 3);
+    const ao = new Float32Array(count);
     let o = 0;
     for (const p of parts) {
       pos.set(p.getAttribute("position").array as Float32Array, o * 3);
       col.set(p.getAttribute("color").array as Float32Array, o * 3);
       nor.set(p.getAttribute("normal").array as Float32Array, o * 3);
+      const occ = p.getAttribute("aAO");
+      if (occ) ao.set(occ.array as Float32Array, o);
       o += p.getAttribute("position").count;
       p.dispose();
     }
@@ -1075,6 +1078,7 @@ export function createTowns(ctx: TownContext) {
     geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
     geometry.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    geometry.setAttribute("aAO", new THREE.BufferAttribute(ao, 1));
     monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
     group.add(monumentMesh);
   };
