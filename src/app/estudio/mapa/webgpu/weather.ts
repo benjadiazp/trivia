@@ -96,7 +96,7 @@ function fallMaterial(kind: Kind) {
     const H: N = select(cellOn, float(K.height * 12), float(K.height));
     const center: N = select(cellOn, cellM.add(vec3(0, H.mul(0.5), 0)), camM);
     const toCenter = length(camM.sub(center));
-    const big: N = select(cellOn, max(1, toCenter.div(70)), float(1));
+    const big: N = select(cellOn, max(1, toCenter.div(kind === "hail" ? 28 : 70)), float(1));
     // Falling, and carried by the wind (with a flutter for snow and dust).
     const speed = seed.w.mul(0.3).add(0.85).mul(K.fall);
     const flutter = kind === "snow" || kind === "dust" ? vec2(seed.x.mul(40).add(t.mul(1.3)).sin(), seed.z.mul(40).add(t.mul(1.1)).cos()).mul(kind === "dust" ? 1.5 : 0.4) : vec2(0);
@@ -189,10 +189,16 @@ function boltMesh() {
   const g = new THREE.BufferGeometry();
   const SEG = 64;
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(SEG * 2 * 2 * 3 * 2), 3));
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
-  const glow = { value: 0 };
-  const glowN = shared(glow, 0);
-  m.colorNode = vec4(vec3(0.85, 0.9, 1).mul(glowN.mul(3)), glowN);
+  // A plain material, its opacity set each frame (the flicker).
+  const m = new THREE.MeshBasicNodeMaterial({ color: "#e6edff", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+  const glow = {
+    set value(v: number) {
+      m.opacity = Math.min(1, v);
+    },
+    get value() {
+      return m.opacity;
+    },
+  };
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.visible = false;
@@ -263,8 +269,8 @@ export function createWeatherView(opts: {
     const mesh = new THREE.Mesh(quads(n), fallMaterial(kind));
     mesh.frustumCulled = false;
     mesh.visible = false;
-    // After the cloud layers and the water; before nothing else that matters.
-    mesh.renderOrder = 10;
+    // After the cloud layers and the water (which covers the transparent things drawn before it).
+    mesh.renderOrder = 20;
     group.add(mesh);
     return { kind, mesh, n };
   });
@@ -275,6 +281,8 @@ export function createWeatherView(opts: {
     group.add(splashes);
   }
   const bolt = boltMesh();
+  // After the water, which is drawn over the transparent things before it.
+  bolt.mesh.renderOrder = 20;
   group.add(bolt.mesh);
   let quality = opts.quality;
   let boltAt = -Infinity;
@@ -287,10 +295,12 @@ export function createWeatherView(opts: {
     },
     /** A strike: its bolt where the weather put it (metres from the camera, ground y from `groundAt`). */
     strike(s: { x: number; z: number; distance: number; seed: number; at: number; hold?: number }, camera: THREE.Camera, groundAt: (x: number, z: number) => number) {
-      // Too far, it only lights the sky.
-      if (s.distance > 9000) return;
-      const x = camera.position.x + s.x * METER;
-      const z = camera.position.z + s.z * METER;
+      // Too far, it only lights the sky; a bolt held for a picture stays.
+      if (s.distance > 9000 || (!s.hold && boltAt > s.at)) return;
+      // A strike forced by hand (held for a picture) falls in front of the camera.
+      const ahead = s.hold ? new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize() : null;
+      const x = camera.position.x + (ahead ? ahead.x * s.distance : s.x) * METER;
+      const z = camera.position.z + (ahead ? ahead.z * s.distance : s.z) * METER;
       const g = groundAt(x, z);
       const top = g + 1300 * weatherUniforms.wYPerMeter.value;
       bolt.shape(x, top, g, z, s.seed, Math.max(2, s.distance * 0.0012) * METER, camera);
