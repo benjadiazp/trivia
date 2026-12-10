@@ -149,6 +149,44 @@ for (const [name, region] of Object.entries(REGIONS)) {
       heights[row * width + col] = Math.max(-32768, Math.min(32767, Math.round(sample(lon, lat))));
     }
   }
+  // Needles: the elevation data has modern towers (Tel Aviv, Cairo, Amán)
+  // and bad samples standing alone far above the ground around them, which
+  // the map's relief turns into spires. A sample above all 8 neighbours by
+  // more than 1.5× the spacing (a slope over ~56°, steeper than any hill at
+  // this resolution) takes the median of its neighbours; a few passes take
+  // clusters of towers down one by one. Cliff edges are kept: they have
+  // neighbours as high as themselves.
+  {
+    const spacing = ((lat1 - lat0) * 111000) / height;
+    const limit = Math.max(30, 1.5 * spacing);
+    let fixed = 0;
+    const n = new Array(8);
+    for (let pass = 0; pass < 6; pass++) {
+      let changed = 0;
+      for (let row = 1; row < height - 1; row++)
+        for (let col = 1; col < width - 1; col++) {
+          const i = row * width + col;
+          const v = heights[i];
+          if (v <= 0) continue;
+          let k = 0;
+          let top = -Infinity;
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++) {
+              if (!dx && !dy) continue;
+              const h = heights[i + dy * width + dx];
+              n[k++] = h;
+              if (h > top) top = h;
+            }
+          if (v - top <= limit) continue;
+          n.sort((a, b) => a - b);
+          heights[i] = Math.round((n[3] + n[4]) / 2);
+          changed++;
+        }
+      fixed += changed;
+      if (!changed) break;
+    }
+    if (fixed) console.log(`${name}: ${fixed} needle samples taken down`);
+  }
   if (!TILED.has(name)) {
     const { file, bytes } = writeHeights("", name, heights, width);
     REGIONS[name] = { ...region, width, height, file };
