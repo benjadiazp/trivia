@@ -23,6 +23,7 @@ import { buildCityWall, gatesOnRing, regroundWall, wallBlocks, wallSpec, type Ci
 import { createWallMaterial } from "./cityWallMaterial";
 import { generatedPlan, growLanes, guardOf, packHouses, planKey } from "./townPlan";
 import { cityRiver, type CityRiverPlan } from "./cityRiver";
+import { BUDGET } from "./memory";
 
 // Gates: in walls of mud brick on a stone base (Jericó, Egypt, Mesopotamia)
 // the Meshy city-gate model, made in that very style, set in a gap of its
@@ -263,9 +264,9 @@ type Walker = {
   side?: number;
 };
 type Taken = { x: number; z: number; hw: number; hd: number; yaw: number };
-type Built = { taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
+type Built = { noWall: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
 
-function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext): Built {
+function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext, skipWall = false): Built {
   // A river through the town (Babilonia) is water for everything built here;
   // the ground's data there is too coarse to know it (cityRiver.ts).
   const river = era.river ? cityRiver(era.river, era.walls, outerCtx.project) : null;
@@ -719,7 +720,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
   // (Josué 2:15) and, in mud-brick walls, the gate model in each gate.
   let wall: CityWall | null = null;
   const wallModels: { inst: ModelInstance; delay: number }[] = [];
-  if (walled) {
+  if (walled && !skipWall) {
     const platformsNow = platformBoxes;
     const ring: WallLine = { points: poly!, closed: true, inner: false, gates: planGatePoints, house: era.wallHouse ? ctx.project(era.wallHouse.lat, era.wallHouse.lon) : undefined };
     wall = buildCityWall({
@@ -936,7 +937,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
         stalls++;
       }
     if (profile.market === "center") model("market-awning", mx, mz, random() * Math.PI);
-    const count = Math.min(600, Math.max(14, Math.round(houses.length * profile.crowd)));
+    const count = Math.min(BUDGET.crowd, Math.max(14, Math.round(houses.length * profile.crowd)));
     crowd = createCrowd({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year, era.look, townId), houses, dress: dressOf(look.style, year, profile.port) });
   }
   // How high each thing stands over the ground, so a new relief only moves
@@ -960,7 +961,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
     }
     return y;
   };
-  return { taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
+  return { taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
 }
 
 
@@ -1160,7 +1161,7 @@ export function createTowns(ctx: TownContext) {
   // stay, so going back and forth between two years plans nothing again.
   const generatedUsed: Set<string>[] = [];
   let usedNow = new Set<string>();
-  const KEEP_YEARS = 8;
+  const KEEP_YEARS = BUDGET.keepYears;
   // By age and walls, and by the highways (its gates face them).
   const generatedFor = (p: TownPlace) => {
     const key = `${p.id}|${planKey(p, year)}|${ctx.roads().key}`;
@@ -1180,6 +1181,8 @@ export function createTowns(ctx: TownContext) {
     const c = ctx.centerOf(t.id);
     if (c) realCenter.set(t.id, ctx.project(...c));
   }
+  // Every other place's, for telling how far its town is before it is built.
+  const placeCenter = new Map(ctx.places.map((p) => [p.id, ctx.project(p.lat, p.lon)] as const));
   // Every town standing in the year is built, near or far: from afar the
   // model layer draws it with less detail, so it looks the same as close in,
   // only simpler. Only the towns near the camera move their people.
@@ -1253,7 +1256,15 @@ export function createTowns(ctx: TownContext) {
     return r;
   };
   const isNear = (b: Built) => !!focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < REACH;
-  const stale = (b: Built) => isNear(b) && (!b.exact || b.epoch !== epoch);
+  // Phones (memory.ts): a town past WALL_REACH (15 km) is built without its
+  // walls (their geometry and relief were ~175 MB for every walled town on
+  // the map), and again with them once the camera is within 14 km of it (a
+  // margin: a built town's centre is its walls' middle, not the place's
+  // point the first build measured from), or when a story brings them down.
+  const WALL_REACH = 1.5;
+  const wallsAsked = new Set<string>();
+  const wallsWanted = (c: [number, number] | undefined, reach = WALL_REACH) => BUDGET.tier !== "low" || !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) < reach;
+  const stale = (b: Built) => (isNear(b) && (!b.exact || b.epoch !== epoch)) || (b.noWall && (wallsAsked.has(b.id) || wallsWanted(b.center, WALL_REACH - 0.1)));
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
   let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0 };
@@ -1305,7 +1316,7 @@ export function createTowns(ctx: TownContext) {
     while (j.todo.length && (all || performance.now() - start < SLICE_MS)) {
       const t = j.todo.shift()!;
       const t1 = performance.now();
-      const b = buildEra(t.id, t.era, j.year, ctx);
+      const b = buildEra(t.id, t.era, j.year, ctx, !wallsAsked.has(t.id) && !wallsWanted(realCenter.get(t.id) ?? placeCenter.get(t.id)));
       j.timed.push([t.id, Math.round(performance.now() - t1)]);
       b.key = t.key;
       b.epoch = epoch;
@@ -1319,9 +1330,32 @@ export function createTowns(ctx: TownContext) {
     job = null;
     finish(j);
   };
-  /** A rebuild still under way is finished now. */
+  // A year change waiting for the timeline to rest (setYear).
+  let lastYearAt = -Infinity;
+  let settleTimer = 0;
+  let settleSince = 0;
+  const SETTLE_MAX_MS = 1500;
+  const settle = () => {
+    clearTimeout(settleTimer);
+    settleTimer = 0;
+    settleSince = 0;
+    rebuild();
+    if (near) pruneGenerated();
+  };
+  /** A rebuild still under way (or waiting for the timeline to rest) is finished now. */
   const flush = () => {
+    if (settleTimer) settle();
     if (job) work(job, true);
+  };
+  /** As flush, with this town's walls built even if it was built without them (a story brings them down). */
+  const flushWalls = (id: string) => {
+    flush();
+    if (BUDGET.tier !== "low" || wallsAsked.has(id)) return;
+    wallsAsked.add(id);
+    if (built.some((b) => b.id === id && b.noWall)) {
+      rebuild();
+      flush();
+    }
   };
   const finish = (j: Job) => {
     const tFinish = performance.now();
@@ -1341,6 +1375,16 @@ export function createTowns(ctx: TownContext) {
       if (b.epoch !== epoch) regroundOne(b);
       return b;
     });
+    // On phones (memory.ts) only the towns standing now are kept: going back
+    // to a year builds its towns again rather than holding every town seen.
+    if (BUDGET.tier === "low") {
+      const standing = new Set(j.list.map((t) => t.id));
+      for (const [id, b] of cache)
+        if (!standing.has(id)) {
+          dropWall(b);
+          cache.delete(id);
+        }
+    }
     crossings = built.map((b) => {
       const grid = new Map<string, [number, number][]>();
       b.streets.forEach((st, s) =>
@@ -1400,7 +1444,7 @@ export function createTowns(ctx: TownContext) {
     },
     /** Brings a town's walls down: seconds since they gave way, or null standing. */
     fall(id: string, since: number | null) {
-      flush();
+      flushWalls(id);
       if (fallen.get(id) === (since ?? undefined)) return;
       if (since != null) fallen.set(id, since);
       else fallen.delete(id);
@@ -1412,7 +1456,7 @@ export function createTowns(ctx: TownContext) {
      * part with Rahab's house, which stood.
      */
     breakables(id: string, color: string): Breakable[] {
-      flush();
+      flushWalls(id);
       const b = built.find((t) => t.id === id);
       if (!b) return [];
       // Each stretch of wall (~10 m) and each tower, at the ground under it.
@@ -1469,8 +1513,27 @@ export function createTowns(ctx: TownContext) {
     setYear(y: number) {
       if (y === year) return;
       year = y;
-      rebuild();
-      if (near) pruneGenerated();
+      // Years coming fast (the timeline dragged): the towns wait for it to
+      // rest (BUDGET.settleMs), or at most SETTLE_MAX_MS while it keeps
+      // moving. Ten years scrubbed through used to start ten rebuilds, each
+      // holding the last one's towns while it built: the peak that made iOS
+      // reload the page. A single change still builds at once.
+      const now = performance.now();
+      const quick = now - lastYearAt < BUDGET.settleMs;
+      lastYearAt = now;
+      clearTimeout(settleTimer);
+      settleTimer = 0;
+      if (quick && now - (settleSince || now) < SETTLE_MAX_MS) {
+        settleSince ||= now;
+        // The rebuild under way is for a year already gone.
+        if (job) {
+          clearTimeout(job.timer);
+          job = null;
+        }
+        settleTimer = window.setTimeout(settle, BUDGET.settleMs);
+        return;
+      }
+      settle();
     },
     /** Hidden in Hoy. */
     setShown(on: boolean) {
@@ -1657,6 +1720,7 @@ export function createTowns(ctx: TownContext) {
     },
     dispose() {
       if (job) clearTimeout(job.timer);
+      clearTimeout(settleTimer);
       job = null;
       blockLayer.dispose();
       streetMesh?.geometry.dispose();

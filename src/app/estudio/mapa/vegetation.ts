@@ -34,6 +34,7 @@ import type { ModelInstance } from "./models";
 import { METER } from "./units";
 import { ECO_TILE, fbm2, hash2, smooth, type Ecology, type Fields } from "./ecology";
 import type { Farmland } from "./farmland";
+import { BUDGET } from "./memory";
 
 export type VegetationContext = {
   ecology: Ecology;
@@ -61,7 +62,7 @@ const FARM = 0.13;
 const FAR = 1.2;
 const FAR_TILE = 0.2;
 const FAR_CELL = 45 * METER;
-const FAR_BUDGET = 6000;
+const FAR_BUDGET = BUDGET.farTrees;
 const FAR_KINDS = new Set(["cedar", "sycamore-fig", "olive-tree", "tamarisk", "date-palm", "acacia"]);
 
 type Candidate = { x: number; z: number; model: string; yaw: number; scale: number; tilt: [number, number]; p: number; density: number; inst?: ModelInstance };
@@ -142,7 +143,7 @@ export function createVegetation(ctx: VegetationContext) {
   let busy = false;
   // Fewer trees when the woods are thick (the Lebanon): models.ts draws
   // every copy it is given, so the wild ones stay within a budget.
-  const BUDGET = 6000;
+  const NEAR_BUDGET = BUDGET.trees;
   let crowd = 1;
   // Thinned again: another frame is needed to choose again.
   let again = false;
@@ -307,7 +308,7 @@ export function createVegetation(ctx: VegetationContext) {
     // Over the budget: thin them all a little more next time (and back up
     // when there is room again).
     const wild = list.length;
-    const want = wild > BUDGET ? Math.max(0.1, (crowd * BUDGET) / wild) : wild * 1.5 < BUDGET * 0.9 && crowd < 1 ? Math.min(1, crowd * 1.5) : crowd;
+    const want = wild > NEAR_BUDGET ? Math.max(0.1, (crowd * NEAR_BUDGET) / wild) : wild * 1.5 < NEAR_BUDGET * 0.9 && crowd < 1 ? Math.min(1, crowd * 1.5) : crowd;
     if (Math.abs(want - crowd) > 0.05) {
       crowd = want;
       epoch++;

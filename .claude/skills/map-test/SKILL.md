@@ -35,6 +35,27 @@ switch (freeze and memory over rounds of years).
   `--save-baseline` writes a new baseline (commit it only after a quiet run).
 - To find a chunk position from the table, read the built chunk in
   .next/static/chunks at that character.
+- The year switch also reads the JS heap after a forced collection per
+  round (`--rounds 4`); `--compare` calls it a leak when that grows over
+  60 MB from the second round to the last (`--heap-growth`). `arrastre`
+  drags the timeline through 10 years in 2 s and reports the peak JS heap
+  and GPU memory. `--memoria baja` runs the phones' budget (memory.ts,
+  `?memoria=baja`).
+- It refuses a port already taken: a server left over from an older build
+  hangs the page at «Cargando» (its chunks are gone).
+
+## Leaks
+
+`node scripts/bench-map/heap.mjs --renderer webgpu --rounds 5 [--snapshot]`
+switches years in rounds in the benchmarks' Chrome, prints the heap after a
+forced collection per round and what the sampling profiler still holds by
+allocating line (named through source maps when built with
+`MAP_SOURCEMAPS=1 npm run build`). With `--snapshot` it writes heap
+snapshots after rounds 2 and N to /tmp/bench-map-heap/; then
+`node --max-old-space-size=12000 scripts/bench-map/snapshot.mjs A B`
+(`ORPHANS=1`, `DETAIL=1`, `CLASSES=n`) lists what grew by class, three's
+WebGPU render objects by what they draw, and the paths that hold samples.
+Snapshots are ~700 MB each: delete them after.
 
 Use the steps below (a tab of your own) to look at things, not to time them.
 

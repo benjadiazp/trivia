@@ -2,7 +2,7 @@
 // GLSL dome there (Preetham's daylight sky, the night's stars and Milky
 // Way, the moon with its phase, the clouds painted in it).
 import * as THREE from "three/webgpu";
-import { Fn, If, acos, cameraPosition, clamp, dot, exp, float, floor, fract, length, mat2, max, min, mix, normalize, positionLocal, pow, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, acos, cameraPosition, clamp, dot, exp, float, floor, fract, length, mat2, max, min, mix, normalize, positionLocal, pow, smoothstep, sqrt, step, texture, uniform, renderGroup, varying, vec2, vec3, vec4 } from "three/tsl";
 import { DOME_CLOUDS, MIE_CONST, SKY_AIR, TOTAL_RAYLEIGH, type SkyDomeUniforms } from "../sky";
 import { shared, sharedTexture, type N } from "./common";
 
@@ -124,7 +124,7 @@ export function skyDomeMaterial(u: SkyDomeUniforms, clouds = true) {
   const overcastHorizon = shared(u.overcastHorizon, new THREE.Color());
   const nightZenith = shared(u.nightZenith, new THREE.Color());
   const nightHorizon = shared(u.nightHorizon, new THREE.Color());
-  const starTurn = uniform(new THREE.Matrix3()).onRenderUpdate(() => u.starTurn.value);
+  const starTurn = uniform(new THREE.Matrix3()).setGroup(renderGroup).onRenderUpdate(() => u.starTurn.value);
   const dir: N = varying(normalize(positionLocal));
   const mass = clouds ? cloudMass(u) : null;
   m.colorNode = Fn(() => {

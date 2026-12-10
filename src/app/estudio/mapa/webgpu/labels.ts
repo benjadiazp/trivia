@@ -1,7 +1,7 @@
 // The place names on WebGPU (labels.ts): the atlas's quads, each placed in
 // CSS pixels round the point it names, as the WebGL shader in labels.ts.
 import * as THREE from "three/webgpu";
-import { Fn, attribute, cameraProjectionMatrix, cameraViewMatrix, mix, positionGeometry, texture, uniform, varying, vec2, vec4 } from "three/tsl";
+import { Fn, attribute, cameraProjectionMatrix, cameraViewMatrix, mix, positionGeometry, texture, uniform, renderGroup, varying, vec2, vec4 } from "three/tsl";
 import type { N } from "./common";
 
 export function labelNodeMaterial(atlas: THREE.Texture, size: { value: THREE.Vector2 }) {
@@ -11,7 +11,7 @@ export function labelNodeMaterial(atlas: THREE.Texture, size: { value: THREE.Vec
   const aRect: N = attribute("aRect", "vec4");
   const aUV: N = attribute("aUV", "vec4");
   const aAlpha: N = attribute("aAlpha", "float");
-  const screen: N = uniform(size.value).onRenderUpdate(() => size.value);
+  const screen: N = uniform(size.value).setGroup(renderGroup).onRenderUpdate(() => size.value);
   m.vertexNode = Fn(() => {
     const clip: N = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(aPos, 1)).toVar();
     const p: N = positionGeometry;

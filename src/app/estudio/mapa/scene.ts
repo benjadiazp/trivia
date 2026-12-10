@@ -51,6 +51,7 @@ import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unp
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
 import { onMasonryMaps } from "./masonry";
+import { BUDGET } from "./memory";
 import type { Creation } from "./creation";
 import { creationStage } from "../years.mjs";
 
@@ -820,8 +821,9 @@ export async function createMapScene(
   // Ultra tiles are ~7.7 km: some 33 lie within 25 km, so a budget of 24
   // let go of the ones behind the camera and loaded them again as it turned.
   // 40 keeps the whole ring around the camera once seen.
-  const fineStream = createStream(fineLevel, { load: 16, unload: 24, max: 64, grounds: fineGrounds, under: ultraLevel });
-  const ultraStream = ultraLevel ? createStream(ultraLevel, { load: 2.5, unload: 3.5, max: 40, grounds: ultraGrounds }) : null;
+  // (memory.ts: fewer and nearer on phones and tablets.)
+  const fineStream = createStream(fineLevel, { load: BUDGET.fineLoad, unload: BUDGET.fineUnload, max: BUDGET.fineTiles, grounds: fineGrounds, under: ultraLevel });
+  const ultraStream = ultraLevel ? createStream(ultraLevel, { load: BUDGET.ultraLoad, unload: BUDGET.ultraUnload, max: BUDGET.ultraTiles, grounds: ultraGrounds }) : null;
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   let streamTimer = 0;

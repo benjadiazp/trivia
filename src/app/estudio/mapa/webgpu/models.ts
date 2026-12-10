@@ -216,9 +216,13 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const last = LEVELS[L - 1].until;
       // A copy playing its own clip (a fallen soldier) keeps a real level
       // where others become cards: a card would show it standing.
-      If(flags.bitAnd(CLIP).notEqual(0).and(d.greaterThanEqual(last)).and(d.lessThan(IMPOSTOR_RANGE)), () => d.assign(last * 0.999));
+      If(flags.bitAnd(CLIP).notEqual(0).and(d.greaterThanEqual(last)).and(d.lessThan(IMPOSTOR_RANGE)), () => {
+        d.assign(last * 0.999);
+      });
       const level = uint(L).toVar();
-      for (let l = L - 1; l >= 0; l--) If(d.lessThan(until.element(l)), () => level.assign(l));
+      for (let l = L - 1; l >= 0; l--) If(d.lessThan(until.element(l)), () => {
+          level.assign(l);
+        });
       const append = (m: N, slot: number | N) => {
         const at: N = atomicAdd(cCounts.element(m.mul(S).add(slot)), uint(1));
         cList.element(uint(slot).mul(cap).add(cOffsets.element(m)).add(at)).assign(i);
@@ -229,7 +233,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         const m = uint(data.z);
         const mask = cLoaded.element(m);
         const plain = flags.bitAnd(PLAIN).notEqual(0);
-        If(d.lessThan(IMPOSTOR_RANGE).and(plain).and(mask.bitAnd(1 << CARD).notEqual(0)), () => append(m, CARD)).ElseIf(d.lessThan(STAND_IN_RANGE).and(mask.bitAnd(1 << STAND).notEqual(0)), () => append(m, STAND));
+        If(d.lessThan(IMPOSTOR_RANGE).and(plain).and(mask.bitAnd(1 << CARD).notEqual(0)), () => {
+          append(m, CARD);
+        }).ElseIf(d.lessThan(STAND_IN_RANGE).and(mask.bitAnd(1 << STAND).notEqual(0)), () => {
+          append(m, STAND);
+        });
       });
       If(ok.and(level.lessThan(L)), () => {
         const m = uint(data.z);
@@ -237,8 +245,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         // The nearest level that is loaded, at or past the one wanted.
         const mask = cLoaded.element(m);
         const shown = uint(L).toVar();
-        for (let l = L - 1; l >= 0; l--) If(level.lessThanEqual(l).and(mask.bitAnd(1 << l).notEqual(0)), () => shown.assign(l));
-        If(shown.lessThan(L), () => append(m, shown));
+        for (let l = L - 1; l >= 0; l--) If(level.lessThanEqual(l).and(mask.bitAnd(1 << l).notEqual(0)), () => {
+            shown.assign(l);
+          });
+        If(shown.lessThan(L), () => {
+          append(m, shown);
+        });
       });
     })().compute(cap);
 
@@ -264,7 +276,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         st.y.assign(fract(st.y.add(metres.div(stride).min(dt.mul(1.6)))));
         const target = select(metres.div(dt).greaterThan(0.2), float(1), float(0));
         const w = st.w.add(target.sub(st.w).mul(dt.mul(5).min(1))).toVar();
-        If(target.sub(w).abs().lessThan(0.01), () => w.assign(target));
+        If(target.sub(w).abs().lessThan(0.01), () => {
+          w.assign(target);
+        });
         st.w.assign(w);
         cAnim.element(i).assign(st);
       });
@@ -446,7 +460,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const inside = clip.x.abs().lessThan(r.mul(sx).add(1)).and(clip.y.abs().lessThan(r.mul(sy).add(1)));
       const seen = r.mul(sx).mul(shadowMapSize).greaterThan(3);
       const out: N = vec3(0).toVar();
-      If(inside.and(seen), () => out.assign(place));
+      If(inside.and(seen), () => {
+        out.assign(place);
+      });
       return out;
     })();
   };

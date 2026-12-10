@@ -52,7 +52,39 @@ export async function createRenderer(timing: boolean) {
     renderer.dispose();
     return null;
   }
+  releaseWithGeometry(renderer);
   return renderer;
+}
+
+/**
+ * three r187 frees a geometry's GPU buffers on `geometry.dispose()`, but the
+ * render object of each mesh that drew it (its pipeline, bindings, and the
+ * geometry with all its arrays) stays in the renderer until the mesh or the
+ * material is disposed. The map rebuilds the towns' streets, monuments and
+ * walls and the road strips on every year change, on materials that live as
+ * long as the map, so each change kept the old meshes' arrays: the JS heap,
+ * after a forced collection, grew 40-90 MB every round of five years
+ * (bench:mapa's year switch) while the GPU memory stayed flat. Here a geometry's dispose also lets go of the render
+ * objects drawing it; a mesh drawn again gets a new one (its pipeline is
+ * cached), as three did before.
+ */
+function releaseWithGeometry(renderer: THREE.WebGPURenderer) {
+  type RO = { geometry: THREE.EventDispatcher<{ dispose: object }>; onGeometryDispose: () => void; dispose: () => void };
+  const objects = (renderer as unknown as { _objects?: { createRenderObject: (...a: unknown[]) => RO } })._objects;
+  if (!objects?.createRenderObject) return;
+  const create = objects.createRenderObject;
+  objects.createRenderObject = function (...a: unknown[]) {
+    const ro = create.apply(this, a);
+    const own = ro.onGeometryDispose;
+    ro.geometry.removeEventListener("dispose", own);
+    // setGeometry moves this same function to a new geometry.
+    ro.onGeometryDispose = () => {
+      own();
+      ro.dispose();
+    };
+    ro.geometry.addEventListener("dispose", ro.onGeometryDispose);
+    return ro;
+  };
 }
 
 /** The sky's reflection probe on this renderer. */

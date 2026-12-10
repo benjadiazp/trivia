@@ -26,6 +26,7 @@ import * as THREE from "three/webgpu";
 import { CSMShadowNode } from "three/examples/jsm/csm/CSMShadowNode.js";
 import { Fn, float, interleavedGradientNoise, ivec2, screenCoordinate, step as stepNode, textureLoad, vec2 } from "three/tsl";
 import { METER } from "../units";
+import { BUDGET } from "../memory";
 
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
@@ -51,7 +52,7 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   if (device && device.limits.maxSampledTexturesPerShaderStage < 17) return null;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const size = quality === 2 ? 2048 : 1024;
+  const size = Math.min(BUDGET.shadowMap, quality === 2 ? 2048 : 1024);
   light.castShadow = true;
   light.shadow.mapSize.set(size, size);
   // Soft edges: the filter's five taps spread over a few texels.

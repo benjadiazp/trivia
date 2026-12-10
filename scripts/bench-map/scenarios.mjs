@@ -53,4 +53,10 @@ export const SCENARIOS = [
     kind: "switch",
     setup: `await B.go(-1000, "jerusalen", 0.1); await B.sleep(8000);`,
   },
+  {
+    id: "arrastre",
+    label: "Timeline dragged through 10 years in 2 s at Jerusalén 1 km (peak memory)",
+    kind: "scrub",
+    setup: `await B.go(30, "jerusalen", 0.1); await B.sleep(8000);`,
+  },
 ];

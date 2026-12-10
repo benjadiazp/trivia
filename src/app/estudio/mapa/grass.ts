@@ -14,6 +14,7 @@ import * as THREE from "three";
 import { METER } from "./models";
 import { lifeTime } from "./life";
 import { weatherUniforms } from "./weather";
+import { BUDGET } from "./memory";
 
 export type GrassContext = {
   groundAt: (x: number, z: number) => number;
@@ -32,7 +33,8 @@ const NEAR = { side: 200, patch: 40 * METER, seg: 3 };
 const FAR = { side: 170, patch: 120 * METER, seg: 1 };
 // The crops: a denser patch of tall stalks, only near (the ground's own
 // painting shows the fields beyond).
-const CROPS = { side: 210, patch: 46 * METER, seg: 4 };
+// On phones (memory.ts) the same density over a smaller square.
+const CROPS = BUDGET.tier === "low" ? { side: 150, patch: 33 * METER, seg: 4 } : { side: 210, patch: 46 * METER, seg: 4 };
 const PATCH = FAR.patch; // the widest layer
 const TEX = 96; // samples of the height and density maps
 const SPAN = PATCH * 1.4; // what they cover: more than the patch, so it can move a little

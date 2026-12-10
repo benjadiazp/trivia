@@ -55,7 +55,7 @@ the rounds below.
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
 | 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows working (2026-12-10: the ground's pipeline had failed on the 16-texture limit) with GTAO near the ground, `?sombras=1|2`, still off by default: over the 3 ms budget at street level |
 | 44 | The fall of Babilonia to the Persians, 539 a.E.C. (owner, 2026-12-10) | first version done (see "The fall of Babilonia" below): Babilonia researched for 625-520 a.E.C. on both banks of the Éufrates, the river drawn through it with its quays, moat and bridge, and a story of 8 steps (dusk, the river turned, Belsasar's feast and the writing, Daniel reads it, the troops in the riverbed, the city taken, Darío, the return in 537); narration not recorded yet |
-| 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. The worker itself is still to do: `buildEra` reads the streamed ground (`groundAt`, `waterAt`) and levels it with pads as it builds, so it needs a snapshot of the ground per town first, then `masonry.worker.ts`'s pattern (and the worker chunk in the offline save). **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). Still to do: towns (then parcels and plants) computed in a worker as above (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them). **Tile churn** (2026-12-10): orbiting reloaded ground tiles ~20 a second and each rebuilt the towns (~1.3 s); fixed, see "The untimed work found" under WebGPU the default. **Benchmarks**: `npm run bench:mapa` (scripts/bench-map.mjs), see "Benchmarks" there; the year switch's freeze and memory over rounds are one of its scenarios |
+| 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. The worker itself is still to do: `buildEra` reads the streamed ground (`groundAt`, `waterAt`) and levels it with pads as it builds, so it needs a snapshot of the ground per town first, then `masonry.worker.ts`'s pattern (and the worker chunk in the offline save). **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). Still to do: towns (then parcels and plants) computed in a worker as above (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them). **Tile churn** (2026-12-10): orbiting reloaded ground tiles ~20 a second and each rebuilt the towns (~1.3 s); fixed, see "The untimed work found" under WebGPU the default. **Benchmarks**: `npm run bench:mapa` (scripts/bench-map.mjs), see "Benchmarks" there; the year switch's freeze and memory over rounds are one of its scenarios. **The JS heap leak** (2026-12-10): found and fixed, three r187 kept a WebGPU render object (and its geometry's arrays) for every rebuilt mesh; and a **memory budget for phones** (memory.ts, `?memoria=baja`), the towns waiting for a dragged timeline to rest: see "The heap leak and the phones' memory" under WebGPU the default |
 | 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | to do, after WebGPU becomes the default: RenderPipeline with bloom (sun, fire, torches, lamps, the feast hall), TRAA, colour grading per hour and mood (LUTs), depth of field, grain and vignette in Cine and stories only, motion blur on fast moves; ShaderToy-style techniques written by us in TSL (never copied): raymarched volumetric clouds, god rays through haze, heat shimmer, caustics in the shallows, procedural fire and smoke; each one a switch in the Gráficos menu; budget: no slower than before with the defaults |
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
@@ -1272,9 +1272,157 @@ Babilonia 11.3 / 3.6, storm 11.4 / 3.1, story 6.3 / 0.7. Year switch
 flat over three rounds of years (WebGPU 908 MB each; WebGL 636 geometries,
 153 textures each), but the **JS heap grew each round** (WebGL 1.15 → 1.95 →
 2.56 GB, WebGPU 2.0 → 2.2 → 2.7 GB, `usedJSHeapSize` without forcing a
-collection): to look at (row 45; a heap snapshot between rounds). Warnings
-on every page: WebGPU "THREE.TSL: Return statement used in an inline
+collection): found and fixed, see "The heap leak and the phones' memory"
+below. Warnings on every page (fixed there too): WebGPU "THREE.TSL: Return statement used in an inline
 'Fn()'", WebGL "THREE.Material: parameter 'map' has value of undefined".
+
+#### The heap leak and the phones' memory (2026-12-10)
+
+**The leak** (row 45). Found with heap snapshots in the benchmarks' own
+Chrome (scripts/bench-map/heap.mjs, snapshot.mjs; the map-test skill says
+how). Between rounds 2 and 5 of the year switch, 277 MB of new ArrayBuffers
+stayed alive, all held by three's WebGPU `RenderObject`s of meshes no longer
+in the scene: the towns' streets, monuments and walls and the road strips,
+rebuilt on every year change. three r187 frees a geometry's GPU buffers on
+`geometry.dispose()` (so `renderer.info.memory` stayed flat), but keeps the
+render object of each mesh that drew it, with the geometry and its arrays,
+in a strong set until the mesh or the material is disposed, and those
+materials live as long as the map. A probe confirmed it: render objects of
+disposed geometries, created normally while the mesh was drawn, 35 after 8
+switches and growing. Fix (webgpu/index.ts `releaseWithGeometry`): a
+geometry's dispose also disposes the render objects drawing it, as three
+did before; a mesh drawn again gets a new one (its pipeline is cached).
+It also covers the streamed ground tiles (one material per level). It hooks
+three's private `RenderObjects.createRenderObject` and does nothing if a
+later three renames it: the bench's leak threshold is the guard.
+After: none left; the 77 MB of new buffers between rounds 2 and 5 are all
+live (this year's street mesh, model levels loaded for the first time).
+WebGL never leaked: its growth was garbage not yet collected (flat once a
+collection is forced). bench:mapa now reads the heap after a forced
+collection per round, and `--compare` calls a leak when it grows over 60 MB
+from the second round to the last (`--heap-growth`).
+
+JS heap after a forced collection, round by round (year switch, Jerusalén
+1 km; production build, before = d382368):
+
+| Renderer | before | after |
+|---|---|---|
+| WebGPU | 1047 → 1205 → 1286 → 1364 MB | 909 → 1233 → 1070 → 1128 MB (load 8; heap.mjs on a quiet run: 800 → 837 → 837 → 838) |
+| WebGL | 877 → 1083 → 1084 → 1084 MB | 876 → 1092 → 1087 → 1085 MB |
+
+**The warnings** on every page are gone (bench `errors` empty on both
+renderers): TSL `If` bodies written as expressions (`() => x.assign(y)`)
+returned the assign node, which three turned into a commented-out
+`return` with a warning (the assignment itself was made, so nothing looked
+different): blocks.ts, ground.ts, models.ts now use block bodies. The
+ground cover's material got `map: undefined` (now null).
+
+**Phones and tablets** (owner, 2026-12-10: the iPhone 17 reloaded the page
+when the timeline moved: iOS kills a tab past a memory limit Apple doesn't
+publish, thought to be ~1.5-2 GB; not measured here).
+- **memory.ts**: a "low" budget on iOS and Android, where
+  `navigator.deviceMemory` is 4 GB or less, and on small screens;
+  `?memoria=baja` / `?memoria=normal` choose it by hand (bench:
+  `--memoria baja`). It lowers: ground tiles kept and how far they load
+  (fine 64 → 24, ultra 40 → 16), the plans kept by year (8 → 2), people in
+  a town (600 → 160), trees near and far (6000 → 2500), particles (6000 →
+  2500) and rain or snow (× 0.4), the ground detail pictures (512 → 256),
+  model cards (128 → 64 a view), the fields' mask (2048 → 1024 texels over
+  the same span), the crops' 3D patch (46 → 33 m, same density), shadow
+  maps (≤ 1024); only the towns standing now are kept; towns past 15 km are
+  built without their walls (their geometry and relief were ~175 MB: every
+  walled town on the map) and again with them once the camera is within
+  14 km of the walls' middle (a margin, so a town on the edge isn't rebuilt
+  over and over), and at once for a story that brings them down (Jericó,
+  checked: the same fall as on the normal budget). The WebGPU ground read
+  the fields' mask at a fixed 2048 texels: now at its own size. Looked at
+  from above Jerusalén on both renderers: as on the normal budget.
+  **Note for the owner**: the rule puts the M4 iPads on the low budget too
+  (their Safari tabs have the same kind of limit); `?memoria=normal` gives
+  them the full one, and the rule is one line if they should have it.
+  Not lowered: the place names' atlas (4096 × 2048): when full it starts
+  again, so a smaller one would repaint the names over and over.
+- **The timeline dragged** (towns.ts `setYear`): years coming within
+  300 ms of each other wait for the slider to rest (at most 1.5 s while it
+  keeps moving), and a rebuild under way for a year already gone is
+  dropped. `flush()` (stories, ?depurar) builds at once. Before, ten years
+  scrubbed through started ten rebuilds, each holding the last one's towns.
+- bench:mapa `arrastre`: 10 years in 2 s at Jerusalén 1 km, peak JS heap
+  (not collected: what the tab must hold) and GPU memory, sampled every
+  100 ms.
+
+Peaks (quiet machine for "low"; normal runs at load 8-20):
+
+| Build, budget | Renderer | heap after a collection (year rounds) | drag: heap → peak → after | GPU memory |
+|---|---|---|---|---|
+| before, normal | WebGPU | 1205 → 1364 MB (growing) | 1273 → 1539 → 1292 MB | 771-915 MB |
+| before, normal | WebGL | 1083-1084 MB | 1228 → 1473 → 1072 MB | (not reported) |
+| after, normal | WebGPU | 1070-1233 MB (flat) | 942 → 1205 → 1015 MB | 774-915 MB |
+| after, normal | WebGL | 1085-1092 MB | 1102 → 1285 → 697 MB | |
+| after, low | WebGPU | 498 → 498 → 498 MB | 862 → 1057 → 1040 MB | 530-642 MB |
+| after, low | WebGL | 449 → 451 MB | 648 → 810 → 444 MB | |
+
+At Jerusalén 1 km the low budget holds ~500 MB of JS heap (collected) and
+~560-640 MB of GPU memory on WebGPU: ~1.1 GB, not yet "well under 1 GB";
+a drag still peaks at ~1.06 GB of heap (garbage not yet collected) plus
+~530 MB of GPU memory, so the phone's limit may still be near. The old
+year's towns are not freed before the new ones are built (they stay drawn
+until the new ones are ready): with the settle wait a drag builds once, but
+that once still holds both. Nothing was run on an iPhone. **Still to do**: the GPU side is now the larger
+part, 439 MB of it textures (321 textures, 84 render targets; most sit in
+node materials, so a scene walk can't name them yet: the next step is to
+list them from three's `Textures` data); then the crowds (39 MB a town
+built), the towns' `surfaceAt` grids (19 MB) and the terrain's own
+geometries (42 MB). Not checked on a real iPhone (only `?memoria=baja` on
+the Mac).
+
+#### WebGPU per-draw CPU (2026-12-10)
+
+Measured inside three's `_renderObjectDirect` (uncapped, quiet machine,
+production build, Jerusalén 30 E.C. orbiting): `render` 3.5 ms a frame at
+1 km and 5.1-5.5 ms at street level, by kind of object (µs a draw, then its
+phases):
+- **terrain**: 21 draws at 1 km, 41 at street; 24-27 µs each (1.0-1.1 ms):
+  half of it the per-object update of its pictures (`userData.ground`,
+  ~8 µs nodes + ~8 µs bindings);
+- **models**: ~55 draws, 17-35 µs each (~1.5 ms), likewise their per-object
+  uniforms (listBase, local, localNormal, localInverse);
+- **the sea**: ~220-250 µs a draw, 165 of them regenerating the FFT wave
+  textures' mipmaps (`generateMipmaps`, every frame, needed for the far
+  water's filtering: left);
+- **particles** (vfx.ts): ~160 µs a draw sending the whole 6,000-particle
+  pool each frame. **Fixed**: only the live particles go, nothing when
+  there are none (74 µs with Jerusalén's smoke alive).
+- The sea's, the stars', the birds' and the names' per-render uniforms
+  moved to the render group, as common.ts's `shared` does (no measurable
+  change).
+
+Uncapped (`--uncapped --no-profiler`), interleaved, mean frame ms (fps):
+
+| View | Renderer | before (3 rounds) | after (3 rounds) |
+|---|---|---|---|
+| 1 km | WebGPU | 14.9 / 14.7 / 13.5 (67-74 fps) | 14.8 / 14.6 / 15.1 (66-69 fps) |
+| 1 km | WebGL | 16.7 ×3 (held at 60) | 16.7 ×3 (held at 60) |
+| street | WebGPU | 18.4 / 17.9 / 17.1 | 18.9 / 18.7 / 13.8 |
+| street | WebGL | 20.6 / 19.7 / 19.1 | 18.7 / 19.7 / 13.1 |
+
+All noisy (load 4-13: another agent's Chrome on the same GPU and a
+Playwright job), so no change can be read from it: the gain measured inside
+three (~0.1-0.2 ms a frame from the particles) is below this noise. WebGL
+read 16.7 ms even uncapped at 1 km in these runs (the headless Chrome held
+it to the display; it did not on 2026-12-10 morning's runs). The baseline
+(bench/baseline.json) was not updated.
+
+Full bench on the final code (adc1cc5 / 772aab0, 2026-12-10 23:07-23:45): load 27-72 all along (a VM, another agent's Chrome at 150 % CPU), so `--compare` flagged every scenario's CPU parts (2-3× on both renderers, WebGL too, with GPU times lower: contention, not the code); no page errors or warnings in any scenario on either renderer, normal or low budget (the sea, the storm and the story included); the leak check flat (WebGL 855 → 854 → 855, WebGPU 1103 → 1102 → 1101 MB after a collection). Low budget, same run: WebGPU 519 → 542 → 451 → 520 MB, WebGL 466 → 482 → 488 → 535 MB (noisy; on the quiet run before, 449 → 451): to watch. The baseline was not updated.
+
+Not done, by size of the measured gain: merging the terrain's pieces (a
+texture array or atlas for the tiles' pictures, one geometry or an indirect
+draw per level) would save at most ~0.8 ms of the ~1.1 ms at street level,
+but must keep the per-piece LOD, the ridge hiding (`occluded`),
+`drawnGround`, the pads' edits and the shadow twins: a day's work, left
+for now. The models' per-part uniforms could move into a storage buffer
+indexed per draw (~0.5 ms). The fine tiles' swaps at street level were not
+looked at again.
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
 

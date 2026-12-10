@@ -2,7 +2,7 @@
 // createClouds (clouds with volume, marched through their slab),
 // createCloudLayer (thin cirrus and scud), and createBirds.
 import * as THREE from "three/webgpu";
-import { Break, Discard, Fn, If, Loop, abs, attribute, cameraPosition, clamp, cos, dot, exp, float, length, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, screenCoordinate, sin, smoothstep, step, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Break, Discard, Fn, If, Loop, abs, attribute, cameraPosition, clamp, cos, dot, exp, float, length, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, screenCoordinate, sin, smoothstep, step, uniform, renderGroup, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { cloudAt, cloudDensity, hash, shared, u, type N } from "./common";
 
 /** createClouds: a slab of sky (`slab`: base, top, fade) marched in a dozen steps. */
@@ -100,7 +100,7 @@ export function cloudLayerNodeMaterial(kind: "cirrus" | "scud", offset: { value:
 /** createBirds: each bird on its circle, wings flapping, all in the vertex stage (`scale`: their size on the map). */
 export function birdsNodeMaterial(scale: { value: number }) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
-  const birdScale = uniform(0.07).onRenderUpdate(() => scale.value);
+  const birdScale = uniform(0.07).setGroup(renderGroup).onRenderUpdate(() => scale.value);
   const circle: N = attribute("aCircle", "vec4");
   const height: N = attribute("aHeight", "vec2");
   const color0: N = attribute("aColor0", "vec3");

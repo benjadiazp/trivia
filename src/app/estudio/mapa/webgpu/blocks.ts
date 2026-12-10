@@ -54,9 +54,13 @@ export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
         const r = fract(sin(dot(vec2(row, floor(bx)), vec2(12.9898, 78.233))).mul(43758.5453));
         c.mulAssign(r.sub(0.5).mul(0.14).sub(joint.mul(0.2)).mul(fine).add(1));
         // Walls: a sloping base of larger stones; the top course lighter.
-        If(k.equal(2).or(k.equal(3)).or(k.equal(7)).and(p.y.lessThan(h.mul(0.28))), () => c.mulAssign(mix(1, 0.9, fine)));
+        If(k.equal(2).or(k.equal(3)).or(k.equal(7)).and(p.y.lessThan(h.mul(0.28))), () => {
+          c.mulAssign(mix(1, 0.9, fine));
+        });
         const big = float(1).sub(smoothstep(h.mul(0.03), h.mul(0.12), px));
-        If(p.y.greaterThan(h.mul(0.9)), () => c.mulAssign(mix(1, 1.07, big)));
+        If(p.y.greaterThan(h.mul(0.9)), () => {
+          c.mulAssign(mix(1, 1.07, big));
+        });
         If(k.equal(1).or(k.equal(7)), () => {
           // The door on the front, with a lintel; small high windows.
           const front = n.z.greaterThan(0.5);
@@ -65,13 +69,19 @@ export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
           If(front.and(du.lessThan(dw)).and(p.y.lessThan(h.mul(0.52))), () => {
             c.assign(mix(c, vec3(0.33, 0.21, 0.12).mul(step(0.5, fract(u.div(dw.mul(0.5)))).mul(0.15).add(0.85)), big));
           });
-          If(front.and(du.lessThan(dw.mul(1.5))).and(abs(p.y.sub(h.mul(0.56))).lessThan(h.mul(0.04))), () => c.assign(mix(c, c.mul(1.15), big)));
+          If(front.and(du.lessThan(dw.mul(1.5))).and(abs(p.y.sub(h.mul(0.56))).lessThan(h.mul(0.04))), () => {
+            c.assign(mix(c, c.mul(1.15), big));
+          });
           const wu = min(abs(u.sub(faceW.mul(0.25))), abs(u.add(faceW.mul(select(front, float(0.6), float(0.2))))));
-          If(wu.lessThan(faceW.mul(0.045)).and(abs(p.y.sub(h.mul(0.72))).lessThan(h.mul(0.07))), () => c.assign(mix(c, vec3(0.1, 0.08, 0.06), big)));
+          If(wu.lessThan(faceW.mul(0.045)).and(abs(p.y.sub(h.mul(0.72))).lessThan(h.mul(0.07))), () => {
+            c.assign(mix(c, vec3(0.1, 0.08, 0.06), big));
+          });
         });
         If(k.equal(3), () => {
           // Narrow arrow slits in the towers.
-          If(abs(u).lessThan(faceW.mul(0.035)).and(abs(p.y.sub(h.mul(0.7))).lessThan(h.mul(0.08))), () => c.assign(mix(c, vec3(0.1, 0.08, 0.06), big)));
+          If(abs(u).lessThan(faceW.mul(0.035)).and(abs(p.y.sub(h.mul(0.7))).lessThan(h.mul(0.08))), () => {
+            c.assign(mix(c, vec3(0.1, 0.08, 0.06), big));
+          });
         });
         If(k.equal(4).and(alongZ.not()), () => {
           // The gate's passage, with its wooden doors.
