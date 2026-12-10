@@ -53,6 +53,17 @@ Not done, on purpose:
    answers 200 from the store; then remove the moved files from the working
    tree (git keeps their history).
 
+## Prices on the account's plan (Hobby, `vercel pricing blob`, 2026-12-10)
+
+Included per month: 1 GB stored, 10,000 simple operations (reads), 2,000
+advanced operations (writes, listing), 10 GB transfer. Our files: 3,170
+(models 464, terrain 871, audio 1,830). The first upload alone exceeds the
+month's 2,000 writes; a model re-bake is ~460 writes and a terrain rebuild
+~870; 10 GB is less transfer than the plain CDN gives today. Blob on Hobby
+does not fit. Proposed instead: Cloudflare R2 (no transfer fees; check its
+free tier before creating anything), with the same plan below. Waiting for
+the owner.
+
 ## Open
 
 - Prices: storage per GB-month, transfer per GB and operations for the
