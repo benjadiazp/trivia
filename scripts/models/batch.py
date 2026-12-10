@@ -127,8 +127,10 @@ def main():
                 continue
             # `bake` leaves a model whose bake is newer than the bake script
             # (so several runs can share the list); `rebake` always bakes.
-            baked = f"{d}/lod0_bake.png"
-            if step != "rebake" and os.path.exists(baked) and os.path.getmtime(baked) > os.path.getmtime(f"{REPO}/scripts/models/blender-pbr.py"):
+            # (lod1_orm.png is the last file a bake writes.)
+            script = os.path.getmtime(f"{REPO}/scripts/models/blender-pbr.py")
+            last = [f"{d}/lod0_bake.png", f"{d}/lod1_orm.png"]
+            if step != "rebake" and all(os.path.exists(f) and os.path.getmtime(f) > script for f in last):
                 continue
             metal = batch[k].get("metal", False)
             info = app.get(k, {})
