@@ -1,6 +1,6 @@
-// The WebGPU path of the map, the default (graphics.ts): loaded only where
-// the browser has WebGPU, so the WebGL fallback (?webgl) never downloads
-// three/webgpu.
+// The WebGPU path of the map (graphics.ts: ?webgpu or the Gráficos panel):
+// loaded only when chosen and the browser has WebGPU, so the WebGL path
+// never downloads three/webgpu.
 //
 // Each module that draws with a GLSL patch on WebGL has its node material
 // here (materials.ts and the files beside it), picked by scene.ts when `gpu`

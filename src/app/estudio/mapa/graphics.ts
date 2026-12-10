@@ -4,7 +4,7 @@
 // has to touch what the owner saved.
 
 export type Graphics = {
-  /** WebGPU (the default) or WebGL (also the fallback where WebGPU is missing). */
+  /** WebGPU or WebGL (also the fallback where WebGPU is missing). */
   renderer: "webgpu" | "webgl";
   /** Shadow maps from the sun (WebGPU only): 0 off, 1 normal, 2 high. */
   shadows: 0 | 1 | 2;
@@ -17,7 +17,11 @@ export type Graphics = {
 };
 
 export const GRAPHICS_KEY = "mapa-graficos";
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false };
+// WebGL stays the default until WebGPU is measured not slower on an idle
+// machine (plans/estudio.md, "WebGPU the default"): every layer is at
+// parity there, but three's renderer costs more CPU per draw. Flip this to
+// "webgpu" then.
+export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgl", shadows: 0, ao: true, sharpness: 0, stats: false };
 
 /** What was saved, or the defaults (no URL overrides). */
 export function savedGraphics(): Graphics {

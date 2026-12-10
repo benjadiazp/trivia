@@ -122,10 +122,10 @@ export async function createMapScene(
   places: Place[],
   importance: Map<string, number>
 ): Promise<MapScene> {
-  // The renderer (graphics.ts): WebGPU by default, with compute passes
-  // choosing the models to draw and TSL materials (webgpu/); WebGL with
-  // ?webgl, by the user's choice, or where the browser has no WebGPU (or no
-  // adapter). Asked for while the terrain loads; the WebGPU chunk is only
+  // The renderer (graphics.ts): WebGPU (?webgpu, or chosen in the Gráficos
+  // panel), with compute passes choosing the models to draw and TSL
+  // materials (webgpu/); WebGL by default for now, with ?webgl, or where the
+  // browser has no WebGPU (or no adapter). Asked for while the terrain loads; the WebGPU chunk is only
   // downloaded where it can run.
   const params = new URLSearchParams(window.location.search);
   const graphics = currentGraphics();
