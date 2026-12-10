@@ -1413,6 +1413,8 @@ read 16.7 ms even uncapped at 1 km in these runs (the headless Chrome held
 it to the display; it did not on 2026-12-10 morning's runs). The baseline
 (bench/baseline.json) was not updated.
 
+Full bench on the final code (adc1cc5 / 772aab0, 2026-12-10 23:07-23:45): load 27-72 all along (a VM, another agent's Chrome at 150 % CPU), so `--compare` flagged every scenario's CPU parts (2-3× on both renderers, WebGL too, with GPU times lower: contention, not the code); no page errors or warnings in any scenario on either renderer, normal or low budget (the sea, the storm and the story included); the leak check flat (WebGL 855 → 854 → 855, WebGPU 1103 → 1102 → 1101 MB after a collection). Low budget, same run: WebGPU 519 → 542 → 451 → 520 MB, WebGL 466 → 482 → 488 → 535 MB (noisy; on the quiet run before, 449 → 451): to watch. The baseline was not updated.
+
 Not done, by size of the measured gain: merging the terrain's pieces (a
 texture array or atlas for the tiles' pictures, one geometry or an indirect
 draw per level) would save at most ~0.8 ms of the ~1.1 ms at street level,
