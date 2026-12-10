@@ -21,6 +21,8 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
         files: [
           ...Object.entries(recordedClips).flatMap(([game, clips]) => (game === "mapa" ? [] : Object.values(clips))),
           ...SFX_FILES,
+          // Plays at the first tap so Safari lets the recordings play later.
+          "/audio/silence.mp3",
           ...animals.flatMap((animal) => Array.from({ length: PHOTOS_PER_ANIMAL }, (_, i) => photoPath(animal.slug, i + 1))),
         ],
         // Not /audio/mapa/: the map's narration belongs to the study tools.
@@ -32,6 +34,7 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
         pages: ["/", "/estudio/genealogia", "/estudio/mapa"],
         files: [
           "/terrain/terrain.json",
+          "/audio/silence.mp3",
           terrain.regions.wide.file,
           terrain.regions.detail.file,
           terrain.regions.wide.color.file,

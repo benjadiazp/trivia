@@ -112,6 +112,10 @@ export default function BibleMap() {
   const [timeFlows, setTimeFlows] = useState(false);
   const [timeOpen, setTimeOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  // The right-hand controls must stay above the timeline: on a short screen
+  // they fold into a second column instead of running under it.
+  const toolbar = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [walking, setWalking] = useState(false);
   // "Cine": the stories' shots fill the screen (bars, no panels); `filming`
@@ -516,6 +520,28 @@ export default function BibleMap() {
       </button>
     );
   };
+  const [toolRows, setToolRows] = useState(0);
+  useEffect(() => {
+    const bar = toolbar.current;
+    const bottom = dock.current;
+    if (!bar || !bottom) return;
+    const fit = () => {
+      const buttons = bar.querySelectorAll("button").length + 1; // and the separator
+      const room = bottom.getBoundingClientRect().top + 12 - bar.getBoundingClientRect().top - 8;
+      const per = 44; // a 40 px button and its gap
+      const rows = Math.floor(room / per);
+      setToolRows(rows >= buttons || rows < 2 ? 0 : rows);
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(bottom);
+    watch.observe(document.documentElement);
+    window.addEventListener("resize", fit);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [fullscreen]);
   const tool = "grid place-items-center w-10 h-10 rounded-xl text-violet-700 hover:bg-violet-100 transition-colors";
   const glass = "bg-white/75 backdrop-blur-md border border-white/70 shadow-soft";
 
@@ -695,7 +721,11 @@ export default function BibleMap() {
       )}
 
       {/* Right edge: the map's own controls, as in a map app */}
-      <div className={`absolute right-3 md:right-4 flex flex-col gap-1 p-1 rounded-2xl ${glass} ${fullscreen ? "top-3 md:top-4" : "top-16"}`}>
+      <div
+        ref={toolbar}
+        style={toolRows ? { gridTemplateRows: `repeat(${toolRows}, auto)` } : undefined}
+        className={`absolute right-3 md:right-4 gap-1 p-1 rounded-2xl ${toolRows ? "grid grid-flow-col" : "flex flex-col"} ${glass} ${fullscreen ? "top-3 md:top-4" : "top-16"}`}
+      >
         <button onClick={() => sceneRef.current?.zoomBy(0.6)} className={tool} title="Acercar (+)">
           <PlusIcon className="w-5 h-5" />
         </button>
@@ -895,7 +925,7 @@ export default function BibleMap() {
       </AnimatePresence>
 
       {/* Timeline */}
-      <div className="absolute inset-x-0 bottom-0 p-3 md:p-4">
+      <div ref={dock} className="absolute inset-x-0 bottom-0 p-3 md:p-4">
         <div className={`rounded-3xl px-3 py-2.5 md:px-5 md:py-3 flex flex-col gap-1.5 ${glass}`}>
           <div className="flex items-center gap-2 md:gap-3">
             <button

@@ -66,9 +66,34 @@ const preloadLines = (game: SpeechGame, lines: string[]) => {
 let playback = 0;
 let playingClip: HTMLAudioElement | null = null;
 
+// Safari plays an audio element from code only if that same element was
+// started by a tap or a key. Lines often start later (the map narrates each
+// story step when the step begins), so a new element per line was refused
+// and the browser voice read it instead. One element is unlocked at the
+// first touch and plays every clip; the preloaded ones only warm the cache.
+const SILENCE = "/audio/silence.mp3";
+let player: HTMLAudioElement | null = null;
+const sharedPlayer = () => (player ??= new Audio());
+const unlock = () => {
+  const clip = sharedPlayer();
+  if (playingClip === clip) return;
+  // The last line's handlers must not fire for the silence.
+  clip.onended = clip.onerror = null;
+  clip.src = SILENCE;
+  clip.play().then(() => {
+    if (playingClip !== clip) clip.pause();
+  }, () => {});
+};
+if (typeof window !== "undefined") {
+  for (const type of ["pointerdown", "keydown", "touchend"]) window.addEventListener(type, unlock, { capture: true, passive: true });
+}
+
 const stopAll = () => {
   playback++;
-  playingClip?.pause();
+  if (playingClip) {
+    playingClip.onended = playingClip.onerror = null;
+    playingClip.pause();
+  }
   playingClip = null;
   if (isSupported()) speechSynthesis.cancel();
 };
@@ -96,7 +121,8 @@ const speakLines = (lines: string[], game: SpeechGame | undefined, onDone?: () =
     const file = clipFor(game, text);
     const done = () => next(i + 1);
     if (!file) return sayWithBrowser(text, done);
-    const clip = preloaded.get(file) ?? new Audio(file);
+    const clip = sharedPlayer();
+    if (!clip.src.endsWith(file)) clip.src = file;
     clip.currentTime = 0;
     clip.defaultPlaybackRate = clip.playbackRate = game ? PLAYBACK_RATE[game] : 1;
     playingClip = clip;
