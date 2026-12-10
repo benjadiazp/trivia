@@ -1,7 +1,8 @@
 // How much memory the map may use on this device.
 //
-// iOS gives a Safari tab far less than the device has (an iPhone 17 tab is
-// killed past roughly 1.5 GB, and the page reloads: the owner saw that when
+// iOS gives a Safari tab far less than the device has (an iPhone tab is
+// killed past a limit Apple doesn't publish, thought to be ~1.5-2 GB, and the
+// page reloads: the owner saw that when
 // moving the timeline). Phones and tablets, devices that report 4 GB or less
 // (navigator.deviceMemory, Chrome only) and small screens get the "low"
 // budget: fewer terrain tiles kept, smaller pictures, fewer people, fields and

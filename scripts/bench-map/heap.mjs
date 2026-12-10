@@ -19,7 +19,8 @@
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SourceMapConsumer } from "source-map-js";
+// source-map-js comes with Next (not a dependency of ours): without it, positions stay unnamed.
+const SourceMapConsumer = await import("source-map-js").then((m) => m.SourceMapConsumer).catch(() => null);
 import { launchChrome, openPage, sleep, waitForMap, waitHttp } from "./chrome.mjs";
 
 const args = process.argv.slice(2);
@@ -46,7 +47,7 @@ const original = (url, line, column) => {
     // Turbopack names the map by its own hash: read it from the chunk's comment.
     const ref = existsSync(path) && readFileSync(path, "utf8").match(/sourceMappingURL=(\S+)\s*$/)?.[1];
     const mapPath = ref && join(path, "..", ref);
-    maps.set(path, mapPath && existsSync(mapPath) ? new SourceMapConsumer(JSON.parse(readFileSync(mapPath, "utf8"))) : null);
+    maps.set(path, SourceMapConsumer && mapPath && existsSync(mapPath) ? new SourceMapConsumer(JSON.parse(readFileSync(mapPath, "utf8"))) : null);
   }
   const m = maps.get(path);
   if (!m) return null;

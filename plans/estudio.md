@@ -1292,6 +1292,9 @@ disposed geometries, created normally while the mesh was drawn, 35 after 8
 switches and growing. Fix (webgpu/index.ts `releaseWithGeometry`): a
 geometry's dispose also disposes the render objects drawing it, as three
 did before; a mesh drawn again gets a new one (its pipeline is cached).
+It also covers the streamed ground tiles (one material per level). It hooks
+three's private `RenderObjects.createRenderObject` and does nothing if a
+later three renames it: the bench's leak threshold is the guard.
 After: none left; the 77 MB of new buffers between rounds 2 and 5 are all
 live (this year's street mesh, model levels loaded for the first time).
 WebGL never leaked: its growth was garbage not yet collected (flat once a
@@ -1315,7 +1318,8 @@ different): blocks.ts, ground.ts, models.ts now use block bodies. The
 ground cover's material got `map: undefined` (now null).
 
 **Phones and tablets** (owner, 2026-12-10: the iPhone 17 reloaded the page
-when the timeline moved: iOS kills a tab past its memory limit, ~1.5 GB).
+when the timeline moved: iOS kills a tab past a memory limit Apple doesn't
+publish, thought to be ~1.5-2 GB; not measured here).
 - **memory.ts**: a "low" budget on iOS and Android, where
   `navigator.deviceMemory` is 4 GB or less, and on small screens;
   `?memoria=baja` / `?memoria=normal` choose it by hand (bench:
@@ -1327,7 +1331,12 @@ when the timeline moved: iOS kills a tab past its memory limit, ~1.5 GB).
   the same span), the crops' 3D patch (46 → 33 m, same density), shadow
   maps (≤ 1024); only the towns standing now are kept; towns past 15 km are
   built without their walls (their geometry and relief were ~175 MB: every
-  walled town on the map) and again with them when the camera comes near.
+  walled town on the map) and again with them once the camera is within
+  14 km of the walls' middle (a margin, so a town on the edge isn't rebuilt
+  over and over), and at once for a story that brings them down (Jericó,
+  checked: the same fall as on the normal budget). The WebGPU ground read
+  the fields' mask at a fixed 2048 texels: now at its own size. Looked at
+  from above Jerusalén on both renderers: as on the normal budget.
   **Note for the owner**: the rule puts the M4 iPads on the low budget too
   (their Safari tabs have the same kind of limit); `?memoria=normal` gives
   them the full one, and the rule is one line if they should have it.
@@ -1354,8 +1363,12 @@ Peaks (quiet machine for "low"; normal runs at load 8-20):
 | after, low | WebGL | 449 → 451 MB | 648 → 810 → 444 MB | |
 
 At Jerusalén 1 km the low budget holds ~500 MB of JS heap (collected) and
-~560-640 MB of GPU memory on WebGPU: ~1.1 GB, under the iPhone's limit but
-not yet "well under 1 GB". **Still to do**: the GPU side is now the larger
+~560-640 MB of GPU memory on WebGPU: ~1.1 GB, not yet "well under 1 GB";
+a drag still peaks at ~1.06 GB of heap (garbage not yet collected) plus
+~530 MB of GPU memory, so the phone's limit may still be near. The old
+year's towns are not freed before the new ones are built (they stay drawn
+until the new ones are ready): with the settle wait a drag builds once, but
+that once still holds both. Nothing was run on an iPhone. **Still to do**: the GPU side is now the larger
 part, 439 MB of it textures (321 textures, 84 render targets; most sit in
 node materials, so a scene walk can't name them yet: the next step is to
 list them from three's `Textures` data); then the crowds (39 MB a town
