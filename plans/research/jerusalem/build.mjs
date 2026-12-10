@@ -104,6 +104,57 @@ function ll([lat, lon]) { return { lat: +(+lat).toFixed(5), lon: +(+lon).toFixed
 // ---------- eras ----------
 const eras = [];
 
+// (0) Before David: Salem in Abrahán's day, then the Jebusite town. The same
+// hill as the City of David (Perspicacia «David, Ciudad de»: the spur S of
+// Moria, valleys on three sides, 4-6 ha), so the same ring traced from DS.
+// Notes: ~/trivia-research-cache/research/jerusalem-early.md.
+const gihonSpring = { id: 'manantial-guihon', name: 'Manantial de Guihón', point: R.gihon, w_m: 8, d_m: 6,
+  description: 'Manantial en una cueva natural del lado oeste del valle de Cedrón, un poco al este del extremo norte de la ciudad, fuera de los muros. Brota a borbotones varias veces al día. Una de las dos fuentes de la ciudad (la otra, En-roguel, unos 700 m al sur).',
+  refs: ['1 Reyes 1:33', '2 Crónicas 32:30', 'Perspicacia «Guihón», «Jerusalén»'] };
+const shaft = (description) => ({ id: 'tunel-del-agua', name: 'Túnel del agua (pozo de Warren)', path: ring(GH, [[952, 414], [880, 405], [845, 385], [830, 420]]), description, refs: ['2 Samuel 5:8', 'Perspicacia «Guihón», «Jerusalén»'] });
+// Kept apart and put first at the end: the later eras refer to eras[0..3].
+const early = [];
+const canaaniteHouses = {
+  description: 'Casas cananeas de piedra (Perspicacia «Casa»: los israelitas ocuparon luego las casas de los cananeos y construyeron igual durante años, Deuteronomio 6:10, 11): una o dos plantas, cuartos de 3,5 a 4,5 m, patio con horno y a veces cisterna, techo plano de vigas, ramas y tierra con pretil, escalera exterior o de mano, casas tan juntas que se pasaba de una azotea a otra. Calles estrechas y tortuosas sin pavimentar, y una plaza junto a la puerta (Perspicacia «Calle», «Ciudad»). Ninguna ilustración JW de este periodo.',
+  images: [],
+};
+early.push({
+  id: 'salem', name: 'Salem (ciudad cananea)', from: -1943, until: -1473,
+  note: 'La Salem de Melquisedec, rey y sacerdote (Génesis 14:18; Hebreos 7:1, 2); Perspicacia fecha el encuentro con Abrahán en 1943-1933 a.E.C. y dice que el origen de la ciudad es oscuro. En las cartas de el-Amarna, Urusalim era una ciudad-reino; en tiempos de Josué su rey era Adoni-zédeq (Josué 10:1). Se cree que Salem fue el núcleo original de Jerusalén (Perspicacia «Melquisedec»): la colina al sur del monte Moria, la misma de la Ciudad de David (de 4 a 6 hectáreas, «David, Ciudad de»), así que se usa el mismo anillo. MUROS: ningún texto JW dice si Salem tenía muralla; se ponen como elección de modelo (las ciudades cananeas de los patriarcas tenían puertas, Génesis 19:1; 23:10; 34:20, y los espías las vieron «fortificadas hasta los cielos», Números 13:28), más bajos que los jebuseos y sin fortaleza. El monte Moria, al norte, era entonces una cima pelada sin edificios (Génesis 22:2; Perspicacia «Moria»).',
+  walls_source: 'elección de modelo (sin dato JW)',
+  look: { style: 'levant', israel: false },
+  layout: 'organic',
+  walls: ring(DS, dsCityOfDavid),
+  inner_walls: [],
+  gates: [
+    gate('Puerta de Salem hacia Guihón', DS, [690, 1512], ['Mapa it-1 pág. 752 (sitio de la Puerta del Agua)', 'Perspicacia «Guihón»'], { approx: 'posición elegida: hacia el manantial' }),
+    gate('Puerta de Salem del sur', DS, [492, 2010], ['Mapa it-1 pág. 752 (sitio de la Puerta de la Fuente)'], { approx: 'posición elegida: hacia En-roguel y el valle del Rey' }),
+  ],
+  buildings: [],
+  water: [gihonSpring, shaft('Las obras del agua desde Guihón se remontan a los inicios de la historia de la ciudad (Perspicacia «Jerusalén»): canal de unos 20 m, pozo vertical de unos 11 m, pasadizo inclinado de unos 39 m. El trazado es esquemático.')],
+  houses: canaaniteHouses,
+});
+early.push({
+  id: 'jebus', name: 'Jebús (ciudad jebusea)', from: -1473, until: -1070,
+  note: 'La ciudad jebusea hacia el extremo sur de la colina oriental, «el lugar de difícil acceso» (1 Crónicas 11:7), con valles empinados por tres lados y probablemente fortificaciones especiales al norte (Perspicacia «Jerusalén»). Judá la quemó (Jueces 1:8), pero los jebuseos volvieron a dominar sus alturas unos 400 años (Josué 15:63; Jueces 1:21); «ciudad de extranjeros» (Jueces 19:10-12). MUROS: en 1961-62 se halló bajo la entrada superior del pozo un muro primitivo que la dejaba dentro de la ciudad; se cree que era el muro de la ciudad jebusea (Perspicacia «Jerusalén»). La fortaleza de Sión era jebusea antes de que David la tomara en 1070 a.E.C. (2 Samuel 5:7). El incendio de Jueces 1:8 no se muestra (fecha incierta).',
+  walls_source: 'Perspicacia «Jerusalén» (muro jebuseo sobre el pozo); trazado del mapa it-1 pág. 752',
+  look: { style: 'levant', israel: false },
+  layout: 'organic',
+  walls: ring(DS, dsCityOfDavid),
+  inner_walls: [],
+  gates: [
+    gate('Puerta norte de Jebús', DS, [615, 1322], ['Mapa it-1 pág. 752 (puerta norte sin nombre)'], { approx: 'el mismo sitio que en tiempos de David' }),
+    gate('Puerta de Jebús hacia Guihón', DS, [690, 1512], ['Mapa it-1 pág. 752 (sitio de la Puerta del Agua)', 'Perspicacia «Guihón»'], { approx: 'posición elegida: hacia el manantial' }),
+    gate('Puerta de Jebús del sur', DS, [492, 2010], ['Mapa it-1 pág. 752 (sitio de la Puerta de la Fuente)'], { approx: 'posición elegida: hacia En-roguel' }),
+  ],
+  buildings: [
+    b({ id: 'fortaleza-sion', name: 'Fortaleza jebusea de Sión', ...ll(DS([538, 1478])), w_m: size(DS, [480, 1418, 597, 1537])[1], d_m: size(DS, [480, 1418, 597, 1537])[0], h_m: 9, yaw_deg: 90, polygon: ring(DS, dsFort), approx: 'el recinto que el mapa dibuja para David',
+      description: 'La fortaleza de los jebuseos en lo alto de la colina, la que David tomó en 1070 a.E.C. y donde luego vivió (2 Samuel 5:7, 9). Su forma no se conoce; se usa el recinto que el mapa «Guihón durante los reinados de David y Salomón» dibuja en ese sitio.', refs: ['2 Samuel 5:6-9', '1 Crónicas 11:5, 7', 'Perspicacia «Jebús», «Jerusalén»'], images: [I.ghMap] }),
+  ],
+  water: [gihonSpring, shaft('Desde la cueva de Guihón un canal de unos 20 m llega a un depósito; encima, un pozo vertical de unos 11 m; de arriba sale un pasadizo inclinado de unos 39 m hasta dentro de la ciudad. Así los jebuseos sacaban agua sin salir de los muros. Muchos creen que Joab entró por aquí (2 Samuel 5:8). El trazado es esquemático.')],
+  houses: canaaniteHouses,
+});
+
 // (a) City of David
 eras.push({
   id: 'ciudad-de-david', name: 'Ciudad de David (Sión)', from: -1070, until: -1027,
@@ -398,6 +449,8 @@ const jerico = {
   ],
 };
 
+eras.unshift(...early);
+
 // tidy gates without map points
 // flat areas are not buildings: move them to extras so nothing extrudes them
 const FLAT = new Set(['segundo-barrio', 'plaza-agua', 'plaza-efrain', 'golgota']);
@@ -437,7 +490,7 @@ const expect = (e, id, want) => { const p = find(e, id); if (p && inside(e.walls
 const f1 = E('siglo-primero');
 for (const id of ['golgota', 'betzata', 'getsemani', 'akeldama']) expect(f1, id, false);
 for (const id of ['siloam', 'casa-caifas', 'palacio-antipas', 'sanedrin']) expect(f1, id, true);
-for (const id of ['ciudad-de-david', 'salomon', 'ezequias-manases']) if (inside(E(id).walls, R.gihon)) errs.push(`${id}: Guihón inside`);
+for (const id of ['salem', 'jebus', 'ciudad-de-david', 'salomon', 'ezequias-manases']) if (inside(E(id).walls, R.gihon)) errs.push(`${id}: Guihón inside`);
 if (!inside(E('ezequias-manases').walls, R.silwan)) errs.push('ezequias-manases: Birket Silwan outside');
 for (const e of eras) {
   for (const g of e.gates) { if (!Number.isFinite(g.lat) || !Number.isFinite(g.lon)) errs.push(`${e.id}: gate ${g.name} no coords`);

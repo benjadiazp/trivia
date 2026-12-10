@@ -81,6 +81,8 @@ Checks:
 
 | id | from | until | Walls from |
 |---|---|---|---|
+| `salem` | -1943 | -1473 | DS, south lobe (walls a modelling choice; see `~/trivia-research-cache/research/jerusalem-early.md`) |
+| `jebus` | -1473 | -1070 | DS, south lobe (Jebusite wall above the shaft, Perspicacia «Jerusalén») |
 | `ciudad-de-david` | -1070 | -1027 | DS, south lobe only |
 | `salomon` | -1027 | -830 (approx.) | DS, full ring |
 | `reino-dividido` | -830 | -732 | PU west/south/east + DS north arc (spliced) |
