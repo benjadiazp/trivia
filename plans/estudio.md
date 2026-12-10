@@ -53,7 +53,7 @@ the rounds below.
 | 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
 | 41 | Jerusalén in 1943 was the generic round town; towns without a plan must look like real towns (owner, 2026-12-09) | done (see "Early Jerusalén and the generated towns" below): Salem and Jebús researched and drawn; generated towns sized by age, walled by rule, fitted to their hill, gates to the roads and the water, streets grown street by street; to do: build towns in a worker, courtyard compounds |
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
-| 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all models being baked; vertex AO for buildings and great buildings done; WebGL contact shadows done; WebGPU cascaded shadows written but not working yet (off by default, `?sombras=2` to try); screen-space AO to do |
+| 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows written but not working yet (off by default, `?sombras=2` to try); screen-space AO to do |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -946,6 +946,9 @@ that."
   their textures). The house-jud-m1 prototype darkens 30% on average (eaves,
   doorways, the foot of the walls); a walking man 12%. Sizes don't change:
   the colour is the same picture multiplied (house 0.7 MB before and after).
+  All 131 models baked (about a minute each on a quiet machine; hours under
+  the load of other agents) and imported: public/models 97.6 → 98.2 MB.
+  Average colour factor: people ~0.85, houses ~0.7.
 - **Occlusion per vertex for what is built in code** (vertexAO.ts): every
   Builder records its solid blocks; each vertex probes a dozen directions at
   35 cm and 90 cm against them (a wall leaves out its own floor: the grime
@@ -966,14 +969,20 @@ that."
   higher up), off above 6 km, far cascades redrawn every other frame, the
   terrain casting through twins on layer 1 (its own material samples the
   shadow map), the models' compute cull widened toward the light so
-  off-screen casters still cast. `?sombras=0|1|2`. **Not working yet**: the
+  off-screen casters still cast. Trees, vines, the battle's fallen soldiers
+  and everyone else are models, so they cast and receive; the crops' stalks
+  (grass.ts crop layer), stones and shrubs cast and receive, grass and
+  flowers receive, the terraces' walls (farmland.ts) cast and receive.
+  `?sombras=0|1|2`. **Not working yet**: the
   maps are drawn and the lookup's coordinates check out on the CPU, but
   every lookup reads lit, also with three's plain (non-cascaded) shadow and
   with the reversed depth buffer off, while three's own CSM example works in
   the same browser. Next: check whether the shadow pass writes its depth at
   all (draw the map on screen; a depth24plus texture can't be copied to a
   buffer, so reading it back from script proves nothing), then the
-  overrideMaterial with our positionNode. Off by default until then.
+  overrideMaterial with our positionNode. A stock box and plane added to the
+  scene from script did not show up in the WebGPU frame at all, so that test
+  was inconclusive too. Off by default until then.
 - **Not done**: screen-space AO (GTAO, `ao()` in a RenderPipeline) on
   WebGPU; the 3 ms budget measurement (it needs the shadows working); the
   towns, monuments and walls on the WebGPU path (they don't cast or receive

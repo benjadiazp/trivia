@@ -1247,6 +1247,8 @@ export async function createMapScene(
     if (g) {
       terraceMesh = new THREE.Mesh(g, terraceMaterial);
       terraceMesh.userData.webgpu = true;
+      // The terraces' walls shade the step below at a low sun (webgpu/shadows.ts).
+      terraceMesh.castShadow = terraceMesh.receiveShadow = !!shadows;
       scene.add(terraceMesh);
     }
     return true;
@@ -1325,6 +1327,16 @@ export async function createMapScene(
   });
   scene.add(cover.group);
   spikeShown.add(grass.mesh).add(cover.group).add(flora.mesh);
+  // WebGPU shadows (webgpu/shadows.ts): grass, crops, stones, shrubs and
+  // flowers receive; the crops' stalks and the stones and shrubs also cast.
+  if (shadows) {
+    for (const g of [grass.mesh, cover.group, flora.mesh])
+      g.traverse((o) => {
+        if (!(o as THREE.Mesh).isMesh) return;
+        o.receiveShadow = true;
+        o.castShadow = g === cover.group || !!o.userData.casts;
+      });
+  }
   disposables.push(cover);
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
   const vfx = createVfx(scene, gpu?.vfxNodeMaterial);
