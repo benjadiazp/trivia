@@ -41,22 +41,56 @@ export function planKey(p: PlanPlace, year: number) {
  * its edge), gates toward the roads and the water, the spring or well, the
  * threshing floor on the highest open ground, and how its streets run.
  */
+// Towns that really stood on both banks of their river (Babilonia on the
+// Éufrates, Perspicacia «Babilonia»): the river keeps running through them.
+const ASTRIDE = new Set(["babilonia"]);
+
 export function generatedPlan(p: PlanPlace, year: number, ctx: PlanContext) {
   const spec = townSpec(p, year);
   const site = SITES[p.id]?.[spec.phase] ?? SITES[p.id]?.[phaseOf(year)];
   const R0 = Math.sqrt((spec.ha * 1e4) / Math.PI);
-  const lat0 = site?.lat ?? p.lat;
-  const lon0 = site?.lon ?? p.lon;
+  let lat0 = site?.lat ?? p.lat;
+  let lon0 = site?.lon ?? p.lon;
   const kx = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  // A town stands beside a river, never astride it: when water runs within
+  // half the town's radius of its middle, the middle moves to the nearest
+  // spot with dry ground all round it.
+  const wetNear = (la: number, lo: number, r: number) => {
+    for (let k = 0; k <= 16; k++) {
+      const a = (k / 16) * 2 * Math.PI;
+      const rr = k === 16 ? 0 : r;
+      if (ctx.waterAt(...ctx.project(la + (Math.sin(a) * rr) / 110940, lo + (Math.cos(a) * rr) / kx))) return true;
+    }
+    return false;
+  };
+  if (!ASTRIDE.has(p.id) && wetNear(lat0, lon0, R0 * 0.5)) {
+    search: for (let d = R0 * 0.25; d <= R0 * 3; d += R0 * 0.25)
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * 2 * Math.PI;
+        const la = lat0 + (Math.sin(a) * d) / 110940;
+        const lo = lon0 + (Math.cos(a) * d) / kx;
+        if (!wetNear(la, lo, R0 * 0.5)) {
+          lat0 = la;
+          lon0 = lo;
+          break search;
+        }
+      }
+  }
   const n = site?.r.length ?? 24;
   // From east, counter-clockwise toward north (as the build script measures).
   const ll = (a: number, r: number): LatLon => [lat0 + (Math.sin(a) * r) / 110940, lon0 + (Math.cos(a) * r) / kx];
   const xz = (a: number, r: number) => ctx.project(...ll(a, r));
   // The edge, drawn back from the water (a river or a shore cuts the town).
   const radii = Array.from({ length: n }, (_, k) => site?.r[k] ?? R0);
-  for (let k = 0; k < n; k++) {
+  // Each edge stops before the first water met going out from the middle,
+  // so a river that crosses the town (not only one at its edge) cuts it.
+  for (let k = 0; k < n && !ASTRIDE.has(p.id); k++) {
     const a = (k / n) * 2 * Math.PI;
-    while (radii[k] > R0 * 0.3 && ctx.waterAt(...xz(a, radii[k] + 6))) radii[k] -= 8;
+    for (let r = 8; r <= radii[k] + 6; r += 8)
+      if (ctx.waterAt(...xz(a, r))) {
+        radii[k] = Math.max(R0 * 0.3, r - 14);
+        break;
+      }
   }
   const radiusAt = (a: number) => {
     const f = (((a / (2 * Math.PI)) * n) % n + n) % n;
