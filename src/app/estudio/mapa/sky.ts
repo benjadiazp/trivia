@@ -2,7 +2,7 @@
 // moon are, what colour the sky and the light are, and what the water, the
 // clouds, the ground and the models see.
 //
-// - A sky dome, drawn before everything: the daylight sky scattered by the
+// - A sky dome, drawn after the opaque things where nothing else is: the daylight sky scattered by the
 //   air (Preetham's model, as three's Sky: deep blue overhead, pale and hazy
 //   at the horizon, gold and red around a low sun), the sun's disc; at night
 //   a dark blue sky, the stars turning about the pole and the Milky Way; the
