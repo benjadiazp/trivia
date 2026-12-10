@@ -21,6 +21,7 @@
     "check:genealogia": "node scripts/check-people.mjs",
     "review:genealogia": "node scripts/export-people-review.mjs",
     "check:mapa": "node scripts/check-atlas.mjs",
+    "bench:mapa": "node scripts/bench-map.mjs",
     "review:mapa": "node scripts/export-atlas-review.mjs",
     "music": "node --env-file=.env scripts/generate-music.mjs"
   },

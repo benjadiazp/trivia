@@ -158,7 +158,11 @@ export async function createMapScene(
     photo(meta.regions.fine),
   ]);
   // WebGPU lights the ground by the hour: it needs the normal maps too.
-  const gpuChoice = await gpuReady;
+  // A GPU that never answers (seen in Chrome after several WebGPU pages in a
+  // row: the adapter or device request hung, and the map stayed on «Cargando»)
+  // gets 10 s, then the map draws on WebGL; a renderer that comes later is let go.
+  const gpuChoice = await Promise.race([gpuReady, new Promise<null>((resolve) => setTimeout(() => resolve(null), 10000))]);
+  if (!gpuChoice) void gpuReady.then((late) => late?.renderer.dispose());
   const wantNormals = !!gpuChoice;
   const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors }, wantNormals);
   const terrain = built.m;
@@ -2642,7 +2646,7 @@ export async function createMapScene(
       },
       creation,
       storyModels,
-      camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+      camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";

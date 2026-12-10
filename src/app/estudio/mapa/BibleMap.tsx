@@ -375,6 +375,13 @@ export default function BibleMap() {
         // A journey and its steps, as «Historias» and the arrows choose them.
         chooseJourney,
         goToStep,
+        // The profiler's last half second (fps, GPU, CPU by part, draws), its
+        // panel hidden: for the benchmarks (npm run bench:mapa).
+        bench: () => {
+          const d = sceneRef.current?.debug() as { profile: () => unknown; showProfiler: (v: boolean) => boolean } | undefined;
+          d?.showProfiler(false);
+          return d?.profile() ?? null;
+        },
       };
     });
     // The journey helpers are remade with the journey and step, which are here.

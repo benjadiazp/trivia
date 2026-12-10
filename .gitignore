@@ -35,3 +35,6 @@ yarn-error.log*
 next-env.d.ts
 # Local secrets written by `elevenlabs onboard`
 /.env
+
+# map benchmarks (npm run bench:mapa): only bench/baseline.json is kept
+/bench/results/

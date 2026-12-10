@@ -8,6 +8,38 @@ description: Check a change to the Bible map in the browser - build, serve on po
 The map is made for an M5 MacBook and M4 iPads. Never test on the owner's
 `localhost:3000`, never change their localStorage, keep audio muted.
 
+## Benchmarks first
+
+For anything about speed, run the benchmarks before opening a tab by hand:
+`npm run bench:mapa` (scripts/bench-map.mjs, scenarios in
+scripts/bench-map/scenarios.mjs). It serves the production build on port
+3056 (`--build` builds first; `--url` measures a server already running,
+e.g. another build), opens its own headless Chrome (temporary profile,
+WebGPU on, muted) and runs each scenario in a fresh tab for webgl and webgpu:
+Jerusalén 30 E.C. at 1 km and at street level, the Mediterranean, Jerusalén
+1000 a.E.C.'s courts, Babilonia 539, a storm, a story step, and the year
+switch (freeze and memory over rounds of years).
+
+- It records fps, frame time mean/p50/p95/p99, long animation frames with
+  the scripts behind them (work the profiler's parts don't time shows up
+  here, by file and character position in the chunk), the profiler's CPU
+  parts and GPU ms (`window.mapa.bench()`), draws, triangles, JS heap and
+  GPU memory; the load average and other 30xx servers. Results go to
+  bench/results/ (git-ignored) as JSON and a markdown table.
+- `--only a,b`, `--renderers webgpu`, `--runs 3` (interleaved),
+  `--warm 30 --secs 10`, `--wait-quiet` (load < 3 before each scenario;
+  noisier ones are marked), `--uncapped` (frames not held to 60: headroom),
+  `--no-profiler` (?medir: window.mapa without the GPU timestamps).
+- `--compare bench/baseline.json` prints the change and exits 1 when frame
+  time (mean or p95) is worse by over 10 % (`--threshold`);
+  `--save-baseline` writes a new baseline (commit it only after a quiet run).
+- To find a chunk position from the table, read the built chunk in
+  .next/static/chunks at that character.
+
+Use the steps below (a tab of your own) to look at things, not to time them.
+
+## Looking
+
 1. `npx tsc --noEmit && npx eslint src/app/estudio/mapa && npm run check:mapa`
 2. `npm run build`, then `npx next start -p 3001` in the background
    (stop any earlier one: `pkill -f "next start -p 3001"`).
@@ -21,7 +53,7 @@ The map is made for an M5 MacBook and M4 iPads. Never test on the owner's
    (run it right after navigating, before pressing play). Muted clips
    still fire their play calls, so log those to check the narrator rather
    than listening.
-4. `window.mapa` (only with `?depurar`):
+4. `window.mapa` (with `?depurar`, or `?medir` for the same without the profiler):
    - `setYear(y)`, `seek(t)` (a story step frozen at second t);
    - `scene.flyTo(["jerusalen"], { distance: 0.05 })` (world units: 1 = 10 km);
    - `scene.debug()`: `camera`, `controls`, `renderer`, `towns`

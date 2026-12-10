@@ -94,6 +94,8 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
   };
   if (on) window.addEventListener("keydown", onKey);
   let panel: HTMLPreElement | null = null;
+  // The last half second's numbers, for the benchmarks (scripts/bench-map.mjs).
+  let last: { fps: number; frameMs: number; gpuMs: number | null; computeMs: number | null; draws: number; tris: number; width: number; height: number; parts: Record<string, number> } | null = null;
 
   // GPU time: a timer query round each frame's drawing, read back a few
   // frames later when the GPU has finished.
@@ -132,6 +134,17 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     const info = webgpu ? { calls: webgpu.info.render.drawCalls, triangles: webgpu.info.render.triangles } : renderer.info.render;
     const more = extra();
     const ms = frameTime / frames;
+    last = {
+      fps: 1000 / ms,
+      frameMs: ms,
+      gpuMs: gpuCount ? gpuSum / gpuCount : null,
+      computeMs: webgpu && gpuCount ? computeSum / gpuCount : null,
+      draws: info.calls + more.draws,
+      tris: info.triangles + more.tris,
+      width: renderer.domElement.width,
+      height: renderer.domElement.height,
+      parts: Object.fromEntries([...sections.entries()].map(([k, v]) => [k, v / frames])),
+    };
     const lines = [
       `${(1000 / ms).toFixed(0).padStart(4)} fps  ${ms.toFixed(1).padStart(5)} ms/frame`,
       `gpu   ${ext ? (gpuCount ? (gpuSum / gpuCount).toFixed(1) + " ms" + (webgpu ? ` (compute ${(computeSum / gpuCount).toFixed(2)})` : "") : "…") : "n/a (no timer queries)"}`,
@@ -241,6 +254,8 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     setParts(list: ProfiledPart[]) {
       parts = list;
     },
+    /** The last half second's numbers (null until measured, or without ?depurar). */
+    snapshot: () => last,
     /** Shows or hides the panel (the graphics settings); false if it was never made. */
     setVisible(v: boolean) {
       if (!panel) return false;

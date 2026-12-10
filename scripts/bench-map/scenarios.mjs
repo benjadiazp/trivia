@@ -1,0 +1,56 @@
+// The Bible map's benchmark scenarios (scripts/bench-map.mjs).
+//
+// Each runs in its own fresh tab for each renderer. `setup` is the body of an
+// async function run in the page once `window.mapa` is there (B is the
+// page-side helper, see bench-map.mjs PAGE); then the page is warmed up for
+// `warm` seconds and measured for `secs`, orbiting at 12° a second about the
+// point the camera looks at, unless `motion` says otherwise. `kind:
+// "switch"` scenarios measure a change instead (the year switch).
+//
+// Distances are world units: 1 = 10 km.
+export const SCENARIOS = [
+  {
+    id: "jerusalen-1km",
+    label: "Jerusalén 30 E.C., 1 km",
+    setup: `await B.go(30, "jerusalen", 0.1);`,
+  },
+  {
+    id: "jerusalen-calle",
+    label: "Jerusalén 30 E.C., street level",
+    // 40 m from the point looked at, 8 m up (the ground keeps the camera above it).
+    setup: `await B.go(30, "jerusalen", 0.1); B.pose(0.004, 0.0008);`,
+  },
+  {
+    id: "mediterraneo",
+    label: "Mediterranean overview",
+    setup: `await B.go(30, "jerusalen", 60);`,
+  },
+  {
+    id: "jerusalen-1000-patios",
+    label: "Jerusalén 1000 a.E.C., the courts from 250 m",
+    setup: `await B.go(-1000, "jerusalen", 0.025);`,
+  },
+  {
+    id: "babilonia-539",
+    label: "Babilonia 539 a.E.C., 1 km",
+    setup: `await B.go(-539, "babilonia", 0.1);`,
+  },
+  {
+    id: "tormenta",
+    label: "Storm over Jerusalén 30 E.C., 1 km",
+    setup: `await B.go(30, "jerusalen", 0.1); mapa.weather.setWeatherMode("storm");`,
+  },
+  {
+    id: "historia",
+    label: "A story step playing (Babilonia 539, step 3)",
+    // The story's own shots move the camera.
+    motion: "still",
+    setup: `mapa.chooseJourney("babilonia-539"); await B.sleep(6000); await B.fresh(); mapa.goToStep(2); await B.sleep(2000);`,
+  },
+  {
+    id: "cambio-de-año",
+    label: "Year switch -1000 → 30 (freeze), then -1943, -1000, 30, -539, 50 in rounds (leaks)",
+    kind: "switch",
+    setup: `await B.go(-1000, "jerusalen", 0.1); await B.sleep(8000);`,
+  },
+];
