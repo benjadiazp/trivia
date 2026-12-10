@@ -546,13 +546,22 @@ export function createInspect(ctx: InspectContext) {
     down = null;
     // A drag or a pinch moves the map; only a tap chooses.
     if (moved > 6 || long) return;
-    const target = pickAt(e.clientX, e.clientY);
+    tapAt(e.clientX, e.clientY);
+  };
+  // What a tap at this point of the screen chooses: a building or person,
+  // else what lies on the ground (a territory).
+  const peekAt = (clientX: number, clientY: number): Picked | null => {
+    const target = pickAt(clientX, clientY);
+    return target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null);
+  };
+  const tapAt = (clientX: number, clientY: number): Picked | null => {
+    const target = pickAt(clientX, clientY);
     chosen = target;
-    // Where nothing stands, what lies on the ground (a territory).
-    const picked = target ? target.picked : (ctx.ground?.pick(rayAt(e.clientX, e.clientY)) ?? null);
+    const picked = target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null);
     ctx.ground?.choose(target ? null : picked);
     selectListener(picked);
     ctx.requestRender();
+    return picked;
   };
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerleave", onLeave);
@@ -742,6 +751,10 @@ export function createInspect(ctx: InspectContext) {
       ctx.requestRender();
     },
     update,
+    /** What is at a point of the screen, without choosing it (the context menu). */
+    peekAt: (clientX: number, clientY: number) => (hidden || today ? null : peekAt(clientX, clientY)),
+    /** Chooses what is at a point of the screen, as a tap would (the context menu's «¿Qué es esto?»). */
+    tapAt: (clientX: number, clientY: number) => (hidden || today ? null : tapAt(clientX, clientY)),
     /** For ?depurar: choose or hover a target by key ("landmark:antonia"), and the cost. */
     debug: () => ({
       stats,

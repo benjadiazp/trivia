@@ -87,8 +87,10 @@ export type MapScene = {
   frameAt: (lat: number, lon: number, distance: number, shiftX?: number) => void;
   /** Turns the moving water, clouds, grass and birds on or off. */
   setLife: (on: boolean) => void;
-  /** Walks through the town at eye height, or back to the map view. */
-  walk: (on: boolean) => void;
+  /** Walks through the town at eye height, or back to the map view; `at`: start there instead of under the view's middle. */
+  walk: (on: boolean, at?: { lat: number; lon: number }) => void;
+  /** The ground under a point of the screen (the context menu's «Caminar aquí»); null over the sky. */
+  groundPoint: (clientX: number, clientY: number) => { lat: number; lon: number } | null;
   /** Called when walking starts or stops (Escape stops it too). */
   onWalk: (fn: (on: boolean) => void) => void;
   reset: () => void;
@@ -111,7 +113,7 @@ export type MapScene = {
   graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean };
   setGraphics: (g: Graphics) => void;
   /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
-  inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople" | "select">;
+  inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople" | "select" | "peekAt" | "tapAt">;
   /** "Territorios": the year's territories stronger, lit under the pointer, a tap opens their card (territories.ts). */
   setTerritories: (on: boolean) => void;
 };
@@ -2022,13 +2024,15 @@ export async function createMapScene(
   });
   let walkListener: ((on: boolean) => void) | null = null;
   let beforeWalk: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
-  const setWalk = (on: boolean) => {
+  const setWalk = (on: boolean, at?: { lat: number; lon: number }) => {
     if (on === walking) return;
     if (on) {
       flight = null;
       cinema.release("none");
       const t = controls.target;
-      const start = towns.streetNear(t.x, t.z) ?? [t.x, t.z];
+      // «Caminar aquí» starts at the point chosen, else under the view's middle.
+      const [ax, az] = at ? terrain.project(at.lat, at.lon) : [t.x, t.z];
+      const start = towns.streetNear(ax, az) ?? [ax, az];
       beforeWalk = { position: camera.position.clone(), target: t.clone() };
       // Facing the way the camera looked.
       const heading = Math.atan2(-(t.x - camera.position.x), -(t.z - camera.position.z));
@@ -2428,6 +2432,34 @@ export async function createMapScene(
     },
     setLife,
     walk: setWalk,
+    groundPoint(clientX, clientY) {
+      // March along the ray from the camera until it goes under the ground,
+      // then halve the last step: the relief is a height field, not a mesh.
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, camera);
+      const { origin, direction } = ray.ray;
+      const far = camera.position.distanceTo(controls.target) * 6 + 1;
+      const step = far / 400;
+      const at = new THREE.Vector3();
+      const under = (t: number) => {
+        at.copy(origin).addScaledVector(direction, t);
+        return at.y <= groundXZ(at.x, at.z);
+      };
+      let t = 0;
+      while (t < far && !under(t + step)) t += step;
+      if (t >= far) return null;
+      let lo = t;
+      let hi = t + step;
+      for (let i = 0; i < 20; i++) {
+        const mid = (lo + hi) / 2;
+        if (under(mid)) hi = mid;
+        else lo = mid;
+      }
+      at.copy(origin).addScaledVector(direction, hi);
+      return { lat: (at.z - z0) / perLat, lon: (at.x - x0) / perLon };
+    },
     onWalk: (fn) => {
       walkListener = fn;
     },
