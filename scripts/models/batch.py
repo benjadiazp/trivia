@@ -190,6 +190,9 @@ def main():
             # A model made in an A-pose to be rigged: its idle lowers the arms this much.
             if batch[k].get("armsDown"):
                 cfg["armsDown"] = batch[k]["armsDown"]
+            # Its staff held upright with the arm out: turned so it stands upright when the arm hangs.
+            if batch[k].get("propUpright"):
+                cfg["propUpright"] = True
             r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{REPO}/scripts/models/blender-anim.py", "--", json.dumps(cfg)], capture_output=True, text=True)
             out = [l for l in r.stdout.splitlines() if l.startswith(("STATS", "CLIP", "PROP"))]
             print(k, "\n  ".join(out) if out else (r.stdout + r.stderr)[-800:])

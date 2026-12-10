@@ -1508,9 +1508,9 @@
  "israelite-elder": {
   "kind": "prop",
   "meters": [
-   0.703,
+   2.01,
    1.72,
-   0.459
+   0.751
   ],
   "tris": [
    8000,
@@ -1518,10 +1518,29 @@
    599
   ],
   "files": [
-   "/models/israelite-elder-lod0-49dcd2422fbd.glb",
-   "/models/israelite-elder-lod1-6f433c8e4eaa.glb",
-   "/models/israelite-elder-lod2-d1c0d8f521b1.glb"
+   "/models/israelite-elder-lod0-a195bf0c9811.glb",
+   "/models/israelite-elder-lod1-8898af9a9fc7.glb",
+   "/models/israelite-elder-lod2-832164a62783.glb"
   ],
+  "anim": {
+   "file": "/models/israelite-elder-anim-2cd9781c2d9b.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 125,
+     "seconds": 4.1667,
+     "stride": 2.2135
+    },
+    "idle": {
+     "start": 125,
+     "frames": 90,
+     "seconds": 3,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "israelite-shepherd": {
@@ -3124,6 +3143,44 @@
    "/models/nabucodonosor-lod0-8931fa3ee473.glb",
    "/models/nabucodonosor-lod1-fc412f255576.glb",
    "/models/nabucodonosor-lod2-ed33d5cc3af6.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "adan": {
+  "kind": "prop",
+  "meters": [
+   0.667,
+   1.8,
+   0.373
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/adan-lod0-a26673670107.glb",
+   "/models/adan-lod1-9f2a547d9c85.glb",
+   "/models/adan-lod2-f1306ae6544e.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "eva": {
+  "kind": "prop",
+  "meters": [
+   0.655,
+   1.65,
+   0.363
+  ],
+  "tris": [
+   7999,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/eva-lod0-089a6ffc02af.glb",
+   "/models/eva-lod1-ad20836dac23.glb",
+   "/models/eva-lod2-ada5c701271a.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  }

@@ -111,6 +111,35 @@ def stiffen_props():
             g.remove(ids)
         hand.add(ids, 1.0, "REPLACE")
         print(f"PROP {len(ids)} vertices, {ext[2]:.2f} m long, bound to {top}")
+        if cfg.get("propUpright") and long:
+            upright(ids, top)
+
+
+def upright(ids, forearm):
+    """
+    A model made in an A-pose holds its staff upright with the arm out; once
+    the arm hangs down (walking, standing) the staff would lean as far. It is
+    turned in the rest mesh about the wrist by the turn that brings the
+    forearm straight down, undone: upright again when the arm hangs.
+    """
+    fa = arm.data.bones.get(forearm)
+    if not fa:
+        return
+    aw = arm.matrix_world
+    d = (aw.to_3x3() @ (fa.tail_local - fa.head_local)).normalized()
+    down = Vector((0, 0, -1))
+    axis = d.cross(down)
+    if axis.length < 1e-6:
+        return
+    R = Matrix.Rotation(d.angle(down), 3, axis.normalized()).inverted()
+    pivot = aw @ fa.tail_local  # the wrist
+    mb = body.matrix_world
+    inv = mb.inverted()
+    for i in ids:
+        v = body.data.vertices[i]
+        w = mb @ v.co
+        v.co = inv @ (R @ (w - pivot) + pivot)
+    print(f"PROP upright: turned {math.degrees(d.angle(down)):.0f} deg about the wrist")
 
 
 stiffen_props()
@@ -126,6 +155,23 @@ for name, path in cfg["clips"].items():
     act = a.animation_data.action
     act.use_fake_user = True
     actions[name] = act
+    if name == "walk":
+        # A library walk (animate_model) moves forward as it goes; the map
+        # moves the copy itself, so the walk must stay in place: the hips'
+        # drift from the first frame to the last is taken out, evenly. A walk
+        # already in place (the rig's own) drifts nothing, so is unchanged.
+        curves = act.fcurves if hasattr(act, "fcurves") else []
+        if not curves and getattr(act, "layers", None):
+            curves = [c for l in act.layers for s in l.strips for cb in s.channelbags for c in cb.fcurves]
+        for c in curves:
+            if c.data_path.endswith('"mixamorig:Hips"].location') and len(c.keyframe_points) > 1:
+                k0, k1 = c.keyframe_points[0].co, c.keyframe_points[-1].co
+                drift, t0, span = k1[1] - k0[1], k0[0], (k1[0] - k0[0]) or 1
+                for kp in c.keyframe_points:
+                    kp.co[1] -= drift * (kp.co[0] - t0) / span
+                    kp.handle_left[1] -= drift * (kp.handle_left[0] - t0) / span
+                    kp.handle_right[1] -= drift * (kp.handle_right[0] - t0) / span
+                c.update()
     for o in objs:
         bpy.data.objects.remove(o, do_unlink=True)
 
