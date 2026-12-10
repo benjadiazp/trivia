@@ -7,7 +7,7 @@
 // mesh: sharp coastlines and hills without more triangles for tablets.
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
-import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { LabelAnchor, createLabelLayer, createScreenGrid, fillText, roundRect, shadowsOf, textWidth, type SpriteSpec } from "./labels";
 import { Line2 } from "three/addons/lines/Line2.js";
 import type { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
@@ -277,13 +277,17 @@ export async function createMapScene(
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
 
-  const labels = new CSS2DRenderer();
-  labels.domElement.style.position = "absolute";
-  labels.domElement.style.inset = "0";
-  labels.domElement.style.pointerEvents = "none";
-  container.appendChild(labels.domElement);
+  // The names of places, seas, lands and nations (labels.ts): drawn by the
+  // GPU, one draw for all. Their buttons stay in the page out of sight, for
+  // screen readers and for finding a place by its name.
+  const labels = createLabelLayer({ gpuMaterial: gpu ? (atlas, size) => gpu.labelNodeMaterial(atlas as never, size) as unknown as THREE.Material : undefined });
+  const labelList = document.createElement("div");
+  labelList.className = "sr-only";
+  labelList.setAttribute("aria-label", "Lugares del mapa");
+  container.appendChild(labelList);
 
   const scene = new THREE.Scene();
+  scene.add(labels.mesh);
   scene.background = SKY_COLOR;
   const fog = new THREE.Fog(SKY, 260, 620);
   scene.fog = fog;
@@ -819,7 +823,7 @@ export async function createMapScene(
   // 500 m left the camera circling a point in the air above the town).
   const placePosition = new Map<string, THREE.Vector3>();
   let labelLift = 0.05;
-  type Marker = { object: CSS2DObject; label: HTMLElement; width: number; name: string; importance: number };
+  type Marker = { object: LabelAnchor; alpha: number; label: HTMLElement; width: number; name: string; importance: number };
   const markers = new Map<string, Marker>();
   let pick: (id: string) => void = () => {};
   for (const place of places) {
@@ -838,26 +842,19 @@ export async function createMapScene(
     el.append(dot, label);
     el.title = place.certain ? place.name : `${place.name} (ubicación probable)`;
     el.setAttribute("aria-label", el.title);
-    el.style.pointerEvents = "auto";
     el.addEventListener("click", (e) => {
       e.stopPropagation();
       pick(place.id);
     });
-    // Zooming over a name zooms the map, as anywhere else.
-    el.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      renderer.domElement.dispatchEvent(new WheelEvent("wheel", e));
-    }, { passive: false });
-    const object = new CSS2DObject(el);
+    const object = new LabelAnchor(el);
     object.position.copy(position).setY(position.y + labelLift);
-    object.center.set(0.5, 1);
-    scene.add(object);
-    markers.set(place.id, { object, label, width: 0, name: place.name, importance: importance.get(place.id) ?? 0 });
+    labelList.append(el);
+    markers.set(place.id, { object, label, alpha: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0 });
   }
 
   // Seas, rivers, deserts and lands: quieter names, no marker, and only where
   // no city's name already is.
-  type FeatureLabel = { object: CSS2DObject; width: number; feature: (typeof features)[number] };
+  type FeatureLabel = { object: LabelAnchor; alpha: number; width: number; feature: (typeof features)[number] };
   const featureLabels: FeatureLabel[] = features.map((feature) => {
     const el = document.createElement("span");
     el.className = styles.feature;
@@ -865,15 +862,14 @@ export async function createMapScene(
     el.dataset.label = "0";
     el.textContent = feature.name;
     const p = project(feature.lat, feature.lon);
-    const object = new CSS2DObject(el);
+    const object = new LabelAnchor(el);
     object.position.set(p.x, Math.max(0, groundY(feature.lat, feature.lon)) + labelLift, p.y);
-    object.center.set(0.5, 0.5);
-    scene.add(object);
-    return { object, width: 0, feature };
+    labelList.append(el);
+    return { object, alpha: 0, width: 0, feature };
   });
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
   // the Bible's. Shown only in that mode.
-  type ModernLabel = { object: CSS2DObject; width: number; name: string; rank: number; at: [number, number] };
+  type ModernLabel = { object: LabelAnchor; alpha: number; width: number; name: string; rank: number; at: [number, number] };
   const MODERN_RANK: Record<string, number> = { country: 6, capital: 5, territory: 4, sea: 4, city: 3, landmark: 3, lake: 2, town: 1 };
   let today = false;
   const modernLabels: ModernLabel[] = modern.map((m) => {
@@ -885,12 +881,11 @@ export async function createMapScene(
     text.textContent = m.name;
     el.append(text);
     const p = project(m.lat, m.lon);
-    const object = new CSS2DObject(el);
+    const object = new LabelAnchor(el);
     object.position.set(p.x, Math.max(0, groundY(m.lat, m.lon)) + labelLift, p.y);
-    object.center.set(0.5, 0.5);
     object.visible = false;
-    scene.add(object);
-    return { object, width: 0, name: m.name, rank: MODERN_RANK[m.kind] ?? 0, at: [m.lat, m.lon] as [number, number] };
+    labelList.append(el);
+    return { object, alpha: 0, width: 0, name: m.name, rank: MODERN_RANK[m.kind] ?? 0, at: [m.lat, m.lon] as [number, number] };
   });
 
   // The names of the nations, kingdoms, tribes and provinces of each era
@@ -914,14 +909,13 @@ export async function createMapScene(
         inspect.select({ type: "territory", id });
       });
     const p = project(l.at[0], l.at[1]);
-    const object = new CSS2DObject(el);
+    const object = new LabelAnchor(el);
     object.position.set(p.x, Math.max(0, groundY(l.at[0], l.at[1])) + labelLift, p.y);
-    object.center.set(0.5, 0.5);
     object.visible = false;
-    scene.add(object);
+    labelList.append(el);
     // Empires named first, then kingdoms, provinces, tribes, peoples.
     const rank = { empire: 6, kingdom: 5, province: 5, tribe: 4, people: 4 }[l.kind] ?? 4;
-    return { object, width: 0, name: l.name, rank, from: l.from, until: l.until, at: [l.at[0], l.at[1]] as [number, number], id };
+    return { object, alpha: 0, width: 0, name: l.name, rank, from: l.from, until: l.until, at: [l.at[0], l.at[1]] as [number, number], id };
   });
 
   // Hiding what hills cover: seen from low down, a terrain chunk whose
@@ -1009,69 +1003,378 @@ export async function createMapScene(
   // Seas first, then lands, deserts, lakes and rivers.
   const FEATURE_RANK = { sea: 4, region: 3, desert: 2, lake: 1, river: 0 };
 
+  // How each kind of name looks: read once from map.module.css through
+  // elements made like the old DOM names (out of sight), so the pictures in
+  // the atlas match the CSS.
+  const lookOf = (build: () => [HTMLElement, HTMLElement]) => {
+    const [root, target] = build();
+    root.style.position = "absolute";
+    root.style.visibility = "hidden";
+    container.appendChild(root);
+    const cs = getComputedStyle(target);
+    const look = {
+      font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
+      size: parseFloat(cs.fontSize),
+      line: parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2,
+      color: cs.color,
+      background: cs.backgroundColor,
+      spacing: parseFloat(cs.letterSpacing) || 0,
+      upper: cs.textTransform === "uppercase",
+      shadows: shadowsOf(cs.textShadow),
+    };
+    root.remove();
+    return look;
+  };
+  type Look = ReturnType<typeof lookOf>;
+  const looks = new Map<string, Look>();
+  const look = (key: string, build: () => [HTMLElement, HTMLElement]) => {
+    let l = looks.get(key);
+    if (!l) looks.set(key, (l = lookOf(build)));
+    return l;
+  };
+  const markerLook = (state: string) =>
+    look(`marker|${state}`, () => {
+      const b = document.createElement("button");
+      b.className = styles.marker;
+      b.dataset.state = state;
+      b.dataset.label = "1";
+      const l = document.createElement("span");
+      l.className = styles.label;
+      l.textContent = "x";
+      b.append(l);
+      return [b, l];
+    });
+  const spanLook = (cls: string, kind: string) =>
+    look(`${cls}|${kind}`, () => {
+      const s = document.createElement("span");
+      s.className = cls;
+      s.dataset.kind = kind;
+      s.dataset.label = "1";
+      s.textContent = "x";
+      return [s, s];
+    });
+  const modernLook = (kind: string) =>
+    look(`modern-text|${kind}`, () => {
+      const s = document.createElement("span");
+      s.className = styles.modern;
+      s.dataset.kind = kind;
+      const t = document.createElement("span");
+      t.textContent = "x";
+      s.append(t);
+      return [s, t];
+    });
+  // Canvas shadows are in device pixels: scaled by the atlas's own scale.
+  const withShadow = (ctx: CanvasRenderingContext2D, s: { color: string; x: number; y: number; blur: number } | null) => {
+    const k = ctx.getTransform().a;
+    ctx.shadowColor = s ? s.color : "transparent";
+    ctx.shadowOffsetX = (s?.x ?? 0) * k;
+    ctx.shadowOffsetY = (s?.y ?? 0) * k;
+    ctx.shadowBlur = (s?.blur ?? 0) * k;
+  };
+  /** Text with its CSS shadows, the last listed drawn first (as CSS stacks them). */
+  const shadowedText = (ctx: CanvasRenderingContext2D, text: string, x: number, y: number, l: Look) => {
+    ctx.font = l.font;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = l.color;
+    for (const s of [...l.shadows].reverse()) {
+      withShadow(ctx, s);
+      fillText(ctx, text, x, y, l.spacing);
+    }
+    withShadow(ctx, null);
+    fillText(ctx, text, x, y, l.spacing);
+  };
+  // A place's name in its pill, by state (map.module.css .label).
+  const pillSpec = (name: string, state: string): SpriteSpec => {
+    const l = markerLook(state);
+    const tw = textWidth(name, l.font, l.spacing);
+    const pw = Math.ceil(tw) + 12;
+    const ph = Math.round(l.line) + 2;
+    return {
+      w: pw + 4,
+      h: ph + 4,
+      draw(ctx) {
+        withShadow(ctx, { color: "rgba(0,0,0,0.12)", x: 0, y: 1, blur: 2 });
+        ctx.fillStyle = l.background;
+        roundRect(ctx, 2, 1, pw, ph, 8);
+        ctx.fill();
+        withShadow(ctx, null);
+        ctx.font = l.font;
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = l.color;
+        ctx.fillText(name, 8, 1 + ph / 2 + 0.5);
+      },
+    };
+  };
+  // The dot under a place's name, by state (.dot): 10 px, a white ring.
+  const DOT_COLOR: Record<string, string> = { idle: "#a78bfa", past: "#7c3aed", active: "#f59e0b", selected: "#e11d48" };
+  const DOT_SCALE: Record<string, number> = { active: 1.5, selected: 1.7 };
+  const dotSpec = (state: string): SpriteSpec => ({
+    w: 16,
+    h: 16,
+    draw(ctx) {
+      withShadow(ctx, { color: "rgba(0,0,0,0.35)", x: 0, y: 1, blur: 3 });
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(8, 8, 5, 0, Math.PI * 2);
+      ctx.fill();
+      withShadow(ctx, null);
+      ctx.fillStyle = DOT_COLOR[state] ?? DOT_COLOR.idle;
+      ctx.beginPath();
+      ctx.arc(8, 8, 3, 0, Math.PI * 2);
+      ctx.fill();
+    },
+  });
+  // Seas, rivers, lands and nations: text with shadows (.feature).
+  const textSpec = (text: string, l: Look): SpriteSpec => {
+    const t = l.upper ? text.toUpperCase() : text;
+    const tw = Math.ceil(textWidth(t, l.font, l.spacing));
+    const pad = 8;
+    const h = Math.round(l.line) + pad * 2;
+    return { w: tw + pad * 2, h, draw: (ctx) => shadowedText(ctx, t, pad, h / 2, l) };
+  };
+  // Today's names (.modern): a small mark and the name in its tag.
+  const modernSpec = (name: string, kind: string): SpriteSpec => {
+    const l = modernLook(kind);
+    const plain = kind === "country" || kind === "territory" || kind === "sea" || kind === "lake";
+    if (plain) return textSpec(name, l);
+    const tw = Math.ceil(textWidth(name, l.font, l.spacing));
+    const mark = kind === "capital" ? 9 : 7;
+    const tagW = tw + 10;
+    const tagH = Math.round(l.line) + 2;
+    const w = mark + 4 + tagW + 4;
+    const h = Math.max(tagH, mark) + 6;
+    return {
+      w,
+      h,
+      draw(ctx) {
+        const cy = h / 2;
+        withShadow(ctx, { color: "rgba(0,0,0,0.4)", x: 0, y: 1, blur: 2 });
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#ffffff";
+        const mx = 2 + mark / 2;
+        ctx.save();
+        ctx.translate(mx, cy);
+        if (kind === "landmark") ctx.rotate(Math.PI / 4);
+        const r = mark / 2 + 1.5;
+        if (kind === "capital") {
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          roundRect(ctx, -r, -r, r * 2, r * 2, kind === "landmark" ? 0 : 2);
+          ctx.fill();
+        }
+        withShadow(ctx, null);
+        ctx.fillStyle = kind === "capital" ? "#b91c1c" : kind === "landmark" ? "#0f766e" : "#334155";
+        if (kind === "capital") {
+          ctx.beginPath();
+          ctx.arc(0, 0, mark / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          roundRect(ctx, -mark / 2, -mark / 2, mark, mark, kind === "landmark" ? 0 : 1.5);
+          ctx.fill();
+        }
+        ctx.restore();
+        const tx = mark + 6;
+        ctx.fillStyle = l.background;
+        roundRect(ctx, tx, cy - tagH / 2, tagW, tagH, 4);
+        ctx.fill();
+        ctx.font = l.font;
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = l.color;
+        fillText(ctx, name, tx + 5, cy + 0.5, l.spacing);
+      },
+    };
+  };
+  // Painted again once the page's fonts are in (the first pictures may have
+  // been drawn with a fallback).
+  void document.fonts?.ready.then(() => {
+    if (disposed) return;
+    looks.clear();
+    labels.repaint();
+    requestRender();
+  });
+
   // Which names to show: the most important first, and only where they don't
-  // overlap a name already shown. Runs after each frame, so zooming in
-  // reveals more names and zooming out keeps the map readable.
+  // overlap a name already shown (a grid of the screen). Runs after each
+  // frame, so zooming in reveals more names and zooming out keeps the map
+  // readable. Names fade in and out as the CSS ones did.
   const RANK: Record<string, number> = { selected: 4, active: 3, past: 1, idle: 0, hidden: -1 };
   const projected = new THREE.Vector3();
+  const grid = createScreenGrid();
+  let lastLabels = 0;
+  let hoverId: string | null = null;
+  type Hit = { x0: number; y0: number; x1: number; y1: number; kind: "place" | "territory"; id: string; title: string };
+  let hits: Hit[] = [];
+  // A name behind a hill is hidden whole (and fades), not cut by the hill
+  // pixel by pixel: the line from the eye to its point is checked against the
+  // ground, each name a few times a second.
+  const behindHill = new WeakMap<LabelAnchor, { hidden: boolean; at: number }>();
+  const eyeLine = new THREE.Vector3();
+  const hiddenByHill = (a: LabelAnchor, now: number) => {
+    let c = behindHill.get(a);
+    if (c && now - c.at < 150 + Math.random() * 100) return c.hidden;
+    if (!c) behindHill.set(a, (c = { hidden: false, at: now }));
+    c.at = now;
+    const e = camera.position;
+    const p = a.position;
+    eyeLine.subVectors(p, e);
+    c.hidden = false;
+    for (let k = 1; k <= 9; k++) {
+      const t = k / 10;
+      const x = e.x + eyeLine.x * t;
+      const z = e.z + eyeLine.z * t;
+      const y = e.y + eyeLine.y * t;
+      if (groundY((z - z0) / perLat, (x - x0) / perLon) > y + 0.0005) {
+        c.hidden = true;
+        break;
+      }
+    }
+    return c.hidden;
+  };
   const placeLabels = () => {
+    const now = performance.now();
+    const dt = lastLabels ? Math.min(0.1, (now - lastLabels) / 1000) : 1;
+    lastLabels = now;
     const w = container.clientWidth;
     const h = container.clientHeight;
-    const order = [...markers.values()]
-      .filter((m) => m.object.visible)
-      .sort(
-        (a, b) =>
-          RANK[b.object.element.dataset.state ?? "idle"] - RANK[a.object.element.dataset.state ?? "idle"] ||
-          b.importance - a.importance
-      );
-    const taken: [number, number, number, number][] = [];
-    for (const m of order) {
-      projected.copy(m.object.position).project(camera);
-      const x = ((projected.x + 1) / 2) * w;
-      const y = ((1 - projected.y) / 2) * h;
-      let show = projected.z < 1 && x > -50 && x < w + 50 && y > -20 && y < h + 20;
-      if (show) {
-        if (!m.width) m.width = m.label.offsetWidth || m.name.length * 7.5 + 14;
-        const box: [number, number, number, number] = [x - m.width / 2 - 3, y - 34, x + m.width / 2 + 3, y - 10];
-        show = !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
-        if (show) taken.push(box);
-      }
+    grid.reset(w, h);
+    labels.begin();
+    const nextHits: Hit[] = [];
+    let fading = false;
+    const fade = (cur: number, target: number, secs: number) => {
+      const step = dt / secs;
+      const next = target > cur ? Math.min(target, cur + step) : Math.max(target, cur - step);
+      if (next !== target) fading = true;
+      return next;
+    };
+    const screenOf = (p: THREE.Vector3) => {
+      projected.copy(p).project(camera);
+      return [((projected.x + 1) / 2) * w, ((1 - projected.y) / 2) * h, projected.z] as const;
+    };
+    const stateOf = (m: Marker) => m.object.element.dataset.state ?? "idle";
+    const order = [...markers.entries()].filter(([, m]) => m.object.visible).sort(([, a], [, b]) => RANK[stateOf(b)] - RANK[stateOf(a)] || b.importance - a.importance);
+    const quads: (() => void)[] = [];
+    for (const [id, m] of order) {
+      const [x, y, z] = screenOf(m.object.position);
+      const state = stateOf(m);
+      const onScreen = z < 1 && x > -50 && x < w + 50 && y > -20 && y < h + 20 && !hiddenByHill(m.object, now);
+      const pill = labels.sprite(`p|${m.name}|${state}`, () => pillSpec(m.name, state));
+      let show = onScreen;
+      if (show && pill) show = grid.take([x - pill.w / 2 - 1, y - 34, x + pill.w / 2 + 1, y - 10]);
       const value = show ? "1" : "0";
       if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
+      m.alpha = fade(m.alpha, show || hoverId === id ? 1 : 0, 0.15);
+      if (!onScreen) continue;
+      const dot = labels.sprite(`d|${state}`, () => dotSpec(state));
+      const ds = DOT_SCALE[state] ?? 1;
+      const at = m.object.position;
+      // As the CSS had it: the element's bottom at the point, moved 2 px
+      // down; the 10 px dot at the bottom, the name 2 px above it.
+      quads.push(() => {
+        if (dot) labels.push(at, dot, 0, -3, 1, ds);
+        if (pill && m.alpha > 0) labels.push(at, pill, 0, -10 - (pill.h - 4) / 2 - 1, m.alpha);
+      });
+      const title = m.object.element.title;
+      nextHits.push({ x0: x - 7, y0: y - 10, x1: x + 7, y1: y + 4, kind: "place", id, title });
+      if (pill && m.alpha > 0.5) nextHits.push({ x0: x - pill.w / 2, y0: y - 10 - (pill.h - 4), x1: x + pill.w / 2, y1: y - 10, kind: "place", id, title });
     }
     // The territories' names: clear from afar, faint down among the towns.
-    const nation = (0.3 + 0.6 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 1.5, 6)).toFixed(2);
-    if (labels.domElement.style.getPropertyValue("--nation") !== nation) labels.domElement.style.setProperty("--nation", nation);
-    for (const f of [...modernLabels, ...borderLabels].filter((m) => m.object.visible).sort((a, b) => b.rank - a.rank)) {
-      projected.copy(f.object.position).project(camera);
-      const x = ((projected.x + 1) / 2) * w;
-      const y = ((1 - projected.y) / 2) * h;
-      let show = projected.z < 1 && x > 0 && x < w && y > 0 && y < h;
-      if (show) {
-        if (!f.width) f.width = (f.object.element as HTMLElement).offsetWidth || f.name.length * 8 + 16;
-        const box: [number, number, number, number] = [x - f.width / 2 - 6, y - 11, x + f.width / 2 + 6, y + 11];
-        show = !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
-        if (show) taken.push(box);
-      }
+    const nation = 0.3 + 0.6 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 1.5, 6);
+    const others = [...modernLabels.map((f) => ({ f, modern: true as const })), ...borderLabels.map((f) => ({ f, modern: false as const }))].filter(({ f }) => f.object.visible).sort((a, b) => b.f.rank - a.f.rank);
+    for (const { f, modern: isModern } of others) {
+      const [x, y, z] = screenOf(f.object.position);
+      const kind = f.object.element.dataset.kind ?? "nation";
+      const sprite = isModern ? labels.sprite(`m|${f.name}|${kind}`, () => modernSpec(f.name, kind)) : labels.sprite(`n|${f.name}`, () => textSpec(f.name, spanLook(styles.feature, "nation")));
+      let show = z < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+      if (show && sprite) show = grid.take([x - sprite.w / 2 + 2, y - 11, x + sprite.w / 2 - 2, y + 11]);
       const value = show ? "1" : "0";
       if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
+      f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
+      if (sprite && f.alpha > 0) {
+        const a = f.alpha * (isModern ? 1 : nation);
+        const at = f.object.position;
+        quads.push(() => labels.push(at, sprite, 0, 0, a));
+        const id = (f as { id?: string | null }).id;
+        if (!isModern && territoriesOn && id && f.alpha > 0.5) nextHits.push({ x0: x - sprite.w / 2 + 6, y0: y - 9, x1: x + sprite.w / 2 - 6, y1: y + 9, kind: "territory", id, title: f.name });
+      }
     }
-    const features = featureLabels.filter((f) => f.object.visible).sort((a, b) => FEATURE_RANK[b.feature.kind] - FEATURE_RANK[a.feature.kind]);
-    for (const f of features) {
-      projected.copy(f.object.position).project(camera);
-      const x = ((projected.x + 1) / 2) * w;
-      const y = ((1 - projected.y) / 2) * h;
-      let show = projected.z < 1 && x > 0 && x < w && y > 0 && y < h;
-      if (show) {
-        if (!f.width) f.width = (f.object.element as HTMLElement).offsetWidth || f.feature.name.length * 7 + 8;
-        const box: [number, number, number, number] = [x - f.width / 2 - 6, y - 11, x + f.width / 2 + 6, y + 11];
-        show = !taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
-        if (show) taken.push(box);
-      }
+    const shown = featureLabels.filter((f) => f.object.visible).sort((a, b) => FEATURE_RANK[b.feature.kind] - FEATURE_RANK[a.feature.kind]);
+    for (const f of shown) {
+      const [x, y, z] = screenOf(f.object.position);
+      const kind = f.feature.kind;
+      const sprite = labels.sprite(`f|${f.feature.name}|${kind}`, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
+      let show = z < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+      if (show && sprite) show = grid.take([x - sprite.w / 2 + 2, y - 11, x + sprite.w / 2 - 2, y + 11]);
       const value = show ? "1" : "0";
       if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
+      f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
+      const at = f.object.position;
+      const a = f.alpha * 0.9;
+      if (sprite && a > 0) quads.push(() => labels.push(at, sprite, 0, 0, a));
+    }
+    // The least important first, so the important ones lie on top.
+    for (let i = quads.length - 1; i >= 0; i--) quads[i]();
+    labels.end();
+    hits = labels.mesh.visible ? nextHits : [];
+    if (fading) requestRender();
+  };
+  // Hover and clicks on the names, picked against last frame's rectangles,
+  // before the map's own picking (inspect.ts) sees them.
+  const hitAt = (cx: number, cy: number) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    const x = cx - r.left;
+    const y = cy - r.top;
+    let best: Hit | null = null;
+    for (const hit of hits) if (x >= hit.x0 && x <= hit.x1 && y >= hit.y0 && y <= hit.y1 && (!best || (best.kind === "territory" && hit.kind === "place"))) best = hit;
+    return best;
+  };
+  let overName = false;
+  let downAt: { x: number; y: number; t: number } | null = null;
+  const onNameMove = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || e.buttons) return;
+    const hit = hitAt(e.clientX, e.clientY);
+    const id = hit?.kind === "place" ? hit.id : null;
+    if (id !== hoverId) {
+      hoverId = id;
+      requestRender();
+    }
+    if (hit) {
+      overName = true;
+      renderer.domElement.style.cursor = "pointer";
+      renderer.domElement.title = hit.title;
+      e.stopImmediatePropagation();
+    } else if (overName) {
+      overName = false;
+      renderer.domElement.style.cursor = "";
+      renderer.domElement.title = "";
     }
   };
+  const onNameDown = (e: PointerEvent) => {
+    downAt = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+  };
+  const onNameUp = (e: PointerEvent) => {
+    if (!downAt || !e.isPrimary) return;
+    const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+    const long = performance.now() - downAt.t > 600;
+    downAt = null;
+    if (moved > 6 || long) return;
+    const hit = hitAt(e.clientX, e.clientY);
+    if (!hit) return;
+    e.stopImmediatePropagation();
+    if (hit.kind === "place") pick(hit.id);
+    else inspect.select({ type: "territory", id: hit.id });
+  };
+  const onNameLeave = () => {
+    if (hoverId) {
+      hoverId = null;
+      requestRender();
+    }
+  };
+  renderer.domElement.addEventListener("pointermove", onNameMove);
+  renderer.domElement.addEventListener("pointerdown", onNameDown);
+  renderer.domElement.addEventListener("pointerup", onNameUp);
+  renderer.domElement.addEventListener("pointerleave", onNameLeave);
 
   // --- Routes ---------------------------------------------------------------------
   const routeGroup = new THREE.Group();
@@ -1691,7 +1994,7 @@ export async function createMapScene(
         name: "other",
         objects: () => {
           const known = new Set(named().flat());
-          return scene.children.filter((o) => !known.has(o) && !(o as { isCSS2DObject?: boolean }).isCSS2DObject);
+          return scene.children.filter((o) => !known.has(o));
         },
       },
     ]);
@@ -1972,7 +2275,6 @@ export async function createMapScene(
     prof.endDraw();
     prof.end("render");
     prof.begin("labels");
-    labels.render(scene, camera);
     placeLabels();
     prof.end("labels");
     prof.begin("inspect");
@@ -2029,7 +2331,7 @@ export async function createMapScene(
       const heading = Math.atan2(-(t.x - camera.position.x), -(t.z - camera.position.z));
       walker.start(start[0], start[1], heading);
       controls.enabled = false;
-      labels.domElement.style.visibility = "hidden";
+      labels.mesh.visible = false;
       // The journeys' arcs belong to the map, not to the street.
       routeGroup.visible = false;
       walking = true;
@@ -2037,7 +2339,7 @@ export async function createMapScene(
       walker.stop();
       walking = false;
       controls.enabled = true;
-      labels.domElement.style.visibility = "";
+      labels.mesh.visible = true;
       routeGroup.visible = true;
       if (beforeWalk) {
         camera.position.copy(beforeWalk.position);
@@ -2128,7 +2430,7 @@ export async function createMapScene(
   let cinemaListener: ((directing: boolean) => void) | null = null;
   const present = () => {
     const clean = cine && cinema.directing && !walking;
-    labels.domElement.style.visibility = clean || walking ? "hidden" : "";
+    labels.mesh.visible = !(clean || walking);
     routeGroup.visible = !clean && !walking;
     requestRender();
   };
@@ -2479,7 +2781,12 @@ export async function createMapScene(
       sky.dispose();
       renderer.dispose();
       renderer.domElement.remove();
-      labels.domElement.remove();
+      labels.dispose();
+      labelList.remove();
+      renderer.domElement.removeEventListener("pointermove", onNameMove);
+      renderer.domElement.removeEventListener("pointerdown", onNameDown);
+      renderer.domElement.removeEventListener("pointerup", onNameUp);
+      renderer.domElement.removeEventListener("pointerleave", onNameLeave);
       storyNote.remove();
     },
   };
