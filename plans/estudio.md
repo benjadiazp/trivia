@@ -1352,7 +1352,7 @@ Row 47. Research notes in `~/trivia-research-cache/research/territories.md`
   (no JW map draws his kingdom; the tribes kept their land); David 1077-1037,
   Salomón 1037-997 (B7); Israel 997-740 and its neighbours, Judá 997-607;
   Asiria 740-632; Babilonia 632-539; Medopersia 539-331; Grecia 331-301;
-  Casandro and Lisímaco 301-146, Seleuco 301-64, Tolomeo 301-30 (the map is
+  Casandro and Lisímaco 301-146, Seleuco 301-64 (Pompey), Tolomeo 301-30 (the map is
   the share-out after Ipso); Roma 63 a.E.C.-70 E.C. (drawn at its greatest
   extent); Judea (with Samaria and Idumea), Galilea, Perea, Iturea 2 a.E.C.-70
   E.C. (B10); the provinces of Asia Menor and Greece 33-70 E.C.
@@ -1377,7 +1377,7 @@ Row 47. Research notes in `~/trivia-research-cache/research/territories.md`
 - **Cards** (Inspector.tsx, type `territory`): kind, years, text, "Límites
   aproximados" with why, "Se extiende más allá del mapa", the genealogy link
   (tribes: their patriarch; kingdoms and empires: a king), a link to Leví on
-  every tribe's card, refs and sources.
+  every tribe's card (and to Simeón on Judá's, its only way in besides its name), refs and sources.
 - **Picking:** inspect.ts asks the ground only where no building or person is:
   the pointer's ray is stepped down to the ground and the id read from the
   CPU copy of the texture (no rays against polygons).

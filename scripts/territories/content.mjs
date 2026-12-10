@@ -371,7 +371,7 @@ export const TERRITORIES = [
     shapes: [["reino-dividido", "israel"]],
     color: "#adc6e5",
     about:
-      "Cuando murió Salomón, diez tribus se separaron y eligieron rey a Jeroboán (997 a.E.C.). Tenía casi el triple de tierra que Judá que defender, y tuvo 19 reyes. Su capital, Samaria, cayó ante Asiria en 740 a.E.C.",
+      "Cuando murió Salomón, diez tribus se separaron y eligieron rey a Jeroboán (997 a.E.C.). Su tierra era casi el triple de la de Judá, y tuvo 19 reyes. Su capital, Samaria, cayó ante Asiria en 740 a.E.C.",
     refs: ["1 Reyes 12:16-20", "2 Reyes 17:5, 6"],
     sources: [IT_DIV, IT("Israel")],
     persona: "jeroboan-1",
@@ -589,7 +589,7 @@ export const TERRITORIES = [
     name: "Reino de Seleuco",
     kind: "kingdom",
     from: -301,
-    until: -63,
+    until: -64,
     shapes: [["grecia-dividida", "seleuco"]],
     color: "#b5d3a3",
     about:
@@ -685,8 +685,8 @@ export const TERRITORIES = [
     shapes: [["primer-siglo", "asia"]],
     color: "#f3dcae",
     about:
-      "La provincia romana del oeste de Asia Menor, con capital en Éfeso. Pablo predicó allí unos dos años, y todos los que vivían en Asia oyeron la palabra. Allí estaban las siete congregaciones de Revelación.",
-    refs: ["Hechos 19:10", "Revelación 1:4, 11"],
+      "La provincia romana del oeste de Asia Menor, con capital en Éfeso. Pablo predicó allí unos dos años, y todos los que vivían en Asia oyeron la palabra. Allí estaban las siete congregaciones de Apocalipsis.",
+    refs: ["Hechos 19:10", "Apocalipsis 1:4, 11"],
     sources: [IT_ASIA, IT("Asia")],
   },
   {

@@ -197,11 +197,11 @@
   opacity: var(--nation, 0.9);
 }
 /* With "Territorios" on, a territory's name opens its card. */
-.feature[data-kind="nation"][data-active="1"] {
+.feature[data-kind="nation"][data-active="1"][data-label="1"] {
   pointer-events: auto;
   cursor: pointer;
 }
-.feature[data-kind="nation"][data-active="1"]:hover {
+.feature[data-kind="nation"][data-active="1"][data-label="1"]:hover {
   color: #ffffff;
   text-decoration: underline;
 }

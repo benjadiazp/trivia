@@ -38,8 +38,8 @@ type Card = {
   person?: string;
   /** Shown in amber under the title (a territory's approximate borders). */
   caution?: string;
-  /** A short note with a link to another card (the tribes: Leví). */
-  see?: { text: string; label: string; picked: Picked };
+  /** Short notes with a link to another card (the tribes: Leví; Judá: Simeón). */
+  see?: { text: string; label: string; picked: Picked }[];
 };
 
 const TERRITORY_KIND: Record<string, string> = {
@@ -113,10 +113,11 @@ function cardOf(picked: Picked): Card | null {
       events: [],
       person: "persona" in t ? (t.persona as string) : undefined,
       caution: cautions.join(" ") || undefined,
-      see:
-        t.kind === "tribe" && t.id !== "tribu-levi"
-          ? { text: "Leví no recibió territorio: tuvo 48 ciudades en las demás tribus.", label: "Leví", picked: { type: "territory", id: "tribu-levi" } }
-          : undefined,
+      see: [
+        // Simeón has no shape to tap: its cities were inside Judá.
+        ...(t.id === "tribu-juda" ? [{ text: "Dentro de Judá estaban las ciudades de Simeón.", label: "Simeón", picked: { type: "territory", id: "tribu-simeon" } as Picked }] : []),
+        ...(t.kind === "tribe" && t.id !== "tribu-levi" ? [{ text: "Leví no recibió territorio: tuvo 48 ciudades en las demás tribus.", label: "Leví", picked: { type: "territory", id: "tribu-levi" } as Picked }] : []),
+      ],
     };
   }
   const kind = kindOf(picked.model);
@@ -248,17 +249,17 @@ export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefOb
                 🌳 Ver en la genealogía
               </Link>
             )}
-            {card.see && (
-              <p className="text-sm text-ink-soft">
-                {card.see.text}{" "}
+            {card.see?.map((see) => (
+              <p key={see.label} className="text-sm text-ink-soft">
+                {see.text}{" "}
                 <button
-                  onClick={() => sceneRef.current?.inspect.select(card.see!.picked)}
+                  onClick={() => sceneRef.current?.inspect.select(see.picked)}
                   className="px-2 py-0.5 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
                 >
-                  {card.see.label}
+                  {see.label}
                 </button>
               </p>
-            )}
+            ))}
             {card.events.length > 0 && (
               <ol className="flex flex-col gap-1.5">
                 {card.events.map((e) => (
