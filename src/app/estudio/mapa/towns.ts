@@ -271,7 +271,7 @@ type Walker = {
 };
 /** A field: centre, size, turn, and what grows (0 wheat, 1 barley, 2 ploughed, 3 fallow). */
 type Field = { x: number; z: number; w: number; d: number; yaw: number; kind: number };
-type Built = { pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
+type Built = { surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
 
 function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Built {
   const random = seeded(`${townId}/${era.id}`);
@@ -426,6 +426,29 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
     const hd = (b.d * METER) / 2;
     const { min: low, max: high } = sampleFootprint(ground, x, z, yaw, hw, hd, samplesFor(hw, hd));
     const h = (b.flat ? 0.6 : b.ruin ? Math.min(b.h, 3) : b.h) * METER + (high - low);
+    if (b.flat) {
+      // Courts, stairs and paved ways follow the ground: cut along their
+      // length into steps no higher than a stair's rise, each on the ground
+      // under it (a single slab over a slope floated above its low end,
+      // with people walking under its edge). Each step is a surface people
+      // stand on.
+      const long = b.d >= b.w;
+      const L = (long ? b.d : b.w) * METER;
+      const n = Math.max(1, Math.min(Math.ceil((high - low) / (0.3 * METER)), Math.floor(L / (1.2 * METER)), 160));
+      const sw = long ? b.w * METER : L / n;
+      const sd = long ? L / n : b.d * METER;
+      for (let i = 0; i < n; i++) {
+        const t = -L / 2 + ((i + 0.5) * L) / n;
+        const [lx, lz] = long ? [0, t] : [t, 0];
+        const sx = x + lx * Math.cos(yaw) + lz * Math.sin(yaw);
+        const sz = z - lx * Math.sin(yaw) + lz * Math.cos(yaw);
+        const f = sampleFootprint(ground, sx, sz, yaw, sw / 2, sd / 2, 3);
+        const top = f.max + 0.15 * METER;
+        blocks.push({ part: "box", x: sx, z: sz, y: f.min - 0.5 * METER, w: sw, h: top - f.min + 0.5 * METER, d: sd, yaw, color: "#d9d1c0", kind: KIND.plain, monument: { id: b.id, height: 0.15, slope: 0 } });
+        platforms.push({ x: sx, z: sz, w: sw, d: sd, yaw, top });
+      }
+      continue;
+    }
     if (b.platform) platforms.push({ x, z, w: b.w * METER, d: b.d * METER, yaw, top: low + h - 0.5 * METER });
     blocks.push({
       part: "box",
@@ -878,7 +901,21 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
   const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
   // The houses in cells, for the flocks to keep out of them cheaply.
   const houseGrid = pointGrid([{ points: houses, width: 0 }]);
-  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], pads: kept, houseGrid, exits, network, fields, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd };
+  // Where people stand: the ground, or the top of a platform, court or step
+  // they are on (kept as a height over the ground under its middle, so it
+  // follows the ground when the relief changes).
+  const raised = platforms.map((p) => ({ ...p, c: Math.cos(p.yaw), s: Math.sin(p.yaw), over: p.top - ctx.groundAt(p.x, p.z) }));
+  const surfaceAt = (gx: number, gz: number) => {
+    let y = ctx.groundAt(gx, gz);
+    for (const p of raised) {
+      const dx = gx - p.x;
+      const dz = gz - p.z;
+      if (Math.abs(dx) > p.w + p.d || Math.abs(dz) > p.w + p.d) continue;
+      if (Math.abs(dx * p.c - dz * p.s) < p.w / 2 && Math.abs(dx * p.s + dz * p.c) < p.d / 2) y = Math.max(y, ctx.groundAt(p.x, p.z) + p.over);
+    }
+    return y;
+  };
+  return { id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], pads: kept, houseGrid, exits, network, fields, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
 }
 
 const guardOf = (year: number) => (year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel");
@@ -1286,6 +1323,12 @@ export function createTowns(ctx: TownContext) {
     },
     /** The blocks built now (great buildings drawn in code, pools): the name tags find them here (inspect.ts). */
     blocks: () => built.flatMap((b) => b.blocks),
+    /** Where a person stands here: the ground, or a town's platform, court or step under them. */
+    surfaceAt(x: number, z: number) {
+      let y = -Infinity;
+      for (const b of built) if (Math.hypot(x - b.center[0], z - b.center[1]) < 3000 * METER) y = Math.max(y, b.surfaceAt(x, z));
+      return y;
+    },
     setYear(y: number) {
       if (y === year) return;
       year = y;
@@ -1304,7 +1347,7 @@ export function createTowns(ctx: TownContext) {
       built.forEach((b, bi) => {
         // Only the towns near where the camera looks: the others stand still.
         if (Math.hypot(b.center[0] - focus!.x, b.center[1] - focus!.z) > REACH) return;
-        if (b.crowd?.step(dt, ctx.groundAt)) moved = true;
+        if (b.crowd?.step(dt, b.surfaceAt)) moved = true;
         for (const w of b.walkers) {
           if (w.wait > 0) {
             w.wait -= dt;

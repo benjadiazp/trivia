@@ -1754,7 +1754,14 @@ export async function createMapScene(
   // While the deep of the first days stands over the land, the view rides on its water.
   const groundXZ = (x: number, z: number) => Math.max(groundY((z - z0) / perLat, (x - x0) / perLon), creation?.floor() ?? -Infinity);
   let lastWalk = 0;
-  const walker = createWalk({ dom: renderer.domElement, groundAt: (x, z) => groundXZ(x, z), blocked: (x, z, r) => towns.blocked(x, z, r) });
+  // Walking stands on the highest of: the ground's samples, the ground as it
+  // is drawn there (a chunk can stand above its samples), and a town's
+  // platforms, courts and steps.
+  const walker = createWalk({
+    dom: renderer.domElement,
+    groundAt: (x, z) => Math.max(groundXZ(x, z), drawnGround(x, z).at(x, z), towns.surfaceAt(x, z)),
+    blocked: (x, z, r) => towns.blocked(x, z, r),
+  });
   let walkListener: ((on: boolean) => void) | null = null;
   let beforeWalk: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   const setWalk = (on: boolean) => {
