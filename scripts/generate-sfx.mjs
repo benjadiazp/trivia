@@ -109,6 +109,12 @@ export const MAP_SOUNDS = {
   // The battle for Gabaón (gabaon.ts).
   battle: { prompt: "An ancient battle in open hill country: bronze swords striking shields, spears clattering, many men shouting and running, chaos, dust, no music, no horns", duration: 8 },
   hail: { prompt: "A violent hailstorm on rocky hillsides: huge hailstones pounding the ground and stones with hard cracking impacts everywhere, roaring wind, heavy rolling thunder overhead, outdoors, no rain, no music", duration: 12 },
+  // The weather (weather.ts). The heavy rain reuses `downpour`, the hail loop `hail`.
+  rain: { prompt: "Steady moderate rain falling outdoors on stone paving, earth and flat roofs in a small ancient town, drops pattering and dripping from eaves, a little water running, no thunder, no wind gusts, no voices", duration: 20, loop: true },
+  rainWater: { prompt: "Rain falling on the open surface of a calm lake, countless drops hissing and plinking on the water, soft and continuous, no shore, no thunder", duration: 20, loop: true },
+  gale: { prompt: "A strong gale over open hills, howling gusts rising and falling, air rushing past, no rain, no thunder, no birds", duration: 20, loop: true },
+  thunderNear: { prompt: "A close lightning strike: a sharp cracking thunderclap overhead followed by a deep rolling rumble, outdoors in the rain", duration: 6 },
+  thunderFar: { prompt: "Distant thunder from a storm far away across the hills, a long low rolling rumble fading out, outdoors", duration: 7 },
 };
 
 const args = process.argv.slice(2);
