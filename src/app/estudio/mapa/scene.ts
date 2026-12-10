@@ -591,14 +591,20 @@ export async function createMapScene(
 
   // When a fine tile comes or goes, what stands on the ground follows it
   // (once, after a burst of tiles).
+  // Only the towns standing on the tiles that changed are built again: a
+  // tile coming or going anywhere in view used to rebuild the towns by the
+  // camera (~1.3 s at Jerusalén), about once a second while orbiting.
   let groundTimer = 0;
-  const groundChanged = () => {
+  let changedAreas: THREE.Box3[] = [];
+  const groundChanged = (area: THREE.Box3) => {
+    changedAreas.push(area);
     clearTimeout(groundTimer);
     groundTimer = window.setTimeout(() => {
       if (disposed) return;
+      const areas = changedAreas;
+      changedAreas = [];
       cities.refreshGround();
-      regroundTowns();
-      setRelief(relief);
+      setRelief(relief, areas);
       requestRender();
     }, 120);
   };
@@ -726,7 +732,7 @@ export async function createMapScene(
         state.lod = lod;
         opts.grounds.set(key, ground);
         padTiles.set(`${level.name}/${key}`, padded);
-        groundChanged();
+        groundChanged(state.box);
         state.release = () => {
           terrainGroup.remove(lod);
           occluded.delete(lod);
@@ -734,7 +740,7 @@ export async function createMapScene(
           padTiles.delete(`${level.name}/${key}`);
           if (lastUltra === ground) lastUltra = null;
           if (lastFine === ground) lastFine = null;
-          groundChanged();
+          groundChanged(state.box);
           for (const g of geometries) g.dispose();
           if (material !== levelMaterial) material.dispose();
           map.dispose();
@@ -769,12 +775,16 @@ export async function createMapScene(
           else if (state.status === "ready" && d > opts.unload) unloadTile(key, state);
         }
         near.sort((a, b) => a[2] - b[2]);
-        // Over the budget: let go of the farthest loaded ones first.
+        // Over the budget: let go of the ones out of view first, then the
+        // farthest. Farthest alone let go of tiles ahead of the camera while
+        // nearer ones behind it stayed, so orbiting loaded the same tiles
+        // again and again (~20 a second at Jerusalén from 1 km, each painted
+        // anew: most of a frame's time on WebGPU, which also makes normals).
         const ready = [...tiles].filter(([, st]) => st.status === "ready");
         if (ready.length > opts.max) {
           ready
             .map(([key, st]) => [key, st, camera.position.distanceTo(st.center)] as const)
-            .sort((a, b) => b[2] - a[2])
+            .sort((a, b) => Number(a[1].wanted) - Number(b[1].wanted) || b[2] - a[2])
             .slice(0, ready.length - opts.max)
             .forEach(([key, st]) => {
               st.wanted = false;
@@ -801,8 +811,11 @@ export async function createMapScene(
   };
   // Fine within 160 km (a cell of the detailed map covers several pixels
   // from there); ultra within 25 km (a 30 m cell is about a pixel there).
+  // Ultra tiles are ~7.7 km: some 33 lie within 25 km, so a budget of 24
+  // let go of the ones behind the camera and loaded them again as it turned.
+  // 40 keeps the whole ring around the camera once seen.
   const fineStream = createStream(fineLevel, { load: 16, unload: 24, max: 64, grounds: fineGrounds, under: ultraLevel });
-  const ultraStream = ultraLevel ? createStream(ultraLevel, { load: 2.5, unload: 3.5, max: 24, grounds: ultraGrounds }) : null;
+  const ultraStream = ultraLevel ? createStream(ultraLevel, { load: 2.5, unload: 3.5, max: 40, grounds: ultraGrounds }) : null;
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   let streamTimer = 0;
@@ -972,7 +985,8 @@ export async function createMapScene(
     }
   };
   let lastRoutes: Parameters<MapScene["setRoutes"]>[0] | null = null;
-  const setRelief = (k: number) => {
+  /** `areas`: only the ground there changed (streamed tiles), at the same relief. */
+  const setRelief = (k: number, areas?: THREE.Box3[]) => {
     // The view keeps looking at the same spot on the ground, and the camera
     // keeps its height above it.
     const t = controls.target;
@@ -1001,7 +1015,7 @@ export async function createMapScene(
     for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + labelLift);
     cities.setRelief(k);
     water.setRelief(k);
-    regroundTowns();
+    regroundTowns(areas);
     if (lastRoutes) api.setRoutes(lastRoutes);
   };
   // Seas first, then lands, deserts, lakes and rivers.
@@ -1975,10 +1989,15 @@ export async function createMapScene(
   let lastCreation = lastTick;
   // Building a town again on new ground, at most every so often while zooming.
   let townTimer = 0;
-  const regroundTowns = () => {
+  // The areas of ground changed since the last time, or null: all of it.
+  let townAreas: THREE.Box3[] | null = [];
+  const regroundTowns = (areas?: THREE.Box3[]) => {
+    townAreas = areas && townAreas ? [...townAreas, ...areas] : null;
     clearTimeout(townTimer);
     townTimer = window.setTimeout(() => {
-      towns.reground();
+      const changed = townAreas;
+      townAreas = [];
+      towns.reground(changed ?? undefined);
       // Finer ground: the ecology's tiles on the coarse data are worked out again.
       ecology.refine();
       vegetation.reground();

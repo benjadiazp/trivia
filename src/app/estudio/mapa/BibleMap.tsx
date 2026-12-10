@@ -353,7 +353,10 @@ export default function BibleMap() {
   // them frame by frame (window.mapa.seek(8)), and the view sent anywhere
   // (window.mapa.scene.flyTo(["jerusalen"], { distance: 1 })).
   useEffect(() => {
-    if (!ready || !new URLSearchParams(window.location.search).has("depurar")) return;
+    // ?medir gives the same hooks without the profiler, whose GPU timestamps
+    // cost frames of their own: for measuring frame times as the owner sees them.
+    const params = new URLSearchParams(window.location.search);
+    if (!ready || !(params.has("depurar") || params.has("medir"))) return;
     Promise.all([import("./life"), import("./sky"), import("./animation"), import("./weather")]).then(([{ storyUniforms }, { setCelestialOverride, setStoryWeather, setDomeClouds }, { clipClock }, { weatherDebug }]) => {
       (window as unknown as { mapa: object }).mapa = {
         // The weather (weather.ts): weather.setWeatherMonth(9), setWeatherMode("storm"), forceStrike(2), currentWeather().

@@ -1232,6 +1232,24 @@ export function createTowns(ctx: TownContext) {
     // Close enough to the old ground for afar; built again when the camera comes.
     b.exact = false;
   };
+  // How far a town reaches from its centre (streets, houses, blocks, walls,
+  // the roads out of its gates), for telling which ground it stands on.
+  const extents = new WeakMap<Built, number>();
+  const extentOf = (b: Built) => {
+    let r = extents.get(b);
+    if (r !== undefined) return r;
+    r = 0;
+    const reach = (x: number, z: number) => (r = Math.max(r!, Math.hypot(x - b.center[0], z - b.center[1])));
+    for (const st of [...b.streets, ...b.exits]) for (const [x, z] of st.points) reach(x, z);
+    for (const [x, z] of b.houses) reach(x, z);
+    for (const k of b.blocks) reach(k.x, k.z);
+    for (const m of b.models) reach(m.position.x, m.position.z);
+    for (const p of b.poly ?? []) reach(p[0], p[1]);
+    // A margin for the pads and anything placed past the last point.
+    r += 0.02;
+    extents.set(b, r);
+    return r;
+  };
   const isNear = (b: Built) => !!focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < REACH;
   const stale = (b: Built) => isNear(b) && (!b.exact || b.epoch !== epoch);
 
@@ -1601,9 +1619,28 @@ export function createTowns(ctx: TownContext) {
       const b = built.find((t) => t.id === id);
       return b?.crowd?.agents.map((a) => ({ role: a.role, goal: a.goal, model: a.inst.model, x: a.inst.position.x, z: a.inst.position.z, linger: a.linger, inst: a.inst })) ?? [];
     },
-    /** The ground changed (relief, fine tiles): build again on it. */
-    reground() {
+    /**
+     * The ground changed (relief, fine tiles): build again on it. With
+     * `areas` (tiles streamed in or let go, boxes in world units) only the
+     * towns that stand on them; the rest keep their ground, and if none
+     * does nothing is built (a rebuild of the towns by the camera takes
+     * about a second).
+     */
+    reground(areas?: { min: { x: number; z: number }; max: { x: number; z: number } }[]) {
       epoch++;
+      if (areas) {
+        const touched = (b: Built) => {
+          const r = extentOf(b);
+          return areas.some((a) => Math.hypot(b.center[0] - Math.min(Math.max(b.center[0], a.min.x), a.max.x), b.center[1] - Math.min(Math.max(b.center[1], a.min.z), a.max.z)) <= r);
+        };
+        // Built on the ground as it still is there: current as they stand.
+        const keep = (b: Built) => {
+          if (b.epoch === epoch - 1 && !touched(b)) b.epoch = epoch;
+        };
+        for (const b of cache.values()) keep(b);
+        if (job) for (const b of job.done.values()) keep(b);
+        if (!job && built.every((b) => b.epoch === epoch)) return;
+      }
       if (near) rebuild();
     },
     dispose() {
