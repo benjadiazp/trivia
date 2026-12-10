@@ -298,6 +298,8 @@ export function createGabaon(g: GabaonContext) {
     return keys[keys.length - 1][1];
   };
   const routPace = pace([[3, 0], [4.5, 0.03], [12, 0.13], [16.5, 1]]);
+  // The night march: up from the valley while the camera is high, slow among the torches.
+  const marchPace = pace([[0.4, 0], [3.5, 0.5], [8, 0.6], [11, 0.62], [13.2, 1]]);
   const hailPace = pace([[0, 0], [4, 0.28], [10.5, 0.31], [14, 0.98]]);
   const routLead = (unit: number) => {
     const colA = columnOf(AMORITES, COLS, unit, 1);
@@ -429,7 +431,7 @@ export function createGabaon(g: GabaonContext) {
     } else if (phase === "march") {
       const col = columnOf(ISRAEL, 5, unit, 0);
       const L = way.march.length;
-      const lead = col + smooth(0.4, 13.2, t) * (L - col * 0.5);
+      const lead = col + marchPace(t) * (L - col * 0.5);
       for (const m of israel) put(list[n++], inRanks(m, way.march, lead, unit, 0, 5, t), scale, unit, t, m, t > 0.4 && t < 13.2);
     } else if (phase === "rout" || phase === "hail" || phase === "sun") {
       const L = phase === "rout" ? routLead(unit) : phase === "hail" ? hailLead(unit) : sunLead(unit);
@@ -455,7 +457,7 @@ export function createGabaon(g: GabaonContext) {
         }
         put(list[n++], p, scale, unit, t, m, t < T - 0.2 && (phase !== "rout" || t > 2.5));
       }
-      for (const m of israel) put(list[n++], inRanks(m, way.pursuit, L.isr(t), unit, 0.35, 5, t), scale, unit, t, null, t < T - 0.2);
+      for (const m of israel) put(list[n++], inRanks(m, way.pursuit, L.isr(t), unit, 0.35, 5, t), scale, unit, t, m, t < T - 0.2);
     } else {
       // The cave at Maquedá: the five kings run in and are shut inside.
       const [cx, cz] = at(CAVE);
