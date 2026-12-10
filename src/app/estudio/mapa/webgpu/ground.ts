@@ -134,7 +134,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     if (opts.hole) {
       const lo = vec2(...opts.hole.min);
       const hi = vec2(...opts.hole.max);
-      If(ground.x.greaterThan(lo.x).and(ground.x.lessThan(hi.x)).and(ground.y.greaterThan(lo.y)).and(ground.y.lessThan(hi.y)), () => k.assign(0));
+      If(ground.x.greaterThan(lo.x).and(ground.x.lessThan(hi.x)).and(ground.y.greaterThan(lo.y)).and(ground.y.lessThan(hi.y)), () => {
+        k.assign(0);
+      });
     }
     const h = opts.under;
     if (h) {
@@ -157,7 +159,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
             .or(f.x.greaterThan(h.tile - inset).and(at(t.add(vec2(1, 0))).not()))
             .or(f.y.lessThan(inset).and(at(t.sub(vec2(0, 1))).not()))
             .or(f.y.greaterThan(h.tile - inset).and(at(t.add(vec2(0, 1))).not()));
-          If(edge.not(), () => k.assign(0));
+          If(edge.not(), () => {
+        k.assign(0);
+      });
         });
       });
     }

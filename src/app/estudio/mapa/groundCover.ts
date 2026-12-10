@@ -177,7 +177,7 @@ varying vec3 vCoverTint;`;
     float c = cos(aRand.z * 6.2832), s = sin(aRand.z * 6.2832);`;
   const makeMaterial = (kind: "stone" | "shrub", map?: THREE.Texture): THREE.Material => {
     if (ctx.gpu) return ctx.gpu(uniforms, kind, map ?? null, TEX) as unknown as THREE.Material;
-    const material = new THREE.MeshLambertMaterial({ map, alphaTest: map ? 0.5 : 0, side: map ? THREE.DoubleSide : THREE.FrontSide });
+    const material = new THREE.MeshLambertMaterial({ map: map ?? null, alphaTest: map ? 0.5 : 0, side: map ? THREE.DoubleSide : THREE.FrontSide });
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       const body =
