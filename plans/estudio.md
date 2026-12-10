@@ -1643,10 +1643,16 @@ appendix B15 was not found by the search.
 - **Measured** (production build, `?webgpu&nitidez=1&depurar`, 1470×689,
   machine busy: load 15-25 with other agents' map tabs): Jerusalén at
   street level in walk mode, medians of ten one-second readings, storm
-  1.9 / clear 1.75 / storm 1.75 ms GPU, so heavy rain costs ~0.1-0.2 ms
-  (within the noise; budget 1 ms). Gabaón step 4: 3.4 ms wide; the close
-  shot over the hail cell read 9 ms once (big hail quads filling the
-  screen; to measure again on a quiet machine).
+  1.9 / clear 1.75 / storm 1.75 ms GPU, so heavy rain's particles cost
+  ~0.1-0.2 ms (within the noise; budget 1 ms). That pair does not isolate
+  the ground's and streets' always-on part: since then snow is worked out
+  only near the snow line and puddles only in wet weather, so a dry pixel
+  below the snow line pays two tests; not measured on its own. Gabaón step
+  4: 3.4 ms wide; the close shot over the hail cell read 9 ms before the
+  stones were sized by the distance outside the cell, 3-6 ms after (seek
+  2 s). Sounds checked by the files fetched in a storm at Capernaúm
+  (`rain`, `downpour`, `gale`, `thunderNear` after a strike) and
+  `debug().heard` (rainHeavy 1, gale 0.8, wind 0.9).
 - **Screens** (agent scratchpad, not in the repo): Jerusalén street before
   and in rain, Capernaúm market in a storm with a flash, the Mar de Galilea
   in a storm with a bolt, the Hermón and Anti-Lebanon under snow from

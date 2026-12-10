@@ -406,13 +406,16 @@ export function weatherStreet() {
   const world: N = positionWorld;
   const ground: N = world.xz;
   const px = length(fwidth(ground));
-  const out = { dark: float(1).toVar(), mirror: vec3(0).toVar() };
-  If(W.wet.greaterThan(0.001), () => {
-    const r = wetStreet(world, ground, px);
-    out.dark.assign(r.dark);
-    out.mirror.assign(r.mirror);
-  });
-  return out;
+  // One node (mirror in rgb, darkening in a), so the work is done once.
+  const both: N = Fn(() => {
+    const out: N = vec4(0, 0, 0, 1).toVar();
+    If(W.wet.greaterThan(0.001), () => {
+      const r = wetStreet(world, ground, px);
+      out.assign(vec4(r.mirror, r.dark));
+    });
+    return out;
+  })();
+  return { dark: both.w, mirror: both.xyz };
 }
 
 function wetStreet(world: N, ground: N, px: N) {
