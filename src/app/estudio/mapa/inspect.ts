@@ -35,7 +35,8 @@ export type Picked =
   | { type: "landmark"; id: string; name: string }
   | { type: "gate"; key: string; name: string }
   | { type: "person"; id: string }
-  | { type: "kind"; model: string };
+  | { type: "kind"; model: string }
+  | { type: "territory"; id: string };
 
 export type LegendGroup = { group: string; name: string; kinds: { name: string; model: string; count: number }[] };
 
@@ -50,6 +51,16 @@ export type InspectContext = {
   extra: () => ModelInstance[][];
   /** How far the camera is from the point it looks at (world units). */
   viewDistance: () => number;
+  /**
+   * What lies on the ground itself (territories.ts), asked only where no
+   * building or person is: `hover` lights it and says whether there is one,
+   * `choose` marks the one whose card is open.
+   */
+  ground?: {
+    pick: (ray: THREE.Ray) => Picked | null;
+    hover: (ray: THREE.Ray | null) => boolean;
+    choose: (picked: Picked | null) => void;
+  };
 };
 
 type Box = { x: number; y: number; z: number; hw: number; h: number; hd: number; yaw: number };
@@ -474,6 +485,12 @@ export function createInspect(ctx: InspectContext) {
     }
     return false;
   };
+  const rayAt = (clientX: number, clientY: number) => {
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    return raycaster.ray;
+  };
   const pickAt = (clientX: number, clientY: number): Target | null => {
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left;
@@ -511,6 +528,7 @@ export function createInspect(ctx: InspectContext) {
   };
   const onLeave = () => {
     pendingHover = null;
+    ctx.ground?.hover(null);
     if (hovered) {
       hovered = null;
       canvas.style.cursor = "";
@@ -530,7 +548,10 @@ export function createInspect(ctx: InspectContext) {
     if (moved > 6 || long) return;
     const target = pickAt(e.clientX, e.clientY);
     chosen = target;
-    selectListener(target ? target.picked : null);
+    // Where nothing stands, what lies on the ground (a territory).
+    const picked = target ? target.picked : (ctx.ground?.pick(rayAt(e.clientX, e.clientY)) ?? null);
+    ctx.ground?.choose(target ? null : picked);
+    selectListener(picked);
     ctx.requestRender();
   };
   canvas.addEventListener("pointermove", onMove);
@@ -585,11 +606,10 @@ export function createInspect(ctx: InspectContext) {
     }
     if (pendingHover) {
       const target = pickAt(pendingHover[0], pendingHover[1]);
+      const onGround = ctx.ground?.hover(target ? null : rayAt(pendingHover[0], pendingHover[1])) ?? false;
       pendingHover = null;
-      if (target?.key !== hovered?.key) {
-        hovered = target;
-        canvas.style.cursor = target ? "pointer" : "";
-      }
+      if (target?.key !== hovered?.key) hovered = target;
+      canvas.style.cursor = target || onGround ? "pointer" : "";
     }
     current = [...townTargets, ...story, ...(helper ? helperTargets : [])];
     // Which tags: the chosen and hovered ones first, then people, then by
@@ -711,6 +731,14 @@ export function createInspect(ctx: InspectContext) {
     /** Lets go of the chosen thing (the card was closed). */
     clear() {
       chosen = null;
+      ctx.ground?.choose(null);
+      ctx.requestRender();
+    },
+    /** Opens a card for something not picked on screen (a territory's name, a link in a card). */
+    select(picked: Picked) {
+      chosen = null;
+      ctx.ground?.choose(picked);
+      selectListener(picked);
       ctx.requestRender();
     },
     update,

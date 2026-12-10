@@ -1,5 +1,5 @@
 // The ground on the WebGPU path (?webgpu): life.ts addLife and scene.ts
-// holeUnder in TSL, with roads.ts ROAD_GLSL and borders.ts BORDER_GLSL.
+// holeUnder in TSL, with roads.ts ROAD_GLSL and territories.ts TERRITORY_GLSL.
 //
 // One difference by design: in life.ts the rivers' and lakes' branch
 // declares its own `sea = 0.0`, which switches off everything in it that is
@@ -8,7 +8,7 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, fract, fwidth, ivec2, length, log2, mat2, max, min, mix, normalize, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, ivec2, length, log2, mat2, max, min, mix, normalize, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groundDetail";
 
 /**
@@ -52,7 +52,7 @@ export function detailPbr() {
   return pbr;
 }
 import { roadUniforms } from "../roads";
-import { borderUniforms } from "../borders";
+import { territoryTextures, territoryUniforms } from "../territories";
 import { TERRACE_STEP, fieldUniforms } from "../farmland";
 import { METER } from "../units";
 import { storyUniforms } from "../life";
@@ -82,11 +82,18 @@ const field = {
   season: shared(fieldUniforms.fieldSeason, 0.45),
   texel: shared(fieldUniforms.fieldTexel, 1),
 };
-const border = {
-  on: shared(borderUniforms.borderOn, 0),
-  wideBox: shared(borderUniforms.borderWideBox, new THREE.Vector4()),
-  detailBox: shared(borderUniforms.borderDetailBox, new THREE.Vector4()),
+const terr = {
+  on: shared(territoryUniforms.territoryOn, 0),
+  mode: shared(territoryUniforms.territoryMode, 0),
+  wideBox: shared(territoryUniforms.territoryWideBox, new THREE.Vector4()),
+  detailBox: shared(territoryUniforms.territoryDetailBox, new THREE.Vector4()),
+  size: shared(territoryUniforms.territorySize, new THREE.Vector4()),
 };
+// The id textures and the palette live as long as the page (territories.ts):
+// read texel by texel, one binding each however many reads.
+const wideIdsT: N = texture(territoryTextures.wide as unknown as THREE.Texture);
+const detailIdsT: N = texture(territoryTextures.detail as unknown as THREE.Texture);
+const paletteT: N = texture(territoryTextures.palette as unknown as THREE.Texture);
 /** Where `w` falls in a box (x0, z0, x1, z1), 0-1 inside. */
 const inBox = (w: N, box: N): N => w.sub(box.xy).div(box.zw.sub(box.xy));
 const inside01 = (p: N): N => p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.greaterThan(0)).and(p.y.lessThan(1));
@@ -459,21 +466,49 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       });
     });
 
-    // The borders of the year (borders.ts): a faint wash of each area's
-    // colour and a thin line along its edge. Their masks have no mipmaps:
-    // read at level 0, as WebGL does.
-    If(border.on.greaterThan(0.5), () => {
-      const bU = inBox(ground, border.detailBox);
-      const bW = inBox(ground, border.wideBox);
-      const bIn = inside01(bU);
-      const at = { level: float(0) };
-      const fill: N = select(bIn, sharedTexture(borderUniforms.borderFillDetail, bU, at), sharedTexture(borderUniforms.borderFillWide, bW, at));
-      const line: N = select(bIn, sharedTexture(borderUniforms.borderLineDetail, bU, at), sharedTexture(borderUniforms.borderLineWide, bW, at));
+    // The territories of the year (territories.ts): the four ids round the
+    // point, read texel by texel; the share that matches the point's own gives
+    // a soft edge and, where it crosses one half, a line about a pixel wide.
+    // No branch on the point's own values: derivatives need uniform flow.
+    If(terr.on.greaterThan(0.5), () => {
+      const dU = inBox(ground, terr.detailBox);
+      const tIn = inside01(dU);
+      const size: N = select(tIn, terr.size.zw, terr.size.xy);
+      const p: N = select(tIn, dU, inBox(ground, terr.wideBox)).mul(size).sub(0.5);
+      const f: N = fract(p);
+      const hi: N = size.sub(1);
+      const c0: N = clamp(floor(p), vec2(0), hi);
+      const c1: N = clamp(floor(p).add(1), vec2(0), hi);
+      const idAt = (c: N): N => select(tIn, detailIdsT.load(ivec2(c)).r, wideIdsT.load(ivec2(c)).r);
+      const i00 = idAt(c0);
+      const i10 = idAt(vec2(c1.x, c0.y));
+      const i01 = idAt(vec2(c0.x, c1.y));
+      const i11 = idAt(c1);
+      // The point belongs to the one of the four that covers most of it
+      // (bilinear), so borders follow a smooth line, not the texels' steps.
+      const covOf = (v: N): N => {
+        const same = (w: N): N => step(w.sub(v).abs(), 0.002);
+        return mix(mix(same(i00), same(i10), f.x), mix(same(i01), same(i11), f.x), f.y);
+      };
+      let id: N = i00;
+      let cov: N = covOf(i00);
+      for (const v of [i10, i01, i11]) {
+        const c = covOf(v);
+        id = select(c.greaterThan(cov), v, id);
+        cov = max(cov, c);
+      }
+      const dPx: N = cov.sub(0.5).abs().div(max(fwidth(cov), 1e-4));
+      const palette: N = paletteT.load(ivec2(id.mul(255).add(0.5).floor(), 0));
+      // The maps' tints are pale: livelier with "Territorios" on.
+      const pal: N = vec4(clamp(mix(vec3(dot(palette.rgb, vec3(0.333))), palette.rgb, terr.mode.mul(1.2).add(1)), 0, 1), palette.a);
+      const has: N = step(0.002, id);
+      const emph: N = clamp(pal.a.sub(0.5).mul(2), 0, 1).mul(terr.mode);
       const land = float(1).sub(max(water, sea));
-      const wash = fill.a.mul(mix(0.08, 0.18, land)).mul(smoothstep(0.001, 0.008, px));
-      color.assign(mix(color, color.mul(0.6).add(fill.rgb.mul(0.55)), wash));
-      const edge = smoothstep(0.15, 0.65, line.a).mul(smoothstep(0.0003, 0.002, px));
-      color.assign(mix(color, mix(line.rgb, vec3(1), 0.15), edge.mul(0.85)));
+      const wash: N = mix(mix(0.08, 0.18, land), mix(0.16, 0.36, land), terr.mode).add(emph.mul(0.25)).mul(smoothstep(0.001, 0.008, px)).mul(has);
+      color.assign(mix(color, color.mul(0.6).add(pal.rgb.mul(0.55)), wash));
+      const half = terr.mode.mul(0.35).add(0.5).add(emph);
+      const edge: N = smoothstep(half, half.add(1), dPx).oneMinus().mul(smoothstep(0.0003, 0.002, px)).mul(has);
+      color.assign(mix(color, mix(pal.rgb.mul(0.55), vec3(1), emph.mul(0.5).add(0.15)), edge.mul(0.85)));
     });
 
     // The roads of the year (roads.ts): a thin line one texel of the mask

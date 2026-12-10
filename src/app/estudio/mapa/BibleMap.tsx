@@ -16,6 +16,7 @@ import {
   FilmIcon,
   ForwardIcon,
   MagnifyingGlassIcon,
+  MapIcon,
   MinusIcon,
   MoonIcon,
   MusicalNoteIcon,
@@ -125,6 +126,9 @@ export default function BibleMap() {
   // "Cine": the stories' shots fill the screen (bars, no panels); `filming`
   // while shots direct the camera.
   const [cine, setCine] = useState(false);
+  // "Territorios": the year's territories stronger, with hover and a card on
+  // tap (territories.ts). Off by default: the faint borders show anyway.
+  const [territories, setTerritories] = useState(false);
   const [filming, setFilming] = useState(false);
   // Leaving today is moving in time.
   const today = todayYear === year && !journeyId;
@@ -302,6 +306,10 @@ export default function BibleMap() {
   useEffect(() => {
     if (ready) sceneRef.current?.setCine(cine);
   }, [ready, cine]);
+
+  useEffect(() => {
+    if (ready) sceneRef.current?.setTerritories(territories);
+  }, [ready, territories]);
 
   // Each step of a journey plays as a scene on the map: the people travel
   // there, and what happened there is shown.
@@ -492,6 +500,9 @@ export default function BibleMap() {
         return true;
       case "c":
         setCine((on) => !on);
+        return true;
+      case "t":
+        setTerritories((on) => !on);
         return true;
       case "escape":
         if (graphicsOpen) {
@@ -768,6 +779,14 @@ export default function BibleMap() {
           aria-pressed={walking}
         >
           <WalkIcon className="w-5 h-5" />
+        </button>
+        <button
+          onClick={() => setTerritories((on) => !on)}
+          className={`${tool} ${territories ? "bg-violet-600 text-white" : ""}`}
+          title={territories ? "Quitar el resalte de los territorios (T)" : "Territorios de la época: tribus, reinos, imperios y provincias; tócalos para saber más (T)"}
+          aria-pressed={territories}
+        >
+          <MapIcon className="w-5 h-5" />
         </button>
         <span className="mx-2 my-0.5 h-px bg-violet-100" />
         <button

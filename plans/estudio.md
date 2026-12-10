@@ -55,9 +55,12 @@ the rounds below.
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
 | 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows working (2026-12-10: the ground's pipeline had failed on the 16-texture limit) with GTAO near the ground, `?sombras=1|2`, still off by default: over the 3 ms budget at street level |
 | 44 | The fall of Babilonia to the Persians, 539 a.E.C. (owner, 2026-12-10) | first version done (see "The fall of Babilonia" below): Babilonia researched for 625-520 a.E.C. on both banks of the Éufrates, the river drawn through it with its quays, moat and bridge, and a story of 8 steps (dusk, the river turned, Belsasar's feast and the writing, Daniel reads it, the troops in the riverbed, the city taken, Darío, the return in 537); narration not recorded yet |
+| 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | to do, after WebGPU becomes the default: free what town rebuilds leave behind (cityWalls.ts makes geometry and never disposes it; check streets, vegetation and every per-year layer with renderer.info while switching years); towns, parcels and plants computed in a worker (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); BatchedMesh for the small code-built pieces (stalls, presses, jars, booths, tents, terrace walls); forests as cards out to ~12 km (row 7); place names drawn by the GPU from a canvas-texture atlas instead of CSS2DRenderer (the labels cost 5-10 ms of CPU a frame: one draw call, a screen grid for overlaps, hidden behind hills; clicks by picking, an invisible list kept for screen readers); writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces |
+| 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | to do, after WebGPU becomes the default: RenderPipeline with bloom (sun, fire, torches, lamps, the feast hall), TRAA, colour grading per hour and mood (LUTs), depth of field, grain and vignette in Cine and stories only, motion blur on fast moves; ShaderToy-style techniques written by us in TSL (never copied): raymarched volumetric clouds, god rays through haze, heat shimmer, caustics in the shallows, procedural fire and smoke; each one a switch in the Gráficos menu; budget: no slower than before with the defaults |
+| 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
-data source), the Flood scene, the Saúl borders gap, roads looking more real.
+data source), the Flood scene, roads looking more real.
 
 ## Goals (from the owner, 2026-12-08)
 
@@ -490,7 +493,7 @@ deserts; Play at storytelling pace; a narrator reading each step):
   - Jericó has no town after 1472 a.E.C. (Hiel rebuilt it some 940 a.E.C.);
   - modern borders in Hoy (needs a source such as Natural Earth: ask first);
   - the Jericó and Flood scenes with their sounds;
-  - Saúl's reign has no borders (no JW map between −1117 and −1077).
+  - Saúl's reign has no borders of its own (no JW map between −1117 and −1077): the tribes' land is shown through it (row 47).
 
 ### Music (2026-12-09)
 
@@ -1423,3 +1426,70 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   the town's walkers cross the bridge's street at ground level, under the
   deck; the existing event «Decreto de Ciro» (537, at Babilonia) stands
   beside the journey's last step.
+
+### Territories by era (2026-12-10)
+
+Row 47. Research notes in `~/trivia-research-cache/research/territories.md`
+(Perspicacia articles and TNM chapters saved beside it).
+
+- **Data** (`src/data/territories.json`, built by `node scripts/build-territories.mjs`):
+  the shapes are the tracings of the JW maps of `plans/research/borders.json`
+  (none redrawn); the texts, years, references, sources and genealogy links
+  are in `scripts/territories/content.mjs` (edit there, then rebuild). Pieces
+  of one territory are joined (Manasés east and west, Dan south and north,
+  Tolomeo's two, Antíoco's two); shapes are clipped to the map, and labels go
+  where the visible area is widest (Roma's over Italia). Each territory:
+  id, name (TNM spelling), kind (tribe, kingdom, empire, province, people),
+  from/until (half-open, so two eras never show on the year they meet), layer
+  (draw order: empire, kingdom/people, province, tribe), colour hint, card
+  text, refs (or `noRefs`), sources, `persona` (genealogy), `approx` with a
+  note where the source map is schematic or its tint fades, `beyondMap` when
+  the map cuts it, `noShape` for Simeón (cities inside Judá) and Leví (no
+  land). The `src/data/borders.json` copy is gone.
+- **Years:** conquest 1473-1467 (B4); tribes 1467-1077, through Saúl's reign
+  (no JW map draws his kingdom; the tribes kept their land); David 1077-1037,
+  Salomón 1037-997 (B7); Israel 997-740 and its neighbours, Judá 997-607;
+  Asiria 740-632; Babilonia 632-539; Medopersia 539-331; Grecia 331-301;
+  Casandro and Lisímaco 301-146, Seleuco 301-64 (Pompey), Tolomeo 301-30 (the map is
+  the share-out after Ipso); Roma 63 a.E.C.-70 E.C. (drawn at its greatest
+  extent); Judea (with Samaria and Idumea), Galilea, Perea, Iturea 2 a.E.C.-70
+  E.C. (B10); the provinces of Asia Menor and Greece 33-70 E.C.
+- **Drawing** (`territories.ts`): the year's territories are filled into one
+  byte per texel (which territory; 0 none), 2048×1280 over the wide map
+  (~1.8 km a texel) and 1536×1752 over Israel and Sinaí (~0.37 km), by a
+  scanline fill on the CPU once per era change (2.5-5.5 ms: no worker
+  needed). A 256×1 palette holds each territory's colour and its state, so a
+  hover changes one texel. The ground's shader reads the four ids round each
+  point and keeps the one that covers most of them (bilinear), so borders
+  follow a smooth line rather than the texels' steps; where that share
+  crosses one half it draws a line about a pixel wide at any zoom. Wash and
+  lines fade down among the towns as before. WebGL: `TERRITORY_GLSL` in
+  life.ts (replaces `BORDER_GLSL`, no new onBeforeCompile); WebGPU: the same in
+  TSL in `webgpu/ground.ts`, with no branch on per-pixel values (derivatives
+  need uniform flow). Samplers: 3 instead of the old border masks' 4.
+- **Look:** by default the faint wash and thin lines the map always had
+  (owner had them on: kept). The "Territorios" button (right toolbar, T) is off
+  by default; on, the tints are livelier and stronger, the territory under
+  the pointer is lit, a tap on it or on its name opens its card. Names fade
+  from clear (far) to faint (close in).
+- **Cards** (Inspector.tsx, type `territory`): kind, years, text, "Límites
+  aproximados" with why, "Se extiende más allá del mapa", the genealogy link
+  (tribes: their patriarch; kingdoms and empires: a king), a link to Leví on
+  every tribe's card (and to Simeón on Judá's, its only way in besides its name), refs and sources.
+- **Picking:** inspect.ts asks the ground only where no building or person is:
+  the pointer's ray is stepped down to the ground and the id read from the
+  CPU copy of the texture (no rays against polygons).
+- **Checks:** `npm run check:mapa` now checks territories.json
+  (`scripts/check-territories.mjs`): ids, kinds, years, rings (3+ points, on
+  the map, not repeated, not crossing, with area), labels inside, sources,
+  refs or noRefs, personas, no overlap within a layer in the same years.
+- **Cost:** GPU time the same with the layer on, off or empty (2.2-2.3 ms on
+  `?webgpu`, Canaán from 150 km); about 5.3 MB of GPU memory for the id
+  textures.
+- **Gaps (not invented):** Saúl's own borders; Simeón's and Leví's shapes;
+  a line between Judea, Samaria and Idumea; Cilicia apart from Siria; Chipre,
+  Creta and Egipto as provinces; satrapies and the Assyrian and Babylonian
+  provinces; the Decápolis.
+- **For the owner to review:** the card texts in `scripts/territories/content.mjs`
+  (54 territories), the years above (Babilonia from 632, B9 dates it 607), the
+  colours.

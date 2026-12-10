@@ -40,8 +40,7 @@ import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
-import { createBorders } from "./borders";
-import borderEras from "@/data/borders.json";
+import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
@@ -112,7 +111,9 @@ export type MapScene = {
   graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean };
   setGraphics: (g: Graphics) => void;
   /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
-  inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople">;
+  inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople" | "select">;
+  /** "Territorios": the year's territories stronger, lit under the pointer, a tap opens their card (territories.ts). */
+  setTerritories: (on: boolean) => void;
 };
 
 /** `importance`: how many events happen at each place; busier places keep their names first. */
@@ -884,28 +885,36 @@ export async function createMapScene(
     return { object, width: 0, name: m.name, rank: MODERN_RANK[m.kind] ?? 0, at: [m.lat, m.lon] as [number, number] };
   });
 
-  // The names of the nations, kingdoms, tribes and provinces of each era.
-  const borderLabels = borderEras.flatMap((era) =>
-    [
-      ...era.regions.filter((r) => r.labelAt).map((r) => ({ name: r.name.replace(/ \(.*\)$/, ""), at: r.labelAt as number[], kind: r.kind })),
-      ...era.labels.map((l) => ({ name: l.name, at: l.at, kind: l.kind })),
-    ].map((l) => {
-      const el = document.createElement("span");
-      el.className = styles.feature;
-      el.dataset.kind = "nation";
-      el.dataset.label = "0";
-      el.textContent = l.name;
-      const p = project(l.at[0], l.at[1]);
-      const object = new CSS2DObject(el);
-      object.position.set(p.x, Math.max(0, groundY(l.at[0], l.at[1])) + labelLift, p.y);
-      object.center.set(0.5, 0.5);
-      object.visible = false;
-      scene.add(object);
-      // Empires named first, then kingdoms, provinces, tribes, peoples.
-      const rank = { empire: 6, kingdom: 5, province: 5, tribe: 4, people: 4 }[l.kind] ?? 4;
-      return { object, width: 0, name: l.name, rank, from: era.from, until: era.until, at: [l.at[0], l.at[1]] as [number, number] };
-    }),
-  );
+  // The names of the nations, kingdoms, tribes and provinces of each era
+  // (territories.ts), and the peoples the maps name without a border. With
+  // "Territorios" on, a territory's name opens its card too.
+  let territoriesOn = false;
+  const borderLabels = [
+    ...TERRITORIES.filter((t) => t.labelAt).map((t) => ({ name: t.name.replace(/ \(.*\)$/, ""), at: t.labelAt as number[], kind: t.kind, from: t.from, until: t.until, id: t.id as string | null })),
+    ...TERRITORY_LABELS.map((l) => ({ name: l.name, at: l.at, kind: l.kind, from: l.from, until: l.until, id: null as string | null })),
+  ].map((l) => {
+    const el = document.createElement("span");
+    el.className = styles.feature;
+    el.dataset.kind = "nation";
+    el.dataset.label = "0";
+    el.textContent = l.name;
+    const id = l.id;
+    if (id)
+      el.addEventListener("click", (e) => {
+        if (!territoriesOn) return;
+        e.stopPropagation();
+        inspect.select({ type: "territory", id });
+      });
+    const p = project(l.at[0], l.at[1]);
+    const object = new CSS2DObject(el);
+    object.position.set(p.x, Math.max(0, groundY(l.at[0], l.at[1])) + labelLift, p.y);
+    object.center.set(0.5, 0.5);
+    object.visible = false;
+    scene.add(object);
+    // Empires named first, then kingdoms, provinces, tribes, peoples.
+    const rank = { empire: 6, kingdom: 5, province: 5, tribe: 4, people: 4 }[l.kind] ?? 4;
+    return { object, width: 0, name: l.name, rank, from: l.from, until: l.until, at: [l.at[0], l.at[1]] as [number, number], id };
+  });
 
   // Hiding what hills cover: seen from low down, a terrain chunk whose
   // every top corner is hidden from the eye by higher ground in between is
@@ -1022,6 +1031,9 @@ export async function createMapScene(
       const value = show ? "1" : "0";
       if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
     }
+    // The territories' names: clear from afar, faint down among the towns.
+    const nation = (0.3 + 0.6 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 1.5, 6)).toFixed(2);
+    if (labels.domElement.style.getPropertyValue("--nation") !== nation) labels.domElement.style.setProperty("--nation", nation);
     for (const f of [...modernLabels, ...borderLabels].filter((m) => m.object.visible).sort((a, b) => b.rank - a.rank)) {
       projected.copy(f.object.position).project(camera);
       const x = ((projected.x + 1) / 2) * w;
@@ -1085,9 +1097,9 @@ export async function createMapScene(
   const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z));
   roads.setVisible(true);
   disposables.push(roads);
-  // Borders of each era, painted the same way (borders.ts); their names are
-  // labels, below.
-  const borders = createBorders(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
+  // The territories of each era, painted the same way (territories.ts);
+  // their names are labels, above.
+  const borders = createTerritories(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
   borders.setVisible(true);
   disposables.push(borders);
 
@@ -1529,6 +1541,22 @@ export async function createMapScene(
     ports: places.filter((p) => PORTS.includes(p.id)).map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, from: p.from ?? undefined, until: p.until ?? undefined })),
     isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
   });
+  // Where a ray from the eye meets the ground: from sea level, a few steps
+  // to the ground's height there (enough for regions kilometres wide).
+  const territoryUnder = (ray: THREE.Ray) => {
+    if (ray.direction.y > -1e-5) return null;
+    let h = 0;
+    let lat = 0;
+    let lon = 0;
+    for (let i = 0; i < 6; i++) {
+      const t = (h - ray.origin.y) / ray.direction.y;
+      if (t < 0) return null;
+      lat = (ray.origin.z + ray.direction.z * t - z0) / perLat;
+      lon = (ray.origin.x + ray.direction.x * t - x0) / perLon;
+      h = Math.max(0, groundY(lat, lon));
+    }
+    return borders.pick(lat, lon);
+  };
   // Name tags, highlight and picking of buildings and people (inspect.ts).
   const inspect = createInspect({
     container,
@@ -1539,6 +1567,23 @@ export async function createMapScene(
     project: terrain.project,
     extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances()],
     viewDistance: () => camera.position.distanceTo(controls.target),
+    // With "Territorios" on, the territory under the pointer where no
+    // building or person is: its id read at the ground point (territories.ts).
+    ground: {
+      pick: (ray) => {
+        const t = territoriesOn ? territoryUnder(ray) : null;
+        return t ? { type: "territory", id: t.id } : null;
+      },
+      hover: (ray) => {
+        const t = ray && territoriesOn ? territoryUnder(ray) : null;
+        if (borders.hover(t?.id ?? null)) requestRender();
+        return !!t;
+      },
+      choose: (picked) => {
+        borders.choose(picked?.type === "territory" ? picked.id : null);
+        requestRender();
+      },
+    },
   });
   disposables.push(inspect);
   // Before Adán (creation.ts): no orchards, boats or travellers; its own animals and trees.
@@ -2217,7 +2262,7 @@ export async function createMapScene(
       },
       creation,
       storyModels,
-      camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+      camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -2244,7 +2289,7 @@ export async function createMapScene(
       roads.setVisible(!on);
       camp.setShown(!on);
       borders.setVisible(!on);
-      for (const b of borderLabels) b.object.visible = !on && currentYear >= b.from && currentYear <= b.until;
+      for (const b of borderLabels) b.object.visible = !on && shownAt(b, currentYear);
       for (const m of modernLabels) m.object.visible = on;
       for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear) && creationStage(currentYear) === null;
       requestRender();
@@ -2260,7 +2305,7 @@ export async function createMapScene(
       camp.setYear(year);
       travel.setYear(year);
       borders.setYear(year);
-      for (const b of borderLabels) b.object.visible = !today && year >= b.from && year <= b.until;
+      for (const b of borderLabels) b.object.visible = !today && shownAt(b, year);
       // Before Adán nothing has a name yet.
       const stage = creationStage(year);
       for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year) && stage === null;
@@ -2387,6 +2432,13 @@ export async function createMapScene(
       pick = fn;
     },
     inspect,
+    setTerritories(on) {
+      territoriesOn = on;
+      borders.setActive(on);
+      if (!on) borders.hover(null);
+      for (const b of borderLabels) if (b.id) b.object.element.dataset.active = on ? "1" : "0";
+      requestRender();
+    },
     dispose() {
       disposed = true;
       story.dispose();
