@@ -9,7 +9,8 @@ import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { Line2 } from "three/addons/lines/Line2.js";
-import { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import type { LineGeometry } from "three/addons/lines/LineGeometry.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
@@ -2353,20 +2354,26 @@ export async function createMapScene(
       clearRoutes();
       for (const route of routes) {
         const points = route.points.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
+        // All of a route's hops in one line (segment pairs): one draw a
+        // route, not one a hop (WebGPU's renderer spends CPU on each).
+        const pairs: number[] = [];
         for (let i = 0; i < points.length - 1 && i < route.visibleSegments; i++) {
           if (points[i].distanceTo(points[i + 1]) < 0.01) continue;
-          // As wide on screen at any zoom: a band up close would hide the story.
-          const geometry = new LineGeometry().setPositions(arc(points[i], points[i + 1]).getPoints(32).flatMap((p) => [p.x, p.y, p.z]));
-          const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
-          if (gpu) {
-            // WebGPU: its own wide lines (they size themselves to the screen).
-            routeGroup.add(gpu.routeLine(geometry, look));
-            continue;
-          }
-          const routeMaterial = new LineMaterial(look);
-          routeMaterial.resolution.set(container.clientWidth, container.clientHeight);
-          routeGroup.add(new Line2(geometry, routeMaterial));
+          const curve = arc(points[i], points[i + 1]).getPoints(32);
+          for (let k = 0; k < curve.length - 1; k++) pairs.push(curve[k].x, curve[k].y, curve[k].z, curve[k + 1].x, curve[k + 1].y, curve[k + 1].z);
         }
+        if (!pairs.length) continue;
+        // As wide on screen at any zoom: a band up close would hide the story.
+        const geometry = new LineSegmentsGeometry().setPositions(pairs) as LineGeometry;
+        const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
+        if (gpu) {
+          // WebGPU: its own wide lines (they size themselves to the screen).
+          routeGroup.add(gpu.routeLine(geometry, look));
+          continue;
+        }
+        const routeMaterial = new LineMaterial(look);
+        routeMaterial.resolution.set(container.clientWidth, container.clientHeight);
+        routeGroup.add(new Line2(geometry, routeMaterial));
       }
       requestRender();
     },
