@@ -53,7 +53,7 @@ the rounds below.
 | 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
 | 41 | Jerusalén in 1943 was the generic round town; towns without a plan must look like real towns (owner, 2026-12-09) | done (see "Early Jerusalén and the generated towns" below): Salem and Jebús researched and drawn; generated towns sized by age, walled by rule, fitted to their hill, gates to the roads and the water, streets grown street by street; to do: build towns in a worker, courtyard compounds |
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
-| 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows written but not working yet (off by default, `?sombras=2` to try); screen-space AO to do |
+| 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows working (2026-12-10: the ground's pipeline had failed on the 16-texture limit) with GTAO near the ground, `?sombras=1|2`, still off by default: over the 3 ms budget at street level |
 | 44 | The fall of Babilonia to the Persians, 539 a.E.C. (owner, 2026-12-10) | first version done (see "The fall of Babilonia" below): Babilonia researched for 625-520 a.E.C. on both banks of the Éufrates, the river drawn through it with its quays, moat and bridge, and a story of 8 steps (dusk, the river turned, Belsasar's feast and the writing, Daniel reads it, the troops in the riverbed, the city taken, Darío, the return in 537); narration not recorded yet |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
@@ -974,19 +974,60 @@ that."
   and everyone else are models, so they cast and receive; the crops' stalks
   (grass.ts crop layer), stones and shrubs cast and receive, grass and
   flowers receive, the terraces' walls (farmland.ts) cast and receive.
-  `?sombras=0|1|2`. **Not working yet**: the
-  maps are drawn and the lookup's coordinates check out on the CPU, but
-  every lookup reads lit, also with three's plain (non-cascaded) shadow and
-  with the reversed depth buffer off, while three's own CSM example works in
-  the same browser. Next: check whether the shadow pass writes its depth at
-  all (draw the map on screen; a depth24plus texture can't be copied to a
-  buffer, so reading it back from script proves nothing), then the
-  overrideMaterial with our positionNode. A stock box and plane added to the
-  scene from script did not show up in the WebGPU frame at all, so that test
-  was inconclusive too. Off by default until then.
-- **Not done**: screen-space AO (GTAO, `ao()` in a RenderPipeline) on
-  WebGPU; the 3 ms budget measurement (it needs the shadows working); the
-  towns, monuments and walls on the WebGPU path (they don't cast or receive
+  `?sombras=0|1|2`.
+  - **Why they never showed (fixed 2026-12-10)**: the ground's material
+    samples 14 textures; the three cascades' depth maps made 17, past
+    WebGPU's default `maxSampledTexturesPerShaderStage` of 16, so its render
+    pipeline failed to build (a GPUValidationError in the console, easy to
+    miss among TSL warnings) and the ground with the lookup was never drawn.
+    The maps themselves were fine (read back: every texel written). Now
+    `webgpu/index.ts` asks the device for the adapter's limit (up to 32;
+    Apple GPUs offer 48) and `createShadows` gives up below 17. Not
+    explained by this: the earlier report that a plain (non-cascaded)
+    shadow also read lit (14 + 1 fits in 16); that test was not repeated.
+    The "stock box" test failed for another reason: scene.ts hides every
+    scene child that is not in `spikeShown` and lacks `userData.webgpu`.
+  - **Ground acne**: the ground has no normals, so three's normal offset
+    did nothing and it shaded itself in fine stripes. Its
+    `receivedShadowPositionNode` moves the point looked up along its own
+    face (from the derivatives) by about a cascade texel (0.25% of the
+    distance to the camera, at least 10 cm; more lifts it over low houses'
+    shadows at 1 km).
+  - **Shadow-pass cull** (webgpu/models.ts `castCopy`, the materials'
+    `castShadowPositionNode`): each draw's list is the view's, so every
+    cascade placed every copy in the view. A copy is now placed only if its
+    centre falls in the cascade's box (give or take its size) and it is at
+    least 3 texels across there; the rest collapse to a point. At street
+    level the whole frame went from about 12 ms to about 7 ms with it
+    (busy machine); the models still cost about 2 ms in the passes.
+  - Cascades now 1.5×, 4× and 10× the camera's distance (at least 50, 200,
+    500 m); the far two are redrawn by turns, one each frame, also while
+    moving (their lookup keeps the matrix they were drawn with: three's
+    `lightShadowMatrix` returns `shadow.matrix`, set only when drawn).
+- **GTAO** (webgpu/ao.ts, same switch): three's GTAONode in a
+  RenderPipeline over `pass(scene, camera)`, normals from depth, half
+  resolution, 8 samples (12 at `sombras=2`), a 4-tap blur, multiplied into
+  the colour. Fully on within 150 m of the target, gone by 500 m; reach
+  2.5 m at a street, up to 12 m. When off, scene.ts draws straight to the
+  screen as before. `scene.debug().ao.enabled` and `.shadowMaps.enabled`
+  turn either off without a reload (?depurar).
+- **Cost** (M-series, `?webgpu&nitidez=1`, 1470×745, 16:30, scripted
+  poses, camera moving every frame; the machine was busy, load 4-7, other
+  agents' map tabs on the same GPU, so ±1-2 ms; Apple timestamps per pass
+  may also count overlapping passes twice). Jerusalén 30 E.C., street (9 m
+  from the target): `sombras=0` 3.7 ms, `sombras=1` 8-11 ms, of which
+  shadow passes about 3.4 ms, AO about 2.5-3.5 ms. 1 km: `sombras=0`
+  3-4.3 ms, `sombras=1` 5.4-6 ms (shadows about 2.2 ms, AO off). **Over
+  the 3 ms budget at street level, so still off by default.** Next: find
+  why the passes cost 2 ms with no casters at all (perhaps the timestamps;
+  measure with frame times on a quiet machine), and the AO's own cost
+  against the pass indirection (offscreen MSAA target, resolve, composite:
+  draw the pass alone).
+- Not yet seen in the browser: people, trees, crops and terraces casting
+  (only houses, the Temple and the terrain were looked at); Gabaón's held
+  sun was checked through `setCelestialOverride` (the shadows follow it),
+  not through the story.
+- **Not done**: the towns, monuments and walls on the WebGPU path (they don't cast or receive
   there because they aren't drawn there).
 
 ### Early Jerusalén and the generated towns (2026-12-09)
