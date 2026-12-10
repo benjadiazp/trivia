@@ -1094,12 +1094,18 @@ orbiting; nothing instrumented. CPU ms a frame by part:
 WebGPU's CPU is now below WebGL's at both views, and its GPU time a tenth.
 **But** its frames still came slower on this machine (14 fps against WebGL's
 16-18 orbiting: 74 ms a frame for ~20 ms of CPU in the page): something
-outside the parts timed paces them, most likely Chrome's GPU process (the
-WebGPU commands are checked there), shared with the other agents' map tabs.
+outside the parts timed paces them. Not the GPU process: a long-task probe
+(PerformanceObserver, orbiting at 1 km, tiles settled) found the main thread
+in tasks over 50 ms half the time, 56 of them in 8 s at ~74 ms each, so each
+frame is a ~74 ms task of which the panel's parts account for ~17 ms. The
+rest is page work no part times: the first suspects are the tile streams
+(32 fine and 12 ultra tiles still being made ready while orbiting; normal
+maps are made only on WebGPU) and three's submit and timestamp queries
+outside `render`.
 So the default stays WebGL until the quiet-machine run (load under 3, no
 other map tab or server) confirms it; the switch is still one line.
-**To do**: that run, with Chrome's own performance trace (GPU process) if
-WebGPU's frames are still slower than its CPU and GPU times.
+**To do**: find that untimed work (a Chrome performance trace of one frame,
+or timing the tile streams' `update` as a part), then the quiet-machine run.
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
 
