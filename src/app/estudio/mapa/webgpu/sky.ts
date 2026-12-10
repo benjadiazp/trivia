@@ -1,10 +1,10 @@
 // sky.ts's dome on the WebGPU path (?webgpu), in TSL: the same sky as the
 // GLSL dome there (Preetham's daylight sky, the night's stars and Milky
-// Way, the moon with its phase).
+// Way, the moon with its phase, the clouds painted in it).
 import * as THREE from "three/webgpu";
-import { Fn, If, acos, clamp, dot, exp, float, floor, fract, length, max, mix, normalize, positionLocal, pow, smoothstep, sqrt, step, uniform, varying, vec3, vec4 } from "three/tsl";
-import { MIE_CONST, SKY_AIR, TOTAL_RAYLEIGH, type SkyDomeUniforms } from "../sky";
-import { shared, type N } from "./common";
+import { Fn, If, acos, cameraPosition, clamp, dot, exp, float, floor, fract, length, mat2, max, min, mix, normalize, positionLocal, pow, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
+import { DOME_CLOUDS, MIE_CONST, SKY_AIR, TOTAL_RAYLEIGH, type SkyDomeUniforms } from "../sky";
+import { shared, sharedTexture, type N } from "./common";
 
 const hash3 = (p0: N): N => {
   const p: N = fract(p0.mul(0.3183099).add(0.1)).mul(17);
@@ -46,8 +46,58 @@ export const daySky = Fn(([d, s]: [N, N]) => {
   return aces(pow(tex, vec3(1 / 2.4)).mul(SKY_AIR.exposure));
 });
 
-/** The dome: the daylight sky, the night's blue with stars and the Milky Way, the moon with its phase. */
-export function skyDomeMaterial(u: SkyDomeUniforms) {
+/**
+ * The clouds over the sky's colour `sky` toward `d` (sky.ts domeClouds, line
+ * for line): cirrus, then the cumulus where the view ray meets their layer.
+ * Called inside a branch on uniforms only (uniform control flow, so WGSL
+ * allows its textures' implicit mip levels).
+ */
+function domeClouds(u: SkyDomeUniforms, d: N, sky: N): N {
+  const o = shared(u.cloudOffset, new THREE.Vector2());
+  const height = shared(u.cloudHeight, 0.25);
+  const fade = shared(u.cloudFade, 0);
+  const cirrusFade = shared(u.cirrusFade, 0);
+  const cover = shared(u.cloudCover, 0);
+  const lit = shared(u.cloudLit, new THREE.Color());
+  const shade = shared(u.cloudShade, new THREE.Color());
+  const haze = shared(u.cloudHaze, new THREE.Color());
+  const lightDir = shared(u.cloudLightDir, new THREE.Vector3());
+  const map = (uv: N): N => sharedTexture(u.cloudMap, uv).r;
+  const puff = (uv: N): N => texture(u.puffMap.value, uv).r;
+
+  const dy = max(d.y, 0.004);
+  const ro: N = cameraPosition;
+  const t = max(height.sub(ro.y), 0).div(dy);
+  const w: N = ro.xz.add(d.xz.mul(t));
+  // The map's field (life.ts cloudDensity) at the layer.
+  const weather = map(w.sub(o.mul(0.3)).div(420).add(0.13));
+  const wp: N = w.sub(o.mul(0.5)).div(90);
+  const warp = vec2(map(wp.add(0.71)), map(wp.yx.add(0.29))).sub(0.5);
+  const q: N = w.add(warp.mul(16));
+  const macro = map(q.sub(o).div(41)).mul(0.6).add(map((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(q.sub(o.mul(vec2(0.7, 1.4)))).div(17.3).add(0.37)).mul(0.4)).add(weather.sub(0.5).mul(0.6));
+  const k = smoothstep(0.25, 0.7, macro.add(cover));
+  const fine = puff(w.sub(o.mul(1.15)).div(DOME_CLOUDS.puffFine).add(0.37)).mul(0.38);
+  const dens = (p: N): N => clamp(p.mul(0.62).add(fine).sub(0.7).add(k.mul(0.45)).mul(4), 0, 1);
+  const c = dens(puff(w.sub(o).div(DOME_CLOUDS.puff)));
+  const toLight = normalize(lightDir.xz.add(vec2(1e-4))).mul(DOME_CLOUDS.toSun);
+  const cs = dens(puff(w.add(toLight).sub(o).div(DOME_CLOUDS.puff)));
+  const light = clamp(float(1).sub(c.mul(0.65)).add(c.sub(cs).mul(0.6)), 0, 1);
+  const toSun = max(dot(d, lightDir), 0);
+  const low = float(1).sub(smoothstep(0, 0.3, d.y));
+  const col0 = mix(shade, lit, light).add(lit.mul(pow(toSun, 12).mul(1.3).add(pow(toSun, 3).mul(0.08))).mul(float(1).sub(c.mul(0.8))));
+  const col = mix(col0, haze, min(0.9, float(1).sub(exp(t.mul(-0.1))).mul(0.6).add(low.mul(0.25))));
+  const a = c.mul(fade).mul(smoothstep(0, 0.035, d.y));
+  // Cirrus.
+  const tc = max(height.add(DOME_CLOUDS.cirrusAbove).sub(ro.y), 0).div(dy);
+  const qc: N = (mat2(0.94, -0.34, 0.34, 0.94) as N).mul(ro.xz.add(d.xz.mul(tc)).sub(o.mul(vec2(1.9, -1.2))));
+  const streak = map(vec2(qc.x.div(5), qc.y.div(0.7)).add(0.41)).mul(0.6).add(map(vec2(qc.x.div(1.6), qc.y.div(0.13)).add(0.77)).mul(0.4));
+  const ci = smoothstep(0.6, 0.85, streak).mul(smoothstep(0.25, 0.6, k.add(0.25))).mul(cirrusFade).mul(smoothstep(0.02, 0.15, d.y));
+  const cirrus = mix(lit, haze, low.mul(0.4).add(0.25)).add(lit.mul(pow(toSun, 8).mul(0.5)));
+  return mix(mix(sky, cirrus, ci.mul(0.3)), col, a);
+}
+
+/** The dome: the daylight sky, the night's blue with stars and the Milky Way, the moon with its phase; the clouds unless `clouds` is false. */
+export function skyDomeMaterial(u: SkyDomeUniforms, clouds = true) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false });
   const sunDir = shared(u.sunDir, new THREE.Vector3());
   const moonDir = shared(u.moonDir, new THREE.Vector3());
@@ -90,6 +140,15 @@ export function skyDomeMaterial(u: SkyDomeUniforms) {
       col.assign(mix(col, max(col, face.mul(lit).mul(mix(0.9, 0.8, night))).add(vec3(0.012, 0.014, 0.02).mul(night)), show));
     });
     col.addAssign(vec3(0.75, 0.8, 0.95).mul(pow(max(mc, 0), 60).mul(0.08).mul(night).mul(smoothstep(-0.02, 0.1, moonDir.y))));
+    // The clouds last, over the stars and the moon; skipped where none show
+    // (the branch is on uniforms only, so its texture reads may take their
+    // mip levels from the screen as usual).
+    if (clouds) {
+      const fades: N = shared(u.cloudFade, 0).add(shared(u.cirrusFade, 0));
+      If(fades.greaterThan(0.002), () => {
+        col.assign(domeClouds(u, d, col));
+      });
+    }
     return vec4(col, 1);
   })();
   return m;
