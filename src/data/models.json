@@ -2807,19 +2807,19 @@
  "ishtar-gate": {
   "kind": "hero",
   "meters": [
-   22.032,
+   21.965,
    15,
-   9.255
+   9.291
   ],
   "tris": [
-   13445,
-   8000,
+   13286,
+   7999,
    1500
   ],
   "files": [
-   "/models/ishtar-gate-lod0-82de8d7cd94d.glb",
-   "/models/ishtar-gate-lod1-e22c0b50182a.glb",
-   "/models/ishtar-gate-lod2-2133246a80b1.glb"
+   "/models/ishtar-gate-lod0-5d7a17b452d0.glb",
+   "/models/ishtar-gate-lod1-e3686bf86210.glb",
+   "/models/ishtar-gate-lod2-68be5764394c.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
