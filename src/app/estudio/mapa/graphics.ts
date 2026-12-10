@@ -12,14 +12,12 @@ export type Graphics = {
   ao: boolean;
   /** Pixels per point: 0 follows the GPU (dynamic resolution), else held still. */
   sharpness: number;
-  /** How much grass, ground cover and flowers are drawn round the camera. */
-  vegetation: "low" | "normal" | "high";
   /** The profiler panel (frame time, GPU time, draws). */
   stats: boolean;
 };
 
 export const GRAPHICS_KEY = "mapa-graficos";
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, vegetation: "normal", stats: false };
+export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false };
 
 /** What was saved, or the defaults (no URL overrides). */
 export function savedGraphics(): Graphics {

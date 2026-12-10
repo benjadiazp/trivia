@@ -27,7 +27,7 @@ import { createWalk } from "./walk";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createContactShadows } from "./contactShadows";
-import { currentGraphics } from "./graphics";
+import { currentGraphics, type Graphics } from "./graphics";
 import { createModels, METER } from "./models";
 import { createMasonryMaterial } from "./masonry";
 import { createTowns } from "./towns";
@@ -103,6 +103,14 @@ export type MapScene = {
   onCinema: (fn: (directing: boolean) => void) => void;
   /** Gives the camera back from the shots, to the view the user had. */
   releaseCamera: () => void;
+  /**
+   * The graphics settings (graphics.ts) as this scene was built: the
+   * renderer it runs on, the shadow quality its materials were made with,
+   * whether the AO pass and the profiler exist. A setting past these needs
+   * a reload; the rest is applied live by `setGraphics`.
+   */
+  graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean };
+  setGraphics: (g: Graphics) => void;
   /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
   inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople">;
 };
@@ -2186,6 +2194,17 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
+    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!gpuAO, stats: graphics.stats },
+    setGraphics(g) {
+      // Shadows and AO switch off (and back on, at the quality they were made with).
+      if (shadows) shadows.enabled = g.shadows > 0;
+      if (gpuAO) gpuAO.enabled = g.shadows > 0 && g.ao;
+      prof.setVisible(g.stats);
+      pinnedRatio = g.sharpness;
+      bestRatio = pinnedRatio || FULL_RATIO;
+      setRatio(bestRatio);
+      requestRender();
+    },
     debug: () => ({
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
