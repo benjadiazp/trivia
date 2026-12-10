@@ -407,7 +407,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         // Olive and palm crowns painted in their rows.
         If(kind.greaterThan(7.5).and(kind.lessThan(8.5)).or(kind.greaterThan(9.5)), () => {
           const palms = kind.greaterThan(9.5);
-          const sp = select(palms, float(8), float(10));
+          const sp = select(palms, float(8), float(13));
           const cell = fract(vec2(uM, vM).div(sp)).sub(0.5);
           const crown = smoothstep(0.2, 0.32, length(cell)).oneMinus();
           const sharp = smoothstep(sp.mul(0.15), sp.mul(0.4), pxM).oneMinus();

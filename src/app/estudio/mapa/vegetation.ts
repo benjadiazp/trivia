@@ -19,7 +19,7 @@
 // - Nearly nothing on bare desert.
 //
 // Placement: a jittered lattice that covers the whole world (one candidate
-// per 14 m cell, hashed from the cell's own numbers), each candidate kept
+// per 17 m cell, hashed from the cell's own numbers), each candidate kept
 // or not by the fields at its own point: blue-noise-like spacing, the same
 // every time, and seamless (tiles of 500 m are only a cache). Groves and
 // clearings come from a slow noise; north slopes and hollows are moister.
@@ -44,7 +44,7 @@ export type VegetationContext = {
   inTown: (x: number, z: number) => boolean;
 };
 
-const CELL = 14 * METER;
+const CELL = 17 * METER;
 /** How far trees are placed round the camera's target, and the vines. */
 const RANGE = 0.24;
 const VINES = 0.04;
@@ -88,13 +88,13 @@ function wildAt(f: Fields, x: number, z: number) {
     poplar: jordan * smooth(0.7, 0.95, f.wet) * 0.5,
     palm: Math.max(oasis, egypt * smooth(0.45, 0.85, f.wet), jordan * 0.35 * (1 - smooth(32.1, 32.4, lat))),
     reeds: Math.max(egypt, jordan, smooth(33.0, 33.1, lat) * (1 - smooth(33.2, 33.3, lat)) * levant) * smooth(0.85, 0.98, f.wet),
-    acacia: southDesert * arid * smooth(0.05, 0.3, valley) * (0.4 + 0.6 * (1 - smooth(0.4, 0.8, f.sand))),
+    acacia: southDesert * arid * smooth(0.02, 0.2, valley) * (0.4 + 0.6 * (1 - smooth(0.4, 0.8, f.sand))),
     shrub: (1 - arid * 0.75) * (0.25 + 0.4 * f.moist) * 0.45 * (1 - lebanon * smooth(1200, 1500, h) * 0.5),
   };
   // How thickly trees stand: woods where it is moist, groves and clearings
   // by a slow noise, open land in between.
   const grove = smooth(0.38, 0.72, fbm2(x, z, 260 * METER, 3));
-  const wood = Math.max(jordan * 0.8, w.cedar * 0.85, w.juniper * 0.4, w.oak * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, w.reeds * 0.9, w.acacia * 0.16, w.shrub * 0.18);
+  const wood = Math.max(jordan * 0.8, w.cedar * 0.6, w.juniper * 0.4, w.oak * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, w.reeds * 0.9, w.acacia * 0.35, w.shrub * 0.18);
   const density = wood * (0.2 + 1.3 * grove) * (1 - smooth(0.55, 0.9, f.slope) * 0.6);
   return { w, density };
 }
@@ -127,6 +127,12 @@ export function createVegetation(ctx: VegetationContext) {
   let lastPush = 0;
   let epoch = 0;
   let busy = false;
+  // Fewer trees when the woods are thick (the Lebanon): models.ts draws
+  // every copy it is given, so the wild ones stay within a budget.
+  const BUDGET = 6000;
+  let crowd = 1;
+  // Thinned again: another frame is needed to choose again.
+  let again = false;
   const f: Fields = { stamp: 0, lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
 
   /** All candidates in a tile (always the same). */
@@ -174,7 +180,7 @@ export function createVegetation(ctx: VegetationContext) {
   /** What of a tile is shown in the year, at this distance band. */
   const assemble = (cands: Candidate[], band: number): ModelInstance[] => {
     // Far tiles keep only some of their trees (they are cards there).
-    const keep = band === 0 ? 1 : band === 1 ? 0.7 : 0.45;
+    const keep = (band === 0 ? 1 : band === 1 ? 0.6 : 0.3) * crowd;
     const out: ModelInstance[] = [];
     for (const c of cands) {
       // People clear the woods round their towns for fields and pasture.
@@ -190,6 +196,15 @@ export function createVegetation(ctx: VegetationContext) {
   const rebuild = () => {
     list = [];
     for (const s of shown.values()) for (const m of s.list) list.push(m);
+    // Over the budget: thin them all a little more next time (and back up
+    // when there is room again).
+    const wild = list.length;
+    const want = wild > BUDGET ? Math.max(0.1, (crowd * BUDGET) / wild) : wild * 1.5 < BUDGET * 0.9 && crowd < 1 ? Math.min(1, crowd * 1.5) : crowd;
+    if (Math.abs(want - crowd) > 0.05) {
+      crowd = want;
+      epoch++;
+      again = true;
+    }
     for (const m of farm) list.push(m);
   };
 
@@ -206,6 +221,7 @@ export function createVegetation(ctx: VegetationContext) {
         return had;
       }
       enabled = true;
+      again = false;
       const start = performance.now();
       const cx = Math.floor(target.x / ECO_TILE);
       const cz = Math.floor(target.z / ECO_TILE);
@@ -277,6 +293,6 @@ export function createVegetation(ctx: VegetationContext) {
     },
     instances: () => list,
     /** Still planting: keep the frames coming. */
-    busy: () => enabled && busy,
+    busy: () => enabled && (busy || again),
   };
 }

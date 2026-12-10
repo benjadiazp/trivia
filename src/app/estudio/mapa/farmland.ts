@@ -254,7 +254,7 @@ export const FIELD_GLSL = /* glsl */ `
         // Olive and palm crowns painted in their rows (the trees themselves
         // stand over them near; from afar, these are the grove).
         if (kind > 7.5 && kind < 8.5 || kind > 9.5) {
-          float sp = kind > 9.5 ? 8.0 : 10.0;
+          float sp = kind > 9.5 ? 8.0 : 13.0;
           vec2 cell = fract(vec2(uM, vM) / sp) - 0.5;
           float crown = 1.0 - smoothstep(0.2, 0.32, length(cell));
           float sharp = 1.0 - smoothstep(sp * 0.15, sp * 0.4, pxM);
@@ -637,7 +637,8 @@ export function createFarmland(ctx: FarmlandContext) {
     const age = 0.6 + p.seed * 0.5;
     if (p.kind === CROP.olive) {
       const taken = new Set<string>();
-      grid(10, p.terraced ? 5 : 10, (x, z, i, j) => {
+      // Olives stood far apart, 10 to 15 m (they need the room).
+      grid(13, p.terraced ? 6 : 13, (x, z, i, j) => {
         if (rnd(i, j, 1) < 0.16) return; // a tree gone, or never planted
         let X = x + (rnd(i, j, 2) - 0.5) * 3.5 * METER;
         let Z = z + (rnd(i, j, 3) - 0.5) * 3.5 * METER;
@@ -654,7 +655,7 @@ export function createFarmland(ctx: FarmlandContext) {
     } else if (p.kind === CROP.vine) {
       // Rows of vines (each model a stretch of about 4 m), 3 m apart.
       const taken = new Set<string>();
-      grid(4.3, 3.2, (x, z, i, j) => {
+      grid(4.3, 4.2, (x, z, i, j) => {
         // Every other stretch of a row (the vines sprawl between).
         if ((i + j) % 2 || rnd(i, j, 1) < 0.08) return;
         let X = x;
@@ -931,15 +932,18 @@ export function createFarmland(ctx: FarmlandContext) {
      */
     plantsNear(x: number, z: number, range: number, vineRange: number) {
       const out: ModelInstance[] = [];
-      for (const p of all) {
-        const d = Math.hypot(p.cx - x, p.cz - z) - p.r;
-        if (d > range || (p.kind === CROP.vine && d > vineRange)) continue;
-        const keep = d < range * 0.4 ? 1 : 0.35;
+      // Nearest parcels first; past a budget of copies, only some of each
+      // parcel's trees (models.ts draws every copy it is given).
+      const near = all.map((p) => ({ p, d: Math.hypot(p.cx - x, p.cz - z) - p.r })).filter((e) => e.d <= range && (e.p.kind !== CROP.vine || e.d <= vineRange));
+      near.sort((a, b) => a.d - b.d);
+      for (const { p, d } of near) {
+        const keep = out.length < 2500 && d < range * 0.5 ? 1 : out.length < 5000 ? 0.3 : 0.12;
         const list = plantsOf(p);
         for (let i = 0; i < list.length; i++) if (keep === 1 || hash2(p.id, i, 99) < keep) out.push(list[i]);
       }
       return out;
     },
+
     /** The ground changed: stand the plants on it again. */
     reground() {
       for (const p of all) if (p.plants) for (const m of p.plants) m.position.y = ctx.groundAt(m.position.x, m.position.z);
