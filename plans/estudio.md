@@ -52,6 +52,7 @@ the rounds below.
 | 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. Next: the march of Números 10 as a story effect, Elim's 70 palms and 12 springs |
 | 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
 | 41 | Jerusalén in 1943 was the generic round town; towns without a plan must look like real towns (owner, 2026-12-09) | done (see "Early Jerusalén and the generated towns" below): Salem and Jebús researched and drawn; generated towns sized by age, walled by rule, fitted to their hill, gates to the roads and the water, streets grown street by street; to do: build towns in a worker, courtyard compounds |
+| 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -1091,3 +1092,70 @@ the note that it was after Jericó and Hai.
 - **Left:** a fall clip for soldiers (Meshy animation); `tilt` is not read by
   webgpu/models.ts, so on ?webgpu the fallen stand; the march of the kings
   out of the cave (Josué 10:22-27) is not shown.
+
+### Plants and farmland (2026-12-10)
+
+The owner saw a square block of olive trees east of Jerusalén ("why are
+the trees placed in a grid?") and fields like stickers. Placement is now one
+system (research: ~/trivia-research-cache/research/vegetation.md):
+
+- `ecology.ts`: fields any layer samples at a world point, worked out per
+  500 m tile on a 50 m grid (bilinear, so no square steps): height, slope and
+  its direction in metres from the ground's own mesh (finer when the fine
+  tiles arrive: `refine()`), north-facing slopes, hollows at 150 m and 600 m
+  (wadis), nearness to water, green and sand from the photo (bilinear), one
+  moisture, and live: how near a town of the year is, the roads of the year.
+- `vegetation.ts`: wild plants on a world lattice of 17 m cells, one hashed
+  candidate each, kept by the density at its own point (blue-noise-like,
+  seamless: tiles are only a cache). Species weights rise and fall smoothly
+  with the fields and the region: cedars high on the Lebanon (junipers
+  below), oaks and terebinths in moist hills (Galilea, Carmel, Basán), wild
+  olives on the slopes, sycamore figs in the low plains, the Jordán's thicket
+  of tamarisks, poplars and reeds, palms at the oases and the Nile, acacias
+  in desert wadis, shrubs round the trees; groves and clearings by noise;
+  cleared round towns; none in towns, fields, roads, the camp or water.
+  Random turn, size by moisture, a lean on slopes. Stand-ins until models
+  exist: oak/terebinth = sycamore fig, juniper = small cedar, poplar = tall
+  tamarisk, reeds = papyrus. Tiles are planted a few milliseconds a frame;
+  wild copies are held to a budget of ~6,000 (thinned further when the woods
+  are thick).
+- `farmland.ts` owns the fields (towns.ts no longer makes them; it hands
+  over its outline, its gates' streets and the spots it keeps: threshing
+  floor, presses, folds, well). Round each town standing in the year the
+  land is cut into Voronoi cells (62 m, 85 m on the plains of Egypt and
+  Mesopotamia) with paths between; nearer cells are tilled, further ones
+  thin out to pasture. On slopes a parcel runs along the contour and is
+  terraced: a stone wall every 1.5 m of height, drawn by the ground shader
+  from the height itself and, near the camera, as low dry-stone walls in
+  code (masonry). Olives and vines stand on the terraces in rows along them;
+  orchards of palms at Jericó and En-guedí; Gethsemane is a fixed olive
+  grove on the Mount of Olives, which is mostly olives. Crops: barley,
+  wheat, flax, gardens near the town, fallow, ploughed, stubble, olives,
+  vines, palms. The season (`fieldUniforms.fieldSeason`, `SEASON`) is
+  Nisán by default: barley ripe and some reaped, wheat green-gold, flax in
+  bloom. Booths in some fields and vineyards (Isaías 1:8; 5:2). Towns are
+  laid out a few seeds per frame, nearest first (those over 6 km away wait).
+- The ground of the parcels is painted by the ground's shaders (life.ts
+  `FIELD_GLSL`, webgpu/ground.ts in TSL) from a 2048² mask round the camera
+  (4 m texels: kind, row direction, terraced, a soft edge), with rows and
+  furrows along each parcel, patches, field walls, olive crowns painted in
+  rows from afar, and ragged edges.
+- grass.ts has a third layer: crop stalks with their ears (barley, wheat,
+  flax, garden plants, stubble), denser and taller than grass, from the same
+  mask; grass, ground cover and flowers read the ecology and the farmland
+  (thicker in moist hollows, weeds under olives, no shrubs in tilled fields,
+  flowers in open meadows and fallow).
+- Hooks for row 29: `farmland.parcels()` (kind, outline, rows, terraces)
+  and `WORK` (ploughing, reaping, gleaning as Rut, pruning, the vintage,
+  beating olives, by season).
+- Measured only on a busy machine (load 37-60, other map tabs open), so
+  frame rates mean little: `vegetation.update` per frame while orbiting
+  Jerusalén ~0.2 ms mean (WebGPU) / 1.4 ms mean, 7.5 ms worst (WebGL);
+  laying out Jerusalén's ~1,500 parcels takes ~160 ms in all, spread over
+  frames; an ecology tile ~1.3 ms. Plant copies near Jerusalén: ~4,400 (was
+  ~2,500). To do: measure fps and GPU on a quiet machine (the stalks' layer
+  is ~1.4 M triangles, 210² tufts of 32, drawn only when a field is in its
+  patch; the owner's 200 m spot read 3.6 M triangles before, 8.2 M after).
+- Known: fields depend on which ground tiles were loaded when a town was
+  laid out (heights from the mesh); the woods round Nazaret stay thin (the
+  photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.

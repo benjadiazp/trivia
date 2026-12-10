@@ -18,10 +18,14 @@ type Tex = { value: THREE.Texture };
 /** The maps of a patch, read in the vertex stage (no derivatives there). */
 const at = (t: THREE.Texture, p: N): N => (texture(t, p) as N).level(0);
 
-export type GrassUniforms = { grassCenter: V2; grassTexCenter: V2; grassSpan: Num; grassHeight: Tex; grassDensity: Tex; grassFade: Num };
+export type GrassUniforms = { grassCenter: V2; grassTexCenter: V2; grassSpan: Num; grassHeight: Tex; grassDensity: Tex; grassCrop: Tex; grassCropColor: Tex; grassFade: Num };
 
-/** grass.ts's blades: one layer (`patch` wide, `hole`: what the nearer layer covers, `edge`: where it starts to thin). */
-export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number, edge: number) {
+/**
+ * grass.ts's blades: one layer (`patch` wide, `hole`: what the nearer layer
+ * covers, `edge`: where it starts to thin). `crops`: the fields' stalks, from
+ * the crop maps (how thick, how tall, their colour) instead of the grass's.
+ */
+export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number, edge: number, crops = false) {
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
   // Both sides lit as the front (as the WebGL material draws them): the
   // back of a blade or a card is not in its own shadow.
@@ -48,9 +52,10 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
     let e: N = float(1).sub(smoothstep(edge, 0.5, length(rel).add(aRand.y.sub(0.5).mul(0.12))));
     // The far layer leaves out what the near one covers, blending across.
     if (hole > 0) e = e.mul(smoothstep(hole * 0.8, hole, length(world.sub(center)).add(aRand.x.sub(0.5).mul(hole * 0.2))));
-    const grow = step(aRand.x, dens).mul(e).mul(fade);
-    const h = aRand.y.mul(aRand.y).mul(0.45).add(0.25).mul(METER).mul(grow);
-    const w = aRand.w.mul(0.3).add(0.35).mul(METER).mul(grow);
+    const cropHere: N = at(g.grassCrop.value, uvG);
+    const grow = step(aRand.x, crops ? cropHere.r : dens).mul(e).mul(fade);
+    const h = (crops ? cropHere.g.mul(aRand.y.mul(0.35).add(0.8)) : aRand.y.mul(aRand.y).mul(0.45).add(0.25)).mul(METER).mul(grow);
+    const w = (crops ? aRand.w.mul(0.4).add(0.8) : aRand.w.mul(0.3).add(0.35)).mul(METER).mul(grow);
     const ground = at(g.grassHeight.value, uvG).r;
     const c = cos(aRand.z);
     const s = sin(aRand.z);
@@ -58,15 +63,17 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
     const gust = sin(world.x.mul(2200).add(t.mul(1.6))).mul(0.5).add(sin(world.y.mul(1700).add(t.mul(1.1))).mul(0.5));
     const bend = gust.mul(0.35).add(0.25).add(sin(t.mul(4).add(aRand.z.mul(7))).mul(0.15)).mul(p.y).mul(p.y);
     tip.assign(p.y);
-    // Greener and drier blades, mixed.
-    tint.assign(mix(vec3(0.16, 0.2, 0.05), vec3(0.42, 0.36, 0.13), aRand.w.mul(0.8).add(aRand.y.mul(0.2))));
+    // Greener and drier blades, mixed; a crop's own colour.
+    if (crops) tint.assign(at(g.grassCropColor.value, uvG).rgb.mul(aRand.w.mul(0.3).add(0.85)));
+    else tint.assign(mix(vec3(0.16, 0.2, 0.05), vec3(0.42, 0.36, 0.13), aRand.w.mul(0.8).add(aRand.y.mul(0.2))));
     return vec3(
       p.x.mul(c).sub(p.z.mul(s)).mul(w).add(bend.mul(h).mul(0.6)).add(world.x),
       p.y.mul(h).add(ground),
       p.x.mul(s).add(p.z.mul(c)).mul(w).add(bend.mul(h).mul(0.25)).add(world.y)
     );
   })();
-  m.colorNode = vec4(tint.mul(tip.mul(0.75).add(0.45)), 1);
+  // Crops: stems greener below, the ears the crop's colour.
+  m.colorNode = crops ? vec4(mix(tint.mul(vec3(0.55, 0.75, 0.45)), tint, smoothstep(0.45, 0.8, tip)).mul(tip.mul(0.6).add(0.5)), 1) : vec4(tint.mul(tip.mul(0.75).add(0.45)), 1);
   return m;
 }
 
@@ -106,7 +113,8 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
     if (kind === "stone") {
       const want = land.b
         .mul(land.r.oneMinus().mul(0.25).add(0.12).add(smoothstep(0.08, 0.35, slope).mul(0.9)))
-        .mul(land.g.mul(0.7).oneMinus());
+        .mul(land.g.mul(0.7).oneMinus())
+        .mul(land.a.mul(0.65).add(0.35));
       const grow = step(aRand.x, want).mul(edge).mul(fade);
       const size = pow(aRand.w, 4).mul(0.5).add(0.08).mul(METER).mul(grow);
       const q = p.mul(size);
@@ -114,6 +122,7 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
       return vec3(q.x.mul(c).sub(q.z.mul(s)).add(world.x), q.y.sub(size.mul(0.08)).add(ground), q.x.mul(s).add(q.z.mul(c)).add(world.y));
     }
     const want = land.b
+      .mul(land.a)
       .mul(land.g.oneMinus())
       .mul(float(1).sub(land.r.sub(0.45).abs().mul(2)).mul(0.35).add(0.12))
       .mul(float(1).sub(smoothstep(0.3, 0.6, slope)));
