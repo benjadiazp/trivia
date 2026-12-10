@@ -18,6 +18,8 @@ import * as THREE from "three/webgpu";
 import {
   Fn,
   If,
+  cameraProjectionMatrix,
+  cameraViewMatrix,
   atomicAdd,
   atomicLoad,
   atomicStore,
@@ -361,6 +363,31 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       return world;
     })();
   };
+  // In the shadow maps (shadows.ts): every draw is the view's list, so each
+  // cascade would place every copy in the view, kilometres of houses for a
+  // map 80 m wide. A copy is placed only if it falls in the map being drawn
+  // (its centre in the shadow camera's box, give or take its size) and is
+  // at least three texels across there; the rest collapse to a point, which draws
+  // nothing, without the bones or the placing.
+  const shadowMapSize = uniform(1024);
+  const castCopy = (place: N) => {
+    const listBase: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.listBase);
+    const radius: N = uniform(1).onObjectUpdate(({ object }: N) => object.userData.radius);
+    return Fn(() => {
+      const idx = vertex.list.element(listBase.add(instanceIndex));
+      const py = vertex.pos.element(idx);
+      const ss = vertex.scale.element(idx);
+      const r = radius.mul(ss.x).mul(ss.y.max(ss.z).max(ss.w));
+      const clip: N = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(py.xyz, 1));
+      const sx: N = (cameraProjectionMatrix as N).element(0).x.abs();
+      const sy: N = (cameraProjectionMatrix as N).element(1).y.abs();
+      const inside = clip.x.abs().lessThan(r.mul(sx).add(1)).and(clip.y.abs().lessThan(r.mul(sy).add(1)));
+      const seen = r.mul(sx).mul(shadowMapSize).greaterThan(3);
+      const out: N = vec3(0).toVar();
+      If(inside.and(seen), () => out.assign(place));
+      return out;
+    })();
+  };
   const animTimeNode: N = uniform(0).onFrameUpdate(() => animTime.value);
   const clipClockNode: N = uniform(0).onFrameUpdate(() => clipClock.value);
   const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
@@ -372,6 +399,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const masonry = source.userData.masonry as number | undefined;
       const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial);
       node.positionNode = placeCopy(anim);
+      node.castShadowPositionNode = castCopy(node.positionNode);
       nodeMaterials.set(key, (m = node));
     }
     return m;
@@ -382,6 +410,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   const markLoaded = (model: string, level: number) => {
     loadedMask.array[indexOf(model)] |= 1 << level;
     loadedDirty = true;
+  };
+  // How far a part reaches from its model's origin (metres, unscaled).
+  const partRadius = (p: Part) => {
+    if (!p.geometry.boundingSphere) p.geometry.computeBoundingSphere();
+    const b = p.geometry.boundingSphere!.clone().applyMatrix4(p.local);
+    return b.center.length() + b.radius;
   };
   const addDraws = (model: string, level: number, lvl: Level) => {
     const m = indexOf(model);
@@ -413,6 +447,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         local: p.local.clone(),
         localInverse: p.local.clone().invert(),
         localNormal: new THREE.Matrix3().getNormalMatrix(p.local),
+        radius: partRadius(p),
       };
       group.add(mesh);
       draws.push({ mesh, counter: m * L + level, tris: count / 3 });
@@ -673,7 +708,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
      * Shadows: `toLight` the key light's direction (null: none), `reach` how
      * far from the camera the shadow maps go (world units).
      */
-    setShadows(toLight: THREE.Vector3 | null, reach: number) {
+    setShadows(toLight: THREE.Vector3 | null, reach: number, mapSize = 1024) {
+      shadowMapSize.value = mapSize;
       if (!toLight || toLight.y <= 0.02) {
         sweepFar.value = 0;
         return;

@@ -8,20 +8,20 @@
 // sun (so they shade the valleys at a low sun), the biases are a few
 // centimetres. Cascade sizes change only in steps of a quarter octave, and
 // three snaps each cascade to its texels, so shadows don't shimmer while the
-// camera moves. The far cascades are drawn again every other frame.
+// camera moves. The far cascades are drawn again every other frame, by
+// turns.
 //
-// `?sombras=0|1|2`: off (the default for now); three 1024 maps; three 2048
-// maps. WebGL has none of this (it keeps the baked occlusion and the contact
-// shadows).
+// `?sombras=0|1|2`: off (the default, for now); three 1024 maps; three 2048 maps.
+// With them comes screen-space AO near the ground (ao.ts). WebGL has none
+// of this (it keeps the baked occlusion and the contact shadows).
 //
-// NOT WORKING YET (2026-12-10): the maps are drawn (casters in them, the
-// cascades where they should be, the lookup's coordinates check out on the
-// CPU), but every lookup reads "lit", with three's PCF, with the filter
-// below, with the reversed depth buffer off, and with a plain shadow without
-// cascades; three's own CSM example works in the same browser. Next: draw
-// a cascade's depth map on screen to see whether the pass writes depth at
-// all, then look at the override material with our positionNode.
-// See plans/estudio.md, "Bakes, shadows and AO".
+// They were drawn but never seen until 2026-12-10: the ground's material
+// reads 14 textures, the three cascades made 17, past WebGPU's default
+// limit of 16 a stage, so its render pipeline failed to build (a WebGPU
+// validation error in the console) and no ground with the lookup was ever
+// drawn. index.ts
+// now asks the device for the adapter's limit; without 17 there are no
+// shadows. See plans/estudio.md, "Bakes, shadows and AO".
 import * as THREE from "three/webgpu";
 import { CSMShadowNode } from "three/examples/jsm/csm/CSMShadowNode.js";
 import { Fn, float, interleavedGradientNoise, ivec2, screenCoordinate, step as stepNode, textureLoad, vec2 } from "three/tsl";
@@ -32,7 +32,7 @@ type N = any;
 
 export type ShadowQuality = 0 | 1 | 2;
 
-/** The quality asked for in the address (?sombras=0|1|2), off by default until they work. */
+/** The quality asked for in the address (?sombras=0|1|2), off by default (see the budget in plans/estudio.md). */
 export const shadowQuality = (params: URLSearchParams): ShadowQuality => {
   const v = Number(params.get("sombras") ?? 0);
   return v <= 0 ? 0 : v === 1 ? 1 : 2;
@@ -46,6 +46,9 @@ const OFF_ABOVE = 0.6;
 export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE.PerspectiveCamera; light: THREE.DirectionalLight; quality: ShadowQuality }) {
   const { renderer, camera, light, quality } = o;
   if (quality === 0) return null;
+  // The ground needs 17 textures a stage with them (webgpu/index.ts).
+  const device = (renderer.backend as unknown as { device?: GPUDevice }).device;
+  if (device && device.limits.maxSampledTexturesPerShaderStage < 17) return null;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const size = quality === 2 ? 2048 : 1024;
@@ -66,8 +69,8 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   cam.layers.enable(1);
 
   // The ends of the cascades (world units), by the camera's distance to
-  // what it looks at, in steps: 1.5×, 5× and 15× that distance, at least a
-  // street's 50 m, 200 m and 600 m, at most 10 km.
+  // what it looks at, in steps: 1.5×, 4× and 10× that distance, at least a
+  // street's 50 m, 200 m and 500 m, at most 10 km.
   let ends = [0, 0, 0];
   const csm = new CSMShadowNode(light, {
     cascades: CASCADES,
@@ -121,7 +124,7 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
     aspect = camera.aspect;
     fov = camera.fov;
     const d = 2 ** (s / 4);
-    ends = [Math.max(50 * METER, 1.5 * d), Math.max(200 * METER, 5 * d), Math.min(1, Math.max(600 * METER, 15 * d))];
+    ends = [Math.max(50 * METER, 1.5 * d), Math.max(200 * METER, 4 * d), Math.min(1, Math.max(500 * METER, 10 * d))];
     csm.maxFar = ends[2];
     // Not before the first frame built it (it needs the camera from there).
     if (csm.camera) {
@@ -136,28 +139,30 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   };
 
   return {
+    /** For ?depurar: off without a reload (the maps stop being drawn). */
+    enabled: true,
     /** The shadow factor for materials that light themselves (the ground). */
     node: csm,
     /**
      * Before each frame: `distance` from the camera to the ground it looks at.
-     * `moved`: the camera moved this frame (every cascade is drawn again).
      */
-    update(distance: number, moved: boolean) {
+    update(distance: number) {
       // Built with the first frame: fitted again then, with the biases.
       if (csm.camera && !fitted) {
         fitted = true;
         step = NaN;
       }
       const changed = refit(distance);
-      const want = distance < OFF_ABOVE && light.shadow.intensity > 0.01;
+      const want = this.enabled && distance < OFF_ABOVE && light.shadow.intensity > 0.01;
       frame++;
       csm.lights.forEach((l, i) => {
         const shadow = l.shadow!;
         shadow.intensity = light.shadow.intensity;
         shadow.autoUpdate = false;
-        // The nearest every frame; the others every other frame while the
-        // view holds still (the people walking are near anyway).
-        shadow.needsUpdate = want && (i === 0 || moved || changed || (frame + i) % 2 === 0);
+        // The nearest every frame; the others every other frame, by turns,
+        // also while moving: a far map a frame late is not seen (its lookup
+        // keeps the matrix it was drawn with), and they cost the most.
+        shadow.needsUpdate = want && (i === 0 || changed || (frame + i) % 2 === 0);
         if (!want) shadow.intensity = 0;
       });
       on = want;
@@ -169,6 +174,8 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
     get reach() {
       return ends[2];
     },
+    /** Each cascade's map, in texels a side. */
+    size,
     /** For ?depurar: the cascades' ends and texel sizes, in metres. */
     report: () => ({
       ends: ends.map((e) => Math.round(e / METER)),

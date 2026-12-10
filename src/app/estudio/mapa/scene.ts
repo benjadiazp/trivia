@@ -294,6 +294,8 @@ export async function createMapScene(
   // ?webgpu: cascaded shadows from the sun (or the moon), ?sombras=0|1|2
   // (webgpu/shadows.ts). WebGL has none: baked occlusion and contact shadows.
   const shadows = gpu && gpuRenderer ? gpu.createShadows({ renderer: gpuRenderer, camera, light: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createShadows"]>[0]["light"], quality: gpu.shadowQuality(params) }) : null;
+  // With them, screen-space AO near the ground (webgpu/ao.ts).
+  const gpuAO = gpu && gpuRenderer ? gpu.createAO({ renderer: gpuRenderer, scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createAO"]>[0]["scene"], camera, quality: shadows ? gpu.shadowQuality(params) : 0 }) : null;
 
   const controls = new MapControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -338,6 +340,7 @@ export async function createMapScene(
     addLife(shader, wideKind);
   };
   const disposables: { dispose: () => void }[] = [detailMaterial, wideMaterial, wideTexture, detailTexture, wideKind, detailKind];
+  if (gpuAO) disposables.push(gpuAO);
 
   // Level of detail: each chunk shows a finer mesh near the camera and a
   // coarser one far away, and chunks off screen aren't drawn at all. The
@@ -1809,7 +1812,7 @@ export async function createMapScene(
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
-    if (shadows && gpuModels) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach);
+    if (shadows && gpuModels) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.size);
     models.update();
     prof.end("models");
     hideBehindHills(distance);
@@ -1887,9 +1890,10 @@ export async function createMapScene(
     contact?.update(camera.position);
     if (shadows) {
       for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
-      shadows.update(distance, !!(flight || moving));
+      shadows.update(distance);
     }
-    renderer.render(scene, camera);
+    if (gpuAO?.update(distance)) gpuAO.render();
+    else renderer.render(scene, camera);
     for (const o of left) o.visible = true;
     prof.endDraw();
     prof.end("render");
@@ -2170,6 +2174,9 @@ export async function createMapScene(
   const api: MapScene = {
     debug: () => ({
       shadows: shadows?.report(),
+      // For profiling: `.enabled = false` turns either off without a reload.
+      shadowMaps: shadows,
+      ao: gpuAO,
       ecology, farmland, vegetation, fieldUniforms, project: terrain.project,
       // Copies shown as a story's (to try per-copy clips: a soldier's fall on clipClock).
       showModels: (list: import("./models").ModelInstance[]) => {

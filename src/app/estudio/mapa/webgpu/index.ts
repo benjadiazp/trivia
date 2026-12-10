@@ -17,6 +17,7 @@ export { birdsNodeMaterial, cloudLayerNodeMaterial, cloudsNodeMaterial } from ".
 export { vfxNodeMaterial } from "./vfx";
 export { blockNodeMaterial } from "./blocks";
 export { createShadows, shadowQuality, type Shadows } from "./shadows";
+export { createAO, type AO } from "./ao";
 
 /** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
 export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>
@@ -30,7 +31,13 @@ export { createGpuWater } from "./water";
  */
 export async function createRenderer(timing: boolean) {
   if (!("gpu" in navigator)) return null;
-  const renderer = new THREE.WebGPURenderer({ antialias: true, reversedDepthBuffer: true, trackTimestamp: timing });
+  // The ground samples 14 textures; the shadows' three cascades make 17,
+  // past WebGPU's default of 16 a stage, and its pipeline would fail (it
+  // then drew without its shadows). Most GPUs allow far more (Apple: 48):
+  // ask for what the adapter has, up to 32.
+  const adapter = await navigator.gpu.requestAdapter().catch(() => null);
+  const textures = Math.min(32, adapter?.limits.maxSampledTexturesPerShaderStage ?? 16);
+  const renderer = new THREE.WebGPURenderer({ antialias: true, reversedDepthBuffer: true, trackTimestamp: timing, requiredLimits: { maxSampledTexturesPerShaderStage: textures } } as ConstructorParameters<typeof THREE.WebGPURenderer>[0]);
   try {
     await renderer.init();
   } catch {

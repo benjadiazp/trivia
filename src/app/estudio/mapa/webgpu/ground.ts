@@ -150,6 +150,17 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const caster = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
     caster.maskNode = keep();
     m.userData.caster = caster;
+    // The ground has no normals, so three's normal offset does nothing: it
+    // would shade itself in fine stripes ("acne"). The point looked up is
+    // moved off the ground along its own face (from the derivatives) by
+    // about a texel of the cascade it falls in, which grows
+    // with the distance from the camera (a cascade's texel is about 2.2 /
+    // 1024 of its far end). No more: a house 4 m tall must still shade the
+    // point under it.
+    const face: N = normalize(cross(dFdx(positionWorld) as N, dFdy(positionWorld) as N));
+    const up: N = select(face.y.lessThan(0), face.negate(), face);
+    const off = max(0.1 * METER, length(positionWorld.sub(cameraPosition)).mul(0.0025));
+    (m as unknown as { receivedShadowPositionNode: N }).receivedShadowPositionNode = positionWorld.add(up.mul(off));
   }
 
   // The detail pictures are measured from near the camera, in the vertex
