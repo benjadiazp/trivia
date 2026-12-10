@@ -50,6 +50,11 @@ for (const m of entries) {
     if (anim) unskin(doc, anim.bones, m.id);
     const pbr = await addPbrMaps(doc, `${source}/${m.id}/lod${level}`, m.metal === true);
     if (pbr && level > 0) addTangents(doc);
+    // A model with Meshy's own PBR keeps its maps, and gets our occlusion.
+    if (!pbr) await addOcclusion(doc, `${source}/${m.id}/lod${level}_orm.png`);
+    // The baked occlusion, contact, cavity and worn edges in the colour
+    // itself, on every level (lod2 too, so nothing pops between them).
+    await bakeIntoAlbedo(doc, `${source}/${m.id}/lod0_bake.png`);
     // A level without maps (lod2) takes the mean roughness of the one before,
     // so the switch between them doesn't show.
     const prevOrm = `${source}/${m.id}/lod${level - 1}_orm.png`;
@@ -124,6 +129,49 @@ async function addPbrMaps(doc, base, metal) {
     mat.setOcclusionTexture(orm).setOcclusionStrength(1);
     mat.setMetallicRoughnessTexture(orm).setRoughnessFactor(1).setMetallicFactor(metal ? 1 : 0);
   }
+  return true;
+}
+
+/**
+ * The bake's factors (scripts/models/blender-pbr.py lod0_bake.png: R the
+ * albedo's factor, linear; G the lightening of worn edges, ×0.25) applied to
+ * the colour picture of every material, at its own size. The colour is
+ * sRGB, so a linear factor f is f^(1/2.2) on it. The work folder's GLBs are
+ * left as they are: importing again doesn't darken twice.
+ */
+async function bakeIntoAlbedo(doc, bakePath) {
+  if (!existsSync(bakePath)) return false;
+  const done = new Set();
+  for (const mat of doc.getRoot().listMaterials()) {
+    const tex = mat.getBaseColorTexture();
+    if (!tex || done.has(tex)) continue;
+    done.add(tex);
+    const img = sharp(tex.getImage());
+    const { width, height } = await img.metadata();
+    const { data: px, info } = await img.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const { data: k } = await sharp(bakePath).resize(width, height, { kernel: "linear" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const out = Buffer.alloc(width * height * 3);
+    for (let i = 0, j = 0; i < width * height; i++, j += 3) {
+      const f = Math.pow(k[j] / 255, 1 / 2.2) * (1 + (k[j + 1] / 255) * 0.25);
+      for (let c = 0; c < 3; c++) out[j + c] = Math.min(255, Math.round(px[i * info.channels + c] * f));
+    }
+    const bytes = await sharp(out, { raw: { width, height, channels: 3 } }).png().toBuffer();
+    tex.setImage(bytes).setMimeType("image/png");
+  }
+  return true;
+}
+
+/**
+ * Our baked occlusion (R of `<base>_orm.png`) for a model that keeps Meshy's
+ * own normal and metal-roughness maps: its own small texture, at half size.
+ */
+async function addOcclusion(doc, ormPath) {
+  if (!existsSync(ormPath)) return false;
+  const { width } = await sharp(ormPath).metadata();
+  const bytes = await sharp(ormPath).resize(Math.max(64, width >> 1)).extractChannel(0).toColourspace("b-w").webp({ quality: 85 }).toBuffer();
+  doc.createExtension(EXTTextureWebP).setRequired(true);
+  const occlusion = doc.createTexture("occlusion").setImage(bytes).setMimeType("image/webp").setURI("occlusion.webp");
+  for (const mat of doc.getRoot().listMaterials()) if (!mat.getOcclusionTexture()) mat.setOcclusionTexture(occlusion).setOcclusionStrength(1);
   return true;
 }
 

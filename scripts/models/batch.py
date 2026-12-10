@@ -8,8 +8,12 @@ ids given (or every id of the batch that is ready):
   1. download   each finished model's GLB (links from a saved list_tasks answer)
   2. lods       real size, three levels of detail and a preview (headless Blender)
   3. manifest   add it to the work folder's manifest.json
-  3b. pbr       bake normal, roughness and occlusion maps next to the levels
-                (blender-pbr.py; batch "-" = every model in models.json)
+  3b. bake      the Substance-style bake next to the levels (blender-pbr.py):
+                normals, roughness, occlusion, cavity, curvature, thickness
+                and ground contact from the full mesh, for the colour and the
+                ORM maps (`pbr` is the same step; `rebake` also imports).
+                Batch "-" = every model in src/data/models.json:
+                  python3 scripts/models/batch.py - rebake
   4. import     compress it into public/models and list it in src/data/models.json
 
   python3 scripts/models/batch.py <batch.json> <step> [--tasks tasks.json] [id ...]
@@ -106,25 +110,49 @@ def main():
             stats = [l for l in r.stdout.splitlines() if l.startswith(("STATS", "MATCH", "TONE"))]
             print(k, "\n  ".join(stats) if stats else (r.stdout + r.stderr)[-500:])
 
-    elif step == "pbr":
-        # Normal, roughness and occlusion maps baked from what each model
-        # already has (blender-pbr.py), next to its levels; `import` puts
-        # them in. "metal": true in the batch marks a polished metal thing.
-        path = f"{WORK}/models/manifest.json"
-        man = json.load(open(path))
+    elif step in ("pbr", "bake", "rebake"):
+        # The Substance-style bake (blender-pbr.py), next to each model's
+        # levels: normals, roughness, and from the full Meshy mesh occlusion,
+        # cavity, curvature, thickness and ground contact, composited into
+        # lod0_bake.png (for the colour) and the ORM maps; `import` puts them
+        # in. "metal": true in the batch marks a polished metal thing (that
+        # one key is written to the manifest, read fresh, so other agents'
+        # entries made meanwhile are kept). `rebake` = bake, then import.
+        # BAKE_DEVICE=GPU bakes on the Metal GPU.
+        app = json.load(open(f"{REPO}/src/data/models.json"))
+        done = []
         for k in ids:
             d = f"{WORK}/models/{k}"
             if not os.path.exists(f"{d}/lod2.glb"):
                 continue
+            # `bake` leaves a model whose bake is newer than the bake script
+            # (so several runs can share the list); `rebake` always bakes.
+            baked = f"{d}/lod0_bake.png"
+            if step != "rebake" and os.path.exists(baked) and os.path.getmtime(baked) > os.path.getmtime(f"{REPO}/scripts/models/blender-pbr.py"):
+                continue
             metal = batch[k].get("metal", False)
-            cfg = {"dir": d, "sizes": PBR_SIZES, "metal": metal}
+            info = app.get(k, {})
+            # Stone and plaster (houses, great buildings, landmarks): worn
+            # edges lighter; no light through thin parts (Meshy's shells).
+            stone = k.startswith("house-") or info.get("kind") == "hero" or batch[k].get("kind") in ("h", "b", "l")
+            cfg = {"dir": d, "sizes": PBR_SIZES, "metal": metal, "stone": stone, "animated": bool(info.get("anim")) or os.path.exists(f"{d}/anim.json"),
+                   "sources": [f"{WORK}/dl/{k}-pbr/model/meshy.glb", f"{WORK}/dl/{k}/model/meshy.glb", f"{WORK}/dl/{k}/anim/rig.glb"]}
+            if os.environ.get("BAKE_DEVICE"):
+                cfg["device"] = os.environ["BAKE_DEVICE"]
             r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{REPO}/scripts/models/blender-pbr.py", "--", json.dumps(cfg)], capture_output=True, text=True)
             out = [l for l in r.stdout.splitlines() if l.startswith(("PBR", "NOALBEDO"))]
             print(k, out[0] if out else (r.stdout + r.stderr)[-600:], flush=True)
-            e = next((e for e in man if e["id"] == k), None)
-            if e is not None and metal:
-                e["metal"] = True
-        json.dump(man, open(path, "w"), indent=1, ensure_ascii=False)
+            if out and out[0].startswith("PBR"):
+                done.append(k)
+            if metal:
+                path = f"{WORK}/models/manifest.json"
+                man = json.load(open(path))
+                e = next((e for e in man if e["id"] == k), None)
+                if e is not None and not e.get("metal"):
+                    e["metal"] = True
+                    json.dump(man, open(path, "w"), indent=1, ensure_ascii=False)
+        if step == "rebake" and done:
+            subprocess.run(["node", f"{REPO}/scripts/import-models.mjs", f"{WORK}/models", *done], check=True, cwd=REPO)
 
     elif step == "manifest":
         path = f"{WORK}/models/manifest.json"
@@ -196,7 +224,7 @@ def main():
         json.dump(man, open(path, "w"), indent=1, ensure_ascii=False)
 
     else:
-        print("step: download | lods | manifest | import | anim-download | anim-bake")
+        print("step: download | lods | manifest | bake | rebake | import | anim-download | anim-bake")
         sys.exit(1)
 
 

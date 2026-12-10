@@ -20,7 +20,7 @@
 // feet on the ground); a building on a slope stands on a stone base up to
 // the level of its highest corner.
 import * as THREE from "three";
-import { Builder } from "./buildings";
+import { Builder, withOcclusion } from "./buildings";
 
 const STONE = "#cfc3a8";
 const ASHLAR = "#cdc2a8";
@@ -263,5 +263,6 @@ function mergeLifted(base: Builder, top: Builder, lift: number) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
-  return g;
+  // Corners, colonnades, the foot of a wall on a court: occlusion per vertex.
+  return withOcclusion(g, [...base.solids, ...top.solids.map((s) => ({ ...s, y0: s.y0 + lift, y1: s.y1 + lift }))]);
 }

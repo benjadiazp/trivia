@@ -97,6 +97,12 @@ export const MASONRY_INDEX = Object.fromEntries(MASONRY.map((k, i) => [k, i])) a
 export const MASONRY_ATLAS = { cols: COLS, rows: ROWS, tile: TILE, metersPerTile: 2 };
 /** How strong the relief is, up close. */
 export const MASONRY_RELIEF = 1;
+/**
+ * The share of the occlusion per vertex (vertexAO.ts, `aAO`) put in the
+ * colour, so corners and eaves darken in sunlight too; the rest goes on the
+ * sky's light, as the baked models do (scripts/models/blender-pbr.py).
+ */
+export const MASONRY_AO_ALBEDO = 0.55;
 
 /**
  * A change to where a masonry material's vertices go (cityWalls.ts: walls
@@ -140,17 +146,20 @@ export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStan
   // The WebGPU path (webgpu/materials.ts) draws it with its own node material.
   material.userData.masonry = unitsPerMeter;
   material.userData.masonryDressed = dressed;
+  // Occlusion per vertex (vertexAO.ts); geometry without it reads 0, open.
+  (material as unknown as { defaultAttributeValues: Record<string, number[]> }).defaultAttributeValues = { aAO: [0] };
   startMasonryMaps();
   material.onBeforeCompile = (shader) => {
     shader.uniforms.masonryA = masonryMaps.a;
     shader.uniforms.masonryB = masonryMaps.b;
     shader.uniforms.masonryPerMeter = perMeter;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float masonryPerMeter;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;\nvarying vec3 vMasonryT;\nvarying vec3 vMasonryB;")
+      .replace("#include <common>", "#include <common>\nuniform float masonryPerMeter;\nattribute float aAO;\nvarying float vMasonryAO;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;\nvarying vec3 vMasonryT;\nvarying vec3 vMasonryB;")
       .replace(
         "#include <begin_vertex>",
         /* glsl */ `#include <begin_vertex>
         vMasonryP = position / masonryPerMeter;
+        vMasonryAO = aAO;
         vMasonryN = normal;
         {
           // The directions u and v of this face's picture (the same choice
@@ -178,7 +187,7 @@ export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStan
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nuniform sampler2D masonryA;\nuniform sampler2D masonryB;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;\nvarying vec3 vMasonryT;\nvarying vec3 vMasonryB;\n${CLASSIFY}`
+        `#include <common>\nuniform sampler2D masonryA;\nuniform sampler2D masonryB;\nvarying float vMasonryAO;\nvarying vec3 vMasonryP;\nvarying vec3 vMasonryN;\nvarying vec3 vMasonryT;\nvarying vec3 vMasonryB;\n${CLASSIFY}`
       )
       .replace(
         "#include <color_fragment>",
@@ -209,6 +218,9 @@ export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStan
           float grime = mix(0.72, 1.0, smoothstep(0.0, 1.4, vMasonryP.y));
           float k = masonryTexA.r * 2.0 * mix(1.0, wide, 0.35) * mix(grime, 1.0, masonryTop);
           diffuseColor.rgb *= mix(k, 1.0, masonryOpening);
+          // Corners, eaves, recesses (vertexAO.ts): part in the colour, so
+          // it shows in the sun too; the rest on the sky's light below.
+          diffuseColor.rgb *= 1.0 - ${MASONRY_AO_ALBEDO.toFixed(2)} * vMasonryAO * (1.0 - masonryOpening);
         }`
       )
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(masonryTexA.g, roughnessFactor, masonryOpening);")
@@ -234,6 +246,7 @@ export function createMasonryMaterial(unitsPerMeter = 1, options: THREE.MeshStan
         {
           // The hollows (mortar joints, pits) see less of the sky.
           float masonryAO = mix(masonryTexA.b, 1.0, masonryOpening);
+          masonryAO *= (1.0 - vMasonryAO) / max(1.0 - ${MASONRY_AO_ALBEDO.toFixed(2)} * vMasonryAO, 1e-3);
           reflectedLight.indirectDiffuse *= masonryAO;
           reflectedLight.indirectSpecular *= masonryAO;
         }`

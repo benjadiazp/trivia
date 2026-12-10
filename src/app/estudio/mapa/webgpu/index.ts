@@ -16,6 +16,7 @@ export { coverNodeMaterial, floraNodeMaterial, grassNodeMaterial } from "./cover
 export { birdsNodeMaterial, cloudLayerNodeMaterial, cloudsNodeMaterial } from "./clouds";
 export { vfxNodeMaterial } from "./vfx";
 export { blockNodeMaterial } from "./blocks";
+export { createShadows, shadowQuality, type Shadows } from "./shadows";
 
 /** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
 export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>

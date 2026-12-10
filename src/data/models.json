@@ -12,9 +12,9 @@
    800
   ],
   "files": [
-   "/models/israelite-man-lod0-535d95a73ffc.glb",
-   "/models/israelite-man-lod1-98e5136cd1be.glb",
-   "/models/israelite-man-lod2-633a95032d3b.glb"
+   "/models/israelite-man-lod0-2cd2ba314ba5.glb",
+   "/models/israelite-man-lod1-3e5d15dc1c8d.glb",
+   "/models/israelite-man-lod2-29bf305e4ba4.glb"
   ],
   "anim": {
    "file": "/models/israelite-man-anim-ede49a6d8526.bin",
@@ -2013,9 +2013,9 @@
    300
   ],
   "files": [
-   "/models/house-jud-m1-lod0-ad34284910b4.glb",
-   "/models/house-jud-m1-lod1-528decf77848.glb",
-   "/models/house-jud-m1-lod2-6dbf46459cac.glb"
+   "/models/house-jud-m1-lod0-1f23c0f7a808.glb",
+   "/models/house-jud-m1-lod1-10f7cc928b44.glb",
+   "/models/house-jud-m1-lod2-15f9edff60de.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },

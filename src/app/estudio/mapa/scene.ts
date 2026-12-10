@@ -26,6 +26,7 @@ import { createProfiler } from "./profiler";
 import { createWalk } from "./walk";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
+import { createContactShadows } from "./contactShadows";
 import { createModels, METER } from "./models";
 import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
@@ -287,6 +288,9 @@ export async function createMapScene(
   const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 3000);
   const HOME = { position: new THREE.Vector3(0, 150, 125), target: new THREE.Vector3(0, 0, 8) };
   camera.position.copy(HOME.position);
+  // ?webgpu: cascaded shadows from the sun (or the moon), ?sombras=0|1|2
+  // (webgpu/shadows.ts). WebGL has none: baked occlusion and contact shadows.
+  const shadows = gpu && gpuRenderer ? gpu.createShadows({ renderer: gpuRenderer, camera, light: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createShadows"]>[0]["light"], quality: gpu.shadowQuality(params) }) : null;
 
   const controls = new MapControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -388,6 +392,18 @@ export async function createMapScene(
     };
     return { key: best as object, at };
   };
+  // The hills shade the valleys: each piece of ground casts through a twin
+  // that only the shadow maps' cameras see (layer 1), with a material that
+  // draws its shape and holes alone (webgpu/ground.ts `caster`).
+  const addGroundCaster = (mesh: THREE.Mesh) => {
+    const caster = (mesh.material as THREE.Material).userData.caster as THREE.Material | undefined;
+    if (!shadows || !caster || mesh.children.length) return;
+    const twin = new THREE.Mesh(mesh.geometry, caster);
+    twin.layers.set(1);
+    twin.castShadow = true;
+    twin.frustumCulled = mesh.frustumCulled;
+    mesh.add(twin);
+  };
   const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[]) => {
     const lod = new THREE.LOD();
     lod.position.set(...chunk.center);
@@ -399,10 +415,15 @@ export async function createMapScene(
       geometry.computeBoundingSphere();
       geometries.push(geometry);
       // A little hysteresis, so a chunk on the edge of two levels doesn't flicker.
-      lod.addLevel(new THREE.Mesh(geometry, material), level.distance, 0.1);
+      const mesh = new THREE.Mesh(geometry, material);
+      addGroundCaster(mesh);
+      lod.addLevel(mesh, level.distance, 0.1);
     }
     lod.matrixAutoUpdate = false;
     lod.updateMatrix();
+    // With shadows the levels are chosen for the camera before each frame
+    // (render), not again for each shadow map's camera far above.
+    if (shadows) lod.autoUpdate = false;
     // Its box (full relief), for hiding it when a ridge stands in between.
     const p = chunk.levels[chunk.levels.length - 1].positions;
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, top = -Infinity;
@@ -520,14 +541,19 @@ export async function createMapScene(
   if (gpu) {
     // WebGPU: the ground's node material in place of the patched GLSL.
     const swap = new Map<THREE.Material, THREE.Material>([
-      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] } })],
-      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, under: holeMask(fineLevel) })],
+      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] }, shadow: shadows?.node })],
+      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, under: holeMask(fineLevel), shadow: shadows?.node })],
     ]);
+    const swapped: THREE.Mesh[] = [];
     terrainGroup.traverse((o) => {
       const mesh = o as THREE.Mesh;
       const next = mesh.isMesh && swap.get(mesh.material as THREE.Material);
-      if (next) mesh.material = next;
+      if (next) {
+        mesh.material = next;
+        swapped.push(mesh);
+      }
     });
+    for (const mesh of swapped) addGroundCaster(mesh);
     disposables.push(...swap.values());
   }
 
@@ -643,7 +669,7 @@ export async function createMapScene(
         map.anisotropy = maxAnisotropy();
         const kindMap = kindTexture(kind);
         const normalMap = normals ? kindTexture(normals) : null;
-        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, under: opts.under ? holeMask(opts.under) : null }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
         if (!gpu) {
           material.onBeforeCompile = (shader) => {
             if (opts.under) holeUnder(shader, opts.under);
@@ -1367,12 +1393,17 @@ export async function createMapScene(
   let creationLoading = false;
   let pendingCreation: (() => void) | null = null;
   const primeval = () => !!creation?.look.active;
-  const pushModels = () =>
-    models.set(
-      primeval()
-        ? [...storyModels, ...creation!.models()]
-        : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...(creation?.models() ?? [])]
-    );
+  // WebGL: soft contact shadows under people, animals and small things
+  // (contactShadows.ts); WebGPU has its shadow maps (webgpu/shadows.ts).
+  const contact = gpu ? null : createContactShadows(scene);
+  if (contact) disposables.push(contact);
+  const pushModels = () => {
+    const list = primeval()
+      ? [...storyModels, ...creation!.models()]
+      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...(creation?.models() ?? [])];
+    contact?.set(list);
+    models.set(list);
+  };
   campChanged = (ground) => {
     pushModels();
     // No trees or grass among the tents of a camp that has just come.
@@ -1526,6 +1557,7 @@ export async function createMapScene(
     renderer.setPixelRatio(ratio);
     renderer.setSize(container.clientWidth, container.clientHeight, false);
   };
+  const shadowDir = new THREE.Vector3();
   const render = () => {
     frame = 0;
     const now = performance.now();
@@ -1640,6 +1672,8 @@ export async function createMapScene(
     if (roads.update(controls.target, distance)) requestRender();
     prof.end("roads");
     prof.begin("models");
+    // Copies out of view whose shadows fall into it are drawn too.
+    if (shadows && gpuModels) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach);
     models.update();
     prof.end("models");
     hideBehindHills(distance);
@@ -1714,6 +1748,11 @@ export async function createMapScene(
     // The spike: what isn't ported yet is left out of this frame (and only this one).
     const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !o.userData.webgpu && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
     for (const o of left) o.visible = false;
+    contact?.update(camera.position);
+    if (shadows) {
+      for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
+      shadows.update(distance, !!(flight || moving));
+    }
     renderer.render(scene, camera);
     for (const o of left) o.visible = true;
     prof.endDraw();
@@ -1952,7 +1991,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ creation, camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ shadows: shadows?.report(), creation, camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";

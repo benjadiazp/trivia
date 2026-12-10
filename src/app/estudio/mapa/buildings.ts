@@ -21,6 +21,7 @@
 // it draws the imported models, cards from afar included.
 import * as THREE from "three";
 import { createMasonryMaterial } from "./masonry";
+import { vertexOcclusion, type Solid } from "./vertexAO";
 import modelList from "@/data/models.json";
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
@@ -35,6 +36,8 @@ const material = typeof document === "undefined" ? new THREE.MeshStandardMateria
 export class Builder {
   pos: number[] = [];
   col: number[] = [];
+  /** The solid blocks it is made of, for its occlusion (vertexAO.ts). */
+  solids: Solid[] = [];
   private c = new THREE.Color();
   private seed: number;
   constructor(seed: number) {
@@ -55,6 +58,7 @@ export class Builder {
   /** A box from (x0,y0,z0) to (x1,y1,z1), each face a little lighter or darker. */
   box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, hex: string, jitter = 0.06) {
     const base = this.c.set(hex).clone();
+    this.solids.push({ x0: Math.min(x0, x1), y0: Math.min(y0, y1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), z1: Math.max(z0, z1) });
     const k = 1 + (this.rnd() - 0.5) * jitter * 2;
     base.multiplyScalar(k);
     const top = base.clone().multiplyScalar(1.08);
@@ -68,6 +72,8 @@ export class Builder {
   }
   /** A gable roof along x over [x0,x1]×[z0,z1], from height y up by h. */
   gable(x0: number, z0: number, x1: number, z1: number, y: number, h: number, hex: string) {
+    // Its eaves shade the walls under them: the bottom layer of the roof as a block.
+    this.solids.push({ x0, y0: y, z0, x1, y1: y + h * 0.15, z1 });
     const c = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * 0.1);
     const zm = (z0 + z1) / 2;
     this.quad([x0, y, z1], [x1, y, z1], [x1, y + h, zm], [x0, y + h, zm], c);
@@ -78,6 +84,7 @@ export class Builder {
   }
   /** A hipped roof over [x0,x1]×[z0,z1]. */
   hip(x0: number, z0: number, x1: number, z1: number, y: number, h: number, hex: string) {
+    this.solids.push({ x0, y0: y, z0, x1, y1: y + h * 0.15, z1 });
     const c = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * 0.1);
     const inset = Math.min(x1 - x0, z1 - z0) / 2;
     const ra = [x0 + inset, y + h, (z0 + z1) / 2];
@@ -89,6 +96,9 @@ export class Builder {
   }
   /** A cylinder (or dome when `dome`) standing at x,z. */
   round(x: number, z: number, r: number, y0: number, y1: number, hex: string, sides = 10, dome = false) {
+    // The square inside the circle: its own faces stay outside it.
+    const q = r * 0.7;
+    this.solids.push({ x0: x - q, y0: Math.min(y0, y1), z0: z - q, x1: x + q, y1: Math.max(y0, y1), z1: z + q });
     const c = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * 0.1);
     for (let i = 0; i < sides; i++) {
       const a0 = (i / sides) * Math.PI * 2;
@@ -119,8 +129,16 @@ export class Builder {
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
     g.computeVertexNormals();
+    withOcclusion(g, this.solids);
     return g;
   }
+}
+
+/** Adds `aAO` (vertexAO.ts) to a geometry built in metres from these blocks. */
+export function withOcclusion(g: THREE.BufferGeometry, solids: Solid[]) {
+  const ao = vertexOcclusion(g.getAttribute("position").array as Float32Array, g.getAttribute("normal").array as Float32Array, solids);
+  g.setAttribute("aAO", new THREE.BufferAttribute(ao, 1));
+  return g;
 }
 
 const part = (b: Builder): Part[] => [{ geometry: b.geometry(), material, local: new THREE.Matrix4() }];
