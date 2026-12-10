@@ -43,7 +43,7 @@ the rounds below.
 | 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | in progress: ?webgpu draws ground, sky, water, grass, cover, flowers, clouds, birds, lines, particles, debris, models (GPU culling); left: towns, streets, fields, walls, distant cards and stand-ins, then make it the default and drop WebGL |
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | done (sky.ts per-hour physical sky, cube map, stars, moon phase, setCelestialOverride) |
 | 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Next: boat wakes, caustics, spray in storms, sky.ts's cube of the sky in the reflection |
-| 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | researched (~/trivia-research-cache/research/stories/gabaon.md); to build on the sky override: night march from Guilgal, rout at Gabaón, flight down Bet-Horón, hailstones to Azecá, sun held over Gabaón and moon over the valley of Ayalón for about a day |
+| 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | done (gabaon.ts, journey "gabaon", see "The battle for Gabaón" below): six steps (the five kings camped round Gabaón, the night march from Guilgal with torches, the rout at dawn up Bet-Horón, hail on the descent to Azecá under a storm bank, the sun held over Gabaón and the moon over the valley of Ayalón with the hours passing on screen, the kings shut in the cave at Maquedá); narration recorded. Next: a fall clip for the soldiers, tilt on ?webgpu |
 | 34 | Walls that adapt to the terrain and stay contiguous | done: cityWalls.ts builds each town's walls in code, one mesh per town in metres around its middle. Stations every 4 m, mitred corners, the foot below the lowest ground across the wall, the top smoothed along it and stepped in courses; parts follow a new relief by anchors along the wall. A parapet with merlons (dropped beyond 1.5 km by draw range), towers at corners and every 22–45 m. Gates: in stone walls built in code (two towers, a passage at street height); in mud-brick walls (Jericó, Egypt, Mesopotamia) the Meshy city-gate, made in that style; both tried. Rahab's house in Jericó's gap. Stone or mud brick by land and era (plans/research/walls.md). Each ~10 m stretch carries its fall time; the vertex shader takes it down to a stub (cityWallMaterial.ts: one uniform per falling town; a TSL positionNode later). Walk collisions follow the wall line, with a clear passage at every gate (91 gates in 41 towns probed in 30 E.C.). Gates far from the ring (the temple mount's own) no longer cut it; gates onto the temple courts get no street; inner walls along the ring are left to the ring. Jerusalén in 30 E.C.: 80k triangles, built in 50–100 ms |
 | 35 | Cinematic cameras for storytelling (owner, 2026-12-09) | done (cinema.ts): shots on the story clock (establish, dolly, orbit, crane, track, ground, path, locked, lookUp), cuts and blends, handheld, clearance over ground, sea and buildings; Jericó and the Red Sea filmed; "Cine" mode (bars, no panels, C; Esc or a touch gives the camera back); camera keyframes in the workbench. Next: shots for more steps, depth of field on ?webgpu |
 | 36 | UI to show what is what and who is who: name tags, highlight, info cards | done (inspect.ts, Inspector.tsx, src/data/landmarks.json): tags over the great buildings, named gates, pools and named people when close (by importance, faded by distance, no overlaps, 12 at most); hover (Mac) or tap (iPad) highlights a building or person with a box; a tap opens a card (what it is, years it stood or the periods it is shown in, a summary, references, sources, related events; people link to the genealogy and list their events); "¿Qué es esto?" (Q) labels one or two of each kind of thing in view and lists the kinds; hidden in Hoy. Content for the owner to review: 51 buildings, 15 gates, 80 kinds. Next: a rim glow in TSL on the picked model, tags for the countryside's workplaces once they exist |
@@ -1052,3 +1052,42 @@ gates, walls (except the 7 villages) and the lane grid.
 | ninive | mesopotamia | -2200…-1070: 60 ha, walls, 3 gates, organic; -1070…-632: 100 ha, walls, 4 gates, organic |
 | hai | levant | -1943…-1473: 3 ha, walls, 1 gate, organic |
 | sodoma | levant | -2200…-1919: 6 ha, walls, 1 gate, organic |
+
+### The battle for Gabaón (2026-12-10)
+
+Research: `~/trivia-research-cache/research/stories/gabaon.md` and its
+folder (TNM Josué 10; Perspicacia «Gabaón», «Ayalón», «Bet-horón», «Azeqá»,
+«Maquedá»). The Bible gives no year: the steps say "hacia 1473 a.E.C." with
+the note that it was after Jericó and Hai.
+- **Places added:** Gabaón (el-Jib, city), Valle de Ayalón and Subida de
+  Bet-Horón (natural: no town drawn), Azecá (Tell Zakariyeh), Maquedá
+  (probable: Khirbet el-Kheishum, ~4 km NNE of Azecá).
+- **gabaon.ts**, effect `{ type: "gabaon", phase }` (siege, march, rout,
+  hail, sun, cave), each step with `scene.scale` (1, 6, 2, 3, 2, 1). Every
+  frame is a function of t; only particles and sounds need playing. Armies
+  of 250 Amorites and 200 Israelites (soldier-canaan, soldier-israel), the
+  kings' five camps of goat-hair tents, torches (fire particles) on the
+  night march, the Guilgal camp shown on the first two steps (camp.ts).
+  The fallen topple (`tilt`, no fall clip yet); no Israelite falls (Josué
+  10:21). The flight is told fast while the camera is wide and slow while
+  it is close. The figures stand on the ground as drawn (`standAt` in the
+  story context: a chunk can stand metres above the samples).
+- **Hail:** vfx kind `hail` (solid pale stones, ~3,000 alive), dust where
+  they strike, a bank of dark clouds over the fleeing army only and a
+  little gloom; Israel follows 1.4 km behind, out of it.
+- **Sun and moon:** `setCelestialOverride` holds the sun at the hour whose
+  bearing, seen from Josué's place below Bet-Horón Baja, is Gabaón's (about
+  9:40, ~44° up), the moon low over the valley of Ayalón (Perspicacia
+  «Ayalón»: Josué was probably near that plain), shown by day; the sun stays
+  there through the cave step. A line on screen counts the hours passing
+  ("Han pasado N horas y el sol sigue sobre Gabaón") while the pursuit goes on.
+- **Shots** in journeys.json (new subjects `@israel @amorites @josue @sun
+  @moon @cave @kings`); music `pursuit`, `battle`, `miracle` (hail; Josué's
+  words), `triumph` (the cave closed); sounds `battle` and `hail` (new,
+  220 credits), `warCry`, `march`.
+- **Illustration, not from the Bible:** numbers of men, tents, torches, the
+  routes between the named places, the clouds, Josué's exact place, the
+  cave's look.
+- **Left:** a fall clip for soldiers (Meshy animation); `tilt` is not read by
+  webgpu/models.ts, so on ?webgpu the fallen stand; the march of the kings
+  out of the cave (Josué 10:22-27) is not shown.

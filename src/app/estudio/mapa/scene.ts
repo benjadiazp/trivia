@@ -1070,7 +1070,7 @@ export async function createMapScene(
   if (gpuModels) prof.setExtra(gpuModels.stats);
   spikeShown.add(models.group).add(terrainGroup);
   // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
-  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden"]);
+  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon"]);
   const CAMPS = new Set(["madian"]);
   // A Midianite herders' camp while Madián is heard of: from the traders who
   // bought José (Génesis 37:28, about 1750 a.E.C.) to the days of the Judges,
@@ -1891,6 +1891,29 @@ export async function createMapScene(
       cinemaListener?.(on);
     },
   });
+  // A quiet line a story writes over its scene (the hours passing at Gabaón).
+  const storyNote = document.createElement("div");
+  Object.assign(storyNote.style, {
+    position: "absolute",
+    left: "50%",
+    // Under the journeys bar: the timeline covers the bottom of the map.
+    top: "24%",
+    zIndex: "5",
+    transform: "translateX(-50%)",
+    padding: "0.35rem 0.9rem",
+    borderRadius: "999px",
+    background: "rgba(10, 12, 16, 0.45)",
+    color: "rgba(255, 248, 230, 0.92)",
+    font: "500 0.95rem/1.3 system-ui, sans-serif",
+    letterSpacing: "0.01em",
+    whiteSpace: "nowrap",
+    pointerEvents: "none",
+    opacity: "0",
+    transition: "opacity 0.6s",
+  });
+  container.appendChild(storyNote);
+  const standCache = new Map<number, (x: number, z: number) => number>();
+  let standStamp = 0;
   const story = createStory({
     cinema,
     // The sea is flat at 0; the lakes of the rift lie at their own height (its ground).
@@ -1944,15 +1967,33 @@ export async function createMapScene(
     sound: (name, volume) => void ambience.play(name, volume),
     cue: (name, options) => score.cue(name, options),
     emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
+    // The ground as drawn (a chunk can stand above its samples, so armies set
+    // on the samples alone sink out of sight), one chunk lookup per 50 m cell
+    // and tenth of a second.
+    standAt: (x, z) => {
+      const now = performance.now();
+      if (now - standStamp > 100) {
+        standCache.clear();
+        standStamp = now;
+      }
+      const k = Math.floor(x / 0.005) * 1000003 + Math.floor(z / 0.005);
+      let at = standCache.get(k);
+      if (!at) standCache.set(k, (at = drawnGround(x, z).at));
+      return Math.max(groundXZ(x, z), at(x, z));
+    },
+    note: (text) => {
+      storyNote.textContent = text ?? "";
+      storyNote.style.opacity = text ? "1" : "0";
+    },
   });
 
-  const fly = (to: THREE.Vector3, toTarget: THREE.Vector3) => {
+  const fly =(to: THREE.Vector3, toTarget: THREE.Vector3) => {
     flight = { from: camera.position.clone(), to, fromTarget: controls.target.clone(), toTarget, start: performance.now() };
     requestRender();
   };
 
   const api: MapScene = {
-    debug: () => ({ creation, camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ creation, camp, storyModels, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -2150,6 +2191,7 @@ export async function createMapScene(
       renderer.dispose();
       renderer.domElement.remove();
       labels.domElement.remove();
+      storyNote.remove();
     },
   };
   return api;

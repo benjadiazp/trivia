@@ -106,6 +106,9 @@ export const MAP_SOUNDS = {
   storm: { prompt: "Primordial storm over a vast dark ocean, heavy rain on open water, deep rolling swell, strong wind, distant low thunder, no land, no birds", duration: 20, loop: true },
   eruption: { prompt: "A volcano erupting heard from several kilometres away, a deep explosive boom, then a long roaring rumble of lava and ash, the ground trembling, rocks falling", duration: 8 },
   dinoCalls: { prompt: "Distant calls of huge prehistoric animals across a wide valley, deep resonant low bellows and honks echoing, heavy footsteps far off, wind in tall grass, no music", duration: 7 },
+  // The battle for Gabaón (gabaon.ts).
+  battle: { prompt: "An ancient battle in open hill country: bronze swords striking shields, spears clattering, many men shouting and running, chaos, dust, no music, no horns", duration: 8 },
+  hail: { prompt: "A violent hailstorm on rocky hillsides: huge hailstones pounding the ground and stones with hard cracking impacts everywhere, roaring wind, heavy rolling thunder overhead, outdoors, no rain, no music", duration: 12 },
 };
 
 const args = process.argv.slice(2);
