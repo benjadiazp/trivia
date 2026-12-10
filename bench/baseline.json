@@ -1,0 +1,798 @@
+{
+  "machine": {
+    "date": "2026-12-10T20:18:56.189Z",
+    "commit": "49cd28c",
+    "url": "http://localhost:3056",
+    "chrome": "Chrome/158.0.8127.108",
+    "load": [
+      4.04,
+      3.44,
+      3.58
+    ],
+    "servers": [],
+    "gpu": "apple metal-3",
+    "warm": 30,
+    "secs": 10,
+    "size": "1470×745",
+    "uncapped": false,
+    "profiler": true
+  },
+  "results": [
+    {
+      "scenario": "jerusalen-1km",
+      "label": "Jerusalén 30 E.C., 1 km",
+      "renderer": "webgl",
+      "run": 0,
+      "load": [
+        2.75,
+        2.13
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 12.78,
+        "draws": 77,
+        "trisK": 2574,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 4.8,
+          "render": 1.12,
+          "towns": 0.45,
+          "labels": 0.11,
+          "travel": 0.07
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 1000,
+        "heapMB": 1254,
+        "gpuMemMB": null,
+        "geometries": 696,
+        "textures": 190,
+        "tiles": "19/5 fine, 34/19 ultra"
+      },
+      "errors": [
+        "warning: THREE.Material: parameter 'map' has value of undefined."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-1km",
+      "label": "Jerusalén 30 E.C., 1 km",
+      "renderer": "webgpu",
+      "run": 0,
+      "load": [
+        2.13,
+        2.79
+      ],
+      "noisy": false,
+      "fps": 59.9,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 3.53,
+        "draws": 77,
+        "trisK": 3156,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 2.18,
+          "models": 1.41,
+          "towns": 0.74,
+          "labels": 0.13,
+          "travel": 0.1,
+          "vegetation": 0.08
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 1000,
+        "heapMB": 1307,
+        "gpuMemMB": 958,
+        "geometries": 867,
+        "textures": 420,
+        "tiles": "17/5 fine, 34/19 ultra"
+      },
+      "errors": [
+        "warning: THREE.TSL: Return statement used in an inline 'Fn()'. Define a layout struct to allow return values. Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-calle",
+      "label": "Jerusalén 30 E.C., street level",
+      "renderer": "webgl",
+      "run": 0,
+      "load": [
+        2.79,
+        2.93
+      ],
+      "noisy": false,
+      "fps": 59.9,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 11.94,
+        "draws": 119,
+        "trisK": 4579,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 4.47,
+          "render": 1.47,
+          "towns": 0.45,
+          "labels": 0.14,
+          "travel": 0.09,
+          "vegetation": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 60,
+        "heapMB": 1039,
+        "gpuMemMB": null,
+        "geometries": 799,
+        "textures": 360,
+        "tiles": "64/26 fine, 35/14 ultra"
+      },
+      "errors": [
+        "warning: THREE.Material: parameter 'map' has value of undefined."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-calle",
+      "label": "Jerusalén 30 E.C., street level",
+      "renderer": "webgpu",
+      "run": 0,
+      "load": [
+        2.93,
+        4.76
+      ],
+      "noisy": false,
+      "fps": 57.5,
+      "frameMs": {
+        "mean": 17.4,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 33.4,
+        "over20": 4
+      },
+      "profiler": {
+        "gpuMs": 2.32,
+        "draws": 120,
+        "trisK": 5147,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 2.66,
+          "models": 1.42,
+          "towns": 0.52,
+          "labels": 0.19,
+          "travel": 0.09,
+          "vegetation": 0.07
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 60,
+        "heapMB": 1388,
+        "gpuMemMB": 1235,
+        "geometries": 935,
+        "textures": 638,
+        "tiles": "64/26 fine, 35/15 ultra"
+      },
+      "errors": [
+        "warning: THREE.TSL: Return statement used in an inline 'Fn()'. Define a layout struct to allow return values. Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "mediterraneo",
+      "label": "Mediterranean overview",
+      "renderer": "webgl",
+      "run": 0,
+      "load": [
+        2.82,
+        2.3
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 8.27,
+        "draws": 167,
+        "trisK": 1253,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 4.31,
+          "render": 0.84,
+          "labels": 0.14
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 600000,
+        "heapMB": 566,
+        "gpuMemMB": null,
+        "geometries": 495,
+        "textures": 25,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "errors": [
+        "warning: THREE.Material: parameter 'map' has value of undefined."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "mediterraneo",
+      "label": "Mediterranean overview",
+      "renderer": "webgpu",
+      "run": 0,
+      "load": [
+        2.3,
+        2.9
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 4.03,
+        "draws": 168,
+        "trisK": 2035,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 2.28,
+          "models": 1.62,
+          "labels": 0.17
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 600000,
+        "heapMB": 712,
+        "gpuMemMB": 834,
+        "geometries": 737,
+        "textures": 267,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "errors": [
+        "warning: THREE.TSL: Return statement used in an inline 'Fn()'. Define a layout struct to allow return values. Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-1000-patios",
+      "label": "Jerusalén 1000 a.E.C., the courts from 250 m",
+      "renderer": "webgl",
+      "run": 0,
+      "load": [
+        2.9,
+        2.8
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 11.62,
+        "draws": 79,
+        "trisK": 2148,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 2,
+          "render": 1.2,
+          "towns": 0.46,
+          "labels": 0.09,
+          "travel": 0.06,
+          "vegetation": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 250,
+        "heapMB": 630,
+        "gpuMemMB": null,
+        "geometries": 668,
+        "textures": 232,
+        "tiles": "19/5 fine, 35/19 ultra"
+      },
+      "errors": [
+        "warning: THREE.Material: parameter 'map' has value of undefined."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-1000-patios",
+      "label": "Jerusalén 1000 a.E.C., the courts from 250 m",
+      "renderer": "webgpu",
+      "run": 0,
+      "load": [
+        2.8,
+        3.25
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 3.88,
+        "draws": 80,
+        "trisK": 2569,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.88,
+          "models": 0.7,
+          "towns": 0.47,
+          "labels": 0.1,
+          "travel": 0.07,
+          "vegetation": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 250,
+        "heapMB": 821,
+        "gpuMemMB": 1128,
+        "geometries": 831,
+        "textures": 438,
+        "tiles": "17/5 fine, 35/19 ultra"
+      },
+      "errors": [
+        "warning: THREE.TSL: Return statement used in an inline 'Fn()'. Define a layout struct to allow return values. Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "babilonia-539",
+      "label": "Babilonia 539 a.E.C., 1 km",
+      "renderer": "webgl",
+      "run": 0,
+      "load": [
+        2.75,
+        2.78
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 11.34,
+        "draws": 49,
+        "trisK": 1218,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 2.83,
+          "render": 0.84,
+          "towns": 0.51,
+          "travel": 0.12,
+          "labels": 0.1,
+          "vegetation": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 1000,
+        "heapMB": 771,
+        "gpuMemMB": null,
+        "geometries": 425,
+        "textures": 79,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "errors": [
+        "warning: THREE.Material: parameter 'map' has value of undefined."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "babilonia-539",
+      "label": "Babilonia 539 a.E.C., 1 km",
+      "renderer": "webgpu",
+      "run": 0,
+      "load": [
+        2.78,
+        3.7
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 3.55,
+        "draws": 49,
+        "trisK": 1483,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.24,
+          "models": 0.73,
+          "towns": 0.42,
+          "travel": 0.14,
+          "labels": 0.09,
+          "vegetation": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 1000,
+        "heapMB": 679,
+        "gpuMemMB": 792,
+        "geometries": 597,
+        "textures": 256,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "errors": [
+        "warning: THREE.TSL: Return statement used in an inline 'Fn()'. Define a layout struct to allow return values. Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "tormenta",
+      "label": "Storm over Jerusalén 30 E.C., 1 km",
+      "renderer": "webgl",
+      "run": 0,
+      "load": [
+        2.94,
+        1.92
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 11.44,
+        "draws": 76,
+        "trisK": 2725,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 5.04,
+          "render": 1.08,
+          "towns": 0.42,
+          "labels": 0.1,
+          "travel": 0.07
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 1000,
+        "heapMB": 1200,
+        "gpuMemMB": null,
+        "geometries": 694,
+        "textures": 184,
+        "tiles": "16/5 fine, 34/19 ultra"
+      },
+      "errors": [
+        "warning: THREE.Material: parameter 'map' has value of undefined."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "tormenta",
+      "label": "Storm over Jerusalén 30 E.C., 1 km",
+      "renderer": "webgpu",
+      "run": 0,
+      "load": [
+        1.92,
+        2.69
+      ],
+      "noisy": false,
+      "fps": 60.1,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 3.1,
+        "draws": 80,
+        "trisK": 3293,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 2.06,
+          "models": 1.31,
+          "towns": 0.68,
+          "labels": 0.12,
+          "travel": 0.09,
+          "vegetation": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 1000,
+        "heapMB": 1553,
+        "gpuMemMB": 964,
+        "geometries": 870,
+        "textures": 420,
+        "tiles": "17/5 fine, 34/19 ultra"
+      },
+      "errors": [
+        "warning: THREE.TSL: Return statement used in an inline 'Fn()'. Define a layout struct to allow return values. Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "historia",
+      "label": "A story step playing (Babilonia 539, step 3)",
+      "renderer": "webgl",
+      "run": 0,
+      "load": [
+        2.69,
+        6.36
+      ],
+      "noisy": true,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 6.34,
+        "draws": 51,
+        "trisK": 2960,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.38,
+          "towns": 0.74,
+          "labels": 0.23,
+          "travel": 0.16,
+          "models": 0.15,
+          "vegetation": 0.09
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 12,
+        "heapMB": 760,
+        "gpuMemMB": null,
+        "geometries": 359,
+        "textures": 142,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "errors": [
+        "warning: THREE.Material: parameter 'map' has value of undefined."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "historia",
+      "label": "A story step playing (Babilonia 539, step 3)",
+      "renderer": "webgpu",
+      "run": 0,
+      "load": [
+        2.73,
+        2.34
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 0.66,
+        "draws": 52,
+        "trisK": 3219,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.63,
+          "models": 0.91,
+          "towns": 0.63,
+          "travel": 0.17,
+          "vegetation": 0.11,
+          "labels": 0.11
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 12,
+        "heapMB": 782,
+        "gpuMemMB": 870,
+        "geometries": 529,
+        "textures": 312,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "errors": [
+        "warning: THREE.TSL: Return statement used in an inline 'Fn()'. Define a layout struct to allow return values. Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces."
+      ],
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "cambio-de-año",
+      "label": "Year switch -1000 → 30 (freeze), then -1943, -1000, 30, -539, 50 in rounds (leaks)",
+      "renderer": "webgl",
+      "run": 0,
+      "load": [
+        2.34,
+        2.45
+      ],
+      "noisy": false,
+      "freeze": {
+        "longestFrameMs": 550,
+        "longestTaskMs": 574,
+        "blockingMs": 912,
+        "count": 12
+      },
+      "rounds": [
+        {
+          "renderer": "webgl",
+          "camDistM": 1000,
+          "heapMB": 1151,
+          "gpuMemMB": null,
+          "geometries": 636,
+          "textures": 153,
+          "tiles": "7/5 fine, 18/18 ultra"
+        },
+        {
+          "renderer": "webgl",
+          "camDistM": 1000,
+          "heapMB": 1954,
+          "gpuMemMB": null,
+          "geometries": 636,
+          "textures": 153,
+          "tiles": "7/5 fine, 18/18 ultra"
+        },
+        {
+          "renderer": "webgl",
+          "camDistM": 1000,
+          "heapMB": 2564,
+          "gpuMemMB": null,
+          "geometries": 636,
+          "textures": 153,
+          "tiles": "7/5 fine, 18/18 ultra"
+        }
+      ],
+      "errors": [
+        "warning: THREE.Material: parameter 'map' has value of undefined."
+      ]
+    },
+    {
+      "scenario": "cambio-de-año",
+      "label": "Year switch -1000 → 30 (freeze), then -1943, -1000, 30, -539, 50 in rounds (leaks)",
+      "renderer": "webgpu",
+      "run": 0,
+      "load": [
+        2.45,
+        3.18
+      ],
+      "noisy": false,
+      "freeze": {
+        "longestFrameMs": 1083,
+        "longestTaskMs": 1090,
+        "blockingMs": 1559,
+        "count": 16
+      },
+      "rounds": [
+        {
+          "renderer": "webgpu",
+          "camDistM": 1000,
+          "heapMB": 2003,
+          "gpuMemMB": 908,
+          "geometries": 838,
+          "textures": 388,
+          "tiles": "8/5 fine, 18/18 ultra"
+        },
+        {
+          "renderer": "webgpu",
+          "camDistM": 1000,
+          "heapMB": 2176,
+          "gpuMemMB": 908,
+          "geometries": 838,
+          "textures": 388,
+          "tiles": "8/5 fine, 18/18 ultra"
+        },
+        {
+          "renderer": "webgpu",
+          "camDistM": 1000,
+          "heapMB": 2686,
+          "gpuMemMB": 908,
+          "geometries": 838,
+          "textures": 388,
+          "tiles": "8/5 fine, 18/18 ultra"
+        }
+      ],
+      "errors": [
+        "warning: THREE.TSL: Return statement used in an inline 'Fn()'. Define a layout struct to allow return values. Stack trace not available. Enable \"THREE.Node.captureStackTrace\" to capture stack traces."
+      ]
+    }
+  ]
+}

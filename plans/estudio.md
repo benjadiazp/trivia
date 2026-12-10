@@ -40,7 +40,7 @@ the rounds below.
 | 27 | Streets connected; clear exits through the gates | done: streets.ts; one network per town, a main street from each gate to the market round the buildings, a gate where a street crosses an inner wall, a road from each gate to the nearest highway |
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
 | 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
-| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | at parity (2026-12-10): every layer draws on WebGPU, towns, walls, streets, great buildings, camp, cards and stand-ins included; the switch is one line (`GRAPHICS_DEFAULTS.renderer` in graphics.ts) but WebGL stays the default until WebGPU is measured not slower on an idle machine (see "WebGPU the default" below; on a busy machine it lost at 1 km). Chosen with `?webgpu` or the Gráficos panel. 2026-12-10, second pass (see "Where WebGPU's CPU went" below): WebGPU's CPU a frame cut from ~100-120 ms to ~17-20 ms on a busy machine (the ground's shader was built again for every streamed tile), now below WebGL's at 1 km and in the street, its GPU time a tenth; its frames still came slower there (Chrome's GPU process, shared with other agents' map tabs), so the default waits for the quiet-machine run. Next: that run, then delete the WebGL path |
+| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | at parity (2026-12-10): every layer draws on WebGPU, towns, walls, streets, great buildings, camp, cards and stand-ins included; the switch is one line (`GRAPHICS_DEFAULTS.renderer` in graphics.ts) but WebGL stays the default until WebGPU is measured not slower on an idle machine (see "WebGPU the default" below; on a busy machine it lost at 1 km). Chosen with `?webgpu` or the Gráficos panel. 2026-12-10, second pass (see "Where WebGPU's CPU went" below): WebGPU's CPU a frame cut from ~100-120 ms to ~17-20 ms on a busy machine (the ground's shader was built again for every streamed tile), now below WebGL's at 1 km and in the street, its GPU time a tenth; its frames still came slower there (Chrome's GPU process, shared with other agents' map tabs), so the default waits for the quiet-machine run. 2026-12-10, third pass (see "The untimed work found"): the ~55 ms a frame outside the parts was ground tiles reloaded over and over while orbiting (a budget smaller than the ring of tiles in range, the farthest let go first) and every tile rebuilding the towns by the camera; fixed (tiles out of view go first, ultra budget 40, only towns on a changed tile rebuilt): WebGPU's long frames went from ~600 ms a second to 0-50. Measured on a quiet machine with `npm run bench:mapa` (new): both hold 60 fps at Jerusalén 1 km and street, WebGPU on a quarter of the GPU time, but uncapped WebGL is still faster in two rounds of three (three's WebGPU renderer is CPU-bound), so **the default stays WebGL**. Next: three's per-draw CPU on WebGPU (terrain chunks, per-object uniforms), the owner's refresh rate (60 or 120 Hz), then `bench:mapa --uncapped` again; delete the WebGL path only after |
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | done (sky.ts per-hour physical sky, cube map, stars, moon phase, setCelestialOverride) |
 | 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Next: boat wakes, caustics, spray in storms, sky.ts's cube of the sky in the reflection |
 | 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | done (gabaon.ts, journey "gabaon", see "The battle for Gabaón" below): six steps (the five kings camped round Gabaón, the night march from Guilgal with torches, the rout at dawn up Bet-Horón, hail on the descent to Azecá under a storm bank, the sun held over Gabaón and the moon over the valley of Ayalón with the hours passing on screen, the kings shut in the cave at Maquedá); narration recorded. Next: a fall clip for the soldiers, tilt on ?webgpu |
@@ -55,7 +55,7 @@ the rounds below.
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
 | 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows working (2026-12-10: the ground's pipeline had failed on the 16-texture limit) with GTAO near the ground, `?sombras=1|2`, still off by default: over the 3 ms budget at street level |
 | 44 | The fall of Babilonia to the Persians, 539 a.E.C. (owner, 2026-12-10) | first version done (see "The fall of Babilonia" below): Babilonia researched for 625-520 a.E.C. on both banks of the Éufrates, the river drawn through it with its quays, moat and bridge, and a story of 8 steps (dusk, the river turned, Belsasar's feast and the writing, Daniel reads it, the troops in the riverbed, the city taken, Darío, the return in 537); narration not recorded yet |
-| 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. The worker itself is still to do: `buildEra` reads the streamed ground (`groundAt`, `waterAt`) and levels it with pads as it builds, so it needs a snapshot of the ground per town first, then `masonry.worker.ts`'s pattern (and the worker chunk in the offline save). **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). Still to do: towns (then parcels and plants) computed in a worker as above (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them) |
+| 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. The worker itself is still to do: `buildEra` reads the streamed ground (`groundAt`, `waterAt`) and levels it with pads as it builds, so it needs a snapshot of the ground per town first, then `masonry.worker.ts`'s pattern (and the worker chunk in the offline save). **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). Still to do: towns (then parcels and plants) computed in a worker as above (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them). **Tile churn** (2026-12-10): orbiting reloaded ground tiles ~20 a second and each rebuilt the towns (~1.3 s); fixed, see "The untimed work found" under WebGPU the default. **Benchmarks**: `npm run bench:mapa` (scripts/bench-map.mjs), see "Benchmarks" there; the year switch's freeze and memory over rounds are one of its scenarios |
 | 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | to do, after WebGPU becomes the default: RenderPipeline with bloom (sun, fire, torches, lamps, the feast hall), TRAA, colour grading per hour and mood (LUTs), depth of field, grain and vignette in Cine and stories only, motion blur on fast moves; ShaderToy-style techniques written by us in TSL (never copied): raymarched volumetric clouds, god rays through haze, heat shimmer, caustics in the shallows, procedural fire and smoke; each one a switch in the Gráficos menu; budget: no slower than before with the defaults |
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
@@ -999,8 +999,10 @@ then orbiting. GPU times come from different timers on the two renderers
 The owner asked why WebGPU wasn't the default. What it lacked, and what was
 done (each looked at on the production build, side by side with `?webgl`).
 **Status**: at parity, but the default stays WebGL (graphics.ts
-`GRAPHICS_DEFAULTS.renderer`, one line) until the measurement below is made
-on an idle machine; the code paths and the Gráficos panel are ready for it.
+`GRAPHICS_DEFAULTS.renderer`, one line): measured on a quiet machine
+(2026-12-10, "The untimed work found" below) both hold 60 fps at Jerusalén,
+but with frames uncapped WebGL is still faster; the code paths and the
+Gráficos panel are ready for the switch.
 
 - **Nothing is hidden any more.** The spike's allow-list (`spikeShown`,
   `userData.webgpu`) is gone from scene.ts: a layer someone adds later
@@ -1160,8 +1162,119 @@ are made only on WebGPU; not yet measured) and three's submit and timestamp quer
 outside `render`.
 So the default stays WebGL until the quiet-machine run (load under 3, no
 other map tab or server) confirms it; the switch is still one line.
-**To do**: find that untimed work (a Chrome performance trace of one frame,
-or timing the tile streams' `update` as a part), then the quiet-machine run.
+
+#### The untimed work found: tile churn and town rebuilds (2026-12-10, third pass)
+
+Found with long animation frames (PerformanceObserver
+`long-animation-frame`, scripts attributed by chunk and character): the
+~55 ms a frame outside the profiler's parts was two timers, not three's
+submit or the profiler.
+
+- **Tiles loaded again and again.** The ultra stream (30 m, ~7.7 km tiles)
+  had a budget of 24 while some 33 lie within its 25 km; over the budget it
+  let go of the *farthest* loaded tile, often one ahead of the camera, while
+  nearer ones behind it stayed, so orbiting reloaded the same tiles ~20 times
+  a second (561 canvases in 10 s at Jerusalén from 1 km), each painted anew
+  (`buildFineTile`; on WebGPU with its normal map too, about 3× the WebGL
+  cost: ~500 ms a second in the paint after `loadTile`'s yield). Now tiles
+  out of view go first, and the ultra budget is 40 (the ring around the
+  camera, once seen, stays: +~150 MB of GPU memory at 1 km, 958 MB in all).
+  The fine stream (~123 tiles within 160 km, budget 64) still swaps about
+  one a second at street level while turning (left: a fine tile is ~6 MB).
+- **Every tile rebuilt the towns by the camera.** A tile coming or going
+  anywhere called `towns.reground()`, which rebuilt Jerusalén's blocks,
+  monuments and streets (~1.3-1.8 s a time, ~600 ms a second orbiting) and
+  moved every city symbol (~165 ms). Now the changed tiles' boxes go along
+  (scene.ts `groundChanged(state.box)`): only towns whose reach (streets,
+  exits, blocks, houses, walls, + 200 m) meets a changed tile are rebuilt;
+  one past 30 km from the view is marked inexact and built again when the
+  camera comes near (`setFocus`), and the city symbols move only inside the
+  boxes. Checked: blocks' heights against `groundAt` at Jerusalén (3,320
+  blocks) and Belén (181) identical to the build before.
+- Both renderers paid for it (WebGL ~430 ms a second in the town rebuilds),
+  WebGPU most. The profiler's own timestamps are not a cost worth counting
+  (WebGPU at 1 km 60 fps with or without `?depurar`).
+- `?medir` gives `window.mapa` without the profiler (no GPU timestamps).
+- A WebGPU page that never got past «Cargando» (no canvas, seen in the
+  benchmarks' headless Chrome with frames uncapped, third WebGPU page in one
+  browser) now falls back to WebGL after 10 s (scene.ts); the cause (adapter
+  or device request) was not confirmed, and the fallback has not been seen
+  to fire.
+
+Measured with the benchmarks (below), production build, 1470×745 at 1×,
+year 30, 30 s warm-up lap at 12°/s then 10 s orbiting, a fresh headless Chrome
+each run (Apple metal-3 adapter), load under 3 at the start of each.
+**Held to 60 a second** (what the owner sees on a 60 Hz screen), three runs
+each, with the profiler:
+
+| View | Path | fps | mean ms | p95 ms | GPU ms | CPU parts ms |
+|---|---|---|---|---|---|---|
+| 1 km | WebGL | 60 / 60 / 60 | 16.7 | 16.7-16.8 | 12.5-13.5 | ~7-11 (models 5-9) |
+| 1 km | WebGPU | 60 / 60 / 56 | 16.7-17.8 | 16.7-33 | 3.1-3.5 | ~4.5 (render 2.2, models 1.4) |
+| street | WebGL | 52 / 60 / 60 | 16.7-19.1 | 16.7-33 | 11.8-12.1 | ~8-15 |
+| street | WebGPU | 60 / 60 / 60 | 16.7 | 16.7-16.8 | 2.5-2.7 | ~5 (render 2.9, models 1.6) |
+
+(the one WebGPU run at 56 fps had its CPU parts doubled, another load on the
+machine; WebGL's 52 likewise.)
+
+**Not held to 60** (`--uncapped`, no profiler; before = the build before the
+fix, served from a copy), mean frame ms by round:
+
+| View | Path | before (2 rounds) | after (3 rounds) | after p95 | LoAF ms/s before → after |
+|---|---|---|---|---|---|
+| 1 km | WebGL | 8.1 / 8.9 | 12.8 / 9.0 / 10.4 | 25 / 10 / 15 | 7 / 0 → 0 |
+| 1 km | WebGPU | 13.9 / 16.7 | 15.0 / 12.9 / 9.3 | 25 / 25 / 12.5 | 562 / 603 → 0 |
+| street | WebGL | 13.2 / 11.4 | 8.7 / 8.6 / 11.4 | 11-18 | 48 / 62 → 0-24 |
+| street | WebGPU | 14.0 / 18.6 | 14.3 / 13.8 / 11.1 | 22-32 | 574 / 641 → 17-53 |
+
+WebGPU's p95 before was 73-91 ms (the tile paints); after, 12-32. But
+uncapped, WebGL is still faster in two rounds of three at both views:
+WebGPU's frames are CPU-bound in three's renderer (`render` 4-9 ms against
+WebGL's 1-3 ms when not held to 60), while WebGL's are bound by its GPU time.
+**Decision: the default stays WebGL** (graphics.ts says why). At 60 Hz it is
+a tie, WebGPU on about half the CPU and a quarter of the GPU time; on a
+120 Hz screen (the M5 MacBook Pro's ProMotion, if the browser runs the map
+at 120) WebGL would hold more frames. To the owner: which refresh rate the
+map runs at on the Mac and the iPads decides it. **Next**: three's per-draw
+CPU on WebGPU (merge the ~38 terrain chunks; the model draws' per-object
+uniforms), the fine stream's swaps at street level (paint in a worker, or a
+cache of painted tiles), then `npm run bench:mapa -- --uncapped` again.
+
+#### Benchmarks (npm run bench:mapa, 2026-12-10)
+
+The owner asked for automated benchmarks. scripts/bench-map.mjs serves the
+production build (port 3056; `--build`, or `--url` for another server),
+starts a fresh headless Chrome for every run (temporary profile,
+`--enable-unsafe-webgpu`, muted; over the DevTools protocol with Node's own
+WebSocket, no dependency) and runs the scenarios of
+scripts/bench-map/scenarios.mjs for webgl and webgpu: Jerusalén 30 E.C. at
+1 km and street level, the Mediterranean, Jerusalén 1000 a.E.C.'s courts from
+250 m, Babilonia 539, a storm at Jerusalén, a story step (Babilonia 539, step
+3), and the year switch -1000 → 30 (longest frame and task) followed by three
+rounds of -1943, -1000, 30, -539, 50 (GPU memory and heap per round, for
+leaks). Per scenario: fps, frame time mean/p50/p95/p99 and share over 20 ms,
+long animation frames with the scripts behind them, the profiler's CPU parts
+and GPU ms (`window.mapa.bench()`, panel hidden), draws, triangles, GPU memory,
+heap; machine state (load, other 30xx servers, Chrome, GPU adapter). Results
+in bench/results/ (git-ignored); bench/baseline.json is committed;
+`--compare bench/baseline.json` exits 1 when mean or p95 frame time, the CPU
+parts' sum or the GPU time is worse by over 10 % and 0.5 ms. `--uncapped`
+lifts the 60 fps cap (both renderers sit at 16.7 ms otherwise),
+`--wait-quiet` waits for load under 4.5 (`--quiet`; the owner's own apps keep this Mac at ~2.5-3.3 idle), `--runs N` interleaves rounds (webgl, webgpu, webgl, webgpu… so background load hits both). The
+map-test skill says to use it first, and a tab by hand only to look.
+
+First full run (49cd28c, load 1.9-2.9, held to 60; bench/baseline.json): every
+scenario at 60 fps on both renderers (WebGPU street 57.5, one stall over
+20 ms in 25); GPU ms WebGL / WebGPU: Jerusalén 1 km 12.8 / 3.5, street
+11.9 / 2.3, Mediterranean 8.3 / 4.0, 1000 a.E.C. courts 11.6 / 3.9,
+Babilonia 11.3 / 3.6, storm 11.4 / 3.1, story 6.3 / 0.7. Year switch
+-1000 → 30: longest task 574 ms on WebGL, 1,090 ms on WebGPU. GPU memory
+flat over three rounds of years (WebGPU 908 MB each; WebGL 636 geometries,
+153 textures each), but the **JS heap grew each round** (WebGL 1.15 → 1.95 →
+2.56 GB, WebGPU 2.0 → 2.2 → 2.7 GB, `usedJSHeapSize` without forcing a
+collection): to look at (row 45; a heap snapshot between rounds). Warnings
+on every page: WebGPU "THREE.TSL: Return statement used in an inline
+'Fn()'", WebGL "THREE.Material: parameter 'map' has value of undefined".
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
 

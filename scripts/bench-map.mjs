@@ -15,7 +15,7 @@
 //   npm run bench:mapa -- --only jerusalen-1km,jerusalen-calle --renderers webgpu
 //   npm run bench:mapa -- --build           build first
 //   npm run bench:mapa -- --url http://localhost:3055   a server already running (another build)
-//   npm run bench:mapa -- --wait-quiet      wait for load < 3 before each scenario
+//   npm run bench:mapa -- --wait-quiet      wait for load < 4.5 (--quiet N) before each scenario
 //   npm run bench:mapa -- --compare bench/baseline.json   exit 1 on a regression (--threshold 10 %)
 //   npm run bench:mapa -- --save-baseline   also write bench/baseline.json
 //   npm run bench:mapa -- --no-profiler     ?medir instead of ?depurar (no GPU timestamps)
@@ -23,7 +23,7 @@
 //   --warm 30 --secs 10 --runs 1 --headed
 //
 // Results: bench/results/<date>T<time>-<commit>.json and .md (git-ignored). A
-// scenario that started with the load average at 3 or more (or ended over 5) is marked noisy.
+// scenario that started with the load average at --quiet (4.5: the owner's own apps keep this machine at ~2.5-3.3 idle) or more, or ended 2 over it, is marked noisy.
 import { execSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
@@ -47,7 +47,7 @@ const THRESHOLD = Number(opt("threshold", 10));
 const CHROME = opt("chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
 const WIDTH = 1470;
 const HEIGHT = 745;
-const QUIET = 3;
+const QUIET = Number(opt("quiet", 4.5));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const load1 = () => loadavg()[0];
@@ -378,6 +378,7 @@ async function main() {
       secs: SECS,
       size: `${WIDTH}×${HEIGHT}`,
       uncapped: flag("uncapped"),
+      quiet: QUIET,
       profiler: !flag("no-profiler"),
     };
     const results = [];
@@ -471,7 +472,7 @@ const slim = (report) => ({
 
 function markdown({ machine, results }) {
   const lines = [
-    `Map benchmark ${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} at 1×${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s.`,
+    `Map benchmark ${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} at 1×${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}.`,
     "",
     "| Scenario | Renderer | fps | mean | p50 | p95 | p99 | >20 ms | LoAF ms/s | longest | GPU ms | CPU parts (ms) | draws | tris | GPU MB | heap MB | load |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",

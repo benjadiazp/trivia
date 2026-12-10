@@ -27,7 +27,7 @@ switch (freeze and memory over rounds of years).
   GPU memory; the load average and other 30xx servers. Results go to
   bench/results/ (git-ignored) as JSON and a markdown table.
 - `--only a,b`, `--renderers webgpu`, `--runs 3` (interleaved),
-  `--warm 30 --secs 10`, `--wait-quiet` (load < 3 before each scenario;
+  `--warm 30 --secs 10`, `--wait-quiet` (load under 4.5, `--quiet N`, before each scenario: this Mac idles at ~2.5-3.3;
   noisier ones are marked), `--uncapped` (frames not held to 60: headroom),
   `--no-profiler` (?medir: window.mapa without the GPU timestamps).
 - `--compare bench/baseline.json` prints the change and exits 1 when frame
