@@ -46,6 +46,7 @@ import {
   tangentLocal,
   positionGeometry,
   positionLocal,
+  renderGroup,
   storage,
   texture,
   textureLoad,
@@ -449,8 +450,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       return out;
     })();
   };
-  const animTimeNode: N = uniform(0).onFrameUpdate(() => animTime.value);
-  const clipClockNode: N = uniform(0).onFrameUpdate(() => clipClock.value);
+  // In the render's shared group, not copied into each draw's own buffer.
+  const animTimeNode: N = uniform(0).setGroup(renderGroup).onRenderUpdate(() => animTime.value);
+  const clipClockNode: N = uniform(0).setGroup(renderGroup).onRenderUpdate(() => clipClock.value);
   const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));

@@ -17,6 +17,7 @@ export { skyDomeMaterial } from "./sky";
 export { coverNodeMaterial, floraNodeMaterial, grassNodeMaterial } from "./cover";
 export { birdsNodeMaterial, cloudLayerNodeMaterial, cloudsNodeMaterial } from "./clouds";
 export { vfxNodeMaterial } from "./vfx";
+export { labelNodeMaterial } from "./labels";
 export { blockNodeMaterial } from "./blocks";
 export { createShadows, shadowQuality, type Shadows } from "./shadows";
 export { createAO, type AO } from "./ao";

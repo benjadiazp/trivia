@@ -1154,12 +1154,26 @@ export function createTowns(ctx: TownContext) {
 
   // Every town on the map: the researched ones, and one for each other place.
   const generated = new Map<string, ReturnType<typeof generatedEra>>();
+  // The plans used in each of the last few years. A plan is keyed by the
+  // year's highways too, so moving along the timeline made one for every
+  // town and every set of highways, and kept them all. The last eight years
+  // stay, so going back and forth between two years plans nothing again.
+  const generatedUsed: Set<string>[] = [];
+  let usedNow = new Set<string>();
+  const KEEP_YEARS = 8;
   // By age and walls, and by the highways (its gates face them).
   const generatedFor = (p: TownPlace) => {
     const key = `${p.id}|${planKey(p, year)}|${ctx.roads().key}`;
+    usedNow.add(key);
     let g = generated.get(key);
     if (!g) generated.set(key, (g = generatedEra(p, year, ctx)));
     return g;
+  };
+  const pruneGenerated = () => {
+    generatedUsed.push(usedNow);
+    usedNow = new Set();
+    if (generatedUsed.length > KEEP_YEARS) generatedUsed.shift();
+    for (const key of generated.keys()) if (!generatedUsed.some((s) => s.has(key))) generated.delete(key);
   };
   const realCenter = new Map<string, [number, number]>();
   for (const t of TOWNS) {
@@ -1222,23 +1236,89 @@ export function createTowns(ctx: TownContext) {
   const stale = (b: Built) => isNear(b) && (!b.exact || b.epoch !== epoch);
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
-  let lastRebuild = { ms: 0, towns: [] as [string, number][] };
+  let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0 };
+  let planMs = 0;
+  // Rebuilds asked for while one was under way (?depurar).
+  let restarts = 0;
+  // A rebuild builds the towns that changed a few at a time between frames
+  // (the nearest first), so a new year doesn't hold the map still for
+  // seconds; the towns shown change together once all are built, so what is
+  // drawn is the same as building them at once. Anything that must see the
+  // new towns at once (a story's walls, ?depurar) finishes it first (flush).
+  type Job = { list: { id: string; era: Era; key: string }[]; todo: { id: string; era: Era; key: string }[]; done: Map<string, Built>; t0: number; timed: [string, number][]; year: number; frames: number; timer: number };
+  let job: Job | null = null;
+  const SLICE_MS = 12;
   const rebuild = () => {
-    const t0 = performance.now();
-    const timed: [string, number][] = [];
+    // Towns a rebuild still under way has built already are kept, if still
+    // wanted: a new ground (tiles streaming in) only regrounds those away
+    // from the focus, as it would have done had they been built at once.
+    const carried = job?.done ?? new Map<string, Built>();
+    if (job) {
+      clearTimeout(job.timer);
+      restarts++;
+    }
+    const tPlan = performance.now();
+    const list = allTowns().map((t) => ({ ...t, key: keyOf(t.id, t.era) }));
+    planMs = Math.round(performance.now() - tPlan);
+    const done = new Map<string, Built>();
+    const todo = list.filter((t) => {
+      const c = carried.get(t.id);
+      if (c && c.key === t.key && (c.epoch === epoch || !isNear(c))) {
+        done.set(t.id, c);
+        return false;
+      }
+      const b = cache.get(t.id);
+      return !b || b.key !== t.key || stale(b);
+    });
+    const at = (t: { id: string }) => {
+      const c = realCenter.get(t.id) ?? cache.get(t.id)?.center;
+      return focus && c ? Math.hypot(c[0] - focus.x, c[1] - focus.z) : Infinity;
+    };
+    todo.sort((a, b) => at(a) - at(b));
+    job = { list, todo, done, t0: performance.now(), timed: [], year, frames: 0, timer: 0 };
+    work(job, false);
+  };
+  /** Builds the job's towns for a slice of time (all of them when `all`), then shows them once none is left. */
+  const work = (j: Job, all: boolean) => {
+    if (job !== j) return;
+    const start = performance.now();
+    while (j.todo.length && (all || performance.now() - start < SLICE_MS)) {
+      const t = j.todo.shift()!;
+      const t1 = performance.now();
+      const b = buildEra(t.id, t.era, j.year, ctx);
+      j.timed.push([t.id, Math.round(performance.now() - t1)]);
+      b.key = t.key;
+      b.epoch = epoch;
+      j.done.set(t.id, b);
+    }
+    if (j.todo.length) {
+      j.frames++;
+      j.timer = window.setTimeout(() => work(j, false), 0);
+      return;
+    }
+    job = null;
+    finish(j);
+  };
+  /** A rebuild still under way is finished now. */
+  const flush = () => {
+    if (job) work(job, true);
+  };
+  const finish = (j: Job) => {
+    const tFinish = performance.now();
+    const t0 = j.t0;
+    const timed = j.timed;
     raiseWalls();
-    built = allTowns().map((t) => {
-      const key = keyOf(t.id, t.era);
-      let b = cache.get(t.id);
-      if (!b || b.key !== key || stale(b)) {
-        if (b) dropWall(b);
-        const t1 = performance.now();
-        b = buildEra(t.id, t.era, year, ctx);
-        timed.push([t.id, Math.round(performance.now() - t1)]);
-        b.key = key;
-        b.epoch = epoch;
-        cache.set(t.id, b);
-      } else if (b.epoch !== epoch) regroundOne(b);
+    built = j.list.map((t) => {
+      const fresh = j.done.get(t.id);
+      if (fresh) {
+        if (fresh.epoch !== epoch) regroundOne(fresh);
+        const old = cache.get(t.id);
+        if (old) dropWall(old);
+        cache.set(t.id, fresh);
+        return fresh;
+      }
+      const b = cache.get(t.id)!;
+      if (b.epoch !== epoch) regroundOne(b);
       return b;
     });
     crossings = built.map((b) => {
@@ -1260,8 +1340,10 @@ export function createTowns(ctx: TownContext) {
     drawWalls();
     applyFall();
     drawStreets();
+    const tChange = performance.now();
     onChange(built.flatMap((b) => b.models));
-    lastRebuild = { ms: Math.round(performance.now() - t0), towns: timed.sort((a, b) => b[1] - a[1]) };
+    const end = performance.now();
+    lastRebuild = { ms: Math.round(end - t0), towns: timed.sort((a, b) => b[1] - a[1]), frames: j.frames, restarts, planMs, finishMs: Math.round(tChange - tFinish), changeMs: Math.round(end - tChange) };
   };
 
   return {
@@ -1298,6 +1380,7 @@ export function createTowns(ctx: TownContext) {
     },
     /** Brings a town's walls down: seconds since they gave way, or null standing. */
     fall(id: string, since: number | null) {
+      flush();
       if (fallen.get(id) === (since ?? undefined)) return;
       if (since != null) fallen.set(id, since);
       else fallen.delete(id);
@@ -1309,6 +1392,7 @@ export function createTowns(ctx: TownContext) {
      * part with Rahab's house, which stood.
      */
     breakables(id: string, color: string): Breakable[] {
+      flush();
       const b = built.find((t) => t.id === id);
       if (!b) return [];
       // Each stretch of wall (~10 m) and each tower, at the ground under it.
@@ -1321,7 +1405,7 @@ export function createTowns(ctx: TownContext) {
       return out;
     },
     /** A built town's wall, as world x, z points (none when it isn't built). */
-    outline: (id: string) => built.find((b) => b.id === id)?.poly ?? null,
+    outline: (id: string) => (flush(), built).find((b) => b.id === id)?.poly ?? null,
     /**
      * What each built town takes on the ground, for what grows round it
      * (read only): its outline, middle, the great buildings' and pools'
@@ -1348,7 +1432,7 @@ export function createTowns(ctx: TownContext) {
     /** Where the camera looks: the towns within reach are built. */
     setFocus(x: number, z: number) {
       focus = { x, z };
-      if (near && built.some(stale)) rebuild();
+      if (near && !job && built.some(stale)) rebuild();
       wallDetail();
     },
     onModels(fn: (models: ModelInstance[]) => void) {
@@ -1366,6 +1450,7 @@ export function createTowns(ctx: TownContext) {
       if (y === year) return;
       year = y;
       rebuild();
+      if (near) pruneGenerated();
     },
     /** Hidden in Hoy. */
     setShown(on: boolean) {
@@ -1480,6 +1565,7 @@ export function createTowns(ctx: TownContext) {
     },
     /** For the walk: the street point nearest x, z in a town close by, if any. */
     streetNear(x: number, z: number) {
+      flush();
       let best: [number, number] | null = null;
       let bd = 0.02;
       for (const b of built)
@@ -1494,21 +1580,24 @@ export function createTowns(ctx: TownContext) {
       return best;
     },
     /** For ?depurar: the last rebuild's time and the towns built in it, slowest first (ms). */
-    rebuildStats: () => lastRebuild,
+    rebuildStats: () => (flush(), lastRebuild),
     /** For ?depurar: how a town's streets hold together (parts, share of the largest, gates that reach the market). */
-    network: (id: string) => built.find((t) => t.id === id)?.network ?? null,
+    network: (id: string) => (flush(), built).find((t) => t.id === id)?.network ?? null,
     /** For ?depurar: a town's walls (gates, pieces, triangles) and its mesh. */
     wall(id: string) {
+      flush();
       const b = built.find((t) => t.id === id);
       return b?.wall ? { ...b.wall, mesh: wallMeshes.get(b) ?? null, houseModel: b.wallHouse ?? null } : null;
     },
     /** For ?depurar: a town's streets and the roads out of its gates. */
     streets: (id: string) => {
+      flush();
       const b = built.find((t) => t.id === id);
       return b ? { streets: b.streets, exits: b.exits } : null;
     },
     /** For ?depurar: where a town's crowd is and what each one is doing. */
     people(id: string) {
+      flush();
       const b = built.find((t) => t.id === id);
       return b?.crowd?.agents.map((a) => ({ role: a.role, goal: a.goal, model: a.inst.model, x: a.inst.position.x, z: a.inst.position.z, linger: a.linger, inst: a.inst })) ?? [];
     },
@@ -1518,6 +1607,8 @@ export function createTowns(ctx: TownContext) {
       if (near) rebuild();
     },
     dispose() {
+      if (job) clearTimeout(job.timer);
+      job = null;
       blockLayer.dispose();
       streetMesh?.geometry.dispose();
       streetMaterial.dispose();

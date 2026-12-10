@@ -7,15 +7,20 @@
 // derivatives) in uniform control flow: inside an If or a Loop, textures are
 // read at an explicit level (`.level`) or gradient (`.grad`).
 import * as THREE from "three/webgpu";
-import { Fn, cubeTexture, dot, float, fract, mat2, mix, normalize, sin, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
+import { Fn, cubeTexture, dot, float, fract, mat2, mix, normalize, renderGroup, sin, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
 import { cloudUniforms, ensureClouds, lifeTime, storyUniforms } from "../life";
 import { skyUniforms } from "../sky";
 
 // Typed loosely: TSL's node types don't follow chained calls well.
 export type N = any;
 
-/** A shared `{ value }` uniform of the GLSL side, read each frame by a node. */
-export const shared = <T>(u: { value: T }, initial: T): N => uniform(initial as N).onRenderUpdate(() => u.value as N);
+/**
+ * A shared `{ value }` uniform of the GLSL side, read each frame by a node.
+ * In the render's shared group: a uniform in the default (object) group is
+ * copied into every drawn object's own buffer and written again for each,
+ * which three's renderer spends CPU on per draw.
+ */
+export const shared = <T>(u: { value: T }, initial: T): N => uniform(initial as N).setGroup(renderGroup).onRenderUpdate(() => u.value as N);
 
 // A texture not made yet (the roads' masks, the clouds) is read as this
 // until it is: one transparent black texel.
