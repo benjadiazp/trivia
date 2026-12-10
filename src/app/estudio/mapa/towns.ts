@@ -1154,12 +1154,26 @@ export function createTowns(ctx: TownContext) {
 
   // Every town on the map: the researched ones, and one for each other place.
   const generated = new Map<string, ReturnType<typeof generatedEra>>();
+  // The plans used in each of the last few years. A plan is keyed by the
+  // year's highways too, so moving along the timeline made one for every
+  // town and every set of highways, and kept them all. The last eight years
+  // stay, so going back and forth between two years plans nothing again.
+  const generatedUsed: Set<string>[] = [];
+  let usedNow = new Set<string>();
+  const KEEP_YEARS = 8;
   // By age and walls, and by the highways (its gates face them).
   const generatedFor = (p: TownPlace) => {
     const key = `${p.id}|${planKey(p, year)}|${ctx.roads().key}`;
+    usedNow.add(key);
     let g = generated.get(key);
     if (!g) generated.set(key, (g = generatedEra(p, year, ctx)));
     return g;
+  };
+  const pruneGenerated = () => {
+    generatedUsed.push(usedNow);
+    usedNow = new Set();
+    if (generatedUsed.length > KEEP_YEARS) generatedUsed.shift();
+    for (const key of generated.keys()) if (!generatedUsed.some((s) => s.has(key))) generated.delete(key);
   };
   const realCenter = new Map<string, [number, number]>();
   for (const t of TOWNS) {
@@ -1366,6 +1380,7 @@ export function createTowns(ctx: TownContext) {
       if (y === year) return;
       year = y;
       rebuild();
+      if (near) pruneGenerated();
     },
     /** Hidden in Hoy. */
     setShown(on: boolean) {
