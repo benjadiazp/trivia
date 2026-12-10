@@ -8,7 +8,7 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, fwidth, ivec2, length, mat2, max, min, mix, normalize, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, fract, fwidth, ivec2, length, log2, mat2, max, min, mix, normalize, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groundDetail";
 
 /**
@@ -53,6 +53,8 @@ function detailPbr() {
 }
 import { roadUniforms } from "../roads";
 import { borderUniforms } from "../borders";
+import { TERRACE_STEP, fieldUniforms } from "../farmland";
+import { METER } from "../units";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
@@ -69,6 +71,13 @@ const road = {
   on: shared(roadUniforms.roadOn, 0),
   wideBox: shared(roadUniforms.roadWideBox, new THREE.Vector4()),
   detailBox: shared(roadUniforms.roadDetailBox, new THREE.Vector4()),
+};
+const field = {
+  on: shared(fieldUniforms.fieldOn, 0),
+  box: shared(fieldUniforms.fieldBox, new THREE.Vector4()),
+  meters: shared(fieldUniforms.fieldMeters, 1),
+  season: shared(fieldUniforms.fieldSeason, 0.45),
+  texel: shared(fieldUniforms.fieldTexel, 1),
 };
 const border = {
   on: shared(borderUniforms.borderOn, 0),
@@ -148,6 +157,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const nrm: N = select(nrm0.y.lessThan(0), nrm0.negate(), nrm0);
     const dA = fwidth(groundUV).mul(0.49);
     const dB = fwidth(groundUV.mul(0.37)).mul(0.49);
+    // The fields' terraces: how many walls a pixel spans.
+    const fieldDl = fwidth(world.y).mul(field.meters).div(TERRACE_STEP);
 
     // Cloud shadows, drifting slowly from the west (a little offset from the
     // cloud itself, as the sun is not overhead).
@@ -307,6 +318,118 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const half = normalize(view.add(u.sunDirection));
       const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
       color.assign(mix(color, g.mul(lit.mul(0.9).add(0.45)).mul(ao).add(u.sunColor.mul(sheen)), close.mul(0.9)));
+    });
+
+    // The fields round the towns (farmland.ts FIELD_GLSL): parcels of
+    // grain, flax, gardens, fallow, groves and vineyards from the mask the
+    // CPU draws round the camera, with rows, terraces and ragged edges.
+    const fieldSize = field.box.zw.sub(field.box.xy);
+    const fU = ground.sub(field.box.xy).div(fieldSize);
+    If(field.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)).and(inside01(fU)), () => {
+      const map = fieldUniforms.fieldMap;
+      const wob = vec2(noise(ground.mul(300)), noise(ground.mul(300).add(4.3)))
+        .sub(0.5)
+        .mul(2)
+        .add(vec2(noise(ground.mul(1400)), noise(ground.mul(1400).add(9.1))).sub(0.5).mul(0.8))
+        .mul(field.texel)
+        .div(fieldSize);
+      const lod = max(0, log2(px.div(field.texel)));
+      const cov = sharedTexture(map, fU.add(wob), { level: lod }).a;
+      const info: N = (textureLoad(map.value, ivec2(clamp(fU, vec2(0), vec2(0.9999)).mul(2048))) as N).onRenderUpdate(() => map.value);
+      const kind = info.r.mul(255).div(16).add(0.01).floor();
+      If(cov.greaterThan(0.004).and(kind.greaterThan(0.5)), () => {
+        const rnd = info.g;
+        const b = info.b.mul(255);
+        const terr = step(127.5, b);
+        const ang = b.mod(128).div(128).mul(Math.PI);
+        const dirV = vec2(sin(ang).negate(), cos(ang));
+        const vM = dot(ground.sub(field.box.xy), dirV).div(METER);
+        const uM = dot(ground.sub(field.box.xy), vec2(dirV.y, dirV.x.negate())).div(METER);
+        const pxM = px.div(METER);
+        const n1 = noise(ground.mul(600).add(rnd.mul(31)));
+        const n2 = noise(ground.mul(4000).add(2.7));
+        const season = field.season.add(rnd.sub(0.5).mul(0.06));
+        const soil = mix(vec3(0.19, 0.12, 0.07), vec3(0.29, 0.2, 0.12), n1);
+        const col: N = soil.toVar();
+        const rowSp: N = float(0.5).toVar();
+        const rowK: N = float(0.1).toVar();
+        If(kind.lessThan(1.5), () => {
+          col.assign(mix(vec3(0.12, 0.22, 0.05), vec3(0.46, 0.37, 0.16), smoothstep(0.28, 0.45, season)));
+          rowK.assign(0.06);
+        })
+          .ElseIf(kind.lessThan(2.5), () => {
+            const c = mix(vec3(0.11, 0.21, 0.05), vec3(0.52, 0.42, 0.19), smoothstep(0.45, 0.65, season));
+            col.assign(mix(c, vec3(0.26, 0.3, 0.1), smoothstep(0.3, 0.45, season).mul(smoothstep(0.5, 0.62, season).oneMinus())));
+            rowK.assign(0.06);
+          })
+          .ElseIf(kind.lessThan(3.5), () => {
+            const bloom = smoothstep(0.3, 0.42, season).mul(smoothstep(0.52, 0.6, season).oneMinus());
+            col.assign(mix(vec3(0.14, 0.25, 0.09), vec3(0.22, 0.3, 0.55), bloom.mul(n2.mul(0.4).add(0.35))));
+          })
+          .ElseIf(kind.lessThan(4.5), () => {
+            const r1 = sin(vM.mul(6.2832)).mul(0.5).add(0.5);
+            col.assign(mix(soil.mul(0.9), vec3(0.1, 0.2, 0.05), smoothstep(0.35, 0.7, r1).mul(0.85)));
+            rowSp.assign(1);
+            rowK.assign(0);
+          })
+          .ElseIf(kind.lessThan(5.5), () => {
+            const c = mix(soil, vec3(0.27, 0.27, 0.11), n1.mul(0.4).add(0.45));
+            col.assign(mix(c, vec3(0.55, 0.12, 0.08), smoothstep(0.82, 0.92, n2).mul(0.5)));
+            rowK.assign(0);
+          })
+          .ElseIf(kind.lessThan(6.5), () => {
+            col.assign(soil.mul(0.85));
+            rowSp.assign(0.6);
+            rowK.assign(0.35);
+          })
+          .ElseIf(kind.lessThan(7.5), () => {
+            col.assign(mix(soil, vec3(0.48, 0.4, 0.23), 0.7));
+            rowSp.assign(0.35);
+            rowK.assign(0.15);
+          })
+          .ElseIf(kind.lessThan(8.5), () => {
+            col.assign(mix(soil, vec3(0.28, 0.26, 0.13), n1.mul(0.3).add(0.3)));
+            rowK.assign(0);
+          })
+          .ElseIf(kind.lessThan(9.5), () => {
+            const r3 = sin(vM.mul(6.2832 / 3)).mul(0.5).add(0.5);
+            col.assign(mix(soil, vec3(0.13, 0.18, 0.06), smoothstep(0.55, 0.85, r3).mul(0.7)));
+            rowSp.assign(3);
+            rowK.assign(0);
+          })
+          .Else(() => {
+            col.assign(mix(soil, vec3(0.16, 0.24, 0.07), 0.55));
+            rowK.assign(0);
+          });
+        const nP = noise(ground.mul(170).add(rnd.mul(13)));
+        col.assign(mix(col, soil.mul(1.05), smoothstep(0.55, 0.85, nP).mul(0.35)));
+        col.mulAssign(rnd.mul(0.28).add(0.86).mul(n1.mul(0.3).add(0.85)));
+        // Olive and palm crowns painted in their rows.
+        If(kind.greaterThan(7.5).and(kind.lessThan(8.5)).or(kind.greaterThan(9.5)), () => {
+          const palms = kind.greaterThan(9.5);
+          const sp = select(palms, float(8), float(10));
+          const cell = fract(vec2(uM, vM).div(sp)).sub(0.5);
+          const crown = smoothstep(0.2, 0.32, length(cell)).oneMinus();
+          const sharp = smoothstep(sp.mul(0.15), sp.mul(0.4), pxM).oneMinus();
+          const leaf = select(palms, vec3(0.08, 0.13, 0.04), vec3(0.11, 0.13, 0.07));
+          col.assign(mix(col, leaf, mix(0.25, crown.mul(0.75), sharp)));
+        });
+        const rowFade = smoothstep(rowSp.mul(0.2), rowSp.mul(0.5), pxM).oneMinus();
+        col.mulAssign(sin(vM.mul(6.2832).div(rowSp)).mul(rowK).mul(rowFade).add(1));
+        If(terr.greaterThan(0.5), () => {
+          const fl = fract(world.y.mul(field.meters).div(TERRACE_STEP));
+          const show = smoothstep(0.2, 0.5, fieldDl).oneMinus();
+          const wall = smoothstep(0, max(0.12, fieldDl.mul(1.5)), fl).oneMinus();
+          const stoneC = mix(vec3(0.36, 0.33, 0.28), vec3(0.5, 0.46, 0.39), n2);
+          col.mulAssign(mix(0.92, fl.mul(0.16).add(0.9), show));
+          col.assign(mix(col, stoneC, wall.mul(show).mul(0.85)));
+        });
+        const edge = smoothstep(0.1, 0.4, cov).mul(smoothstep(0.4, 0.75, cov).oneMinus()).mul(step(0.45, rnd));
+        col.assign(mix(col, vec3(0.3, 0.28, 0.22).mul(n2.mul(0.4).add(0.8)), edge.mul(0.6)));
+        // Lit like the ground round it, by the sun of the hour.
+        const lit = col.mul(max(dot(demN, u.sunDirection), 0).mul(0.877).add(0.5));
+        color.assign(mix(color, lit, smoothstep(0, 0.6, cov).mul(0.9)));
+      });
     });
 
     // The borders of the year (borders.ts): a faint wash of each area's

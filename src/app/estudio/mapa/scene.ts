@@ -27,10 +27,13 @@ import { createWalk } from "./walk";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createModels, METER } from "./models";
+import { createMasonryMaterial } from "./masonry";
 import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
 import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
+import { createEcology } from "./ecology";
+import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
@@ -927,6 +930,8 @@ export async function createMapScene(
     }
     relief = k;
     terrainGroup.scale.y = k;
+    // The fields' terraces are drawn at heights in metres (farmland.ts).
+    fieldUniforms.fieldMeters.value = 10000 / 7 / k;
     for (const place of places) {
       const position = placePosition.get(place.id)!;
       position.y = groundY(place.lat, place.lon);
@@ -1144,42 +1149,140 @@ export async function createMapScene(
       }
       return { water: true, green: 0, sand: 0, height: 0 };
   };
-  const vegetation = createVegetation({
+  // The same, read bilinearly: the ecology's fields are smooth (no squares
+  // the size of the photo's pixels).
+  const landSmooth = (lat: number, lon: number) => {
+    for (const { r, img } of kinds) {
+      if (lon < r.lon[0] || lon > r.lon[1] || lat < r.lat[0] || lat > r.lat[1]) continue;
+      const fx = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * img.width - 0.5;
+      const fy = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * img.height - 0.5;
+      const x0 = Math.max(0, Math.min(img.width - 2, Math.floor(fx)));
+      const y0 = Math.max(0, Math.min(img.height - 2, Math.floor(fy)));
+      const tx = Math.max(0, Math.min(1, fx - x0));
+      const ty = Math.max(0, Math.min(1, fy - y0));
+      let green = 0;
+      let sand = 0;
+      let water = 0;
+      for (const [dx, dy, w] of [
+        [0, 0, (1 - tx) * (1 - ty)],
+        [1, 0, tx * (1 - ty)],
+        [0, 1, (1 - tx) * ty],
+        [1, 1, tx * ty],
+      ]) {
+        const o = ((y0 + dy) * img.width + x0 + dx) * 4;
+        const b = img.data[o + 2] / 255;
+        green += Math.max(0, (b - 0.5) * 2) * w;
+        sand += Math.max(0, (0.5 - b) * 2) * w;
+        water += (img.data[o] > 20 || img.data[o + 1] > 120 ? 1 : 0) * w;
+      }
+      return { green, sand, water };
+    }
+    return { green: 0, sand: 0, water: 1 };
+  };
+  // The land's ecology (ecology.ts): moisture, slope, hollows, water, use.
+  const ecology = createEcology({ unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon], heightAt: terrain.heightAt, land: landSmooth, inRift: inRiftAt });
+  // The parcels round the towns of the year (farmland.ts), painted on the ground.
+  const farmland = createFarmland({
+    ecology,
+    groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    inTown: (x, z) => towns.contains(x, z),
+    inCamp: (x, z) => campContains(x, z),
     project: terrain.project,
-    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
-    land: landAt,
+  });
+  disposables.push(farmland);
+  // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
+  const terraceMaterial = gpu ? (gpu.masonryNodeMaterial(METER) as unknown as THREE.Material) : createMasonryMaterial(METER);
+  let terraceMesh: THREE.Mesh | null = null;
+  let terraceAt = { x: Infinity, z: Infinity, version: -1, relief: -1 };
+  const terraceWalls = (target: THREE.Vector3, distance: number) => {
+    const on = distance < 0.08 && !today;
+    if (on && Math.hypot(target.x - terraceAt.x, target.z - terraceAt.z) < 0.012 && terraceAt.version === farmland.version() && terraceAt.relief === relief) return false;
+    if (!on && !terraceMesh) return false;
+    if (terraceMesh) {
+      scene.remove(terraceMesh);
+      terraceMesh.geometry.dispose();
+      terraceMesh = null;
+    }
+    terraceAt = on ? { x: target.x, z: target.z, version: farmland.version(), relief } : { x: Infinity, z: Infinity, version: -1, relief: -1 };
+    const g = on ? farmland.terraceWalls(target.x, target.z, 0.05) : null;
+    if (g) {
+      terraceMesh = new THREE.Mesh(g, terraceMaterial);
+      terraceMesh.userData.webgpu = true;
+      scene.add(terraceMesh);
+    }
+    return true;
+  };
+  disposables.push({ dispose: () => (terraceMesh?.geometry.dispose(), terraceMaterial.dispose()) });
+  const vegetation = createVegetation({
+    ecology,
+    farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
   });
-  // Wildflowers and grass on the ground right around the camera (flora.ts).
+  // What the grass, the ground cover and the flowers read: the ecology's
+  // fields and the farmland, so they agree with the trees and the fields.
+  const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z);
+  // Grass: thicker where moist (hollows, north slopes, near water), thin on
+  // sand and steep rock, little under the Lebanon's cedars; in fields the
+  // crops stand instead, weeds under olives and vines, a green fallow.
+  const grassAt = (x: number, z: number) => {
+    if (noPlants(x, z)) return 0;
+    const f = ecology.sample(x, z);
+    if (f.water > 0.5) return 0;
+    let d = Math.max(0, Math.min(0.95, 0.2 + f.moist * 0.95 - f.sand * 0.8)) * (1 - smoothstep(0.45, 0.8, f.slope) * 0.6);
+    d *= 1 - 0.6 * smoothstep(1250, 1600, f.h) * smoothstep(33.2, 33.4, f.lat);
+    const c = farmland.cropAt(x, z);
+    if (c.cover > 0) {
+      const k = c.kind;
+      const want = k === CROP.fallow ? 0.9 : k === CROP.ploughed ? 0.03 : k === CROP.olive || k === CROP.vine || k === CROP.orchard ? 0.5 : 0.06;
+      d += (want - d) * smoothstep(0.2, 0.7, c.cover);
+    }
+    // Trodden bare along the roads.
+    if (ecology.roadDistance(x, z) < 3 * METER) d *= 0.2;
+    return d;
+  };
+  // Wildflowers and grass on the ground right around the camera (flora.ts):
+  // in moist open meadows, the fallow, not in the tilled fields.
   const flora = createFlora({
-    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
-    greenAt: (lat, lon) => landAt(lat, lon),
+    meadowAt: (x, z) => {
+      const f = ecology.sample(x, z);
+      const c = farmland.cropAt(x, z);
+      const open = c.kind === CROP.fallow ? 1 : 1 - smoothstep(0.1, 0.5, c.cover);
+      return { green: Math.min(1, f.moist * 1.2 - f.sand) * open, water: f.water > 0.5 };
+    },
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
+    inTown: noPlants,
     gpu: gpu?.floraNodeMaterial,
   });
   scene.add(flora.mesh);
   disposables.push(flora);
-  // Grass blades on the green land around the camera, when it is down low (grass.ts).
+  // Grass blades on the land around the camera, and the crops' stalks, when it is down low (grass.ts).
   const grass = createGrass({
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    densityAt: (x, z) => {
-      if (towns.contains(x, z) || campContains(x, z)) return 0;
-      const l = landAt((z - z0) / perLat, (x - x0) / perLon);
-      if (l.water) return 0;
-      // Some grass even on dry land, thick where it is green.
-      return Math.min(0.95, 0.35 + l.green * 1.1) * (1 - l.sand * 0.85);
+    densityAt: grassAt,
+    cropAt: (x, z) => {
+      const c = farmland.cropAt(x, z);
+      if (c.cover <= 0.01 || noPlants(x, z)) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
+      const look = cropLook(c.kind, fieldUniforms.fieldSeason.value, c.seed);
+      if (!look) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
+      return { ...look, density: look.density * smoothstep(0.25, 0.7, c.cover) };
     },
     gpu: gpu?.grassNodeMaterial,
   });
   scene.add(grass.mesh);
   disposables.push(grass);
-  // Stones and low shrubs on the bare land around the camera (groundCover.ts).
+  // Stones and low shrubs on the bare land around the camera (groundCover.ts):
+  // shrubs where the scrub is (moist but not wooded), none in tilled fields.
   const cover = createGroundCover({
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    landAt: (x, z) => landAt((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
+    landAt: (x, z) => {
+      const f = ecology.sample(x, z);
+      const c = farmland.cropAt(x, z);
+      return { green: Math.min(1, f.moist * 1.1), sand: f.sand, water: f.water > 0.5, open: 1 - smoothstep(0.15, 0.6, c.cover) };
+    },
+    inTown: noPlants,
     gpu: gpu?.coverNodeMaterial,
   });
   scene.add(cover.group);
@@ -1390,7 +1493,10 @@ export async function createMapScene(
     inspect.setTown(list, towns.blocks());
     // The highways stop at the gates of the towns built now.
     roads.reground();
-    // No trees in the streets of a town that has just been built.
+    // Their farmland, and no trees in the streets of a town just built.
+    const r = roads.lines();
+    ecology.setRoads(r.key, r.list);
+    farmland.setTowns(towns.countryside(), currentYear);
     vegetation.reset();
     requestRender();
     pushModels();
@@ -1587,7 +1693,12 @@ export async function createMapScene(
     if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
     lastTick = seconds;
     prof.begin("vegetation");
+    // The farmland first (its parcels keep the wild trees out).
+    if (farmland.update(controls.target, !pv && !today && distance < 3)) vegetation.reset();
     if (!pv && vegetation.update(controls.target, distance < 0.8)) pushModels();
+    if (!pv && terraceWalls(controls.target, distance)) requestRender();
+    // Planting and laying out go on a little each frame until done.
+    if (farmland.busy() || vegetation.busy()) requestRender();
     prof.end("vegetation");
     listen(distance, seconds);
     const plants = !pv || !!world?.plants;
@@ -1945,7 +2056,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ creation, camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ ecology, farmland, vegetation, fieldUniforms, project: terrain.project, creation, camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
