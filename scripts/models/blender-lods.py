@@ -127,6 +127,82 @@ mn, mx = v.min(0), v.max(0)
 obj.data.transform(Matrix.Translation(Vector((-(mn[0] + mx[0]) / 2, -(mn[1] + mx[1]) / 2, -mn[2]))))
 obj.data.update()
 
+# A new version of a model already in the app (a Meshy retexture, which may
+# come back turned): face it like the old one ("matchTo": the old lod0.glb),
+# trying the four quarter turns and keeping the one whose surface lies
+# closest to the old; with "matchTone", its colour is scaled per channel to
+# the old picture's mean tone (a retexture tends to come back whiter).
+ref_img_mean = None
+if cfg.get("matchTo"):
+    from mathutils.kdtree import KDTree
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=cfg["matchTo"])
+    ref_objs = [o for o in bpy.data.objects if o not in before]
+    pts = []
+    for o in ref_objs:
+        if o.type == "MESH":
+            mw = o.matrix_world
+            pts += [mw @ v.co for v in o.data.vertices]
+            for m in o.data.materials:
+                for n in (m.node_tree.nodes if m and m.use_nodes else []):
+                    if n.type == "TEX_IMAGE" and n.image and ref_img_mean is None:
+                        b = next((x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED"), None)
+                        if b and any(l.from_node == n for l in b.inputs["Base Color"].links):
+                            a = np.empty(n.image.size[0] * n.image.size[1] * 4, np.float32)
+                            n.image.pixels.foreach_get(a)
+                            a = a.reshape(-1, 4)[:, :3]
+                            a = a[a.mean(axis=1) > 0.03]
+                            ref_img_mean = a.mean(axis=0)
+    for o in ref_objs:
+        bpy.data.objects.remove(o, do_unlink=True)
+    rng = np.random.default_rng(0)
+    pts = np.array([p[:] for p in pts])
+    tree = KDTree(len(pts))
+    for i, p in enumerate(pts):
+        tree.insert(p, i)
+    tree.balance()
+    v = verts()
+    sample = v[rng.choice(len(v), min(4000, len(v)), replace=False)]
+    best = (1e18, 0)
+    for k in range(4):
+        r = math.radians(90 * k)
+        c, s = math.cos(r), math.sin(r)
+        x = sample[:, 0] * c - sample[:, 1] * s
+        y = sample[:, 0] * s + sample[:, 1] * c
+        q = np.stack([x, y, sample[:, 2]], 1)
+        # Both centred on their footprints, feet on the ground.
+        q -= [(q[:, 0].min() + q[:, 0].max()) / 2, (q[:, 1].min() + q[:, 1].max()) / 2, q[:, 2].min()]
+        dist = sum(tree.find(p)[2] for p in q) / len(q)
+        print("TURN", 90 * k, round(dist, 3))
+        if dist < best[0]:
+            best = (dist, k)
+    obj.data.transform(Matrix.Rotation(math.radians(90 * best[1]), 4, "Z"))
+    v = verts()
+    mn, mx = v.min(0), v.max(0)
+    obj.data.transform(Matrix.Translation(Vector((-(mn[0] + mx[0]) / 2, -(mn[1] + mx[1]) / 2, -mn[2]))))
+    obj.data.update()
+    print("MATCH", json.dumps({"turn": 90 * best[1], "meanDist": round(best[0], 3)}))
+
+if cfg.get("matchTone") and ref_img_mean is not None:
+    for m in obj.data.materials:
+        b = next((x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED"), None) if m and m.use_nodes else None
+        link = b.inputs["Base Color"].links[0] if b and b.inputs["Base Color"].is_linked else None
+        if not link or link.from_node.type != "TEX_IMAGE":
+            continue
+        img = link.from_node.image
+        a = np.empty(img.size[0] * img.size[1] * 4, np.float32)
+        img.pixels.foreach_get(a)
+        a = a.reshape(-1, 4)
+        rgb = a[:, :3]
+        mean = rgb[rgb.mean(axis=1) > 0.03].mean(axis=0)
+        gain = np.clip(ref_img_mean / np.maximum(mean, 1e-3), 0.6, 1.5)
+        a[:, :3] = np.clip(rgb * gain, 0, 1)
+        img.pixels.foreach_set(a.ravel())
+        img.update()
+        # The exporter reads the packed file, not the pixels: pack the edit.
+        img.pack()
+        print("TONE", json.dumps({"from": [round(float(x), 3) for x in mean], "to": [round(float(x), 3) for x in ref_img_mean], "gain": [round(float(x), 3) for x in gain]}))
+
 # Materials: dielectric unless the config marks the model as metal; sensible roughness.
 keep_metal = cfg.get("keepMetal", False)
 for m in obj.data.materials:

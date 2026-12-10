@@ -50,7 +50,7 @@ the rounds below.
 | 37 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
 | 38 | The Earth before Adán: the creative days of Génesis 1 on the timeline, with dinosaurs and volcanoes (owner, 2026-12-09) | done (see "Creation" below): a "Creación" era without dates, a 10-step story, creation.ts, six dinosaur models; to do: narration clips, animated dinosaurs, the WebGPU materials adopting the hooks |
 | 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. Next: the march of Números 10 as a story effect, Elim's 70 palms and 12 springs |
-| 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. Meshy's own PBR tried on the seven great buildings (`<id>-pbr`, 70 credits), not adopted yet: the owner to compare |
+| 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -884,3 +884,20 @@ another agent's (TSL, WebGPU). Done here:
   8.2 / 8.6 → 8.1 / 8.1 ms; WebGPU street 3.2 / 3.3 → 3.1 / 3.2 ms, 1 km
   2.8 / 3.0 → 3.3 / 3.2 ms. Within the noise (±0.3 ms), well under the
   +1 ms budget; masonry reads 3 textures a face instead of 5.
+- **Great buildings switched to Meshy PBR** (owner approved the
+  recommendation, 2026-12-09). The 13 hero models: temple-herodes,
+  tabernacle, ark-noah, ziggurat, merchant-ship and temple-salomon already
+  had Meshy's PBR (meshy-7 normal and metal-roughness pictures) from their
+  making, which the first free-route import had covered with its own maps:
+  the importer now keeps a model's own normal map (no credits). The seven
+  tested (antonia, palacio-david, palacio-herodes, palacio-salomon,
+  portico-trono, casa-bosque-libano, templo-zorobabel) replace the first
+  versions under the same ids. blender-lods.py `matchTo` tries the four
+  quarter turns against the old lod0 (all seven came back facing the same
+  way: mean surface distance 0–1.7 m, the "turned" Salomón palace was a
+  misreading of the side-by-side), `matchTone` scales the colour per channel
+  to the old picture's mean (gains 0.6–1.19: the retextures were greyer, or
+  in Salomón's case darker). The first versions are kept in the work folder
+  (`models-orig/<id>`); `pipeline/pbr-test.json` has `"replaces"`. Seen in
+  the workbench and in place in Jerusalén in 30 E.C. and 1000 a.E.C., no
+  errors. 70 credits in all (517 → 447).

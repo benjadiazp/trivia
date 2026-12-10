@@ -478,8 +478,8 @@
    2000
   ],
   "files": [
-   "/models/temple-herodes-lod0-b9519b1f1999.glb",
-   "/models/temple-herodes-lod1-26354174e8b5.glb",
+   "/models/temple-herodes-lod0-1df171abb331.glb",
+   "/models/temple-herodes-lod1-701e1b4eefdb.glb",
    "/models/temple-herodes-lod2-ecd765ec678d.glb"
   ],
   "referenceFrom": "references-nt.md Herod's temple (nwtsty 2026/780: white block, taller front facade, gold-covered front)",
@@ -498,8 +498,8 @@
    2000
   ],
   "files": [
-   "/models/tabernacle-lod0-3a01b6ce83e6.glb",
-   "/models/tabernacle-lod1-fa77f8a97720.glb",
+   "/models/tabernacle-lod0-7df3b213425f.glb",
+   "/models/tabernacle-lod1-96f5ca883052.glb",
    "/models/tabernacle-lod2-69f1fa383b8e.glb"
   ],
   "referenceFrom": "references.md §12 Tabernacle (nwt B5, lfb 255)",
@@ -518,8 +518,8 @@
    2000
   ],
   "files": [
-   "/models/ark-noah-lod0-3a4c0b4daa36.glb",
-   "/models/ark-noah-lod1-724f7b2702f5.glb",
+   "/models/ark-noah-lod0-22ea8a39c175.glb",
+   "/models/ark-noah-lod1-24f5947f1848.glb",
    "/models/ark-noah-lod2-5ba24c75f6f3.glb"
   ],
   "referenceFrom": "references.md §11 Noah's ark + flood.md §1 (wcg 1359, lfb 55: dark pitched box, shallow gable, slot under the eaves, one side door)",
@@ -538,8 +538,8 @@
    2000
   ],
   "files": [
-   "/models/ziggurat-lod0-dd016594035f.glb",
-   "/models/ziggurat-lod1-b7ad97d417c7.glb",
+   "/models/ziggurat-lod0-90e7fa717897.glb",
+   "/models/ziggurat-lod1-df8bbe4e2436.glb",
    "/models/ziggurat-lod2-15245596ee13.glb"
   ],
   "referenceFrom": "references.md §10 A Tower of Babel (wcg 39, lfb 67: tiers, wide central stair with two side stairs) with a plain flat top as asked",
@@ -558,8 +558,8 @@
    2000
   ],
   "files": [
-   "/models/merchant-ship-lod0-56a10401d870.glb",
-   "/models/merchant-ship-lod1-8fdff8e6dc67.glb",
+   "/models/merchant-ship-lod0-6182880a4492.glb",
+   "/models/merchant-ship-lod1-bbf1da35914c.glb",
    "/models/merchant-ship-lod2-30db20548a67.glb"
   ],
   "referenceFrom": "references-nt.md Roman merchant ship (nwtsty 2026/795)",
@@ -578,8 +578,8 @@
    2000
   ],
   "files": [
-   "/models/temple-salomon-lod0-cf1e21bca019.glb",
-   "/models/temple-salomon-lod1-8306bd531e1f.glb",
+   "/models/temple-salomon-lod0-a7379b8b4f09.glb",
+   "/models/temple-salomon-lod1-98738c183e09.glb",
    "/models/temple-salomon-lod2-1303e529e6ce.glb"
   ],
   "referenceFrom": "references.md §9 Solomon's temple (nwt B8 2019, wcg 1395, lfb 537)",
@@ -2388,16 +2388,17 @@
    141
   ],
   "tris": [
-   15000,
+   14999,
    5000,
    1200
   ],
   "files": [
-   "/models/antonia-lod0-7d43ab686a4a.glb",
-   "/models/antonia-lod1-081d1f668af4.glb",
-   "/models/antonia-lod2-d16455cf3a00.glb"
+   "/models/antonia-lod0-c2c3846381b9.glb",
+   "/models/antonia-lod1-30dbf37b5417.glb",
+   "/models/antonia-lod2-ed0a6186ef9a.glb"
   ],
-  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications",
+  "note": "Retextured with Meshy PBR (meshy-7, enable_pbr, 2k; 10 credits), turned and toned to match the first version (models-orig/)."
  },
  "palacio-david": {
   "kind": "hero",
@@ -2407,16 +2408,17 @@
    22
   ],
   "tris": [
-   11656,
-   4999,
+   11655,
+   5000,
    1200
   ],
   "files": [
-   "/models/palacio-david-lod0-01f0dcda1f62.glb",
-   "/models/palacio-david-lod1-4f227c86fdd0.glb",
-   "/models/palacio-david-lod2-7aee9ed87ca7.glb"
+   "/models/palacio-david-lod0-2355677db892.glb",
+   "/models/palacio-david-lod1-db9ea57d2592.glb",
+   "/models/palacio-david-lod2-84e8541b6994.glb"
   ],
-  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications",
+  "note": "Retextured with Meshy PBR (meshy-7, enable_pbr, 2k; 10 credits), turned and toned to match the first version (models-orig/)."
  },
  "palacio-herodes": {
   "kind": "hero",
@@ -2431,11 +2433,12 @@
    1200
   ],
   "files": [
-   "/models/palacio-herodes-lod0-d749a31671b3.glb",
-   "/models/palacio-herodes-lod1-faf63091bc6f.glb",
-   "/models/palacio-herodes-lod2-587db49e36ec.glb"
+   "/models/palacio-herodes-lod0-1821d5821241.glb",
+   "/models/palacio-herodes-lod1-b885037eb867.glb",
+   "/models/palacio-herodes-lod2-7ab0ab0bc375.glb"
   ],
-  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications",
+  "note": "Retextured with Meshy PBR (meshy-7, enable_pbr, 2k; 10 credits), turned and toned to match the first version (models-orig/)."
  },
  "palacio-salomon": {
   "kind": "hero",
@@ -2445,16 +2448,17 @@
    64
   ],
   "tris": [
-   8558,
+   8555,
    5000,
    1200
   ],
   "files": [
-   "/models/palacio-salomon-lod0-15142f3926af.glb",
-   "/models/palacio-salomon-lod1-e539cdb614e3.glb",
-   "/models/palacio-salomon-lod2-b6a79975d57c.glb"
+   "/models/palacio-salomon-lod0-0e7e21108ae4.glb",
+   "/models/palacio-salomon-lod1-38a9417c949c.glb",
+   "/models/palacio-salomon-lod2-29c910b5631b.glb"
   ],
-  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications",
+  "note": "Retextured with Meshy PBR (meshy-7, enable_pbr, 2k; 10 credits), turned and toned to match the first version (models-orig/)."
  },
  "portico-trono": {
   "kind": "hero",
@@ -2469,11 +2473,12 @@
    1200
   ],
   "files": [
-   "/models/portico-trono-lod0-92cc5028d949.glb",
-   "/models/portico-trono-lod1-3573603dc32c.glb",
-   "/models/portico-trono-lod2-ee97a59b5185.glb"
+   "/models/portico-trono-lod0-093dffd717e4.glb",
+   "/models/portico-trono-lod1-f44281b8f866.glb",
+   "/models/portico-trono-lod2-c779b30795e7.glb"
   ],
-  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications",
+  "note": "Retextured with Meshy PBR (meshy-7, enable_pbr, 2k; 10 credits), turned and toned to match the first version (models-orig/)."
  },
  "casa-bosque-libano": {
   "kind": "hero",
@@ -2488,11 +2493,12 @@
    1200
   ],
   "files": [
-   "/models/casa-bosque-libano-lod0-8e0e42b6f5b8.glb",
-   "/models/casa-bosque-libano-lod1-1f71b8e8d3ff.glb",
-   "/models/casa-bosque-libano-lod2-9a3062538e04.glb"
+   "/models/casa-bosque-libano-lod0-c15e9959a6f4.glb",
+   "/models/casa-bosque-libano-lod1-c10a25bd8f96.glb",
+   "/models/casa-bosque-libano-lod2-a8b66779f53e.glb"
   ],
-  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications",
+  "note": "Retextured with Meshy PBR (meshy-7, enable_pbr, 2k; 10 credits), turned and toned to match the first version (models-orig/)."
  },
  "templo-zorobabel": {
   "kind": "hero",
@@ -2503,15 +2509,16 @@
   ],
   "tris": [
    12828,
-   5000,
+   4999,
    1200
   ],
   "files": [
-   "/models/templo-zorobabel-lod0-08a3f54aa665.glb",
-   "/models/templo-zorobabel-lod1-8ac8516798f8.glb",
-   "/models/templo-zorobabel-lod2-b17b7f8c8ed2.glb"
+   "/models/templo-zorobabel-lod0-6c153567163a.glb",
+   "/models/templo-zorobabel-lod1-2e464c5df9e0.glb",
+   "/models/templo-zorobabel-lod2-87fbb9fe6957.glb"
   ],
-  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications",
+  "note": "Retextured with Meshy PBR (meshy-7, enable_pbr, 2k; 10 credits), turned and toned to match the first version (models-orig/)."
  },
  "sauropod": {
   "kind": "prop",

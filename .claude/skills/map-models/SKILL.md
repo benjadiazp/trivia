@@ -90,11 +90,17 @@ each level as WebP (normals at their size, the ORM at half: occlusion and
 roughness change slowly) and compresses only the colour itself. Levels are
 not exported again, so a walking person keeps its bones.
 
-Meshy's own PBR (`texture_model`, `meshy-7`, `enable_pbr`, 10 credits) was
-tried on the seven great buildings (`<id>-pbr`, see plans/estudio.md): a
-model whose task is not `texturable` must be uploaded (`create_upload`, the
-raw `dl/<id>/model/meshy.glb`) and retextured from its `model_upload_id`
-with the original picture (`source_image_url` of the task) as reference.
+Great buildings and landmarks use Meshy's own PBR (`meshy-7` texture with
+`enable_pbr`: normal and metal-roughness pictures); the importer keeps a
+model's own normal map and adds ours only where there is none. To give an
+old model Meshy's PBR (`texture_model`, 10 credits): a task that is not
+`texturable` must be uploaded (`create_upload`, the raw
+`dl/<id>/model/meshy.glb`) and retextured from its `model_upload_id` with
+the original picture (`source_image_url` of the task) as reference. Cut it
+as `<id>-pbr` with `"replaces": "<id>"` in the batch (blender-lods.py turns
+it to face like the old one and brings its colour to the old tone), check
+the pair in the workbench, then move `models/<id>` to `models-orig/<id>`,
+`models/<id>-pbr` to `models/<id>`, and import (see plans/estudio.md).
 
 ## Animation
 

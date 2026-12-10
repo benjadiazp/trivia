@@ -110,6 +110,9 @@ async function addPbrMaps(doc, base, metal) {
   const normalPath = `${base}_normal.png`;
   const ormPath = `${base}_orm.png`;
   if (!existsSync(normalPath) || !existsSync(ormPath)) return false;
+  // Meshy's own PBR (meshy-7 with enable_pbr: its normal and metal-roughness
+  // pictures) is better than ours: keep it.
+  if (doc.getRoot().listMaterials().some((mat) => mat.getNormalTexture())) return false;
   const normalBytes = await sharp(normalPath).webp({ quality: 85 }).toBuffer();
   const { width } = await sharp(ormPath).metadata();
   const ormBytes = await sharp(ormPath).resize(Math.max(64, width >> 1)).webp({ quality: 85 }).toBuffer();
