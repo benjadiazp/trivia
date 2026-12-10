@@ -45,7 +45,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { MODELS, LEVELS, sizeFactor, type ModelInstance } from "../models";
 import { PROCEDURAL } from "../buildings";
-import { animTexture, animTime, gaitOf, type AnimData } from "../animation";
+import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } from "../animation";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
 
@@ -95,6 +95,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let scaleStretch!: THREE.StorageBufferAttribute; // scale (world), stretch x, y, z
   let info!: THREE.StorageBufferAttribute; // radius, distance scale, model, shown
   let animState!: THREE.StorageBufferAttribute; // animation.ts: animated, walk phase, idle offset, walking
+  // A clip played once (animation.ts clipState): first row, frames, seconds,
+  // start. Written from the CPU only (the gait pass owns animState).
+  let play!: THREE.StorageBufferAttribute;
   let list!: THREE.StorageBufferAttribute; // L lists of `capacity`, each split by model
   // The gait, kept on the GPU (animation.ts gaitOf): where each copy was last
   // frame (x, z, known), and, when the copies change, where each one was in
@@ -103,7 +106,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let previous!: THREE.StorageBufferAttribute;
   let startState!: THREE.StorageBufferAttribute;
   let spare!: { anim: THREE.StorageBufferAttribute; pos: THREE.StorageBufferAttribute };
-  let vertex!: { pos: N; scale: N; anim: N; list: N };
+  let vertex!: { pos: N; scale: N; anim: N; play: N; list: N };
   let passes!: { reset: N; cull: N; args: N; gait: N; carry: N; settle: N };
   const strides = new THREE.StorageBufferAttribute(new Float32Array(MAX_MODELS).fill(1.4), 1);
 
@@ -121,6 +124,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     scaleStretch = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     info = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     animState = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
+    play = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     list = new THREE.StorageBufferAttribute(new Uint32Array(cap * L), 1);
     lastPos = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     previous = new THREE.StorageBufferAttribute(new Uint32Array(cap).fill(0xffffffff), 1);
@@ -228,6 +232,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       pos: storage(posYaw, "vec4", cap).toReadOnly(),
       scale: storage(scaleStretch, "vec4", cap).toReadOnly(),
       anim: storage(animState, "vec4", cap).toReadOnly(),
+      play: storage(play, "vec4", cap).toReadOnly(),
       list: storage(list, "uint", cap * L).toReadOnly(),
     };
     // The materials read the old buffers: made again.
@@ -293,12 +298,30 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
           }
           return m;
         };
+        // A clip played once from its start on the story's clock, held at its last frame.
+        const own: N = vertex.play.element(idx);
+        const once = () => {
+          const last: N = own.y.sub(1);
+          const f: N = float(clipClockNode).sub(own.w).div(own.z).clamp(0, 1).mul(last);
+          const f0 = f.floor();
+          const m: N = pose(int(f0.add(own.x))).toVar();
+          if (anim.smooth) {
+            const t = f.sub(f0);
+            If(t.greaterThan(0.01), () => {
+              m.assign(m.mul(t.oneMinus()).add(pose(int(f0.add(1).min(last).add(own.x))).mul(t)));
+            });
+          }
+          return m;
+        };
         const animM: N = mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).toVar();
         If(state.x.greaterThan(0.5), () => {
           const w = state.w;
           const m: N = mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).toVar();
-          // Only while starting or stopping are both clips read.
-          If(w.greaterThan(0.99), () => {
+          // Its own clip once it has started; else walking or standing, and
+          // only while starting or stopping are both clips read.
+          If(own.y.greaterThan(0.5).and(float(clipClockNode).greaterThanEqual(own.w)), () => {
+            m.assign(once());
+          }).ElseIf(w.greaterThan(0.99), () => {
             m.assign(clip(state.y, walk.start, walk.frames));
           }).Else(() => {
             m.assign(clip(float(animTimeNode).div(idle.seconds).add(state.z), idle.start, idle.frames));
@@ -328,6 +351,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     })();
   };
   const animTimeNode: N = uniform(0).onFrameUpdate(() => animTime.value);
+  const clipClockNode: N = uniform(0).onFrameUpdate(() => clipClock.value);
   const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));
@@ -454,6 +478,15 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const g = gaitOf(inst, inst.position.x, inst.position.z, 1 / (METER * inst.scale), anim.clips.walk.stride || 1.4, now);
     startState.array.set([1, g.phase, g.idle, g.walking], n * 4);
   };
+  /** Its own clip, if any; true if that changed. */
+  const writePlay = (n: number, inst: ModelInstance) => {
+    const v = clipState(MODELS[inst.model].anim, inst.clip);
+    const a = play.array as Float32Array;
+    const o = n * 4;
+    if (a[o] === v[0] && a[o + 1] === v[1] && a[o + 2] === Math.fround(v[2]) && a[o + 3] === Math.fround(v[3])) return false;
+    a.set(v, o);
+    return true;
+  };
   // Buffers whose whole contents wait to be sent (a range would cut that short).
   const whole = new Set<THREE.StorageBufferAttribute>();
   const upload = (a: THREE.StorageBufferAttribute, from: number, to: number) => {
@@ -494,11 +527,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       write(n, inst);
       writeInfo(n, inst);
       writeStart(n, inst, now);
+      writePlay(n, inst);
       previous.array[n] = before.get(inst) ?? 0xffffffff;
     });
     carryPending = true;
     strides.needsUpdate = true;
-    for (const a of [posYaw, scaleStretch, info, startState, previous]) {
+    for (const a of [posYaw, scaleStretch, info, startState, previous, play]) {
       a.clearUpdateRanges();
       a.needsUpdate = true;
       whole.add(a);
@@ -560,6 +594,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     if (!capacity) return;
     // The moving copies: their stretch of the buffers.
     let resized = false;
+    let played = false;
     if (firstDynamic < instances.length) {
       for (let n = firstDynamic; n < instances.length; n++) {
         const inst = instances[n];
@@ -575,7 +610,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
           writeInfo(n, inst);
           resized = true;
         }
+        // The story's pooled copies change roles: a clip given or taken.
+        if (writePlay(n, inst)) played = true;
       }
+      if (played) upload(play, firstDynamic, instances.length);
       upload(posYaw, firstDynamic, instances.length);
       if (resized) {
         upload(scaleStretch, firstDynamic, instances.length);

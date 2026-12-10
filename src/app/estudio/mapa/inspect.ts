@@ -282,7 +282,8 @@ export function createInspect(ctx: InspectContext) {
     // Things that are one of a kind wherever they stand (Rahab's house), and
     // named people placed by the towns.
     for (const [model, id] of Object.entries(MODEL_LANDMARKS))
-      for (const inst of byModel.get(model) ?? []) {
+      // One tag for a thing built of several copies (Cesarea's aqueduct, arch after arch).
+      for (const inst of (byModel.get(model) ?? []).slice(0, 1)) {
         const info = LANDMARKS[id];
         list.push({ key: `landmark:${id}`, picked: { type: "landmark", id, name: info.tag }, label: info.tag, priority: info.priority, kind: "landmark", box: () => boxOfInstance(inst), range: (150 + 60 * info.priority) * METER });
       }

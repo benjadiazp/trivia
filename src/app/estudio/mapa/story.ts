@@ -11,6 +11,7 @@ import { storyUniforms } from "./life";
 import { setStoryNight } from "./sky";
 import { setSeaWeather } from "./water";
 import { METER, MODELS, type ModelInstance } from "./models";
+import { clipClock } from "./animation";
 import type { StorySound } from "./ambience";
 import type { Cinema, Shot, ShotEnv, Subject, SubjectRef } from "./cinema";
 import type { MusicPlan } from "./score";
@@ -709,6 +710,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     w.shown = true;
   };
   const at = (step: StoryStep, b: Built, t: number, live = true) => {
+    // Copies given a clip (ModelInstance.clip: a soldier's fall) play it on this clock.
+    clipClock.value = t;
     const T = b.duration;
     // Symbolic sizes, like a strategy game: people stay readable at any zoom.
     // Never smaller than real people (1.8 m) when the camera is down among them.
