@@ -18,6 +18,7 @@ import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene } from "./scene";
 import type { LegendGroup, Picked } from "./inspect";
 import { GATES, GROUPS, LANDMARKS, gateEras, kindOf, shortName, standing } from "./landmarks";
+import { territoryById } from "./territories";
 
 const people = resolvePeople(peopleData as PersonData[]);
 const when = (e: AtlasEvent) => (e.exact ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
@@ -35,6 +36,18 @@ type Card = {
   sources?: string[];
   events: AtlasEvent[];
   person?: string;
+  /** Shown in amber under the title (a territory's approximate borders). */
+  caution?: string;
+  /** A short note with a link to another card (the tribes: Leví). */
+  see?: { text: string; label: string; picked: Picked };
+};
+
+const TERRITORY_KIND: Record<string, string> = {
+  tribe: "Territorio de una tribu",
+  kingdom: "Reino",
+  empire: "Imperio",
+  province: "Provincia o región romana",
+  people: "Pueblo",
 };
 
 /** What the card says about what was picked, all from the data. */
@@ -83,6 +96,27 @@ function cardOf(picked: Picked): Card | null {
       refs: p.refs ?? [],
       events: eventsOf(picked.id),
       person: picked.id,
+    };
+  }
+  if (picked.type === "territory") {
+    const t = territoryById.get(picked.id);
+    if (!t) return null;
+    const cautions = [t.approx ? `Límites aproximados: ${t.approxNote}` : "", "noShape" in t && t.noShape ? t.noShape : "", "beyondMap" in t && t.beyondMap ? "Se extiende más allá del mapa." : ""].filter(Boolean);
+    return {
+      title: t.name,
+      what: TERRITORY_KIND[t.kind] ?? "Territorio",
+      // `until` is the year it stops being shown: the first of the next era.
+      time: `De ${formatYear(t.from)} a ${formatYear(t.until)}`,
+      about: t.about,
+      refs: t.refs,
+      sources: t.sources,
+      events: [],
+      person: "persona" in t ? (t.persona as string) : undefined,
+      caution: cautions.join(" ") || undefined,
+      see:
+        t.kind === "tribe" && t.id !== "tribu-levi"
+          ? { text: "Leví no recibió territorio: tuvo 48 ciudades en las demás tribus.", label: "Leví", picked: { type: "territory", id: "tribu-levi" } }
+          : undefined,
     };
   }
   const kind = kindOf(picked.model);
@@ -194,6 +228,7 @@ export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefOb
                 <p className="text-sm font-bold text-amber-700">{card.what}</p>
                 <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{card.title}</h2>
                 {card.uncertain && <p className="text-sm font-bold text-amber-700">Ubicación probable</p>}
+                {card.caution && <p className="text-sm font-semibold text-amber-700">{card.caution}</p>}
                 {card.time && (
                   <p className="text-sm font-semibold text-ink-soft" title={card.timeSource}>
                     {card.time}
@@ -212,6 +247,17 @@ export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefOb
               >
                 🌳 Ver en la genealogía
               </Link>
+            )}
+            {card.see && (
+              <p className="text-sm text-ink-soft">
+                {card.see.text}{" "}
+                <button
+                  onClick={() => sceneRef.current?.inspect.select(card.see!.picked)}
+                  className="px-2 py-0.5 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
+                >
+                  {card.see.label}
+                </button>
+              </p>
             )}
             {card.events.length > 0 && (
               <ol className="flex flex-col gap-1.5">

@@ -6,6 +6,7 @@ import { ADAN_YEAR, CREATION_PERIODS, TIMELINE, TIMELINE_STEPS, posToYear } from
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
 import { shotProblems } from "../src/app/estudio/mapa/shots.mjs";
 import { landmarkProblems } from "./check-landmarks.mjs";
+import { territoryProblems } from "./check-territories.mjs";
 const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
@@ -184,6 +185,8 @@ for (const f of features) {
 
 // The name tags and info cards (landmarks.json).
 problems.push(...landmarkProblems({ events, people }));
+// The territories of each era (territories.json).
+problems.push(...territoryProblems({ people, adan: ADAN_YEAR, box: terrain.regions.wide }));
 // Before Adán there are no dates (owner, 2026-12-09): the creative days are
 // long periods of unknown length, shown and read aloud by name only.
 const DIGIT = /\d|a\.?\s?E\.?\s?C/;
