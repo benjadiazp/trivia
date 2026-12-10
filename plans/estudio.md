@@ -48,6 +48,8 @@ the rounds below.
 | 35 | Cinematic cameras for storytelling (owner, 2026-12-09) | done (cinema.ts): shots on the story clock (establish, dolly, orbit, crane, track, ground, path, locked, lookUp), cuts and blends, handheld, clearance over ground, sea and buildings; Jericó and the Red Sea filmed; "Cine" mode (bars, no panels, C; Esc or a touch gives the camera back); camera keyframes in the workbench. Next: shots for more steps, depth of field on ?webgpu |
 | 36 | UI to show what is what and who is who: name tags, highlight, info cards | done (inspect.ts, Inspector.tsx, src/data/landmarks.json): tags over the great buildings, named gates, pools and named people when close (by importance, faded by distance, no overlaps, 12 at most); hover (Mac) or tap (iPad) highlights a building or person with a box; a tap opens a card (what it is, years it stood or the periods it is shown in, a summary, references, sources, related events; people link to the genealogy and list their events); "¿Qué es esto?" (Q) labels one or two of each kind of thing in view and lists the kinds; hidden in Hoy. Content for the owner to review: 51 buildings, 15 gates, 80 kinds. Next: a rim glow in TSL on the picked model, tags for the countryside's workplaces once they exist |
 | 37 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
+| 38 | The Earth before Adán: the creative days of Génesis 1 on the timeline, with dinosaurs and volcanoes (owner, 2026-12-09) | done (see "Creation" below): a "Creación" era without dates, a 10-step story, creation.ts, six dinosaur models; to do: narration clips, animated dinosaurs, the WebGPU materials adopting the hooks |
+| 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. Next: the march of Números 10 as a story effect, Elim's 70 palms and 12 springs |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -572,6 +574,85 @@ machine shared with other agents, so fps moved ±30 % between runs):
 - Same triangles and draws on both (±2 %).
 - GPU time can't be compared yet: the WebGPU ground is a subset.
 
+### WebGPU port (2026-12-09, after the decision)
+
+Layer by layer, each in TSL under `webgpu/` (one function per effect in
+`webgpu/common.ts`: noise, the clouds' density, the trains of waves, the
+parting of the sea, shared uniforms and textures), so the GLSL path can be
+deleted at parity. The default stays WebGL.
+
+Ported:
+- Ground (`webgpu/ground.ts`): everything life.ts and groundDetail.ts draw
+  on it: cloud shadows, the waves' light on rivers and lakes, the parting of
+  the sea, dunes, ripples, heat shimmer, swaying grass, the painted ground
+  up close, borders and roads of the year, the tint of the hour. In life.ts
+  the rivers' branch shadows `sea` with 0, which turns off its reflection,
+  glint, shallows, whitecaps, breakers and shore surf: the port draws what
+  WebGL really shows. The road strips close in draw on both paths.
+- Sky dome (`webgpu/sky.ts`): the sky below, in TSL.
+- Grass, ground cover and wildflowers (`webgpu/cover.ts`): same placement
+  in the vertex stage as WebGL (each copy finds its spot in the patch and
+  reads the small height and land maps). Moving it to a compute pass with
+  compaction and indirect draws is left for later: the patches are small.
+  Node materials flip the normal of a double-sided card's back face, which
+  WebGL doesn't show here (the backs went black): these use the geometry's
+  normal on both sides.
+- Clouds, cirrus and scud, birds (`webgpu/clouds.ts`); the journeys' arcs
+  (three's WebGPU Line2 with Line2NodeMaterial); the clouds show in the
+  sky's cube map on both paths.
+- Particles (`webgpu/vfx.ts`: cards facing the camera from its right and up
+  axes, so fog works) and debris (masonry node material, reading the
+  instance colour to tell stone from plaster). Still moved on the CPU.
+- The block layers (`webgpu/blocks.ts`, cities.ts facade in TSL): the
+  symbolic towns; each copy's size in an `aSize` attribute on this path.
+- The ground lit by the hour (owner, 2026-12-09; WebGPU only, WebGL as
+  it was): terrain.ts paints, on this path, a normal map from the elevation
+  data at each map's and tile's resolution (normal x, z, and the relief
+  shading it baked into the colours). The shader divides that shading out
+  and lights the hills with the sun where it is (the moon at night, a
+  story's held sun), the sky's cube map tinting the shadows; with the sun in
+  the north-west the map looks as before. Up close the ground pictures are
+  a PBR set made in code (grain as albedo, height, a normal from the
+  height, roughness per ground, AO from the height), height-blended between
+  soil, rock, sand, gravel, grass and scrub, lit through the ground's normal
+  bent by the pictures' one, with a little sheen on rock. Cost: one more
+  texture read per pixel (the normal map) and one tiny cube read; up close
+  no extra reads (the normals ride in the pictures' B and A channels).
+- Ported layers are listed in scene.ts (`spikeShown`, or `userData.webgpu`
+  for meshes added later), so `?spike` on WebGL draws the same set.
+
+### The sky per hour (owner, 2026-12-09)
+
+sky.ts, both paths (GLSL dome on WebGL, TSL in `webgpu/sky.ts`; the same
+formula in JS gives the fog and the lights their colours):
+- The daylight sky is Preetham's scattering model (as three's Sky.js) with
+  an exposure and a filmic curve: deep blue overhead, pale haze at the
+  horizon, gold and red round a low sun, the sun's disc. At night a dark
+  blue sky, stars drawn in code (round points, bright and faint) turning
+  about the pole with the hour, and the Milky Way. The moon has its own
+  path (`moonAt`: a waxing gibbous moon, 10 days old), its phase lit from
+  the sun, pale by day when it is up.
+- The sun and the moon are two DirectionalLights, each with its colour
+  (sunlight reddened through the air when low) and strength by the hour.
+- The sky is drawn into a cube map (256 a face, half float, mipmapped) from
+  the camera, with the clouds lent to it (WebGL; on WebGPU once the clouds
+  are ported), when the light changes and every 2 s while the clouds move.
+  `skyEnvironment()` / `skyUniforms.skyEnv` give it to the water (the water
+  agent's reflections) and the ground's rivers sample it (Fresnel, the
+  waves' normals, the sun's glint), on both paths. The models' environment
+  is its blur (PMREM), made again only every half hour of the sun.
+- Stories: `setCelestialOverride({ hour, moonDir, moonDay })` holds the sun
+  at an hour's place while the clock goes on, puts the moon anywhere, and
+  shows it clearly by day (Josué 10:12-14); `setStoryNight` as before.
+  `window.mapa.setCelestialOverride` with `?depurar`.
+- The dome itself stays drawn every frame (sharp stars and sun at any
+  size); the cube map is only what is reflected.
+
+Left: water (owned by the water agent), cards and stand-ins in the compute
+pass with the shared nearest-first caps per level, particles and debris on
+the GPU, grass by compute; towns, streets, fields and walls after the walls
+work.
+
 Next if the port goes on: the ground's missing parts, cards and stand-ins in
 the same compute pass, then the other layers file by file (each gets its
 node material in webgpu/materials.ts and leaves the spike's hidden list).
@@ -657,3 +738,85 @@ On `?webgpu` the sea, the Mar de Galilea and the Mar Salado are new
 - Not done: boat wakes, caustics, spray in storms, the lakes' real beds
   (Galilea's bed is ~1 m under its surface in the data: storm troughs are
   clamped there), trees standing in the lake near Capernaúm (vegetation).
+
+### Creation (2026-12-09)
+
+Owner: "see the Earth before Adán and Eva, rewinding thousands and millions
+of years ... dinosaurs, volcanoes erupting". Research in
+`~/trivia-research-cache/research/stories/creation.md` (Perspicacia
+«Creación» and «Día», ijwbq 138 on dinosaurs, ¡Despertad! 2021 núm. 3).
+
+**No dates before Adán** (owner, 2026-12-09): the creative days aren't
+literal 24-hour days and may span millions of years, so nothing before Adán
+(4026 a.E.C.) shows or reads a year: not the axis, the ticks, the readout,
+the cards or the narration. Only the names: "En el principio", "Primer día
+creativo" ... "Sexto día creativo", and the note "La Biblia no dice cuánto
+duró cada día creativo; cada uno duró al menos miles de años."
+- `years.mjs`: `ADAN_YEAR`, `CREATION_PERIODS`, `creationStage`; the
+  timeline's knots and weights (`TIMELINE`, the era takes about a sixth of
+  the bar). Inside, the periods are stand-in numbers before Adán (1,000 a
+  period), never shown: `formatYear` turns any of them into the period's
+  name.
+- Data: a step before Adán has `period` (0 to 6.99) instead of a year
+  (`journeys.json`, journey `creacion`), and `scene.view` for its camera.
+- `check:mapa` rejects a year or `around` before Adán, a digit or "a.E.C."
+  in a period step's title, text or note, and sweeps every slider position
+  and knot label for a date before Adán.
+
+**What the sources say, and what is illustration:**
+
+| Period | Sources (own words) | On the map | Illustration |
+|---|---|---|---|
+| En el principio (Gé 1:1, 2) | heavens and earth created, undated (perhaps billions of years); earth formless, empty, dark, a watery deep; cloud as its garment (Job 38:9); waters above the mountains (Sal 104:6) | dark, a deep above every mountain (5,600 m), mist, grey cloud ceiling, storm sound | the exact look |
+| Día 1 (1:3-5) | light through the cloud cover, gradually; day and night | the light comes up, grey and diffuse, no sun disk | |
+| Día 2 (1:6-8) | the expanse: waters below parted from the vapour above | the mist lifts: clear air under the cloud ceiling | |
+| Día 3 (1:9-13; Sal 104:6-9) | dry land appears; grass, plants, trees by kinds | the deep goes down to the seas; bare rock, then green; trees | **volcanoes**: not in the sources; erupting in the Golán and Haurán (Basán) where the basalt shows real old lava, and at Ararat, Süphan and Nemrut; the step's text says it is an illustration |
+| Día 4 (1:14-19) | sun, moon and stars made visible from the earth (created "in the beginning"); the haze clears to a blue sky (g21.3) | the cloud cover clears, a night with stars and moon, then day | |
+| Día 5 (1:20-23) | sea creatures, "great sea creatures", flying creatures | plesiosaurs off Carmel and Jope, pterosaurs over the coast, birds | the kinds (fossil animals as museum reconstructions) |
+| Día 6 (1:24-25) | land animals; the Bible doesn't name dinosaurs but God made all things; they fit days 5 and 6; the Bible doesn't say when or how they disappeared | herds of sauropods, ceratopsians, stegosaurs and theropods in the valleys of Jezreel and Hula and on the Golán | the kinds, places and herds |
+| Adán, 4026 a.E.C. (2:7, 8, 21, 22) | Adán formed, then Eva; Edén's traditional site south of Lake Van (Perspicacia «Edén»), gone with the Flood | a garden of trees at Edén until 2370 a.E.C.; links to Adán and Eva in the genealogy; no people models | where exactly |
+
+The dinosaurs are gone in the Adán step: the map never shows them with
+humans (the sources say Job lived long after them; not when they ended).
+
+**Built:**
+- `creation.ts`, loaded only when the timeline goes before the Flood
+  (`import()` in `scene.ts`): `lookAt(stage)` is a pure function of the
+  stage (gloom, overcast, mist, the deep's level, volcanoes, bare rock,
+  plants, which animals); scrubbing eases to it, a story step plays from its
+  period to the next one's in 10 s. Its own deep (a wide standard-material
+  plane with code-made ripples), cloud ceiling over the camera, volcano
+  glows and particles, herds that wander loops (bigger from afar, like the
+  stories' pieces), the third day's groves and Edén's garden. Only stock
+  three.js materials, so the WebGPU renderer draws them as they are.
+- In the creative days the map hides towns, roads' travellers, boats,
+  hearths, orchards (vegetation), place and feature names, and the birds
+  until the fifth day; grass, flowers and ground cover come with the plants.
+  The camera rides on the deep's water while it covers the land.
+- Models (Meshy, nano-banana-2 picture then meshy-t2 + meshy-n1, 6,000 /
+  2,000 / 500 triangles): `sauropod` (22 m), `theropod` (12 m),
+  `ceratopsian` (8 m), `stegosaur` (8 m), `pterosaur` (7 m wingspan),
+  `plesiosaur` (10 m). Static: the ceratopsian rigged as a quadruped, but
+  Meshy's animation library refused its skeleton ("not recognized"), so no
+  clip was made; the bake (blender-anim.py) is also only proven on bipeds.
+  They drift slowly and sway.
+- Sounds: `storm` (ambience loop), `eruption`, `dinoCalls` (story sounds).
+
+**Hooks added to shared files** (for the agents porting to WebGPU and
+reworking the sky):
+- `sky.ts`: `setStoryWeather(overcast, gloom)`: overcast greys the sky and
+  hides the sun's disk, stars and moon; gloom darkens like night without
+  stars under the clouds. Changes values only, no shader change.
+- `life.ts`: `storyUniforms.barren` and 4 lines in the ground's GLSL
+  (desaturate to rock). The WebGPU ground (`webgpu/materials.ts`) still
+  needs it.
+- `vfx.ts`: kinds `ash`, `lava`, `cinder`; optional `gravity` and `out`.
+- `ambience.ts`: `storm` loop, `eruption` and `dinoCalls` sounds.
+- `scene.ts`: `frameAt(lat, lon, distance)` (with a pitch), `playCreation`,
+  the creation layer's look applied in the frame loop.
+
+**Left to do:** narration clips (`npm run voice -- --game mapa`, owner's
+call: the browser voice reads them now); animated dinosaurs (another rig
+attempt or a quadruped bake); the barren ground and new particles in the
+WebGPU materials; more creatures (fish, a small herd dinosaur); a lava
+flow on the ground.

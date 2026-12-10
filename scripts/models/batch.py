@@ -96,6 +96,8 @@ def main():
                 continue
             tris, tex = LODS[m.get("kind", "prop")]
             cfg = {"id": k, "src": src, "out": f"{WORK}/models/{k}", "size": m["size"], "lodTris": m.get("lodTris", tris), "texSizes": tex, "views": {"preview": [35, 15]}}
+            # Turning fixes for blender-lods.py: the long side front to back, the front toward +z.
+            cfg.update({key: m[key] for key in ("longAxis", "yaw", "tiltX", "tiltY", "autoYaw", "yawZmax") if key in m})
             r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{REPO}/scripts/models/blender-lods.py", "--", json.dumps(cfg)], capture_output=True, text=True)
             stats = [l for l in r.stdout.splitlines() if l.startswith("STATS")]
             print(k, stats[0] if stats else (r.stdout + r.stderr)[-500:])

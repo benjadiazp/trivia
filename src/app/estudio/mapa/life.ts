@@ -66,7 +66,8 @@ export const cloudUniforms = {
   cloudMap: { value: null as THREE.Texture | null },
   cloudOffset: { value: new THREE.Vector2() },
 };
-const ensureClouds = () => (cloudUniforms.cloudMap.value ??= cloudTexture());
+/** The cloud texture, made on first use (also by the WebGPU materials). */
+export const ensureClouds = () => (cloudUniforms.cloudMap.value ??= cloudTexture());
 /** Moves the clouds with the wind: `speed` in world units a second (faster seen from higher). */
 export const blowClouds = (dt: number, speed: number) => cloudUniforms.cloudOffset.value.add(new THREE.Vector2(0.8, 0.3).multiplyScalar(dt * speed));
 // The cloud cover at a world position (density 0-1, and the height map's
@@ -103,6 +104,9 @@ export const storyUniforms = {
   partWidth: { value: 0 },
   partAmount: { value: 0 },
   tint: { value: new THREE.Color(1, 1, 1) },
+  // The creative days (creation.ts): 1 is bare rock before the plants of
+  // the third day (Génesis 1:11), 0 the land as it is.
+  barren: { value: 0 },
 };
 
 // The noise the ground and the clouds share.
@@ -127,10 +131,12 @@ uniform vec4 borderWideBox, borderDetailBox;
 uniform vec2 borderTexel;
 uniform float borderOn;
 uniform float lifeTime;
+uniform samplerCube skyEnv;
 ` + CLOUD_GLSL + `
 uniform vec2 partA, partB;
 uniform float partWidth, partAmount;
 uniform vec3 tint;
+uniform float barren;
 ${SKY_GLSL}
 varying vec2 vLife;
 varying vec3 vLifeP;
@@ -185,13 +191,18 @@ const LIFE = /* glsl */ `
     slope += (vec2(lifeNoise(cq), lifeNoise(cq + 5.3)) - 0.5) * 0.6 * nearSea;
     vec3 nrm = normalize(vec3(-slope.x * 0.18, 1.0, -slope.y * 0.18));
     // Sky reflected more at grazing angles; the sun's path sparkles.
-    vec3 view = normalize(cameraPosition - vec3(vLife.x, 0.0, vLife.y));
+    vec3 view = normalize(cameraPosition - vLifeP);
     float fres = pow(1.0 - clamp(dot(nrm, view), 0.0, 1.0), 4.0);
     vec3 sunDir = sunDirection;
     float spec = pow(clamp(dot(reflect(-view, nrm), sunDir), 0.0, 1.0), 180.0);
     vec3 moving = still * (0.9 + 0.2 * clamp(dot(nrm, sunDir), 0.0, 1.0));
     moving = mix(moving, skyReflect, fres * 0.2 * sea);
     moving += sunColor * spec * 1.6 * sea;
+    // The sky itself reflected on the rivers and lakes (sky.ts skyEnvironment),
+    // more at grazing angles, and the sun's glint on the ripples.
+    vec3 skyR = textureLod(skyEnv, reflect(-view, nrm), 1.0).rgb;
+    moving = mix(moving, skyR, 0.08 + fres * 0.6);
+    moving += sunColor * spec * 0.8;
     // Turquoise shallows with shimmering light on the bottom, up close.
     float shallow = sea * (1.0 - smoothstep(0.0, 0.12, deep));
     moving = mix(moving, moving * vec3(0.75, 1.15, 1.1) + vec3(0.0, 0.03, 0.03), shallow * 0.6);
@@ -342,6 +353,11 @@ const LIFE = /* glsl */ `
   }
   ${BORDER_GLSL}
   ${ROAD_GLSL}
+  // Bare rock before the plants: no green, dark basalt and pale stone.
+  if (barren > 0.001) {
+    float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum * 0.85, lum * 0.8, lum * 0.74), barren);
+  }
   diffuseColor.rgb *= tint;
 }
 `;
@@ -406,7 +422,12 @@ const FLOCKS: Flock[] = [
  * the vertex shader from its own circle and phase, so nothing runs per frame
  * but the clock. Tiny from afar: hidden beyond `farthest` world units.
  */
-export function createBirds(project: (lat: number, lon: number) => [number, number], groundY: (lat: number, lon: number) => number) {
+export function createBirds(
+  project: (lat: number, lon: number) => [number, number],
+  groundY: (lat: number, lon: number) => number,
+  /** On the WebGPU path: their node material (webgpu/clouds.ts). */
+  gpu?: typeof import("./webgpu/clouds").birdsNodeMaterial
+) {
   // One bird: two wings and a small body, 1 unit wide (scaled in the shader).
   const shape = new Float32Array([
     // left wing
@@ -445,10 +466,10 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
   geometry.setAttribute("aColor0", new THREE.InterleavedBufferAttribute(colors, 3, 0));
   geometry.setAttribute("aColor1", new THREE.InterleavedBufferAttribute(colors, 3, 3));
   geometry.instanceCount = n;
-  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   // Birds keep a readable size on screen: smaller as the camera comes down.
   const birdScale = { value: 0.07 };
-  material.onBeforeCompile = (shader) => {
+  const material = gpu ? (gpu(birdScale) as unknown as THREE.MeshBasicMaterial) : new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  if (!gpu) material.onBeforeCompile = (shader) => {
     shader.uniforms.lifeTime = lifeTime;
     shader.uniforms.birdScale = birdScale;
     shader.vertexShader = shader.vertexShader
@@ -514,11 +535,11 @@ export function createBirds(project: (lat: number, lon: number) => [number, numb
  * or three per pixel. Seen against the clouds in between, their different
  * speeds and headings give the sky its depth.
  */
-export function createCloudLayer(kind: "cirrus" | "scud") {
+export function createCloudLayer(kind: "cirrus" | "scud", gpu?: typeof import("./webgpu/clouds").cloudLayerNodeMaterial) {
   const offset = { value: new THREE.Vector2(Math.random() * 50, Math.random() * 50) };
   const opacity = { value: 1 };
-  const material = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
-  material.onBeforeCompile = (shader) => {
+  const material = gpu ? (gpu(kind, offset, opacity) as unknown as THREE.MeshBasicMaterial) : new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  if (!gpu) material.onBeforeCompile = (shader) => {
     ensureClouds();
     Object.assign(shader.uniforms, { cloudMap: cloudUniforms.cloudMap, layerOffset: offset, layerOpacity: opacity, tint: storyUniforms.tint }, skyUniforms);
     shader.vertexShader = shader.vertexShader
@@ -583,10 +604,10 @@ export function createCloudLayer(kind: "cirrus" | "scud") {
   };
 }
 
-export function createClouds() {
-  const material = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+export function createClouds(gpu?: typeof import("./webgpu/clouds").cloudsNodeMaterial) {
   const slab = { value: new THREE.Vector3(0.3, 0.5, 1) }; // base, top, fade
-  material.onBeforeCompile = (shader) => {
+  const material = gpu ? (gpu(slab) as unknown as THREE.MeshBasicMaterial) : new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide });
+  if (!gpu) material.onBeforeCompile = (shader) => {
     shader.uniforms.slab = slab;
     ensureClouds();
     Object.assign(shader.uniforms, cloudUniforms, skyUniforms, { tint: storyUniforms.tint });

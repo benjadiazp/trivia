@@ -5,13 +5,17 @@ import placesData from "../../../data/places.json" with { type: "json" };
 import journeysData from "../../../data/journeys.json" with { type: "json" };
 import eventsData from "../../../data/events.json" with { type: "json" };
 import featuresData from "../../../data/features.json" with { type: "json" };
+import { stageYear } from "../years.mjs";
 
 /**
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
  *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
  *   fromApprox?: boolean, until?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
- * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], shots?: import("./cinema").Shot[], scale?: number, music?: import("./score").MusicPlan }} SceneData
- * @typedef {{ place: string, year?: number, around?: number, source?: string, note?: string,
+ * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], shots?: import("./cinema").Shot[], scale?: number, music?: import("./score").MusicPlan,
+ *   view?: { lat: number, lon: number, distance: number } }} SceneData
+ * `period`: a step before Adán, which has no year: 0 is the beginning
+ * (Génesis 1:1, 2), 1 to 6.99 the creative days (years.mjs).
+ * @typedef {{ place: string, year?: number, around?: number, period?: number, source?: string, note?: string,
  *   title: string, text: string, people: string[], refs: string[], scene?: SceneData }} EventData
  * @typedef {EventData & { id: string, when: number, exact: boolean, journey?: string,
  *   step?: number }} AtlasEvent
@@ -52,7 +56,8 @@ export const storyStep = (journey, i) => {
   const step = journey.steps[i];
   const here = placeById.get(step.place);
   const before = i > 0 ? placeById.get(journey.steps[i - 1].place) : undefined;
-  const moved = before && before.id !== here?.id;
+  // A step with a view of its own (the creative days, Edén) frames itself: nobody travels to it.
+  const moved = before && before.id !== here?.id && !step.scene?.view;
   return {
     from: moved ? [before.lat, before.lon] : undefined,
     to: [here?.lat ?? 0, here?.lon ?? 0],
@@ -69,6 +74,9 @@ export const storyStep = (journey, i) => {
   };
 };
 
+/** An event's place on the timeline: its year, or its period's stand-in number before Adán. @param {EventData} e */
+export const whenOf = (e) => /** @type {number} */ (e.year ?? e.around ?? (e.period !== undefined ? stageYear(e.period) : undefined));
+
 /** Every event, journeys' steps included, in time order. */
 /** @type {AtlasEvent[]} */
 export const events = [
@@ -78,14 +86,14 @@ export const events = [
       id: `${j.id}-${i}`,
       journey: j.id,
       step: i,
-      when: /** @type {number} */ (s.year ?? s.around),
+      when: whenOf(s),
       exact: s.year !== undefined,
     }))
   ),
   .../** @type {EventData[]} */ (eventsData).map((e, i) => ({
     ...e,
     id: `evento-${i}`,
-    when: /** @type {number} */ (e.year ?? e.around),
+    when: whenOf(e),
     exact: e.year !== undefined,
   })),
 ].sort((a, b) => a.when - b.when);

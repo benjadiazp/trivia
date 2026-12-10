@@ -25,10 +25,11 @@ import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
 import { createWalk } from "./walk";
 import { createStory, type StoryStep } from "./story";
-import { createCities, sizeOf, styleOf } from "./cities";
+import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createModels, METER } from "./models";
 import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
+import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
@@ -42,6 +43,12 @@ import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unp
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
 import { onMasonryMaps } from "./masonry";
+import type { Creation } from "./creation";
+import { creationStage } from "../years.mjs";
+
+// Before the Flood the creation module may be needed (the creative days,
+// Edén's garden): it loads then, and only then.
+const CREATION_UNTIL = -2370;
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
 
@@ -69,6 +76,10 @@ export type MapScene = {
   /** Shows a story step at time t (seconds), still. */
   seekStory: (step: StoryStep, t: number) => void;
   stopStory: () => void;
+  /** The creative days: the world changes from one stage to another (creation.ts); resolves when done. */
+  playCreation: (from: number, to: number) => Promise<void>;
+  /** Frames a point (a creative day's view); `distance` in world units, `shiftX` as in flyTo. */
+  frameAt: (lat: number, lon: number, distance: number, shiftX?: number) => void;
   /** Turns the moving water, clouds, grass and birds on or off. */
   setLife: (on: boolean) => void;
   /** Walks through the town at eye height, or back to the map view. */
@@ -111,7 +122,9 @@ export async function createMapScene(
     photo(meta.regions.detail),
     photo(meta.regions.fine),
   ]);
-  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors });
+  // ?webgpu lights the ground by the hour: it needs the normal maps too.
+  const wantNormals = new URLSearchParams(window.location.search).has("webgpu");
+  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors }, wantNormals);
   const terrain = built.m;
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
@@ -256,7 +269,13 @@ export async function createMapScene(
     renderer,
     fog,
     storyUniforms.tint.value,
-    gpu && gpuRenderer ? { dome: gpu.skyDomeMaterial, pmrem: () => gpu.pmremFor(gpuRenderer) as unknown as ReturnType<NonNullable<Parameters<typeof createSky>[4]>["pmrem"]> } : undefined
+    gpu && gpuRenderer
+      ? {
+          dome: gpu.skyDomeMaterial,
+          pmrem: () => gpu.pmremFor(gpuRenderer) as unknown as ReturnType<NonNullable<Parameters<typeof createSky>[4]>["pmrem"]>,
+          cubeTarget: gpu.skyCubeTarget as unknown as NonNullable<Parameters<typeof createSky>[4]>["cubeTarget"],
+        }
+      : undefined
   );
   // What the spike draws: these (the sky and its lights), the terrain and the models.
   const spikeShown = new Set<THREE.Object3D>(scene.children);
@@ -290,6 +309,8 @@ export async function createMapScene(
   const detailTexture = texture(built.detailCanvas);
   const wideKind = kindTexture(built.wideKind);
   const detailKind = kindTexture(built.detailKind);
+  const wideNormals = built.wideNormals ? kindTexture(built.wideNormals) : null;
+  const detailNormals = built.detailNormals ? kindTexture(built.detailNormals) : null;
 
   // Both sides: the skirts under the chunk edges are seen from either side.
   const detailMaterial = new THREE.MeshBasicMaterial({ map: detailTexture, side: THREE.DoubleSide });
@@ -317,6 +338,56 @@ export async function createMapScene(
   // Terrain chunks and their boxes: those behind a ridge, seen from low
   // down, are not drawn (see hideBehindHills).
   const occluded = new Map<THREE.Object3D, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
+  /**
+   * The ground as it is drawn now around a point: the finest chunk there at
+   * the level of detail it shows. Far from the camera a chunk is coarser than
+   * the samples groundY reads, and in a valley its surface can stand metres
+   * above them: what stands far off (Israel's camp, camp.ts) is set on this.
+   * `key` changes when the chunk switches level.
+   */
+  const drawnGround = (x: number, z: number) => {
+    let best: THREE.Mesh | null = null;
+    let bestCell = Infinity;
+    let bestLod: THREE.LOD | null = null;
+    for (const [o, b] of occluded) {
+      if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ || !o.parent) continue;
+      const lod = o as THREE.LOD;
+      const mesh = lod.levels[lod.getCurrentLevel()]?.object as THREE.Mesh | undefined;
+      if (!mesh) continue;
+      const p = mesh.geometry.getAttribute("position").array;
+      const cell = Math.abs(p[3] - p[0]);
+      if (cell < bestCell) {
+        bestCell = cell;
+        best = mesh;
+        bestLod = lod;
+      }
+    }
+    if (!best || !bestLod) return { key: null, at: (px: number, pz: number) => groundY((pz - z0) / perLat, (px - x0) / perLon) };
+    const p = best.geometry.getAttribute("position").array;
+    const [cx, cy, cz] = bestLod.position.toArray();
+    // The grid of the level: columns along the first row, rows down the first column.
+    let cols = 1;
+    while (cols * 3 + 2 < p.length && p[cols * 3 + 2] === p[2]) cols++;
+    const dx = p[3] - p[0];
+    // After the grid come the skirt's vertices, one for each edge vertex: 2 (cols + rows) - 4.
+    const rows = Math.round((p.length / 3 - 2 * cols + 4) / (cols + 2));
+    const dz = p[cols * 3 + 2] - p[2];
+    const fallback = (px: number, pz: number) => groundY((pz - z0) / perLat, (px - x0) / perLon);
+    const at = (px: number, pz: number) => {
+      const u = (px - cx - p[0]) / dx;
+      const v = (pz - cz - p[2]) / dz;
+      const c = Math.floor(u);
+      const r = Math.floor(v);
+      if (c < 0 || r < 0 || c >= cols - 1 || r >= rows - 1) return fallback(px, pz);
+      const fu = u - c;
+      const fv = v - r;
+      const y = (rr: number, cc: number) => p[(rr * cols + cc) * 3 + 1];
+      // The two triangles of a cell (a c b, b c d).
+      const h = fu + fv <= 1 ? y(r, c) + (y(r, c + 1) - y(r, c)) * fu + (y(r + 1, c) - y(r, c)) * fv : y(r + 1, c + 1) + (y(r + 1, c) - y(r + 1, c + 1)) * (1 - fu) + (y(r, c + 1) - y(r + 1, c + 1)) * (1 - fv);
+      return (cy + h) * relief;
+    };
+    return { key: best as object, at };
+  };
   const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[]) => {
     const lod = new THREE.LOD();
     lod.position.set(...chunk.center);
@@ -449,8 +520,8 @@ export async function createMapScene(
   if (gpu) {
     // WebGPU: the ground's node material in place of the patched GLSL.
     const swap = new Map<THREE.Material, THREE.Material>([
-      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] } })],
-      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, under: holeMask(fineLevel) })],
+      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] } })],
+      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, under: holeMask(fineLevel) })],
     ]);
     terrainGroup.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -566,12 +637,13 @@ export async function createMapScene(
           state.status = "idle";
           return;
         }
-        const { canvas, kind, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors);
+        const { canvas, kind, normals, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu);
         const map = new THREE.CanvasTexture(canvas);
         map.colorSpace = THREE.SRGBColorSpace;
         map.anisotropy = maxAnisotropy();
         const kindMap = kindTexture(kind);
-        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, under: opts.under ? holeMask(opts.under) : null }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+        const normalMap = normals ? kindTexture(normals) : null;
+        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, under: opts.under ? holeMask(opts.under) : null }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
         if (!gpu) {
           material.onBeforeCompile = (shader) => {
             if (opts.under) holeUnder(shader, opts.under);
@@ -603,6 +675,7 @@ export async function createMapScene(
           material.dispose();
           map.dispose();
           kindMap.dispose();
+          normalMap?.dispose();
         };
         state.status = "ready";
         setMask(key, true);
@@ -939,6 +1012,7 @@ export async function createMapScene(
   const [x0, z0] = terrain.project(0, 0);
   const perLon = terrain.project(0, 1)[0] - x0;
   const perLat = terrain.project(1, 0)[1] - z0;
+  setGpuBlocks(gpu ? (gpu.blockNodeMaterial as unknown as () => THREE.Material) : null);
   const cities = createCities(
     {
       scene,
@@ -954,6 +1028,7 @@ export async function createMapScene(
     places
   );
   disposables.push(cities);
+  spikeShown.add(cities.group);
 
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
@@ -994,11 +1069,18 @@ export async function createMapScene(
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender(), { levelsOnly: spike });
   if (gpuModels) prof.setExtra(gpuModels.stats);
   spikeShown.add(models.group).add(terrainGroup);
-  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos"]);
-  const CAMPS = new Set(["madian", "mara", "elim", "cades", "sucot-egipto"]);
-  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan"]);
+  // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
+  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden"]);
+  const CAMPS = new Set(["madian"]);
+  // A Midianite herders' camp while Madián is heard of: from the traders who
+  // bought José (Génesis 37:28, about 1750 a.E.C.) to the days of the Judges,
+  // after Gedeón (Jueces 8:28).
+  const CAMP_YEARS: Record<string, [number, number]> = { madian: [-1750, -1117] };
+  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan", "cades"]);
   // Israel's own towns: Israelite houses after the conquest (Canaanite before).
   const ISRAEL = new Set(["siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania"]);
+  // Inside Israel's camp (camp.ts, made below): no trees, grass or stones among the tents.
+  let campContains = (x: number, z: number) => (void x, void z, false);
   const towns = createTowns({
     scene,
     project: terrain.project,
@@ -1036,8 +1118,8 @@ export async function createMapScene(
         id: p.id,
         lat: p.lat,
         lon: p.lon,
-        from: p.from ?? undefined,
-        until: p.until ?? undefined,
+        from: CAMP_YEARS[p.id]?.[0] ?? p.from ?? undefined,
+        until: CAMP_YEARS[p.id]?.[1] ?? p.until ?? undefined,
         size: sizeOf(p.id, 0),
         style: styleOf(p.id),
         israel: ISRAEL.has(p.id),
@@ -1067,14 +1149,15 @@ export async function createMapScene(
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     land: landAt,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
   });
   // Wildflowers and grass on the ground right around the camera (flora.ts).
   const flora = createFlora({
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     greenAt: (lat, lon) => landAt(lat, lon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
+    gpu: gpu?.floraNodeMaterial,
   });
   scene.add(flora.mesh);
   disposables.push(flora);
@@ -1082,12 +1165,13 @@ export async function createMapScene(
   const grass = createGrass({
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     densityAt: (x, z) => {
-      if (towns.contains(x, z)) return 0;
+      if (towns.contains(x, z) || campContains(x, z)) return 0;
       const l = landAt((z - z0) / perLat, (x - x0) / perLon);
       if (l.water) return 0;
       // Some grass even on dry land, thick where it is green.
       return Math.min(0.95, 0.35 + l.green * 1.1) * (1 - l.sand * 0.85);
     },
+    gpu: gpu?.grassNodeMaterial,
   });
   scene.add(grass.mesh);
   disposables.push(grass);
@@ -1095,16 +1179,37 @@ export async function createMapScene(
   const cover = createGroundCover({
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     landAt: (x, z) => landAt((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
+    gpu: gpu?.coverNodeMaterial,
   });
   scene.add(cover.group);
+  spikeShown.add(grass.mesh).add(cover.group).add(flora.mesh);
   disposables.push(cover);
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
-  const vfx = createVfx(scene);
+  const vfx = createVfx(scene, gpu?.vfxNodeMaterial);
   // Things breaking apart in the stories (debris.ts).
-  const debris = createDebris(scene);
+  const debris = createDebris(scene, gpu?.masonryNodeMaterial);
   disposables.push(debris);
   disposables.push(vfx);
+  // Israel's camp in the wilderness (camp.ts), where and when the people were there.
+  let campChanged = (ground: boolean) => void ground;
+  const camp = createCamp({
+    scene,
+    camera,
+    project: terrain.project,
+    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    drawnGround,
+    placeAt: (id) => {
+      const p = places.find((q) => q.id === id);
+      return p ? [p.lat, p.lon] : undefined;
+    },
+    vfx,
+    changed: (ground) => campChanged(ground),
+  });
+  campContains = (x, z) => camp.contains(x, z);
+  disposables.push(camp);
+  let lastCamp = performance.now() / 1000;
   let hearthKey = "";
   let hearthStops: (() => void)[] = [];
   const lightHearths = () => {
@@ -1180,6 +1285,7 @@ export async function createMapScene(
     }
     const night = storyUniforms.tint.value.r < 0.5;
     heard = levelsFor({ distance, sea: sea / 25, lake: lake / 25, river: Math.min(1, (river / 25) * 4), green: green / 25, sand: sand / 25, town, palms: Math.min(1, palms / 15), night });
+    if (creation) heard = creation.hear(heard);
     ambience.set(heard);
   };
   // A story's own models (the march around Jericó) join the town's.
@@ -1256,7 +1362,28 @@ export async function createMapScene(
   });
   spikeShown.add(inspect.group);
   disposables.push(inspect);
-  const pushModels = () => models.set([...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances()]);
+  // Before Adán (creation.ts): no orchards, boats or travellers; its own animals and trees.
+  let creation: Creation | null = null;
+  let creationLoading = false;
+  let pendingCreation: (() => void) | null = null;
+  const primeval = () => !!creation?.look.active;
+  const pushModels = () =>
+    models.set(
+      primeval()
+        ? [...storyModels, ...creation!.models()]
+        : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...(creation?.models() ?? [])]
+    );
+  campChanged = (ground) => {
+    pushModels();
+    // No trees or grass among the tents of a camp that has just come.
+    if (ground) {
+      vegetation.reset();
+      grass.reground();
+      cover.reground();
+      flora.reground();
+    }
+    requestRender();
+  };
   inTown = (x, z) => towns.contains(x, z);
   towns.onModels((list) => {
     townModels = list;
@@ -1271,6 +1398,7 @@ export async function createMapScene(
   disposables.push(models, towns);
   let currentYear = NaN;
   let lastTick = performance.now() / 1000;
+  let lastCreation = lastTick;
   // Building a town again on new ground, at most every so often while zooming.
   let townTimer = 0;
   const regroundTowns = () => {
@@ -1282,18 +1410,23 @@ export async function createMapScene(
       grass.reground();
       cover.reground();
       roads.reground();
+      creation?.reground();
+      camp.reground();
       requestRender();
     }, 150);
   };
 
   // --- Life: birds, and the clock of the moving water, clouds and grass ------------
-  const birds = createBirds(terrain.project, groundY);
-  const clouds = createClouds();
+  const birds = createBirds(terrain.project, groundY, gpu?.birdsNodeMaterial);
+  const clouds = createClouds(gpu?.cloudsNodeMaterial);
   scene.add(clouds.mesh);
   // Two more layers, each with its own wind: high cirrus, low scud.
-  const cirrus = createCloudLayer("cirrus");
-  const scud = createCloudLayer("scud");
+  const cirrus = createCloudLayer("cirrus", gpu?.cloudLayerNodeMaterial);
+  const scud = createCloudLayer("scud", gpu?.cloudLayerNodeMaterial);
   scene.add(cirrus.mesh, scud.mesh);
+  // The clouds show in the sky's cube map (what the water reflects).
+  sky.reflect([clouds.mesh, cirrus.mesh, scud.mesh]);
+  spikeShown.add(clouds.mesh).add(cirrus.mesh).add(scud.mesh).add(birds.mesh).add(routeGroup);
   disposables.push(cirrus, scud);
   let lastLayerTime = performance.now() / 1000;
   disposables.push(clouds);
@@ -1301,12 +1434,13 @@ export async function createMapScene(
   // What the GPU breakdown (G with ?depurar) measures; "other" is the rest
   // (sky, roads, borders, particles, debris, story pieces).
   {
-    const named = (): THREE.Object3D[][] => [[terrainGroup], [water.group], [models.group], [towns.group], [grass.mesh], [cover.group], [flora.mesh], [clouds.mesh, cirrus.mesh, scud.mesh, birds.mesh]];
+    const named = (): THREE.Object3D[][] => [[terrainGroup], [water.group], [models.group], [towns.group], [camp.group], [grass.mesh], [cover.group], [flora.mesh], [clouds.mesh, cirrus.mesh, scud.mesh, birds.mesh]];
     prof.setParts([
       { name: "terrain", objects: () => [terrainGroup] },
       { name: "water", objects: () => [water.group] },
       { name: "models", objects: () => [models.group] },
       { name: "towns", objects: () => [towns.group] },
+      { name: "camp", objects: () => [camp.group] },
       { name: "grass", objects: () => [grass.mesh] },
       { name: "cover", objects: () => [cover.group] },
       { name: "flora", objects: () => [flora.mesh] },
@@ -1376,7 +1510,7 @@ export async function createMapScene(
     labels.setSize(w, h);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
-    for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution.set(w, h);
+    for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution?.set(w, h);
     requestRender();
   };
   let walking = false;
@@ -1432,12 +1566,17 @@ export async function createMapScene(
       for (const m of modernLabels) m.object.position.y += dy;
       for (const b of borderLabels) b.object.position.y += dy;
     }
-    if (lifeOn) birds.update(distance);
+    // Before Adán (creation.ts): what exists yet. No towns or people; plants
+    // from the third day, birds from the fifth.
+    const pv = primeval();
+    const world = creation?.look;
+    birds.mesh.visible = lifeOn && (!pv || !!world?.birds);
+    if (birds.mesh.visible) birds.update(distance);
     // From very high up the towns are specks that would only flicker.
-    cities.group.visible = distance < 140 && !today;
+    cities.group.visible = distance < 140 && !today && !pv;
     // The real-size towns, at every distance, in place of the old symbols.
     towns.setFocus(controls.target.x, controls.target.z);
-    towns.setShown(!today);
+    towns.setShown(!today && !pv);
     cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.
     const seconds = performance.now() / 1000;
@@ -1448,11 +1587,14 @@ export async function createMapScene(
     if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
     lastTick = seconds;
     prof.begin("vegetation");
-    if (vegetation.update(controls.target, distance < 0.8)) pushModels();
+    if (!pv && vegetation.update(controls.target, distance < 0.8)) pushModels();
     prof.end("vegetation");
     listen(distance, seconds);
+    const plants = !pv || !!world?.plants;
+    // Hidden before the plants; otherwise each layer shows itself by distance in its update.
+    if (!plants) flora.mesh.visible = grass.mesh.visible = cover.group.visible = false;
     prof.begin("flora");
-    flora.update(controls.target, distance);
+    if (plants) flora.update(controls.target, distance);
     prof.end("flora");
     prof.begin("grass");
     // The ground detail pictures are measured from near the camera, moved
@@ -1462,15 +1604,28 @@ export async function createMapScene(
       const step = 500 * GROUND_TILE;
       groundDetailUniforms.groundDetailOrigin.value.set(Math.floor(controls.target.x / step) * step, Math.floor(controls.target.z / step) * step);
     }
-    if (grass.update(controls.target, distance)) requestRender();
-    if (cover.update(controls.target, distance)) requestRender();
+    if (plants && grass.update(controls.target, distance)) requestRender();
+    if (plants && cover.update(controls.target, distance)) requestRender();
     prof.end("grass");
-    if (lifeOn && distance < 3) moveBoats(performance.now() / 1000);
+    if (lifeOn && distance < 3 && !pv) moveBoats(performance.now() / 1000);
     prof.begin("travel");
-    if (lifeOn && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
+    if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
     prof.end("travel");
+    prof.begin("creation");
+    if (creation) {
+      const done = creation.update(Math.min(0.1, seconds - lastCreation), distance, lifeOn);
+      if (done.models) pushModels();
+      if (done.render || done.models) requestRender();
+    }
+    lastCreation = seconds;
+    prof.end("creation");
+    prof.begin("camp");
+    const campNow = performance.now() / 1000;
+    if (camp.update(controls.target, sky.hour, lifeOn && !today, campNow - lastCamp)) requestRender();
+    lastCamp = campNow;
+    prof.end("camp");
     // Smoke and campfires only close in, and only while the map is alive.
-    if (lifeOn && distance < 0.3 && !today) lightHearths();
+    if (lifeOn && distance < 0.3 && !today && !pv) lightHearths();
     else if (hearthKey) {
       for (const stop of hearthStops) stop();
       hearthStops = [];
@@ -1501,6 +1656,12 @@ export async function createMapScene(
     const low = 1 - THREE.MathUtils.smoothstep(Math.abs(camera.position.y - controls.target.y) / distance, 0.3, 0.9);
     fog.near = distance * (1.3 - low * 0.8);
     fog.far = distance * (3.6 + 2 * (1 - low)) + 60 - low * 45;
+    // Before the second day, mist down to the water (creation.ts).
+    // The ground under the view stays dimly in sight.
+    if (pv && world!.mist > 0) {
+      fog.near *= 1 - 0.8 * world!.mist;
+      fog.far = Math.max(distance * 1.7, fog.far * (1 - 0.65 * world!.mist));
+    }
     // Nothing is drawn past the point where the fog is complete: it would
     // only be sky colour. The far plane follows the fog, and the terrain
     // chunks and models beyond it are skipped.
@@ -1520,7 +1681,9 @@ export async function createMapScene(
     // The thin layers are weather seen from the middle distance: from high
     // over the whole map they would only show their texture, so they fade.
     const midSky = clearSky * (1 - THREE.MathUtils.smoothstep(distance, 4, 9));
-    clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) * clearSky : 0, cloudDepth);
+    // Under the cloud cover of the first days, no fair-weather clouds.
+    const fair = pv ? 1 - world!.overcast : 1;
+    clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) * clearSky * fair : 0, cloudDepth);
     const layerNow = performance.now() / 1000;
     const layerDt = lifeOn ? Math.min(0.1, layerNow - lastLayerTime) : 0;
     lastLayerTime = layerNow;
@@ -1529,8 +1692,8 @@ export async function createMapScene(
     const cirrusY = cloudY + 0.6 + 0.9 * relief;
     const scudY = Math.max(0.05, cloudY * 0.55);
     const awayFrom = (y: number) => THREE.MathUtils.smoothstep(Math.abs(camera.position.y - y), 0.01, 0.2);
-    cirrus.update(camera, cirrusY, Math.max(60, distance * 14), layerDt, windSpeed, lifeOn ? awayFrom(cirrusY) * midSky : 0);
-    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * 0.9 * midSky : 0);
+    cirrus.update(camera, cirrusY, Math.max(60, distance * 14), layerDt, windSpeed, lifeOn ? awayFrom(cirrusY) * midSky * fair : 0);
+    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * 0.9 * midSky * fair : 0);
     // The hour moves on by itself while the map is alive and time flows
     // (a day in about three minutes).
     const skyNow = performance.now() / 1000;
@@ -1543,13 +1706,13 @@ export async function createMapScene(
     }
     lastSkyTime = skyNow;
     prof.begin("sky");
-    sky.update(camera);
+    sky.update(camera, lifeOn && clouds.mesh.visible);
     prof.end("sky");
     gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
     prof.beginDraw();
     // The spike: what isn't ported yet is left out of this frame (and only this one).
-    const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
+    const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !o.userData.webgpu && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
     for (const o of left) o.visible = false;
     renderer.render(scene, camera);
     for (const o of left) o.visible = true;
@@ -1588,7 +1751,8 @@ export async function createMapScene(
   // under the middle of the view (not inside a mountain, where orbiting
   // would swing the camera through the hills), and the camera itself never
   // goes below the ground. A sudden step is eased over a few frames.
-  const groundXZ = (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon);
+  // While the deep of the first days stands over the land, the view rides on its water.
+  const groundXZ = (x: number, z: number) => Math.max(groundY((z - z0) / perLat, (x - x0) / perLon), creation?.floor() ?? -Infinity);
   let lastWalk = 0;
   const walker = createWalk({ dom: renderer.domElement, groundAt: (x, z) => groundXZ(x, z), blocked: (x, z, r) => towns.blocked(x, z, r) });
   let walkListener: ((on: boolean) => void) | null = null;
@@ -1659,7 +1823,8 @@ export async function createMapScene(
   let focus: THREE.Vector3 | null = null;
   controls.addEventListener("start", () => (focus = null));
   /** Frames these points on screen (see flyTo). */
-  const frameView = (points: THREE.Vector3[], options?: { distance?: number; shiftX?: number }) => {
+  // `pitch`: how steeply to look down (0 level, 1 straight down); kept as it is when not given.
+  const frameView = (points: THREE.Vector3[], options?: { distance?: number; shiftX?: number; pitch?: number }) => {
     if (!points.length) return;
     const box = new THREE.Box3().setFromPoints(points);
     const center = box.getCenter(new THREE.Vector3());
@@ -1670,7 +1835,12 @@ export async function createMapScene(
     // timeline card at the bottom of the screen.
     center.z += distance * 0.12;
     const direction = camera.position.clone().sub(controls.target).normalize();
-    if (direction.y < 0.55) direction.set(direction.x, 0.8, direction.z).normalize();
+    if (options?.pitch != null) {
+      const flat = new THREE.Vector2(direction.x, direction.z);
+      if (flat.lengthSq() < 1e-8) flat.set(0, 1);
+      flat.normalize().multiplyScalar(Math.cos(Math.asin(options.pitch)));
+      direction.set(flat.x, options.pitch, flat.y);
+    } else if (direction.y < 0.55) direction.set(direction.x, 0.8, direction.z).normalize();
     if (options?.shiftX) {
       // Aim left of the places, so they appear right of the card.
       const right = new THREE.Vector3().crossVectors(direction.clone().negate(), new THREE.Vector3(0, 1, 0)).normalize();
@@ -1775,7 +1945,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    debug: () => ({ score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
+    debug: () => ({ creation, camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -1800,10 +1970,11 @@ export async function createMapScene(
       today = on;
       inspect.setToday(on);
       roads.setVisible(!on);
+      camp.setShown(!on);
       borders.setVisible(!on);
       for (const b of borderLabels) b.object.visible = !on && currentYear >= b.from && currentYear <= b.until;
       for (const m of modernLabels) m.object.visible = on;
-      for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear);
+      for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear) && creationStage(currentYear) === null;
       requestRender();
     },
     setYear(year) {
@@ -1813,11 +1984,45 @@ export async function createMapScene(
       // The roads first: the towns join their gates to them.
       roads.setYear(year);
       towns.setYear(year);
+      camp.setYear(year);
       travel.setYear(year);
       borders.setYear(year);
       for (const b of borderLabels) b.object.visible = !today && year >= b.from && year <= b.until;
-      for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year);
+      // Before Adán nothing has a name yet.
+      const stage = creationStage(year);
+      for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year) && stage === null;
       cities.setYear(year);
+      if (creation) creation.setYear(year, stage);
+      else if (year < CREATION_UNTIL && !creationLoading) {
+        creationLoading = true;
+        import("./creation").then(({ createCreation }) => {
+          if (disposed) return;
+          creation = createCreation({
+            scene,
+            camera,
+            target: () => controls.target,
+            project: terrain.project,
+            heightAt: terrain.heightAt,
+            isWater: isWaterAt,
+            groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+            yOf: (m) => terrain.yOf(m) * relief,
+            box: (() => {
+              const r = terrain.meta.regions.wide;
+              const [ax, az] = terrain.project(r.lat[1], r.lon[0]);
+              const [bx, bz] = terrain.project(r.lat[0], r.lon[1]);
+              return [ax, az, bx, bz] as [number, number, number, number];
+            })(),
+            emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
+            sound: (name, volume) => void ambience.play(name, volume),
+          });
+          // Stock materials only: drawn on the WebGPU path (?webgpu) too.
+          spikeShown.add(creation.group);
+          creation.setYear(currentYear, creationStage(currentYear));
+          pendingCreation?.();
+          pendingCreation = null;
+          requestRender();
+        });
+      }
       requestRender();
     },
     setRoutes(routes) {
@@ -1829,13 +2034,13 @@ export async function createMapScene(
           if (points[i].distanceTo(points[i + 1]) < 0.01) continue;
           // As wide on screen at any zoom: a band up close would hide the story.
           const geometry = new LineGeometry().setPositions(arc(points[i], points[i + 1]).getPoints(32).flatMap((p) => [p.x, p.y, p.z]));
-          const routeMaterial = new LineMaterial({
-            color: route.color,
-            linewidth: route.emphasis ? 4 : 2,
-            transparent: true,
-            opacity: route.emphasis ? 0.9 : 0.45,
-            fog: false,
-          });
+          const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
+          if (gpu) {
+            // WebGPU: its own wide lines (they size themselves to the screen).
+            routeGroup.add(gpu.routeLine(geometry, look));
+            continue;
+          }
+          const routeMaterial = new LineMaterial(look);
           routeMaterial.resolution.set(container.clientWidth, container.clientHeight);
           routeGroup.add(new Line2(geometry, routeMaterial));
         }
@@ -1851,6 +2056,7 @@ export async function createMapScene(
     playStory(step, options) {
       storyShift = options?.shiftX ?? 0;
       userMoved = false;
+      camp.setStory(step.to, step.year);
       const done = story.play(step);
       // The music on the story's own clock.
       score.play(step, story.startedAt());
@@ -1863,8 +2069,21 @@ export async function createMapScene(
       story.seek(step, t);
       score.seek(step, t);
     },
+    playCreation(from, to) {
+      if (creation) return creation.play(from, to);
+      // Still loading: play once it is there.
+      return new Promise<void>((done) => {
+        pendingCreation = () => void creation?.play(from, to).then(done);
+      });
+    },
+    frameAt(lat, lon, distance, shiftX) {
+      const [x, z] = terrain.project(lat, lon);
+      // Low over the land, so the sky of each day is seen too.
+      frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity), z)], { distance, shiftX, pitch: 0.42 });
+    },
     stopStory() {
       story.stop();
+      camp.setStory(null);
       score.stop();
       cinema.release("inPlace");
     },
@@ -1901,6 +2120,7 @@ export async function createMapScene(
       disposed = true;
       story.dispose();
       cinema.dispose();
+      creation?.dispose();
       clearInterval(lifeTimer);
       cancelAnimationFrame(lifeFrame);
       prof.dispose();

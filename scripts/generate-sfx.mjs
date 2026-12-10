@@ -102,6 +102,10 @@ export const MAP_SOUNDS = {
   chariots: { prompt: "Ancient war chariots racing, galloping horses, wooden wheels rattling over ground, harness jingling, many chariots", duration: 6, loop: true },
   crowd: { prompt: "A great multitude walking across a dry stony riverbed, many footsteps, sheep and goats bleating, ox carts creaking, children, murmur without words", duration: 10, loop: true },
   fire: { prompt: "A city burning, roaring flames, crackling timber, beams collapsing, wind", duration: 10, loop: true },
+  // The creative days (creation.ts).
+  storm: { prompt: "Primordial storm over a vast dark ocean, heavy rain on open water, deep rolling swell, strong wind, distant low thunder, no land, no birds", duration: 20, loop: true },
+  eruption: { prompt: "A volcano erupting heard from several kilometres away, a deep explosive boom, then a long roaring rumble of lava and ash, the ground trembling, rocks falling", duration: 8 },
+  dinoCalls: { prompt: "Distant calls of huge prehistoric animals across a wide valley, deep resonant low bellows and honks echoing, heavy footsteps far off, wind in tall grass, no music", duration: 7 },
 };
 
 const args = process.argv.slice(2);

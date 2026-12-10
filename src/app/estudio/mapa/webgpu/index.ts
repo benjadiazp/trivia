@@ -6,9 +6,21 @@
 // it when `gpu` is set. Until a part is ported, scene.ts hides it on this
 // path (see SPIKE_HIDDEN there), so it never shows unpatched.
 import * as THREE from "three/webgpu";
+import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
+import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 export { createGpuModels } from "./models";
+export { masonryNodeMaterial } from "./materials";
+export { groundNodeMaterial, type HoleMask } from "./ground";
+export { skyDomeMaterial } from "./sky";
+export { coverNodeMaterial, floraNodeMaterial, grassNodeMaterial } from "./cover";
+export { birdsNodeMaterial, cloudLayerNodeMaterial, cloudsNodeMaterial } from "./clouds";
+export { vfxNodeMaterial } from "./vfx";
+export { blockNodeMaterial } from "./blocks";
+
+/** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
+export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>
+  new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], new THREE.Line2NodeMaterial(look)) as unknown as import("three").Object3D;
 export { createGpuWater } from "./water";
-export { groundNodeMaterial, masonryNodeMaterial, skyDomeMaterial, type HoleMask } from "./materials";
 
 /**
  * A WebGPURenderer on the WebGPU backend (three would silently fall back to
@@ -34,5 +46,9 @@ export async function createRenderer(timing: boolean) {
 
 /** The sky's reflection probe on this renderer. */
 export const pmremFor = (renderer: THREE.WebGPURenderer) => new THREE.PMREMGenerator(renderer);
+
+/** The sky's cube map (sky.ts skyEnvironment) on this renderer. */
+export const skyCubeTarget = (size: number) =>
+  new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 
 export type Gpu = typeof import("./index");
