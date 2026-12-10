@@ -45,10 +45,10 @@ const MODEL_FOR = {
   "casa-bosque-libano": { model: "casa-bosque-libano", fit: true },
   "templo-zorobabel": { model: "templo-zorobabel", fit: false, along: true },
   // Babilonia: the Tower of Babel's stepped model fitted to the Etemenanki
-  // (a base of about 91 m, more than 70 m high); the Ishtar gate built in
-  // code (buildings.ts) until a modelled one is brought in.
+  // (a base of about 91 m, more than 70 m high); the Ishtar gate's model at
+  // its own size, as sites.json has it.
   etemenanki: { model: "ziggurat", fit: true },
-  "puerta-istar": { model: "ishtar-gate-brick", fit: true },
+  "puerta-istar": { model: "ishtar-gate", fit: false },
 };
 // Parts of a building already in its model.
 const SKIP = new Set(["portico-salomon-templo", "jakin", "boaz", "carritos", "plataforma-cobre"]);

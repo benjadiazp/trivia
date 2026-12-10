@@ -53,6 +53,7 @@ the rounds below.
 | 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
 | 41 | Jerusalén in 1943 was the generic round town; towns without a plan must look like real towns (owner, 2026-12-09) | done (see "Early Jerusalén and the generated towns" below): Salem and Jebús researched and drawn; generated towns sized by age, walled by rule, fitted to their hill, gates to the roads and the water, streets grown street by street; to do: build towns in a worker, courtyard compounds |
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
+| 43 | The fall of Babilonia to the Persians, 539 a.E.C. (owner, 2026-12-10) | first version done (see "The fall of Babilonia" below): Babilonia researched for 625-520 a.E.C. on both banks of the Éufrates, the river drawn through it with its quays, moat and bridge, and a story of 8 steps (dusk, the river turned, Belsasar's feast and the writing, Daniel reads it, the troops in the riverbed, the city taken, Darío, the return in 537); narration not recorded yet |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -1159,3 +1160,63 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
 - Known: fields depend on which ground tiles were loaded when a town was
   laid out (heights from the mesh); the woods round Nazaret stay thin (the
   photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.
+
+### The fall of Babilonia (2026-12-10)
+
+Owner: "I'd like to see the conquest of Babilonia by the Persians." Research
+in `~/trivia-research-cache/research/stories/babilonia-539.md` (Perspicacia
+«Babilonia», «Belsasar», «Ciro», «Darío», «Nabonido», «Mené»; Profecía de
+Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
+¡Despertad! on Ciro and on bridges; the TNM chapters).
+
+- **Settled.** The night of 5 to 6 October 539 a.E.C. (16 Tisri); Ciro
+  entered 17 days later. Nabonido away in Borsipa, Belsasar co-regent. The
+  river turned upstream into a canal and a marsh (Heródoto, as Perspicacia
+  quotes him); the troops in along the bed at mid-thigh, in by the open gates
+  on the quay (Isaías 45:1); "MENÉ, MENÉ, TEQUEL y PARSÍN" (TNM). Darío's
+  identity is left open, as Perspicacia leaves it (not equated with Gobrias).
+  The moon: a day or so past full (inferred from the calendar).
+- **The town** (`plans/research/babilonia/build.mjs` → `babilonia.json` →
+  `scripts/build-towns.mjs` → towns.json, era 625-520 a.E.C.): the
+  publications give the walls' measures, the moat, the eight gates, the
+  quays and river gates, the Vía Procesional, the Ishtar gate, the palace,
+  the summer palace, a ziggurat over 70 m and the bridge, but no plan; the
+  layout is the excavated one placed in metres from the Etemenanki, so every
+  position is a modelling choice. Inner city on both banks (about 470 ha),
+  the double wall (both lines drawn at 6.5 m), the moat, Nabucodonosor's
+  outer wall east of the river, Nabonido's river wall with three gates onto
+  the quay, the palace and its court (where the hall stands), the Vía
+  Procesional, the Ishtar gate (the Meshy model `ishtar-gate` where
+  sites.json puts it), the Etemenanki (the ziggurat model fitted to 91 m and
+  72 m), Esagila, the summer palace. towns.ts: a river through a town
+  (`era.river`, cityRiver.ts) is water for houses, streets and walls, except
+  on the bridge; such a town plans its streets on coarser cells and packs up
+  to 2,400 houses. Built in about 1 s.
+- **The river** (babylon.ts, `createBabylonRiver`): the ground there has a
+  sample every 2 km or so, so the river is drawn on its own, raised between
+  levees (brick quays in the city), its water at one level the story sets;
+  the moat with brick rims, the bridge (piers and a timber deck), the canal
+  and marsh of the diversion (shown only once dug). Above the canal's mouth
+  the river keeps its level. Farmland keeps off the river, moat, canal, marsh
+  and the camps (`keepOut`).
+- **The story** (journey `babilonia-539`, effect `{ type: "babylon", stage }`,
+  babylon.ts `createBabylon`): secure (dusk), siege (camps, the canal fills,
+  the water falls), feast (the hall at real size lit from inside, the
+  vessels, the Aramaic letters appearing right to left on the plaster
+  opposite the lampstand; no hand), writing (the wise men, Daniel comes in,
+  the words in the TNM's spelling appear under the letters), wade (96
+  Persian soldiers down the riverbed and in by the palace's river gate),
+  taken (into the court and the streets, the hall goes dark; no fighting
+  shown), dawn (Darío; Persians at the palace and the Vía Procesional), then
+  the return to Jerusalén in 537 (an ordinary travelling step). The sky is
+  held at each stage's hours with the moon of 16 Tisri; the river's level,
+  the sky and everyone are a function of the stage and t, so seeking any
+  step shows the same frame. Music by `scene.music` (pursuit; silence then
+  sacred as the writing comes; battle then triumph; stillness at dawn).
+  Checked on WebGL and `?webgpu` (the towns themselves aren't on WebGPU yet).
+- **Left:** record the 8 narration lines (dry run: about 1,586 script
+  characters, ~550-650 credits); sounds of the feast, wading and a gate
+  (only existing sounds are used: crowd, march, fire); Persian soldiers have
+  no walk or fall clips yet (they glide); the great buildings are drawn as
+  pale ashlar, not brick; the hall's people are generic models (no Belsasar
+  or Daniel model); info cards for the new buildings; the Hanging Gardens.

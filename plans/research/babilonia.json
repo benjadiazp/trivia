@@ -265,7 +265,7 @@
     {
      "name": "Puerta de Istar",
      "lat": 32.54351,
-     "lon": 44.42133,
+     "lon": 44.4209,
      "refs": [
       "La Atalaya 1/11/2011 pág. 12 (https://wol.jw.org/es/wol/d/r4/lp-s/2011805)",
       "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)"
@@ -344,19 +344,19 @@
     {
      "id": "puerta-istar",
      "name": "Puerta de Istar",
-     "w_m": 30,
-     "d_m": 22,
-     "h_m": 16,
+     "w_m": 22,
+     "d_m": 10,
+     "h_m": 15,
      "yaw_deg": 0,
-     "description": "La entrada más grandiosa de Babilonia, en el muro norte, obra de Nabucodonosor: dos torres altas a cada lado de un paso abovedado, revestidas de ladrillos vidriados azul intenso. Aquí se dibuja lisa, sin las figuras de animales del original (no se muestran imágenes de dioses). Unos 15 m de alto la puerta exterior reconstruida.",
+     "description": "La entrada más grandiosa de Babilonia, en el muro norte, obra de Nabucodonosor: torres a cada lado de un paso abovedado, revestidas de ladrillos vidriados azul intenso con filas de toros en relieve; a lo largo de la Vía Procesional, leones. Unos 15 m de alto la puerta exterior reconstruida.",
      "refs": [
       "La Atalaya 1/11/2011 pág. 12 (https://wol.jw.org/es/wol/d/r4/lp-s/2011805)",
       "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
       "Daniel 4:30"
      ],
      "images": [],
-     "lat": 32.54362,
-     "lon": 44.42133
+     "lat": 32.5434,
+     "lon": 44.4209
     },
     {
      "id": "via-procesional",
@@ -373,13 +373,13 @@
      ],
      "images": [],
      "lat": 32.53973,
-     "lon": 44.42133
+     "lon": 44.4209
     },
     {
      "id": "palacio-babilonia",
      "name": "Palacio real (palacio de la ciudad)",
      "w_m": 110,
-     "d_m": 210,
+     "d_m": 170,
      "h_m": 14,
      "yaw_deg": 90,
      "description": "El antiguo palacio que Nabucodonosor reparó y amplió, junto al río y al oeste de la Vía Procesional, con patios y salones; aquí se pone el banquete de Belsasar (Daniel 5 no dice en qué palacio). Al noreste, según se cree, los Jardines Colgantes en terrazas sobre bóvedas.",
@@ -390,13 +390,13 @@
      ],
      "images": [],
      "lat": 32.54293,
-     "lon": 44.41999
+     "lon": 44.41978
     },
     {
      "id": "patio-palacio",
      "name": "Patio y salón del trono",
      "w_m": 70,
-     "d_m": 210,
+     "d_m": 170,
      "h_m": 0.6,
      "yaw_deg": 90,
      "description": "Patio del palacio delante del salón donde Belsasar dio el banquete para mil de sus nobles. Una mano escribió en el enlucido de la pared, enfrente del candelabro.",
@@ -405,7 +405,7 @@
      ],
      "images": [],
      "lat": 32.54207,
-     "lon": 44.41999
+     "lon": 44.41978
     },
     {
      "id": "recinto-etemenanki",

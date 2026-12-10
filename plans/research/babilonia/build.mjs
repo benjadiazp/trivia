@@ -80,7 +80,7 @@ const riverWall = [[110, 2950], ...eastBank(10), [-390, -1950]];
 // Ishtar gate is named in the JW texts; the others by where they face.
 const gate = (name, p, extra = {}) => ({ name, lat: ll(p)[0], lon: ll(p)[1], ...extra });
 const gates = [
-  gate("Puerta de Istar", [40, 800], { refs: [SRC.w11, SRC.it] }),
+  gate("Puerta de Istar", [0, 800], { refs: [SRC.w11, SRC.it] }),
   gate("Puerta del norte (este)", [700, 795]),
   gate("Puerta del este (norte)", [1276, 100]),
   gate("Puerta del este (sur)", [1270, -650]),
@@ -111,17 +111,18 @@ const bld = (o) => {
   return { ...rest, lat, lon };
 };
 const buildings = [
-  bld({ id: "puerta-istar", name: "Puerta de Istar", at: [40, 812], w_m: 30, d_m: 22, h_m: 16, yaw_deg: 0,
-    description: "La entrada más grandiosa de Babilonia, en el muro norte, obra de Nabucodonosor: dos torres altas a cada lado de un paso abovedado, revestidas de ladrillos vidriados azul intenso. Aquí se dibuja lisa, sin las figuras de animales del original (no se muestran imágenes de dioses). Unos 15 m de alto la puerta exterior reconstruida.",
+  // Where sites.json puts the modelled gate (32.5434, 44.4209), in the north wall.
+  bld({ id: "puerta-istar", name: "Puerta de Istar", at: [0, 788], w_m: 22, d_m: 10, h_m: 15, yaw_deg: 0,
+    description: "La entrada más grandiosa de Babilonia, en el muro norte, obra de Nabucodonosor: torres a cada lado de un paso abovedado, revestidas de ladrillos vidriados azul intenso con filas de toros en relieve; a lo largo de la Vía Procesional, leones. Unos 15 m de alto la puerta exterior reconstruida.",
     refs: [SRC.w11, SRC.it, "Daniel 4:30"], images: [] }),
-  bld({ id: "via-procesional", name: "Vía Procesional", at: [40, 380], w_m: 20, d_m: 780, h_m: 0.6, yaw_deg: 0,
+  bld({ id: "via-procesional", name: "Vía Procesional", at: [0, 380], w_m: 20, d_m: 780, h_m: 0.6, yaw_deg: 0,
     description: "La gran avenida pavimentada de losas, el bulevar principal, desde la Puerta de Istar hacia el sur, junto al palacio, hasta el recinto del zigurat. Sus muros estaban decorados con leones en relieve.",
     refs: [SRC.it, SRC.w11, SRC.g61], images: [] }),
-  bld({ id: "palacio-babilonia", name: "Palacio real (palacio de la ciudad)", at: [-85, 735], w_m: 110, d_m: 210, h_m: 14, yaw_deg: 90,
+  bld({ id: "palacio-babilonia", name: "Palacio real (palacio de la ciudad)", at: [-105, 735], w_m: 110, d_m: 170, h_m: 14, yaw_deg: 90,
     description: "El antiguo palacio que Nabucodonosor reparó y amplió, junto al río y al oeste de la Vía Procesional, con patios y salones; aquí se pone el banquete de Belsasar (Daniel 5 no dice en qué palacio). Al noreste, según se cree, los Jardines Colgantes en terrazas sobre bóvedas.",
     refs: ["Daniel 5:1, 5", SRC.it, SRC.belsasar], images: [] }),
   // The hall of the feast: kept open (a court) so the story can set it.
-  bld({ id: "patio-palacio", name: "Patio y salón del trono", at: [-85, 640], w_m: 70, d_m: 210, h_m: 0.6, yaw_deg: 90,
+  bld({ id: "patio-palacio", name: "Patio y salón del trono", at: [-105, 640], w_m: 70, d_m: 170, h_m: 0.6, yaw_deg: 90,
     description: "Patio del palacio delante del salón donde Belsasar dio el banquete para mil de sus nobles. Una mano escribió en el enlucido de la pared, enfrente del candelabro.",
     refs: ["Daniel 5:1-5"], images: [] }),
   bld({ id: "recinto-etemenanki", name: "Recinto del zigurat", at: [10, 0], w_m: 400, d_m: 400, h_m: 0.6, yaw_deg: 0,

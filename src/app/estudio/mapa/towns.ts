@@ -670,7 +670,8 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
           return [m[0] * fit, m[2] * fit];
         },
         keep: ha <= 10 ? 0.95 : ha <= 20 ? 0.85 : ha <= 40 ? 0.65 : ha <= 70 ? 0.5 : 0.4,
-        max: 1200,
+        // Babilonia's inner city (some 470 ha) is the largest town drawn.
+        max: river ? 2400 : 1200,
       });
       for (const h of placed) {
         houses.push([h.x, h.z]);

@@ -104,7 +104,7 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -125,6 +125,8 @@ for (const j of journeys) {
         if (!["siege", "march", "rout", "hail", "sun", "cave"].includes(e.phase)) problems.push(`${j.id} step ${i}: gabaon phase "${e.phase}" unknown`);
         if (s.scene?.scale == null) problems.push(`${j.id} step ${i}: a gabaon step needs scene.scale`);
       }
+      // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
+      if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);
       // The walls that fall must be a real-size town standing in that year.
       if (e.type === "wallsFall") {
         const town = (townData.towns ?? townData).find((t) => t.id === e.town);

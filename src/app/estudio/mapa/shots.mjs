@@ -48,6 +48,15 @@ export const STORY_SUBJECTS = [
   "@moon", // the moon over the valley of Ayalón
   "@cave", // the mouth of the cave of Maquedá
   "@kings", // the five kings at the cave
+  // The fall of Babilonia (babylon.ts):
+  "@babylon", // the middle of the city (the Etemenanki)
+  "@palace", // the palace by the river
+  "@hall", // the middle of the banquet hall
+  "@writing", // the foot of the wall with the writing, facing into the hall
+  "@troops", // the head of the column coming down the riverbed
+  "@riverbed", // the river where it comes in under the north wall
+  "@diversion", // where the river was turned into the canal
+  "@camp", // the Persian camp west of the city
 ];
 
 const NUMBERS = ["distance", "height", "angle", "tilt", "fov", "roll"];

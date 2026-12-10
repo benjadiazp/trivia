@@ -77,7 +77,9 @@ export function cityRiver(plan: CityRiverPlan, walls: LatLon[], project: (lat: n
   /** In the river (with its quays, `margin` metres more), never on the bridge. */
   const inRiver = (x: number, z: number, margin = 0) => {
     if (x < riverBox.minX || x > riverBox.maxX || z < riverBox.minZ || z > riverBox.maxZ) return false;
-    if (Math.abs(z - bridge[1]) < bridgeHalf && Math.abs(x - bridge[0]) < half + 20 * METER) return false;
+    // The bridge carries the streets across: wide enough for the street
+    // planner's cells (some 25 m in a city this size).
+    if (Math.abs(z - bridge[1]) < Math.max(bridgeHalf, 22 * METER) && Math.abs(x - bridge[0]) < half + (margin + 20) * METER) return false;
     return nearestOnLine(path, x, z).d < half + margin * METER;
   };
   const inMoat = (x: number, z: number) =>

@@ -29,6 +29,7 @@ import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createModels, METER } from "./models";
 import { createMasonryMaterial } from "./masonry";
 import { createTowns } from "./towns";
+import { createBabylonRiver } from "./babylon";
 import { createInspect, type Inspect } from "./inspect";
 import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
@@ -1195,11 +1196,15 @@ export async function createMapScene(
     inRift: inRiftAt,
   });
   // The parcels round the towns of the year (farmland.ts), painted on the ground.
+  // The Éufrates through Babilonia, its moat, bridge, and the canal of 539
+  // a.E.C. (babylon.ts): the ground there is too coarse to hold them.
+  const babylonRiver = createBabylonRiver({ scene, project: terrain.project, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon) });
+  disposables.push(babylonRiver);
   const farmland = createFarmland({
     ecology,
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inCamp: (x, z) => campContains(x, z),
+    inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),
     project: terrain.project,
   });
   disposables.push(farmland);
@@ -1531,6 +1536,7 @@ export async function createMapScene(
       roads.reground();
       creation?.reground();
       camp.reground();
+      babylonRiver.reground();
       requestRender();
     }, 150);
   };
@@ -1732,6 +1738,7 @@ export async function createMapScene(
     if (plants && cover.update(controls.target, distance)) requestRender();
     prof.end("grass");
     if (lifeOn && distance < 3 && !pv) moveBoats(performance.now() / 1000);
+    babylonRiver.update(controls.target, distance);
     prof.begin("travel");
     if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
     prof.end("travel");
@@ -2165,6 +2172,7 @@ export async function createMapScene(
       // The roads first: the towns join their gates to them.
       roads.setYear(year);
       towns.setYear(year);
+      babylonRiver.setYear(year);
       camp.setYear(year);
       travel.setYear(year);
       borders.setYear(year);

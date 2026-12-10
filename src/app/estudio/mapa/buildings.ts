@@ -646,55 +646,6 @@ for (const burned of [false, true]) {
   }
   add(`wall-stub${tag}`, "prop", [28, 3, 8], (l) => wallStub(burned, l));
 }
-// Babilonia's Ishtar gate (La Atalaya 1/11/2011 pág. 12; Perspicacia
-// «Babilonia»): Nabucodonosor's grandest entrance, two pairs of tall towers
-// either side of a vaulted way, faced with deep blue glazed brick. Drawn
-// plain: the original's rows of bulls and dragons are left out (no figures
-// of gods on the map). About 15 m to the top of the outer gate's towers in
-// the reconstruction; the inner gate behind it stood higher. Built in code
-// until a modelled gate is brought in (the landmarks work has one).
-add("ishtar-gate-brick", "hero", [30, 23, 22], ishtarGate);
-
-function ishtarGate(level: number) {
-  const b = new Builder(5309);
-  // Blue glazed brick, ochre bands, a bitumen-dark base; the way through dark.
-  const blue = "#1f4f9a";
-  const band = "#c99a3c";
-  const base = "#5a4a3a";
-  const dark = "#1a140f";
-  const W = 30;
-  const way = 5;
-  // The outer gate (front, +z) and the inner one behind it, higher.
-  const gates: [number, number, number, number][] = [
-    // z0, z1, tower height, wall height
-    [3, 11, 15.5, 12],
-    [-11, 1, 23, 18],
-  ];
-  for (const [z0, z1, th, wh] of gates) {
-    // The wall the gate stands in, either side of the towers.
-    b.box(-W / 2, 0, z0 + 1, W / 2, wh, z1 - 1, blue, 0.03);
-    // Two towers each side of the way, standing out from the wall.
-    for (const side of [-1, 1]) {
-      const x0 = side * (way / 2);
-      const x1 = side * (way / 2 + 6.5);
-      b.box(Math.min(x0, x1), 0, z0, Math.max(x0, x1), th, z1, blue, 0.03);
-      if (level < 2) {
-        // Ochre bands round the towers, and stepped merlons along the top.
-        for (const y of [th * 0.22, th * 0.55, th * 0.85]) b.box(Math.min(x0, x1) - 0.05, y, z0 - 0.05, Math.max(x0, x1) + 0.05, y + 0.45, z1 + 0.05, band, 0);
-        b.box(Math.min(x0, x1) - 0.08, 0, z0 - 0.08, Math.max(x0, x1) + 0.08, 1.2, z1 + 0.08, base, 0);
-        if (level === 0)
-          for (let x = Math.min(x0, x1) + 0.4; x < Math.max(x0, x1) - 0.6; x += 1.6) {
-            b.box(x, th, z1 - 1.2, x + 1, th + 1.1, z1, blue, 0.04);
-            b.box(x + 0.2, th + 1.1, z1 - 1.2, x + 0.8, th + 1.6, z1, blue, 0.04);
-          }
-      }
-    }
-    // Over the way: the vault's span, the passage dark under it.
-    b.box(-way / 2, wh * 0.62, z0, way / 2, th - 1, z1, blue, 0.03);
-    if (level < 2) b.box(-way / 2 + 0.05, 0, z0 - 0.02, way / 2 - 0.05, wh * 0.62, z1 + 0.02, dark, 0);
-  }
-  return part(b);
-}
 
 export type HouseStyle = "israelite" | "basalt" | "judean" | "canaanite" | "egypt" | "mesopotamia" | "classical";
 const PREFIX: Record<HouseStyle, string> = { israelite: "house-isr", basalt: "house-bas", judean: "house-jud", canaanite: "house-can", egypt: "house-egy", mesopotamia: "house-mes", classical: "house-cla" };
