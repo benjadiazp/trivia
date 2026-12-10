@@ -1099,8 +1099,8 @@ outside the parts timed paces them. Not the GPU process: a long-task probe
 in tasks over 50 ms half the time, 56 of them in 8 s at ~74 ms each, so each
 frame is a ~74 ms task of which the panel's parts account for ~17 ms. The
 rest is page work no part times: the first suspects are the tile streams
-(32 fine and 12 ultra tiles still being made ready while orbiting; normal
-maps are made only on WebGPU) and three's submit and timestamp queries
+(they keep loading tiles while orbiting, and normal maps
+are made only on WebGPU; not yet measured) and three's submit and timestamp queries
 outside `render`.
 So the default stays WebGL until the quiet-machine run (load under 3, no
 other map tab or server) confirms it; the switch is still one line.
