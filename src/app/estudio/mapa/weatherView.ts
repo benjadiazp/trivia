@@ -68,7 +68,7 @@ export function createWeatherScene(ctx: {
      * Each frame, before the fog and the sky: the weather where the view
      * looks. `off`: before Adán. Returns true while it moves.
      */
-    frame(target: THREE.Vector3, hour: number, off: boolean) {
+    frame(target: THREE.Vector3, hour: number, off: boolean, live = true) {
       const seconds = performance.now() / 1000;
       const dt = Math.min(0.1, seconds - last);
       last = seconds;
@@ -99,12 +99,16 @@ export function createWeatherScene(ctx: {
       setWeatherSea({ wind: w.wind, direction: w.windDir, storm: w.storm });
       setCloudWind(Math.cos(w.windDir), Math.sin(w.windDir));
       const shown = view?.update(seconds) ?? false;
-      if (moving || shown) ctx.requestRender();
+      if (live && (moving || shown)) ctx.requestRender();
       return moving || shown;
     },
-    /** The sky's cloud cover: the place and season's (sky.ts cloudClimate) with the weather's. */
+    /**
+     * The sky's cloud cover: the place and season's (sky.ts cloudClimate)
+     * with the weather's, which is about -0.15 on a fair day (so a fair day
+     * looks as the sky did before the weather).
+     */
     cover(climate: number) {
-      return climate * 0.6 + currentWeather().cover;
+      return climate + currentWeather().cover + 0.15;
     },
     /**
      * The fog's range, after scene.ts set it for the zoom: rain, snow and
@@ -130,7 +134,7 @@ export function createWeatherScene(ctx: {
         rainHeavy: THREE.MathUtils.smoothstep(w.rain, 0.45, 0.9) * near,
         rainWater: Math.min(1, fall * 1.5) * water,
         gale: THREE.MathUtils.smoothstep(w.wind, 10, 20) * (0.6 + 0.4 * near),
-        hailLoop: Math.min(1, w.hail * 1.4) * near,
+        hailLoop: w.cell.w > 0.5 ? 0 : Math.min(1, w.hail * 1.4) * near,
         wind: Math.max(levels.wind ?? 0, THREE.MathUtils.smoothstep(w.wind, 6, 14) * 0.9),
         desertWind: Math.max(levels.desertWind ?? 0, w.dust * near),
         // Birds keep quiet in the rain.

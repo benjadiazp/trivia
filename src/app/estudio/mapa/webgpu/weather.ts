@@ -19,7 +19,7 @@ import { weatherUniforms } from "../weather";
 import { hash, noise, shared, skyAt, u, type N } from "./common";
 
 // Typed loosely, as in the other files here: TSL's types don't follow these chains.
-const { Fn, If, abs, fog, fwidth, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, fract, length, max, min, mix, normalize, positionWorld, pow, rangeFogFactor, reference, reflect, select, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } = TSL as N;
+const { Fn, If, abs, fog, fwidth, renderGroup, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, fract, length, max, min, mix, normalize, positionWorld, pow, rangeFogFactor, reference, reflect, select, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } = TSL as N;
 
 /** The weather's uniforms as nodes, made once. */
 const W = {
@@ -95,8 +95,9 @@ function fallMaterial(kind: Kind) {
     const B: N = select(cellOn, max(W.cell.z.div(METER).mul(2), K.box), float(K.box));
     const H: N = select(cellOn, float(K.height * 12), float(K.height));
     const center: N = select(cellOn, cellM.add(vec3(0, H.mul(0.5), 0)), camM);
-    const toCenter = length(camM.sub(center));
-    const big: N = select(cellOn, max(1, toCenter.div(kind === "hail" ? 28 : 70)), float(1));
+    // Outside the cell, by how far the camera is from its edge (and above its ground).
+    const outside = length(vec2(max(length(camM.xz.sub(cellM.xz)).sub(W.cell.z.div(METER)), 0), max(camM.y.sub(cellM.y), 0)));
+    const big: N = select(cellOn, max(1, outside.div(kind === "hail" ? 28 : 70)), float(1));
     // Falling, and carried by the wind (with a flutter for snow and dust).
     const speed = seed.w.mul(0.3).add(0.85).mul(K.fall);
     const flutter = kind === "snow" || kind === "dust" ? vec2(seed.x.mul(40).add(t.mul(1.3)).sin(), seed.z.mul(40).add(t.mul(1.1)).cos()).mul(kind === "dust" ? 1.5 : 0.4) : vec2(0);
@@ -343,25 +344,32 @@ export function createWeatherView(opts: {
  * on the flat close in that mirror the sky with rain rings in them, dew
  * glinting at dawn, the flash. `ground`: world x/z; `world`: the point;
  * `nrm`: its normal; `px`: world units a pixel spans; `water`: rivers and
- * lakes (left alone). Branches on uniforms only (no texture with implicit
- * levels inside them), so fair weather costs one test.
+ * lakes (left alone). No derivative or implicit-level texture inside the branches
+ * (some test per pixel): in fair weather a pixel below the snow line pays two tests.
  */
 export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, water: N) {
-  const active = W.wet.add(W.dew).add(W.flash).add(step(W.snowLine, 8000)).greaterThan(0.001);
-  If(active, () => {
-    const land = float(1).sub(water);
-    // Snow: by altitude (the relief is exaggerated from afar, so in metres), ragged at its edge, not on steep faces.
-    const meters = world.y.div(W.yPerMeter);
+  const land = float(1).sub(water);
+  // Snow: by altitude (the relief is exaggerated from afar, so in metres),
+  // ragged at its edge, not on steep faces; only pixels near the snow line
+  // pay for it.
+  const meters = world.y.div(W.yPerMeter);
+  const snow: N = float(0).toVar();
+  If(meters.greaterThan(W.snowLine.sub(400)), () => {
     const ragged = noise(ground.div(METER * 180)).sub(0.5).mul(260).add(noise(ground.div(METER * 25)).sub(0.5).mul(60));
-    const snow = smoothstep(W.snowLine.sub(60), W.snowLine.add(120), meters.add(ragged)).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land);
+    snow.assign(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), meters.add(ragged)).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
     const lit = max(dot(nrm, u.sunDirection), 0).mul(0.5).add(0.62);
     color.assign(mix(color, vec3(0.86, 0.89, 0.94).mul(lit), snow.mul(0.95)));
+  });
+  // The rest only in wet weather, at dawn with dew, or in a flash.
+  If(W.wet.add(W.dew).add(W.flash).greaterThan(0.001), () => {
     // Wet: darker and a little richer.
     const wet = W.wet.mul(land).mul(float(1).sub(snow));
     color.mulAssign(float(1).sub(wet.mul(0.32)));
     // Puddles on the flat, close in.
     const close = float(1).sub(smoothstep(0.00004, 0.0003, px));
     const flat = smoothstep(0.985, 0.996, nrm.y);
+    // The puddles' patches only where they can matter: flat and close in.
+    If(close.mul(flat).mul(W.wet).greaterThan(0.01), () => {
     const patch = smoothstep(0.6, 0.68, noise(ground.div(METER * 2.6)).mul(0.7).add(noise(ground.div(METER * 0.7)).mul(0.3)));
     const puddle = patch.mul(flat).mul(close).mul(smoothstep(0.45, 0.8, wet));
     If(puddle.greaterThan(0.01), () => {
@@ -378,6 +386,7 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
       const fres = pow(float(1).sub(clamp(dot(n, view), 0, 1)), 5).mul(0.7).add(0.25);
       const sky = skyAt(r, float(0.5));
       color.assign(mix(color, mix(color.mul(0.5), sky, fres), puddle));
+    });
     });
     // Dew: tiny glints toward the sun at dawn.
     If(W.dew.greaterThan(0.01).and(close.greaterThan(0.01)), () => {
@@ -397,6 +406,16 @@ export function weatherStreet() {
   const world: N = positionWorld;
   const ground: N = world.xz;
   const px = length(fwidth(ground));
+  const out = { dark: float(1).toVar(), mirror: vec3(0).toVar() };
+  If(W.wet.greaterThan(0.001), () => {
+    const r = wetStreet(world, ground, px);
+    out.dark.assign(r.dark);
+    out.mirror.assign(r.mirror);
+  });
+  return out;
+}
+
+function wetStreet(world: N, ground: N, px: N) {
   const dark = float(1).sub(W.wet.mul(0.35));
   const close = float(1).sub(smoothstep(0.00004, 0.0003, px));
   const patch = smoothstep(0.58, 0.66, noise(ground.div(METER * 2.2)).mul(0.7).add(noise(ground.div(METER * 0.6)).mul(0.3)));
@@ -426,9 +445,9 @@ export const weatherOnSurface = (up: N) => {
  * mist's top a white fog that thickens with depth and distance.
  */
 export function weatherFogNode(sceneFog: THREE.Fog) {
-  const color: N = reference("color", "color", sceneFog);
-  const near: N = reference("near", "float", sceneFog);
-  const far: N = reference("far", "float", sceneFog);
+  const color: N = reference("color", "color", sceneFog).setGroup(renderGroup);
+  const near: N = reference("near", "float", sceneFog).setGroup(renderGroup);
+  const far: N = reference("far", "float", sceneFog).setGroup(renderGroup);
   const base: N = rangeFogFactor(near, far);
   const below = W.mistTop.sub(positionWorld.y).div(W.yPerMeter).max(0);
   const dist = length(cameraPosition.sub(positionWorld)).div(METER);

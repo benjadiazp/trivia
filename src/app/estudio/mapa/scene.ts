@@ -1498,7 +1498,8 @@ export async function createMapScene(
     const night = storyUniforms.tint.value.r < 0.5;
     heard = levelsFor({ distance, sea: sea / 25, lake: lake / 25, river: Math.min(1, (river / 25) * 4), green: green / 25, sand: sand / 25, town, palms: Math.min(1, palms / 15), night });
     if (creation) heard = creation.hear(heard);
-    else heard = weatherFx.hear(heard, distance);
+    // The weather's sounds wherever the weather is on (after Adán).
+    if (!primeval()) heard = weatherFx.hear(heard, distance);
     ambience.set(heard);
   };
   // A story's own models (the march around Jericó) join the town's.
@@ -1923,7 +1924,7 @@ export async function createMapScene(
     fog.near = distance * (1.3 - low * 0.8);
     fog.far = distance * (3.6 + 2 * (1 - low)) + 60 - low * 45;
     // The weather where the view looks; rain, snow and dust shorten the view.
-    weatherFx.frame(controls.target, sky.hour, pv);
+    weatherFx.frame(controls.target, sky.hour, pv, lifeOn);
     weatherFx.fogRange(fog, distance);
     // Before the second day, mist down to the water (creation.ts).
     // The ground under the view stays dimly in sight.
