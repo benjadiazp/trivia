@@ -898,6 +898,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     // of view or range). A draw whose list was empty in the read-backs of
     // the last two seconds is left out; it comes back with the first
     // read-back that finds copies in it (a fifth of a second later at most).
+    // A jump of the camera (a cut in a story's shots, a seek, the end of a
+    // flight) needs draws the last views didn't: all are shown again until
+    // the read-backs catch up.
+    const step = eye.value.distanceTo(lastEye);
+    if (step > Math.max(0.0005, 0.25 * Math.max(eye.value.y, 1e-4))) for (const d of draws) d.seen = now;
+    lastEye.copy(eye.value);
     for (const d of draws) d.mesh.visible = now - d.seen < 2;
     if (!reading && now - lastRead > 0.2) {
       lastRead = now;
@@ -912,6 +918,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     }
   };
   let trailing = 0;
+  const lastEye = new THREE.Vector3(Infinity, 0, 0);
 
   return {
     group,

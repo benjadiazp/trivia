@@ -133,7 +133,7 @@ export async function createMapScene(
     const adapter = await navigator.gpu.requestAdapter().catch(() => null);
     if (!adapter) return null;
     const gpuModule = await import("./webgpu");
-    const r = await gpuModule.createRenderer(params.has("depurar"));
+    const r = await gpuModule.createRenderer(graphics.stats);
     return r ? { module: gpuModule, renderer: r } : null;
   })().catch(() => null);
   const meta: TerrainMeta = await (await fetch("/terrain/terrain.json")).json();
