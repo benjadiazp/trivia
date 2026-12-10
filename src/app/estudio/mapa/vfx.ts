@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { METER } from "./models";
 import { storyUniforms } from "./life";
+import { BUDGET } from "./memory";
 
 export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray" | "ash" | "lava" | "cinder" | "hail";
 
@@ -78,7 +79,7 @@ function atlas() {
   return texture;
 }
 
-const MAX = 6000;
+const MAX = BUDGET.particles;
 
 type Gpu = typeof import("./webgpu/vfx").vfxNodeMaterial;
 

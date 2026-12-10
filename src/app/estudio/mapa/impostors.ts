@@ -6,12 +6,13 @@
 // triangles. Up close the real model takes over (models.ts).
 import * as THREE from "three";
 import { storyUniforms } from "./life";
+import { BUDGET } from "./memory";
 
 export const COLS = 8;
 export const ROWS = 3;
 // The eye's height for each row of the atlas (degrees above the horizon).
 export const ELEVATIONS = [12, 40, 72];
-const TILE = 128;
+const TILE = BUDGET.cardTile;
 
 export type Impostor = {
   texture: THREE.Texture;

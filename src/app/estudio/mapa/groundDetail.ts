@@ -9,11 +9,12 @@
 // height in green (stones stand up) the shader uses to shade them.
 import * as THREE from "three";
 import { METER } from "./units";
+import { BUDGET } from "./memory";
 
 /** One detail picture covers this much ground (world units): 3 m. */
 export const GROUND_TILE = 3 * METER;
 
-const S = 512;
+const S = BUDGET.groundDetail;
 
 function tile(paint: (g: CanvasRenderingContext2D, rnd: () => number) => void, seed: number) {
   const c = document.createElement("canvas");

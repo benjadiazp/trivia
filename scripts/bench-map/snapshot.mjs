@@ -3,6 +3,7 @@
 // shortest path from the roots that keeps a sample of the new objects alive.
 //
 //   node --max-old-space-size=8192 scripts/bench-map/snapshot.mjs A.heapsnapshot B.heapsnapshot
+//   node --max-old-space-size=8192 scripts/bench-map/snapshot.mjs A.heapsnapshot   (one: ArrayBuffers by holder)
 //
 // Node ids are stable within a session, so "new" means in B and not in A.
 import { closeSync, openSync, readSync } from "node:fs";
@@ -269,8 +270,59 @@ export function pathsTo(s, d, targets) {
   });
 }
 
+/**
+ * One snapshot: the ArrayBuffers' bytes (typed arrays: geometries, pictures,
+ * heights) by what holds them, the last steps of the shortest path from the
+ * roots (indices collapsed), biggest first.
+ */
+export function buffersByOwner(s, d, steps = 7) {
+  const parent = new Int32Array(s.nodeCount).fill(-1);
+  const parentEdge = new Float64Array(s.nodeCount).fill(-1);
+  const queue = new Int32Array(s.nodeCount);
+  let head = 0;
+  let tail = 0;
+  queue[tail++] = 0;
+  parent[0] = 0;
+  while (head < tail) {
+    const n = queue[head++];
+    for (let e = d.firstEdge[n]; e < d.firstEdge[n + 1]; e += s.EF) {
+      const type = d.edgeTypes[s.edges[e + d.ET]];
+      if (type === "weak" || type === "shortcut") continue;
+      const to = s.edges[e + d.ETO] / s.NF;
+      if (parent[to] !== -1) continue;
+      parent[to] = n;
+      parentEdge[to] = e;
+      queue[tail++] = to;
+    }
+  }
+  const name = (e) => {
+    const type = d.edgeTypes[s.edges[e + d.ET]];
+    return type === "element" || type === "hidden" ? "[]" : "." + String(s.strings[s.edges[e + d.EN]]).replace(/^\d+ \/ part of key.*/, "{weak}");
+  };
+  const groups = new Map();
+  let total = 0;
+  for (let n = 0; n < s.nodeCount; n++) {
+    if (d.classOf(n) !== "system / JSArrayBufferData" || parent[n] === -1) continue;
+    const size = d.sizeOf(n);
+    total += size;
+    const parts = [];
+    for (let m = n; m !== 0 && parts.length < steps + 3; m = parent[m]) parts.push(name(parentEdge[m]));
+    const sig = parts.reverse().filter((x) => x !== ".backing_store" && x !== ".buffer").slice(-steps).join("");
+    groups.set(sig, (groups.get(sig) ?? 0) + size);
+  }
+  return { total, rows: [...groups].sort((x, y) => y[1] - x[1]) };
+}
+
 async function main() {
   const [a, b] = process.argv.slice(2);
+  if (!b) {
+    const A = readSnapshot(a);
+    const dA = describe(A);
+    const { total, rows } = buffersByOwner(A, dA, Number(process.env.STEPS ?? 7));
+    console.log(`ArrayBuffers: ${(total / 1e6).toFixed(1)} MB, by what holds them:`);
+    for (const [k, v] of rows.slice(0, Number(process.env.TOP ?? 40))) console.log(`  ${(v / 1e6).toFixed(1).padStart(7)} MB  ${k}`);
+    return;
+  }
   const t0 = Date.now();
   const A = readSnapshot(a);
   const dA = describe(A);

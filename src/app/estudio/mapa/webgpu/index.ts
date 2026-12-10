@@ -62,9 +62,9 @@ export async function createRenderer(timing: boolean) {
  * geometry with all its arrays) stays in the renderer until the mesh or the
  * material is disposed. The map rebuilds the towns' streets, monuments and
  * walls and the road strips on every year change, on materials that live as
- * long as the map, so each change kept the old meshes' arrays: the JS heap
- * grew ~40 MB a round of five years (bench:mapa's year switch) while the GPU
- * memory stayed flat. Here a geometry's dispose also lets go of the render
+ * long as the map, so each change kept the old meshes' arrays: the JS heap,
+ * after a forced collection, grew 40-90 MB every round of five years
+ * (bench:mapa's year switch) while the GPU memory stayed flat. Here a geometry's dispose also lets go of the render
  * objects drawing it; a mesh drawn again gets a new one (its pipeline is
  * cached), as three did before.
  */

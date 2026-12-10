@@ -23,6 +23,7 @@ import { buildCityWall, gatesOnRing, regroundWall, wallBlocks, wallSpec, type Ci
 import { createWallMaterial } from "./cityWallMaterial";
 import { generatedPlan, growLanes, guardOf, packHouses, planKey } from "./townPlan";
 import { cityRiver, type CityRiverPlan } from "./cityRiver";
+import { BUDGET } from "./memory";
 
 // Gates: in walls of mud brick on a stone base (Jericó, Egypt, Mesopotamia)
 // the Meshy city-gate model, made in that very style, set in a gap of its
@@ -936,7 +937,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
         stalls++;
       }
     if (profile.market === "center") model("market-awning", mx, mz, random() * Math.PI);
-    const count = Math.min(600, Math.max(14, Math.round(houses.length * profile.crowd)));
+    const count = Math.min(BUDGET.crowd, Math.max(14, Math.round(houses.length * profile.crowd)));
     crowd = createCrowd({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year, era.look, townId), houses, dress: dressOf(look.style, year, profile.port) });
   }
   // How high each thing stands over the ground, so a new relief only moves
@@ -1160,7 +1161,7 @@ export function createTowns(ctx: TownContext) {
   // stay, so going back and forth between two years plans nothing again.
   const generatedUsed: Set<string>[] = [];
   let usedNow = new Set<string>();
-  const KEEP_YEARS = 8;
+  const KEEP_YEARS = BUDGET.keepYears;
   // By age and walls, and by the highways (its gates face them).
   const generatedFor = (p: TownPlace) => {
     const key = `${p.id}|${planKey(p, year)}|${ctx.roads().key}`;
@@ -1319,8 +1320,21 @@ export function createTowns(ctx: TownContext) {
     job = null;
     finish(j);
   };
-  /** A rebuild still under way is finished now. */
+  // A year change waiting for the timeline to rest (setYear).
+  let lastYearAt = -Infinity;
+  let settleTimer = 0;
+  let settleSince = 0;
+  const SETTLE_MAX_MS = 1500;
+  const settle = () => {
+    clearTimeout(settleTimer);
+    settleTimer = 0;
+    settleSince = 0;
+    rebuild();
+    if (near) pruneGenerated();
+  };
+  /** A rebuild still under way (or waiting for the timeline to rest) is finished now. */
   const flush = () => {
+    if (settleTimer) settle();
     if (job) work(job, true);
   };
   const finish = (j: Job) => {
@@ -1341,6 +1355,16 @@ export function createTowns(ctx: TownContext) {
       if (b.epoch !== epoch) regroundOne(b);
       return b;
     });
+    // On phones (memory.ts) only the towns standing now are kept: going back
+    // to a year builds its towns again rather than holding every town seen.
+    if (BUDGET.tier === "low") {
+      const standing = new Set(j.list.map((t) => t.id));
+      for (const [id, b] of cache)
+        if (!standing.has(id)) {
+          dropWall(b);
+          cache.delete(id);
+        }
+    }
     crossings = built.map((b) => {
       const grid = new Map<string, [number, number][]>();
       b.streets.forEach((st, s) =>
@@ -1469,8 +1493,27 @@ export function createTowns(ctx: TownContext) {
     setYear(y: number) {
       if (y === year) return;
       year = y;
-      rebuild();
-      if (near) pruneGenerated();
+      // Years coming fast (the timeline dragged): the towns wait for it to
+      // rest (BUDGET.settleMs), or at most SETTLE_MAX_MS while it keeps
+      // moving. Ten years scrubbed through used to start ten rebuilds, each
+      // holding the last one's towns while it built: the peak that made iOS
+      // reload the page. A single change still builds at once.
+      const now = performance.now();
+      const quick = now - lastYearAt < BUDGET.settleMs;
+      lastYearAt = now;
+      clearTimeout(settleTimer);
+      settleTimer = 0;
+      if (quick && now - (settleSince || now) < SETTLE_MAX_MS) {
+        settleSince ||= now;
+        // The rebuild under way is for a year already gone.
+        if (job) {
+          clearTimeout(job.timer);
+          job = null;
+        }
+        settleTimer = window.setTimeout(settle, BUDGET.settleMs);
+        return;
+      }
+      settle();
     },
     /** Hidden in Hoy. */
     setShown(on: boolean) {
@@ -1657,6 +1700,7 @@ export function createTowns(ctx: TownContext) {
     },
     dispose() {
       if (job) clearTimeout(job.timer);
+      clearTimeout(settleTimer);
       job = null;
       blockLayer.dispose();
       streetMesh?.geometry.dispose();

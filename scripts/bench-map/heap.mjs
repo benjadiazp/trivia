@@ -92,7 +92,7 @@ async function main() {
       if (msg.method === "Runtime.exceptionThrown") sayOnce("  page exception:", msg.params.exceptionDetails.exception?.description?.split("\n")[0] ?? msg.params.exceptionDetails.text);
       else if (msg.method === "Runtime.consoleAPICalled" && (msg.params.type === "error" || msg.params.type === "warning")) sayOnce(`  page ${msg.params.type}:`, msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 300));
     });
-    await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${RENDERER}&nitidez=1&medir` });
+    await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${RENDERER}&nitidez=1&medir${opt("memoria", null) ? `&memoria=${opt("memoria")}` : ""}` });
     await waitForMap(page);
     await page.send("HeapProfiler.enable");
     const heap = async () => {

@@ -31,6 +31,7 @@ import * as THREE from "three";
 import { METER } from "./units";
 import { hash2, smooth, type Ecology } from "./ecology";
 import type { ModelInstance } from "./models";
+import { BUDGET } from "./memory";
 
 /** What a parcel grows. Kept below 16: the shader reads it as R / 16. */
 export const CROP = { none: 0, barley: 1, wheat: 2, flax: 3, garden: 4, fallow: 5, ploughed: 6, stubble: 7, olive: 8, vine: 9, orchard: 10 } as const;
@@ -142,8 +143,9 @@ export type FarmlandContext = {
 };
 
 // --- The mask the ground's shader reads ------------------------------------------
-const MASK = 2048;
-const TEXEL = 4 * METER;
+// The same span everywhere; a coarser mask on phones (memory.ts).
+const MASK = BUDGET.fieldMask;
+const TEXEL = (2048 * 4 * METER) / MASK;
 const SPAN = MASK * TEXEL;
 
 // Until the farmland is made, the shaders read one empty texel.

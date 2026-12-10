@@ -24,7 +24,7 @@
 //   --warm 30 --secs 10 --runs 1 --headed
 //   --rounds 4 --heap-growth 60   the year switch's rounds; --compare calls it a
 //                                 leak when the heap after a collection grows
-//                                 more than 60 MB from the first round to the last
+//                                 more than 60 MB from the second round to the last
 //
 // Results: bench/results/<date>T<time>-<commit>.json and .md (git-ignored). A
 // scenario that started with the load average at --quiet (4.5: the owner's own apps keep this machine at ~2.5-3.3 idle) or more, or ended 2 over it, is marked noisy.
@@ -471,9 +471,10 @@ function compare(base, now) {
     console.log(`  ${key(r).padEnd(34)} ${cells.join(", ")}${r.noisy || b.noisy ? " (noisy)" : ""}`);
   }
   // The year switch: the heap after a collection should stay flat over the
-  // rounds (a leak grows it every round, whatever the baseline did).
+  // rounds (a leak grows it every round, whatever the baseline did). From the
+  // second round: the first still takes in first loads (models, plans by year).
   for (const r of now.results) {
-    const heaps = r.rounds?.map((x) => x.heapGcMB).filter((x) => x != null);
+    const heaps = r.rounds?.slice(1).map((x) => x.heapGcMB).filter((x) => x != null);
     if (!heaps || heaps.length < 2) continue;
     const growth = heaps.at(-1) - heaps[0];
     const leak = growth > HEAP_GROWTH;

@@ -17,6 +17,7 @@ import * as TSL from "three/tsl";
 import { METER } from "../units";
 import { weatherUniforms } from "../weather";
 import { hash, noise, shared, skyAt, u, type N } from "./common";
+import { BUDGET } from "../memory";
 
 // Typed loosely, as in the other files here: TSL's types don't follow these chains.
 const { Fn, If, abs, fog, fwidth, renderGroup, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, fract, length, max, min, mix, normalize, positionWorld, pow, rangeFogFactor, reference, reflect, select, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } = TSL as N;
@@ -266,7 +267,7 @@ export function createWeatherView(opts: {
   group.name = "weather";
   opts.scene.add(group);
   const kinds = (Object.keys(KINDS) as Kind[]).map((kind) => {
-    const n = KINDS[kind].count;
+    const n = Math.round(KINDS[kind].count * BUDGET.precipScale);
     const mesh = new THREE.Mesh(quads(n), fallMaterial(kind));
     mesh.frustumCulled = false;
     mesh.visible = false;

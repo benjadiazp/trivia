@@ -54,9 +54,13 @@ export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
         const r = fract(sin(dot(vec2(row, floor(bx)), vec2(12.9898, 78.233))).mul(43758.5453));
         c.mulAssign(r.sub(0.5).mul(0.14).sub(joint.mul(0.2)).mul(fine).add(1));
         // Walls: a sloping base of larger stones; the top course lighter.
-        If(k.equal(2).or(k.equal(3)).or(k.equal(7)).and(p.y.lessThan(h.mul(0.28))), () => c.mulAssign(mix(1, 0.9, fine)));
+        If(k.equal(2).or(k.equal(3)).or(k.equal(7)).and(p.y.lessThan(h.mul(0.28))), () => {
+          c.mulAssign(mix(1, 0.9, fine));
+        });
         const big = float(1).sub(smoothstep(h.mul(0.03), h.mul(0.12), px));
-        If(p.y.greaterThan(h.mul(0.9)), () => c.mulAssign(mix(1, 1.07, big)));
+        If(p.y.greaterThan(h.mul(0.9)), () => {
+          c.mulAssign(mix(1, 1.07, big));
+        });
         If(k.equal(1).or(k.equal(7)), () => {
           // The door on the front, with a lintel; small high windows.
           const front = n.z.greaterThan(0.5);
