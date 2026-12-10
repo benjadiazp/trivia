@@ -136,9 +136,9 @@
  "soldier-israel": {
   "kind": "prop",
   "meters": [
-   0.846,
+   0.811,
    1.83,
-   0.541
+   0.592
   ],
   "tris": [
    14774,
@@ -146,19 +146,52 @@
    800
   ],
   "files": [
-   "/models/soldier-israel-lod0-6ce95a51fd2f.glb",
-   "/models/soldier-israel-lod1-08dd2fd1783c.glb",
-   "/models/soldier-israel-lod2-3a1b75f27701.glb"
+   "/models/soldier-israel-lod0-c298a3d86be7.glb",
+   "/models/soldier-israel-lod1-10b6ac2fa755.glb",
+   "/models/soldier-israel-lod2-2f2aa7f65b5e.glb"
   ],
+  "anim": {
+   "file": "/models/soldier-israel-anim-0dd47362739c.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.4858
+    },
+    "fall-back": {
+     "start": 31,
+     "frames": 106,
+     "seconds": 3.5,
+     "stride": 0,
+     "once": true
+    },
+    "fall-front": {
+     "start": 137,
+     "frames": 66,
+     "seconds": 2.1667,
+     "stride": 0,
+     "once": true
+    },
+    "idle": {
+     "start": 203,
+     "frames": 90,
+     "seconds": 3,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "references.md §6 Israelite soldier (wcg 665/690 common soldier)",
   "note": "Height 1.83 m includes the upright spear tip; the man is about 1.75 m."
  },
  "soldier-canaan": {
   "kind": "prop",
   "meters": [
-   0.737,
+   0.736,
    1.74,
-   1.221
+   1.243
   ],
   "tris": [
    15000,
@@ -166,10 +199,43 @@
    800
   ],
   "files": [
-   "/models/soldier-canaan-lod0-cfc2d440c09d.glb",
-   "/models/soldier-canaan-lod1-f7c42295e1c0.glb",
-   "/models/soldier-canaan-lod2-faffae7182b1.glb"
+   "/models/soldier-canaan-lod0-679afbf59e70.glb",
+   "/models/soldier-canaan-lod1-e00e654247b9.glb",
+   "/models/soldier-canaan-lod2-cd867c16acc2.glb"
   ],
+  "anim": {
+   "file": "/models/soldier-canaan-anim-20d48fc3f8ae.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.4179
+    },
+    "fall-back": {
+     "start": 31,
+     "frames": 106,
+     "seconds": 3.5,
+     "stride": 0,
+     "once": true
+    },
+    "fall-front": {
+     "start": 137,
+     "frames": 66,
+     "seconds": 2.1667,
+     "stride": 0,
+     "once": true
+    },
+    "idle": {
+     "start": 203,
+     "frames": 90,
+     "seconds": 3,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "references.md §7 Canaanite soldier (wcg 319, lfb 305)"
  },
  "rahab-house": {
@@ -275,9 +341,9 @@
  "soldier-egypt": {
   "kind": "prop",
   "meters": [
-   0.768,
+   0.711,
    1.9,
-   0.54
+   0.703
   ],
   "tris": [
    15000,
@@ -285,10 +351,43 @@
    800
   ],
   "files": [
-   "/models/soldier-egypt-lod0-a00880dd6b1e.glb",
-   "/models/soldier-egypt-lod1-8bc1413c561e.glb",
-   "/models/soldier-egypt-lod2-1bd5693f17ee.glb"
+   "/models/soldier-egypt-lod0-e3b2c2485599.glb",
+   "/models/soldier-egypt-lod1-8a76e1dc1142.glb",
+   "/models/soldier-egypt-lod2-563b6d53ad5f.glb"
   ],
+  "anim": {
+   "file": "/models/soldier-egypt-anim-edffdff52de1.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6043
+    },
+    "fall-back": {
+     "start": 31,
+     "frames": 106,
+     "seconds": 3.5,
+     "stride": 0,
+     "once": true
+    },
+    "fall-front": {
+     "start": 137,
+     "frames": 66,
+     "seconds": 2.1667,
+     "stride": 0,
+     "once": true
+    },
+    "idle": {
+     "start": 203,
+     "frames": 90,
+     "seconds": 3,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "references.md §1 Egyptian soldier (wcg 219/269)",
   "note": "Height 1.90 m includes the spear tip; the man is about 1.72 m. Kilt texture came out light grey rather than bright white."
  },
@@ -668,9 +767,9 @@
  "soldier-rome": {
   "kind": "prop",
   "meters": [
-   0.88,
+   0.848,
    1.88,
-   0.614
+   0.737
   ],
   "tris": [
    14429,
@@ -678,10 +777,43 @@
    800
   ],
   "files": [
-   "/models/soldier-rome-lod0-c28235cda876.glb",
-   "/models/soldier-rome-lod1-14e87675e45b.glb",
-   "/models/soldier-rome-lod2-72e9144086a3.glb"
+   "/models/soldier-rome-lod0-b18828722ac9.glb",
+   "/models/soldier-rome-lod1-8acdb53f3743.glb",
+   "/models/soldier-rome-lod2-b1c03226a7fc.glb"
   ],
+  "anim": {
+   "file": "/models/soldier-rome-anim-e125f284d0dc.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6452
+    },
+    "fall-back": {
+     "start": 31,
+     "frames": 106,
+     "seconds": 3.5,
+     "stride": 0,
+     "once": true
+    },
+    "fall-front": {
+     "start": 137,
+     "frames": 66,
+     "seconds": 2.1667,
+     "stride": 0,
+     "once": true
+    },
+    "idle": {
+     "start": 203,
+     "frames": 90,
+     "seconds": 3,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "references-nt.md Roman soldier (nwtsty 2026/536, lfb 90: ordinary soldier with rectangular red shield)",
   "note": "Height 1.88 m includes the spear tip."
  },
@@ -1490,9 +1622,9 @@
  "water-carrier": {
   "kind": "prop",
   "meters": [
-   0.673,
+   0.672,
    1.62,
-   0.417
+   0.427
   ],
   "tris": [
    8000,
@@ -1500,10 +1632,29 @@
    600
   ],
   "files": [
-   "/models/water-carrier-lod0-5b4d5b1391a6.glb",
-   "/models/water-carrier-lod1-1136eb240805.glb",
-   "/models/water-carrier-lod2-44e65bb10919.glb"
+   "/models/water-carrier-lod0-e76d3db553b9.glb",
+   "/models/water-carrier-lod1-0015c8870e3c.glb",
+   "/models/water-carrier-lod2-9004b4fe94d3.glb"
   ],
+  "anim": {
+   "file": "/models/water-carrier-anim-681c030f8259.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5106
+    },
+    "idle": {
+     "start": 31,
+     "frames": 90,
+     "seconds": 3,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "levite-priest": {
@@ -2631,6 +2782,348 @@
    "/models/plesiosaur-lod0-5ab451c015f8.glb",
    "/models/plesiosaur-lod1-6dfe991bab7b.glb",
    "/models/plesiosaur-lod2-2cc2e8ab9658.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "ishtar-gate": {
+  "kind": "hero",
+  "meters": [
+   22.032,
+   15,
+   9.255
+  ],
+  "tris": [
+   13445,
+   8000,
+   1500
+  ],
+  "files": [
+   "/models/ishtar-gate-lod0-82de8d7cd94d.glb",
+   "/models/ishtar-gate-lod1-e22c0b50182a.glb",
+   "/models/ishtar-gate-lod2-2133246a80b1.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "parthenon": {
+  "kind": "hero",
+  "meters": [
+   60.466,
+   43.419,
+   69.5
+  ],
+  "tris": [
+   14518,
+   8000,
+   1500
+  ],
+  "files": [
+   "/models/parthenon-lod0-d1e4a9b72b42.glb",
+   "/models/parthenon-lod1-f862dce665cb.glb",
+   "/models/parthenon-lod2-79745c1e2f0e.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "artemis-temple": {
+  "kind": "hero",
+  "meters": [
+   76.786,
+   58.413,
+   105
+  ],
+  "tris": [
+   15794,
+   8000,
+   1500
+  ],
+  "files": [
+   "/models/artemis-temple-lod0-72cb6cc63bd2.glb",
+   "/models/artemis-temple-lod1-6b92959f93d2.glb",
+   "/models/artemis-temple-lod2-084df0425155.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "roman-theatre": {
+  "kind": "hero",
+  "meters": [
+   62,
+   24.244,
+   57.466
+  ],
+  "tris": [
+   12574,
+   8000,
+   1500
+  ],
+  "files": [
+   "/models/roman-theatre-lod0-b2d141dea7ca.glb",
+   "/models/roman-theatre-lod1-a96f0774cc03.glb",
+   "/models/roman-theatre-lod2-fba14f06aac5.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "aqueduct": {
+  "kind": "hero",
+  "meters": [
+   20.035,
+   9,
+   1.971
+  ],
+  "tris": [
+   15447,
+   7999,
+   1500
+  ],
+  "files": [
+   "/models/aqueduct-lod0-6264c121560f.glb",
+   "/models/aqueduct-lod1-ebae0b7fd15c.glb",
+   "/models/aqueduct-lod2-190402b24347.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "lighthouse": {
+  "kind": "hero",
+  "meters": [
+   40.836,
+   122,
+   41.166
+  ],
+  "tris": [
+   14127,
+   8000,
+   1500
+  ],
+  "files": [
+   "/models/lighthouse-lod0-83f9d6538424.glb",
+   "/models/lighthouse-lod1-8e31e6e19bb8.glb",
+   "/models/lighthouse-lod2-45efe8ce66c3.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "maria": {
+  "kind": "prop",
+  "meters": [
+   0.585,
+   1.6,
+   0.424
+  ],
+  "tris": [
+   7999,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/maria-lod0-026309d0c905.glb",
+   "/models/maria-lod1-68895b16fe8c.glb",
+   "/models/maria-lod2-b3202be715b4.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "jose-carpintero": {
+  "kind": "prop",
+  "meters": [
+   0.671,
+   1.76,
+   0.686
+  ],
+  "tris": [
+   8000,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/jose-carpintero-lod0-f31554998e38.glb",
+   "/models/jose-carpintero-lod1-60147be0af1a.glb",
+   "/models/jose-carpintero-lod2-647a66de416a.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "daniel": {
+  "kind": "prop",
+  "meters": [
+   0.711,
+   1.75,
+   0.491
+  ],
+  "tris": [
+   7452,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/daniel-lod0-2ac626460b27.glb",
+   "/models/daniel-lod1-93988f7110e7.glb",
+   "/models/daniel-lod2-3ea93ecf8768.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "ester": {
+  "kind": "prop",
+  "meters": [
+   0.947,
+   1.63,
+   0.79
+  ],
+  "tris": [
+   7979,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/ester-lod0-081ee36ddf3a.glb",
+   "/models/ester-lod1-f482e89542c3.glb",
+   "/models/ester-lod2-46245389e286.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "juan-apostol": {
+  "kind": "prop",
+  "meters": [
+   0.633,
+   1.74,
+   0.48
+  ],
+  "tris": [
+   8000,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/juan-apostol-lod0-d6cd83e6a128.glb",
+   "/models/juan-apostol-lod1-93ee524ee841.glb",
+   "/models/juan-apostol-lod2-734de64d2904.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "silas": {
+  "kind": "prop",
+  "meters": [
+   0.798,
+   1.76,
+   0.567
+  ],
+  "tris": [
+   8000,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/silas-lod0-4d3e2d4c1eb3.glb",
+   "/models/silas-lod1-3c31fa2e152d.glb",
+   "/models/silas-lod2-f045238ffd57.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "timoteo": {
+  "kind": "prop",
+  "meters": [
+   0.658,
+   1.75,
+   0.424
+  ],
+  "tris": [
+   7999,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/timoteo-lod0-f50ee162f787.glb",
+   "/models/timoteo-lod1-b871b2d65254.glb",
+   "/models/timoteo-lod2-f4d7b06a9d2f.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "lucas": {
+  "kind": "prop",
+  "meters": [
+   0.644,
+   1.74,
+   0.529
+  ],
+  "tris": [
+   7999,
+   2500,
+   599
+  ],
+  "files": [
+   "/models/lucas-lod0-8f4729468766.glb",
+   "/models/lucas-lod1-da31a364b7bd.glb",
+   "/models/lucas-lod2-ce9e4efcfecb.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "nehemias": {
+  "kind": "prop",
+  "meters": [
+   0.579,
+   1.76,
+   0.554
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/nehemias-lod0-c28e3b0b4047.glb",
+   "/models/nehemias-lod1-336fb240338c.glb",
+   "/models/nehemias-lod2-42974e0fff3e.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "jonas": {
+  "kind": "prop",
+  "meters": [
+   0.726,
+   1.74,
+   0.509
+  ],
+  "tris": [
+   8000,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/jonas-lod0-bb9119f608ba.glb",
+   "/models/jonas-lod1-0f0a426aa540.glb",
+   "/models/jonas-lod2-1019d82fccad.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "faraon": {
+  "kind": "prop",
+  "meters": [
+   0.774,
+   1.8,
+   0.643
+  ],
+  "tris": [
+   7999,
+   2500,
+   600
+  ],
+  "files": [
+   "/models/faraon-lod0-b090febb1cdd.glb",
+   "/models/faraon-lod1-13833e335c13.glb",
+   "/models/faraon-lod2-03877d599b92.glb"
+  ],
+  "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
+ },
+ "nabucodonosor": {
+  "kind": "prop",
+  "meters": [
+   0.763,
+   1.8,
+   0.456
+  ],
+  "tris": [
+   7855,
+   2499,
+   600
+  ],
+  "files": [
+   "/models/nabucodonosor-lod0-8931fa3ee473.glb",
+   "/models/nabucodonosor-lod1-fc412f255576.glb",
+   "/models/nabucodonosor-lod2-ed33d5cc3af6.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  }

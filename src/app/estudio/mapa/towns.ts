@@ -7,6 +7,7 @@
 // camera comes close; from afar the small town of cities.ts stands in.
 import * as THREE from "three";
 import townData from "@/data/towns.json";
+import siteData from "@/data/sites.json";
 import { KIND, createBlockLayer, onLand, type Instance, type Style } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { PROCEDURAL, housesOf, type HouseStyle } from "./buildings";
@@ -75,6 +76,9 @@ type Era = {
   open?: "village" | "camp";
 };
 const TOWNS = (townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns;
+// Great buildings of the towns not researched in full (sites.json: the
+// temple of Ártemis at Éfeso, the Parthenon...), where they really stood.
+const SITES = (siteData as unknown as { sites: Record<string, Building[]> }).sites;
 
 export const REAL_TOWNS = new Set(TOWNS.map((t) => t.id));
 
@@ -154,7 +158,7 @@ function generatedEra(p: TownPlace, ctx: TownContext): { era: Era; center: [numb
       walls,
       inner: [],
       gates: [gate(0.3), gate(Math.PI + 0.3)],
-      buildings: [],
+      buildings: SITES[p.id] ?? [],
       water: [],
       look: { style: p.style, israel: p.israel },
       open: p.open,
@@ -214,7 +218,7 @@ const yawOfBearing = (deg: number) => Math.PI - (deg * Math.PI) / 180;
 //   presses, rubble) lean a little with the slope; others stand upright,
 //   a little into the ground.
 // - People and animals stand where their feet are (they move).
-const BUILT = /^(house-(?!shell)|rahab-house|wall-section|wall-tower|city-gate|antonia$|palacio-|portico-|casa-bosque|templo-|temple-(?!altar|molten)|tabernacle|ziggurat)/;
+const BUILT = /^(house-(?!shell)|rahab-house|wall-section|wall-tower|city-gate|antonia$|palacio-|portico-|casa-bosque|templo-|temple-(?!altar|molten)|tabernacle|ziggurat|ishtar-gate|parthenon|artemis-temple|roman-theatre|aqueduct|lighthouse)/;
 const LEANS = /^(cart|threshing-floor|sheepfold|wine-press|woodpile|rubble|wall-stub|house-shell|tent$)/;
 const PROPS = new Set([...Object.keys(PROCEDURAL), "tent", "temple-altar", "temple-molten-sea", "chariot-egypt", "fishing-boat"]);
 // A building's uphill side may be sunk this much before its floor rises (m).

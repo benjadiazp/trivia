@@ -15,7 +15,7 @@ import { KIND, createBlockLayer, type Instance } from "./cities";
 import { bakeImpostor, impostorMesh, type Impostor } from "./impostors";
 import { PROCEDURAL } from "./buildings";
 import { onMasonryMaps } from "./masonry";
-import { animTexture, animTime, animateMaterial, gaitOf, type AnimData } from "./animation";
+import { animTexture, animTime, animateMaterial, clipState, gaitOf, type AnimData } from "./animation";
 
 // Beyond the last level, houses are drawn as plain blocks with the facade
 // shader: a whole city of them costs almost nothing.
@@ -67,6 +67,14 @@ export type ModelInstance = {
   dynamic?: boolean;
   /** Leaning with the ground under it (a cart on a slope): forward and sideways, in radians. */
   tilt?: [number, number];
+  /**
+   * A clip of its model played once from `start` seconds on the story's clock
+   * (animation.ts clipClock) and held at its last frame: a soldier's
+   * `fall-back` or `fall-front`. Before then it walks or stands as usual. Set
+   * it before the copies go to the layer, or call `touch()` after changing it
+   * on a copy that doesn't move.
+   */
+  clip?: { name: string; start: number };
 };
 
 import { METER } from "./units";
@@ -180,7 +188,10 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       const size = Math.max(8, Math.ceil(count * 1.5));
       lvl.meshes = lvl.parts.map((p) => {
         // Each copy's place in its clips (animation.ts).
-        if (lvl.anim) p.geometry.setAttribute("animState", new THREE.InstancedBufferAttribute(new Float32Array(size * 4), 4).setUsage(THREE.DynamicDrawUsage));
+        if (lvl.anim) {
+          p.geometry.setAttribute("animState", new THREE.InstancedBufferAttribute(new Float32Array(size * 4), 4).setUsage(THREE.DynamicDrawUsage));
+          p.geometry.setAttribute("animPlay", new THREE.InstancedBufferAttribute(new Float32Array(size * 4), 4).setUsage(THREE.DynamicDrawUsage));
+        }
         const m = new THREE.InstancedMesh(p.geometry, p.material, size);
         m.frustumCulled = false;
         group.add(m);
@@ -202,6 +213,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
   const pose = (mesh: THREE.InstancedMesh, n: number, inst: ModelInstance, anim: AnimData) => {
     const g = gaitOf(inst, inst.position.x, inst.position.z, 1 / (METER * inst.scale), anim.clips.walk.stride || 1.4, now);
     (mesh.geometry.getAttribute("animState") as THREE.InstancedBufferAttribute).setXYZW(n, 1, g.phase, g.idle, g.walking);
+    (mesh.geometry.getAttribute("animPlay") as THREE.InstancedBufferAttribute).setXYZW(n, ...clipState(anim, inst.clip));
   };
   const lastEye = new THREE.Vector3(Infinity, 0, 0);
   const lastLook = new THREE.Quaternion();
@@ -228,7 +240,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
         }
       if (any) {
         mesh.instanceMatrix.needsUpdate = true;
-        if (anim) mesh.geometry.getAttribute("animState").needsUpdate = true;
+        if (anim) mesh.geometry.getAttribute("animState").needsUpdate = mesh.geometry.getAttribute("animPlay").needsUpdate = true;
       }
     }
   };
@@ -273,7 +285,10 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       if ((sphere.radius / Math.max(1e-9, inst.position.distanceTo(eye))) * pixels < 0.7) continue;
       // By how large it is on screen: a copy scaled up (a story's people seen
       // from afar) is as detailed as a true-size one that much closer.
-      const d = inst.position.distanceTo(eye) / (sizeFactor(inst.model) * inst.scale);
+      let d = inst.position.distanceTo(eye) / (sizeFactor(inst.model) * inst.scale);
+      // A copy playing its own clip (a fallen soldier) keeps a real level
+      // where others become cards: a card would show it standing.
+      if (inst.clip && MODELS[inst.model].anim && d > LEVELS[LEVELS.length - 1].until && d < IMPOSTOR_RANGE) d = LEVELS[LEVELS.length - 1].until * 0.999;
       if (d > LEVELS[LEVELS.length - 1].until) {
         if (options.levelsOnly) continue;
         // A card, if the model's has been baked (and it isn't stretched to fit).
@@ -334,7 +349,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
           if (lvl.anim) {
             const anim = lvl.anim;
             copies.forEach((inst, n) => pose(mesh, n, inst, anim));
-            mesh.geometry.getAttribute("animState").needsUpdate = true;
+            mesh.geometry.getAttribute("animState").needsUpdate = mesh.geometry.getAttribute("animPlay").needsUpdate = true;
           }
           mesh.count = copies.length;
           mesh.instanceMatrix.needsUpdate = true;

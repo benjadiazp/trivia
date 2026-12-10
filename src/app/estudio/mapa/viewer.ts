@@ -14,7 +14,7 @@ import modelData from "@/data/models.json";
 import { METER } from "./units";
 import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
-import { animTexture, animateMaterial, type AnimData } from "./animation";
+import { animTexture, animateMaterial, clipState, type AnimData } from "./animation";
 import { applyPose, evaluateShots, makePose, prepareShots, type PathKey, type Shot } from "./cinema";
 
 type Entry = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData; referenceFrom?: string };
@@ -37,8 +37,10 @@ type Loaded = { template: THREE.Object3D; clips: THREE.AnimationClip[]; tris: nu
  */
 type Baked = {
   anim: AnimData;
-  parts: { uniforms: ReturnType<typeof animateMaterial>; state: THREE.InstancedBufferAttribute }[];
+  parts: { uniforms: ReturnType<typeof animateMaterial>; state: THREE.InstancedBufferAttribute; play: THREE.InstancedBufferAttribute }[];
   time: { value: number };
+  /** The clock a clip played once (a fall) runs on, as the story's on the map. */
+  clock: { value: number };
   t: number;
 };
 
@@ -313,6 +315,7 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
   const bake = (template: THREE.Object3D, baked: NonNullable<Loaded["baked"]>): { object: THREE.Object3D; baked: Baked } => {
     const object = new THREE.Group();
     const time = { value: 0 };
+    const clock = { value: 0 };
     const parts: Baked["parts"] = [];
     const local = new THREE.Matrix4();
     for (const child of template.children) {
@@ -321,28 +324,39 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
       const geometry = src.geometry.clone();
       const state = new THREE.InstancedBufferAttribute(new Float32Array(4), 4).setUsage(THREE.DynamicDrawUsage);
       geometry.setAttribute("animState", state);
+      const play = new THREE.InstancedBufferAttribute(new Float32Array(4), 4).setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute("animPlay", play);
       const material = (src.material as THREE.Material).clone();
-      const uniforms = animateMaterial(material, baked.texture, baked.anim, local, true, time);
+      const uniforms = animateMaterial(material, baked.texture, baked.anim, local, true, time, clock);
       const part = new THREE.InstancedMesh(geometry, material, 1);
       part.setMatrixAt(0, local);
       part.frustumCulled = false;
       // Its shadow moves with it.
       const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-      animateMaterial(depth, baked.texture, baked.anim, local, true, time);
+      animateMaterial(depth, baked.texture, baked.anim, local, true, time, clock);
       part.customDepthMaterial = depth;
       object.add(part);
-      parts.push({ uniforms, state });
+      parts.push({ uniforms, state, play });
     }
-    return { object, baked: { anim: baked.anim, parts, time, t: 0 } };
+    return { object, baked: { anim: baked.anim, parts, time, clock, t: 0 } };
   };
 
-  /** Where a baked copy is in its clip: the walk and other clips by phase, the idle by its clock. */
+  /**
+   * Where a baked copy is in its clip: the walk by phase, the idle by its
+   * clock, a clip played once (a fall) as the map plays it: started at 0 on
+   * the copy's own clock, held at its end.
+   */
   const poseBaked = (o: SceneObject) => {
     const b = o.baked!;
     const clip = b.anim.clips[o.clip ?? ""];
-    for (const { uniforms, state } of b.parts) {
+    for (const { uniforms, state, play } of b.parts) {
+      play.setXYZW(0, ...clipState(b.anim, clip?.once ? { name: o.clip!, start: 0 } : undefined));
+      play.needsUpdate = true;
       if (!clip) {
         state.setXYZW(0, 0, 0, 0, 0);
+      } else if (clip.once) {
+        b.clock.value = b.t;
+        state.setXYZW(0, 1, 0, 0, 0);
       } else if (o.clip === "idle") {
         b.time.value = 0;
         state.setXYZW(0, 1, 0, b.t / clip.seconds, 0);
