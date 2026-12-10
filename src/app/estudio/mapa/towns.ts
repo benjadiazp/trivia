@@ -1258,10 +1258,13 @@ export function createTowns(ctx: TownContext) {
   const isNear = (b: Built) => !!focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < REACH;
   // Phones (memory.ts): a town past WALL_REACH (15 km) is built without its
   // walls (their geometry and relief were ~175 MB for every walled town on
-  // the map), and again with them when the camera comes within it.
+  // the map), and again with them once the camera is within 14 km of it (a
+  // margin: a built town's centre is its walls' middle, not the place's
+  // point the first build measured from), or when a story brings them down.
   const WALL_REACH = 1.5;
-  const wallsWanted = (c: [number, number] | undefined) => BUDGET.tier !== "low" || !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) < WALL_REACH;
-  const stale = (b: Built) => (isNear(b) && (!b.exact || b.epoch !== epoch)) || (b.noWall && wallsWanted(b.center));
+  const wallsAsked = new Set<string>();
+  const wallsWanted = (c: [number, number] | undefined, reach = WALL_REACH) => BUDGET.tier !== "low" || !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) < reach;
+  const stale = (b: Built) => (isNear(b) && (!b.exact || b.epoch !== epoch)) || (b.noWall && (wallsAsked.has(b.id) || wallsWanted(b.center, WALL_REACH - 0.1)));
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
   let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0 };
@@ -1313,7 +1316,7 @@ export function createTowns(ctx: TownContext) {
     while (j.todo.length && (all || performance.now() - start < SLICE_MS)) {
       const t = j.todo.shift()!;
       const t1 = performance.now();
-      const b = buildEra(t.id, t.era, j.year, ctx, !wallsWanted(realCenter.get(t.id) ?? placeCenter.get(t.id)));
+      const b = buildEra(t.id, t.era, j.year, ctx, !wallsAsked.has(t.id) && !wallsWanted(realCenter.get(t.id) ?? placeCenter.get(t.id)));
       j.timed.push([t.id, Math.round(performance.now() - t1)]);
       b.key = t.key;
       b.epoch = epoch;
@@ -1343,6 +1346,16 @@ export function createTowns(ctx: TownContext) {
   const flush = () => {
     if (settleTimer) settle();
     if (job) work(job, true);
+  };
+  /** As flush, with this town's walls built even if it was built without them (a story brings them down). */
+  const flushWalls = (id: string) => {
+    flush();
+    if (BUDGET.tier !== "low" || wallsAsked.has(id)) return;
+    wallsAsked.add(id);
+    if (built.some((b) => b.id === id && b.noWall)) {
+      rebuild();
+      flush();
+    }
   };
   const finish = (j: Job) => {
     const tFinish = performance.now();
@@ -1431,7 +1444,7 @@ export function createTowns(ctx: TownContext) {
     },
     /** Brings a town's walls down: seconds since they gave way, or null standing. */
     fall(id: string, since: number | null) {
-      flush();
+      flushWalls(id);
       if (fallen.get(id) === (since ?? undefined)) return;
       if (since != null) fallen.set(id, since);
       else fallen.delete(id);
@@ -1443,7 +1456,7 @@ export function createTowns(ctx: TownContext) {
      * part with Rahab's house, which stood.
      */
     breakables(id: string, color: string): Breakable[] {
-      flush();
+      flushWalls(id);
       const b = built.find((t) => t.id === id);
       if (!b) return [];
       // Each stretch of wall (~10 m) and each tower, at the ground under it.

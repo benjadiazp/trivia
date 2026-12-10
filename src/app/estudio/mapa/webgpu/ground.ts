@@ -57,6 +57,8 @@ import { TERRACE_STEP, fieldUniforms } from "../farmland";
 import { METER } from "../units";
 import { storyUniforms } from "../life";
 import { weatherGround } from "./weather";
+// The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
+import { BUDGET } from "../memory";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
@@ -383,7 +385,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         .div(fieldSize);
       const lod = max(0, log2(px.div(field.texel)));
       const cov = sharedTexture(map, fU.add(wob), { level: lod }).a;
-      const info: N = (textureLoad(map.value, ivec2(clamp(fU, vec2(0), vec2(0.9999)).mul(2048))) as N).onRenderUpdate(() => map.value);
+      const info: N = (textureLoad(map.value, ivec2(clamp(fU, vec2(0), vec2(0.9999)).mul(BUDGET.fieldMask))) as N).onRenderUpdate(() => map.value);
       const kind = info.r.mul(255).div(16).add(0.01).floor();
       If(cov.greaterThan(0.004).and(kind.greaterThan(0.5)), () => {
         const rnd = info.g;
