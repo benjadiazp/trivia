@@ -1180,13 +1180,25 @@ export async function createMapScene(
     return { green: 0, sand: 0, water: 1 };
   };
   // The land's ecology (ecology.ts): moisture, slope, hollows, water, use.
-  const ecology = createEcology({ unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon], heightAt: terrain.heightAt, land: landSmooth, inRift: inRiftAt });
+  const ecology = createEcology({
+    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    // Metres as the mesh has them (7× over units of 10 km).
+    heightAt: (x, z) => (groundFull((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7,
+    fineAt: (x, z) => {
+      const lat = (z - z0) / perLat;
+      const lon = (x - x0) / perLon;
+      for (const g of ultraGrounds.values()) if (g.at(lat, lon) != null) return true;
+      for (const g of fineGrounds.values()) if (g.at(lat, lon) != null) return true;
+      return false;
+    },
+    land: landSmooth,
+    inRift: inRiftAt,
+  });
   // The parcels round the towns of the year (farmland.ts), painted on the ground.
   const farmland = createFarmland({
     ecology,
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z),
     inCamp: (x, z) => campContains(x, z),
     project: terrain.project,
   });
@@ -1496,8 +1508,7 @@ export async function createMapScene(
     // Their farmland, and no trees in the streets of a town just built.
     const r = roads.lines();
     ecology.setRoads(r.key, r.list);
-    farmland.setTowns(towns.countryside(), currentYear);
-    vegetation.reset();
+    if (farmland.setTowns(towns.countryside(), currentYear)) vegetation.reset();
     requestRender();
     pushModels();
   });
@@ -1511,6 +1522,8 @@ export async function createMapScene(
     clearTimeout(townTimer);
     townTimer = window.setTimeout(() => {
       towns.reground();
+      // Finer ground: the ecology's tiles on the coarse data are worked out again.
+      ecology.refine();
       vegetation.reground();
       flora.reground();
       grass.reground();

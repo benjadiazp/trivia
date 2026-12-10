@@ -47,7 +47,9 @@ export type VegetationContext = {
 const CELL = 14 * METER;
 /** How far trees are placed round the camera's target, and the vines. */
 const RANGE = 0.24;
-const VINES = 0.09;
+const VINES = 0.04;
+// The farmland's olives and palms (beyond, the ground paints their crowns).
+const FARM = 0.13;
 
 type Candidate = { x: number; z: number; model: string; yaw: number; scale: number; tilt: [number, number]; p: number; density: number; inst?: ModelInstance };
 
@@ -79,7 +81,7 @@ function wildAt(f: Fields, x: number, z: number) {
   const w = {
     cedar: lebanon * smooth(1150, 1500, h),
     juniper: lebanon * smooth(800, 1100, h) * (1 - smooth(1500, 1800, h)) * 0.6,
-    oak: levant * smooth(0.38, 0.7, f.moist) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan),
+    oak: levant * smooth(0.28, 0.6, f.moist) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan),
     olive: levant * smooth(0.25, 0.5, f.moist) * smooth(80, 250, h) * (1 - smooth(900, 1200, h)) * 0.7,
     sycamore: (levant + egypt) * (1 - smooth(200, 400, h)) * smooth(0.3, 0.55, f.moist) * 0.5 * (1 - jordan),
     tamarisk: jordan * 0.9 + southDesert * smooth(0.05, 0.3, valley) * 0.5 + levant * smooth(0.5, 0.9, f.sand) * smooth(0.4, 0.8, f.wet) * 0.6,
@@ -92,7 +94,7 @@ function wildAt(f: Fields, x: number, z: number) {
   // How thickly trees stand: woods where it is moist, groves and clearings
   // by a slow noise, open land in between.
   const grove = smooth(0.38, 0.72, fbm2(x, z, 260 * METER, 3));
-  const wood = Math.max(w.cedar * 0.85, w.juniper * 0.4, w.oak * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, w.reeds * 0.9, w.acacia * 0.16, w.shrub * 0.18);
+  const wood = Math.max(jordan * 0.8, w.cedar * 0.85, w.juniper * 0.4, w.oak * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, w.reeds * 0.9, w.acacia * 0.16, w.shrub * 0.18);
   const density = wood * (0.2 + 1.3 * grove) * (1 - smooth(0.55, 0.9, f.slope) * 0.6);
   return { w, density };
 }
@@ -115,7 +117,7 @@ const KINDS: [keyof NonNullable<ReturnType<typeof wildAt>>["w"], string, number,
 export function createVegetation(ctx: VegetationContext) {
   const eco = ctx.ecology;
   // Candidates per tile (don't depend on the year), and what is shown of them.
-  const tiles = new Map<string, Candidate[]>();
+  const tiles = new Map<string, { stamp: number; list: Candidate[] }>();
   const shown = new Map<string, { band: number; version: number; list: ModelInstance[] }>();
   let enabled = false;
   let list: ModelInstance[] = [];
@@ -125,7 +127,7 @@ export function createVegetation(ctx: VegetationContext) {
   let lastPush = 0;
   let epoch = 0;
   let busy = false;
-  const f: Fields = { lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
+  const f: Fields = { stamp: 0, lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
 
   /** All candidates in a tile (always the same). */
   const scatter = (tx: number, tz: number): Candidate[] => {
@@ -170,19 +172,18 @@ export function createVegetation(ctx: VegetationContext) {
   };
 
   /** What of a tile is shown in the year, at this distance band. */
-  const assemble = (key: string, cands: Candidate[], band: number): ModelInstance[] => {
+  const assemble = (cands: Candidate[], band: number): ModelInstance[] => {
     // Far tiles keep only some of their trees (they are cards there).
     const keep = band === 0 ? 1 : band === 1 ? 0.7 : 0.45;
     const out: ModelInstance[] = [];
     for (const c of cands) {
       // People clear the woods round their towns for fields and pasture.
       const use = eco.use(c.x, c.z);
-      if (c.p > c.density * keep * (1 - 0.8 * use)) continue;
+      if (c.p > c.density * keep * (1 - 0.5 * use)) continue;
       if (ctx.inTown(c.x, c.z) || ctx.farmland.parcelAt(c.x, c.z) || eco.roadDistance(c.x, c.z) < 5 * METER) continue;
       if (!c.inst) c.inst = { model: c.model, position: new THREE.Vector3(c.x, ctx.groundAt(c.x, c.z), c.z), yaw: c.yaw, scale: c.scale, tilt: c.tilt };
       out.push(c.inst);
     }
-    void key;
     return out;
   };
 
@@ -231,22 +232,25 @@ export function createVegetation(ctx: VegetationContext) {
       for (const w of want) {
         const band = w.d < 0.1 ? 0 : w.d < 0.17 ? 1 : 2;
         const s = shown.get(w.key);
-        if (s && s.band === band && s.version === version) continue;
+        let cands = tiles.get(w.key);
+        // Finer ground came for this tile: its candidates are scattered again.
+        const fresh = !!cands && cands.stamp === eco.stampOf(w.tx, w.tz);
+        if (s && s.band === band && s.version === version && fresh) continue;
         if (performance.now() - start > budget) {
           pending = true;
           break;
         }
-        let cands = tiles.get(w.key);
-        if (!cands) {
-          tiles.set(w.key, (cands = scatter(w.tx, w.tz)));
+        if (!cands || !fresh) {
+          const list = scatter(w.tx, w.tz);
+          tiles.set(w.key, (cands = { stamp: eco.stampOf(w.tx, w.tz), list }));
           if (tiles.size > 400) tiles.delete(tiles.keys().next().value!);
         }
-        shown.set(w.key, { band, version, list: assemble(w.key, cands, band) });
+        shown.set(w.key, { band, version, list: assemble(cands.list, band) });
         dirty = true;
       }
       // The farmland's trees and vines near the camera.
       if (Math.hypot(target.x - farmAt.x, target.z - farmAt.z) > 0.015 || farmAt.version !== version) {
-        farm = ctx.farmland.plantsNear(target.x, target.z, RANGE, VINES);
+        farm = ctx.farmland.plantsNear(target.x, target.z, FARM, VINES);
         farmAt = { x: target.x, z: target.z, version };
         dirty = true;
       }
@@ -268,7 +272,7 @@ export function createVegetation(ctx: VegetationContext) {
     },
     /** The ground changed: set every plant on it again. */
     reground() {
-      for (const cands of tiles.values()) for (const c of cands) if (c.inst) c.inst.position.y = ctx.groundAt(c.x, c.z);
+      for (const cands of tiles.values()) for (const c of cands.list) if (c.inst) c.inst.position.y = ctx.groundAt(c.x, c.z);
       ctx.farmland.reground();
     },
     instances: () => list,

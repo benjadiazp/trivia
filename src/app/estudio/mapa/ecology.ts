@@ -25,8 +25,14 @@ export type LandSample = { green: number; sand: number; water: number };
 
 export type EcologyContext = {
   unproject: (x: number, z: number) => [number, number];
-  /** Height in metres (the elevation data, bilinear). */
-  heightAt: (lat: number, lon: number) => number;
+  /**
+   * Height in metres at a world point, as the ground's mesh has it (the
+   * finest tiles loaded there: ~100 m in the land of Israel; the coarse
+   * data, ~440 m, elsewhere).
+   */
+  heightAt: (x: number, z: number) => number;
+  /** Are the fine tiles loaded at this world point? */
+  fineAt: (x: number, z: number) => boolean;
   /** What the photo says the land is, bilinear (water 0-1). */
   land: (lat: number, lon: number) => LandSample;
   /** In the Jordan rift (its lakes and river lie below the sea). */
@@ -35,6 +41,8 @@ export type EcologyContext = {
 
 /** Everything known at a point. Slopes in metres per metre. */
 export type Fields = {
+  /** Which build of its tile this came from (a tile is built again once finer ground arrives). */
+  stamp: number;
   lat: number;
   lon: number;
   /** Metres above the sea. */
@@ -58,8 +66,11 @@ export type Fields = {
 };
 
 export const ECO_TILE = 500 * METER;
-const N = 17; // nodes per side (~31 m apart); edge nodes repeat in the next tile
+const N = 11; // nodes per side (50 m apart, finer than the data); edge nodes repeat in the next tile
 const STEP = ECO_TILE / (N - 1);
+const STEP_M = 500 / (N - 1);
+// Nodes beyond the tile read for its hollows (12 × 50 m = 600 m).
+const MARGIN = 12;
 const M_PER_DEG = 111320;
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -96,7 +107,7 @@ export function noise2(x: number, z: number, size: number, seed = 0) {
 /** Two octaves: natural clumps with ragged edges. */
 export const fbm2 = (x: number, z: number, size: number, seed = 0) => noise2(x, z, size, seed) * 0.65 + noise2(x, z, size * 0.37, seed + 7) * 0.35;
 
-type Tile = { h: Float32Array; gx: Float32Array; gz: Float32Array; valley: Float32Array; wet: Float32Array; green: Float32Array; sand: Float32Array; water: Float32Array; rift: Uint8Array };
+type Tile = { fine: boolean; stamp: number; h: Float32Array; gx: Float32Array; gz: Float32Array; valley: Float32Array; wet: Float32Array; green: Float32Array; sand: Float32Array; water: Float32Array; rift: Uint8Array };
 
 /** A settlement of the year: its middle, its radius and how far its farmland and pasture reach (world units). */
 export type Settlement = { x: number; z: number; r: number; reach: number };
@@ -109,34 +120,37 @@ export function createEcology(ctx: EcologyContext) {
   let roadKey = "";
   let roadCells = new Map<string, number[]>();
 
-  /** Heights around a point (metres) at distance `m` in eight directions: their mean. */
-  const ring = (lat: number, lon: number, m: number, cos: number) => {
-    let sum = 0;
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      sum += ctx.heightAt(lat + (Math.sin(a) * m) / M_PER_DEG, lon + (Math.cos(a) * m) / (M_PER_DEG * cos));
-    }
-    return sum / 8;
-  };
+  let stamps = 0;
 
   const build = (tx: number, tz: number): Tile => {
     const n = N * N;
-    const t: Tile = { h: new Float32Array(n), gx: new Float32Array(n), gz: new Float32Array(n), valley: new Float32Array(n), wet: new Float32Array(n), green: new Float32Array(n), sand: new Float32Array(n), water: new Float32Array(n), rift: new Uint8Array(n) };
+    const t: Tile = { fine: ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE), stamp: ++stamps, h: new Float32Array(n), gx: new Float32Array(n), gz: new Float32Array(n), valley: new Float32Array(n), wet: new Float32Array(n), green: new Float32Array(n), sand: new Float32Array(n), water: new Float32Array(n), rift: new Uint8Array(n) };
+    // The heights on the nodes' grid and 600 m beyond, read in rows (the
+    // ground's lookup keeps its last tile, so rows are cheap).
+    const G = N + 2 * MARGIN;
+    const hs = new Float32Array(G * G);
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) hs[j * G + i] = ctx.heightAt(tx * ECO_TILE + (i - MARGIN) * STEP, tz * ECO_TILE + (j - MARGIN) * STEP);
+    const H = (i: number, j: number) => hs[(j + MARGIN) * G + i + MARGIN];
+    // The mean of the heights at `r` nodes round a node, in eight directions.
+    const ring = (i: number, j: number, r: number) => {
+      const q = Math.round(r * 0.7);
+      return (H(i + r, j) + H(i - r, j) + H(i, j + r) + H(i, j - r) + H(i + q, j + q) + H(i - q, j + q) + H(i + q, j - q) + H(i - q, j - q)) / 8;
+    };
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
         const k = j * N + i;
-        const [lat, lon] = ctx.unproject(tx * ECO_TILE + i * STEP, tz * ECO_TILE + j * STEP);
+        const x = tx * ECO_TILE + i * STEP;
+        const z = tz * ECO_TILE + j * STEP;
+        const [lat, lon] = ctx.unproject(x, z);
         const cos = Math.cos((lat * Math.PI) / 180);
-        const dLat = 30 / M_PER_DEG;
-        const dLon = 30 / (M_PER_DEG * cos);
-        const h = ctx.heightAt(lat, lon);
+        const h = H(i, j);
         t.h[k] = h;
-        // World +z is south: the gradient over 60 m each way.
-        t.gx[k] = (ctx.heightAt(lat, lon + dLon) - ctx.heightAt(lat, lon - dLon)) / 60;
-        t.gz[k] = (ctx.heightAt(lat - dLat, lon) - ctx.heightAt(lat + dLat, lon)) / 60;
+        // The gradient over a node each way (world +z is south).
+        t.gx[k] = (H(i + 1, j) - H(i - 1, j)) / (2 * STEP_M);
+        t.gz[k] = (H(i, j + 1) - H(i, j - 1)) / (2 * STEP_M);
         // A hollow is lower than the ground around it: a gully at ~150 m, a
         // valley or wadi at ~600 m.
-        t.valley[k] = Math.max(-1, Math.min(1, (ring(lat, lon, 150, cos) - h) / 30 + (ring(lat, lon, 600, cos) - h) / 90));
+        t.valley[k] = Math.max(-1, Math.min(1, (ring(i, j, 3) - h) / 30 + (ring(i, j, MARGIN) - h) / 90));
         const here = ctx.land(lat, lon);
         t.green[k] = here.green;
         t.sand[k] = here.sand;
@@ -144,10 +158,10 @@ export function createEcology(ctx: EcologyContext) {
         t.rift[k] = ctx.inRift(lat, lon) ? 1 : 0;
         // Near water: the nearest of eight rays at 4 distances.
         let wet = here.water;
-        for (const m of [50, 150, 320, 600]) {
+        for (const m of [60, 200, 500]) {
           if (wet >= 1 - m / 650) break;
-          for (let a = 0; a < 8; a++) {
-            const ang = (a / 8) * Math.PI * 2 + m;
+          for (let a = 0; a < 6; a++) {
+            const ang = (a / 6) * Math.PI * 2 + m;
             if (ctx.land(lat + (Math.sin(ang) * m) / M_PER_DEG, lon + (Math.cos(ang) * m) / (M_PER_DEG * cos)).water > 0.5) {
               wet = Math.max(wet, 1 - m / 650);
               break;
@@ -171,7 +185,7 @@ export function createEcology(ctx: EcologyContext) {
     return t;
   };
 
-  const out: Fields = { lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
+  const out: Fields = { stamp: 0, lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
 
   /**
    * The fields at a world point, read bilinearly from the tile's grid. The
@@ -204,9 +218,11 @@ export function createEcology(ctx: EcologyContext) {
     into.sand = lerp(t.sand);
     into.water = lerp(t.water);
     into.rift = t.rift[k] === 1;
+    into.stamp = t.stamp;
     // Rain falls on the north and west and on the heights; the south and
     // the rift are dry (the photo's green already shows most of it).
-    const rain = smooth(29.5, 33, lat) * 0.5 + smooth(300, 1200, into.h) * 0.25 - (into.rift ? 0.2 : 0);
+    // Galilea, the Carmel and Basán get the most rain of the land.
+    const rain = smooth(29.5, 33, lat) * 0.5 + smooth(32.3, 32.9, lat) * 0.5 + smooth(300, 1200, into.h) * 0.25 - (into.rift ? 0.3 : 0);
     into.moist = clamp01(0.08 + into.green * 0.6 + rain * 0.35 + into.north * 0.22 + Math.max(0, into.valley) * 0.35 + into.wet * 0.45 - into.sand * 0.55);
     return into;
   };
@@ -276,6 +292,16 @@ export function createEcology(ctx: EcologyContext) {
     reset() {
       tiles.clear();
     },
+    /** Finer ground arrived: tiles worked out on the coarse data are worked out again when next read. */
+    refine() {
+      for (const [key, t] of tiles) {
+        if (t.fine) continue;
+        const [tx, tz] = key.split(",").map(Number);
+        if (ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE)) tiles.delete(key);
+      }
+    },
+    /** The stamp of a tile's current build (0 if not built). */
+    stampOf: (tx: number, tz: number) => tiles.get(`${tx},${tz}`)?.stamp ?? 0,
   };
 }
 

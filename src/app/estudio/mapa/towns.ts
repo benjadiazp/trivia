@@ -1057,6 +1057,8 @@ export function createTowns(ctx: TownContext) {
   // model layer draws it with less detail, so it looks the same as close in,
   // only simpler. Only the towns near the camera move their people.
   const REACH = 0.35;
+  // Each outline's box (contains()).
+  const boxes = new WeakMap<[number, number][], number[]>();
   let focus: { x: number; z: number } | null = null;
   let epoch = 0;
   const cache = new Map<string, Built>();
@@ -1166,7 +1168,13 @@ export function createTowns(ctx: TownContext) {
       }));
     },
     contains(x: number, z: number) {
-      return built.some((b) => b.poly != null && inside(x, z, b.poly));
+      return built.some((b) => {
+        if (!b.poly) return false;
+        // A box first: asked thousands of times a frame by the plants.
+        let box = boxes.get(b.poly);
+        if (!box) boxes.set(b.poly, (box = b.poly.reduce((m, [px, pz]) => [Math.min(m[0], px), Math.min(m[1], pz), Math.max(m[2], px), Math.max(m[3], pz)], [Infinity, Infinity, -Infinity, -Infinity])));
+        return x > box[0] && z > box[1] && x < box[2] && z < box[3] && inside(x, z, b.poly);
+      });
     },
     /** Brings a town's walls down: seconds since they gave way, or null standing. */
     fall(id: string, since: number | null) {

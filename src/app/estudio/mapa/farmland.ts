@@ -137,7 +137,6 @@ export type FarmlandContext = {
   groundFull: (x: number, z: number) => number;
   /** At the current relief. */
   groundAt: (x: number, z: number) => number;
-  inTown: (x: number, z: number) => boolean;
   inCamp: (x: number, z: number) => boolean;
   project: (lat: number, lon: number) => [number, number];
 };
@@ -234,8 +233,8 @@ export const FIELD_GLSL = /* glsl */ `
           rowSp = 0.35;
           rowK = 0.15;
         } else if (kind < 8.5) {
-          // Under the olives: ploughed soil, a little grass.
-          col = mix(soil, vec3(0.28, 0.26, 0.13), 0.3 + 0.3 * n1);
+          // Under the olives: ploughed soil, dry grass.
+          col = mix(soil, vec3(0.33, 0.30, 0.16), 0.4 + 0.35 * n1);
           rowK = 0.0;
         } else if (kind < 9.5) {
           // A vineyard: the vines' rows over bare soil.
@@ -259,8 +258,10 @@ export const FIELD_GLSL = /* glsl */ `
           vec2 cell = fract(vec2(uM, vM) / sp) - 0.5;
           float crown = 1.0 - smoothstep(0.2, 0.32, length(cell));
           float sharp = 1.0 - smoothstep(sp * 0.15, sp * 0.4, pxM);
+          // Only from afar, where the models thin out to cards.
+          float far = smoothstep(0.8, 2.0, pxM);
           vec3 leaf = kind > 9.5 ? vec3(0.08, 0.13, 0.04) : vec3(0.11, 0.13, 0.07);
-          col = mix(col, leaf, mix(0.25, crown * 0.75, sharp));
+          col = mix(col, leaf, mix(0.25, crown * 0.75, sharp) * far);
         }
         // Rows and furrows along the parcel, faded before they would shimmer.
         float rowFade = 1.0 - smoothstep(rowSp * 0.2, rowSp * 0.5, pxM);
@@ -379,8 +380,12 @@ export function createFarmland(ctx: FarmlandContext) {
   /** How far a town's farmland reaches beyond its walls (world units). */
   const reachOf = (t: CountryTown) => (t.open === "village" ? 650 : Math.min(1700, 850 + (t.r / METER) * 1.2)) * METER;
 
-  /** Lays out one town's parcels (always the same for the same town and year). */
-  const layOut = (t: CountryTown): Parcel[] => {
+  /**
+   * Lays out one town's parcels (always the same for the same town and
+   * year), a few seeds at a time: it yields now and then so the frame can go
+   * on (a city has a few thousand seeds to try).
+   */
+  function* layOut(t: CountryTown): Generator<void, Parcel[]> {
     if (t.razed || t.open === "camp") return [];
     const out: Parcel[] = [];
     const reach = reachOf(t);
@@ -394,26 +399,79 @@ export function createFarmland(ctx: FarmlandContext) {
     const egypt = tlon < 32.6 && tlat < 31.7;
     const mesopotamia = tlon > 40;
     const flatland = egypt || mesopotamia;
-    // How many: a village's few dozen, a city's couple of hundred.
-    const cap = t.open === "village" ? 140 : Math.min(650, 200 + Math.round(t.r / METER / 2));
-    // Seeds on a jittered lattice round the town, nearest first.
-    const LAT = 60 * METER;
+    // How many: a village's hundred or so, a city's many hundreds.
+    const cap = t.open === "village" ? 250 : Math.min(1500, 600 + Math.round((t.r / METER) * 2));
+    // The land round the town is cut into cells round seeds on a jittered
+    // lattice (a Voronoi patchwork: every cell touches its neighbours, with
+    // a path between); some cells are tilled, the rest left to pasture and
+    // the wild. Larger cells on the plains.
+    const LAT = (flatland ? 85 : 62) * METER;
     const far = t.r + reach;
-    const seeds: { x: number; z: number; d: number; p: number }[] = [];
-    const i0 = Math.floor((t.x - far) / LAT);
-    const i1 = Math.floor((t.x + far) / LAT);
-    const j0 = Math.floor((t.z - far) / LAT);
-    const j1 = Math.floor((t.z + far) / LAT);
+    const gap = 3 * METER;
+    const i0 = Math.floor((t.x - far) / LAT) - 1;
+    const i1 = Math.floor((t.x + far) / LAT) + 1;
+    const j0 = Math.floor((t.z - far) / LAT) - 1;
+    const j1 = Math.floor((t.z + far) / LAT) + 1;
+    const W = i1 - i0 + 1;
+    const lattice = new Float64Array(W * (j1 - j0 + 1) * 2);
     for (let i = i0; i <= i1; i++)
       for (let j = j0; j <= j1; j++) {
-        const x = (i + 0.15 + 0.7 * hash2(i, j, 11)) * LAT;
-        const z = (j + 0.15 + 0.7 * hash2(i, j, 12)) * LAT;
+        const o = ((j - j0) * W + (i - i0)) * 2;
+        lattice[o] = (i + 0.1 + 0.8 * hash2(i, j, 11)) * LAT;
+        lattice[o + 1] = (j + 0.1 + 0.8 * hash2(i, j, 12)) * LAT;
+      }
+    const seeds: { i: number; j: number; x: number; z: number; d: number; p: number }[] = [];
+    for (let i = i0 + 1; i < i1; i++)
+      for (let j = j0 + 1; j < j1; j++) {
+        const o = ((j - j0) * W + (i - i0)) * 2;
+        const x = lattice[o];
+        const z = lattice[o + 1];
         const d = Math.hypot(x - t.x, z - t.z);
-        if (d > far || d < t.r * 1.05) continue;
-        seeds.push({ x, z, d, p: hash2(i, j, tseed & 0xffff) });
+        if (d > far || d < t.r * 1.02) continue;
+        seeds.push({ i, j, x, z, d, p: hash2(i, j, tseed & 0xffff) });
       }
     seeds.sort((a, b) => a.d - b.d);
-    const gap = 5 * METER;
+    /** The seed's cell: a square clipped by the half-plane toward each neighbour, short of the path. */
+    const cellOf = (s: { i: number; j: number; x: number; z: number }) => {
+      let poly: [number, number][] = [
+        [s.x - LAT * 1.5, s.z - LAT * 1.5],
+        [s.x + LAT * 1.5, s.z - LAT * 1.5],
+        [s.x + LAT * 1.5, s.z + LAT * 1.5],
+        [s.x - LAT * 1.5, s.z + LAT * 1.5],
+      ];
+      for (let di = -2; di <= 2; di++)
+        for (let dj = -2; dj <= 2; dj++) {
+          if (!di && !dj) continue;
+          const ni = s.i + di;
+          const nj = s.j + dj;
+          if (ni < i0 || nj < j0 || ni > i1 || nj > j1) continue;
+          const o = ((nj - j0) * W + (ni - i0)) * 2;
+          const nx = lattice[o] - s.x;
+          const nz = lattice[o + 1] - s.z;
+          const len = Math.hypot(nx, nz);
+          const ux = nx / len;
+          const uz = nz / len;
+          const limit = len / 2 - gap / 2;
+          const keep = (q: [number, number]) => (q[0] - s.x) * ux + (q[1] - s.z) * uz <= limit;
+          const next: [number, number][] = [];
+          for (let k = 0; k < poly.length; k++) {
+            const a = poly[k];
+            const b = poly[(k + 1) % poly.length];
+            const ka = keep(a);
+            const kb = keep(b);
+            if (ka) next.push(a);
+            if (ka !== kb) {
+              const da = (a[0] - s.x) * ux + (a[1] - s.z) * uz - limit;
+              const db = (b[0] - s.x) * ux + (b[1] - s.z) * uz - limit;
+              const tt = da / (da - db);
+              next.push([a[0] + (b[0] - a[0]) * tt, a[1] + (b[1] - a[1]) * tt]);
+            }
+          }
+          poly = next;
+          if (poly.length < 3) return null;
+        }
+      return poly;
+    };
     // The towns round about (their outlines, with a box to skip them fast).
     const others = towns
       .filter((o) => o.poly && Math.hypot(o.x - t.x, o.z - t.z) < o.r + far + 0.02)
@@ -431,17 +489,19 @@ export function createFarmland(ctx: FarmlandContext) {
         for (const [px, pz] of e.points) if (Math.abs(px - x) < 15 * METER && Math.abs(pz - z) < 15 * METER && Math.hypot(px - x, pz - z) < e.width / 2 + 5 * METER) return true;
       return eco.roadDistance(x, z) < 6 * METER;
     };
+    let tried = 0;
     for (const s of seeds) {
       if (out.length >= cap) break;
+      if (++tried % 4 === 0) yield;
       // Fewer the further out (beyond the near fields, pasture and the wild).
       const rel = (s.d - t.r) / reach;
       const f = eco.sample(s.x, s.z);
       if (f.water > 0.25 || f.slope > 0.5 || f.h > 1700) continue;
       const arable = (1 - smooth(0.25, 0.7, f.sand) * (1 - f.wet)) * (1 - smooth(0.3, 0.5, f.slope));
-      if (s.p > (1 - smooth(0.35, 1, rel)) * arable * 1.3) continue;
+      if (s.p > (1 - smooth(0.25, 1, rel)) * arable * 1.25) continue;
       const lat = f.lat;
       const lon = f.lon;
-      const rnd = (k: number) => hash2(Math.round(s.x / METER), Math.round(s.z / METER), k + tseed);
+      const rnd = (k: number) => hash2(s.i, s.j, k + tseed);
       const terraced = !flatland && f.slope > 0.07;
       // Along the contour on a slope; on flat land, roughly toward the town
       // (the strips each family had), turned a little.
@@ -454,51 +514,44 @@ export function createFarmland(ctx: FarmlandContext) {
       const k = rnd(3);
       const close = s.d - t.r < 300 * METER;
       let kind: Crop;
-      if (olivet) kind = k < 0.82 ? CROP.olive : CROP.vine;
+      if (olivet) kind = k < 0.7 ? CROP.olive : k < 0.85 ? CROP.vine : CROP.barley;
       else if (oasis) kind = k < 0.5 ? CROP.orchard : k < 0.75 ? CROP.barley : k < 0.85 ? CROP.garden : CROP.wheat;
       else if (flatland) kind = close && k < 0.3 ? CROP.garden : k < 0.35 ? CROP.barley : k < 0.62 ? CROP.wheat : k < 0.76 ? CROP.flax : k < 0.84 ? CROP.orchard : k < 0.93 ? CROP.fallow : CROP.ploughed;
-      else if (terraced) kind = k < 0.42 ? CROP.olive : k < 0.68 ? CROP.vine : k < 0.86 ? CROP.barley : k < 0.94 ? CROP.wheat : CROP.fallow;
+      else if (terraced) kind = k < 0.3 ? CROP.olive : k < 0.46 ? CROP.vine : k < 0.7 ? CROP.barley : k < 0.84 ? CROP.wheat : k < 0.94 ? CROP.fallow : CROP.ploughed;
       else if (close && k < 0.35) kind = CROP.garden;
       else kind = k < 0.3 ? CROP.barley : k < 0.56 ? CROP.wheat : k < 0.62 && f.wet > 0.3 ? CROP.flax : k < 0.72 ? CROP.fallow : k < 0.78 ? CROP.ploughed : k < 0.89 ? CROP.olive : CROP.vine;
       // At the barley harvest some barley is already reaped (Rut 2:23).
       if (kind === CROP.barley && rnd(4) < 0.25) kind = CROP.stubble;
-      // Sizes: vineyards small, grain on the plains large.
-      // Further out, larger parcels.
-      const big = (flatland ? 1.5 : terraced ? 1.0 : 1.2) * (0.85 + 0.5 * Math.min(1, rel));
-      const [w, d] =
-        kind === CROP.vine ? [35 + rnd(5) * 30, 22 + rnd(6) * 18] : kind === CROP.garden ? [22 + rnd(5) * 22, 16 + rnd(6) * 16] : [(60 + rnd(5) * 80) * big, (35 + rnd(6) * 45) * big];
-      const p: Parcel = { id: nextId++, town: t.id, kind, poly: [], cx: s.x, cz: s.z, r: 0, angle, terraced, seed: rnd(7), hw: (w / 2) * METER, hd: (d / 2) * METER };
-      p.r = Math.hypot(p.hw, p.hd);
-      let clash = false;
-      for (const q of out)
-        if (Math.abs(q.cx - p.cx) < q.r + p.r + gap && Math.abs(q.cz - p.cz) < q.r + p.r + gap && boxesOverlap(p, q, gap)) {
-          clash = true;
-          break;
-        }
-      if (clash) continue;
-      // The outline: the box's corners and edge middles pulled in a little,
-      // each by its own amount, so no two are alike.
+      const cell = cellOf(s);
+      if (!cell) continue;
+      // Its middle, reach and box along and across the rows.
+      let cx = 0;
+      let cz = 0;
+      for (const [x, z] of cell) {
+        cx += x / cell.length;
+        cz += z / cell.length;
+      }
       const ca = Math.cos(angle);
       const sa = Math.sin(angle);
-      const pts: [number, number][] = [
-        [-1, -1],
-        [0, -1],
-        [1, -1],
-        [1, 0],
-        [1, 1],
-        [0, 1],
-        [-1, 1],
-        [-1, 0],
-      ];
-      p.poly = pts.map(([u, v], n) => {
-        const pull = 1 - rnd(10 + n) * (u && v ? 0.22 : 0.12);
-        const lu = u * p.hw * pull;
-        const lv = v * p.hd * pull;
-        return [p.cx + lu * ca - lv * sa, p.cz + lu * sa + lv * ca];
-      });
-      // Clear of water, steep rock, roads, streets and the town's own spots.
+      let hw = 0;
+      let hd = 0;
+      let r = 0;
+      for (const [x, z] of cell) {
+        hw = Math.max(hw, Math.abs((x - cx) * ca + (z - cz) * sa));
+        hd = Math.max(hd, Math.abs(-(x - cx) * sa + (z - cz) * ca));
+        r = Math.max(r, Math.hypot(x - cx, z - cz));
+      }
+      const p: Parcel = { id: nextId++, town: t.id, kind, poly: cell, cx, cz, r, angle, terraced, seed: rnd(7), hw, hd };
+      // Clear of water, steep rock, roads, streets and the town's own spots:
+      // its corners, the middles of its sides and its middle.
+      const probes: [number, number][] = [[cx, cz]];
+      for (let n = 0; n < cell.length; n++) {
+        const [ax, az] = cell[n];
+        const [bx, bz] = cell[(n + 1) % cell.length];
+        probes.push([ax, az], [(ax + bx) / 2, (az + bz) / 2]);
+      }
       let ok = true;
-      for (const [x, z] of [...p.poly, [p.cx, p.cz] as [number, number]]) {
+      for (const [x, z] of probes) {
         if (blocked(x, z)) {
           ok = false;
           break;
@@ -537,7 +590,7 @@ export function createFarmland(ctx: FarmlandContext) {
       }
     }
     return out;
-  };
+  }
 
   // --- Plants of a parcel -------------------------------------------------------
   /** The height (metres, as the mesh has it) at a point. */
@@ -585,9 +638,9 @@ export function createFarmland(ctx: FarmlandContext) {
     if (p.kind === CROP.olive) {
       const taken = new Set<string>();
       grid(10, p.terraced ? 5 : 10, (x, z, i, j) => {
-        if (rnd(i, j, 1) < 0.1) return; // a tree gone, or never planted
-        let X = x + (rnd(i, j, 2) - 0.5) * 1.6 * METER;
-        let Z = z + (rnd(i, j, 3) - 0.5) * 1.6 * METER;
+        if (rnd(i, j, 1) < 0.16) return; // a tree gone, or never planted
+        let X = x + (rnd(i, j, 2) - 0.5) * 3.5 * METER;
+        let Z = z + (rnd(i, j, 3) - 0.5) * 3.5 * METER;
         if (p.terraced) {
           const [tx, tz, level] = ontoTerrace(X, Z);
           const key = `${level}|${i}`;
@@ -601,8 +654,9 @@ export function createFarmland(ctx: FarmlandContext) {
     } else if (p.kind === CROP.vine) {
       // Rows of vines (each model a stretch of about 4 m), 3 m apart.
       const taken = new Set<string>();
-      grid(4.3, 3, (x, z, i, j) => {
-        if (rnd(i, j, 1) < 0.08) return;
+      grid(4.3, 3.2, (x, z, i, j) => {
+        // Every other stretch of a row (the vines sprawl between).
+        if ((i + j) % 2 || rnd(i, j, 1) < 0.08) return;
         let X = x;
         let Z = z;
         if (p.terraced) {
@@ -689,17 +743,26 @@ export function createFarmland(ctx: FarmlandContext) {
   // --- Towns to lay out: nearest first, a little each frame -----------------------
   let focus = { x: 0, z: 0 };
   const queue: CountryTown[] = [];
+  let active: { town: CountryTown; steps: Generator<void, Parcel[]> } | null = null;
+  let lastSignature = "";
 
   return {
     /** The towns standing (towns.ts), for the year shown. */
     setTowns(list: CountryTown[], y: number) {
+      // Handed over again unchanged (the towns rebuild often): nothing to do.
+      const signature = list.map((t) => `${t.id}|${t.key}`).join(";");
+      if (signature === lastSignature) return false;
+      lastSignature = signature;
       towns = list;
       year = y;
       const ids = new Set(list.map((t) => t.id));
       for (const id of [...byTown.keys()]) if (!ids.has(id)) byTown.delete(id);
       queue.length = 0;
+      // A town being laid out goes on (the towns are handed over again often).
+      if (active && !list.some((t) => t.id === active!.town.id && t.key === active!.town.key)) active = null;
       for (const t of list) {
         const e = byTown.get(t.id);
+        if (active?.town.id === t.id) continue;
         if (!e || e.key !== t.key) {
           byTown.delete(t.id);
           queue.push(t);
@@ -707,6 +770,7 @@ export function createFarmland(ctx: FarmlandContext) {
       }
       eco.setSettlements(list.filter((t) => !t.razed).map((t) => ({ x: t.x, z: t.z, r: t.r, reach: t.open === "camp" ? 400 * METER : reachOf(t) })));
       index();
+      return true;
     },
     /**
      * Each frame: lays out towns near the camera and draws the mask, within
@@ -718,17 +782,21 @@ export function createFarmland(ctx: FarmlandContext) {
       focus = { x: target.x, z: target.z };
       const start = performance.now();
       let changed = false;
-      if (queue.length) {
+      if (queue.length || active) {
         queue.sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z));
-        while (queue.length && performance.now() - start < budget) {
-          const t = queue.shift()!;
-          // Far towns wait until the camera comes (their fields wouldn't show).
-          if (Math.hypot(t.x - focus.x, t.z - focus.z) > 0.6) {
-            queue.push(t);
-            break;
+        while (performance.now() - start < budget) {
+          if (!active) {
+            // Far towns wait until the camera comes (their fields wouldn't show).
+            if (!queue.length || Math.hypot(queue[0].x - focus.x, queue[0].z - focus.z) > 0.6) break;
+            const town = queue.shift()!;
+            active = { town, steps: layOut(town) };
           }
-          byTown.set(t.id, { key: t.key, parcels: layOut(t) });
-          changed = true;
+          const step = active.steps.next();
+          if (step.done) {
+            byTown.set(active.town.id, { key: active.town.key, parcels: step.value });
+            active = null;
+            changed = true;
+          }
         }
         if (changed) index();
       }
@@ -823,7 +891,7 @@ export function createFarmland(ctx: FarmlandContext) {
       return g;
     },
     /** Still laying out towns near the camera or drawing the mask: keep the frames coming. */
-    busy: () => !!drawing || pendingUpload || queue.some((t) => Math.hypot(t.x - focus.x, t.z - focus.z) <= 0.6),
+    busy: () => !!drawing || pendingUpload || !!active || queue.some((t) => Math.hypot(t.x - focus.x, t.z - focus.z) <= 0.6),
     /** The relief changed: the terraces' heights in the shader follow it. */
     setRelief(relief: number) {
       fieldUniforms.fieldMeters.value = 1 / (Y_PER_METER * relief);
@@ -866,7 +934,7 @@ export function createFarmland(ctx: FarmlandContext) {
       for (const p of all) {
         const d = Math.hypot(p.cx - x, p.cz - z) - p.r;
         if (d > range || (p.kind === CROP.vine && d > vineRange)) continue;
-        const keep = d < range * 0.5 ? 1 : 0.4;
+        const keep = d < range * 0.4 ? 1 : 0.35;
         const list = plantsOf(p);
         for (let i = 0; i < list.length; i++) if (keep === 1 || hash2(p.id, i, 99) < keep) out.push(list[i]);
       }

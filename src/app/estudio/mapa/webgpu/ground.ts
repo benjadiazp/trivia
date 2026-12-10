@@ -388,7 +388,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
             rowK.assign(0.15);
           })
           .ElseIf(kind.lessThan(8.5), () => {
-            col.assign(mix(soil, vec3(0.28, 0.26, 0.13), n1.mul(0.3).add(0.3)));
+            col.assign(mix(soil, vec3(0.33, 0.3, 0.16), n1.mul(0.35).add(0.4)));
             rowK.assign(0);
           })
           .ElseIf(kind.lessThan(9.5), () => {
@@ -411,8 +411,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
           const cell = fract(vec2(uM, vM).div(sp)).sub(0.5);
           const crown = smoothstep(0.2, 0.32, length(cell)).oneMinus();
           const sharp = smoothstep(sp.mul(0.15), sp.mul(0.4), pxM).oneMinus();
+          const far = smoothstep(0.8, 2, pxM);
           const leaf = select(palms, vec3(0.08, 0.13, 0.04), vec3(0.11, 0.13, 0.07));
-          col.assign(mix(col, leaf, mix(0.25, crown.mul(0.75), sharp)));
+          col.assign(mix(col, leaf, mix(0.25, crown.mul(0.75), sharp).mul(far)));
         });
         const rowFade = smoothstep(rowSp.mul(0.2), rowSp.mul(0.5), pxM).oneMinus();
         col.mulAssign(sin(vM.mul(6.2832).div(rowSp)).mul(rowK).mul(rowFade).add(1));
