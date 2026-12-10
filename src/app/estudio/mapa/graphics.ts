@@ -22,10 +22,11 @@ export type Graphics = {
 };
 
 export const GRAPHICS_KEY = "mapa-graficos";
-// WebGL stays the default until WebGPU is measured not slower on an idle
-// machine (plans/estudio.md, "WebGPU the default"): every layer is at
-// parity there, but three's renderer costs more CPU per draw. Flip this to
-// "webgpu" then.
+// WebGL stays the default (plans/estudio.md, "WebGPU the default"): every
+// layer is at parity on WebGPU and both hold 60 fps at Jerusalén, WebGPU on a
+// quarter of the GPU time, but with frames not held to 60 (npm run bench:mapa
+// -- --uncapped) WebGL is still faster: three's WebGPU renderer spends more
+// CPU per draw. Flip this to "webgpu" when the benchmarks say otherwise.
 export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgl", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2 };
 
 /** What was saved, or the defaults (no URL overrides). */

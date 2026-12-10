@@ -22,7 +22,7 @@
 //   npm run bench:mapa -- --uncapped        frames not held to 60 a second (headroom)
 //   --warm 30 --secs 10 --runs 1 --headed
 //
-// Results: bench/results/<date>-<commit>.json and .md (git-ignored). A
+// Results: bench/results/<date>T<time>-<commit>.json and .md (git-ignored). A
 // scenario that started with the load average at 3 or more (or ended over 5) is marked noisy.
 import { execSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -446,7 +446,7 @@ async function main() {
         }
     const report = { machine, results };
     mkdirSync("bench/results", { recursive: true });
-    const stem = `bench/results/${machine.date.slice(0, 10)}-${commit}${dirty}`;
+    const stem = `bench/results/${machine.date.slice(0, 16).replace(":", "")}-${commit}${dirty}`;
     writeFileSync(`${stem}.json`, JSON.stringify(report, null, 2));
     const md = markdown(report);
     writeFileSync(`${stem}.md`, md);

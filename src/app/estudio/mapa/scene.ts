@@ -158,9 +158,11 @@ export async function createMapScene(
     photo(meta.regions.fine),
   ]);
   // WebGPU lights the ground by the hour: it needs the normal maps too.
-  // A GPU that never answers (seen in Chrome after several WebGPU pages in a
-  // row: the adapter or device request hung, and the map stayed on «Cargando»)
-  // gets 10 s, then the map draws on WebGL; a renderer that comes later is let go.
+  // A GPU that never answers gets 10 s, then the map draws on WebGL; a
+  // renderer that comes later is let go. (Seen in the benchmarks: in one
+  // headless Chrome with frames uncapped, the third WebGPU page in a row stayed
+  // on «Cargando» with no canvas; the adapter or device request is the
+  // likely wait, not confirmed.)
   const gpuChoice = await Promise.race([gpuReady, new Promise<null>((resolve) => setTimeout(() => resolve(null), 10000))]);
   if (!gpuChoice) void gpuReady.then((late) => late?.renderer.dispose());
   const wantNormals = !!gpuChoice;
