@@ -227,8 +227,39 @@ export function createEcology(ctx: EcologyContext) {
     return into;
   };
 
+  /**
+   * The fields at a point, read straight from the ground and the map's land
+   * (no tile): for the far woods (vegetation.ts), where a tile's hollows and
+   * its search for water nearby would cost too much over 12 km. No hollows;
+   * wet only where the point itself is water.
+   */
+  const coarse = (x: number, z: number, into: Fields): Fields => {
+    const [lat, lon] = ctx.unproject(x, z);
+    const h = ctx.heightAt(x, z);
+    const d = 2 * STEP;
+    into.lat = lat;
+    into.lon = lon;
+    into.h = h;
+    into.gx = (ctx.heightAt(x + d, z) - h) / (2 * STEP_M);
+    into.gz = (ctx.heightAt(x, z + d) - h) / (2 * STEP_M);
+    into.slope = Math.hypot(into.gx, into.gz);
+    into.north = clamp01(into.gz / (into.slope + 1e-3)) * smooth(0.03, 0.15, into.slope);
+    into.valley = 0;
+    const here = ctx.land(lat, lon);
+    into.green = here.green;
+    into.sand = here.sand;
+    into.water = here.water;
+    into.wet = here.water;
+    into.rift = ctx.inRift(lat, lon);
+    into.stamp = 0;
+    const rain = smooth(29.5, 33, lat) * 0.5 + smooth(32.3, 32.9, lat) * 0.5 + smooth(300, 1200, h) * 0.25 - (into.rift ? 0.3 : 0);
+    into.moist = clamp01(0.08 + into.green * 0.6 + rain * 0.35 + into.north * 0.22 + into.wet * 0.45 - into.sand * 0.55);
+    return into;
+  };
+
   return {
     sample,
+    coarse,
     /** The towns standing in the year (their farmland and pastures). */
     setSettlements(list: Settlement[]) {
       settlements = list;
