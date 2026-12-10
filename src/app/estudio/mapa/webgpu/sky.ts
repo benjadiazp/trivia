@@ -52,12 +52,33 @@ export const daySky = Fn(([d, s]: [N, N]) => {
  * Called inside a branch on uniforms only (uniform control flow, so WGSL
  * allows its textures' implicit mip levels).
  */
-function domeClouds(u: SkyDomeUniforms, d: N, sky: N): N {
+/**
+ * The cloud masses (life.ts cloudDensity at the cumulus' layer, with the
+ * place and season's share), worked out at the dome's vertices (sky.ts
+ * cloudMassAt): the field changes over kilometres, so the pixels only read
+ * the puffs.
+ */
+function cloudMass(u: SkyDomeUniforms): N {
+  const o = shared(u.cloudOffset, new THREE.Vector2());
+  const height = shared(u.cloudHeight, 0.25);
+  const cover = shared(u.cloudCover, 0);
+  const map = (uv: N): N => sharedTexture(u.cloudMap, uv, { level: float(0) }).r;
+  const d: N = normalize(positionLocal);
+  const ro: N = cameraPosition;
+  const w: N = ro.xz.add(d.xz.mul(max(height.sub(ro.y), 0).div(max(d.y, 0.004))));
+  const weather = map(w.sub(o.mul(0.3)).div(420).add(0.13));
+  const wp: N = w.sub(o.mul(0.5)).div(90);
+  const warp = vec2(map(wp.add(0.71)), map(wp.yx.add(0.29))).sub(0.5);
+  const q: N = w.add(warp.mul(16));
+  const macro = map(q.sub(o).div(41)).mul(0.6).add(map((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(q.sub(o.mul(vec2(0.7, 1.4)))).div(17.3).add(0.37)).mul(0.4)).add(weather.sub(0.5).mul(0.6));
+  return varying(macro.add(cover));
+}
+
+function domeClouds(u: SkyDomeUniforms, d: N, sky: N, mass: N): N {
   const o = shared(u.cloudOffset, new THREE.Vector2());
   const height = shared(u.cloudHeight, 0.25);
   const fade = shared(u.cloudFade, 0);
   const cirrusFade = shared(u.cirrusFade, 0);
-  const cover = shared(u.cloudCover, 0);
   const lit = shared(u.cloudLit, new THREE.Color());
   const shade = shared(u.cloudShade, new THREE.Color());
   const haze = shared(u.cloudHaze, new THREE.Color());
@@ -69,13 +90,7 @@ function domeClouds(u: SkyDomeUniforms, d: N, sky: N): N {
   const ro: N = cameraPosition;
   const t = max(height.sub(ro.y), 0).div(dy);
   const w: N = ro.xz.add(d.xz.mul(t));
-  // The map's field (life.ts cloudDensity) at the layer.
-  const weather = map(w.sub(o.mul(0.3)).div(420).add(0.13));
-  const wp: N = w.sub(o.mul(0.5)).div(90);
-  const warp = vec2(map(wp.add(0.71)), map(wp.yx.add(0.29))).sub(0.5);
-  const q: N = w.add(warp.mul(16));
-  const macro = map(q.sub(o).div(41)).mul(0.6).add(map((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(q.sub(o.mul(vec2(0.7, 1.4)))).div(17.3).add(0.37)).mul(0.4)).add(weather.sub(0.5).mul(0.6));
-  const k = smoothstep(0.25, 0.7, macro.add(cover));
+  const k = smoothstep(0.25, 0.7, mass);
   const fine = puff(w.sub(o.mul(1.15)).div(DOME_CLOUDS.puffFine).add(0.37)).mul(0.38);
   const dens = (p: N): N => clamp(p.mul(0.62).add(fine).sub(0.7).add(k.mul(0.45)).mul(4), 0, 1);
   const c = dens(puff(w.sub(o).div(DOME_CLOUDS.puff)));
@@ -111,6 +126,7 @@ export function skyDomeMaterial(u: SkyDomeUniforms, clouds = true) {
   const nightHorizon = shared(u.nightHorizon, new THREE.Color());
   const starTurn = uniform(new THREE.Matrix3()).onRenderUpdate(() => u.starTurn.value);
   const dir: N = varying(normalize(positionLocal));
+  const mass = clouds ? cloudMass(u) : null;
   m.colorNode = Fn(() => {
     const d = normalize(dir);
     const up = clamp(d.y, -0.2, 1);
@@ -146,7 +162,7 @@ export function skyDomeMaterial(u: SkyDomeUniforms, clouds = true) {
     if (clouds) {
       const fades: N = shared(u.cloudFade, 0).add(shared(u.cirrusFade, 0));
       If(fades.greaterThan(0.002), () => {
-        col.assign(domeClouds(u, d, col));
+        col.assign(domeClouds(u, d, col, mass));
       });
     }
     return vec4(col, 1);

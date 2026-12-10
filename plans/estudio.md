@@ -664,11 +664,14 @@ formula in JS gives the fog and the lights their colours):
     some 1-2 km over the ground at street level), cirrus 4.5 km above it;
     each pixel finds where its view ray meets the layer, so the clouds
     shrink toward the horizon and pale into its haze.
-  - Where: the map's cloud field (life.ts `cloudDensity`, five reads of
-    its texture), the same one the ground's drifting shadows read, so the
-    masses sit over the shadows; shaped by a tiling texture of puffs made
-    in code (`puffTexture`: cellular noise in three sizes), read at two
-    scales (puffs from about 1.2 km down to some 70 m).
+  - Where: the map's cloud field (life.ts `cloudDensity`), the one the
+    heaped clouds and the ground's drifting shadows read, so the dome's
+    masses are where the heaped clouds are seen from above (the shadows
+    are drawn some 7 km off, as from a sun not overhead: `+ (0.6, 0.4)`
+    in the ground shaders). Worked out at the dome's 2,000 vertices (it
+    changes over kilometres); each pixel only reads the puffs: a tiling
+    texture made in code (`puffTexture`: cellular noise in three sizes),
+    read at two scales (puffs from about 1.2 km down to some 70 m).
   - How much: `cloudClimate(lat, lon, season)` (more over the coast and
     Lebanon and from autumn to spring, few over the deserts and Egypt),
     eased as the camera travels; a story's cover (`setStoryWeather`) turns
@@ -683,19 +686,31 @@ formula in JS gives the fog and the lights their colours):
     cirrus as `1 - midSky` and below their height. From high up only the
     flat layers show, so nothing is doubled. Off with the map's life.
   - The cube map follows them every 2 s while they show (also at street
-    level now). The wind (`blowClouds`) is slower near the ground: from
+    level now), and at once when they come or go. The wind (`blowClouds`) is slower near the ground: from
     0.06 world units a second (600 m/s, fine from 50 km up) to some 20 m/s
     at street level, which the ground's shadows follow too.
-  - Cost: WebGL timer query, the dome alone at 1470x689: 0.041 ms
-    without clouds, 0.068 ms with them (+0.03 ms a million pixels, about
-    0.09 ms at the full 2572x1205). Both shaders skip the clouds in a
-    branch on uniforms when none show. `?nubes=0` builds the dome without
-    them, to compare.
-  - Limits: the WebGL water (water.ts) reflects a flat sky colour, so the
-    clouds show in the reflections of the WebGPU water and of the rivers
-    and lakes the ground draws (both read the cube map); the ground's
-    shadows don't follow the region and season bias; Gabaón's storm is its
-    own meshes, not the dome's cover.
+  - Cost (M5, with another map tab open, so noisy): WebGL timer query on
+    the dome alone at 1470x689, cleared each draw: 0.21-0.33 ms without
+    clouds, 0.37-0.59 ms with them, so about +0.2 ms a million pixels
+    (the old dome itself costs about as much again); WebGPU whole frame
+    at 1x, clouds on and off in the same session: 1.9-2.0 against 1.8 ms
+    (Galilea), 2.7-3.4 against 2.6-2.7 ms (Capernaúm). At the full
+    2572x1205 with the whole screen sky that is some 0.5-0.6 ms, over the
+    0.5 ms budget. The dome is drawn first with no depth test, so it
+    shades every pixel, under the land too: drawing it last with the depth
+    test (or only where nothing was drawn) would save the clouds' and the
+    old sky's cost under the land; next if needed. Both shaders skip the
+    clouds in a branch on uniforms when none show (night under the layer
+    stays on; high views, life off). `?nubes=0` builds the dome without
+    them; with `?depurar`, `mapa.setDomeClouds(false)` turns them off.
+  - Reflections: the WebGPU water reads the cube map: at Galilea the lake
+    turns whiter and patchier with the clouds (`setDomeClouds` on and off),
+    the shapes broken by the waves and the roughness blur. The WebGL water
+    (water.ts) reflects one flat sky colour, so on the default path the
+    lakes and the sea don't show them; the ground's rivers sample the cube
+    map on both paths (not checked by eye).
+  - Limits: the ground's shadows don't follow the region and season bias;
+    Gabaón's storm is its own meshes, not the dome's cover.
 
 Left: water (owned by the water agent), cards and stand-ins in the compute
 pass with the shared nearest-first caps per level, particles and debris on

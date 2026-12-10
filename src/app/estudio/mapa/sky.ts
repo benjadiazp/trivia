@@ -55,6 +55,11 @@ export const SKY_GLSL = "uniform vec3 sunDirection;\nuniform vec3 sunColor;\nuni
 export const skyEnvironment = () => skyUniforms.skyEnv.value;
 
 let storyNight = 0;
+// ?depurar: the dome's clouds turned off by hand, to measure what they cost.
+let domeCloudsOff = false;
+export const setDomeClouds = (on: boolean) => {
+  domeCloudsOff = !on;
+};
 /** How dark a story's scene makes it, 0 to 1. */
 export const setStoryNight = (k: number) => {
   storyNight = k;
@@ -271,29 +276,40 @@ export function cloudClimate(lat: number, lon: number, season: number) {
 }
 
 // The clouds in GLSL: the field at the layer where the view ray meets it.
-// (cloudMap, cloudOffset and domeMacro as life.ts's cloudDensity.)
-const CLOUDS_GLSL = /* glsl */ `
+const CLOUD_UNIFORMS_GLSL = /* glsl */ `
 uniform sampler2D cloudMap;
-uniform sampler2D puffMap;
 uniform vec2 cloudOffset;
 uniform float cloudHeight;
+uniform float cloudCover;
+varying float vCloudMass;
+`;
+// The cloud masses (life.ts's cloudDensity, five dependent reads), worked
+// out at the dome's vertices: the field changes over kilometres, so it is
+// smooth across the sky, and the pixels only read the puffs.
+const CLOUD_MASS_GLSL = /* glsl */ `
+float domeMacro(vec2 w) {
+  vec2 o = cloudOffset;
+  float weather = textureLod(cloudMap, (w - o * 0.3) / 420.0 + 0.13, 0.0).r;
+  vec2 wp = (w - o * 0.5) / 90.0;
+  vec2 warp = vec2(textureLod(cloudMap, wp + 0.71, 0.0).r, textureLod(cloudMap, wp.yx + 0.29, 0.0).r) - 0.5;
+  vec2 q = w + warp * 16.0;
+  vec2 a = (q - o) / 41.0;
+  vec2 b = mat2(0.8, -0.6, 0.6, 0.8) * (q - o * vec2(0.7, 1.4)) / 17.3 + 0.37;
+  return textureLod(cloudMap, a, 0.0).r * 0.6 + textureLod(cloudMap, b, 0.0).r * 0.4 + (weather - 0.5) * 0.6;
+}
+float cloudMassAt(vec3 d) {
+  float t = max(cloudHeight - cameraPosition.y, 0.0) / max(d.y, 0.004);
+  return domeMacro(cameraPosition.xz + d.xz * t) + cloudCover;
+}
+`;
+const CLOUDS_GLSL = /* glsl */ `
+uniform sampler2D puffMap;
 uniform float cloudFade;
 uniform float cirrusFade;
-uniform float cloudCover;
 uniform vec3 cloudLit;
 uniform vec3 cloudShade;
 uniform vec3 cloudHaze;
 uniform vec3 cloudLightDir;
-float domeMacro(vec2 w) {
-  vec2 o = cloudOffset;
-  float weather = texture2D(cloudMap, (w - o * 0.3) / 420.0 + 0.13).r;
-  vec2 wp = (w - o * 0.5) / 90.0;
-  vec2 warp = vec2(texture2D(cloudMap, wp + 0.71).r, texture2D(cloudMap, wp.yx + 0.29).r) - 0.5;
-  vec2 q = w + warp * 16.0;
-  vec2 a = (q - o) / 41.0;
-  vec2 b = mat2(0.8, -0.6, 0.6, 0.8) * (q - o * vec2(0.7, 1.4)) / 17.3 + 0.37;
-  return texture2D(cloudMap, a).r * 0.6 + texture2D(cloudMap, b).r * 0.4 + (weather - 0.5) * 0.6;
-}
 // Over the sky's colour: cirrus, then the cumulus.
 vec3 domeClouds(vec3 d, vec3 sky) {
   float dy = max(d.y, 0.004);
@@ -302,9 +318,9 @@ vec3 domeClouds(vec3 d, vec3 sky) {
   // Where the view ray meets the cumulus' layer, and how far that is.
   float t = max(cloudHeight - ro.y, 0.0) / dy;
   vec2 w = ro.xz + d.xz * t;
-  // The cloud masses where the map's field has them (as the shadows on the
-  // ground), with this place and season's share.
-  float k = smoothstep(0.25, 0.7, domeMacro(w) + cloudCover);
+  // The cloud masses where the map's field has them (as the heaped clouds
+  // seen from above), with this place and season's share.
+  float k = smoothstep(0.25, 0.7, vCloudMass);
   float fine = texture2D(puffMap, (w - o * 1.15) / ${DOME_CLOUDS.puffFine.toFixed(3)} + 0.37).r * 0.38;
   float c = clamp((texture2D(puffMap, (w - o) / ${DOME_CLOUDS.puff.toFixed(3)}).r * 0.62 + fine - 0.7 + k * 0.45) * 4.0, 0.0, 1.0);
   // A step toward the light: more cloud there shades this side of it.
@@ -334,8 +350,11 @@ vec3 domeClouds(vec3 d, vec3 sky) {
 
 const DOME_VERTEX = /* glsl */ `
 varying vec3 vDir;
+${CLOUD_UNIFORMS_GLSL}
+${CLOUD_MASS_GLSL}
 void main() {
   vDir = normalize(position);
+  vCloudMass = cloudMassAt(vDir);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
@@ -353,6 +372,7 @@ uniform vec3 nightHorizon;
 uniform mat3 starTurn;
 varying vec3 vDir;
 ${SKY_FORMULA_GLSL}
+${CLOUD_UNIFORMS_GLSL}
 ${CLOUDS_GLSL}
 float skyHash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
@@ -545,6 +565,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   let hour = 15;
   // The camera's height at the last update (for the clouds' fade).
   let cameraY = 0;
+  let domeCloudsShown = false;
   let applied = { hour: NaN, night: NaN, override: "", overcast: NaN, gloom: NaN };
   let lastCube = -Infinity;
   /** Time spent on the last cube map and on the last blur, ms of CPU (to measure). */
@@ -694,8 +715,8 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
       u.cloudOffset.value.copy(p.field.cloudOffset.value);
       u.cloudHeight.value = p.height;
       const y = cameraY;
-      u.cloudFade.value = noClouds ? 0 : p.low * smooth(0.01, 0.07, p.height - y);
-      u.cirrusFade.value = noClouds ? 0 : p.high * smooth(0.02, 0.15, p.height + DOME_CLOUDS.cirrusAbove - y);
+      u.cloudFade.value = noClouds || domeCloudsOff ? 0 : p.low * smooth(0.01, 0.07, p.height - y);
+      u.cirrusFade.value = noClouds || domeCloudsOff ? 0 : p.high * smooth(0.02, 0.15, p.height + DOME_CLOUDS.cirrusAbove - y);
       // Eased, so flying over the land the sky changes slowly; under a
       // story's cover, cloud everywhere.
       const cover = cloudClimate(p.lat, p.lon, p.season) + storyOvercast * 0.75;
@@ -720,14 +741,19 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
      */
     update(camera: THREE.PerspectiveCamera, clouds = false) {
       cameraY = camera.position.y;
-      clouds ||= domeUniforms.cloudFade.value + domeUniforms.cirrusFade.value > 0.002;
+      const domeClouds = domeUniforms.cloudFade.value + domeUniforms.cirrusFade.value > 0.002;
+      // When they come or go, the cube map is drawn again at once (else the
+      // reflections would keep the last clouds).
+      const flipped = domeClouds !== domeCloudsShown;
+      domeCloudsShown = domeClouds;
+      clouds ||= domeClouds;
       dome.position.copy(camera.position);
       dome.scale.setScalar((camera.near + camera.far) / 2);
       const now = performance.now() / 1000;
       // (Written as "not the same", so the first frame, against NaN, applies.)
       const changed = !(Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03 && overrideKey === applied.override && Math.abs(storyOvercast - applied.overcast) < 0.03 && Math.abs(storyGloom - applied.gloom) < 0.03);
       if (changed) apply();
-      if (changed || !probe) {
+      if (changed || !probe || flipped) {
         lastCube = now;
         drawCube(camera, true);
       } else if (clouds && now - lastCube > CLOUD_REFRESH) {
