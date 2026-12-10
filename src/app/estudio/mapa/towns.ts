@@ -21,6 +21,7 @@ import { exitRoad, joinNetwork, networkStats, pointGrid, pathField, resample } f
 import { buildCityWall, gatesOnRing, regroundWall, wallBlocks, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
 import { createWallMaterial } from "./cityWallMaterial";
 import { generatedPlan, growLanes, guardOf, packHouses, planKey } from "./townPlan";
+import { cityRiver, type CityRiverPlan } from "./cityRiver";
 
 // Gates: in walls of mud brick on a stone base (Jericó, Egypt, Mesopotamia)
 // the Meshy city-gate model, made in that very style, set in a gap of its
@@ -79,6 +80,8 @@ type Era = {
   /** A generated town's well (at its spring or water) and threshing floor (on the highest open ground). */
   well?: LatLon;
   threshing?: LatLon;
+  /** A river through the town (Babilonia): no houses, streets or walls on it (cityRiver.ts). */
+  river?: CityRiverPlan;
 };
 const TOWNS = (townData as unknown as { towns: { id: string; eras: Era[] }[] }).towns;
 
@@ -249,7 +252,11 @@ type Field = { x: number; z: number; w: number; d: number; yaw: number; kind: nu
 type Taken = { x: number; z: number; hw: number; hd: number; yaw: number };
 type Built = { taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; fields: Field[]; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
 
-function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Built {
+function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext): Built {
+  // A river through the town (Babilonia) is water for everything built here;
+  // the ground's data there is too coarse to know it (cityRiver.ts).
+  const river = era.river ? cityRiver(era.river, era.walls, outerCtx.project) : null;
+  const ctx: TownContext = river ? { ...outerCtx, waterAt: (x, z) => outerCtx.waterAt(x, z) || river.wetAt(x, z) } : outerCtx;
   const random = seeded(`${townId}/${era.id}`);
   const look = era.look ?? { style: "levant" as Style, israel: true };
   const profile = cityProfile(townId, year, look.style, look.israel, era.open);
@@ -515,8 +522,8 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       minZ: Math.min(...zs),
       maxZ: Math.max(...zs),
       // Cells of 6 m; coarser in a great generated city (its main ways only need the general line).
-      cell: (era.id.startsWith("auto") ? Math.max(6, Math.sqrt(polyArea / METER ** 2) / 90) : 6) * METER,
-      free: (x, z) => inside(x, z, poly) && !nearOuter(x, z, Math.max(3, half + 2) * METER) && !onBuilding(x, z, 2.5 * METER),
+      cell: (era.id.startsWith("auto") || river ? Math.max(6, Math.sqrt(polyArea / METER ** 2) / 90) : 6) * METER,
+      free: (x, z) => inside(x, z, poly) && !nearOuter(x, z, Math.max(3, half + 2) * METER) && !onBuilding(x, z, 2.5 * METER) && !river?.wetAt(x, z),
       // Through an inner wall only where there is no way round.
       cost: (x, z) => (walls.length > 1 && nearWall(x, z, clear) ? 25 : 1),
       to: [mx, mz],
@@ -706,7 +713,9 @@ function buildEra(townId: string, era: Era, year: number, ctx: TownContext): Bui
       spec,
       ground: ctx.groundAt,
       // The temple mount's retaining walls are the town's wall where the line runs along them.
-      skip: platformsNow.length
+      skip: river
+        ? (x, z) => river.inRiver(x, z)
+        : platformsNow.length
         ? (x, z) =>
             platformsNow.some(({ c: [px, pz], hw, hd, yaw }) => {
               const dx = x - px;

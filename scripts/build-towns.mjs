@@ -9,6 +9,8 @@ import { PHASES, SIZED, townSpec } from "../src/app/estudio/mapa/townSpec.mjs";
 
 const root = new URL("../", import.meta.url);
 const research = JSON.parse(readFileSync(new URL("plans/research/jerusalem.json", root), "utf8"));
+// Babilonia from Nabucodonosor to Ciro (plans/research/babilonia/build.mjs).
+const babylonResearch = JSON.parse(readFileSync(new URL("plans/research/babilonia.json", root), "utf8"));
 
 // Buildings drawn with a model (the rest are drawn as stone blocks with the
 // facade shader, in their measures). `fit`: scale the model to the
@@ -42,13 +44,18 @@ const MODEL_FOR = {
   "portico-trono": { model: "portico-trono", fit: true },
   "casa-bosque-libano": { model: "casa-bosque-libano", fit: true },
   "templo-zorobabel": { model: "templo-zorobabel", fit: false, along: true },
+  // Babilonia: the Tower of Babel's stepped model fitted to the Etemenanki
+  // (a base of about 91 m, more than 70 m high); the Ishtar gate built in
+  // code (buildings.ts) until a modelled one is brought in.
+  etemenanki: { model: "ziggurat", fit: true },
+  "puerta-istar": { model: "ishtar-gate-brick", fit: true },
 };
 // Parts of a building already in its model.
 const SKIP = new Set(["portico-salomon-templo", "jakin", "boaz", "carritos", "plataforma-cobre"]);
 // Platforms other buildings stand on (Herodes' temple mount).
 const PLATFORM = new Set(["monte-templo"]);
 // Flat areas: paved courts and the like.
-const FLAT = new Set(["patio-interior", "gran-patio", "era-arauna", "soreg", "recinto-templo", "escalera-templo"]);
+const FLAT = new Set(["via-procesional", "patio-palacio", "recinto-etemenanki", "patio-interior", "gran-patio", "era-arauna", "soreg", "recinto-templo", "escalera-templo"]);
 
 const round = (x) => Math.round(x * 1e5) / 1e5;
 const pt = ([lat, lon]) => [round(lat), round(lon)];
@@ -87,6 +94,33 @@ const eras = research.eras.map((e) => ({
   ...(e.look ? { look: e.look } : {}),
   ...(e.layout ? { layout: e.layout } : {}),
 }));
+
+// Babilonia: the same shape, and its river through the city (drawn by
+// babylon.ts, kept clear of houses and walls by towns.ts).
+const babylon = {
+  id: "babilonia",
+  eras: babylonResearch.eras.map((e) => ({
+    id: e.id,
+    from: e.from,
+    until: e.until,
+    walls: e.walls.map(pt),
+    inner: e.inner_walls.map((w) => ({ name: w.name, path: w.path.map(pt) })),
+    gates: e.gates.map((g) => ({ name: g.name, lat: round(g.lat), lon: round(g.lon) })),
+    buildings: e.buildings.map(building),
+    water: [],
+    look: e.look,
+    layout: e.layout,
+    river: {
+      path: e.river.path.map(pt),
+      width: e.river.width_m,
+      canal: e.river.canal.map(pt),
+      canalWidth: e.river.canal_width_m,
+      marsh: e.river.marsh.map(pt),
+      moat: { offset: e.river.moat_offset_m, width: e.river.moat_width_m },
+      bridge: { at: pt(e.river.bridge.at), length: e.river.bridge.length_m, width: e.river.bridge.width_m },
+    },
+  })),
+};
 
 const j = research.jerico;
 const jericho = {
@@ -276,8 +310,8 @@ for (const p of placeList) {
 }
 
 const out = {
-  about: "Built by scripts/build-towns.mjs from plans/research/jerusalem.json. Positions approximate (see the research). `sites`: towns without a plan fitted to the ground per age (src/app/estudio/mapa/townSpec.mjs): middle, edge in 24 directions (metres, from east, counter-clockwise toward north), the valley's and the highest ground's direction.",
-  towns: [{ id: "jerusalen", eras }, jericho],
+  about: "Built by scripts/build-towns.mjs from plans/research/jerusalem.json and babilonia.json. Positions approximate (see the research). `sites`: towns without a plan fitted to the ground per age (src/app/estudio/mapa/townSpec.mjs): middle, edge in 24 directions (metres, from east, counter-clockwise toward north), the valley's and the highest ground's direction.",
+  towns: [{ id: "jerusalen", eras }, jericho, babylon],
   sites,
 };
 writeFileSync(new URL("src/data/towns.json", root), JSON.stringify(out) + "\n");

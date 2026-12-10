@@ -1,0 +1,629 @@
+{
+ "about": "Babilonia en tiempos de Nabucodonosor, Belsasar y Ciro, para el mapa 3D. Trazado APROXIMADO: elección de modelo sobre la disposición excavada, con las medidas que dan las publicaciones JW (ver babilonia.md).",
+ "conventions": {
+  "coords": "[lat, lon] WGS84",
+  "years": "negativo = a.E.C.",
+  "yaw_deg": "rumbo del frente, grados desde el norte"
+ },
+ "origin": [
+  32.5363,
+  44.4209
+ ],
+ "eras": [
+  {
+   "id": "babilonia-nabucodonosor",
+   "name": "Babilonia de Nabucodonosor a Ciro",
+   "from": -625,
+   "until": -520,
+   "note": "Nabucodonosor terminó de restaurar la ciudad y la llevó a su gloria (desde 625 a.E.C.); cayó la noche del 5 al 6 de octubre de 539 a.E.C. sin que se derribaran sus muros. Con Darío I se rebeló dos veces y la segunda fue demolida: aquí la era termina en 520 a.E.C. (aproximado). Todo el trazado es una elección de modelo sobre la disposición excavada; ver babilonia.md.",
+   "walls_source": "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
+   "look": {
+    "style": "mesopotamia",
+    "israel": false
+   },
+   "layout": "organic",
+   "walls": [
+    [
+     32.54369,
+     44.40758
+    ],
+    [
+     32.54369,
+     44.41344
+    ],
+    [
+     32.5436,
+     44.41813
+    ],
+    [
+     32.54351,
+     44.4209
+    ],
+    [
+     32.54351,
+     44.42569
+    ],
+    [
+     32.54342,
+     44.43049
+    ],
+    [
+     32.54315,
+     44.43422
+    ],
+    [
+     32.539,
+     44.43443
+    ],
+    [
+     32.53495,
+     44.43454
+    ],
+    [
+     32.53044,
+     44.43443
+    ],
+    [
+     32.52684,
+     44.43422
+    ],
+    [
+     32.52675,
+     44.42836
+    ],
+    [
+     32.52675,
+     44.42303
+    ],
+    [
+     32.52675,
+     44.41722
+    ],
+    [
+     32.52684,
+     44.41238
+    ],
+    [
+     32.52693,
+     44.40758
+    ],
+    [
+     32.53089,
+     44.40737
+    ],
+    [
+     32.5354,
+     44.40726
+    ],
+    [
+     32.53991,
+     44.40747
+    ]
+   ],
+   "inner_walls": [
+    {
+     "name": "Muro principal (doble muralla interior)",
+     "path": [
+      [
+       32.54358,
+       44.40771
+      ],
+      [
+       32.54358,
+       44.41344
+      ],
+      [
+       32.54349,
+       44.41813
+      ],
+      [
+       32.5434,
+       44.4209
+      ],
+      [
+       32.5434,
+       44.42569
+      ],
+      [
+       32.54331,
+       44.43049
+      ],
+      [
+       32.54304,
+       44.43409
+      ],
+      [
+       32.539,
+       44.4343
+      ],
+      [
+       32.53495,
+       44.43441
+      ],
+      [
+       32.53044,
+       44.4343
+      ],
+      [
+       32.52694,
+       44.43409
+      ],
+      [
+       32.52685,
+       44.42836
+      ],
+      [
+       32.52685,
+       44.42303
+      ],
+      [
+       32.52685,
+       44.41722
+      ],
+      [
+       32.52694,
+       44.41238
+      ],
+      [
+       32.52703,
+       44.40771
+      ],
+      [
+       32.53089,
+       44.4075
+      ],
+      [
+       32.5354,
+       44.40739
+      ],
+      [
+       32.53991,
+       44.4076
+      ],
+      [
+       32.54358,
+       44.40771
+      ]
+     ]
+    },
+    {
+     "name": "Muralla exterior de Nabucodonosor",
+     "path": [
+      [
+       32.56289,
+       44.42207
+      ],
+      [
+       32.56289,
+       44.42783
+      ],
+      [
+       32.53991,
+       44.44967
+      ],
+      [
+       32.51782,
+       44.43049
+      ],
+      [
+       32.51872,
+       44.41674
+      ]
+     ]
+    },
+    {
+     "name": "Muro del río (orilla oriental)",
+     "path": [
+      [
+       32.56289,
+       44.42207
+      ],
+      [
+       32.56064,
+       44.42207
+      ],
+      [
+       32.55343,
+       44.42037
+      ],
+      [
+       32.54712,
+       44.4192
+      ],
+      [
+       32.54351,
+       44.41882
+      ],
+      [
+       32.539,
+       44.41861
+      ],
+      [
+       32.5345,
+       44.41845
+      ],
+      [
+       32.52999,
+       44.41824
+      ],
+      [
+       32.52684,
+       44.41797
+      ],
+      [
+       32.52008,
+       44.41717
+      ],
+      [
+       32.51872,
+       44.41674
+      ]
+     ]
+    }
+   ],
+   "gates": [
+    {
+     "name": "Puerta de Istar",
+     "lat": 32.54351,
+     "lon": 44.42133,
+     "refs": [
+      "La Atalaya 1/11/2011 pág. 12 (https://wol.jw.org/es/wol/d/r4/lp-s/2011805)",
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)"
+     ]
+    },
+    {
+     "name": "Puerta del norte (este)",
+     "lat": 32.54347,
+     "lon": 44.42836
+    },
+    {
+     "name": "Puerta del este (norte)",
+     "lat": 32.5372,
+     "lon": 44.4345
+    },
+    {
+     "name": "Puerta del este (sur)",
+     "lat": 32.53044,
+     "lon": 44.43443
+    },
+    {
+     "name": "Puerta del sur",
+     "lat": 32.52675,
+     "lon": 44.42569
+    },
+    {
+     "name": "Puerta del sur (ciudad nueva)",
+     "lat": 32.52684,
+     "lon": 44.41238
+    },
+    {
+     "name": "Puerta del oeste",
+     "lat": 32.53405,
+     "lon": 44.40726
+    },
+    {
+     "name": "Puerta del norte (ciudad nueva)",
+     "lat": 32.54369,
+     "lon": 44.41238
+    },
+    {
+     "name": "Puerta del río (palacio)",
+     "lat": 32.54189,
+     "lon": 44.41875,
+     "river": true,
+     "refs": [
+      "Isaías 45:1",
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
+      "Perspicacia «Ciro» (https://wol.jw.org/es/wol/d/r4/lp-s/1200001102)"
+     ]
+    },
+    {
+     "name": "Puerta del río (puente)",
+     "lat": 32.53495,
+     "lon": 44.41847,
+     "river": true,
+     "refs": [
+      "Isaías 45:1",
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
+      "Perspicacia «Ciro» (https://wol.jw.org/es/wol/d/r4/lp-s/1200001102)"
+     ]
+    },
+    {
+     "name": "Puerta del río (sur)",
+     "lat": 32.52999,
+     "lon": 44.41824,
+     "river": true,
+     "refs": [
+      "Isaías 45:1",
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
+      "Perspicacia «Ciro» (https://wol.jw.org/es/wol/d/r4/lp-s/1200001102)"
+     ]
+    }
+   ],
+   "buildings": [
+    {
+     "id": "puerta-istar",
+     "name": "Puerta de Istar",
+     "w_m": 30,
+     "d_m": 22,
+     "h_m": 16,
+     "yaw_deg": 0,
+     "description": "La entrada más grandiosa de Babilonia, en el muro norte, obra de Nabucodonosor: dos torres altas a cada lado de un paso abovedado, revestidas de ladrillos vidriados azul intenso. Aquí se dibuja lisa, sin las figuras de animales del original (no se muestran imágenes de dioses). Unos 15 m de alto la puerta exterior reconstruida.",
+     "refs": [
+      "La Atalaya 1/11/2011 pág. 12 (https://wol.jw.org/es/wol/d/r4/lp-s/2011805)",
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
+      "Daniel 4:30"
+     ],
+     "images": [],
+     "lat": 32.54362,
+     "lon": 44.42133
+    },
+    {
+     "id": "via-procesional",
+     "name": "Vía Procesional",
+     "w_m": 20,
+     "d_m": 780,
+     "h_m": 0.6,
+     "yaw_deg": 0,
+     "description": "La gran avenida pavimentada de losas, el bulevar principal, desde la Puerta de Istar hacia el sur, junto al palacio, hasta el recinto del zigurat. Sus muros estaban decorados con leones en relieve.",
+     "refs": [
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
+      "La Atalaya 1/11/2011 pág. 12 (https://wol.jw.org/es/wol/d/r4/lp-s/2011805)",
+      "¡Despertad! 1961 «El Vaticano de Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1961446)"
+     ],
+     "images": [],
+     "lat": 32.53973,
+     "lon": 44.42133
+    },
+    {
+     "id": "palacio-babilonia",
+     "name": "Palacio real (palacio de la ciudad)",
+     "w_m": 110,
+     "d_m": 210,
+     "h_m": 14,
+     "yaw_deg": 90,
+     "description": "El antiguo palacio que Nabucodonosor reparó y amplió, junto al río y al oeste de la Vía Procesional, con patios y salones; aquí se pone el banquete de Belsasar (Daniel 5 no dice en qué palacio). Al noreste, según se cree, los Jardines Colgantes en terrazas sobre bóvedas.",
+     "refs": [
+      "Daniel 5:1, 5",
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
+      "Perspicacia «Belsasar» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000628)"
+     ],
+     "images": [],
+     "lat": 32.54293,
+     "lon": 44.41999
+    },
+    {
+     "id": "patio-palacio",
+     "name": "Patio y salón del trono",
+     "w_m": 70,
+     "d_m": 210,
+     "h_m": 0.6,
+     "yaw_deg": 90,
+     "description": "Patio del palacio delante del salón donde Belsasar dio el banquete para mil de sus nobles. Una mano escribió en el enlucido de la pared, enfrente del candelabro.",
+     "refs": [
+      "Daniel 5:1-5"
+     ],
+     "images": [],
+     "lat": 32.54207,
+     "lon": 44.41999
+    },
+    {
+     "id": "recinto-etemenanki",
+     "name": "Recinto del zigurat",
+     "w_m": 400,
+     "d_m": 400,
+     "h_m": 0.6,
+     "yaw_deg": 0,
+     "description": "Gran patio amurallado en el centro de la ciudad, con el zigurat (la torre escalonada) en medio.",
+     "refs": [
+      "¡Despertad! 1961 «El Vaticano de Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1961446)",
+      "La Atalaya 1/11/2011 pág. 12 (https://wol.jw.org/es/wol/d/r4/lp-s/2011805)"
+     ],
+     "images": [],
+     "lat": 32.5363,
+     "lon": 44.42101
+    },
+    {
+     "id": "etemenanki",
+     "name": "Zigurat (Etemenanki)",
+     "w_m": 91,
+     "d_m": 91,
+     "h_m": 72,
+     "yaw_deg": 180,
+     "description": "La torre del templo principal, en el centro de la ciudad: una pirámide escalonada de ladrillo de más de 70 m de alto, con una base cuadrada de unos 91 m (arqueología). Los reyes decían que su cima llegaría a los cielos.",
+     "refs": [
+      "La Atalaya 1/11/2011 pág. 12 (https://wol.jw.org/es/wol/d/r4/lp-s/2011805)",
+      "Perspicacia «Arqueología»",
+      "¡Despertad! 1961 «El Vaticano de Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1961446)"
+     ],
+     "images": [],
+     "lat": 32.5363,
+     "lon": 44.4209
+    },
+    {
+     "id": "esagila",
+     "name": "Templo principal (Esagila)",
+     "w_m": 80,
+     "d_m": 90,
+     "h_m": 16,
+     "yaw_deg": 90,
+     "description": "El gran templo junto al zigurat, al sur, con patios. Se muestra solo el edificio, sin imágenes.",
+     "refs": [
+      "¡Despertad! 1961 «El Vaticano de Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1961446)",
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)"
+     ],
+     "images": [],
+     "lat": 32.53342,
+     "lon": 44.42079
+    },
+    {
+     "id": "palacio-verano",
+     "name": "Palacio de verano",
+     "w_m": 230,
+     "d_m": 230,
+     "h_m": 14,
+     "yaw_deg": 180,
+     "description": "Palacio que Nabucodonosor edificó a unos 2 km al norte de la ciudad, en la esquina norte de la muralla exterior.",
+     "refs": [
+      "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)"
+     ],
+     "images": [],
+     "lat": 32.56064,
+     "lon": 44.42516
+    }
+   ],
+   "water": [],
+   "river": {
+    "name": "Río Éufrates",
+    "path": [
+     [
+      32.60481,
+      44.42644
+     ],
+     [
+      32.59038,
+      44.42495
+     ],
+     [
+      32.57596,
+      44.42356
+     ],
+     [
+      32.56605,
+      44.42218
+     ],
+     [
+      32.56064,
+      44.42133
+     ],
+     [
+      32.55343,
+      44.41962
+     ],
+     [
+      32.54712,
+      44.41845
+     ],
+     [
+      32.54351,
+      44.41808
+     ],
+     [
+      32.539,
+      44.41786
+     ],
+     [
+      32.5345,
+      44.4177
+     ],
+     [
+      32.52999,
+      44.41749
+     ],
+     [
+      32.52684,
+      44.41722
+     ],
+     [
+      32.52008,
+      44.41642
+     ],
+     [
+      32.51106,
+      44.41493
+     ],
+     [
+      32.49844,
+      44.4128
+     ],
+     [
+      32.48582,
+      44.41046
+     ]
+    ],
+    "width_m": 120,
+    "canal": [
+     [
+      32.59038,
+      44.42495
+     ],
+     [
+      32.58948,
+      44.41877
+     ],
+     [
+      32.58858,
+      44.41131
+     ],
+     [
+      32.58723,
+      44.40279
+     ],
+     [
+      32.58588,
+      44.39639
+     ]
+    ],
+    "canal_width_m": 60,
+    "marsh": [
+     [
+      32.57867,
+      44.39639
+     ],
+     [
+      32.57686,
+      44.38787
+     ],
+     [
+      32.57867,
+      44.37615
+     ],
+     [
+      32.58407,
+      44.37082
+     ],
+     [
+      32.59038,
+      44.37402
+     ],
+     [
+      32.59309,
+      44.38467
+     ],
+     [
+      32.59128,
+      44.39426
+     ],
+     [
+      32.58588,
+      44.39746
+     ]
+    ],
+    "moat_offset_m": 45,
+    "moat_width_m": 40,
+    "bridge": {
+     "at": [
+      32.53495,
+      44.41772
+     ],
+     "length_m": 150,
+     "width_m": 10
+    },
+    "refs": [
+     "Isaías 44:27",
+     "Jeremías 50:38",
+     "Jeremías 51:32",
+     "Perspicacia «Babilonia» (https://wol.jw.org/es/wol/d/r4/lp-s/1200000530)",
+     "Perspicacia «Ciro» (https://wol.jw.org/es/wol/d/r4/lp-s/1200001102)",
+     "Profecía de Isaías II, cap. sobre Isaías 45 (https://wol.jw.org/es/wol/d/r4/lp-s/1102001026)",
+     "¡Despertad! 1998 «Puentes» (https://wol.jw.org/es/wol/d/r4/lp-s/101998804)"
+    ],
+    "note": "El cauce antiguo pasaba al oeste del palacio y del zigurat (hoy el río corre más al oeste). Ancho entre muelles elegido (~120 m). El foso rodeaba la muralla interior y se llenaba del río al norte y al sur. El canal y la ciénaga del desvío están donde Heródoto los pone (un canal hacia el lago, entonces una ciénaga), río arriba; su sitio exacto no se sabe. El puente de la reina Nitocris (Heródoto): maderos, ladrillo cocido y piedra."
+   },
+   "houses": {
+    "description": "Casas de adobe de techo plano alrededor de un patio, calles rectas desde las puertas; jardines y huertos dentro de los muros (la ciudad tenía de todo para un asedio).",
+    "images": []
+   }
+  }
+ ]
+}
