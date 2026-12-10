@@ -1612,7 +1612,9 @@ export async function createMapScene(
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
-    far: params.get("bosques") !== "0",
+    // Only where the GPU picks the copies: on WebGL they cost ~7 ms of CPU a
+    // frame moving (Galilea at 1 km). ?bosques=0|1 to measure.
+    far: params.has("bosques") ? params.get("bosques") !== "0" : !!gpu,
   });
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
