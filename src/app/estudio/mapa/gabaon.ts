@@ -184,8 +184,20 @@ export function createGabaon(g: GabaonContext) {
     }
   }
   // The cave's mouth in a rocky knoll, and the great stones rolled over it.
-  const rockMaterial = new THREE.MeshLambertMaterial({ color: "#9a8b74" });
-  const knoll = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), rockMaterial);
+  const rockMaterial = new THREE.MeshLambertMaterial({ color: "#8c7c64", flatShading: true });
+  // A knoll of broken limestone: a sphere pushed in and out by a few waves.
+  const knollGeometry = new THREE.IcosahedronGeometry(1, 3);
+  {
+    const pos = knollGeometry.getAttribute("position");
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const k = 1 + 0.1 * Math.sin(v.x * 7.1 + v.y * 3.3) + 0.07 * Math.sin(v.z * 9.7 - v.x * 4.1) + 0.05 * Math.sin(v.y * 13 + v.z * 5);
+      pos.setXYZ(i, v.x * k, v.y * k, v.z * k);
+    }
+    knollGeometry.computeVertexNormals();
+  }
+  const knoll = new THREE.Mesh(knollGeometry, rockMaterial);
   const mouth = new THREE.Mesh(new THREE.CircleGeometry(1, 20, 0, Math.PI), new THREE.MeshBasicMaterial({ color: "#120e0a", side: THREE.DoubleSide }));
   const stoneGeometry = new THREE.DodecahedronGeometry(1, 0);
   const stones = Array.from({ length: 5 }, () => new THREE.Mesh(stoneGeometry, rockMaterial));
@@ -497,9 +509,11 @@ export function createGabaon(g: GabaonContext) {
       const [mx, mz] = at(MAQUEDA);
       const outward = Math.atan2(cx - mx, cz - mz);
       const gy = stand(cx, cz);
-      knoll.position.set(cx - Math.sin(outward) * 7 * METER, gy - 2 * METER, cz - Math.cos(outward) * 7 * METER);
-      knoll.scale.set(16 * METER, 8 * METER, 12 * METER);
-      mouth.position.set(cx + Math.sin(outward) * 4.6 * METER, gy, cz + Math.cos(outward) * 4.6 * METER);
+      // The knoll behind the cave's point, its face on it; the mouth on that face.
+      knoll.position.set(cx - Math.sin(outward) * 9.5 * METER, gy - 1 * METER, cz - Math.cos(outward) * 9.5 * METER);
+      knoll.rotation.set(0, outward, 0);
+      knoll.scale.set(14 * METER, 7 * METER, 10 * METER);
+      mouth.position.set(cx + Math.sin(outward) * 0.9 * METER, gy, cz + Math.cos(outward) * 0.9 * METER);
       mouth.rotation.set(0, outward, 0);
       mouth.scale.setScalar(2.6 * METER);
       stones.forEach((s, i) => {

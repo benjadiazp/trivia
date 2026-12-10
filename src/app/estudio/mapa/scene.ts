@@ -1896,7 +1896,9 @@ export async function createMapScene(
   Object.assign(storyNote.style, {
     position: "absolute",
     left: "50%",
-    bottom: "12%",
+    // Under the journeys bar: the timeline covers the bottom of the map.
+    top: "24%",
+    zIndex: "5",
     transform: "translateX(-50%)",
     padding: "0.35rem 0.9rem",
     borderRadius: "999px",
