@@ -120,16 +120,24 @@ const speakLines = (lines: string[], game: SpeechGame | undefined, onDone?: () =
     const text = lines[i];
     const file = clipFor(game, text);
     const done = () => next(i + 1);
-    if (!file) return sayWithBrowser(text, done);
+    if (!file) {
+      // Says why the browser voice reads instead of a recording.
+      if (game) console.warn(`[voz] sin grabación (${game}):`, text.slice(0, 80));
+      return sayWithBrowser(text, done);
+    }
     const clip = sharedPlayer();
     if (!clip.src.endsWith(file)) clip.src = file;
     clip.currentTime = 0;
     clip.defaultPlaybackRate = clip.playbackRate = game ? PLAYBACK_RATE[game] : 1;
     playingClip = clip;
     // If the recording can't play, fall back to the browser voice.
-    const fallback = () => id === playback && sayWithBrowser(text, done);
+    const fallback = (why?: unknown) => {
+      if (id !== playback) return;
+      console.warn(`[voz] la grabación no se pudo reproducir (${file}):`, why ?? clip.error);
+      sayWithBrowser(text, done);
+    };
     clip.onended = done;
-    clip.onerror = fallback;
+    clip.onerror = () => fallback();
     clip.play().catch(fallback);
   };
   next(0);
