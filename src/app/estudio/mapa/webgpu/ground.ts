@@ -110,8 +110,18 @@ const inside01 = (p: N): N => p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.gr
  * drawn (the wide map under the detailed one); `under`: a finer level whose
  * loaded tiles this one leaves to it.
  */
-export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null }) {
+export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null; perTile?: boolean }) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
+  // `perTile`: one material for every streamed tile of a level, each mesh
+  // bringing its own pictures (`userData.ground`, read per object). Building
+  // this material's shader takes ~25 ms of the main thread, and tiles come
+  // and go as the camera turns: a material per tile rebuilt it for each.
+  // The textures sit in the per-object bind group, so each mesh keeps its own.
+  type Tile = { map: THREE.Texture; kind: THREE.Texture; normals: THREE.Texture | null };
+  const tileTexture = (t: THREE.Texture, key: keyof Tile): N => {
+    const node: N = texture(t, uv());
+    return opts.perTile ? node.onObjectUpdate(({ object }: N) => ((object.userData.ground as Tile | undefined)?.[key] ?? t)) : node;
+  };
   const detailMap = detailPbr();
   const origin = shared(groundDetailUniforms.groundDetailOrigin, new THREE.Vector2());
   const world: N = positionWorld;
@@ -179,8 +189,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
 
   m.colorNode = Fn(() => {
     const t: N = u.time;
-    const photo: N = (texture(opts.map, uv()) as N).rgb;
-    const kind: N = texture(opts.kind, uv());
+    const photo: N = tileTexture(opts.map, "map").rgb;
+    const kind: N = tileTexture(opts.kind, "kind");
     const color: N = photo.toVar();
     // Everything with derivatives first: WGSL takes them only outside branches.
     const px = max(length(fwidth(ground)), 1e-5);
@@ -207,7 +217,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // north-west the map looks as it always did.
     const demN: N = nrm.toVar();
     if (opts.normals) {
-      const nm: N = texture(opts.normals, uv());
+      const nm: N = tileTexture(opts.normals, "normals");
       const nx = nm.r.mul(2).sub(1);
       const nz = nm.g.mul(2).sub(1);
       demN.assign(normalize(vec3(nx, sqrt(max(0, float(1).sub(nx.mul(nx)).sub(nz.mul(nz)))), nz)));

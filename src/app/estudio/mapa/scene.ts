@@ -653,6 +653,7 @@ export async function createMapScene(
       const box = new THREE.Box3(new THREE.Vector3(Math.min(a[0], b[0]), -1, Math.min(a[1], b[1])), new THREE.Vector3(Math.max(a[0], b[0]), 3, Math.max(a[1], b[1])));
       tiles.set(key, { center: box.getCenter(new THREE.Vector3()).setY(0), box, status: "idle", wanted: false });
     }
+    let levelMaterial: THREE.Material | null = null;
     // Heights of tiles let go lately, so coming back doesn't fetch them again.
     const heightsCache = new Map<string, Int16Array>();
     const fetchHeights = async (key: string) => {
@@ -692,7 +693,11 @@ export async function createMapScene(
         map.anisotropy = maxAnisotropy();
         const kindMap = kindTexture(kind);
         const normalMap = normals ? kindTexture(normals) : null;
-        const material: THREE.Material = gpu ? gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node }) : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+        // WebGPU: the level's one material, each tile's meshes bringing their
+        // own pictures (groundNodeMaterial `perTile`), so a new tile doesn't
+        // build the ground's shader again.
+        if (gpu && !levelMaterial) levelMaterial = gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, perTile: true });
+        const material: THREE.Material = levelMaterial ?? new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
         if (!gpu) {
           material.onBeforeCompile = (shader) => {
             if (opts.under) holeUnder(shader, opts.under);
@@ -707,6 +712,7 @@ export async function createMapScene(
         const padded = { tile: padTile(ground, chunk, terrain.project), geometries };
         padded.tile.apply(allPads);
         const lod = makeLod(chunk, material, geometries);
+        if (gpu) for (const l of lod.levels) l.object.userData.ground = { map, kind: kindMap, normals: normalMap };
         terrainGroup.add(lod);
         state.lod = lod;
         opts.grounds.set(key, ground);
@@ -721,7 +727,7 @@ export async function createMapScene(
           if (lastFine === ground) lastFine = null;
           groundChanged();
           for (const g of geometries) g.dispose();
-          material.dispose();
+          if (material !== levelMaterial) material.dispose();
           map.dispose();
           kindMap.dispose();
           normalMap?.dispose();
@@ -780,6 +786,7 @@ export async function createMapScene(
       },
       dispose() {
         for (const [key, state] of tiles) if (state.status === "ready") unloadTile(key, state);
+        levelMaterial?.dispose();
       },
     };
   };
