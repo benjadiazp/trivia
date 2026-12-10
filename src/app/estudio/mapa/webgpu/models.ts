@@ -797,6 +797,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       draws.forEach((d, i) => {
         const c = drawn[i * 5 + 1];
         if (!c) return;
+        // Hidden until now: the map may be still, so draw again to show it.
+        if (!d.mesh.visible) requestRender();
         d.seen = at;
         dc++;
         tris += c * d.tris;
@@ -900,8 +902,16 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     if (!reading && now - lastRead > 0.2) {
       lastRead = now;
       readBack();
+    } else if (!trailing) {
+      // A frame that read nothing back: one more a little later does, so
+      // the map comes to rest with the draws its last view needs.
+      trailing = window.setTimeout(() => {
+        trailing = 0;
+        requestRender();
+      }, 250);
     }
   };
+  let trailing = 0;
 
   return {
     group,

@@ -1274,7 +1274,6 @@ export async function createMapScene(
     const g = on ? farmland.terraceWalls(target.x, target.z, 0.05) : null;
     if (g) {
       terraceMesh = new THREE.Mesh(g, terraceMaterial);
-      terraceMesh.userData.webgpu = true;
       // The terraces' walls shade the step below at a low sun (webgpu/shadows.ts).
       terraceMesh.castShadow = terraceMesh.receiveShadow = !!shadows;
       scene.add(terraceMesh);

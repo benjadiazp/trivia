@@ -189,7 +189,6 @@ export type BabylonRiverContext = {
 export function createBabylonRiver(ctx: BabylonRiverContext) {
   const group = new THREE.Group();
   // Stock materials: drawn on the WebGPU path too.
-  group.userData.webgpu = true;
   group.visible = false;
   ctx.scene.add(group);
   const plan = cityRiver(PLAN, ERA.walls, ctx.project);
@@ -454,7 +453,6 @@ const WADE_T = { start: 0.5, gate: 14, end: 19.5 };
 
 export function createBabylon(ctx: BabylonContext) {
   const group = new THREE.Group();
-  group.userData.webgpu = true;
   group.visible = false;
   ctx.scene.add(group);
   const out = new THREE.Vector3();

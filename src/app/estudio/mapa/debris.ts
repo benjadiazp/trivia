@@ -183,8 +183,6 @@ export function createDebris(scene: THREE.Scene, gpu?: typeof import("./webgpu/m
         color.set(p.color).multiplyScalar(0.8 + ((n * 2654435761) % 1000) / 2500);
         mesh.setColorAt(n, color);
       });
-      // Ported: drawn on the WebGPU path (and by ?spike).
-      mesh.userData.webgpu = true;
       scene.add(mesh);
       collapses.set(key, { mesh, blocks, pieces, opts, shown: 0 });
     },

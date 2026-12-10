@@ -99,8 +99,7 @@ type Level = { parts: Part[]; meshes: THREE.InstancedMesh[]; anim?: AnimData };
 // The models are compressed with meshopt (scripts/import-models.mjs).
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-/** `levelsOnly`: no cards or stand-ins past the last level (?spike, to compare with the WebGPU path). */
-export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void, options: { levelsOnly?: boolean } = {}) {
+export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void) {
   const group = new THREE.Group();
   scene.add(group);
   const standIns = createBlockLayer(group);
@@ -290,7 +289,6 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       // where others become cards: a card would show it standing.
       if (inst.clip && MODELS[inst.model].anim && d > LEVELS[LEVELS.length - 1].until && d < IMPOSTOR_RANGE) d = LEVELS[LEVELS.length - 1].until * 0.999;
       if (d > LEVELS[LEVELS.length - 1].until) {
-        if (options.levelsOnly) continue;
         // A card, if the model's has been baked (and it isn't stretched to fit).
         const card = impostors.get(inst.model);
         if (!card && !inst.stretch && d < IMPOSTOR_RANGE) load(inst.model, LEVELS.length - 1);
