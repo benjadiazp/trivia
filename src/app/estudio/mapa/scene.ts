@@ -16,7 +16,9 @@ import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
 import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, storyUniforms } from "./life";
-import { createSky } from "./sky";
+import { cloudClimate, createSky } from "./sky";
+import { createWeatherScene } from "./weatherView";
+import { setWeatherYear } from "./weather";
 import { createGrass } from "./grass";
 import { createDebris } from "./debris";
 import { createGroundCover } from "./groundCover";
@@ -1743,6 +1745,24 @@ export async function createMapScene(
   // The stories' music (score.ts), with the land's sounds stepping back under it.
   const score = createScore((level) => ambience.under(level));
   disposables.push(score);
+  // The weather (weather.ts, weatherView.ts): the month, rain, storms, mist, dust, snow.
+  const weatherFx = createWeatherScene({
+    scene,
+    camera,
+    fog,
+    latLon: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    gpu: gpu as unknown as Parameters<typeof createWeatherScene>[0]["gpu"],
+    grass: grass.heights,
+    graphics,
+    onSeason: () => {
+      grass.reground();
+      requestRender();
+    },
+    requestRender: () => requestRender(),
+    play: (name, volume) => void ambience.play(name, volume),
+  });
+  disposables.push(weatherFx);
   let lastListen = 0;
   let heard: import("./ambience").Levels = {};
   let lastPart = 0;
@@ -1797,6 +1817,8 @@ export async function createMapScene(
     const night = storyUniforms.tint.value.r < 0.5;
     heard = levelsFor({ distance, sea: sea / 25, lake: lake / 25, river: Math.min(1, (river / 25) * 4), green: green / 25, sand: sand / 25, town, palms: Math.min(1, palms / 15), night });
     if (creation) heard = creation.hear(heard);
+    // The weather's sounds wherever the weather is on (after Adán).
+    if (!primeval()) heard = weatherFx.hear(heard, distance);
     ambience.set(heard);
   };
   // A story's own models (the march around Jericó) join the town's.
@@ -2221,6 +2243,9 @@ export async function createMapScene(
     const low = 1 - THREE.MathUtils.smoothstep(Math.abs(camera.position.y - controls.target.y) / distance, 0.3, 0.9);
     fog.near = distance * (1.3 - low * 0.8);
     fog.far = distance * (3.6 + 2 * (1 - low)) + 60 - low * 45;
+    // The weather where the view looks; rain, snow and dust shorten the view.
+    weatherFx.frame(controls.target, sky.hour, pv, lifeOn);
+    weatherFx.fogRange(fog, distance);
     // Before the second day, mist down to the water (creation.ts).
     // The ground under the view stays dimly in sight.
     if (pv && world!.mist > 0) {
@@ -2281,6 +2306,7 @@ export async function createMapScene(
       lat: (controls.target.z - z0) / perLat,
       lon: (controls.target.x - x0) / perLon,
       season: fieldUniforms.fieldSeason.value,
+      cover: weatherFx.cover(cloudClimate((controls.target.z - z0) / perLat, (controls.target.x - x0) / perLon, fieldUniforms.fieldSeason.value)),
     });
     sky.update(camera, lifeOn && clouds.mesh.visible);
     prof.end("sky");
@@ -2581,6 +2607,7 @@ export async function createMapScene(
       pinnedRatio = g.sharpness;
       bestRatio = pinnedRatio || FULL_RATIO;
       setRatio(bestRatio);
+      weatherFx.setGraphics(g);
       requestRender();
     },
     debug: () => ({
@@ -2629,6 +2656,7 @@ export async function createMapScene(
       requestRender();
     },
     setYear(year) {
+      setWeatherYear(year);
       currentYear = year;
       // Before the towns: they tell the tags what stands this year.
       inspect.setYear(year);

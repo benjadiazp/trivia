@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { storyUniforms } from "./life";
 import { setStoryNight } from "./sky";
 import { setSeaWeather } from "./water";
+import { FAIR_WEATHER, setWeatherStory, type WeatherMode } from "./weather";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { clipClock } from "./animation";
 import type { StorySound } from "./ambience";
@@ -44,7 +45,12 @@ export type Effect =
   // The battle for Gabaón (Josué 10), one phase per step (gabaon.ts).
   | { type: "gabaon"; phase: GabaonPhase }
   // The fall of Babilonia (Daniel 5), one stage per step (babylon.ts).
-  | { type: "babylon"; stage: BabylonStage };
+  | { type: "babylon"; stage: BabylonStage }
+  // The weather of the step (weather.ts): a preset (`mode`: clear, cloudy,
+  // rain, storm, fog, desertWind, snow) and what it overrides (0-1, wind
+  // in m/s, `windDir` where it blows toward). A step without it has fair
+  // weather, whatever the map's «Clima».
+  | { type: "weather"; mode?: WeatherMode; rain?: number; storm?: number; hail?: number; overcast?: number; fog?: number; haze?: number; dust?: number; wind?: number; windDir?: number };
 
 export type StoryStep = {
   from?: LatLon;
@@ -858,6 +864,20 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       const k = smooth(0, 3, t) * (1 - smooth(T - 2, T, t));
       setSeaWeather({ wind: 6 + ((storm.wind ?? 20) - 6) * k, storm: k, ...(storm.direction !== undefined ? { direction: storm.direction } : {}) });
     } else if (crossing) setSeaWeather({ wind: 5 + 11 * open, direction: Math.PI, storm: 0.3 * open });
+    // The map's weather: the step's own, the battle's storm, a storm at sea
+    // (wind, rain, lightning), the east wind that held the sea open all
+    // night (Éxodo 14:21); otherwise fair.
+    const told = step.effects.find((e): e is Extract<Effect, { type: "weather" }> => e.type === "weather");
+    if (told) {
+      const { type: _t, ...w } = told;
+      void _t;
+      setWeatherStory(w);
+    } else if (battle && "weather" in battle && battle.weather) setWeatherStory(battle.weather);
+    else if (storm) {
+      const k = smooth(0, 3, t) * (1 - smooth(T - 2, T, t));
+      setWeatherStory({ mode: "storm", rain: 0.4 + 0.5 * k, storm: k, wind: 6 + ((storm.wind ?? 20) - 6) * k, ...(storm.direction !== undefined ? { windDir: storm.direction } : {}) });
+    } else if (crossing) setWeatherStory({ mode: "clear", cover: 0.1, wind: 5 + 11 * open, windDir: Math.PI, dust: 0, haze: 0.1 });
+    else setWeatherStory(FAIR_WEATHER);
     publish(battle ? battle.list : b.walls?.shown ? b.walls.marchers : null);
     if (directed()) ctx.cinema!.at(t);
   };
@@ -873,6 +893,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);
     setSeaWeather(null);
+    setWeatherStory(null);
   };
 
   const stop = () => {

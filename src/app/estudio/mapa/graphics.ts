@@ -1,6 +1,7 @@
 // The map's graphics settings (the "Gráficos" panel, BibleMap.tsx): kept in
 // localStorage under one key, and overridden by the URL for testing
-// (?webgpu, ?webgl, ?sombras=0|1|2, ?nitidez=1.5, ?depurar), so a test never
+// (?webgpu, ?webgl, ?sombras=0|1|2, ?nitidez=1.5, ?depurar, ?clima=0,
+// ?lluvia=0|1|2), so a test never
 // has to touch what the owner saved.
 
 export type Graphics = {
@@ -14,6 +15,10 @@ export type Graphics = {
   sharpness: number;
   /** The profiler panel (frame time, GPU time, draws). */
   stats: boolean;
+  /** The weather (weather.ts): off keeps the sky fair. */
+  weather: boolean;
+  /** Rain, snow and dust falling (WebGPU only): 0 none, 1 half, 2 all. */
+  precip: 0 | 1 | 2;
 };
 
 export const GRAPHICS_KEY = "mapa-graficos";
@@ -21,7 +26,7 @@ export const GRAPHICS_KEY = "mapa-graficos";
 // machine (plans/estudio.md, "WebGPU the default"): every layer is at
 // parity there, but three's renderer costs more CPU per draw. Flip this to
 // "webgpu" then.
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgl", shadows: 0, ao: true, sharpness: 0, stats: false };
+export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgl", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2 };
 
 /** What was saved, or the defaults (no URL overrides). */
 export function savedGraphics(): Graphics {
@@ -53,6 +58,12 @@ export function urlGraphics(params = new URLSearchParams(window.location.search)
   }
   if (params.has("nitidez")) out.sharpness = Number(params.get("nitidez")) || 0;
   if (params.has("depurar")) out.stats = true;
+  // ?clima=0 turns the weather off; ?lluvia=0|1|2 the falling rain's quality.
+  if (params.has("clima")) out.weather = params.get("clima") !== "0";
+  if (params.has("lluvia")) {
+    const v = Number(params.get("lluvia"));
+    out.precip = v <= 0 ? 0 : v === 1 ? 1 : 2;
+  }
   return out;
 }
 

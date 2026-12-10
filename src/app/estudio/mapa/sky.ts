@@ -2,7 +2,7 @@
 // moon are, what colour the sky and the light are, and what the water, the
 // clouds, the ground and the models see.
 //
-// - A sky dome, drawn before everything: the daylight sky scattered by the
+// - A sky dome, drawn after the opaque things where nothing else is: the daylight sky scattered by the
 //   air (Preetham's model, as three's Sky: deep blue overhead, pale and hazy
 //   at the horizon, gold and red around a low sun), the sun's disc; at night
 //   a dark blue sky, the stars turning about the pole and the Milky Way; the
@@ -69,13 +69,27 @@ export const setStoryNight = (k: number) => {
 // sky under a cloud cover that hides the sun's disk, the stars and the moon
 // (diffuse light, Génesis 1:3); `gloom` 0-1 darkens it like night but, under
 // the clouds, without stars or moon.
-let storyOvercast = 0;
+let storyCover = 0;
 let storyGloom = 0;
 export const setStoryWeather = (overcast: number, gloom: number) => {
-  storyOvercast = overcast;
+  storyCover = overcast;
   storyGloom = gloom;
 };
 const OVERCAST = { zenith: new THREE.Color("#8b929b"), horizon: new THREE.Color("#a9aeb3") };
+
+// The weather's sky (weather.ts, set each frame by scene.ts): a grey deck
+// (`overcast`), a dust haze in the air (`haze`: golden, the east wind) and
+// the lightning's flash. They join a story's cover in apply(); the flash is
+// applied each frame, outside apply(), so it never redraws the cube map.
+let weatherOvercast = 0;
+let weatherHaze = 0;
+let weatherFlash = 0;
+const HAZE = { zenith: new THREE.Color("#a49572"), horizon: new THREE.Color("#c4a877") };
+export const setWeatherSky = (w: { overcast: number; haze: number; flash: number }) => {
+  weatherOvercast = w.overcast;
+  weatherHaze = w.haze;
+  weatherFlash = w.flash;
+};
 
 export type CelestialOverride = {
   /** The sun held at this hour's place (0–24) while the map's own clock goes on; null lets it go. */
@@ -466,7 +480,7 @@ export type SkyDomeUniforms = {
 /** What the scene tells the sky about its clouds each frame (setClouds). */
 export type SkyClouds = {
   /** life.ts cloudUniforms: the field the heaped clouds and the ground's shadows read. */
-  field: { cloudMap: { value: THREE.Texture | null }; cloudOffset: { value: THREE.Vector2 } };
+  field: { cloudMap: { value: THREE.Texture | null }; cloudOffset: { value: THREE.Vector2 }; cloudBias?: { value: number } };
   /** The heaped clouds' base (world y). */
   height: number;
   /** 0-1: how much the dome's cumulus and cirrus may show (0 where the flat layers take over, or with the life off). */
@@ -476,6 +490,8 @@ export type SkyClouds = {
   lat: number;
   lon: number;
   season: number;
+  /** The weather's cloud cover (weather.ts), in place of the climate's when given. */
+  cover?: number;
 };
 /** On the WebGPU path (?webgpu): the dome's node material, its probe maker and its cube target (webgpu/). */
 export type SkyGpu = {
@@ -525,14 +541,17 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
         vertexShader: DOME_VERTEX,
         fragmentShader: noClouds ? DOME_FRAGMENT.replace("if (cloudFade + cirrusFade > 0.002) col = domeClouds(d, col);", "") : DOME_FRAGMENT,
         side: THREE.BackSide,
-        depthTest: false,
+        depthTest: true,
         depthWrite: false,
         fog: false,
       });
   const domeGeometry = new THREE.SphereGeometry(1, 64, 32);
   const dome = new THREE.Mesh(domeGeometry, domeMaterial);
-  // Drawn first, behind everything, wherever the camera is.
-  dome.renderOrder = -1000;
+  // Drawn after everything opaque, just inside the far plane, with the depth
+  // test: only the pixels where nothing else was drawn pay for the sky and
+  // its clouds (before, it shaded the whole screen, under the land too).
+  // Transparent things (the cloud layers, the particles) still come after.
+  dome.renderOrder = 1000;
   dome.frustumCulled = false;
   scene.add(dome);
   scene.background = null;
@@ -567,6 +586,12 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   let cameraY = 0;
   let domeCloudsShown = false;
   let applied = { hour: NaN, night: NaN, override: "", overcast: NaN, gloom: NaN };
+  // The overcast's colours as last applied (grey, or yellowed by dust), and
+  // the sky light's strength before a flash.
+  const overcastNow = { zenith: OVERCAST.zenith.clone(), horizon: OVERCAST.horizon.clone() };
+  let hemiBase = 1.4;
+  let flashShown = false;
+  const overcastOf = () => Math.max(storyCover, weatherOvercast, weatherHaze * 0.6);
   let lastCube = -Infinity;
   /** Time spent on the last cube map and on the last blur, ms of CPU (to measure). */
   let cubeMs = 0;
@@ -580,6 +605,15 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   const c = new THREE.Color();
 
   const apply = () => {
+    // A story's cover, or the weather's grey deck, or its dust haze (a
+    // yellowed deck, thinner): the sky, the fog and the light follow.
+    const haze = weatherHaze * 0.6;
+    const storyOvercast = Math.max(storyCover, weatherOvercast, haze);
+    const hazeShare = haze > 0.01 ? haze / Math.max(storyOvercast, 1e-3) : 0;
+    domeUniforms.overcastZenith.value.copy(OVERCAST.zenith).lerp(HAZE.zenith, hazeShare);
+    domeUniforms.overcastHorizon.value.copy(OVERCAST.horizon).lerp(HAZE.horizon, hazeShare);
+    overcastNow.zenith.copy(domeUniforms.overcastZenith.value);
+    overcastNow.horizon.copy(domeUniforms.overcastHorizon.value);
     const sunDir = sunAt(override.hour ?? hour);
     const e = sunDir.y;
     // 0 by day, 1 at night (sun well below the horizon), with the story's night.
@@ -611,14 +645,16 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     }
     horizonC.multiplyScalar(day / 8);
     // Under a story's cloud cover (the creative days).
-    zenithC.lerp(c.copy(OVERCAST.zenith).multiplyScalar(day), storyOvercast);
-    horizonC.lerp(c.copy(OVERCAST.horizon).multiplyScalar(day), storyOvercast);
+    zenithC.lerp(c.copy(overcastNow.zenith).multiplyScalar(day), storyOvercast);
+    horizonC.lerp(c.copy(overcastNow.horizon).multiplyScalar(day), storyOvercast);
     zenithC.add(c.copy(NIGHT.zenith).multiplyScalar(dark));
     horizonC.add(c.copy(NIGHT.horizon).multiplyScalar(dark));
     fog.color.copy(horizonC);
 
     // The ground and the water: tinted by the light of the hour.
     tint.copy(DAY.tint).lerp(GOLD.tint, gold).lerp(NIGHT.tint, dark);
+    // Under the weather's grey deck or dust the land is dimmer and flatter.
+    tint.multiplyScalar(1 - 0.3 * Math.max(weatherOvercast, weatherHaze * 0.5));
     // Glints come from the sun by day, the moon by night.
     const lightDir = dark > 0.5 ? moonDir : sunDir;
     // Sunlight through the air: redder the lower the sun.
@@ -639,8 +675,8 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     const moonOn = (0.25 + 0.75 * phase) * smooth(-0.02, 0.15, moonDir.y);
     domeUniforms.cloudLit.value.copy(sunLight).multiplyScalar(0.98 * sunOn).lerp(c.setRGB(0.07, 0.08, 0.105).multiplyScalar(0.3 + 0.7 * moonOn), dark);
     domeUniforms.cloudShade.value.setRGB(0.36, 0.39, 0.46).lerp(zenithC, 0.2).multiplyScalar(0.25 + 0.75 * sunOn).lerp(c.copy(NIGHT.zenith).multiplyScalar(1.3), dark);
-    domeUniforms.cloudLit.value.lerp(c.copy(OVERCAST.horizon).multiplyScalar(day * 1.05), storyOvercast * 0.8);
-    domeUniforms.cloudShade.value.lerp(c.copy(OVERCAST.zenith).multiplyScalar(day * 0.72), storyOvercast);
+    domeUniforms.cloudLit.value.lerp(c.copy(overcastNow.horizon).multiplyScalar(day * 1.05), storyOvercast * 0.8);
+    domeUniforms.cloudShade.value.lerp(c.copy(overcastNow.zenith).multiplyScalar(day * 0.72), storyOvercast);
     domeUniforms.cloudHaze.value.copy(horizonC);
     domeUniforms.cloudLightDir.value.copy(lightDir);
 
@@ -649,6 +685,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     hemi.color.copy(zenithC).lerp(new THREE.Color("#fff6e6"), 0.6 * (1 - dark));
     hemi.groundColor.set("#6b5a44").multiplyScalar(0.3 + 0.7 * (1 - dark));
     hemi.intensity = 0.35 + 1.05 * (1 - dark);
+    hemiBase = hemi.intensity;
     sun.position.copy(sunDir).multiplyScalar(10);
     sun.color.copy(sunLight);
     sun.intensity = 1.6 * sunUp;
@@ -667,13 +704,13 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
       moon.intensity = 0;
     }
     sun.shadow.intensity = Math.min(1, sun.intensity / (dark > 0.5 ? 0.6 : 0.8)) * (dark > 0.5 ? 0.55 : 0.85) * (1 - storyOvercast);
-    applied ={ hour, night: storyNight, override: overrideKey, overcast: storyOvercast, gloom: storyGloom };
+    applied = { hour, night: storyNight, override: overrideKey, overcast: storyOvercast, gloom: storyGloom };
   };
 
   // The cube map, from where the camera is; the models' blurred copy only
   // when the light changed enough to show on them (the clouds in it don't
   // matter to them): half an hour of the sun, the night, a story's sky.
-  let blurred = { hour: NaN, night: NaN, override: "" };
+  let blurred = { hour: NaN, night: NaN, override: "", overcast: NaN };
   const drawCube = (camera: THREE.Camera, light: boolean) => {
     const t0 = performance.now();
     cubeCamera.position.copy(camera.position);
@@ -686,11 +723,11 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     const t1 = performance.now();
     cubeMs = t1 - t0;
     const sunHour = override.hour ?? hour;
-    if (light && (!probe || !(Math.abs(sunHour - blurred.hour) < 0.5 && Math.abs(storyNight - blurred.night) < 0.1 && overrideKey === blurred.override))) {
+    if (light && (!probe || !(Math.abs(sunHour - blurred.hour) < 0.5 && Math.abs(storyNight - blurred.night) < 0.1 && overrideKey === blurred.override && Math.abs(overcastOf() - blurred.overcast) < 0.15))) {
       probe?.dispose();
       probe = pmrem.fromCubemap(cubeTarget.texture);
       scene.environment = probe.texture;
-      blurred = { hour: sunHour, night: storyNight, override: overrideKey };
+      blurred = { hour: sunHour, night: storyNight, override: overrideKey, overcast: overcastOf() };
       blurMs = performance.now() - t1;
     }
   };
@@ -719,8 +756,10 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
       u.cirrusFade.value = noClouds || domeCloudsOff ? 0 : p.high * smooth(0.02, 0.15, p.height + DOME_CLOUDS.cirrusAbove - y);
       // Eased, so flying over the land the sky changes slowly; under a
       // story's cover, cloud everywhere.
-      const cover = cloudClimate(p.lat, p.lon, p.season) + storyOvercast * 0.75;
+      const cover = (p.cover ?? cloudClimate(p.lat, p.lon, p.season)) + storyCover * 0.75;
       u.cloudCover.value += (cover - u.cloudCover.value) * (Math.abs(cover - u.cloudCover.value) > 0.3 ? 1 : 0.02);
+      // The ground's cloud shadows and the heaped clouds follow the same cover.
+      if (p.field.cloudBias) p.field.cloudBias.value = u.cloudCover.value;
     },
     /** The dome's clouds show (the cube map follows them as they drift). */
     get cloudsShown() {
@@ -748,10 +787,18 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
       domeCloudsShown = domeClouds;
       clouds ||= domeClouds;
       dome.position.copy(camera.position);
-      dome.scale.setScalar((camera.near + camera.far) / 2);
+      dome.scale.setScalar(camera.far * 0.985);
+      // The lightning's flash: the grey deck and the sky's light, this frame only.
+      if (weatherFlash > 0.001 || flashShown) {
+        flashShown = weatherFlash > 0.001;
+        const k = 1 + weatherFlash * 2.2;
+        domeUniforms.overcastZenith.value.copy(overcastNow.zenith).multiplyScalar(k);
+        domeUniforms.overcastHorizon.value.copy(overcastNow.horizon).multiplyScalar(k);
+        hemi.intensity = hemiBase * (1 + weatherFlash * 2.5);
+      }
       const now = performance.now() / 1000;
       // (Written as "not the same", so the first frame, against NaN, applies.)
-      const changed = !(Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03 && overrideKey === applied.override && Math.abs(storyOvercast - applied.overcast) < 0.03 && Math.abs(storyGloom - applied.gloom) < 0.03);
+      const changed = !(Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03 && overrideKey === applied.override && Math.abs(overcastOf() - applied.overcast) < 0.03 && Math.abs(storyGloom - applied.gloom) < 0.03);
       if (changed) apply();
       if (changed || !probe || flipped) {
         lastCube = now;

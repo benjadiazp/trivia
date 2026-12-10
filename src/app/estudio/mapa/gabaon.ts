@@ -483,11 +483,16 @@ export function createGabaon(g: GabaonContext) {
   };
 
   /** The storm bank over the fleeing army, the cave and its stones. */
+  let stormCell: { x: number; z: number; r: number; y: number; hail: number } | null = null;
   const props = (phase: GabaonPhase, t: number, unit: number, list: ModelInstance[]) => {
     const storm = phase === "hail";
     const cave = phase === "cave";
     group.visible = storm || cave;
-    for (const c of clouds) c.mesh.visible = storm;
+    // The storm itself is the map's weather now (weather.ts: the grey sky,
+    // lightning, hail falling over the army); the old bank of round clouds
+    // read as dark blobs, so it stays hidden.
+    for (const c of clouds) c.mesh.visible = false;
+    stormCell = null;
     knoll.visible = mouth.visible = cave;
     for (const s of stones) s.visible = cave;
     if (storm) {
@@ -496,6 +501,7 @@ export function createGabaon(g: GabaonContext) {
       const gy = stand(mid.x, mid.z);
       const span = Math.max(L.colA, 900 * METER);
       const grow = smooth(0, 2, t);
+      stormCell = { x: mid.x, z: mid.z, r: span * 0.55 + 260 * METER, y: gy, hail: smooth(0.8, 2.5, t) * (1 - smooth(GABAON_LENGTH.hail - 1.5, GABAON_LENGTH.hail - 0.3, t)) };
       for (const c of clouds) {
         const x = mid.x + Math.sin(mid.yaw) * c.along * span * 0.6 + Math.cos(mid.yaw) * c.across * 700 * METER;
         const z = mid.z + Math.cos(mid.yaw) * c.along * span * 0.6 - Math.sin(mid.yaw) * c.across * 700 * METER;
@@ -591,11 +597,8 @@ export function createGabaon(g: GabaonContext) {
         return new THREE.Vector3(x, stand(x, z), z);
       };
       const k = smooth(0.8, 2.5, t);
-      for (let i = 0; i < rate(1100 * k); i++) {
-        const p = spot();
-        p.y += (55 + Math.random() * 45) * METER;
-        g.emit("hail", p, 1, 0, Math.max(2, scale * 2.5));
-      }
+      // The stones themselves fall in the weather's storm cell (stormCell);
+      // here only the dust where they strike.
       for (let i = 0; i < rate(160 * k); i++) g.emit("dust", spot(), 1, 1.5, 0.1 * Math.max(1, scale * 0.6));
     }
     // The stones dragged over the cave's mouth raise dust.
@@ -627,7 +630,12 @@ export function createGabaon(g: GabaonContext) {
       } else note(null);
       // All night on the march; dawn coming as Israel falls on the camps.
       const night = phase === "march" ? smooth(0, 2, t) * (0.92 - 0.12 * smooth(11, 14, t)) : phase === "rout" ? 0.78 * (1 - smooth(0.5, 6, t)) : phase === "hail" ? 0.22 * smooth(0, 2.5, t) : 0;
-      return { list, night };
+      // The storm of the hail step (Josué 10:11), for the map's weather.
+      const weather =
+        phase === "hail" && stormCell
+          ? { mode: "storm" as const, rain: 0.15, hail: stormCell.hail, storm: 0.9 * smooth(0.5, 2, t), wind: 14, windDir: Math.PI * 0.15, cell: { x: stormCell.x, z: stormCell.z, r: stormCell.r, y: stormCell.y } }
+          : null;
+      return { list, night, weather };
     },
     /** Where a shot's subject is (null: not one of this story's). */
     subject(ref: string, phase: GabaonPhase, unit: number): Subject | null {

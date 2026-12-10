@@ -61,6 +61,7 @@ export const u = {
   partWidth: shared(storyUniforms.partWidth, 0),
   partAmount: shared(storyUniforms.partAmount, 0),
   cloudOffset: shared(cloudUniforms.cloudOffset, new THREE.Vector2()),
+  cloudBias: shared(cloudUniforms.cloudBias, 0),
 };
 
 // --- Noise (life.ts lifeHash, lifeNoise) ---------------------------------------------
@@ -92,7 +93,7 @@ export const cloudDensity = (w: N, at: Parameters<typeof sharedTexture>[2] = "au
   const a = q.sub(o).div(41);
   const b = (mat2(0.8, -0.6, 0.6, 0.8) as N).mul(q.sub(o.mul(vec2(0.7, 1.4)))).div(17.3).add(0.37);
   const d = cloudAt(a, at).mul(0.6).add(cloudAt(b, at).mul(0.4));
-  return d.add(weather.sub(0.5).mul(0.6));
+  return d.add(weather.sub(0.5).mul(0.6)).add(u.cloudBias);
 };
 
 // --- Waves (life.ts LIFE and water.ts SHADE) -------------------------------------------

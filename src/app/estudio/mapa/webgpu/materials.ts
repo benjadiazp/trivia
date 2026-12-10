@@ -18,11 +18,14 @@ import {
   instancedBufferAttribute,
   length,
   mat2,
+  materialColor,
+  materialRoughness,
   max,
   min,
   mix,
   normalGeometry,
   normalViewGeometry,
+  normalWorld,
   normalize,
   positionGeometry,
   positionLocal,
@@ -43,6 +46,7 @@ import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonr
 import { GROUND_TILE, groundDetailUniforms } from "../groundDetail";
 import { detailPbr } from "./ground";
 import { shared, type N } from "./common";
+import { weatherOnSurface, weatherStreet } from "./weather";
 
 /** A glTF model's material as a node material (same look, no onBeforeCompile). */
 export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
@@ -55,6 +59,12 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
   const values: Record<string, unknown> = {};
   for (const k of keys) if (k in src) values[k] = (src as unknown as Record<string, unknown>)[k];
   m.setValues(values as THREE.MeshStandardNodeMaterialParameters);
+  // The weather: wet surfaces darker and glossier, snow on what faces up
+  // (webgpu/weather.ts). The map's own colour and alpha are kept.
+  const w = weatherOnSurface(normalWorld.y);
+  const base: N = vec4(materialColor as N);
+  m.colorNode = vec4(mix(base.rgb.mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), w.snow.mul(0.85)), base.a);
+  m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.mul(0.5)));
   return m;
 }
 
@@ -129,9 +139,12 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const grime = mix(0.72, 1, smoothstep(0, 1.4, P.y));
     const k = mix(texA.r.mul(2).mul(mix(1, wide, 0.35)).mul(mix(grime, 1, top)), 1, opening);
     // Part of the occlusion in the colour (masonry.ts MASONRY_AO_ALBEDO).
-    return vec4(vec3(k.mul(float(1).sub(occ.mul(MASONRY_AO_ALBEDO).mul(opening.oneMinus())))), 1);
+    const lit = vec3(k.mul(float(1).sub(occ.mul(MASONRY_AO_ALBEDO).mul(opening.oneMinus()))));
+    // The weather: wet stone darker, snow on the tops (webgpu/weather.ts).
+    const w = weatherOnSurface(n.y);
+    return vec4(mix(lit.mul(float(1).sub(w.wet.mul(0.3).mul(opening.oneMinus()))), vec3(0.95), w.snow.mul(opening.oneMinus())), 1);
   })();
-  m.roughnessNode = mix(texA.g, 0.92, opening);
+  m.roughnessNode = mix(mix(texA.g, 0.3, weatherOnSurface(n.y).wet.mul(0.8)), 0.92, opening);
   // The hollows (mortar joints, pits) see less of the sky.
   // The rest of the occlusion per vertex on the sky's light.
   m.aoNode = mix(texA.b, 1, opening).mul(float(1).sub(occ).div(max(float(1).sub(occ.mul(MASONRY_AO_ALBEDO)), 1e-3)));
@@ -192,7 +205,10 @@ export function streetNodeMaterial() {
   // Faded out where a picture would be under a pixel (from high up).
   const fd = float(1).sub(smoothstep(0.03, 0.15, length(dA)));
   // The node material multiplies in the vertex colour itself.
-  m.colorNode = vec4(vec3(mix(float(1), pow(t.mul(2), 1.6), fd.mul(0.8))), 1);
+  // Wet and darker in the rain, puddles mirroring the sky (webgpu/weather.ts).
+  const wx = weatherStreet();
+  m.colorNode = vec4(vec3(mix(float(1), pow(t.mul(2), 1.6), fd.mul(0.8))).mul(wx.dark), 1);
+  m.emissiveNode = wx.mirror;
   return m;
 }
 

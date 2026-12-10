@@ -50,6 +50,7 @@ import StoriesPanel from "./StoriesPanel";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import { STORIES, readingTime, storiesAt } from "./stories";
 import { ActionRow, ToggleRow, WalkIcon, glass } from "./mapUi";
+import { ConnectedWeatherControls } from "./WeatherControls";
 
 const people = resolvePeople(peopleData as PersonData[]);
 const personName = (id: string) => people.get(id)?.name ?? id;
@@ -353,8 +354,10 @@ export default function BibleMap() {
   // (window.mapa.scene.flyTo(["jerusalen"], { distance: 1 })).
   useEffect(() => {
     if (!ready || !new URLSearchParams(window.location.search).has("depurar")) return;
-    Promise.all([import("./life"), import("./sky"), import("./animation")]).then(([{ storyUniforms }, { setCelestialOverride, setStoryWeather, setDomeClouds }, { clipClock }]) => {
+    Promise.all([import("./life"), import("./sky"), import("./animation"), import("./weather")]).then(([{ storyUniforms }, { setCelestialOverride, setStoryWeather, setDomeClouds }, { clipClock }, { weatherDebug }]) => {
       (window as unknown as { mapa: object }).mapa = {
+        // The weather (weather.ts): weather.setWeatherMonth(9), setWeatherMode("storm"), forceStrike(2), currentWeather().
+        weather: weatherDebug,
         setCelestialOverride,
         // A story's cloud cover and gloom (creation.ts), to check the sky by hand.
         setStoryWeather,
@@ -840,7 +843,8 @@ export default function BibleMap() {
             ))}
           </div>
           <ToggleRow label="El tiempo pasa" hint="Un día en unos 3 minutos" on={timeFlows} onChange={setTimeFlows} />
-          {/* Weather (roadmap row 50): WeatherControls.tsx mounts here when it lands. */}
+          {/* The month and the weather (roadmap row 50). */}
+          <ConnectedWeatherControls />
         </div>
       ),
     },

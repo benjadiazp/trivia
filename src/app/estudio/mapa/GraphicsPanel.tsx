@@ -3,8 +3,8 @@
 // renderer, shadows, AO and sharpness without editing the URL. What the scene
 // can change live it does (scene.setGraphics); the rest (the renderer, or a
 // shadow quality its materials weren't made with) reloads the page. Saved in
-// localStorage under one key; the URL's ?webgpu, ?webgl, ?sombras, ?nitidez
-// and ?depurar still win, for testing. It lives in the «Ajustes» popover.
+// localStorage under one key; the URL's ?webgpu, ?webgl, ?sombras, ?nitidez,
+// ?clima, ?lluvia and ?depurar still win, for testing. It lives in the «Ajustes» popover.
 import { useEffect, useState } from "react";
 import { GRAPHICS_DEFAULTS, currentGraphics, saveGraphics, savedGraphics, urlGraphics, type Graphics } from "./graphics";
 import type { MapScene } from "./scene";
@@ -49,7 +49,7 @@ export default function GraphicsPanel({ getScene }: Props) {
     if (reload) {
       // The URL's own switches would undo the choice: they go.
       const u = new URL(window.location.href);
-      for (const p of ["webgpu", "webgl", "sombras", "nitidez"]) u.searchParams.delete(p);
+      for (const p of ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia"]) u.searchParams.delete(p);
       window.location.replace(u.toString());
       return;
     }
@@ -117,6 +117,25 @@ export default function GraphicsPanel({ getScene }: Props) {
           ["1,5×", 1.5],
           ["2×", 2],
         ])}
+      </div>
+      <div className={row}>
+        <span className={label}>Clima</span>
+        {options("weather", [
+          ["Sí", true],
+          ["No", false],
+        ])}
+      </div>
+      <div className={row}>
+        <span className={label}>Lluvia y nieve {gpu ? "" : "(solo WebGPU)"}</span>
+        {options(
+          "precip",
+          [
+            ["No", 0],
+            ["Media", 1],
+            ["Toda", 2],
+          ],
+          !gpu || !g.weather
+        )}
       </div>
       <div className={row}>
         <span className={label}>Rendimiento en pantalla</span>

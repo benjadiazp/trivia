@@ -52,7 +52,7 @@ export function depthTexture(r: Region, depthAt: (lat: number, lon: number) => n
 const WATER = /* glsl */ `
 uniform sampler2D depthWide, depthDetail;
 uniform vec4 wideBox, detailBox, riftBox; // x0, z0, x1, z1 (world)
-uniform float lifeTime, calm, mineral;
+uniform float lifeTime, calm, mineral, seaStorm;
 uniform sampler2D cloudMap;
 uniform vec2 cloudOffset;
 uniform vec2 partA, partB;
@@ -100,7 +100,7 @@ const SHADE = /* glsl */ `
   vec2 wind = normalize(vec2(1.0, 0.35));
   vec2 slope = vec2(0.0);
   float crest = 0.0;
-  float strength = mix(1.0, 0.45, calm);
+  float strength = mix(1.0, 0.45, calm) * (1.0 + 1.3 * seaStorm);
   for (int k = 0; k < 5; k++) {
     float fk = float(k);
     float len = 0.9 * pow(0.32, fk);
@@ -135,8 +135,8 @@ const SHADE = /* glsl */ `
   vec2 cp = (w * 0.5 - cloudOffset) / 41.0;
   float gust = smoothstep(0.4, 0.8, texture2D(cloudMap, cp).r);
   float capNoise = wNoise(w * 260.0 + vec2(t * 0.15, 0.0)) * 0.6 + wNoise(w * 41.0 - t * 0.05) * 0.4;
-  float capPatch = smoothstep(0.55, 0.85, wNoise(w * 9.0 + vec2(t * 0.02, 0.0)) * 0.6 + gust * 0.5);
-  float caps = smoothstep(0.86, 0.97, crest * 0.3 + capNoise * 0.7) * capPatch * smoothstep(0.15, 0.4, deep) * (1.0 - calm);
+  float capPatch = smoothstep(0.55, 0.85, wNoise(w * 9.0 + vec2(t * 0.02, 0.0)) * 0.6 + gust * 0.5 + seaStorm * 0.25);
+  float caps = smoothstep(0.86, 0.97, crest * 0.3 + capNoise * 0.7) * capPatch * smoothstep(0.15, 0.4, deep) * (1.0 - calm * (1.0 - seaStorm * 0.5));
   caps *= 1.0 - smoothstep(0.001, 0.02, px);
   col = mix(col, vec3(0.93, 0.96, 0.98), caps * 0.6);
   alpha = max(alpha, caps * 0.8);
@@ -154,6 +154,8 @@ const SHADE = /* glsl */ `
   vec2 a = (w + vec2(0.6, 0.4) - cloudOffset) / 41.0;
   float cloud = smoothstep(0.55, 0.75, texture2D(cloudMap, a).r * 0.6 + texture2D(cloudMap, mat2(0.8, -0.6, 0.6, 0.8) * (w + vec2(0.6, 0.4) - cloudOffset * vec2(0.7, 1.4)) / 17.3 + 0.37).r * 0.4);
   col *= 1.0 - 0.14 * cloud;
+  // A storm's water: darker and greyer.
+  col = mix(col, vec3(dot(col, vec3(0.33))) * 0.7, seaStorm * 0.5);
   diffuseColor.rgb = col * tint;
   diffuseColor.a = alpha * edge;
 }
@@ -162,7 +164,7 @@ const SHADE = /* glsl */ `
 function waterMaterial(uniforms: Record<string, { value: unknown }>, calm: number, mineral: number) {
   const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: true });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, { lifeTime, calm: { value: calm }, mineral: { value: mineral } }, cloudUniforms, storyUniforms, skyUniforms);
+    Object.assign(shader.uniforms, uniforms, { lifeTime, calm: { value: calm }, seaStorm: waterStorm, mineral: { value: mineral } }, cloudUniforms, storyUniforms, skyUniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vWater;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWater = (modelMatrix * vec4(position, 1.0)).xyz;");
@@ -272,6 +274,16 @@ export const setSeaWeather = (w: Partial<SeaWeather> | null) => {
   storyWeather = w;
 };
 
+// The map's weather (weather.ts): its wind raises the waves when it is
+// stronger than the water's usual one; a storm darkens and whips them.
+// The WebGL water's share of it (its waves are drawn, not simulated).
+const waterStorm = { value: 0 };
+let weatherSea: { wind: number; direction: number; storm: number } | null = null;
+export const setWeatherSea = (w: typeof weatherSea) => {
+  weatherSea = w;
+  waterStorm.value = w ? Math.min(1, Math.max(w.storm, (w.wind - 8) / 14)) : 0;
+};
+
 const smooth01 = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -284,5 +296,13 @@ export function seaWeatherAt(body: WaterBodyId, lat: number, lon: number, hour: 
   // the lake is calmest at dawn, Juan 21:4).
   const day = smooth01(7, 13, hour) * (1 - smooth01(18, 23, hour));
   usual.wind *= body === "mar" ? 0.7 + 0.3 * day : 0.25 + 0.75 * day;
+  if (weatherSea) {
+    // A lake's squalls come stronger than the open sea's share of the same wind.
+    if (weatherSea.wind > usual.wind) {
+      usual.wind = weatherSea.wind;
+      usual.direction = weatherSea.direction;
+    }
+    usual.storm = Math.max(usual.storm, weatherSea.storm);
+  }
   return { ...usual, ...storyWeather };
 }

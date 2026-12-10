@@ -60,8 +60,8 @@ the rounds below.
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
 | 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | done (sky.ts, both paths): cumulus and cirrus painted in the dome on a layer over the camera, placed by the cloud field the ground's shadows read, coverage by region, season and story cover, lit by the sun and moon, in the cube map; see "The sky per hour" |
-| 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | to do, after row 49 (the sky's clouds read the weather): a month on the calendar (Nisán ... Adar; it also sets the crops' season), climate by region from Perspicacia («Clima», «Lluvia», «Rocío», «Nieve», «Viento»): early and late rains (Dt 11:14), dry summers with dew, snow on the Hermón and the Lebanon, the east wind (Os 13:15), squalls on the Mar de Galilea (Mr 4:37), valley mist, Egypt dry, Mesopotamian dust; weather drawn by day and region, a «Clima» choice by the hour (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) and story control; rain (GPU particles, wet ground, puddles that reflect, wadis running), storms (lightning, delayed thunder, rough water), wind (grass, crops, trees, sails, dust), fog and haze, snow by altitude, dew; new sounds (ElevenLabs, map credits); stories: Elías on Carmelo (1 Re 18:44, 45), Jonás, the calming of the sea, the Euroaquilón, Sinaí, Gabaón's hail; WebGPU first, ~1 ms in heavy rain |
-| 51 | The UI rethought (owner, 2026-12-10: "the panels are overlapping each other ... they take a huge portion of the screen ... contextual menus, hide a bit more elements ... grouping the stories in a dedicated section") | done (see "Map UI" below): a slim top bar, «Historias» by period, a story player mode, five toolbar buttons with popovers, a one-line timeline, a context menu, the profiler in its own corner, 44 px targets and bottom sheets for the iPad. Next: the weather agent's WeatherControls in «Hora y clima», a people layer in «Capas» when the scene can hide the crowds, real durations per story once the scenes report them |
+| 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | first version done (see "Weather" below): weather.ts draws the weather by region, month and day from Perspicacia's climate (Nisán ... Adar, also the crops' season); «Clima» choice (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) in WeatherControls.tsx; story effect `weather`, fair weather in steps without it; WebGPU: rain, snow, hail and dust round the camera, splashes, lightning, wet ground and streets with puddles, snow by altitude, valley mist; both paths: grey deck, dust haze, flash, cloud cover and shadows, wind on the clouds, grass and water; 5 new sounds; Gabaón's hail on it. Next: story steps (Elías on Carmelo, Jonás, the calming of the sea, Sinaí), wadis running, sails and tree sway, snow on roofs from afar |
+| 51 | The UI rethought (owner, 2026-12-10: "the panels are overlapping each other ... they take a huge portion of the screen ... contextual menus, hide a bit more elements ... grouping the stories in a dedicated section") | done (see "Map UI" below): a slim top bar, «Historias» by period, a story player mode, five toolbar buttons with popovers, a one-line timeline, a context menu, the profiler in its own corner, 44 px targets and bottom sheets for the iPad. Next: a people layer in «Capas» when the scene can hide the crowds, real durations per story once the scenes report them |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, roads looking more real.
@@ -699,7 +699,7 @@ formula in JS gives the fog and the lights their colours):
     at 1x, clouds on and off in the same session: 1.9-2.0 against 1.8 ms
     (Galilea), 2.7-3.4 against 2.6-2.7 ms (Capernaúm). At the full
     2572x1205 with the whole screen sky that is some 0.5-0.6 ms, over the
-    0.5 ms budget. The dome is drawn first with no depth test, so it
+    0.5 ms budget. (Since row 50 the dome is drawn last with the depth test; see "Weather".) The dome was drawn first with no depth test, so it
     shades every pixel, under the land too: drawing it last with the depth
     test (or only where nothing was drawn) would save the clouds' and the
     old sky's cost under the land; next if needed. Both shaders skip the
@@ -1699,3 +1699,114 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
 - **iPad**: every control 44 px, the bar and toolbar fit 820 px upright;
   Historias is a sheet there; a long press opens the menu; the stage turns
   off the iOS callout and text selection.
+
+### Weather (2026-12-10, row 50)
+
+Research: `~/trivia-research-cache/research/weather.md` and its folder
+(Perspicacia «Lluvia», «Rocío», «Nieve», «Viento», «Granizo», «Estación»,
+«Calendario» and its month table, «Euroaquilón», «Neblina», «Nube»,
+«Trueno», «Relámpago», «Palestina» "Condiciones climáticas», «Galilea», «Galilea,
+Mar de», «Líbano», «Hermón», «Egipto», «Malta»; the Watchtower 2022 box on
+the Hebrew calendar). Perspicacia has no «Clima» or «Tormenta»; the TNM
+appendix B15 was not found by the search.
+
+- **State** (`weather.ts`, no three.js scene code): the month (0 Nisán ...
+  11 Adar, Nisán by default) sets `fieldSeason` piecewise on farmland's
+  anchors (Hesván 0.08 ... Nisán 0.45, Siván 0.65, Ab 0.82) and the
+  chances per month (rain, thunder, hail, the east wind's dust, morning
+  mist, the Levant's snow line, cold spells). The climate is a field of
+  ~30 anchors blended by distance (coast, Sefelá, Judea, Samaria, Galilea,
+  Carmelo, the lake with squalls, the Jordán, Mar Salado, Négueb, Arabá,
+  Sinaí, Lebanon, Hermón, Damasco, the Nile, the Delta, Mesopotamia,
+  Asiria, Arabia, Persia, Anatolia, Greece, Italy, Chipre, Creta, the open
+  sea): rain, dust, January and August temperatures, squalls, snow line
+  shift. Outside the Levant the Mediterranean pattern is an illustration.
+- **Days:** fronts from the west and showers are a noise in lon, lat and
+  time (day + hour/24): the same year (`setWeatherYear`), month, day and
+  hour give the same weather; the day counter moves when the clock passes
+  midnight. Wetness and fallen snow look back 10 hours. Lightning strikes
+  hash the clock's half seconds. Sampled stats (`npx tsx` on the sampler):
+  Jerusalén rains ~27 % of hours in Kislev-Tebet, none in Tamuz-Ab, snows
+  a few % in Tebet-Sebat; Capernaúm squalls 8-13 % in winter; Cairo and
+  Babilonia dust, almost no rain; the Hermón snows a third of winter hours.
+- **Who wins:** a story's weather, then the «Clima» choice, then the drawn
+  weather. Story effect `{ type: "weather", mode?, rain?, storm?, hail?,
+  overcast?, fog?, haze?, dust?, wind?, windDir? }` (check:mapa knows it);
+  `storm` steps (Malta) get rain, wind and lightning; the Red Sea crossing
+  a strong east wind (Éxodo 14:21); Gabaón's hail step a storm with hail in
+  a cell over the fleeing army (`cell`, drawn larger from afar); any other
+  step **fair weather**, so nothing rains by chance on a story. Before Adán
+  the weather is off (creation.ts has its own sky).
+- **UI:** `WeatherControls.tsx` (props: month, mode, now, enabled, onMonth,
+  onMode) and `ConnectedWeatherControls` (weather.ts's own store), mounted
+  in the hour panel for now (the UI redesign moves it). Gráficos: «Clima»
+  (Sí/No) and «Lluvia y nieve» (No/Media/Toda, WebGPU), `?clima=0`,
+  `?lluvia=0|1|2`. `?depurar`: `mapa.weather.setWeatherMonth(9)`,
+  `setWeatherMode("storm")`, `forceStrike(km, holdSeconds)`, `currentWeather()`.
+- **Both paths:** sky.ts `setWeatherSky` joins the grey deck and the dust
+  haze (a yellowed deck) to a story's cover in `apply()` (fog colour,
+  lights, the models' blurred sky re-made when it changes by 0.15), dims
+  the land's tint, and the flash brightens the deck and the sky light each
+  frame (not through `apply`, so no cube redraw). The cloud cover is one
+  eased value: the dome's `cloudCover`, and `cloudBias` added to
+  cloudDensity on both paths, so the ground's cloud shadows and the heaped
+  clouds now follow region, season and weather (they ignored them before).
+  The clouds drift with the weather's wind (`setCloudWind`); grass and crop
+  stalks sway harder and faster with it (GLSL and TSL). water.ts
+  `setWeatherSea`: the weather's wind raises the waves when stronger than
+  the usual (WebGPU FFT), and the WebGL water gets rougher and greyer
+  (`seaStorm`). Fog range: rain, snow, hail and dust shorten it.
+- **WebGPU** (`webgpu/weather.ts`): rain streaks (40,000 at most in a
+  42 × 22 m box), snowflakes, hail and dust motes, each a pure function of
+  time and its seeds in the vertex stage (no compute buffer needed: seekable,
+  paused stories show the same drops), wrapped round the camera, the draw
+  range following the rate; splashes as rings on the grass's height picture
+  round the target; lightning bolts (a jagged ribbon with a branch, added
+  light, flickering) with thunder delayed by distance (3 s a km up to 3 km,
+  then faster); the ground wet and darker, puddles on the flat close in
+  mirroring the sky cube with rain rings, snow above the snow line on
+  gentle slopes (in metres: the relief is exaggerated from afar), dew
+  glinting at dawn; streets wet with puddles (emissive mirror); masonry
+  wetter, glossier, snow on tops; Meshy models glossier and darker when wet
+  (colour and alpha kept); valley mist as `scene.fogNode`: below the lowest
+  ground within 3 km + 60-200 m, thickening with depth and distance.
+  WebGL: no falling particles, no wet ground, no mist layer (the fog range
+  stands in for it).
+- **Dome order:** the sky dome is drawn last among the opaque things,
+  just inside the far plane, with the depth test (renderOrder 1000), so
+  only the sky's own pixels pay for it and its clouds. The bolt and the
+  rain are drawn after the WebGPU water (renderOrder 20): the water covers
+  transparent things drawn before it.
+- **Sounds** (ElevenLabs sfx, 73 s): `rain`, `rainWater`, `gale`,
+  `thunderNear`, `thunderFar`; heavy rain reuses `downpour`, hail `hail`
+  (ambience.ts maps loop names to files). Mixed in `weatherView.hear`:
+  rain light/heavy near the ground, rain on water by the share of sea and
+  lake, the gale by the wind, birds quiet in the rain.
+- **Measured** (production build, `?webgpu&nitidez=1&depurar`, 1470×689,
+  machine busy: load 15-25 with other agents' map tabs): Jerusalén at
+  street level in walk mode, medians of ten one-second readings, storm
+  1.9 / clear 1.75 / storm 1.75 ms GPU, so heavy rain's particles cost
+  ~0.1-0.2 ms (within the noise; budget 1 ms). That pair does not isolate
+  the ground's and streets' always-on part: since then snow is worked out
+  only near the snow line and puddles only in wet weather, so a dry pixel
+  below the snow line pays two tests; not measured on its own. Gabaón step
+  4: 3.4 ms wide; the close shot over the hail cell read 9 ms before the
+  stones were sized by the distance outside the cell, 3-6 ms after (seek
+  2 s). Sounds checked by the files fetched in a storm at Capernaúm
+  (`rain`, `downpour`, `gale`, `thunderNear` after a strike) and
+  `debug().heard` (rainHeavy 1, gale 0.8, wind 0.9).
+- **Screens** (agent scratchpad, not in the repo): Jerusalén street before
+  and in rain, Capernaúm market in a storm with a flash, the Mar de Galilea
+  in a storm with a bolt, the Hermón and Anti-Lebanon under snow from
+  ~20 km (Sebat), Siquem's valley in dawn mist (Tamuz), Beer-seba in the
+  east wind's dust, Gabaón step 4 before and after, the hour panel.
+- **Not done:** wadis running after rain; tree sway (webgpu/models.ts is
+  the performance agent's), sails; dew only on the ground; snow on Meshy
+  roofs only by the faces' normal; WebGL particles; the WebGPU water's
+  reflection of the flash. Story ideas for later: Elías on Carmelo (1 Re
+  18:44, 45: the small cloud from the sea, then the downpour), Jonás's
+  storm (Jon 1:4), the calming of the sea (Mr 4:37-39), walking on the
+  water in the wind (Mt 14:24-32), Sinaí's thunder and cloud (Éx 19:16),
+  the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
+  wheat harvest (1 Sa 12:17, 18), the east wind that dried Jonás's plant
+  (Jon 4:8).

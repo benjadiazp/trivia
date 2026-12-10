@@ -63,3 +63,4 @@ export const skyCubeTarget = (size: number) =>
   new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 
 export type Gpu = typeof import("./index");
+export { createWeatherView, weatherFogNode } from "./weather";
