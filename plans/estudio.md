@@ -1271,10 +1271,16 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   the sky and everyone are a function of the stage and t, so seeking any
   step shows the same frame. Music by `scene.music` (pursuit; silence then
   sacred as the writing comes; battle then triumph; stillness at dawn).
-  Checked on WebGL and `?webgpu` (the towns themselves aren't on WebGPU yet).
+  Played through on the build (port 3036): every cue on its second, step 1
+  restores the full river and the afternoon, the sky back to normal after.
+  On `?webgpu` the river, hall and letters draw (the towns themselves aren't
+  on WebGPU yet). The siege is by day into dusk, so the water is seen falling.
 - **Left:** record the 8 narration lines (dry run: about 1,586 script
   characters, ~550-650 credits); sounds of the feast, wading and a gate
   (only existing sounds are used: crowd, march, fire); Persian soldiers have
   no walk or fall clips yet (they glide); the great buildings are drawn as
   pale ashlar, not brick; the hall's people are generic models (no Belsasar
-  or Daniel model); info cards for the new buildings; the Hanging Gardens.
+  or Daniel model); info cards for the new buildings; the Hanging Gardens;
+  the town's walkers cross the bridge's street at ground level, under the
+  deck; the existing event «Decreto de Ciro» (537, at Babilonia) stands
+  beside the journey's last step.

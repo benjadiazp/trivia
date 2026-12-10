@@ -112,7 +112,7 @@ const bld = (o) => {
 };
 const buildings = [
   // Where sites.json puts the modelled gate (32.5434, 44.4209), in the north wall.
-  bld({ id: "puerta-istar", name: "Puerta de Istar", at: [0, 788], w_m: 22, d_m: 10, h_m: 15, yaw_deg: 0,
+  bld({ id: "puerta-istar", name: "Puerta de Istar", at: [0, 788], w_m: 22, d_m: 10, h_m: 15, yaw_deg: 0, from: -575,
     description: "La entrada más grandiosa de Babilonia, en el muro norte, obra de Nabucodonosor: torres a cada lado de un paso abovedado, revestidas de ladrillos vidriados azul intenso con filas de toros en relieve; a lo largo de la Vía Procesional, leones. Unos 15 m de alto la puerta exterior reconstruida.",
     refs: [SRC.w11, SRC.it, "Daniel 4:30"], images: [] }),
   bld({ id: "via-procesional", name: "Vía Procesional", at: [0, 380], w_m: 20, d_m: 780, h_m: 0.6, yaw_deg: 0,

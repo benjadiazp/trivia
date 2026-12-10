@@ -125,7 +125,7 @@ type Profile = { o: number; y: number; c: string }[];
  * A strip along a line with a cross-section (offsets in metres, positive to
  * the line's left looking along it), each ring at the ground under the
  * line's middle so the water and the bed stay level across. `lift` scales a
- * column's height at a point (gaps in the banks).
+ * column's height at its vertex (gaps in the banks).
  */
 function ribbon(line: XZ[], profile: Profile, ground: (x: number, z: number) => number, lift?: (x: number, z: number, o: number) => number) {
   const pos: number[] = [];
@@ -144,9 +144,9 @@ function ribbon(line: XZ[], profile: Profile, ground: (x: number, z: number) => 
     for (const p of profile) {
       const px = x + nx * p.o * METER;
       const pz = z + nz * p.o * METER;
-      const k = lift ? lift(x, z, p.o) : 1;
+      const k = lift ? lift(px, pz, p.o) : 1;
       pos.push(px, g + p.y * k * METER, pz);
-      c.set(p.c).convertSRGBToLinear();
+      c.set(p.c);
       col.push(c.r, c.g, c.b);
     }
     if (i > 0) {
@@ -168,7 +168,7 @@ function colorBox(w: number, h: number, d: number, at: THREE.Vector3, color: str
   const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
   g.rotateY(yaw);
   g.translate(at.x, at.y + h / 2, at.z);
-  const c = new THREE.Color(color).convertSRGBToLinear();
+  const c = new THREE.Color(color);
   const n = g.getAttribute("position").count;
   const col = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
@@ -418,8 +418,8 @@ export type BabylonContext = {
 // The hours of the night, by stage (from, to); the moon on 16 Tisri, a day
 // or so past full (the Babylonian month began with the new crescent).
 const HOURS: Record<BabylonStage, [number, number]> = {
-  secure: [17.1, 18.3],
-  siege: [18.4, 20.4],
+  secure: [15.2, 16.2],
+  siege: [16.3, 18.3],
   feast: [21, 21.8],
   writing: [21.8, 22.8],
   wade: [23.2, 24.6],
@@ -587,9 +587,9 @@ export function createBabylon(ctx: BabylonContext) {
         const x = -20 + i * 11.5 + k * 2;
         const side = k % 2 ? 1 : -1;
         guestSpots.push({ x, z: z + side * 1.4, yaw: side > 0 ? Math.PI : 0 });
-        guests.push(make(NOBLES[(i * 4 + k + (z > 0 ? 3 : 0)) % NOBLES.length], false));
+        guests.push(make(NOBLES[(i * 4 + k + (z > 0 ? 3 : 0)) % NOBLES.length]));
       }
-  const king = make("merchant", false);
+  const king = make("merchant");
   const wise = Array.from({ length: 5 }, () => make("israelite-elder"));
   const daniel = make("israelite-elder");
   const army = Array.from({ length: 96 }, () => make("soldier-persia"));
@@ -633,14 +633,20 @@ export function createBabylon(ctx: BabylonContext) {
   // up through the gate on the quay by the palace, into its court.
   const wayLocal: XZ[] = [];
   for (let y = 1500; y >= 660; y -= 40) wayLocal.push([riverX(y), y]);
-  wayLocal.push([riverX(620) + 20, 620], PALACE_GATE, [PALACE_GATE[0] + 40, 630], [HALL[0], 640]);
+  wayLocal.push([riverX(620) + 20, 620], PALACE_GATE, [PALACE_GATE[0] + 40, 622], [HALL[0] + 20, 624], [HALL[0] + 34, 640]);
   const way = wayLocal.map(([x, y]) => world(x, y));
   const wayLen: number[] = [0];
   for (let i = 1; i < way.length; i++) wayLen.push(wayLen[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
   const total = wayLen[wayLen.length - 1];
   const gateAlong = wayLen[wayLocal.findIndex((p) => p === PALACE_GATE)];
   const along = (d: number) => {
-    const dd = Math.max(0, Math.min(total, d));
+    if (d < 0) {
+      const [ax, az] = way[0];
+      const [bx, bz] = way[1];
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      return { x: ax + ((bx - ax) / len) * d, z: az + ((bz - az) / len) * d, yaw: Math.atan2(bx - ax, bz - az) };
+    }
+    const dd = Math.min(total, d);
     let i = 1;
     while (i < way.length - 1 && wayLen[i] < dd) i++;
     const f = (dd - wayLen[i - 1]) / (wayLen[i] - wayLen[i - 1] || 1);
@@ -660,7 +666,7 @@ export function createBabylon(ctx: BabylonContext) {
     army.forEach((m, i) => {
       const row = Math.floor(i / 4);
       const col = (i % 4) - 1.5;
-      let d = head - row * gap;
+      const d = head - row * gap;
       // Once in the court they spread out (taken).
       const p = along(d);
       const spread = stage === "taken" ? smooth(4, 12, t) : 0;
@@ -673,7 +679,6 @@ export function createBabylon(ctx: BabylonContext) {
         x += k * 160 * METER;
         z += (((i * 13) % 9) - 4) * k * 25 * METER;
       }
-      if (d < 0) d = 0;
       m.position.set(x, standOn(x, z), z);
       m.yaw = p.yaw + Math.sin(i * 1.7) * 0.08;
     });
@@ -688,7 +693,8 @@ export function createBabylon(ctx: BabylonContext) {
       return;
     }
     const [h0, h1] = HOURS[stage];
-    const hour = Math.round(lerp(h0, h1, clamp01(t / BABYLON_LENGTH[stage])) * 50) / 50;
+    // In steps of 3 minutes: each change redraws the sky's cube map.
+    const hour = Math.round(lerp(h0, h1, clamp01(t / BABYLON_LENGTH[stage])) * 20) / 20;
     const key = `${hour}`;
     if (key === skyKey) return;
     skyKey = key;
@@ -781,13 +787,12 @@ export function createBabylon(ctx: BabylonContext) {
 
   /** The hall, the letters and the lamps for the stage at t. */
   const props = (stage: BabylonStage, t: number) => {
-    const inHall = stage === "feast" || stage === "writing" || stage === "taken" || stage === "secure";
-    hall.visible = inHall;
+    hall.visible = true;
     hall.position.set(hx, ctx.groundAt(hx, hz), hz);
     // Dark once the palace is taken.
-    const lit = stage === "taken" ? 1 - smooth(5, 9, t) : 1;
+    const lit = stage === "taken" ? 1 - smooth(5, 9, t) : stage === "dawn" ? 0 : 1;
     innerMat.color.setScalar(0.25 + 0.75 * lit);
-    windowMat.opacity = stage === "secure" ? smooth(4, 12, t) : lit;
+    windowMat.opacity = stage === "secure" ? 0.2 : lit;
     flames.visible = lit > 0.05;
     const shown = stage === "feast" ? smooth(FEAST.write, FEAST.written, t) : stage === "writing" ? 1 : stage === "taken" ? 1 - smooth(5, 9, t) : 0;
     const words = stage === "writing" ? READ.words.filter((w) => t >= w).length : 0;

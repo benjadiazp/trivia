@@ -525,7 +525,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
       maxZ: Math.max(...zs),
       // Cells of 6 m; coarser in a great generated city (its main ways only need the general line).
       cell: (era.id.startsWith("auto") || river ? Math.max(6, Math.sqrt(polyArea / METER ** 2) / 90) : 6) * METER,
-      free: (x, z) => inside(x, z, poly) && !nearOuter(x, z, Math.max(3, half + 2) * METER) && !onBuilding(x, z, 2.5 * METER) && !river?.wetAt(x, z),
+      free: (x, z) => inside(x, z, poly) && !nearOuter(x, z, Math.max(3, half + 2) * METER) && !onBuilding(x, z, 2.5 * METER) && !river?.wetForStreets(x, z),
       // Through an inner wall only where there is no way round.
       cost: (x, z) => (walls.length > 1 && nearWall(x, z, clear) ? 25 : 1),
       to: [mx, mz],
