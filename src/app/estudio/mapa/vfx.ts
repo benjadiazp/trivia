@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { METER } from "./models";
 import { storyUniforms } from "./life";
 
-export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray" | "ash" | "lava" | "cinder";
+export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray" | "ash" | "lava" | "cinder" | "hail";
 
 // `gravity` (m/s²) pulls a particle down; `out` (m/s) throws it sideways.
 type Spec = { life: [number, number]; size: [number, number]; grow: number; rise: number; drag: number; color: [string, string]; alpha: number; glow: boolean; frame: number; gravity?: number; out?: number };
@@ -28,6 +28,10 @@ const SPECS: Record<VfxKind, Spec> = {
   ash: { life: [12, 20], size: [250, 600], grow: 2.5, rise: 260, drag: 0.08, color: ["#3b3734", "#6d6661"], alpha: 0.75, glow: false, frame: 0, out: 15 },
   lava: { life: [2, 4], size: [50, 110], grow: -0.5, rise: 120, drag: 0.05, color: ["#ffb04a", "#ff4a12"], alpha: 1, glow: true, frame: 2, gravity: 60, out: 50 },
   cinder: { life: [6, 10], size: [60, 140], grow: 0.8, rise: -12, drag: 0.3, color: ["#2c2a29", "#57514c"], alpha: 0.45, glow: false, frame: 0, out: 6 },
+  // Great hailstones (Josué 10:11), thrown down fast: hard pale dots that
+  // fall through the ground before they fade (gabaon.ts puts the dust
+  // where they strike).
+  hail: { life: [1.8, 2.4], size: [0.5, 0.9], grow: 0, rise: -36, drag: 0, color: ["#d9e2e8", "#9fb0bc"], alpha: 1, glow: false, frame: 2, gravity: 9.8, out: 0.3 },
 };
 
 /** The pictures, side by side: a lumpy puff, a flame tongue, a spark. */
@@ -189,7 +193,8 @@ export function createVfx(scene: THREE.Scene, gpu?: Gpu) {
       const n = sp.glow ? ng++ : ns++;
       target.center.setXYZ(n, p.x, p.y, p.z);
       // Fades in quickly, out slowly; grows (or, a flame, shrinks) as it ages.
-      const fade = Math.min(1, t * 6) * (1 - t) * (1 - t * 0.3);
+      // Hailstones stay solid as they fall (a fading pale dot vanishes against the sky).
+      const fade = p.kind === "hail" ? Math.min(1, t * 10) * (1 - t ** 6) : Math.min(1, t * 6) * (1 - t) * (1 - t * 0.3);
       const flicker = p.kind === "fire" ? 0.75 + 0.25 * Math.sin(p.age * 40 + p.spin * 10) : 1;
       target.look.setXYZW(n, p.size * Math.max(0.15, 1 + sp.grow * t), sp.alpha * fade * flicker, sp.frame, p.spin);
       target.color.setXYZ(n, p.r, p.g, p.b);

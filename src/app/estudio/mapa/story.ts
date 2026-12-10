@@ -14,6 +14,8 @@ import { METER, MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { Cinema, Shot, ShotEnv, Subject, SubjectRef } from "./cinema";
 import type { MusicPlan } from "./score";
+import type { VfxKind } from "./vfx";
+import { createGabaon, GABAON_LENGTH, type GabaonPhase } from "./gabaon";
 
 type LatLon = [number, number];
 
@@ -36,7 +38,9 @@ export type Effect =
   // A storm on the water (water.ts SeaWeather): `wind` in m/s, `direction`
   // where it blows toward (radians, 0 east, π/2 south). On the WebGPU map
   // the waves and whitecaps follow it.
-  | { type: "storm"; wind?: number; direction?: number };
+  | { type: "storm"; wind?: number; direction?: number }
+  // The battle for Gabaón (Josué 10), one phase per step (gabaon.ts).
+  | { type: "gabaon"; phase: GabaonPhase };
 
 export type StoryStep = {
   from?: LatLon;
@@ -77,7 +81,11 @@ export type StoryContext = {
   /** Music (score.ts): a cue at second `at` of the step (now if left out); safe to call every frame. */
   cue: (name: string, options?: { at?: number; fade?: number }) => void;
   /** Particles (vfx.ts): a burst at a point, `spread` metres across, sized by `scale`. */
-  emit: (kind: "dust" | "smoke" | "fire" | "spark" | "spray", at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
+  emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
+  /** The ground as drawn at a world x, z (can stand above the samples groundAt reads). */
+  standAt?: (x: number, z: number) => number;
+  /** A short line on screen over the scene (the hours passing at Gabaón), or none. */
+  note?: (text: string | null) => void;
   /** Directs the camera through a step's shots, if the map has a cinema. */
   cinema?: Cinema;
   /** What the shots need from the map (ground, water, buildings, screen). */
@@ -293,6 +301,8 @@ function company(travel: Travel): Member[] {
 
 /** How long a step's scene lasts, in seconds. */
 function durationOf(step: StoryStep, length: number) {
+  const gabaon = step.effects.find((e) => e.type === "gabaon");
+  if (gabaon) return GABAON_LENGTH[gabaon.phase];
   if (step.effects.some((e) => e.type === "wallsFall")) return JERICHO.end;
   if (step.effects.some((e) => e.type === "partSea")) return 16;
   if (step.travel === "none" || !step.from) return 3;
@@ -393,6 +403,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     group.add(m);
   }
 
+  // The battle for Gabaón: its armies, storm, cave and sky (gabaon.ts).
+  const gabaon = createGabaon(ctx);
+
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
   let frame = 0;
 
@@ -408,6 +421,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     shots?: Shot[];
     /** Directed: the people's size, fixed for the step (not from the camera). */
     size?: number;
+    /** A step of the battle for Gabaón. */
+    gabaon?: GabaonPhase;
   };
   const build = (step: StoryStep): Built => {
     const part = step.effects.find((e): e is Extract<Effect, { type: "partSea" }> => e.type === "partSea");
@@ -433,7 +448,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // The people the step names lead the company, each in their own likeness.
     const named = charactersOf(step.people, step.year);
     members.filter((m) => m.kind === "person").forEach((m, i) => (m.character = named[i]));
+    const g = step.effects.find((e): e is Extract<Effect, { type: "gabaon" }> => e.type === "gabaon");
+    if (g) gabaon.begin(g.phase);
     return {
+      gabaon: g?.phase,
       path,
       members,
       part: part ? { a: new THREE.Vector2(...ctx.project(...part.a)), b: new THREE.Vector2(...ctx.project(...part.b)), ll: [part.a, part.b] } : undefined,
@@ -567,6 +585,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const byRef = (ref: SubjectRef | undefined): Subject => {
       if (ref == null) return placeAt(step.to);
       if (Array.isArray(ref)) return placeAt(ref);
+      const own = b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8);
+      if (own) return own;
       switch (ref) {
         case "@from":
           return placeAt(step.from ?? step.to);
@@ -811,10 +831,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     }
 
     if (b.walls) jericho(step.to, b.walls, t, live);
+    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : null;
 
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
-    setStoryNight(dark);
+    setStoryNight(Math.max(dark, battle?.night ?? 0));
     // The weather on the water: a storm rising and falling with the step, or
     // the strong east wind that held the sea open all night (Éxodo 14:21).
     const storm = step.effects.find((e) => e.type === "storm");
@@ -822,7 +843,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       const k = smooth(0, 3, t) * (1 - smooth(T - 2, T, t));
       setSeaWeather({ wind: 6 + ((storm.wind ?? 20) - 6) * k, storm: k, ...(storm.direction !== undefined ? { direction: storm.direction } : {}) });
     } else if (crossing) setSeaWeather({ wind: 5 + 11 * open, direction: Math.PI, storm: 0.3 * open });
-    publish(b.walls?.shown ? b.walls.marchers : null);
+    publish(battle ? battle.list : b.walls?.shown ? b.walls.marchers : null);
     if (directed()) ctx.cinema!.at(t);
   };
 
@@ -832,6 +853,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     for (const m of [...walls, ...crests, pillar, glow]) m.visible = false;
     if (fallenTown) ctx.fallWalls(fallenTown, null);
     fallenTown = null;
+    gabaon.clear();
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);
     setSeaWeather(null);
@@ -900,6 +922,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     startedAt: () => running?.start ?? performance.now(),
     dispose() {
       stop();
+      gabaon.dispose();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
       for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();
       ctx.scene.remove(group);
