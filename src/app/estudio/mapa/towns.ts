@@ -1181,6 +1181,8 @@ export function createTowns(ctx: TownContext) {
     const c = ctx.centerOf(t.id);
     if (c) realCenter.set(t.id, ctx.project(...c));
   }
+  // Every other place's, for telling how far its town is before it is built.
+  const placeCenter = new Map(ctx.places.map((p) => [p.id, ctx.project(p.lat, p.lon)] as const));
   // Every town standing in the year is built, near or far: from afar the
   // model layer draws it with less detail, so it looks the same as close in,
   // only simpler. Only the towns near the camera move their people.
@@ -1311,7 +1313,7 @@ export function createTowns(ctx: TownContext) {
     while (j.todo.length && (all || performance.now() - start < SLICE_MS)) {
       const t = j.todo.shift()!;
       const t1 = performance.now();
-      const b = buildEra(t.id, t.era, j.year, ctx, !wallsWanted(realCenter.get(t.id)));
+      const b = buildEra(t.id, t.era, j.year, ctx, !wallsWanted(realCenter.get(t.id) ?? placeCenter.get(t.id)));
       j.timed.push([t.id, Math.round(performance.now() - t1)]);
       b.key = t.key;
       b.epoch = epoch;
