@@ -43,6 +43,7 @@ import useSpeech from "../../useSpeech";
 import { storyStepToSpeech } from "../../spokenText.mjs";
 import Inspector from "./Inspector";
 import GraphicsPanel from "./GraphicsPanel";
+import { ConnectedWeatherControls } from "./WeatherControls";
 
 const people = resolvePeople(peopleData as PersonData[]);
 const personName = (id: string) => people.get(id)?.name ?? id;
@@ -335,8 +336,10 @@ export default function BibleMap() {
   // (window.mapa.scene.flyTo(["jerusalen"], { distance: 1 })).
   useEffect(() => {
     if (!ready || !new URLSearchParams(window.location.search).has("depurar")) return;
-    Promise.all([import("./life"), import("./sky"), import("./animation")]).then(([{ storyUniforms }, { setCelestialOverride, setStoryWeather, setDomeClouds }, { clipClock }]) => {
+    Promise.all([import("./life"), import("./sky"), import("./animation"), import("./weather")]).then(([{ storyUniforms }, { setCelestialOverride, setStoryWeather, setDomeClouds }, { clipClock }, { weatherDebug }]) => {
       (window as unknown as { mapa: object }).mapa = {
+        // The weather (weather.ts): weather.setWeatherMonth(9), setWeatherMode("storm"), forceStrike(2), currentWeather().
+        weather: weatherDebug,
         setCelestialOverride,
         // A story's cloud cover and gloom (creation.ts), to check the sky by hand.
         setStoryWeather,
@@ -898,6 +901,7 @@ export default function BibleMap() {
               <input type="checkbox" checked={timeFlows} onChange={(e) => setTimeFlows(e.target.checked)} className="accent-violet-600 w-4 h-4" />
               El tiempo pasa (un día en unos 3 minutos)
             </label>
+            <ConnectedWeatherControls />
           </motion.div>
         )}
       </AnimatePresence>

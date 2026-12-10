@@ -56,6 +56,7 @@ import { territoryTextures, territoryUniforms } from "../territories";
 import { TERRACE_STEP, fieldUniforms } from "../farmland";
 import { METER } from "../units";
 import { storyUniforms } from "../life";
+import { weatherGround } from "./weather";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
@@ -526,6 +527,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const handOff = smoothstep(0.0025, 0.0035, px);
       color.assign(mix(color, roadC, max(main, track).mul(0.75).mul(handOff)));
     });
+
+    // The weather (webgpu/weather.ts): snow by altitude, wet ground, puddles, dew, the flash.
+    weatherGround(color, ground, world, demN, px, max(water, sea));
 
     // Bare rock before the plants (creation.ts, life.ts `barren`): no green.
     const lum = color.dot(vec3(0.3, 0.59, 0.11));

@@ -113,7 +113,7 @@ function domeClouds(u: SkyDomeUniforms, d: N, sky: N, mass: N): N {
 
 /** The dome: the daylight sky, the night's blue with stars and the Milky Way, the moon with its phase; the clouds unless `clouds` is false. */
 export function skyDomeMaterial(u: SkyDomeUniforms, clouds = true) {
-  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false });
+  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthTest: true, depthWrite: false, fog: false });
   const sunDir = shared(u.sunDir, new THREE.Vector3());
   const moonDir = shared(u.moonDir, new THREE.Vector3());
   const night = shared(u.night, 0);

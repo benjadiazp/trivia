@@ -9,13 +9,18 @@
 // has touched the page, as browsers require.
 import { audioContext, sfxEnabled, subscribeSfx } from "../../sfx";
 
-export const AMBIENCE = ["sea", "surf", "lake", "river", "wind", "desertWind", "birds", "gulls", "town", "flock", "palms", "crickets", "storm"] as const;
-export const STORY_SOUNDS = ["ramsHorn", "longBlast", "warCry", "wallsFall", "march", "rainWood", "downpour", "seaOpens", "seaCloses", "chariots", "crowd", "fire", "eruption", "dinoCalls", "battle", "hail"] as const;
+export const AMBIENCE = ["sea", "surf", "lake", "river", "wind", "desertWind", "birds", "gulls", "town", "flock", "palms", "crickets", "storm", "rain", "rainHeavy", "rainWater", "gale", "hailLoop"] as const;
+export const STORY_SOUNDS = ["ramsHorn", "longBlast", "warCry", "wallsFall", "march", "rainWood", "downpour", "seaOpens", "seaCloses", "chariots", "crowd", "fire", "eruption", "dinoCalls", "battle", "hail", "thunderNear", "thunderFar"] as const;
 export type Ambience = (typeof AMBIENCE)[number];
 export type StorySound = (typeof STORY_SOUNDS)[number];
 export type Levels = Partial<Record<Ambience, number>>;
 
-export const MAP_SOUND_FILES = [...AMBIENCE, ...STORY_SOUNDS].map((name) => `/sfx/mapa/${name}.mp3`);
+// Loops that play a recording made for something else (the weather's heavy
+// rain is the Flood's downpour, its hail Gabaón's).
+const FILE: Partial<Record<string, string>> = { rainHeavy: "downpour", hailLoop: "hail" };
+const fileOf = (name: string) => FILE[name] ?? name;
+
+export const MAP_SOUND_FILES = [...new Set([...AMBIENCE, ...STORY_SOUNDS].map((name) => `/sfx/mapa/${fileOf(name)}.mp3`))];
 
 // How loud each loop is at its fullest: the recordings differ, and none
 // should cover the narration.
@@ -34,6 +39,13 @@ const MAX: Record<Ambience, number> = {
   crickets: 0.3,
   // The storm over the deep of the creative days (creation.ts).
   storm: 0.35,
+  // The weather (weather.ts): rain on the land, a downpour, rain on a lake
+  // or the sea, a gale, a hailstorm.
+  rain: 0.4,
+  rainHeavy: 0.4,
+  rainWater: 0.35,
+  gale: 0.35,
+  hailLoop: 0.3,
 };
 
 export function createAmbience() {
@@ -51,7 +63,7 @@ export function createAmbience() {
     if (!p) {
       const c = audioContext();
       p = c
-        ? fetch(`/sfx/mapa/${name}.mp3`)
+        ? fetch(`/sfx/mapa/${fileOf(name)}.mp3`)
             .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
             .then((b) => c.decodeAudioData(b))
             .catch(() => null)

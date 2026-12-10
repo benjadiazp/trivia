@@ -66,16 +66,26 @@ function cloudTexture() {
 export const cloudUniforms = {
   cloudMap: { value: null as THREE.Texture | null },
   cloudOffset: { value: new THREE.Vector2() },
+  /** How much cloudier than the field the place, season and weather make it (sky.ts setClouds, weather.ts). */
+  cloudBias: { value: 0 },
 };
 /** The cloud texture, made on first use (also by the WebGPU materials). */
 export const ensureClouds = () => (cloudUniforms.cloudMap.value ??= cloudTexture());
 /** Moves the clouds with the wind: `speed` in world units a second (faster seen from higher). */
-export const blowClouds = (dt: number, speed: number) => cloudUniforms.cloudOffset.value.add(new THREE.Vector2(0.8, 0.3).multiplyScalar(dt * speed));
+export const blowClouds = (dt: number, speed: number) => cloudUniforms.cloudOffset.value.add(cloudWind.clone().multiplyScalar(dt * speed));
+// Where the clouds drift (x, z, about unit length): from the west-south-west
+// by default; the weather (weather.ts) turns it with its wind.
+const cloudWind = new THREE.Vector2(0.8, 0.3);
+export const setCloudWind = (x: number, z: number) => {
+  const l = Math.hypot(x, z);
+  if (l > 1e-3) cloudWind.set((x / l) * 0.85, (z / l) * 0.85);
+};
 // The cloud cover at a world position (density 0-1, and the height map's
 // slope for the light). Scales: one tile of the texture spans 25 units (250 km).
 const CLOUD_GLSL = /* glsl */ `
 uniform sampler2D cloudMap;
 uniform vec2 cloudOffset;
+uniform float cloudBias;
 float cloudDensity(vec2 w) {
   vec2 o = cloudOffset;
   // Weather: wide regions of clear sky and of cloud, drifting slowly. At
@@ -90,7 +100,7 @@ float cloudDensity(vec2 w) {
   vec2 a = (q - o) / 41.0;
   vec2 b = mat2(0.8, -0.6, 0.6, 0.8) * (q - o * vec2(0.7, 1.4)) / 17.3 + 0.37;
   float d = texture2D(cloudMap, a).r * 0.6 + texture2D(cloudMap, b).r * 0.4;
-  return d + (weather - 0.5) * 0.6;
+  return d + (weather - 0.5) * 0.6 + cloudBias;
 }
 `;
 

@@ -7,9 +7,10 @@
 // copies that grow, drawn indirectly, is left for later: the patches are
 // small, and most copies that don't grow cost only their vertex stage.)
 import * as THREE from "three/webgpu";
-import { Fn, attribute, cos, float, floor, length, mix, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, attribute, cos, float, floor, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { METER } from "../units";
 import { shared, u, type N } from "./common";
+import { weatherNodes } from "./weather";
 
 type V2 = { value: THREE.Vector2 };
 type Num = { value: number };
@@ -61,15 +62,19 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
     const s = sin(aRand.z);
     // The wind: gusts rolling across, and each blade's own flutter.
     const gust = sin(world.x.mul(2200).add(t.mul(1.6))).mul(0.5).add(sin(world.y.mul(1700).add(t.mul(1.1))).mul(0.5));
-    const bend = gust.mul(0.35).add(0.25).add(sin(t.mul(4).add(aRand.z.mul(7))).mul(0.15)).mul(p.y).mul(p.y);
+    // Stronger and faster with the weather's wind (weather.ts), bent the way it blows.
+    const windN: N = weatherNodes.wind;
+    const strength = length(windN);
+    const lean: N = normalize(windN.add(vec2(1, 0.4).mul(0.6)));
+    const bend = gust.mul(0.35).add(0.25).add(sin(t.mul(strength.mul(0.4).add(4)).add(aRand.z.mul(7))).mul(0.15)).mul(strength.mul(0.09).add(0.55)).mul(p.y).mul(p.y);
     tip.assign(p.y);
     // Greener and drier blades, mixed; a crop's own colour.
     if (crops) tint.assign(at(g.grassCropColor.value, uvG).rgb.mul(aRand.w.mul(0.3).add(0.85)));
     else tint.assign(mix(vec3(0.16, 0.2, 0.05), vec3(0.42, 0.36, 0.13), aRand.w.mul(0.8).add(aRand.y.mul(0.2))));
     return vec3(
-      p.x.mul(c).sub(p.z.mul(s)).mul(w).add(bend.mul(h).mul(0.6)).add(world.x),
+      p.x.mul(c).sub(p.z.mul(s)).mul(w).add(bend.mul(h).mul(lean.x).mul(0.65)).add(world.x),
       p.y.mul(h).add(ground),
-      p.x.mul(s).add(p.z.mul(c)).mul(w).add(bend.mul(h).mul(0.25)).add(world.y)
+      p.x.mul(s).add(p.z.mul(c)).mul(w).add(bend.mul(h).mul(lean.y).mul(0.65)).add(world.y)
     );
   })();
   // Crops: stems greener below, the ears the crop's colour.

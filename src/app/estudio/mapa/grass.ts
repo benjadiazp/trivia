@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { METER } from "./models";
 import { lifeTime } from "./life";
+import { weatherUniforms } from "./weather";
 
 export type GrassContext = {
   groundAt: (x: number, z: number) => number;
@@ -152,7 +153,7 @@ export function createGrass(ctx: GrassContext) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
   material.customProgramCacheKey = () => `grass-${layer.seg}-${crops}`;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, own);
+    Object.assign(shader.uniforms, uniforms, own, { wWind: weatherUniforms.wWind });
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -161,6 +162,7 @@ attribute vec2 aOffset;
 attribute vec4 aRand;
 uniform vec2 grassCenter;
 uniform vec2 grassTexCenter;
+uniform vec2 wWind;
 uniform float grassPatch;
 uniform float grassHole;
 uniform float grassEdge;
@@ -204,9 +206,12 @@ varying vec3 vGrassColor;`
         vec3 transformed = vec3((position.x * c - position.z * s) * w, position.y * h, (position.x * s + position.z * c) * w);
         // The wind: gusts rolling across, and each blade's own flutter.
         float gust = sin(world.x * 2200.0 + lifeTime * 1.6) * 0.5 + sin(world.y * 1700.0 + lifeTime * 1.1) * 0.5;
-        float bend = (0.25 + 0.35 * gust + 0.15 * sin(lifeTime * 4.0 + aRand.z * 7.0)) * position.y * position.y;
-        transformed.x += bend * h * 0.6;
-        transformed.z += bend * h * 0.25;
+        // Stronger and faster with the weather's wind (weather.ts), bent the way it blows.
+        float windS = length(wWind);
+        vec2 lean = normalize(wWind + vec2(1.0, 0.4) * 0.6);
+        float bend = (0.25 + 0.35 * gust + 0.15 * sin(lifeTime * (4.0 + 0.4 * windS) + aRand.z * 7.0)) * (0.55 + 0.09 * windS) * position.y * position.y;
+        transformed.x += bend * h * 0.65 * lean.x;
+        transformed.z += bend * h * 0.65 * lean.y;
         transformed += vec3(world.x, ground, world.y);
         vTip = position.y;
         ${
@@ -275,6 +280,8 @@ varying vec3 vGrassColor;`
 
   return {
     mesh,
+    /** The ground's height round the target and where it lies (the weather's splashes stand on it). */
+    heights: { tex: uniforms.grassHeight, texCenter: uniforms.grassTexCenter, span: uniforms.grassSpan, fade: uniforms.grassFade },
     /** Each frame: the camera's target and its distance. Returns true when it changed. */
     update(target: THREE.Vector3, distance: number) {
       // From some 250 m down, fully from 120 m.
