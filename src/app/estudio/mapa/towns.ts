@@ -1236,8 +1236,10 @@ export function createTowns(ctx: TownContext) {
   const stale = (b: Built) => isNear(b) && (!b.exact || b.epoch !== epoch);
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
-  let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, planMs: 0, finishMs: 0, changeMs: 0 };
+  let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0 };
   let planMs = 0;
+  // Rebuilds asked for while one was under way (?depurar).
+  let restarts = 0;
   // A rebuild builds the towns that changed a few at a time between frames
   // (the nearest first), so a new year doesn't hold the map still for
   // seconds; the towns shown change together once all are built, so what is
@@ -1247,16 +1249,21 @@ export function createTowns(ctx: TownContext) {
   let job: Job | null = null;
   const SLICE_MS = 12;
   const rebuild = () => {
-    // Towns a rebuild still under way has built already are kept, if still wanted.
+    // Towns a rebuild still under way has built already are kept, if still
+    // wanted: a new ground (tiles streaming in) only regrounds those away
+    // from the focus, as it would have done had they been built at once.
     const carried = job?.done ?? new Map<string, Built>();
-    if (job) clearTimeout(job.timer);
+    if (job) {
+      clearTimeout(job.timer);
+      restarts++;
+    }
     const tPlan = performance.now();
     const list = allTowns().map((t) => ({ ...t, key: keyOf(t.id, t.era) }));
     planMs = Math.round(performance.now() - tPlan);
     const done = new Map<string, Built>();
     const todo = list.filter((t) => {
       const c = carried.get(t.id);
-      if (c && c.key === t.key && c.epoch === epoch) {
+      if (c && c.key === t.key && (c.epoch === epoch || !isNear(c))) {
         done.set(t.id, c);
         return false;
       }
@@ -1304,6 +1311,7 @@ export function createTowns(ctx: TownContext) {
     built = j.list.map((t) => {
       const fresh = j.done.get(t.id);
       if (fresh) {
+        if (fresh.epoch !== epoch) regroundOne(fresh);
         const old = cache.get(t.id);
         if (old) dropWall(old);
         cache.set(t.id, fresh);
@@ -1335,7 +1343,7 @@ export function createTowns(ctx: TownContext) {
     const tChange = performance.now();
     onChange(built.flatMap((b) => b.models));
     const end = performance.now();
-    lastRebuild = { ms: Math.round(end - t0), towns: timed.sort((a, b) => b[1] - a[1]), frames: j.frames, planMs, finishMs: Math.round(tChange - tFinish), changeMs: Math.round(end - tChange) };
+    lastRebuild = { ms: Math.round(end - t0), towns: timed.sort((a, b) => b[1] - a[1]), frames: j.frames, restarts, planMs, finishMs: Math.round(tChange - tFinish), changeMs: Math.round(end - tChange) };
   };
 
   return {

@@ -162,13 +162,13 @@ export function createLabelLayer(o: { gpuMaterial?: (atlas: THREE.Texture, size:
       if (!sp) specs.set(key, (sp = spec()));
       return paint(key, sp);
     },
-    /** Paints every sprite again (the fonts have loaded). */
+    /** Forgets every sprite (the fonts have loaded): each is measured and painted again when next asked for. */
     repaint() {
-      const keys = [...sprites.keys()];
       sprites.clear();
+      specs.clear();
       ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
       shelfX = shelfY = shelfH = 0;
-      for (const k of keys) paint(k, specs.get(k)!);
+      dirty = true;
     },
     setSize(w: number, h: number) {
       size.value.set(Math.max(1, w), Math.max(1, h));

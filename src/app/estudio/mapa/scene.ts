@@ -1330,6 +1330,9 @@ export async function createMapScene(
     return best;
   };
   let overName = false;
+  // When a name took the last tap: inspect.ts leaves it alone (the event goes
+  // on, so the controls see the button go up too).
+  let nameTap: PointerEvent | null = null;
   let downAt: { x: number; y: number; t: number } | null = null;
   const onNameMove = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || e.buttons) return;
@@ -1361,7 +1364,7 @@ export async function createMapScene(
     if (moved > 6 || long) return;
     const hit = hitAt(e.clientX, e.clientY);
     if (!hit) return;
-    e.stopImmediatePropagation();
+    nameTap = e;
     if (hit.kind === "place") pick(hit.id);
     else inspect.select({ type: "territory", id: hit.id });
   };
@@ -1609,6 +1612,7 @@ export async function createMapScene(
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
+    far: params.get("bosques") !== "0",
   });
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
@@ -1872,6 +1876,7 @@ export async function createMapScene(
   const inspect = createInspect({
     container,
     canvas: renderer.domElement,
+    tapTaken: (e) => e === nameTap,
     scene,
     camera,
     requestRender: () => requestRender(),

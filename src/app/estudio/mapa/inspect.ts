@@ -43,6 +43,8 @@ export type LegendGroup = { group: string; name: string; kinds: { name: string; 
 export type InspectContext = {
   container: HTMLElement;
   canvas: HTMLCanvasElement;
+  /** A tap a place name took already (scene.ts): not a choice of what stands there. */
+  tapTaken?: (e: PointerEvent) => boolean;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   requestRender: () => void;
@@ -541,6 +543,10 @@ export function createInspect(ctx: InspectContext) {
   };
   const onUp = (e: PointerEvent) => {
     if (!down || !e.isPrimary || hidden || today) return;
+    if (ctx.tapTaken?.(e)) {
+      down = null;
+      return;
+    }
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const long = performance.now() - down.t > 600;
     down = null;

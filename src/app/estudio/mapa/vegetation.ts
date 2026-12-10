@@ -42,6 +42,8 @@ export type VegetationContext = {
   groundAt: (x: number, z: number) => number;
   /** Is this spot in a town or the camp (no trees in the streets)? */
   inTown: (x: number, z: number) => boolean;
+  /** The woods far away (off with ?bosques=0, to measure them). */
+  far?: boolean;
 };
 
 const CELL = 17 * METER;
@@ -376,7 +378,7 @@ export function createVegetation(ctx: VegetationContext) {
         dirty = true;
       }
       // The far woods, once the near tiles are done.
-      if (!pending && !updateFar(target, version, start + budget)) pending = true;
+      if (!pending && ctx.far !== false && !updateFar(target, version, start + budget)) pending = true;
       // The farmland's trees and vines near the camera.
       if (Math.hypot(target.x - farmAt.x, target.z - farmAt.z) > 0.015 || farmAt.version !== version) {
         farm = ctx.farmland.plantsNear(target.x, target.z, FARM, VINES);
