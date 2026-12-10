@@ -107,6 +107,9 @@ self.addEventListener("fetch", (event) => {
 // they use. `prune`: folders whose saved files not in the list are old
 // versions, deleted (the games' recordings, the map's height files).
 const pageAssets = (html) => [...new Set(html.match(/\/_next\/static\/[^"'\s)\\]+/g) ?? [])];
+// The chunks a page's scripts load later (the map's WebGPU renderer, the
+// creative days): named inside those scripts, not in the page.
+const lazyChunks = (js) => [...new Set(js.match(/static\/chunks\/[A-Za-z0-9_.-]+\.js/g) ?? [])].map((path) => `/_next/${path}`);
 
 const saveAll = async ({ pages, files, prune = [] }, report) => {
   const cache = await caches.open(CACHE);
@@ -126,15 +129,27 @@ const saveAll = async ({ pages, files, prune = [] }, report) => {
   let done = 0;
   let failed = 0;
   const queue = [...all];
+  const known = new Set(all);
+  // The pages' own scripts: the chunks they load later are saved too.
+  const scanned = new Set(assets.filter((path) => path.endsWith(".js")));
   const worker = async () => {
     while (queue.length) {
       const path = queue.shift();
       try {
-        if (!(await cache.match(path))) {
+        let saved = await cache.match(path);
+        if (!saved) {
           const response = await fetch(path);
           if (!response.ok) throw new Error(String(response.status));
-          await cache.put(path, response);
+          await cache.put(path, response.clone());
+          saved = response;
         }
+        if (scanned.has(path))
+          for (const chunk of lazyChunks(await saved.text()))
+            if (!known.has(chunk)) {
+              known.add(chunk);
+              all.push(chunk);
+              queue.push(chunk);
+            }
       } catch {
         failed++;
       }

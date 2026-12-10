@@ -72,7 +72,8 @@ import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 // One draw: a part of a model at a level, drawn from that level's list.
-type Draw = { mesh: THREE.Mesh; counter: number; tris: number };
+// `seen`: when the GPU last drew copies with it (read back), in seconds.
+type Draw = { mesh: THREE.Mesh; counter: number; tris: number; seen: number };
 type Level = { parts: Part[]; draws: Draw[]; anim?: AnimData; texture?: THREE.DataTexture };
 
 const MAX_MODELS = 1024;
@@ -510,7 +511,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         radius: partRadius(p),
       };
       group.add(mesh);
-      draws.push({ mesh, counter: m * S + level, tris: count / 3 });
+      draws.push({ mesh, counter: m * S + level, tris: count / 3, seen: performance.now() / 1000 });
       lvl.draws.push(draws[d]);
     });
     args.needsUpdate = true;
@@ -535,7 +536,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     mesh.count = capacity;
     mesh.userData = { ...data, remake, listBase: slot * capacity + offsets.array[m], level: slot, model: m };
     group.add(mesh);
-    draws.push({ mesh, counter: m * S + slot, tris: count / 3 });
+    draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000 });
     args.needsUpdate = true;
     drawCounter.needsUpdate = true;
     loadedMask.array[m] |= 1 << slot;
@@ -750,6 +751,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       previous.array[n] = before.get(inst) ?? 0xffffffff;
     });
     carryPending = true;
+    // New copies: every draw may be needed until the GPU says otherwise.
+    for (const d of draws) d.seen = performance.now() / 1000;
     strides.needsUpdate = true;
     for (const a of [posYaw, scaleStretch, tilts, info, startState, previous, play]) {
       a.clearUpdateRanges();
@@ -790,9 +793,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       let tris = 0;
       let copies = 0;
       const counted = new Set<number>();
+      const at = performance.now() / 1000;
       draws.forEach((d, i) => {
         const c = drawn[i * 5 + 1];
         if (!c) return;
+        d.seen = at;
         dc++;
         tris += c * d.tris;
         if (!counted.has(d.counter)) {
@@ -886,7 +891,13 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     carryPending = false;
     // Sent with that dispatch.
     whole.clear();
-    if (!reading && now - lastRead > 0.3) {
+    // Each draw costs the renderer some 50 µs of CPU even when the GPU's
+    // list for it is empty; most are (the levels and cards of models out
+    // of view or range). A draw whose list was empty in the read-backs of
+    // the last two seconds is left out; it comes back with the first
+    // read-back that finds copies in it (a fifth of a second later at most).
+    for (const d of draws) d.mesh.visible = now - d.seen < 2;
+    if (!reading && now - lastRead > 0.2) {
       lastRead = now;
       readBack();
     }
