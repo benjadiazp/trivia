@@ -323,9 +323,11 @@ export default function BibleMap() {
   // (window.mapa.scene.flyTo(["jerusalen"], { distance: 1 })).
   useEffect(() => {
     if (!ready || !new URLSearchParams(window.location.search).has("depurar")) return;
-    Promise.all([import("./life"), import("./sky")]).then(([{ storyUniforms }, { setCelestialOverride }]) => {
+    Promise.all([import("./life"), import("./sky"), import("./animation")]).then(([{ storyUniforms }, { setCelestialOverride }, { clipClock }]) => {
       (window as unknown as { mapa: object }).mapa = {
         setCelestialOverride,
+        // The story clock per-copy clips play on (a soldier's fall), to set by hand.
+        clipClock,
         seek: (t: number) => journey && sceneRef.current?.seekStory(storyStep(journey, step), t),
         storyUniforms,
         scene: sceneRef.current,

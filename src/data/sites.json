@@ -1,0 +1,26 @@
+{
+  "about": "Great buildings of the lands beyond Israel, by town (a place id of places.json), in the shape of towns.json's buildings: where they stood (lat, lon), their measures in metres (w across, d along, h tall), the bearing their front faces (degrees from north), the model drawn and the years they stood. The generated towns (towns.ts) add them to their buildings, so houses keep clear of them. Their cards are in landmarks.json (\"models\").",
+  "sites": {
+    "efeso": [
+      { "id": "templo-artemisa", "name": "Templo de Ártemis", "lat": 37.9497, "lon": 27.3639, "w": 50, "d": 105, "h": 22, "yaw": 270, "model": "artemis-temple", "fit": true, "from": -550, "until": 260, "whenSource": "La Atalaya 15/12/2004 págs. 26-29 (hacia 550 a.E.C.; 50 × 105 m sobre una plataforma de 73 × 127 m); ¡Despertad! 8/9/1976 págs. 12-15 (quemado en 356 a.E.C. y rehecho; los godos lo destruyeron hacia 260 E.C.)" }
+    ],
+    "atenas": [
+      { "id": "partenon", "name": "Partenón", "lat": 37.9715, "lon": 23.7266, "w": 30.9, "d": 69.5, "h": 15, "yaw": 90, "model": "parthenon", "fit": true, "from": -438, "until": 1687, "whenSource": "Perspicacia «Atenas» (siglo V a.E.C.); estimado: terminado hacia 438 a.E.C., arruinado por una explosión en 1687 (arqueología); su base, 30,9 × 69,5 m" }
+    ],
+    "babilonia": [
+      { "id": "puerta-istar", "name": "Puerta de Istar", "lat": 32.5434, "lon": 44.4209, "w": 22, "d": 10, "h": 15, "yaw": 0, "model": "ishtar-gate", "from": -575, "until": -275, "whenSource": "La Atalaya 1/11/2011 pág. 12 (obra de Nabucodonosor, que reinó de 624 a 582 a.E.C.); estimados: hacia 575 a.E.C., unos 15 m de alto según su reconstrucción, y en pie hasta que Babilonia quedó casi vacía tras fundarse Seleucia (c. 275 a.E.C.)" }
+    ],
+    "cesarea": [
+      { "id": "teatro-cesarea", "name": "Teatro de Cesarea", "lat": 32.4952, "lon": 34.8909, "w": 62, "d": 58, "h": 24, "yaw": 90, "model": "roman-theatre", "from": -10, "until": 600, "whenSource": "Perspicacia «Cesarea» (obra de Herodes el Grande; la piedra con el nombre de Poncio Pilato se halló en el teatro); unos 62 m de diámetro (arqueología)" },
+      { "id": "acueducto-cesarea-1", "name": "Acueducto de Cesarea", "lat": 32.5075, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700, "whenSource": "Perspicacia «Cesarea» (un acueducto traía agua dulce a la ciudad)" },
+      { "id": "acueducto-cesarea-2", "name": "Acueducto de Cesarea", "lat": 32.50768, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
+      { "id": "acueducto-cesarea-3", "name": "Acueducto de Cesarea", "lat": 32.50786, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
+      { "id": "acueducto-cesarea-4", "name": "Acueducto de Cesarea", "lat": 32.50804, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
+      { "id": "acueducto-cesarea-5", "name": "Acueducto de Cesarea", "lat": 32.50822, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 },
+      { "id": "acueducto-cesarea-6", "name": "Acueducto de Cesarea", "lat": 32.5084, "lon": 34.8925, "w": 20, "d": 3, "h": 9, "yaw": 90, "model": "aqueduct", "from": -10, "until": 700 }
+    ],
+    "alejandria": [
+      { "id": "faro-alejandria", "name": "Faro de Alejandría", "lat": 31.2139, "lon": 29.8857, "w": 41, "d": 41, "h": 122, "yaw": 135, "model": "lighthouse", "from": -270, "until": 1303, "whenSource": "Ayuda «Alejandría» (en la isla de Faros, unos 122 m); ¡Despertad! 8/9/1976 págs. 12-15 (hecho hacia 270 a.E.C. bajo Ptolomeo II; un terremoto lo derribó en 1303; da unos 134 m)" }
+    ]
+  }
+}

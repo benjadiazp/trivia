@@ -11,13 +11,29 @@
 // (so a crowd doesn't breathe in step) and how much it walks rather than
 // stands. The walk advances with the distance actually covered, so the feet
 // don't slide whatever the pace; the idle plays by the clock.
+//
+// A copy can also play one clip once (a soldier falling in a battle): a
+// second vec4 per instance, `animPlay`, holds the clip's first row, frames
+// and seconds, and when it starts on the story's clock (`clipClock`). Before
+// that the copy walks or stands as usual; after it, the clip plays and holds
+// its last frame. It is a pure function of the clock, so a story scrubbed
+// backward stands its fallen up again.
 import * as THREE from "three";
 
-export type Clip = { start: number; frames: number; seconds: number; stride: number };
+/** `once`: baked with its last frame, played a single time and held (a fall). */
+export type Clip = { start: number; frames: number; seconds: number; stride: number; once?: boolean };
 export type AnimData = { file: string; bones: number; fps: number; clips: Record<string, Clip> };
 
 /** The clock of every idle loop (seconds). */
 export const animTime = { value: 0 };
+/** The story's clock (seconds into the step playing), which per-copy clips start on. */
+export const clipClock = { value: 0 };
+
+/** A copy's own clip, as the `animPlay` attribute holds it: first row, frames, seconds, start (frames 0: none). */
+export function clipState(anim: AnimData | undefined, clip: { name: string; start: number } | undefined): [number, number, number, number] {
+  const c = clip && anim?.clips[clip.name];
+  return c ? [c.start, c.frames, c.seconds, clip.start] : [0, 0, 1, 0];
+}
 
 const textures = new Map<string, Promise<THREE.DataTexture | null>>();
 
@@ -52,12 +68,13 @@ export function animTexture(anim: AnimData) {
  * Returns the uniforms: the model workbench (viewer.ts) points `animWalk`
  * at any clip (a fall) and drives the idle by its own clock.
  */
-export function animateMaterial(material: THREE.Material, texture: THREE.DataTexture, anim: AnimData, local: THREE.Matrix4, smooth: boolean, time = animTime) {
+export function animateMaterial(material: THREE.Material, texture: THREE.DataTexture, anim: AnimData, local: THREE.Matrix4, smooth: boolean, time = animTime, clock = clipClock) {
   const walk = anim.clips.walk;
   const idle = anim.clips.idle ?? walk;
   const uniforms = {
     animTex: { value: texture },
     animTime: time,
+    animClock: clock,
     animWalk: { value: new THREE.Vector2(walk.start, walk.frames) },
     animIdle: { value: new THREE.Vector3(idle.start, idle.frames, idle.seconds) },
     animLocal: { value: local.clone() },
@@ -73,6 +90,7 @@ export function animateMaterial(material: THREE.Material, texture: THREE.DataTex
         #if defined(USE_INSTANCING) && defined(ANIMATED)
         uniform highp sampler2D animTex;
         uniform float animTime;
+        uniform float animClock;
         uniform vec2 animWalk; // first row, frames
         uniform vec3 animIdle; // first row, frames, seconds
         uniform mat4 animLocal;
@@ -81,6 +99,8 @@ export function animateMaterial(material: THREE.Material, texture: THREE.DataTex
         attribute vec4 skinWeight;
         // x: animated (0 = at rest), y: walk phase, z: idle offset, w: walking (0-1).
         attribute vec4 animState;
+        // A clip played once: first row, frames, seconds, start on animClock (frames 0: none).
+        attribute vec4 animPlay;
         mat4 animBone(float bone, int row) {
           int x = int(bone + 0.5) * 3;
           vec4 a = texelFetch(animTex, ivec2(x, row), 0);
@@ -102,12 +122,25 @@ export function animateMaterial(material: THREE.Material, texture: THREE.DataTex
           #endif
           return m;
         }
+        // Played once and held at its last frame.
+        mat4 animOnce() {
+          float last = animPlay.y - 1.0;
+          float f = clamp((animClock - animPlay.w) / animPlay.z, 0.0, 1.0) * last;
+          float f0 = floor(f);
+          mat4 m = animPose(int(animPlay.x + f0));
+          #ifdef ANIM_SMOOTH
+          float t = f - f0;
+          if (t > 0.01) m = m * (1.0 - t) + animPose(int(animPlay.x + min(f0 + 1.0, last))) * t;
+          #endif
+          return m;
+        }
         mat4 animMatrix() {
           if (animState.x < 0.5) return mat4(1.0);
           float w = animState.w;
           mat4 m;
+          if (animPlay.y > 0.5 && animClock >= animPlay.w) m = animOnce();
           // Only while starting or stopping are both clips read.
-          if (w > 0.99) m = animClip(animState.y, animWalk);
+          else if (w > 0.99) m = animClip(animState.y, animWalk);
           else {
             m = animClip(animTime / animIdle.z + animState.z, animIdle.xy);
             if (w > 0.01) m = m * (1.0 - w) + animClip(animState.y, animWalk) * w;

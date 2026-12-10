@@ -104,7 +104,7 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -119,6 +119,11 @@ for (const j of journeys) {
         const h = (lat, lon) => heightAt("detail", lon, lat) ?? heightAt("wide", lon, lat);
         const water = [0.25, 0.5, 0.75].filter((t) => h(e.a[0] + (e.b[0] - e.a[0]) * t, e.a[1] + (e.b[1] - e.a[1]) * t) <= 0).length;
         if (h(...e.a) <= 0 || h(...e.b) <= 0 || water < 3) problems.push(`${j.id} step ${i}: partSea should go from shore to shore over water`);
+      }
+      // The battle for Gabaón: one of its phases (gabaon.ts GABAON_PHASES), with a scale for its people.
+      if (e.type === "gabaon") {
+        if (!["siege", "march", "rout", "hail", "sun", "cave"].includes(e.phase)) problems.push(`${j.id} step ${i}: gabaon phase "${e.phase}" unknown`);
+        if (s.scene?.scale == null) problems.push(`${j.id} step ${i}: a gabaon step needs scene.scale`);
       }
       // The walls that fall must be a real-size town standing in that year.
       if (e.type === "wallsFall") {

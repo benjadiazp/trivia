@@ -13,8 +13,8 @@ import { lifeTime } from "./life";
 
 export type GroundCoverContext = {
   groundAt: (x: number, z: number) => number;
-  /** What the land is at a world point: green (0-1), sand (0-1), water. */
-  landAt: (x: number, z: number) => { green: number; sand: number; water: boolean };
+  /** What the land is at a world point: green (0-1, moist scrubland), sand (0-1), water, and open (0-1: not a tilled field). */
+  landAt: (x: number, z: number) => { green: number; sand: number; water: boolean; open: number };
   /** Inside a town's buildings and streets: nothing grows there. */
   inTown: (x: number, z: number) => boolean;
   /** On the WebGPU path: the stones' and shrubs' node material (webgpu/cover.ts). */
@@ -132,7 +132,7 @@ function layer(geometry: THREE.BufferGeometry, side: number) {
 
 export function createGroundCover(ctx: GroundCoverContext) {
   const heights = new Float32Array(TEX * TEX);
-  // r: green, g: sand, b: land (0 water or town), a: unused.
+  // r: green, g: sand, b: land (0 water or town), a: open (0 in a field).
   const land = new Uint8Array(TEX * TEX * 4);
   const heightTex = new THREE.DataTexture(heights, TEX, TEX, THREE.RedFormat, THREE.FloatType);
   const landTex = new THREE.DataTexture(land, TEX, TEX, THREE.RGBAFormat);
@@ -184,7 +184,7 @@ varying vec3 vCoverTint;`;
         kind === "stone"
           ? `
     // Stones everywhere on land, more on the bare and steep ground.
-    float want = landHere.b * (0.12 + 0.25 * (1.0 - landHere.r) + 0.9 * smoothstep(0.08, 0.35, slope)) * (1.0 - landHere.g * 0.7);
+    float want = landHere.b * (0.12 + 0.25 * (1.0 - landHere.r) + 0.9 * smoothstep(0.08, 0.35, slope)) * (1.0 - landHere.g * 0.7) * (0.35 + 0.65 * landHere.a);
     float grow = step(aRand.x, want) * edge * coverFade;
     float size = (0.08 + 0.5 * pow(aRand.w, 4.0)) * ${METER.toFixed(6)} * grow;
     vec3 p = position * size;
@@ -193,7 +193,7 @@ varying vec3 vCoverTint;`;
     vCoverTint = aRand.y < 0.15 ? vec3(0.22, 0.21, 0.2) : mix(vec3(0.42, 0.38, 0.32), vec3(0.56, 0.52, 0.45), aRand.y);`
           : `
     // Shrubs where the land isn't sand, thickest on the scrubby hills.
-    float want = landHere.b * (1.0 - landHere.g) * (0.12 + 0.35 * (1.0 - abs(landHere.r - 0.45) * 2.0)) * (1.0 - smoothstep(0.3, 0.6, slope));
+    float want = landHere.b * landHere.a * (1.0 - landHere.g) * (0.12 + 0.35 * (1.0 - abs(landHere.r - 0.45) * 2.0)) * (1.0 - smoothstep(0.3, 0.6, slope));
     float grow = step(aRand.x, want) * edge * coverFade;
     float size = (0.35 + 0.8 * aRand.w * aRand.w) * ${METER.toFixed(6)} * grow;
     vec3 p = position * vec3(size * (1.1 + aRand.y * 0.6), size, size * (1.1 + aRand.y * 0.6));
@@ -238,7 +238,7 @@ varying vec3 vCoverTint;`;
         land[n * 4] = Math.round(l.green * 255);
         land[n * 4 + 1] = Math.round(l.sand * 255);
         land[n * 4 + 2] = l.water || ctx.inTown(x, z) ? 0 : 255;
-        land[n * 4 + 3] = 255;
+        land[n * 4 + 3] = Math.round(l.open * 255);
       }
     heightTex.needsUpdate = true;
     landTex.needsUpdate = true;
