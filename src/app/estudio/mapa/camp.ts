@@ -658,7 +658,7 @@ type Block = {
   mini?: THREE.InstancedMesh;
   rows?: THREE.InstancedMesh;
   mid?: THREE.InstancedMesh;
-  glow?: THREE.Points;
+  glow?: THREE.Points | THREE.Mesh;
   epoch: number;
   /** The ground it was set on (the terrain's level of detail drawn there then). */
   ground?: (x: number, z: number) => number;
@@ -681,6 +681,11 @@ export type CampOptions = {
   vfx: Vfx;
   /** The camp changed: its models, and (`ground`) where nothing else should grow. */
   changed: (ground: boolean) => void;
+  /**
+   * On WebGPU, where THREE.Points are one pixel: points of a size as quads
+   * (webgpu/materials.ts pointSprites).
+   */
+  points?: (geometry: THREE.BufferGeometry, material: THREE.PointsMaterial) => THREE.Mesh;
 };
 
 export function createCamp(o: CampOptions) {
@@ -728,7 +733,13 @@ export function createCamp(o: CampOptions) {
   let cellBlocks = new Map<string, Block>();
   let epoch = 0;
   let banners: THREE.Mesh | null = null;
-  let manna: THREE.Points | null = null;
+  let manna: THREE.Points | THREE.Mesh | null = null;
+  const pointsOf = (g: THREE.BufferGeometry, m: THREE.PointsMaterial) => {
+    if (!o.points) return new THREE.Points(g, m);
+    const p = o.points(g, m);
+    g.dispose();
+    return p;
+  };
   let near: ModelInstance[] = [];
   let fixed: ModelInstance[] = [];
   let nearSet = new Set<number>();
@@ -1005,7 +1016,7 @@ export function createCamp(o: CampOptions) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
     g.computeBoundingSphere();
-    const p = new THREE.Points(g, glowMaterial);
+    const p = pointsOf(g, glowMaterial);
     p.position.set(bx, 0, bz);
     return p;
   };
@@ -1152,7 +1163,7 @@ export function createCamp(o: CampOptions) {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
       g.computeBoundingSphere();
-      manna = new THREE.Points(g, mannaMaterial);
+      manna = pointsOf(g, mannaMaterial);
       manna.position.set(x, 0, z);
       group.add(manna);
     }

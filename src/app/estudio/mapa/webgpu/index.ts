@@ -1,15 +1,17 @@
-// The WebGPU path of the map (?webgpu), loaded only when asked for: the
-// default WebGL path never downloads three/webgpu.
+// The WebGPU path of the map (graphics.ts: ?webgpu or the Gráficos panel):
+// loaded only when chosen and the browser has WebGPU, so the WebGL path
+// never downloads three/webgpu.
 //
-// Porting a part of the map is file by file: each module that draws with a
-// GLSL patch gets its node material here (materials.ts), and scene.ts picks
-// it when `gpu` is set. Until a part is ported, scene.ts hides it on this
-// path (see SPIKE_HIDDEN there), so it never shows unpatched.
+// Each module that draws with a GLSL patch on WebGL has its node material
+// here (materials.ts and the files beside it), picked by scene.ts when `gpu`
+// is set. Nothing is hidden on this path: a stock material is converted by
+// the renderer, but an onBeforeCompile patch is silently left out, so new
+// materials are written in TSL.
 import * as THREE from "three/webgpu";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 export { createGpuModels } from "./models";
-export { masonryNodeMaterial } from "./materials";
+export { masonryNodeMaterial, pointSprites, streetNodeMaterial, wallNodeMaterial } from "./materials";
 export { groundNodeMaterial, type HoleMask } from "./ground";
 export { skyDomeMaterial } from "./sky";
 export { coverNodeMaterial, floraNodeMaterial, grassNodeMaterial } from "./cover";

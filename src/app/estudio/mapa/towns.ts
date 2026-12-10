@@ -115,6 +115,17 @@ export type TownContext = {
   waterAt: (x: number, z: number) => boolean;
   /** Every other place on the map, to be given a town of its own. */
   places: TownPlace[];
+  /**
+   * On the WebGPU path: the node materials (webgpu/materials.ts) for the
+   * walls, the great buildings and the streets, in place of the GLSL ones.
+   */
+  gpu?: {
+    wall: () => { material: THREE.Material; since: { value: number } };
+    monument: () => THREE.Material;
+    street: () => THREE.Material;
+  };
+  /** Shadow maps are drawn (WebGPU): the towns cast and receive. */
+  shadows?: boolean;
 };
 
 /** A place without a researched plan: it gets a walled town in its land's style. */
@@ -956,7 +967,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
 export function createTowns(ctx: TownContext) {
   const group = new THREE.Group();
   ctx.scene.add(group);
-  const blockLayer = createBlockLayer(group);
+  const blockLayer = createBlockLayer(group, { shadows: ctx.shadows });
   let year = NaN;
   let near = false;
   let built: Built[] = [];
@@ -966,10 +977,11 @@ export function createTowns(ctx: TownContext) {
   const fallen = new Map<string, number>();
   // The walls (cityWalls.ts): one mesh for each town, built in metres around
   // its middle and placed there.
-  const wallMaterial = createWallMaterial();
+  const makeWall = (): { material: THREE.Material; since: { value: number } } => (ctx.gpu ? ctx.gpu.wall() : createWallMaterial());
+  const wallMaterial = makeWall();
   // A town whose walls are falling gets a material of its own (the same
   // shader), with its own time since they gave way.
-  const fallMaterials = new Map<string, ReturnType<typeof createWallMaterial>>();
+  const fallMaterials = new Map<string, ReturnType<typeof makeWall>>();
   const wallMeshes = new Map<Built, THREE.Mesh>();
   // Merlons and doors are drawn only this close to the town's edge (world units).
   const WALL_DETAIL = 1500 * METER;
@@ -979,6 +991,7 @@ export function createTowns(ctx: TownContext) {
       m = new THREE.Mesh(b.wall.geometry, wallMaterial.material);
       m.position.set(...b.wall.origin);
       m.scale.setScalar(METER);
+      m.castShadow = m.receiveShadow = !!ctx.shadows;
       const c = b.wall.collider;
       m.userData.reach = Math.hypot(c.maxX - c.minX, c.maxZ - c.minZ) / 2 + WALL_DETAIL;
       m.userData.detail = true;
@@ -1019,7 +1032,7 @@ export function createTowns(ctx: TownContext) {
         if (since == null) m.material = wallMaterial.material;
         else {
           let f = fallMaterials.get(b.id);
-          if (!f) fallMaterials.set(b.id, (f = createWallMaterial()));
+          if (!f) fallMaterials.set(b.id, (f = makeWall()));
           f.since.value = since;
           m.material = f.material;
         }
@@ -1030,12 +1043,16 @@ export function createTowns(ctx: TownContext) {
     }
   };
   // The streets: ribbons of packed earth laid on the ground.
-  const streetMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  let streetMaterial: THREE.Material;
+  if (ctx.gpu) streetMaterial = ctx.gpu.street();
+  else {
+    streetMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // Streets of packed earth and pebbles.
+    streetMaterial.onBeforeCompile = (shader) => withGroundDetail(shader, "soil", 0.8);
+  }
   let streetMesh: THREE.Mesh | null = null;
-  // Streets of packed earth and pebbles.
-  streetMaterial.onBeforeCompile = (shader) => withGroundDetail(shader, "soil", 0.8);
   // The great buildings, each made by monuments.ts, merged into one mesh.
-  const monumentMaterial = createMasonryMaterial(METER, {}, undefined, true);
+  const monumentMaterial = ctx.gpu ? ctx.gpu.monument() : createMasonryMaterial(METER, {}, undefined, true);
   const monumentCache = new Map<string, THREE.BufferGeometry>();
   let monumentMesh: THREE.Mesh | null = null;
   const drawMonuments = (list: Instance[]) => {
@@ -1080,6 +1097,7 @@ export function createTowns(ctx: TownContext) {
     geometry.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     geometry.setAttribute("aAO", new THREE.BufferAttribute(ao, 1));
     monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
+    monumentMesh.castShadow = monumentMesh.receiveShadow = !!ctx.shadows;
     group.add(monumentMesh);
   };
   // Where streets cross: a grid of cells listing the street points in each.
@@ -1130,6 +1148,7 @@ export function createTowns(ctx: TownContext) {
     geometry.setIndex(idx);
     geometry.computeVertexNormals();
     streetMesh = new THREE.Mesh(geometry, streetMaterial);
+    streetMesh.receiveShadow = !!ctx.shadows;
     group.add(streetMesh);
   };
 

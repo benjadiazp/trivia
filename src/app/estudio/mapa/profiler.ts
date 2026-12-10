@@ -241,6 +241,12 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     setParts(list: ProfiledPart[]) {
       parts = list;
     },
+    /** Shows or hides the panel (the graphics settings); false if it was never made. */
+    setVisible(v: boolean) {
+      if (!panel) return false;
+      panel.style.display = v ? "" : "none";
+      return true;
+    },
     dispose() {
       window.removeEventListener("keydown", onKey);
       if (breakdown) restore(breakdown.hidden);

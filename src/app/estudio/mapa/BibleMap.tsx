@@ -12,6 +12,7 @@ import {
   BackwardIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  Cog6ToothIcon,
   FilmIcon,
   ForwardIcon,
   MagnifyingGlassIcon,
@@ -41,6 +42,7 @@ import type { MapScene, MarkerState } from "./scene";
 import useSpeech from "../../useSpeech";
 import { storyStepToSpeech } from "../../spokenText.mjs";
 import Inspector from "./Inspector";
+import GraphicsPanel from "./GraphicsPanel";
 
 const people = resolvePeople(peopleData as PersonData[]);
 const personName = (id: string) => people.get(id)?.name ?? id;
@@ -112,6 +114,8 @@ export default function BibleMap() {
   const [hour, setHour] = useState(15);
   const [timeFlows, setTimeFlows] = useState(false);
   const [timeOpen, setTimeOpen] = useState(false);
+  // The graphics settings panel (GraphicsPanel.tsx).
+  const [graphicsOpen, setGraphicsOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   // The right-hand controls must stay above the timeline: on a short screen
   // they fold into a second column instead of running under it.
@@ -340,8 +344,13 @@ export default function BibleMap() {
         storyUniforms,
         scene: sceneRef.current,
         setYear,
+        // A journey and its steps, as the chips and arrows choose them.
+        chooseJourney,
+        goToStep,
       };
     });
+    // The journey helpers are remade with the journey and step, which are here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, journey, step]);
 
   // Following a person: fly over all their places.
@@ -496,6 +505,10 @@ export default function BibleMap() {
         setTerritories((on) => !on);
         return true;
       case "escape":
+        if (graphicsOpen) {
+          setGraphicsOpen(false);
+          return true;
+        }
         // The story's camera first (its button is on screen while it films).
         if (filming) {
           sceneRef.current?.releaseCamera();
@@ -804,6 +817,7 @@ export default function BibleMap() {
           onClick={() => {
             setTimeOpen((v) => !v);
             setInfo(false);
+            setGraphicsOpen(false);
           }}
           className={tool}
           title="Hora del día"
@@ -815,12 +829,25 @@ export default function BibleMap() {
           onClick={() => {
             setInfo((v) => !v);
             setTimeOpen(false);
+            setGraphicsOpen(false);
           }}
           className={tool}
           title="Fuentes del mapa"
           aria-pressed={info}
         >
           <InformationCircleIcon className="w-5 h-5" />
+        </button>
+        <button
+          onClick={() => {
+            setGraphicsOpen((v) => !v);
+            setTimeOpen(false);
+            setInfo(false);
+          }}
+          className={tool}
+          title="Gráficos"
+          aria-pressed={graphicsOpen}
+        >
+          <Cog6ToothIcon className="w-5 h-5" />
         </button>
       </div>
       <AnimatePresence>
@@ -870,6 +897,7 @@ export default function BibleMap() {
           </motion.div>
         )}
       </AnimatePresence>
+      <AnimatePresence>{graphicsOpen && <GraphicsPanel getScene={() => sceneRef.current} className={fullscreen ? "top-3 md:top-4" : "top-16"} />}</AnimatePresence>
       <AnimatePresence>
         {info && (
           <motion.div

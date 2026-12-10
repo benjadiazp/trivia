@@ -137,8 +137,6 @@ function pool(texture: THREE.Texture, glow: boolean, gpu?: Gpu) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 3;
-  // Ported: drawn on the WebGPU path (and by ?spike).
-  mesh.userData.webgpu = true;
   return { mesh, geometry, material, center, look, color };
 }
 

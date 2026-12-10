@@ -7,10 +7,10 @@
 import * as THREE from "three";
 import { storyUniforms } from "./life";
 
-const COLS = 8;
-const ROWS = 3;
+export const COLS = 8;
+export const ROWS = 3;
 // The eye's height for each row of the atlas (degrees above the horizon).
-const ELEVATIONS = [12, 40, 72];
+export const ELEVATIONS = [12, 40, 72];
 const TILE = 128;
 
 export type Impostor = {
@@ -23,16 +23,15 @@ export type Impostor = {
 
 /** Bakes the atlas of a model's views (its lightest level is enough). */
 export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D): Impostor {
+  // The WebGPU renderer (webgpu/models.ts) draws into a plain RenderTarget.
+  const gpu = (renderer as unknown as { isWebGPURenderer?: boolean }).isWebGPURenderer === true;
   object.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(object, true);
   const dims = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
   const size = Math.max(dims.x, dims.y, dims.z) * 1.05;
-  const target = new THREE.WebGLRenderTarget(COLS * TILE, ROWS * TILE, {
-    generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter,
-    magFilter: THREE.LinearFilter,
-  });
+  const options = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter } as const;
+  const target = gpu ? new THREE.RenderTarget(COLS * TILE, ROWS * TILE, options) : new THREE.WebGLRenderTarget(COLS * TILE, ROWS * TILE, options);
   const scene = new THREE.Scene();
   // The same light as the actors on the map (story.ts).
   const sun = new THREE.DirectionalLight("#fff1d6", 1.6);
@@ -53,7 +52,7 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object
   const previousScissor = renderer.getScissorTest();
   const previousViewport = renderer.getViewport(new THREE.Vector4());
   const previousScissorBox = renderer.getScissor(new THREE.Vector4());
-  renderer.setRenderTarget(target);
+  renderer.setRenderTarget(target as THREE.WebGLRenderTarget);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.setScissorTest(true);

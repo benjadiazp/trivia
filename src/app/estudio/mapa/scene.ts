@@ -27,6 +27,7 @@ import { createWalk } from "./walk";
 import { createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createContactShadows } from "./contactShadows";
+import { currentGraphics, type Graphics } from "./graphics";
 import { createModels, METER } from "./models";
 import { createMasonryMaterial } from "./masonry";
 import { createTowns } from "./towns";
@@ -101,6 +102,14 @@ export type MapScene = {
   onCinema: (fn: (directing: boolean) => void) => void;
   /** Gives the camera back from the shots, to the view the user had. */
   releaseCamera: () => void;
+  /**
+   * The graphics settings (graphics.ts) as this scene was built: the
+   * renderer it runs on, the shadow quality its materials were made with,
+   * whether the AO pass and the profiler exist. A setting past these needs
+   * a reload; the rest is applied live by `setGraphics`.
+   */
+  graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean };
+  setGraphics: (g: Graphics) => void;
   /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
   inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople" | "select">;
   /** "Territorios": the year's territories stronger, lit under the pointer, a tap opens their card (territories.ts). */
@@ -113,6 +122,21 @@ export async function createMapScene(
   places: Place[],
   importance: Map<string, number>
 ): Promise<MapScene> {
+  // The renderer (graphics.ts): WebGPU (?webgpu, or chosen in the Gráficos
+  // panel), with compute passes choosing the models to draw and TSL
+  // materials (webgpu/); WebGL by default for now, with ?webgl, or where the
+  // browser has no WebGPU (or no adapter). Asked for while the terrain loads; the WebGPU chunk is only
+  // downloaded where it can run.
+  const params = new URLSearchParams(window.location.search);
+  const graphics = currentGraphics();
+  const gpuReady = (async () => {
+    if (graphics.renderer !== "webgpu" || !("gpu" in navigator)) return null;
+    const adapter = await navigator.gpu.requestAdapter().catch(() => null);
+    if (!adapter) return null;
+    const gpuModule = await import("./webgpu");
+    const r = await gpuModule.createRenderer(graphics.stats);
+    return r ? { module: gpuModule, renderer: r } : null;
+  })().catch(() => null);
   const meta: TerrainMeta = await (await fetch("/terrain/terrain.json")).json();
   const load = async (file: string, width: number) => {
     const response = await fetch(file);
@@ -128,8 +152,9 @@ export async function createMapScene(
     photo(meta.regions.detail),
     photo(meta.regions.fine),
   ]);
-  // ?webgpu lights the ground by the hour: it needs the normal maps too.
-  const wantNormals = new URLSearchParams(window.location.search).has("webgpu");
+  // WebGPU lights the ground by the hour: it needs the normal maps too.
+  const gpuChoice = await gpuReady;
+  const wantNormals = !!gpuChoice;
   const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors }, wantNormals);
   const terrain = built.m;
   const project = (lat: number, lon: number) => {
@@ -191,17 +216,9 @@ export async function createMapScene(
   // browser can't reverse depth, the logarithmic one it is.
   // ?profundidad-log forces the old way, to compare.
   const forceLog = new URLSearchParams(window.location.search).has("profundidad-log");
-  // ?webgpu: WebGPURenderer, with compute passes choosing the models to
-  // draw (webgpu/). A spike on the way to a full port: only the parts ported
-  // so far are drawn (the terrain, the sky and the models). Where WebGPU
-  // isn't there, the map stays on WebGL. ?spike draws the same parts on
-  // WebGL, to compare like with like.
-  const params = new URLSearchParams(window.location.search);
-  const gpuModule = params.has("webgpu") ? await import("./webgpu") : null;
-  const gpuRenderer = gpuModule ? await gpuModule.createRenderer(params.has("depurar")) : null;
+  const gpuRenderer = gpuChoice?.renderer ?? null;
   // Its materials only with its renderer.
-  const gpu = gpuRenderer ? gpuModule : null;
-  const spike = !!gpuRenderer || params.has("spike");
+  const gpu = gpuChoice?.module ?? null;
   // Typed as the WebGL one: the calls the map makes on it exist on both;
   // where they differ (anisotropy, the profiler, the sky) it is asked for.
   let renderer = gpuRenderer ? (gpuRenderer as unknown as THREE.WebGLRenderer) : new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: !forceLog, logarithmicDepthBuffer: forceLog });
@@ -217,14 +234,14 @@ export async function createMapScene(
   const MOVING_RATIO = Math.min(FULL_RATIO, 1);
   let slowDevice = false;
   renderer.setPixelRatio(FULL_RATIO);
-  const prof = createProfiler(renderer, container, new URLSearchParams(window.location.search).has("depurar"), () => requestRender());
+  const prof = createProfiler(renderer, container, graphics.stats, () => requestRender());
   // Dynamic resolution: the sharpness the map can hold at a smooth frame
   // rate. The painted ground at full Retina size is what the GPU feels most,
   // so while frames come slower than ~50 a second it draws a little coarser
   // (down to 1 pixel per point), and sharper again when there is room.
-  // ?nitidez=1.5 (with ?depurar) holds the sharpness still, for measuring
-  // (and keeps every frame, even on a device found slow).
-  const pinnedRatio = params.has("depurar") ? Number(params.get("nitidez")) || 0 : 0;
+  // A fixed sharpness (graphics.ts, ?nitidez=1.5) holds it still, for
+  // measuring (and keeps every frame, even on a device found slow).
+  let pinnedRatio = graphics.sharpness;
   let bestRatio = pinnedRatio || FULL_RATIO;
   if (pinnedRatio) renderer.setPixelRatio(pinnedRatio);
   let frameSum = 0;
@@ -283,8 +300,6 @@ export async function createMapScene(
         }
       : undefined
   );
-  // What the spike draws: these (the sky and its lights), the terrain and the models.
-  const spikeShown = new Set<THREE.Object3D>(scene.children);
   let timeFlowing = false;
   let lastSkyTime = performance.now() / 1000;
   let hourListener: (hour: number) => void = () => {};
@@ -295,9 +310,9 @@ export async function createMapScene(
   camera.position.copy(HOME.position);
   // ?webgpu: cascaded shadows from the sun (or the moon), ?sombras=0|1|2
   // (webgpu/shadows.ts). WebGL has none: baked occlusion and contact shadows.
-  const shadows = gpu && gpuRenderer ? gpu.createShadows({ renderer: gpuRenderer, camera, light: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createShadows"]>[0]["light"], quality: gpu.shadowQuality(params) }) : null;
+  const shadows = gpu && gpuRenderer ? gpu.createShadows({ renderer: gpuRenderer, camera, light: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createShadows"]>[0]["light"], quality: graphics.shadows }) : null;
   // With them, screen-space AO near the ground (webgpu/ao.ts).
-  const gpuAO = gpu && gpuRenderer ? gpu.createAO({ renderer: gpuRenderer, scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createAO"]>[0]["scene"], camera, quality: shadows ? gpu.shadowQuality(params) : 0 }) : null;
+  const gpuAO = gpu && gpuRenderer ? gpu.createAO({ renderer: gpuRenderer, scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createAO"]>[0]["scene"], camera, quality: shadows && graphics.ao ? graphics.shadows : 0 }) : null;
 
   const controls = new MapControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -1075,7 +1090,6 @@ export async function createMapScene(
     places
   );
   disposables.push(cities);
-  spikeShown.add(cities.group);
 
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
@@ -1107,15 +1121,13 @@ export async function createMapScene(
   const gpuWater = gpu && gpuRenderer ? gpu.createGpuWater({ ...waterContext, renderer: gpuRenderer, camera, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour }) : null;
   const water = gpuWater ?? createWater(waterContext);
   scene.add(water.group);
-  if (gpuWater) spikeShown.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
 
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender()) : null;
-  const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender(), { levelsOnly: spike });
+  const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
   if (gpuModels) prof.setExtra(gpuModels.stats);
-  spikeShown.add(models.group).add(terrainGroup);
   // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
   const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon"]);
   const CAMPS = new Set(["madian"]);
@@ -1130,6 +1142,14 @@ export async function createMapScene(
   let campContains = (x: number, z: number) => (void x, void z, false);
   const towns = createTowns({
     scene,
+    gpu: gpu
+      ? {
+          wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number } },
+          monument: () => gpu.masonryNodeMaterial(METER, { dressed: true }) as unknown as THREE.Material,
+          street: () => gpu.streetNodeMaterial() as unknown as THREE.Material,
+        }
+      : undefined,
+    shadows: !!shadows,
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
@@ -1266,7 +1286,6 @@ export async function createMapScene(
     const g = on ? farmland.terraceWalls(target.x, target.z, 0.05) : null;
     if (g) {
       terraceMesh = new THREE.Mesh(g, terraceMaterial);
-      terraceMesh.userData.webgpu = true;
       // The terraces' walls shade the step below at a low sun (webgpu/shadows.ts).
       terraceMesh.castShadow = terraceMesh.receiveShadow = !!shadows;
       scene.add(terraceMesh);
@@ -1346,7 +1365,6 @@ export async function createMapScene(
     gpu: gpu?.coverNodeMaterial,
   });
   scene.add(cover.group);
-  spikeShown.add(grass.mesh).add(cover.group).add(flora.mesh);
   // WebGPU shadows (webgpu/shadows.ts): grass, crops, stones, shrubs and
   // flowers receive; the crops' stalks and the stones and shrubs also cast.
   if (shadows) {
@@ -1379,6 +1397,7 @@ export async function createMapScene(
     },
     vfx,
     changed: (ground) => campChanged(ground),
+    points: gpu ? (g, m) => gpu.pointSprites(g as never, m as never) as unknown as THREE.Mesh : undefined,
   });
   campContains = (x, z) => camp.contains(x, z);
   disposables.push(camp);
@@ -1566,16 +1585,16 @@ export async function createMapScene(
       },
     },
   });
-  spikeShown.add(inspect.group);
   disposables.push(inspect);
   // Before Adán (creation.ts): no orchards, boats or travellers; its own animals and trees.
   let creation: Creation | null = null;
   let creationLoading = false;
   let pendingCreation: (() => void) | null = null;
   const primeval = () => !!creation?.look.active;
-  // WebGL: soft contact shadows under people, animals and small things
-  // (contactShadows.ts); WebGPU has its shadow maps (webgpu/shadows.ts).
-  const contact = gpu ? null : createContactShadows(scene);
+  // Soft contact shadows under people, animals and small things
+  // (contactShadows.ts) wherever no shadow maps are drawn: WebGL, and WebGPU
+  // with its shadows off (the default; webgpu/shadows.ts).
+  const contact = shadows ? null : createContactShadows(scene);
   if (contact) disposables.push(contact);
   const pushModels = () => {
     const list = primeval()
@@ -1642,7 +1661,6 @@ export async function createMapScene(
   scene.add(cirrus.mesh, scud.mesh);
   // The clouds show in the sky's cube map (what the water reflects).
   sky.reflect([clouds.mesh, cirrus.mesh, scud.mesh]);
-  spikeShown.add(clouds.mesh).add(cirrus.mesh).add(scud.mesh).add(birds.mesh).add(routeGroup);
   disposables.push(cirrus, scud);
   let lastLayerTime = performance.now() / 1000;
   disposables.push(clouds);
@@ -1936,9 +1954,6 @@ export async function createMapScene(
     gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
     prof.beginDraw();
-    // The spike: what isn't ported yet is left out of this frame (and only this one).
-    const left = spike ? scene.children.filter((o) => o.visible && !spikeShown.has(o) && !o.userData.webgpu && !(o as { isCSS2DObject?: boolean }).isCSS2DObject) : [];
-    for (const o of left) o.visible = false;
     contact?.update(camera.position);
     if (shadows) {
       for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
@@ -1946,7 +1961,6 @@ export async function createMapScene(
     }
     if (gpuAO?.update(distance)) gpuAO.render();
     else renderer.render(scene, camera);
-    for (const o of left) o.visible = true;
     prof.endDraw();
     prof.end("render");
     prof.begin("labels");
@@ -2224,6 +2238,17 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
+    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!gpuAO, stats: graphics.stats },
+    setGraphics(g) {
+      // Shadows and AO switch off (and back on, at the quality they were made with).
+      if (shadows) shadows.enabled = g.shadows > 0;
+      if (gpuAO) gpuAO.enabled = g.shadows > 0 && g.ao;
+      prof.setVisible(g.stats);
+      pinnedRatio = g.sharpness;
+      bestRatio = pinnedRatio || FULL_RATIO;
+      setRatio(bestRatio);
+      requestRender();
+    },
     debug: () => ({
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
@@ -2308,8 +2333,6 @@ export async function createMapScene(
             emit: (kind, at, count, spread, scale) => vfx.emit(kind, at, count, spread, scale),
             sound: (name, volume) => void ambience.play(name, volume),
           });
-          // Stock materials only: drawn on the WebGPU path (?webgpu) too.
-          spikeShown.add(creation.group);
           creation.setYear(currentYear, creationStage(currentYear));
           pendingCreation?.();
           pendingCreation = null;

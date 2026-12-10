@@ -40,7 +40,7 @@ the rounds below.
 | 27 | Streets connected; clear exits through the gates | done: streets.ts; one network per town, a main street from each gate to the market round the buildings, a gate where a street crosses an inner wall, a road from each gate to the nearest highway |
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
 | 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
-| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | in progress: ?webgpu draws ground, sky, water, grass, cover, flowers, clouds, birds, lines, particles, debris, models (GPU culling); left: towns, streets, fields, walls, distant cards and stand-ins, then make it the default and drop WebGL |
+| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | at parity (2026-12-10): every layer draws on WebGPU, towns, walls, streets, great buildings, camp, cards and stand-ins included; the switch is one line (`GRAPHICS_DEFAULTS.renderer` in graphics.ts) but WebGL stays the default until WebGPU is measured not slower on an idle machine (see "WebGPU the default" below; on a busy machine it lost at 1 km). Chosen with `?webgpu` or the Gráficos panel. Next: that measurement, the per-draw CPU cost in three's renderer, then delete the WebGL path |
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | done (sky.ts per-hour physical sky, cube map, stars, moon phase, setCelestialOverride) |
 | 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Next: boat wakes, caustics, spray in storms, sky.ts's cube of the sky in the reflection |
 | 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | done (gabaon.ts, journey "gabaon", see "The battle for Gabaón" below): six steps (the five kings camped round Gabaón, the night march from Guilgal with torches, the rout at dawn up Bet-Horón, hail on the descent to Azecá under a storm bank, the sun held over Gabaón and the moon over the valley of Ayalón with the hours passing on screen, the kings shut in the cave at Maquedá); narration recorded. Next: a fall clip for the soldiers, tilt on ?webgpu |
@@ -206,9 +206,10 @@ is a bit broken", "how deep are the generations"):
   WebGL 2 where WebGPU is missing, so the old `WebGLRenderer` path and its
   GLSL patches are deleted once every layer is ported. No new
   `onBeforeCompile` GLSL: new materials are written in TSL. Until parity,
-  `?webgpu` turns it on and WebGL stays the default; the default switches
-  after both are measured on an idle machine (Jerusalén and Capernaúm in
-  `?depurar`, one tab).
+  `?webgpu` turns it on (or the Gráficos panel). Since 2026-12-10 every
+  layer is at parity; the default flips (`GRAPHICS_DEFAULTS.renderer`) once
+  WebGPU is measured not slower on an idle machine, and `?webgl` then stays
+  as the escape hatch until the WebGL path is deleted, a separate step.
 - Then move per-copy work to compute shaders: picking which copies to draw
   and at what detail (now 3-5 ms of CPU per frame in Jerusalén), grass and
   ground cover with compaction, debris physics and falling bodies in
@@ -937,6 +938,110 @@ then orbiting. GPU times come from different timers on the two renderers
   `models` ~100 ms and `towns` ~56 ms per frame in the profiler while fps
   reads 43 (likely rebuilds on some frames, or the profiler's window).
 
+### WebGPU the default (2026-12-10)
+
+The owner asked why WebGPU wasn't the default. What it lacked, and what was
+done (each looked at on the production build, side by side with `?webgl`).
+**Status**: at parity, but the default stays WebGL (graphics.ts
+`GRAPHICS_DEFAULTS.renderer`, one line) until the measurement below is made
+on an idle machine; the code paths and the Gráficos panel are ready for it.
+
+- **Nothing is hidden any more.** The spike's allow-list (`spikeShown`,
+  `userData.webgpu`) is gone from scene.ts: a layer someone adds later
+  draws on WebGPU too (three converts stock materials; an `onBeforeCompile`
+  patch is silently left out, so new materials are still written in TSL).
+  `?spike` is gone with it.
+- **Renderer choice** (graphics.ts, scene.ts): the default, else `?webgpu` /
+  `?webgl` or the user's setting; WebGL wherever there is no
+  `navigator.gpu` or no adapter. The adapter is asked
+  for while the terrain loads; the WebGPU chunk is downloaded only where it
+  can run, and the ground's normal maps are made only for it.
+- **Towns** (towns.ts, `ctx.gpu`): walls by `wallNodeMaterial` (masonry in
+  metres, the fallen stretches brought to their stub in `positionNode`,
+  as cityWallMaterial.ts describes; one per falling town, as before), the
+  great buildings by `masonryNodeMaterial(METER, { dressed })` with `aAO`,
+  the streets by `streetNodeMaterial` (the soil picture at two sizes; the
+  node material multiplies the vertex colour in itself, so the colour node
+  must not). The block layers already had `blockNodeMaterial`. All cast and
+  receive with `?sombras`.
+- **Models** (webgpu/models.ts): cards and house stand-ins past the last
+  level, as two more lists per model in the same compute cull (cards baked
+  on the WebGPU renderer into a RenderTarget, impostors.ts; a TSL card faces
+  the camera and picks the view; stand-ins are boxes with the facade). A
+  copy playing its own clip keeps a real level out to the card range. The
+  lean (`tilt`: trees on slopes, carts, Gabaón's fallen) now applies. The
+  copy's flags (shown, not stretched, has a clip) are packed in `info.w`:
+  a compute stage may bind only 8 storage buffers on most devices (Apple
+  offers 10), and a ninth broke the cull pass (no houses at all).
+- **Camp** (camp.ts `points`): on WebGPU a THREE.Points is one pixel, so the
+  hearths' glow and the manna are quads (PointsNodeMaterial, one copy per
+  point; webgpu/materials.ts `pointSprites`).
+- **Creation**: the barren ground (`storyUniforms.barren`) in the TSL ground.
+- **Contact shadows** (contactShadows.ts) are drawn wherever there are no
+  shadow maps: WebGL, and WebGPU with `sombras=0` (the default).
+- **Empty draws**: three's WebGPU renderer spends CPU on every indirect draw,
+  even one whose list is empty (Jerusalén at 1 km: about 200 draws a frame,
+  most empty, ~50 µs each on a busy machine, 15-25 ms of "render"). A draw
+  empty in the read-backs of the last two seconds is now hidden; the first
+  read-back that finds copies in it brings it back (≤ 0.2 s; it asks for
+  a frame, and a frame that read nothing back asks for one more 250 ms
+  later, so a still map ends with the draws its view needs). Render objects
+  went from ~280 to ~106 a frame there.
+- **Offline**: the save also stores the chunks the page's scripts load
+  later (sw.js `lazyChunks`): the WebGPU renderer's chunks were saved only if
+  the map had been opened online first. Checked on the production build
+  (port 3042): with the chunks deleted from the cache, "Guardar el estudio"
+  puts them back. Without them the map still opens, on WebGL.
+- **Gráficos panel** (GraphicsPanel.tsx, gear in the right toolbar, Esc
+  closes it): Renderizador (WebGPU / WebGL, reloads), Sombras (Apagadas /
+  Normales / Altas, WebGPU only), Oclusión ambiental (with the shadows),
+  Nitidez (Automática = dynamic resolution, 1×, 1,5×, 2×), Rendimiento en
+  pantalla (the profiler), Restablecer. Saved in localStorage under
+  `mapa-graficos`; `?webgpu`, `?webgl`, `?sombras`, `?nitidez`, `?depurar`
+  win and are kept out of what is saved. Live where the scene allows
+  (`scene.setGraphics`): shadows and AO off and back on at the quality they
+  were made with, sharpness, hiding the profiler; a new shadow quality, the
+  profiler when it was never made, and the renderer reload. Vegetation
+  detail is not offered: the grass and cover patches are sized once, and
+  changing them means rebuilding them. Test with `?…` switches, or with
+  `Storage.prototype.setItem` stubbed for that key, never the owner's.
+- Debug: `window.mapa.chooseJourney(id)` and `goToStep(i)` (with ?depurar).
+
+Side by side (production build, 1470×689, `nitidez=1`, 10:00; screenshots
+kept in the agent's scratchpad, not in the repo): Jerusalén 30 E.C. at
+250 m and 1 km, and in the lower city at street height; Jericó's walls
+fallen; Gabaón steps 4 and 5; Babilonia steps 2 and 5; the camp at Cadés
+by night; the creative days 3 and 6; the Gráficos panel. At parity apart
+from: the ground lit by the hour on WebGPU (intended; under the creative
+days' gloom it reads darker than WebGL's); haze and dust differ slightly.
+Not compared yet: walk mode, Salem 1943 up close, Jerusalén 1000 a.E.C.
+courts, the Lebanon from 2 km, Capernaúm's fields (Capernaúm itself was
+looked at on WebGPU only).
+
+Measured on a **busy** machine (load 6-14, another agent's map tab on
+3044 and other servers running; one tab of ours), so only a rough guide,
+orbiting, medians of one-second readings:
+
+| View | Path | fps | ms/frame | GPU ms | CPU render ms | CPU models ms | tris |
+|---|---|---|---|---|---|---|---|
+| Jerusalén street | WebGL | 32 | 31 | 16.6 | 4.0 | 10.2 | 4.6 M |
+| Jerusalén street | WebGPU (before hiding empty draws) | 58 | 17 | 1.7 | 13.6 | 1.9 | 5.0 M |
+| Jerusalén 1 km | WebGL | 40 | 25 | 21.1 | 3.3 | 11.1 | 3.7 M |
+| Jerusalén 1 km | WebGPU (before) | 29 | 34 | 3.2 | 14.8 | 2.1 | 3.8 M |
+
+- WebGPU's GPU time is a fifth of WebGL's and its model picking a fifth of
+  the CPU; but three's renderer spends far more CPU per draw, which at 1 km
+  made it slower. Hiding the empty draws cuts the draws by more than half;
+  it was not measured again on a quiet machine. A second run after it,
+  load 18: WebGL street 18 fps / 1 km 18 fps (GPU 26-35 ms), WebGPU
+  15 / 17 fps (GPU 2.4-3.2 ms, CPU render 25-38 ms): both swamped by the
+  load, WebGPU a little behind, so the default was left on WebGL.
+  **To do before deleting WebGL**: measure on an idle machine; if the 1 km
+  view is still CPU-bound, look at the per-object uniforms the model draws
+  update (`onObjectUpdate`, five per draw) and the terrain's ~50 chunks,
+  and add the shared level cap (120 / 1500 / 12000) that WebGL has (the GPU
+  path draws up to 5 M triangles at street level).
+
 ### Bakes, shadows and AO (owner, 2026-12-10)
 
 The owner: "what happened to the shadows and ambient occlusion? everything
@@ -1032,8 +1137,8 @@ that."
   (only houses, the Temple and the terrain were looked at); Gabaón's held
   sun was checked through `setCelestialOverride` (the shadows follow it),
   not through the story.
-- **Not done**: the towns, monuments and walls on the WebGPU path (they don't cast or receive
-  there because they aren't drawn there).
+- The towns, monuments, walls and streets now draw on WebGPU and cast and
+  receive (2026-12-10, "WebGPU the default" above).
 
 ### Early Jerusalén and the generated towns (2026-12-09)
 

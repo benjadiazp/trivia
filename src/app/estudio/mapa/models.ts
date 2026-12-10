@@ -19,7 +19,7 @@ import { animTexture, animTime, animateMaterial, clipState, gaitOf, type AnimDat
 
 // Beyond the last level, houses are drawn as plain blocks with the facade
 // shader: a whole city of them costs almost nothing.
-const STAND_IN: Record<string, { color: string; kind: number }> = {
+export const STAND_IN: Record<string, { color: string; kind: number }> = {
   "house-israelite": { color: "#cdb48c", kind: KIND.house },
   "house-egypt": { color: "#d6c49b", kind: KIND.brick },
   "house-greco-roman": { color: "#ece6d8", kind: KIND.house },
@@ -42,9 +42,9 @@ const STAND_IN: Record<string, { color: string; kind: number }> = {
       ])
   ),
 };
-const STAND_IN_RANGE = 1;
+export const STAND_IN_RANGE = 1;
 // Beyond the models' range, copies are cards (impostors.ts) up to this distance.
-const IMPOSTOR_RANGE = 4;
+export const IMPOSTOR_RANGE = 4;
 
 export type ModelId = keyof typeof modelData;
 // The imported models, and those made in code (buildings.ts).
@@ -99,8 +99,7 @@ type Level = { parts: Part[]; meshes: THREE.InstancedMesh[]; anim?: AnimData };
 // The models are compressed with meshopt (scripts/import-models.mjs).
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-/** `levelsOnly`: no cards or stand-ins past the last level (?spike, to compare with the WebGPU path). */
-export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void, options: { levelsOnly?: boolean } = {}) {
+export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void) {
   const group = new THREE.Group();
   scene.add(group);
   const standIns = createBlockLayer(group);
@@ -290,7 +289,6 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       // where others become cards: a card would show it standing.
       if (inst.clip && MODELS[inst.model].anim && d > LEVELS[LEVELS.length - 1].until && d < IMPOSTOR_RANGE) d = LEVELS[LEVELS.length - 1].until * 0.999;
       if (d > LEVELS[LEVELS.length - 1].until) {
-        if (options.levelsOnly) continue;
         // A card, if the model's has been baked (and it isn't stretched to fit).
         const card = impostors.get(inst.model);
         if (!card && !inst.stretch && d < IMPOSTOR_RANGE) load(inst.model, LEVELS.length - 1);
