@@ -313,11 +313,56 @@ export function buffersByOwner(s, d, steps = 7) {
   return { total, rows: [...groups].sort((x, y) => y[1] - x[1]) };
 }
 
+/**
+ * One snapshot: every byte (self sizes) by the first `depth` steps of its
+ * shortest path from the roots, a rough "who holds what" (each object counted
+ * once, under the holder the search reached it through first).
+ */
+export function heapByPrefix(s, d, depth = 10) {
+  const sig = new Int32Array(s.nodeCount).fill(-1);
+  const level = new Uint8Array(s.nodeCount);
+  const names = [""];
+  const ids = new Map([["", 0]]);
+  const intern = (k) => {
+    let i = ids.get(k);
+    if (i === undefined) ids.set(k, (i = names.push(k) - 1));
+    return i;
+  };
+  const queue = new Int32Array(s.nodeCount);
+  let head = 0;
+  let tail = 0;
+  queue[tail++] = 0;
+  sig[0] = 0;
+  while (head < tail) {
+    const n = queue[head++];
+    for (let e = d.firstEdge[n]; e < d.firstEdge[n + 1]; e += s.EF) {
+      const type = d.edgeTypes[s.edges[e + d.ET]];
+      if (type === "weak" || type === "shortcut") continue;
+      const to = s.edges[e + d.ETO] / s.NF;
+      if (sig[to] !== -1) continue;
+      level[to] = Math.min(255, level[n] + 1);
+      if (level[n] < depth) {
+        const name = type === "element" || type === "hidden" ? "[]" : "." + String(s.strings[s.edges[e + d.EN]]).replace(/^\d+ \/ part of key.*/, "{weak}").slice(0, 30);
+        sig[to] = intern(names[sig[n]] + name);
+      } else sig[to] = sig[n];
+      queue[tail++] = to;
+    }
+  }
+  const sums = new Float64Array(names.length);
+  for (let n = 0; n < s.nodeCount; n++) if (sig[n] >= 0) sums[sig[n]] += d.sizeOf(n);
+  // Roll each prefix's bytes up into its own line only (not its parents): lines are disjoint.
+  return [...sums].map((v, i) => [names[i], v]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+}
+
 async function main() {
   const [a, b] = process.argv.slice(2);
   if (!b) {
     const A = readSnapshot(a);
     const dA = describe(A);
+    if (process.env.PREFIX) {
+      for (const [k, v] of heapByPrefix(A, dA, Number(process.env.PREFIX)).slice(0, Number(process.env.TOP ?? 40))) console.log(`  ${(v / 1e6).toFixed(1).padStart(7)} MB  ${k}`);
+      return;
+    }
     const { total, rows } = buffersByOwner(A, dA, Number(process.env.STEPS ?? 7));
     console.log(`ArrayBuffers: ${(total / 1e6).toFixed(1)} MB, by what holds them:`);
     for (const [k, v] of rows.slice(0, Number(process.env.TOP ?? 40))) console.log(`  ${(v / 1e6).toFixed(1).padStart(7)} MB  ${k}`);

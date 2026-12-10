@@ -264,9 +264,9 @@ type Walker = {
   side?: number;
 };
 type Taken = { x: number; z: number; hw: number; hd: number; yaw: number };
-type Built = { taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
+type Built = { noWall: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
 
-function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext): Built {
+function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext, skipWall = false): Built {
   // A river through the town (Babilonia) is water for everything built here;
   // the ground's data there is too coarse to know it (cityRiver.ts).
   const river = era.river ? cityRiver(era.river, era.walls, outerCtx.project) : null;
@@ -720,7 +720,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
   // (Josué 2:15) and, in mud-brick walls, the gate model in each gate.
   let wall: CityWall | null = null;
   const wallModels: { inst: ModelInstance; delay: number }[] = [];
-  if (walled) {
+  if (walled && !skipWall) {
     const platformsNow = platformBoxes;
     const ring: WallLine = { points: poly!, closed: true, inner: false, gates: planGatePoints, house: era.wallHouse ? ctx.project(era.wallHouse.lat, era.wallHouse.lon) : undefined };
     wall = buildCityWall({
@@ -961,7 +961,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext)
     }
     return y;
   };
-  return { taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
+  return { taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
 }
 
 
@@ -1254,7 +1254,12 @@ export function createTowns(ctx: TownContext) {
     return r;
   };
   const isNear = (b: Built) => !!focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < REACH;
-  const stale = (b: Built) => isNear(b) && (!b.exact || b.epoch !== epoch);
+  // Phones (memory.ts): a town past WALL_REACH (15 km) is built without its
+  // walls (their geometry and relief were ~175 MB for every walled town on
+  // the map), and again with them when the camera comes within it.
+  const WALL_REACH = 1.5;
+  const wallsWanted = (c: [number, number] | undefined) => BUDGET.tier !== "low" || !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) < WALL_REACH;
+  const stale = (b: Built) => (isNear(b) && (!b.exact || b.epoch !== epoch)) || (b.noWall && wallsWanted(b.center));
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
   let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0 };
@@ -1306,7 +1311,7 @@ export function createTowns(ctx: TownContext) {
     while (j.todo.length && (all || performance.now() - start < SLICE_MS)) {
       const t = j.todo.shift()!;
       const t1 = performance.now();
-      const b = buildEra(t.id, t.era, j.year, ctx);
+      const b = buildEra(t.id, t.era, j.year, ctx, !wallsWanted(realCenter.get(t.id)));
       j.timed.push([t.id, Math.round(performance.now() - t1)]);
       b.key = t.key;
       b.epoch = epoch;
