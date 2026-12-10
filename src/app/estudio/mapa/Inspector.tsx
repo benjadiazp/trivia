@@ -2,13 +2,13 @@
 
 // The "what is this, who is that" side of the map: the card for a building,
 // gate, person or kind of thing that was tapped (inspect.ts picks it), and
-// the "¿Qué es esto?" helper that labels everything notable in view, with a
-// legend of the kinds of things in the scene.
+// the legend of the "¿Qué es esto?" helper, which labels everything notable
+// in view. BibleMap owns what is chosen and whether the helper is on (Capas,
+// the context menu, Q), so one Esc closes one thing.
 import Link from "next/link";
 import { useEffect, useState, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { QuestionMarkCircleIcon, XMarkIcon } from "@heroicons/react/24/solid";
-import useKeyboard from "../../useKeyboard";
+import { XMarkIcon } from "@heroicons/react/24/solid";
 import peopleData from "@/data/people.json";
 import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
@@ -125,9 +125,22 @@ function cardOf(picked: Picked): Card | null {
   return { title: kind.name, what: GROUPS[kind.group] ?? "", about: kind.about, refs: kind.refs, events: [] };
 }
 
-export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefObject<MapScene | null>; ready: boolean; hidden: boolean }) {
-  const [picked, setPicked] = useState<Picked | null>(null);
-  const [helper, setHelper] = useState(false);
+type Props = {
+  sceneRef: RefObject<MapScene | null>;
+  ready: boolean;
+  hidden: boolean;
+  picked: Picked | null;
+  setPicked: (picked: Picked | null) => void;
+  helper: boolean;
+  setHelper: (on: boolean) => void;
+  /** Where it sits: BibleMap keeps it clear of the other panels. */
+  className: string;
+};
+
+/** The person a picked thing leads to in the genealogy, if any (the context menu). */
+export const personOf = (picked: Picked | null): string | undefined => (picked ? cardOf(picked)?.person : undefined);
+
+export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, helper, setHelper, className }: Props) {
   const [legend, setLegend] = useState<LegendGroup[]>([]);
 
   useEffect(() => {
@@ -136,7 +149,7 @@ export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefOb
     inspect.setPeople((id) => people.get(id)?.name);
     inspect.onSelect(setPicked);
     inspect.onLegend(setLegend);
-  }, [ready, sceneRef]);
+  }, [ready, sceneRef, setPicked]);
 
   useEffect(() => {
     if (ready) sceneRef.current?.inspect.setHelper(helper);
@@ -152,36 +165,10 @@ export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefOb
     sceneRef.current?.inspect.clear();
   };
 
-  // Q: the helper on and off; Esc closes the card.
-  useKeyboard((key) => {
-    if (!ready || hidden) return false;
-    if (key === "q") {
-      setHelper((on) => !on);
-      return true;
-    }
-    if (key === "escape" && picked) {
-      close();
-      return true;
-    }
-    return false;
-  });
-
   const card = picked && !hidden ? cardOf(picked) : null;
   if (!ready || hidden) return null;
   return (
-    <div className="pointer-events-none absolute left-3 md:left-4 bottom-40 md:bottom-36 flex flex-col-reverse items-start gap-2 w-[min(24rem,calc(100%-5.5rem))] max-h-[calc(100dvh-14rem)]">
-      <button
-        onClick={() => setHelper((on) => !on)}
-        aria-pressed={helper}
-        title="Nombrar lo que se ve: edificios, personas, animales y cosas (Q)"
-        className={`pointer-events-auto flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full font-display font-bold text-sm shadow-soft border transition-colors ${
-          helper ? "bg-amber-400 border-amber-500 text-stone-900" : "bg-white/80 backdrop-blur-md border-white/70 text-violet-800 hover:bg-white"
-        }`}
-      >
-        <QuestionMarkCircleIcon className="w-5 h-5" />
-        ¿Qué es esto?
-      </button>
-
+    <div className={`pointer-events-none flex flex-col-reverse items-start gap-2 ${className}`}>
       <AnimatePresence>
         {helper && !card && legend.length > 0 && (
           <motion.div
@@ -192,7 +179,12 @@ export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefOb
             transition={springPop}
             className="pointer-events-auto w-full max-h-[40dvh] overflow-y-auto rounded-2xl px-3 py-2 bg-white/80 backdrop-blur-md border border-white/70 shadow-soft text-sm"
           >
-            <p className="font-display font-bold text-ink mb-1">En esta vista</p>
+            <p className="flex items-center justify-between font-display font-bold text-ink mb-1">
+              En esta vista
+              <button onClick={() => setHelper(false)} className="min-h-9 px-3 -mr-1 rounded-full text-sm text-violet-700 hover:bg-violet-50" title="Quitar los nombres (Q)">
+                Quitar nombres
+              </button>
+            </p>
             {legend.map((g) => (
               <div key={g.group} className="mb-1.5">
                 <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{g.name}</p>
@@ -222,7 +214,7 @@ export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefOb
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={springPop}
-            className="pointer-events-auto w-full max-h-[min(30rem,calc(100dvh-16rem))] overflow-y-auto card p-4 flex flex-col gap-2 border-l-8 border-amber-400"
+            className="pointer-events-auto w-full max-h-full overflow-y-auto overscroll-contain card p-4 flex flex-col gap-2 border-l-8 border-amber-400"
           >
             <div className="flex items-start gap-2">
               <div className="flex-1">
@@ -236,7 +228,7 @@ export default function Inspector({ sceneRef, ready, hidden }: { sceneRef: RefOb
                   </p>
                 )}
               </div>
-              <button onClick={close} title="Cerrar (Esc)" className="p-1.5 rounded-full text-violet-500 hover:bg-violet-50">
+              <button onClick={close} title="Cerrar (Esc)" aria-label="Cerrar" className="grid place-items-center w-11 h-11 -m-2 rounded-full text-violet-500 hover:bg-violet-50">
                 <XMarkIcon className="w-6 h-6" />
               </button>
             </div>

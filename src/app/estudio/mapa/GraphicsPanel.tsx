@@ -4,16 +4,14 @@
 // can change live it does (scene.setGraphics); the rest (the renderer, or a
 // shadow quality its materials weren't made with) reloads the page. Saved in
 // localStorage under one key; the URL's ?webgpu, ?webgl, ?sombras, ?nitidez
-// and ?depurar still win, for testing.
+// and ?depurar still win, for testing. It lives in the «Ajustes» popover.
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
-import { springPop } from "../../ui/motion";
 import { GRAPHICS_DEFAULTS, currentGraphics, saveGraphics, savedGraphics, urlGraphics, type Graphics } from "./graphics";
 import type { MapScene } from "./scene";
 
-type Props = { getScene: () => MapScene | null; className: string };
+type Props = { getScene: () => MapScene | null };
 
-export default function GraphicsPanel({ getScene, className }: Props) {
+export default function GraphicsPanel({ getScene }: Props) {
   const [g, setG] = useState<Graphics>(() => currentGraphics());
   const [built, setBuilt] = useState<MapScene["graphicsBuilt"] | null>(null);
   useEffect(() => {
@@ -62,7 +60,7 @@ export default function GraphicsPanel({ getScene, className }: Props) {
   const row = "flex flex-col gap-1.5";
   const label = "font-semibold text-ink";
   const choice = (on: boolean, disabled = false) =>
-    `px-2.5 py-1 rounded-full font-bold transition-colors ${on ? "bg-violet-600 text-white" : "bg-violet-50 text-violet-700 hover:bg-violet-100"} ${disabled ? "opacity-40 pointer-events-none" : ""}`;
+    `min-h-9 px-3 rounded-full font-bold transition-colors ${on ? "bg-violet-600 text-white" : "bg-violet-50 text-violet-700 hover:bg-violet-100"} ${disabled ? "opacity-40 pointer-events-none" : ""}`;
   const options = <K extends keyof Graphics>(k: K, list: [string, Graphics[K]][], disabled = false) => (
     <div className="flex flex-wrap gap-1.5" aria-disabled={disabled}>
       {list.map(([text, v]) => (
@@ -74,15 +72,7 @@ export default function GraphicsPanel({ getScene, className }: Props) {
   );
 
   return (
-    <motion.div
-      initial={{ opacity: 0, x: 20 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 20 }}
-      transition={springPop}
-      className={`absolute right-16 md:right-[4.5rem] w-[min(21rem,calc(100%-5rem))] card p-4 text-sm text-ink-soft flex flex-col gap-3 ${className}`}
-      role="dialog"
-      aria-label="Gráficos"
-    >
+    <section className="flex flex-col gap-3" aria-label="Gráficos">
       <p className="font-display font-bold text-ink flex items-baseline justify-between">
         Gráficos
         {fps && <span className="text-xs font-mono text-violet-700">{fps}</span>}
@@ -135,9 +125,9 @@ export default function GraphicsPanel({ getScene, className }: Props) {
           ["Sí", true],
         ])}
       </div>
-      <button onClick={() => apply({ ...GRAPHICS_DEFAULTS })} className="self-start px-3 py-1.5 rounded-full border border-violet-200 font-bold text-violet-700 hover:bg-violet-50">
+      <button onClick={() => apply({ ...GRAPHICS_DEFAULTS })} className="self-start min-h-11 px-4 rounded-full border border-violet-200 font-bold text-violet-700 hover:bg-violet-50">
         Restablecer
       </button>
-    </motion.div>
+    </section>
   );
 }

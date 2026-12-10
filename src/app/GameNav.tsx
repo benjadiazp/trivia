@@ -17,6 +17,8 @@ const games = [
 export default function GameNav() {
   const pathname = usePathname();
   if (pathname === "/") return null; // the menu itself already lists the games
+  // The map fills the screen and has its own slim bar, with the way home.
+  if (pathname === "/estudio/mapa") return null;
 
   return (
     <motion.nav
