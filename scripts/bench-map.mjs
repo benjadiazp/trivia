@@ -287,7 +287,8 @@ async function main() {
   let server = null;
   if (!opt("url", null)) {
     if (flag("build")) execSync("npm run build", { stdio: "inherit" });
-    server = spawn("npx", ["next", "start", "-p", String(PORT)], { stdio: "ignore" });
+    // next itself, not through npx: killing npx left the server running.
+    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" });
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
   // A fresh Chrome for every run: after a few WebGPU pages in one browser the
