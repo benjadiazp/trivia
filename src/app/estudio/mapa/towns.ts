@@ -1184,6 +1184,8 @@ export function createTowns(ctx: TownContext) {
   // model layer draws it with less detail, so it looks the same as close in,
   // only simpler. Only the towns near the camera move their people.
   const REACH = 0.35;
+  // Past this (30 km) new ground under a town waits until the camera comes (reground).
+  const FAR = 3;
   // Each outline's box (contains()).
   const boxes = new WeakMap<[number, number][], number[]>();
   let focus: { x: number; z: number } | null = null;
@@ -1634,8 +1636,18 @@ export function createTowns(ctx: TownContext) {
           return areas.some((a) => Math.hypot(b.center[0] - Math.min(Math.max(b.center[0], a.min.x), a.max.x), b.center[1] - Math.min(Math.max(b.center[1], a.min.z), a.max.z)) <= r);
         };
         // Built on the ground as it still is there: current as they stand.
+        // Far from the view (tiles 100 km off come and go as the camera
+        // turns), a town on new ground waits until the camera comes near,
+        // when it is built again exactly (setFocus): there a few metres of
+        // ground are less than a pixel, and regrounding means drawing all
+        // the towns' blocks and streets again (~1 s).
         const keep = (b: Built) => {
-          if (b.epoch === epoch - 1 && !touched(b)) b.epoch = epoch;
+          if (b.epoch !== epoch - 1) return;
+          if (!touched(b)) b.epoch = epoch;
+          else if (focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) > FAR) {
+            b.exact = false;
+            b.epoch = epoch;
+          }
         };
         for (const b of cache.values()) keep(b);
         if (job) for (const b of job.done.values()) keep(b);

@@ -603,7 +603,7 @@ export async function createMapScene(
       if (disposed) return;
       const areas = changedAreas;
       changedAreas = [];
-      cities.refreshGround();
+      cities.refreshGround(areas);
       setRelief(relief, areas);
       requestRender();
     }, 120);

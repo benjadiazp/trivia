@@ -559,14 +559,19 @@ export function createCities(ctx: CityContext, places: Place[]) {
       draw();
     },
     /** The ground under the towns changed (a fine tile came or went). */
-    refreshGround() {
+    /** The ground changed; with `areas` (boxes in world units), only there. */
+    refreshGround(areas?: { min: { x: number; z: number }; max: { x: number; z: number } }[]) {
+      let changed = false;
       for (const c of cities.values())
         for (const i of [...c.instances, ...c.wall]) {
+          if (areas && !areas.some((a) => i.x >= a.min.x && i.x <= a.max.x && i.z >= a.min.z && i.z <= a.max.z)) continue;
           const g = ctx.groundAt(i.x, i.z);
+          if (g === i.g) continue;
           i.y += g - (i.g ?? 0);
           i.g = g;
+          changed = true;
         }
-      if (cities.size) draw();
+      if (changed) draw();
     },
     setRelief(k: number) {
       relief = k;
