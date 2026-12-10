@@ -40,6 +40,14 @@ export const STORY_SUBJECTS = [
   "@marchers", // the middle of the column marching around it
   "@horns", // the seven priests with the horns
   "@ark", // the priests carrying the Ark
+  // The battle for Gabaón (gabaon.ts):
+  "@israel", // Israel's army (the head of the column on the night march)
+  "@amorites", // the Amorites: Adoni-Zédec's camp, then the middle of their flight
+  "@josue", // Josué (near the valley of Ayalón; at the cave of Maquedá)
+  "@sun", // the sun as Josué sees it, standing over Gabaón
+  "@moon", // the moon over the valley of Ayalón
+  "@cave", // the mouth of the cave of Maquedá
+  "@kings", // the five kings at the cave
 ];
 
 const NUMBERS = ["distance", "height", "angle", "tilt", "fov", "roll"];

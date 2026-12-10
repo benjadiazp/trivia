@@ -15,7 +15,7 @@ the rounds below.
 | 2 | City system: each city its own look and feel (architecture mix, density, colours, landmarks) | in progress (cityProfiles.ts: regional stone, markets, shore) |
 | 3 | People behave differently by city (fishermen, soldiers, merchants, market crowds, pilgrims) | done (roles per city profile) |
 | 4 | First-person walk through a city (mouse/keys on the Mac, touch on the iPad) | done (walk.ts; collisions with houses, buildings, walls) |
-| 5 | Shadows the M5/M4 can afford (sun shadow map near the camera) | to do |
+| 5 | Shadows the M5/M4 can afford (sun shadow map near the camera) | in progress (shadows agent): cascaded sun/moon shadows and screen-space AO on ?webgpu, contact shadows on WebGL, Substance-style bakes (AO, curvature, cavity, ground contact) for all models |
 | 6 | Baked occlusion culling (what the terrain hides, worked out once and kept) | to do |
 | 7 | Forests from afar (trees as cards out to ~12 km) | to do |
 | 8 | Jerusalén's houses all alike: more variety | done: houses modelled with Meshy per style (hill country, Galilee basalt, Judean limestone; Canaanite, Egyptian, Mesopotamian, Greek and Roman under way). A style with modelled houses uses only those |
@@ -26,32 +26,34 @@ the rounds below.
 | 13 | Camera clips the terrain; orbit point inside the mountain | done (target kept on the ground, camera floor) |
 | 14 | Thin cloud layers repeat from afar | done (fade out far, warped) |
 | 15 | Story groups too regular, overlapping | done (spacing by animal length, loose flocks, sway) |
-| 16 | People of every background and job; each relevant character their own model | in progress: 35 people modelled (Jesús as JW illustrations show him); 48 more pictured, waiting for 3D (~15 credits each) |
+| 16 | People of every background and job; each relevant character their own model | in progress: 49 people modelled (Jesús as JW illustrations show him). 2026-12-10: María, José (Mary's husband), Daniel, Ester, Juan (apostle), Silas, Timoteo, Lucas, Nehemías, Jonás, Faraón (as the Exodus's), Nabucodonosor, Adán and Eva (in garments of skin, Génesis 3:21; the Creation journey names them); static, not rigged. Still pictured, waiting for 3D (~15 credits each): 15 kinds of people (Babylonian, Assyrian, Persian, Canaanite, Philistine, Midianite, Egyptian priest and noble, girl, carpenter, potter, porter, beggar, Levite singer, sailor, Greek woman, tax collector) and 7 animals. Not pictured (~21 each): Débora, Rut, Noemí, Booz, Ana, Eliseo, Taré, Benjamín, Judá (the last three named by stories) |
 | 17 | Decorative assets | done in code: jars, carts, olive and wine presses, looms, field booths, woodpiles, market stalls, net racks |
 | 18 | Cities that disappear leave ruins by what happened to them | done: places carry `until` and `fate` (ruins, burned, fire); Nínive, Hai, Sodoma added; Jericó burned until rebuilt, Jerusalén after 70 |
 | 19 | Skills to generate models, sound effects and other assets | done: .claude/skills (map-models, map-sounds, map-code-assets, map-test, bible-research); scripts/models |
 | 20 | Houses inconsistent: some textured, some flat | done: Meshy houses per style; masonry.ts draws stone, plaster, brick and earth on everything still built in code |
-| 21 | Landmarks and great buildings with Meshy | in progress: pictures for the temple mount, Antonia, Herodes' palace, Solomon's and David's palaces, the House of the Forest of Lebanon, the stronghold of Zion, Zerubbabel's temple, and pyramids, Ishtar gate, Parthenon, Artemis temple, theatre, aqueduct, lighthouse |
+| 21 | Landmarks and great buildings with Meshy | done: 13 great buildings on Meshy PBR; still in code: the Royal Portico (its model broke), the stronghold of Zion; landmarks of other lands done (2026-12-10, meshy-t2 15000 + n1, 15 credits each, free PBR step): temple of Ártemis at Éfeso, Parthenon at Atenas, Ishtar gate at Babilonia, Caesarea's theatre and aqueduct (its picture redone without the tiled roof), the Pharos at Alejandría (new place). In src/data/sites.json (real coordinates, years, fitted measures from the sources), taken as buildings by the generated towns; cards in landmarks.json. The Pharos stands in the sea: the terrain has no Pharos island |
 | 22 | Performance for what is still to come | done: reversed depth buffer (the ground's GPU time halved), detail chosen once for all models, full pass only when the camera moves, grass in two layers; next: animation by vertex textures |
-| 23 | Animations for the models | started: Meshy rig + walk/idle baked to a texture of bone matrices (animation.ts, scripts/models/blender-anim.py), played by the instancing shader at every level; walk follows the distance covered, idle the clock. Done for israelite-man, israelite-woman, israelite-shepherd; next: the other crowd people (child, farmer, water-carrier, elder, soldiers), falls for battles |
-| 24 | Destruction in the stories (Jericó's walls) | done: debris.ts (blocks fall, bounce, settle; seekable); ragdolls for battles to follow the animation pipeline |
+| 23 | Animations for the models | done for 7 townspeople (man, woman, shepherd, child, farmer, water carrier with her jar held on the shoulder, elder remade in an A-pose so Meshy rigs him, library "Casual Walk") and 4 soldiers (Israel, Canaan, Egypt, Rome: walk, idle, fall-back, fall-front; shield and spear rigid); left: dinosaurs (quadruped rig), the other 4 soldiers (~24 credits) |
+| 24 | Destruction in the stories (Jericó's walls) | done: debris.ts (blocks fall, bounce, settle; seekable). Battle falls: ModelInstance.clip = { name, start } plays a fall once from a time on the story clock (clipClock) and holds it, seekable, WebGL and WebGPU (see map-models skill); no story uses it yet |
 | 25 | Ground detail up close | done: groundDetail.ts pictures on land, fields and streets; groundCover.ts stones and shrubs; next: soften the patch edge, more grass and flowers on dry land |
 | 26 | Accurate placement; terrain adapting around buildings | done: things sampled over their footprint; stone footings on slopes; the ground levelled under great buildings of 20 m and more (pads.ts, in the tiles' own heights, so mesh and groundAt agree). Houses get footings, not pads: the finest mesh has a vertex every 30 m |
 | 27 | Streets connected; clear exits through the gates | done: streets.ts; one network per town, a main street from each gate to the market round the buildings, a gate where a street crosses an inner wall, a road from each gate to the nearest highway |
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
 | 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
-| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | spike done (`?webgpu`, see "WebGPU spike" below); full port to decide |
-| 31 | Textured sky per hour; sun and moon as lights; story control of the sky | in progress (WebGPU porting agent): physical sky into a cube map per hour (background, models' environment, water reflections), stars and moon phase in code, moon by day, `setCelestialOverride` for stories |
+| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | in progress: ?webgpu draws ground, sky, water, grass, cover, flowers, clouds, birds, lines, particles, debris, models (GPU culling); left: towns, streets, fields, walls, distant cards and stand-ins, then make it the default and drop WebGL |
+| 31 | Textured sky per hour; sun and moon as lights; story control of the sky | done (sky.ts per-hour physical sky, cube map, stars, moon phase, setCelestialOverride) |
 | 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Next: boat wakes, caustics, spray in storms, sky.ts's cube of the sky in the reflection |
-| 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | researched (~/trivia-research-cache/research/stories/gabaon.md); to build on the sky override: night march from Guilgal, rout at Gabaón, flight down Bet-Horón, hailstones to Azecá, sun held over Gabaón and moon over the valley of Ayalón for about a day |
+| 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | done (gabaon.ts, journey "gabaon", see "The battle for Gabaón" below): six steps (the five kings camped round Gabaón, the night march from Guilgal with torches, the rout at dawn up Bet-Horón, hail on the descent to Azecá under a storm bank, the sun held over Gabaón and the moon over the valley of Ayalón with the hours passing on screen, the kings shut in the cave at Maquedá); narration recorded. Next: a fall clip for the soldiers, tilt on ?webgpu |
 | 34 | Walls that adapt to the terrain and stay contiguous | done: cityWalls.ts builds each town's walls in code, one mesh per town in metres around its middle. Stations every 4 m, mitred corners, the foot below the lowest ground across the wall, the top smoothed along it and stepped in courses; parts follow a new relief by anchors along the wall. A parapet with merlons (dropped beyond 1.5 km by draw range), towers at corners and every 22–45 m. Gates: in stone walls built in code (two towers, a passage at street height); in mud-brick walls (Jericó, Egypt, Mesopotamia) the Meshy city-gate, made in that style; both tried. Rahab's house in Jericó's gap. Stone or mud brick by land and era (plans/research/walls.md). Each ~10 m stretch carries its fall time; the vertex shader takes it down to a stub (cityWallMaterial.ts: one uniform per falling town; a TSL positionNode later). Walk collisions follow the wall line, with a clear passage at every gate (91 gates in 41 towns probed in 30 E.C.). Gates far from the ring (the temple mount's own) no longer cut it; gates onto the temple courts get no street; inner walls along the ring are left to the ring. Jerusalén in 30 E.C.: 80k triangles, built in 50–100 ms |
 | 35 | Cinematic cameras for storytelling (owner, 2026-12-09) | done (cinema.ts): shots on the story clock (establish, dolly, orbit, crane, track, ground, path, locked, lookUp), cuts and blends, handheld, clearance over ground, sea and buildings; Jericó and the Red Sea filmed; "Cine" mode (bars, no panels, C; Esc or a touch gives the camera back); camera keyframes in the workbench. Next: shots for more steps, depth of field on ?webgpu |
 | 36 | UI to show what is what and who is who: name tags, highlight, info cards | done (inspect.ts, Inspector.tsx, src/data/landmarks.json): tags over the great buildings, named gates, pools and named people when close (by importance, faded by distance, no overlaps, 12 at most); hover (Mac) or tap (iPad) highlights a building or person with a box; a tap opens a card (what it is, years it stood or the periods it is shown in, a summary, references, sources, related events; people link to the genealogy and list their events); "¿Qué es esto?" (Q) labels one or two of each kind of thing in view and lists the kinds; hidden in Hoy. Content for the owner to review: 51 buildings, 15 gates, 80 kinds. Next: a rim glow in TSL on the picked model, tags for the countryside's workplaces once they exist |
 | 37 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
 | 38 | The Earth before Adán: the creative days of Génesis 1 on the timeline, with dinosaurs and volcanoes (owner, 2026-12-09) | done (see "Creation" below): a "Creación" era without dates, a 10-step story, creation.ts, six dinosaur models; to do: narration clips, animated dinosaurs, the WebGPU materials adopting the hooks |
 | 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. Next: the march of Números 10 as a story effect, Elim's 70 palms and 12 springs |
-| 41 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all models being baked; vertex AO for buildings and great buildings done; WebGL contact shadows done; WebGPU cascaded shadows written but not working yet (off by default, `?sombras=2` to try); screen-space AO to do |
 | 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
+| 41 | Jerusalén in 1943 was the generic round town; towns without a plan must look like real towns (owner, 2026-12-09) | done (see "Early Jerusalén and the generated towns" below): Salem and Jebús researched and drawn; generated towns sized by age, walled by rule, fitted to their hill, gates to the roads and the water, streets grown street by street; to do: build towns in a worker, courtyard compounds |
+| 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
+| 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all models being baked; vertex AO for buildings and great buildings done; WebGL contact shadows done; WebGPU cascaded shadows written but not working yet (off by default, `?sombras=2` to try); screen-space AO to do |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -976,3 +978,233 @@ that."
   WebGPU; the 3 ms budget measurement (it needs the shadows working); the
   towns, monuments and walls on the WebGPU path (they don't cast or receive
   there because they aren't drawn there).
+
+### Early Jerusalén and the generated towns (2026-12-09)
+
+Owner: Jerusalén in 1943 a.E.C. showed a round wall about 1 km across round a
+grid of streets: the generic town, not history. Research in
+`~/trivia-research-cache/research/jerusalem-early.md` (Perspicacia «Salem»,
+«Jebús», «David, Ciudad de», «Ofel», «Guihón», «Moria», «Melquisedec»,
+«Jerusalén», «Ciudad», «Calle», «Casa», «Fortificaciones»).
+
+- **Jerusalén before David** (plans/research/jerusalem.json, built by
+  `jerusalem/build.mjs`; the later eras are byte-identical):
+  - `salem` (-1943 to -1473): the spur south of Moria, above Guihón; the
+    same ring as the City of David (3.8 ha; Perspicacia says 4-6 ha). Walls
+    are a modelling choice (no JW figure; the patriarchs' Canaanite towns had
+    gates, Gé 19:1; 23:10; 34:20), lower (7 m), no stronghold. Gates toward
+    Guihón and to the south. Moria is a bare hilltop (Gé 22:2).
+  - `jebus` (-1473 to -1070): walled (Perspicacia «Jerusalén»: a wall found
+    above the water shaft, believed Jebusite), the stronghold of Sión, gates
+    north, toward Guihón and south. Canaanite houses and soldiers.
+  - The Guihón spring is drawn in both (the shaft of 2 Sa 5:8 is in the
+    research as a path). `ciudad-de-david` (-1070 to -1027) already existed
+    and is unchanged.
+  - Both grow street by street (`layout: "organic"`).
+- **Generated towns** (townSpec.mjs, townPlan.ts, build-towns.mjs):
+  - Size by town and age (early to 1070, kingdom to 332, classical): a
+    table in hectares (modelling choices: typical tell and walled areas;
+    great capitals drawn as their core, at most 100 ha and 1,200 houses).
+  - Walls: villages none (Perspicacia «Ciudad»); Levant towns under 2.5 ha
+    none; all others walled; Belén from Rehoboam (2 Cr 11:5, 6).
+  - Outline fitted to the ground once, in build-towns.mjs, from the 30 m and
+    100 m heights (towns.json `sites`), so it doesn't change as tiles load:
+    the middle moves to the top of the nearest rise and the edge follows the
+    contour that gives the town its size; on flat land an irregular mound;
+    rivers and shores cut it in the browser.
+  - Gates: one in a small town, more in a city: the main gate toward the
+    nearest highway, then toward the water (or the valley below, where the
+    spring is), then other roads. The well outside the gate nearest the
+    water, the threshing floor on the highest ground outside.
+  - Streets: the main ways from the gates to the square inside the main
+    gate (kept open), lanes branching off every 20-35 m, wandering and
+    turning along the contours on slopes, joining the next street they meet;
+    alleys into what is left, from which lanes grow again. Greek and Roman
+    cities (and large towns in that age) keep the grid.
+  - Houses packed along both sides of every street, a back-to-back row
+    behind, the blocks filled, each house facing its nearest street.
+  - Guards by people: Canaanite, Philistine (Guerar), Egyptian, Assyrian,
+    Babylonian, Persian, Roman.
+  - `towns.layouts()` gives the vegetation work each town's outline,
+    footprints taken, houses and fields (read only); `rebuildStats()` the
+    last rebuild's time per town (`?depurar`). The fields code is unchanged.
+- **Checked** (port 3028): Jerusalén 30 E.C. streets, network, gates, exits
+  and people identical before and after; 1943 and 1300 small towns on the
+  ridge; Siquem and Hebrón follow their hills, Guerar a mound. Rebuild on a
+  busy machine (several map agents, not a quiet-machine figure): -1943 about
+  1.0-1.7 s, -1300 0.7-1.3 s, -1070 2-3 s, 30 E.C. 2.9-6.9 s (before, same
+  conditions roughly: 0.6, 0.6, 0.1 cached, 1.9 s); the great capitals cost
+  0.3-0.8 s each. To do: build towns in a worker, fewer houses for the
+  capitals far from the camera, compounds round shared courtyards, the
+  Euphrates through Babilonia drawn as such.
+
+#### Towns without a researched plan (audit)
+
+Every place that gets a generated town, by age (years clipped to the place's
+own; Jericó lies burned from 1472 to about 940, Jerusalén after 70; the
+researched eras cover Jerusalén from 1943 a.E.C. to 70 E.C. and Jericó to
+1472). Size, walls, gates and street layout as the generator now draws them
+(villages and camps have entries, not gates). Menfis is not a place on the
+map. Before this change every one of them was an oval of 110-520 m with two
+gates, walls (except the 7 villages) and the lane grid.
+
+| Place | Style | Ages |
+|---|---|---|
+| ur | mesopotamia | -2078…-1070: 50 ha, walls, 3 gates, organic; -1070…-332: 50 ha, walls, 3 gates, organic; -332…100: 50 ha, walls, 3 gates, grid |
+| haran | mesopotamia | -1950…-1070: 15 ha, walls, 2 gates, organic; -1070…-332: 15 ha, walls, 2 gates, organic; -332…100: 15 ha, walls, 2 gates, grid |
+| babilonia | mesopotamia | -2269…-1070: 100 ha, walls, 4 gates, organic; -1070…-332: 100 ha, walls, 4 gates, organic; -332…100: 100 ha, walls, 4 gates, grid |
+| siquem | levant | -1943…-1070: 6 ha, walls, 1 gate, organic; -1070…-332: 6 ha, walls, 1 gate, organic; -332…100: 4 ha, walls, 1 gate, organic |
+| betel | levant | -1943…-1070: 3 ha, walls, 1 gate, organic; -1070…-332: 3 ha, walls, 1 gate, organic; -332…100: 3 ha, walls, 1 gate, organic |
+| hebron | levant | -1940…-1070: 5 ha, walls, 1 gate, organic; -1070…-332: 5 ha, walls, 1 gate, organic; -332…100: 6 ha, walls, 1 gate, organic |
+| guerar | levant | -1919…-1070: 6 ha, walls, 1 gate, organic; -1070…-332: 5 ha, walls, 1 gate, organic; -332…100: 4 ha, walls, 1 gate, organic |
+| beer-seba | levant | -1915…-1070: 1.5 ha, no walls, 1 gate, organic; -1070…-332: 1.5 ha, walls, 1 gate, organic; -332…100: 2 ha, no walls, 1 gate, organic |
+| jerusalen | levant | 70…100: 80 ha, walls, 4 gates, grid |
+| penuel | levant | -1761…-1070: 1.5 ha, village, 0 gates, organic; -1070…-332: 1.5 ha, village, 0 gates, organic; -332…100: 1.5 ha, village, 0 gates, organic |
+| belen | levant | -1758…-1070: 1.5 ha, no walls, 1 gate, organic; -1070…-332: 2 ha, walls, 1 gate, organic; -332…100: 3 ha, walls, 1 gate, organic |
+| dotan | levant | -1750…-1070: 3 ha, village, 0 gates, organic; -1070…-332: 3 ha, village, 0 gates, organic; -332…100: 2 ha, village, 0 gates, organic |
+| madian | levant | -1750…-1117: 1 ha, camp, 0 gates, organic |
+| rameses | egypt | -1600…-1070: 60 ha, walls, 3 gates, organic; -1070…-332: 60 ha, walls, 3 gates, organic; -332…100: 60 ha, walls, 3 gates, grid |
+| cades | levant | -1943…-1070: 1.5 ha, village, 0 gates, organic; -1070…-332: 1.5 ha, village, 0 gates, organic; -332…100: 1.5 ha, village, 0 gates, organic |
+| jerico | levant | -1070…-332: 3 ha, walls, 1 gate, organic; -332…100: 6 ha, walls, 1 gate, organic |
+| nazaret | levant | -3…100: 1.5 ha, village, 0 gates, organic |
+| cana | levant | 29…100: 2 ha, village, 0 gates, organic |
+| capernaum | levant | 29…100: 5 ha, village, 0 gates, organic |
+| betania | levant | 32…100: 1.5 ha, village, 0 gates, organic |
+| damasco | levant | -1943…-1070: 10 ha, walls, 2 gates, organic; -1070…-332: 15 ha, walls, 2 gates, organic; -332…100: 40 ha, walls, 3 gates, grid |
+| tarso | classical | -850…-332: 20 ha, walls, 2 gates, grid; -332…100: 30 ha, walls, 3 gates, grid |
+| antioquia | classical | -300…100: 80 ha, walls, 4 gates, grid |
+| seleucia | classical | -300…100: 20 ha, walls, 2 gates, grid |
+| salamina | classical | -1100…-1070: 15 ha, walls, 2 gates, grid; -1070…-332: 15 ha, walls, 2 gates, grid; -332…100: 20 ha, walls, 2 gates, grid |
+| pafos | classical | -320…100: 15 ha, walls, 2 gates, grid |
+| perga | classical | -1000…-332: 10 ha, walls, 2 gates, grid; -332…100: 15 ha, walls, 2 gates, grid |
+| antioquia-pisidia | classical | -290…100: 15 ha, walls, 2 gates, grid |
+| iconio | classical | -1000…-332: 8 ha, walls, 2 gates, grid; -332…100: 10 ha, walls, 2 gates, grid |
+| listra | classical | -6…100: 5 ha, walls, 1 gate, grid |
+| derbe | classical | -50…100: 4 ha, walls, 1 gate, grid |
+| atalia | classical | -150…100: 10 ha, walls, 2 gates, grid |
+| troas | classical | -310…100: 20 ha, walls, 2 gates, grid |
+| neapolis | classical | -650…-332: 6 ha, walls, 1 gate, grid; -332…100: 8 ha, walls, 2 gates, grid |
+| filipos | classical | -356…-332: 15 ha, walls, 2 gates, grid; -332…100: 15 ha, walls, 2 gates, grid |
+| tesalonica | classical | -315…100: 30 ha, walls, 3 gates, grid |
+| berea | classical | -430…-332: 8 ha, walls, 2 gates, grid; -332…100: 10 ha, walls, 2 gates, grid |
+| atenas | classical | -700…-332: 40 ha, walls, 3 gates, grid; -332…100: 60 ha, walls, 3 gates, grid |
+| corinto | classical | -700…-332: 30 ha, walls, 3 gates, grid; -332…100: 50 ha, walls, 3 gates, grid |
+| efeso | classical | -1000…-332: 40 ha, walls, 3 gates, grid; -332…100: 60 ha, walls, 3 gates, grid |
+| mileto | classical | -700…-332: 25 ha, walls, 2 gates, grid; -332…100: 30 ha, walls, 3 gates, grid |
+| tiro | levant | -1467…-1070: 16 ha, walls, 2 gates, organic; -1070…-332: 20 ha, walls, 2 gates, organic; -332…100: 40 ha, walls, 3 gates, grid |
+| cesarea | classical | -22…100: 25 ha, walls, 2 gates, grid |
+| sidon | levant | -2200…-1070: 15 ha, walls, 2 gates, organic; -1070…-332: 20 ha, walls, 2 gates, organic; -332…100: 30 ha, walls, 3 gates, grid |
+| mira | classical | -500…-332: 8 ha, walls, 2 gates, grid; -332…100: 10 ha, walls, 2 gates, grid |
+| siracusa | classical | -734…-332: 30 ha, walls, 3 gates, grid; -332…100: 40 ha, walls, 3 gates, grid |
+| regio | classical | -720…-332: 15 ha, walls, 2 gates, grid; -332…100: 15 ha, walls, 2 gates, grid |
+| puteoli | classical | -531…-332: 15 ha, walls, 2 gates, grid; -332…100: 20 ha, walls, 2 gates, grid |
+| roma | classical | -753…-332: 60 ha, walls, 3 gates, grid; -332…100: 100 ha, walls, 4 gates, grid |
+| ninive | mesopotamia | -2200…-1070: 60 ha, walls, 3 gates, organic; -1070…-632: 100 ha, walls, 4 gates, organic |
+| hai | levant | -1943…-1473: 3 ha, walls, 1 gate, organic |
+| sodoma | levant | -2200…-1919: 6 ha, walls, 1 gate, organic |
+
+### The battle for Gabaón (2026-12-10)
+
+Research: `~/trivia-research-cache/research/stories/gabaon.md` and its
+folder (TNM Josué 10; Perspicacia «Gabaón», «Ayalón», «Bet-horón», «Azeqá»,
+«Maquedá»). The Bible gives no year: the steps say "hacia 1473 a.E.C." with
+the note that it was after Jericó and Hai.
+- **Places added:** Gabaón (el-Jib, city), Valle de Ayalón and Subida de
+  Bet-Horón (natural: no town drawn), Azecá (Tell Zakariyeh), Maquedá
+  (probable: Khirbet el-Kheishum, ~4 km NNE of Azecá).
+- **gabaon.ts**, effect `{ type: "gabaon", phase }` (siege, march, rout,
+  hail, sun, cave), each step with `scene.scale` (1, 6, 2, 3, 2, 1). Every
+  frame is a function of t; only particles and sounds need playing. Armies
+  of 250 Amorites and 200 Israelites (soldier-canaan, soldier-israel), the
+  kings' five camps of goat-hair tents, torches (fire particles) on the
+  night march, the Guilgal camp shown on the first two steps (camp.ts).
+  The fallen topple (`tilt`, no fall clip yet); no Israelite falls (Josué
+  10:21). The flight is told fast while the camera is wide and slow while
+  it is close. The figures stand on the ground as drawn (`standAt` in the
+  story context: a chunk can stand metres above the samples).
+- **Hail:** vfx kind `hail` (solid pale stones, ~3,000 alive), dust where
+  they strike, a bank of dark clouds over the fleeing army only and a
+  little gloom; Israel follows 1.4 km behind, out of it.
+- **Sun and moon:** `setCelestialOverride` holds the sun at the hour whose
+  bearing, seen from Josué's place below Bet-Horón Baja, is Gabaón's (about
+  9:40, ~44° up), the moon low over the valley of Ayalón (Perspicacia
+  «Ayalón»: Josué was probably near that plain), shown by day; the sun stays
+  there through the cave step. A line on screen counts the hours passing
+  ("Han pasado N horas y el sol sigue sobre Gabaón") while the pursuit goes on.
+- **Shots** in journeys.json (new subjects `@israel @amorites @josue @sun
+  @moon @cave @kings`); music `pursuit`, `battle`, `miracle` (hail; Josué's
+  words), `triumph` (the cave closed); sounds `battle` and `hail` (new,
+  220 credits), `warCry`, `march`.
+- **Illustration, not from the Bible:** numbers of men, tents, torches, the
+  routes between the named places, the clouds, Josué's exact place, the
+  cave's look.
+- **Left:** a fall clip for soldiers (Meshy animation); `tilt` is not read by
+  webgpu/models.ts, so on ?webgpu the fallen stand; the march of the kings
+  out of the cave (Josué 10:22-27) is not shown.
+
+### Plants and farmland (2026-12-10)
+
+The owner saw a square block of olive trees east of Jerusalén ("why are
+the trees placed in a grid?") and fields like stickers. Placement is now one
+system (research: ~/trivia-research-cache/research/vegetation.md):
+
+- `ecology.ts`: fields any layer samples at a world point, worked out per
+  500 m tile on a 50 m grid (bilinear, so no square steps): height, slope and
+  its direction in metres from the ground's own mesh (finer when the fine
+  tiles arrive: `refine()`), north-facing slopes, hollows at 150 m and 600 m
+  (wadis), nearness to water, green and sand from the photo (bilinear), one
+  moisture, and live: how near a town of the year is, the roads of the year.
+- `vegetation.ts`: wild plants on a world lattice of 17 m cells, one hashed
+  candidate each, kept by the density at its own point (blue-noise-like,
+  seamless: tiles are only a cache). Species weights rise and fall smoothly
+  with the fields and the region: cedars high on the Lebanon (junipers
+  below), oaks and terebinths in moist hills (Galilea, Carmel, Basán), wild
+  olives on the slopes, sycamore figs in the low plains, the Jordán's thicket
+  of tamarisks, poplars and reeds, palms at the oases and the Nile, acacias
+  in desert wadis, shrubs round the trees; groves and clearings by noise;
+  cleared round towns; none in towns, fields, roads, the camp or water.
+  Random turn, size by moisture, a lean on slopes. Stand-ins until models
+  exist: oak/terebinth = sycamore fig, juniper = small cedar, poplar = tall
+  tamarisk, reeds = papyrus. Tiles are planted a few milliseconds a frame;
+  wild copies are held to a budget of ~6,000 (thinned further when the woods
+  are thick).
+- `farmland.ts` owns the fields (towns.ts no longer makes them; it hands
+  over its outline, its gates' streets and the spots it keeps: threshing
+  floor, presses, folds, well). Round each town standing in the year the
+  land is cut into Voronoi cells (62 m, 85 m on the plains of Egypt and
+  Mesopotamia) with paths between; nearer cells are tilled, further ones
+  thin out to pasture. On slopes a parcel runs along the contour and is
+  terraced: a stone wall every 1.5 m of height, drawn by the ground shader
+  from the height itself and, near the camera, as low dry-stone walls in
+  code (masonry). Olives and vines stand on the terraces in rows along them;
+  orchards of palms at Jericó and En-guedí; Gethsemane is a fixed olive
+  grove on the Mount of Olives, which is mostly olives. Crops: barley,
+  wheat, flax, gardens near the town, fallow, ploughed, stubble, olives,
+  vines, palms. The season (`fieldUniforms.fieldSeason`, `SEASON`) is
+  Nisán by default: barley ripe and some reaped, wheat green-gold, flax in
+  bloom. Booths in some fields and vineyards (Isaías 1:8; 5:2). Towns are
+  laid out a few seeds per frame, nearest first (those over 6 km away wait).
+- The ground of the parcels is painted by the ground's shaders (life.ts
+  `FIELD_GLSL`, webgpu/ground.ts in TSL) from a 2048² mask round the camera
+  (4 m texels: kind, row direction, terraced, a soft edge), with rows and
+  furrows along each parcel, patches, field walls, olive crowns painted in
+  rows from afar, and ragged edges.
+- grass.ts has a third layer: crop stalks with their ears (barley, wheat,
+  flax, garden plants, stubble), denser and taller than grass, from the same
+  mask; grass, ground cover and flowers read the ecology and the farmland
+  (thicker in moist hollows, weeds under olives, no shrubs in tilled fields,
+  flowers in open meadows and fallow).
+- Hooks for row 29: `farmland.parcels()` (kind, outline, rows, terraces)
+  and `WORK` (ploughing, reaping, gleaning as Rut, pruning, the vintage,
+  beating olives, by season).
+- Measured only on a busy machine (load 37-60, other map tabs open), so
+  frame rates mean little: `vegetation.update` per frame while orbiting
+  Jerusalén ~0.2 ms mean (WebGPU) / 1.4 ms mean, 7.5 ms worst (WebGL);
+  laying out Jerusalén's ~1,500 parcels takes ~160 ms in all, spread over
+  frames; an ecology tile ~1.3 ms. Plant copies near Jerusalén: ~4,400 (was
+  ~2,500). To do: measure fps and GPU on a quiet machine (the stalks' layer
+  is ~1.4 M triangles, 210² tufts of 32, drawn only when a field is in its
+  patch; the owner's 200 m spot read 3.6 M triangles before, 8.2 M after).
+- Known: fields depend on which ground tiles were loaded when a town was
+  laid out (heights from the mesh); the woods round Nazaret stay thin (the
+  photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.

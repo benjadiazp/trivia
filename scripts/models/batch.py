@@ -203,7 +203,9 @@ def main():
             # The idle is made in Blender (breathing in the model's own pose)
             # unless the batch asks for Meshy's ("meshyIdle": true).
             meshy_idle = batch[k].get("meshyIdle", False)
-            names = ("walk", "idle", "fall") if meshy_idle else ("walk", "fall")
+            names = ["walk", "idle"] if meshy_idle else ["walk"]
+            # Falls (fall.glb, fall-back.glb...): each its own clip, played once.
+            names += sorted(f[:-4] for f in os.listdir(d) if f.startswith("fall") and f.endswith(".glb"))
             clips = {c: f"{d}/{c}.glb" for c in names if os.path.exists(f"{d}/{c}.glb")}
             if not os.path.exists(f"{d}/rig.glb") or "walk" not in clips:
                 print(k, "no rig.glb or walk.glb yet")
@@ -212,6 +214,15 @@ def main():
             # Levels as the static model had them, so the map's budgets hold.
             tris = [max(t, 300) for t in have["tris"]]
             cfg = {"id": k, "rig": f"{d}/rig.glb", "clips": clips, "out": f"{WORK}/models/{k}", "size": ["height", have["meters"][1]], "lodTris": tris, "texSizes": LODS["p"][1], "breathe": not meshy_idle}
+            # Bones kept in the model's pose in every clip (an arm holding a jar on the shoulder).
+            if batch[k].get("freeze"):
+                cfg["freeze"] = batch[k]["freeze"]
+            # A model made in an A-pose to be rigged: its idle lowers the arms this much.
+            if batch[k].get("armsDown"):
+                cfg["armsDown"] = batch[k]["armsDown"]
+            # Its staff held upright with the arm out: turned so it stands upright when the arm hangs.
+            if batch[k].get("propUpright"):
+                cfg["propUpright"] = True
             r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{REPO}/scripts/models/blender-anim.py", "--", json.dumps(cfg)], capture_output=True, text=True)
             out = [l for l in r.stdout.splitlines() if l.startswith(("STATS", "CLIP", "PROP"))]
             print(k, "\n  ".join(out) if out else (r.stdout + r.stderr)[-800:])

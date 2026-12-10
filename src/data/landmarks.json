@@ -1,6 +1,8 @@
 {
   "about": "What the map's name tags and info cards say about its great buildings, gates, pools, named people and kinds of things (inspect.ts, Inspector.tsx). Building ids are those of towns.json (plans/research/jerusalem.json); gates are keyed by town and the slug of their name there. Summaries are written in our own words from the research notes (plans/research/, ~/trivia-research-cache/) and the sources given. Checked by npm run check:mapa.",
   "eras": {
+    "jerusalen/salem": "la Salem de Melquisedec",
+    "jerusalen/jebus": "la Jebús de los jebuseos",
     "jerusalen/ciudad-de-david": "la Ciudad de David",
     "jerusalen/salomon": "la Jerusalén de Salomón",
     "jerusalen/reino-dividido": "el reino de Judá",
@@ -725,6 +727,111 @@
         "El arca se detiene"
       ],
       "priority": 10
+    },
+    "manantial-guihon": {
+      "tag": "Manantial de Guihón",
+      "what": "Manantial",
+      "summary": "El manantial que brota a borbotones en una cueva del valle de Cedrón, junto a la colina de la ciudad y fuera de sus muros. Desde muy temprano un canal, un pozo y un pasadizo permitían sacar su agua sin salir de la ciudad; quizás por ahí entró Joab cuando David tomó Jebús. Allí ungieron rey a Salomón.",
+      "refs": [
+        "2 Samuel 5:8",
+        "1 Reyes 1:33, 38",
+        "2 Crónicas 32:30"
+      ],
+      "sources": [
+        "Perspicacia «Guihón»",
+        "Perspicacia «Jerusalén»"
+      ],
+      "priority": 6
+    },
+    "templo-artemisa": {
+      "tag": "Templo de Ártemis",
+      "what": "Templo",
+      "summary": "El gran templo de la diosa Ártemis, a las afueras de Éfeso, contado entre las siete maravillas del mundo antiguo. Medía unos 50 metros de ancho por 105 de largo y atraía a peregrinos de todas partes. De él vivían muchos artesanos, como el platero Demetrio, que hacía templetes de plata de la diosa; cuando Pablo predicó en Éfeso, los plateros armaron un gran alboroto en el teatro.",
+      "refs": [
+        "Hechos 19:23-41"
+      ],
+      "sources": [
+        "La Atalaya 15/12/2004 págs. 26-29",
+        "¡Despertad! 8/9/1976 págs. 12-15"
+      ],
+      "stood": "c. 550 a.E.C.–c. 260 E.C.; rehecho tras quemarse en 356 a.E.C.",
+      "stoodSource": "¡Despertad! 8/9/1976 págs. 12-15",
+      "priority": 8
+    },
+    "partenon": {
+      "tag": "Partenón",
+      "what": "Templo",
+      "summary": "El templo de la diosa Atenea en lo alto de la Acrópolis, el edificio más famoso de Atenas, de mármol blanco y columnas dóricas. Pablo lo tuvo a la vista cuando habló en el Areópago, en una ciudad llena de templos e ídolos, y explicó que Dios no vive en templos hechos por manos humanas.",
+      "refs": [
+        "Hechos 17:16",
+        "Hechos 17:22-24"
+      ],
+      "sources": [
+        "Perspicacia «Atenas»",
+        "La Atalaya 15/2/1997 págs. 25-29",
+        "La Atalaya 15/1/2004 pág. 32"
+      ],
+      "stood": "Siglo V a.E.C. (terminado hacia 438, fecha estimada)",
+      "stoodSource": "Perspicacia «Atenas» (siglo V a.E.C.); el año, de la arqueología",
+      "priority": 7
+    },
+    "puerta-istar": {
+      "tag": "Puerta de Istar",
+      "what": "Puerta de ciudad",
+      "summary": "La entrada más imponente de Babilonia, una de las grandes obras de Nabucodonosor. Sus muros estaban cubiertos de ladrillos vidriados de un azul profundo, con hileras de toros y dragones en relieve, y por ella pasaba la Vía Procesional. Cerca de ella se hallaron tablillas que nombran a Joaquín, el rey de Judá que vivía cautivo en Babilonia.",
+      "refs": [
+        "Daniel 4:30",
+        "2 Reyes 25:27-30"
+      ],
+      "sources": [
+        "La Atalaya 1/11/2011 pág. 12",
+        "Perspicacia «Arqueología»"
+      ],
+      "stood": "Reinado de Nabucodonosor (hacia 575 a.E.C., fecha estimada)",
+      "stoodSource": "La Atalaya 1/11/2011 pág. 12 (obra de Nabucodonosor)",
+      "priority": 7
+    },
+    "teatro-cesarea": {
+      "tag": "Teatro de Cesarea",
+      "what": "Teatro",
+      "summary": "El teatro que Herodes el Grande levantó en su nueva ciudad junto al mar. En él se halló una piedra con el nombre de Poncio Pilato, la primera inscripción encontrada que lo nombra.",
+      "refs": [
+        "Lucas 3:1"
+      ],
+      "sources": [
+        "Perspicacia «Cesarea»"
+      ],
+      "stood": "Desde c. 10 a.E.C.",
+      "stoodSource": "Perspicacia «Cesarea» (la ciudad de Herodes, fines del siglo I a.E.C.)",
+      "priority": 6
+    },
+    "acueducto-cesarea": {
+      "tag": "Acueducto de Cesarea",
+      "what": "Acueducto",
+      "summary": "Un canal de piedra sobre una larga hilera de arcos que traía agua dulce a Cesarea por la costa. La ciudad tenía también un alcantarillado bajo tierra que llevaba las aguas sucias al mar.",
+      "refs": [],
+      "sources": [
+        "Perspicacia «Cesarea»"
+      ],
+      "stood": "Desde c. 10 a.E.C.",
+      "stoodSource": "Perspicacia «Cesarea»",
+      "priority": 5
+    },
+    "faro-alejandria": {
+      "tag": "Faro de Alejandría",
+      "what": "Faro",
+      "summary": "Una torre de piedra de más de 120 metros en la isla de Faros, a la entrada del puerto de Alejandría, contada entre las siete maravillas del mundo antiguo. De noche ardía un fuego en lo alto que se veía desde muy lejos. Junto a ella salían los barcos de grano de Alejandría, como los que llevaron a Pablo hacia Italia.",
+      "refs": [
+        "Hechos 27:6",
+        "Hechos 28:11"
+      ],
+      "sources": [
+        "Ayuda para entender la Biblia «Alejandría»",
+        "¡Despertad! 8/9/1976 págs. 12-15"
+      ],
+      "stood": "c. 270 a.E.C.–1303 E.C.",
+      "stoodSource": "¡Despertad! 8/9/1976 págs. 12-15 (hecho hacia 270 a.E.C.; un terremoto lo derribó en 1303)",
+      "priority": 7
     }
   },
   "gates": {
@@ -910,10 +1017,20 @@
   "models": {
     "rahab-house": "casa-rahab",
     "tabernacle": "tabernaculo",
-    "ark-noah": "arca-noe"
+    "ark-noah": "arca-noe",
+    "artemis-temple": "templo-artemisa",
+    "parthenon": "partenon",
+    "ishtar-gate": "puerta-istar",
+    "roman-theatre": "teatro-cesarea",
+    "aqueduct": "acueducto-cesarea",
+    "lighthouse": "faro-alejandria"
   },
   "people": {
-    "elias": "elias-1"
+    "elias": "elias-1",
+    "daniel": "daniel-2",
+    "juan-apostol": "juan-3",
+    "nehemias": "nehemias-3",
+    "faraon": "faraon-del-exodo"
   },
   "groups": {
     "people": "Personas",

@@ -14,6 +14,13 @@ The map is made for an M5 MacBook and M4 iPads. Never test on the owner's
 3. Open your own tab at `http://localhost:3001/estudio/mapa?depurar`.
    First mute media in the page:
    `HTMLMediaElement.prototype.play` wrapped to set `muted = true`.
+   That is not enough: the music and sound effects play through Web Audio
+   (score.ts, sfx.ts), which still sound. Also, before anything plays, wrap
+   `AudioContext` so every context's output is silenced:
+   `const AC = window.AudioContext; window.AudioContext = class extends AC { constructor(...a) { super(...a); const g = this.createGain(); g.gain.value = 0; g.connect(super.destination); Object.defineProperty(this, "destination", { get: () => g }); } };`
+   (run it right after navigating, before pressing play). Muted clips
+   still fire their play calls, so log those to check the narrator rather
+   than listening.
 4. `window.mapa` (only with `?depurar`):
    - `setYear(y)`, `seek(t)` (a story step frozen at second t);
    - `scene.flyTo(["jerusalen"], { distance: 0.05 })` (world units: 1 = 10 km);

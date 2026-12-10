@@ -4,6 +4,7 @@
 // terrain's own shaders and one small mesh, so it costs almost nothing; the
 // page only keeps redrawing while the animation is on.
 import { ROAD_GLSL, roadUniforms } from "./roads";
+import { FIELD_GLSL, fieldUniforms } from "./farmland";
 import { BORDER_GLSL, borderUniforms } from "./borders";
 import { SKY_GLSL, skyUniforms } from "./sky";
 import * as THREE from "three";
@@ -126,6 +127,9 @@ uniform sampler2D roadWide, roadDetail;
 uniform vec4 roadWideBox, roadDetailBox;
 uniform vec2 roadTexel;
 uniform float roadOn;
+uniform sampler2D fieldMap;
+uniform vec4 fieldBox;
+uniform float fieldOn, fieldMeters, fieldSeason, fieldTexel;
 uniform sampler2D borderFillWide, borderFillDetail, borderLineWide, borderLineDetail;
 uniform vec4 borderWideBox, borderDetailBox;
 uniform vec2 borderTexel;
@@ -351,6 +355,7 @@ const LIFE = /* glsl */ `
     vec3 shaded = ground * (0.45 + 0.9 * lit);
     diffuseColor.rgb = mix(diffuseColor.rgb, shaded, close * 0.9);
   }
+  ${FIELD_GLSL}
   ${BORDER_GLSL}
   ${ROAD_GLSL}
   // Bare rock before the plants: no green, dark basalt and pale stone.
@@ -373,7 +378,7 @@ export function addLife(shader: THREE.WebGLProgramParametersWithUniforms, kind: 
   Object.assign(shader.uniforms, groundDetailUniforms);
   shader.uniforms.lifeTime = lifeTime;
   ensureClouds();
-  Object.assign(shader.uniforms, storyUniforms, skyUniforms, cloudUniforms, roadUniforms, borderUniforms);
+  Object.assign(shader.uniforms, storyUniforms, skyUniforms, cloudUniforms, roadUniforms, borderUniforms, fieldUniforms);
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec2 vLife;\nvarying vec3 vLifeP;\nuniform vec2 groundDetailOrigin;\nvarying vec2 vGroundUV;")
     .replace(

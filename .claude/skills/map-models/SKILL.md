@@ -47,7 +47,10 @@ spent. Check the balance with `get_balance` first.
    - people, animals, houses: `ai_model: meshy-t2`, `target_polycount` 8000
      (people), 6000 (animals, houses), `texture_model: meshy-n1` (15 credits);
    - great buildings and landmarks: default geometry and `texture_model:
-     meshy-7` (30 credits).
+     meshy-7` (30 credits); or, for landmarks seen from afar (those of other
+     lands), `meshy-t2` at 15000 with `meshy-n1` (15 credits) and the free
+     PBR step. A single picture gives the depth badly (the Parthenon came
+     out nearly square): place them with `fit` to their real measures.
    Meshy runs 10 at a time: start the next ten as earlier ones finish.
 4. **Bring in.** Save a `list_tasks` answer (models) to a file, then:
    ```sh
@@ -64,7 +67,13 @@ spent. Check the balance with `get_balance` first.
 5. **Use it.** Characters are picked by the people a story step names
    (`charactersOf` in `story.ts`); kinds of people by land and role
    (`dressOf` in `cityProfiles.ts`); a researched building uses a model with
-   `model` and `fit` in `towns.json` (stretched to its real size).
+   `model` and `fit` in `towns.json` (stretched to its real size). A great
+   building of a town not researched in full (the temple of Ártemis at
+   Éfeso) goes in `src/data/sites.json` under the town's place id, in the
+   same shape (lat, lon, w, d, h, bearing `yaw`, `model`, `fit`, `from`,
+   `until`): the generated town takes it as a building and keeps its houses
+   clear. Add the model to `BUILT` in towns.ts (footings on slopes) and its
+   card to `landmarks.json` (`landmarks` and `"models"`).
 6. Build, look at it on the map (map-test skill), commit `public/models/*`
    and `src/data/models.json` with the code.
 
@@ -166,10 +175,34 @@ plays the baked clips. About 6 credits a person:
    running plain `lods` on it again would drop the skin). Look at it walking
    and standing in the workbench.
 
-A long thin loose piece weighted mostly to a hand (a staff, a crook) is bound
-to that forearm alone, so it stays straight (`PROP` in the bake's output).
-Things merged into the body don't get that: the water carrier's jar bends
-with her arm, so she stays still for now. A "fall" clip (a dying soldier,
-actions 180-188 in `list_animations`) saved as `fall.glb` next to the others
-is baked as its own clip; the workbench plays it once and holds the last
-frame, the map's shader still needs a per-copy clip and start time.
+Loose pieces held in a hand stay rigid (`PROP` in the bake's output): a
+long thin one whose top weight is a hand (a staff, a spear: Meshy spreads
+its weight over the hand, a foot and the head), and a broad one weighted
+0.6 or more to one hand and its forearm (a shield, a jar), are bound to that
+forearm alone. Batch options for the bake (`animation.json`):
+
+- `"freeze": [bones]`: held in the model's own pose in every clip. The water
+  carrier's raised right arm (`RightArm`, `RightForeArm`, `RightHand`), so
+  the jar on her shoulder rides with it instead of stretching.
+- `"armsDown": degrees`: a model made in an A-pose so Meshy would rig it
+  (the elder) lowers its arms in the made idle.
+- `"propUpright": true`: its staff, upright in the A-pose with the arm out,
+  is turned about the wrist so it is upright when the arm hangs.
+
+A walk from the library (`animate_model`, e.g. action 30 "Casual Walk")
+moves forward; the bake takes the hips' drift out so it walks in place. Use
+it when the rig's own walk can't be downloaded; check the loop error.
+
+**Falls (one clip played once).** Fall clips from the library, one action
+per `animate_model` call (3 credits): 183 "Shot and Fall Backward", 184
+"Shot and Fall Forward" (also 180, 185, 186, 188, 366). Save them as
+`fall-back.glb`, `fall-front.glb`... next to the walk: every `fall*.glb` is
+baked with its last frame (`"once": true` in anim.json). On the map a copy
+plays one with `clip: { name: "fall-back", start }` on its `ModelInstance`:
+from `start` seconds on the story's clock (`clipClock`, set by story.ts to
+the step's time) it plays once and holds the last frame; before, it walks
+or stands. It is a pure function of the clock, so seeking backward stands
+it up again (WebGL `animPlay` attribute, WebGPU `play` buffer). A copy with
+a clip is never drawn as a card (a card would stand it up). Soldiers with
+falls: soldier-israel, -canaan, -egypt, -rome. Try it with `?depurar`:
+`mapa.scene.debug().showModels([...])` and `mapa.clipClock.value = t`.

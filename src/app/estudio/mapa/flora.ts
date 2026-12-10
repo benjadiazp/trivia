@@ -8,9 +8,8 @@ import * as THREE from "three";
 import { METER } from "./models";
 
 export type FloraContext = {
-  unproject: (x: number, z: number) => [number, number];
-  /** How green the land is at a spot (0-1), and whether it is water. */
-  greenAt: (lat: number, lon: number) => { green: number; water: boolean };
+  /** How much the land at a world spot is a meadow (0-1: moist, open, not tilled), and whether it is water. */
+  meadowAt: (x: number, z: number) => { green: number; water: boolean };
   groundAt: (x: number, z: number) => number;
   inTown: (x: number, z: number) => boolean;
   /** On the WebGPU path: the clumps' node material (webgpu/cover.ts). */
@@ -149,8 +148,7 @@ export function createFlora(ctx: FloraContext) {
         for (let j = -r; j <= r && n < 6000; j++) {
           const gx = cx + i;
           const gz = cz + j;
-          const [lat, lon] = ctx.unproject(gx * CELL, gz * CELL);
-          const land = ctx.greenAt(lat, lon);
+          const land = ctx.meadowAt(gx * CELL, gz * CELL);
           if (land.water || land.green < 0.15) continue;
           // More clumps where greener; a few kinds per cell.
           const count = Math.floor(land.green * 6 * hash(gx, gz, 0) + 1);

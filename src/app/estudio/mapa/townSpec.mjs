@@ -1,0 +1,123 @@
+// What a town without a researched plan is like in a year: how large, whether
+// it has walls, how many gates, how its streets run. Shared by
+// scripts/build-towns.mjs (which fits each town's outline to the ground, in
+// src/data/towns.json "sites") and towns.ts (which builds it).
+//
+// Sources (~/trivia-research-cache/research/jerusalem-early.md):
+// - Perspicacia «Fortificaciones»: the towns of the Bible lands usually
+//   covered "very few hectares"; the capitals of Egypt, Assyria, Babylon,
+//   Persia and Rome were exceptionally large.
+// - Perspicacia «Ciudad»: towns stood on high places, except on coasts and
+//   rivers; cities had walls and gates, villages ("aldeas", "pueblos
+//   dependientes") had none, out in the open country (Levítico 25:29-34).
+//   Inside the gate, the open market square (Génesis 23:10; Nehemías 8:1).
+// - Perspicacia «Calle»: streets mostly narrow and winding; some wide ways in
+//   the great cities.
+// - The Canaanite towns of the patriarchs had gates (Génesis 19:1; 23:10;
+//   34:20), and the spies saw cities "fortified up to the heavens"
+//   (Números 13:28): walls from the first years on the map.
+//
+// The hectares are modelling choices, not JW figures: typical sizes of the
+// mounds (tells) and walled areas of each kind of town. The great capitals
+// are drawn as their walled core, at most 100 ha, so a year's towns stay
+// buildable at once (Babilonia's walls enclosed several times more).
+
+/** The three ages a generated town is drawn in. */
+export const PHASES = ["early", "kingdom", "classical"];
+
+/** The age of a year: before the kings (to 1070 a.E.C.), the kings to Alejandro, then Greece and Rome. */
+export function phaseOf(year) {
+  return year < -1070 ? "early" : year < -332 ? "kingdom" : "classical";
+}
+
+// Hectares in each age [early, kingdom, classical]; null: the town is not
+// drawn generated then (or not yet founded: places.json's `from` decides).
+const HA = {
+  // Mesopotamia and Egypt.
+  ur: [50, 50, 50], // the walled oval of Ur, about 1 km by 700 m
+  haran: [15, 15, 15],
+  babilonia: [100, 100, 100], // the core: drawn at most 100 ha
+  ninive: [60, 100, null], // Senaquerib's capital at its largest; fallen in 632
+  rameses: [60, 60, 60], // a store city of Faraón (Éxodo 1:11)
+  // The land of Canaan and Israel.
+  siquem: [6, 6, 4],
+  betel: [3, 3, 3],
+  hebron: [5, 5, 6],
+  guerar: [6, 5, 4], // Abimelec's town in the land of the Philistines (Génesis 20:1; 26:1)
+  "beer-seba": [1.5, 1.5, 2],
+  jerusalen: [4, 20, 80], // only where the research has no plan
+  penuel: [1.5, 1.5, 1.5],
+  belen: [1.5, 2, 3],
+  dotan: [3, 3, 2],
+  cades: [1.5, 1.5, 1.5],
+  jerico: [3, 3, 6],
+  hai: [3, null, null],
+  sodoma: [6, null, null],
+  nazaret: [1.5, 1.5, 1.5],
+  cana: [2, 2, 2],
+  capernaum: [5, 5, 5],
+  betania: [1.5, 1.5, 1.5],
+  madian: [1, 1, 1], // herders' tents
+  // Phoenicia and Syria.
+  damasco: [10, 15, 40],
+  tiro: [16, 20, 40],
+  sidon: [15, 20, 30],
+  // The Greek and Roman world.
+  roma: [null, 60, 100],
+  antioquia: [null, null, 80],
+  efeso: [30, 40, 60],
+  atenas: [null, 40, 60],
+  corinto: [null, 30, 50],
+  tarso: [null, 20, 30],
+  tesalonica: [null, null, 30],
+  mileto: [null, 25, 30],
+  siracusa: [null, 30, 40],
+  cesarea: [null, null, 25],
+  seleucia: [null, null, 20],
+  salamina: [null, 15, 20],
+  troas: [null, null, 20],
+  puteoli: [null, 15, 20],
+  filipos: [null, null, 15],
+  pafos: [null, null, 15],
+  perga: [null, 10, 15],
+  "antioquia-pisidia": [null, null, 15],
+  regio: [null, 15, 15],
+  iconio: [null, 8, 10],
+  atalia: [null, null, 10],
+  berea: [null, 8, 10],
+  mira: [null, 8, 10],
+  neapolis: [null, 6, 8],
+  listra: [null, null, 5],
+  derbe: [null, null, 4],
+};
+const DEFAULT_HA = { levant: 3, egypt: 8, mesopotamia: 10, classical: 10 };
+
+// Walls against the rule below: Belén, fortified by Rehoboam (2 Crónicas
+// 11:5, 6; Perspicacia «Ciudad»); Beer-seba walled under the kings.
+const WALLED = { belen: ["kingdom", "classical"], "beer-seba": ["kingdom"] };
+
+/**
+ * A generated town in a year. `place`: { id, style, open } (open: "village"
+ * or "camp", which have no walls). Returns null where the table has no town
+ * for that age.
+ */
+export function townSpec(place, year) {
+  const phase = phaseOf(year);
+  const row = HA[place.id];
+  const i = PHASES.indexOf(phase);
+  // An age the table leaves out: the nearest earlier one, else the next.
+  let ha = row ? (row[i] ?? row.slice(0, i).reverse().find((v) => v != null) ?? row.slice(i).find((v) => v != null)) : DEFAULT_HA[place.style] ?? 3;
+  if (ha == null) ha = DEFAULT_HA[place.style] ?? 3;
+  // Villages: no walls (Perspicacia «Ciudad»); a town of a few houses
+  // neither. Outside Canaan every town of the map was a walled city.
+  const walled = place.open ? false : WALLED[place.id]?.includes(phase) || place.style !== "levant" || ha >= 2.5;
+  // One gate in a small town; more in a city, toward its roads.
+  const gates = place.open ? 0 : ha < 8 ? 1 : ha < 30 ? 2 : ha < 80 ? 3 : 4;
+  // Greek and Roman cities were laid out on a grid (as were the large towns
+  // rebuilt in their age); the older towns grew street by street.
+  const layout = place.style === "classical" || (phase === "classical" && ha >= 15) ? "grid" : "organic";
+  return { phase, ha, walled, gates, layout };
+}
+
+/** Every place the table sizes (for the build script and the audit). */
+export const SIZED = Object.keys(HA);

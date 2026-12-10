@@ -1,154 +1,304 @@
-// Trees and plants where they grow, near the camera: date palms at Jericó
-// ("the city of palm trees", Deuteronomio 34:3) and along the Jordán,
-// olive groves on the hills of Judá, Samaria and Galilea and on the Mount of
-// Olives, cedars on the Lebanon mountains, acacias in the wadis of the
-// deserts, tamarisks in the Négueb and the Arabá, sycamore figs in the low
-// plains, papyrus on the Nile, vineyards on terraced hills, and scrub
-// everywhere on dry land. Where the land is green or sandy comes from the
-// satellite photo (the same reading the ground's own shader uses).
+// Trees and plants near the camera, scattered as they grow, from the
+// ecology's fields (ecology.ts) rather than in blocks:
 //
-// Plants are placed in square cells, always the same in each cell, and only
-// in the cells around the camera; the model layer (models.ts) draws them as
-// models up close and as cards farther away.
+// - Cedars high on the Lebanon (Perspicacia, «Cedro»), with smaller
+//   conifers below them (junipers, «Enebro»).
+// - The "big trees" of the hills, oaks and terebinths (Perspicacia, «Árbol
+//   grande»: abundant in Basán, Galilea, Galaad and the Lebanon), thickest
+//   where it is moist: north slopes, hollows, Carmel and Galilea.
+// - Wild olives on the hill slopes («Olivo»), sycamore figs in the low
+//   plains (1 Reyes 10:27, Lucas 19:4).
+// - The thicket of the Jordán ("los matorrales orgullosos a lo largo del
+//   Jordán", Jeremías 12:5; 49:19): tamarisks, poplars and reeds by the
+//   river in the rift («Jordán», «Tamarisco», «Álamos»).
+// - Date palms at the oases (Jericó, "la ciudad de las palmeras",
+//   Deuteronomio 34:3; En-guedí; Elim) and along the Nile («Palmera»).
+// - Acacias in the wadis of the deserts (Sinaí, Négueb, Arabá, the Dead
+//   Sea; not in the north: «Acacia»), tamarisks in the Négueb (Génesis 21:33).
+// - Papyrus on the Nile's banks and in marshes; shrubs on dry hills.
+// - Nearly nothing on bare desert.
+//
+// Placement: a jittered lattice that covers the whole world (one candidate
+// per 17 m cell, hashed from the cell's own numbers), each candidate kept
+// or not by the fields at its own point: blue-noise-like spacing, the same
+// every time, and seamless (tiles of 500 m are only a cache). Groves and
+// clearings come from a slow noise; north slopes and hollows are moister.
+// Towns, roads, fields, the camp and water are kept clear; the farmland's
+// own trees and vines (farmland.ts) join from its parcels.
+//
+// Stand-ins until their own models exist: oaks and terebinths are drawn as
+// the sycamore fig (a big spreading tree), junipers as small cedars,
+// poplars as tall tamarisks, reeds as papyrus.
 import * as THREE from "three";
 import type { ModelInstance } from "./models";
-import { METER } from "./models";
+import { METER } from "./units";
+import { ECO_TILE, fbm2, hash2, smooth, type Ecology, type Fields } from "./ecology";
+import type { Farmland } from "./farmland";
 
-export type Land = { water: boolean; green: number; sand: number; height: number };
 export type VegetationContext = {
-  project: (lat: number, lon: number) => [number, number];
-  unproject: (x: number, z: number) => [number, number];
-  land: (lat: number, lon: number) => Land;
+  ecology: Ecology;
+  farmland: Farmland;
   /** Ground height (world units, current relief) at a world position. */
   groundAt: (x: number, z: number) => number;
-  /** Is this spot in a town (no trees in the streets)? */
+  /** Is this spot in a town or the camp (no trees in the streets)? */
   inTown: (x: number, z: number) => boolean;
 };
 
-const CELL = 0.04; // 400 m
-const RADIUS = 6; // cells around the camera's target
+const CELL = 17 * METER;
+/** How far trees are placed round the camera's target, and the vines. */
+const RANGE = 0.24;
+const VINES = 0.04;
+// The farmland's olives and palms (beyond, the ground paints their crowns).
+const FARM = 0.13;
 
-/** A small random generator for a cell, so it is always planted the same way. */
-const seeded = (a: number, b: number) => {
-  let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) >>> 0;
-  return () => {
-    h = (Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0;
-    return h / 4294967296;
-  };
+type Candidate = { x: number; z: number; model: string; yaw: number; scale: number; tilt: [number, number]; p: number; density: number; inst?: ModelInstance };
+
+const oasisAt = (lat: number, lon: number) => {
+  let o = 0;
+  // Jericó's spring, En-guedí, Elim's twelve springs and seventy palms (Éxodo 15:27).
+  for (const [la, lo, km] of [
+    [31.871, 35.444, 4],
+    [31.461, 35.392, 1.5],
+    [29.31, 32.97, 2],
+  ])
+    o = Math.max(o, 1 - smooth(km * 0.4, km, Math.hypot((lat - la) * 111, (lon - lo) * 95)));
+  return o;
 };
 
-const near = (lat: number, lon: number, la: number, lo: number, km: number) => Math.hypot((lat - la) * 111, (lon - lo) * 94) < km;
-
-/** What grows at a spot, and how thickly (plants per cell): or nothing. */
-function plantsAt(lat: number, lon: number, land: Land): { model: string; density: number; rows?: boolean }[] {
-  if (land.water) return [];
-  const h = land.height;
-  const list: { model: string; density: number; rows?: boolean }[] = [];
-  // Jericó's palm groves, and palms along the lower Jordán and at oases.
-  if (near(lat, lon, 31.871, 35.444, 4)) list.push({ model: "date-palm", density: 90 });
-  else if (lat > 31.75 && lat < 32.4 && lon > 35.5 && lon < 35.6) list.push({ model: "date-palm", density: 12 });
-  // The Mount of Olives and the olive groves of the hill country.
-  if (near(lat, lon, 31.779, 35.244, 1.6)) list.push({ model: "olive-tree", density: 80, rows: true });
-  else if (lat > 31.3 && lat < 33.3 && lon > 34.8 && lon < 35.7 && h > 250 && h < 1000 && land.green > 0.35) list.push({ model: "olive-tree", density: 30 * land.green, rows: true });
-  // Vineyards on the hills of Judá (Escol, by Hebrón: Números 13:23).
-  if (lat > 31.4 && lat < 31.9 && lon > 34.95 && lon < 35.3 && h > 500 && land.green > 0.25) list.push({ model: "grapevine", density: 18, rows: true });
-  // Cedars of Lebanon, high on its mountains.
-  if (lat > 33.4 && lat < 34.7 && lon > 35.6 && lon < 36.5 && h > 1100) list.push({ model: "cedar", density: 35 });
-  // Sycamore figs in the low plains (the Sefelá, the coast, Jericó: Lucas 19:4).
-  if (lat > 31.2 && lat < 33 && h < 300 && land.green > 0.3) list.push({ model: "sycamore-fig", density: 6 });
-  // Tamarisks in the Négueb (Beer-seba: Génesis 21:33) and the Arabá.
-  if (lat > 29.6 && lat < 31.4 && lon > 34.4 && lon < 35.6) list.push({ model: "tamarisk", density: 5 });
-  // Acacias in the wadis of Sinaí and the Arabá.
-  if (lat < 30.6 && lat > 27.8 && lon > 32.7 && lon < 35.6 && land.sand > 0.2) list.push({ model: "acacia", density: 3 });
-  // Papyrus on the banks of the Nile and in the Delta.
-  if (lon > 29.8 && lon < 32.4 && lat > 24 && lat < 31.6 && land.green > 0.5 && h < 60) list.push({ model: "papyrus", density: 25 });
-  // Scrub on dry land.
-  if (land.sand < 0.7) list.push({ model: "shrub", density: 20 * (0.4 + land.green) });
-  return list;
+/** What grows wild at a point: each kind's weight, and how thickly trees stand (0-1). */
+function wildAt(f: Fields, x: number, z: number) {
+  const { lat, lon, h } = f;
+  if (f.water > 0.35) return null;
+  // Soft regions, no edges.
+  const lebanon = smooth(33.1, 33.4, lat) * (1 - smooth(34.6, 34.9, lat)) * smooth(35.5, 35.7, lon) * (1 - smooth(36.6, 36.8, lon));
+  const levant = smooth(30.9, 31.3, lat) * (1 - smooth(36.5, 37, lat)) * smooth(34.15, 34.4, lon) * (1 - smooth(37, 37.5, lon));
+  const egypt = (1 - smooth(31.55, 31.7, lat)) * smooth(24, 24.5, lat) * smooth(29.3, 29.7, lon) * (1 - smooth(32.4, 32.7, lon));
+  const southDesert = (1 - smooth(31.2, 31.7, lat)) * smooth(32.5, 32.9, lon) * (1 - smooth(36, 36.5, lon));
+  const arid = 1 - smooth(0.25, 0.55, f.moist);
+  const valley = Math.max(0, f.valley);
+  const jordan = f.rift ? smooth(0.35, 0.8, f.wet) * (1 - smooth(32.75, 32.9, lat)) : 0;
+  const oasis = oasisAt(lat, lon);
+  const w = {
+    cedar: lebanon * smooth(1150, 1500, h),
+    juniper: lebanon * smooth(800, 1100, h) * (1 - smooth(1500, 1800, h)) * 0.6,
+    oak: levant * smooth(0.28, 0.6, f.moist) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan),
+    olive: levant * smooth(0.25, 0.5, f.moist) * smooth(80, 250, h) * (1 - smooth(900, 1200, h)) * 0.7,
+    sycamore: (levant + egypt) * (1 - smooth(200, 400, h)) * smooth(0.3, 0.55, f.moist) * 0.5 * (1 - jordan),
+    tamarisk: jordan * 0.9 + southDesert * smooth(0.05, 0.3, valley) * 0.5 + levant * smooth(0.5, 0.9, f.sand) * smooth(0.4, 0.8, f.wet) * 0.6,
+    poplar: jordan * smooth(0.7, 0.95, f.wet) * 0.5,
+    palm: Math.max(oasis, egypt * smooth(0.45, 0.85, f.wet), jordan * 0.35 * (1 - smooth(32.1, 32.4, lat))),
+    reeds: Math.max(egypt, jordan, smooth(33.0, 33.1, lat) * (1 - smooth(33.2, 33.3, lat)) * levant) * smooth(0.85, 0.98, f.wet),
+    acacia: southDesert * arid * smooth(0.02, 0.2, valley) * (0.4 + 0.6 * (1 - smooth(0.4, 0.8, f.sand))),
+    shrub: (1 - arid * 0.75) * (0.25 + 0.4 * f.moist) * 0.45 * (1 - lebanon * smooth(1200, 1500, h) * 0.5),
+  };
+  // How thickly trees stand: woods where it is moist, groves and clearings
+  // by a slow noise, open land in between.
+  const grove = smooth(0.38, 0.72, fbm2(x, z, 260 * METER, 3));
+  const wood = Math.max(jordan * 0.8, w.cedar * 0.6, w.juniper * 0.4, w.oak * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, w.reeds * 0.9, w.acacia * 0.35, w.shrub * 0.18);
+  const density = wood * (0.2 + 1.3 * grove) * (1 - smooth(0.55, 0.9, f.slope) * 0.6);
+  return { w, density };
 }
 
-export function createVegetation(ctx: VegetationContext) {
-  const cells = new Map<string, ModelInstance[]>();
-  let centerKey = "";
-  let enabled = false;
+const KINDS: [keyof NonNullable<ReturnType<typeof wildAt>>["w"], string, number, number][] = [
+  // weight's name, model, smallest and largest scale
+  ["cedar", "cedar", 0.55, 1.05],
+  ["juniper", "cedar", 0.3, 0.45],
+  ["oak", "sycamore-fig", 0.45, 0.8],
+  ["olive", "olive-tree", 0.6, 1.0],
+  ["sycamore", "sycamore-fig", 0.7, 1.1],
+  ["tamarisk", "tamarisk", 0.7, 1.4],
+  ["poplar", "tamarisk", 1.5, 2.2],
+  ["palm", "date-palm", 0.7, 1.15],
+  ["reeds", "papyrus", 0.5, 0.9],
+  ["acacia", "acacia", 0.45, 0.9],
+  ["shrub", "shrub", 0.7, 1.4],
+];
 
-  /** Plants one cell (always the same way). */
-  const plant = (cx: number, cz: number) => {
-    const random = seeded(cx, cz);
-    const x0 = cx * CELL;
-    const z0 = cz * CELL;
-    const out: ModelInstance[] = [];
-    const [lat, lon] = ctx.unproject(x0 + CELL / 2, z0 + CELL / 2);
-    for (const { model, density, rows } of plantsAt(lat, lon, ctx.land(lat, lon))) {
-      const n = Math.round(density * (0.6 + random() * 0.8));
-      // Groves and vineyards in rows, around a few spots in the cell.
-      const clusters = rows ? 1 + Math.floor(random() * 3) : 0;
-      const centers = Array.from({ length: clusters }, () => [x0 + random() * CELL, z0 + random() * CELL, random() * Math.PI]);
-      for (let i = 0; i < n; i++) {
-        let x: number;
-        let z: number;
-        let yaw = random() * Math.PI * 2;
-        if (rows && centers.length) {
-          const [gx, gz, a] = centers[i % centers.length];
-          const spacing = model === "grapevine" ? 5 : 9;
-          const k = Math.floor(i / centers.length);
-          const row = Math.floor(k / 8);
-          const col = k % 8;
-          const u = (col - 4) * spacing * METER;
-          const v = (row - 2) * spacing * METER;
-          x = gx + Math.cos(a) * u - Math.sin(a) * v + (random() - 0.5) * 1.5 * METER;
-          z = gz + Math.sin(a) * u + Math.cos(a) * v + (random() - 0.5) * 1.5 * METER;
-          if (model === "grapevine") yaw = -a;
-        } else {
-          x = x0 + random() * CELL;
-          z = z0 + random() * CELL;
+export function createVegetation(ctx: VegetationContext) {
+  const eco = ctx.ecology;
+  // Candidates per tile (don't depend on the year), and what is shown of them.
+  const tiles = new Map<string, { stamp: number; list: Candidate[] }>();
+  const shown = new Map<string, { band: number; version: number; list: ModelInstance[] }>();
+  let enabled = false;
+  let list: ModelInstance[] = [];
+  let farm: ModelInstance[] = [];
+  let farmAt = { x: Infinity, z: Infinity, version: -1 };
+  let dirty = false;
+  let lastPush = 0;
+  let epoch = 0;
+  let busy = false;
+  // Fewer trees when the woods are thick (the Lebanon): models.ts draws
+  // every copy it is given, so the wild ones stay within a budget.
+  const BUDGET = 6000;
+  let crowd = 1;
+  // Thinned again: another frame is needed to choose again.
+  let again = false;
+  const f: Fields = { stamp: 0, lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
+
+  /** All candidates in a tile (always the same). */
+  const scatter = (tx: number, tz: number): Candidate[] => {
+    const out: Candidate[] = [];
+    const n = Math.round(ECO_TILE / CELL);
+    const i0 = Math.round((tx * ECO_TILE) / CELL);
+    const j0 = Math.round((tz * ECO_TILE) / CELL);
+    for (let i = i0; i < i0 + n; i++)
+      for (let j = j0; j < j0 + n; j++) {
+        const x = (i + 0.1 + 0.8 * hash2(i, j, 1)) * CELL;
+        const z = (j + 0.1 + 0.8 * hash2(i, j, 2)) * CELL;
+        const p = hash2(i, j, 3);
+        eco.sample(x, z, f);
+        const wild = wildAt(f, x, z);
+        if (!wild || p > wild.density) continue;
+        // Which kind, by the weights here.
+        let total = 0;
+        for (const [k] of KINDS) total += wild.w[k];
+        if (total <= 0) continue;
+        let r = hash2(i, j, 4) * total;
+        let pick = KINDS[KINDS.length - 1];
+        for (const kind of KINDS) {
+          r -= wild.w[kind[0]];
+          if (r <= 0) {
+            pick = kind;
+            break;
+          }
         }
-        const [la, lo] = ctx.unproject(x, z);
-        const here = ctx.land(la, lo);
-        // Only where it grows at this very spot, and not in a town's streets.
-        if (here.water || (model !== "shrub" && model !== "acacia" && model !== "tamarisk" && here.sand > 0.75) || ctx.inTown(x, z)) continue;
-        out.push({ model, position: new THREE.Vector3(x, ctx.groundAt(x, z), z), yaw, scale: 0.8 + random() * 0.4 });
+        // Bigger where it is moist; leaning a little with the slope.
+        const s = pick[2] + (pick[3] - pick[2]) * (0.5 * hash2(i, j, 5) + 0.5 * f.moist);
+        const lean = Math.min(0.1, f.slope * 0.25);
+        const tilt: [number, number] = [(-f.gz / (f.slope + 1e-6)) * lean, (f.gx / (f.slope + 1e-6)) * lean];
+        out.push({ x, z, model: pick[1], yaw: hash2(i, j, 6) * Math.PI * 2, scale: s, tilt, p, density: wild.density });
+        // Shrubs round the trees of the woods: the understory.
+        if (pick[0] !== "shrub" && pick[0] !== "reeds" && pick[0] !== "palm" && hash2(i, j, 7) < 0.35) {
+          const a = hash2(i, j, 8) * Math.PI * 2;
+          const d = (3 + hash2(i, j, 9) * 3) * METER * s;
+          out.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, model: "shrub", yaw: a * 3, scale: 0.7 + hash2(i, j, 10) * 0.6, tilt, p: p * 1.1, density: wild.density });
+        }
       }
+    return out;
+  };
+
+  /** What of a tile is shown in the year, at this distance band. */
+  const assemble = (cands: Candidate[], band: number): ModelInstance[] => {
+    // Far tiles keep only some of their trees (they are cards there).
+    const keep = (band === 0 ? 1 : band === 1 ? 0.6 : 0.3) * crowd;
+    const out: ModelInstance[] = [];
+    for (const c of cands) {
+      // People clear the woods round their towns for fields and pasture.
+      const use = eco.use(c.x, c.z);
+      if (c.p > c.density * keep * (1 - 0.5 * use)) continue;
+      if (ctx.inTown(c.x, c.z) || ctx.farmland.parcelAt(c.x, c.z) || eco.roadDistance(c.x, c.z) < 5 * METER) continue;
+      if (!c.inst) c.inst = { model: c.model, position: new THREE.Vector3(c.x, ctx.groundAt(c.x, c.z), c.z), yaw: c.yaw, scale: c.scale, tilt: c.tilt };
+      out.push(c.inst);
     }
     return out;
   };
 
+  const rebuild = () => {
+    list = [];
+    for (const s of shown.values()) for (const m of s.list) list.push(m);
+    // Over the budget: thin them all a little more next time (and back up
+    // when there is room again).
+    const wild = list.length;
+    const want = wild > BUDGET ? Math.max(0.1, (crowd * BUDGET) / wild) : wild * 1.5 < BUDGET * 0.9 && crowd < 1 ? Math.min(1, crowd * 1.5) : crowd;
+    if (Math.abs(want - crowd) > 0.05) {
+      crowd = want;
+      epoch++;
+      again = true;
+    }
+    for (const m of farm) list.push(m);
+  };
+
   return {
-    /** Plants the cells around this point (world x, z); true if anything changed. */
-    update(target: THREE.Vector3, on: boolean) {
+    /** Plants round this point (world x, z), a little each frame; true when the copies to draw changed. */
+    update(target: THREE.Vector3, on: boolean, budget = 2) {
       if (!on) {
         const had = enabled;
         enabled = false;
-        cells.clear();
-        centerKey = "";
+        shown.clear();
+        list = [];
+        farm = [];
+        farmAt = { x: Infinity, z: Infinity, version: -1 };
         return had;
       }
       enabled = true;
-      const cx = Math.floor(target.x / CELL);
-      const cz = Math.floor(target.z / CELL);
-      const key = `${cx},${cz}`;
-      if (key === centerKey) return false;
-      centerKey = key;
-      const keep = new Set<string>();
-      for (let dx = -RADIUS; dx <= RADIUS; dx++)
-        for (let dz = -RADIUS; dz <= RADIUS; dz++) {
-          if (dx * dx + dz * dz > RADIUS * RADIUS) continue;
-          const k = `${cx + dx},${cz + dz}`;
-          keep.add(k);
-          if (!cells.has(k)) cells.set(k, plant(cx + dx, cz + dz));
+      again = false;
+      const start = performance.now();
+      const cx = Math.floor(target.x / ECO_TILE);
+      const cz = Math.floor(target.z / ECO_TILE);
+      const r = Math.ceil(RANGE / ECO_TILE);
+      const want: { key: string; tx: number; tz: number; d: number }[] = [];
+      for (let i = -r; i <= r; i++)
+        for (let j = -r; j <= r; j++) {
+          const tx = cx + i;
+          const tz = cz + j;
+          // Distance from the target to the tile's nearest point.
+          const dx = Math.max(0, tx * ECO_TILE - target.x, target.x - (tx + 1) * ECO_TILE);
+          const dz = Math.max(0, tz * ECO_TILE - target.z, target.z - (tz + 1) * ECO_TILE);
+          const d = Math.hypot(dx, dz);
+          if (d < RANGE) want.push({ key: `${tx},${tz}`, tx, tz, d });
         }
-      for (const k of [...cells.keys()]) if (!keep.has(k)) cells.delete(k);
-      return true;
+      want.sort((a, b) => a.d - b.d);
+      const keys = new Set(want.map((w) => w.key));
+      for (const k of [...shown.keys()]) if (!keys.has(k)) {
+        shown.delete(k);
+        dirty = true;
+      }
+      const version = ctx.farmland.version() + epoch * 1e6;
+      let pending = false;
+      for (const w of want) {
+        const band = w.d < 0.1 ? 0 : w.d < 0.17 ? 1 : 2;
+        const s = shown.get(w.key);
+        let cands = tiles.get(w.key);
+        // Finer ground came for this tile: its candidates are scattered again.
+        const fresh = !!cands && cands.stamp === eco.stampOf(w.tx, w.tz);
+        if (s && s.band === band && s.version === version && fresh) continue;
+        if (performance.now() - start > budget) {
+          pending = true;
+          break;
+        }
+        if (!cands || !fresh) {
+          const list = scatter(w.tx, w.tz);
+          tiles.set(w.key, (cands = { stamp: eco.stampOf(w.tx, w.tz), list }));
+          if (tiles.size > 400) tiles.delete(tiles.keys().next().value!);
+        }
+        shown.set(w.key, { band, version, list: assemble(cands.list, band) });
+        dirty = true;
+      }
+      // The farmland's trees and vines near the camera.
+      if (Math.hypot(target.x - farmAt.x, target.z - farmAt.z) > 0.015 || farmAt.version !== version) {
+        farm = ctx.farmland.plantsNear(target.x, target.z, FARM, VINES);
+        farmAt = { x: target.x, z: target.z, version };
+        dirty = true;
+      }
+      // While planting goes on, show it now and then rather than every frame.
+      const now = performance.now();
+      busy = pending || dirty;
+      if (dirty && (!pending || now - lastPush > 300)) {
+        dirty = false;
+        lastPush = now;
+        rebuild();
+        busy = pending;
+        // Over the budget: thinned first, shown after (models.ts would
+        // otherwise take tens of thousands of copies for a moment).
+        if (again && crowd < 1) {
+          dirty = true;
+          return false;
+        }
+        return true;
+      }
+      return false;
     },
-    /** Plants everything again (a town was built or taken down). */
+    /** Towns or the camp changed: what is shown is chosen again (the candidates stay). */
     reset() {
-      cells.clear();
-      centerKey = "";
+      epoch++;
     },
     /** The ground changed: set every plant on it again. */
     reground() {
-      for (const list of cells.values()) for (const p of list) p.position.y = ctx.groundAt(p.position.x, p.position.z);
+      for (const cands of tiles.values()) for (const c of cands.list) if (c.inst) c.inst.position.y = ctx.groundAt(c.x, c.z);
+      ctx.farmland.reground();
     },
-    instances: () => [...cells.values()].flat(),
+    instances: () => list,
+    /** Still planting: keep the frames coming. */
+    busy: () => enabled && (busy || again),
   };
 }
