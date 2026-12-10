@@ -1,0 +1,400 @@
+// Towns without a researched plan (towns.ts builds them): their size, walls
+// and gates by age (townSpec.mjs), their outline fitted to the ground
+// (scripts/build-towns.mjs, "sites" in towns.json), and the way such a town
+// grew: a few main ways from the gates to the square, lanes branching off
+// them irregularly and bending with the hill, houses packed along them.
+//
+// Perspicacia «Ciudad» and «Calle» (~/trivia-research-cache/research/
+// jerusalem-early.md): towns on high places, except by rivers and coasts;
+// villages without walls; inside the gate an open square for the market and
+// the elders; streets mostly narrow and winding; fields and pastures outside.
+// «Casa»: houses close together (one could cross from roof to roof), each
+// with its courtyard and oven.
+import townData from "@/data/towns.json";
+import { METER } from "./units";
+import { phaseOf, townSpec } from "./townSpec.mjs";
+import { pointGrid, type Street } from "./streets";
+import type { Style } from "./cities";
+
+type LatLon = [number, number];
+type XZ = [number, number];
+export type Site = { phase: string; ha: number; lat: number; lon: number; r: number[]; down: number; high: number; flat: boolean };
+const SITES = (townData as unknown as { sites?: Record<string, Record<string, Site>> }).sites ?? {};
+
+/** What the plan needs of the map. */
+export type PlanContext = {
+  project: (lat: number, lon: number) => XZ;
+  unproject: (x: number, z: number) => LatLon;
+  waterAt: (x: number, z: number) => boolean;
+  roads: () => { key: string; list: XZ[][] };
+};
+export type PlanPlace = { id: string; lat: number; lon: number; style: Style; israel: boolean; open?: "village" | "camp" };
+
+/** The age, walls and size of a place's generated town in a year: what makes it look different between two years. */
+export function planKey(p: PlanPlace, year: number) {
+  const s = townSpec(p, year);
+  return `${s.phase}-${s.walled ? "w" : "o"}-${s.ha}`;
+}
+
+/**
+ * The plan of a generated town in a year: its wall line (or, for a village,
+ * its edge), gates toward the roads and the water, the spring or well, the
+ * threshing floor on the highest open ground, and how its streets run.
+ */
+export function generatedPlan(p: PlanPlace, year: number, ctx: PlanContext) {
+  const spec = townSpec(p, year);
+  const site = SITES[p.id]?.[spec.phase] ?? SITES[p.id]?.[phaseOf(year)];
+  const R0 = Math.sqrt((spec.ha * 1e4) / Math.PI);
+  const lat0 = site?.lat ?? p.lat;
+  const lon0 = site?.lon ?? p.lon;
+  const kx = 111320 * Math.cos((lat0 * Math.PI) / 180);
+  const n = site?.r.length ?? 24;
+  // From east, counter-clockwise toward north (as the build script measures).
+  const ll = (a: number, r: number): LatLon => [lat0 + (Math.sin(a) * r) / 110940, lon0 + (Math.cos(a) * r) / kx];
+  const xz = (a: number, r: number) => ctx.project(...ll(a, r));
+  // The edge, drawn back from the water (a river or a shore cuts the town).
+  const radii = Array.from({ length: n }, (_, k) => site?.r[k] ?? R0);
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * 2 * Math.PI;
+    while (radii[k] > R0 * 0.3 && ctx.waterAt(...xz(a, radii[k] + 6))) radii[k] -= 8;
+  }
+  const radiusAt = (a: number) => {
+    const f = (((a / (2 * Math.PI)) * n) % n + n) % n;
+    const i = Math.floor(f);
+    const t = f - i;
+    return radii[i] * (1 - t) + radii[(i + 1) % n] * t;
+  };
+  const walls = radii.map((r, k) => ll((k / n) * 2 * Math.PI, r));
+  const [cx, cz] = ctx.project(lat0, lon0);
+  const angleTo = (x: number, z: number) => {
+    // World z grows to the south: the angle from east toward north.
+    const [la, lo] = ctx.unproject(x, z);
+    return Math.atan2((la - lat0) * 110940, (lo - lon0) * kx);
+  };
+  // Where the water is: the nearest river, lake or sea within 1.5 km, else
+  // the valley below the town (its spring or well).
+  let water: number | null = null;
+  for (let r = R0; r < 1500 && water == null; r += 60)
+    for (let k = 0; k < 16 && water == null; k++) {
+      const a = (k / 16) * 2 * Math.PI;
+      if (ctx.waterAt(...xz(a, r))) water = a;
+    }
+  const spring = water ?? ((site?.down ?? 0) / n) * 2 * Math.PI;
+  // The roads: the nearest point of each highway within 5 km, nearest first.
+  const roadDirs: { a: number; d: number }[] = [];
+  for (const line of ctx.roads().list) {
+    let best = Infinity;
+    let at: XZ | null = null;
+    for (const q of line) {
+      const d = Math.hypot(q[0] - cx, q[1] - cz);
+      if (d < best) [best, at] = [d, q];
+    }
+    if (at && best < 5000 * METER) roadDirs.push({ a: angleTo(...at), d: best });
+  }
+  roadDirs.sort((a, b) => a.d - b.d);
+  const apart = (a: number, list: number[], min: number) => list.every((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > min);
+  // The main gate toward the nearest road; a second toward the water; the
+  // rest toward the other roads, or spread round.
+  const want = Math.max(spec.gates, p.open ? 2 : 1);
+  const dirs: number[] = [];
+  if (roadDirs.length) dirs.push(roadDirs[0].a);
+  if (dirs.length < want && apart(spring, dirs, Math.PI / 3)) dirs.push(spring);
+  for (const r of roadDirs) if (dirs.length < want && apart(r.a, dirs, Math.PI / 3)) dirs.push(r.a);
+  for (const turn of [1, 0.5, 1.5, 0.75, 1.25, 0.25, 1.75]) {
+    const a = (dirs[0] ?? spring) + turn * Math.PI;
+    if (dirs.length < want && apart(a, dirs, Math.PI / 3)) dirs.push(a);
+  }
+  if (!dirs.length) dirs.push(spring);
+  const gates = dirs.map((a) => {
+    const [lat, lon] = ll(a, radiusAt(a));
+    return { name: "Puerta", lat, lon };
+  });
+  // The spring or well outside the gate nearest it; on a shore, at the water's edge.
+  const wellAngle = dirs.reduce((b, a) => (Math.abs(Math.atan2(Math.sin(a - spring), Math.cos(a - spring))) < Math.abs(Math.atan2(Math.sin(b - spring), Math.cos(b - spring))) ? a : b), dirs[0] ?? spring);
+  const well = ll(wellAngle, radiusAt(wellAngle) + Math.max(18, R0 * 0.25));
+  const highA = ((site?.high ?? 0) / n) * 2 * Math.PI;
+  const threshing = ll(highA, radiusAt(highA) * 1.45 + 25);
+  return {
+    spec,
+    era: {
+      id: `auto-${planKey(p, year)}`,
+      walls,
+      gates,
+      well,
+      threshing,
+      layout: spec.layout as "grid" | "organic",
+      open: p.open ?? (spec.walled ? undefined : ("village" as const)),
+      look: { style: p.style, israel: p.israel },
+    },
+    center: [cx, cz] as XZ,
+    radius: Math.max(...radii) * METER,
+  };
+}
+
+/** The soldiers at a town's gates: its own people's. */
+const PHILISTINE = new Set(["guerar", "gaza", "ascalon", "asdod", "ecron", "gat"]);
+export function guardOf(year: number, look?: { style: Style; israel: boolean }, id?: string) {
+  if (look && !look.israel) {
+    if (year >= -63 && look.style !== "egypt" && look.style !== "mesopotamia") return "soldier-rome";
+    if (look.style === "egypt") return "soldier-egypt";
+    if (look.style === "mesopotamia") return year >= -537 ? "soldier-persia" : year >= -632 && id !== "ninive" ? "soldier-babylon" : "soldier-assyria";
+    if (look.style === "levant") return PHILISTINE.has(id ?? "") ? "soldier-philistine" : "soldier-canaan";
+  }
+  return year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel";
+}
+
+/**
+ * Lanes grown from the main streets: off a main street every 20-35 m on one
+ * side or the other, wandering a little, turning to run along the hill where
+ * it is steep, ending where they meet another street, the wall or a great
+ * building; some branch again. Then short alleys into what is still far from
+ * any street. Added to `streets` (the main ones stay first).
+ */
+export function growLanes(o: {
+  streets: Street[];
+  main: Set<number>;
+  open: (x: number, z: number) => boolean;
+  ground: (x: number, z: number) => number;
+  random: () => number;
+  box: { minX: number; maxX: number; minZ: number; maxZ: number };
+  alley: (from: XZ, onStreet: (x: number, z: number) => boolean) => XZ[] | null;
+}) {
+  const { streets, random } = o;
+  const grid = pointGrid(streets);
+  const STEP = 4 * METER;
+  type Seed = { x: number; z: number; h: number; depth: number; from: number };
+  const seeds: Seed[] = [];
+  const branch = (s: number, depth: number, every: number) => {
+    const pts = streets[s].points;
+    let next = Math.floor((every * (0.4 + random() * 0.6)) / STEP);
+    for (let i = 1; i < pts.length - 1; i++) {
+      if (i < next) continue;
+      next = i + Math.floor((every * (0.7 + random() * 0.6)) / STEP);
+      const [ax, az] = pts[i - 1];
+      const [bx, bz] = pts[i + 1];
+      const dir = Math.atan2(bz - az, bx - ax);
+      for (const side of [-1, 1]) {
+        if (random() > (depth === 1 ? 0.6 : 0.4)) continue;
+        seeds.push({ x: pts[i][0], z: pts[i][1], h: dir + side * (Math.PI / 2) + (random() - 0.5) * 0.8, depth, from: s });
+      }
+    }
+  };
+  for (const s of o.main) branch(s, 1, 28 * METER);
+  const e = 3 * METER;
+  const MAX_STREETS = 700;
+  let q = 0;
+  const grow = () => {
+    for (; q < seeds.length && streets.length < MAX_STREETS; q++) {
+      const sd = seeds[q];
+      let { x, z, h } = sd;
+      const pts: XZ[] = [[x, z]];
+      const budget = (sd.depth === 1 ? 30 + random() * 60 : 16 + random() * 34) * METER;
+      let len = 0;
+      let joined = false;
+      while (len < budget) {
+        // Along the hill where it is steep: lanes followed the contours.
+        const gx = (o.ground(x + e, z) - o.ground(x - e, z)) / (2 * e);
+        const gz = (o.ground(x, z + e) - o.ground(x, z - e)) / (2 * e);
+        const slope = Math.hypot(gx, gz);
+        if (slope > 0.06) {
+          const t = Math.atan2(gx, -gz); // along the contour
+          const t2 = Math.abs(Math.atan2(Math.sin(t - h), Math.cos(t - h))) < Math.PI / 2 ? t : t + Math.PI;
+          const w = Math.min(0.35, slope * 1.2);
+          h += Math.atan2(Math.sin(t2 - h), Math.cos(t2 - h)) * w;
+        }
+        h += (random() - 0.5) * 0.35;
+        const nx = x + Math.cos(h) * STEP;
+        const nz = z + Math.sin(h) * STEP;
+        if (!o.open(nx, nz)) break;
+        // Coming near another street (a lane needs a row of houses between):
+        // joined to it there, the streets making a block.
+        if (len > 6 * METER) {
+          let hit: XZ | null = null;
+          let bd = 9 * METER;
+          grid.near(nx, nz, bd, (s, i, d) => {
+            if (s !== sd.from && d < bd) {
+              bd = d;
+              hit = streets[s].points[i];
+            }
+          });
+          if (hit) {
+            pts.push(hit);
+            joined = true;
+            break;
+          }
+        }
+        pts.push([nx, nz]);
+        [x, z] = [nx, nz];
+        len += STEP;
+      }
+      if (pts.length < (joined ? 3 : 4)) continue;
+      const s = streets.length;
+      streets.push({ points: pts, width: (2.5 + random() * 1) * METER });
+      pts.forEach((_, i) => grid.add(s, i));
+      if (sd.depth < 3) branch(s, sd.depth + 1, 22 * METER);
+    }
+  };
+  grow();
+  // Alleys into the parts still far from a street, from which lanes grow
+  // again (a great city's quarters away from the main ways).
+  const cell = 14 * METER;
+  for (let round = 0; round < 3 && streets.length < MAX_STREETS; round++) {
+    let added = 0;
+    for (let x = o.box.minX; x <= o.box.maxX; x += cell)
+      for (let z = o.box.minZ; z <= o.box.maxZ; z += cell) {
+        const px = x + (random() - 0.5) * cell * 0.6;
+        const pz = z + (random() - 0.5) * cell * 0.6;
+        if (streets.length >= MAX_STREETS || !o.open(px, pz)) continue;
+        let near = false;
+        grid.near(px, pz, 20 * METER, () => (near = true));
+        if (near) continue;
+        const path = o.alley([px, pz], (ax, az) => {
+          let on = false;
+          grid.near(ax, az, 4 * METER, () => (on = true));
+          return on;
+        });
+        if (!path || path.length < 2) continue;
+        const s = streets.length;
+        streets.push({ points: path, width: 2.5 * METER });
+        path.forEach((_, i) => grid.add(s, i));
+        branch(s, 2, 22 * METER);
+        added++;
+      }
+    grow();
+    if (!added) break;
+  }
+}
+
+/**
+ * Houses packed along the streets, their doors on the street, a second row
+ * back to back behind the first where there is room, and the blocks between
+ * filled, each house turned to its nearest street. Gives where each stands.
+ */
+export function packHouses(o: {
+  streets: Street[];
+  open: (x: number, z: number) => boolean;
+  random: () => number;
+  kinds: string[];
+  size: (kind: string) => [number, number];
+  keep: number;
+  max: number;
+}) {
+  const { streets, random } = o;
+  const grid = pointGrid(streets);
+  const out: { x: number; z: number; yaw: number; kind: string; scale: number; r: number }[] = [];
+  // The houses in cells, to keep them apart.
+  const CELL = 10 * METER;
+  const cells = new Map<string, number[]>();
+  const keyOf = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+  const free = (x: number, z: number, r: number) => {
+    const cx = Math.floor(x / CELL);
+    const cz = Math.floor(z / CELL);
+    for (let a = -2; a <= 2; a++)
+      for (let b = -2; b <= 2; b++)
+        for (const i of cells.get(`${cx + a},${cz + b}`) ?? []) {
+          const h = out[i];
+          if (Math.hypot(h.x - x, h.z - z) < (h.r + r) * 0.92) return false;
+        }
+    return true;
+  };
+  const clearOfStreets = (x: number, z: number, r: number) => {
+    let ok = true;
+    grid.near(x, z, r + 4 * METER, (s, _, d) => (ok &&= d > r * 0.85 + streets[s].width / 2));
+    return ok;
+  };
+  const put = (x: number, z: number, fx: number, fz: number, kind: string, scale: number, r: number) => {
+    if (!o.open(x, z) || !free(x, z, r) || !clearOfStreets(x, z, r)) return false;
+    out.push({ x, z, yaw: Math.atan2(fx, fz) + (random() - 0.5) * 0.12, kind, scale, r });
+    const k = keyOf(x, z);
+    const list = cells.get(k);
+    if (list) list.push(out.length - 1);
+    else cells.set(k, [out.length - 1]);
+    return true;
+  };
+  const pick = () => {
+    const kind = o.kinds[Math.floor(random() * o.kinds.length)];
+    const scale = 0.8 + random() * 0.25;
+    const [w, d] = o.size(kind);
+    return { kind, scale, w: w * scale * METER, d: d * scale * METER };
+  };
+  // Along each street, both sides; a second row behind.
+  for (const st of streets) {
+    const pts = st.points;
+    for (const side of [-1, 1]) {
+      let along = random() * 4 * METER;
+      let h = pick();
+      let walked = 0;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, az] = pts[i];
+        const [bx, bz] = pts[i + 1];
+        const seg = Math.hypot(bx - ax, bz - az) || 1e-9;
+        const ux = (bx - ax) / seg;
+        const uz = (bz - az) / seg;
+        // The way out of the house, to the street.
+        const fx = uz * side;
+        const fz = -ux * side;
+        while (along <= walked + seg) {
+          const t = along - walked;
+          const px = ax + ux * t;
+          const pz = az + uz * t;
+          const r = Math.max(h.w, h.d) / 2;
+          if (random() < o.keep) {
+            const off = st.width / 2 + 0.6 * METER + h.d / 2;
+            put(px - fx * off, pz - fz * off, fx, fz, h.kind, h.scale, r);
+            // Back to back with it, the next row (its door on the yard behind).
+            if (random() < 0.7) {
+              const b = pick();
+              const off2 = off + h.d / 2 + 0.4 * METER + b.d / 2;
+              put(px - fx * off2, pz - fz * off2, -fx, -fz, b.kind, b.scale, Math.max(b.w, b.d) / 2);
+            }
+          }
+          along += h.w + (0.3 + random() * 1.6) * METER;
+          h = pick();
+        }
+        walked += seg;
+      }
+    }
+  }
+  // The blocks between the streets: what is left, each house toward its nearest street.
+  if (out.length) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const st of streets)
+      for (const [x, z] of st.points) {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minZ = Math.min(minZ, z);
+        maxZ = Math.max(maxZ, z);
+      }
+    const step = 9 * METER;
+    // Coarse cells for the nearest street: a fine grid's ring of cells is dear at 45 m.
+    const coarse = pointGrid(streets, 15 * METER);
+    for (let x = minX; x <= maxX; x += step)
+      for (let z = minZ; z <= maxZ; z += step) {
+        if (random() > o.keep * 0.85) continue;
+        const px = x + (random() - 0.5) * step * 0.7;
+        const pz = z + (random() - 0.5) * step * 0.7;
+        let best: XZ | null = null;
+        let bd = 30 * METER;
+        coarse.near(px, pz, bd, (s, i, d) => {
+          if (d < bd) {
+            bd = d;
+            best = streets[s].points[i];
+          }
+        });
+        if (!best) continue;
+        const [sx, sz] = best as XZ;
+        const len = Math.hypot(sx - px, sz - pz) || 1;
+        const h = pick();
+        put(px, pz, (sx - px) / len, (sz - pz) / len, h.kind, h.scale, Math.max(h.w, h.d) / 2);
+      }
+  }
+  // Too many for a great city: a random share of them, spread over all of it.
+  for (let i = out.length - 1; i > 0 && out.length > o.max; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out.length > o.max ? out.slice(0, o.max) : out;
+}

@@ -101,6 +101,10 @@ export function wallSpec(o: { town: string; era: string; style: Style; basalt: b
     // the Herodian walls tall, with many towers and courses of large ashlar
     // (the platform's lower courses are about 90 cm, plans/research).
     const era: Record<string, Partial<WallSpec>> = {
+      // Salem: a lower wall, a modelling choice (no JW figure); Jebús: the
+      // stronghold that held out four centuries (Josué 15:63; 1 Crónicas 11:7).
+      salem: { thick: 3, height: 7, towerEvery: 45, towerW: 6 },
+      jebus: { thick: 4, height: 9, towerEvery: 35 },
       "ciudad-de-david": { thick: 4, height: 10, towerEvery: 40 },
       salomon: { thick: 4, height: 11, towerEvery: 40 },
       "reino-dividido": { thick: 5, height: 12, towerEvery: 35, towerW: 9 },

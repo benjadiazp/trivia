@@ -130,6 +130,434 @@
  },
  "eras": [
   {
+   "id": "salem",
+   "name": "Salem (ciudad cananea)",
+   "from": -1943,
+   "until": -1473,
+   "note": "La Salem de Melquisedec, rey y sacerdote (Génesis 14:18; Hebreos 7:1, 2); Perspicacia fecha el encuentro con Abrahán en 1943-1933 a.E.C. y dice que el origen de la ciudad es oscuro. En las cartas de el-Amarna, Urusalim era una ciudad-reino; en tiempos de Josué su rey era Adoni-zédeq (Josué 10:1). Se cree que Salem fue el núcleo original de Jerusalén (Perspicacia «Melquisedec»): la colina al sur del monte Moria, la misma de la Ciudad de David (de 4 a 6 hectáreas, «David, Ciudad de»), así que se usa el mismo anillo. MUROS: ningún texto JW dice si Salem tenía muralla; se ponen como elección de modelo (las ciudades cananeas de los patriarcas tenían puertas, Génesis 19:1; 23:10; 34:20, y los espías las vieron «fortificadas hasta los cielos», Números 13:28), más bajos que los jebuseos y sin fortaleza. El monte Moria, al norte, era entonces una cima pelada sin edificios (Génesis 22:2; Perspicacia «Moria»).",
+   "walls_source": "elección de modelo (sin dato JW)",
+   "look": {
+    "style": "levant",
+    "israel": false
+   },
+   "layout": "organic",
+   "walls": [
+    [
+     31.77408,
+     35.23554
+    ],
+    [
+     31.77392,
+     35.2359
+    ],
+    [
+     31.77375,
+     35.23629
+    ],
+    [
+     31.77358,
+     35.23639
+    ],
+    [
+     31.77333,
+     35.23642
+    ],
+    [
+     31.77308,
+     35.23638
+    ],
+    [
+     31.77302,
+     35.23634
+    ],
+    [
+     31.77266,
+     35.23617
+    ],
+    [
+     31.77221,
+     35.23608
+    ],
+    [
+     31.77171,
+     35.23594
+    ],
+    [
+     31.7714,
+     35.23575
+    ],
+    [
+     31.77104,
+     35.23556
+    ],
+    [
+     31.77082,
+     35.23544
+    ],
+    [
+     31.77073,
+     35.23532
+    ],
+    [
+     31.77078,
+     35.23519
+    ],
+    [
+     31.77094,
+     35.235
+    ],
+    [
+     31.7712,
+     35.23483
+    ],
+    [
+     31.77156,
+     35.23471
+    ],
+    [
+     31.77197,
+     35.23465
+    ],
+    [
+     31.77224,
+     35.23463
+    ],
+    [
+     31.77256,
+     35.23471
+    ],
+    [
+     31.77278,
+     35.23483
+    ],
+    [
+     31.77309,
+     35.23498
+    ],
+    [
+     31.77341,
+     35.23518
+    ],
+    [
+     31.77372,
+     35.23537
+    ]
+   ],
+   "inner_walls": [],
+   "gates": [
+    {
+     "name": "Puerta de Salem hacia Guihón",
+     "lat": 31.77305,
+     "lon": 35.23633,
+     "refs": [
+      "Mapa it-1 pág. 752 (sitio de la Puerta del Agua)",
+      "Perspicacia «Guihón»"
+     ],
+     "approx": "posición elegida: hacia el manantial"
+    },
+    {
+     "name": "Puerta de Salem del sur",
+     "lat": 31.77082,
+     "lon": 35.23543,
+     "refs": [
+      "Mapa it-1 pág. 752 (sitio de la Puerta de la Fuente)"
+     ],
+     "approx": "posición elegida: hacia En-roguel y el valle del Rey"
+    }
+   ],
+   "buildings": [],
+   "water": [
+    {
+     "id": "manantial-guihon",
+     "name": "Manantial de Guihón",
+     "point": [
+      31.7731,
+      35.2366
+     ],
+     "w_m": 8,
+     "d_m": 6,
+     "description": "Manantial en una cueva natural del lado oeste del valle de Cedrón, un poco al este del extremo norte de la ciudad, fuera de los muros. Brota a borbotones varias veces al día. Una de las dos fuentes de la ciudad (la otra, En-roguel, unos 700 m al sur).",
+     "refs": [
+      "1 Reyes 1:33",
+      "2 Crónicas 32:30",
+      "Perspicacia «Guihón», «Jerusalén»"
+     ]
+    },
+    {
+     "id": "tunel-del-agua",
+     "name": "Túnel del agua (pozo de Warren)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77312,
+       35.23633
+      ],
+      [
+       31.77318,
+       35.23622
+      ],
+      [
+       31.77309,
+       35.23618
+      ]
+     ],
+     "description": "Las obras del agua desde Guihón se remontan a los inicios de la historia de la ciudad (Perspicacia «Jerusalén»): canal de unos 20 m, pozo vertical de unos 11 m, pasadizo inclinado de unos 39 m. El trazado es esquemático.",
+     "refs": [
+      "2 Samuel 5:8",
+      "Perspicacia «Guihón», «Jerusalén»"
+     ]
+    }
+   ],
+   "houses": {
+    "description": "Casas cananeas de piedra (Perspicacia «Casa»: los israelitas ocuparon luego las casas de los cananeos y construyeron igual durante años, Deuteronomio 6:10, 11): una o dos plantas, cuartos de 3,5 a 4,5 m, patio con horno y a veces cisterna, techo plano de vigas, ramas y tierra con pretil, escalera exterior o de mano, casas tan juntas que se pasaba de una azotea a otra. Calles estrechas y tortuosas sin pavimentar, y una plaza junto a la puerta (Perspicacia «Calle», «Ciudad»). Ninguna ilustración JW de este periodo.",
+    "images": []
+   },
+   "extras": []
+  },
+  {
+   "id": "jebus",
+   "name": "Jebús (ciudad jebusea)",
+   "from": -1473,
+   "until": -1070,
+   "note": "La ciudad jebusea hacia el extremo sur de la colina oriental, «el lugar de difícil acceso» (1 Crónicas 11:7), con valles empinados por tres lados y probablemente fortificaciones especiales al norte (Perspicacia «Jerusalén»). Judá la quemó (Jueces 1:8), pero los jebuseos volvieron a dominar sus alturas unos 400 años (Josué 15:63; Jueces 1:21); «ciudad de extranjeros» (Jueces 19:10-12). MUROS: en 1961-62 se halló bajo la entrada superior del pozo un muro primitivo que la dejaba dentro de la ciudad; se cree que era el muro de la ciudad jebusea (Perspicacia «Jerusalén»). La fortaleza de Sión era jebusea antes de que David la tomara en 1070 a.E.C. (2 Samuel 5:7). El incendio de Jueces 1:8 no se muestra (fecha incierta).",
+   "walls_source": "Perspicacia «Jerusalén» (muro jebuseo sobre el pozo); trazado del mapa it-1 pág. 752",
+   "look": {
+    "style": "levant",
+    "israel": false
+   },
+   "layout": "organic",
+   "walls": [
+    [
+     31.77408,
+     35.23554
+    ],
+    [
+     31.77392,
+     35.2359
+    ],
+    [
+     31.77375,
+     35.23629
+    ],
+    [
+     31.77358,
+     35.23639
+    ],
+    [
+     31.77333,
+     35.23642
+    ],
+    [
+     31.77308,
+     35.23638
+    ],
+    [
+     31.77302,
+     35.23634
+    ],
+    [
+     31.77266,
+     35.23617
+    ],
+    [
+     31.77221,
+     35.23608
+    ],
+    [
+     31.77171,
+     35.23594
+    ],
+    [
+     31.7714,
+     35.23575
+    ],
+    [
+     31.77104,
+     35.23556
+    ],
+    [
+     31.77082,
+     35.23544
+    ],
+    [
+     31.77073,
+     35.23532
+    ],
+    [
+     31.77078,
+     35.23519
+    ],
+    [
+     31.77094,
+     35.235
+    ],
+    [
+     31.7712,
+     35.23483
+    ],
+    [
+     31.77156,
+     35.23471
+    ],
+    [
+     31.77197,
+     35.23465
+    ],
+    [
+     31.77224,
+     35.23463
+    ],
+    [
+     31.77256,
+     35.23471
+    ],
+    [
+     31.77278,
+     35.23483
+    ],
+    [
+     31.77309,
+     35.23498
+    ],
+    [
+     31.77341,
+     35.23518
+    ],
+    [
+     31.77372,
+     35.23537
+    ]
+   ],
+   "inner_walls": [],
+   "gates": [
+    {
+     "name": "Puerta norte de Jebús",
+     "lat": 31.77392,
+     "lon": 35.2359,
+     "refs": [
+      "Mapa it-1 pág. 752 (puerta norte sin nombre)"
+     ],
+     "approx": "el mismo sitio que en tiempos de David"
+    },
+    {
+     "name": "Puerta de Jebús hacia Guihón",
+     "lat": 31.77305,
+     "lon": 35.23633,
+     "refs": [
+      "Mapa it-1 pág. 752 (sitio de la Puerta del Agua)",
+      "Perspicacia «Guihón»"
+     ],
+     "approx": "posición elegida: hacia el manantial"
+    },
+    {
+     "name": "Puerta de Jebús del sur",
+     "lat": 31.77082,
+     "lon": 35.23543,
+     "refs": [
+      "Mapa it-1 pág. 752 (sitio de la Puerta de la Fuente)"
+     ],
+     "approx": "posición elegida: hacia En-roguel"
+    }
+   ],
+   "buildings": [
+    {
+     "id": "fortaleza-sion",
+     "name": "Fortaleza jebusea de Sión",
+     "lat": 31.77323,
+     "lon": 35.23554,
+     "w_m": 60,
+     "d_m": 57,
+     "h_m": 9,
+     "yaw_deg": 90,
+     "polygon": [
+      [
+       31.77347,
+       35.23523
+      ],
+      [
+       31.77349,
+       35.23572
+      ],
+      [
+       31.7733,
+       35.23584
+      ],
+      [
+       31.77297,
+       35.23586
+      ],
+      [
+       31.77296,
+       35.23526
+      ]
+     ],
+     "approx": "el recinto que el mapa dibuja para David",
+     "description": "La fortaleza de los jebuseos en lo alto de la colina, la que David tomó en 1070 a.E.C. y donde luego vivió (2 Samuel 5:7, 9). Su forma no se conoce; se usa el recinto que el mapa «Guihón durante los reinados de David y Salomón» dibuja en ese sitio.",
+     "refs": [
+      "2 Samuel 5:6-9",
+      "1 Crónicas 11:5, 7",
+      "Perspicacia «Jebús», «Jerusalén»"
+     ],
+     "images": [
+      "https://wol.jw.org/es/wol/mp/r4/lp-s/it-1/2020/437"
+     ]
+    }
+   ],
+   "water": [
+    {
+     "id": "manantial-guihon",
+     "name": "Manantial de Guihón",
+     "point": [
+      31.7731,
+      35.2366
+     ],
+     "w_m": 8,
+     "d_m": 6,
+     "description": "Manantial en una cueva natural del lado oeste del valle de Cedrón, un poco al este del extremo norte de la ciudad, fuera de los muros. Brota a borbotones varias veces al día. Una de las dos fuentes de la ciudad (la otra, En-roguel, unos 700 m al sur).",
+     "refs": [
+      "1 Reyes 1:33",
+      "2 Crónicas 32:30",
+      "Perspicacia «Guihón», «Jerusalén»"
+     ]
+    },
+    {
+     "id": "tunel-del-agua",
+     "name": "Túnel del agua (pozo de Warren)",
+     "path": [
+      [
+       31.7731,
+       35.23654
+      ],
+      [
+       31.77312,
+       35.23633
+      ],
+      [
+       31.77318,
+       35.23622
+      ],
+      [
+       31.77309,
+       35.23618
+      ]
+     ],
+     "description": "Desde la cueva de Guihón un canal de unos 20 m llega a un depósito; encima, un pozo vertical de unos 11 m; de arriba sale un pasadizo inclinado de unos 39 m hasta dentro de la ciudad. Así los jebuseos sacaban agua sin salir de los muros. Muchos creen que Joab entró por aquí (2 Samuel 5:8). El trazado es esquemático.",
+     "refs": [
+      "2 Samuel 5:8",
+      "Perspicacia «Guihón», «Jerusalén»"
+     ]
+    }
+   ],
+   "houses": {
+    "description": "Casas cananeas de piedra (Perspicacia «Casa»: los israelitas ocuparon luego las casas de los cananeos y construyeron igual durante años, Deuteronomio 6:10, 11): una o dos plantas, cuartos de 3,5 a 4,5 m, patio con horno y a veces cisterna, techo plano de vigas, ramas y tierra con pretil, escalera exterior o de mano, casas tan juntas que se pasaba de una azotea a otra. Calles estrechas y tortuosas sin pavimentar, y una plaza junto a la puerta (Perspicacia «Calle», «Ciudad»). Ninguna ilustración JW de este periodo.",
+    "images": []
+   },
+   "extras": []
+  },
+  {
    "id": "ciudad-de-david",
    "name": "Ciudad de David (Sión)",
    "from": -1070,
