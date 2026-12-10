@@ -7,6 +7,16 @@
 //   at the horizon, gold and red around a low sun), the sun's disc; at night
 //   a dark blue sky, the stars turning about the pole and the Milky Way; the
 //   moon with its phase, pale by day when it is up.
+// - Clouds painted in the dome itself (roadmap row 49): a layer of cumulus
+//   some 1-2 km over the camera and cirrus far above it, projected per view
+//   direction (so they shrink toward the horizon), where the map's cloud
+//   field (life.ts cloudDensity, the one the ground's shadows read) has its
+//   cloud masses; more of them over the coast, Lebanon and in the rainy
+//   season, few over the deserts; grey under a story's cloud cover. Lit by
+//   the sun (bright tops, grey bases, a silver lining near the sun, warm at
+//   dawn and dusk) and faintly by the moon, hiding the stars. Seen from
+//   street level, where the heaped clouds (life.ts) clear away; they fade
+//   as the camera rises to the layer, where those take over.
 // - The sky as a cube map ("skyEnvironment"), drawn again only when the
 //   light changes (and every few seconds for the clouds, which show in it):
 //   what the water and the rivers reflect, and, blurred, the models'
@@ -45,6 +55,11 @@ export const SKY_GLSL = "uniform vec3 sunDirection;\nuniform vec3 sunColor;\nuni
 export const skyEnvironment = () => skyUniforms.skyEnv.value;
 
 let storyNight = 0;
+// ?depurar: the dome's clouds turned off by hand, to measure what they cost.
+let domeCloudsOff = false;
+export const setDomeClouds = (on: boolean) => {
+  domeCloudsOff = !on;
+};
 /** How dark a story's scene makes it, 0 to 1. */
 export const setStoryNight = (k: number) => {
   storyNight = k;
@@ -182,10 +197,164 @@ vec3 daySky(vec3 d, vec3 sunD) {
 }
 `;
 
+// --- The clouds in the dome ------------------------------------------------------------
+// Their shapes: a tiling texture of puffs made here (cellular noise: the
+// distance to the nearest of points scattered one to a cell, inverted, so
+// each point is the middle of a round puff), in three sizes added together
+// like cauliflower. Read twice at two scales per pixel, it costs far less
+// than noise computed per pixel over the whole screen.
+let puffs: THREE.DataTexture | null = null;
+export function puffTexture() {
+  if (puffs) return puffs;
+  const N = 256;
+  const field = new Float32Array(N * N);
+  const rand = (x: number, y: number, s: number) => {
+    const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
+    return h - Math.floor(h);
+  };
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const [cells, weight, seed] of [[5, 0.58, 1], [11, 0.28, 2], [23, 0.14, 3]]) {
+    const size = N / cells;
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const cx = Math.floor(x / size);
+        const cy = Math.floor(y / size);
+        let near = Infinity;
+        for (let j = -1; j <= 1; j++)
+          for (let i = -1; i <= 1; i++) {
+            // Wrapped, so the texture tiles.
+            const gx = (cx + i + cells) % cells;
+            const gy = (cy + j + cells) % cells;
+            const px = (cx + i + 0.15 + 0.7 * rand(gx, gy, seed)) * size;
+            const py = (cy + j + 0.15 + 0.7 * rand(gy, gx, seed + 9)) * size;
+            near = Math.min(near, Math.hypot(px - x, py - y) / size);
+          }
+        field[y * N + x] += weight * Math.max(0, 1 - near);
+      }
+  }
+  for (const v of field) {
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  }
+  const data = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) {
+    data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = Math.round(((field[i] - lo) / (hi - lo)) * 255);
+    data[i * 4 + 3] = 255;
+  }
+  puffs = new THREE.DataTexture(data, N, N);
+  puffs.wrapS = puffs.wrapT = THREE.RepeatWrapping;
+  puffs.magFilter = THREE.LinearFilter;
+  puffs.minFilter = THREE.LinearMipmapLinearFilter;
+  puffs.generateMipmaps = true;
+  puffs.needsUpdate = true;
+  return puffs;
+}
+
+/**
+ * The cloud layers' sizes and how they are drawn (world units: 1 = 10 km),
+ * shared by the GLSL and the TSL dome.
+ * - PUFF: one tile of the puffs' texture (its largest puffs about 1.2 km
+ *   across), and the finer read on top of it (down to some 70 m).
+ * - CIRRUS: how far over the cumulus the cirrus are.
+ */
+export const DOME_CLOUDS = { puff: 0.6, puffFine: 0.17, cirrusAbove: 0.45, toSun: 0.03 };
+
+/**
+ * How cloudy it is over a place and a season, added to the cloud field
+ * (about -0.2 to +0.15): the coast and the mountains of Lebanon get the
+ * sea's moisture, the deserts south and east of the land and Egypt little;
+ * the rains fall from autumn to spring (farmland.ts's season: 0.1 sowing,
+ * 0.45 Nisán, 0.85 summer).
+ */
+export function cloudClimate(lat: number, lon: number, season: number) {
+  const wet = 0.5 + 0.5 * Math.cos(2 * Math.PI * (season - 0.2));
+  const coast = 1 - smooth(34.9, 35.6, lon);
+  const north = smooth(32.6, 33.8, lat);
+  const desert = Math.max(1 - smooth(30.6, 31.4, lat), smooth(35.9, 36.8, lon) * (1 - smooth(33.2, 34.2, lat)), 1 - smooth(32.6, 33.6, lon), smooth(38, 40, lon));
+  return (wet - 0.5) * 0.18 + 0.05 * coast + 0.08 * north - 0.17 * desert;
+}
+
+// The clouds in GLSL: the field at the layer where the view ray meets it.
+const CLOUD_UNIFORMS_GLSL = /* glsl */ `
+uniform sampler2D cloudMap;
+uniform vec2 cloudOffset;
+uniform float cloudHeight;
+uniform float cloudCover;
+varying float vCloudMass;
+`;
+// The cloud masses (life.ts's cloudDensity, five dependent reads), worked
+// out at the dome's vertices: the field changes over kilometres, so it is
+// smooth across the sky, and the pixels only read the puffs.
+const CLOUD_MASS_GLSL = /* glsl */ `
+float domeMacro(vec2 w) {
+  vec2 o = cloudOffset;
+  float weather = textureLod(cloudMap, (w - o * 0.3) / 420.0 + 0.13, 0.0).r;
+  vec2 wp = (w - o * 0.5) / 90.0;
+  vec2 warp = vec2(textureLod(cloudMap, wp + 0.71, 0.0).r, textureLod(cloudMap, wp.yx + 0.29, 0.0).r) - 0.5;
+  vec2 q = w + warp * 16.0;
+  vec2 a = (q - o) / 41.0;
+  vec2 b = mat2(0.8, -0.6, 0.6, 0.8) * (q - o * vec2(0.7, 1.4)) / 17.3 + 0.37;
+  return textureLod(cloudMap, a, 0.0).r * 0.6 + textureLod(cloudMap, b, 0.0).r * 0.4 + (weather - 0.5) * 0.6;
+}
+float cloudMassAt(vec3 d) {
+  float t = max(cloudHeight - cameraPosition.y, 0.0) / max(d.y, 0.004);
+  return domeMacro(cameraPosition.xz + d.xz * t) + cloudCover;
+}
+`;
+const CLOUDS_GLSL = /* glsl */ `
+uniform sampler2D puffMap;
+uniform float cloudFade;
+uniform float cirrusFade;
+uniform vec3 cloudLit;
+uniform vec3 cloudShade;
+uniform vec3 cloudHaze;
+uniform vec3 cloudLightDir;
+// Over the sky's colour: cirrus, then the cumulus.
+vec3 domeClouds(vec3 d, vec3 sky) {
+  float dy = max(d.y, 0.004);
+  vec3 ro = cameraPosition;
+  vec2 o = cloudOffset;
+  // Where the view ray meets the cumulus' layer, and how far that is.
+  float t = max(cloudHeight - ro.y, 0.0) / dy;
+  vec2 w = ro.xz + d.xz * t;
+  // The cloud masses where the map's field has them (as the heaped clouds
+  // seen from above), with this place and season's share.
+  float k = smoothstep(0.25, 0.7, vCloudMass);
+  float fine = texture2D(puffMap, (w - o * 1.15) / ${DOME_CLOUDS.puffFine.toFixed(3)} + 0.37).r * 0.38;
+  float c = clamp((texture2D(puffMap, (w - o) / ${DOME_CLOUDS.puff.toFixed(3)}).r * 0.62 + fine - 0.7 + k * 0.45) * 4.0, 0.0, 1.0);
+  // A step toward the light: more cloud there shades this side of it.
+  vec2 toLight = normalize(cloudLightDir.xz + vec2(1e-4)) * ${DOME_CLOUDS.toSun.toFixed(3)};
+  float cs = clamp((texture2D(puffMap, (w + toLight - o) / ${DOME_CLOUDS.puff.toFixed(3)}).r * 0.62 + fine - 0.7 + k * 0.45) * 4.0, 0.0, 1.0);
+  // Thin edges bright, thick middles grey underneath, the lit side brighter.
+  float light = clamp(1.0 - c * 0.65 + (c - cs) * 0.6, 0.0, 1.0);
+  vec3 col = mix(cloudShade, cloudLit, light);
+  float toSun = max(dot(d, cloudLightDir), 0.0);
+  // The silver lining: thin cloud near the sun lit through.
+  col += cloudLit * (pow(toSun, 12.0) * 1.3 + pow(toSun, 3.0) * 0.08) * (1.0 - c * 0.8);
+  // Far clouds pale into the haze of the horizon.
+  float low = 1.0 - smoothstep(0.0, 0.3, d.y);
+  col = mix(col, cloudHaze, min(0.9, (1.0 - exp(-t * 0.1)) * 0.6 + low * 0.25));
+  float a = c * cloudFade * smoothstep(0.0, 0.035, d.y);
+
+  // Cirrus: streaks combed out along the high wind, far above.
+  float tc = max(cloudHeight + ${DOME_CLOUDS.cirrusAbove.toFixed(3)} - ro.y, 0.0) / dy;
+  vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * (ro.xz + d.xz * tc - o * vec2(1.9, -1.2));
+  float streak = texture2D(cloudMap, vec2(q.x / 5.0, q.y / 0.7) + 0.41).r * 0.6 + texture2D(cloudMap, vec2(q.x / 1.6, q.y / 0.13) + 0.77).r * 0.4;
+  float ci = smoothstep(0.6, 0.85, streak) * smoothstep(0.25, 0.6, k + 0.25) * cirrusFade * smoothstep(0.02, 0.15, d.y);
+  vec3 cirrus = mix(cloudLit, cloudHaze, 0.25 + low * 0.4) + cloudLit * pow(toSun, 8.0) * 0.5;
+  sky = mix(sky, cirrus, ci * 0.3);
+  return mix(sky, col, a);
+}
+`;
+
 const DOME_VERTEX = /* glsl */ `
 varying vec3 vDir;
+${CLOUD_UNIFORMS_GLSL}
+${CLOUD_MASS_GLSL}
 void main() {
   vDir = normalize(position);
+  vCloudMass = cloudMassAt(vDir);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
@@ -203,6 +372,8 @@ uniform vec3 nightHorizon;
 uniform mat3 starTurn;
 varying vec3 vDir;
 ${SKY_FORMULA_GLSL}
+${CLOUD_UNIFORMS_GLSL}
+${CLOUDS_GLSL}
 float skyHash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
@@ -256,6 +427,8 @@ void main() {
   }
   float glow = pow(max(mc, 0.0), 60.0) * 0.08 * night * smoothstep(-0.02, 0.1, moonDir.y);
   col += vec3(0.75, 0.8, 0.95) * glow;
+  // The clouds last, over the stars and the moon.
+  if (cloudFade + cirrusFade > 0.002) col = domeClouds(d, col);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -275,10 +448,38 @@ export type SkyDomeUniforms = {
   nightZenith: { value: THREE.Color };
   nightHorizon: { value: THREE.Color };
   starTurn: { value: THREE.Matrix3 };
+  /** The map's cloud field (life.ts cloudUniforms), lent each frame by setClouds. */
+  cloudMap: { value: THREE.Texture | null };
+  cloudOffset: { value: THREE.Vector2 };
+  puffMap: { value: THREE.Texture };
+  /** The cumulus' layer (world y), how much of it and of the cirrus shows (0-1), the place and season's share. */
+  cloudHeight: { value: number };
+  cloudFade: { value: number };
+  cirrusFade: { value: number };
+  cloudCover: { value: number };
+  /** The clouds' lit side, their shade, the horizon's haze, where their light comes from. */
+  cloudLit: { value: THREE.Color };
+  cloudShade: { value: THREE.Color };
+  cloudHaze: { value: THREE.Color };
+  cloudLightDir: { value: THREE.Vector3 };
+};
+/** What the scene tells the sky about its clouds each frame (setClouds). */
+export type SkyClouds = {
+  /** life.ts cloudUniforms: the field the heaped clouds and the ground's shadows read. */
+  field: { cloudMap: { value: THREE.Texture | null }; cloudOffset: { value: THREE.Vector2 } };
+  /** The heaped clouds' base (world y). */
+  height: number;
+  /** 0-1: how much the dome's cumulus and cirrus may show (0 where the flat layers take over, or with the life off). */
+  low: number;
+  high: number;
+  /** Where the camera is, and the season (farmland.ts), for how cloudy it is. */
+  lat: number;
+  lon: number;
+  season: number;
 };
 /** On the WebGPU path (?webgpu): the dome's node material, its probe maker and its cube target (webgpu/). */
 export type SkyGpu = {
-  dome: (u: SkyDomeUniforms) => THREE.Material;
+  dome: (u: SkyDomeUniforms, clouds: boolean) => THREE.Material;
   pmrem: () => Pmrem;
   cubeTarget: (size: number) => CubeTarget;
 };
@@ -303,13 +504,26 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     nightZenith: { value: NIGHT.zenith.clone() },
     nightHorizon: { value: NIGHT.horizon.clone() },
     starTurn: { value: new THREE.Matrix3() },
+    cloudMap: { value: null },
+    cloudOffset: { value: new THREE.Vector2() },
+    puffMap: { value: puffTexture() },
+    cloudHeight: { value: 0.25 },
+    cloudFade: { value: 0 },
+    cirrusFade: { value: 0 },
+    cloudCover: { value: 0 },
+    cloudLit: { value: new THREE.Color(1, 1, 1) },
+    cloudShade: { value: new THREE.Color(0.6, 0.63, 0.7) },
+    cloudHaze: { value: new THREE.Color(0.7, 0.8, 0.9) },
+    cloudLightDir: { value: new THREE.Vector3(0, 1, 0) },
   };
+  // ?nubes=0 (to measure): no clouds in the dome, not even compiled in.
+  const noClouds = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("nubes") === "0";
   const domeMaterial = gpu
-    ? gpu.dome(domeUniforms)
+    ? gpu.dome(domeUniforms, !noClouds)
     : new THREE.ShaderMaterial({
         uniforms: domeUniforms,
         vertexShader: DOME_VERTEX,
-        fragmentShader: DOME_FRAGMENT,
+        fragmentShader: noClouds ? DOME_FRAGMENT.replace("if (cloudFade + cirrusFade > 0.002) col = domeClouds(d, col);", "") : DOME_FRAGMENT,
         side: THREE.BackSide,
         depthTest: false,
         depthWrite: false,
@@ -349,6 +563,9 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   let probe: Probe | null = null;
 
   let hour = 15;
+  // The camera's height at the last update (for the clouds' fade).
+  let cameraY = 0;
+  let domeCloudsShown = false;
   let applied = { hour: NaN, night: NaN, override: "", overcast: NaN, gloom: NaN };
   let lastCube = -Infinity;
   /** Time spent on the last cube map and on the last blur, ms of CPU (to measure). */
@@ -415,6 +632,18 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     skyUniforms.sunColor.value.copy(sunLight).lerp(skyUniforms.moonColor.value, dark);
     skyUniforms.skyReflect.value.copy(horizonC).lerp(zenithC, 0.5);
 
+    // The clouds' colours (as the dome draws, 0-1): their lit side takes the
+    // sunlight (reddened low down), their shade the sky's blue greyed; at
+    // night the moon's faint light; grey and flat under a story's cover.
+    const sunOn = smooth(-0.06, 0.1, e) * day;
+    const moonOn = (0.25 + 0.75 * phase) * smooth(-0.02, 0.15, moonDir.y);
+    domeUniforms.cloudLit.value.copy(sunLight).multiplyScalar(0.98 * sunOn).lerp(c.setRGB(0.07, 0.08, 0.105).multiplyScalar(0.3 + 0.7 * moonOn), dark);
+    domeUniforms.cloudShade.value.setRGB(0.36, 0.39, 0.46).lerp(zenithC, 0.2).multiplyScalar(0.25 + 0.75 * sunOn).lerp(c.copy(NIGHT.zenith).multiplyScalar(1.3), dark);
+    domeUniforms.cloudLit.value.lerp(c.copy(OVERCAST.horizon).multiplyScalar(day * 1.05), storyOvercast * 0.8);
+    domeUniforms.cloudShade.value.lerp(c.copy(OVERCAST.zenith).multiplyScalar(day * 0.72), storyOvercast);
+    domeUniforms.cloudHaze.value.copy(horizonC);
+    domeUniforms.cloudLightDir.value.copy(lightDir);
+
     // The lights for the models: the sky's own colour, the sun and the moon.
     const sunUp = smooth(-0.04, 0.12, e) * day * (1 - 0.75 * storyOvercast);
     hemi.color.copy(zenithC).lerp(new THREE.Color("#fff6e6"), 0.6 * (1 - dark));
@@ -476,6 +705,27 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     get hour() {
       return hour;
     },
+    /**
+     * Each frame, before update: the clouds of the dome (see SkyClouds).
+     * They show from below their layer and fade as the camera climbs to it.
+     */
+    setClouds(p: SkyClouds) {
+      const u = domeUniforms;
+      u.cloudMap.value = p.field.cloudMap.value;
+      u.cloudOffset.value.copy(p.field.cloudOffset.value);
+      u.cloudHeight.value = p.height;
+      const y = cameraY;
+      u.cloudFade.value = noClouds || domeCloudsOff ? 0 : p.low * smooth(0.01, 0.07, p.height - y);
+      u.cirrusFade.value = noClouds || domeCloudsOff ? 0 : p.high * smooth(0.02, 0.15, p.height + DOME_CLOUDS.cirrusAbove - y);
+      // Eased, so flying over the land the sky changes slowly; under a
+      // story's cover, cloud everywhere.
+      const cover = cloudClimate(p.lat, p.lon, p.season) + storyOvercast * 0.75;
+      u.cloudCover.value += (cover - u.cloudCover.value) * (Math.abs(cover - u.cloudCover.value) > 0.3 ? 1 : 0.02);
+    },
+    /** The dome's clouds show (the cube map follows them as they drift). */
+    get cloudsShown() {
+      return domeUniforms.cloudFade.value + domeUniforms.cirrusFade.value > 0.002;
+    },
     /** What else shows in the cube map besides the sky (the clouds). */
     reflect(objects: THREE.Object3D[]) {
       reflected = objects;
@@ -490,13 +740,20 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
      * them every few seconds.
      */
     update(camera: THREE.PerspectiveCamera, clouds = false) {
+      cameraY = camera.position.y;
+      const domeClouds = domeUniforms.cloudFade.value + domeUniforms.cirrusFade.value > 0.002;
+      // When they come or go, the cube map is drawn again at once (else the
+      // reflections would keep the last clouds).
+      const flipped = domeClouds !== domeCloudsShown;
+      domeCloudsShown = domeClouds;
+      clouds ||= domeClouds;
       dome.position.copy(camera.position);
       dome.scale.setScalar((camera.near + camera.far) / 2);
       const now = performance.now() / 1000;
       // (Written as "not the same", so the first frame, against NaN, applies.)
       const changed = !(Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03 && overrideKey === applied.override && Math.abs(storyOvercast - applied.overcast) < 0.03 && Math.abs(storyGloom - applied.gloom) < 0.03);
       if (changed) apply();
-      if (changed || !probe) {
+      if (changed || !probe || flipped) {
         lastCube = now;
         drawCube(camera, true);
       } else if (clouds && now - lastCube > CLOUD_REFRESH) {

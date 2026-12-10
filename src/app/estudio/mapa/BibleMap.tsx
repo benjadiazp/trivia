@@ -335,9 +335,13 @@ export default function BibleMap() {
   // (window.mapa.scene.flyTo(["jerusalen"], { distance: 1 })).
   useEffect(() => {
     if (!ready || !new URLSearchParams(window.location.search).has("depurar")) return;
-    Promise.all([import("./life"), import("./sky"), import("./animation")]).then(([{ storyUniforms }, { setCelestialOverride }, { clipClock }]) => {
+    Promise.all([import("./life"), import("./sky"), import("./animation")]).then(([{ storyUniforms }, { setCelestialOverride, setStoryWeather, setDomeClouds }, { clipClock }]) => {
       (window as unknown as { mapa: object }).mapa = {
         setCelestialOverride,
+        // A story's cloud cover and gloom (creation.ts), to check the sky by hand.
+        setStoryWeather,
+        // The clouds painted in the sky (sky.ts), off and on, to measure them.
+        setDomeClouds,
         // The story clock per-copy clips play on (a soldier's fall), to set by hand.
         clipClock,
         seek: (t: number) => journey && sceneRef.current?.seekStory(storyStep(journey, step), t),

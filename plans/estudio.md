@@ -59,7 +59,7 @@ the rounds below.
 | 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | to do, after WebGPU becomes the default: RenderPipeline with bloom (sun, fire, torches, lamps, the feast hall), TRAA, colour grading per hour and mood (LUTs), depth of field, grain and vignette in Cine and stories only, motion blur on fast moves; ShaderToy-style techniques written by us in TSL (never copied): raymarched volumetric clouds, god rays through haze, heat shimmer, caustics in the shallows, procedural fire and smoke; each one a switch in the Gráficos menu; budget: no slower than before with the defaults |
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
-| 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | in progress: procedural clouds in the sky dome (lit by the sun and moon, coverage by weather, season and story, drifting with the wind), drawn into the sky's cube map; the flat cloud layers clear near the ground, so from street level the sky and its reflections were bare |
+| 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | done (sky.ts, both paths): cumulus and cirrus painted in the dome on a layer over the camera, placed by the cloud field the ground's shadows read, coverage by region, season and story cover, lit by the sun and moon, in the cube map; see "The sky per hour" |
 | 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | to do, after row 49 (the sky's clouds read the weather): a month on the calendar (Nisán ... Adar; it also sets the crops' season), climate by region from Perspicacia («Clima», «Lluvia», «Rocío», «Nieve», «Viento»): early and late rains (Dt 11:14), dry summers with dew, snow on the Hermón and the Lebanon, the east wind (Os 13:15), squalls on the Mar de Galilea (Mr 4:37), valley mist, Egypt dry, Mesopotamian dust; weather drawn by day and region, a «Clima» choice by the hour (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) and story control; rain (GPU particles, wet ground, puddles that reflect, wadis running), storms (lightning, delayed thunder, rough water), wind (grass, crops, trees, sails, dust), fog and haze, snow by altitude, dew; new sounds (ElevenLabs, map credits); stories: Elías on Carmelo (1 Re 18:44, 45), Jonás, the calming of the sea, the Euroaquilón, Sinaí, Gabaón's hail; WebGPU first, ~1 ms in heavy rain |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
@@ -659,6 +659,60 @@ formula in JS gives the fog and the lights their colours):
   `window.mapa.setCelestialOverride` with `?depurar`.
 - The dome itself stays drawn every frame (sharp stars and sun at any
   size); the cube map is only what is reflected.
+- Clouds in the dome (row 49, 2026-12-10), so the sky and every reflection
+  are no longer bare blue from street level and walk mode, where the flat
+  cloud layers clear away:
+  - Cumulus on a layer at the heaped clouds' base (`cloudY` in scene.ts,
+    some 1-2 km over the ground at street level), cirrus 4.5 km above it;
+    each pixel finds where its view ray meets the layer, so the clouds
+    shrink toward the horizon and pale into its haze.
+  - Where: the map's cloud field (life.ts `cloudDensity`), the one the
+    heaped clouds and the ground's drifting shadows read, so the dome's
+    masses are where the heaped clouds are seen from above (the shadows
+    are drawn some 7 km off, as from a sun not overhead: `+ (0.6, 0.4)`
+    in the ground shaders). Worked out at the dome's 2,000 vertices (it
+    changes over kilometres); each pixel only reads the puffs: a tiling
+    texture made in code (`puffTexture`: cellular noise in three sizes),
+    read at two scales (puffs from about 1.2 km down to some 70 m).
+  - How much: `cloudClimate(lat, lon, season)` (more over the coast and
+    Lebanon and from autumn to spring, few over the deserts and Egypt),
+    eased as the camera travels; a story's cover (`setStoryWeather`) turns
+    it to a grey textured deck. The season comes from
+    `fieldUniforms.fieldSeason` (Nisán by default; nothing changes it yet).
+  - Light: lit side from the sunlight colour (reddened low, so gold and
+    pink at dawn and dusk), grey bases where thick, a silver lining near
+    the sun; at night faint and moonlit, hiding the stars and the moon.
+  - Hand-over: scene.ts calls `sky.setClouds` each frame. The dome's
+    cumulus show as `1 - clearSky` (the term that clears the heaped clouds
+    near the ground) and fade as the camera climbs to the layer; the
+    cirrus as `1 - midSky` and below their height. From high up only the
+    flat layers show, so nothing is doubled. Off with the map's life.
+  - The cube map follows them every 2 s while they show (also at street
+    level now), and at once when they come or go. The wind (`blowClouds`) is slower near the ground: from
+    0.06 world units a second (600 m/s, fine from 50 km up) to some 20 m/s
+    at street level, which the ground's shadows follow too.
+  - Cost (M5, with another map tab open, so noisy): WebGL timer query on
+    the dome alone at 1470x689, cleared each draw: 0.21-0.33 ms without
+    clouds, 0.37-0.59 ms with them, so about +0.2 ms a million pixels
+    (the old dome itself costs about as much again); WebGPU whole frame
+    at 1x, clouds on and off in the same session: 1.9-2.0 against 1.8 ms
+    (Galilea), 2.7-3.4 against 2.6-2.7 ms (Capernaúm). At the full
+    2572x1205 with the whole screen sky that is some 0.5-0.6 ms, over the
+    0.5 ms budget. The dome is drawn first with no depth test, so it
+    shades every pixel, under the land too: drawing it last with the depth
+    test (or only where nothing was drawn) would save the clouds' and the
+    old sky's cost under the land; next if needed. Both shaders skip the
+    clouds in a branch on uniforms when none show (night under the layer
+    stays on; high views, life off). `?nubes=0` builds the dome without
+    them; with `?depurar`, `mapa.setDomeClouds(false)` turns them off.
+  - Reflections: the WebGPU water reads the cube map: at Galilea the lake
+    turns whiter and patchier with the clouds (`setDomeClouds` on and off),
+    the shapes broken by the waves and the roughness blur. The WebGL water
+    (water.ts) reflects one flat sky colour, so on the default path the
+    lakes and the sea don't show them; the ground's rivers sample the cube
+    map on both paths (not checked by eye).
+  - Limits: the ground's shadows don't follow the region and season bias;
+    Gabaón's storm is its own meshes, not the dome's cover.
 
 Left: water (owned by the water agent), cards and stand-ins in the compute
 pass with the shared nearest-first caps per level, particles and debris on

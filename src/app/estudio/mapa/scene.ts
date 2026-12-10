@@ -14,7 +14,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
-import { addLife, blowClouds, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, storyUniforms } from "./life";
+import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, storyUniforms } from "./life";
 import { createSky } from "./sky";
 import { createGrass } from "./grass";
 import { createDebris } from "./debris";
@@ -1818,8 +1818,10 @@ export async function createMapScene(
     prof.begin("towns");
     if (lifeOn && towns.tick(Math.min(0.1, seconds - lastTick))) requestRender();
     prof.end("towns");
-    // The wind: the same slow drift on screen from any height.
-    if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), 0.06 + distance * 0.012);
+    // The wind: the same slow drift on screen from any height, but no more
+    // than a few tens of metres a second near the ground, where the clouds
+    // in the sky (sky.ts) are seen a kilometre or two overhead.
+    if (lifeOn) blowClouds(Math.min(0.1, seconds - lastTick), Math.min(0.06, 0.002 + distance * 0.06) + distance * 0.012);
     lastTick = seconds;
     prof.begin("vegetation");
     // The farmland first (its parcels keep the wild trees out).
@@ -1949,6 +1951,17 @@ export async function createMapScene(
     }
     lastSkyTime = skyNow;
     prof.begin("sky");
+    // The clouds in the sky itself: from where the heaped and the thin
+    // layers have cleared (near the ground) and below their height.
+    sky.setClouds({
+      field: cloudUniforms,
+      height: cloudY,
+      low: lifeOn ? 1 - clearSky : 0,
+      high: lifeOn ? 1 - midSky : 0,
+      lat: (controls.target.z - z0) / perLat,
+      lon: (controls.target.x - x0) / perLon,
+      season: fieldUniforms.fieldSeason.value,
+    });
     sky.update(camera, lifeOn && clouds.mesh.visible);
     prof.end("sky");
     gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
