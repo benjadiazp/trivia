@@ -50,6 +50,7 @@ the rounds below.
 | 37 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
 | 38 | The Earth before Adán: the creative days of Génesis 1 on the timeline, with dinosaurs and volcanoes (owner, 2026-12-09) | done (see "Creation" below): a "Creación" era without dates, a 10-step story, creation.ts, six dinosaur models; to do: narration clips, animated dinosaurs, the WebGPU materials adopting the hooks |
 | 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. Next: the march of Números 10 as a story effect, Elim's 70 palms and 12 springs |
+| 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. Meshy's own PBR tried on the seven great buildings (`<id>-pbr`, 70 credits), not adopted yet: the owner to compare |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, the Saúl borders gap, roads looking more real.
@@ -820,3 +821,66 @@ call: the browser voice reads them now); animated dinosaurs (another rig
 attempt or a quadruped bake); the barren ground and new particles in the
 WebGPU materials; more creatures (fish, a small herd dinosaur); a lava
 flow on the ground.
+
+### PBR textures (owner, 2026-12-09)
+
+"Can the textures be PBR? including buildings and terrain?" The ground is
+another agent's (TSL, WebGPU). Done here:
+
+- **Masonry** (everything built in code: houses not modelled, monuments,
+  walls, debris, ruins, wells): `masonryTextures.ts` draws eight tiling PBR
+  sets from height fields in code: fieldstone, ashlar (with drafted margins),
+  lime plaster (cracks, rain streaks, bare patches), mud brick, fired brick,
+  packed earth with straw, basalt (with gas pits), wood. Two RGBA atlases
+  (4×2 tiles of 512, 2 m a tile): albedo, roughness, occlusion / normal xy,
+  height. Drawn in a worker at load (0.5–0.7 s of work in Node on this
+  machine, off the main thread; the main thread draws them if the worker
+  fails, e.g. offline before the chunk was cached); until then a neutral
+  1×1 stands in; house cards are baked after.
+- One material per face, from the vertex colour as written (sRGB; the old
+  rules read linear colour and so took most hill stone for brick): dark
+  brown wood, light plaster, saturated brick (red fired, tan mud), dark grey
+  basalt, else fieldstone; tops earth; `dressed` materials (the monuments)
+  read stone and light tones as ashlar, only the whitest as plaster. One
+  tile read per face (3 texture reads, fewer than the 5 before).
+- Relief: WebGL builds the tangent frame of the face's projection in the
+  vertex shader (instance and model matrices exact); the TSL twin takes it
+  from screen derivatives (the compute pass places the copies). The relief
+  fades between 1.5 and 8 texels a pixel, so houses don't shimmer from afar;
+  roughness from the map; occlusion on the indirect light only.
+- **Meshy models, free route** (`scripts/models/blender-pbr.py`, step `pbr`
+  of batch.py, ~10 s a model on the CPU): lod1 gets lod0's shape baked as a
+  tangent-space normal map (short rays; strays beyond ~55° and island edges
+  fall back to flat), every level fine relief from the albedo (high-passed
+  luminance, low strength), occlusion baked from lod0 (Cycles AO), roughness
+  from the albedo. lod2 has no maps, only lod1's mean roughness. The
+  importer adds them as WebP (normals at 1024/512, ORM at half), and
+  per-vertex tangents to lod1 so the browser's frame matches the bake's
+  (without them every triangle's edge showed); the WebGPU placement turns
+  the tangents with each copy. Animated people keep their bones (the levels
+  are not exported again).
+- Sizes: models 60.2 → 80.7 MB for all 131 (lod0 39.5 → 51.9, lod1 15.1 → 23.2, lod2 5.2 unchanged), which is also what "save the study tools" downloads more.
+- **Meshy PBR test** (`texture_model`, meshy-7, `enable_pbr`, 2k; 70
+  credits): the seven great buildings (Antonia, the palaces of David,
+  Herodes and Salomón, the Porch of the Throne, the House of the Forest of
+  Lebanon, Zorobabel's temple). Their tasks were not `texturable`, so the raw
+  GLBs were uploaded and retextured with their original pictures. Imported
+  as `<id>-pbr` to compare in the workbench, then left out of the app (files
+  in the work folder, `pipeline/pbr-test.json`; `batch.py ... import` brings
+  them back). Close up they are clearly sharper than the free route: crisp
+  courses and joints from a real normal map and their own 2k
+  metal-roughness; from the map's usual distance the difference is small.
+  They are also whiter and greyer than the originals (the colour changes,
+  not only the relief) and some came back turned (palacio-salomon-pbr faces
+  the other way): each would need checking and a yaw. Recommendation:
+  keep the free route for all (done); Meshy PBR only for the dozen great
+  buildings seen up close in stories, after the owner looks at the pairs
+  (~10 credits each, ~130 for all heroes); not for people or houses
+  (~1,200 credits for 120 models, little to see at their distance).
+- Measured: production builds, genealogia before vs this branch, same scripted
+  views (Jerusalén in 30 E.C.: a city wall 25 m away filling the screen, and
+  the city from 1 km), 1470×748, M-series Mac at load ~2-3 (quiet), median
+  GPU of 15 s each, twice: WebGL street 7.6 / 7.6 → 7.6 / 7.2 ms, 1 km
+  8.2 / 8.6 → 8.1 / 8.1 ms; WebGPU street 3.2 / 3.3 → 3.1 / 3.2 ms, 1 km
+  2.8 / 3.0 → 3.3 / 3.2 ms. Within the noise (±0.3 ms), well under the
+  +1 ms budget; masonry reads 3 textures a face instead of 5.

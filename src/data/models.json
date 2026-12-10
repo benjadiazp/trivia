@@ -12,9 +12,9 @@
    800
   ],
   "files": [
-   "/models/israelite-man-lod0-3014ae8b871b.glb",
-   "/models/israelite-man-lod1-9d48548b34bd.glb",
-   "/models/israelite-man-lod2-2a7152b7f677.glb"
+   "/models/israelite-man-lod0-535d95a73ffc.glb",
+   "/models/israelite-man-lod1-98e5136cd1be.glb",
+   "/models/israelite-man-lod2-633a95032d3b.glb"
   ],
   "anim": {
    "file": "/models/israelite-man-anim-ede49a6d8526.bin",
@@ -50,9 +50,9 @@
    799
   ],
   "files": [
-   "/models/israelite-woman-lod0-501f79296beb.glb",
-   "/models/israelite-woman-lod1-bdc80a7ce94a.glb",
-   "/models/israelite-woman-lod2-f2b0b14117e6.glb"
+   "/models/israelite-woman-lod0-b937b2b32909.glb",
+   "/models/israelite-woman-lod1-619e929a78d1.glb",
+   "/models/israelite-woman-lod2-3b78112fb344.glb"
   ],
   "anim": {
    "file": "/models/israelite-woman-anim-d3a9cb441734.bin",
@@ -88,9 +88,9 @@
    799
   ],
   "files": [
-   "/models/israelite-child-lod0-900646285aca.glb",
-   "/models/israelite-child-lod1-34f061ca7a68.glb",
-   "/models/israelite-child-lod2-f1c5f0e2b25d.glb"
+   "/models/israelite-child-lod0-59b81bd0b9f1.glb",
+   "/models/israelite-child-lod1-81fa374c3e2b.glb",
+   "/models/israelite-child-lod2-8272ab8cde59.glb"
   ],
   "anim": {
    "file": "/models/israelite-child-anim-14d5c04bb7ab.bin",
@@ -126,9 +126,9 @@
    800
   ],
   "files": [
-   "/models/priest-with-ark-lod0-9c0da67478f6.glb",
-   "/models/priest-with-ark-lod1-90b4a0a521ed.glb",
-   "/models/priest-with-ark-lod2-7a096b348e55.glb"
+   "/models/priest-with-ark-lod0-fdd2c4dbf27c.glb",
+   "/models/priest-with-ark-lod1-46fbab21d7e9.glb",
+   "/models/priest-with-ark-lod2-b3f0124d076b.glb"
   ],
   "referenceFrom": "jericho.md 'The crossing' (lfb 29, my 45: priests in white linen, Ark under a blue cloth on poles, barefoot)",
   "note": "Two priests as the task asked; the JW art (lfb 29, my 45) shows four. Poles are held at shoulder height by hand. Use two copies or reposition for four."
@@ -146,9 +146,9 @@
    800
   ],
   "files": [
-   "/models/soldier-israel-lod0-9970fa4eeabf.glb",
-   "/models/soldier-israel-lod1-876a06cf257e.glb",
-   "/models/soldier-israel-lod2-486024588e22.glb"
+   "/models/soldier-israel-lod0-6ce95a51fd2f.glb",
+   "/models/soldier-israel-lod1-08dd2fd1783c.glb",
+   "/models/soldier-israel-lod2-3a1b75f27701.glb"
   ],
   "referenceFrom": "references.md §6 Israelite soldier (wcg 665/690 common soldier)",
   "note": "Height 1.83 m includes the upright spear tip; the man is about 1.75 m."
@@ -166,9 +166,9 @@
    800
   ],
   "files": [
-   "/models/soldier-canaan-lod0-0f9cccb4f9aa.glb",
-   "/models/soldier-canaan-lod1-c8ecebd3e9d0.glb",
-   "/models/soldier-canaan-lod2-2683db0da057.glb"
+   "/models/soldier-canaan-lod0-cfc2d440c09d.glb",
+   "/models/soldier-canaan-lod1-f7c42295e1c0.glb",
+   "/models/soldier-canaan-lod2-faffae7182b1.glb"
   ],
   "referenceFrom": "references.md §7 Canaanite soldier (wcg 319, lfb 305)"
  },
@@ -185,9 +185,9 @@
    800
   ],
   "files": [
-   "/models/rahab-house-lod0-191f28d8b751.glb",
-   "/models/rahab-house-lod1-2ac0b1736721.glb",
-   "/models/rahab-house-lod2-9508e85a4e8b.glb"
+   "/models/rahab-house-lod0-07932f5f4dc1.glb",
+   "/models/rahab-house-lod1-2b729f988201.glb",
+   "/models/rahab-house-lod2-369a3f841989.glb"
   ],
   "referenceFrom": "references.md §16 Jericó wall + jericho.md 'Rahab's house, the window and the cord' (lfb 305/306, ijwis 11)",
   "note": "Includes a small patch of ground under it. Outer (city-outside) face with the window and red cord faces +Z."
@@ -205,9 +205,9 @@
    800
   ],
   "files": [
-   "/models/wall-section-lod0-ffad8929109c.glb",
-   "/models/wall-section-lod1-29c67b2d2bc6.glb",
-   "/models/wall-section-lod2-a303e014a0a6.glb"
+   "/models/wall-section-lod0-3f173f5379ba.glb",
+   "/models/wall-section-lod1-3184cf732d7a.glb",
+   "/models/wall-section-lod2-4ad7395477ca.glb"
   ],
   "referenceFrom": "references.md §16 Jericó (lfb 306 glacis + mud-brick wall, wcg 319 parapet)",
   "note": "Tileable along X: both ends cut flat in Blender. Exact length 28.93 m at 10 m height (scaled by height). Outer face (glacis) faces +Z."
@@ -225,9 +225,9 @@
    800
   ],
   "files": [
-   "/models/wall-tower-lod0-0b1b6c8903f3.glb",
-   "/models/wall-tower-lod1-92ce32b626f3.glb",
-   "/models/wall-tower-lod2-83ae4a80166e.glb"
+   "/models/wall-tower-lod0-2604d5777422.glb",
+   "/models/wall-tower-lod1-6d05d2252b39.glb",
+   "/models/wall-tower-lod2-d82efb2d53bc.glb"
   ],
   "referenceFrom": "references.md §16 Jericó (rectangular towers, stone lower part, mud brick above, square merlons; lfb 306, wcg 319)",
   "note": "Redo (old files in models/wall-tower/old/): straight walls, flush battlements, coursed stone base, open top. Credits include the first attempt (19). Height 14 m as before; 9.2 m square (old 10.2). LOD2 was rebuilt by voxel remesh (0.25 m) of LOD1 plus nearest-face UV transfer (pipeline/lod2remesh.py), because plain Decimate scattered the separate stone blocks of the base; it has some texture streaks."
@@ -245,9 +245,9 @@
    800
   ],
   "files": [
-   "/models/city-gate-lod0-1566027a581f.glb",
-   "/models/city-gate-lod1-0be6f41bc0f2.glb",
-   "/models/city-gate-lod2-cced39c209ea.glb"
+   "/models/city-gate-lod0-7225a9aba8cf.glb",
+   "/models/city-gate-lod1-f0b557a502a8.glb",
+   "/models/city-gate-lod2-d2c12910c2e7.glb"
   ],
   "referenceFrom": "references.md §14 Nínive gate (two towers joined above a round arch, recessed band, wooden doors; lfb 549) and §16 Jericó (mud brick on stone)",
   "note": "Redo (old files in models/city-gate/old/): flush battlements, no overhanging parapet. Credits include the first attempt (19). Height 13 m as before; now 16.8 m wide (old 19.7) and 7.7 m deep."
@@ -265,9 +265,9 @@
    800
   ],
   "files": [
-   "/models/chariot-egypt-lod0-9fa06e0b9b6b.glb",
-   "/models/chariot-egypt-lod1-3a7d46b695e3.glb",
-   "/models/chariot-egypt-lod2-92e2ab11bee0.glb"
+   "/models/chariot-egypt-lod0-3dd499a8117c.glb",
+   "/models/chariot-egypt-lod1-c2d825238fe2.glb",
+   "/models/chariot-egypt-lod2-5739ca42d688.glb"
   ],
   "referenceFrom": "references.md §1 Egyptian chariot (lfb 225: two horses, six-spoke wheels, quiver, open back; daylight colours from my 179)",
   "note": "Redo (old files in models/chariot-egypt/old/): now two horses abreast and a standing driver. Credits include the first attempt (19). Scaled by height 2.4 m (driver's head), same height as the old model; length 3.4 m, width 2.1 m. Horses face +Z."
@@ -285,9 +285,9 @@
    800
   ],
   "files": [
-   "/models/soldier-egypt-lod0-3795cef388df.glb",
-   "/models/soldier-egypt-lod1-c26062d17bf6.glb",
-   "/models/soldier-egypt-lod2-9e87cb8155db.glb"
+   "/models/soldier-egypt-lod0-a00880dd6b1e.glb",
+   "/models/soldier-egypt-lod1-8bc1413c561e.glb",
+   "/models/soldier-egypt-lod2-1bd5693f17ee.glb"
   ],
   "referenceFrom": "references.md §1 Egyptian soldier (wcg 219/269)",
   "note": "Height 1.90 m includes the spear tip; the man is about 1.72 m. Kilt texture came out light grey rather than bright white."
@@ -305,9 +305,9 @@
    800
   ],
   "files": [
-   "/models/donkey-lod0-2eef9cb50cf1.glb",
-   "/models/donkey-lod1-6ac2ce655c63.glb",
-   "/models/donkey-lod2-df7483be3ebc.glb"
+   "/models/donkey-lod0-4b581e9dd245.glb",
+   "/models/donkey-lod1-d491054d46f1.glb",
+   "/models/donkey-lod2-fcfa6b1bc5d1.glb"
   ],
   "referenceFrom": "references-nt.md Donkey (nwtsty 728; lfb 21 donkey with bundles)",
   "note": "Height 1.55 m to the ear tips; the side baskets make it 1.4+ m wide."
@@ -325,9 +325,9 @@
    800
   ],
   "files": [
-   "/models/sheep-lod0-8b5a5044d789.glb",
-   "/models/sheep-lod1-da8e368d88a8.glb",
-   "/models/sheep-lod2-056223ee8d20.glb"
+   "/models/sheep-lod0-f32dd1272795.glb",
+   "/models/sheep-lod1-f75a3590f33e.glb",
+   "/models/sheep-lod2-0c8655e38393.glb"
   ],
   "referenceFrom": "No JW art description in the references beyond 'sheep' in caravans and flocks (references-nt.md Camel; jericho.md my 45); breed chosen as the local fat-tailed sheep"
  },
@@ -344,9 +344,9 @@
    800
   ],
   "files": [
-   "/models/goat-lod0-c9ff39c601e4.glb",
-   "/models/goat-lod1-5faf5fa75503.glb",
-   "/models/goat-lod2-90c5f645b8df.glb"
+   "/models/goat-lod0-c3c6043feafd.glb",
+   "/models/goat-lod1-f7f5bfb07837.glb",
+   "/models/goat-lod2-5578001ac1ba.glb"
   ],
   "referenceFrom": "No JW art description in the references beyond 'goats' in flocks (references-nt.md Camel; jericho.md my 45); black long-haired goat as kept in Israel"
  },
@@ -363,9 +363,9 @@
    800
   ],
   "files": [
-   "/models/camel-lod0-464458ddf3ba.glb",
-   "/models/camel-lod1-f024eb4fce01.glb",
-   "/models/camel-lod2-43b46e212c59.glb"
+   "/models/camel-lod0-093400df3295.glb",
+   "/models/camel-lod1-1723bb27fbcd.glb",
+   "/models/camel-lod2-12af01f96782.glb"
   ],
   "referenceFrom": "references-nt.md Camel (nwtsty 580; lfb 8: red and green saddle cloth and bundles)"
  },
@@ -382,9 +382,9 @@
    800
   ],
   "files": [
-   "/models/ox-lod0-55eede41776f.glb",
-   "/models/ox-lod1-ec0c3a2c6b50.glb",
-   "/models/ox-lod2-7e7644641dd6.glb"
+   "/models/ox-lod0-1aa3594b2cf0.glb",
+   "/models/ox-lod1-53fcc60fe318.glb",
+   "/models/ox-lod2-c54d838eb8f8.glb"
   ],
   "referenceFrom": "references.md §8 (oxen #6B4A30 brown, filled from a relief photo, not JW art); jericho.md my 45 (oxen in the crossing)"
  },
@@ -401,9 +401,9 @@
    800
   ],
   "files": [
-   "/models/tent-lod0-1be954aa0106.glb",
-   "/models/tent-lod1-6d443efeeaac.glb",
-   "/models/tent-lod2-f763e81b04b2.glb"
+   "/models/tent-lod0-417105200874.glb",
+   "/models/tent-lod1-1cd5d19588c7.glb",
+   "/models/tent-lod2-3588e4852c47.glb"
   ],
   "referenceFrom": "No JW art description in the references; built from the Bible's goat-hair tents (Song 1:5) and general Bedouin form",
   "note": "First picture came out see-through; one picture redo (4 credits)."
@@ -421,9 +421,9 @@
    800
   ],
   "files": [
-   "/models/house-israelite-lod0-14eec82b3dc0.glb",
-   "/models/house-israelite-lod1-3e3afa80cd45.glb",
-   "/models/house-israelite-lod2-ee9491294d24.glb"
+   "/models/house-israelite-lod0-f6a87ec76a09.glb",
+   "/models/house-israelite-lod1-a36e14f99280.glb",
+   "/models/house-israelite-lod2-f4079bd386a0.glb"
   ],
   "referenceFrom": "references-nt.md First-century house (nwtsty 2026/518); jericho.md (outside stairs, roof parapets)"
  },
@@ -440,9 +440,9 @@
    800
   ],
   "files": [
-   "/models/house-egypt-lod0-20a9b1032d15.glb",
-   "/models/house-egypt-lod1-58bc3836a531.glb",
-   "/models/house-egypt-lod2-25b36a4b4446.glb"
+   "/models/house-egypt-lod0-b71a66ee1853.glb",
+   "/models/house-egypt-lod1-d361e062231c.glb",
+   "/models/house-egypt-lod2-044eb0febb4d.glb"
   ],
   "referenceFrom": "references.md §13 Egyptian town (wcg 219: flat-roofed mud brick, small dark windows, plank doors in thick frames); walls whitewashed as the task asked (the art shows sand-tan plaster)"
  },
@@ -459,9 +459,9 @@
    800
   ],
   "files": [
-   "/models/house-greco-roman-lod0-78c8f61609bc.glb",
-   "/models/house-greco-roman-lod1-45259989a52c.glb",
-   "/models/house-greco-roman-lod2-229eb0c32bfc.glb"
+   "/models/house-greco-roman-lod0-e7c13834a84e.glb",
+   "/models/house-greco-roman-lod1-59b9066f24df.glb",
+   "/models/house-greco-roman-lod2-b0009574ca25.glb"
   ],
   "referenceFrom": "No JW art description in the references; follows the task (white walls, red tile roof) and general first-century eastern Mediterranean houses"
  },
@@ -478,8 +478,8 @@
    2000
   ],
   "files": [
-   "/models/temple-herodes-lod0-1df171abb331.glb",
-   "/models/temple-herodes-lod1-701e1b4eefdb.glb",
+   "/models/temple-herodes-lod0-b9519b1f1999.glb",
+   "/models/temple-herodes-lod1-26354174e8b5.glb",
    "/models/temple-herodes-lod2-ecd765ec678d.glb"
   ],
   "referenceFrom": "references-nt.md Herod's temple (nwtsty 2026/780: white block, taller front facade, gold-covered front)",
@@ -498,8 +498,8 @@
    2000
   ],
   "files": [
-   "/models/tabernacle-lod0-7df3b213425f.glb",
-   "/models/tabernacle-lod1-96f5ca883052.glb",
+   "/models/tabernacle-lod0-3a01b6ce83e6.glb",
+   "/models/tabernacle-lod1-fa77f8a97720.glb",
    "/models/tabernacle-lod2-69f1fa383b8e.glb"
   ],
   "referenceFrom": "references.md §12 Tabernacle (nwt B5, lfb 255)",
@@ -518,8 +518,8 @@
    2000
   ],
   "files": [
-   "/models/ark-noah-lod0-22ea8a39c175.glb",
-   "/models/ark-noah-lod1-24f5947f1848.glb",
+   "/models/ark-noah-lod0-3a4c0b4daa36.glb",
+   "/models/ark-noah-lod1-724f7b2702f5.glb",
    "/models/ark-noah-lod2-5ba24c75f6f3.glb"
   ],
   "referenceFrom": "references.md §11 Noah's ark + flood.md §1 (wcg 1359, lfb 55: dark pitched box, shallow gable, slot under the eaves, one side door)",
@@ -538,8 +538,8 @@
    2000
   ],
   "files": [
-   "/models/ziggurat-lod0-90e7fa717897.glb",
-   "/models/ziggurat-lod1-df8bbe4e2436.glb",
+   "/models/ziggurat-lod0-dd016594035f.glb",
+   "/models/ziggurat-lod1-b7ad97d417c7.glb",
    "/models/ziggurat-lod2-15245596ee13.glb"
   ],
   "referenceFrom": "references.md §10 A Tower of Babel (wcg 39, lfb 67: tiers, wide central stair with two side stairs) with a plain flat top as asked",
@@ -558,8 +558,8 @@
    2000
   ],
   "files": [
-   "/models/merchant-ship-lod0-6182880a4492.glb",
-   "/models/merchant-ship-lod1-bbf1da35914c.glb",
+   "/models/merchant-ship-lod0-56a10401d870.glb",
+   "/models/merchant-ship-lod1-8fdff8e6dc67.glb",
    "/models/merchant-ship-lod2-30db20548a67.glb"
   ],
   "referenceFrom": "references-nt.md Roman merchant ship (nwtsty 2026/795)",
@@ -578,8 +578,8 @@
    2000
   ],
   "files": [
-   "/models/temple-salomon-lod0-a7379b8b4f09.glb",
-   "/models/temple-salomon-lod1-98738c183e09.glb",
+   "/models/temple-salomon-lod0-cf1e21bca019.glb",
+   "/models/temple-salomon-lod1-8306bd531e1f.glb",
    "/models/temple-salomon-lod2-1303e529e6ce.glb"
   ],
   "referenceFrom": "references.md §9 Solomon's temple (nwt B8 2019, wcg 1395, lfb 537)",
@@ -598,9 +598,9 @@
    800
   ],
   "files": [
-   "/models/soldier-assyria-lod0-cece76b865ea.glb",
-   "/models/soldier-assyria-lod1-49e2f20877aa.glb",
-   "/models/soldier-assyria-lod2-ac9d4c4dbc4a.glb"
+   "/models/soldier-assyria-lod0-868ae01088e6.glb",
+   "/models/soldier-assyria-lod1-90dc313ae49b.glb",
+   "/models/soldier-assyria-lod2-6b5fe3b120b5.glb"
   ],
   "referenceFrom": "references.md §2 Assyrian soldier (wcg 1399; tall oval shield from mwb17 45/49)",
   "note": "Height 1.95 m to the helmet point."
@@ -618,9 +618,9 @@
    800
   ],
   "files": [
-   "/models/soldier-babylon-lod0-966595d64d4f.glb",
-   "/models/soldier-babylon-lod1-f1c5adb34fe6.glb",
-   "/models/soldier-babylon-lod2-16a3f624706d.glb"
+   "/models/soldier-babylon-lod0-34cfd336ea48.glb",
+   "/models/soldier-babylon-lod1-2f2081108d4c.glb",
+   "/models/soldier-babylon-lod2-97511b240e7f.glb"
   ],
   "referenceFrom": "references.md §3 Babylonian soldier (wcg 935/937)",
   "note": "Height 2.0 m includes the spear tip."
@@ -638,9 +638,9 @@
    800
   ],
   "files": [
-   "/models/soldier-persia-lod0-1438f7d143f1.glb",
-   "/models/soldier-persia-lod1-8127c99ef01d.glb",
-   "/models/soldier-persia-lod2-cf11d584318a.glb"
+   "/models/soldier-persia-lod0-237cb13f51b9.glb",
+   "/models/soldier-persia-lod1-1cfcec31ff02.glb",
+   "/models/soldier-persia-lod2-1c540124fad0.glb"
   ],
   "referenceFrom": "references.md §4 Medo-Persian common guard (lfb 647; quiver from lfb 628)",
   "note": "Height 1.92 m includes the spear tip."
@@ -658,9 +658,9 @@
    800
   ],
   "files": [
-   "/models/soldier-philistine-lod0-8698d16bc6c1.glb",
-   "/models/soldier-philistine-lod1-0aeac4201102.glb",
-   "/models/soldier-philistine-lod2-db4bc1d87d58.glb"
+   "/models/soldier-philistine-lod0-07b954a9d224.glb",
+   "/models/soldier-philistine-lod1-7a83f467793c.glb",
+   "/models/soldier-philistine-lod2-bb125cfe68ab.glb"
   ],
   "referenceFrom": "references.md §5 Philistine soldier (lfb 406/403, rr 151)",
   "note": "Ordinary Philistine at 2.05 m to the feather tips; scale up for Goliat."
@@ -678,9 +678,9 @@
    800
   ],
   "files": [
-   "/models/soldier-rome-lod0-505cbd23e30d.glb",
-   "/models/soldier-rome-lod1-529b1c1d9040.glb",
-   "/models/soldier-rome-lod2-b824ef966af6.glb"
+   "/models/soldier-rome-lod0-c28235cda876.glb",
+   "/models/soldier-rome-lod1-14e87675e45b.glb",
+   "/models/soldier-rome-lod2-72e9144086a3.glb"
   ],
   "referenceFrom": "references-nt.md Roman soldier (nwtsty 2026/536, lfb 90: ordinary soldier with rectangular red shield)",
   "note": "Height 1.88 m includes the spear tip."
@@ -698,9 +698,9 @@
    800
   ],
   "files": [
-   "/models/centurion-lod0-55a197b5cea5.glb",
-   "/models/centurion-lod1-3bcad002de64.glb",
-   "/models/centurion-lod2-1d609477ca78.glb"
+   "/models/centurion-lod0-0dc4400d7f6c.glb",
+   "/models/centurion-lod1-d3d33268ea75.glb",
+   "/models/centurion-lod2-9c96ce40936c.glb"
   ],
   "referenceFrom": "references-nt.md Roman centurion (nwtsty 2026/536, lfb 90/100)",
   "note": "Height 1.93 m to the top of the crest."
@@ -718,9 +718,9 @@
    800
   ],
   "files": [
-   "/models/fishing-boat-lod0-28701453ee8f.glb",
-   "/models/fishing-boat-lod1-bc84b2f4e5e1.glb",
-   "/models/fishing-boat-lod2-360a08609588.glb"
+   "/models/fishing-boat-lod0-1220b3035e1d.glb",
+   "/models/fishing-boat-lod1-f18a02a2b058.glb",
+   "/models/fishing-boat-lod2-67533146035a.glb"
   ],
   "referenceFrom": "references-nt.md Galilean fishing boat (nwtsty 2026/622)",
   "note": "8 m long; bow faces +Z. Thin rigging lines from the picture were kept; the yard makes it 4.7 m wide."
@@ -738,9 +738,9 @@
    800
   ],
   "files": [
-   "/models/elephant-lod0-18d4028bb74d.glb",
-   "/models/elephant-lod1-3e2022ceb81d.glb",
-   "/models/elephant-lod2-4bb41ee6eae6.glb"
+   "/models/elephant-lod0-e9a95e623065.glb",
+   "/models/elephant-lod1-197bb2d0b7f7.glb",
+   "/models/elephant-lod2-224c137a182f.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146)",
   "note": "3.3 m tall."
@@ -758,9 +758,9 @@
    800
   ],
   "files": [
-   "/models/giraffe-lod0-59d30082d249.glb",
-   "/models/giraffe-lod1-5b57be2a8015.glb",
-   "/models/giraffe-lod2-cab504fa9338.glb"
+   "/models/giraffe-lod0-89fe5c02cf70.glb",
+   "/models/giraffe-lod1-bd7d517d9f1f.glb",
+   "/models/giraffe-lod2-4bdd625821d6.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146)",
   "note": "5.2 m tall."
@@ -778,9 +778,9 @@
    800
   ],
   "files": [
-   "/models/zebra-lod0-18db341d6fed.glb",
-   "/models/zebra-lod1-b6249b559c4b.glb",
-   "/models/zebra-lod2-0b9500808753.glb"
+   "/models/zebra-lod0-a7bca32f052e.glb",
+   "/models/zebra-lod1-9828069c530c.glb",
+   "/models/zebra-lod2-f065ec8ac0cb.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146)",
   "note": "1.7 m to the ears."
@@ -798,9 +798,9 @@
    800
   ],
   "files": [
-   "/models/bear-lod0-b0bd8bff5209.glb",
-   "/models/bear-lod1-c638af66e514.glb",
-   "/models/bear-lod2-a37acc2528b6.glb"
+   "/models/bear-lod0-7607d2a93297.glb",
+   "/models/bear-lod1-8062ad0edc0c.glb",
+   "/models/bear-lod2-b2af7a28f4c9.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146) (brown bears in lfb 56)",
   "note": "Syrian brown bear, 2.0 m long."
@@ -818,9 +818,9 @@
    800
   ],
   "files": [
-   "/models/ostrich-lod0-022fd8c5c9c1.glb",
-   "/models/ostrich-lod1-a857614f4cbc.glb",
-   "/models/ostrich-lod2-6f44c80206ad.glb"
+   "/models/ostrich-lod0-16228447a5cc.glb",
+   "/models/ostrich-lod1-9c59509089a2.glb",
+   "/models/ostrich-lod2-bc87815c5d45.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146) (ostriches in lfb 56, w13 1146)",
   "note": "2.5 m tall."
@@ -838,9 +838,9 @@
    800
   ],
   "files": [
-   "/models/horse-lod0-0ac235f20d33.glb",
-   "/models/horse-lod1-eaa850c6ec31.glb",
-   "/models/horse-lod2-7d321a1fc11b.glb"
+   "/models/horse-lod0-b4802c83d417.glb",
+   "/models/horse-lod1-3dcfc3c03fa1.glb",
+   "/models/horse-lod2-d7d097063219.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (ijwbq 1376, ia 286, lfb 56, w13 1146) (grey horse in lfb 56)",
   "note": "2.0 m to the ears."
@@ -858,9 +858,9 @@
    800
   ],
   "files": [
-   "/models/deer-lod0-88c4aa3870f7.glb",
-   "/models/deer-lod1-dbf8ea8608c1.glb",
-   "/models/deer-lod2-01e7cba69894.glb"
+   "/models/deer-lod0-3675bae00b63.glb",
+   "/models/deer-lod1-8e070ff73270.glb",
+   "/models/deer-lod2-d4c1cd36f5eb.glb"
   ],
   "referenceFrom": "No deer in the flood.md list of JW art; Persian fallow deer chosen as native to the Bible lands (Dt 14:5)",
   "note": "1.7 m to the antler tips. A thin dark sliver runs from the belly to the ground (generation artifact); hide it or ignore at distance."
@@ -878,9 +878,9 @@
    800
   ],
   "files": [
-   "/models/whale-lod0-15b7b38a3e5f.glb",
-   "/models/whale-lod1-60baec9b7daa.glb",
-   "/models/whale-lod2-068b9cb87d7f.glb"
+   "/models/whale-lod0-47c65501c691.glb",
+   "/models/whale-lod1-aaebd1bb669b.glb",
+   "/models/whale-lod2-816a6b29452b.glb"
   ],
   "referenceFrom": "flood.md §3 (whales stayed outside the ark); no JW art description; humpback chosen",
   "note": "14 m long; origin at the bottom of the body like the rest."
@@ -898,9 +898,9 @@
    799
   ],
   "files": [
-   "/models/dolphin-lod0-3ce710cad00e.glb",
-   "/models/dolphin-lod1-fac0488b9205.glb",
-   "/models/dolphin-lod2-81551be7af4f.glb"
+   "/models/dolphin-lod0-819744a801d8.glb",
+   "/models/dolphin-lod1-600df694b9a1.glb",
+   "/models/dolphin-lod2-6640131387c3.glb"
   ],
   "referenceFrom": "flood.md §3 (porpoises stayed outside the ark); no JW art description; bottlenose dolphin chosen",
   "note": "2.6 m long."
@@ -918,9 +918,9 @@
    800
   ],
   "files": [
-   "/models/temple-altar-lod0-8f06dae3bf70.glb",
-   "/models/temple-altar-lod1-5e8b82776e6f.glb",
-   "/models/temple-altar-lod2-f0e122696286.glb"
+   "/models/temple-altar-lod0-484f43a6e478.glb",
+   "/models/temple-altar-lod1-e2f4a6eb8a6d.glb",
+   "/models/temple-altar-lod2-1d30f68b623d.glb"
   ],
   "referenceFrom": "references.md §9 courtyard: copper altar (B8, lfb 447/450: square box with railing, long ramp)",
   "note": "Optional courtyard prop of temple-salomon. 8.7 m square, 4.5 m high, ramp toward +Z (B8 puts the ramp on the south: rotate in code). Metallic left at 0 because the stone ramp shares the texture."
@@ -938,9 +938,9 @@
    800
   ],
   "files": [
-   "/models/lion-lod0-573d3ee50f55.glb",
-   "/models/lion-lod1-2ba43f0c5227.glb",
-   "/models/lion-lod2-3de5a8bd1cfc.glb"
+   "/models/lion-lod0-f31e0006f68e.glb",
+   "/models/lion-lod1-67e2b65a9d47.glb",
+   "/models/lion-lod2-58d6e7651f19.glb"
   ],
   "referenceFrom": "flood.md §3 animals in JW art (lions in ijwbq 1376, lfb 56)",
   "note": "One redo: the first model's long mane came out as untextured grey flaps; remade from a new picture with a compact mane. 2.8 m long incl. tail."
@@ -958,9 +958,9 @@
    800
   ],
   "files": [
-   "/models/temple-molten-sea-lod0-43114fa898f9.glb",
-   "/models/temple-molten-sea-lod1-a03c139a45f1.glb",
-   "/models/temple-molten-sea-lod2-86e23cefce0a.glb"
+   "/models/temple-molten-sea-lod0-daf59743ea89.glb",
+   "/models/temple-molten-sea-lod1-ad8b742e631e.glb",
+   "/models/temple-molten-sea-lod2-fbe165fd0922.glb"
   ],
   "referenceFrom": "references.md §9 courtyard: molten sea on 12 oxen (B8)",
   "note": "Optional courtyard prop of temple-salomon. 5.0 m across, 2.6 m high; metallic 0.85, roughness 0.4. The oxen stand in a ring rather than in four clear groups of three."
@@ -978,9 +978,9 @@
    800
   ],
   "files": [
-   "/models/date-palm-lod0-b48c79b2495e.glb",
-   "/models/date-palm-lod1-36cddaeb445a.glb",
-   "/models/date-palm-lod2-496ef392c4bc.glb"
+   "/models/date-palm-lod0-e37c9c4aca14.glb",
+   "/models/date-palm-lod1-08d31d8874c4.glb",
+   "/models/date-palm-lod2-03464581ef0e.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; prompt written from the Bible scenes (Jericó, 'city of palm trees', Dt 34:3; references.md §16 'palm trees around the city')",
   "note": "Fronds are solid opaque blades (no alpha). Scaled to 12 m height."
@@ -998,9 +998,9 @@
    800
   ],
   "files": [
-   "/models/olive-tree-lod0-ffb3b5be7d99.glb",
-   "/models/olive-tree-lod1-cf8b4de1078c.glb",
-   "/models/olive-tree-lod2-5483864df5c7.glb"
+   "/models/olive-tree-lod0-8602a830961f.glb",
+   "/models/olive-tree-lod1-ce8ddfc75391.glb",
+   "/models/olive-tree-lod2-022d3762ccd7.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; general Bible-scene olive (Getsemaní, Mount of Olives)",
   "note": "Scaled to 6 m height; crown ~6.9 m wide. Texture is silvery grey-green (flat render matches the picture)."
@@ -1018,9 +1018,9 @@
    800
   ],
   "files": [
-   "/models/cedar-lod0-1cf10f75c5a5.glb",
-   "/models/cedar-lod1-0f235447e291.glb",
-   "/models/cedar-lod2-2f2795058cea.glb"
+   "/models/cedar-lod0-9886a65627dc.glb",
+   "/models/cedar-lod1-ff25913fb658.glb",
+   "/models/cedar-lod2-a18395788eab.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; cedar of Lebanon as in the temple-building scenes (1 Ki 5)",
   "note": "Scaled to 25 m height; tiers spread ~27.8 m wide."
@@ -1038,9 +1038,9 @@
    800
   ],
   "files": [
-   "/models/acacia-lod0-495057502340.glb",
-   "/models/acacia-lod1-a9620abc8f82.glb",
-   "/models/acacia-lod2-7e690cebe9c6.glb"
+   "/models/acacia-lod0-e075d3ab9690.glb",
+   "/models/acacia-lod1-4569947efd47.glb",
+   "/models/acacia-lod2-7d959d34cb4f.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; Sinai acacia (shittim wood of the tabernacle, Ex 25:10)",
   "note": "Scaled to 6 m height; crown ~9.5 x 8.2 m."
@@ -1058,9 +1058,9 @@
    800
   ],
   "files": [
-   "/models/sycamore-fig-lod0-8ac39dac1a69.glb",
-   "/models/sycamore-fig-lod1-1d7a3282e765.glb",
-   "/models/sycamore-fig-lod2-ff889b59736c.glb"
+   "/models/sycamore-fig-lod0-63961263cdeb.glb",
+   "/models/sycamore-fig-lod1-6526748f48b8.glb",
+   "/models/sycamore-fig-lod2-1a6b3b47913a.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; sycamore fig (Zaqueo, Lu 19:4; Amós 7:14)",
   "note": "Scaled to 10 m height; crown ~13.5 x 11.4 m. Dark green, as in its picture."
@@ -1078,9 +1078,9 @@
    800
   ],
   "files": [
-   "/models/tamarisk-lod0-1140932dc00e.glb",
-   "/models/tamarisk-lod1-f05bbcaf2dcb.glb",
-   "/models/tamarisk-lod2-15baa88ef960.glb"
+   "/models/tamarisk-lod0-2f14f3484ed8.glb",
+   "/models/tamarisk-lod1-a9ec2ae34696.glb",
+   "/models/tamarisk-lod2-1b5cf3db920d.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; tamarisk (Gé 21:33, Beer-seba)",
   "note": "Scaled to 5 m height. Several trunks from one base."
@@ -1098,9 +1098,9 @@
    799
   ],
   "files": [
-   "/models/shrub-lod0-2369f6f4e445.glb",
-   "/models/shrub-lod1-d4f024468603.glb",
-   "/models/shrub-lod2-4b3ee90def8c.glb"
+   "/models/shrub-lod0-c1f2d2d9c377.glb",
+   "/models/shrub-lod1-ce688f49a533.glb",
+   "/models/shrub-lod2-6235dd904a38.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; Judean hill scrub (broom, 1 Ki 19:4)",
   "note": "Scaled to 1 m height, ~1.8 m wide. Texture is a little more olive-brown than the grey picture."
@@ -1118,9 +1118,9 @@
    800
   ],
   "files": [
-   "/models/papyrus-lod0-58656c30cbf7.glb",
-   "/models/papyrus-lod1-ff600e0c3d30.glb",
-   "/models/papyrus-lod2-e97591e13a7d.glb"
+   "/models/papyrus-lod0-dfed5be8acf4.glb",
+   "/models/papyrus-lod1-3f3388782531.glb",
+   "/models/papyrus-lod2-94a9c8d4cf12.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; Nile papyrus (Ex 2:3, Moisés' basket)",
   "note": "Scaled to 3 m height. Stems merge into one solid fan; umbrella heads read as one dense canopy."
@@ -1138,9 +1138,9 @@
    800
   ],
   "files": [
-   "/models/grapevine-lod0-c32b6de90d50.glb",
-   "/models/grapevine-lod1-cd097dbe7746.glb",
-   "/models/grapevine-lod2-7e05d5f049db.glb"
+   "/models/grapevine-lod0-d79a62cf0323.glb",
+   "/models/grapevine-lod1-167d0ecc49c6.glb",
+   "/models/grapevine-lod2-a45d49bfed76.glb"
   ],
   "referenceFrom": "No plant entry in ref-ot/references.md (only 'palm trees' around Jericó §16 and in Egyptian towns §13); no JW artwork was looked at for plants; vineyard row (Isa 5:1-7)",
   "note": "Generated taller than asked (2 m at 4 m length); fitted non-uniformly to 4 x 1.5 x 1.1 m. Long side along X."
@@ -1158,9 +1158,9 @@
    600
   ],
   "files": [
-   "/models/abrahan-lod0-26b3c5cc26b6.glb",
-   "/models/abrahan-lod1-c59f38753e7a.glb",
-   "/models/abrahan-lod2-d5c0177ed1c0.glb"
+   "/models/abrahan-lod0-123b323c26ec.glb",
+   "/models/abrahan-lod1-c79d04c4a5e8.glb",
+   "/models/abrahan-lod2-7bdfc1239d8b.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1177,9 +1177,9 @@
    600
   ],
   "files": [
-   "/models/sara-lod0-09bd92fa622f.glb",
-   "/models/sara-lod1-461a4e7ba7ce.glb",
-   "/models/sara-lod2-e23962beaa43.glb"
+   "/models/sara-lod0-3c9d3ff8107b.glb",
+   "/models/sara-lod1-21579aa52f93.glb",
+   "/models/sara-lod2-855048046297.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1196,9 +1196,9 @@
    600
   ],
   "files": [
-   "/models/jacob-lod0-fa4ff039399d.glb",
-   "/models/jacob-lod1-f42acee7645c.glb",
-   "/models/jacob-lod2-97242bcf9255.glb"
+   "/models/jacob-lod0-ff20214a67fc.glb",
+   "/models/jacob-lod1-971ebb257577.glb",
+   "/models/jacob-lod2-6173d4e5f5a1.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1215,9 +1215,9 @@
    600
   ],
   "files": [
-   "/models/jose-lod0-6f51bd870713.glb",
-   "/models/jose-lod1-7b7a3696353a.glb",
-   "/models/jose-lod2-ecb09b656be3.glb"
+   "/models/jose-lod0-b1e3c90b4788.glb",
+   "/models/jose-lod1-0f3cc1525257.glb",
+   "/models/jose-lod2-025c918029ab.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1234,9 +1234,9 @@
    600
   ],
   "files": [
-   "/models/moises-lod0-9fa237780170.glb",
-   "/models/moises-lod1-c1fc9083d2f4.glb",
-   "/models/moises-lod2-3e6910c30008.glb"
+   "/models/moises-lod0-295aa5dd2b64.glb",
+   "/models/moises-lod1-f05f7febf50e.glb",
+   "/models/moises-lod2-540a34733388.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1253,9 +1253,9 @@
    600
   ],
   "files": [
-   "/models/aaron-lod0-82f6905f0340.glb",
-   "/models/aaron-lod1-d3d38ecbed96.glb",
-   "/models/aaron-lod2-e8af0184c330.glb"
+   "/models/aaron-lod0-ea1f57b18bba.glb",
+   "/models/aaron-lod1-b4a95268088b.glb",
+   "/models/aaron-lod2-adc74280ec65.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1272,9 +1272,9 @@
    600
   ],
   "files": [
-   "/models/josue-lod0-901c3b7232f9.glb",
-   "/models/josue-lod1-7e46336a3c4b.glb",
-   "/models/josue-lod2-1d69e496e441.glb"
+   "/models/josue-lod0-2e4b3ba2309e.glb",
+   "/models/josue-lod1-628309ae7316.glb",
+   "/models/josue-lod2-fd54e7c6c651.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1291,9 +1291,9 @@
    600
   ],
   "files": [
-   "/models/jesus-lod0-54635fe0145a.glb",
-   "/models/jesus-lod1-726ba18be76f.glb",
-   "/models/jesus-lod2-335af6b343f6.glb"
+   "/models/jesus-lod0-c53d78ec7c7c.glb",
+   "/models/jesus-lod1-63cb2ad97635.glb",
+   "/models/jesus-lod2-cada63ecd4d1.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1310,9 +1310,9 @@
    599
   ],
   "files": [
-   "/models/pedro-lod0-73b0c2d620e5.glb",
-   "/models/pedro-lod1-f9121698c454.glb",
-   "/models/pedro-lod2-c0e74e9d4a09.glb"
+   "/models/pedro-lod0-0ba684665b37.glb",
+   "/models/pedro-lod1-5bb1cd663375.glb",
+   "/models/pedro-lod2-56bb69b02ea3.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1329,9 +1329,9 @@
    600
   ],
   "files": [
-   "/models/pablo-lod0-69ccdeaa75a2.glb",
-   "/models/pablo-lod1-c8e9ee41130d.glb",
-   "/models/pablo-lod2-9314576e796c.glb"
+   "/models/pablo-lod0-c22598f49b10.glb",
+   "/models/pablo-lod1-db4a990751bb.glb",
+   "/models/pablo-lod2-bd15dcdb32f8.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1348,9 +1348,9 @@
    599
   ],
   "files": [
-   "/models/bernabe-lod0-cbcb94d7d34a.glb",
-   "/models/bernabe-lod1-693cbc240a18.glb",
-   "/models/bernabe-lod2-2ebf87bcb9b5.glb"
+   "/models/bernabe-lod0-eca659915aaf.glb",
+   "/models/bernabe-lod1-032a4064611d.glb",
+   "/models/bernabe-lod2-fdb2cd5a948d.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1367,9 +1367,9 @@
    600
   ],
   "files": [
-   "/models/juan-bautista-lod0-0a8390be0fc7.glb",
-   "/models/juan-bautista-lod1-c443814117de.glb",
-   "/models/juan-bautista-lod2-7390b89404d7.glb"
+   "/models/juan-bautista-lod0-43f6d3130c3f.glb",
+   "/models/juan-bautista-lod1-4a187b6a6920.glb",
+   "/models/juan-bautista-lod2-57ca0f2ec143.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1386,9 +1386,9 @@
    599
   ],
   "files": [
-   "/models/israelite-elder-lod0-d3d7207dc88f.glb",
-   "/models/israelite-elder-lod1-875f322d7b0e.glb",
-   "/models/israelite-elder-lod2-9604460f7b06.glb"
+   "/models/israelite-elder-lod0-49dcd2422fbd.glb",
+   "/models/israelite-elder-lod1-6f433c8e4eaa.glb",
+   "/models/israelite-elder-lod2-d1c0d8f521b1.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1405,9 +1405,9 @@
    600
   ],
   "files": [
-   "/models/israelite-shepherd-lod0-ca01696cc8cb.glb",
-   "/models/israelite-shepherd-lod1-07afec87672f.glb",
-   "/models/israelite-shepherd-lod2-2e6db94d73e6.glb"
+   "/models/israelite-shepherd-lod0-7375fd51fd19.glb",
+   "/models/israelite-shepherd-lod1-86b4b80eb7e3.glb",
+   "/models/israelite-shepherd-lod2-99ee61ee01ad.glb"
   ],
   "anim": {
    "file": "/models/israelite-shepherd-anim-4b7a205bc669.bin",
@@ -1443,9 +1443,9 @@
    600
   ],
   "files": [
-   "/models/israelite-farmer-lod0-e4ae65ac77b9.glb",
-   "/models/israelite-farmer-lod1-12312ef3e6b4.glb",
-   "/models/israelite-farmer-lod2-41321b6565bd.glb"
+   "/models/israelite-farmer-lod0-b32a7e4a332b.glb",
+   "/models/israelite-farmer-lod1-e38132d76d37.glb",
+   "/models/israelite-farmer-lod2-22d1468679b3.glb"
   ],
   "anim": {
    "file": "/models/israelite-farmer-anim-bf38c14b05f8.bin",
@@ -1481,9 +1481,9 @@
    600
   ],
   "files": [
-   "/models/israelite-fisherman-lod0-048b531caff4.glb",
-   "/models/israelite-fisherman-lod1-cc7116bea3ab.glb",
-   "/models/israelite-fisherman-lod2-00b5b5d61f42.glb"
+   "/models/israelite-fisherman-lod0-b5cbbee929e3.glb",
+   "/models/israelite-fisherman-lod1-fb4d0bb4c62e.glb",
+   "/models/israelite-fisherman-lod2-df3789605fe7.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1500,9 +1500,9 @@
    600
   ],
   "files": [
-   "/models/water-carrier-lod0-aa560afe453d.glb",
-   "/models/water-carrier-lod1-d2672bae008a.glb",
-   "/models/water-carrier-lod2-6d2b16c097c8.glb"
+   "/models/water-carrier-lod0-5b4d5b1391a6.glb",
+   "/models/water-carrier-lod1-1136eb240805.glb",
+   "/models/water-carrier-lod2-44e65bb10919.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1519,9 +1519,9 @@
    600
   ],
   "files": [
-   "/models/levite-priest-lod0-00630cdad4f7.glb",
-   "/models/levite-priest-lod1-81bcba74fbbe.glb",
-   "/models/levite-priest-lod2-5b83b12182c8.glb"
+   "/models/levite-priest-lod0-00e46bd1c447.glb",
+   "/models/levite-priest-lod1-612e675c76ca.glb",
+   "/models/levite-priest-lod2-eb23b2409019.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1538,9 +1538,9 @@
    600
   ],
   "files": [
-   "/models/pharisee-lod0-073bba3ef6b0.glb",
-   "/models/pharisee-lod1-fc5d178e993b.glb",
-   "/models/pharisee-lod2-8ae1bd44e2df.glb"
+   "/models/pharisee-lod0-79625d057fb6.glb",
+   "/models/pharisee-lod1-6b9dd746444b.glb",
+   "/models/pharisee-lod2-6afb08997e9e.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1557,9 +1557,9 @@
    600
   ],
   "files": [
-   "/models/merchant-lod0-040a6f54e989.glb",
-   "/models/merchant-lod1-386eb824425a.glb",
-   "/models/merchant-lod2-f49ba5582a23.glb"
+   "/models/merchant-lod0-274d1f40fe34.glb",
+   "/models/merchant-lod1-edf207438618.glb",
+   "/models/merchant-lod2-9e0e5736c6f3.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1576,9 +1576,9 @@
    600
   ],
   "files": [
-   "/models/roman-citizen-lod0-952b862a68f3.glb",
-   "/models/roman-citizen-lod1-de269b2b228b.glb",
-   "/models/roman-citizen-lod2-4c09c0aa1661.glb"
+   "/models/roman-citizen-lod0-75d9819b4790.glb",
+   "/models/roman-citizen-lod1-8eb3ba5e652c.glb",
+   "/models/roman-citizen-lod2-763537126990.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1595,9 +1595,9 @@
    600
   ],
   "files": [
-   "/models/roman-woman-lod0-39eca18aa24c.glb",
-   "/models/roman-woman-lod1-260e04254874.glb",
-   "/models/roman-woman-lod2-14db789863d1.glb"
+   "/models/roman-woman-lod0-4159c94a2690.glb",
+   "/models/roman-woman-lod1-63e65384ee2c.glb",
+   "/models/roman-woman-lod2-7f05da79eec3.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1614,9 +1614,9 @@
    600
   ],
   "files": [
-   "/models/greek-man-lod0-bb5f2f34803f.glb",
-   "/models/greek-man-lod1-c4d14d72d6da.glb",
-   "/models/greek-man-lod2-0e3423021056.glb"
+   "/models/greek-man-lod0-3f3ad4eda338.glb",
+   "/models/greek-man-lod1-d3591def7df9.glb",
+   "/models/greek-man-lod2-f8635bfa7452.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1633,9 +1633,9 @@
    599
   ],
   "files": [
-   "/models/egyptian-man-lod0-2d3c22f2bbe1.glb",
-   "/models/egyptian-man-lod1-61e75ee41a9d.glb",
-   "/models/egyptian-man-lod2-0c7174dc6ded.glb"
+   "/models/egyptian-man-lod0-1f326c9acb73.glb",
+   "/models/egyptian-man-lod1-4bc49a7fd631.glb",
+   "/models/egyptian-man-lod2-94705db24708.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1652,9 +1652,9 @@
    600
   ],
   "files": [
-   "/models/egyptian-woman-lod0-3fa7ca491766.glb",
-   "/models/egyptian-woman-lod1-9364c2c76942.glb",
-   "/models/egyptian-woman-lod2-723f502c82d3.glb"
+   "/models/egyptian-woman-lod0-69a542e7bfec.glb",
+   "/models/egyptian-woman-lod1-0254e520c816.glb",
+   "/models/egyptian-woman-lod2-8c99884f2158.glb"
   ],
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
@@ -1671,9 +1671,9 @@
    599
   ],
   "files": [
-   "/models/noe-lod0-fb102a62d17d.glb",
-   "/models/noe-lod1-6a8cd8d92c0c.glb",
-   "/models/noe-lod2-10e31eb8c387.glb"
+   "/models/noe-lod0-189e6694d08e.glb",
+   "/models/noe-lod1-ddd63022d2b6.glb",
+   "/models/noe-lod2-d6ad9421e529.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1690,9 +1690,9 @@
    600
   ],
   "files": [
-   "/models/lot-lod0-02068fcce374.glb",
-   "/models/lot-lod1-f1e6ada71e89.glb",
-   "/models/lot-lod2-64f12571914e.glb"
+   "/models/lot-lod0-912dcd20d946.glb",
+   "/models/lot-lod1-b9baee70a7e6.glb",
+   "/models/lot-lod2-102d4b37bd5f.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1709,9 +1709,9 @@
    600
   ],
   "files": [
-   "/models/isaac-lod0-a896733c477d.glb",
-   "/models/isaac-lod1-f77395510baf.glb",
-   "/models/isaac-lod2-8255bc4c8d44.glb"
+   "/models/isaac-lod0-9e45c0a908e9.glb",
+   "/models/isaac-lod1-dda8f2199018.glb",
+   "/models/isaac-lod2-b128e1fc3ab0.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1728,9 +1728,9 @@
    600
   ],
   "files": [
-   "/models/rebeca-lod0-5b9797b5a83e.glb",
-   "/models/rebeca-lod1-b13bab8668a7.glb",
-   "/models/rebeca-lod2-a9c2b51bf77a.glb"
+   "/models/rebeca-lod0-f6ab4b5eea15.glb",
+   "/models/rebeca-lod1-da9a300055ea.glb",
+   "/models/rebeca-lod2-c7aef69a049e.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1747,9 +1747,9 @@
    600
   ],
   "files": [
-   "/models/raquel-lod0-ad9c2664f2ad.glb",
-   "/models/raquel-lod1-f38902d1dbdf.glb",
-   "/models/raquel-lod2-b0ae7ca2fbd2.glb"
+   "/models/raquel-lod0-4ff9e9de5cfb.glb",
+   "/models/raquel-lod1-f2cfcbecba72.glb",
+   "/models/raquel-lod2-28c1234811f5.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1766,9 +1766,9 @@
    600
   ],
   "files": [
-   "/models/esau-lod0-0c51b9752586.glb",
-   "/models/esau-lod1-12d001707645.glb",
-   "/models/esau-lod2-37a523bee3fa.glb"
+   "/models/esau-lod0-5af9af2c3100.glb",
+   "/models/esau-lod1-c7d731e1f1ba.glb",
+   "/models/esau-lod2-dcd68653952a.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1785,9 +1785,9 @@
    600
   ],
   "files": [
-   "/models/miriam-lod0-e6a26d459fb2.glb",
-   "/models/miriam-lod1-a5cfa7a3d440.glb",
-   "/models/miriam-lod2-468d2eb2f8eb.glb"
+   "/models/miriam-lod0-2b58458b405d.glb",
+   "/models/miriam-lod1-41b188d81d5a.glb",
+   "/models/miriam-lod2-3a837ea376eb.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1804,9 +1804,9 @@
    600
   ],
   "files": [
-   "/models/rahab-lod0-10d338b09eb6.glb",
-   "/models/rahab-lod1-7a7694cf6e9e.glb",
-   "/models/rahab-lod2-7c9a5fd0ab0f.glb"
+   "/models/rahab-lod0-5fccffd8b8cc.glb",
+   "/models/rahab-lod1-cca35b37d302.glb",
+   "/models/rahab-lod2-2d3408e81253.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1823,9 +1823,9 @@
    600
   ],
   "files": [
-   "/models/gedeon-lod0-dbd6707084f6.glb",
-   "/models/gedeon-lod1-33b1a2c884ac.glb",
-   "/models/gedeon-lod2-47dff0102422.glb"
+   "/models/gedeon-lod0-87660ab2439a.glb",
+   "/models/gedeon-lod1-49a0707aaf46.glb",
+   "/models/gedeon-lod2-3b923a8636f1.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1842,9 +1842,9 @@
    300
   ],
   "files": [
-   "/models/house-isr-m0-lod0-670a719c700e.glb",
-   "/models/house-isr-m0-lod1-25fffddb5e30.glb",
-   "/models/house-isr-m0-lod2-cb450a1f50c5.glb"
+   "/models/house-isr-m0-lod0-293a0f38eb40.glb",
+   "/models/house-isr-m0-lod1-13a9bf8b257f.glb",
+   "/models/house-isr-m0-lod2-45a1642137bf.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1861,9 +1861,9 @@
    300
   ],
   "files": [
-   "/models/house-isr-m1-lod0-c73cec9a5c38.glb",
-   "/models/house-isr-m1-lod1-e04952a564b0.glb",
-   "/models/house-isr-m1-lod2-5e37bd81ed06.glb"
+   "/models/house-isr-m1-lod0-d50e7f3f6b99.glb",
+   "/models/house-isr-m1-lod1-0330cd91cf03.glb",
+   "/models/house-isr-m1-lod2-6786f4ecd69d.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1880,9 +1880,9 @@
    299
   ],
   "files": [
-   "/models/house-isr-m2-lod0-846a1a5c2f0c.glb",
-   "/models/house-isr-m2-lod1-1c3b769afa12.glb",
-   "/models/house-isr-m2-lod2-5e1d841cfe1d.glb"
+   "/models/house-isr-m2-lod0-0cd4fc4f21bc.glb",
+   "/models/house-isr-m2-lod1-a4884a248022.glb",
+   "/models/house-isr-m2-lod2-d7d4ed8944a5.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1899,9 +1899,9 @@
    300
   ],
   "files": [
-   "/models/house-isr-m3-lod0-54bddb6385ff.glb",
-   "/models/house-isr-m3-lod1-37187fd750bb.glb",
-   "/models/house-isr-m3-lod2-47eb1e7b4194.glb"
+   "/models/house-isr-m3-lod0-11d9da9bb11f.glb",
+   "/models/house-isr-m3-lod1-55ca93e52d4a.glb",
+   "/models/house-isr-m3-lod2-032262787bf6.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1918,9 +1918,9 @@
    300
   ],
   "files": [
-   "/models/house-bas-m0-lod0-94c48513f5ab.glb",
-   "/models/house-bas-m0-lod1-a44f1a68ccea.glb",
-   "/models/house-bas-m0-lod2-7d1cfd4a6422.glb"
+   "/models/house-bas-m0-lod0-ea2c55834ab8.glb",
+   "/models/house-bas-m0-lod1-af449b8c0260.glb",
+   "/models/house-bas-m0-lod2-0d8b6dd37e0c.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1937,9 +1937,9 @@
    300
   ],
   "files": [
-   "/models/house-bas-m1-lod0-571795653d7c.glb",
-   "/models/house-bas-m1-lod1-190a2e277108.glb",
-   "/models/house-bas-m1-lod2-c33d2126d514.glb"
+   "/models/house-bas-m1-lod0-417d9bdf6d40.glb",
+   "/models/house-bas-m1-lod1-9c7ed467487c.glb",
+   "/models/house-bas-m1-lod2-f61f930c42dd.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1956,9 +1956,9 @@
    300
   ],
   "files": [
-   "/models/house-bas-m2-lod0-34f22d7ff78f.glb",
-   "/models/house-bas-m2-lod1-5e104d021f79.glb",
-   "/models/house-bas-m2-lod2-6f40535a9e44.glb"
+   "/models/house-bas-m2-lod0-185b3ef861b2.glb",
+   "/models/house-bas-m2-lod1-f028f22ec692.glb",
+   "/models/house-bas-m2-lod2-31552c9ab1bc.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1975,9 +1975,9 @@
    300
   ],
   "files": [
-   "/models/house-bas-m3-lod0-df41e7448b5f.glb",
-   "/models/house-bas-m3-lod1-267648d8bb21.glb",
-   "/models/house-bas-m3-lod2-f6d1581c3d98.glb"
+   "/models/house-bas-m3-lod0-9553eeba80d7.glb",
+   "/models/house-bas-m3-lod1-c7c260eef64f.glb",
+   "/models/house-bas-m3-lod2-89a7467e9ebd.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -1994,9 +1994,9 @@
    300
   ],
   "files": [
-   "/models/house-jud-m0-lod0-844017beb845.glb",
-   "/models/house-jud-m0-lod1-a90748d2e5be.glb",
-   "/models/house-jud-m0-lod2-0558cb2452ae.glb"
+   "/models/house-jud-m0-lod0-104b604f298d.glb",
+   "/models/house-jud-m0-lod1-09c29f737a2a.glb",
+   "/models/house-jud-m0-lod2-85dea2bd1f21.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2013,9 +2013,9 @@
    300
   ],
   "files": [
-   "/models/house-jud-m1-lod0-411325c65e58.glb",
-   "/models/house-jud-m1-lod1-4527e12bafa7.glb",
-   "/models/house-jud-m1-lod2-50c567f5ee8f.glb"
+   "/models/house-jud-m1-lod0-ad34284910b4.glb",
+   "/models/house-jud-m1-lod1-528decf77848.glb",
+   "/models/house-jud-m1-lod2-6dbf46459cac.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2032,9 +2032,9 @@
    300
   ],
   "files": [
-   "/models/house-jud-m2-lod0-371e565ab28e.glb",
-   "/models/house-jud-m2-lod1-09d9d5901c1e.glb",
-   "/models/house-jud-m2-lod2-53afd6b47f5e.glb"
+   "/models/house-jud-m2-lod0-2801e816c85f.glb",
+   "/models/house-jud-m2-lod1-d375bf89c9b5.glb",
+   "/models/house-jud-m2-lod2-8e5eb79e7ee5.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2051,9 +2051,9 @@
    300
   ],
   "files": [
-   "/models/house-can-m0-lod0-8d6741c52eab.glb",
-   "/models/house-can-m0-lod1-afe218b63f10.glb",
-   "/models/house-can-m0-lod2-902bc84e13b5.glb"
+   "/models/house-can-m0-lod0-a0e32830f02b.glb",
+   "/models/house-can-m0-lod1-ee26d4645174.glb",
+   "/models/house-can-m0-lod2-d461393ed98e.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2070,9 +2070,9 @@
    300
   ],
   "files": [
-   "/models/house-can-m1-lod0-88519a7a5d8a.glb",
-   "/models/house-can-m1-lod1-5b5adb0bbfae.glb",
-   "/models/house-can-m1-lod2-397f6744f54a.glb"
+   "/models/house-can-m1-lod0-9445ac5be82b.glb",
+   "/models/house-can-m1-lod1-be24617bbadb.glb",
+   "/models/house-can-m1-lod2-ebf5cd05a3af.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2089,9 +2089,9 @@
    300
   ],
   "files": [
-   "/models/house-can-m2-lod0-1ac3efed7169.glb",
-   "/models/house-can-m2-lod1-10bafada4b90.glb",
-   "/models/house-can-m2-lod2-4d050fee7d32.glb"
+   "/models/house-can-m2-lod0-6e97c3ec568a.glb",
+   "/models/house-can-m2-lod1-6b345018feca.glb",
+   "/models/house-can-m2-lod2-9aa37083f995.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2108,9 +2108,9 @@
    300
   ],
   "files": [
-   "/models/house-egy-m0-lod0-a968346ec73c.glb",
-   "/models/house-egy-m0-lod1-d5101597673c.glb",
-   "/models/house-egy-m0-lod2-36ddb5fab0af.glb"
+   "/models/house-egy-m0-lod0-347b9483d8bd.glb",
+   "/models/house-egy-m0-lod1-32c618c05a3e.glb",
+   "/models/house-egy-m0-lod2-c36bdbc24c0a.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2127,9 +2127,9 @@
    300
   ],
   "files": [
-   "/models/house-egy-m1-lod0-035bb4a73a19.glb",
-   "/models/house-egy-m1-lod1-9508506ddfd0.glb",
-   "/models/house-egy-m1-lod2-7a71e4d73ef4.glb"
+   "/models/house-egy-m1-lod0-6b32ba8e2565.glb",
+   "/models/house-egy-m1-lod1-54b7b31ddcb8.glb",
+   "/models/house-egy-m1-lod2-38689cc453cb.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2146,9 +2146,9 @@
    300
   ],
   "files": [
-   "/models/house-egy-m2-lod0-d09d6ce1fe38.glb",
-   "/models/house-egy-m2-lod1-15851ed91a55.glb",
-   "/models/house-egy-m2-lod2-35d2fd4cd22d.glb"
+   "/models/house-egy-m2-lod0-cf8d19df897e.glb",
+   "/models/house-egy-m2-lod1-60f17cfda0a2.glb",
+   "/models/house-egy-m2-lod2-460107660cc1.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2165,9 +2165,9 @@
    300
   ],
   "files": [
-   "/models/house-egy-m3-lod0-0a8bdc7302f6.glb",
-   "/models/house-egy-m3-lod1-48925c9130d1.glb",
-   "/models/house-egy-m3-lod2-dfdd7750cfd0.glb"
+   "/models/house-egy-m3-lod0-2b5475a125e5.glb",
+   "/models/house-egy-m3-lod1-601294d43be3.glb",
+   "/models/house-egy-m3-lod2-24a75c2120e1.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2184,9 +2184,9 @@
    300
   ],
   "files": [
-   "/models/house-cla-m0-lod0-5455700b519c.glb",
-   "/models/house-cla-m0-lod1-ae3069e9dd96.glb",
-   "/models/house-cla-m0-lod2-9611674c337e.glb"
+   "/models/house-cla-m0-lod0-286adaeccbfe.glb",
+   "/models/house-cla-m0-lod1-78a7d4a06a3d.glb",
+   "/models/house-cla-m0-lod2-41b2d984d045.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2203,9 +2203,9 @@
    300
   ],
   "files": [
-   "/models/house-mes-m0-lod0-089b102bdbc0.glb",
-   "/models/house-mes-m0-lod1-e11d3e5a14bb.glb",
-   "/models/house-mes-m0-lod2-c4239dce3923.glb"
+   "/models/house-mes-m0-lod0-9caf1f01743d.glb",
+   "/models/house-mes-m0-lod1-63f74fb8af47.glb",
+   "/models/house-mes-m0-lod2-f86b58cfca0e.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2222,9 +2222,9 @@
    300
   ],
   "files": [
-   "/models/house-mes-m1-lod0-4ea8e405fa04.glb",
-   "/models/house-mes-m1-lod1-cb776068fbdd.glb",
-   "/models/house-mes-m1-lod2-2f484a9778f2.glb"
+   "/models/house-mes-m1-lod0-e75ad651ab29.glb",
+   "/models/house-mes-m1-lod1-4139148360f4.glb",
+   "/models/house-mes-m1-lod2-926c330c25ee.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2241,9 +2241,9 @@
    300
   ],
   "files": [
-   "/models/house-mes-m2-lod0-13912d1a4814.glb",
-   "/models/house-mes-m2-lod1-ea9b3c512221.glb",
-   "/models/house-mes-m2-lod2-ef42a559de57.glb"
+   "/models/house-mes-m2-lod0-8f8f6007e4d8.glb",
+   "/models/house-mes-m2-lod1-964c1e1bcaff.glb",
+   "/models/house-mes-m2-lod2-1e82cf09e045.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2260,9 +2260,9 @@
    300
   ],
   "files": [
-   "/models/house-mes-m3-lod0-2461021d12fc.glb",
-   "/models/house-mes-m3-lod1-dae93dcf09f6.glb",
-   "/models/house-mes-m3-lod2-aeffe61ccfaf.glb"
+   "/models/house-mes-m3-lod0-94b2a308548f.glb",
+   "/models/house-mes-m3-lod1-dfce600e6958.glb",
+   "/models/house-mes-m3-lod2-1a004c14abfc.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2279,9 +2279,9 @@
    300
   ],
   "files": [
-   "/models/house-cla-m1-lod0-690a5232a15e.glb",
-   "/models/house-cla-m1-lod1-08f55505ff7e.glb",
-   "/models/house-cla-m1-lod2-c1dc6a95c3b6.glb"
+   "/models/house-cla-m1-lod0-ce741ecfd81c.glb",
+   "/models/house-cla-m1-lod1-1c01cbbb8aa8.glb",
+   "/models/house-cla-m1-lod2-7ea5f3e4af28.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2298,9 +2298,9 @@
    300
   ],
   "files": [
-   "/models/house-cla-m2-lod0-dda67128c78e.glb",
-   "/models/house-cla-m2-lod1-4e1da901a1d4.glb",
-   "/models/house-cla-m2-lod2-d886b3557bc4.glb"
+   "/models/house-cla-m2-lod0-8827216c50ed.glb",
+   "/models/house-cla-m2-lod1-78f7f6806566.glb",
+   "/models/house-cla-m2-lod2-70d673f53451.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2317,9 +2317,9 @@
    600
   ],
   "files": [
-   "/models/samuel-lod0-df8cb35a2269.glb",
-   "/models/samuel-lod1-d8854f172c48.glb",
-   "/models/samuel-lod2-5e1ef511c26e.glb"
+   "/models/samuel-lod0-39f001b4687f.glb",
+   "/models/samuel-lod1-43db0be6cdae.glb",
+   "/models/samuel-lod2-a21150466477.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2336,9 +2336,9 @@
    600
   ],
   "files": [
-   "/models/david-lod0-8ecfcbb4aa80.glb",
-   "/models/david-lod1-c620682e174f.glb",
-   "/models/david-lod2-adc9af50d9db.glb"
+   "/models/david-lod0-1e96790af466.glb",
+   "/models/david-lod1-39dc9dc43910.glb",
+   "/models/david-lod2-aa9a005134cc.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2355,9 +2355,9 @@
    600
   ],
   "files": [
-   "/models/salomon-lod0-b57998aa57c7.glb",
-   "/models/salomon-lod1-762d2693c868.glb",
-   "/models/salomon-lod2-ab633f486366.glb"
+   "/models/salomon-lod0-81558abec7f4.glb",
+   "/models/salomon-lod1-62aec6d0d01a.glb",
+   "/models/salomon-lod2-0745151645d1.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2374,9 +2374,9 @@
    600
   ],
   "files": [
-   "/models/elias-lod0-fbd8361908d7.glb",
-   "/models/elias-lod1-1a00218adef6.glb",
-   "/models/elias-lod2-c2dadbcc78aa.glb"
+   "/models/elias-lod0-59de301b1e00.glb",
+   "/models/elias-lod1-83d94ddad72c.glb",
+   "/models/elias-lod2-4963bd0c5b5d.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2393,9 +2393,9 @@
    1200
   ],
   "files": [
-   "/models/antonia-lod0-a6164557b2aa.glb",
-   "/models/antonia-lod1-7c8057bd133b.glb",
-   "/models/antonia-lod2-c7fc862689e1.glb"
+   "/models/antonia-lod0-7d43ab686a4a.glb",
+   "/models/antonia-lod1-081d1f668af4.glb",
+   "/models/antonia-lod2-d16455cf3a00.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2412,9 +2412,9 @@
    1200
   ],
   "files": [
-   "/models/palacio-david-lod0-f9cafe0483f0.glb",
-   "/models/palacio-david-lod1-a087d5dc1ea4.glb",
-   "/models/palacio-david-lod2-90359af2c17a.glb"
+   "/models/palacio-david-lod0-01f0dcda1f62.glb",
+   "/models/palacio-david-lod1-4f227c86fdd0.glb",
+   "/models/palacio-david-lod2-7aee9ed87ca7.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2431,9 +2431,9 @@
    1200
   ],
   "files": [
-   "/models/palacio-herodes-lod0-6a28244299fa.glb",
-   "/models/palacio-herodes-lod1-cdf13f62136d.glb",
-   "/models/palacio-herodes-lod2-8e438dfab05c.glb"
+   "/models/palacio-herodes-lod0-d749a31671b3.glb",
+   "/models/palacio-herodes-lod1-faf63091bc6f.glb",
+   "/models/palacio-herodes-lod2-587db49e36ec.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2450,9 +2450,9 @@
    1200
   ],
   "files": [
-   "/models/palacio-salomon-lod0-7dd1d3807bcd.glb",
-   "/models/palacio-salomon-lod1-a046df87a1d3.glb",
-   "/models/palacio-salomon-lod2-b613f78bfdd0.glb"
+   "/models/palacio-salomon-lod0-15142f3926af.glb",
+   "/models/palacio-salomon-lod1-e539cdb614e3.glb",
+   "/models/palacio-salomon-lod2-b6a79975d57c.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2469,9 +2469,9 @@
    1200
   ],
   "files": [
-   "/models/portico-trono-lod0-df2ab2722e57.glb",
-   "/models/portico-trono-lod1-d89e657e42d4.glb",
-   "/models/portico-trono-lod2-237761f134b1.glb"
+   "/models/portico-trono-lod0-92cc5028d949.glb",
+   "/models/portico-trono-lod1-3573603dc32c.glb",
+   "/models/portico-trono-lod2-ee97a59b5185.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2488,9 +2488,9 @@
    1200
   ],
   "files": [
-   "/models/casa-bosque-libano-lod0-909418182856.glb",
-   "/models/casa-bosque-libano-lod1-0529b3aa6cda.glb",
-   "/models/casa-bosque-libano-lod2-f3e3124a62d4.glb"
+   "/models/casa-bosque-libano-lod0-8e0e42b6f5b8.glb",
+   "/models/casa-bosque-libano-lod1-1f71b8e8d3ff.glb",
+   "/models/casa-bosque-libano-lod2-9a3062538e04.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2507,9 +2507,9 @@
    1200
   ],
   "files": [
-   "/models/templo-zorobabel-lod0-21f3619db5c1.glb",
-   "/models/templo-zorobabel-lod1-eb175b4b5b32.glb",
-   "/models/templo-zorobabel-lod2-c331e520bcea.glb"
+   "/models/templo-zorobabel-lod0-08a3f54aa665.glb",
+   "/models/templo-zorobabel-lod1-8ac8516798f8.glb",
+   "/models/templo-zorobabel-lod2-b17b7f8c8ed2.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2526,9 +2526,9 @@
    500
   ],
   "files": [
-   "/models/sauropod-lod0-9e03e5edd9f2.glb",
-   "/models/sauropod-lod1-2186678dd6c9.glb",
-   "/models/sauropod-lod2-072373d2af30.glb"
+   "/models/sauropod-lod0-561d44b013c8.glb",
+   "/models/sauropod-lod1-773368a6eb3f.glb",
+   "/models/sauropod-lod2-0ce233b4b881.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2545,9 +2545,9 @@
    500
   ],
   "files": [
-   "/models/theropod-lod0-715d9d787763.glb",
-   "/models/theropod-lod1-e28febf93a88.glb",
-   "/models/theropod-lod2-008b2ab9996f.glb"
+   "/models/theropod-lod0-e0e878fa30e3.glb",
+   "/models/theropod-lod1-32c1e385cbac.glb",
+   "/models/theropod-lod2-05511bc037a6.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2564,9 +2564,9 @@
    500
   ],
   "files": [
-   "/models/ceratopsian-lod0-ff54c2d0fb12.glb",
-   "/models/ceratopsian-lod1-f87b57bb3c2e.glb",
-   "/models/ceratopsian-lod2-bfc4d045b55e.glb"
+   "/models/ceratopsian-lod0-1bfe845cc31e.glb",
+   "/models/ceratopsian-lod1-e02e56127cb2.glb",
+   "/models/ceratopsian-lod2-f6224dd4bea7.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2583,9 +2583,9 @@
    500
   ],
   "files": [
-   "/models/stegosaur-lod0-37705a580199.glb",
-   "/models/stegosaur-lod1-31ceb411cdcf.glb",
-   "/models/stegosaur-lod2-40e9936e5a8d.glb"
+   "/models/stegosaur-lod0-23e4a753aa48.glb",
+   "/models/stegosaur-lod1-74671cb0ada9.glb",
+   "/models/stegosaur-lod2-efd0c9b76337.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2602,9 +2602,9 @@
    500
   ],
   "files": [
-   "/models/pterosaur-lod0-4454b4c66443.glb",
-   "/models/pterosaur-lod1-ed97d33c854e.glb",
-   "/models/pterosaur-lod2-85bf7a3d6fdb.glb"
+   "/models/pterosaur-lod0-e4f0c9d24570.glb",
+   "/models/pterosaur-lod1-83beca1a40d2.glb",
+   "/models/pterosaur-lod2-354c4266689d.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
@@ -2621,9 +2621,9 @@
    500
   ],
   "files": [
-   "/models/plesiosaur-lod0-0492d94cd833.glb",
-   "/models/plesiosaur-lod1-ae7a924f2ca4.glb",
-   "/models/plesiosaur-lod2-7b13e7648c64.glb"
+   "/models/plesiosaur-lod0-5ab451c015f8.glb",
+   "/models/plesiosaur-lod1-6dfe991bab7b.glb",
+   "/models/plesiosaur-lod2-2cc2e8ab9658.glb"
   ],
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  }
