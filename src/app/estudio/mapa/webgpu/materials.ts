@@ -13,8 +13,11 @@ import {
   dot,
   float,
   fract,
+  fwidth,
   instanceColor,
+  instancedBufferAttribute,
   length,
+  mat2,
   max,
   min,
   mix,
@@ -22,11 +25,14 @@ import {
   normalViewGeometry,
   normalize,
   positionGeometry,
+  positionLocal,
   positionView,
+  positionWorld,
   pow,
   select,
   smoothstep,
   texture,
+  uniform,
   varying,
   vec2,
   vec3,
@@ -34,7 +40,9 @@ import {
   vertexColor,
 } from "three/tsl";
 import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
-import type { N } from "./common";
+import { GROUND_TILE, groundDetailUniforms } from "../groundDetail";
+import { detailPbr } from "./ground";
+import { shared, type N } from "./common";
 
 /** A glTF model's material as a node material (same look, no onBeforeCompile). */
 export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
@@ -148,3 +156,79 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   return m;
 }
 
+
+/**
+ * cityWallMaterial.ts in TSL: masonry in metres, every vertex of a stretch
+ * that has given way (`aDelay`) brought down to its stub (`aStub`) once
+ * `since` (seconds since the town's walls fell; below 0, standing) passes
+ * it. Same `{ material, since }` as createWallMaterial.
+ */
+export function wallNodeMaterial() {
+  const since = { value: -1 };
+  const material = masonryNodeMaterial(1);
+  const s: N = uniform(-1).onObjectUpdate(() => since.value);
+  const delay: N = attribute("aDelay", "float");
+  const stub: N = attribute("aStub", "float");
+  const p: N = positionLocal;
+  material.positionNode = select(s.greaterThanEqual(delay.add(0.05)), vec3(p.x, min(p.y, stub), p.z), p);
+  return { material, since };
+}
+
+/**
+ * The towns' streets (towns.ts): packed earth in vertex colours with the
+ * soil picture of the ground laid over it at two sizes (groundDetail.ts
+ * withGroundDetail, `soil`, strength 0.8), drawn just over the ground.
+ */
+export function streetNodeMaterial() {
+  const m = new THREE.MeshLambertNodeMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const map = detailPbr();
+  const origin = shared(groundDetailUniforms.groundDetailOrigin, new THREE.Vector2());
+  const uv: N = varying(positionWorld.xz.sub(origin).div(GROUND_TILE));
+  const gA = fract(uv).mul(0.49).add(0.005);
+  const gB = fract((mat2(0.8, 0.6, -0.6, 0.8) as N).mul(uv).mul(0.37).add(0.31)).mul(0.49).add(0.005);
+  const dA: N = fwidth(uv).mul(0.49);
+  const dB: N = fwidth(uv.mul(0.37)).mul(0.49);
+  const t: N = (texture(map, gA) as N).grad(dA, dA).r.add((texture(map, gB) as N).grad(dB, dB).r).mul(0.5);
+  // Faded out where a picture would be under a pixel (from high up).
+  const fd = float(1).sub(smoothstep(0.03, 0.15, length(dA)));
+  // The node material multiplies in the vertex colour itself.
+  m.colorNode = vec4(vec3(mix(float(1), pow(t.mul(2), 1.6), fd.mul(0.8))), 1);
+  return m;
+}
+
+// One node material for each PointsMaterial drawn as sprites (pointSprites).
+const spriteMaterials = new WeakMap<THREE.PointsMaterial, THREE.PointsNodeMaterial>();
+
+/**
+ * Points of a size (a PointsMaterial's `size`, in pixels or attenuated): on
+ * WebGPU a THREE.Points is always one pixel, so each point is a quad facing
+ * the screen, one copy per point, drawn by PointsNodeMaterial. The source
+ * material's opacity is followed each frame. The mesh has its own geometry
+ * (a quad) and stands where the points' positions say (their own space).
+ */
+export function pointSprites(geometry: THREE.BufferGeometry, src: THREE.PointsMaterial): THREE.Mesh {
+  let m = spriteMaterials.get(src);
+  if (!m) {
+    m = new THREE.PointsNodeMaterial({
+      size: src.size,
+      sizeAttenuation: src.sizeAttenuation,
+      map: src.map,
+      color: src.color,
+      transparent: src.transparent,
+      depthWrite: src.depthWrite,
+      blending: src.blending,
+      fog: src.fog,
+    });
+    m.opacityNode = uniform(src.opacity).onRenderUpdate(() => src.opacity);
+    spriteMaterials.set(src, m);
+  }
+  const pos = geometry.getAttribute("position");
+  const quad = new THREE.PlaneGeometry(1, 1);
+  const at = new THREE.InstancedBufferAttribute(pos.array as Float32Array, 3);
+  const mesh = new THREE.Mesh(quad, m.clone());
+  (mesh.material as THREE.PointsNodeMaterial).positionNode = instancedBufferAttribute(at);
+  (mesh.material as THREE.PointsNodeMaterial).opacityNode = m.opacityNode;
+  mesh.count = pos.count;
+  mesh.frustumCulled = false;
+  return mesh;
+}

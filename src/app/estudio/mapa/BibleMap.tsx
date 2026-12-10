@@ -332,8 +332,13 @@ export default function BibleMap() {
         storyUniforms,
         scene: sceneRef.current,
         setYear,
+        // A journey and its steps, as the chips and arrows choose them.
+        chooseJourney,
+        goToStep,
       };
     });
+    // The journey helpers are remade with the journey and step, which are here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, journey, step]);
 
   // Following a person: fly over all their places.

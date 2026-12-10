@@ -19,7 +19,7 @@ import { animTexture, animTime, animateMaterial, clipState, gaitOf, type AnimDat
 
 // Beyond the last level, houses are drawn as plain blocks with the facade
 // shader: a whole city of them costs almost nothing.
-const STAND_IN: Record<string, { color: string; kind: number }> = {
+export const STAND_IN: Record<string, { color: string; kind: number }> = {
   "house-israelite": { color: "#cdb48c", kind: KIND.house },
   "house-egypt": { color: "#d6c49b", kind: KIND.brick },
   "house-greco-roman": { color: "#ece6d8", kind: KIND.house },
@@ -42,9 +42,9 @@ const STAND_IN: Record<string, { color: string; kind: number }> = {
       ])
   ),
 };
-const STAND_IN_RANGE = 1;
+export const STAND_IN_RANGE = 1;
 // Beyond the models' range, copies are cards (impostors.ts) up to this distance.
-const IMPOSTOR_RANGE = 4;
+export const IMPOSTOR_RANGE = 4;
 
 export type ModelId = keyof typeof modelData;
 // The imported models, and those made in code (buildings.ts).

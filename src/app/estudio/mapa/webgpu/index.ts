@@ -9,7 +9,7 @@ import * as THREE from "three/webgpu";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 export { createGpuModels } from "./models";
-export { masonryNodeMaterial } from "./materials";
+export { masonryNodeMaterial, pointSprites, streetNodeMaterial, wallNodeMaterial } from "./materials";
 export { groundNodeMaterial, type HoleMask } from "./ground";
 export { skyDomeMaterial } from "./sky";
 export { coverNodeMaterial, floraNodeMaterial, grassNodeMaterial } from "./cover";

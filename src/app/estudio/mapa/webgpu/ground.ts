@@ -18,7 +18,7 @@ import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groun
  * pictures wraps on itself, so its normals do too.
  */
 let pbr: THREE.DataTexture | null = null;
-function detailPbr() {
+export function detailPbr() {
   if (pbr) return pbr;
   const source = (groundDetailUniforms.groundDetailMap.value ??= groundDetailTexture()).image as HTMLCanvasElement;
   const W = source.width;
@@ -55,6 +55,7 @@ import { roadUniforms } from "../roads";
 import { borderUniforms } from "../borders";
 import { TERRACE_STEP, fieldUniforms } from "../farmland";
 import { METER } from "../units";
+import { storyUniforms } from "../life";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
@@ -67,6 +68,8 @@ export type HoleMask = {
   tile: number;
 };
 
+// The creative days (creation.ts): 1 is bare rock, 0 the land as it is.
+const barren = shared(storyUniforms.barren, 0);
 const road = {
   on: shared(roadUniforms.roadOn, 0),
   wideBox: shared(roadUniforms.roadWideBox, new THREE.Vector4()),
@@ -489,6 +492,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       color.assign(mix(color, roadC, max(main, track).mul(0.75).mul(handOff)));
     });
 
+    // Bare rock before the plants (creation.ts, life.ts `barren`): no green.
+    const lum = color.dot(vec3(0.3, 0.59, 0.11));
+    color.assign(mix(color, vec3(lum.mul(0.85), lum.mul(0.8), lum.mul(0.74)), barren));
     return vec4(color.mul(u.tint), 1);
   })();
   return m;
