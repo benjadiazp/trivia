@@ -4,7 +4,7 @@
 // the scale's years open above and below it while it is hovered, focused,
 // dragged or tapped, and close again after. In full screen it slides away
 // when nobody touches anything for a while.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { BackwardIcon, ForwardIcon, PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { springSoft } from "../../ui/motion";
@@ -45,6 +45,23 @@ export default function Timeline(p: Props) {
   const tapTimer = useRef(0);
   const leaveTimer = useRef(0);
   const open = hover || focus || dragging || tapped;
+  // The scale's years, only as many as fit under the slider without touching.
+  const track = useRef<HTMLDivElement>(null);
+  const [marks, setMarks] = useState<number[]>([]);
+  useLayoutEffect(() => {
+    const width = track.current?.clientWidth ?? 0;
+    if (!open || !width) return;
+    const gap = (62 / width) * STEPS;
+    const shown: number[] = [];
+    let last = -Infinity;
+    for (let i = 0; i < TIMELINE.length - 1; i++) {
+      if (knotPos(i) - last < gap) continue;
+      shown.push(i);
+      // "Creación" starts at the edge (not centred on it), so it needs more room.
+      last = knotPos(i) + (i === 0 ? gap * 0.6 : 0);
+    }
+    setMarks(shown);
+  }, [open]);
 
   useEffect(() => {
     if (!dragging) return;
@@ -137,7 +154,7 @@ export default function Timeline(p: Props) {
           </p>
           {/* Wide screens: the eras on the line itself */}
           <div className="hidden lg:flex items-center gap-0.5 shrink-0">{p.eras.map(eraChip)}</div>
-          <div className={`relative flex-1 min-w-24 mx-1 transition-opacity ${p.today ? "opacity-40" : ""}`}>
+          <div ref={track} className={`relative flex-1 min-w-24 mx-1 transition-opacity ${p.today ? "opacity-40" : ""}`}>
             <input
               type="range"
               min={0}
@@ -162,9 +179,9 @@ export default function Timeline(p: Props) {
                   ))}
                 </div>
                 <div className="pointer-events-none absolute inset-x-0 top-full h-4 text-[10px] font-semibold text-ink-soft/70" aria-hidden>
-                  {TIMELINE.slice(0, -1).map((k, i) => (
-                    <span key={k.from} className={`absolute whitespace-nowrap ${i === 0 ? "" : "-translate-x-1/2"}`} style={{ left: `${(knotPos(i) / STEPS) * 100}%` }}>
-                      {i === 0 ? "Creación" : formatYear(k.from)}
+                  {marks.map((i) => (
+                    <span key={i} className={`absolute whitespace-nowrap ${i === 0 ? "" : "-translate-x-1/2"}`} style={{ left: `${(knotPos(i) / STEPS) * 100}%` }}>
+                      {i === 0 ? "Creación" : formatYear(TIMELINE[i].from)}
                     </span>
                   ))}
                 </div>

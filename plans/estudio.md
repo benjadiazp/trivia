@@ -61,6 +61,7 @@ the rounds below.
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
 | 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | done (sky.ts, both paths): cumulus and cirrus painted in the dome on a layer over the camera, placed by the cloud field the ground's shadows read, coverage by region, season and story cover, lit by the sun and moon, in the cube map; see "The sky per hour" |
 | 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | to do, after row 49 (the sky's clouds read the weather): a month on the calendar (Nisán ... Adar; it also sets the crops' season), climate by region from Perspicacia («Clima», «Lluvia», «Rocío», «Nieve», «Viento»): early and late rains (Dt 11:14), dry summers with dew, snow on the Hermón and the Lebanon, the east wind (Os 13:15), squalls on the Mar de Galilea (Mr 4:37), valley mist, Egypt dry, Mesopotamian dust; weather drawn by day and region, a «Clima» choice by the hour (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) and story control; rain (GPU particles, wet ground, puddles that reflect, wadis running), storms (lightning, delayed thunder, rough water), wind (grass, crops, trees, sails, dust), fog and haze, snow by altitude, dew; new sounds (ElevenLabs, map credits); stories: Elías on Carmelo (1 Re 18:44, 45), Jonás, the calming of the sea, the Euroaquilón, Sinaí, Gabaón's hail; WebGPU first, ~1 ms in heavy rain |
+| 51 | The UI rethought (owner, 2026-12-10: "the panels are overlapping each other ... they take a huge portion of the screen ... contextual menus, hide a bit more elements ... grouping the stories in a dedicated section") | done (see "Map UI" below): a slim top bar, «Historias» by period, a story player mode, five toolbar buttons with popovers, a one-line timeline, a context menu, the profiler in its own corner, 44 px targets and bottom sheets for the iPad. Next: the weather agent's WeatherControls in «Hora y clima», a people layer in «Capas» when the scene can hide the crowds, real durations per story once the scenes report them |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, roads looking more real.
@@ -1557,3 +1558,79 @@ Row 47. Research notes in `~/trivia-research-cache/research/territories.md`
 - **For the owner to review:** the card texts in `scripts/territories/content.mjs`
   (54 territories), the years above (Babilonia from 632, B9 dates it 607), the
   colours.
+
+## Map UI (row 51, 2026-12-10)
+
+The owner's screenshot (2576×1300) showed the VIAJES row, two columns of
+about 15 toolbar buttons, the ?depurar profiler and the timeline covering
+half the map. Rethought so the map comes first and everything stays one or
+two taps away. BibleMap.tsx holds the state; each part is its own file.
+
+- **Zones** (nothing is placed by magic offsets any more): top left the
+  slim bar, then who is followed and a story's card; top right the toolbar,
+  under it the profiler, at its bottom a place's card; bottom the timeline.
+  The root sets `--dock` (the timeline's room) and every column ends above it.
+- **Top bar** (MapTopBar.tsx): home, «Mapa bíblico», the place search as an
+  icon that opens into a field, «Historias» (H), and «⋮» with Genealogía and
+  Inicio. The games' bar (GameNav) is off on /estudio/mapa only.
+- **Historias** (StoriesPanel.tsx, stories.ts): every journey as a card
+  (colour, title, steps, about how long, "Ur → Hebrón · 1950–1843 a.E.C."),
+  grouped by period (Creación, Patriarcas, Egipto y Éxodo, Conquista, Reyes,
+  Exilio y regreso, Jesús, Apóstoles) from the first step's year, with a
+  search over titles, people, steps and places. journeys.json has no period
+  or summary: both come from the steps, so new stories file themselves. An
+  empty period (Reyes, for now) isn't listed. The duration is an estimate
+  (each step's reading time, at least 6 s, plus the pause). A drawer on the
+  left on wide screens, a bottom sheet under 900 px (an iPad held upright).
+  Opened from a place («Historias de este lugar», a place card's «N historias
+  pasan por aquí») it lists only the stories through there.
+- **Story player** (StoryPlayer.tsx): with a story open only its card shows:
+  step title, place and year, text, refs, a dot per step (each jumps), back,
+  play/pause, «Siguiente paso», Cine, «⋯» (brings back the bar, toolbar and
+  timeline) and ✕ (Esc). The Inspector's card moves to the right meanwhile.
+  Cine works as before (`.filming` hides every panel); the card's film
+  button and C toggle it.
+- **Toolbar** (MapToolbar.tsx): five 44 px buttons, each with a popover
+  beside it, one at a time, a tap elsewhere or Esc closes it, placed so it
+  ends above the timeline (a tall one moves up and scrolls only on a short
+  screen); a bottom sheet under 640 px.
+  - Cámara: Acercar, Alejar, Ver todo (0), Pantalla completa (F), Cine (C),
+    Caminar, «Tomar la cámara» while a story films.
+  - Capas: Territorios (T), Lugares, Rutas de los viajes, ¿Qué es esto? (Q),
+    Animación. Lugares and Rutas are session-only (not saved). No people
+    layer: the scene has no switch for the crowds yet.
+  - Hora y clima: the hour slider, presets, «El tiempo pasa»; a marked slot
+    for WeatherControls (row 50).
+  - Sonido: Narrador, Música, Sonidos del lugar (ambience.ts follows the
+    games' sound-effects setting).
+  - Ajustes: the Gráficos panel and «Sobre este mapa» (the sources).
+- **Timeline** (Timeline.tsx): one line (back, play, next, the year, the
+  era chips on wide screens, the slider, Hoy). Hovered, focused, dragged or
+  tapped it opens: what happens now above, a tick per event and the scale's
+  years (only those that fit) below, the eras on narrow screens. In full
+  screen it slides away after 3.5 s without a touch, move or key.
+- **Context menu** (ContextMenu.tsx): right click without dragging (a right
+  drag still turns the map) or a 650 ms long press (longer than
+  inspect.ts's 600 ms tap, so lifting the finger doesn't open a card too):
+  «¿Qué es esto?» (the card of what is there, or the names of everything in
+  view), «Caminar aquí», «Historias de <place>» (the nearest place standing
+  that year, within ~25 km; «Qué pasó en <place>» when no story passes),
+  «Ver en la genealogía» when what is there links to a person. Off while
+  walking, filming in Cine and in Hoy. The fixed «¿Qué es esto?» button is
+  gone; its names are in Capas, the menu and Q, and the legend has «Quitar
+  nombres».
+- **Scene APIs** added for it (UI only): `scene.groundPoint(x, y)` (a ray
+  marched over the height field), `scene.walk(true, { lat, lon })`,
+  `inspect.peekAt(x, y)` and `inspect.tapAt(x, y)`.
+- **Profiler**: BibleMap moves its `<pre>` out of the stage into a slot
+  under the toolbar (10 px type), hidden while a popover is open, so it is
+  never under or over a panel.
+- **Keys**: ← → and space always (their buttons are on the timeline or the
+  story card); + − 0 F C T Q H whenever the map shows (their buttons are one
+  tap away in a popover or the bar); Esc closes one thing, nearest first:
+  the menu, a popover, Historias, (walking: the scene's own), the shots, the
+  Inspector's card, the place, the names, the story. BibleMap owns all the
+  keys; the Inspector no longer listens, so one Esc never closes two things.
+- **iPad**: every control 44 px, the bar and toolbar fit 820 px upright;
+  Historias is a sheet there; a long press opens the menu; the stage turns
+  off the iOS callout and text selection.
