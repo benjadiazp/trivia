@@ -589,8 +589,27 @@ Acceptance:
 - Roads and fields look the same from 1 km and 20 km on both renderers
   (screenshots).
 
-**Status (2026-12-11).** Done: #1, #24, and the ground's texture count.
-#12b and #23 wait for package 0's tile stream (coordinator's order).
+**Status (2026-12-11).**
+- Done: #1, #24, #23 and the ground's texture count.
+- #12b is built, behind `?terreno=lotes` on WebGPU, and is being checked.
+  Below is what each one changed and what was measured.
+
+GPU textures, by probe (desktop 1470×745 at 1×; `--phone` is 402×874 at
+3× with the low budget). Package 2's own share is from
+`scripts/bench-map/perf/texdiff.mjs`. The totals also include package 0's
+warmed post targets: bloom and depth of field, +48 MB at 1 km.
+
+| View | Package 2's textures | Where it comes from |
+|---|---|---|
+| Jerusalén 1 km | −75.5 MB | road mask −58.8, wide/detail normals −9.4, tile normals −7.3 |
+| Street | −85 MB | road mask −58.8, normals −9.4, 95 tiles' normals −16.8 |
+| Mediterranean | −68.2 MB | road mask, normals |
+| Story (Babilonia 3) | −68.2 MB (total 738 → 668) | road mask, normals |
+| Phone, 1 km | **−84 MB (444 → 360 MB in all, −19 %)** | road mask −58.8, label mips −11.1, normals −14 |
+
+The year −1000 → 30 hitch is unchanged: longest frame 467 ms before and
+after, all of it the towns' steps. The roads' redraw was already one
+budgeted step, and the mask is now a sub-millisecond GPU draw.
 - **#1 Road mask** (roads.ts, life.ts, webgpu/ground.ts):
   - The GPU draws each stretch of road as a quad with a soft, box-filtered
     edge (as a canvas line is), into one RG8 render target with max
@@ -625,6 +644,47 @@ Acceptance:
   WebGPU's default of 16, so the shadows no longer need the raised limit
   (webgpu/index.ts still asks for it). three merges texture bindings by
   texture, so the four mask reads are one binding.
+- **#23 Painted tiles in IndexedDB** (tileCache.ts, scene.ts createStream):
+  - A streamed tile's colour, what the ground is, and its normals are
+    kept as gzipped bytes (CompressionStream).
+  - The key is the tile's hashed height file, `PAINT_VERSION` (bump it
+    when `paint` changes), whether normals were painted and whether the
+    photo was there.
+  - At most 400 tiles are kept (120 on phones), the least recently used
+    let go first. Any failure (no IndexedDB, a private window, the quota)
+    means painting as before.
+  - A tile kept before skips `paint`: only its mesh is built
+    (`fineTileMesh`). Both paths now make the tile's textures from bytes
+    (`pictureTexture`), not from canvases.
+  - Checked by reloading the page in the same profile at street level:
+    37 of 40 tiles came from the cache (`window.__tileCache`). The ground
+    is the same in both pictures; only the fields' planting differs, as
+    it does between any two visits.
+  - The bench's fresh profile never shows this. Only a second visit, or
+    flying back over the same ground, does.
+- **#12b Terrain merged per level** (terrainBatch.ts, `?terreno=lotes`,
+  WebGPU):
+  - The wide map, the detailed map, and each streamed level (fine,
+    ultra) are one BatchedMesh each. A chunk is an instance, its levels of
+    detail are geometries of the batch, and its level is chosen as
+    THREE.LOD chose it (same distances, 10 % hysteresis), once a frame,
+    for the camera.
+  - On WebGPU, three draws a batch as one render object: a `drawIndexed`
+    per piece in view, front to back, with no per-draw bind groups or
+    uniforms.
+  - Kept:
+    - the ridge hiding (the instance is hidden);
+    - `drawnGround` and the pads, which now work on views into the
+      batch's own position array (`piece.changed()` re-sends a levelled
+      tile);
+    - the shadow twin: a second batch on layer 1 with the caster material,
+      sharing the geometry, instances and matrices, with its own draw list
+      per shadow camera.
+  - Streamed tiles use slots that are reused. The geometry grows ×2 when
+    the slots are full. The pictures are layers of texture arrays, made
+    for every slot when the level's first tile arrives. Arrays replaced
+    while growing were still read as the old ones, and the tiles drew
+    blank, so the arrays don't grow.
 - Tools: `scripts/bench-map/perf/look.mjs` (same-pose screenshots under
   the bench lock, the shaders' texture counts, page errors), `lookdiff.mjs`
   (two folders compared, with a difference picture), `lookcrop.mjs` (a
