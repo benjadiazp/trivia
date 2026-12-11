@@ -217,7 +217,16 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     };
   }
   // Names in display colours over black: 8 bits a channel are plenty (half the memory of half floats).
+  // (PassNode's setup() sets the renderer's half floats: set again after it.)
   overlayPass.renderTarget.texture.type = THREE.UnsignedByteType;
+  {
+    const setup = overlayPass.setup.bind(overlayPass);
+    overlayPass.setup = (builder: N) => {
+      const out = setup(builder);
+      overlayPass.renderTarget.texture.type = THREE.UnsignedByteType;
+      return out;
+    };
+  }
   const overlayColor: N = overlayPass.getTextureNode("output");
 
   // The scene pass: no MSAA (TRAA, SMAA or FXAA smooth the edges instead,
@@ -283,7 +292,24 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   function gate(node: N, on: () => boolean) {
     const run = node.updateBefore.bind(node);
     node.updateBefore = (frame: N) => (on() || forceGates > 0 ? run(frame) : undefined);
+    gated.push({ node, on });
   }
+  const gated: { node: N; on: () => boolean }[] = [];
+  /**
+   * After a warm (warmPasses) the targets of the effects that are not on are
+   * let go: their pipelines stay made, and the targets come back on first
+   * use (a texture is quick to make; a pipeline is what froze). Without this
+   * the depth of field alone kept ~170 MB at 2× for a Cine never opened.
+   */
+  const releaseIdle = () => {
+    for (const { node, on } of gated) {
+      if (on()) continue;
+      for (const v of Object.values(node) as N[]) {
+        if (v?.isRenderTarget) v.dispose();
+        else if (Array.isArray(v)) for (const x of v) if (x?.isRenderTarget) x.dispose();
+      }
+    }
+  };
   // Frames left with every gated pass run (warmPasses).
   let forceGates = 0;
   // Warms under way (warm).
@@ -672,7 +698,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       }
       overlayTo(overlayScene);
       built.pipeline.render();
-      if (forceGates > 0) forceGates--;
+      if (forceGates > 0 && --forceGates === 0) releaseIdle();
       return true;
     },
     /**
