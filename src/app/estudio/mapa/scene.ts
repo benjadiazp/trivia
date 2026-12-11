@@ -1472,7 +1472,7 @@ export async function createMapScene(
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
   if (gpuModels) prof.setExtra(gpuModels.stats);
   // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
-  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon"]);
+  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon", "carmelo" /* [tales hook: Elías on the Carmelo, a ridge] */]);
   const CAMPS = new Set(["madian"]);
   // A Midianite herders' camp while Madián is heard of: from the traders who
   // bought José (Génesis 37:28, about 1750 a.E.C.) to the days of the Judges,

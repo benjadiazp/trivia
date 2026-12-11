@@ -49,7 +49,7 @@ the rounds below.
 | 36 | UI to show what is what and who is who: name tags, highlight, info cards | done (inspect.ts, Inspector.tsx, src/data/landmarks.json): tags over the great buildings, named gates, pools and named people when close (by importance, faded by distance, no overlaps, 12 at most); hover (Mac) or tap (iPad) highlights a building or person with a box; a tap opens a card (what it is, years it stood or the periods it is shown in, a summary, references, sources, related events; people link to the genealogy and list their events); "¿Qué es esto?" (Q) labels one or two of each kind of thing in view and lists the kinds; hidden in Hoy. Content for the owner to review: 51 buildings, 15 gates, 80 kinds. Next: a rim glow in TSL on the picked model, tags for the countryside's workplaces once they exist |
 | 37 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
 | 38 | The Earth before Adán: the creative days of Génesis 1 on the timeline, with dinosaurs and volcanoes (owner, 2026-12-09) | done (see "Creation" below): a "Creación" era without dates, a 10-step story, creation.ts, six dinosaur models; to do: narration clips, animated dinosaurs, the WebGPU materials adopting the hooks |
-| 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. Next: the march of Números 10 as a story effect, Elim's 70 palms and 12 springs |
+| 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. The march of Números 10 (2026-12-11): an Éxodo step at Sinaí in 1512 (tales.ts `march`, camp.ts `MARCH_ORDER`), the Ark ahead, the four divisions in their order with their banners, the tabernacle's carriers and carts after Judá's, the holy things after Rubén's. Next: Elim's 70 palms and 12 springs; the tents struck as the march leaves |
 | 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
 | 41 | Jerusalén in 1943 was the generic round town; towns without a plan must look like real towns (owner, 2026-12-09) | done (see "Early Jerusalén and the generated towns" below): Salem and Jebús researched and drawn; generated towns sized by age, walled by rule, fitted to their hill, gates to the roads and the water, streets grown street by street; a new year's towns built a few at a time between frames, nearest first (row 45); to do: build towns in a worker, courtyard compounds |
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
@@ -60,7 +60,7 @@ the rounds below.
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
 | 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | done (sky.ts, both paths): cumulus and cirrus painted in the dome on a layer over the camera, placed by the cloud field the ground's shadows read, coverage by region, season and story cover, lit by the sun and moon, in the cube map; see "The sky per hour" |
-| 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | first version done (see "Weather" below): weather.ts draws the weather by region, month and day from Perspicacia's climate (Nisán ... Adar, also the crops' season); «Clima» choice (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) in WeatherControls.tsx; story effect `weather`, fair weather in steps without it; WebGPU: rain, snow, hail and dust round the camera, splashes, lightning, wet ground and streets with puddles, snow by altitude, valley mist; both paths: grey deck, dust haze, flash, cloud cover and shadows, wind on the clouds, grass and water; 5 new sounds; Gabaón's hail on it. Next: story steps (Elías on Carmelo, Jonás, the calming of the sea, Sinaí), wadis running, sails and tree sway, snow on roofs from afar |
+| 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | first version done (see "Weather" below): weather.ts draws the weather by region, month and day from Perspicacia's climate (Nisán ... Adar, also the crops' season); «Clima» choice (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) in WeatherControls.tsx; story effect `weather`, fair weather in steps without it; WebGPU: rain, snow, hail and dust round the camera, splashes, lightning, wet ground and streets with puddles, snow by altitude, valley mist; both paths: grey deck, dust haze, flash, cloud cover and shadows, wind on the clouds, grass and water; 5 new sounds; Gabaón's hail on it. Weather stories (2026-12-11, tales.ts): Elías on the Carmelo (3 steps), Jonás (3), the calming of the sea and the walk on the water (2 Jesús steps), Sinaí's thunder on the Law step, the march from Sinaí (Números 10); narration recorded. Next: wadis running, sails and tree sway, snow on roofs from afar |
 | 51 | The UI rethought (owner, 2026-12-10: "the panels are overlapping each other ... they take a huge portion of the screen ... contextual menus, hide a bit more elements ... grouping the stories in a dedicated section") | done (see "Map UI" below): a slim top bar, «Historias» by period, a story player mode, five toolbar buttons with popovers, a one-line timeline, a context menu, the profiler in its own corner, 44 px targets and bottom sheets for the iPad. Next: a people layer in «Capas» when the scene can hide the crowds, real durations per story once the scenes report them |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
@@ -2096,14 +2096,58 @@ appendix B15 was not found by the search.
   in a storm with a bolt, the Hermón and Anti-Lebanon under snow from
   ~20 km (Sebat), Siquem's valley in dawn mist (Tamuz), Beer-seba in the
   east wind's dust, Gabaón step 4 before and after, the hour panel.
+- **Stories told with the weather** (2026-12-11, `tales.ts`, effect
+  `{ type: "tale", scene }`, check:mapa knows its scenes; research in
+  ~/trivia-research-cache/research/stories.md §3 and §7d). Like gabaon.ts,
+  each frame a pure function of the step's second; each scene returns its
+  people, its night and a weather that changes over the step (the story's
+  weather, not the «Clima» choice), sets the sea's waves (water.ts) and holds
+  the sky at its hour.
+  - New journey **Elías y la sequía** (hacia 935 a.E.C., Acab's reign; places
+    Monte Carmelo, natural, at el-Muhraqa, and Jezreel, a city):
+    `carmel` (20 s) a dry hazy afternoon, Baal's prophets circling a plain
+    heap of stones (no image), 140 people on the slope, Elías building
+    Jehová's altar of 12 stones, the trench filling, a column of fire coming
+    down and everything consumed (fire, sparks, steam); `cloud` (19 s) Elías
+    on the summit facing the sea, his servant going to look seven times (a
+    counter on screen), a small cloud rising from the sea (sprites growing
+    and darkening as they come in), the sky going black, the wind from the
+    sea and a downpour; `run` (16 s, scale 6) Acab's chariot and Elías in the
+    rain along the north edge of the plain to Jezreel, Elías ahead.
+  - New journey **Jonás** (hacia 844 a.E.C.; place Jope, a city): Jope, the
+    `jonahStorm` (20 s) some 20 km out on the way west (the cargo thrown over,
+    Jonás thrown in, the sea calm at once; the fish is not shown), Nínive.
+  - **Jesús** gets two steps at Capernaúm: `calm` (hacia 31 E.C., 18 s) three
+    boats crossing at nightfall, Jesús in the stern, the squall and the sudden
+    calm at 11 s; `walkWater` (hacia 32 E.C., 21 s, the fourth watch) the boat
+    rowing against the wind, Jesús coming over the water, Pedro walking out,
+    sinking to the chest, caught, both back in the boat and the wind stopping.
+    Boats and people ride at the lake's level (its ground reads 1 m below
+    it); the waves are drawn but not felt, so the lake's storm is kept to
+    10 m/s of wind (stronger waves hid the boat).
+  - **Éxodo**: the Law step at Sinaí gets `sinai` (16 s, scale 2): the people
+    led out to the foot of Ras Safsafa, a storm cell over the mountain
+    (lightning, thunder, a thick cloud), smoke rising as from a kiln, the
+    horn growing louder (Éxodo 19:16-19); no snow (the third month). A new
+    step **El campamento se pone en marcha** (1512) with `march` (above).
+  - Shots: new subjects `@elias @altar @baal @crowd @servant @raincloud
+    @chariot @ship @jonas @boat @jesus @pedro @mountain @people @ark @column`.
+    Fast subjects (Elías's run) take no lag or lead: at story speed a lead
+    of 0.2 s is hundreds of metres.
+  - Checked on the production build (?webgpu, headless): each scene seeked
+    at two or three seconds; fixes made from what was seen (the Carmelo got
+    a generated town until added to the places without towns; the boat sank
+    under the lake's storm waves; the walk's close shot went under the
+    water; the Sinaí peaks got snow from the storm preset).
+  - Left: the route lines of the journeys cross the close shots (all
+    stories); the run's chariot is the Egyptian chariot model; people can't
+    kneel or fall on their faces (no clips); the walk's Jesús and Pedro
+    stand on the drawn water, which moves more than the level they keep.
 - **Not done:** wadis running after rain; tree sway (webgpu/models.ts is
   the performance agent's), sails; dew only on the ground; snow on Meshy
   roofs only by the faces' normal; WebGL particles; the WebGPU water's
-  reflection of the flash. Story ideas for later: Elías on Carmelo (1 Re
-  18:44, 45: the small cloud from the sea, then the downpour), Jonás's
-  storm (Jon 1:4), the calming of the sea (Mr 4:37-39), walking on the
-  water in the wind (Mt 14:24-32), Sinaí's thunder and cloud (Éx 19:16),
-  the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
+  reflection of the flash. Story ideas for later (the first five
+  are done, above): the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
   wheat harvest (1 Sa 12:17, 18), the east wind that dried Jonás's plant
   (Jon 4:8).
 
