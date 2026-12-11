@@ -24,6 +24,7 @@ import {
   SpeakerXMarkIcon,
   Square3Stack3DIcon,
   SunIcon,
+  UsersIcon,
   VideoCameraIcon,
   XMarkIcon,
 } from "@heroicons/react/24/solid";
@@ -127,6 +128,8 @@ export default function BibleMap() {
   const [helper, setHelper] = useState(false);
   // Capas: the places' names and the journeys' lines. Not saved: they come back on reload.
   const [showPlaces, setShowPlaces] = useState(true);
+  // «Capas» › Personas: the people and animals of the towns and fields (session only, like Lugares).
+  const [showPeople, setShowPeople] = useState(true);
   const [showRoutes, setShowRoutes] = useState(true);
   // Full screen and nobody touching anything: the timeline slides away.
   const [idle, setIdle] = useState(false);
@@ -249,6 +252,11 @@ export default function BibleMap() {
     scene.setYear(year);
     scene.setToday(today);
   }, [ready, year, journey, step, placeId, personId, personEvents, today, showPlaces]);
+
+  // Capas › Personas (scene.ts setPeople).
+  useEffect(() => {
+    if (ready) sceneRef.current?.setPeople(showPeople);
+  }, [ready, showPeople]);
 
   // Routes: every journey faintly up to this moment; the chosen one (or the
   // person's path) strongly.
@@ -820,6 +828,7 @@ export default function BibleMap() {
         <div className="flex flex-col gap-0.5">
           <ToggleRow label="Territorios" hint="Tribus, reinos, imperios y provincias de la época; tócalos para saber más" shortcut="T" icon={<MapIcon />} on={territories} onChange={setTerritories} />
           <ToggleRow label="Lugares" hint="Los nombres de las ciudades y los sitios" icon={<MapPinIcon />} on={showPlaces} onChange={setShowPlaces} />
+          <ToggleRow label="Personas" hint="La gente y los animales de las ciudades, los caminos y los campos" icon={<UsersIcon />} on={showPeople} onChange={setShowPeople} />
           <ToggleRow label="Rutas de los viajes" hint="Las líneas de las historias hasta este año" icon={<BookOpenIcon />} on={showRoutes} onChange={setShowRoutes} />
           <ToggleRow label="¿Qué es esto?" hint="Nombra lo que se ve: edificios, personas, animales y cosas" shortcut="Q" icon={<QuestionMarkCircleIcon />} on={helper} onChange={setHelper} />
           <ToggleRow label="Animación" hint="El agua, las nubes, las plantas y las aves" icon={<SparklesIcon />} on={lifeOn} onChange={setLife} />

@@ -69,6 +69,20 @@ const TRIBES: Tribe[] = [
   { name: "Neftalí", side: 3, men: [53400, 45400], flag: [DYE.purple, DYE.scarlet] },
 ];
 const LEADS = new Set(["Judá", "Rubén", "Efraín", "Dan"]);
+/**
+ * The order of the march (Números 10:14-28), for the story of the camp
+ * setting out (tales.ts): each division's tribes as they went, the Levites
+ * carrying the tabernacle after Judá's (Guersón and Merarí, with the carts,
+ * 7:6-8) and the holy things after Rubén's (Cohat).
+ */
+export const MARCH_ORDER: { tribes: { name: string; flag: [string, string] }[]; levites?: "carts" | "holy" }[] = (
+  [
+    [["Judá", "Isacar", "Zabulón"], "carts"],
+    [["Rubén", "Simeón", "Gad"], "holy"],
+    [["Efraín", "Manasés", "Benjamín"]],
+    [["Dan", "Aser", "Neftalí"]],
+  ] as [string[], ("carts" | "holy")?][]
+).map(([names, levites]) => ({ tribes: names.map((n) => TRIBES.find((t) => t.name === n)!).map((t) => ({ name: t.name, flag: t.flag })), levites }));
 // The Levites (males from a month old, Números 3:22, 28, 34, 39), round the
 // court: Moisés, Aarón and his sons before its entrance on the east (3:38).
 const LEVITES = [
@@ -113,7 +127,7 @@ const STAYS: Stay[] = [
   // second month of 1512 (Éxodo 19:1, 2; Números 10:11); the tabernacle set up
   // on the first day of 1512 (Éxodo 40:17). Moisés' tent of meeting outside
   // the camp, toward Ras Safsafa (Éxodo 33:7; Perspicacia «Sinaí»).
-  { id: "sinai", site: "sinai", years: [-1513, -1512], story: [{ place: "sinai", year: -1513 }], orderFrom: -1512, censusFrom: Infinity, manna: true, meeting: [28.553, 33.962] },
+  { id: "sinai", site: "sinai", years: [-1513, -1512], story: [{ place: "sinai", year: -1513 }, { place: "sinai", year: -1512 }], orderFrom: -1512, censusFrom: Infinity, manna: true, meeting: [28.553, 33.962] },
   // Cadés: the spies (1512), "many days" there (Deuteronomio 1:46), and back
   // in the first month of the 40th year (Números 20:1). The 38 years between
   // are left empty: their stops (Números 33:18-36) can't be placed.

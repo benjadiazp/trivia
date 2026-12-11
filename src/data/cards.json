@@ -1273,13 +1273,6 @@
   "middle": 0.9058,
   "from": "/models/soldier-israel-lod2-2031c6ee7e6e.glb"
  },
- "soldier-persia": {
-  "file": "/models/soldier-persia-card-7dae71ac3e43.ktx2",
-  "tile": 64,
-  "size": 2.02695,
-  "middle": 0.95829,
-  "from": "/models/soldier-persia-lod2-bc803064e2e3.glb"
- },
  "soldier-philistine": {
   "file": "/models/soldier-philistine-card-0dda8276d664.ktx2",
   "tile": 64,

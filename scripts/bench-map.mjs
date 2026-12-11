@@ -449,6 +449,13 @@ async function main() {
               await page.eval(`B.sleep(${WARM * 1000})`);
               out = summarize(await page.eval(`B.measure(${SECS})`));
             }
+            // A budgeted task that threw (a town that never got built) fails the run.
+            const workFailed = await page.eval(`window.mapa.scene.debug().work?.report?.().failed ?? []`);
+            if (workFailed.length) {
+              out.workFailed = workFailed;
+              process.exitCode = 1;
+              console.log(`  FAILED budgeted tasks: ${workFailed.slice(0, 3).join(" | ")}`);
+            }
             })()]);
           } catch (e) {
             out = { error: String(e.message ?? e) };
@@ -628,7 +635,10 @@ async function runTool(commit) {
   const run = (script, extra) => {
     // Under this run's lock (BENCH_LOCK_PID, in env), killed past --scenario-minutes.
     const r = spawnSync(process.execPath, [`scripts/bench-map/perf/${script}`, "--url", BASE, "--renderer", renderer, ...(params ? ["--params", params] : []), ...device, ...extra], { stdio: "inherit", env, timeout: SCENARIO_MINUTES * 60000 + 120000, killSignal: "SIGTERM" });
-    if (r.status) console.log(`${script} exited ${r.status}`);
+    if (r.status) {
+      console.log(`${script} exited ${r.status}`);
+      process.exitCode = r.status;
+    }
   };
   const md = [`${TOOL} ${new Date().toISOString().slice(0, 16)}, ${commit}, ${renderer}${DEVICE.phone ? `, phone proxy (402×874 at 3×, memoria baja, CPU ÷${DEVICE.throttle})` : ""}${params ? ` ${params}` : ""}, load at start ${loadavg().map((x) => round(x, 2)).join(" ")}`];
   const rows = [];
