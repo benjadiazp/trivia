@@ -806,6 +806,11 @@ Measured on the Mac and the `--phone` proxy, against the build before
 - **Probe at street:**
   - towns part 0.38 ms (0.48 before). The 0.3 ms target is not met: the
     rest is the crowd's ground queries above.
+- **After merging package 1, year mode on a quiet machine (load ~2):**
+  - Main-thread time per change: 50–199 ms (134–222 ms before that merge,
+    in the same session).
+  - Longest step: 33–117 ms; `changeMs` 33–112 ms.
+  - Towns shown after 0.77–1.81 s.
 - **After merging package 1 (cards and textures as KTX2):**
   - `arrastre` GPU memory: worker 545 MB, main thread 541 MB, and `main`
     before package 1 749 MB. The earlier 765 → 916 MB came from the
