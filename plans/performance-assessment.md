@@ -1142,6 +1142,11 @@ The budgeted steps' longest are the towns (81 ms) and `models place`
   With both (worker and pause) against the start, the phone proxy's
   vegetation part while panning went 12.2-13.0 → 3.0-3.1 ms and its frames
   over 50 ms 25-32 → 11-14 (the first pan baseline, this session).
+  **For the owner:** this is a change of timing, not of what is drawn:
+  while the camera moves, newly planted trees, the farmland's plants and
+  the far woods can show up to 0.3 s later than before (the same ones,
+  once shown). The over-budget thinning (thick woods) still shows its
+  thinned list on the next frame, as before (it doesn't count as a push).
 
 **3. #12b: the terrain batches, lean** (8cdf901).
 - Only the level each piece draws is in a batch's buffers. Geometries are
@@ -1184,14 +1189,19 @@ The budgeted steps' longest are the towns (81 ms) and `models place`
 | phone street: draws / render CPU ms | 216 / 3.76 | 205 / 3.38 | 195 / 3.36 |
 | phone street: buffers / textures / total MB | 121 / 281 / 334 | 139 / 281 / 351 | 152 / 288 / 370 |
 
-  (* the earlier pair of runs, above.) "lotes" is +82 MB at 1 km on the Mac
+  (* the earlier pair of runs, above: not comparable with the "mapas"
+  figure, a run of its own.) "lotes" is +82 MB at 1 km on the Mac
   and +36-43 MB on the phone: the streamed levels' texture arrays are made
   for every slot at once (+54 MB at 1 km), and their indices are 32-bit
   where the pieces' are 16-bit. **"mapas" is the default now** (WebGPU, every
   tier; terrainBatchDefault): the wide and detailed maps batched (their
-  pieces had the most draws), the streamed tiles still pieces; buffers
-  +14-22 MB, fewer draws and less render CPU everywhere (the textures'
-  ±18 MB between runs is the tiles and cards streaming, not the maps).
+  pieces had the most draws), the streamed tiles still pieces; fewer
+  draws and less render CPU everywhere. **The gate is read on the
+  buffers**, +14-22 MB: "mapas" adds no texture, and its two batches' own
+  room is 12.4 + 17.2 MB (`report()`), which caps what it can cost. Read on
+  three's total, the Mac at 1 km is +31 MB, just over: its textures read
+  +18 MB in that run, which is the tiles and cards streaming between runs
+  (the phone's read −8 MB at 1 km and 0 at the street).
   `?terreno=lotes` stays for the street. Same pictures, the default against
   `?terreno=piezas` on the same build: Mac 1 km 0.66 %, street 0.08 %,
   20 km 3.6 % of pixels (the clouds' shadows, which move between runs);
@@ -1247,9 +1257,14 @@ The budgeted steps' longest are the towns (81 ms) and `models place`
     everyone from the last frame's places (the CPU steps them in order,
     each seeing those before it moved), so positions match only within a
     tolerance, not in lockstep.
-  - What it would save: the crowd's `step` is ~3 ms a second at the street
-    probe (0.06 ms a frame on the Mac; the towns part, 0.7 ms, is mostly
-    the flocks' and walkers' ground queries), a few times that on a phone.
+  - What it would save: the crowd's `step` is 27 ms a second of self time
+    at the street probe (~0.46 ms a frame on the Mac, most of the towns
+    part's 0.69 ms), and some 2-3 ms a frame on a phone: the item's own
+    estimate stands. Not built here because it could not be the default
+    until the contact shadows read the GPU's places.
+  - Checked: the ground's pictures hold no height (the tiles' `kind`
+    picture is sea depth, water, and green against sand; the colour
+    picture is the photo), so the GPU has no ground height to sample.
 
 **For other owners, found on the way:**
 - Package 4: the planting worker's chunk is not in the offline save
