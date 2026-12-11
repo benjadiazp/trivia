@@ -113,17 +113,13 @@ export function createTerrainBatch(o: {
   const self = batch as unknown as Internals;
 
   let twin: THREE.BatchedMesh | null = null;
-  const shareTwin = () => {
-    if (!twin) return;
-    const t = twin as unknown as Internals;
-    twin.geometry = batch.geometry;
-    t._geometryInfo = self._geometryInfo;
-    t._instanceInfo = self._instanceInfo;
-    t._matricesTexture = self._matricesTexture;
-    t._geometryInitialized = self._geometryInitialized;
-    t._geometryCount = self._geometryCount;
-    t._maxVertexCount = self._maxVertexCount;
-    t._maxIndexCount = self._maxIndexCount;
+  // The twin reads the batch's own fields, always the current ones: the batch
+  // gains geometries and replaces its geometry as tiles come (a copy went
+  // stale, and the shadow pass then failed on a geometry it didn't know).
+  const shareTwin = (t: THREE.BatchedMesh) => {
+    const fields = ["geometry", "_geometryInfo", "_instanceInfo", "_matricesTexture", "_geometryInitialized", "_geometryCount", "_maxVertexCount", "_maxIndexCount"] as const;
+    for (const f of fields)
+      Object.defineProperty(t, f, { get: () => (batch as unknown as Record<string, unknown>)[f], set: () => {}, configurable: true });
   };
   const makeTwin = () => {
     if (!o.caster || twin) return;
@@ -135,7 +131,7 @@ export function createTerrainBatch(o: {
     twin.castShadow = true;
     // Its own matrices texture is never read: the batch's is shared.
     (twin as unknown as Internals)._matricesTexture.dispose();
-    shareTwin();
+    shareTwin(twin);
     batch.add(twin);
   };
 
@@ -199,7 +195,6 @@ export function createTerrainBatch(o: {
     capacity = Math.min(o.slots, capacity * 2);
     const r = room();
     batch.setGeometrySize(r.vertices, r.indices);
-    shareTwin();
     repoint();
   };
 
