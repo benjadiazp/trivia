@@ -680,6 +680,8 @@ export function createGabaon(g: GabaonContext) {
   };
 
   return {
+    /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
+    group,
     /** A new play or seek of a step: its sounds may fire again. */
     begin(phase: GabaonPhase) {
       current = phase;

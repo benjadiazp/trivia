@@ -855,6 +855,8 @@ export function createBabylon(ctx: BabylonContext) {
   };
 
   return {
+    /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
+    group,
     /** A new play or seek of a step: its sounds may fire again. */
     begin(stage: BabylonStage) {
       current = stage;

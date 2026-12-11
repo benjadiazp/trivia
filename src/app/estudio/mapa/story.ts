@@ -371,6 +371,13 @@ export type StoryPlayer = {
   stop: () => void;
   /** When the step playing began (performance.now()), for the music's clock. */
   startedAt: () => number;
+  /**
+   * What the stories show and hide (the sea's walls and the pillar, Gabaón,
+   * Babilonia's hall and troops, the tales' objects): made once, hidden till
+   * their steps, so their pipelines can be made ahead in idle time (scene.ts
+   * warmLater) instead of in a story's first frames.
+   */
+  kit: () => THREE.Object3D[];
   dispose: () => void;
 };
 
@@ -971,6 +978,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     },
     stop,
     startedAt: () => running?.start ?? performance.now(),
+    kit: () => [group, gabaon.group, babylon.group, tales.group],
     dispose() {
       stop();
       gabaon.dispose();

@@ -508,6 +508,13 @@ export async function createMapScene(
         // compiling, almost no script). Unheld, shown only for the walk.
         void warm(terrainGroup, true, false);
         yield;
+        // What a story shows that is hidden now: its own objects (the sea's
+        // walls, Gabaón, Babilonia's hall, the tales: story.kit()) and the
+        // plants and stones round the camera, shown only down low. «Contar la
+        // historia» made their pipelines in its first frames (hitch «story»:
+        // 13 of its 18, on production too). Unheld, shown only for the walk.
+        for (const layer of [...story.kit(), flora.mesh, grass.mesh, cover.group]) void warm(layer, true, false);
+        yield;
         // Then one frame with every effect's pass run at its present
         // strength (nothing shows): their pipelines made now, not in the
         // first lightning flash or a story's first shot.
@@ -1829,8 +1836,8 @@ export async function createMapScene(
   // frame that draws them: a year change made ~30 there, a 1.1-1.8 s frame
   // on the phone proxy. They wait hidden meanwhile; the frames go on (an
   // unheld warm: post.warm's `hold` false). Only while nobody steers the
-  // view (the controls, a flight, a shot): then they show at once, compiled
-  // as drawn. The camera nudged up or down by the ground under it
+  // view (the controls, a flight, a shot; a story's own flights and shots
+  // excepted): then they show at once, compiled as drawn. The camera nudged up or down by the ground under it
   // (keepToGround) doesn't count: at a year change the courts and pads
   // change under it for seconds. A draw waits at most WARM_DRAWS_FOR.
   const WARM_DRAWS_FOR = 1500;
@@ -1856,13 +1863,14 @@ export async function createMapScene(
     // scene's other children: a ground piece's material draws the road mask
     // when compiled (its updateBefore), which inside a compile step went to
     // the pass's outputs and broke the mask's pipeline.
-    for (const parent of [models.group, towns.group, routeGroup]) {
+    // [story hitch] And Babilonia's river, built when the view first comes near it.
+    for (const parent of [models.group, towns.group, routeGroup, babylonRiver.group]) {
       const kids = parent.children;
       const seen = drawCounts.get(parent);
       if (seen && kids.length === seen[0] && kids[kids.length - 1] === seen[1]) continue;
       drawCounts.set(parent, [kids.length, kids[kids.length - 1]]);
       // Those there by the end of the first warm are its (or are drawn as before).
-      const quiet = firstWarm === "done" && now - steeredAt > 1000 && !steering && !flight && !cinema.directing && !walking;
+      const quiet = firstWarm === "done" && now - steeredAt > 1000 && !steering && !walking && (storyRunning || (!flight && !cinema.directing));
       for (const k of kids)
         if (!seenDraws.has(k)) {
           seenDraws.add(k);
@@ -1873,7 +1881,12 @@ export async function createMapScene(
     }
     if (!waitingDraws.size) return;
     // Steered, a removed draw or a wait too long: shown now, compiled as drawn.
-    const moving = steering || now - steeredAt < 300 || !!flight || cinema.directing || walking;
+    // A story's own flights and shots don't count: what it brings (its
+    // people's models, the year's towns, Babilonia's river) comes far off
+    // or in its first seconds, and waits hidden for its warm (at most
+    // WARM_DRAWS_FOR) rather than stopping the frame while it compiles
+    // (hitch «story»: 18 pipelines made in its frames, 5 its people's).
+    const moving = steering || now - steeredAt < 300 || walking || (!storyRunning && (!!flight || cinema.directing));
     for (const [d, w] of waitingDraws)
       if (moving || !d.parent || now - w.since > WARM_DRAWS_FOR) {
         if (!drawsWarming || moving) drawWarm.timedOut++;
