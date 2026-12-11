@@ -20,6 +20,7 @@
 // that rises and falls smoothly with the fields, the latitude and the
 // longitude (see vegetation.ts). Research: ~/trivia-research-cache/research/vegetation.md.
 import { METER } from "./units";
+import { underLake } from "./lakes";
 
 export type LandSample = { green: number; sand: number; water: number };
 
@@ -208,10 +209,12 @@ export function buildTile(tx: number, tz: number, hs: Float32Array, fine: boolea
       const here = ctx.land(lat, lon);
       t.green[k] = here.green;
       t.sand[k] = here.sand;
-      t.water[k] = here.water;
+      // The lakes as drawn: ground under their surface is water (lakes.ts).
+      const lake = underLake(lat, lon, h);
+      t.water[k] = Math.max(here.water, lake);
       t.rift[k] = ctx.inRift(lat, lon) ? 1 : 0;
       // Near water: the nearest of eight rays at 4 distances.
-      let wet = here.water;
+      let wet = Math.max(here.water, lake);
       for (const m of [60, 200, 500]) {
         if (wet >= 1 - m / 650) break;
         for (let a = 0; a < 6; a++) {
@@ -276,8 +279,8 @@ export function coarseFrom(lat: number, lon: number, h: number, hx: number, hz: 
   const here = ctx.land(lat, lon);
   into.green = here.green;
   into.sand = here.sand;
-  into.water = here.water;
-  into.wet = here.water;
+  into.water = Math.max(here.water, underLake(lat, lon, h));
+  into.wet = into.water;
   into.rift = ctx.inRift(lat, lon);
   into.stamp = 0;
   const rain = smooth(29.5, 33, lat) * 0.5 + smooth(32.3, 32.9, lat) * 0.5 + smooth(300, 1200, h) * 0.25 - (into.rift ? 0.3 : 0);

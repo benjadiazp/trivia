@@ -1,0 +1,30 @@
+// The lakes of the rift, without three.js: the water (water.ts,
+// webgpu/water.ts) draws each as a surface at its level over its box, and
+// the plants' worker (plantScatter.ts through ecology.ts) keeps out of it.
+
+/** The lakes of the rift, each a surface of its own at its level. */
+export const LAKES = [
+  // Mar de Galilea (about −212 m): a lake, smaller waves (and its storms in the stories).
+  { id: "galilea", level: -212, lat: [32.69, 32.93], lon: [35.5, 35.67], calm: 0.5, mineral: 0 },
+  // Mar Salado (about −415 m): still, milky and mineral, salt on its shores.
+  { id: "salado", level: -415, lat: [31.0, 31.85], lon: [35.3, 35.65], calm: 0.85, mineral: 1 },
+] as const;
+
+/**
+ * How much a point is under a lake as drawn (0-1): inside a lake's box the
+ * surface stands at its level (half a metre over it, LAKE_RAISE), so ground
+ * lower than that is under water whatever the photo says. Near Capernaúm the
+ * photo's shore runs some way out from where the drawn water meets the
+ * ground, and olive groves and wild trees stood out of the lake there.
+ * `h`: the ground in metres above the sea.
+ */
+export function underLake(lat: number, lon: number, h: number) {
+  for (const l of LAKES) {
+    if (lat < l.lat[0] || lat > l.lat[1] || lon < l.lon[0] || lon > l.lon[1]) continue;
+    // Under the surface, a hand's breadth of wet shore over it (the lake's
+    // plain is flat: a metre and a half of margin cleared its fields).
+    const t = (h - (l.level + 0.5)) / 0.3;
+    return t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t);
+  }
+  return 0;
+}

@@ -36,7 +36,7 @@ import * as THREE from "three";
 import siteData from "@/data/camp-sites.json";
 import { METER } from "./units";
 import { setCelestialOverride } from "./sky";
-import { LAKE_RAISE, rideHeight, seaWeatherAt, setSeaWeather } from "./water";
+import { LAKE_RAISE, rideHeight, seaWeatherAt, setSeaWeather, waterCuts, type FootCut, type HullCut } from "./water";
 import { MARCH_ORDER } from "./camp";
 import type { ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
@@ -267,6 +267,10 @@ export function createTales(g: TaleContext) {
     const list = listOf(scene, scratch);
     const scale = unit / METER;
     let n = 0;
+    // Where the drawn waves give way (water.ts waterCuts): the hulls, and the
+    // feet of who stands on the water. Only for what is drawn, not a sample.
+    const hulls: HullCut[] = [];
+    const feet: FootCut[] = [];
     if (scene === "carmel") {
       const [ax, az] = at(ALTAR);
       // Elías by Jehová's altar, facing it from the west.
@@ -312,15 +316,29 @@ export function createTales(g: TaleContext) {
     } else if (scene === "jonahStorm") {
       const [x, z] = at(SHIP);
       const k = storm(scene, t);
-      // Heading west into the wind, pitching in the swell (y bob, yaw swing).
-      const bob = Math.sin(t * 1.7) * 1.2 * k + Math.sin(t * 2.9) * 0.4 * k;
-      // Its hull down in the water (the model's keel is at its feet).
-      put(list[n++], x, z, -Math.PI / 2 + Math.sin(t * 0.9) * 0.12 * k, scale, (bob - 1.4) * unit);
+      // Heading west into the wind, riding the storm's waves (water.ts
+      // rideHeight: the drawn sea's height, heaving at its period), with a
+      // little more pitch than the swell alone (yaw swing).
+      const sea = seaWeatherAt("mar", SHIP[0], SHIP[1], 11);
+      // rideHeight is the waves' height × (0.85 + 0.3 sin): the ship rides a
+      // fifth of that height up and heaves with a little more than half its
+      // swing (a 30 m hull spans several crests). Sat on 0.85 of it the hull
+      // stood clear of the sea at 11 s; on the mean water, in a trough, the
+      // sea broke over its deck.
+      const up = rideHeight(t, 0.7, sea);
+      const down = rideHeight(t, 0.7 + Math.PI, sea);
+      const hs = (up + down) / 1.7;
+      const bob = (Math.sin(t * 2.9) * 0.4 * k) * unit + (0.2 * hs + (up - down) * 0.3) * METER;
+      const yaw = -Math.PI / 2 + Math.sin(t * 0.9) * 0.12 * k;
+      // Its hull down in the water (the model's keel is at its feet); no
+      // waves inside it.
+      put(list[n++], x, z, yaw, scale, bob - 1.4 * unit);
+      hulls.push({ x, z, yaw, halfLength: 15 * 0.9 * unit, halfWidth: 3.4 * unit, top: bob + 0.4 * unit, gunwale: bob + 2.6 * unit });
       // Jonás over the side (1:15): a fall from the deck into the sea, then gone.
       const fall = smooth(11, 12.2, t);
       const side = 5 * unit + fall * 6 * unit;
       const jo = list[n++];
-      put(jo, x, z + side, Math.PI, scale, (3.2 - 4.6 * fall * fall) * unit + bob * unit * (1 - fall));
+      put(jo, x, z + side, Math.PI, scale, (3.2 - 4.6 * fall * fall) * unit + bob * (1 - fall));
       jo.visible = t > 10.4 && t < 12.6;
     } else if (scene === "calm" || scene === "walkWater") {
       const y = lakeY();
@@ -331,8 +349,10 @@ export function createTales(g: TaleContext) {
       // The waves are in metres whatever the story's scale.
       const sea = seaWeatherAt("galilea", LAKE_DEEP[0], LAKE_DEEP[1], 12);
       // The lake is drawn LAKE_RAISE over its level (water.ts): the boats sat that far down in it.
-      const ride = LAKE_RAISE + 0.15 * unit;
-      const rock = (i: number) => rideHeight(t, i * 2.3, sea) * METER + (Math.sin(t * 2.1 + i) * 0.35 + Math.sin(t * 3.3 + i * 2) * 0.15) * k * unit;
+      // No waves inside their hulls (waterCuts), so they ride about the
+      // middle of the waves' height, not over their crests.
+      const ride = LAKE_RAISE + 0.1 * unit;
+      const rock = (i: number) => rideHeight(t, i * 2.3, sea) * 0.5 * METER + (Math.sin(t * 2.1 + i) * 0.35 + Math.sin(t * 3.3 + i * 2) * 0.15) * k * unit;
       const boatAt = (i: number) => {
         if (scene === "walkWater") {
           // Rowing against the wind toward Capernaúm, little headway.
@@ -348,6 +368,8 @@ export function createTales(g: TaleContext) {
       for (let i = 0; i < boats; i++) {
         const b = boatAt(i);
         put(list[n++], b.x, b.z, b.yaw, scale, y + ride + rock(i));
+        // The fishing boat is ~8 m long and ~2.6 m across its hull; its floor ~0.3 m over the keel.
+        hulls.push({ x: b.x, z: b.z, yaw: b.yaw, halfLength: 3.8 * unit, halfWidth: 1.35 * unit, top: y + ride + rock(i) + 0.3 * unit, gunwale: y + ride + rock(i) + 0.85 * unit });
       }
       // Who is in the main boat: places along it (metres from the middle).
       const b = boatAt(0);
@@ -377,18 +399,27 @@ export function createTales(g: TaleContext) {
         let jxz = { x: mix(startJ.x, meet.x + side.x * 6 * unit, towardBoat), z: mix(startJ.z, meet.z + side.z * 6 * unit, towardBoat) };
         jxz = { x: mix(jxz.x, meet.x + side.x * 1 * unit, smooth(13.4, 14.4, t)), z: mix(jxz.z, meet.z + side.z * 1 * unit, smooth(13.4, 14.4, t)) };
         jxz = { x: mix(jxz.x, b.x + side.x * 2 * unit, back), z: mix(jxz.z, b.z + side.z * 2 * unit, back) };
-        // On the drawn water, over its waves, not in it.
+        // On the drawn water, its surface held at his feet (waterCuts):
+        // about the crests' height, heaving with them (held lower, at a
+        // third of it, he stood in a hollow of the waves).
         const walkOn = y + LAKE_RAISE + rideHeight(t, 5, sea) * METER;
         const ji = list[n++];
         // Back in the boat, they sit with the rest at the stern.
         if (back >= 0.98) inBoat(-3.2, 0.5, ji);
-        else put(ji, jxz.x, jxz.z, Math.atan2(b.x - jxz.x, b.z - jxz.z) + (t > 13.4 && t < 15.4 ? Math.PI : 0), scale, walkOn + 0.05 * unit);
+        else {
+          put(ji, jxz.x, jxz.z, Math.atan2(b.x - jxz.x, b.z - jxz.z) + (t > 13.4 && t < 15.4 ? Math.PI : 0), scale, walkOn + 0.02 * unit);
+          feet.push({ x: jxz.x, z: jxz.z, r: 3.2 * unit, y: walkOn });
+        }
         // Pedro: from the boat's side out toward Jesús, sinks to the chest, caught, back.
         const pxz = { x: mix(mix(b.x + side.x * 1.2 * unit, meet.x, pedroOut), b.x + side.x * 2.6 * unit, back), z: mix(mix(b.z + side.z * 1.2 * unit, meet.z, pedroOut), b.z + side.z * 2.6 * unit, back) };
         const pi = list[n++];
         if (t < 10) inBoat(0.4, 0.8, pi, b.yaw + Math.PI / 2);
         else if (back >= 0.98) inBoat(-3.2, -0.5, pi);
-        else put(pi, pxz.x, pxz.z, b.yaw + (back > 0.02 ? -Math.PI / 2 : Math.PI / 2), scale, walkOn + 0.05 * unit - sink * 1.1 * unit);
+        else {
+          // Sinking, the water held where his feet were: up to his chest.
+          put(pi, pxz.x, pxz.z, b.yaw + (back > 0.02 ? -Math.PI / 2 : Math.PI / 2), scale, walkOn + 0.02 * unit - sink * 1.1 * unit);
+          feet.push({ x: pxz.x, z: pxz.z, r: 3.2 * unit, y: walkOn });
+        }
         for (let i = 0; i < N.disciples - 1; i++) inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, list[n++], b.yaw + (i < 4 ? Math.PI / 2 : (hash(i, 3) - 0.5) * 1.2));
       }
     } else if (scene === "sinai") {
@@ -463,6 +494,10 @@ export function createTales(g: TaleContext) {
         }
         d -= 30 * unit;
       }
+    }
+    if (!scratch) {
+      waterCuts.hulls = hulls;
+      waterCuts.feet = feet;
     }
     return list;
   };
@@ -835,6 +870,8 @@ export function createTales(g: TaleContext) {
     },
     clear() {
       current = null;
+      waterCuts.hulls = [];
+      waterCuts.feet = [];
       group.visible = false;
       setSky(null);
       note(null);

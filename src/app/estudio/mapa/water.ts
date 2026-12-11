@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { cloudUniforms, lifeTime, storyUniforms } from "./life";
 import { SKY_GLSL, skyUniforms } from "./sky";
+import { LAKES } from "./lakes";
 
 type Region = { lon: [number, number]; lat: [number, number]; width: number; height: number };
 /**
@@ -234,13 +235,8 @@ export function createWater(ctx: WaterContext) {
 
 // --- Shared with the WebGPU water (webgpu/water.ts) -------------------------------
 
-/** The lakes of the rift, each a surface of its own at its level. */
-export const LAKES = [
-  // Mar de Galilea (about −212 m): a lake, smaller waves (and its storms in the stories).
-  { id: "galilea", level: -212, lat: [32.69, 32.93], lon: [35.5, 35.67], calm: 0.5, mineral: 0 },
-  // Mar Salado (about −415 m): still, milky and mineral, salt on its shores.
-  { id: "salado", level: -415, lat: [31.0, 31.85], lon: [35.3, 35.65], calm: 0.85, mineral: 1 },
-] as const;
+/** The lakes of the rift (lakes.ts, kept free of three.js for the plants' worker). */
+export { LAKES };
 export type WaterBodyId = "mar" | (typeof LAKES)[number]["id"];
 
 /**
@@ -344,6 +340,23 @@ export const drawnSea = { hs: NaN, peak: 1 };
  * ride at 0.85 of it, heaving 0.3 of it at the waves' own period. `w`: the
  * weather, for when no waves are drawn.
  */
+export type HullCut = { x: number; z: number; yaw: number; halfLength: number; halfWidth: number; top: number; gunwale: number };
+export type FootCut = { x: number; z: number; r: number; y: number };
+/**
+ * Where the drawn water gives way this frame (world units), written by what
+ * floats or stands on it (tales.ts) and read by the WebGPU water's waves.
+ * The hulls ride at the height rideHeight gives, but the waves under them
+ * are the GPU's own, at their own phase: a crest at a hull rose through its
+ * floor, and from inside the boat ("Camina sobre el agua", "Calma una
+ * tormenta") the disciples stood chest-deep in a lake that filled it and
+ * hid its sides. Inside a hull (`top`: the world height the water stays
+ * under) the waves stay below its floor, and round it below its gunwale
+ * (else the cut's wall of water stood over the side, seen from inside); round someone standing on the water
+ * (`y` within `r`) its surface is held at their feet, so Jesús walks on the
+ * waves and not through them, and Pedro sinks into them (Mateo 14:29, 30).
+ */
+export const waterCuts: { hulls: HullCut[]; feet: FootCut[] } = { hulls: [], feet: [] };
+
 export function rideHeight(seconds: number, phase: number, w?: SeaWeather) {
   const est = w ? jonswap(w) : null;
   const hs = Number.isFinite(drawnSea.hs) ? drawnSea.hs : (est?.hs ?? 0);

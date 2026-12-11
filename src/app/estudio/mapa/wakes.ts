@@ -32,7 +32,9 @@ const STILL = 0.8;
 /**
  * The foam's look: white, its alpha soft at both edges of an arm (u), fading
  * toward the tail (v), broken into streaks along it, so the arms read as
- * churned water rather than flat shapes.
+ * churned water rather than flat shapes. Near the stern the water is
+ * freshly churned: solid white, full across, the streaks only opening
+ * further back (it read as thin grey lace from the first metre).
  */
 function foam() {
   const W = 32;
@@ -42,9 +44,12 @@ function foam() {
     for (let x = 0; x < W; x++) {
       const u = (x + 0.5) / W;
       const v = (y + 0.5) / H;
-      const across = Math.pow(Math.sin(Math.PI * u), 1.5);
+      // 0 at the stern, 1 a third of the way back.
+      const fresh = 1 - Math.min(1, v / 0.33);
+      const ease = fresh * fresh * (3 - 2 * fresh);
+      const across = Math.pow(Math.sin(Math.PI * u), 1.5 - 1.1 * ease);
       const streak = 0.6 + 0.4 * Math.sin(u * 23 + Math.sin(v * 9) * 2) * Math.sin(v * 31 + u * 7);
-      const a = across * Math.pow(1 - v, 1.3) * streak;
+      const a = Math.min(1, across * Math.pow(1 - v, 1.3) * (streak + (1 - streak) * ease) * (1 + 0.6 * ease));
       const o = (y * W + x) * 4;
       data[o] = data[o + 1] = data[o + 2] = 255;
       data[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
@@ -86,7 +91,7 @@ export function createWakes(scene: THREE.Scene) {
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
-  const material = new THREE.MeshBasicMaterial({ map: foam(), color: "#f2f6f4", transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
+  const material = new THREE.MeshBasicMaterial({ map: foam(), color: "#fbfdfc", transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
