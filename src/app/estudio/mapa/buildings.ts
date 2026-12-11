@@ -70,6 +70,31 @@ export class Builder {
     this.quad(p(x0, y0, z0), p(x0, y0, z1), p(x0, y1, z1), p(x0, y1, z0), side); // left
     this.quad(p(x1, y0, z1), p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), side); // right
   }
+  /**
+   * An upright prism on a convex outline (x, z pairs, either way round) from
+   * y0 to y1: the temple mount drawn on its four real corners, not a box.
+   * For the occlusion, the box inside it (`inner`: its x0, z0, x1, z1).
+   */
+  prism(outline: number[], y0: number, y1: number, hex: string, inner: [number, number, number, number], jitter = 0.03) {
+    const base = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * jitter * 2);
+    this.solids.push({ x0: inner[0], y0, z0: inner[1], x1: inner[2], y1, z1: inner[3] });
+    const n = outline.length / 2;
+    let area = 0;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      area += outline[i * 2] * outline[j * 2 + 1] - outline[j * 2] * outline[i * 2 + 1];
+    }
+    // Faces wound as box() winds them (outward when seen from outside).
+    const at = (i: number) => (area > 0 ? i : n - 1 - i) % n;
+    const p = (i: number, y: number) => [outline[at(i) * 2], y, outline[at(i) * 2 + 1]];
+    const top = base.clone().multiplyScalar(1.08);
+    for (let i = 1; i < n - 1; i++) this.tri(p(0, y1), p(i + 1, y1), p(i, y1), top);
+    for (let i = 0; i < n; i++) this.quad(p(i, y0), p(i, y1), p((i + 1) % n, y1), p((i + 1) % n, y0), base);
+  }
+  /** One flat quad (a band of courses along a slanting wall), wound as given. */
+  face(a: number[], b: number[], c: number[], d: number[], hex: string) {
+    this.quad(a, b, c, d, this.c.set(hex).clone());
+  }
   /** A gable roof along x over [x0,x1]×[z0,z1], from height y up by h. */
   gable(x0: number, z0: number, x1: number, z1: number, y: number, h: number, hex: string) {
     // Its eaves shade the walls under them: the bottom layer of the roof as a block.
@@ -408,10 +433,22 @@ function sheepfold(level: number) {
 // --- Markets and the shore ------------------------------------------------------
 
 /** A market stall: a cloth awning on four poles over a table of goods. */
-function marketStall(v: number, level: number) {
+/**
+ * The stone a market's stall counters are built of, by land (cityProfiles.ts
+ * townStone; the footings' colours in townBuild.ts): Judea's pale limestone,
+ * Galilee's black basalt, the coast's sandstone, Greek and Roman ashlar and
+ * marble, the mud brick of Egypt and Mesopotamia; fieldstone elsewhere.
+ * Written as masonry.ts reads colours (grey stone, dark basalt, warm brick).
+ */
+export const STALL_STONE = { field: "#b3a07e", limestone: "#bfb193", basalt: "#57524c", coast: "#a3957a", ashlar: "#c4baa5", marble: "#cfc6b3", brick: "#b8956a" } as const;
+export type StallStone = keyof typeof STALL_STONE;
+
+function marketStall(v: number, level: number, stone: StallStone = "field") {
   const b = new Builder(7000 + v * 31);
   const cloth = ["#b5523b", "#d9c58c", "#4f6f8f", "#7a8f4f"][v];
-  b.box(-1.5, 0, -0.9, 1.5, 0.8, 0.9, "#7a5c3c");
+  // A counter of the land's stone, a board of wood laid on it.
+  b.box(-1.5, 0, -0.9, 1.5, 0.66, 0.9, STALL_STONE[stone]);
+  b.box(-1.55, 0.66, -0.95, 1.55, 0.8, 0.95, "#7a5c3c");
   if (level < 2) {
     for (const [x, z] of [
       [-1.6, -1.2],
@@ -721,7 +758,10 @@ for (let v = 0; v < VARIANTS; v++) {
 add("well", "prop", [5, 2.2, 2], well);
 add("threshing-floor", "prop", [15, 1, 15], threshingFloor);
 add("sheepfold", "prop", [17, 1.4, 17], sheepfold);
-for (let v = 0; v < 4; v++) add(`market-stall-${v}`, "prop", [3.4, 2.6, 2.6], (l) => marketStall(v, l));
+for (let v = 0; v < 4; v++) {
+  add(`market-stall-${v}`, "prop", [3.4, 2.6, 2.6], (l) => marketStall(v, l));
+  for (const stone of Object.keys(STALL_STONE) as StallStone[]) if (stone !== "field") add(`market-stall-${stone}-${v}`, "prop", [3.4, 2.6, 2.6], (l) => marketStall(v, l, stone));
+}
 add("net-rack", "prop", [6, 2, 1.2], netRack);
 add("market-awning", "prop", [8, 3, 5], marketAwning);
 add("jars", "prop", [1.6, 1.2, 1.4], jars);

@@ -73,6 +73,8 @@ const building = (b) => {
     ...(m ? { model: m.model, fit: m.fit, ...(m.along ? { along: true } : {}), ...(m.top ? { top: m.top } : {}) } : {}),
     ...(FLAT.has(b.id) ? { flat: true } : {}),
     ...(PLATFORM.has(b.id) ? { platform: true } : {}),
+    // The platform's own outline (the temple mount's four corners), not its box.
+    ...(PLATFORM.has(b.id) && b.polygon ? { polygon: b.polygon.map(pt) } : {}),
     ...(b.state === "ruin" || /ruina/i.test(b.id) ? { ruin: true } : {}),
     ...(b.from != null ? { from: b.from } : {}),
     ...(b.until != null ? { until: b.until } : {}),

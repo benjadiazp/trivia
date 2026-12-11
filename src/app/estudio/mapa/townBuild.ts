@@ -18,6 +18,7 @@ import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resampl
 import { buildCityWall, gatesOnRing, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
 import { generatedPlan, growLanesSteps, guardOf, packHousesSteps } from "./townPlan";
 import { cityRiver, type CityRiverPlan } from "./cityRiver";
+import { wilsonFootprint } from "./monuments";
 
 /** What building a town asks of the map (the ground, the roads, the pads): the main thread's, or the worker's copy. */
 export type BuildContext = {
@@ -74,6 +75,8 @@ export type Building = {
   flat?: boolean;
   /** Other buildings inside it stand on its top. */
   platform?: boolean;
+  /** Its own outline (lat, lon corners), when it is no box: the temple mount's four corners. */
+  polygon?: LatLon[];
   ruin?: boolean;
   from?: number;
   until?: number;
@@ -263,7 +266,30 @@ export type Walker = {
 };
 export type Taken = { x: number; z: number; hw: number; hd: number; yaw: number };
 /** A platform, court or step people stand on: its box and how high its top stands over the ground under its middle. */
-export type Raised = { x: number; z: number; w: number; d: number; yaw: number; top: number; c: number; s: number; over: number };
+export type Raised = { x: number; z: number; w: number; d: number; yaw: number; top: number; c: number; s: number; over: number; /** Its outline in its own frame (world units, x z pairs), when it is no box. */ shape?: number[] };
+
+/**
+ * Whether a point in a platform's own frame is inside its outline (convex,
+ * either way round), or within `pad` of it.
+ */
+export function inShape(lx: number, lz: number, shape: number[], pad = 0) {
+  const n = shape.length / 2;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    area += shape[i * 2] * shape[j * 2 + 1] - shape[j * 2] * shape[i * 2 + 1];
+  }
+  const sign = area > 0 ? 1 : -1;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const ex = shape[j * 2] - shape[i * 2];
+    const ez = shape[j * 2 + 1] - shape[i * 2 + 1];
+    // How far inside this edge (positive inside).
+    const d = (sign * (ex * (lz - shape[i * 2 + 1]) - ez * (lx - shape[i * 2]))) / (Math.hypot(ex, ez) || 1);
+    if (d < -pad) return false;
+  }
+  return true;
+}
 export type Built = { paving: string; paved: boolean; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
 
 /**
@@ -299,7 +325,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const blocks: Instance[] = [];
   let wallHouse: ModelInstance | undefined;
   // Platforms (the temple mount): what stands inside them stands on their top.
-  const platforms: { x: number; z: number; w: number; d: number; yaw: number; top: number }[] = [];
+  const platforms: { x: number; z: number; w: number; d: number; yaw: number; top: number; shape?: number[] }[] = [];
   const ground = (x: number, z: number) => {
     let y = ctx.groundAt(x, z);
     for (const p of platforms) {
@@ -307,10 +333,18 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const dz = z - p.z;
       const lx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
       const lz = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
-      if (Math.abs(lx) < p.w / 2 && Math.abs(lz) < p.d / 2) y = Math.max(y, p.top);
+      if (p.shape ? inShape(lx, lz, p.shape) : Math.abs(lx) < p.w / 2 && Math.abs(lz) < p.d / 2) y = Math.max(y, p.top);
     }
     return y;
   };
+  // A platform's outline in its own frame (world units), from its corners.
+  const shapeOf = (b: Building, x: number, z: number, yaw: number) =>
+    b.polygon?.flatMap(([lat, lon]) => {
+      const [px, pz] = ctx.project(lat, lon);
+      const dx = px - x;
+      const dz = pz - z;
+      return [dx * Math.cos(yaw) - dz * Math.sin(yaw), dx * Math.sin(yaw) + dz * Math.cos(yaw)];
+    });
   const exists = (b: { from?: number; until?: number }) => (b.from == null || year >= b.from) && (b.until == null || year < b.until);
   // Stone footings under the buildings on slopes (blocks, drawn many at once).
   const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number) => {
@@ -361,12 +395,21 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const dz = z - p.z;
       return Math.abs(dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) < p.hw && Math.abs(dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) < p.hd;
     });
-  const platformBoxes = era.buildings.filter((b) => b.platform && exists(b)).map((b) => ({ c: ctx.project(b.lat, b.lon), hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw: yawOfBearing(b.yaw) }));
-  const onPlatform = (x: number, z: number) =>
-    platformBoxes.some(({ c: [px, pz], hw, hd, yaw }) => {
+  const platformBoxes = era.buildings
+    .filter((b) => b.platform && exists(b))
+    .map((b) => {
+      const c = ctx.project(b.lat, b.lon);
+      const yaw = yawOfBearing(b.yaw);
+      return { c, hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw, shape: shapeOf(b, c[0], c[1], yaw) };
+    });
+  /** Whether a point is on a platform (within `pad` of its edge). */
+  const onPlatform = (x: number, z: number, pad = 0) =>
+    platformBoxes.some(({ c: [px, pz], hw, hd, yaw, shape }) => {
       const dx = x - px;
       const dz = z - pz;
-      return Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < hw && Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < hd;
+      const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+      const lz = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+      return shape ? inShape(lx, lz, shape, pad) : Math.abs(lx) < hw + pad && Math.abs(lz) < hd + pad;
     });
   for (const b of [...era.buildings].sort((a, c) => c.w * c.d - a.w * a.d)) {
     // Some tens of metres across at least: the ground's mesh has a vertex every 30 m.
@@ -425,7 +468,24 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     if (!exists(b)) continue;
     const [x, z] = ctx.project(b.lat, b.lon);
     const yaw = yawOfBearing(b.yaw);
-    taken.push({ x, z, hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw });
+    const shape = b.platform ? shapeOf(b, x, z, yaw) : undefined;
+    // Kept from the houses: its footprint (a platform's outline's box), and
+    // on the temple mount Wilson's bridge, whose arches stand over the
+    // Tiropeón (monuments.ts).
+    const keep = (x0: number, z0: number, x1: number, z1: number) => {
+      const mx = (x0 + x1) / 2;
+      const mz = (z0 + z1) / 2;
+      taken.push({ x: x + mx * Math.cos(yaw) + mz * Math.sin(yaw), z: z - mx * Math.sin(yaw) + mz * Math.cos(yaw), hw: Math.abs(x1 - x0) / 2, hd: Math.abs(z1 - z0) / 2, yaw });
+    };
+    if (shape) {
+      const xs = shape.filter((_, i) => i % 2 === 0);
+      const zs = shape.filter((_, i) => i % 2 === 1);
+      keep(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+    } else taken.push({ x, z, hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw });
+    if (b.id === "monte-templo") {
+      const w = wilsonFootprint(b.h, shape?.map((v) => v / METER));
+      keep((w.x0 - 2) * METER, w.z0 * METER, (w.x1 + 2) * METER, w.z1 * METER);
+    }
     if (b.model) {
       const m = MODELS[b.model].meters;
       // Fitted: as wide and deep as the maps say, as tall as the text says.
@@ -468,7 +528,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       }
       continue;
     }
-    if (b.platform) platforms.push({ x, z, w: b.w * METER, d: b.d * METER, yaw, top: low + h - 0.5 * METER });
+    if (b.platform) platforms.push({ x, z, w: b.w * METER, d: b.d * METER, yaw, top: low + h - 0.5 * METER, shape });
     blocks.push({
       part: "box",
       x,
@@ -480,7 +540,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       yaw,
       color: b.ruin ? "#8f8170" : b.flat ? "#d9d1c0" : "#e6dfcf",
       kind: b.flat ? KIND.plain : b.ruin ? KIND.wall : KIND.ashlar,
-      monument: { id: b.id, height: b.flat ? b.h : b.ruin ? Math.min(b.h, 3) : b.h, slope: (high - low) / METER },
+      monument: { id: b.id, height: b.flat ? b.h : b.ruin ? Math.min(b.h, 3) : b.h, slope: (high - low) / METER, ...(shape ? { shape: shape.map((v) => Math.round((v / METER) * 10) / 10) } : {}) },
     });
   }
   yield "2";
@@ -768,13 +828,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       skip: river
         ? (x, z) => river.inRiver(x, z)
         : platformsNow.length
-        ? (x, z) =>
-            platformsNow.some(({ c: [px, pz], hw, hd, yaw }) => {
-              const dx = x - px;
-              const dz = z - pz;
-              const pad = 6 * METER;
-              return Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < hw + pad && Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < hd + pad;
-            })
+        ? (x, z) => onPlatform(x, z, 6 * METER)
         : undefined,
       delayOf: fallDelay,
       gateModelWidth: gateModel ? GATE_MODEL_WIDTH : 0,
@@ -984,7 +1038,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const sx = px + (-(qz - pz) / len) * off * side;
         const sz = pz + ((qx - px) / len) * off * side;
         if (inTaken(sx, sz, 2 * METER) || ctx.waterAt(sx, sz)) continue;
-        model(`market-stall-${stalls % 4}`, sx, sz, Math.atan2(-(-(qz - pz) / len) * side, -((qx - px) / len) * side));
+        // Its counter in the land's stone (buildings.ts STALL_STONE).
+        const stone = look.style === "egypt" || look.style === "mesopotamia" ? "brick-" : land ? `${land}-` : "";
+        model(`market-stall-${stone}${stalls % 4}`, sx, sz, Math.atan2(-(-(qz - pz) / len) * side, -((qx - px) / len) * side));
         stalls++;
       }
     if (profile.market === "center") model("market-awning", mx, mz, random() * Math.PI);
@@ -1019,7 +1075,9 @@ export function surfaceOf(raised: Raised[], groundAt: (x: number, z: number) => 
       const dx = gx - p.x;
       const dz = gz - p.z;
       if (Math.abs(dx) > p.w + p.d || Math.abs(dz) > p.w + p.d) continue;
-      if (Math.abs(dx * p.c - dz * p.s) < p.w / 2 && Math.abs(dx * p.s + dz * p.c) < p.d / 2) y = Math.max(y, groundAt(p.x, p.z) + p.over);
+      const lx = dx * p.c - dz * p.s;
+      const lz = dx * p.s + dz * p.c;
+      if (p.shape ? inShape(lx, lz, p.shape) : Math.abs(lx) < p.w / 2 && Math.abs(lz) < p.d / 2) y = Math.max(y, groundAt(p.x, p.z) + p.over);
     }
     return y;
   };
@@ -1132,7 +1190,8 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
     blk.set([q.x, q.z, q.y, q.w, q.h, q.d, q.yaw, q.kind ?? NaN, q.monument?.height ?? NaN, q.monument?.slope ?? NaN], i * 10);
     blkStr[i * 3] = str(q.part);
     blkStr[i * 3 + 1] = str(q.color);
-    blkStr[i * 3 + 2] = q.monument ? str(q.monument.id) : -1;
+    // The outline rides with the id ("id@x,z,…").
+    blkStr[i * 3 + 2] = q.monument ? str(q.monument.shape ? `${q.monument.id}@${q.monument.shape.join(",")}` : q.monument.id) : -1;
   });
   const modelOff = Float64Array.from(b.modelOff);
   const blockOff = Float64Array.from(b.blockOff);
@@ -1212,7 +1271,10 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     const f = d.blk.subarray(i * 10, i * 10 + 10);
     const q: Instance = { part: S[d.blkStr[i * 3]], x: f[0], z: f[1], y: f[2], w: f[3], h: f[4], d: f[5], yaw: f[6], color: S[d.blkStr[i * 3 + 1]] };
     if (!Number.isNaN(f[7])) q.kind = f[7];
-    if (d.blkStr[i * 3 + 2] >= 0) q.monument = { id: S[d.blkStr[i * 3 + 2]], height: f[8], slope: f[9] };
+    if (d.blkStr[i * 3 + 2] >= 0) {
+      const [id, shape] = S[d.blkStr[i * 3 + 2]].split("@");
+      q.monument = { id, height: f[8], slope: f[9], ...(shape ? { shape: shape.split(",").map(Number) } : {}) };
+    }
     blocks[i] = q;
   }
   yield "unpack crowd";

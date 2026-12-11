@@ -78,7 +78,7 @@ scope.onmessage = (e) => {
       if (have.has(key)) continue;
       have.add(key);
       const mo = k.monument;
-      const geometry = monument(mo.id, k.w / METER, k.d / METER, mo.height, mo.slope);
+      const geometry = monument(mo.id, k.w / METER, k.d / METER, mo.height, mo.slope, mo.shape);
       monuments.push([key, packGeometry(geometry, transfer)]);
     }
     const asked = g.asked();

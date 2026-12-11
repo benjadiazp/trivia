@@ -78,6 +78,10 @@ const off = ([lat, lon], dE, dN) => { const [e, n] = toM([lat, lon]); const k = 
 // offset along the temple axis (a = metres toward the front/east, s = metres to the right/south)
 const ax = (a, s) => { const y = TEMPLE_YAW * Math.PI / 180; return off(T, a * Math.sin(y) + s * Math.cos(y), a * Math.cos(y) - s * Math.sin(y)); };
 const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+// the compass bearing from p to q (degrees): a portico runs along its wall of the platform, whose walls are not square
+const bearing = (p, q) => { const k = 111320 * Math.cos(31.778 * Math.PI / 180);
+  return +((Math.atan2((q[1] - p[1]) * k, (q[0] - p[0]) * 110940) * 180 / Math.PI + 360) % 360).toFixed(1); };
+const turned = (b, t) => +((b + t) % 360).toFixed(1);
 
 const solomonTemple = [
   b({ id: 'templo-salomon', name: 'Templo de Jehová (casa)', ...ll(ax(0, 0)), w_m: 22, d_m: 37, h_m: cod(30) + 4.5, yaw_deg: TEMPLE_YAW,
@@ -389,11 +393,11 @@ eras.push({
   buildings: [
     b({ id: 'monte-templo', name: 'Monte del templo (explanada de Herodes) y Patio de los Gentiles', ...ll(mid(mid(R.tmNW, R.tmSE), mid(R.tmNE, R.tmSW))), polygon: [R.tmNW, R.tmNE, R.tmSE, R.tmSW], w_m: 485, d_m: 280, h_m: 30, yaw_deg: TEMPLE_YAW,
       description: 'Plataforma enorme de piedra que Herodes duplicó en tamaño con muros de contención. Sillares gigantes de piedra caliza clara con el borde rebajado; las hiladas de abajo del Muro de las Lamentaciones son de Herodes, de unos 90 cm de alto cada una. Encima, el Patio de los Gentiles: gran explanada enlosada abierta, rodeada de pórticos (columnatas) por los cuatro lados. Medidas reales del monte (no de la Misná, que da 500 × 500 codos). Altura del muro sobre el valle: muy variable; 30 m es una media para el sur.', refs: ['Juan 2:20', 'Perspicacia «Templo», «Jerusalén»', 'TNM apéndice B11'], images: [I.b11, I.portico, I.pinnacle, I.stones] }),
-    b({ id: 'portico-real', name: 'Pórtico Real (Columnata real)', ...ll(off(mid(R.tmSW, R.tmSE), 0, 18)), w_m: 280, d_m: 32, h_m: 30, yaw_deg: TEMPLE_YAW - 90,
+    b({ id: 'portico-real', name: 'Pórtico Real (Columnata real)', ...ll(off(mid(R.tmSW, R.tmSE), 0, 18)), w_m: 280, d_m: 32, h_m: 30, yaw_deg: turned(bearing(R.tmSW, R.tmSE), 270),
       description: 'Sala larga en todo el lado sur: cuatro filas de columnas corintias (162), tres naves, la del centro más alta, con techo a dos aguas de tejas rojizas (así en B11 y en las animaciones). Columnas tan gruesas que tres hombres con los brazos abiertos apenas las rodeaban. Debajo, en el muro sur, las Puertas de Julda con grandes escalinatas.', refs: ['Perspicacia «Templo»', 'TNM apéndice B11 (núm. 10)'], images: [I.b11, I.portico, I.pinnacle] }),
-    b({ id: 'portico-salomon', name: 'Pórtico (Columnata) de Salomón', ...ll(off(mid(R.tmNE, R.tmSE), -18, 0)), w_m: 460, d_m: 15, h_m: 12, yaw_deg: TEMPLE_YAW + 180,
+    b({ id: 'portico-salomon', name: 'Pórtico (Columnata) de Salomón', ...ll(off(mid(R.tmNE, R.tmSE), -10, 0)), w_m: 460, d_m: 15, h_m: 12, yaw_deg: turned(bearing(R.tmSE, R.tmNE), 270),
       description: 'Corredor ancho y cubierto en todo el lado este del Patio de los Gentiles: dos pasillos con hileras de columnas de mármol y techo plano de cedro. Allí Jesús caminaba en invierno y se reunían los primeros cristianos.', refs: ['Juan 10:22-24', 'Hechos 3:11', 'Hechos 5:12', 'Perspicacia «Columnata de Salomón»', 'TNM apéndice B11 (núm. 11)'], images: [I.portico, I.b11] }),
-    b({ id: 'porticos-norte-oeste', name: 'Pórticos del norte y del oeste', ...ll(off(mid(R.tmNW, R.tmSW), 18, 0)), w_m: 470, d_m: 15, h_m: 10, yaw_deg: TEMPLE_YAW,
+    b({ id: 'porticos-norte-oeste', name: 'Pórticos del norte y del oeste', ...ll(off(mid(R.tmNW, R.tmSW), 10, 0)), w_m: 470, d_m: 15, h_m: 10, yaw_deg: turned(bearing(R.tmSW, R.tmNW), 90),
       description: 'Columnatas más sencillas en los lados oeste y norte (aquí el del oeste; el del norte corre a lo largo del muro norte).', refs: ['Perspicacia «Templo»'], images: [I.b11] }),
     b({ id: 'soreg', name: 'Barrera (Soreg)', ...ll(ax(41, 0)), w_m: 100, d_m: 175, h_m: cod(3), yaw_deg: TEMPLE_YAW,
       description: 'Muro bajo de 3 codos (1,3 m), de celosía de piedra, alrededor de los patios interiores, con aberturas y losas con la advertencia en griego y latín para los no judíos. Medidas de planta aproximadas.', refs: ['Efesios 2:14', 'Hechos 21:28, 29', 'Perspicacia «Templo»', 'TNM apéndice B11 (núm. 9)'], images: [I.soreg] }),
@@ -457,7 +461,7 @@ const FLAT = new Set(['segundo-barrio', 'plaza-agua', 'plaza-efrain', 'golgota']
 for (const e of eras) { const flat = e.buildings.filter(x => FLAT.has(x.id)); e.buildings = e.buildings.filter(x => !FLAT.has(x.id));
   e.extras = [...(e.extras || []), ...flat.map(({ w_m, d_m, h_m, yaw_deg, lat, lon, ...x }) => ({ ...x, point: [lat, lon], w_m, d_m }))]; }
 for (const e of eras) { e.gates = e.gates.map(g => { const { lat, lon, ...rest } = g; return { name: g.name, lat, lon, ...rest }; });
-  for (const x of e.buildings) x.yaw_deg = ((x.yaw_deg % 360) + 360) % 360; }
+  for (const x of e.buildings) x.yaw_deg = +(((x.yaw_deg % 360) + 360) % 360).toFixed(1); }
 
 const out = {
   about: 'Jerusalén por épocas, para el mapa 3D. Todas las posiciones son APROXIMADAS: salen de mapas esquemáticos de publicaciones JW, georreferenciados con puntos reales (ver jerusalem.md).',
