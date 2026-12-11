@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import roadData from "@/data/roads.json";
 import { METER, type ModelInstance } from "./models";
+import { rideHeight } from "./water";
 
 type Road = { id: string; kind: string; from: number | null; until: number | null; points: [number, number][] };
 type Line = { id: string; kind: string; from: number; until: number; xz: [number, number][]; lengths: number[]; box: [number, number, number, number]; old?: Traveller[]; rome?: Traveller[] };
@@ -237,7 +238,8 @@ export function createTravel(ctx: TravelContext) {
           const x = v.a[0] + (v.b[0] - v.a[0]) * f;
           const z = v.a[1] + (v.b[1] - v.a[1]) * f;
           if (Math.hypot(x - target.x, z - target.z) > RANGE * 4) continue;
-          v.inst.position.set(x, 0, z);
+          // Riding the drawn waves (water.ts), each ship at its own phase.
+          v.inst.position.set(x, rideHeight(seconds, v.start * 40) * METER, z);
           v.inst.yaw = Math.atan2((v.b[0] - v.a[0]) * (back ? -1 : 1), (v.b[1] - v.a[1]) * (back ? -1 : 1));
           next.push(v.inst);
         }

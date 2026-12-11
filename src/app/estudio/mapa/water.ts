@@ -15,6 +15,12 @@ import { cloudUniforms, lifeTime, storyUniforms } from "./life";
 import { SKY_GLSL, skyUniforms } from "./sky";
 
 type Region = { lon: [number, number]; lat: [number, number]; width: number; height: number };
+/**
+ * The lakes are drawn half a metre over their level (world units), so their
+ * shores don't flicker against the ground; what floats on them adds it too.
+ */
+export const LAKE_RAISE = 0.00005;
+
 export type WaterContext = {
   project: (lat: number, lon: number) => [number, number];
   wide: Region;
@@ -212,7 +218,7 @@ export function createWater(ctx: WaterContext) {
     group,
     /** The lakes' levels follow the relief (scene.ts). */
     setRelief(k: number) {
-      for (const l of lakes) l.mesh.position.y = ctx.lakeY(l.level) * k + 0.00005;
+      for (const l of lakes) l.mesh.position.y = ctx.lakeY(l.level) * k + LAKE_RAISE;
       sea.position.y = 0;
     },
     dispose() {
@@ -305,4 +311,42 @@ export function seaWeatherAt(body: WaterBodyId, lat: number, lon: number, hour: 
     usual.storm = Math.max(usual.storm, weatherSea.storm);
   }
   return { ...usual, ...storyWeather };
+}
+
+const G = 9.81;
+
+/** The JONSWAP spectrum's peak (rad/s), level and significant height (m) for a wind and fetch (the WebGPU waves' spectrum, webgpu/waterWaves.ts). */
+export function jonswap(w: SeaWeather) {
+  const U = Math.max(0.5, w.wind);
+  const F = Math.max(1000, w.fetch * 1000);
+  // Fetch-limited peak (Hasselmann et al. 1973), never past a fully grown sea.
+  const peak = Math.max(22 * Math.cbrt((G * G) / (U * F)), (0.855 * G) / U);
+  const alpha = 0.076 * Math.pow((U * U) / (F * G), 0.22);
+  // Significant height of a JONSWAP sea, about 4√(m0); m0 ≈ α g² / (5 ωp⁴) × 3.3^0.6.
+  const hs = 4 * Math.sqrt(((alpha * G * G) / (5 * peak ** 4)) * 2.0);
+  return { peak, alpha, hs };
+}
+
+/**
+ * The waves as the WebGPU water drew them last (its significant height in
+ * metres and the peak's angular frequency), for the water nearest the
+ * camera; NaN where it doesn't draw them (WebGL, before its first frame).
+ */
+export const drawnSea = { hs: NaN, peak: 1 };
+
+/**
+ * How far above the still water a floating hull rides (metres): the boats
+ * are not moved by the drawn waves (on the GPU, not sampled back), so in a
+ * squall the crests rose over their gunwales and the disciples stood
+ * chest-deep in the lake ("Calma una tormenta"). The FFT's crests, sharpened
+ * by its sideways motion, stand about the significant height over the mean
+ * (at half of it the disciples were still waist-deep at 8 s): the hulls
+ * ride at 0.85 of it, heaving 0.3 of it at the waves' own period. `w`: the
+ * weather, for when no waves are drawn.
+ */
+export function rideHeight(seconds: number, phase: number, w?: SeaWeather) {
+  const est = w ? jonswap(w) : null;
+  const hs = Number.isFinite(drawnSea.hs) ? drawnSea.hs : (est?.hs ?? 0);
+  const peak = Number.isFinite(drawnSea.hs) ? drawnSea.peak : (est?.peak ?? 1);
+  return hs * (0.85 + 0.3 * Math.sin(seconds * peak + phase));
 }
