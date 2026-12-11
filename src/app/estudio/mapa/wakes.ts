@@ -1,6 +1,9 @@
 // Wakes behind moving boats (roadmap row 32): two arms of foam spreading
-// from the stern at the Kelvin angle (about 19.5° each side), narrowing and
-// gone after a few seconds, from the boat's own recent track. Self-contained:
+// from the stern at the Kelvin angle (about 19.5° each side), broadening,
+// thinning and gone after some twenty seconds, and the churned water
+// straight behind the stern, from the boat's own recent track. (At first
+// the track kept 5.6 s: behind a fishing boat at 2 m/s, a V 12 m long that
+// no one saw.) Self-contained:
 // it reads the boats among the map's copies (scene.ts pushModels) and draws
 // one small mesh, on either renderer, just over the water where the boat
 // floats. Nothing for a boat standing still, or one far from the camera.
@@ -11,8 +14,8 @@ import type { ModelInstance } from "./models";
 /** The boats that leave a wake, and their beam in metres. */
 const BEAM: Record<string, number> = { "fishing-boat": 2.4, "merchant-ship": 7 };
 /** Points of track kept per boat, one every STEP seconds: the wake's length in time. */
-const POINTS = 16;
-const STEP = 0.35;
+const POINTS = 24;
+const STEP = 0.8;
 /** Boats at most (the nearest), and how far from the eye (world units: 1 = 10 km). */
 const MAX = 40;
 const RANGE = 0.4;
@@ -55,13 +58,15 @@ function foam() {
 type Track ={ x: Float32Array; z: Float32Array; t: Float32Array; head: number; count: number; last: number };
 
 export function createWakes(scene: THREE.Scene) {
-  // Two arms per boat, POINTS cross-sections each, two vertices a section.
-  const perBoat = 2 * POINTS * 2;
+  // Three ribbons per boat (the two arms and the churned water straight
+  // behind the stern), POINTS cross-sections each, two vertices a section.
+  const RIBBONS = 3;
+  const perBoat = RIBBONS * POINTS * 2;
   const position = new THREE.BufferAttribute(new Float32Array(MAX * perBoat * 3), 3);
   position.setUsage(THREE.DynamicDrawUsage);
   const index: number[] = [];
   for (let b = 0; b < MAX; b++)
-    for (let arm = 0; arm < 2; arm++)
+    for (let arm = 0; arm < RIBBONS; arm++)
       for (let i = 0; i < POINTS - 1; i++) {
         const v = b * perBoat + arm * POINTS * 2 + i * 2;
         index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
@@ -69,7 +74,7 @@ export function createWakes(scene: THREE.Scene) {
   // Across each arm (u: inner edge to outer) and along it (v: the boat to the tail).
   const uv = new Float32Array(MAX * perBoat * 2);
   for (let b = 0; b < MAX; b++)
-    for (let arm = 0; arm < 2; arm++)
+    for (let arm = 0; arm < RIBBONS; arm++)
       for (let i = 0; i < POINTS; i++)
         for (let e = 0; e < 2; e++) {
           const o = (b * perBoat + arm * POINTS * 2 + i * 2 + e) * 2;
@@ -81,7 +86,7 @@ export function createWakes(scene: THREE.Scene) {
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
-  const material = new THREE.MeshBasicMaterial({ map: foam(), color: "#f2f6f4", transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
+  const material = new THREE.MeshBasicMaterial({ map: foam(), color: "#f2f6f4", transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
@@ -155,8 +160,9 @@ export function createWakes(scene: THREE.Scene) {
           pz[i] = tr.z[k];
           pt[i] = tr.t[k];
         }
-        for (let arm = 0; arm < 2; arm++) {
-          const side = arm ? 1 : -1;
+        for (let arm = 0; arm < RIBBONS; arm++) {
+          const side = arm === 0 ? -1 : 1;
+          const middle = arm === 2;
           let dist = 0;
           for (let i = 0; i < POINTS; i++) {
             const j = Math.min(i, m - 1);
@@ -173,9 +179,13 @@ export function createWakes(scene: THREE.Scene) {
             const speed = dt > 0 ? len / METER / dt : 0;
             if (i > 0 && i < m) dist += len / METER;
             // Spread with the way gone; thinner with age; none where it stood still.
-            const spread = beam * 0.45 + dist * KELVIN;
             const life = i >= m ? 0 : Math.max(0, 1 - (seconds - pt[j]) / (POINTS * STEP));
-            const width = speed > STILL ? (0.8 + beam * 0.35) * life : 0;
+            // The arms: their inner edge on the Kelvin line. The middle: the
+            // stern's churned water, as wide as the boat, slowly widening.
+            const half = beam * 0.5 + dist * 0.06;
+            const spread = middle ? -half : beam * 0.45 + dist * KELVIN;
+            // The arms broaden as they age, the foam spreading.
+            const width = speed > STILL ? (middle ? 2 * half : (1.2 + beam * 0.5 + dist * 0.1) * life) : 0;
             if (width > 0) any = true;
             // Sideways: (dz, −dx) is to the boat's right.
             const sx = dz * side;
@@ -195,7 +205,7 @@ export function createWakes(scene: THREE.Scene) {
         }
         if (any) n++;
       }
-      geometry.setDrawRange(0, n * 2 * (POINTS - 1) * 6);
+      geometry.setDrawRange(0, n * RIBBONS * (POINTS - 1) * 6);
       if (n) {
         position.clearUpdateRanges();
         position.addUpdateRange(0, n * perBoat * 3);
@@ -204,6 +214,20 @@ export function createWakes(scene: THREE.Scene) {
       mesh.visible = n > 0;
       return n > 0;
     },
+    /** ?depurar: whether foam is drawn, how many indices, and its first vertex (world). */
+    report: () => ({ visible: mesh.visible, indices: geometry.drawRange.count, first: Array.from((position.array as Float32Array).slice(0, 3)) }),
+    /** ?depurar: the boats near the eye and their speed (m/s) over the last two points of track, to find one under way. */
+    boats: () =>
+      near.map((b) => {
+        const tr = tracks.get(b);
+        let speed = 0;
+        if (tr && tr.count > 1) {
+          const i = (tr.head + POINTS - 1) % POINTS;
+          const j = (tr.head + POINTS - 2) % POINTS;
+          speed = Math.hypot(tr.x[i] - tr.x[j], tr.z[i] - tr.z[j]) / METER / Math.max(1e-3, tr.t[i] - tr.t[j]);
+        }
+        return { model: b.model, speed, inst: b };
+      }),
     dispose() {
       scene.remove(mesh);
       geometry.dispose();
