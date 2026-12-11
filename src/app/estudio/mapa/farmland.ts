@@ -758,6 +758,7 @@ export function createFarmland(ctx: FarmlandContext) {
   return {
     /** The towns standing (towns.ts), for the year shown. */
     setTowns(list: CountryTown[], y: number) {
+      const t0 = performance.now();
       // Handed over again unchanged (the towns rebuild often): nothing to do.
       const signature = list.map((t) => `${t.id}|${t.key}`).join(";");
       if (signature === lastSignature) return false;
@@ -779,6 +780,8 @@ export function createFarmland(ctx: FarmlandContext) {
       }
       eco.setSettlements(list.filter((t) => !t.razed).map((t) => ({ x: t.x, z: t.z, r: t.r, reach: t.open === "camp" ? 400 * METER : reachOf(t) })));
       index();
+      // For the bench (towns.mjs --mode year), as ecology.setRoads.
+      performance.measure?.("swap:farmland.setTowns", { start: t0 });
       return true;
     },
     /**

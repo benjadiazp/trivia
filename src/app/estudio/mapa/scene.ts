@@ -43,7 +43,7 @@ import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
 import { createWater, LAKE_RAISE, rideHeight } from "./water"; // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
-import { createTerrainBatch, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
+import { createTerrainBatch, terrainBatchDefault, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
 import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
 import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
@@ -505,7 +505,10 @@ export async function createMapScene(
   // (package 2) `?terreno=lotes`: on WebGPU the pieces of each map and level
   // are drawn together, one batch each (terrainBatch.ts); a piece stands in
   // for a LOD here.
-  const batched = !!gpu && (params.get("terreno") === "lotes" || params.get("terreno") === "lotes-fijos");
+  // [terrain batches hook, #12b] `?terreno=lotes|mapas|piezas` (mapas: only the wide and detailed maps batched); without it, terrainBatch.ts's default.
+  const terreno = gpu ? (params.get("terreno") ?? terrainBatchDefault()) : "piezas";
+  const batched = terreno === "lotes" || terreno === "lotes-fijos" || terreno === "mapas";
+  const batchedTiles = batched && terreno !== "mapas";
   const terrainBatches: TerrainBatch[] = [];
   const occluded = new Map<THREE.Object3D | TerrainPiece, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
   /** The level a terrain piece draws now (positions relative to its centre). */
@@ -920,7 +923,7 @@ export async function createMapScene(
           void writeTile(cacheKey, pictures);
         }
         const { color, normals } = pictures;
-        if (batched) {
+        if (batchedTiles) {
           // (package 2) Into the level's batch: its pictures a layer of the
           // batch's texture arrays, its levels in a slot.
           const ground = fineGround(terrain, region, key, heights);
@@ -2025,6 +2028,7 @@ export async function createMapScene(
     },
     land: landSmooth,
     inRift: inRiftAt,
+    landData: kinds, // [plants worker hook, #28]
   });
   // The parcels round the towns of the year (farmland.ts), painted on the ground.
   // The Éufrates through Babilonia, its moat, bridge, and the canal of 539
@@ -2073,7 +2077,9 @@ export async function createMapScene(
     // Only where the GPU picks the copies: on WebGL they cost ~7 ms of CPU a
     // frame moving (Galilea at 1 km). ?bosques=0|1 to measure.
     far: params.has("bosques") ? params.get("bosques") !== "0" : !!gpu,
+    frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
   });
+  disposables.push(vegetation); // [plants worker hook, #28]
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
