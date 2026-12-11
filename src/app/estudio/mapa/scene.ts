@@ -7,7 +7,7 @@
 // mesh: sharp coastlines and hills without more triangles for tablets.
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
-import { LabelAnchor, createLabelLayer, createScreenGrid, fillText, roundRect, shadowsOf, textWidth, type SpriteSpec } from "./labels";
+import { LabelAnchor, createLabelLayer, createScreenGrid, fillText, roundRect, shadowsOf, textWidth, type Sprite, type SpriteSpec } from "./labels";
 import { Line2 } from "three/addons/lines/Line2.js";
 import type { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
@@ -18,7 +18,7 @@ import modern from "@/data/modern.json";
 import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, pictureTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
-import { setWeatherYear } from "./weather";
+import { currentWeather, setWeatherYear } from "./weather";
 import { createGrass } from "./grass";
 import { createDebris } from "./debris";
 import { createGroundCover } from "./groundCover";
@@ -27,11 +27,11 @@ import { createVfx } from "./vfx";
 import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
 import { createWalk } from "./walk";
-import { createStory, type StoryStep } from "./story";
+import { charactersOf, createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createContactShadows } from "./contactShadows";
 import { currentGraphics, type Graphics } from "./graphics";
-import { createModels, METER } from "./models";
+import { createModels, METER, MODELS } from "./models";
 import { createMasonryMaterial } from "./masonry";
 import { createTowns } from "./towns";
 import { createBabylonRiver } from "./babylon";
@@ -50,13 +50,15 @@ import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { createCountryside, isLiving } from "./countryside"; // [countryside hook, row 29; people hook]
-import { SKY, FINE_STEPS, buildFineTile, fineGround, fineTileMesh, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { createWakes } from "./wakes"; // [wakes hook, row 32]
+import { SKY, FINE_STEPS, fineGround, fineTileMesh, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
-import { onMasonryMaps } from "./masonry";
+import { masonryStatus, onMasonryMaps } from "./masonry";
+import { buildFineTileOff, buildTerrainOff, disposeTerrainPaint, paintStatus, startTerrainPaint } from "./terrainPaint";
 import { BUDGET } from "./memory";
 import { createFrameWork, type WorkHandle } from "./frameWork";
+import { TERRAIN_JSON, preloaded } from "./preload";
 import type { Creation } from "./creation";
 import { creationStage } from "../years.mjs";
 
@@ -92,6 +94,8 @@ export type MapScene = {
   /** Shows a story step at time t (seconds), still. */
   seekStory: (step: StoryStep, t: number) => void;
   stopStory: () => void;
+  /** While a step plays: the next step's ground tiles and characters' models fetched ahead, into the HTTP cache (#27). */
+  prefetchStory: (step: StoryStep) => void;
   /** The creative days: the world changes from one stage to another (creation.ts); resolves when done. */
   playCreation: (from: number, to: number) => Promise<void>;
   /** Frames a point (a creative day's view); `distance` in world units, `shiftX` as in flyTo. */
@@ -132,6 +136,27 @@ export type MapScene = {
 };
 
 /** `importance`: how many events happen at each place; busier places keep their names first. */
+// The loaded tiles' grounds by key, also kept in an array (`list`) for the
+// hot lookups (groundOf), which walk it by index without an iterator.
+class GroundMap extends Map<string, FineGround> {
+  list: FineGround[] = [];
+  set(key: string, g: FineGround) {
+    const old = super.get(key);
+    if (old) this.list.splice(this.list.indexOf(old), 1);
+    this.list.push(g);
+    return super.set(key, g);
+  }
+  delete(key: string) {
+    const old = super.get(key);
+    if (old) this.list.splice(this.list.indexOf(old), 1);
+    return super.delete(key);
+  }
+  clear() {
+    this.list.length = 0;
+    super.clear();
+  }
+}
+
 export async function createMapScene(
   container: HTMLDivElement,
   places: Place[],
@@ -146,17 +171,25 @@ export async function createMapScene(
   const graphics = currentGraphics();
   const gpuReady = (async () => {
     if (graphics.renderer !== "webgpu" || !("gpu" in navigator)) return null;
+    // The chunk downloads while the adapter is asked for, not after.
+    const chunk = import("./webgpu");
+    chunk.catch(() => {});
     const adapter = await navigator.gpu.requestAdapter().catch(() => null);
     if (!adapter) return null;
-    const gpuModule = await import("./webgpu");
+    const gpuModule = await chunk;
     const r = await gpuModule.createRenderer(graphics.stats);
     return r ? { module: gpuModule, renderer: r } : null;
   })().catch(() => null);
-  const meta: TerrainMeta = await (await fetch("/terrain/terrain.json")).json();
-  // In terrain.ts's worker where there is one (the coarse maps are millions of samples).
-  const load = (file: string, width: number) => fetchHeightsOff(file, width);
+  // The ground's painting worker loads while the files download.
+  void startTerrainPaint();
+  const meta: TerrainMeta = await (await fetch(TERRAIN_JSON)).json();
+  // In terrain.ts's worker where there is one (the coarse maps are millions
+  // of samples), once the page's preload of the file is in the HTTP cache
+  // (preload.ts).
+  const load = (file: string, width: number) => preloaded(file).then(() => fetchHeightsOff(file, width));
   // A missing photo only costs the natural colors: the map paints by height then.
-  const photo = (r: Parameters<typeof loadColors>[0]) => loadColors(r).catch(() => undefined);
+  const photo = (r: Parameters<typeof loadColors>[0]) =>
+    (r.color ? preloaded(r.color.file) : Promise.resolve()).then(() => loadColors(r)).catch(() => undefined);
   const [wideData, detailData, wideColors, detailColors, fineColors] = await Promise.all([
     load(meta.regions.wide.file, meta.regions.wide.width),
     load(meta.regions.detail.file, meta.regions.detail.width),
@@ -173,7 +206,9 @@ export async function createMapScene(
   const gpuChoice = await Promise.race([gpuReady, new Promise<null>((resolve) => setTimeout(() => resolve(null), 10000))]);
   if (!gpuChoice) void gpuReady.then((late) => late?.renderer.dispose());
   const wantNormals = !!gpuChoice;
-  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors }, wantNormals);
+  // The coarse maps painted in terrainPaint.ts's worker where it runs (1.5-4 s
+  // of the main thread before the first picture on a phone).
+  const built = await buildTerrainOff(meta, wideData, detailData, { wide: wideColors, detail: detailColors, fine: fineColors }, wantNormals);
   const terrain = built.m;
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
@@ -185,8 +220,8 @@ export async function createMapScene(
   // down: everything placed on the ground uses this factor.
   let relief = 1;
   // The ground as drawn: a loaded fine tile's own heights where there is one.
-  const fineGrounds = new Map<string, FineGround>();
-  const ultraGrounds = new Map<string, FineGround>();
+  const fineGrounds = new GroundMap();
+  const ultraGrounds = new GroundMap();
   // The tile that answered last is asked first: a town asks thousands of
   // times in a row about the same few tiles.
   let lastUltra: FineGround | null = null;
@@ -199,7 +234,11 @@ export async function createMapScene(
       const y = base ? lastUltra.baseAt(lat, lon) : lastUltra.at(lat, lon);
       if (y != null) return y;
     }
-    for (const g of ultraGrounds.values()) {
+    // Walked by index: a Map's iterator is garbage, and the crowds ask
+    // thousands of times a second (crowd.ts step).
+    const ultras = ultraGrounds.list;
+    for (let i = 0; i < ultras.length; i++) {
+      const g = ultras[i];
       if (g === lastUltra) continue;
       const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
       if (y != null) {
@@ -211,7 +250,9 @@ export async function createMapScene(
       const y = base ? lastFine.baseAt(lat, lon) : lastFine.at(lat, lon);
       if (y != null) return y;
     }
-    for (const g of fineGrounds.values()) {
+    const fines = fineGrounds.list;
+    for (let i = 0; i < fines.length; i++) {
+      const g = fines[i];
       if (g === lastFine) continue;
       const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
       if (y != null) {
@@ -306,6 +347,10 @@ export async function createMapScene(
   const scene = new THREE.Scene();
   scene.add(labels.mesh);
   scene.background = SKY_COLOR;
+  // The world matrices are brought up to date once a frame, by render()
+  // below: three did it again in every render() call drawing this scene (the
+  // scene pass, each shadow cascade), walking every object each time (#12d).
+  scene.matrixWorldAutoUpdate = false;
   const fog = new THREE.Fog(SKY, 260, 620);
   scene.fog = fog;
   // The sky, the light of the hour and its reflections (sky.ts).
@@ -388,7 +433,7 @@ export async function createMapScene(
   // camera moves (movedAt, set in render).
   let movedAt = 0;
   const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender(), hold: () => !!post?.warming });
-  disposables.push(work);
+  disposables.push(work, { dispose: disposeTerrainPaint });
   // Pipelines made before they are drawn (post.warm: compileAsync). One
   // compile at a time, so a phone's Safari, slow to compile, gets them one
   // after another between frames rather than all in one.
@@ -413,9 +458,10 @@ export async function createMapScene(
     };
   };
   /** Compiles what `target` (default: the scene as it is drawn now; `hidden`: also what is hidden in it) needs; resolves when done. */
-  const warm = (target?: THREE.Object3D, hidden = false): Promise<unknown> => {
+  /** `hidden`: also what is hidden in `target`; or a function showing just what is to be compiled (and giving back how to hide it). */
+  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false): Promise<unknown> => {
     if (!post) return Promise.resolve();
-    const run = () => (disposed ? undefined : post.warm(target, target && hidden ? reveal(target) : undefined));
+    const run = () => (disposed ? undefined : post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined));
     warmChain = warmChain.then(run, run);
     return warmChain;
   };
@@ -865,7 +911,13 @@ export async function createMapScene(
           pictures = cached;
           chunk = fineTileMesh(terrain, region, key, heights);
         } else {
-          const painted = buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu);
+          // Painted in terrainPaint.ts's worker where it runs (several tiles
+          // arriving together painted in one ~0.5 s frame on the main thread).
+          const painted = await buildFineTileOff(terrain, level.name as "fine" | "ultra", region, key, heights, built.rivers, fineColors, !!gpu);
+          if (disposed || camera.position.distanceTo(state.center) > opts.unload) {
+            state.status = "idle";
+            return;
+          }
           chunk = painted.chunk;
           pictures = { width: painted.canvas.width, height: painted.canvas.height, color: rowsUp(painted.canvas), kind: rowsUp(painted.kind), normals: painted.normals };
           void writeTile(cacheKey, pictures);
@@ -1042,7 +1094,9 @@ export async function createMapScene(
   // 500 m left the camera circling a point in the air above the town).
   const placePosition = new Map<string, THREE.Vector3>();
   let labelLift = 0.05;
-  type Marker = { object: LabelAnchor; alpha: number; label: HTMLElement; width: number; name: string; importance: number };
+  type Marker = { object: LabelAnchor; alpha: number; label: HTMLElement; width: number; name: string; importance: number; state: string };
+  // Something the names show changed (placeLabels then places them again).
+  let labelsDirty = true;
   const markers = new Map<string, Marker>();
   let pick: (id: string) => void = () => {};
   for (const place of places) {
@@ -1068,7 +1122,7 @@ export async function createMapScene(
     const object = new LabelAnchor(el);
     object.position.copy(position).setY(position.y + labelLift);
     labelList.append(el);
-    markers.set(place.id, { object, label, alpha: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0 });
+    markers.set(place.id, { object, label, alpha: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0, state: "idle" });
   }
 
   // Seas, rivers, deserts and lands: quieter names, no marker, and only where
@@ -1216,6 +1270,7 @@ export async function createMapScene(
     for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + labelLift);
     for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + labelLift);
     cities.setRelief(k);
+    labelsDirty = true;
     water.setRelief(k);
     regroundTowns(areas);
     if (lastRoutes) api.setRoutes(lastRoutes);
@@ -1412,6 +1467,7 @@ export async function createMapScene(
     if (disposed) return;
     looks.clear();
     labels.repaint();
+    labelsDirty = true;
     requestRender();
   });
 
@@ -1452,14 +1508,99 @@ export async function createMapScene(
     }
     return c.hidden;
   };
+  // Placed again only when something about them changed (#18): the camera
+  // (its matrices), the canvas size, a fade still running, or a change
+  // marked by `labelsChanged` (states, the year, hover, relief, layers).
+  // Otherwise last frame's quads stay as they are. A still camera re-places
+  // them twice a second anyway, for the names a streamed hill now hides.
+  const lastView = new Float32Array(32);
+  let lastW = 0;
+  let lastH = 0;
+  let labelsFading = false;
+  const viewUnchanged = (w: number, h: number) => {
+    const e = camera.matrixWorld.elements;
+    const p = camera.projectionMatrix.elements;
+    let same = w === lastW && h === lastH;
+    for (let i = 0; i < 16; i++) {
+      if (lastView[i] !== e[i] || lastView[16 + i] !== p[i]) same = false;
+      lastView[i] = e[i];
+      lastView[16 + i] = p[i];
+    }
+    lastW = w;
+    lastH = h;
+    return same;
+  };
+  // The orders change only with the states, the year or the layers (all
+  // marked), not with the camera: sorted then, not every frame.
+  type Other = { f: ModernLabel | (typeof borderLabels)[number]; modern: boolean; kind: string; key: string };
+  let markerOrder: [string, Marker][] = [];
+  let otherOrder: Other[] = [];
+  let featureOrder: { f: FeatureLabel; key: string }[] = [];
+  const otherInfo = new WeakMap<object, Other>();
+  const featureKey = new WeakMap<FeatureLabel, string>();
+  const sortLabels = () => {
+    markerOrder = [...markers.entries()].filter(([, m]) => m.object.visible).sort(([, a], [, b]) => RANK[a.state] === RANK[b.state] ? b.importance - a.importance : RANK[b.state] - RANK[a.state]);
+    otherOrder = [...modernLabels.map((f) => ({ f, modern: true })), ...borderLabels.map((f) => ({ f, modern: false }))]
+      .filter(({ f }) => f.object.visible)
+      .sort((a, b) => b.f.rank - a.f.rank)
+      .map(({ f, modern: isModern }) => {
+        let o = otherInfo.get(f);
+        if (!o) {
+          const kind = f.object.element.dataset.kind ?? "nation";
+          otherInfo.set(f, (o = { f, modern: isModern, kind, key: isModern ? `m|${f.name}|${kind}` : `n|${f.name}` }));
+        }
+        return o;
+      });
+    featureOrder = featureLabels
+      .filter((f) => f.object.visible)
+      .sort((a, b) => FEATURE_RANK[b.feature.kind] - FEATURE_RANK[a.feature.kind])
+      .map((f) => {
+        let key = featureKey.get(f);
+        if (!key) featureKey.set(f, (key = `f|${f.feature.name}|${f.feature.kind}`));
+        return { f, key };
+      });
+  };
+  // The sprites' keys per marker and state, made once (not a string a name a frame).
+  const markerKeys = new WeakMap<Marker, { state: string; pill: string; dot: string }>();
+  const keysOf = (m: Marker) => {
+    let k = markerKeys.get(m);
+    if (!k || k.state !== m.state) markerKeys.set(m, (k = { state: m.state, pill: `p|${m.name}|${m.state}`, dot: `d|${m.state}` }));
+    return k;
+  };
+  // The quads of a placing, drawn in reverse once all are known (the least
+  // important first, so the important ones lie on top); reused, not made a frame.
+  type Quad = { at: THREE.Vector3; s: Sprite; dx: number; dy: number; a: number; k: number };
+  const quads: Quad[] = [];
+  let quadCount = 0;
+  const queue = (at: THREE.Vector3, s: Sprite, dx: number, dy: number, a: number, k = 1) => {
+    let q = quads[quadCount];
+    if (!q) quads.push((q = { at, s, dx, dy, a, k }));
+    else {
+      q.at = at;
+      q.s = s;
+      q.dx = dx;
+      q.dy = dy;
+      q.a = a;
+      q.k = k;
+    }
+    quadCount++;
+  };
+  let sx = 0;
+  let sy = 0;
+  let sz = 0;
   const placeLabels = () => {
     const now = performance.now();
-    const dt = lastLabels ? Math.min(0.1, (now - lastLabels) / 1000) : 1;
-    lastLabels = now;
     const w = container.clientWidth;
     const h = container.clientHeight;
+    const still = viewUnchanged(w, h);
+    if (still && !labelsDirty && !labelsFading && now - lastLabels < 500) return;
+    if (labelsDirty) sortLabels();
+    labelsDirty = false;
+    const dt = lastLabels ? Math.min(0.1, (now - lastLabels) / 1000) : 1;
+    lastLabels = now;
     grid.reset(w, h);
     labels.begin();
+    quadCount = 0;
     const nextHits: Hit[] = [];
     let fading = false;
     const fade = (cur: number, target: number, secs: number) => {
@@ -1470,73 +1611,76 @@ export async function createMapScene(
     };
     const screenOf = (p: THREE.Vector3) => {
       projected.copy(p).project(camera);
-      return [((projected.x + 1) / 2) * w, ((1 - projected.y) / 2) * h, projected.z] as const;
+      sx = ((projected.x + 1) / 2) * w;
+      sy = ((1 - projected.y) / 2) * h;
+      sz = projected.z;
     };
-    const stateOf = (m: Marker) => m.object.element.dataset.state ?? "idle";
-    const order = [...markers.entries()].filter(([, m]) => m.object.visible).sort(([, a], [, b]) => RANK[stateOf(b)] - RANK[stateOf(a)] || b.importance - a.importance);
-    const quads: (() => void)[] = [];
-    for (const [id, m] of order) {
-      const [x, y, z] = screenOf(m.object.position);
-      const state = stateOf(m);
-      const onScreen = z < 1 && x > -50 && x < w + 50 && y > -20 && y < h + 20 && !hiddenByHill(m.object, now);
-      const pill = labels.sprite(`p|${m.name}|${state}`, () => pillSpec(m.name, state));
+    for (const [id, m] of markerOrder) {
+      screenOf(m.object.position);
+      const x = sx;
+      const y = sy;
+      const state = m.state;
+      const keys = keysOf(m);
+      const onScreen = sz < 1 && x > -50 && x < w + 50 && y > -20 && y < h + 20 && !hiddenByHill(m.object, now);
+      const pill = labels.sprite(keys.pill, () => pillSpec(m.name, state));
       let show = onScreen;
       if (show && pill) show = grid.take([x - pill.w / 2 - 1, y - 34, x + pill.w / 2 + 1, y - 10]);
       const value = show ? "1" : "0";
       if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
       m.alpha = fade(m.alpha, show || hoverId === id ? 1 : 0, 0.15);
       if (!onScreen) continue;
-      const dot = labels.sprite(`d|${state}`, () => dotSpec(state));
+      const dot = labels.sprite(keys.dot, () => dotSpec(state));
       const ds = DOT_SCALE[state] ?? 1;
       const at = m.object.position;
       // As the CSS had it: the element's bottom at the point, moved 2 px
-      // down; the 10 px dot at the bottom, the name 2 px above it.
-      quads.push(() => {
-        if (dot) labels.push(at, dot, 0, -3, 1, ds);
-        if (pill && m.alpha > 0) labels.push(at, pill, 0, -10 - (pill.h - 4) / 2 - 1, m.alpha);
-      });
+      // down; the 10 px dot at the bottom, the name 2 px above it. Queued
+      // pill first: drawn in reverse, the dot goes under its name.
+      if (pill && m.alpha > 0) queue(at, pill, 0, -10 - (pill.h - 4) / 2 - 1, m.alpha);
+      if (dot) queue(at, dot, 0, -3, 1, ds);
       const title = m.object.element.title;
       nextHits.push({ x0: x - 7, y0: y - 10, x1: x + 7, y1: y + 4, kind: "place", id, title });
       if (pill && m.alpha > 0.5) nextHits.push({ x0: x - pill.w / 2, y0: y - 10 - (pill.h - 4), x1: x + pill.w / 2, y1: y - 10, kind: "place", id, title });
     }
     // The territories' names: clear from afar, faint down among the towns.
     const nation = 0.3 + 0.6 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 1.5, 6);
-    const others = [...modernLabels.map((f) => ({ f, modern: true as const })), ...borderLabels.map((f) => ({ f, modern: false as const }))].filter(({ f }) => f.object.visible).sort((a, b) => b.f.rank - a.f.rank);
-    for (const { f, modern: isModern } of others) {
-      const [x, y, z] = screenOf(f.object.position);
-      const kind = f.object.element.dataset.kind ?? "nation";
-      const sprite = isModern ? labels.sprite(`m|${f.name}|${kind}`, () => modernSpec(f.name, kind)) : labels.sprite(`n|${f.name}`, () => textSpec(f.name, spanLook(styles.feature, "nation")));
-      let show = z < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+    for (const { f, modern: isModern, kind, key } of otherOrder) {
+      screenOf(f.object.position);
+      const x = sx;
+      const y = sy;
+      const sprite = isModern ? labels.sprite(key, () => modernSpec(f.name, kind)) : labels.sprite(key, () => textSpec(f.name, spanLook(styles.feature, "nation")));
+      let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
       if (show && sprite) show = grid.take([x - sprite.w / 2 + 2, y - 11, x + sprite.w / 2 - 2, y + 11]);
       const value = show ? "1" : "0";
       if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
       f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
       if (sprite && f.alpha > 0) {
-        const a = f.alpha * (isModern ? 1 : nation);
-        const at = f.object.position;
-        quads.push(() => labels.push(at, sprite, 0, 0, a));
+        queue(f.object.position, sprite, 0, 0, f.alpha * (isModern ? 1 : nation));
         const id = (f as { id?: string | null }).id;
         if (!isModern && territoriesOn && id && f.alpha > 0.5) nextHits.push({ x0: x - sprite.w / 2 + 6, y0: y - 9, x1: x + sprite.w / 2 - 6, y1: y + 9, kind: "territory", id, title: f.name });
       }
     }
-    const shown = featureLabels.filter((f) => f.object.visible).sort((a, b) => FEATURE_RANK[b.feature.kind] - FEATURE_RANK[a.feature.kind]);
-    for (const f of shown) {
-      const [x, y, z] = screenOf(f.object.position);
+    for (const { f, key } of featureOrder) {
+      screenOf(f.object.position);
+      const x = sx;
+      const y = sy;
       const kind = f.feature.kind;
-      const sprite = labels.sprite(`f|${f.feature.name}|${kind}`, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
-      let show = z < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+      const sprite = labels.sprite(key, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
+      let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
       if (show && sprite) show = grid.take([x - sprite.w / 2 + 2, y - 11, x + sprite.w / 2 - 2, y + 11]);
       const value = show ? "1" : "0";
       if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
       f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
-      const at = f.object.position;
       const a = f.alpha * 0.9;
-      if (sprite && a > 0) quads.push(() => labels.push(at, sprite, 0, 0, a));
+      if (sprite && a > 0) queue(f.object.position, sprite, 0, 0, a);
     }
     // The least important first, so the important ones lie on top.
-    for (let i = quads.length - 1; i >= 0; i--) quads[i]();
+    for (let i = quadCount - 1; i >= 0; i--) {
+      const q = quads[i];
+      labels.push(q.at, q.s, q.dx, q.dy, q.a, q.k);
+    }
     labels.end();
     hits = labels.mesh.visible ? nextHits : [];
+    labelsFading = fading;
     if (fading) requestRender();
   };
   // Hover and clicks on the names, picked against last frame's rectangles,
@@ -1560,6 +1704,7 @@ export async function createMapScene(
     const id = hit?.kind === "place" ? hit.id : null;
     if (id !== hoverId) {
       hoverId = id;
+      labelsDirty = true;
       requestRender();
     }
     if (hit) {
@@ -1591,6 +1736,7 @@ export async function createMapScene(
   const onNameLeave = () => {
     if (hoverId) {
       hoverId = null;
+      labelsDirty = true;
       requestRender();
     }
   };
@@ -1633,6 +1779,40 @@ export async function createMapScene(
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);
   // their names are labels, above.
+  // The next story step's files, fetched ahead while this one plays (#27):
+  // its ground tiles around the place (fine and ultra, 3×3 each; the centre
+  // alone of each on phones) and its characters' models. Only into the
+  // HTTP cache (the names carry a hash), nothing built: no memory held.
+  let prefetch: WorkHandle | null = null;
+  const prefetched = new Set<string>();
+  const tilesAround = (region: FineRegion | undefined, lat: number, lon: number) => {
+    if (!region) return [];
+    const x = (((lon - region.lon[0]) / (region.lon[1] - region.lon[0])) * region.width) / region.tile;
+    const y = (((region.lat[1] - lat) / (region.lat[1] - region.lat[0])) * region.height) / region.tile;
+    const reach = BUDGET.tier === "low" ? 0 : 1;
+    const out: string[] = [];
+    for (let dy = -reach; dy <= reach; dy++)
+      for (let dx = -reach; dx <= reach; dx++) {
+        const file = region.tiles[`${Math.floor(x) + dx}-${Math.floor(y) + dy}`];
+        if (file) out.push(file);
+      }
+    return out;
+  };
+  function* prefetchSteps(step: StoryStep) {
+    const [lat, lon] = step.to;
+    const files = [...tilesAround(meta.regions.fine, lat, lon), ...tilesAround(meta.regions.ultra, lat, lon), ...charactersOf(step.people, step.year).flatMap((id) => MODELS[id]?.files.slice(0, 2) ?? [])];
+    for (const file of files) {
+      if (prefetched.has(file)) continue;
+      prefetched.add(file);
+      // Read to the end (as a blob, off the JS heap), so the whole file is in the cache.
+      void fetch(file, { priority: "low" } as RequestInit)
+        .then((r) => r.blob())
+        .catch(() => prefetched.delete(file));
+      yield "prefetch";
+    }
+  }
+  let bordersYear: WorkHandle | null = null;
+  let citiesYear: WorkHandle | null = null;
   const borders = createTerritories(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
   borders.setVisible(true);
   disposables.push(borders);
@@ -1677,6 +1857,73 @@ export async function createMapScene(
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender(), work) : null;
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
+  // A model kind's draws, new when its file arrives, have their pipelines
+  // made (compileAsync, all of them together) before they are first drawn,
+  // instead of one by one inside the frame that draws them. Only when the
+  // view is still: the frames are held while the compile runs (post.warm),
+  // so in a flight or a story the draws show at once, as before. A new
+  // draw waits at most WARM_DRAWS_FOR before it shows anyway.
+  const WARM_DRAWS_FOR = 1500;
+  const seenDraws = new WeakSet<THREE.Object3D>();
+  let drawCount = 0;
+  const waitingDraws = new Map<THREE.Object3D, number>();
+  let drawsWarming = false;
+  // For checking (scene.debug().drawWarm): new draws warmed before shown,
+  // and those that came while the view moved (compiled as drawn).
+  const drawWarm = { warmed: 0, batches: 0, moving: 0, timedOut: 0 };
+  const warmNewDraws = (now: number) => {
+    if (!gpuModels) return;
+    const kids = models.group.children;
+    if (kids.length !== drawCount) {
+      drawCount = kids.length;
+      // Those there by the end of the first warm are its (or are drawn as before).
+      const quiet = firstWarm === "done" && now - movedAt > 1000 && !flight && !cinema.directing;
+      for (const k of kids)
+        if (!seenDraws.has(k)) {
+          seenDraws.add(k);
+          if (!(k as THREE.Mesh).isMesh) continue;
+          if (quiet) waitingDraws.set(k, now);
+          else drawWarm.moving++;
+        }
+    }
+    if (!waitingDraws.size) return;
+    // A move, a removed draw or a wait too long: shown now, compiled as drawn.
+    const moving = now - movedAt < 300 || !!flight || cinema.directing;
+    for (const [d, since] of waitingDraws)
+      if (moving || !d.parent || now - since > WARM_DRAWS_FOR) {
+        if (!drawsWarming || moving) drawWarm.timedOut++;
+        waitingDraws.delete(d);
+      }
+    for (const d of waitingDraws.keys()) d.visible = false;
+    if (drawsWarming || !waitingDraws.size) return;
+    drawsWarming = true;
+    // One compile for all that came, in the models layer as it is drawn
+    // (the draws on screen find their pipelines made at once), the new ones
+    // shown for the moment of the walk; started after this frame, not inside
+    // its render.
+    const batch = [...waitingDraws.keys()];
+    drawWarm.batches++;
+    drawWarm.warmed += batch.length;
+    const showBatch = () => {
+      const culled = batch.map((d) => d.frustumCulled);
+      for (const d of batch) {
+        d.visible = true;
+        d.frustumCulled = false;
+      }
+      return () =>
+        batch.forEach((d, i) => {
+          d.visible = false;
+          d.frustumCulled = culled[i];
+        });
+    };
+    requestAnimationFrame(() => {
+      void warm(models.group, showBatch).finally(() => {
+        for (const d of batch) waitingDraws.delete(d);
+        drawsWarming = false;
+        requestRender();
+      });
+    });
+  };
   if (gpuModels) prof.setExtra(gpuModels.stats);
   // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
   const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon", "carmelo" /* [tales hook: Elías on the Carmelo, a ridge] */]);
@@ -1802,8 +2049,8 @@ export async function createMapScene(
     fineAt: (x, z) => {
       const lat = (z - z0) / perLat;
       const lon = (x - x0) / perLon;
-      for (const g of ultraGrounds.values()) if (g.at(lat, lon) != null) return true;
-      for (const g of fineGrounds.values()) if (g.at(lat, lon) != null) return true;
+      for (const g of ultraGrounds.list) if (g.at(lat, lon) != null) return true;
+      for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return true;
       return false;
     },
     land: landSmooth,
@@ -2302,12 +2549,52 @@ export async function createMapScene(
   // every other frame.
   let lifeFrame = 0;
   let lifeSkip = false;
-  const lifeLoop = () => {
+  // Idle frames (#19, for battery and heat on the iPads and iPhones): with
+  // the camera still for a while, no touch, flight, walk, film, fade or TRAA
+  // still settling, the map draws at most 60 frames a second while people,
+  // fire or weather move in view (a 120 Hz iPad: every other frame), and 30
+  // when what moves is only the far water and the clouds, seen from high up.
+  // Any touch or camera move brings the full rate back on the next frame.
+  let lastDrawn = 0;
+  let storyRunning = false;
+  let creationRunning = false;
+  const drawnFrom = new THREE.Vector3();
+  const drawnTurn = new THREE.Quaternion();
+  let inputAt = 0;
+  let vfxBusy = false;
+  // The display's own frame interval, measured (16.7 ms at 60 Hz, 8.3 at 120).
+  let displayFrame = 1000 / 60;
+  let lastRaf = 0;
+  const FINE_MOTION = 3;
+  // ?reposo=0: every frame drawn, still or not (the benchmarks' uncapped and
+  // ablation runs time frames by the display's clock).
+  const idleFrames = params.get("reposo") !== "0";
+  const idleGap = (now: number) => {
+    if (!idleFrames || !lifeOn || now - movedAt < 1500 || now - inputAt < 1500) return 0;
+    // A story or a creative day plays: its people, effects and camera at full rate.
+    if (storyRunning || creationRunning || flight || walking || cinema.directing || cine || labelsFading || post?.wantsFrame()) return 0;
+    const w = currentWeather();
+    const near = camera.position.distanceTo(controls.target) < FINE_MOTION;
+    // The birds keep their size on screen from any height (life.ts): they
+    // fly at 60 too while they show; so do travellers on the roads.
+    const moving = near || birds.mesh.visible || travel.instances().length > 0 || vfxBusy;
+    return moving || w.rain + w.snow + w.hail + w.dust > 0.02 || w.storm > 0 ? 1000 / 60 : 1000 / 30;
+  };
+  const onInput = () => (inputAt = performance.now());
+  const INPUTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"] as const;
+  for (const type of INPUTS) window.addEventListener(type, onInput, { capture: true, passive: true });
+  disposables.push({ dispose: () => INPUTS.forEach((type) => window.removeEventListener(type, onInput, { capture: true })) });
+  const lifeLoop = (t: number) => {
     lifeFrame = requestAnimationFrame(lifeLoop);
+    if (lastRaf && t - lastRaf < 50) displayFrame = displayFrame * 0.95 + (t - lastRaf) * 0.05;
+    lastRaf = t;
     lifeSkip = !lifeSkip;
     if (slowDevice && lifeSkip && !pinnedRatio) return;
     if (document.visibilityState === "visible") {
-      pace(performance.now());
+      const now = performance.now();
+      // Dynamic resolution reads the frame rate: not while frames are let go on purpose.
+      if (idleGap(now)) lastLife = 0;
+      else pace(now);
       tick();
     }
   };
@@ -2342,6 +2629,7 @@ export async function createMapScene(
     renderer.domElement.style.width = `${w}px`;
     renderer.domElement.style.height = `${h}px`;
     labels.setSize(w, h);
+    labelsDirty = true;
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
     for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution?.set(w, h);
@@ -2376,6 +2664,19 @@ export async function createMapScene(
       return;
     }
     const now = performance.now();
+    // Idle frames (#19): nothing moved for a while, so fewer frames are drawn.
+    // A camera moved by anything (a script, a shot) counts as moving too.
+    if (!camera.position.equals(drawnFrom) || !camera.quaternion.equals(drawnTurn)) {
+      movedAt = now;
+      drawnFrom.copy(camera.position);
+      drawnTurn.copy(camera.quaternion);
+    }
+    const gap = idleGap(now);
+    if (gap && now - lastDrawn < gap - displayFrame / 2) {
+      requestRender();
+      return;
+    }
+    lastDrawn = now;
     // Frame times while moving tell a slow device apart.
     const timed = chained;
     chained = false;
@@ -2409,6 +2710,7 @@ export async function createMapScene(
     if (Math.abs(lift - labelLift) > labelLift * 0.1) {
       const dy = lift - labelLift;
       labelLift = lift;
+      labelsDirty = true;
       for (const m of markers.values()) m.object.position.y += dy;
       for (const f of featureLabels) f.object.position.y += dy;
       for (const m of modernLabels) m.object.position.y += dy;
@@ -2496,7 +2798,8 @@ export async function createMapScene(
     }
     const vfxNow = performance.now() / 1000;
     prof.begin("vfx");
-    if (vfx.update(Math.min(0.1, vfxNow - lastVfx))) requestRender();
+    vfxBusy = vfx.update(Math.min(0.1, vfxNow - lastVfx));
+    if (vfxBusy) requestRender();
     prof.end("vfx");
     lastVfx = vfxNow;
     prof.begin("roads");
@@ -2506,6 +2809,7 @@ export async function createMapScene(
     // Copies out of view whose shadows fall into it are drawn too.
     if (shadows && gpuModels) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.size);
     models.update();
+    warmNewDraws(now);
     prof.end("models");
     hideBehindHills(distance);
     // About 1.5× from some 15 km up (a little more than real, so the hills
@@ -2600,6 +2904,9 @@ export async function createMapScene(
       for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
       shadows.update(distance);
     }
+    // The world matrices, once for the frame, where three's render() did it
+    // (it no longer does in each render() of the scene: #12d).
+    scene.updateMatrixWorld();
     if (firstWarm !== "done") {
       if (firstWarm === "no") {
         firstWarm = "running";
@@ -2696,6 +3003,7 @@ export async function createMapScene(
       walker.start(start[0], start[1], heading);
       controls.enabled = false;
       labels.mesh.visible = false;
+      labelsDirty = true;
       // The journeys' arcs belong to the map, not to the street.
       routeGroup.visible = false;
       walking = true;
@@ -2704,6 +3012,7 @@ export async function createMapScene(
       walking = false;
       controls.enabled = true;
       labels.mesh.visible = true;
+      labelsDirty = true;
       routeGroup.visible = true;
       if (beforeWalk) {
         camera.position.copy(beforeWalk.position);
@@ -2795,6 +3104,7 @@ export async function createMapScene(
   const present = () => {
     const clean = cine && cinema.directing && !walking;
     labels.mesh.visible = !(clean || walking);
+    labelsDirty = true;
     routeGroup.visible = !clean && !walking;
     requestRender();
   };
@@ -2933,6 +3243,10 @@ export async function createMapScene(
       gi: gi?.debug(), // [gi hook, row 48]
       reflections: reflections?.debug(), // [reflections hook, row 48]
       work: { pending: work.pending, report: work.report },
+      masonry: masonryStatus,
+      paint: paintStatus,
+      drawWarm,
+      warmStalls: post?.warmStalls,
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
@@ -2951,8 +3265,9 @@ export async function createMapScene(
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
-        m.object.element.dataset.state = state;
+        m.object.element.dataset.state = m.state = state;
         m.object.visible = state !== "hidden";
+        labelsDirty = true;
       }
       requestRender();
     },
@@ -2976,6 +3291,7 @@ export async function createMapScene(
       borders.setVisible(!on);
       for (const b of borderLabels) b.object.visible = !on && shownAt(b, currentYear);
       for (const m of modernLabels) m.object.visible = on;
+      labelsDirty = true;
       for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear) && creationStage(currentYear) === null;
       requestRender();
     },
@@ -2990,12 +3306,18 @@ export async function createMapScene(
       babylonRiver.setYear(year);
       camp.setYear(year);
       travel.setYear(year);
-      borders.setYear(year);
+      // The borders and the far towns' symbols in budgeted steps (they took
+      // up to half a second inside React's effect); a newer year drops the
+      // older one's unfinished work, so scrubbing builds only the last.
+      bordersYear?.cancel();
+      bordersYear = work.add("borders", borders.setYearSteps(year), { priority: -1 });
       for (const b of borderLabels) b.object.visible = !today && shownAt(b, year);
+      labelsDirty = true;
       // Before Adán nothing has a name yet.
       const stage = creationStage(year);
       for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year) && stage === null;
-      cities.setYear(year);
+      citiesYear?.cancel();
+      citiesYear = work.add("cities", cities.setYearSteps(year), { priority: -1 });
       if (creation) creation.setYear(year, stage);
       else if (year < CREATION_UNTIL && !creationLoading) {
         creationLoading = true;
@@ -3074,6 +3396,10 @@ export async function createMapScene(
       userMoved = false;
       camp.setStory(step.to, step.year);
       const done = story.play(step);
+      storyRunning = true;
+      void done.finally(() => {
+        if (lastPlayed === step) storyRunning = false;
+      });
       // The music on the story's own clock.
       score.play(step, story.startedAt());
       const playing = step;
@@ -3086,10 +3412,14 @@ export async function createMapScene(
       score.seek(step, t);
     },
     playCreation(from, to) {
-      if (creation) return creation.play(from, to);
+      creationRunning = true;
+      const ended = () => {
+        creationRunning = false;
+      };
+      if (creation) return creation.play(from, to).finally(ended);
       // Still loading: play once it is there.
       return new Promise<void>((done) => {
-        pendingCreation = () => void creation?.play(from, to).then(done);
+        pendingCreation = () => void creation?.play(from, to).then(done).finally(ended);
       });
     },
     frameAt(lat, lon, distance, shiftX) {
@@ -3097,7 +3427,13 @@ export async function createMapScene(
       // Low over the land, so the sky of each day is seen too.
       frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity), z)], { distance, shiftX, pitch: 0.42 });
     },
+    prefetchStory(step) {
+      prefetch?.cancel();
+      prefetch = work.add("prefetch", prefetchSteps(step), { idle: true, priority: 10 });
+    },
     stopStory() {
+      prefetch?.cancel();
+      storyRunning = false;
       story.stop();
       camp.setStory(null);
       score.stop();
@@ -3162,6 +3498,7 @@ export async function createMapScene(
     inspect,
     setTerritories(on) {
       territoriesOn = on;
+      labelsDirty = true;
       borders.setActive(on);
       if (!on) borders.hover(null);
       for (const b of borderLabels) if (b.id) b.object.element.dataset.active = on ? "1" : "0";

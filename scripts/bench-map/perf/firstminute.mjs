@@ -10,6 +10,7 @@ import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { PRE } from "./hooks.mjs";
 import { guard } from "../guard.mjs";
+import { showProfile, startProfile, stopProfile } from "./cpuprofile.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
 const args = process.argv.slice(2);
@@ -22,9 +23,11 @@ const SECS = Number(opt("secs", 60));
 const PARAMS = opt("params", "");
 const ORBIT = args.includes("--orbit");
 const RENDERER = opt("renderer", "webgpu");
+const PROFILE = args.includes("--profile");
+const PROFILE_SECS = Number(opt("profile-secs", 15));
 const FRAMES = `
 (() => {
-  window.__fm = { frames: [], tex: [], firstPicture: null };
+  window.__fm = { frames: [], tex: [], firstPicture: null, presents: [] };
   let last = 0;
   const step = (now) => { if (last) window.__fm.frames.push([Math.round(last), +(now - last).toFixed(1)]); last = now; requestAnimationFrame(step); };
   requestAnimationFrame(step);
@@ -33,7 +36,9 @@ const FRAMES = `
   GPUDevice.prototype.createTexture = function (d) { const t0 = performance.now(); const r = ct.call(this, d); window.__fm.tex.push([Math.round(t0), d.size.width ?? d.size[0], d.size.height ?? d.size[1], d.format]); return r; };
   // The first picture: the first time the page's canvas is drawn to.
   const gct = GPUCanvasContext.prototype.getCurrentTexture;
-  GPUCanvasContext.prototype.getCurrentTexture = function () { window.__fm.firstPicture ??= Math.round(performance.now()); return gct.call(this); };
+  // Every picture shown, once a frame (a held or let-go frame shows none).
+  let lastPresent = -1;
+  GPUCanvasContext.prototype.getCurrentTexture = function () { const t = Math.round(performance.now()); window.__fm.firstPicture ??= t; if (t !== lastPresent) { window.__fm.presents.push(t); lastPresent = t; } return gct.call(this); };
 })();`;
 const ORBITER = `
 (() => {
@@ -53,8 +58,18 @@ const run = async (c, label) => {
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FRAMES });
   if (ORBIT) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: ORBITER });
   const load0 = loadavg()[0];
+  // --profile: a JS CPU profile of the cold run's first PROFILE_SECS (to read
+  // what runs before and around the first picture; it slows the run, so its
+  // timings are not the bench's).
+  const profiling = PROFILE && label === "cold";
+  if (profiling) await startProfile(page);
   await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${DEV.query}&medir${PARAMS}` });
-  await sleep(SECS * 1000);
+  let profile = null;
+  if (profiling) {
+    await sleep(Math.min(SECS, PROFILE_SECS) * 1000);
+    profile = await stopProfile(page, { self: 30, total: 60 });
+    await sleep(Math.max(0, SECS - PROFILE_SECS) * 1000);
+  } else await sleep(SECS * 1000);
   const r = await page.eval(`(() => {
     const fm = window.__fm, g = window.__gpu;
     const pipes = g.pipes.map((p) => [Math.round(p.t), +p.ms.toFixed(1), p.kind]);
@@ -62,10 +77,11 @@ const run = async (c, label) => {
     const nav = performance.getEntriesByType("navigation")[0];
     const marks = Object.fromEntries(performance.getEntriesByType("mark").filter((m) => m.name.startsWith("mapa:")).map((m) => [m.name.slice(5), Math.round(m.startTime)]));
     const failed = window.mapa?.scene?.debug?.().work?.report?.().failed ?? [];
-    return { failed, frames: fm.frames, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
+    return { failed, frames: fm.frames, presents: fm.presents, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
   })()`);
-  page.close();
-  return { label, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, orbit: ORBIT, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], ...r };
+  await page.close();
+  if (profile) console.log(`${label}, first ${PROFILE_SECS} s:\n${showProfile(profile)}`);
+  return { label, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, orbit: ORBIT, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], profile, ...r };
 };
 
 const c = await launchChrome({ port: 9500 + Math.floor(Math.random() * 300), width: DEV.width, height: DEV.height });

@@ -11,6 +11,8 @@ import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { PRE } from "./hooks.mjs";
 import { nameAt } from "./resolve.mjs";
+import { presentGaps } from "./fmshow.mjs";
+import { showProfile, startProfile, stopProfile } from "./cpuprofile.mjs";
 import { guard } from "../guard.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
@@ -33,6 +35,13 @@ window.B = (() => {
   let last = 0;
   const step = (now) => { if (window.__frames && last) window.__frames.push([now - last, now]); last = now; requestAnimationFrame(step); };
   requestAnimationFrame(step);
+  // The pictures shown (a frame held while pipelines are made shows none).
+  window.__presents = null;
+  if (window.GPUCanvasContext) {
+    const gct = GPUCanvasContext.prototype.getCurrentTexture;
+    let lastP = -1;
+    GPUCanvasContext.prototype.getCurrentTexture = function () { const t = performance.now(); if (window.__presents && t !== lastP) { window.__presents.push(t); lastP = t; } return gct.call(this); };
+  }
   return {
     sleep,
     async go(year, place, distance) { mapa.setYear(year); await sleep(3000); mapa.scene.flyTo([place], { distance }); await sleep(4000); },
@@ -66,16 +75,20 @@ try {
   await page.eval(B_PAGE);
   await page.eval(`(async () => { ${A.setup} })()`);
   const settle = await page.eval(`window.__settle()`);
+  // --profile: a JS CPU profile of the action's seconds (it slows them a little).
+  const PROFILE = args.includes("--profile");
+  if (PROFILE) await startProfile(page);
   res = await page.eval(`(async () => {
     const p0 = window.__made.pipelines, s0 = window.__made.shaders, t0n = window.__made.textures, g0 = window.__gpu.pipes.length;
-    window.__loaf.length = 0; window.__frames = [];
+    window.__loaf.length = 0; window.__frames = []; window.__presents = [];
     const t0 = performance.now();
     ${A.act};
     await B.sleep(${SECS * 1000});
     const f = window.__frames; window.__frames = null;
+    const pr = window.__presents; window.__presents = null;
     const dt = f.map((x) => x[0]);
     const long = dt.filter((x) => x > 50);
-    return { frames: f.length, over50: long.length, over100: dt.filter((x) => x > 100).length, longest: Math.round(Math.max(...dt)), sumOver50: Math.round(long.reduce((a, b) => a + b, 0)),
+    return { presents: pr, frames: f.length, over50: long.length, over100: dt.filter((x) => x > 100).length, longest: Math.round(Math.max(...dt)), sumOver50: Math.round(long.reduce((a, b) => a + b, 0)),
       work: mapa.scene.debug().work?.report?.(), towns: mapa.scene.debug().towns?.rebuildStats?.(),
       pipelinesBy: Object.entries(window.__gpu.pipes.slice(g0).reduce((m, p) => { const k = (p.label || p.kind).replace(/_\\d+$/, ""); m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]),
       newPipelines: window.__made.pipelines - p0, newShaders: window.__made.shaders - s0, newTextures: window.__made.textures - t0n,
@@ -83,11 +96,17 @@ try {
       loafTop: window.__loaf.map((e) => ({ at: Math.round(e.startTime - t0), ms: Math.round(e.duration), scripts: e.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 4).map((s) => [Math.round(s.duration), s.sourceFunctionName, (s.sourceURL || "").split("/").pop() + ":" + s.sourceCharPosition]) })).sort((a, b) => b.ms - a.ms).slice(0, 8) };
   })()`);
   res.settle = settle;
+  // The longest gap between pictures shown, from the action on.
+  if (res.presents) {
+    Object.assign(res, presentGaps(res.presents));
+    delete res.presents;
+  }
+  if (PROFILE) res.profile = await stopProfile(page);
   for (const e of res.loafTop) for (const s of e.scripts) s[3] = nameAt(s[2]);
 } catch (e) {
   res = { error: String(e) };
 }
-page.close();
+await page.close();
 await c.stop();
 res = { action: VIEW, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], ...res };
 const out = opt("out", null);
@@ -102,9 +121,10 @@ if (res.error) {
   process.exitCode = 1;
 }
 else {
-  console.log(`${VIEW}: longest ${res.longest} ms, frames > 50 ms ${res.over50} (${res.sumOver50} ms), > 100 ms ${res.over100}, new pipelines ${res.newPipelines}, shader modules ${res.newShaders}, textures ${res.newTextures}; load ${res.load.join(" → ")}${res.settle.settled ? "" : ` (not settled: ${JSON.stringify(res.settle)})`}`);
+  console.log(`${VIEW}: longest ${res.longest} ms, frames > 50 ms ${res.over50} (${res.sumOver50} ms), > 100 ms ${res.over100}, pictures: longest gap ${res.pictureGap} ms, ${res.pictureGaps100} gaps > 100 ms, new pipelines ${res.newPipelines}, shader modules ${res.newShaders}, textures ${res.newTextures}; load ${res.load.join(" → ")}${res.settle.settled ? "" : ` (not settled: ${JSON.stringify(res.settle)})`}`);
   if (res.work) console.log(`  slowest budgeted steps: ${res.work.slow.map((x) => `${x[0]}#${x[2]} ${x[1]} ms`).join(", ")}`);
   if (res.pipelinesBy?.length) console.log(`  new pipelines by material: ${res.pipelinesBy.slice(0, 25).map(([k, n]) => `${n} ${k}`).join(", ")}`);
   if (res.towns) console.log(`  towns: ${JSON.stringify(res.towns).slice(0, 400)}`);
+  if (res.profile) console.log(showProfile(res.profile));
   for (const e of res.loafTop.slice(0, 5)) console.log(`  at ${e.at} ms ${e.ms} ms: ${e.scripts.map((s) => `${s[0]} ${s[3]}`).join(" | ")}`);
 }

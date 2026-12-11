@@ -322,6 +322,27 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   let forceGates = 0;
   // Warms under way (warm).
   let warming = 0;
+  // Which compiles a warm still waits for when it runs past WARM_HOLD_MS
+  // (scene.debug().warmStalls): the GPU pipelines asked for and not yet
+  // made (createRenderPipelineAsync, by label), and the warm's progress.
+  const pipelinesPending = new Map<object, { label: string; at: number }>();
+  const warmStalls: { target: string; loaded: number; total: number; pending: string[]; at: number }[] = [];
+  let tracking = false;
+  const trackPipelines = () => {
+    if (tracking) return;
+    tracking = true;
+    const device = (renderer as unknown as { backend?: { device?: GPUDevice } }).backend?.device;
+    if (!device) return;
+    const make = device.createRenderPipelineAsync.bind(device);
+    device.createRenderPipelineAsync = (descriptor: GPURenderPipelineDescriptor) => {
+      const key = {};
+      pipelinesPending.set(key, { label: descriptor.label ?? "?", at: performance.now() });
+      const done = () => pipelinesPending.delete(key);
+      const made = make(descriptor);
+      made.then(done, done);
+      return made;
+    };
+  };
 
   // Bloom of the masked colour.
   const bloomStrength: N = uniform(0);
@@ -736,6 +757,12 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       const currentTarget = renderer.getRenderTarget();
       const currentMRT = renderer.getMRT();
       let pending: Promise<unknown> = Promise.resolve();
+      trackPipelines();
+      const progress = { loaded: 0, total: 0 };
+      const onProgress = (e: ProgressEvent) => {
+        progress.loaded = e.loaded;
+        progress.total = e.total;
+      };
       warming++;
       // Everything from here to the call's first await runs now: three walks
       // the scene and takes the target before it awaits anything, so the
@@ -757,7 +784,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
           renderer.setRenderTarget(scenePass.renderTarget);
           renderer.setMRT(scenePass.getMRT());
         }
-        pending = target === scene ? renderer.compileAsync(scene, camera) : renderer.compileAsync(target, camera, scene);
+        pending = target === scene ? renderer.compileAsync(scene, camera, null, onProgress) : renderer.compileAsync(target, camera, scene, onProgress);
       } finally {
         renderer.setRenderTarget(currentTarget);
         renderer.setMRT(currentMRT);
@@ -775,7 +802,16 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         warming--;
       };
       const cap = setTimeout(() => {
-        console.warn(`post.warm: still compiling after ${WARM_HOLD_MS} ms; frames go on`);
+        const now = performance.now();
+        const stall = {
+          target: target.name || target.type,
+          loaded: progress.loaded,
+          total: progress.total,
+          pending: [...pipelinesPending.values()].map((q) => `${q.label} (${Math.round(now - q.at)} ms)`),
+          at: Math.round(now),
+        };
+        if (warmStalls.length < 10) warmStalls.push(stall);
+        console.warn(`post.warm: still compiling after ${WARM_HOLD_MS} ms; frames go on`, JSON.stringify(stall));
         renderer.setRenderTarget(currentTarget);
         renderer.setMRT(currentMRT);
         release();
@@ -792,6 +828,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         release();
       }
     },
+    /** Warms that ran past WARM_HOLD_MS, and what they waited for. */
+    warmStalls,
     /** A warm (compileAsync) is under way: draw nothing until it ends. */
     get warming() {
       return warming > 0;

@@ -71,9 +71,31 @@ export class Cdp {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
   }
+  /**
+   * Closes the tab itself (Target.closeTarget through the browser), not
+   * only this connection: a tab left open went on drawing the map at 60
+   * frames a second, a second bench's worth of load on the machine.
+   */
   close() {
+    const done = this.browser && this.targetId ? this.browser.send("Target.closeTarget", { targetId: this.targetId }).catch(() => {}) : Promise.resolve();
     this.ws.close();
+    // A Chrome that no longer answers doesn't hold the run up (its stop follows).
+    return Promise.race([done, new Promise((r) => setTimeout(r, 3000))]);
   }
+}
+
+/**
+ * Closes every tab of a Chrome that isn't about:blank (none left drawing),
+ * before a run hands the bench lock on and waits (guard.mjs
+ * shareBenchLock): the next scenario opens its own tab and loads the map
+ * again.
+ */
+export async function idleChrome(c) {
+  if (!c?.browser) return;
+  const { targetInfos } = await Promise.race([c.browser.send("Target.getTargets").catch(() => ({ targetInfos: [] })), new Promise((r) => setTimeout(() => r({ targetInfos: [] }), 3000))]);
+  for (const t of targetInfos)
+    if (t.type === "page" && t.url !== "about:blank")
+      await Promise.race([c.browser.send("Target.closeTarget", { targetId: t.targetId }).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
 }
 
 export const waitHttp = async (url, ms) => {
@@ -161,6 +183,8 @@ export function deviceFrom(args) {
 export async function openPage(c, width, height, { dpr = 1, mobile = false, throttle = 1 } = {}) {
   const { targetId } = await c.browser.send("Target.createTarget", { url: "about:blank" });
   const page = new Cdp(`ws://127.0.0.1:${c.port}/devtools/page/${targetId}`);
+  page.browser = c.browser;
+  page.targetId = targetId;
   await page.send("Page.enable");
   await page.send("Runtime.enable");
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRELUDE });

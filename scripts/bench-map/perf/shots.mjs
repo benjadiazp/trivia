@@ -78,7 +78,7 @@ try {
 } catch (e) {
   error = String(e.stack || e);
 } finally {
-  page.close();
+  await page.close();
   await c.stop();
 }
 console.log(OUT, error ?? "");

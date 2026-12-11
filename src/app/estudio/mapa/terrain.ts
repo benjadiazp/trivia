@@ -776,11 +776,11 @@ export type FineGround = ReturnType<typeof fineGround>;
 /** `withNormals`: also the normal map (the WebGPU path's lighting, see paint). */
 export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid, withNormals = false) {
   const { grid } = fineTile(f, key);
-  const canvas = document.createElement("canvas");
+  const canvas = makeCanvas();
   // Rivers as wide on the ground as on the coarser maps.
   const detail = m.meta.regions.detail;
   const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
-  const kind = document.createElement("canvas");
+  const kind = makeCanvas();
   const normals = withNormals ? new Uint8Array(grid.width * grid.height * 2) : undefined;
   paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true, normals });
   return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data) };
@@ -791,6 +791,10 @@ export function fineTileMesh(m: TerrainMath, f: FineRegion, key: string, data: I
   const { grid, cols, rows } = fineTile(f, key);
   return patch(m, grid, data, 1, cols, 1, rows, false, 4, FINE_STEPS);
 }
+
+// A canvas to paint into: in the page, or in terrainPaint.worker.ts (which
+// sends the pixels back, terrainPaint.ts) an OffscreenCanvas, same calls.
+const makeCanvas = () => (typeof document !== "undefined" ? document.createElement("canvas") : (new OffscreenCanvas(1, 1) as unknown as HTMLCanvasElement));
 
 // Lets the browser draw a frame (the loading message) between steps.
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -806,10 +810,10 @@ export async function buildTerrain(
 ) {
   const m = terrainMath(meta, wideHeights, detailHeights);
   const rivers = snapRivers(m);
-  const wideCanvas = document.createElement("canvas");
-  const detailCanvas = document.createElement("canvas");
-  const wideKind = document.createElement("canvas");
-  const detailKind = document.createElement("canvas");
+  const wideCanvas = makeCanvas();
+  const detailCanvas = makeCanvas();
+  const wideKind = makeCanvas();
+  const detailKind = makeCanvas();
   const { wide, detail } = meta.regions;
   const wideNormals = withNormals ? new Uint8Array(wide.width * wide.height * 2) : undefined;
   const detailNormals = withNormals ? new Uint8Array(detail.width * detail.height * 2) : undefined;

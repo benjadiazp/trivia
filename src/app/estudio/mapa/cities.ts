@@ -13,6 +13,7 @@
 // seen from the height a journey's step is shown at.
 import * as THREE from "three";
 import { existsAt, type Place } from "./atlas.mjs";
+import { runAll } from "./frameWork";
 
 export type Style = "levant" | "egypt" | "mesopotamia" | "classical";
 
@@ -614,10 +615,23 @@ export function createCities(ctx: CityContext, places: Place[]) {
     get: (id: string) => cities.get(id),
     /** Builds the towns that stood in this year, as they were then. */
     setYear(year: number) {
+      runAll(this.setYearSteps(year));
+    },
+    /**
+     * The same in steps (frameWork.ts), a town a step: the year's towns are
+     * built aside and take the old ones' place together at the last step.
+     */
+    *setYearSteps(year: number): Generator<unknown, void, undefined> {
       if (year === lastYear) return;
+      const next = new Map<string, ReturnType<typeof buildCity>>();
+      for (const p of places)
+        if (p.kind === "city" && existsAt(p, year)) {
+          next.set(p.id, buildCity(p, ctx, year));
+          yield "cities";
+        }
       lastYear = year;
       cities.clear();
-      for (const p of places) if (p.kind === "city" && existsAt(p, year)) cities.set(p.id, buildCity(p, ctx, year));
+      for (const [id, c] of next) cities.set(id, c);
       draw();
     },
     /** The ground under the towns changed (a fine tile came or went). */

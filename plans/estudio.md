@@ -1528,6 +1528,39 @@ loading and on first use, goes first. The tools are in
     pieces' memory, fewer draws); `?terreno=lotes` still takes more
     memory at 1 km (texture arrays for every slot, 32-bit indices).
     It draws the same as the pieces.
+- **Package 4, frame loop, labels and loading (2026-12-11)**, with package
+  0's leftovers; the tables are in the assessment:
+  - The page's first load lost `people.json`, `voice-clips.json`,
+    `territories.json` and three.js: 266 kB of JS brotli instead of 500.
+    The genealogy's people come after the first picture; the voice list
+    with the first line (a line spoken before waits for it, so it still
+    plays its recording); the territories with the scene.
+  - The first view's files (terrain.json, the coarse heights and photos)
+    are preloaded from the page's head; the scene's and the WebGPU chunks
+    are asked for at once.
+  - The ground is painted in a worker (terrainPaint.worker.ts): the coarse
+    maps at load and every streamed fine tile, which the stories' and the
+    flights' arrivals painted several at a time in one long frame. It is
+    started from a Blob (bundledWorker.ts, package 3's way): the bundler's
+    own shared worker entry ran masonry's worker in its place, which never
+    answered. `scene.debug().paint` says where the ground was painted.
+  - The place names are placed again only when something about them
+    changed; the borders and the far towns' symbols of a new year are
+    built in budgeted steps; a model's new draws have their pipelines made
+    before they first show, when the view is still.
+  - Idle frames: with nothing moving for 1.5 s the map draws at most 60
+    pictures a second, 30 when only the far water and clouds move.
+  - The next story step's tiles and characters are fetched ahead.
+  - Masonry's bundled worker does run (checked).
+  - The journeys' lines blend on the GPU instead of mixing with a
+    mipmapped copy of the frame (a full-screen copy a frame); the offline
+    save follows the chunks to any depth (the workers' chunks were
+    missed); the ground lookups walk arrays; the batched ground has a
+    zero normal, so three no longer warns per pipeline.
+  - Left: the hills test (#17) is in package 2's terrainBatch.ts now; the
+    five render() calls a frame (#12c) are the post chain's passes
+    (package 5); Gabaón's and the Éxodo's camp is laid out at once when a
+    step starts (camp.ts, ~0.45 s on the Mac: for the content agent).
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
 

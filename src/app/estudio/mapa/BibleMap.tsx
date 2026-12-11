@@ -2,7 +2,7 @@
 
 import { setMusicEnabled, setSfxEnabled, unlockSfx, useMusicEnabled, useSfxEnabled } from "../../sfx";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowsPointingInIcon,
@@ -30,11 +30,9 @@ import {
 } from "@heroicons/react/24/solid";
 import useKeyboard from "../../useKeyboard";
 import styles from "./map.module.css";
-import peopleData from "@/data/people.json";
 import { springPop } from "../../ui/motion";
 import { ADAN_YEAR, CREATION_START, formatYear } from "../years.mjs";
-import { resolvePeople } from "../genealogia/genealogy.mjs";
-import type { PersonData } from "../genealogia/genealogy.mjs";
+import { loadPeople, loadPeopleWhenIdle, personNameOf, usePeople } from "./people";
 import { events, eventsOf, existsAt, journeys, placeById, places, storyStep } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene, MarkerState } from "./scene";
@@ -51,10 +49,15 @@ import StoriesPanel from "./StoriesPanel";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import { STORIES, readingTime, storiesAt } from "./stories";
 import { ActionRow, ToggleRow, WalkIcon, glass } from "./mapUi";
-import { ConnectedWeatherControls } from "./WeatherControls";
+// The weather controls load with weather.ts, which needs three.js: kept off the page's first load.
+const ConnectedWeatherControls = lazy(() => import("./WeatherControls").then((m) => ({ default: m.ConnectedWeatherControls })));
 
-const people = resolvePeople(peopleData as PersonData[]);
-const personName = (id: string) => people.get(id)?.name ?? id;
+// The scene's chunk (three.js and the map) starts downloading as this
+// module runs, while the page hydrates, not after its first effect.
+if (typeof window !== "undefined") import("./scene").catch(() => {});
+
+// Before the people arrive (people.ts), a name reads as its id for a moment.
+const personName = (id: string) => personNameOf(id) ?? id;
 
 // The timeline, from the beginning to the end of Hechos, isn't linear (its
 // stretches and weights are in years.mjs). Before Adán it has no years: the
@@ -147,6 +150,8 @@ export default function BibleMap() {
   // Leaving today is moving in time.
   const today = todayYear === year && !journeyId;
   const speech = useSpeech("mapa");
+  // The names in the panels show once the people arrive.
+  usePeople();
   // The stories' music (score.ts) follows the games' music setting.
   const musicOn = useMusicEnabled();
   // The sounds of the land (ambience.ts) follow the games' sound effects setting.
@@ -182,7 +187,12 @@ export default function BibleMap() {
         created.onCinema(setFilming);
         created.onPick((id) => setPlaceId(id));
         setReady(true);
-        void created.pictured.then(() => !disposed && setPictured(true));
+        void created.pictured.then(() => {
+          if (disposed) return;
+          setPictured(true);
+          // The genealogy's people, off the page's first load (people.ts).
+          loadPeopleWhenIdle();
+        });
       })
       .catch(() => setFailed("load"));
     return () => {
@@ -196,10 +206,14 @@ export default function BibleMap() {
   // ?persona=<id> (from the genealogy): follow that person.
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("persona");
-    if (id && people.has(id)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address after mounting
-      setPersonId(id);
-    }
+    if (!id) return;
+    let gone = false;
+    void loadPeople().then((people) => {
+      if (!gone && people.has(id)) setPersonId(id);
+    });
+    return () => {
+      gone = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -352,6 +366,8 @@ export default function BibleMap() {
       return;
     }
     const played = scene.playStory(storyStep(journey, step), { shiftX: cardShift() });
+    // The next step's ground and characters, fetched while this one plays.
+    if (step + 1 < journey.steps.length) scene.prefetchStory(storyStep(journey, step + 1));
     // A creative day plays the world changing, from its own period to the next one's.
     const here = journey.steps[step];
     if (here.period !== undefined) {
@@ -866,7 +882,9 @@ export default function BibleMap() {
           </div>
           <ToggleRow label="El tiempo pasa" hint="Un día en unos 3 minutos" on={timeFlows} onChange={setTimeFlows} />
           {/* The month and the weather (roadmap row 50). */}
-          <ConnectedWeatherControls />
+          <Suspense fallback={null}>
+            <ConnectedWeatherControls />
+          </Suspense>
         </div>
       ),
     },

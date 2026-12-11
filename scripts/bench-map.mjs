@@ -41,12 +41,13 @@
 //
 // The performance tools (scripts/bench-map/perf, plans/performance-assessment.md),
 // on the same served build (WebGPU unless --renderers webgl):
-//   --first-minute [--orbit]      the first 60 s after opening, cold then warm:
+//   --first-minute [--orbit] [--profile]   the first 60 s after opening, cold then warm
 //                                 frames over 100 ms after the first picture,
 //                                 over 50 ms in its first 10 s, and what ran
 //   --probe calle,1km,…           GPU passes, CPU per drawn object, JS profile,
 //                                 allocations, every GPU texture and buffer
 //   --hitch storm,story,cine,year,new-era,fly,gabaon   the freeze after an action
+//                                 (--profile: with a JS CPU profile of it, its functions named)
 //   --load none,4g,slow           load timings with the network throttled
 //   --shots 3km,1km,calle,babilonia   screenshots at fixed poses (PNG in bench/results),
 //                                 to compare two builds by eye; --js "…" runs in the page first
@@ -62,7 +63,7 @@
 import { execSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
-import { CHROME_PATH, deviceFrom, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
+import { CHROME_PATH, deviceFrom, idleChrome, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
 import { guard, killTree, shareBenchLock, track } from "./bench-map/guard.mjs";
 
@@ -392,7 +393,7 @@ async function main() {
       for (const variant of variants)
       for (const sc of scenarios.filter((s) => !ABLATE || !s.kind))
         for (const renderer of RENDERERS) {
-          await shareBenchLock(args);
+          await shareBenchLock(args, () => idleChrome(chrome));
           if (flag("wait-quiet")) await waitQuiet();
           if (Date.now() > deadline - SCENARIO_MINUTES * 60000) {
             console.log(`skipping the rest: not enough of --max-minutes ${MAX_MINUTES} left`);
@@ -417,7 +418,8 @@ async function main() {
           try {
             await Promise.race([limit, (async () => {
             const debugParam = flag("no-profiler") ? "medir" : "depurar";
-            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}${NITIDEZ ? `&nitidez=${NITIDEZ}` : ""}&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}${variant ? `&${variant}` : ""}` });
+            // reposo=0: every frame drawn, so a still view is timed as before idle frames (scene.ts).
+            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}${NITIDEZ ? `&nitidez=${NITIDEZ}` : ""}&reposo=0&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}${variant ? `&${variant}` : ""}` });
             await waitForMap(page);
             await page.eval(PAGE);
             if (!machine.gpu)
@@ -483,7 +485,7 @@ async function main() {
             failed = true;
           } finally {
             clearTimeout(timer);
-            page.close();
+            await page.close();
             if (failed || flag("fresh-chrome")) await stopChrome();
           }
           const loadEnd = load1();
@@ -670,7 +672,7 @@ async function runTool(commit) {
       const out = `${stem}-${item}${RUNS > 1 ? `-${n + 1}` : ""}.json`;
       console.log(`\n${TOOL} ${item}${RUNS > 1 ? ` #${n + 1}` : ""} (load ${load1().toFixed(1)})`);
       if (TOOL === "first-minute") {
-        run("firstminute.mjs", ["--out", out, ...(item === "orbit" ? ["--orbit"] : []), "--secs", String(opt("secs", 60))]);
+        run("firstminute.mjs", ["--out", out, ...(item === "orbit" ? ["--orbit"] : []), "--secs", String(opt("secs", 60)), ...(flag("profile") ? ["--profile"] : [])]);
         const runs = JSON.parse(readFileSync(out, "utf8"));
         const text = showFirstMinute(runs);
         console.log(text);
@@ -682,7 +684,7 @@ async function runTool(commit) {
         console.log(r.stdout);
         md.push(`\n### ${item}\n\n\`\`\`\n${r.stdout}\`\`\``);
       } else if (TOOL === "hitch") {
-        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10))]);
+        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10)), ...(flag("profile") ? ["--profile"] : [])]);
         const h = JSON.parse(readFileSync(out, "utf8"));
         rows.push([item, h]);
       } else if (TOOL === "shots") {
@@ -695,12 +697,12 @@ async function runTool(commit) {
       }
     }
   if (TOOL === "first-minute") {
-    md.push("", "| Run | first picture s | frames > 100 ms after it | longest ms | frames > 50 ms in its first 10 s | frozen ms | pipelines (after it) | load |", "|---|---|---|---|---|---|---|---|");
-    for (const [label, x, load] of rows) md.push(`| ${label} | ${(x.firstPicture / 1000).toFixed(2)} | ${x.over100} | ${x.longest} | ${x.over50first10} | ${x.frozenFirst10} | ${x.pipelines} (${x.pipelinesAfter}) | ${load?.join(" → ")} |`);
+    md.push("", "| Run | first picture s | frames > 100 ms after it | longest ms | frames > 50 ms in its first 10 s | frozen ms | picture gaps > 100 ms (longest) | pipelines (after it) | load |", "|---|---|---|---|---|---|---|---|---|");
+    for (const [label, x, load] of rows) md.push(`| ${label} | ${(x.firstPicture / 1000).toFixed(2)} | ${x.over100} | ${x.longest} | ${x.over50first10} | ${x.frozenFirst10} | ${x.pictureGaps100 ?? "-"} (${x.pictureGap ?? "-"}) | ${x.pipelines} (${x.pipelinesAfter}) | ${load?.join(" → ")} |`);
   } else if (TOOL === "hitch") {
-    md.push("", "| Action | longest ms | frames > 100 ms | > 50 ms (ms) | new pipelines | shader modules | textures | top scripts | load |", "|---|---|---|---|---|---|---|---|---|");
+    md.push("", "| Action | longest ms | frames > 100 ms | > 50 ms (ms) | picture gaps > 100 ms (longest) | new pipelines | shader modules | textures | top scripts | load |", "|---|---|---|---|---|---|---|---|---|---|");
     for (const [item, h] of rows)
-      md.push(h.error ? `| ${item} | error: ${h.error} |` : `| ${item} | ${h.longest} | ${h.over100} | ${h.over50} (${h.sumOver50}) | ${h.newPipelines} | ${h.newShaders} | ${h.newTextures} | ${h.loafTop.slice(0, 3).map((e) => `${e.ms}: ${e.scripts.slice(0, 2).map((x) => `${x[0]} ${x[3]}`).join(", ")}`).join("; ")} | ${h.load.join(" → ")} |`);
+      md.push(h.error ? `| ${item} | error: ${h.error} |` : `| ${item} | ${h.longest} | ${h.over100} | ${h.over50} (${h.sumOver50}) | ${h.pictureGaps100 ?? "-"} (${h.pictureGap ?? "-"}) | ${h.newPipelines} | ${h.newShaders} | ${h.newTextures} | ${h.loafTop.slice(0, 3).map((e) => `${e.ms}: ${e.scripts.slice(0, 2).map((x) => `${x[0]} ${x[3]}`).join(", ")}`).join("; ")} | ${h.load.join(" → ")} |`);
   } else if (TOOL === "load") {
     md.push("", "| Network | first paint | canvas | map ready | settled | longest tasks | load |", "|---|---|---|---|---|---|---|");
     for (const [item, l] of rows) md.push(`| ${item} | ${l.marks.fcp} | ${l.marks.canvas} | ${l.marks.mapa} | ${l.marks.settled} | ${l.loafTop.slice(0, 3).map((x) => `${x[1]} at ${x[0]}`).join(", ")} | ${l.load} |`);

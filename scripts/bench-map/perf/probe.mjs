@@ -238,7 +238,7 @@ try {
 } catch (e) {
   out.error = String(e.stack || e);
 } finally {
-  page.close();
+  await page.close();
   await c.stop();
 }
 writeFileSync(OUT, JSON.stringify(out, null, 1));

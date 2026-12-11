@@ -164,14 +164,18 @@ export async function acquireBenchLock(command = process.argv.slice(1).join(" ")
  * Between two scenarios of a long run: once this run has held the lock for
  * --hold-minutes (default 10) and another bench is waiting, hands the lock
  * on and queues again at the back, so runs interleave instead of one waiting
- * out a 30-minute run. Its Chrome and server stay up, idle, meanwhile.
+ * out a 30-minute run. Its Chrome and server stay up meanwhile; `idle` first
+ * closes every tab of its Chrome on a page (bench-map.mjs: idleChrome).
  */
-export async function shareBenchLock(args = process.argv) {
+export async function shareBenchLock(args = process.argv, idle = async () => {}) {
   if (!held) return;
   const i = args.indexOf("--hold-minutes");
   const minutes = i >= 0 ? Number(args[i + 1]) : 10;
   if (Date.now() - heldSince < minutes * 60000 || queue().length === 0) return;
   console.log(`bench lock: held ${minutes} min and others are waiting; handing it on, then queueing again`);
+  // Nothing of this run may draw while another holds the lock (a tab left
+  // on the map drew at 60 frames a second, ~130 % CPU, skewing both runs).
+  await idle();
   release();
   await waitTurn();
 }

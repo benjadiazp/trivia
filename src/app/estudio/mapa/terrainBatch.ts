@@ -80,10 +80,24 @@ const boxOf = (chunk: Chunk): Box => {
   return { minX: cx + minX, maxX: cx + maxX, minZ: cz + minZ, maxZ: cz + maxZ, top: cy + top };
 };
 
+// A normal for the batch's vertices, all zero. The ground's material never
+// reads normals (its light is in its pictures), but three's batch shader
+// turns each vertex's normal by its piece's matrix, and without the
+// attribute every pipeline warned 'Vertex attribute "normal" not found'.
+// Four signed bytes a vertex (WebGPU strides are whole words: two would be
+// padded, and three then changes the attribute's size), sent to the GPU once
+// (makeGeometry); the levels' copies are views of one shared array.
+let zeroNormals = new Int8Array(0);
+const normalsFor = (n: number) => {
+  if (zeroNormals.length < n * 4) zeroNormals = new Int8Array(n * 4);
+  return new THREE.BufferAttribute(zeroNormals.subarray(0, n * 4), 4, true);
+};
+
 const levelGeometry = (level: ChunkLevel) => {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(level.positions, 3));
   g.setAttribute("uv", new THREE.BufferAttribute(level.uvs, 2));
+  g.setAttribute("normal", normalsFor(level.positions.length / 3));
   g.setIndex(new THREE.BufferAttribute(level.index, 1));
   return g;
 };
@@ -225,6 +239,12 @@ export function createTerrainBatch(o: {
       // A quarter more than it lacks (by the room taken so far), so it grows now and then, not every tile.
       batch.setGeometrySize(Math.ceil(Math.max(s._maxVertexCount, (s._nextVertexStart + r.vertices) * 1.25)), Math.ceil(Math.max(s._maxIndexCount, (s._nextIndexStart + r.indices) * 1.25)));
     const id = batch.addGeometry(levelGeometry(l), r.vertices, r.indices);
+    // The zeros copied in change nothing: no upload of the whole normal
+    // buffer for them (three marks it all changed); a new buffer (the batch
+    // grown) is sent whole when made.
+    const normals = batch.geometry.getAttribute("normal") as THREE.BufferAttribute;
+    normals.clearUpdateRanges();
+    normals.addUpdateRange(0, 0);
     const k = { id, ...r };
     room.set(id, k);
     return k;

@@ -1,13 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import recordedClips from "@/data/voice-clips.json";
 import { toSpokenText } from "./spokenText.mjs";
 
 // Lines recorded with ElevenLabs (scripts/generate-voice.mjs), by game and
 // by the exact text spoken. Anything else is read by the browser voice.
 export type SpeechGame = "trivia" | "rosco" | "quien" | "mapa";
-const CLIPS = recordedClips as Record<string, Record<string, string>>;
+type Clips = Record<string, Record<string, string>>;
+// The list (~165 kB) is loaded apart from the page: the games ask for it as
+// they mount, the map with its first line. A line spoken before it arrives
+// waits for it, so it still plays from its recording.
+let CLIPS: Clips | null = null;
+let clipsLoading: Promise<Clips> | null = null;
+const loadClips = () =>
+  (clipsLoading ??= import("@/data/voice-clips.json").then(
+    (m) => (CLIPS = m.default as Clips),
+    // No list (offline and never saved): the browser voice reads.
+    () => (CLIPS = {})
+  ));
 
 const STORAGE_KEY = "tts-enabled";
 
@@ -43,7 +53,7 @@ const pickSpanishVoice = () => {
 };
 
 const clipFor = (game: SpeechGame | undefined, text: string) =>
-  game ? CLIPS[game]?.[text] : undefined;
+  game ? CLIPS?.[game]?.[text] : undefined;
 
 // Recordings downloaded ahead of time, so a line starts without waiting for
 // the network (venue Wi-Fi can be slow). Kept small: the oldest are dropped.
@@ -51,6 +61,10 @@ const preloaded = new Map<string, HTMLAudioElement>();
 const MAX_PRELOADED = 64; // a whole rosco: 25 letters, 25 definitions and more
 
 const preloadLines = (game: SpeechGame, lines: string[]) => {
+  if (!CLIPS) {
+    void loadClips().then(() => preloadLines(game, lines));
+    return;
+  }
   for (const text of lines) {
     const file = clipFor(game, text);
     if (!file || preloaded.has(file)) continue;
@@ -114,6 +128,12 @@ const sayWithBrowser = (text: string, done: () => void) => {
 const speakLines = (lines: string[], game: SpeechGame | undefined, onDone?: () => void) => {
   stopAll();
   const id = playback;
+  if (game && !CLIPS) {
+    // The list is still on its way: speak once it is here (unless something
+    // else was said or stopped meanwhile).
+    void loadClips().then(() => id === playback && speakLines(lines, game, onDone));
+    return;
+  }
   const next = (i: number) => {
     if (id !== playback) return;
     if (i >= lines.length) return onDone?.();
@@ -150,11 +170,23 @@ export default function useSpeech(game?: SpeechGame) {
   // Read after mount (browser APIs and localStorage), so the server render
   // matches the first client render.
   useEffect(() => {
+    let gone = false;
+    const hasClips = () => Object.keys(CLIPS?.[game ?? ""] ?? {}).length > 0;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSupported(isSupported() || Object.keys(CLIPS[game ?? ""] ?? {}).length > 0);
+    setSupported(isSupported() || hasClips());
     setEnabledState(localStorage.getItem(STORAGE_KEY) !== "false");
     // Some browsers load voices asynchronously; touching getVoices() starts it.
     if (isSupported()) speechSynthesis.getVoices();
+    // The games speak soon after they mount: their list comes now. The map
+    // asks for it with its first line, unless it is the only voice there is.
+    if (game && !CLIPS && (game !== "mapa" || !isSupported())) {
+      void loadClips().then(() => {
+        if (!gone) setSupported(isSupported() || hasClips());
+      });
+    }
+    return () => {
+      gone = true;
+    };
   }, [game]);
 
   const cancel = useCallback(() => stopAll(), []);
