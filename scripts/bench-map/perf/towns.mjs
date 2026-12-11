@@ -39,8 +39,14 @@ const POSES = {
   // A year change at the same place: the towns of -1000, then of 30 again.
   "jerusalen-1000": ["jerusalen", -1000, 0.1, [0.55, 0.6, 0.55]],
   "jerusalen-30-again": ["jerusalen", 30, 0.1, [0.55, 0.6, 0.55]],
+  // In the streets: the point looked at moved off the temple (world units, 1 = 10 km) into the houses.
+  "jerusalen-30-casas": ["jerusalen", 30, 0.01, [0.6, 0.4, 0.6], [-0.03, 0.015]],
+  "jerusalen-30-casas2": ["jerusalen", 30, 0.01, [-0.6, 0.4, 0.5], [-0.01, 0.035]],
+  // A paved classical town (row 2: slabs of its stone).
+  "antioquia-30": ["antioquia", 30, 0.02, [0.55, 0.5, 0.55]],
+  "antioquia-30-calle": ["antioquia", 30, 0.008, [0.6, 0.35, 0.6], [0.01, 0.01]],
 };
-const poses = opt("poses", Object.keys(POSES).join(",")).split(",");
+const poses = opt("poses", Object.keys(POSES).filter((n) => !/casas|antioquia/.test(n)).join(",")).split(",");
 
 // Workers: every one the page makes, its script, whether it answered or failed.
 const WATCH = `
@@ -74,7 +80,7 @@ window.__settleTowns = async () => {
   return { settled: false, busy: true, ms: Math.round(performance.now() - t0) };
 };`;
 const GO = (name) => {
-  const [place, year, distance, [dx, dy, dz]] = POSES[name];
+  const [place, year, distance, [dx, dy, dz], [sx, sz] = [0, 0]] = POSES[name];
   return `(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     mapa.setYear(${year}); await sleep(2500);
@@ -87,6 +93,8 @@ const GO = (name) => {
       at.copy(camera.position);
     }
     const t = controls.target;
+    t.x += ${sx};
+    t.z += ${sz};
     const len = Math.hypot(${dx}, ${dy}, ${dz});
     camera.position.set(t.x + ${dx} / len * ${distance}, t.y + ${dy} / len * ${distance}, t.z + ${dz} / len * ${distance});
     controls.update();

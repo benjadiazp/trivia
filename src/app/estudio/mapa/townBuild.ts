@@ -166,8 +166,11 @@ export const seeded = (text: string, from?: number): Seeded => {
 export const inside = (x: number, z: number, poly: [number, number][]) => {
   let c = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i];
-    const [xj, zj] = poly[j];
+    // Read by index: destructuring makes garbage where this runs each frame (the walkers).
+    const xi = poly[i][0];
+    const zi = poly[i][1];
+    const xj = poly[j][0];
+    const zj = poly[j][1];
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
   }
   return c;
@@ -1010,7 +1013,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
 export function surfaceOf(raised: Raised[], groundAt: (x: number, z: number) => number) {
   return (gx: number, gz: number) => {
     let y = groundAt(gx, gz);
-    for (const p of raised) {
+    // An index, not for-of: this runs for every person every frame.
+    for (let k = 0; k < raised.length; k++) {
+      const p = raised[k];
       const dx = gx - p.x;
       const dz = gz - p.z;
       if (Math.abs(dx) > p.w + p.d || Math.abs(dz) > p.w + p.d) continue;

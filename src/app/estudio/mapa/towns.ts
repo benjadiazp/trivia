@@ -598,7 +598,8 @@ export function createTowns(ctx: TownContext) {
     if (workerStarted || workerState !== "starting") return;
     workerStarted = true;
     try {
-      worker = townsWorker();
+      // ?pueblos=mudo: a worker that never answers (to test building here meanwhile).
+      worker = new URLSearchParams(location.search).get("pueblos") === "mudo" ? new Worker(URL.createObjectURL(new Blob([""], { type: "text/javascript" }))) : townsWorker();
     } catch (err) {
       workerFailed(err);
       return;
