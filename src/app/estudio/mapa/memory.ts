@@ -3,7 +3,7 @@
 // iOS gives a Safari tab far less than the device has (an iPhone tab is
 // killed past a limit Apple doesn't publish, thought to be ~1.5-2 GB, and the
 // page reloads: the owner saw that when
-// moving the timeline). Phones and tablets, devices that report 4 GB or less
+// moving the timeline). Phones, devices that report 4 GB or less
 // (navigator.deviceMemory, Chrome only) and small screens get the "low"
 // budget: fewer terrain tiles kept, smaller pictures, fewer people, fields and
 // particles, smaller shadow maps. `?memoria=baja` (or `?memoria=normal`)
@@ -19,12 +19,13 @@ const detect = (): MemoryTier => {
   if (asked === "baja") return "low";
   if (asked === "normal") return "normal";
   const ua = navigator.userAgent;
-  // iPadOS reports itself as a Mac: a Mac has no touch screen.
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  const android = /Android/.test(ua);
+  // Phones only. The iPads (iPadOS reports itself as a Mac with a touch
+  // screen) get the full budget: the owner wants the richer look there
+  // (2026-12-10); their screens are large, so they don't match `small`.
+  const phone = /iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua));
   const reported = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const small = Math.min(window.screen.width, window.screen.height) < 600;
-  return ios || android || (reported != null && reported <= 4) || small ? "low" : "normal";
+  return phone || (reported != null && reported <= 4) || small ? "low" : "normal";
 };
 
 export const MEMORY_TIER: MemoryTier = detect();
