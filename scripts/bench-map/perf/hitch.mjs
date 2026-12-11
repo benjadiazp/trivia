@@ -11,6 +11,9 @@ import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { PRE } from "./hooks.mjs";
 import { nameAt } from "./resolve.mjs";
+import { guard } from "../guard.mjs";
+// One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
+await guard(process.argv.slice(2));
 
 const args = process.argv.slice(2);
 const opt = (n, f) => {

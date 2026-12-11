@@ -5,6 +5,9 @@ import { launchChrome, openPage, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
+import { guard } from "../guard.mjs";
+// One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
+await guard(process.argv.slice(2));
 const args = process.argv.slice(2);
 const opt = (n, f) => {
   const i = args.indexOf(`--${n}`);
