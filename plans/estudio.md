@@ -2820,8 +2820,16 @@ why each part is computed where it is:
     them over 70 ms. Before (the merged build, mirror unwarmed, but its
     `lago` pose was then off the water, so the mirror never ran): 267 and
     33 ms; the ~270 ms frame comes at the flight's start (~1.1 s) in both
-    builds and has nothing of the mirror in it (the second build's run
-    puts it on the bundled worker's creation, chunk line 437).
+    builds and has nothing of the mirror in it. Final build against main
+    a2bdd30, `lago` interleaved (load 2-4): main 50 and 67 ms longest, 0-2
+    frames over 50 ms; this build 83, 100, 67, 67, 83, 83 and once 1617 ms
+    (one run in eight), 1-4 frames over 50 ms. The long frames are put on
+    the terrain paint worker's answer (its `onmessage`, chunk line 437,
+    col 544, and what its promises run) and the frame loop; not profiled
+    yet, so whether the mirror's warm or the light of the land's work adds
+    to them is open: to look at with `--hitch lago --profile`. First minute
+    (`--first-minute`): no frame over 100 ms, nothing frozen, with and
+    without `reflejos=0`.
   - Not a post-chain SSR: the pass has no normals or reflectivity (adding
     an attachment rebuilds every material, "one layout per visit"), and the
     water is transparent, not in the depth it would march. The mirror is the
