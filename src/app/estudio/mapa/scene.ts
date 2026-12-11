@@ -2190,6 +2190,7 @@ export async function createMapScene(
     vfx,
     changed: (ground) => campChanged(ground),
     points: gpu ? (g, m) => gpu.pointSprites(g as never, m as never) as unknown as THREE.Mesh : undefined,
+    work,
   });
   campContains = (x, z) => camp.contains(x, z);
   disposables.push(camp);
@@ -3013,10 +3014,15 @@ export async function createMapScene(
     }
   };
   window.addEventListener("keydown", walkKeys, true);
+  // The orbit stands on a town's platforms and courts too (as the walk and
+  // the people do): on the ground alone, the camera at street level by the
+  // temple sat inside the mount, whose walls are seen only from outside,
+  // and the city showed through them.
+  const standXZ = (x: number, z: number) => Math.max(groundXZ(x, z), towns.surfaceAt(x, z));
   const keepToGround = () => {
     if (flight || walking || cinema.owns) return;
     const t = controls.target;
-    const gy = groundXZ(t.x, t.z);
+    const gy = standXZ(t.x, t.z);
     const dy = gy - t.y;
     if (Math.abs(dy) > 1e-7) {
       const step = Math.abs(dy) < 2 * METER ? dy : dy * 0.35;
@@ -3025,7 +3031,7 @@ export async function createMapScene(
       requestRender();
     }
     const d = camera.position.distanceTo(t);
-    const floor = groundXZ(camera.position.x, camera.position.z) + Math.max(4 * METER, d * 0.08);
+    const floor = standXZ(camera.position.x, camera.position.z) + Math.max(4 * METER, d * 0.08);
     if (camera.position.y < floor) {
       camera.position.y = floor;
       requestRender();
@@ -3064,6 +3070,8 @@ export async function createMapScene(
       const visibleWidth = 2 * distance * Math.tan(toRad(camera.fov / 2)) * camera.aspect;
       center.addScaledVector(right, -options.shiftX * visibleWidth);
     }
+    // Landing on a platform or court there (keepToGround would lift it after the flight).
+    center.y = Math.max(center.y, standXZ(center.x, center.z));
     fly(center.clone().add(direction.multiplyScalar(distance)), center);
   };
   // Stories: scenes played on the map, step by step. The camera follows the
