@@ -66,8 +66,8 @@ import { BUDGET } from "../memory";
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
 import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
-import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, cardTile, type Impostor } from "../impostors";
-import { runAll, type FrameWork } from "../frameWork";
+import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardTile, type Impostor } from "../impostors";
+import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
 import { u } from "./common";
@@ -916,7 +916,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const tile = cardTile(MODELS[model].meters);
     const page = pageFor(tile);
     const layer = page.used++;
-    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target!, layer } });
+    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target!, layer }, light: bakeLight(scene) });
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
     addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer });
@@ -1041,50 +1041,61 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let firstDynamic = 0;
   let lastUpdate = 0;
   // Written element by element: no small arrays made per copy (they ran
-  // for every moving copy that grew or shrank, every frame).
-  const write = (n: number, inst: ModelInstance) => {
+  // for every moving copy that grew or shrank, every frame). Into the
+  // buffers' own arrays, or a placement's staging copies (placeSteps).
+  const write = (n: number, inst: ModelInstance, p = posYaw.array, s = scaleStretch.array, t = tilts.array) => {
     const o = n * 4;
-    const p = posYaw.array;
     p[o] = inst.position.x;
     p[o + 1] = inst.position.y;
     p[o + 2] = inst.position.z;
     p[o + 3] = inst.yaw;
-    const s = scaleStretch.array;
     const st = inst.stretch;
     s[o] = inst.scale * METER;
     s[o + 1] = st ? st[0] : 1;
     s[o + 2] = st ? st[1] : 1;
     s[o + 3] = st ? st[2] : 1;
-    const t = tilts.array;
     t[n * 2] = inst.tilt ? inst.tilt[0] : 0;
     t[n * 2 + 1] = inst.tilt ? inst.tilt[1] : 0;
   };
-  const writeInfo = (n: number, inst: ModelInstance) => {
-    const m = MODELS[inst.model].meters;
+  // What a copy's info needs of its model, looked up once a model (the
+  // spread Math.max over its metres ran for every copy of every placement).
+  type ModelRec = { index: number; reach: number; factor: number; anim?: AnimData };
+  const modelRecs = new Map<string, ModelRec>();
+  const recOf = (model: string) => {
+    let r = modelRecs.get(model);
+    if (!r) {
+      const m = MODELS[model].meters;
+      r = { index: indexOf(model), reach: Math.max(m[0], m[1], m[2]), factor: sizeFactor(model), anim: MODELS[model].anim };
+      modelRecs.set(model, r);
+    }
+    return r;
+  };
+  const writeInfo = (n: number, inst: ModelInstance, a = info.array, r = recOf(inst.model)) => {
     const st = inst.stretch;
-    const radius = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (st ? Math.max(st[0], st[1], st[2]) : 1);
-    const a = info.array;
     const o = n * 4;
-    a[o] = radius;
-    a[o + 1] = sizeFactor(inst.model) * inst.scale;
-    a[o + 2] = indexOf(inst.model);
+    a[o] = r.reach * inst.scale * METER * (st ? Math.max(st[0], st[1], st[2]) : 1);
+    a[o + 1] = r.factor * inst.scale;
+    a[o + 2] = r.index;
     a[o + 3] = flagsOf(inst);
   };
   /** The state a copy starts with (its walk then goes on on the GPU). */
-  const writeStart = (n: number, inst: ModelInstance, now: number) => {
-    const anim = MODELS[inst.model].anim;
+  const writeStart = (n: number, inst: ModelInstance, now: number, a = startState.array, r = recOf(inst.model)) => {
+    const o = n * 4;
+    const anim = r.anim;
     if (!anim) {
-      startState.array.set([0, 0, 0, 0], n * 4);
+      a[o] = a[o + 1] = a[o + 2] = a[o + 3] = 0;
       return;
     }
-    strides.array[indexOf(inst.model)] = anim.clips.walk.stride || 1.4;
+    strides.array[r.index] = anim.clips.walk.stride || 1.4;
     const g = gaitOf(inst, inst.position.x, inst.position.z, 1 / (METER * inst.scale), anim.clips.walk.stride || 1.4, now);
-    startState.array.set([1, g.phase, g.idle, g.walking], n * 4);
+    a[o] = 1;
+    a[o + 1] = g.phase;
+    a[o + 2] = g.idle;
+    a[o + 3] = g.walking;
   };
   /** Its own clip, if any; true if that changed. */
-  const writePlay = (n: number, inst: ModelInstance) => {
-    const v = clipState(MODELS[inst.model].anim, inst.clip);
-    const a = play.array as Float32Array;
+  const writePlay = (n: number, inst: ModelInstance, a = play.array as Float32Array, r = recOf(inst.model)) => {
+    const v = clipState(r.anim, inst.clip);
     const o = n * 4;
     if (a[o] === v[0] && a[o + 1] === v[1] && a[o + 2] === Math.fround(v[2]) && a[o + 3] === Math.fround(v[3])) return false;
     a[o] = v[0];
@@ -1105,43 +1116,84 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     a.addUpdateRange(from * a.itemSize, (to - from) * a.itemSize);
     a.needsUpdate = true;
   };
-  const place = (list: ModelInstance[]) => {
-    const before = new Map<ModelInstance, number>();
-    instances.forEach((inst, n) => before.set(inst, n));
-    const known = list.filter((i) => MODELS[i.model]);
-    instances = [...known.filter((i) => !i.dynamic), ...known.filter((i) => i.dynamic)];
-    firstDynamic = instances.length - known.filter((i) => i.dynamic).length;
-    if (instances.length > capacity) {
-      build(Math.max(4096, 2 ** Math.ceil(Math.log2(instances.length * 1.25))));
-      // New buffers: nothing to carry over.
-      before.clear();
+  // --- Placing a new list of copies ----------------------------------------------
+  // A year change hands over ~100,000 copies (the towns, trees, fields'
+  // crews…): written in one go, that was a frame of 90-120 ms on the Mac and
+  // ~350-390 ms on the phones (package 3's towns.mjs year). Now the copies
+  // are written a few thousand a step on the frame budget (frameWork.ts)
+  // into staging copies of the buffers, while the GPU keeps drawing the old
+  // list; the last step copies them in and sends only the stretch in use.
+  // Each copy's slot is kept in `slotOf` for the next placement (a walker's
+  // state is carried from its old slot: `previous`).
+  let slotOf = new Map<ModelInstance, number>();
+  let placing: WorkHandle | null = null;
+  const staging = new Map<THREE.StorageBufferAttribute, Float32Array | Uint32Array>();
+  const stagingOf = (a: THREE.StorageBufferAttribute) => {
+    let s = staging.get(a);
+    const live = a.array as Float32Array | Uint32Array;
+    if (!s || s.length !== live.length) staging.set(a, (s = live instanceof Uint32Array ? new Uint32Array(live.length) : new Float32Array(live.length)));
+    return s;
+  };
+  // Copies a step: ~1-2 ms on the Mac, a few on a phone.
+  const PLACE_CHUNK = BUDGET.tier === "low" ? 1500 : 4000;
+  function* placeSteps(list: ModelInstance[], staged: boolean): Generator<unknown, void, undefined> {
+    const statics: ModelInstance[] = [];
+    const moving: ModelInstance[] = [];
+    for (const i of list) if (MODELS[i.model]) (i.dynamic ? moving : statics).push(i);
+    const next = statics.concat(moving);
+    const n = next.length;
+    if (n > capacity) {
+      // New buffers: nothing to carry over, and the old list can't be drawn
+      // from them meanwhile, so this one is written at once.
+      build(Math.max(4096, 2 ** Math.ceil(Math.log2(n * 1.25))));
+      slotOf = new Map();
+      staged = false;
     }
-    // Each model's stretch of every level's list.
+    const target = (a: THREE.StorageBufferAttribute) => (staged ? stagingOf(a) : (a.array as Float32Array | Uint32Array));
+    const p = target(posYaw) as Float32Array;
+    const sc = target(scaleStretch) as Float32Array;
+    const t = target(tilts) as Float32Array;
+    const inf = target(info) as Float32Array;
+    const st = target(startState) as Float32Array;
+    const pl = target(play) as Float32Array;
+    const prev = target(previous) as Uint32Array;
+    const slots = new Map<ModelInstance, number>();
     const perModel = new Map<number, number>();
-    for (const inst of instances) {
-      const m = indexOf(inst.model);
-      perModel.set(m, (perModel.get(m) ?? 0) + 1);
+    const now = performance.now() / 1000;
+    for (let k = 0; k < n; k++) {
+      const inst = next[k];
+      const r = recOf(inst.model);
+      perModel.set(r.index, (perModel.get(r.index) ?? 0) + 1);
+      write(k, inst, p, sc, t);
+      writeInfo(k, inst, inf, r);
+      writeStart(k, inst, now, st, r);
+      writePlay(k, inst, pl, r);
+      prev[k] = slotOf.get(inst) ?? 0xffffffff;
+      slots.set(inst, k);
+      if (staged && k % PLACE_CHUNK === PLACE_CHUNK - 1) yield;
     }
+    // The swap, in one step: the new list goes in whole.
+    if (staged)
+      for (const [a, arr] of [[posYaw, p], [scaleStretch, sc], [tilts, t], [info, inf], [startState, st], [play, pl], [previous, prev]] as const)
+        (a.array as Float32Array | Uint32Array).set(arr.subarray(0, n * a.itemSize));
+    instances = next;
+    firstDynamic = statics.length;
+    slotOf = slots;
     let offset = 0;
-    for (const [m, n] of perModel) {
+    for (const [m, count] of perModel) {
       offsets.array[m] = offset;
-      offset += n;
+      offset += count;
     }
     offsets.needsUpdate = true;
-    const now = performance.now() / 1000;
-    instances.forEach((inst, n) => {
-      write(n, inst);
-      writeInfo(n, inst);
-      writeStart(n, inst, now);
-      writePlay(n, inst);
-      previous.array[n] = before.get(inst) ?? 0xffffffff;
-    });
     carryPending = true;
     // New copies: every draw may be needed until the GPU says otherwise.
-    for (const d of draws) d.seen = performance.now() / 1000;
+    for (const d of draws) d.seen = now;
     strides.needsUpdate = true;
+    // Only the stretch in use is sent (the buffers have room for 1.25-2.5x
+    // as many); past it the cull never reads.
     for (const a of [posYaw, scaleStretch, tilts, info, startState, previous, play]) {
       a.clearUpdateRanges();
+      a.addUpdateRange(0, Math.max(1, n) * a.itemSize);
       a.needsUpdate = true;
       whole.add(a);
     }
@@ -1154,6 +1206,24 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       load(modelNames[model], L - 1);
       addStandIn(modelNames[model]);
     }
+    requestRender();
+  }
+  const place = (list: ModelInstance[]) => {
+    placing?.cancel();
+    placing = null;
+    // A short list (a story's few copies, the start) at once; a large one
+    // over a few frames.
+    if (!work || list.length < PLACE_CHUNK * 2) {
+      runAll(placeSteps(list, false));
+      return;
+    }
+    const handle: WorkHandle = work.add("models place", placeSteps(list, true), {
+      priority: -1,
+      onDone: () => {
+        if (placing === handle) placing = null;
+      },
+    });
+    placing = handle;
   };
   let touched = false;
 
@@ -1170,6 +1240,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   wantedBack.name = "models-wanted";
   countsBack.name = "models-counts";
   const counted = new Uint8Array(MAX_MODELS * S);
+  // ?depurar: the copies each draw had at the last read-back, the models
+  // hidden by hand and a level-of-detail scale set by hand (to look at a
+  // card and its model side by side).
+  let lastDrawn: number[] = [];
+  let hidden: Set<string> | null = null;
+  let lodByHand: number | null = null;
   const readBack = async () => {
     reading = true;
     const models = modelNames.length;
@@ -1196,6 +1272,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         wanted.needsUpdate = true;
       }
       const drawn = new Uint32Array((c as unknown as THREE.ReadbackBuffer).buffer as ArrayBuffer);
+      lastDrawn = draws.map((d) => (d.counter < drawn.length ? drawn[d.counter] : 0));
       let dc = 0;
       let tris = 0;
       let copies = 0;
@@ -1303,7 +1380,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     }
     far.value = camera.far;
     pixels.value = renderer.domElement.clientHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    lod.value = lodScale(renderer as unknown as Parameters<typeof lodScale>[0], camera.fov) * budgetBias;
+    lod.value = lodByHand ?? lodScale(renderer as unknown as Parameters<typeof lodScale>[0], camera.fov) * budgetBias;
     passes.cull.count = Math.max(1, instances.length);
     passes.reset.count = Math.max(1, modelNames.length * S);
     passes.args.count = Math.max(1, draws.length);
@@ -1334,7 +1411,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const step = jump;
     if (step > Math.max(0.0005, 0.25 * Math.max(eye.value.y, 1e-4))) for (const d of draws) d.seen = now;
     lastEye.copy(eye.value);
-    for (const d of draws) d.mesh.visible = now - d.seen < 2;
+    for (const d of draws) d.mesh.visible = now - d.seen < 2 && !hidden?.has(modelNames[d.mesh.userData.model]);
     if (!reading && now - lastRead > 0.2) {
       lastRead = now;
       readBack();
@@ -1411,13 +1488,28 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         object.add(mesh);
       }
       const tile = cardTile(MODELS[model].meters, "normal");
-      const imp = runAll(bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile }));
+      // In the map's daylight (bakeLight): scripts/bake-cards.mjs checks the page is in it.
+      const light = bakeLight(scene);
+      if (!light) throw new Error("bakeCard: the map is not in daylight (or its sky's reflection isn't made yet)");
+      const imp = runAll(bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, light }));
       const target = imp.target as THREE.RenderTarget;
       const pixels = (await renderer.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height)) as Uint8Array;
       imp.dispose();
       let text = "";
       for (let i = 0; i < pixels.length; i += 0x8000) text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
       return { width: target.width, height: target.height, tile, size: imp.size, middle: imp.middle, rgba: btoa(text) };
+    },
+    /** ?depurar: what each draw holds (model, slot: 0-2 levels, 3 card, 4 stand-in; copies at the last read-back). */
+    drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0 })).filter((d) => d.copies > 0),
+    /** ?depurar: these models not drawn (null: all drawn again). */
+    hide(models: string[] | null) {
+      hidden = models ? new Set(models) : null;
+      requestRender();
+    },
+    /** ?depurar: the level-of-detail scale by hand (tiny: every copy a card; null: as measured). */
+    setLodScale(scale: number | null) {
+      lodByHand = scale;
+      requestRender();
     },
     /** ?depurar: the kinds that may have cards. */
     cardKinds: () => Object.keys(MODELS).filter((m) => MODELS[m].kind !== "hero"),
