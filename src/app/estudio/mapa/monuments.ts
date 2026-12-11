@@ -203,7 +203,7 @@ function templeMount(b: Builder, W: number, D: number, H: number) {
  * +x the north, −z the west, +z the east. Each gate is at the research's
  * place, projected into this frame and set on the nearest wall:
  * - south: the Huldah gates, the double (z −50) and the triple (z +7.5),
- *   high on the wall where the steps from the Ofel reached them;
+ *   at the top of the steps up from the Ofel;
  * - west: Robinson's Arch near the south-west corner (x −229), the
  *   stairway that came down to the Tiropeón street on arches; Barclay's gate
  *   (x −181) and Warren's (x +60) at the street; Wilson's Arch (x −89), the
@@ -237,25 +237,41 @@ function templeGates(b: Builder, W: number, D: number, H: number) {
       b.box(along + w / 2, y0, a2, along + w / 2 + 1, y1, c2, LINTEL, 0.02);
     }
   };
-  // South: the Huldah gates, double and triple (each opening its own arch).
-  const hy = H - 18;
-  for (const k of [-1, 1]) opening("x", S, -1, -50 + k * 4.2, 5.5, hy, hy + 7);
-  for (const k of [-1, 0, 1]) opening("x", S, -1, 7.5 + k * 6.6, 4.8, hy, hy + 7);
-  // The broad steps up to them from the south (the Ofel), across both.
-  for (let i = 0; i < 8; i++) b.box(S - 24 + i * 3, 0, -62, S, Math.min(hy, ((i + 1) * hy) / 8), 22, "#c9bea6", 0.03);
+  // The ground outside each gate, in this frame (metres; 0 is the highest
+  // corner, where the platform's own base ends): measured on the map's
+  // terrain at the near relief (Jerusalén 30 E.C., 12 m out from each wall).
+  // The real drops are about two thirds of these (the relief is drawn 1.5×
+  // near the camera), so the platform stands as tall over the valleys as
+  // the drawn ground makes it.
+  const G = { doble: -38, triple: -45, robinson: -41, barclay: -33, wilson: -16, warren: -12, tadi: -13 };
+  const BURIED = 8;
+  // South: the Huldah gates, double and triple (each opening its own arch),
+  // at the top of the steps up from the Ofel.
+  for (const [mid, n, w, g] of [
+    [-50, 2, 5.5, G.doble],
+    [7.5, 3, 4.8, G.triple],
+  ] as const) {
+    const sill = g + 3;
+    for (let k = 0; k < n; k++) opening("x", S, -1, mid + (k - (n - 1) / 2) * (w + 1.6), w, sill, sill + 7);
+    const half = (n * (w + 1.6)) / 2 + 3;
+    for (let i = 0; i < 6; i++) b.box(S - 18 + i * 3, g - BURIED, mid - half, S, g + ((i + 1) * 3) / 6, mid + half, "#c9bea6", 0.03);
+  }
   // West, at the street of the Tiropeón: Barclay's and Warren's gates.
-  opening("z", Wst, -1, -181, 5.5, 0, 9);
-  opening("z", Wst, -1, 60, 5, 0, 8);
-  // Robinson's Arch: from a gate high in the wall, a span out to a pier, and
-  // a stairway down from it southward to the street.
+  opening("z", Wst, -1, -181, 5.5, G.barclay + 0.3, G.barclay + 9);
+  opening("z", Wst, -1, 60, 5, G.warren + 0.3, G.warren + 8);
+  // Robinson's Arch: from a gate high in the wall (at the Royal Portico's
+  // level), a span out to a pier, and a stairway down from it southward to
+  // the street on its smaller arches.
   const ry = H - 9;
+  const rg = G.robinson;
   opening("z", Wst, -1, -229, 6, ry, ry + 6);
   b.box(-236, ry - 2, Wst - 15, -222, ry, Wst, ASHLAR, 0.02);
-  b.box(-236, 0, Wst - 22, -222, ry, Wst - 15, ASHLAR, 0.03);
-  const steps = 14;
+  b.box(-236, rg - BURIED, Wst - 22, -222, ry, Wst - 15, ASHLAR, 0.03);
+  const steps = 22;
   for (let i = 0; i < steps; i++) {
-    const x1 = -236 - i * 3.2;
-    b.box(x1 - 3.2, 0, Wst - 22, x1, ry * (1 - (i + 1) / (steps + 1)), Wst - 15, "#c9bea6", 0.03);
+    const x1 = -236 - i * 3.6;
+    const top = ry + (rg - ry) * ((i + 1) / (steps + 1));
+    b.box(x1 - 3.6, rg - BURIED, Wst - 22, x1, top, Wst - 15, "#c9bea6", 0.03);
   }
   // Wilson's Arch: the bridge at the court's level over the valley, on arches.
   const wy = H - 2;
@@ -263,9 +279,10 @@ function templeGates(b: Builder, W: number, D: number, H: number) {
   b.box(-96, wy - 2.5, Wst - 46, -82, wy, Wst, ASHLAR, 0.02);
   b.box(-96, wy, Wst - 46, -95.4, wy + 1.1, Wst, ASHLAR, 0.02);
   b.box(-82.6, wy, Wst - 46, -82, wy + 1.1, Wst, ASHLAR, 0.02);
-  for (const z of [Wst - 14, Wst - 30, Wst - 46]) b.box(-96, 0, z - 3, -82, wy - 2.5, z, ASHLAR, 0.03);
-  // North: Tadi. East: the east gate, a double opening in a gatehouse.
-  opening("x", N, 1, 11, 4.5, H - 11, H - 4);
+  for (const z of [Wst - 14, Wst - 30, Wst - 46]) b.box(-96, G.wilson - BURIED - 10, z - 3, -82, wy - 2.5, z, ASHLAR, 0.03);
+  // North: Tadi, at the ground there. East: the east gate at the court's
+  // level, a double opening in a gatehouse standing out from the wall.
+  opening("x", N, 1, 11, 4.5, G.tadi + 0.3, G.tadi + 7);
   b.box(91 - 11, H - 16, E, 91 + 11, H + 5, E + 4, ASHLAR, 0.02);
   for (const k of [-1, 1]) opening("z", E + 4, 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
 }
