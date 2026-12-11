@@ -567,6 +567,82 @@ Acceptance:
 - Far cards look the same in a screenshot at 3 km (the before and after
   side by side in the plan's scratchpad).
 
+**Status (2026-12-11): every item done** (commits 595dac6 … on the package 1
+branch). Measured on a quiet machine (load 1.3–3.4), WebGPU, held to 60:
+
+| | main (d721ad8) | package 1 |
+|---|---|---|
+| 1 km: render CPU / models / draws / tris | 1.90 / 1.53 ms / 83 / 3.12 M | 1.65 / 1.59 ms / 82 / 3.14 M |
+| 1 km: GPU memory / JS heap | 874 / 964 MB | 556 / 1184 MB |
+| street: render CPU / models / draws / tris | 2.26 / 1.41 ms / 124 / 5.17 M | 1.77 / 1.50 ms / 91 / 4.28 M |
+| street: GPU memory / JS heap | 1186 / 1488 MB | 690 / 1193 MB |
+| phone proxy, street: fps / mean / p95 / p99 / frames > 20 ms | 52.9 / 18.9 / 33.3 / 66.6 ms / 7 % | 55.4 / 18.1 / 16.8 / 50 ms / 4 % |
+| phone proxy, street: render CPU / draws / GPU memory | 7.04 ms / 80 / 711 MB | 4.42 ms / 63 / 461 MB |
+| phone proxy, 1 km: render CPU / GPU memory | 5.07 ms / 554 MB | 4.64 ms / 416 MB |
+
+Probe (`--probe`, before = 1394c9d, after = this package on it):
+
+| | before | after |
+|---|---|---|
+| street: textures | 894–918 MB | 575 MB |
+| 1 km: textures | 659 MB | 482 MB |
+| cards (RGBA8 atlases → KTX2 pages) | 170 MB | 13 MB (ETC2 on the Mac) |
+| allocation: webgpu/models.ts / crowd / travel | 23.5 / 12.8 / 4.5 MB/s | off the list (< 0.8) / 5.6 / 3.0 MB/s |
+| contact shadows | 22–28 ms/s | 9 ms/s |
+| pipelines at street | 322–329 | 294 (main's warm-up included) |
+
+Acceptance: models' allocation < 1 MB/s **met**; contact shadows < 0.2 ms
+**met** (0.15); textures at street ≤ 400 MB **not met** (575 MB: the rest
+is the roads' masks, terrain and post targets, packages 2 and 5), ≤ 500 at
+1 km met; the uncapped `--compare` was **not run** (the bench queue was
+shared by many agents; held to 60, render CPU −0.25 at 1 km and −0.5 ms at
+the street, the phone's −2.6 ms); `--memoria baja` year rounds not run;
+the cards at 3 km were broken before (see #2), so they now look right
+rather than the same: bench `--shots 3km` (scripts/bench-map/perf/shots.mjs)
+pictures both. What each became:
+- #4: `clipState` writes one shared array; the moving copies are written
+  element by element; the 5 Hz read-backs go into two kept `ReadbackBuffer`s
+  and read the lists' lengths for the models known (not the 160 kB of draw
+  arguments); the compute list is one kept array. crowd.ts's neighbour grid
+  is a counting sort into typed arrays and the group trail a ring;
+  travel.ts reuses its points and two lists (package 3's #4 part: done
+  here). `webgpu/models.ts` left the allocation profile (23.5 MB/s → under
+  its 0.8 MB/s floor); crowd 12.8 → 5.6, travel 4.5 → 3.0 MB/s.
+- #3: the still copies in a 50 m grid, their cards rewritten only when the
+  camera moves 5 m or every 0.5 s; only the written stretch uploaded.
+  22–28 → 9 ms/s (0.15 ms a frame, the moving copies).
+- #2: tiles by size (64 px for things ≤ 4 m, 128 for the rest; the phones
+  half), the WebGPU cards in array textures (pages of 8 or 16 layers, one
+  material each), baked only for the kinds the cull finds within card range
+  (a "card wanted" slot in the GPU's wanted list). Cards 170 → 67 MB at the
+  street, pipelines 322 → 257. **Found on the way:** WebGPU takes a target's
+  viewport and scissor from the target, not the renderer, so every WebGPU
+  card had been its last view stretched over the whole atlas; fixed
+  (impostors.ts).
+- #14: `lodScale` (models.ts): detail by the drawn pixels a radian, the
+  tuned distances at 745 px, 0.5–1.5× (the phones never past 1); a
+  triangle budget (7 M, phones 2 M) eases a bias down from the read-backs.
+  Card and stand-in ranges keep the plain distance.
+- #12a: each part's matrices and list start in one storage buffer, one
+  per-draw index uniform instead of four (three matrices).
+- #15: Hi-Z in the cull (estudio.md row 6), with the shadow's reach in the
+  tested box so the shadow passes skip hidden copies too; `post.depth()` is
+  a small marked hook in webgpu/post.ts (package 5's file). Street level:
+  5.6 → 3.7 M triangles, 129 → 80 draws.
+- #11: KTX2 through KTX-Software's `ktx` (KTX env or `--ktx`;
+  scripts/models/ktx2.mjs). Measured on four models before choosing:
+  UASTC 47 dB but 5× the WebP's bytes even with Zstandard, its RDO losing
+  more than ETC1S; ETC1S at its best quality 37 dB (colour) and 36 dB
+  (normals) at ~1.4×. So ETC1S everywhere (**minor**, to compare by eye;
+  `KTX2_NORMALS=uastc` for UASTC normals at 2.3×). The work folder's PNGs
+  were not at hand, so the published WebP was the source (a second lossy
+  step); new imports encode from the PNGs. 453 files 98.2 → 153.3 MB.
+- #20: scripts/bake-cards.mjs bakes every kind's card with the map's own
+  code in the bench's Chrome, encodes it as KTX2 (ETC1S, mipmaps; the
+  phones take the next level) and lists it in src/data/cards.json; the map
+  copies them into compressed array pages and bakes in the browser only
+  what has no file (import-models.mjs drops a re-imported kind's entry).
+
 ### Package 2: ground, roads and terrain (after package 0 steps 1–2; parallel with 1)
 
 Files: roads.ts, terrain.ts, life.ts (road/field GLSL), webgpu/ground.ts,
@@ -639,7 +715,7 @@ budgeted step, and the mask is now a sub-millisecond GPU draw.
     larger. Plain screens keep the mips (−11 MB on Retina only; the
     bench's 1× desktop keeps them, `--phone` shows it).
 - **The ground's texture count** (WebGPU, read from the WGSL of the ground's
-  pipeline: `look.mjs --eval "window.__textures()"`): 13 → 12 at 1 km with
+  pipeline: `poses.mjs --eval "window.__textures()"`): 13 → 12 at 1 km with
   the default shadows off. With three cascades that makes 15, under
   WebGPU's default of 16, so the shadows no longer need the raised limit
   (webgpu/index.ts still asks for it). three merges texture bindings by
@@ -714,7 +790,7 @@ budgeted step, and the mask is now a sub-millisecond GPU draw.
       slot its own smaller room (most slots draw a coarse level);
     - 16-bit indices per level batch;
     - or batch only the wide and detailed maps, whose room is exact.
-- Tools: `scripts/bench-map/perf/look.mjs` (same-pose screenshots under
+- Tools: `scripts/bench-map/perf/poses.mjs` (same-pose screenshots under
   the bench lock, the shaders' texture counts, page errors), `lookdiff.mjs`
   (two folders compared, with a difference picture), `lookcrop.mjs` (a
   detail enlarged).
@@ -735,6 +811,177 @@ Acceptance:
 - Package 0's first-minute and hitch acceptance still holds.
 - Probe at street: towns part < 0.3 ms, crowd garbage < 0.5 MB/s.
 - `cambio-de-año` heap flat; `arrastre` peak heap not higher.
+
+#### Package 3 status (2026-12-11): towns in a worker done; GPU crowds and #28 not done
+
+Done:
+- **#4, crowd and travel part:**
+  - crowd.ts keeps people in typed arrays. The neighbour grid is a
+    counting sort into hashed buckets, reused each step. Routes use reused
+    scratch, and the group's trail is a ring.
+  - It is the same crowd: old and new run in lockstep over 3,000 steps with
+    the same people and the same random draws, about 1.8× faster.
+  - Its own garbage: 2.97 → 0.14 MB/s for 600 people (Node, the same
+    town). The probe still charges ~4.5 MB/s to `step` (crowd.ts:540). That
+    is the scene's `groundOf` (scene.ts:194), inlined into it: it walks
+    `Map.values()` with an iterator on each miss of the last tile. It is
+    package 4's file; keeping the tiles in arrays would fix it.
+  - travel.ts: no array, object or key string per frame.
+  - Street point grids are keyed by numbers.
+  - The crowd is made in steps (`createCrowdSteps`), and as plain data for
+    the worker.
+- **Row 45, the towns' worker:**
+  - townBuild.ts holds the building, moved out of towns.ts unchanged.
+  - towns.worker.ts runs it on an exact copy of the ground near the town
+    (townGround.ts):
+    - the coarse maps;
+    - the loaded tiles' heights;
+    - the pads, in the scene's order (the order changes the sums);
+    - the relief.
+  - Checked against the scene's own ground: 0 difference.
+  - It hands back, as transferred typed arrays:
+    - the model copies and the blocks;
+    - the wall's mesh, with its AO worked out there;
+    - the crowd;
+    - the streets' ribbon;
+    - new great buildings' geometry.
+  - The main thread makes the copies a batch per step on frameWork, and
+    only uploads.
+  - One town is asked at a time, nearest first.
+  - It falls back to building the town on the main thread in three cases.
+    `flush` builds what is left the same way.
+    - A town's ground fell outside the tiles sent (counted as `missed`,
+      1–4 a session).
+    - The worker fails.
+    - The worker is slow to answer at load. The main thread builds
+      meanwhile, and the worker is used once it answers.
+  - `?pueblos=principal` builds on the main thread as before.
+  - `?pueblos=mudo` tests a worker that never answers. It was checked over
+    six year changes: the state goes to "slow", every town is built on the
+    main thread, and the settle wait ends.
+  - On that main-thread path, Babilonia's wall AO has one 300 ms step
+    (`towns babilonia wall ao grid`, cityWalls.ts, the content agent's).
+    In the worker it is off the main thread.
+- **How the worker starts:**
+  - It starts from a Blob over the bundler's chunk list. The bundler is
+    asked for the worker as usual, with a stand-in Worker that keeps its
+    URL.
+  - Seen here: a second worker made through Turbopack's shared entry
+    (`turbopack-worker-….js#params=…`) answered with nothing. Its watcher
+    saw two messages with undefined types. The masonry worker, made the
+    same way first, works.
+  - The modules also needed `window` and `screen` shims: `typeof window`
+    checks are compiled away in the page bundle. memory.ts threw while
+    being evaluated, and the error was swallowed. The terrain's and
+    masonry's workers should know this too.
+- **Package 0's leftovers for these files:**
+  - The swap handler is sliced. The blocks are worked out in steps before
+    the swap (cities.ts `prepareSteps`, colours parsed once). Each town's
+    street ribbon and each great building's placed copy are kept until its
+    ground changes.
+  - `createCrowd` is built in steps.
+- **Identical output:**
+  - Layout fingerprints match before, worker and main-thread builds:
+    - Jerusalén 30 E.C. `9f7m3e`;
+    - Babilonia 539 `e0wuxe`;
+    - Belén `15jmg9g`;
+    - Jerusalén again after −1000 `9f7m3e`.
+  - Same-pose screenshots, worker against main thread, are the same:
+    Jerusalén at 1 km and in the temple court, Babilonia, Belén, and after a
+    year change.
+  - Against a build of `main` (bf763b8, with row 2), two Jerusalén streets
+    of houses on the slope and Antioquía's paved streets show the same
+    houses, footings, street tones and walls. Only the walkers differ, and
+    they are random each run.
+- **Bench:**
+  - towns.ts `busy()` and `lastRebuild()`. A town in the worker queues no
+    budgeted work, so chrome.mjs SETTLE now waits on `busy()` too (marked
+    `[package 3]`).
+  - scripts/bench-map/perf/towns.mjs has the modes `workers`,
+    `fingerprint`, `year` and `shots`.
+  - scripts/bench-map/session.mjs runs several bench commands in one turn
+    of the lock.
+
+Measured on the Mac and the `--phone` proxy, against the build before
+(year mode, Jerusalén at 1 km):
+
+| Change | Mac main-thread ms, before → after | Mac towns shown, s | Phone main-thread ms | Phone towns shown, s |
+|---|---|---|---|---|
+| → −1000 | 1659 → 153 | 2.98 → 1.47 | 6561 → 388 | 18.2 → 1.9 |
+| → 30 | 1229 → 213 | 1.94 → 1.28 | 7421 → 801 | 17.3 → 2.7 |
+| → −539 | 1894 → 141 | 3.21 → 1.91 | 6593 → 352 | 19.3 → 2.5 |
+| → 30 | 1894 → 215 | 2.91 → 1.59 | 7291 → 798 | 16.7 → 2.6 |
+| → −1943 | 921 → 57 | 1.68 → 0.80 | 3706 → 205 | 10.7 → 1.1 |
+| → 30 | 788 → 177 | 1.18 → 0.77 | 7272 → 770 | 16.8 → 2.4 |
+
+- **The first minute:**
+  - Towns' main-thread time to the first settle: 3,119 → 711 ms.
+  - First-minute runs: Mac 0 frames > 100 ms (longest 83 ms, as before).
+    Phone first picture 3.46 s (3.52 before), 3 frames > 100 ms (2 before),
+    longest 333 ms (350 before).
+- **Not met: one frame over 100 ms per year change remains.**
+  - The longest step is still the swap: Mac 107–117 ms, phone 354–392 ms.
+  - Almost all of it is the scene's onChange handler, which reaches
+    `models.set` and farmland: 100–110 ms on the Mac, ~355 ms on the phone.
+    The towns' own part of the swap is 7–8 ms (phone 32 ms).
+  - That is package 1's `webgpu/models.ts` `place()` and package 4's
+    handler. A `models.set` that takes the changed range, or one done in
+    steps, would remove it.
+- **Hitch year, Mac:**
+  - Longest frame 567 → 533 ms. It is render and pipelines (scene.ts:2234),
+    with 114–115 new pipelines both times.
+  - On the phone the towns now arrive inside the hitch window (2.5 s
+    instead of ~17 s), so its 114 new pipelines and a 1.6 s render frame now
+    show there. Before, they came after the window ended.
+- **Probe at street:**
+  - towns part 0.38 ms (0.48 before). The 0.3 ms target is not met: the
+    rest is the crowd's ground queries above.
+- **After merging package 1, year mode on a quiet machine (load ~2):**
+  - Main-thread time per change: 50–199 ms (134–222 ms before that merge,
+    in the same session).
+  - Longest step: 33–117 ms; `changeMs` 33–112 ms.
+  - Towns shown after 0.77–1.81 s.
+- **After merging package 1 (cards and textures as KTX2):**
+  - `arrastre` GPU memory: worker 545 MB, main thread 541 MB, and `main`
+    before package 1 749 MB. The earlier 765 → 916 MB came from the
+    content, not from the worker.
+  - `arrastre` peak JS heap: worker 1,049 MB, main thread 1,398 MB.
+  - Street probe GPU attributes: worker 104 MB, main thread 103 MB.
+- **Heap, against `main` with the same content (bf763b8):**
+  - `cambio-de-año` after a collection: 1,044 → 790 MB, flat over four
+    rounds.
+  - `arrastre` peak JS heap: 1,340 → 1,282 MB.
+  - `arrastre` GPU memory: 765 → 916 MB. The towns now finish between the
+    drags, so more of them are resident when it is measured.
+    `cambio-de-año` GPU memory is the same (877 → 879 MB).
+- **Probe at street, against `main`:**
+  - towns part 0.45 → 0.38 ms;
+  - crowd `step` 18.7 → 15.7 ms/s;
+  - garbage charged to it 12.8 → 4.5 MB/s. The rest is probably
+    `groundOf` above. That is inferred, not measured, and the 0.5 MB/s
+    target is not met at the probe.
+
+Not done:
+- **#13, crowds on the GPU.**
+  - The walkers' steering needs the street graph, the neighbours and the
+    ground's heights. The ground has no GPU form yet (package 2).
+  - The copies' positions are written by `webgpu/models.ts update()` from
+    the CPU for every dynamic copy. Package 1 would need to add:
+    - a flag for copies driven from outside that `update()` skips;
+    - each copy's slot in `posYaw` after `set()`;
+    - a way to register a compute pass before the cull;
+    - a read-back at ~5 Hz for walk collisions and picking (inspect.ts).
+  - The crowd's CPU cost now is ~0.26 ms a frame (15.7 ms/s in the probe).
+  - The names are those in `webgpu/models.ts` after package 1:
+    `posYaw`, `update()`, `firstDynamic`, `renderer.compute(frameList)`.
+- **#28, ecology and planting in a worker.**
+  - The coordination list gave ecology.ts and vegetation.ts to no one, so
+    they were left alone.
+  - In the street probe, vegetation `update` is ~0.05 ms a frame.
+  - It would reuse townGround.ts's ground copy.
+- **The worker chunks in the offline save.** sw.js `lazyChunks` looks only
+  one level deep. Without them, offline builds on the main thread
+  (package 4).
 
 ### Package 4: frame loop, labels, loading (after package 0 is done; then owns scene.ts)
 

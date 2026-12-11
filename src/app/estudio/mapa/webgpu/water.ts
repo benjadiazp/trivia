@@ -67,7 +67,7 @@ import {
   viewportSharedTexture,
 } from "three/tsl";
 import { METER } from "../units";
-import { LAKES, depthTexture, seaWeatherAt, setSeaWeather, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
+import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { shared, skyAt } from "./common";
@@ -531,7 +531,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
   };
 
   let relief = 1;
-  const yOf = (b: Body) => (b.level === null ? 0 : ctx.lakeY(b.level) * relief + 0.00005);
+  const yOf = (b: Body) => (b.level === null ? 0 : ctx.lakeY(b.level) * relief + LAKE_RAISE);
 
   const frustum = new THREE.Frustum();
   const projScreen = new THREE.Matrix4();
@@ -657,9 +657,13 @@ export function createGpuWater(ctx: GpuWaterContext) {
         lastTime = t;
         lastOrigin = [ox, oz];
         waves.update(weather, t, ox / METER, oz / METER);
+        // For the boats riding them (water.ts rideHeight).
+        drawnSea.hs = waves.height.value;
+        drawnSea.peak = jonswap(weather).peak;
       }
     },
     dispose() {
+      drawnSea.hs = NaN;
       geometry.dispose();
       for (const b of bodies) (b.mesh.material as THREE.Material).dispose();
       depthWide.dispose();

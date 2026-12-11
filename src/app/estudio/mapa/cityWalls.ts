@@ -24,6 +24,7 @@ import * as THREE from "three";
 import { METER } from "./units";
 import type { Style } from "./cities";
 import { townStone } from "./cityProfiles";
+import { prismOcclusionSteps, type Prism } from "./vertexAO";
 
 type XZ = [number, number];
 
@@ -230,6 +231,45 @@ function slideOffCorner(path: Path, s: number, width: number) {
   return a <= b ? base + Math.max(a, Math.min(b, s - base)) : s;
 }
 
+/**
+ * How far inside a ring's corner the temple mount may lie and the corner be
+ * drawn in onto it (m). The research's first-century ring follows the
+ * mount's real east wall, which is ~9 m east of the platform as drawn (a
+ * box of its mean size, towns.json; the real one is a little wider on the
+ * north): without this the city wall stood in front of the mount's east
+ * face and hid its east gate, though that face WAS the city wall there
+ * (plans/research/jerusalem.md (f), «FC ring snapped»).
+ */
+const HUG = 16;
+
+/**
+ * The ring's corners that lie just outside a place with no wall of its own
+ * (`off`: the temple mount), moved in along the corner's inward bisector
+ * until they are on it. Only inward, and only corners: where a ring crosses
+ * a river, the inward normal runs along the bank, so its corners stay put.
+ */
+function hugSkip(path: Path, off: (x: number, z: number) => boolean): XZ[] {
+  const { p, sgn } = path;
+  const n = p.length;
+  const inward = (a: XZ, b: XZ): XZ => {
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const l = Math.hypot(dx, dz) || 1;
+    return [(-sgn * dz) / l, (sgn * dx) / l];
+  };
+  return p.map((q, i): XZ => {
+    if (off(q[0], q[1])) return q;
+    const a = inward(p[(i - 1 + n) % n], q);
+    const b = inward(q, p[(i + 1) % n]);
+    const l = Math.hypot(a[0] + b[0], a[1] + b[1]);
+    if (l < 1e-6) return q;
+    const nx = (a[0] + b[0]) / l;
+    const nz = (a[1] + b[1]) / l;
+    for (let d = 1; d <= HUG; d++) if (off(q[0] + nx * d, q[1] + nz * d)) return [q[0] + nx * (d + 1), q[1] + nz * (d + 1)];
+    return q;
+  });
+}
+
 /** How far a gate may be from a line and still be on it (m). */
 const ON_LINE = 25;
 
@@ -282,6 +322,8 @@ class Geo {
   anchor = new Uint32Array(4096);
   /** Vertices written. */
   n = 0;
+  /** The solid blocks drawn (for the ambient occlusion, vertexAO.ts prismOcclusion). */
+  solids: Prism[] = [];
   color = new THREE.Color();
   d = 1e6;
   s = 0;
@@ -357,6 +399,7 @@ class Geo {
    * bottom and top: its sides face away from its middle, its top up.
    */
   prism(c: XZ[], yb: number[], yt: number[], bottom = false) {
+    this.solids.push({ c, y0: Math.min(...yb), y1: (yt[0] + yt[1] + yt[2] + yt[3]) / 4 });
     const mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4;
     const mz = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
     for (let i = 0; i < 4; i++) {
@@ -398,6 +441,11 @@ export type CityWall = {
   tris: number;
   /** How long it took to build (ms), for ?depurar. */
   ms: number;
+  /** The ambient occlusion's own time (in steps, after), and from its start to its end. */
+  aoMs: number;
+  aoSpan?: number;
+  /** Works out the ambient occlusion in steps (run by the town's build after the wall is made). */
+  occlusion: () => Generator<string, void, undefined>;
   /** For a new relief (regroundWall): the anchors (x, z, ground as built; local metres), each vertex's and piece's anchor, their heights as built. */
   relief: { anchors: Float32Array; vertexAnchor: Uint32Array; baseY: Float32Array; baseStub: Float32Array; pieceAnchor: Uint32Array; pieceY: Float64Array; applied: Float32Array };
 };
@@ -557,7 +605,11 @@ export function buildCityWall(o: WallOptions): CityWall | null {
   const ringPath = ringLine ? pathOf(ringLine.points.map(toLocal), true, [0, 0]) : null;
   lines.forEach((line, lineIndex) => {
     const spec: WallSpec = line.inner ? { ...o.spec, thick: o.spec.thick * 0.75, height: o.spec.height * 0.85, towerEvery: o.spec.towerEvery * 1.5 } : o.spec;
-    const path = pathOf(line.points.map(toLocal), line.closed, [0, 0]);
+    let path = pathOf(line.points.map(toLocal), line.closed, [0, 0]);
+    // Where the ring runs just outside the temple mount, its corners are drawn
+    // in onto the mount, so the stretch along it is cut below and the wall
+    // meets the mount at its corners instead of standing in front of it.
+    if (skip && line.closed && !line.inner) path = pathOf(hugSkip(path, (x, z) => skip(...world(x, z))), true, [0, 0]);
     if (path.L < 4) return;
     const { L, sgn } = path;
     const h = spec.thick / 2;
@@ -786,6 +838,9 @@ export function buildCityWall(o: WallOptions): CityWall | null {
         main.quad(v(k, -h, T0), v(k1, -h, T0), v(k1, h - p, T0), v(k, h - p, T0), [0, 1, 0]);
         main.quad(v(k, h - p, T0), v(k1, h - p, T0), v(k1, h - p, T0 + ph), v(k, h - p, T0 + ph), inn);
         main.quad(v(k, h - p, T0 + ph), v(k1, h - p, T0 + ph), v(k1, h, T0 + ph), v(k, h, T0 + ph), [0, 1, 0]);
+        // Its solid for the occlusion: the body to the walk, the parapet on it.
+        main.solids.push({ c: [at(k, -h), at(k1, -h), at(k1, h), at(k, h)], y0: Math.min(B[k], B[k1]), y1: T0 });
+        main.solids.push({ c: [at(k, h - p), at(k1, h - p), at(k1, h), at(k, h)], y0: T0, y1: T0 + ph });
         // Ends: of the run, and of each stretch (back to back while both stand).
         if (k === 0 || st[k].boundary) cap(k, T0, [-s.tx, 0, -s.tz], main);
         if (k1 === N - 1 || st[k1].boundary) cap(k1, T0, [s.tx, 0, s.tz], main);
@@ -942,6 +997,33 @@ export function buildCityWall(o: WallOptions): CityWall | null {
   geometry.setAttribute("color", new THREE.BufferAttribute(join(main.col, detail.col, 3), 3));
   geometry.setAttribute("aDelay", new THREE.BufferAttribute(join(main.delay, detail.delay, 1), 1));
   geometry.setAttribute("aStub", new THREE.BufferAttribute(join(main.stub, detail.stub, 1), 1));
+  // Ambient occlusion by vertex (masonry.ts reads aAO): where towers meet
+  // the curtain, under the parapets, between merlons, and the foot of each
+  // face by the ground at its anchor. The merlons themselves (detail) are
+  // left open: small, and dropped from afar. Worked out after the wall is
+  // made, in steps (`occlusion`, run by the town's build: ~70 ms for
+  // Jerusalén's walls in one go); open until then.
+  const ao = new THREE.BufferAttribute(new Float32Array(main.n + detail.n), 1);
+  geometry.setAttribute("aAO", ao);
+  const solids = [...main.solids, ...detail.solids];
+  const mainAnchor = main.anchor;
+  const mainN = main.n;
+  const built: CityWall = { geometry, detailStart: main.n, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: 0, ms: 0, aoMs: 0, relief: null!, occlusion: null! };
+  built.occlusion = function* () {
+    const t0 = performance.now();
+    let ms = 0;
+    const steps = prismOcclusionSteps(geometry.getAttribute("position").array as Float32Array, geometry.getAttribute("normal").array as Float32Array, solids, (v) => anchors[mainAnchor[v] * 3 + 2], ao.array as Float32Array, 0, mainN);
+    for (;;) {
+      const s0 = performance.now();
+      const r = steps.next();
+      ms += performance.now() - s0;
+      if (r.done) break;
+      yield r.value;
+    }
+    ao.needsUpdate = true;
+    built.aoMs = ms;
+    built.aoSpan = performance.now() - t0;
+  };
   // The bounds from the plan (walls a few tens of metres high), not from every vertex.
   const bx = ((collider.minX + collider.maxX) / 2 - cx) / METER;
   const bz = ((collider.minZ + collider.maxZ) / 2 - cz) / METER;
@@ -963,7 +1045,10 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     pieceY: new Float64Array(pieces.map((p) => p.y)),
     applied: new Float32Array(anchors.length / 3),
   };
-  return { geometry, detailStart: main.n, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: total / 3, ms: performance.now() - started, relief };
+  built.tris = total / 3;
+  built.ms = performance.now() - started;
+  built.relief = relief;
+  return built;
 }
 
 /** For the walk: is a body of radius r at x, z (world) inside a wall or a tower? */

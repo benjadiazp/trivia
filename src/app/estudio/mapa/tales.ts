@@ -36,7 +36,7 @@ import * as THREE from "three";
 import siteData from "@/data/camp-sites.json";
 import { METER } from "./units";
 import { setCelestialOverride } from "./sky";
-import { setSeaWeather } from "./water";
+import { LAKE_RAISE, rideHeight, seaWeatherAt, setSeaWeather } from "./water";
 import { MARCH_ORDER } from "./camp";
 import type { ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
@@ -325,9 +325,14 @@ export function createTales(g: TaleContext) {
     } else if (scene === "calm" || scene === "walkWater") {
       const y = lakeY();
       const k = storm(scene, t);
-      // The boats ride on the waves' crests a little above the still level (the drawn waves move; they don't).
-      const ride = 0.5 * unit * Math.max(0.3, k);
-      const rock = (i: number) => (Math.sin(t * 2.1 + i) * 0.35 + Math.sin(t * 3.3 + i * 2) * 0.15) * k * unit;
+      // The boats ride over the drawn waves (water.ts rideHeight: about half
+      // their height up, heaving with them), each at its own phase; at least
+      // a little above the still level, so a calm lake doesn't lap the hull.
+      // The waves are in metres whatever the story's scale.
+      const sea = seaWeatherAt("galilea", LAKE_DEEP[0], LAKE_DEEP[1], 12);
+      // The lake is drawn LAKE_RAISE over its level (water.ts): the boats sat that far down in it.
+      const ride = LAKE_RAISE + 0.15 * unit;
+      const rock = (i: number) => rideHeight(t, i * 2.3, sea) * METER + (Math.sin(t * 2.1 + i) * 0.35 + Math.sin(t * 3.3 + i * 2) * 0.15) * k * unit;
       const boatAt = (i: number) => {
         if (scene === "walkWater") {
           // Rowing against the wind toward Capernaúm, little headway.
@@ -372,16 +377,18 @@ export function createTales(g: TaleContext) {
         let jxz = { x: mix(startJ.x, meet.x + side.x * 6 * unit, towardBoat), z: mix(startJ.z, meet.z + side.z * 6 * unit, towardBoat) };
         jxz = { x: mix(jxz.x, meet.x + side.x * 1 * unit, smooth(13.4, 14.4, t)), z: mix(jxz.z, meet.z + side.z * 1 * unit, smooth(13.4, 14.4, t)) };
         jxz = { x: mix(jxz.x, b.x + side.x * 2 * unit, back), z: mix(jxz.z, b.z + side.z * 2 * unit, back) };
+        // On the drawn water, over its waves, not in it.
+        const walkOn = y + LAKE_RAISE + rideHeight(t, 5, sea) * METER;
         const ji = list[n++];
         // Back in the boat, they sit with the rest at the stern.
         if (back >= 0.98) inBoat(-3.2, 0.5, ji);
-        else put(ji, jxz.x, jxz.z, Math.atan2(b.x - jxz.x, b.z - jxz.z) + (t > 13.4 && t < 15.4 ? Math.PI : 0), scale, y + 0.05 * unit);
+        else put(ji, jxz.x, jxz.z, Math.atan2(b.x - jxz.x, b.z - jxz.z) + (t > 13.4 && t < 15.4 ? Math.PI : 0), scale, walkOn + 0.05 * unit);
         // Pedro: from the boat's side out toward Jesús, sinks to the chest, caught, back.
         const pxz = { x: mix(mix(b.x + side.x * 1.2 * unit, meet.x, pedroOut), b.x + side.x * 2.6 * unit, back), z: mix(mix(b.z + side.z * 1.2 * unit, meet.z, pedroOut), b.z + side.z * 2.6 * unit, back) };
         const pi = list[n++];
         if (t < 10) inBoat(0.4, 0.8, pi, b.yaw + Math.PI / 2);
         else if (back >= 0.98) inBoat(-3.2, -0.5, pi);
-        else put(pi, pxz.x, pxz.z, b.yaw + (back > 0.02 ? -Math.PI / 2 : Math.PI / 2), scale, y + 0.05 * unit - sink * 1.1 * unit);
+        else put(pi, pxz.x, pxz.z, b.yaw + (back > 0.02 ? -Math.PI / 2 : Math.PI / 2), scale, walkOn + 0.05 * unit - sink * 1.1 * unit);
         for (let i = 0; i < N.disciples - 1; i++) inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, list[n++], b.yaw + (i < 4 ? Math.PI / 2 : (hash(i, 3) - 0.5) * 1.2));
       }
     } else if (scene === "sinai") {
@@ -625,7 +632,10 @@ export function createTales(g: TaleContext) {
       // "As small as a man's hand" from 20 km is still a few hundred metres across.
       const size = mix(350, 2600, grow * grow) * METER;
       const y = stand(sx, sz) + mix(700, 900, grow) * METER;
-      puffMaterial.color.setRGB(mix(0.96, 0.32, grow), mix(0.95, 0.34, grow), mix(0.92, 0.37, grow));
+      // Seen from the Carmelo it rises against the low sun over the sea:
+      // backlit, so a grey darker than the glare round it (white was lost in
+      // it), going to the rain's slate as it grows.
+      puffMaterial.color.setRGB(mix(0.5, 0.26, grow), mix(0.49, 0.28, grow), mix(0.5, 0.31, grow));
       puffMaterial.opacity = born * (1 - smooth(16, 18, t) * 0.7);
       for (const p of puffs) {
         p.sprite.visible = born > 0.01;
@@ -767,7 +777,7 @@ export function createTales(g: TaleContext) {
       // The waves on the water follow the storm (water.ts).
       const k = storm(scene, t);
       if (scene === "jonahStorm") setSeaWeather({ wind: mix(5, 26, k), storm: k, direction: Math.PI * 0.1 });
-      // The lake's waves are drawn, not felt by the boats (they ride at one level), so they are kept below the gunwale.
+      // The lake's squall: the boats ride its waves (rideHeight in place()).
       else if (scene === "calm" || scene === "walkWater") setSeaWeather({ wind: mix(1.5, scene === "calm" ? 8 : 7, k), storm: 0.45 * k, direction: scene === "calm" ? 0.4 : Math.PI * 0.1 });
       else setSeaWeather(null);
       return { list, night: nightOf(scene), weather: weatherOf(scene, t) };

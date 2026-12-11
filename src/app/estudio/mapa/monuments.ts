@@ -192,8 +192,155 @@ function templeMount(b: Builder, W: number, D: number, H: number) {
   for (let y = 3; y < H - 9; y += 3.2) b.box(-W / 2 - 0.05, y, D / 2, W / 2 + 0.05, y + 0.15, D / 2 + 0.08, "#b9ad92", 0);
   // The esplanade, paved.
   b.box(-W / 2, H, -D / 2, W / 2, H + 0.2, D / 2, PAVING, 0.02);
-  // The gates in the south wall (the Huldah gates) and the arches west.
-  for (const x of [-W * 0.25, W * 0.05]) b.box(x, H - 18, D / 2 - 0.02, x + 9, H - 12, D / 2 + 0.7, DARK, 0);
+  templeGates(b, W, D, H);
+}
+
+/**
+ * The gates of the temple mount in the first century (Perspicacia «Puerta»;
+ * plans/research/jerusalem.md (f), whose positions are the archaeological
+ * ones). The platform is laid long north-south (towns.json: w 485 along the
+ * west wall, d 280, bearing 84°), so in its own frame −x is the south wall,
+ * +x the north, −z the west, +z the east. Each gate is at the research's
+ * place, projected into this frame and set on the nearest wall:
+ * - south: the Huldah gates, the double (z −50) and the triple (z +7.5),
+ *   at the top of the steps up from the Ofel;
+ * - west: Robinson's Arch near the south-west corner (x −229), the
+ *   stairway that came down to the Tiropeón street on arches; Barclay's gate
+ *   (x −181) and Warren's (x +60) at the street; Wilson's Arch (x −89), the
+ *   bridge over the Tiropeón to the upper city (perhaps the Coponio gate);
+ * - north: Tadi (z +11; its place is invented in the research);
+ * - east: the east gate (x +91), where the Golden Gate stands by tradition.
+ * Shut doors are not shown: openings in dark wood under stone lintels.
+ */
+function templeGates(b: Builder, W: number, D: number, H: number) {
+  const S = -W / 2;
+  const N = W / 2;
+  const Wst = -D / 2;
+  const E = D / 2;
+  const LINTEL = "#e2d8c0";
+  // An opening on a face: `along` its middle, `w` wide, from y0 to y1; `face` x or z, `out` +1 or −1.
+  const opening = (axis: "x" | "z", at: number, out: number, along: number, w: number, y0: number, y1: number) => {
+    const t0 = at + out * 0.02;
+    const t1 = at + out * 0.6;
+    const [a, c] = [Math.min(t0, t1), Math.max(t0, t1)];
+    const [a2, c2] = [Math.min(at, at + out * 1.1), Math.max(at, at + out * 1.1)];
+    if (axis === "x") {
+      b.box(a, y0, along - w / 2, c, y1, along + w / 2, DARK, 0);
+      // The lintel and the jambs, a lighter dressed stone.
+      b.box(a2, y1, along - w / 2 - 1, c2, y1 + 1.4, along + w / 2 + 1, LINTEL, 0.02);
+      b.box(a2, y0, along - w / 2 - 1, c2, y1, along - w / 2, LINTEL, 0.02);
+      b.box(a2, y0, along + w / 2, c2, y1, along + w / 2 + 1, LINTEL, 0.02);
+    } else {
+      b.box(along - w / 2, y0, a, along + w / 2, y1, c, DARK, 0);
+      b.box(along - w / 2 - 1, y1, a2, along + w / 2 + 1, y1 + 1.4, c2, LINTEL, 0.02);
+      b.box(along - w / 2 - 1, y0, a2, along - w / 2, y1, c2, LINTEL, 0.02);
+      b.box(along + w / 2, y0, a2, along + w / 2 + 1, y1, c2, LINTEL, 0.02);
+    }
+  };
+  // The ground outside each gate, in this frame (metres; 0 is the highest
+  // corner, where the platform's own base ends): measured on the map's
+  // terrain at the near relief (Jerusalén 30 E.C., 12 m out from each wall).
+  // The real drops are about two thirds of these (the relief is drawn 1.5×
+  // near the camera), so the platform stands as tall over the valleys as
+  // the drawn ground makes it.
+  const G = { doble: -38, triple: -45, robinson: -41, barclay: -33, wilson: -16, warren: -12, tadi: -13 };
+  const BURIED = 8;
+  // South: the Huldah gates, double and triple (each opening its own arch),
+  // at the top of the steps up from the Ofel.
+  for (const [mid, n, w, g] of [
+    [-50, 2, 5.5, G.doble],
+    [7.5, 3, 4.8, G.triple],
+  ] as const) {
+    const sill = g + 3;
+    for (let k = 0; k < n; k++) opening("x", S, -1, mid + (k - (n - 1) / 2) * (w + 1.6), w, sill, sill + 7);
+    const half = (n * (w + 1.6)) / 2 + 3;
+    for (let i = 0; i < 6; i++) b.box(S - 18 + i * 3, g - BURIED, mid - half, S, g + ((i + 1) * 3) / 6, mid + half, "#c9bea6", 0.03);
+  }
+  // West, at the street of the Tiropeón: Barclay's and Warren's gates.
+  opening("z", Wst, -1, -181, 5.5, G.barclay + 0.3, G.barclay + 9);
+  opening("z", Wst, -1, 60, 5, G.warren + 0.3, G.warren + 8);
+  // Robinson's Arch: from a gate high in the wall (at the Royal Portico's
+  // level), a span out to a pier, and a stairway down from it southward to
+  // the street on its smaller arches.
+  const ry = H - 9;
+  const rg = G.robinson;
+  opening("z", Wst, -1, -229, 6, ry, ry + 6);
+  b.box(-236, ry - 2, Wst - 15, -222, ry, Wst, ASHLAR, 0.02);
+  b.box(-236, rg - BURIED, Wst - 22, -222, ry, Wst - 15, ASHLAR, 0.03);
+  const steps = 22;
+  for (let i = 0; i < steps; i++) {
+    const x1 = -236 - i * 3.6;
+    const top = ry + (rg - ry) * ((i + 1) / (steps + 1));
+    b.box(x1 - 3.6, rg - BURIED, Wst - 22, x1, top, Wst - 15, "#c9bea6", 0.03);
+  }
+  // Wilson's Arch: the gate at the court's level, the bridge out from it.
+  opening("z", Wst, -1, -89, 7, H - 8, H - 2);
+  wilsonBridge(b, Wst, H - 2, G.wilson - BURIED - 10);
+  // North: Tadi, at the ground there. East: the east gate at the court's
+  // level, a double opening.
+  opening("x", N, 1, 11, 4.5, G.tadi + 0.3, G.tadi + 7);
+  for (const k of [-1, 1]) opening("z", E, 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
+}
+
+/**
+ * The ground under Wilson's bridge, in the mount's frame (metres; 0 is its
+ * highest corner), every 10 m west from the platform's west wall: measured
+ * on the map's terrain at the near relief (Jerusalén 30 E.C.), as `G` above,
+ * to 190 m; on from there at the slope it had. The drawn western hill is
+ * lower than the court (the real upper city stood about level with it), so
+ * the road reaches it only some 250 m out.
+ */
+const WILSON_GROUND = [-16, -16, -17, -17, -17, -17, -17, -17, -16, -14, -13, -12, -9, -7, -5, -2, 1, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26];
+
+/**
+ * Wilson's bridge (plans/research/jerusalem.md (f); Perspicacia «Puerta»,
+ * «Jerusalén»): the causeway that carried the street (and the aqueduct) at
+ * the court's level from the upper city across the Tiropeón to the
+ * mount's west wall. Archaeology finds it a row of arches, the one against
+ * the wall (the arch named after Wilson) about 13 m across and the bridge
+ * some 15 m broad. Drawn as round arches on square piers until the western
+ * hill rises to the road, where the causeway runs on into it; built as one
+ * piece across, so seen from the west it reads as a road on arches, not a
+ * tower. In the mount's frame: −z is west, the bridge spans x −96 to −82.
+ */
+function wilsonBridge(b: Builder, wall: number, deck: number, deep: number) {
+  const X0 = -96;
+  const X1 = -82;
+  const SPAN = 13;
+  const PIER = 4;
+  const crown = deck - 1.4;
+  const r = SPAN / 2;
+  const spring = crown - r;
+  const groundAt = (out: number) => {
+    const i = Math.max(0, Math.min(WILSON_GROUND.length - 1.001, out / 10));
+    const k = Math.floor(i);
+    return WILSON_GROUND[k] + (WILSON_GROUND[k + 1] - WILSON_GROUND[k]) * (i - k);
+  };
+  // Spans west from the wall until the hill is up at the arches' crown.
+  let at = 0;
+  for (let n = 0; n < 17; n++) {
+    const z0 = wall - at;
+    const z1 = z0 - SPAN;
+    // The arch: its soffit in slices, the spandrel above it to the road.
+    const SLICES = 10;
+    for (let k = 0; k < SLICES; k++) {
+      const u = (k + 0.5) / SLICES;
+      const off = (u - 0.5) * SPAN;
+      const y = spring + Math.sqrt(Math.max(0, r * r - off * off));
+      b.box(X0, y, z0 - (k + 1) * (SPAN / SLICES), X1, deck - 0.4, z0 - k * (SPAN / SLICES), ASHLAR, 0.02);
+    }
+    // A string course at the springing, a pier to the next span.
+    b.box(X0 - 0.3, spring - 0.5, z1 - PIER, X1 + 0.3, spring, z1, "#e2d8c0", 0.02);
+    b.box(X0, deep, z1 - PIER, X1, spring - 0.5, z1, ASHLAR, 0.03);
+    b.box(X0, spring, z1 - PIER, X1, deck - 0.4, z1, ASHLAR, 0.02);
+    at += SPAN + PIER;
+    if (groundAt(at) > crown - 2) break;
+  }
+  // The road and its parapets, on into the hill a little.
+  const end = wall - at - 8;
+  b.box(X0, deck - 0.4, end, X1, deck, wall, PAVING, 0.02);
+  b.box(X0, deck, end, X0 + 0.6, deck + 1.1, wall, ASHLAR, 0.02);
+  b.box(X1 - 0.6, deck, end, X1, deck + 1.1, wall, ASHLAR, 0.02);
 }
 
 function stoa(b: Builder, W: number, D: number, H: number, rows: number) {
