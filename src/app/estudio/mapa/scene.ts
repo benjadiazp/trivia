@@ -327,8 +327,11 @@ export async function createMapScene(
   // ?webgpu: cascaded shadows from the sun (or the moon), ?sombras=0|1|2
   // (webgpu/shadows.ts). WebGL has none: baked occlusion and contact shadows.
   const shadows = gpu && gpuRenderer ? gpu.createShadows({ renderer: gpuRenderer, camera, light: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createShadows"]>[0]["light"], quality: graphics.shadows }) : null;
-  // With them, screen-space AO near the ground (webgpu/ao.ts).
-  const gpuAO = gpu && gpuRenderer ? gpu.createAO({ renderer: gpuRenderer, scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createAO"]>[0]["scene"], camera, quality: shadows && graphics.ao ? graphics.shadows : 0 }) : null;
+  // Post-processing (webgpu/post.ts): glow, anti-aliasing, the grade, the
+  // Cine effects, light shafts, heat shimmer, and the screen-space AO near the
+  // ground that comes with the shadows. The place names are drawn over it.
+  const postSettings = (g: Graphics) => ({ bloom: g.bloom, aa: g.aa, grade: g.grade, cineFx: g.cineFx, rays: g.rays, shimmer: g.shimmer, ao: shadows && g.ao && g.shadows > 0 ? graphics.shadows : 0 });
+  const post = gpu && gpuRenderer ? gpu.createPost({ renderer: gpuRenderer, scene: scene as unknown as THREE.Scene & Parameters<NonNullable<typeof gpu>["createPost"]>[0]["scene"], camera, settings: postSettings(graphics), overlay: [labels.mesh as unknown as Parameters<NonNullable<typeof gpu>["createPost"]>[0]["overlay"][number]] }) : null;
 
   const controls = new MapControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -373,7 +376,7 @@ export async function createMapScene(
     addLife(shader, wideKind);
   };
   const disposables: { dispose: () => void }[] = [detailMaterial, wideMaterial, wideTexture, detailTexture, wideKind, detailKind];
-  if (gpuAO) disposables.push(gpuAO);
+  if (post) disposables.push(post);
 
   // Level of detail: each chunk shows a finer mesh near the camera and a
   // coarser one far away, and chunks off screen aren't drawn at all. The
@@ -2345,8 +2348,9 @@ export async function createMapScene(
       for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
       shadows.update(distance);
     }
-    if (gpuAO?.update(distance)) gpuAO.render();
-    else renderer.render(scene, camera);
+    if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+    // TRAA settling after a move (a few frames), the film look fading in.
+    if (post?.wantsFrame()) requestRender();
     prof.endDraw();
     prof.end("render");
     prof.begin("labels");
@@ -2625,11 +2629,11 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
-    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!gpuAO, stats: graphics.stats },
+    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats },
     setGraphics(g) {
       // Shadows and AO switch off (and back on, at the quality they were made with).
       if (shadows) shadows.enabled = g.shadows > 0;
-      if (gpuAO) gpuAO.enabled = g.shadows > 0 && g.ao;
+      post?.setSettings(postSettings(g));
       prof.setVisible(g.stats);
       pinnedRatio = g.sharpness;
       bestRatio = pinnedRatio || FULL_RATIO;
@@ -2641,7 +2645,8 @@ export async function createMapScene(
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
-      ao: gpuAO,
+      ao: post?.ao,
+      post,
       ecology, farmland, vegetation, fieldUniforms, project: terrain.project,
       // Copies shown as a story's (to try per-copy clips: a soldier's fall on clipClock).
       showModels: (list: import("./models").ModelInstance[]) => {

@@ -511,6 +511,8 @@ export function createBabylon(ctx: BabylonContext) {
   hall.add(shellMesh, innerMesh);
   // The windows high in the walls, lit from inside.
   const windowMat = new THREE.MeshBasicMaterial({ color: "#ffc670", transparent: true, opacity: 1 });
+  // Lit from within: they glow (WebGPU's post-processing, webgpu/post.ts).
+  windowMat.userData.glow = 0.8;
   const windows = new THREE.Mesh(
     mergeGeometries([-HD - 1.25, HD + 1.25].flatMap((z) => Array.from({ length: 8 }, (_, i) => new THREE.BoxGeometry(1.2, 1.6, 0.1).translate(-21 + i * 6, HH - 2.4, z)))),
     windowMat

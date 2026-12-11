@@ -54,6 +54,13 @@ export const SKY_GLSL = "uniform vec3 sunDirection;\nuniform vec3 sunColor;\nuni
 /** The sky as a cube map of world directions, redrawn when the light changes; null until the first frame. */
 export const skyEnvironment = () => skyUniforms.skyEnv.value;
 
+/**
+ * The light's mood as the last apply() left it, for the colour grade and the
+ * light shafts (webgpu/post.ts): 0-1 night, golden hour, a grey cover (a
+ * story's or the weather's), dust haze; the hour the sun shows.
+ */
+export const skyMood = { dark: 0, gold: 0, cover: 0, haze: 0, hour: 12 };
+
 let storyNight = 0;
 // ?depurar: the dome's clouds turned off by hand, to measure what they cost.
 let domeCloudsOff = false;
@@ -704,6 +711,11 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
       moon.intensity = 0;
     }
     sun.shadow.intensity = Math.min(1, sun.intensity / (dark > 0.5 ? 0.6 : 0.8)) * (dark > 0.5 ? 0.55 : 0.85) * (1 - storyOvercast);
+    skyMood.dark = dark;
+    skyMood.gold = gold;
+    skyMood.cover = Math.max(storyCover, weatherOvercast);
+    skyMood.haze = weatherHaze;
+    skyMood.hour = override.hour ?? hour;
     applied = { hour, night: storyNight, override: overrideKey, overcast: storyOvercast, gloom: storyGloom };
   };
 

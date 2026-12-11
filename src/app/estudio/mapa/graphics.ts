@@ -1,7 +1,8 @@
 // The map's graphics settings (the "Gráficos" panel, BibleMap.tsx): kept in
 // localStorage under one key, and overridden by the URL for testing
 // (?webgpu, ?webgl, ?sombras=0|1|2, ?nitidez=1.5, ?depurar, ?clima=0,
-// ?lluvia=0|1|2), so a test never
+// ?lluvia=0|1|2, and the post-processing's ?brillo, ?suavizado, ?color,
+// ?efectos, ?rayos, ?calima, ?post=0 for all of it off), so a test never
 // has to touch what the owner saved.
 
 export type Graphics = {
@@ -19,7 +20,23 @@ export type Graphics = {
   weather: boolean;
   /** Rain, snow and dust falling (WebGPU only): 0 none, 1 half, 2 all. */
   precip: 0 | 1 | 2;
+  // Post-processing (WebGPU only, webgpu/post.ts; «Postproceso» in the panel).
+  /** «Brillo»: a glow round fire, lamps, lightning and the sun. */
+  bloom: boolean;
+  /** «Suavizado»: temporal (TRAA), SMAA, FXAA or none. */
+  aa: Antialias;
+  /** «Color»: a grade by the hour and the weather. */
+  grade: boolean;
+  /** «Efectos de cine»: depth of field, grain, vignette and motion blur, only while filming (Cine and the stories' shots). */
+  cineFx: boolean;
+  /** «Rayos de luz»: light shafts toward a low sun, through dust and mist. */
+  rays: boolean;
+  /** «Calima»: hot air shimmering over the land at midday. */
+  shimmer: boolean;
 };
+
+export type Antialias = "traa" | "smaa" | "fxaa" | "off";
+const AA: Record<string, Antialias> = { traa: "traa", smaa: "smaa", fxaa: "fxaa", no: "off", off: "off", "0": "off" };
 
 export const GRAPHICS_KEY = "mapa-graficos";
 // WebGPU is the default (owner, 2026-12-10: the map targets 60 Hz). At 60 fps
@@ -27,7 +44,12 @@ export const GRAPHICS_KEY = "mapa-graficos";
 // time and half the CPU; uncapped, WebGL still draws more frames (three's
 // WebGPU renderer spends more CPU per draw). WebGL stays the fallback when the
 // browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2 };
+export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true };
+
+/** Every post-processing switch off (?post=0). */
+export const POST_OFF: Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer"> = { bloom: false, aa: "off", grade: false, cineFx: false, rays: false, shimmer: false };
+/** The URL parameters of graphics.ts, dropped when the panel reloads the page. */
+export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima"];
 
 /** Bumped when a default changes in a way old saved settings must not hide. */
 const SAVED_VERSION = 2;
@@ -73,6 +95,16 @@ export function urlGraphics(params = new URLSearchParams(window.location.search)
     const v = Number(params.get("lluvia"));
     out.precip = v <= 0 ? 0 : v === 1 ? 1 : 2;
   }
+  // Post-processing: ?post=0 all off, then each switch (0 or 1;
+  // ?suavizado=traa|smaa|fxaa|no).
+  if (params.get("post") === "0") Object.assign(out, POST_OFF);
+  const on = (name: string) => params.get(name) !== "0";
+  if (params.has("brillo")) out.bloom = on("brillo");
+  if (params.has("suavizado")) out.aa = AA[params.get("suavizado") ?? ""] ?? "traa";
+  if (params.has("color")) out.grade = on("color");
+  if (params.has("efectos")) out.cineFx = on("efectos");
+  if (params.has("rayos")) out.rays = on("rayos");
+  if (params.has("calima")) out.shimmer = on("calima");
   return out;
 }
 

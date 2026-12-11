@@ -21,6 +21,8 @@
 //   npm run bench:mapa -- --no-profiler     ?medir instead of ?depurar (no GPU timestamps)
 //   npm run bench:mapa -- --uncapped        frames not held to 60 a second (headroom)
 //   --memoria baja                the phones' memory budget (memory.ts, ?memoria=baja)
+//   npm run bench:mapa -- --params "post=0"   extra URL parameters (an effect off, for its cost)
+//   npm run bench:mapa -- --nitidez 2       the pixel ratio held (1 by default)
 //   --warm 30 --secs 10 --runs 1 --headed
 //   --rounds 4 --heap-growth 60   the year switch's rounds; --compare calls it a
 //                                 leak when the heap after a collection grows
@@ -58,6 +60,9 @@ const ROUNDS = Number(opt("rounds", 4));
 const HEAP_GROWTH = Number(opt("heap-growth", 60));
 // The memory budget (memory.ts): --memoria baja measures the phones' one on this machine.
 const MEMORIA = opt("memoria", null);
+// Extra URL parameters (e.g. "post=0" or "brillo=0&suavizado=no"), and the sharpness held.
+const PARAMS = opt("params", "");
+const NITIDEZ = opt("nitidez", "1");
 
 const load1 = () => loadavg()[0];
 const sh = (cmd) => {
@@ -299,6 +304,8 @@ async function main() {
       date: new Date().toISOString(),
       commit: commit + dirty,
       url: BASE,
+      params: PARAMS || undefined,
+      nitidez: NITIDEZ,
       chrome: version.Browser,
       load: loadavg().map((x) => round(x, 2)),
       // Other servers on 30xx share the machine (another agent's map, the owner's dev server).
@@ -337,7 +344,7 @@ async function main() {
           });
           try {
             const debugParam = flag("no-profiler") ? "medir" : "depurar";
-            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}&nitidez=1&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}` });
+            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}&nitidez=${NITIDEZ}&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}` });
             await waitForMap(page);
             await page.eval(PAGE);
             if (!machine.gpu)

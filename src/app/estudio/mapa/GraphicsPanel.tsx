@@ -4,9 +4,10 @@
 // can change live it does (scene.setGraphics); the rest (the renderer, or a
 // shadow quality its materials weren't made with) reloads the page. Saved in
 // localStorage under one key; the URL's ?webgpu, ?webgl, ?sombras, ?nitidez,
-// ?clima, ?lluvia and ?depurar still win, for testing. It lives in the «Ajustes» popover.
+// ?clima, ?lluvia, ?depurar and the post-processing's switches (graphics.ts)
+// still win, for testing. It lives in the «Ajustes» popover.
 import { useEffect, useState } from "react";
-import { GRAPHICS_DEFAULTS, currentGraphics, saveGraphics, savedGraphics, urlGraphics, type Graphics } from "./graphics";
+import { GRAPHICS_DEFAULTS, GRAPHICS_PARAMS, currentGraphics, saveGraphics, savedGraphics, urlGraphics, type Graphics } from "./graphics";
 import type { MapScene } from "./scene";
 
 type Props = { getScene: () => MapScene | null };
@@ -49,7 +50,7 @@ export default function GraphicsPanel({ getScene }: Props) {
     if (reload) {
       // The URL's own switches would undo the choice: they go.
       const u = new URL(window.location.href);
-      for (const p of ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia"]) u.searchParams.delete(p);
+      for (const p of GRAPHICS_PARAMS) u.searchParams.delete(p);
       window.location.replace(u.toString());
       return;
     }
@@ -136,6 +137,35 @@ export default function GraphicsPanel({ getScene }: Props) {
           ],
           !gpu || !g.weather
         )}
+      </div>
+      <p className="font-display font-bold text-ink mt-1">Postproceso {gpu ? "" : "(solo WebGPU)"}</p>
+      <div className={row}>
+        <span className={label}>Brillo</span>
+        {options("bloom", [["Sí", true], ["No", false]], !gpu)}
+        <span className="text-xs">Fuego, lámparas, relámpagos y el sol.</span>
+      </div>
+      <div className={row}>
+        <span className={label}>Suavizado</span>
+        {options("aa", [["Temporal", "traa"], ["SMAA", "smaa"], ["FXAA", "fxaa"], ["No", "off"]], !gpu)}
+      </div>
+      <div className={row}>
+        <span className={label}>Color</span>
+        {options("grade", [["Sí", true], ["No", false]], !gpu)}
+        <span className="text-xs">Según la hora y el clima.</span>
+      </div>
+      <div className={row}>
+        <span className={label}>Efectos de cine</span>
+        {options("cineFx", [["Sí", true], ["No", false]], !gpu)}
+        <span className="text-xs">Desenfoque, grano y viñeta en Cine y en las historias.</span>
+      </div>
+      <div className={row}>
+        <span className={label}>Rayos de luz</span>
+        {options("rays", [["Sí", true], ["No", false]], !gpu)}
+      </div>
+      <div className={row}>
+        <span className={label}>Calima</span>
+        {options("shimmer", [["Sí", true], ["No", false]], !gpu)}
+        <span className="text-xs">El aire caliente que tiembla sobre el desierto a mediodía.</span>
       </div>
       <div className={row}>
         <span className={label}>Rendimiento en pantalla</span>
