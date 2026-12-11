@@ -81,6 +81,22 @@ export function bakeLight(scene: THREE.Scene): BakeLight | undefined {
   return { environment: scene.environment as THREE.Texture, hemi, sun };
 }
 
+/**
+ * How a card is drawn against how it was baked, per kind (linear RGB). A
+ * house is baked alone in open daylight; on the map it stands in a crowded
+ * town, shading its neighbours and shaded by them (the sun's shadows, the
+ * screen's ambient occlusion), and its earth roof and courtyard are seen in
+ * that shade. Measured at Jerusalén at the switch distance (houses alone:
+ * the pixels that differ from a picture without them), the house cards were
+ * ~26 % (1 km) to ~38 % (700 m) brighter than the live houses on screen
+ * (sRGB), so the city read pale grey from 3 km against the warm live houses
+ * near by. Their cards are drawn this much darker (linear; tried warmer as
+ * well, [0.66, 0.63, 0.58], it came out too red at 1 km): at 1 km within ~2 %
+ * of the live houses' light and hue.
+ */
+export const HOUSE_CARD_SHADE: [number, number, number] = [0.56, 0.56, 0.55];
+export const cardShade = (model: string): [number, number, number] => (/^(house-(?!shell)|rahab-house)/.test(model) ? HOUSE_CARD_SHADE : [1, 1, 1]);
+
 /** Bakes the atlas of a model's views (its lightest level is enough). */
 export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D, tile: number, light?: BakeLight): Impostor {
   const steps = bakeImpostorSteps(renderer, object, { tile, light });
@@ -205,13 +221,18 @@ export function* bakeImpostorSteps(
  * camera and picks the atlas tile. The instance matrix carries position,
  * facing and scale, as for the real model.
  */
-export function impostorMesh(imp: Impostor, capacity: number) {
+export function impostorMesh(imp: Impostor, capacity: number, shade: [number, number, number] = [1, 1, 1]) {
   const material = new THREE.MeshBasicMaterial({ map: imp.texture, alphaTest: 0.45, transparent: false, side: THREE.DoubleSide });
   // Baked in daylight: the light of the hour tints them (dusk, night).
   material.color = storyUniforms.tint.value;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.impSize = { value: imp.size };
     shader.uniforms.impMiddle = { value: imp.middle };
+    // Drawn as dark as its live model stands in a town (cardShade).
+    shader.uniforms.cardShade = { value: new THREE.Vector3(...shade) };
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 cardShade;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= cardShade;");
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nuniform float impSize;\nuniform float impMiddle;")
       .replace(
