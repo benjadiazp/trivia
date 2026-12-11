@@ -12,13 +12,27 @@ export const COLS = 8;
 export const ROWS = 3;
 // The eye's height for each row of the atlas (degrees above the horizon).
 export const ELEVATIONS = [12, 40, 72];
-const TILE = BUDGET.cardTile;
+
+/**
+ * Pixels a view of a model's card: people, animals and small things are
+ * under 64 px on screen wherever they are cards (from ~500 m for a person),
+ * so they get half the tile of houses, trees and great buildings, a quarter
+ * of the memory. The phones' budget halves both.
+ */
+export const cardTile = (meters: number[], tier = BUDGET.tier) => {
+  const tile = tier === "low" ? 64 : 128;
+  return Math.max(...meters) <= 4 ? tile / 2 : tile;
+};
 
 export type Impostor = {
   texture: THREE.Texture;
+  /** On WebGPU, cards share array textures (webgpu/models.ts): its layer in `texture`. */
+  layer?: number;
   /** Size of a tile's square, and the height of its middle, in the model's metres. */
   size: number;
   middle: number;
+  /** The target it was baked into, when it has one of its own (to read it back: scripts/bake-cards.mjs). */
+  target?: THREE.RenderTarget | THREE.WebGLRenderTarget;
   dispose: () => void;
 };
 
@@ -27,21 +41,24 @@ export type Impostor = {
 // owner and frees it with that target; the atlases are only freed together,
 // when the map goes away, so that is when it goes too. One per renderer, so
 // a map opened again doesn't draw into the last one's.
-const sharedDepth = new WeakMap<object, THREE.DepthTexture>();
-const bakeDepth = (renderer: THREE.WebGLRenderer) => {
-  let depth = sharedDepth.get(renderer);
+// One per tile size, as the atlases now come in two sizes.
+const sharedDepth = new WeakMap<object, Map<number, THREE.DepthTexture>>();
+export const bakeDepth = (renderer: THREE.WebGLRenderer, tile: number) => {
+  let sizes = sharedDepth.get(renderer);
+  if (!sizes) sharedDepth.set(renderer, (sizes = new Map()));
+  let depth = sizes.get(tile);
   if (!depth) {
     // The type three would pick itself: 32-bit float with a reversed depth buffer.
     const reversed = (renderer as unknown as { reversedDepthBuffer?: boolean }).reversedDepthBuffer === true;
-    depth = new THREE.DepthTexture(COLS * TILE, ROWS * TILE, reversed ? THREE.FloatType : THREE.UnsignedIntType);
-    sharedDepth.set(renderer, depth);
+    depth = new THREE.DepthTexture(COLS * tile, ROWS * tile, reversed ? THREE.FloatType : THREE.UnsignedIntType);
+    sizes.set(tile, depth);
   }
   return depth;
 };
 
 /** Bakes the atlas of a model's views (its lightest level is enough). */
-export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D): Impostor {
-  const steps = bakeImpostorSteps(renderer, object);
+export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D, tile: number): Impostor {
+  const steps = bakeImpostorSteps(renderer, object, { tile });
   for (;;) {
     const r = steps.next();
     if (r.done) return r.value;
@@ -54,9 +71,15 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object
  * viewport and clear colour are set and put back within each step, so the
  * map's own frames between steps draw as usual.
  */
-export function* bakeImpostorSteps(renderer: THREE.WebGLRenderer, object: THREE.Object3D): Generator<unknown, Impostor, undefined> {
-  // The WebGPU renderer (webgpu/models.ts) draws into a plain RenderTarget.
+export function* bakeImpostorSteps(
+  renderer: THREE.WebGLRenderer,
+  object: THREE.Object3D,
+  opts: { tile: number; into?: { target: THREE.RenderTarget; layer: number } }
+): Generator<unknown, Impostor, undefined> {
+  // The WebGPU renderer (webgpu/models.ts) draws into a plain RenderTarget,
+  // or a layer of one shared by many cards (`into`).
   const gpu = (renderer as unknown as { isWebGPURenderer?: boolean }).isWebGPURenderer === true;
+  const TILE = opts.tile;
   object.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(object, true);
   const dims = box.getSize(new THREE.Vector3());
@@ -66,7 +89,11 @@ export function* bakeImpostorSteps(renderer: THREE.WebGLRenderer, object: THREE.
   // On WebGPU every atlas would keep a depth texture of its own for good
   // (1.6 MB each, ~120 MB over the 77 atlases of Jerusalén), needed only
   // while it is baked: they all share one (bakeDepth).
-  const target = gpu ? new THREE.RenderTarget(COLS * TILE, ROWS * TILE, { ...options, depthTexture: bakeDepth(renderer) }) : new THREE.WebGLRenderTarget(COLS * TILE, ROWS * TILE, options);
+  const layer = opts.into?.layer ?? 0;
+  const target = opts.into?.target ?? (gpu ? new THREE.RenderTarget(COLS * TILE, ROWS * TILE, { ...options, depthTexture: bakeDepth(renderer, TILE) }) : new THREE.WebGLRenderTarget(COLS * TILE, ROWS * TILE, options));
+  // A shared array's mipmaps are made once, at the end, not after each of
+  // the 24 renders for all of its layers.
+  if (opts.into) target.texture.mipmapsAutoUpdate = false;
   const scene = new THREE.Scene();
   // The same light as the actors on the map (story.ts).
   const sun = new THREE.DirectionalLight("#fff1d6", 1.6);
@@ -92,9 +119,19 @@ export function* bakeImpostorSteps(renderer: THREE.WebGLRenderer, object: THREE.
     const previousScissor = renderer.getScissorTest();
     renderer.getViewport(previousViewport);
     renderer.getScissor(previousScissorBox);
-    renderer.setRenderTarget(target as THREE.WebGLRenderTarget);
+    renderer.setRenderTarget(target as THREE.WebGLRenderTarget, layer);
     renderer.setClearColor(0x000000, 0);
+    // WebGPU takes a target's viewport and scissor from the target itself,
+    // not from the renderer's (which only WebGL follows): set on both. Until
+    // 2026-12-11 every WebGPU card was its last view stretched over the
+    // whole atlas.
+    if (gpu) target.scissorTest = false;
     if (row === 0) renderer.clear();
+    if (gpu) target.scissorTest = true;
+    // A WebGPU render pass clears its whole target when it starts (the
+    // scissor limits only the drawing): each view would wipe the others.
+    const previousAutoClear = renderer.autoClear;
+    renderer.autoClear = false;
     renderer.setScissorTest(true);
     for (let col = 0; col < COLS; col++) {
       // Column 0 looks at the model's front (+Z); columns go round it.
@@ -108,8 +145,16 @@ export function* bakeImpostorSteps(renderer: THREE.WebGLRenderer, object: THREE.
       // Sun fixed to the world, as on the map.
       renderer.setViewport(col * TILE, row * TILE, TILE, TILE);
       renderer.setScissor(col * TILE, row * TILE, TILE, TILE);
+      if (gpu) {
+        // Its y counts from the top (WebGL's from the bottom); sampled with
+        // v flipped, row 0 then sits at the bottom as on WebGL.
+        const y = (ROWS - 1 - row) * TILE;
+        target.viewport.set(col * TILE, y, TILE, TILE);
+        target.scissor.set(col * TILE, y, TILE, TILE);
+      }
       renderer.render(scene, camera);
     }
+    renderer.autoClear = previousAutoClear;
     renderer.setScissorTest(previousScissor);
     renderer.setViewport(previousViewport);
     renderer.setScissor(previousScissorBox);
@@ -117,7 +162,12 @@ export function* bakeImpostorSteps(renderer: THREE.WebGLRenderer, object: THREE.
     renderer.setClearColor(previousClear, previousAlpha);
   }
   holder.remove(object);
-  return { texture: target.texture, size, middle: center.y, dispose: () => target.dispose() };
+  if (opts.into) {
+    const backend = (renderer as unknown as { backend?: { generateMipmaps?: (t: THREE.Texture) => void } }).backend;
+    backend?.generateMipmaps?.(target.texture);
+    return { texture: target.texture, layer, size, middle: center.y, dispose: () => {} };
+  }
+  return { texture: target.texture, size, middle: center.y, target, dispose: () => target.dispose() };
 }
 
 /**

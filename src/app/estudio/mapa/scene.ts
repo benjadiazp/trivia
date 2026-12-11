@@ -2483,6 +2483,8 @@ export async function createMapScene(
       return;
     }
     if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+    // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
+    gpuModels?.afterRender(post?.depth() ?? null);
     // For the benchmarks' first minute (scripts/bench-map/perf): when the map was first drawn.
     if (!pictured) {
       pictured = true;
