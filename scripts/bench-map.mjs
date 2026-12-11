@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Benchmarks for the Bible map (src/app/estudio/mapa): npm run bench:mapa.
 //
-// Serves a production build (next start on port 3056, or --url), opens its
+// Serves a production build (wrangler dev on out/, port 3056, or --url), opens its
 // own headless Chrome (a temporary profile, never the owner's; WebGPU on,
 // audio muted) and drives it over the DevTools protocol with Node's own
 // WebSocket, no extension and no shared tabs. Each scenario of
@@ -322,8 +322,16 @@ async function main() {
     if (flag("build")) execSync("npm run build", { stdio: "inherit" });
     // Something already there would be measured instead (an old build whose chunks are gone hangs at «Cargando»).
     if (await waitHttp(`${BASE}/`, 500)) throw new Error(`port ${PORT} is taken: stop that server or pass --url`);
-    // next itself, not through npx: killing npx left the server running.
-    server = track(spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" }));
+    // The build is a static export (out/), served as Cloudflare serves it:
+    // wrangler dev with the same headers and Worker (wrangler.jsonc). Run
+    // directly, not through npx: killing npx left the server running. Never
+    // the .env (the ElevenLabs key) as a Worker binding.
+    server = track(
+      spawn(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "dev", "--port", String(PORT)], {
+        stdio: "ignore",
+        env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
+      })
+    );
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
   // One Chrome for the run, a fresh tab per scenario (--fresh-chrome: a

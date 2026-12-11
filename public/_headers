@@ -1,0 +1,36 @@
+# Cache rules for Cloudflare (wrangler.jsonc). Read by Cloudflare, never
+# served. Anything not named here gets Cloudflare's default, max-age=0 with
+# revalidation (ETag), so a deploy shows up at once.
+#
+# The voice clips (/audio/*, but not /audio/musica/) are answered by
+# worker/index.ts, which sets their headers itself: these rules don't reach
+# a Worker's responses.
+
+# The service worker must never be cached, or a fix to it would not reach
+# the browsers that already have it.
+/sw.js
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: no-cache, no-store, must-revalidate
+
+# Files named with a hash of their content never go stale, so a copy is kept
+# for a year without asking again (otherwise every visit asks once per model
+# and tile before it can be drawn). Every file in these folders carries its
+# hash: the scripts and styles, the map's models and cards (-<12 hex>), its
+# height tiles and colour maps (.<10 hex>) and the stories' music.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/models/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/terrain/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/audio/musica/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The one terrain file without a hash, the index naming the others: the
+# folder's rule above is taken off, then Cloudflare's default put back.
+/terrain/terrain.json
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

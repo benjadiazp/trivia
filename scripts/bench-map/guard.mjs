@@ -20,7 +20,7 @@ const alive = (pid) => {
 
 // --- Children: every process a run starts, killed with it -------------------
 const children = new Set();
-/** Tracks a child process (Chrome, next start): killed, with its own children, when this process ends. */
+/** Tracks a child process (Chrome, the wrangler dev server): killed, with its own children, when this process ends. */
 export function track(proc) {
   children.add(proc);
   proc.once("exit", () => children.delete(proc));
