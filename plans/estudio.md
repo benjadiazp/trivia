@@ -1501,12 +1501,12 @@ loading and on first use, goes first. The tools are in
   - The first view's files (terrain.json, the coarse heights and photos)
     are preloaded from the page's head; the scene's and the WebGPU chunks
     are asked for at once.
-  - A streamed fine tile is painted as a step of the frame's building work
-    (one after a frame, ahead of the towns), not several in one long frame
-    when a story's or a flight's tiles arrive together. A painting worker
-    was tried and backed out: Turbopack's bundled worker importing
-    terrain.ts never answered in Chrome (its code runs and answers outside
-    it; masonry's worker, made the same way, runs). Still open.
+  - The ground's painting stays on the main thread. A painting worker was
+    tried and backed out: Turbopack's bundled worker importing terrain.ts
+    never answered in Chrome (its code runs and answers outside it;
+    masonry's worker, made the same way, runs). Painting each fine tile as
+    a frameWork step was tried too and measured worse (more frames over
+    50 ms in Cine and the flights). Still open.
   - The place names are placed again only when something about them
     changed; the borders and the far towns' symbols of a new year are
     built in budgeted steps; a model's new draws have their pipelines made

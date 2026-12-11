@@ -860,23 +860,7 @@ export async function createMapScene(
           state.status = "idle";
           return;
         }
-        // Painted as a step of the frame's building work (frameWork.ts): one
-        // tile after a frame is drawn, ahead of the towns, rather than several
-        // tiles arriving together painted in one long frame (~0.5 s seen).
-        const painted = await new Promise<ReturnType<typeof buildFineTile> | null>((resolve) => {
-          work.add(
-            "tile paint",
-            (function* () {
-              resolve(disposed || camera.position.distanceTo(state.center) > opts.unload ? null : buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu));
-            })(),
-            { priority: -2 }
-          );
-        });
-        if (!painted || disposed) {
-          state.status = "idle";
-          return;
-        }
-        const { canvas, kind, normals, chunk } = painted;
+        const { canvas, kind, normals, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu);
         if (batched) {
           // (package 2) Into the level's batch: its pictures a layer of the
           // batch's texture arrays, its levels in a slot.
