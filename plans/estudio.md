@@ -2793,7 +2793,7 @@ why each part is computed where it is:
   noise, together perhaps 2-4 ms at 2×; to redo on a quiet machine
   (`--runs 3`, scenarios galilea, wadi-qelt, hora). The phone proxy, the
   GPU memory (`--probe`), the textures per shader and a look with shadows
-  on: not run yet (the bench was stopped for the overloaded machine).
+  on: not run yet. A second, shorter ablation after the bench fix (main 4454d2f) ran at load 7-23 and was stopped: half its runs fell back to WebGL and the rest read 25-36 ms, noise. To run on a quiet machine: `--only galilea,wadi-qelt,hora --ablate cielo=0,sondas=0,reflejos=0 --nitidez 2 --runs 3`, `--phone --ablate cielo=1,sondas=1,reflejos=1`, `--probe calle` with and without `--params "cielo=0&sondas=0&reflejos=0"`, poses.mjs `--params "&sombras=1" --eval "__textures()"`.
 - **Defaults**: on for the Macs and iPads (quality first); off on phones
   (`LOW_TIER_DEFAULTS`), where they are compiled out (no worker, no extra
   texture reads, the ground's mask as before), so the phone draws as on
