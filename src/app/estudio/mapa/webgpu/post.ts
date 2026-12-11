@@ -265,7 +265,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     null,
     null,
     // Two channels: a motion vector is x and y (half the memory of RGBA).
-    { type: THREE.HalfFloatType, format: THREE.RGFormat }
+    { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false }
   );
 
   // --- AO (was ao.ts): GTAO over the pass's depth, normals rebuilt from it,
@@ -296,19 +296,24 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   }
   const gated: { node: N; on: () => boolean }[] = [];
   /**
-   * After a warm (warmPasses) the targets of the effects that are not on are
-   * let go: their pipelines stay made, and the targets come back on first
-   * use (a texture is quick to make; a pipeline is what froze). Without this
-   * the depth of field alone kept ~170 MB at 2× for a Cine never opened.
+   * After a warm (warmPasses) the targets of the effects that are not on
+   * shrink to a texel: their pipelines stay made, and each effect sizes its
+   * targets again on its next run (a texture is quick to make; a pipeline is
+   * what froze). Shrunk, not disposed: the final quad still binds the depth
+   * of field's picture, and a disposed one was made again at full size at
+   * once. Without this the depth of field alone kept ~150 MB at 2× for a
+   * Cine never opened. Nested effects (its blur) too.
    */
-  const releaseIdle = () => {
-    for (const { node, on } of gated) {
-      if (on()) continue;
-      for (const v of Object.values(node) as N[]) {
-        if (v?.isRenderTarget) v.dispose();
-        else if (Array.isArray(v)) for (const x of v) if (x?.isRenderTarget) x.dispose();
-      }
+  const shrink = (node: N, depth: number) => {
+    for (const v of Object.values(node) as N[]) {
+      if (v?.isRenderTarget) v.setSize(1, 1);
+      else if (Array.isArray(v)) {
+        for (const x of v) if (x?.isRenderTarget) x.setSize(1, 1);
+      } else if (depth > 0 && v?.isNode && v !== node && typeof v.updateBefore === "function") shrink(v, depth - 1);
     }
+  };
+  const releaseIdle = () => {
+    for (const { node, on } of gated) if (!on()) shrink(node, 2);
   };
   // Frames left with every gated pass run (warmPasses).
   let forceGates = 0;
@@ -356,7 +361,9 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   // the names and every effect after it keep the full size; the pass, the
   // motion vectors and the AO's input follow the scale. `renderScale` 0 lets
   // dynamic resolution move the scale (scene.ts setRatio), a number holds it.
-  const upscaleWanted = () => settings.aa === "traa" && settings.renderScale !== 1;
+  // «Automático» only where dynamic resolution can lower the pass: on a 1×
+  // screen it never goes below 1, and TAAU at 1 would only blur motion more.
+  const upscaleWanted = () => settings.aa === "traa" && settings.renderScale !== 1 && (settings.renderScale > 0 || window.devicePixelRatio > 1);
   let autoScale = 1;
   let passScale = 1;
   const applyScale = () => {
@@ -385,7 +392,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         .add(aoMap.sample(screenUV.add(texel.mul(vec2(-1, 1)))).r)
         .add(aoMap.sample(screenUV.add(texel.mul(vec2(1, 1)))).r)
         .mul(0.25);
-      base = rtt(vec4(color.rgb.mul(mix(1, occlusion, aoStrength)), color.a), null, null, { type: THREE.HalfFloatType, resolutionScale: passScale });
+      base = rtt(vec4(color.rgb.mul(mix(1, occlusion, aoStrength)), color.a), null, null, { type: THREE.HalfFloatType, resolutionScale: passScale, depthBuffer: false });
       nodes.push(base);
     }
     const aoBase: N = aoNode ? base : null;
@@ -476,7 +483,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         null,
         null,
         // One channel (the gathered light); its size is set each frame (cssScale).
-        { type: THREE.HalfFloatType, format: THREE.RedFormat, resolutionScale: 0.5 }
+        { type: THREE.HalfFloatType, format: THREE.RedFormat, resolutionScale: 0.5, depthBuffer: false }
       );
       nodes.push(raysNode);
       c = c.add(vec4(raySun.mul(raysNode.sample(uv()).r).mul(rayStrength), 0));
@@ -526,6 +533,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
 
   const dropBuilt = () => {
     if (!built) return;
+    // The gated effects were this chain's; build() gates the new chain's.
+    gated.length = 0;
     built.pipeline.dispose();
     for (const n of built.nodes) n.dispose?.();
     built = null;
@@ -659,7 +668,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     },
     /** Upsampling with the scale left to dynamic resolution (renderScale 0, «Temporal»): scene.ts moves the pass, not the canvas. */
     get upscaling() {
-      return settings.renderScale === 0 && settings.aa === "traa";
+      return settings.renderScale === 0 && settings.aa === "traa" && window.devicePixelRatio > 1;
     },
     /** Dynamic resolution's share of the canvas for the scene pass (MIN_RENDER_SCALE-1), when `upscaling`. */
     setRenderScale(scale: number) {
