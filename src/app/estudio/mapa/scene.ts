@@ -15,7 +15,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
-import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
+import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, pictureTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { setWeatherYear } from "./weather";
@@ -44,12 +44,13 @@ import { createWater } from "./water";
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
 import { createTerrainBatch, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
+import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
 import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { createCountryside, isLiving } from "./countryside"; // [countryside hook, row 29; people hook]
-import { SKY, FINE_STEPS, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
+import { SKY, FINE_STEPS, buildFineTile, fineGround, fineTileMesh, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
 import { onMasonryMaps } from "./masonry";
@@ -457,7 +458,7 @@ export async function createMapScene(
   // (package 2) `?terreno=lotes`: on WebGPU the pieces of each map and level
   // are drawn together, one batch each (terrainBatch.ts); a piece stands in
   // for a LOD here.
-  const batched = !!gpu && params.get("terreno") === "lotes";
+  const batched = !!gpu && (params.get("terreno") === "lotes" || params.get("terreno") === "lotes-fijos");
   const terrainBatches: TerrainBatch[] = [];
   const occluded = new Map<THREE.Object3D | TerrainPiece, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
   /** The level a terrain piece draws now (positions relative to its centre). */
@@ -811,7 +812,7 @@ export async function createMapScene(
         const edge = 4 * n - 4;
         return { vertices: n * n + edge, indices: (n - 1) * (n - 1) * 6 + edge * 6 };
       });
-      const b = createTerrainBatch({ material: new THREE.MeshBasicMaterial(), slots: opts.max + PARALLEL + 1, slot, pictures: { size: region.tile + 2, normals: true, anisotropy: maxAnisotropy() } });
+      const b = createTerrainBatch({ material: new THREE.MeshBasicMaterial(), slots: opts.max + PARALLEL + 1, slot, fixed: params.get("terreno") === "lotes-fijos", pictures: { size: region.tile + 2, normals: true, anisotropy: maxAnisotropy() } });
       const layers = b.layers()!;
       const material = gpu!.groundNodeMaterial({ map: layers.map, kind: layers.kind, normals: layers.normals, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, layers: () => b.layers() });
       b.setMaterial(material, shadows ? (material.userData.caster as THREE.Material) : null);
@@ -846,12 +847,31 @@ export async function createMapScene(
           state.status = "idle";
           return;
         }
-        const { canvas, kind, normals, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu);
+        // (package 2) Its pictures as painted before, kept in IndexedDB
+        // (tileCache.ts), or painted now and kept for next time.
+        const cacheKey = tileKey(region.tiles[key], !!gpu, !!fineColors);
+        const cached = await readTile(cacheKey);
+        if (disposed || camera.position.distanceTo(state.center) > opts.unload) {
+          state.status = "idle";
+          return;
+        }
+        let pictures: PaintedTile;
+        let chunk: Chunk;
+        if (cached) {
+          pictures = cached;
+          chunk = fineTileMesh(terrain, region, key, heights);
+        } else {
+          const painted = buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu);
+          chunk = painted.chunk;
+          pictures = { width: painted.canvas.width, height: painted.canvas.height, color: rowsUp(painted.canvas), kind: rowsUp(painted.kind), normals: painted.normals };
+          void writeTile(cacheKey, pictures);
+        }
+        const { color, normals } = pictures;
         if (batched) {
           // (package 2) Into the level's batch: its pictures a layer of the
           // batch's texture arrays, its levels in a slot.
           const ground = fineGround(terrain, region, key, heights);
-          const piece = tileBatch().add(chunk, { map: rowsUp(canvas), kind: rowsUp(kind), normals });
+          const piece = tileBatch().add(chunk, { map: color, kind: pictures.kind, normals });
           const padded: Padded = { tile: padTile(ground, chunk, terrain.project), geometries: [], piece };
           if (padded.tile.apply(allPads)) piece.changed();
           occluded.set(piece, piece.box);
@@ -871,11 +891,9 @@ export async function createMapScene(
           setMask(key, true);
           return;
         }
-        const map = new THREE.CanvasTexture(canvas);
-        map.colorSpace = THREE.SRGBColorSpace;
-        map.anisotropy = maxAnisotropy();
-        const kindMap = kindTexture(kind);
-        const normalMap = normals ? normalTexture(normals, canvas.width, canvas.height) : null;
+        const map = pictureTexture(color, pictures.width, pictures.height, { srgb: true, anisotropy: maxAnisotropy() });
+        const kindMap = pictureTexture(pictures.kind, pictures.width, pictures.height, { srgb: false });
+        const normalMap = normals ? normalTexture(normals, pictures.width, pictures.height) : null;
         // WebGPU: the level's one material, each tile's meshes bringing their
         // own pictures (groundNodeMaterial `perTile`), so a new tile doesn't
         // build the ground's shader again.
@@ -2881,7 +2899,7 @@ export async function createMapScene(
       },
       creation,
       storyModels,
-      camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";

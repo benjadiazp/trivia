@@ -413,6 +413,21 @@ export function normalTexture(data: Uint8Array, width: number, height: number) {
   return t;
 }
 
+/**
+ * A streamed tile's painted picture as bytes (RGBA, rows from the south up:
+ * scene.ts rowsUp, or tileCache.ts), filtered and mipmapped as its canvas was.
+ */
+export function pictureTexture(data: Uint8Array, width: number, height: number, o: { srgb: boolean; anisotropy?: number }) {
+  const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.colorSpace = o.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = o.anisotropy ?? 1;
+  t.needsUpdate = true;
+  return t;
+}
+
 export function kindTexture(canvas: HTMLCanvasElement) {
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.NoColorSpace;
