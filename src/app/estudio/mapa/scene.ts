@@ -7,7 +7,7 @@
 // mesh: sharp coastlines and hills without more triangles for tablets.
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
-import { LabelAnchor, createLabelLayer, createScreenGrid, fillText, roundRect, shadowsOf, textWidth, type SpriteSpec } from "./labels";
+import { LabelAnchor, createLabelLayer, createScreenGrid, fillText, roundRect, shadowsOf, textWidth, type Sprite, type SpriteSpec } from "./labels";
 import { Line2 } from "three/addons/lines/Line2.js";
 import type { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
@@ -311,6 +311,10 @@ export async function createMapScene(
   const scene = new THREE.Scene();
   scene.add(labels.mesh);
   scene.background = SKY_COLOR;
+  // The world matrices are brought up to date once a frame, by render()
+  // below: three did it again in every render() call drawing this scene (the
+  // scene pass, each shadow cascade), walking every object each time (#12d).
+  scene.matrixWorldAutoUpdate = false;
   const fog = new THREE.Fog(SKY, 260, 620);
   scene.fog = fog;
   // The sky, the light of the hour and its reflections (sky.ts).
@@ -1027,7 +1031,9 @@ export async function createMapScene(
   // 500 m left the camera circling a point in the air above the town).
   const placePosition = new Map<string, THREE.Vector3>();
   let labelLift = 0.05;
-  type Marker = { object: LabelAnchor; alpha: number; label: HTMLElement; width: number; name: string; importance: number };
+  type Marker = { object: LabelAnchor; alpha: number; label: HTMLElement; width: number; name: string; importance: number; state: string };
+  // Something the names show changed (placeLabels then places them again).
+  let labelsDirty = true;
   const markers = new Map<string, Marker>();
   let pick: (id: string) => void = () => {};
   for (const place of places) {
@@ -1053,7 +1059,7 @@ export async function createMapScene(
     const object = new LabelAnchor(el);
     object.position.copy(position).setY(position.y + labelLift);
     labelList.append(el);
-    markers.set(place.id, { object, label, alpha: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0 });
+    markers.set(place.id, { object, label, alpha: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0, state: "idle" });
   }
 
   // Seas, rivers, deserts and lands: quieter names, no marker, and only where
@@ -1201,6 +1207,7 @@ export async function createMapScene(
     for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + labelLift);
     for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + labelLift);
     cities.setRelief(k);
+    labelsDirty = true;
     water.setRelief(k);
     regroundTowns(areas);
     if (lastRoutes) api.setRoutes(lastRoutes);
@@ -1397,6 +1404,7 @@ export async function createMapScene(
     if (disposed) return;
     looks.clear();
     labels.repaint();
+    labelsDirty = true;
     requestRender();
   });
 
@@ -1437,14 +1445,99 @@ export async function createMapScene(
     }
     return c.hidden;
   };
+  // Placed again only when something about them changed (#18): the camera
+  // (its matrices), the canvas size, a fade still running, or a change
+  // marked by `labelsChanged` (states, the year, hover, relief, layers).
+  // Otherwise last frame's quads stay as they are. A still camera re-places
+  // them twice a second anyway, for the names a streamed hill now hides.
+  const lastView = new Float32Array(32);
+  let lastW = 0;
+  let lastH = 0;
+  let labelsFading = false;
+  const viewUnchanged = (w: number, h: number) => {
+    const e = camera.matrixWorld.elements;
+    const p = camera.projectionMatrix.elements;
+    let same = w === lastW && h === lastH;
+    for (let i = 0; i < 16; i++) {
+      if (lastView[i] !== e[i] || lastView[16 + i] !== p[i]) same = false;
+      lastView[i] = e[i];
+      lastView[16 + i] = p[i];
+    }
+    lastW = w;
+    lastH = h;
+    return same;
+  };
+  // The orders change only with the states, the year or the layers (all
+  // marked), not with the camera: sorted then, not every frame.
+  type Other = { f: ModernLabel | (typeof borderLabels)[number]; modern: boolean; kind: string; key: string };
+  let markerOrder: [string, Marker][] = [];
+  let otherOrder: Other[] = [];
+  let featureOrder: { f: FeatureLabel; key: string }[] = [];
+  const otherInfo = new WeakMap<object, Other>();
+  const featureKey = new WeakMap<FeatureLabel, string>();
+  const sortLabels = () => {
+    markerOrder = [...markers.entries()].filter(([, m]) => m.object.visible).sort(([, a], [, b]) => RANK[a.state] === RANK[b.state] ? b.importance - a.importance : RANK[b.state] - RANK[a.state]);
+    otherOrder = [...modernLabels.map((f) => ({ f, modern: true })), ...borderLabels.map((f) => ({ f, modern: false }))]
+      .filter(({ f }) => f.object.visible)
+      .sort((a, b) => b.f.rank - a.f.rank)
+      .map(({ f, modern: isModern }) => {
+        let o = otherInfo.get(f);
+        if (!o) {
+          const kind = f.object.element.dataset.kind ?? "nation";
+          otherInfo.set(f, (o = { f, modern: isModern, kind, key: isModern ? `m|${f.name}|${kind}` : `n|${f.name}` }));
+        }
+        return o;
+      });
+    featureOrder = featureLabels
+      .filter((f) => f.object.visible)
+      .sort((a, b) => FEATURE_RANK[b.feature.kind] - FEATURE_RANK[a.feature.kind])
+      .map((f) => {
+        let key = featureKey.get(f);
+        if (!key) featureKey.set(f, (key = `f|${f.feature.name}|${f.feature.kind}`));
+        return { f, key };
+      });
+  };
+  // The sprites' keys per marker and state, made once (not a string a name a frame).
+  const markerKeys = new WeakMap<Marker, { state: string; pill: string; dot: string }>();
+  const keysOf = (m: Marker) => {
+    let k = markerKeys.get(m);
+    if (!k || k.state !== m.state) markerKeys.set(m, (k = { state: m.state, pill: `p|${m.name}|${m.state}`, dot: `d|${m.state}` }));
+    return k;
+  };
+  // The quads of a placing, drawn in reverse once all are known (the least
+  // important first, so the important ones lie on top); reused, not made a frame.
+  type Quad = { at: THREE.Vector3; s: Sprite; dx: number; dy: number; a: number; k: number };
+  const quads: Quad[] = [];
+  let quadCount = 0;
+  const queue = (at: THREE.Vector3, s: Sprite, dx: number, dy: number, a: number, k = 1) => {
+    let q = quads[quadCount];
+    if (!q) quads.push((q = { at, s, dx, dy, a, k }));
+    else {
+      q.at = at;
+      q.s = s;
+      q.dx = dx;
+      q.dy = dy;
+      q.a = a;
+      q.k = k;
+    }
+    quadCount++;
+  };
+  let sx = 0;
+  let sy = 0;
+  let sz = 0;
   const placeLabels = () => {
     const now = performance.now();
-    const dt = lastLabels ? Math.min(0.1, (now - lastLabels) / 1000) : 1;
-    lastLabels = now;
     const w = container.clientWidth;
     const h = container.clientHeight;
+    const still = viewUnchanged(w, h);
+    if (still && !labelsDirty && !labelsFading && now - lastLabels < 500) return;
+    if (labelsDirty) sortLabels();
+    labelsDirty = false;
+    const dt = lastLabels ? Math.min(0.1, (now - lastLabels) / 1000) : 1;
+    lastLabels = now;
     grid.reset(w, h);
     labels.begin();
+    quadCount = 0;
     const nextHits: Hit[] = [];
     let fading = false;
     const fade = (cur: number, target: number, secs: number) => {
@@ -1455,73 +1548,76 @@ export async function createMapScene(
     };
     const screenOf = (p: THREE.Vector3) => {
       projected.copy(p).project(camera);
-      return [((projected.x + 1) / 2) * w, ((1 - projected.y) / 2) * h, projected.z] as const;
+      sx = ((projected.x + 1) / 2) * w;
+      sy = ((1 - projected.y) / 2) * h;
+      sz = projected.z;
     };
-    const stateOf = (m: Marker) => m.object.element.dataset.state ?? "idle";
-    const order = [...markers.entries()].filter(([, m]) => m.object.visible).sort(([, a], [, b]) => RANK[stateOf(b)] - RANK[stateOf(a)] || b.importance - a.importance);
-    const quads: (() => void)[] = [];
-    for (const [id, m] of order) {
-      const [x, y, z] = screenOf(m.object.position);
-      const state = stateOf(m);
-      const onScreen = z < 1 && x > -50 && x < w + 50 && y > -20 && y < h + 20 && !hiddenByHill(m.object, now);
-      const pill = labels.sprite(`p|${m.name}|${state}`, () => pillSpec(m.name, state));
+    for (const [id, m] of markerOrder) {
+      screenOf(m.object.position);
+      const x = sx;
+      const y = sy;
+      const state = m.state;
+      const keys = keysOf(m);
+      const onScreen = sz < 1 && x > -50 && x < w + 50 && y > -20 && y < h + 20 && !hiddenByHill(m.object, now);
+      const pill = labels.sprite(keys.pill, () => pillSpec(m.name, state));
       let show = onScreen;
       if (show && pill) show = grid.take([x - pill.w / 2 - 1, y - 34, x + pill.w / 2 + 1, y - 10]);
       const value = show ? "1" : "0";
       if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
       m.alpha = fade(m.alpha, show || hoverId === id ? 1 : 0, 0.15);
       if (!onScreen) continue;
-      const dot = labels.sprite(`d|${state}`, () => dotSpec(state));
+      const dot = labels.sprite(keys.dot, () => dotSpec(state));
       const ds = DOT_SCALE[state] ?? 1;
       const at = m.object.position;
       // As the CSS had it: the element's bottom at the point, moved 2 px
-      // down; the 10 px dot at the bottom, the name 2 px above it.
-      quads.push(() => {
-        if (dot) labels.push(at, dot, 0, -3, 1, ds);
-        if (pill && m.alpha > 0) labels.push(at, pill, 0, -10 - (pill.h - 4) / 2 - 1, m.alpha);
-      });
+      // down; the 10 px dot at the bottom, the name 2 px above it. Queued
+      // pill first: drawn in reverse, the dot goes under its name.
+      if (pill && m.alpha > 0) queue(at, pill, 0, -10 - (pill.h - 4) / 2 - 1, m.alpha);
+      if (dot) queue(at, dot, 0, -3, 1, ds);
       const title = m.object.element.title;
       nextHits.push({ x0: x - 7, y0: y - 10, x1: x + 7, y1: y + 4, kind: "place", id, title });
       if (pill && m.alpha > 0.5) nextHits.push({ x0: x - pill.w / 2, y0: y - 10 - (pill.h - 4), x1: x + pill.w / 2, y1: y - 10, kind: "place", id, title });
     }
     // The territories' names: clear from afar, faint down among the towns.
     const nation = 0.3 + 0.6 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 1.5, 6);
-    const others = [...modernLabels.map((f) => ({ f, modern: true as const })), ...borderLabels.map((f) => ({ f, modern: false as const }))].filter(({ f }) => f.object.visible).sort((a, b) => b.f.rank - a.f.rank);
-    for (const { f, modern: isModern } of others) {
-      const [x, y, z] = screenOf(f.object.position);
-      const kind = f.object.element.dataset.kind ?? "nation";
-      const sprite = isModern ? labels.sprite(`m|${f.name}|${kind}`, () => modernSpec(f.name, kind)) : labels.sprite(`n|${f.name}`, () => textSpec(f.name, spanLook(styles.feature, "nation")));
-      let show = z < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+    for (const { f, modern: isModern, kind, key } of otherOrder) {
+      screenOf(f.object.position);
+      const x = sx;
+      const y = sy;
+      const sprite = isModern ? labels.sprite(key, () => modernSpec(f.name, kind)) : labels.sprite(key, () => textSpec(f.name, spanLook(styles.feature, "nation")));
+      let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
       if (show && sprite) show = grid.take([x - sprite.w / 2 + 2, y - 11, x + sprite.w / 2 - 2, y + 11]);
       const value = show ? "1" : "0";
       if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
       f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
       if (sprite && f.alpha > 0) {
-        const a = f.alpha * (isModern ? 1 : nation);
-        const at = f.object.position;
-        quads.push(() => labels.push(at, sprite, 0, 0, a));
+        queue(f.object.position, sprite, 0, 0, f.alpha * (isModern ? 1 : nation));
         const id = (f as { id?: string | null }).id;
         if (!isModern && territoriesOn && id && f.alpha > 0.5) nextHits.push({ x0: x - sprite.w / 2 + 6, y0: y - 9, x1: x + sprite.w / 2 - 6, y1: y + 9, kind: "territory", id, title: f.name });
       }
     }
-    const shown = featureLabels.filter((f) => f.object.visible).sort((a, b) => FEATURE_RANK[b.feature.kind] - FEATURE_RANK[a.feature.kind]);
-    for (const f of shown) {
-      const [x, y, z] = screenOf(f.object.position);
+    for (const { f, key } of featureOrder) {
+      screenOf(f.object.position);
+      const x = sx;
+      const y = sy;
       const kind = f.feature.kind;
-      const sprite = labels.sprite(`f|${f.feature.name}|${kind}`, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
-      let show = z < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+      const sprite = labels.sprite(key, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
+      let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
       if (show && sprite) show = grid.take([x - sprite.w / 2 + 2, y - 11, x + sprite.w / 2 - 2, y + 11]);
       const value = show ? "1" : "0";
       if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
       f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
-      const at = f.object.position;
       const a = f.alpha * 0.9;
-      if (sprite && a > 0) quads.push(() => labels.push(at, sprite, 0, 0, a));
+      if (sprite && a > 0) queue(f.object.position, sprite, 0, 0, a);
     }
     // The least important first, so the important ones lie on top.
-    for (let i = quads.length - 1; i >= 0; i--) quads[i]();
+    for (let i = quadCount - 1; i >= 0; i--) {
+      const q = quads[i];
+      labels.push(q.at, q.s, q.dx, q.dy, q.a, q.k);
+    }
     labels.end();
     hits = labels.mesh.visible ? nextHits : [];
+    labelsFading = fading;
     if (fading) requestRender();
   };
   // Hover and clicks on the names, picked against last frame's rectangles,
@@ -1545,6 +1641,7 @@ export async function createMapScene(
     const id = hit?.kind === "place" ? hit.id : null;
     if (id !== hoverId) {
       hoverId = id;
+      labelsDirty = true;
       requestRender();
     }
     if (hit) {
@@ -1576,6 +1673,7 @@ export async function createMapScene(
   const onNameLeave = () => {
     if (hoverId) {
       hoverId = null;
+      labelsDirty = true;
       requestRender();
     }
   };
@@ -2303,6 +2401,7 @@ export async function createMapScene(
     renderer.domElement.style.width = `${w}px`;
     renderer.domElement.style.height = `${h}px`;
     labels.setSize(w, h);
+    labelsDirty = true;
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
     for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution?.set(w, h);
@@ -2363,6 +2462,7 @@ export async function createMapScene(
     if (Math.abs(lift - labelLift) > labelLift * 0.1) {
       const dy = lift - labelLift;
       labelLift = lift;
+      labelsDirty = true;
       for (const m of markers.values()) m.object.position.y += dy;
       for (const f of featureLabels) f.object.position.y += dy;
       for (const m of modernLabels) m.object.position.y += dy;
@@ -2541,6 +2641,7 @@ export async function createMapScene(
     prof.end("sky");
     gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
+    scene.updateMatrixWorld();
     prof.beginDraw();
     contact?.update(camera.position);
     // (package 2) The batched terrain pieces choose their levels of detail.
@@ -2642,6 +2743,7 @@ export async function createMapScene(
       walker.start(start[0], start[1], heading);
       controls.enabled = false;
       labels.mesh.visible = false;
+      labelsDirty = true;
       // The journeys' arcs belong to the map, not to the street.
       routeGroup.visible = false;
       walking = true;
@@ -2650,6 +2752,7 @@ export async function createMapScene(
       walking = false;
       controls.enabled = true;
       labels.mesh.visible = true;
+      labelsDirty = true;
       routeGroup.visible = true;
       if (beforeWalk) {
         camera.position.copy(beforeWalk.position);
@@ -2741,6 +2844,7 @@ export async function createMapScene(
   const present = () => {
     const clean = cine && cinema.directing && !walking;
     labels.mesh.visible = !(clean || walking);
+    labelsDirty = true;
     routeGroup.visible = !clean && !walking;
     requestRender();
   };
@@ -2892,8 +2996,9 @@ export async function createMapScene(
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
-        m.object.element.dataset.state = state;
+        m.object.element.dataset.state = m.state = state;
         m.object.visible = state !== "hidden";
+        labelsDirty = true;
       }
       requestRender();
     },
@@ -2917,6 +3022,7 @@ export async function createMapScene(
       borders.setVisible(!on);
       for (const b of borderLabels) b.object.visible = !on && shownAt(b, currentYear);
       for (const m of modernLabels) m.object.visible = on;
+      labelsDirty = true;
       for (const f of featureLabels) f.object.visible = !on && existsAt(f.feature, currentYear) && creationStage(currentYear) === null;
       requestRender();
     },
@@ -2933,6 +3039,7 @@ export async function createMapScene(
       travel.setYear(year);
       borders.setYear(year);
       for (const b of borderLabels) b.object.visible = !today && shownAt(b, year);
+      labelsDirty = true;
       // Before Adán nothing has a name yet.
       const stage = creationStage(year);
       for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year) && stage === null;
@@ -3103,6 +3210,7 @@ export async function createMapScene(
     inspect,
     setTerritories(on) {
       territoriesOn = on;
+      labelsDirty = true;
       borders.setActive(on);
       if (!on) borders.hover(null);
       for (const b of borderLabels) if (b.id) b.object.element.dataset.active = on ? "1" : "0";
