@@ -184,6 +184,12 @@ export type BabylonRiverContext = {
   project: (lat: number, lon: number) => XZ;
   /** Ground height (world y, current relief) at a world position. */
   groundAt: (x: number, z: number) => number;
+  /**
+   * [reflections hook, row 48] The water's material on WebGPU with the
+   * water's mirror (webgpu/reflections.ts mirrorWaterMaterial): the city and
+   * its walls mirrored in the river. Absent (WebGL, phones): the stock one.
+   */
+  waterMaterial?: (stock: THREE.MeshStandardMaterial) => THREE.Material;
 };
 
 export function createBabylonRiver(ctx: BabylonRiverContext) {
@@ -205,9 +211,17 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
   const riverGates = ERA.gates.filter((g) => g.name.startsWith("Puerta del río")).map((g) => ctx.project(g.lat, g.lon));
   const camps = CAMPS.map((c) => ({ c: ctx.project(...llOf(...c.at)), hw: (c.w / 2 + 40) * METER, hd: (c.d / 2 + 40) * METER }));
   const center = ctx.project(...O);
+  // Where surfaceAt looks for the river (its course, 400 m round).
+  const riverBox = {
+    minX: Math.min(...plan.path.map((p) => p[0])) - (plan.half + 400 * METER),
+    maxX: Math.max(...plan.path.map((p) => p[0])) + (plan.half + 400 * METER),
+    minZ: Math.min(...plan.path.map((p) => p[1])) - (plan.half + 400 * METER),
+    maxZ: Math.max(...plan.path.map((p) => p[1])) + (plan.half + 400 * METER),
+  };
 
   const earthMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  const waterMat = new THREE.MeshStandardMaterial({ color: "#2f5c66", roughness: 0.1, metalness: 0, transparent: true, opacity: 0.9 });
+  const stockWater = new THREE.MeshStandardMaterial({ color: "#2f5c66", roughness: 0.1, metalness: 0, transparent: true, opacity: 0.9 });
+  const waterMat = ctx.waterMaterial?.(stockWater) ?? stockWater;
   const marshMat = new THREE.MeshStandardMaterial({ color: "#3b5a4a", roughness: 0.3, transparent: true, opacity: 0.85 });
   let meshes: { banks: THREE.Mesh; upstream: THREE.Mesh; water: THREE.Mesh; moatBanks: THREE.Mesh; moatWater: THREE.Mesh; canalBanks: THREE.Mesh; canalWater: THREE.Mesh; marsh: THREE.Mesh; bridge: THREE.Mesh } | null = null;
   let year = NaN;
@@ -374,6 +388,19 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       m.marsh.position.y = canal * 0.3 * METER;
       (m.marsh.material as THREE.MeshStandardMaterial).opacity = 0.85 * clamp01(canal / 0.8);
     },
+    /**
+     * [reflections hook, row 48] The river's surface (world y) near a world
+     * x/z: within 400 m of its course while it is drawn, else null. Level
+     * across (ribbon): the ground under its course there, the water's
+     * height over it.
+     */
+    surfaceAt(x: number, z: number): number | null {
+      if (!group.visible || !meshes) return null;
+      if (x < riverBox.minX || x > riverBox.maxX || z < riverBox.minZ || z > riverBox.maxZ) return null;
+      const n = nearestOnLine(plan.path, x, z);
+      if (n.d > plan.half + 400 * METER) return null;
+      return ctx.groundAt(n.x, n.z) + (0.15 + riverState.level) * METER;
+    },
     /** The ground changed (relief): built again when next shown. */
     reground() {
       if (!meshes) return;
@@ -396,7 +423,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     },
     dispose() {
       if (meshes) for (const m of Object.values(meshes)) m.geometry.dispose();
-      for (const m of [earthMat, waterMat, marshMat]) m.dispose();
+      for (const m of [earthMat, waterMat, stockWater, marshMat]) m.dispose();
       ctx.scene.remove(group);
     },
   };

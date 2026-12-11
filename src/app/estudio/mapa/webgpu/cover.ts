@@ -11,6 +11,7 @@ import { Fn, attribute, cos, float, floor, length, mix, normalize, normalGeometr
 import { METER } from "../units";
 import { shared, u, type N } from "./common";
 import { weatherNodes } from "./weather";
+import { withSkyVisibility } from "./gi"; // [gi hook, row 48]
 
 type V2 = { value: THREE.Vector2 };
 type Num = { value: number };
@@ -79,7 +80,8 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
   })();
   // Crops: stems greener below, the ears the crop's colour.
   m.colorNode = crops ? vec4(mix(tint.mul(vec3(0.55, 0.75, 0.45)), tint, smoothstep(0.45, 0.8, tip)).mul(tip.mul(0.6).add(0.5)), 1) : vec4(tint.mul(tip.mul(0.75).add(0.45)), 1);
-  return m;
+  // [gi hook, row 48] In a valley or a gorge, as dark as the ground under them.
+  return withSkyVisibility(m);
 }
 
 export type CoverUniforms = { coverCenter: V2; coverTexCenter: V2; coverPatch: Num; coverSpan: Num; coverHeight: Tex; coverLand: Tex; coverFade: Num };
@@ -145,7 +147,7 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
     const picture: N = texture(map, vec2(uv().x.mul(0.5).add(half), uv().y));
     m.colorNode = vec4(picture.rgb.mul(tint), picture.a);
   } else m.colorNode = vec4(tint, 1);
-  return m;
+  return withSkyVisibility(m); // [gi hook, row 48]
 }
 
 /** flora.ts's clumps: the atlas's picture of each copy's kind (`kinds` side by side). */
@@ -156,5 +158,5 @@ export function floraNodeMaterial(map: THREE.Texture, kinds: number) {
   m.normalNode = normalViewGeometry;
   const kind: N = attribute("aKind", "float");
   m.colorNode = texture(map, vec2(uv().x.add(kind).div(kinds), uv().y));
-  return m;
+  return withSkyVisibility(m); // [gi hook, row 48]
 }

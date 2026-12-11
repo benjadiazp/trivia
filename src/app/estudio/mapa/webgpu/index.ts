@@ -22,7 +22,7 @@ export { blockNodeMaterial } from "./blocks";
 export { createShadows, shadowQuality, type Shadows } from "./shadows";
 export { createPost, type Post } from "./post";
 export { createGi, GI_BUILT, type Gi } from "./gi"; // row 48
-export { createReflections, REFLECT_BUILT, type Reflections } from "./reflections"; // row 48
+export { createReflections, mirrorWaterMaterial, REFLECT_BUILT, type Reflections } from "./reflections"; // row 48
 
 /**
  * A journey's line, see-through by blending. three's own see-through wide

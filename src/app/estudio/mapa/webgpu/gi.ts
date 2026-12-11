@@ -30,7 +30,7 @@
 // only; GTAO, when shadows are on, on top in screen space. Direct sunlight
 // is never touched (the shadow maps do that).
 import * as THREE from "three/webgpu";
-import { float, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, vec3, vec4 } from "three/tsl";
+import { float, max, min, mix, normalWorld, positionWorld, renderGroup, smoothstep, texture, uniform, uv, varying, vec3, vec4 } from "three/tsl";
 import { giWorkerProgram, type GiAnswer, type GiAsk, type GiLight } from "./giWorker";
 import { currentGraphics } from "../graphics";
 import { skyColor, skyHemi, skyMood, skyUniforms } from "../sky";
@@ -182,6 +182,42 @@ export function withGi(m: THREE.NodeMaterial, ao?: N) {
   (m as unknown as { setupLightMap: () => unknown }).setupLightMap = () => new THREE.IrradianceNode(swap);
   m.userData.gi = true;
   return m;
+}
+
+/**
+ * The many small things on the ground (grass, crops, stones, shrubs,
+ * flowers: webgpu/cover.ts): only the sky visibility, as their indirect
+ * light's occlusion, read once per vertex (two reads, not the probes' ten:
+ * there are hundreds of thousands of blades). In a gorge they darken with
+ * the ground they stand on instead of keeping the open sky's light.
+ */
+export function withSkyVisibility(m: THREE.NodeMaterial) {
+  if (!GI_BUILT) return m;
+  m.aoNode = varying(mix(float(1), giField(positionWorld.xz).v, giUniforms.sky));
+  m.userData.gi = true;
+  return m;
+}
+
+/**
+ * The share of an impostor card's baked light that is the sky's (the rest is
+ * the sun's): a card is unlit, its picture baked under open sky
+ * (impostors.ts bakeLight), so only this share darkens where the models
+ * round it see less sky or get the probes' light. About what a model's wall
+ * gets from the sky by day (sky.ts: the hemisphere at 1.4, the sun at 1.6
+ * on a face turned ~45° to it, and the sky's environment light), so a house
+ * keeps its brightness at the hand-off between its last level and its card.
+ */
+const CARD_SKY_SHARE = 0.45;
+
+/**
+ * An unlit card's colour factor at a world x/z (its copy's foot), in the
+ * vertex stage: the ground's ambient factor (sky visibility, or the probes
+ * against the hemisphere when they are on) on the sky's share of it. Null
+ * when not compiled in (the phones' cards stay exactly as they were).
+ */
+export function giCardFactor(p: N): N | null {
+  if (!GI_BUILT) return null;
+  return varying(mix(vec3(1), giGroundFactor(vec3(0, 1, 0), p), CARD_SKY_SHARE));
 }
 
 // --- The work: heights sampled here, the rest in the worker ----------------------------

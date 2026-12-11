@@ -55,11 +55,13 @@ export const SCENARIOS = [
     setup: `await B.go(30, "jerusalen", 0.1); mapa.scene.setTime(22, false); await B.sleep(1500);`,
   },
   {
-    // Row 48: the Mar de Galilea at sunset, 3 km from Capernaúm over the lake
-    // (the water's mirror of the hills, the probes' warm light off the slopes).
+    // Row 48: the Mar de Galilea at sunset, orbiting Capernaúm 600 m out and
+    // 300 m up, 27° down (the water's mirror runs only under 35° and while the
+    // camera is over the water: it was 35.0° before, just past it, so the
+    // mirror never ran here), the probes' warm light off the slopes.
     id: "galilea",
     label: "Mar de Galilea 30 E.C. at sunset, over the lake",
-    setup: `await B.go(30, "capernaum", 0.3); mapa.scene.setTime(17.4, false); await B.sleep(1000); B.pose(0.05, 0.035, 0.2); await B.sleep(1500);`,
+    setup: `await B.go(30, "capernaum", 0.3); mapa.scene.setTime(17.4, false); await B.sleep(1000); B.pose(0.06, 0.03); await B.sleep(1500);`,
   },
   {
     // Row 48: the Wadi Qelt's gorge by Jericó, mid-morning (sky visibility, probes).

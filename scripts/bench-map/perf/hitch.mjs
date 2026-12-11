@@ -3,7 +3,7 @@
 // frames with their scripts (named through the build's source maps when it
 // was built with MAP_SOURCEMAPS=1 or MAP_PROFILE=1).
 //
-// node hitch.mjs --url http://localhost:3057 --view storm|story|cine|gabaon|year|new-era|fly [--secs 10] [--params "&memoria=baja"] [--out file.json]
+// node hitch.mjs --url http://localhost:3057 --view storm|story|cine|gabaon|year|new-era|fly|lago [--secs 10] [--params "&memoria=baja"] [--out file.json]
 // (npm run bench:mapa -- --hitch storm,story serves the build and runs this.)
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
@@ -60,6 +60,8 @@ export const ACTIONS = {
   // A year whose towns, roads and borders were never built in this page.
   "new-era": { setup: JERUSALEN, act: `mapa.setYear(-700)` },
   fly: { setup: JERUSALEN, act: `mapa.scene.flyTo(["capernaum"], { distance: 0.1 })` },
+  // Row 48: flying to the Mar de Galilea and looking across it from 300 m (the water's mirror's first frames: its own pipelines).
+  lago: { setup: JERUSALEN, act: `mapa.scene.flyTo(["capernaum"], { distance: 0.05 }); setTimeout(() => { const { camera, controls } = mapa.scene.debug(); const t = controls.target; camera.position.set(t.x + 0.06, t.y + 0.03, t.z); controls.update(); }, 5000)` },
 };
 
 const A = ACTIONS[VIEW];

@@ -75,6 +75,7 @@ import { PROCEDURAL } from "../buildings";
 import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } from "../animation";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
+import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 // One draw: a part of a model at a level, drawn from that level's list.
@@ -124,6 +125,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     }
     return i;
   };
+
+  /** [reflections hook, row 48] Which models the mirror draws: the houses, the great buildings, walls and gates, the boats and ships (not people, animals or trees). */
+  const reflects = (model: string) => MODELS[model]?.kind === "hero" || /^(house|rahab-house|wall-|city-gate|fishing-boat|merchant-ship|tent)/.test(model);
 
   // --- Per model and per draw: small, fixed-size buffers ----------------------------
   const counts = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS * S), 1);
@@ -757,6 +761,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         localNormal: new THREE.Matrix3().getNormalMatrix(p.local),
         radius: partRadius(p),
         draw: d,
+        // [reflections hook, row 48] In the water's mirror or not (whatever its material says).
+        reflect: reflects(model),
       };
       writeDraw(d, mesh);
       group.add(mesh);
@@ -783,7 +789,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     mesh.frustumCulled = false;
     mesh.receiveShadow = slot === STAND;
     mesh.count = capacity;
-    mesh.userData = { ...data, remake, listBase: slot * capacity + offsets.array[m], level: slot, model: m, draw: d };
+    mesh.userData = { ...data, remake, listBase: slot * capacity + offsets.array[m], level: slot, model: m, draw: d, reflect: reflects(model) /* [reflections hook, row 48] */ };
     writeDraw(d, mesh);
     group.add(mesh);
     draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000 });
@@ -884,7 +890,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     m.positionNode = middle.add(right.mul(positionLocal.x).add(up.mul(positionLocal.y)).mul(scale.mul(size)));
     const atlas: N = (texture(page.texture, varying(vec2(col, row).add(uv()).div(vec2(COLS, ROWS)))) as N).depth(layer);
     // Baked in daylight: the light of the hour tints them (dusk, night).
-    m.colorNode = vec4(atlas.rgb.mul(u.tint).mul(shade), atlas.a);
+    // [gi hook, row 48] And the light of the land at the copy's foot, as the
+    // models round it get it: no step at the hand-off in a valley.
+    const land: N = giCardFactor(py.xz);
+    m.colorNode = vec4(land ? atlas.rgb.mul(u.tint).mul(shade).mul(land) : atlas.rgb.mul(u.tint).mul(shade), atlas.a);
     pageMaterials.set(page, m);
     return m;
   };
@@ -904,7 +913,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       return turn(positionLocal.mul(size)).add(py.xyz);
     })();
     m.colorNode = vec4(facade(colour, varying(positionGeometry.mul(size)), varying(normalGeometry), varying(size), kind), 1);
-    return m;
+    return withGi(m); // [gi hook, row 48]
   };
   const addStandIn = (model: string) => {
     const look = STAND_IN[model];
@@ -1455,6 +1464,46 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let trailing = 0;
   const lastEye = new THREE.Vector3(Infinity, 0, 0);
 
+  // [reflections hook, row 48] The water's mirror (webgpu/reflections.ts)
+  // draws the houses, the great buildings and the boats from the mirrored
+  // camera: their lists are the view's, so the cull runs once more for the
+  // mirrored view (no occlusion test: the depth is the main view's), the
+  // mirror is drawn, and the cull runs again for the main view (the
+  // occlusion pyramid this frame's update built is still there). Three
+  // small dispatches; the GPU keeps them in order with the two renders.
+  const mirrorPasses: N[] = [];
+  const kept = { eye: new THREE.Vector3(), planes: Array.from({ length: 6 }, () => new THREE.Vector4()), hiz: 0, active: false };
+  const cullFor = (cam: THREE.Camera | null) => {
+    if (!capacity || !passes) return;
+    const p = planes.array as THREE.Vector4[];
+    if (cam) {
+      if (!kept.active) {
+        kept.eye.copy(eye.value);
+        p.forEach((v, k) => kept.planes[k].copy(v));
+        kept.hiz = hizOn.value;
+        kept.active = true;
+      }
+      cam.updateMatrixWorld();
+      cam.getWorldPosition(eye.value);
+      projScreen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projScreen, camera.coordinateSystem, camera.reversedDepth);
+      for (let k = 0; k < 6; k++) {
+        const q = frustum.planes[k];
+        p[k].set(q.normal.x, q.normal.y, q.normal.z, q.constant);
+      }
+      hizOn.value = 0;
+    } else {
+      if (!kept.active) return;
+      kept.active = false;
+      eye.value.copy(kept.eye);
+      p.forEach((v, k) => v.copy(kept.planes[k]));
+      hizOn.value = kept.hiz;
+    }
+    mirrorPasses.length = 0;
+    mirrorPasses.push(passes.reset, passes.cull, passes.args);
+    renderer.compute(mirrorPasses);
+  };
+
   return {
     group,
     /**
@@ -1480,6 +1529,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       touched = true;
     },
     update,
+    /** [reflections hook, row 48] The cull for the water's mirror (`cam`), then back to the view's (null). */
+    cullFor,
     /** After each frame is drawn: the scene pass's depth (post.depth()), for the next frame's occlusion test. */
     afterRender: (depth: THREE.Texture | null) => hiz.afterRender(depth),
     /** ?depurar: the occlusion test on or off. */

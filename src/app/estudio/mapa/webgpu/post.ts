@@ -759,7 +759,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
      * hidden meanwhile, the caller's part): each frame then starts from the
      * renderer's own target and outputs (render), and `compiling` is set.
      */
-    async warm(target: THREE.Object3D = scene, reveal?: () => () => void, hold = true) {
+    async warm(target: THREE.Object3D = scene, reveal?: () => () => void, hold = true, into?: { target: THREE.RenderTarget; camera: THREE.Camera } | null) {
       if (!built) built = build();
       const r = renderer as unknown as { _initialized: boolean; init(): Promise<unknown> };
       if (!r._initialized) await r.init();
@@ -791,7 +791,13 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       const hide = reveal?.();
       try {
         overlayTo(direct ? scene : overlayScene);
-        if (!direct) {
+        if (into) {
+          // [reflections hook, row 48] For another pass's target (the water's
+          // mirror, webgpu/reflections.ts): its format, no outputs, its camera
+          // (whose layers say what it draws).
+          renderer.setRenderTarget(into.target);
+          renderer.setMRT(null);
+        } else if (!direct) {
           const size = renderer.getDrawingBufferSize(new THREE.Vector2());
           scenePass.setSize(size.width, size.height);
           // The target set up as the pass's own setup() does before its first
@@ -805,7 +811,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
           renderer.setRenderTarget(scenePass.renderTarget);
           renderer.setMRT(scenePass.getMRT());
         }
-        pending = target === scene ? renderer.compileAsync(scene, camera, null, onProgress) : renderer.compileAsync(target, camera, scene, onProgress);
+        const eye = into?.camera ?? camera;
+        pending = target === scene ? renderer.compileAsync(scene, eye, null, onProgress) : renderer.compileAsync(target, eye, scene, onProgress);
       } finally {
         renderer.setRenderTarget(currentTarget);
         renderer.setMRT(currentMRT);

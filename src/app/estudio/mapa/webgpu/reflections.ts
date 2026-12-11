@@ -21,9 +21,10 @@
 // (walking on a shore, a boat, the stories' low shots): every frame while
 // the camera moves, every 4th when it is still (the hour, the clouds).
 import * as THREE from "three/webgpu";
-import { renderGroup, screenUV, texture, uniform, vec2 } from "three/tsl";
+import { abs, cameraPosition, float, max, mix, normalize, positionWorld, pow, reflect, renderGroup, screenUV, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
 import { currentGraphics } from "../graphics";
-import type { N } from "./common";
+import { METER } from "../units";
+import { skyAt, type N } from "./common";
 
 /** The layer the mirror draws: objects whose material has `userData.reflect` join it. */
 export const REFLECT_LAYER = 5;
@@ -59,6 +60,30 @@ export function mirrorAt(bend: N): N {
   return (texture(placeholder, uv) as N).onRenderUpdate(() => mirror?.texture ?? placeholder);
 }
 
+/**
+ * Babilonia's river (babylon.ts, [reflections hook, row 48]): its stock
+ * water (a glossy standard material, the sky's environment its only
+ * reflection) made a mirror: lit as before for the water's own colour, and
+ * on it the sky's cube map, or the mirror where it drew the city, its walls
+ * and the far bank, by the Fresnel of a flat surface. Only where the mirror
+ * was drawn for this river (its plane within a few metres: the ribbon
+ * follows the plain's slight fall). Without the mirror compiled in (WebGL,
+ * phones) the stock material stays.
+ */
+export function mirrorWaterMaterial(stock: THREE.MeshStandardMaterial): THREE.Material {
+  if (!REFLECT_BUILT) return stock;
+  const m = new THREE.MeshLambertNodeMaterial({ color: stock.color, transparent: stock.transparent, opacity: stock.opacity });
+  const view: N = normalize(cameraPosition.sub(positionWorld));
+  const fresnel = float(0.02).add(pow(float(1).sub(max(view.y, 0)), 5).mul(0.98));
+  const r: N = reflect(view.negate(), vec3(0, 1, 0));
+  const sky: N = skyAt(vec3(r.x, abs(r.y), r.z), float(1));
+  const mir: N = mirrorAt(vec2(0, 0));
+  const k = mir.a.mul(reflectUniforms.on).mul(float(1).sub(smoothstep(2 * METER, 6 * METER, abs(positionWorld.y.sub(reflectUniforms.plane))))).clamp(0, 1);
+  m.emissiveNode = mix(sky, mir.rgb, k).mul(fresnel);
+  m.userData.mirrorWater = true;
+  return m;
+}
+
 export type ReflectionContext = {
   renderer: THREE.WebGPURenderer;
   scene: THREE.Scene;
@@ -69,6 +94,12 @@ export type ReflectionContext = {
    * anywhere, so the meshes can't say which water is near.)
    */
   plane: () => number | null;
+  /**
+   * The compute-placed models (webgpu/models.ts): their cull run for the
+   * mirrored camera before the mirror is drawn, and for the view's after
+   * (null). Those whose draws say `userData.reflect` are on the layer.
+   */
+  models?: { cullFor(cam: THREE.Camera | null): void } | null;
 };
 
 export function createReflections(ctx: ReflectionContext) {
@@ -82,25 +113,85 @@ export function createReflections(ctx: ReflectionContext) {
   const clear = new THREE.Color();
   const stats = { drawn: 0, skipped: 0, ms: 0, plane: NaN, objects: 0 };
 
+  // The lights whose shadow maps the mirror's render must not redraw (below).
+  const shadowed: THREE.Light[] = [];
   // Objects come and go (tiles, towns): the tagged ones join the mirror's layer now and then.
   const tag = () => {
     let k = 0;
+    shadowed.length = 0;
     ctx.scene.traverse((o) => {
       // The lights too: a camera sees only the lights on its layers (else the masonry would draw unlit).
-      if ((o as THREE.Light).isLight) o.layers.enable(REFLECT_LAYER);
+      if ((o as THREE.Light).isLight) {
+        o.layers.enable(REFLECT_LAYER);
+        if ((o as THREE.DirectionalLight).shadow) shadowed.push(o as THREE.Light);
+      }
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (!m || Array.isArray(m)) return;
-      if (m.userData?.reflect) {
+      // An object's own say first (the models' draws: houses and boats yes,
+      // people no, though they share materials), then its material's.
+      const own = o.userData?.reflect as boolean | undefined;
+      if (own ?? m.userData?.reflect) {
         o.layers.enable(REFLECT_LAYER);
         k++;
-      }
+      } else if (own === false) o.layers.disable(REFLECT_LAYER);
     });
     stats.objects = k;
+  };
+  // The shadow maps are drawn by the first render of a frame that reads them
+  // (three's ShadowNode, then marked done): the mirror's render comes first,
+  // so it would draw them, with the models' lists culled for the mirrored
+  // view (the view's casters missing). Held off for the mirror; the frame's
+  // own render draws them as before.
+  const held: [THREE.LightShadow, boolean, boolean][] = [];
+  const holdShadows = () => {
+    held.length = 0;
+    for (const l of shadowed) {
+      const sh = (l as THREE.DirectionalLight).shadow;
+      if (!sh) continue;
+      held.push([sh, sh.needsUpdate, sh.autoUpdate]);
+      sh.needsUpdate = false;
+      sh.autoUpdate = false;
+    }
+  };
+  const releaseShadows = () => {
+    for (const [sh, needs, auto] of held) {
+      sh.needsUpdate = needs;
+      sh.autoUpdate = auto;
+    }
+    held.length = 0;
+  };
+  const makeMirror = (w: number, h: number) => {
+    const t = new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: true });
+    t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
+    t.texture.generateMipmaps = false;
+    return t;
   };
 
   const v = new THREE.Vector3();
   const fwd = new THREE.Vector3();
   const up = new THREE.Vector3();
+  // The camera mirrored in the plane y (as ReflectorNode builds it: looking
+  // at the mirrored target, so the picture comes out mirrored across).
+  const mirrorCamera = (y: number) => {
+    const camera = ctx.camera;
+    camera.updateMatrixWorld();
+    const p = camera.position;
+    cam.position.set(p.x, 2 * y - p.y, p.z);
+    fwd.set(0, 0, -1).transformDirection(camera.matrixWorld);
+    v.copy(p).add(fwd);
+    v.y = 2 * y - v.y;
+    up.set(0, 1, 0).transformDirection(camera.matrixWorld);
+    up.y = -up.y;
+    cam.up.copy(up);
+    cam.lookAt(v);
+    cam.near = camera.near;
+    cam.far = camera.far;
+    cam.updateMatrixWorld();
+    cam.projectionMatrix.copy(camera.projectionMatrix);
+    cam.projectionMatrix.elements[8] *= -1;
+    cam.projectionMatrix.elements[12] *= -1;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  };
   return {
     setEnabled(on: boolean) {
       enabled = on && REFLECT_BUILT;
@@ -144,32 +235,10 @@ export function createReflections(ctx: ReflectionContext) {
         const ratio = renderer.getPixelRatio();
         const w = Math.max(64, Math.round(size.x / ratio / 2));
         const h = Math.max(64, Math.round(size.y / ratio / 2));
-        if (!mirror) {
-          mirror = new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: true });
-          mirror.texture.minFilter = mirror.texture.magFilter = THREE.LinearFilter;
-          mirror.texture.generateMipmaps = false;
-        } else if (mirror.width !== w || mirror.height !== h) mirror.setSize(w, h);
+        if (!mirror) mirror = makeMirror(w, h);
+        else if (mirror.width !== w || mirror.height !== h) mirror.setSize(w, h);
 
-        // The camera mirrored in the plane y (as ReflectorNode builds it: looking
-        // at the mirrored target, so the picture comes out mirrored across).
-        camera.updateMatrixWorld();
-        const p = camera.position;
-        cam.position.set(p.x, 2 * y - p.y, p.z);
-        fwd.set(0, 0, -1).transformDirection(camera.matrixWorld);
-        v.copy(p).add(fwd);
-        v.y = 2 * y - v.y;
-        up.set(0, 1, 0).transformDirection(camera.matrixWorld);
-        up.y = -up.y;
-        cam.up.copy(up);
-        cam.lookAt(v);
-        cam.near = camera.near;
-        cam.far = camera.far;
-        cam.updateMatrixWorld();
-        cam.projectionMatrix.copy(camera.projectionMatrix);
-        cam.projectionMatrix.elements[8] *= -1;
-        cam.projectionMatrix.elements[12] *= -1;
-        cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-
+        mirrorCamera(y);
         const target = renderer.getRenderTarget();
         const mrt = renderer.getMRT();
         renderer.getClearColor(clear);
@@ -180,9 +249,13 @@ export function createReflections(ctx: ReflectionContext) {
         renderer.setClearColor(clear, 0);
         renderer.autoClear = true;
         reflectUniforms.clipY.value = y;
+        holdShadows();
         try {
+          ctx.models?.cullFor(cam);
           renderer.render(ctx.scene, cam);
         } finally {
+          ctx.models?.cullFor(null);
+          releaseShadows();
           reflectUniforms.clipY.value = -1e9;
           renderer.setClearColor(clear, alpha);
           renderer.autoClear = autoClear;
@@ -194,6 +267,36 @@ export function createReflections(ctx: ReflectionContext) {
       }
       reflectUniforms.on.value = 1;
       reflectUniforms.plane.value = y;
+    },
+    /**
+     * For a warm (post.warm's `into`): the mirror's target, camera and the
+     * objects it draws, so the mirror's pipelines (its own target's format
+     * and outputs: not the frame's) are made ahead, not in the first frame
+     * over a lake. Null while it is off. `reveal` shows every tagged object
+     * for the moment the scene is walked (their culling off) and gives back
+     * how to put them back.
+     */
+    warmInto() {
+      if (!enabled) return null;
+      tag();
+      tagged = frame;
+      if (!mirror) mirror = makeMirror(64, 64);
+      mirrorCamera(ctx.camera.position.y - 0.01);
+      const reveal = () => {
+        const kept: [THREE.Object3D, boolean, boolean][] = [];
+        ctx.scene.traverse((o) => {
+          if (!o.layers.isEnabled(REFLECT_LAYER) || (o as THREE.Light).isLight) return;
+          kept.push([o, o.frustumCulled, o.visible]);
+          o.frustumCulled = false;
+          // The models' draws are hidden while their lists were empty of late (models.ts): shown for the walk.
+          if (o.userData.reflect === true) o.visible = true;
+        });
+        return () => kept.forEach(([o, f, vis]) => {
+          o.frustumCulled = f;
+          o.visible = vis;
+        });
+      };
+      return { target: mirror, camera: cam as THREE.Camera, reveal };
     },
     /** For ?depurar: how often the mirror was drawn, its last CPU cost, the plane, what it draws. */
     debug: () => ({ built: REFLECT_BUILT, enabled, ...stats, size: mirror ? [mirror.width, mirror.height] : null, target: () => mirror, camera: cam }),

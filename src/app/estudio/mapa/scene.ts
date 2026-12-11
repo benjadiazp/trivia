@@ -460,9 +460,32 @@ export async function createMapScene(
   /** Compiles what `target` (default: the scene as it is drawn now; `hidden`: also what is hidden in it) needs; resolves when done. */
   /** `hidden`: also what is hidden in `target`; or a function showing just what is to be compiled (and giving back how to hide it). */
   // `hold` false: the frames go on meanwhile (what is compiled must stay hidden till then).
-  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false, hold = true): Promise<unknown> => {
+  // `mirror`: for the water's mirror's pass instead (webgpu/reflections.ts; [reflections hook, row 48]).
+  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false, hold = true, mirror = false): Promise<unknown> => {
     if (!post) return Promise.resolve();
-    const run = () => (disposed ? undefined : post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined, hold));
+    const run = () => {
+      if (disposed) return undefined;
+      if (mirror) {
+        // Asked when the warm's turn comes (the mirror may have been turned off meanwhile).
+        const into = reflections?.warmInto();
+        if (!into) return undefined;
+        const show = typeof hidden === "function" ? hidden : undefined;
+        return post.warm(
+          target,
+          () => {
+            const a = into.reveal();
+            const b = show?.();
+            return () => {
+              b?.();
+              a();
+            };
+          },
+          hold,
+          into
+        );
+      }
+      return post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined, hold);
+    };
     warmChain = warmChain.then(run, run);
     return warmChain;
   };
@@ -485,6 +508,11 @@ export async function createMapScene(
         // The weather's layers, hidden until it rains, snows or storms.
         const weather = scene.getObjectByName("weather");
         if (weather) void warm(weather, true);
+        yield;
+        // [reflections hook, row 48] The water's mirror's pipelines (its own
+        // target and outputs), for what it would draw now: the first flight to
+        // a lake no longer makes them inside its frames.
+        void warm(undefined, false, false, true);
         yield;
         // Then one frame with every effect's pass run at its present
         // strength (nothing shows): their pipelines made now, not in the
@@ -1852,7 +1880,20 @@ export async function createMapScene(
   const gi = gpu ? gpu.createGi({ groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), surfaceAt, work, requestRender: () => requestRender(), keyLight: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createGi"]>[0]["keyLight"] }) : null;
   if (gi) disposables.push(gi);
   // [reflections hook, row 48] The water's mirror of the land and buildings (webgpu/reflections.ts).
-  const reflections = gpu && gpuRenderer && gpuWater ? gpu.createReflections({ renderer: gpuRenderer, scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["scene"], camera: camera as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["camera"], plane: () => surfaceAt(controls.target.x, controls.target.z) ?? surfaceAt(camera.position.x, camera.position.z) }) : null;
+  // The water under the view: the sea or a lake, else Babilonia's river (babylon.ts) when it is drawn near.
+  let riverSurface: ((x: number, z: number) => number | null) | null = null; // set with babylonRiver, below
+  const mirrorPlane = (x: number, z: number) => surfaceAt(x, z) ?? riverSurface?.(x, z) ?? null;
+  const reflections =
+    gpu && gpuRenderer && gpuWater
+      ? gpu.createReflections({
+          renderer: gpuRenderer,
+          scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["scene"],
+          camera: camera as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["camera"],
+          plane: () => mirrorPlane(controls.target.x, controls.target.z) ?? mirrorPlane(camera.position.x, camera.position.z),
+          // Read at draw time (made below).
+          models: { cullFor: (c) => gpuModels?.cullFor(c as unknown as THREE.Camera) },
+        })
+      : null;
   if (reflections) disposables.push(reflections);
 
   // --- Real-size towns and the 3D models ----------------------------------------
@@ -1944,8 +1985,11 @@ export async function createMapScene(
     };
     // Walked by layer: the models', the towns' or the lines' group whole.
     const layers = [...new Set(batch.map((d) => d.parent!))];
+    // [reflections hook, row 48] Those the water's mirror draws (houses, great
+    // buildings, boats, masonry), for its pass too.
+    const mirrored = !!reflections && batch.some((d) => (d.userData.reflect ?? ((d as THREE.Mesh).material as THREE.Material)?.userData?.reflect) === true);
     requestAnimationFrame(() => {
-      void Promise.all(layers.map((layer) => warm(layer, showBatch, false))).finally(() => {
+      void Promise.all([...layers.map((layer) => warm(layer, showBatch, false)), ...(mirrored ? layers.map((layer) => warm(layer, showBatch, false, true)) : [])]).finally(() => {
         for (const d of batch) {
           const w = waitingDraws.get(d);
           if (w) d.visible = w.visible;
@@ -2092,7 +2136,14 @@ export async function createMapScene(
   // The parcels round the towns of the year (farmland.ts), painted on the ground.
   // The Éufrates through Babilonia, its moat, bridge, and the canal of 539
   // a.E.C. (babylon.ts): the ground there is too coarse to hold them.
-  const babylonRiver = createBabylonRiver({ scene, project: terrain.project, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon) });
+  const babylonRiver = createBabylonRiver({
+    scene,
+    project: terrain.project,
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    // [reflections hook, row 48] The city mirrored in the river.
+    waterMaterial: gpu ? (stock) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<NonNullable<typeof gpu>["mirrorWaterMaterial"]>[0]) as unknown as THREE.Material : undefined,
+  });
+  riverSurface = babylonRiver.surfaceAt; // [reflections hook, row 48]
   disposables.push(babylonRiver);
   const farmland = createFarmland({
     ecology,
@@ -3294,6 +3345,8 @@ export async function createMapScene(
       countryside: countryside.debug(), // [countryside hook, row 29]
       gi: gi?.debug(), // [gi hook, row 48]
       reflections: reflections?.debug(), // [reflections hook, row 48]
+      babylonRiver, // [reflections hook, row 48]
+      waterSurfaceAt: (x: number, z: number) => mirrorPlane(x, z), // [reflections hook, row 48]
       work: { pending: work.pending, report: work.report },
       masonry: masonryStatus,
       paint: paintStatus,
