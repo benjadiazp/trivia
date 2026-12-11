@@ -1552,6 +1552,11 @@ loading and on first use, goes first. The tools are in
     pictures a second, 30 when only the far water and clouds move.
   - The next story step's tiles and characters are fetched ahead.
   - Masonry's bundled worker does run (checked).
+  - The journeys' lines blend on the GPU instead of mixing with a
+    mipmapped copy of the frame (a full-screen copy a frame); the offline
+    save follows the chunks to any depth (the workers' chunks were
+    missed); the ground lookups walk arrays; the batched ground has a
+    zero normal, so three no longer warns per pipeline.
   - Left: the hills test (#17) is in package 2's terrainBatch.ts now; the
     five render() calls a frame (#12c) are the post chain's passes
     (package 5); Gabaón's and the Éxodo's camp is laid out at once when a
