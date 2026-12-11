@@ -333,7 +333,9 @@ export function createTales(g: TaleContext) {
       // Its hull down in the water (the model's keel is at its feet); no
       // waves inside it.
       put(list[n++], x, z, yaw, scale, bob - 1.4 * unit);
-      hulls.push({ x, z, yaw, halfLength: 15 * 0.9 * unit, halfWidth: 3.4 * unit, top: bob + 0.4 * unit, gunwale: bob + 2.6 * unit });
+      // The sea round it kept a little under its deck (held under its rail,
+      // the storm's crests stood up the hull's sides to the rail amidships).
+      hulls.push({ x, z, yaw, halfLength: 15 * 0.9 * unit, halfWidth: 3.4 * unit, top: bob + 0.4 * unit, gunwale: bob + 1 * unit });
       // Jonás over the side (1:15): a fall from the deck into the sea, then gone.
       const fall = smooth(11, 12.2, t);
       const side = 5 * unit + fall * 6 * unit;
