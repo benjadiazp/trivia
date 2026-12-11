@@ -1777,6 +1777,48 @@ export async function createMapScene(
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender(), work) : null;
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
+  // A model kind's draws, new when its file arrives, have their pipelines
+  // made (compileAsync, all of them together) before they are first drawn,
+  // instead of one by one inside the frame that draws them. Only when the
+  // view is still: the frames are held while the compile runs (post.warm),
+  // so in a flight or a story the draws show at once, as before. A new
+  // draw waits at most WARM_DRAWS_FOR before it shows anyway.
+  const WARM_DRAWS_FOR = 1500;
+  const seenDraws = new WeakSet<THREE.Object3D>();
+  let drawCount = 0;
+  const waitingDraws = new Map<THREE.Object3D, number>();
+  let drawsWarming = false;
+  const warmNewDraws = (now: number) => {
+    if (!gpuModels || firstWarm !== "done") return;
+    const kids = models.group.children;
+    if (kids.length !== drawCount) {
+      drawCount = kids.length;
+      const quiet = now - movedAt > 1000 && !flight && !cinema.directing;
+      for (const k of kids)
+        if (!seenDraws.has(k)) {
+          seenDraws.add(k);
+          if (quiet && (k as THREE.Mesh).isMesh) waitingDraws.set(k, now);
+        }
+    }
+    if (!waitingDraws.size) return;
+    // A move, a removed draw or a wait too long: shown now, compiled as drawn.
+    const moving = now - movedAt < 300 || !!flight || cinema.directing;
+    for (const [d, since] of waitingDraws) if (moving || !d.parent || now - since > WARM_DRAWS_FOR) waitingDraws.delete(d);
+    for (const d of waitingDraws.keys()) d.visible = false;
+    if (drawsWarming || !waitingDraws.size) return;
+    drawsWarming = true;
+    // One compile for all that came (the whole models layer, hidden draws
+    // too: the pipelines already made are found at once), started after this
+    // frame, not inside its render.
+    const batch = [...waitingDraws.keys()];
+    requestAnimationFrame(() => {
+      void warm(models.group, true).finally(() => {
+        for (const d of batch) waitingDraws.delete(d);
+        drawsWarming = false;
+        requestRender();
+      });
+    });
+  };
   if (gpuModels) prof.setExtra(gpuModels.stats);
   // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
   const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon", "carmelo" /* [tales hook: Elías on the Carmelo, a ridge] */]);
@@ -2634,6 +2676,7 @@ export async function createMapScene(
     // Copies out of view whose shadows fall into it are drawn too.
     if (shadows && gpuModels) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.size);
     models.update();
+    warmNewDraws(now);
     prof.end("models");
     hideBehindHills(distance);
     // About 1.5× from some 15 km up (a little more than real, so the hills
