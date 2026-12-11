@@ -52,8 +52,16 @@ export type TerrainPiece = {
  * How the ground is drawn on WebGPU when the page doesn't say
  * (`?terreno=lotes|mapas|piezas`): "lotes" every map and streamed level
  * batched, "mapas" only the wide and detailed maps, "piezas" a LOD each.
+ *
+ * "mapas" (2026-12-11, plans/performance-assessment.md #12b): within the
+ * +30 MB of the pieces on the Mac and the phone proxy (buffers +14-22 MB:
+ * the maps' pieces kept 16-bit indices), with fewer draws and less render
+ * CPU at 1 km and the street on both. "lotes" saves more draws, and 115 MB
+ * at street level on the Mac, but at 1 km takes +82 MB (Mac) and +43 MB
+ * (phone): the streamed levels' texture arrays are made for every slot at
+ * once, and their indices are 32-bit.
  */
-export const terrainBatchDefault = (): "lotes" | "mapas" | "piezas" => "piezas";
+export const terrainBatchDefault = (): "lotes" | "mapas" | "piezas" => "mapas";
 
 /** A streamed level's pictures, one layer per slot (webgpu/ground.ts reads them by instance). */
 export type TileLayers = { map: THREE.DataArrayTexture; kind: THREE.DataArrayTexture; normals: THREE.DataArrayTexture | null; size: number };
