@@ -1755,6 +1755,17 @@ per-frame update beside the travellers', its copies in `pushModels`).
   rigging the models that lack one); the oxen and flocks glide (no animal
   rigs); no threshing seen at Belén (its town set down no floor that year);
   kiln smoke; smiths, tanners, quarries, farmsteads.
+- **Second check (2026-12-11, after merging package 0's bench guard):**
+  Jerusalén 30 E.C. 166-184 copies (reaping, gleaning, flocks); the
+  Lebanon logging crew seen (oxen dragging a log among the cedars, 960
+  a.E.C.). Personas off takes the model layer's CPU from 3.6 ms to 0.15 ms
+  at a field by Jerusalén (the people and animals cost ~3.4 ms of frame
+  CPU: a target for the performance agents). Not seen yet: the fishing
+  boats (none chosen at Capernaúm from ~1 km: the lake test or the
+  shore-town test is likely wrong), the potter's yard and lime kiln at
+  Jerusalén (none chosen), threshing floors anywhere. The kiln, yard and
+  log props keep the ground height they were placed on: not re-grounded
+  when finer tiles arrive.
 
 ### Plants and farmland (2026-12-10)
 
