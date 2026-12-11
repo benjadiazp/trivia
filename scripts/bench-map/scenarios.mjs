@@ -55,6 +55,25 @@ export const SCENARIOS = [
     setup: `await B.go(30, "jerusalen", 0.1); mapa.scene.setTime(22, false); await B.sleep(1500);`,
   },
   {
+    // Row 48: the Mar de Galilea at sunset, 3 km from Capernaúm over the lake
+    // (the water's mirror of the hills, the probes' warm light off the slopes).
+    id: "galilea",
+    label: "Mar de Galilea 30 E.C. at sunset, over the lake",
+    setup: `await B.go(30, "capernaum", 0.3); mapa.scene.setTime(17.4, false); await B.sleep(1000); B.pose(0.05, 0.035, 0.2); await B.sleep(1500);`,
+  },
+  {
+    // Row 48: the Wadi Qelt's gorge by Jericó, mid-morning (sky visibility, probes).
+    id: "wadi-qelt",
+    label: "Jericó and the Wadi Qelt 30 E.C., 1 km, 10:00",
+    setup: `await B.go(30, "jerico", 0.1); mapa.scene.setTime(10, false); await B.sleep(1500);`,
+  },
+  {
+    // Row 48: time flowing (a day in three minutes), at the street: the probes recomputed as the sun moves.
+    id: "hora",
+    label: "Jerusalén 30 E.C., street level, time flowing from 9:00",
+    setup: `await B.go(30, "jerusalen", 0.1); B.pose(0.004, 0.0008); mapa.scene.setTime(9, true); await B.sleep(1000);`,
+  },
+  {
     id: "historia",
     label: "A story step playing (Babilonia 539, step 3)",
     // The story's own shots move the camera.

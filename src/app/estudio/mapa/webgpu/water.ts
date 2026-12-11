@@ -72,6 +72,7 @@ import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { shared, skyAt } from "./common";
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
+import { REFLECT_BUILT, mirrorAt, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
 type N = any;
 
@@ -485,7 +486,15 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // The sky reflected, blurred by the waves too small to see.
       const rough = clamp(surf.variance.mul(3).add(0.03).add(storm.mul(0.1)), 0.03, 0.6);
       const R = reflect(view.negate(), nrm);
-      const sky: N = skyReflection(env, vec3(R.x, abs(R.y), R.z), rough);
+      let sky: N = skyReflection(env, vec3(R.x, abs(R.y), R.z), rough);
+      // [reflections hook, row 48] The land and the buildings mirrored in this
+      // water (webgpu/reflections.ts), bent by the waves; the sky's cube map
+      // where the mirror drew nothing, or was drawn for another water.
+      if (REFLECT_BUILT) {
+        const mir: N = mirrorAt(slope.mul(0.012));
+        const k = mir.a.mul(reflectUniforms.on).mul(float(1).sub(smoothstep(1e-6, 1e-5, abs(meshOrigin.y.sub(reflectUniforms.plane))))).clamp(0, 1);
+        sky = mix(sky, mir.rgb, k.mul(float(1).sub(rough.mul(0.8))));
+      }
       // Under the surface: the seabed, bent by the waves, its light taken
       // away with the depth (red first, then green), and the water's own
       // blue scattered back in.

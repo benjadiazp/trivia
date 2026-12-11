@@ -46,7 +46,10 @@ export default function GraphicsPanel({ getScene }: Props) {
     const reload =
       next.renderer !== built.renderer ||
       (next.renderer === "webgpu" && next.shadows > 0 && next.shadows !== built.shadows) ||
-      (next.stats && !built.stats);
+      (next.stats && !built.stats) ||
+      // The light of the land, when the page was built without it (the phones' default).
+      (next.renderer === "webgpu" && (next.skyLight || next.bounce) && built.gi === false) ||
+      (next.renderer === "webgpu" && next.reflections && built.reflections === false);
     if (reload) {
       // The URL's own switches would undo the choice: they go.
       const u = new URL(window.location.href);
@@ -171,6 +174,22 @@ export default function GraphicsPanel({ getScene }: Props) {
         <span className={label}>Calima</span>
         {options("shimmer", [["Sí", true], ["No", false]], !gpu)}
         <span className="text-xs">El aire caliente que tiembla sobre el desierto a mediodía.</span>
+      </div>
+      <p className="font-display font-bold text-ink mt-1">Luz y reflejos {gpu ? "" : "(solo WebGPU)"}</p>
+      <div className={row}>
+        <span className={label}>Luz del cielo</span>
+        {options("skyLight", [["Sí", true], ["No", false]], !gpu)}
+        <span className="text-xs">Los valles y los barrancos ven menos cielo.</span>
+      </div>
+      <div className={row}>
+        <span className={label}>Luz rebotada</span>
+        {options("bounce", [["Sí", true], ["No", false]], !gpu)}
+        <span className="text-xs">La luz del cielo y de las laderas al sol según la forma del terreno.</span>
+      </div>
+      <div className={row}>
+        <span className={label}>Reflejos</span>
+        {options("reflections", [["Sí", true], ["No", false]], !gpu)}
+        <span className="text-xs">El agua refleja el terreno y los edificios.</span>
       </div>
       <div className={row}>
         <span className={label}>Rendimiento en pantalla</span>

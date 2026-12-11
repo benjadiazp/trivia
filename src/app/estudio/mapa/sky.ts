@@ -60,6 +60,12 @@ export const skyEnvironment = () => skyUniforms.skyEnv.value;
  * story's or the weather's), dust haze; the hour the sun shows.
  */
 export const skyMood = { dark: 0, gold: 0, cover: 0, haze: 0, hour: 12 };
+/**
+ * [gi hook, row 48] The hemisphere light as the models get it (colour ×
+ * intensity, with a lightning flash) and the flash's share: webgpu/gi.ts
+ * reads it to put the probes' light in its place.
+ */
+export const skyHemi = { sky: new THREE.Color(1, 1, 1), ground: new THREE.Color(0.3, 0.3, 0.3), flash: 1 };
 
 let storyNight = 0;
 // ?depurar: the dome's clouds turned off by hand, to measure what they cost.
@@ -824,6 +830,10 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
         lastCube = now;
         drawCube(camera, false);
       }
+      // [gi hook, row 48]
+      skyHemi.sky.copy(hemi.color).multiplyScalar(hemi.intensity);
+      skyHemi.ground.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
+      skyHemi.flash = hemi.intensity / Math.max(1e-4, hemiBase);
       return changed;
     },
     dispose() {

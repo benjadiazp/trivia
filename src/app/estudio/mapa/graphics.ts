@@ -2,7 +2,8 @@
 // localStorage under one key, and overridden by the URL for testing
 // (?webgpu, ?webgl, ?sombras=0|1|2, ?nitidez=1.5, ?depurar, ?clima=0,
 // ?lluvia=0|1|2, and the post-processing's ?brillo, ?suavizado, ?color,
-// ?efectos, ?rayos, ?calima, ?escala, ?post=0 for all of it off), so a test never
+// ?efectos, ?rayos, ?calima, ?escala, ?post=0 for all of it off; the light of
+// the land's ?cielo, ?sondas and the water's ?reflejos), so a test never
 // has to touch what the owner saved.
 
 import { MEMORY_TIER } from "./memory";
@@ -42,6 +43,13 @@ export type Graphics = {
    * names and the picture stay sharp), 0.5-0.99 held.
    */
   renderScale: number;
+  // The light of the land and the reflections (row 48; WebGPU only, webgpu/gi.ts, webgpu/reflections.ts).
+  /** «Luz del cielo»: valleys and gorges see less of the sky (sky visibility from the heights). */
+  skyLight: boolean;
+  /** «Luz rebotada»: irradiance probes (the sky and the sunlit land round each point) instead of one hemisphere light. */
+  bounce: boolean;
+  /** «Reflejos»: the water reflects the land and the buildings (screen-space, and the land's horizon past the screen). */
+  reflections: boolean;
 };
 
 export type Antialias = "traa" | "smaa" | "fxaa" | "off";
@@ -53,23 +61,26 @@ export const GRAPHICS_KEY = "mapa-graficos";
 // time and half the CPU; uncapped, WebGL still draws more frames (three's
 // WebGPU renderer spends more CPU per draw). WebGL stays the fallback when the
 // browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
-const BASE_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1 };
+const BASE_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1, skyLight: true, bounce: true, reflections: true };
 /**
  * Phones (memory.ts's low budget, the iPhone the owner saw freeze on) start
  * lighter, where they differ: SMAA instead of TRAA (no history pictures or
  * motion vectors to keep and draw: at 3× those are full-size half-float
  * targets on a small memory budget), and no midday shimmer (a distortion
- * pass over the whole screen). The Macs and iPads keep the full look; anyone
+ * pass over the whole screen), and none of row 48's light of the land and
+ * water's mirror (compiled out of their materials, no worker: the phone
+ * draws exactly as before; see plans/estudio.md "Light of the land and
+ * reflections"). The Macs and iPads keep the full look; anyone
  * can turn them on. The cost of each effect on the phone proxy: plans/estudio.md,
  * "Post-processing".
  */
-export const LOW_TIER_DEFAULTS: Partial<Graphics> = { aa: "smaa", shimmer: false };
+export const LOW_TIER_DEFAULTS: Partial<Graphics> = { aa: "smaa", shimmer: false, skyLight: false, bounce: false, reflections: false };
 export const GRAPHICS_DEFAULTS: Graphics = MEMORY_TIER === "low" ? { ...BASE_DEFAULTS, ...LOW_TIER_DEFAULTS } : BASE_DEFAULTS;
 
 /** Every post-processing switch off (?post=0). */
 export const POST_OFF: Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer"> = { bloom: false, aa: "off", grade: false, cineFx: false, rays: false, shimmer: false };
 /** The URL parameters of graphics.ts, dropped when the panel reloads the page. */
-export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima", "escala"];
+export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima", "escala", "cielo", "sondas", "reflejos"];
 
 /** Bumped when a default changes in a way old saved settings must not hide. */
 const SAVED_VERSION = 3;
@@ -140,6 +151,10 @@ export function urlGraphics(params = new URLSearchParams(window.location.search)
     const v = params.get("escala");
     out.renderScale = v === "auto" ? 0 : Math.min(1, Math.max(0.5, Number(v) || 1));
   }
+  // The light of the land and the reflections (row 48): ?cielo=0|1, ?sondas=0|1, ?reflejos=0|1.
+  if (params.has("cielo")) out.skyLight = on("cielo");
+  if (params.has("sondas")) out.bounce = on("sondas");
+  if (params.has("reflejos")) out.reflections = on("reflejos");
   return out;
 }
 
