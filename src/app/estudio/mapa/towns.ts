@@ -16,7 +16,7 @@ import { createMasonryMaterial } from "./masonry";
 import type { Breakable } from "./debris";
 import { withGroundDetail } from "./groundDetail";
 import { cityProfile, dressOf, type CityProfile } from "./cityProfiles";
-import { createCrowd, type Poi } from "./crowd";
+import { createCrowdSteps, type Crowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
 import { buildCityWall, gatesOnRing, regroundWall, wallBlocks, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
@@ -267,7 +267,7 @@ type Walker = {
   side?: number;
 };
 type Taken = { x: number; z: number; hw: number; hd: number; yaw: number };
-type Built = { noWall: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
+type Built = { noWall: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
 
 /**
  * A town as it stood in a year, built in steps (each `yield` a few
@@ -919,7 +919,7 @@ function* buildEraSteps(townId: string, era: Era, year: number, outerCtx: TownCo
   }
   yield "15";
   // The crowd (crowd.ts): people with somewhere to go, by the city's profile.
-  let crowd: ReturnType<typeof createCrowd> | undefined;
+  let crowd: Crowd | undefined;
   if (poly && !era.razed && streets.length) {
     const pois: Poi[] = [];
     const gates = era.open ? [] : era.gates.map((g) => ctx.project(g.lat, g.lon));
@@ -976,7 +976,7 @@ function* buildEraSteps(townId: string, era: Era, year: number, outerCtx: TownCo
       }
     if (profile.market === "center") model("market-awning", mx, mz, random() * Math.PI);
     const count = Math.min(BUDGET.crowd, Math.max(14, Math.round(houses.length * profile.crowd)));
-    crowd = createCrowd({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year, era.look, townId), houses, dress: dressOf(look.style, year, profile.port) });
+    crowd = yield* createCrowdSteps({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year, era.look, townId), houses, dress: dressOf(look.style, year, profile.port) });
   }
   yield "16";
   // How high each thing stands over the ground, so a new relief only moves
@@ -1753,8 +1753,7 @@ export function createTowns(ctx: TownContext) {
           const p = w.inst.position;
           const nx = p.x + Math.sin(w.heading) * w.speed * dt;
           const nz = p.z + Math.cos(w.heading) * w.speed * dt;
-          let onHouse = false;
-          b.houseGrid.near(nx, nz, 5 * METER, () => (onHouse = true));
+          const onHouse = b.houseGrid.any(nx, nz, 5 * METER);
           const blocked = (w.poly && !inside(nx, nz, w.poly)) || Math.hypot(nx - w.home[0], nz - w.home[1]) > w.range || onHouse;
           if (blocked) {
             // Turn and, for an animal, graze a moment.
