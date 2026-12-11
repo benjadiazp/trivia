@@ -568,7 +568,38 @@ Acceptance:
   side by side in the plan's scratchpad).
 
 **Status (2026-12-11): every item done** (commits 595dac6 … on the package 1
-branch). What each became:
+branch). Measured on a quiet machine (load 1.3–3.4), WebGPU, held to 60:
+
+| | main (d721ad8) | package 1 |
+|---|---|---|
+| 1 km: render CPU / models / draws / tris | 1.90 / 1.53 ms / 83 / 3.12 M | 1.65 / 1.59 ms / 82 / 3.14 M |
+| 1 km: GPU memory / JS heap | 874 / 964 MB | 556 / 1184 MB |
+| street: render CPU / models / draws / tris | 2.26 / 1.41 ms / 124 / 5.17 M | 1.77 / 1.50 ms / 91 / 4.28 M |
+| street: GPU memory / JS heap | 1186 / 1488 MB | 690 / 1193 MB |
+| phone proxy, street: fps / mean / p95 / p99 / frames > 20 ms | 52.9 / 18.9 / 33.3 / 66.6 ms / 7 % | 55.4 / 18.1 / 16.8 / 50 ms / 4 % |
+| phone proxy, street: render CPU / draws / GPU memory | 7.04 ms / 80 / 711 MB | 4.42 ms / 63 / 461 MB |
+| phone proxy, 1 km: render CPU / GPU memory | 5.07 ms / 554 MB | 4.64 ms / 416 MB |
+
+Probe (`--probe`, before = 1394c9d, after = this package on it):
+
+| | before | after |
+|---|---|---|
+| street: textures | 894–918 MB | 575 MB |
+| 1 km: textures | 659 MB | 482 MB |
+| cards (RGBA8 atlases → KTX2 pages) | 170 MB | 13 MB (ETC2 on the Mac) |
+| allocation: webgpu/models.ts / crowd / travel | 23.5 / 12.8 / 4.5 MB/s | off the list (< 0.8) / 5.6 / 3.0 MB/s |
+| contact shadows | 22–28 ms/s | 9 ms/s |
+| pipelines at street | 322–329 | 294 (main's warm-up included) |
+
+Acceptance: models' allocation < 1 MB/s **met**; contact shadows < 0.2 ms
+**met** (0.15); textures at street ≤ 400 MB **not met** (575 MB: the rest
+is the roads' masks, terrain and post targets, packages 2 and 5), ≤ 500 at
+1 km met; the uncapped `--compare` was **not run** (the bench queue was
+shared by many agents; held to 60, render CPU −0.25 at 1 km and −0.5 ms at
+the street, the phone's −2.6 ms); `--memoria baja` year rounds not run;
+the cards at 3 km were broken before (see #2), so they now look right
+rather than the same: bench `--shots 3km` (scripts/bench-map/perf/shots.mjs)
+pictures both. What each became:
 - #4: `clipState` writes one shared array; the moving copies are written
   element by element; the 5 Hz read-backs go into two kept `ReadbackBuffer`s
   and read the lists' lengths for the models known (not the 160 kB of draw
