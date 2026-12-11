@@ -43,12 +43,13 @@ import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
 import { createWater } from "./water";
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
+import { createTerrainBatch, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
 import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { createCountryside, isLiving } from "./countryside"; // [countryside hook, row 29; people hook]
-import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
+import { SKY, FINE_STEPS, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
 import { onMasonryMaps } from "./masonry";
@@ -453,7 +454,22 @@ export async function createMapScene(
   // whole map at once used to be 1.2 million triangles on every frame.
   // Terrain chunks and their boxes: those behind a ridge, seen from low
   // down, are not drawn (see hideBehindHills).
-  const occluded = new Map<THREE.Object3D, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
+  // (package 2) `?terreno=lotes`: on WebGPU the pieces of each map and level
+  // are drawn together, one batch each (terrainBatch.ts); a piece stands in
+  // for a LOD here.
+  const batched = !!gpu && params.get("terreno") === "lotes";
+  const terrainBatches: TerrainBatch[] = [];
+  const occluded = new Map<THREE.Object3D | TerrainPiece, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
+  /** The level a terrain piece draws now (positions relative to its centre). */
+  const drawnOf = (o: THREE.Object3D | TerrainPiece): { p: ArrayLike<number>; center: THREE.Vector3; key: object } | null => {
+    if ("positions" in o) {
+      const p = o.positions();
+      return p ? { p, center: o.center, key: p } : null;
+    }
+    const lod = o as THREE.LOD;
+    const mesh = lod.levels[lod.getCurrentLevel()]?.object as THREE.Mesh | undefined;
+    return mesh ? { p: mesh.geometry.getAttribute("position").array, center: lod.position, key: mesh } : null;
+  };
   /**
    * The ground as it is drawn now around a point: the finest chunk there at
    * the level of detail it shows. Far from the camera a chunk is coarser than
@@ -462,25 +478,21 @@ export async function createMapScene(
    * `key` changes when the chunk switches level.
    */
   const drawnGround = (x: number, z: number) => {
-    let best: THREE.Mesh | null = null;
+    let best: ReturnType<typeof drawnOf> = null;
     let bestCell = Infinity;
-    let bestLod: THREE.LOD | null = null;
     for (const [o, b] of occluded) {
       if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ || !o.parent) continue;
-      const lod = o as THREE.LOD;
-      const mesh = lod.levels[lod.getCurrentLevel()]?.object as THREE.Mesh | undefined;
-      if (!mesh) continue;
-      const p = mesh.geometry.getAttribute("position").array;
-      const cell = Math.abs(p[3] - p[0]);
+      const drawn = drawnOf(o);
+      if (!drawn) continue;
+      const cell = Math.abs(drawn.p[3] - drawn.p[0]);
       if (cell < bestCell) {
         bestCell = cell;
-        best = mesh;
-        bestLod = lod;
+        best = drawn;
       }
     }
-    if (!best || !bestLod) return { key: null, at: (px: number, pz: number) => groundY((pz - z0) / perLat, (px - x0) / perLon) };
-    const p = best.geometry.getAttribute("position").array;
-    const [cx, cy, cz] = bestLod.position.toArray();
+    if (!best) return { key: null, at: (px: number, pz: number) => groundY((pz - z0) / perLat, (px - x0) / perLon) };
+    const p = best.p;
+    const [cx, cy, cz] = best.center.toArray();
     // The grid of the level: columns along the first row, rows down the first column.
     let cols = 1;
     while (cols * 3 + 2 < p.length && p[cols * 3 + 2] === p[2]) cols++;
@@ -502,7 +514,7 @@ export async function createMapScene(
       const h = fu + fv <= 1 ? y(r, c) + (y(r, c + 1) - y(r, c)) * fu + (y(r + 1, c) - y(r, c)) * fv : y(r + 1, c + 1) + (y(r + 1, c) - y(r + 1, c + 1)) * (1 - fu) + (y(r, c + 1) - y(r + 1, c + 1)) * (1 - fv);
       return (cy + h) * relief;
     };
-    return { key: best as object, at };
+    return { key: best.key, at };
   };
   // The hills shade the valleys: each piece of ground casts through a twin
   // that only the shadow maps' cameras see (layer 1), with a material that
@@ -553,8 +565,8 @@ export async function createMapScene(
   const terrainGeometries: THREE.BufferGeometry[] = [];
   const terrainGroup = new THREE.Group();
   scene.add(terrainGroup);
-  for (const chunk of built.wideChunks) terrainGroup.add(makeLod(chunk, wideMaterial, terrainGeometries));
-  for (const chunk of built.detailChunks) terrainGroup.add(makeLod(chunk, detailMaterial, terrainGeometries));
+  if (!batched) for (const chunk of built.wideChunks) terrainGroup.add(makeLod(chunk, wideMaterial, terrainGeometries));
+  if (!batched) for (const chunk of built.detailChunks) terrainGroup.add(makeLod(chunk, detailMaterial, terrainGeometries));
   disposables.push(...terrainGeometries);
 
   // --- Fine terrain, streamed -------------------------------------------------------
@@ -667,6 +679,28 @@ export async function createMapScene(
     });
     for (const mesh of swapped) addGroundCaster(mesh);
     disposables.push(...swap.values());
+    // (package 2) The wide and detailed maps' pieces, one batch each.
+    if (batched)
+      for (const [chunks, material] of [
+        [built.wideChunks, swap.get(wideMaterial)!],
+        [built.detailChunks, swap.get(detailMaterial)!],
+      ] as const) {
+        let vertices = 0;
+        let indices = 0;
+        for (const c of chunks)
+          for (const l of c.levels) {
+            vertices += l.positions.length / 3;
+            indices += l.index.length;
+          }
+        const b = createTerrainBatch({ material, caster: shadows ? (material.userData.caster as THREE.Material) : null, slots: chunks.length, total: { vertices, indices } });
+        for (const c of chunks) {
+          const piece = b.add(c);
+          occluded.set(piece, piece.box);
+        }
+        terrainGroup.add(b.mesh);
+        terrainBatches.push(b);
+        disposables.push(b);
+      }
   }
 
   // When a fine tile comes or goes, what stands on the ground follows it
@@ -710,9 +744,12 @@ export async function createMapScene(
   const padsByTown = new Map<string, Pad[]>();
   let allPads: Pad[] = [];
   let padKey = "";
-  const padTiles = new Map<string, { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[] }>();
-  const padOne = (t: { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[] }) => {
+  type Padded = { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[]; piece?: TerrainPiece };
+  const padTiles = new Map<string, Padded>();
+  const padOne = (t: Padded) => {
     if (!t.tile.apply(allPads)) return;
+    // A batched piece: its levels are views into the batch (terrainBatch.ts).
+    t.piece?.changed();
     for (const g of t.geometries) {
       g.getAttribute("position").needsUpdate = true;
       g.computeBoundingSphere();
@@ -763,6 +800,35 @@ export async function createMapScene(
       if (heightsCache.size > opts.max) heightsCache.delete(heightsCache.keys().next().value!);
       return heights;
     };
+    // (package 2) `?terreno=lotes`: the level's tiles in one batch, made with its first tile.
+    let levelBatch: TerrainBatch | null = null;
+    const tileBatch = () => {
+      if (levelBatch) return levelBatch;
+      // Room for a full tile at each level (terrain.ts patch: every
+      // FINE_STEPS sample across, a skirt round the edge).
+      const slot = FINE_STEPS.map((s) => {
+        const n = Math.ceil(region.tile / s) + 1;
+        const edge = 4 * n - 4;
+        return { vertices: n * n + edge, indices: (n - 1) * (n - 1) * 6 + edge * 6 };
+      });
+      const b = createTerrainBatch({ material: new THREE.MeshBasicMaterial(), slots: opts.max + PARALLEL + 1, slot, pictures: { size: region.tile + 2, normals: true, anisotropy: maxAnisotropy() } });
+      const layers = b.layers()!;
+      const material = gpu!.groundNodeMaterial({ map: layers.map, kind: layers.kind, normals: layers.normals, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, layers: () => b.layers() });
+      b.setMaterial(material, shadows ? (material.userData.caster as THREE.Material) : null);
+      terrainGroup.add(b.mesh);
+      terrainBatches.push(b);
+      disposables.push(b, material);
+      return (levelBatch = b);
+    };
+    // A painted canvas's pixels with the south row first (a data texture's
+    // first row is its bottom, as the tile's UVs read it).
+    const rowsUp = (c: HTMLCanvasElement) => {
+      const { width: w, height: h } = c;
+      const src = c.getContext("2d")!.getImageData(0, 0, w, h).data;
+      const out = new Uint8Array(w * h * 4);
+      for (let r = 0; r < h; r++) out.set(src.subarray(r * w * 4, (r + 1) * w * 4), (h - 1 - r) * w * 4);
+      return out;
+    };
     const setMask = (key: string, on: boolean) => {
       const { tx, ty } = fineTile(region, key);
       level.maskData[ty * level.tilesX + tx] = on ? 255 : 0;
@@ -781,6 +847,30 @@ export async function createMapScene(
           return;
         }
         const { canvas, kind, normals, chunk } = buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu);
+        if (batched) {
+          // (package 2) Into the level's batch: its pictures a layer of the
+          // batch's texture arrays, its levels in a slot.
+          const ground = fineGround(terrain, region, key, heights);
+          const piece = tileBatch().add(chunk, { map: rowsUp(canvas), kind: rowsUp(kind), normals });
+          const padded: Padded = { tile: padTile(ground, chunk, terrain.project), geometries: [], piece };
+          if (padded.tile.apply(allPads)) piece.changed();
+          occluded.set(piece, piece.box);
+          opts.grounds.set(key, ground);
+          padTiles.set(`${level.name}/${key}`, padded);
+          groundChanged(state.box);
+          state.release = () => {
+            piece.release();
+            occluded.delete(piece);
+            opts.grounds.delete(key);
+            padTiles.delete(`${level.name}/${key}`);
+            if (lastUltra === ground) lastUltra = null;
+            if (lastFine === ground) lastFine = null;
+            groundChanged(state.box);
+          };
+          state.status = "ready";
+          setMask(key, true);
+          return;
+        }
         const map = new THREE.CanvasTexture(canvas);
         map.colorSpace = THREE.SRGBColorSpace;
         map.anisotropy = maxAnisotropy();
@@ -2446,6 +2536,8 @@ export async function createMapScene(
     prof.begin("render");
     prof.beginDraw();
     contact?.update(camera.position);
+    // (package 2) The batched terrain pieces choose their levels of detail.
+    for (const b of terrainBatches) b.update(camera);
     if (shadows) {
       for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
       shadows.update(distance);

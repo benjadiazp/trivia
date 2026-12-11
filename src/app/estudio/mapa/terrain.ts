@@ -557,7 +557,7 @@ const STEPS = [2, 4, 8, 16];
 // The fine tiles also have every sample close in: towns, roads and trees stand
 // on the ground as sampled, so the ground must be drawn the same way there
 // (every other sample left hills a few metres over the houses on slopes).
-const FINE_STEPS = [1, 2, 4, 8, 16];
+export const FINE_STEPS = [1, 2, 4, 8, 16];
 const CHUNK = 128;
 // A level is used until a cell of it would cover more than about 7 pixels
 // on a 1080p screen: beyond that, the next coarser one looks the same.

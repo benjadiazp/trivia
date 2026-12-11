@@ -8,7 +8,7 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, attribute, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groundDetail";
 
 /**
@@ -166,7 +166,7 @@ const inside01 = (p: N): N => p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.gr
  * drawn (the wide map under the detailed one); `under`: a finer level whose
  * loaded tiles this one leaves to it.
  */
-export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; photo?: boolean; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null; perTile?: boolean }) {
+export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; photo?: boolean; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null; perTile?: boolean; layers?: () => { map: THREE.Texture; kind: THREE.Texture; normals: THREE.Texture | null } | null }) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
   // `perTile`: one material for every streamed tile of a level, each mesh
   // bringing its own pictures (`userData.ground`, read per object). Building
@@ -174,7 +174,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
   // and go as the camera turns: a material per tile rebuilt it for each.
   // The textures sit in the per-object bind group, so each mesh keeps its own.
   type Tile = { map: THREE.Texture; kind: THREE.Texture; normals: THREE.Texture | null };
+  // `layers`: the tiles drawn together (terrainBatch.ts), their pictures
+  // layers of texture arrays, the layer being the piece's instance.
   const tileTexture = (t: THREE.Texture, key: keyof Tile): N => {
+    const layered = opts.layers;
+    if (layered) return (texture(t, uv()) as N).depth(int(batchIndirectIndex)).onRenderUpdate(() => layered()?.[key] ?? t);
     const node: N = texture(t, uv());
     return opts.perTile ? node.onObjectUpdate(({ object }: N) => ((object.userData.ground as Tile | undefined)?.[key] ?? t)) : node;
   };
