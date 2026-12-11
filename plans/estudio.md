@@ -40,7 +40,7 @@ the rounds below.
 | 27 | Streets connected; clear exits through the gates | done: streets.ts; one network per town, a main street from each gate to the market round the buildings, a gate where a street crosses an inner wall, a road from each gate to the nearest highway |
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
 | 29 | The countryside at work | first version done (2026-12-11, countryside.ts, see "The countryside at work" below): crews by parcel and season from farmland.ts's `parcels()` and `WORK` (ploughing and sowing with a yoke of oxen, reaping with binders and stooks of sheaves, gleaning, pulling flax, pruning, the vintage, beating olives), flocks with their shepherds on fallow, oxen treading the threshing floors in summer, a lime kiln and a potter's yard outside walled towns, fishermen's boats on the Mar de Galilea, cedar loggers and oxen hauling logs in the Lebanon; existing models only (walk and idle clips: work shown by place, pace and pauses), props in code; 420 copies at most (120 on the low budget) within ~1 km of the camera. Third check (2026-12-11): threshing, kiln, potter's yard and fishing boats seen; props regrounded; far crews still (see the section). Next: work clips (bending, swinging: a Meshy animation per kind, ~3 credits each, from the library), smiths, tanners, quarries, farmsteads and hamlets, kiln smoke Lakes (2026-12-11): the ecology counts ground under a lake's drawn surface as water (lakes.ts `underLake`, worker and main alike), and the wild plants keep off ground drawn under it (scene.ts `underLake`): tamarisks stood in the Mar de Galilea off Capernaúm; the fields along its shore kept (a margin of 1.5 m had cleared them). |
-| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | done: WebGPU is the default (owner, 2026-12-10: "60hz is fine"); WebGL is the fallback (no adapter, ?webgl, Gráficos); settings saved before the switch no longer pin WebGL. Next: three's per-draw CPU (merge terrain pieces), then delete the WebGL path |
+| 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | done: WebGPU is the only renderer (owner, 2026-12-11: browsers without WebGPU get a message instead of the map); the WebGL path is deleted (see "WebGPU only" below). Next: three's per-draw CPU (merge terrain pieces) |
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | done (sky.ts per-hour physical sky, cube map, stars, moon phase, setCelestialOverride) |
 | 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Boat wakes (2026-12-11, wakes.ts): two arms of soft foam at the Kelvin angle behind boats under way (over 0.8 m/s), from each boat's track, both renderers; second pass (2026-12-11): the track kept ~19 s (was 5.6 s: a V 12 m long behind a fishing boat, never seen), the arms broaden with age, and a third ribbon of churned water behind the stern: seen from above as a V behind a Galilee fishing boat at 2.2 m/s. Boats ride the waves (water.ts `rideHeight`, 2026-12-11): 0.85 of the drawn waves' significant height (the WebGPU water publishes it; a JONSWAP estimate from the weather elsewhere) heaving 0.3 of it, plus the lakes' 0.5 m raise (`LAKE_RAISE`), in tales.ts, scene.ts's lake boats and travel.ts's ships: the calmed storm's disciples stand in the boat at 8 s (were chest-deep). Next: caustics, spray in storms, sky.ts's cube of the sky in the reflection Third pass (2026-12-11, agent a0b): the waves give way to what floats (water.ts `waterCuts`, WebGPU water only): inside a hull they stay under its floor and round it under its gunwale, so from inside the boat ('Camina sobre el agua' 5 s, 'Calma una tormenta' 8 s) the disciples stand in it, its sides and floor seen (they stood chest-deep, the lake filling the hull); round who stands on the water the surface is held at their feet, so Jesús walks on the crests and Pedro sinks into them to the chest. The lake boats ride half the crests' height now (none inside them). Jonás's ship heaves with the storm's waves (a fifth of their height up, ~0.6 of their swing; at 0.85 of it the hull stood clear of the sea, at the mean water the sea broke over the deck). Wakes: solid white and full across for the first third behind the stern. Left: the cuts on WebGL; the wake's arms are flat ribbons over the waves, bright planks when seen low from inside the wake. |
 | 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | done (gabaon.ts, journey "gabaon", see "The battle for Gabaón" below): six steps (the five kings camped round Gabaón, the night march from Guilgal with torches, the rout at dawn up Bet-Horón, hail on the descent to Azecá under a storm bank, the sun held over Gabaón and the moon over the valley of Ayalón with the hours passing on screen, the kings shut in the cave at Maquedá), and a seventh (2026-12-11): the five kings brought out of the cave before Josué and the cave closed again at sunset (Josué 10:22-27, told without the executions); the fallen play their fall clips (both renderers); narration recorded for the first six |
@@ -2825,11 +2825,42 @@ why each part is computed where it is:
     frames over 50 ms; this build 83, 100, 67, 67, 83, 83 and once 1617 ms
     (one run in eight), 1-4 frames over 50 ms. The long frames are put on
     the terrain paint worker's answer (its `onmessage`, chunk line 437,
-    col 544, and what its promises run) and the frame loop; not profiled
-    yet, so whether the mirror's warm or the light of the land's work adds
-    to them is open: to look at with `--hitch lago --profile`. First minute
+    col 544, and what its promises run) and the frame loop. First minute
     (`--first-minute`): no frame over 100 ms, nothing frozen, with and
     without `reflejos=0`.
+  - **The lake flight's long frames, found and fixed** (2026-12-11,
+    6884ae6, 97017d7; `hitch.mjs --profile` now profiles each long frame,
+    `--long-ms`). Interleaved, unprofiled, three rounds at load 2-6
+    (longest ms): main 50, 100, 83; this build 100, 117, 117; with
+    `reflejos=0` 50, 83, 83; with `cielo=0&sondas=0` 100, 133, 100. Four
+    causes, all row 48's or made worse by it:
+    1. The 0.5-1.6 s frames (one flight in eight; reproduced at 1250 ms
+       with 37 ms of script in it): the mirror's first frames over the lake
+       made the ground's and the terrain batches' pipelines for its own
+       target inside the frame, and the GPU process held the page while it
+       compiled them. Now the mirror's render makes its pipelines
+       asynchronously (reflections.ts `renderAsync`: three skips a draw
+       until its pipeline is ready), so a piece of the reflection may come
+       a few frames late instead.
+    2. 50-120 ms frames in the paint worker's reply: each fine tile's
+       pixels were put into a canvas and read back (`getImageData`, a GPU
+       readback, slower with the mirror loading the GPU). They now go from
+       the worker's reply into the data texture's rows directly (alpha is
+       255 everywhere, so the bytes are the same).
+    3. The light of the land made a new array texture for every worker
+       answer, so three rebuilt the bind group of every draw reading it;
+       now both textures are written in place, only their changed layers.
+    4. A ~300 ms frame at the flight's start (one in eight; almost no
+       script): the wide and detailed maps' batches, drawing nothing under
+       the finer tiles at a town, got their pipelines in the frame the
+       camera rose over them; the ground's shader is larger with row 48.
+       They are warmed in idle time now (`warmLater`, unheld; no road
+       mask or page errors in the sweep below).
+    After (load 3-4, before 4.): 33, 50, 300 (cause 4), 50, 83, 100, 133,
+    117 ms; after 4. (load 6-9, the machine busy): 133, 83, 100, 100, 117,
+    117, 133, 167 ms, none at the flight's start; what is left is script in
+    the frame loop when the camera lands over the lake (towns regrounding,
+    the farmland's mask, the models' cull), on main too at this load.
   - Not a post-chain SSR: the pass has no normals or reflectivity (adding
     an attachment rebuilds every material, "one layout per visit"), and the
     water is transparent, not in the depth it would march. The mirror is the
@@ -2928,3 +2959,64 @@ why each part is computed where it is:
   `wadi-qelt` (Jericó at 1 km, 10:00: the gorge's mouth, not the gorge),
   `hora` (the street with time flowing: the probes recomputed as the sun
   moves; not measured yet).
+
+### WebGPU only (2026-12-11, row 30)
+
+The owner approved deleting the WebGL path: a browser without WebGPU gets a
+message instead of the map (BibleMap.tsx: «El mapa en 3D necesita un
+navegador reciente: Safari 26 o más nuevo, o Chrome. El resto del sitio
+funciona igual en este.»), shown when `navigator.gpu` is missing, or (thrown
+by scene.ts as `MapUnsupported`) when there is no adapter or three would
+fall back to its WebGL 2 backend. A GPU that never answers gives up after
+20 s with «El mapa no pudo preparar los gráficos. Vuelve a cargar la
+página.» instead of waiting at «Cargando» (it used to fall back to WebGL
+after 10 s).
+
+- Gone: the renderer choice in Gráficos and the «solo WebGPU» marks;
+  `renderer` in graphics.ts (SAVED_VERSION 4 drops what older versions
+  saved; `?webgl`/`?webgpu` are ignored); `?profundidad-log`; every GLSL
+  patch the map drew with (the ground in life.ts and scene.ts's
+  holeUnder, the roads', borders' and fields' GLSL, the sky dome, the
+  water, the clouds and birds, the facade, masonry's patch,
+  cityWallMaterial.ts, the cover, flora, grass, particles and labels'
+  shaders); models.ts createModels (the CPU-culled models), impostors'
+  WebGL cards, the profiler's WebGL timer queries, the terrain painted
+  without normals. bench:mapa measures WebGPU only.
+- Kept, as the WebGPU path uses them: the uniforms those modules hold (the
+  node materials read them), createMasonryMaterial as a marker material
+  for the code-built models, the impostor bake, contact shadows (shadows
+  off), the tile cache (its keys unchanged, so saved tiles still load).
+- The model workbench (/estudio/mapa/modelos, viewer.ts) still draws with
+  WebGL, a development tool: its clip patch moved to viewerAnimation.ts
+  (the map no longer loads it); its debris blocks are plain vertex colours
+  now that masonry's GLSL is gone. Porting it to WebGPU is open.
+- Size: the map page's first load is unchanged (969 kB of scripts; the
+  map's code loads after). What the map loads in all (Chrome's resource
+  entries after it settled): 35 → 36 files, 4391 → 3926 kB (−465 kB),
+  1791 → 1670 kB gzipped. All static JS 5095 → 4961 kB (brotli 1279 →
+  1237 kB). three.module.js (the WebGL renderer, 348 kB) is now only in
+  the workbench's chunk. three/webgpu still carries three's WebGL 2
+  backend (createRenderer refuses it).
+- Checked: same-pose sweep of 16 poses against production a2bdd30 on the
+  Mac and the phone proxy (/tmp shots, look.mjs): differences only where
+  row 48 changes the light on the Mac (Jerusalén at 1 km also had its
+  fields drawn in one shot and not yet in the other); the phone the same
+  within 1-4 % of pixels; 0 page errors (two «post.warm: still
+  compiling after 3000 ms» warnings on the Mac at load ~7, frames going
+  on). The message shown with `navigator.gpu` removed before the page's
+  scripts, no canvas, no page errors.
+- Benches at 97017d7 (load 5-7, noted as near the floor; the Mac's
+  default set stopped after 6 scenarios at the 20-minute cap, so
+  bench/baseline.json was NOT re-saved): Mac default scenarios all 60 fps
+  except babilonia-539 58.7, longest frame 0; phone proxy 46-60 fps
+  (jerusalen-1000-patios 46, calle 49). First minute: Mac first picture
+  2.6 s cold / 2.0 s warm, no frame > 100 ms; phone 5.0 / 4.3 s, one
+  133 ms frame. Hitches on the Mac: storm 17, cine 117, year 150, new-era
+  133, fly 83, lago 133 ms.
+- Open: the story hitch is worse than production. Same machine, back to
+  back (load 6-7, 2 runs each): this build 200 / 250 ms longest, 13 frames
+  over 50 ms, 30 new pipelines; a2bdd30 167 / 150 ms, 6-8 frames, 22
+  pipelines; one earlier run of this build had a 950 ms frame (11 ms of
+  script: a GPU compile). The 8 extra pipelines on «Contar la historia»
+  are the next thing to find (row 48's light, or the mirror's async
+  pipelines now made during the story instead of at warm-up).
