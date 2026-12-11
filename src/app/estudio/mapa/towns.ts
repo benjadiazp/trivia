@@ -1417,17 +1417,29 @@ export function createTowns(ctx: TownContext) {
       }
       const c = j.current;
       const t1 = performance.now();
-      const r = c.steps.next();
+      let r: IteratorResult<unknown, Built>;
+      try {
+        r = c.steps.next();
+      } catch (err) {
+        // A town that fails to build is left out, not retried at every
+        // rebuild (its generator is closed now): the others go on.
+        if (ctx.work) ctx.work.fail(`towns ${c.todo.id}`, err);
+        else console.error(`towns: ${c.todo.id} failed`, err);
+        j.current = null;
+        continue;
+      }
       c.cpu += performance.now() - t1;
       if (r.done) {
+        // Stored before yielding: a rebuild that cancels this job at the
+        // yield must find the town done, not carry a finished generator on.
         const b = r.value;
-        yield `${c.todo.id} done`;
+        j.current = null;
         j.timed.push([c.todo.id, Math.round(c.cpu)]);
         b.key = c.todo.key;
         b.epoch = c.epoch;
         j.done.set(c.todo.id, b);
-        j.current = null;
         j.frames++;
+        yield `${c.todo.id} done`;
         continue;
       }
       // Named for ?depurar's slowest steps: the town and the part just built.

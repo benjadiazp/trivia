@@ -78,6 +78,33 @@ export function cityProfile(id: string, year: number, style: string, israel: boo
   return base;
 }
 
+/**
+ * What a town's walls are built of, by its land (cityWalls.ts colours them;
+ * monuments.ts gives the great buildings of Egypt and Mesopotamia their
+ * brick from the same eras' style):
+ * - the Judean hills: pale limestone (Jerusalén, Belén, Hebrón...);
+ * - round the Mar de Galilea: black basalt (Capernaúm, Betsaida...);
+ * - the coast of Canaan and Phoenicia (Jope, Tiro, Sidón): dressed blocks of
+ *   the coast's sandstone; Tiro's and Sidón's masons were famed (1 Reyes
+ *   5:6, 18; Ezequiel 27:8, 9);
+ * - Greek and Roman cities: ashlar, the marble cities (Atenas, Corinto,
+ *   Éfeso) paler (Perspicacia «Atenas», «Corinto», «Éfeso»: their marble
+ *   temples and colonnades);
+ * - Egypt and Mesopotamia: mud brick over a stone footing (their own specs).
+ * Null: the land's fieldstone.
+ */
+export type TownStone = "limestone" | "basalt" | "coast" | "ashlar" | "marble";
+const COAST = new Set(["jope", "tiro", "sidon", "dor", "ascalon", "gaza", "asdod", "acre", "tolemaida"]);
+const MARBLE = new Set(["atenas", "corinto", "efeso"]);
+export function townStone(id: string, style: string): TownStone | null {
+  if (MARBLE.has(id)) return "marble";
+  if (style === "classical" || ROMAN.has(id)) return "ashlar";
+  if (GALILEE_LAKE.has(id)) return "basalt";
+  if (JUDEAN.has(id)) return "limestone";
+  if (COAST.has(id)) return "coast";
+  return null;
+}
+
 /** A model if the map has it, else the stand-in (models still being made). */
 const pick = (...ids: string[]) => ids.find((id) => MODELS[id]) ?? "israelite-man";
 

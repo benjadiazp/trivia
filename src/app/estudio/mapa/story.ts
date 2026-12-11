@@ -19,6 +19,7 @@ import type { MusicPlan } from "./score";
 import type { VfxKind } from "./vfx";
 import { createGabaon, GABAON_LENGTH, type GabaonPhase } from "./gabaon";
 import { createBabylon, BABYLON_LENGTH, type BabylonStage } from "./babylon";
+import { createTales, TALE_LENGTH, type TaleScene } from "./tales";
 
 type LatLon = [number, number];
 
@@ -46,6 +47,9 @@ export type Effect =
   | { type: "gabaon"; phase: GabaonPhase }
   // The fall of Babilonia (Daniel 5), one stage per step (babylon.ts).
   | { type: "babylon"; stage: BabylonStage }
+  // A story told with the weather (tales.ts): Elías on the Carmelo, Jonás's
+  // storm, the Mar de Galilea, Sinaí's thunder, the march from Sinaí.
+  | { type: "tale"; scene: TaleScene }
   // The weather of the step (weather.ts): a preset (`mode`: clear, cloudy,
   // rain, storm, fog, desertWind, snow) and what it overrides (0-1, wind
   // in m/s, `windDir` where it blows toward). A step without it has fair
@@ -315,6 +319,8 @@ function durationOf(step: StoryStep, length: number) {
   if (gabaon) return GABAON_LENGTH[gabaon.phase];
   const babylon = step.effects.find((e) => e.type === "babylon");
   if (babylon) return BABYLON_LENGTH[babylon.stage];
+  const tale = step.effects.find((e) => e.type === "tale");
+  if (tale) return TALE_LENGTH[tale.scene];
   if (step.effects.some((e) => e.type === "wallsFall")) return JERICHO.end;
   if (step.effects.some((e) => e.type === "partSea")) return 16;
   if (step.travel === "none" || !step.from) return 3;
@@ -419,6 +425,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   const gabaon = createGabaon(ctx);
   // The fall of Babilonia: the river's level, the hall, the writing, the troops (babylon.ts).
   const babylon = createBabylon(ctx);
+  // The stories told with the weather (tales.ts).
+  const tales = createTales(ctx);
 
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
   let frame = 0;
@@ -439,6 +447,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     gabaon?: GabaonPhase;
     /** A step of the fall of Babilonia. */
     babylon?: BabylonStage;
+    /** A story told with the weather. */
+    tale?: TaleScene;
   };
   const build = (step: StoryStep): Built => {
     const part = step.effects.find((e): e is Extract<Effect, { type: "partSea" }> => e.type === "partSea");
@@ -468,7 +478,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     if (g) gabaon.begin(g.phase);
     const bab = step.effects.find((e): e is Extract<Effect, { type: "babylon" }> => e.type === "babylon");
     if (bab) babylon.begin(bab.stage);
+    const tale = step.effects.find((e): e is Extract<Effect, { type: "tale" }> => e.type === "tale");
+    if (tale) tales.begin(tale.scene);
     return {
+      tale: tale?.scene,
       gabaon: g?.phase,
       babylon: bab?.stage,
       path,
@@ -604,7 +617,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const byRef = (ref: SubjectRef | undefined): Subject => {
       if (ref == null) return placeAt(step.to);
       if (Array.isArray(ref)) return placeAt(ref);
-      const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylon.subject(ref, b.babylon));
+      const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylon.subject(ref, b.babylon)) || (b.tale && tales.subject(ref, b.tale, s / 1.8));
       if (own) return own;
       switch (ref) {
         case "@from":
@@ -852,7 +865,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     }
 
     if (b.walls) jericho(step.to, b.walls, t, live);
-    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylon.at(b.babylon, t, live) : null;
+    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylon.at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : null;
 
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
@@ -890,6 +903,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     fallenTown = null;
     gabaon.clear();
     babylon.clear();
+    tales.clear();
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);
     setSeaWeather(null);
@@ -961,6 +975,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       stop();
       gabaon.dispose();
       babylon.dispose();
+      tales.dispose();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
       for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();
       ctx.scene.remove(group);

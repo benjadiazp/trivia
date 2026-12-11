@@ -20,7 +20,40 @@
 // feet on the ground); a building on a slope stands on a stone base up to
 // the level of its highest corner.
 import * as THREE from "three";
+import townData from "@/data/towns.json";
 import { Builder, withOcclusion } from "./buildings";
+
+// What the great buildings of a land were built of (cityProfiles.ts gives the
+// houses the same): Mesopotamia's of fired brick laid in bitumen
+// (Perspicacia «Babilonia»; «Ladrillo»), Egypt's of brick too, mud brick for
+// the most part, with stone kept for temples. Read from each town's era
+// style in towns.json, so a building is brick wherever its town is drawn so.
+type TownLook = { eras: { look?: { style?: string }; buildings?: { id: string; model?: string }[] }[] };
+const BUILT_OF = new Map<string, "fired" | "mud">();
+for (const town of ((townData as { towns?: TownLook[] }).towns ?? (townData as unknown as TownLook[])))
+  for (const era of town.eras) {
+    const style = era.look?.style;
+    if (style !== "mesopotamia" && style !== "egypt") continue;
+    for (const b of era.buildings ?? []) if (!b.model) BUILT_OF.set(b.id, style === "mesopotamia" ? "fired" : "mud");
+  }
+// Brick as masonry.ts reads it (warm and saturated: red fired, tan mud).
+const BRICK = { fired: new THREE.Color("#a5663f"), mud: new THREE.Color("#b8956a") };
+
+/** Stone colours (light, unsaturated) turned to the land's brick, keeping their light and dark. */
+function toBrick(col: number[], kind: "fired" | "mud") {
+  const c = new THREE.Color();
+  const hsl = { h: 0, s: 0, l: 0 };
+  const stoneL = new THREE.Color(STONE).getHSL({ h: 0, s: 0, l: 0 }).l;
+  for (let i = 0; i < col.length; i += 3) {
+    c.setRGB(col[i], col[i + 1], col[i + 2]).getHSL(hsl);
+    // Stone, ashlar and paving are pale greys and creams; wood, gold, openings stay.
+    if (hsl.s > 0.35 || hsl.l < 0.45) continue;
+    c.copy(BRICK[kind]).multiplyScalar(Math.min(1.25, hsl.l / stoneL));
+    col[i] = c.r;
+    col[i + 1] = c.g;
+    col[i + 2] = c.b;
+  }
+}
 
 const STONE = "#cfc3a8";
 const ASHLAR = "#cdc2a8";
@@ -250,15 +283,16 @@ export function monument(id: string, W: number, D: number, H: number, base: numb
     on.round(1, -1, 1.4, 0.3, 0.9, "#d9c27a", 10, true);
   } else palace(on, W, D, H);
   // Lift what stands on the base onto it.
-  const g = mergeLifted(b, top, base > 0.3 ? base : 0);
+  const g = mergeLifted(b, top, base > 0.3 ? base : 0, BUILT_OF.get(id));
   return g;
 }
 
-function mergeLifted(base: Builder, top: Builder, lift: number) {
+function mergeLifted(base: Builder, top: Builder, lift: number, brick?: "fired" | "mud") {
   const pos = [...base.pos];
   const col = [...base.col];
   for (let i = 0; i < top.pos.length; i += 3) pos.push(top.pos[i], top.pos[i + 1] + lift, top.pos[i + 2]);
   col.push(...top.col);
+  if (brick) toBrick(col, brick);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
