@@ -123,7 +123,7 @@ for (const j of journeys) {
       }
       // The battle for Gabaón: one of its phases (gabaon.ts GABAON_PHASES), with a scale for its people.
       if (e.type === "gabaon") {
-        if (!["siege", "march", "rout", "hail", "sun", "cave"].includes(e.phase)) problems.push(`${j.id} step ${i}: gabaon phase "${e.phase}" unknown`);
+        if (!["siege", "march", "rout", "hail", "sun", "cave", "kings"].includes(e.phase)) problems.push(`${j.id} step ${i}: gabaon phase "${e.phase}" unknown`);
         if (s.scene?.scale == null) problems.push(`${j.id} step ${i}: a gabaon step needs scene.scale`);
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
