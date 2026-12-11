@@ -79,7 +79,8 @@ export class Cdp {
   close() {
     const done = this.browser && this.targetId ? this.browser.send("Target.closeTarget", { targetId: this.targetId }).catch(() => {}) : Promise.resolve();
     this.ws.close();
-    return done;
+    // A Chrome that no longer answers doesn't hold the run up (its stop follows).
+    return Promise.race([done, new Promise((r) => setTimeout(r, 3000))]);
   }
 }
 
@@ -91,8 +92,10 @@ export class Cdp {
  */
 export async function idleChrome(c) {
   if (!c?.browser) return;
-  const { targetInfos } = await c.browser.send("Target.getTargets").catch(() => ({ targetInfos: [] }));
-  for (const t of targetInfos) if (t.type === "page" && t.url !== "about:blank") await c.browser.send("Target.closeTarget", { targetId: t.targetId }).catch(() => {});
+  const { targetInfos } = await Promise.race([c.browser.send("Target.getTargets").catch(() => ({ targetInfos: [] })), new Promise((r) => setTimeout(() => r({ targetInfos: [] }), 3000))]);
+  for (const t of targetInfos)
+    if (t.type === "page" && t.url !== "about:blank")
+      await Promise.race([c.browser.send("Target.closeTarget", { targetId: t.targetId }).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
 }
 
 export const waitHttp = async (url, ms) => {
