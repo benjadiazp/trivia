@@ -684,7 +684,7 @@ async function runTool(commit) {
         console.log(r.stdout);
         md.push(`\n### ${item}\n\n\`\`\`\n${r.stdout}\`\`\``);
       } else if (TOOL === "hitch") {
-        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10)), ...(flag("profile") ? ["--profile"] : [])]);
+        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10)), ...(flag("profile") ? ["--profile"] : []), ...(opt("long-ms", null) ? ["--long-ms", opt("long-ms")] : [])]);
         const h = JSON.parse(readFileSync(out, "utf8"));
         rows.push([item, h]);
       } else if (TOOL === "shots") {

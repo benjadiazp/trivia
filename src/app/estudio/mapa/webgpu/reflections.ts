@@ -160,6 +160,32 @@ export function createReflections(ctx: ReflectionContext) {
     }
     held.length = 0;
   };
+  // The mirror's pipelines are made asynchronously as it draws: an object
+  // whose pipeline isn't ready yet is left out of the reflection for a few
+  // frames (three skips a draw until its pipeline is ready). Made in the
+  // frame instead (three's default), the first mirror over a lake made the
+  // ground's and the terrain batches' pipelines for its target there, and
+  // the GPU process stopped the page while it compiled them: frames of
+  // 0.5-1.6 s once in a few flights (hitch «lago»), with almost no script in
+  // them. The warm (warmInto) still makes most of them ahead.
+  type Pipelines = { updateForRender(ro: unknown): void; getForRender(ro: unknown, promises: Promise<unknown>[] | null): unknown };
+  const pipelines = (ctx.renderer as unknown as { _pipelines?: Pipelines })._pipelines;
+  const pending: Promise<unknown>[] = [];
+  const asyncPipelines = (ro: unknown) => {
+    pipelines!.getForRender(ro, pending);
+    // Their promises settle by themselves; only the pipelines are kept.
+    pending.length = 0;
+  };
+  const renderAsync = (scene: THREE.Object3D, camera: THREE.Camera) => {
+    if (!pipelines?.updateForRender || !pipelines.getForRender) return ctx.renderer.render(scene, camera);
+    const own = pipelines.updateForRender;
+    pipelines.updateForRender = asyncPipelines;
+    try {
+      ctx.renderer.render(scene, camera);
+    } finally {
+      pipelines.updateForRender = own;
+    }
+  };
   const makeMirror = (w: number, h: number) => {
     const t = new THREE.RenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: true });
     t.texture.minFilter = t.texture.magFilter = THREE.LinearFilter;
@@ -252,7 +278,7 @@ export function createReflections(ctx: ReflectionContext) {
         holdShadows();
         try {
           ctx.models?.cullFor(cam);
-          renderer.render(ctx.scene, cam);
+          renderAsync(ctx.scene, cam);
         } finally {
           ctx.models?.cullFor(null);
           releaseShadows();

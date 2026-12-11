@@ -274,37 +274,49 @@ export function createGi(ctx: GiContext) {
   let lightAsked = { hour: NaN, dark: NaN, cover: NaN, haze: NaN, sun: new THREE.Vector3(), key: 0, at: 0, fields: -1 };
   let checkedAt = 0;
 
-  const makeVis = () => {
-    const data = new Uint8Array(N_ * N_ * 4 * 2);
-    for (let l = 0; l < 2; l++) {
-      const d = visData[l];
-      if (d) data.set(d, l * N_ * N_ * 4);
-      else data.fill(255, l * N_ * N_ * 4, (l + 1) * N_ * N_ * 4);
+  // The two array textures are made at full size once and then written in
+  // place, only the layers that changed (addLayerUpdate). A new texture per
+  // answer (as first written) made three build a new bind group for every
+  // draw that reads it, in the main view and the mirror: frames of 100-150 ms
+  // while the windows followed a flight (hitch «lago»).
+  const fullSize = (t: THREE.DataArrayTexture, n: number, layers: number) => t.image.width === n && t.image.depth === layers;
+  const makeVis = (level: 0 | 1) => {
+    const layer = N_ * N_ * 4;
+    let t = textures.vis;
+    if (!fullSize(t, N_, 2)) {
+      const data = new Uint8Array(layer * 2).fill(255);
+      t = new THREE.DataArrayTexture(data, N_, N_, 2);
+      t.format = THREE.RGBAFormat;
+      t.type = THREE.UnsignedByteType;
+      t.magFilter = t.minFilter = THREE.LinearFilter;
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      textures.vis.dispose();
+      textures.vis = t;
     }
-    const t = new THREE.DataArrayTexture(data, N_, N_, 2);
-    t.format = THREE.RGBAFormat;
-    t.type = THREE.UnsignedByteType;
-    t.magFilter = t.minFilter = THREE.LinearFilter;
-    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    const d = visData[level];
+    if (d) (t.image.data as Uint8Array).set(d, level * layer);
+    t.addLayerUpdate(level);
     t.needsUpdate = true;
-    textures.vis.dispose();
-    textures.vis = t;
   };
-  const makeProbes = () => {
+  const makeProbes = (levels: number[]) => {
     const layer = M_ * M_ * 4;
-    const data = new Uint16Array(layer * 8);
-    for (let l = 0; l < 2; l++) {
-      const d = probeData[l];
-      if (d) data.set(d, l * layer * 4);
+    let t = textures.probes;
+    if (!fullSize(t, M_, 8)) {
+      t = new THREE.DataArrayTexture(new Uint16Array(layer * 8), M_, M_, 8);
+      t.format = THREE.RGBAFormat;
+      t.type = THREE.HalfFloatType;
+      t.magFilter = t.minFilter = THREE.LinearFilter;
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      textures.probes.dispose();
+      textures.probes = t;
     }
-    const t = new THREE.DataArrayTexture(data, M_, M_, 8);
-    t.format = THREE.RGBAFormat;
-    t.type = THREE.HalfFloatType;
-    t.magFilter = t.minFilter = THREE.LinearFilter;
-    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    for (const l of levels) {
+      const d = probeData[l];
+      if (!d) continue;
+      (t.image.data as Uint16Array).set(d, l * layer * 4);
+      for (let k = 0; k < 4; k++) t.addLayerUpdate(l * 4 + k);
+    }
     t.needsUpdate = true;
-    textures.probes.dispose();
-    textures.probes = t;
   };
 
   worker.onerror = (e) => {
@@ -326,7 +338,7 @@ export function createGi(ctx: GiContext) {
       stats.fieldMs[a.level] = a.ms;
       const box = a.level === 0 ? giUniforms.visNear : giUniforms.visFar;
       (box.value as THREE.Vector4).set(a.x0, a.z0, 1 / (a.n * a.step), 1);
-      makeVis();
+      makeVis(a.level);
       // The near window's probes point at the far window's samples: a new far window means a new near one.
       if (a.level === 1 && windows[0]) windows[0] = null;
       ctx.requestRender();
@@ -339,7 +351,7 @@ export function createGi(ctx: GiContext) {
       const box = l.level === 0 ? giUniforms.probeNear : giUniforms.probeFar;
       (box.value as THREE.Vector4).set(l.x0, l.z0, 1 / (l.m * l.step), 1);
     }
-    makeProbes();
+    makeProbes(a.levels.map((l) => l.level));
     ctx.requestRender();
   };
 

@@ -165,9 +165,26 @@ export async function buildTerrainOff(meta: TerrainMeta, wideHeights: Int16Array
 type TileAnswer = { w: number; h: number; rgba: Uint8ClampedArray; kind: Uint8ClampedArray; normals?: Uint8Array; chunk: ReturnType<typeof buildFineTile>["chunk"] };
 
 /**
+ * Pixels with the south row first (a data texture's first row is its
+ * bottom, as the tile's UVs read it).
+ */
+const rowsUp = (src: Uint8ClampedArray, w: number, h: number) => {
+  const out = new Uint8Array(w * h * 4);
+  for (let r = 0; r < h; r++) out.set(src.subarray(r * w * 4, (r + 1) * w * 4), (h - 1 - r) * w * 4);
+  return out;
+};
+const pixelsOf = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+
+/**
  * buildFineTile, in the worker where it runs. `which`: the region's name in
  * terrain.json (the worker has the regions); `heights` is sent (transferred
- * from a copy, the caller keeps its own).
+ * from a copy, the caller keeps its own). The colours and kinds come back as
+ * a data texture's rows (rowsUp). The worker's pixels go there straight: they
+ * used to be put into a canvas and read back out of it (getImageData), which
+ * waits for the GPU when the browser keeps the canvas there, a stall that
+ * landed in the frame a tile arrived in (hitch «lago»: frames of 50-120 ms
+ * in this handler). Every alpha is 255, so the bytes are the same as the
+ * canvas gave.
  */
 export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which: "fine" | "ultra", region: FineRegion, key: string, heights: Int16Array, rivers: ReturnType<typeof snapRivers>, colors?: ColorGrid, withNormals = false) {
   if (worker && initialized) {
@@ -175,13 +192,15 @@ export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which:
       const copy = heights.slice();
       const got = await ask<TileAnswer>({ kind: "tile", region: which, key, heights: copy }, [copy.buffer]);
       paintStatus.tilesWorker++;
-      return { canvas: canvasOf(got.w, got.h, got.rgba), kind: canvasOf(got.w, got.h, got.kind), normals: got.normals, chunk: got.chunk };
+      return { width: got.w, height: got.h, color: rowsUp(got.rgba, got.w, got.h), kind: rowsUp(got.kind, got.w, got.h), normals: got.normals, chunk: got.chunk };
     } catch (e) {
       fail(String(e));
     }
   }
   paintStatus.tilesMain++;
-  return buildFineTile(m, region, key, heights, rivers, colors, withNormals);
+  const t = buildFineTile(m, region, key, heights, rivers, colors, withNormals);
+  const { width: w, height: h } = t.canvas;
+  return { width: w, height: h, color: rowsUp(pixelsOf(t.canvas), w, h), kind: rowsUp(pixelsOf(t.kind), w, h), normals: t.normals, chunk: t.chunk };
 }
 
 export const disposeTerrainPaint = () => {

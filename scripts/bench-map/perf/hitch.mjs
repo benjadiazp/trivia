@@ -99,6 +99,8 @@ try {
   // --profile: a JS CPU profile of the action's seconds (it slows them a little).
   const PROFILE = args.includes("--profile");
   if (PROFILE) await startProfile(page);
+  // The page's clock when the profile started, to find the long frames in it.
+  const profiled = PROFILE ? await page.eval(`performance.now()`) : 0;
   res = await page.eval(`(async () => {
     const p0 = window.__made.pipelines, s0 = window.__made.shaders, t0n = window.__made.textures, g0 = window.__gpu.pipes.length;
     window.__loaf.length = 0; window.__frames = []; window.__presents = [];
@@ -107,6 +109,7 @@ try {
     const cam = mapa.scene.debug().camera; let camMoved = 0; const lastCam = cam.position.clone(); let watching = true;
     const watch = () => { if (!watching) return; if (!cam.position.equals(lastCam)) { camMoved++; lastCam.copy(cam.position); } requestAnimationFrame(watch); }; requestAnimationFrame(watch);
     const t0 = performance.now();
+    window.__t0 = t0;
     ${A.act};
     await B.sleep(${SECS * 1000});
     watching = false;
@@ -148,7 +151,12 @@ try {
     Object.assign(res, presentGaps(res.presents));
     delete res.presents;
   }
-  if (PROFILE) res.profile = await stopProfile(page);
+  if (PROFILE) {
+    // Frames over --long-ms (150), as spans of the profile (ms since it started).
+    const t0 = await page.eval(`window.__t0`);
+    const windows = (res.longFrames ?? []).filter(([, ms]) => ms > Number(opt("long-ms", 150))).map(([at, ms]) => [at + t0 - profiled, at + t0 - profiled + ms]);
+    res.profile = await stopProfile(page, { windows });
+  }
   for (const e of res.loafTop) for (const s of e.scripts) s[3] = nameAt(s[2]);
 } catch (e) {
   res = { error: String(e) };

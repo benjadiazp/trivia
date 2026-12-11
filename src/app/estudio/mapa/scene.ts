@@ -903,15 +903,6 @@ export async function createMapScene(
       disposables.push(b, material);
       return (levelBatch = b);
     };
-    // A painted canvas's pixels with the south row first (a data texture's
-    // first row is its bottom, as the tile's UVs read it).
-    const rowsUp = (c: HTMLCanvasElement) => {
-      const { width: w, height: h } = c;
-      const src = c.getContext("2d")!.getImageData(0, 0, w, h).data;
-      const out = new Uint8Array(w * h * 4);
-      for (let r = 0; r < h; r++) out.set(src.subarray(r * w * 4, (r + 1) * w * 4), (h - 1 - r) * w * 4);
-      return out;
-    };
     const setMask = (key: string, on: boolean) => {
       const { tx, ty } = fineTile(region, key);
       level.maskData[ty * level.tilesX + tx] = on ? 255 : 0;
@@ -951,7 +942,7 @@ export async function createMapScene(
             return;
           }
           chunk = painted.chunk;
-          pictures = { width: painted.canvas.width, height: painted.canvas.height, color: rowsUp(painted.canvas), kind: rowsUp(painted.kind), normals: painted.normals };
+          pictures = { width: painted.width, height: painted.height, color: painted.color, kind: painted.kind, normals: painted.normals };
           void writeTile(cacheKey, pictures);
         }
         const { color, normals } = pictures;
