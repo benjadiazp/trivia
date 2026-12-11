@@ -292,7 +292,7 @@ Effort: S (hours), M (a day), L (days). Every item is in scope (owner).
 |---|---|---|---|---|---|---|
 | 11 | **KTX2 textures for the models** (BasisU via `KTX2Loader`, transcoded to ASTC on iPad/iPhone and BC7 on the Mac). UASTC for normals and ORM, ETC1S or UASTC for colour. Import pipeline: `gltf-transform` `toktx`/`ktxfix`. | model textures −75 % on the GPU (Jerusalén −55 MB, a story −105 MB); faster first draw (no WebP decode on the main thread) | none with UASTC; ETC1S colour **minor** | M | download size: UASTC+zstd is larger than WebP (±20–60 %); ETC1S is smaller. Measure per kind and pick | scripts/import-models.mjs, models.ts / webgpu/models.ts (loader), public/models (re-import), offlineFiles.ts |
 | 12 | **three's per-draw CPU**: (a) the models' per-object uniforms (`listBase`, `local`, `localNormal`, `localInverse`) into one storage buffer indexed by draw (~0.5 ms); (b) merge the terrain chunks per level into one geometry, or one indirect draw per level, with a texture array for the tiles' pictures (≤ 0.8 ms at street); (c) skip `render()` calls with nothing to draw (5 a frame); (d) `matrixWorldAutoUpdate = false` on static groups (`updateMatrixWorld` is 30–70 ms/s). | −1.5…−2.5 ms CPU a frame | none | M–L | terrain merging must keep per-piece LOD, ridge hiding, pads, shadow twins (estudio.md) | webgpu/models.ts, scene.ts (terrain), terrain.ts, webgpu/ground.ts |
-| 13 | **Dynamic copies on the GPU**: crowds' and walkers' steering (row 1) in compute, positions in the models' storage buffer, nothing copied from the CPU each frame. | −2…−3 ms CPU at a town (models + towns parts) | none | L | walk collisions and inspect picking read positions (read back at 5 Hz) | crowd.ts, towns.ts (walkers), webgpu/models.ts, inspect.ts |
+| 13 | (first step done, 2026-12-11: the driven copies API in webgpu/models.ts; the steering not, see "Follow-ups: ecology, planting…") **Dynamic copies on the GPU**: crowds' and walkers' steering (row 1) in compute, positions in the models' storage buffer, nothing copied from the CPU each frame. | −2…−3 ms CPU at a town (models + towns parts) | none | L | walk collisions and inspect picking read positions (read back at 5 Hz) | crowd.ts, towns.ts (walkers), webgpu/models.ts, inspect.ts |
 | 14 | **Screen-size LOD** instead of distance (radius × projection / distance, with the current distances as the defaults at 1470 px): the same look at 1×, fewer triangles on a small screen, more detail at 2×. And a GPU triangle budget per frame (the 120/1500/12000 caps WebGL has; the WebGPU path draws up to 5 M at street). | GPU −10…−30 % on the iPhone; none on the Mac | none | S | — | models.ts (LEVELS), webgpu/models.ts (cull) |
 | 15 | **Hi-Z occlusion** (row 6): a depth pyramid from the last frame's scene-pass depth (the post pipeline already has it), tested in the models' compute cull per copy and per shadow cascade. The hill test extended to whole towns, fields and plant groups. | at street level most houses behind the first row: GPU −20…−40 % of the models' cost, shadow passes likewise | none | M | a one-frame lag on fast turns (conservative test plus a guard band) | webgpu/models.ts, webgpu/post.ts (expose depth), scene.ts (hills) |
 | 16 | (done as an option, package 5: −37…−44 % at 2×, not the default) **Temporal upsampling**: render the scene pass at 0.67–0.8× and let TRAA reconstruct at 1× (FSR-2-like). Dynamic resolution then acts on the pass, not the canvas. | GPU −30…−50 % at 2× (iPad); post targets −50 % memory | **minor** (to compare by eye at street level) | M | TRAA disocclusion blur on walkers and water | webgpu/post.ts, scene.ts (`setRatio`) |
@@ -312,7 +312,7 @@ Effort: S (hours), M (a day), L (days). Every item is in scope (owner).
 | 25 | (water done, package 5; clouds not needed) Water: the FFT mips every other frame, or only the nearest cascade's each frame (165 µs CPU of `generateMipmaps`). Half-resolution cloud dome and light shafts (shafts are already half). | −0.2 ms CPU; GPU at the overview | none | S | — | webgpu/waterWaves.ts, webgpu/sky.ts |
 | 26 | Drop the WebGL path (row 30). After it, the scene chunk stops pulling `three.module.js` (−68 kB brotli, −~20 ms parse on a phone), and many `if (gpu)` branches go. | load | none | L | the fallback for browsers without WebGPU (iOS before 26) | most map files |
 | 27 | Prefetch the next story step's area: tiles, towns of its year, models, while the current step plays. | step changes without pop-in | none | M | memory on phones (low budget: only the next step) | story.ts, scene.ts |
-| 28 | WASM or worker for ecology tiles and vegetation planting (6 ms/frame at 1 km while orbiting). | −6 ms moving at 1 km | none | M | — | ecology.ts, vegetation.ts |
+| 28 | (done, 2026-12-11: plants.worker.ts; see "Follow-ups: ecology, planting…") WASM or worker for ecology tiles and vegetation planting (6 ms/frame at 1 km while orbiting). | −6 ms moving at 1 km | none | M | — | ecology.ts, vegetation.ts |
 | 29 | `content-visibility: auto` on the closed panels and the Historias list; the profiler `<pre>` updated at 2 Hz (it already is). | small layout savings on iPad | none | S | — | map.module.css |
 | 30 | HTTP: brotli for `.json` (Vercel does), HTTP/2 push is gone from browsers: use preload (#9) instead. | — | — | — | — | — |
 
@@ -643,6 +643,62 @@ pictures both. What each became:
   copies them into compressed array pages and bakes in the browser only
   what has no file (import-models.mjs drops a re-imported kind's entry).
 
+**Follow-ups (2026-12-11, after the merge; commits 5f78451 … 5fab063):**
+- **The white wedge west of the temple platform** in the 3 km shot is not a
+  card or a model: with every model kind hidden (`models.hide(...)`, the
+  same pose) it stays. It is the temple mount's west gates drawn in code
+  (monuments.ts `templeGates`, Wilson's Arch bridge and Robinson's stair on
+  their piers, from package 3's c510caf/63a394a), merged into one pale mass
+  from 3 km. Package 3's to judge; no card had an unset tile (all 209
+  checked: coverage and brightness per view).
+- **Cards as bright as their models.** No mipmap darkening (mean colour of
+  the opaque texels the same at levels 0-4). The bake lacked the sky's
+  reflection the live models get (scene.environment × 0.6, masonry 0.45):
+  the cards were ~25 % darker in linear light. Now `bakeLight(scene)`
+  (impostors.ts) bakes in the live scene's daylight (its environment, sky
+  light and sun colour and strength; the sun keeps its place over the
+  model), only when the hour's tint is white (else the fixed daylight, so
+  dusk is never applied twice); `bakeCard` refuses a page not in daylight.
+  All 209 baked again. Same pose at 3 km, models forced
+  (`models.setLodScale(40)`) against cards forced (`setLodScale(0.0001)`),
+  mean luminance of the darkest 8 % (the trees): olive groves models 95.8 /
+  cards 94.8 (were 96.8 / 86.8); the city's houses now read as on main
+  (88.4 against main's 87.6; 78.7 before), ~3 % brighter than their models
+  in shadow.
+- **Model pictures by memory tier** (owner priority: quality and load
+  time). `files` in models.json is the WebP set again (restored byte for
+  byte from before the KTX2 conversion: no second lossy step), `ktx2` the
+  ETC1S set; models.ts loads `ktx2` on the low budget (phones) and `files`
+  elsewhere; offlineFiles.ts saves only the device's set (the other is
+  pruned); import-models.mjs writes both from the PNGs (tried on the sheep:
+  6 files, both lists), models-ktx2.mjs makes a missing KTX2 set from the
+  WebP. Cards stay KTX2 everywhere. public/models: 906 GLBs + cards,
+  254 MB in the tree (98 + 153 + 9.5 MB cards); the WebP blobs were
+  already in git history, so the repository grows by nothing new.
+  Checked by file hashes in the page's resource list: the Mac loads the
+  WebP files, `--phone` the KTX2 ones. Downloaded model bytes per view
+  (WebP / KTX2): 3 km 2.6 / 3.6 MB, 1 km 3.6 / 4.6 MB, street 6.8 / 8.4 MB.
+  GPU memory, WebGPU held to 60 (5fab063): Mac 1 km 778 MB, street
+  1042 MB (package 1 with KTX2 everywhere: 556 / 690; main before: 874 /
+  1186), so the Mac's texture acceptance above (≤ 400 MB at street) is
+  further off with WebP, by choice; phone proxy 452 / 490 MB (was 416 /
+  461). Load at 4g: Mac canvas 1.5 s, map ready 1.6 s, first model 1.5 s;
+  phone proxy canvas 3.3 s, map ready 3.4 s, first model 3.3 s.
+- **Year change: models.set off the swap frame** (package 3's finding).
+  webgpu/models.ts `place()` now writes a large list (≥ 2 chunks) a few
+  thousand copies a step on the frame budget into staging copies of the
+  buffers while the old list is drawn, then copies them in at once and
+  sends only the stretch in use; per-model lookups once a model, no arrays
+  per copy. Measured inside the scene's `onModels` (towns.mjs year,
+  instrumented by hand, not committed): models.set 0.4-1.3 ms on the Mac
+  and 0.9-3 ms on the phone proxy for ~30-104 k copies. The swap frame is
+  still 88 ms (Mac) / 255 ms (phone) at -1000/-539 → 30: **ecology.setRoads
+  takes 68-75 ms / 148-218 ms of it**, then inspect.setTown 6-24 ms,
+  contactShadows.set 2-7 ms, wakes 1-4 ms (package 3's and 4's files). A
+  story step that pushes the whole list now shows its copies a few frames
+  later (the steps), not in the same frame. (setRoads since: 2-7 ms / 8-24
+  ms, "Follow-ups: ecology, planting…" under package 3.)
+
 ### Package 2: ground, roads and terrain (after package 0 steps 1–2; parallel with 1)
 
 Files: roads.ts, terrain.ts, life.ts (road/field GLSL), webgpu/ground.ts,
@@ -667,7 +723,7 @@ Acceptance:
 
 **Status (2026-12-11).**
 - Done: #1, #24, #23 and the ground's texture count.
-- #12b is built and checked, behind `?terreno=lotes` on WebGPU. It stays off: +420 MB of buffers (see below).
+- #12b is built and checked, behind `?terreno=lotes` on WebGPU. It stayed off: +420 MB of buffers (see below). Since made lean, and its maps-only form is the default: "Follow-ups: ecology, planting…" under package 3.
   Below is what each one changed and what was measured.
 
 GPU textures, by probe (desktop 1470×745 at 1×; `--phone` is 402×874 at
@@ -962,7 +1018,7 @@ Measured on the Mac and the `--phone` proxy, against the build before
     target is not met at the probe.
 
 Not done:
-- **#13, crowds on the GPU.**
+- **#13, crowds on the GPU** (its first step since: "Follow-ups" below).
   - The walkers' steering needs the street graph, the neighbours and the
     ground's heights. The ground has no GPU form yet (package 2).
   - The copies' positions are written by `webgpu/models.ts update()` from
@@ -974,7 +1030,7 @@ Not done:
   - The crowd's CPU cost now is ~0.26 ms a frame (15.7 ms/s in the probe).
   - The names are those in `webgpu/models.ts` after package 1:
     `posYaw`, `update()`, `firstDynamic`, `renderer.compute(frameList)`.
-- **#28, ecology and planting in a worker.**
+- **#28, ecology and planting in a worker** (done since: "Follow-ups" below).
   - The coordination list gave ecology.ts and vegetation.ts to no one, so
     they were left alone.
   - In the street probe, vegetation `update` is ~0.05 ms a frame.
@@ -982,6 +1038,247 @@ Not done:
 - **The worker chunks in the offline save.** sw.js `lazyChunks` looks only
   one level deep. Without them, offline builds on the main thread
   (package 4).
+
+#### Follow-ups: ecology, planting, terrain batches, the crowds' API (2026-12-11)
+
+One agent, after packages 0, 1, 2, 3 and 5 were merged (f9568b4). Files:
+ecology.ts, vegetation.ts, the new plantScatter.ts, plants.worker.ts and
+plantJobs.ts, terrainBatch.ts, webgpu/models.ts (the driven copies' API
+only), and marked one-line hooks in scene.ts. Measured on the M5 Mac and
+the `--phone` proxy under the bench lock, the machine shared with other
+agents' benches (load 2-5).
+
+**1. The year change's swap frame: `ecology.setRoads`** (ee50807).
+- The road index was a Map of string keys to arrays, built with a Set of
+  keys per segment (~280,000 cell steps for the roads of 30 E.C.). Now an
+  open-addressed table of the 100 m cells in typed arrays, each cell a run
+  of segment numbers (a counting sort), Float64 coordinates.
+- The same cells and the same distances: a Node lockstep over five years'
+  road sets and 500,000 points, every distance equal (`Object.is`).
+  `roadDistance` is ~6× faster too (no key strings: every tree candidate
+  and farmland plant asks it).
+- `towns.mjs --mode year` now prints the swap's parts that time themselves
+  (`performance.measure("swap:…")` in ecology.ts and farmland.ts).
+
+| Jerusalén 1 km, six changes | before | after |
+|---|---|---|
+| Mac: `setRoads` in the swap | 21.5-55 ms | 2-7 ms |
+| Mac: the swap handler (`changeMs`) | 24-66 ms | 5-20 ms |
+| Mac: towns' longest step | 25-70 ms | 5-24 ms |
+| phone: `setRoads` in the swap | 81-266 ms | 8-24 ms |
+| phone: the swap handler | 93-310 ms | 17-76 ms |
+| phone: towns' longest step | 93-311 ms | 18-90 ms |
+| phone: worst frame of the change | 150-467 ms | 117-217 ms |
+
+Target (swap frame < 50 ms Mac, < 100 ms phone): **met**. The phone's
+worst frame of a change is no longer the swap. In `--hitch year --phone`
+(−1000 → 30 once, from a settled map) the longest frame, 1,233 ms, is
+the scene's render (1,167 ms in scene.ts's frame function) with 30 new
+pipelines (13 MeshStandardNodeMaterial, 6 compute): the new year's models'
+materials compiled at their first draw. That is package 0's leftover
+(warm a kind's materials when its GLB arrives; packages 1 and 4's files).
+The budgeted steps' longest are the towns (81 ms) and `models place`
+(50-58 ms).
+
+**2. #28: the ecology and the planting in a worker** (019d468).
+- plantScatter.ts: the wild plants' candidates as pure code (no three.js):
+  `scatterTile` (500 m tiles) and `scatterFarTile` (the 2 km far woods).
+  ecology.ts exports the tile's build, its bilinear sample and the coarse
+  fields as functions of plain arrays.
+- plants.worker.ts keeps **no ground of its own** (no second copy of the
+  tiles on a phone): each ask carries the heights a tile is worked out from,
+  read off the scene's own ground on the main thread (1,225 a tile; the far
+  woods' three a point), or the tile itself when the ecology already has
+  it. The photo's land kinds are copied once (the RGBA bytes, packed there).
+  So what comes back is what the main thread would have made.
+- plantJobs.ts asks for the tiles vegetation.ts wants, three in flight; the
+  ecology tiles built there join the main thread's ecology (`adopt`, the
+  stamp given here); an answer for ground changed since the ask (the
+  ecology's `epoch`, bumped by `refine` and `reset`) is dropped and asked
+  again. The worker starts from a Blob as the towns' does (with the
+  `window`/`screen` shims). No worker, `?plantas=principal`, a failed or
+  silent one (8 s): planted on the main thread as before.
+- `use()` reads the year's settlements from 1 km cells (it looped over all
+  of them for every candidate).
+- **The same plants.** Node lockstep against the code before (jiti, a
+  synthetic ground and photo): the photo's land, `sample`, `coarse` and
+  `use` at 10^5 points, every copy vegetation shows at three targets
+  (~8,900), and the worker's path over 30 tiles near and far: all equal.
+  In the page after panning (`vegetation.fingerprint`): the 49 near tiles'
+  candidates equal a fresh main-thread scatter, and the ecology tiles kept
+  (79-80, some built by the worker) equal a rebuild from the ground. The far
+  tiles and 2 of 80 ecology tiles differ from a rebuild **in both modes**
+  (worker and `?plantas=principal`): they were worked out before finer
+  ground came, as before (far tiles are never redone).
+- Panning at 1 km, 20 s at 500 m/s, two directions (look.mjs steps, same
+  build, worker against `?plantas=principal`):
+
+| | Mac, main thread | Mac, worker | phone, main thread | phone, worker |
+|---|---|---|---|---|
+| vegetation's own `update` (ms a frame) | 0.47-0.63 | 0.32-0.45 | 2.34-3.45 | 1.20-1.99 |
+| the profiler's vegetation part (ms) | 3.6-4.1 | 2.7-3.3 | 13.1-13.7 | 9.1-9.2 |
+| frames > 50 ms (of 620-1,190) | 0 | 0 | 38-41 | 22-26 |
+| mean frame (ms) | 17.0-17.4 | 16.8-17.0 | 31.8-32.3 | 26.9-27.1 |
+
+  The worker's own time: ~0.4-0.6 ms a tile; the asks (heights read here)
+  ~0.2 ms a tile on the Mac, ~0.8 on the phone proxy. CDP's CPU throttling
+  doesn't slow workers, so the phone column flatters the worker.
+- **What the vegetation part really was** (found with `vegetation.timing`):
+  its own update is a tenth of it. The rest was the scene's `pushModels`
+  (the whole list of ~100,000 copies handed to the models, the contact
+  shadows and the wakes again), asked for 25 times a second while panning:
+  the 300 ms pause applied only while tiles were still being planted, not
+  when the tiles changed their band of thinning, the farmland's plants
+  (every 150 m) or the far woods (every 500 m). Now at most every 300 ms
+  in every case (the first change after a rest at once; df1f971):
+
+| Panning, worker, the same build but the pause | Mac before | Mac after | phone before | phone after |
+|---|---|---|---|---|
+| pushes in 20 s | 499-501 | 65 | 312-318 | 60-64 |
+| the profiler's vegetation part (ms) | 2.7-3.3 | 0.90-0.97 | 9.1-9.2 | 3.0-3.1 |
+| frames > 50 ms | 0 | 0 | 22-26 | 11-14 |
+| mean frame (ms) | 16.8-17.0 | 16.7 | 26.9-27.1 | 20.3-20.5 |
+
+  With both (worker and pause) against the start, the phone proxy's
+  vegetation part while panning went 12.2-13.0 → 3.0-3.1 ms and its frames
+  over 50 ms 25-32 → 11-14 (the first pan baseline, this session).
+  **For the owner:** this is a change of timing, not of what is drawn:
+  while the camera moves, newly planted trees, the farmland's plants and
+  the far woods can show up to 0.3 s later than before (the same ones,
+  once shown). The over-budget thinning (thick woods) still shows its
+  thinned list on the next frame, as before (it doesn't count as a push).
+
+**3. #12b: the terrain batches, lean** (8cdf901).
+- Only the level each piece draws is in a batch's buffers. Geometries are
+  kept by level and handed from piece to piece as they change level, filled
+  by typed-array copies (three's `setGeometryAt` copies value by value),
+  with bounds kept per level (three would walk the index, twice, at every
+  change). The room starts at one tile (a sixteenth of the maps' levels) and
+  grows by a quarter when full; it is never given back, so it is a
+  high-water mark: 44 MB at 1 km, 50 at the street, 52 after a flight to
+  Capernaúm, 55 back at the street.
+- The pieces' levels stay the chunks' own arrays: pads level them in place
+  and `changed()` sends the drawn one again.
+- Same pictures: 1 km, street and 20 km, and with `sombras=2` (the shadow
+  twin): only the fields' planting (random each visit) and the clouds
+  differ (0.1-1 % of pixels, 7.9 % at 1 km with shadows, all of it fields).
+- `?terreno=lotes|mapas|piezas` (`mapas`: only the wide and detailed maps
+  batched); without it `terrainBatchDefault()` decides.
+
+| Street, probe | Mac pieces | Mac lotes | phone pieces | phone lotes |
+|---|---|---|---|---|
+| draws | 253 | 204 | 215 | 192 |
+| render CPU (ms) | 1.92 | 1.18 | 4.85 | 4.19 |
+| buffers (MB) | 288 | 185 | 119 | 154 |
+| textures (MB) | 689 | 683 | 279 | 288 |
+| three's GPU total (MB) | 896 | 781 | 331 | 372 |
+
+  Panning at 1 km on the Mac: render part 2.8-2.9 → 2.5-2.6 ms, frame
+  times the same; a flight on the phone proxy: longest 150 ms both, frames
+  > 50 ms 30 → 29.
+- **The default.** The street isn't the whole story. The three ways, one
+  build, interleaved (probe; "three's total" is renderer.info's GPU bytes):
+
+| View | pieces | mapas | lotes |
+|---|---|---|---|
+| Mac 1 km: draws / render CPU ms | 130 / 0.69 | 118 / 0.59 | 106 / 0.54 |
+| Mac 1 km: buffers / textures / three's total MB | 271 / 419 / 623 | 286 / 437 / 654 | 303 / 473 / 704 |
+| Mac street: draws / render CPU ms | 253 / 1.92* | 238 / 0.77 | 204 / 1.18* |
+| phone 1 km: draws / render CPU ms | 119 / 2.29 | 113 / 1.92 | 109 / 1.81 |
+| phone 1 km: buffers / textures / total MB | 105 / 253 / 310 | 126 / 246 / 323 | 133 / 270 / 353 |
+| phone street: draws / render CPU ms | 216 / 3.76 | 205 / 3.38 | 195 / 3.36 |
+| phone street: buffers / textures / total MB | 121 / 281 / 334 | 139 / 281 / 351 | 152 / 288 / 370 |
+
+  (* the earlier pair of runs, above: not comparable with the "mapas"
+  figure, a run of its own.) "lotes" is +82 MB at 1 km on the Mac
+  and +36-43 MB on the phone: the streamed levels' texture arrays are made
+  for every slot at once (+54 MB at 1 km), and their indices are 32-bit
+  where the pieces' are 16-bit. **"mapas" is the default now** (WebGPU, every
+  tier; terrainBatchDefault): the wide and detailed maps batched (their
+  pieces had the most draws), the streamed tiles still pieces; fewer
+  draws and less render CPU everywhere. **The gate is read on the
+  buffers**, +14-22 MB: "mapas" adds no texture, and its two batches' own
+  room is 12.4 + 17.2 MB (`report()`), which caps what it can cost. Read on
+  three's total, the Mac at 1 km is +31 MB, just over: its textures read
+  +18 MB in that run, which is the tiles and cards streaming between runs
+  (the phone's read −8 MB at 1 km and 0 at the street).
+  `?terreno=lotes` stays for the street. Same pictures, the default against
+  `?terreno=piezas` on the same build: Mac 1 km 0.66 %, street 0.08 %,
+  20 km 3.6 % of pixels (the clouds' shadows, which move between runs);
+  phone proxy 1 km 0.17 %, street 0.32 %. The quick bench at 1 km and in
+  the storm: 60 fps, p95 16.8 ms. A batched mesh's shader always turns
+  its vertex normals by the batch's matrices, and the ground's pieces have
+  none (the ground's normals come from its pictures), so three warns once
+  per pipeline: `THREE.TSL: Vertex attribute "normal" not found on
+  geometry` (bench "page errors: warning"). Harmless (the pictures are the
+  same); a normal attribute would cost 12 bytes a vertex.
+- Next for "lotes": texture arrays grown without replacing the texture
+  under the built material (or a layer per tile in a pool), and 16-bit
+  indices (a batch per level of under 65,536 vertices, or base vertices if
+  three's BatchedMesh takes them).
+
+**4. #13: the crowds on the GPU, first step** (6307526).
+- webgpu/models.ts `driven`, the API package 3 asked for:
+  - `ModelInstance.driven` (models.ts): a copy whose place a pass writes on
+    the GPU. Placed after the other moving copies, so `update()` neither
+    writes nor sends their stretch of `posYaw` (the upload stops at
+    `firstDriven`).
+  - `slotOf(inst)` and `onPlaced(listener)`: each copy's slot once its list
+    is placed (a large list is placed over a few frames, package 1's
+    staging; the slots change only at its last step).
+  - `addPass(node)`: run every frame after the carry and before the gait and
+    the cull (`renderer.compute(frameList)`). `positions()` gives `posYaw`,
+    its capacity and a `generation` that changes when the buffers are made
+    anew (the passes must then be made again).
+  - The renderer, for the pass's own read-backs (~5 Hz).
+  - `drivenCheck(n)` (?depurar): drives up to n live moving copies by a
+    pass writing a known place each, reads `posYaw` back and checks every
+    driven slot and that no other moving copy changed: 64 and 4,000 of
+    the ~25,000 moving copies at Jerusalén's street, every slot right,
+    none of the others touched, no page errors.
+- **Not done: the steering itself on the GPU.** What stands in the way,
+  found here:
+  - The contact shadows (the WebGPU default) read every moving copy's
+    `inst.position` on the CPU each frame (contactShadows.ts, package 1's):
+    fed from a 5 Hz read-back they would trail the walkers. They need to
+    read `posYaw` on the GPU (a hook in their file) before GPU crowds can
+    be the default.
+  - There is no height the GPU can read: the ground is geometry only, and
+    the crowd stands on `surfaceAt`, the ground with pads plus the raised
+    courts and stairs (townBuild.ts `surfaceOf`). A town's padded tile
+    heights (townGround's exact copy, in the towns' worker) and its raised
+    surfaces would go up as storage buffers, sampled with the mesh's own
+    two-triangle rule times the relief (a bilinear patch would move feet
+    off the drawn ground).
+  - Decisions stay on the CPU (where to go next, the routes, the random
+    draws), read back at ~5 Hz: a person waits up to 0.2 s longer at a
+    stop. The neighbours can be all pairs of a town (at most
+    `BUDGET.crowd` people), the same set as the 2 m cells. The GPU steps
+    everyone from the last frame's places (the CPU steps them in order,
+    each seeing those before it moved), so positions match only within a
+    tolerance, not in lockstep.
+  - What it would save: the crowd's `step` is 27 ms a second of self time
+    at the street probe (~0.46 ms a frame on the Mac, most of the towns
+    part's 0.69 ms), and some 2-3 ms a frame on a phone: the item's own
+    estimate stands. Not built here because it could not be the default
+    until the contact shadows read the GPU's places.
+  - Checked: the ground's pictures hold no height (the tiles' `kind`
+    picture is sea depth, water, and green against sand; the colour
+    picture is the photo), so the GPU has no ground height to sample.
+
+**For other owners, found on the way:**
+- Package 4: the planting worker's chunk is not in the offline save
+  either (sw.js `lazyChunks` looks one level deep, as for the towns'
+  worker); offline, the plants are planted on the main thread.
+- Package 4 / package 1: every `pushModels` hands ~100,000 copies to
+  `models.set`, whose staged placement (1,500 copies a step on phones)
+  takes over a second there and is cancelled by the next push. Before the
+  300 ms pause above, panning cancelled it ~25 times a second; it is still
+  cancelled every 300 ms while the camera moves. A placement that keeps
+  the copies unchanged since the last list (the towns' and the trees'
+  arrays are mostly the same) would end that.
+- The year hitch's 1.2 s frame on the phone proxy is the first draw of the
+  new year's models (pipelines), above.
 
 ### Package 4: frame loop, labels, loading (after package 0 is done; then owns scene.ts)
 

@@ -3,9 +3,9 @@
 // headless Chrome, under its lock (npm run bench:mapa -- --shots 3km,calle).
 // Each view settles (tiles in, cards baked) before its picture. `--js` runs
 // in the page after the view is posed, e.g. turning a switch off to compare
-// ("mapa.scene.debug().models.setOcclusion(false)").
+// ("mapa.scene.debug().models.setOcclusion(false)"); what it returns is printed.
 //
-// node scripts/bench-map/perf/shots.mjs --url http://localhost:3071 --view 3km --out bench/results/x-3km.png [--js "…"]
+// node scripts/bench-map/perf/shots.mjs --url http://localhost:3071 --view 3km --out bench/results/x-3km.png [--js "…"] [--then "…"]…
 import { writeFileSync } from "node:fs";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 import { PRE } from "./hooks.mjs";
@@ -24,6 +24,7 @@ const PARAMS = opt("params", "");
 const RENDERER = opt("renderer", "webgpu");
 const JS = opt("js", "");
 const OUT = opt("out", `/tmp/bench-map-shot-${VIEW}.png`);
+const THEN = args.flatMap((a, i) => (a === "--then" ? [args[i + 1]] : []));
 
 // The views: where the camera stands (world units, 1 = 10 km). The fixed
 // poses look the same way every time, so two builds compare pixel for pixel.
@@ -55,11 +56,25 @@ try {
   await page.eval(B_PAGE);
   await page.eval(`(async () => { ${VIEWS[VIEW] ?? VIEWS["3km"]} })()`);
   await page.eval(`window.__settle()`);
-  if (JS) await page.eval(`(async () => { ${JS} })()`);
+  // What it returns is printed (e.g. "return mapa.scene.debug().models.drawn()").
+  const out = JS ? await page.eval(`(async () => { ${JS} })()`) : undefined;
+  if (out !== undefined) console.log(JSON.stringify(out));
   // A few frames for TRAA and the read-backs to come to rest.
   await sleep(3000);
   const { data } = await page.send("Page.captureScreenshot", { format: "png" });
   writeFileSync(OUT, Buffer.from(data, "base64"));
+  // Each --then runs in the same page after the last picture and takes the
+  // next (x-2.png, x-3.png…): a switch flipped at the same pose, in one turn
+  // of the lock.
+  for (const [k, then] of THEN.entries()) {
+    const r = await page.eval(`(async () => { ${then} })()`);
+    if (r !== undefined) console.log(JSON.stringify(r));
+    await sleep(3000);
+    const shot = await page.send("Page.captureScreenshot", { format: "png" });
+    const name = OUT.replace(/(\.png)?$/, `-${k + 2}.png`);
+    writeFileSync(name, Buffer.from(shot.data, "base64"));
+    console.log(name);
+  }
 } catch (e) {
   error = String(e.stack || e);
 } finally {

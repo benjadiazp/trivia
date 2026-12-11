@@ -1,5 +1,6 @@
-// The models' pictures as KTX2 (Basis Universal), the way games ship them:
-// the GPU keeps them compressed (ASTC or ETC2 on the iPads and iPhones, BC7
+// The models' pictures as KTX2 (Basis Universal), the way games ship them,
+// for the phones' memory budget (the Mac and the iPads load the WebP set:
+// estudio/mapa/models.ts): the GPU keeps them compressed (ASTC or ETC2 on the iPads and iPhones, BC7
 // on the Mac: a quarter of RGBA8 or less) and the browser transcodes them in
 // a worker instead of decoding WebP on the main thread.
 //

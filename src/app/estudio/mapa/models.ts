@@ -12,7 +12,7 @@ import { modelLoader, pictureLoader } from "./gltf";
 import CARDS from "@/data/cards.json";
 import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
-import { bakeImpostor, cardTile, impostorMesh, type Impostor } from "./impostors";
+import { bakeImpostor, bakeLight, cardTile, impostorMesh, type Impostor } from "./impostors";
 import { PROCEDURAL } from "./buildings";
 import { onMasonryMaps } from "./masonry";
 import { animTexture, animTime, animateMaterial, clipState, gaitOf, type AnimData } from "./animation";
@@ -48,9 +48,15 @@ export const IMPOSTOR_RANGE = 4;
 
 export type ModelId = keyof typeof modelData;
 // The imported models, and those made in code (buildings.ts).
-type ModelInfo = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData };
+type ModelInfo = { kind: string; meters: number[]; tris: number[]; files: string[]; ktx2?: string[]; anim?: AnimData };
+// Each model comes in two sets of files (scripts/import-models.mjs): its
+// pictures as WebP, as they were made (the Mac and the iPads: no second lossy
+// step, and the smaller download), or as KTX2 (Basis ETC1S, kept compressed
+// on the GPU: a quarter of the memory, for the phones, whose tab reloaded
+// when it ran short). `files` is this device's set.
+const filesFor = (m: ModelInfo) => (BUDGET.tier === "low" && m.ktx2 ? m.ktx2 : m.files);
 export const MODELS: Record<string, ModelInfo> = {
-  ...(modelData as Record<string, ModelInfo>),
+  ...Object.fromEntries(Object.entries(modelData as Record<string, ModelInfo>).map(([id, m]) => [id, { ...m, files: filesFor(m) }])),
   ...Object.fromEntries(Object.entries(PROCEDURAL).map(([id, p]) => [id, { kind: p.kind, meters: p.meters, tris: [0, 0, 0], files: [] }])),
 };
 
@@ -65,6 +71,11 @@ export type ModelInstance = {
   visible?: boolean;
   /** It moves (people, animals, boats): its place is written again every frame. */
   dynamic?: boolean;
+  /**
+   * Its place is written on the GPU by a pass of webgpu/models.ts `driven`
+   * (crowds stepped there, #13), not sent from here each frame. Also `dynamic`.
+   */
+  driven?: boolean;
   /** Leaning with the ground under it (a cart on a slope): forward and sideways, in radians. */
   tilt?: [number, number];
   /**
@@ -157,7 +168,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       m.matrix.copy(p.local);
       object.add(m);
     }
-    const imp = bakeImpostor(renderer, object, cardTile(MODELS[model].meters));
+    const imp = bakeImpostor(renderer, object, cardTile(MODELS[model].meters), bakeLight(scene));
     const mesh = impostorMesh(imp, 256);
     group.add(mesh);
     impostors.set(model, { imp, mesh });

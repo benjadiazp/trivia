@@ -1,9 +1,11 @@
 // The loader of the 3D models (scripts/import-models.mjs): geometry
-// compressed with meshopt, pictures as KTX2 (Basis Universal), transcoded in
-// workers to what the GPU keeps compressed (BC7 on the Mac, ASTC or ETC2 on
-// the iPads and iPhones). The transcoder is in public/basis (copied from
-// three's examples; offlineFiles.ts saves it with the models). One loader
-// per renderer: what it can hold depends on the device.
+// compressed with meshopt; pictures as WebP (the Mac and the iPads) or as
+// KTX2 (Basis Universal, the phones' budget: models.ts picks the set),
+// KTX2 transcoded in workers to what the GPU keeps compressed (BC7 on the
+// Mac, ASTC or ETC2 on the iPads and iPhones). The far cards are KTX2 for
+// every device. The transcoder is in public/basis (copied from three's
+// examples; offlineFiles.ts saves it with the models). One loader per
+// renderer: what it can hold depends on the device.
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
