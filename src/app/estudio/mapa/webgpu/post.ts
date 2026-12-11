@@ -114,8 +114,15 @@ const GRADES: Record<Mood, (c: RGB) => RGB> = {
   warm: (c) => contrast(sat(scale(c, [1.035, 1.0, 0.94]), 1.07), 1.04),
   // Golden hour: amber light, cool shade, more colour.
   golden: (c) => contrast(sat(split(scale(c, [1.08, 1.0, 0.84]), [0.94, 0.98, 1.1], [1.06, 0.99, 0.86], 0.6), 1.12), 1.06),
-  // Night: cool, less colour, the blacks a little blue.
-  night: (c) => lift(contrast(sat(scale(c, [0.88, 0.97, 1.12]), 0.68), 1.05), 0.02, [0.3, 0.4, 0.7]),
+  // Night: cool, less colour, the blacks a little blue; but what lamps and
+  // fires light (the bright and warm, like the feast hall) keeps its warmth.
+  night: (c) => {
+    const g = lift(sat(scale(c, [0.9, 0.98, 1.1]), 0.72), 0.03, [0.3, 0.4, 0.7]);
+    const l = lum(c);
+    const t = Math.min(1, Math.max(0, (l - 0.3) / 0.4));
+    const lit = t * t * (3 - 2 * t) * 0.85 * (c[0] >= c[2] ? 1 : 0.4);
+    return [g[0] + (c[0] - g[0]) * lit, g[1] + (c[1] - g[1]) * lit, g[2] + (c[2] - g[2]) * lit];
+  },
   // A grey storm or overcast: flat light, little colour, harder contrast.
   storm: (c) => contrast(sat(scale(c, [0.96, 0.99, 1.03]), 0.7), 1.08, 0.4),
   // Dust haze (the east wind): yellowed, washed, blacks lifted.
@@ -162,7 +169,7 @@ export function moodWeights(): Record<Mood, number> {
   const h = skyMood.hour;
   const afternoon = THREE.MathUtils.smoothstep(h, 11, 14) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19));
   const warm = afternoon * day * (1 - skyMood.gold) * (1 - storm) * (1 - dust);
-  const out: Record<Mood, number> = { warm: warm * 0.8, golden: golden * 0.85, night: dark * 0.85, storm: storm * 0.8, dust: dust * 0.85 };
+  const out: Record<Mood, number> = { warm: warm * 0.8, golden: golden * 0.85, night: dark * 0.7, storm: storm * 0.8, dust: dust * 0.85 };
   const sum = MOODS.reduce((s, m) => s + out[m], 0);
   if (sum > 1) for (const m of MOODS) out[m] /= sum;
   return out;

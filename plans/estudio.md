@@ -2037,3 +2037,32 @@ straight to the screen as before (`post.render()` returns false).
   `.setSettings`), `.ao.enabled` as before.
 - **Benchmarks**: `npm run bench:mapa -- --params "post=0"` (any URL
   parameters) and `--nitidez 2`.
+- **Measured** (production build, WebGPU, 1470×745 at 1×; the machine was
+  swamped all evening: load 8-25, once 168, other agents' builds and map
+  tabs, so only a guide). bench:mapa `--uncapped --no-profiler`, `post=0`
+  against the defaults, alternating, one run each: Jerusalén 1 km 58 / 52.9
+  fps off against 59.8 / 53.4 on; street 13.6 / 16.9 off against 15.7 /
+  18.3 on (the street runs were stalled by the load, p95 145-212 ms in
+  both). No sign that the defaults are slower: the pass drops the canvas's
+  4× MSAA, which pays for TRAA. GPU memory +50 MB with the defaults (the
+  pass's targets, TRAA's history, the bloom chain). **Apple's timestamps
+  can't price the effects**: each extra pass adds about 1 ms to the
+  profiler's GPU figure (bloom's 12 passes read ~5-7 ms, TRAA ~3, FXAA ~2),
+  far beyond what they draw (a full-screen pass at this size is ~0.1 ms of
+  work), as the plan already found for the shadow passes; and a burst test
+  in the page (24 frames back to back, then `onSubmittedWorkDone`) put
+  pipeline-with-TRAA frames at or below the direct MSAA frames (8.5 against
+  10-13 ms with the scene, ±3 ms noise). bench/baseline.json is not
+  changed: the defaults were not measured on a quiet machine. **To do**: a
+  quiet-machine run, `--runs 3 --compare bench/baseline.json` with and
+  without `--params post=0`, and each effect alone (`--params
+  "post=0&brillo=1"`, …) by frame time.
+- **Seen** (screens in the agent's scratchpad, not in the repo): Jerusalén
+  street at 17:24 and the city at sunset from 1 km (warmer, the sun's glow,
+  edges smoothed by TRAA), the Négueb by Beer-seba at midday in Ab (the
+  horizon swims), Gabaón step 4 (grey storm grade, the bolt glowing,
+  vignette and depth of field), step 2 by night (torches glowing, cool
+  night), the feast hall (the night grade first greyed the lamp-lit room:
+  it now keeps bright warm light), Babilonia step 5 in Cine (the near
+  troops out of focus). Seen in passing, not from this work: ground cover
+  (dark shrubs) shows through the feast hall's floor on both paths.
