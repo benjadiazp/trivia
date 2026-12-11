@@ -1,6 +1,7 @@
 // A DevTools CPU profile summed by function: self time, and total time (the
 // function anywhere on the stack, counted once a sample), each named through
 // the build's source maps (resolve.mjs). For hitch.mjs and firstminute.mjs --profile.
+import { writeFileSync } from "node:fs";
 import { name } from "./resolve.mjs";
 
 export const startProfile = async (page, interval = 250) => {
@@ -13,6 +14,8 @@ export const startProfile = async (page, interval = 250) => {
 // just those spans (a long frame's own work, not the whole action's).
 export const stopProfile = async (page, { self: nSelf = 25, total: nTotal = 45, windows = [] } = {}) => {
   const { profile } = await page.send("Profiler.stop");
+  // BENCH_CPUPROFILE=<file>: the raw profile too (opens in DevTools; for call trees).
+  if (process.env.BENCH_CPUPROFILE) writeFileSync(process.env.BENCH_CPUPROFILE, JSON.stringify(profile));
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
   const parent = new Map();
   for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
