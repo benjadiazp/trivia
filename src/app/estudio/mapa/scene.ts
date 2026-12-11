@@ -47,7 +47,7 @@ import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./ter
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
-import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
+import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
 import { onMasonryMaps } from "./masonry";
@@ -103,6 +103,8 @@ export type MapScene = {
   dispose: () => void;
   /** For ?depurar: the camera, controls and layers. */
   debug: () => Record<string, unknown>;
+  /** Resolves once the map is first drawn (its pipelines are made before that: «Preparando»). */
+  pictured: Promise<void>;
   /** "Cine": while shots direct the camera, the place names and journey lines step aside. */
   setCine: (on: boolean) => void;
   /** Hears when a story's shots start and stop directing the camera. */
@@ -145,11 +147,8 @@ export async function createMapScene(
     return r ? { module: gpuModule, renderer: r } : null;
   })().catch(() => null);
   const meta: TerrainMeta = await (await fetch("/terrain/terrain.json")).json();
-  const load = async (file: string, width: number) => {
-    const response = await fetch(file);
-    if (!response.ok) throw new Error(`${file}: ${response.status}`);
-    return unpack(response, width);
-  };
+  // In terrain.ts's worker where there is one (the coarse maps are millions of samples).
+  const load = (file: string, width: number) => fetchHeightsOff(file, width);
   // A missing photo only costs the natural colors: the map paints by height then.
   const photo = (r: Parameters<typeof loadColors>[0]) => loadColors(r).catch(() => undefined);
   const [wideData, detailData, wideColors, detailColors, fineColors] = await Promise.all([
@@ -382,8 +381,64 @@ export async function createMapScene(
   // card bakes, roads, a few milliseconds after each frame. Less while the
   // camera moves (movedAt, set in render).
   let movedAt = 0;
-  const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender() });
+  const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender(), hold: () => !!post?.warming });
   disposables.push(work);
+  // Pipelines made before they are drawn (post.warm: compileAsync). One
+  // compile at a time, so a phone's Safari, slow to compile, gets them one
+  // after another between frames rather than all in one.
+  let warmChain: Promise<unknown> = Promise.resolve();
+  // Shows a hidden subtree (and where it is) for the moment the scene is walked.
+  const reveal = (root: THREE.Object3D) => () => {
+    const kept: [THREE.Object3D, boolean, boolean][] = [];
+    root.traverse((o) => {
+      kept.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    for (let p = root.parent; p; p = p.parent) {
+      kept.push([p, p.visible, p.frustumCulled]);
+      p.visible = true;
+    }
+    return () => {
+      for (const [o, v, f] of kept) {
+        o.visible = v;
+        o.frustumCulled = f;
+      }
+    };
+  };
+  /** Compiles what `target` (default: the scene as it is drawn now) needs; resolves when done. */
+  const warm = (target?: THREE.Object3D): Promise<unknown> => {
+    if (!post) return Promise.resolve();
+    const run = () => (disposed ? undefined : post.warm(target, target ? reveal(target) : undefined));
+    warmChain = warmChain.then(run, run);
+    return warmChain;
+  };
+  // The first frame waits behind «Cargando» while the view's pipelines are
+  // made (at most a few seconds); then, in idle time, what is hidden now
+  // and will be needed at once later (the weather, the effects' passes).
+  let firstWarm: "no" | "running" | "done" = post ? "no" : "done";
+  let pictured = false;
+  let onPictured: () => void = () => {};
+  const picturedPromise = new Promise<void>((resolve) => (onPictured = resolve));
+  const warmLater = () =>
+    work.add(
+      "warm",
+      (function* () {
+        // The weather's layers, hidden until it rains, snows or storms.
+        const weather = scene.getObjectByName("weather");
+        if (weather) void warm(weather);
+        yield;
+        // Then one frame with every effect's pass run at its present
+        // strength (nothing shows): their pipelines made now, not in the
+        // first lightning flash or a story's first shot.
+        void warmChain.then(() => {
+          if (disposed) return;
+          post?.warmPasses();
+          requestRender();
+        });
+      })(),
+      { idle: true, priority: 9 }
+    );
 
   // Level of detail: each chunk shows a finer mesh near the camera and a
   // coarser one far away, and chunks off screen aren't drawn at all. The
@@ -695,9 +750,7 @@ export async function createMapScene(
         heightsCache.set(key, cached);
         return cached;
       }
-      const response = await fetch(region.tiles[key]);
-      if (!response.ok) throw new Error(String(response.status));
-      const heights = await unpack(response, region.tile + 2);
+      const heights = await fetchHeightsOff(region.tiles[key], region.tile + 2);
       heightsCache.set(key, heights);
       if (heightsCache.size > opts.max) heightsCache.delete(heightsCache.keys().next().value!);
       return heights;
@@ -2160,6 +2213,11 @@ export async function createMapScene(
   const shadowDir = new THREE.Vector3();
   const render = () => {
     frame = 0;
+    // Pipelines being made (post.warm): nothing is drawn until they are.
+    if (post?.warming) {
+      requestRender();
+      return;
+    }
     const now = performance.now();
     // Frame times while moving tell a slow device apart.
     const timed = chained;
@@ -2375,7 +2433,27 @@ export async function createMapScene(
       for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
       shadows.update(distance);
     }
+    if (firstWarm !== "done") {
+      if (firstWarm === "no") {
+        firstWarm = "running";
+        Promise.race([warm(), new Promise((resolve) => setTimeout(resolve, BUDGET.tier === "low" ? 8000 : 5000))]).finally(() => {
+          firstWarm = "done";
+          warmLater();
+          requestRender();
+        });
+      }
+      prof.endDraw();
+      prof.end("render");
+      requestStream();
+      return;
+    }
     if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+    // For the benchmarks' first minute (scripts/bench-map/perf): when the map was first drawn.
+    if (!pictured) {
+      pictured = true;
+      performance.mark("mapa:first-picture");
+      onPictured();
+    }
     // TRAA settling after a move (a few frames), the film look fading in.
     if (post?.wantsFrame()) requestRender();
     prof.endDraw();
@@ -2656,6 +2734,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
+    pictured: picturedPromise,
     graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats },
     setGraphics(g) {
       // Shadows and AO switch off (and back on, at the quality they were made with).

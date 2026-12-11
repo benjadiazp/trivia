@@ -1159,12 +1159,15 @@ export function createTowns(ctx: TownContext) {
     const pos: number[] = [];
     const col: number[] = [];
     const idx: number[] = [];
+    const nor: number[] = [];
     const c = new THREE.Color();
     let seed = 1;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (const b of towns) {
       pause();
       yield "streets";
+      const firstVertex = pos.length / 3;
+      const firstIndex = idx.length;
       for (const st of [...b.streets, ...b.exits]) {
         const pts = st.points;
         // The roads out of the gates in the colour of the highways (roads.ts).
@@ -1188,6 +1191,27 @@ export function createTowns(ctx: TownContext) {
           if (i > 0) idx.push(base - 2, base - 1, base, base - 1, base + 1, base);
         }
       }
+      // Its normals now, as computeVertexNormals would make them for the
+      // whole mesh (a town's triangles use only its own vertices), so the
+      // last step is only the copy into the mesh.
+      for (let v = pos.length / 3 - firstVertex; v > 0; v--) nor.push(0, 0, 0);
+      for (let t = firstIndex; t < idx.length; t += 3) {
+        const [a, b2, c2] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3];
+        const cbx = pos[c2] - pos[b2], cby = pos[c2 + 1] - pos[b2 + 1], cbz = pos[c2 + 2] - pos[b2 + 2];
+        const abx = pos[a] - pos[b2], aby = pos[a + 1] - pos[b2 + 1], abz = pos[a + 2] - pos[b2 + 2];
+        const nx = cby * abz - cbz * aby, ny = cbz * abx - cbx * abz, nz = cbx * aby - cby * abx;
+        for (const k of [a, b2, c2]) {
+          nor[k] += nx;
+          nor[k + 1] += ny;
+          nor[k + 2] += nz;
+        }
+      }
+      for (let k = firstVertex * 3; k < nor.length; k += 3) {
+        const l = Math.hypot(nor[k], nor[k + 1], nor[k + 2]) || 1;
+        nor[k] /= l;
+        nor[k + 1] /= l;
+        nor[k + 2] /= l;
+      }
     }
     pause();
     yield "streets";
@@ -1195,8 +1219,8 @@ export function createTowns(ctx: TownContext) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geometry.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
     geometry.setIndex(idx);
-    geometry.computeVertexNormals();
     return geometry;
   }
   const attachStreets = (geometry: THREE.BufferGeometry | null) => {
