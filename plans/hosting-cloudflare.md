@@ -45,6 +45,13 @@ the games for offline fetches ~1,800 clips once per device and deploy that
 changes them; after that the service worker answers clips and their ranges
 from its copy, with no request. A heavy day stays under 10,000.
 
+Checked 2026-12-11 on the live site: all 1,700 game clips fetched 6 at a time
+(as the offline save does) came back 200 in 101 s (~1,000 a minute), no
+429. On `npm run serve`, the service worker registers, controls the page and
+answers a ranged clip request with 206 from the network; both save buttons
+count their files. The map (WebGPU, models and terrain streaming) ran at
+60 fps from the live URL and from `wrangler dev` (bench, 2026-12-11).
+
 ## For the owner
 
 - Deploys: `npm run deploy:cf` (logged in with `npx wrangler login`). To

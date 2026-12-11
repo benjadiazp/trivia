@@ -26,5 +26,7 @@
     // a 429 instead of the file. The music is fetched whole, not in ranges.
     "run_worker_first": ["/audio/*", "!/audio/musica/*"]
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // npm run serve: 3001 unless given another (`npm run serve -- --port 3072`).
+  "dev": { "port": 3001 }
 }
