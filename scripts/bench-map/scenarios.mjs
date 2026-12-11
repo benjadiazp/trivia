@@ -45,7 +45,8 @@ export const SCENARIOS = [
     id: "ocaso",
     label: "Jerusalén 30 E.C. at sunset, 1 km, facing the sun (still)",
     motion: "still",
-    setup: `await B.go(30, "jerusalen", 0.1); mapa.scene.setTime(18.1, false); B.pose(0.09, 0.025); await B.sleep(1500);`,
+    // The camera put across the target from the sun (the key light), the sun low in the view.
+    setup: `await B.go(30, "jerusalen", 0.1); mapa.scene.setTime(17.4, false); await B.sleep(1000); const { scene, camera, controls } = mapa.scene.debug(); let L = null; scene.traverse((o) => { if (o.isDirectionalLight && (!L || o.intensity > L.intensity)) L = o; }); const t = controls.target; const dx = L.position.x - L.target.position.x, dz = L.position.z - L.target.position.z, n = Math.hypot(dx, dz) || 1; camera.position.set(t.x - (dx / n) * 0.09, t.y + 0.02, t.z - (dz / n) * 0.09); controls.update(); await B.sleep(1500);`,
   },
   {
     // Package 5: night (glow on lamps and fires, the night grade).
