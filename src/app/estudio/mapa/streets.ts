@@ -190,11 +190,14 @@ export function resample(points: XZ[], step = 4 * METER): XZ[] {
 
 /** Street points in cells, to find the ones near a spot quickly. */
 export function pointGrid(streets: Street[], cell = 6 * METER) {
-  const cells = new Map<string, [number, number][]>();
-  const key = (x: number, z: number) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  // Cells keyed by a number (no string per cell asked: the flocks ask every
+  // frame); each cell's points in the order they were added, as before.
+  // Unique while |cell z| < 2^21 (thousands of km).
+  const cells = new Map<number, [number, number][]>();
+  const keyOf = (cx: number, cz: number) => cx * 4194304 + cz;
   const add = (s: number, i: number) => {
     const [x, z] = streets[s].points[i];
-    const k = key(x, z);
+    const k = keyOf(Math.floor(x / cell), Math.floor(z / cell));
     const list = cells.get(k);
     if (list) list.push([s, i]);
     else cells.set(k, [[s, i]]);
@@ -208,12 +211,31 @@ export function pointGrid(streets: Street[], cell = 6 * METER) {
       const cx = Math.floor(x / cell);
       const cz = Math.floor(z / cell);
       for (let a = -span; a <= span; a++)
-        for (let b = -span; b <= span; b++)
-          for (const [s, i] of cells.get(`${cx + a},${cz + b}`) ?? []) {
+        for (let b = -span; b <= span; b++) {
+          const list = cells.get(keyOf(cx + a, cz + b));
+          if (!list) continue;
+          for (const [s, i] of list) {
             const [px, pz] = streets[s].points[i];
             const d = Math.hypot(px - x, pz - z);
             if (d <= r) fn(s, i, d);
           }
+        }
+    },
+    /** Whether any point is within r of x, z (no callback: asked every frame). */
+    any(x: number, z: number, r: number) {
+      const span = Math.ceil(r / cell);
+      const cx = Math.floor(x / cell);
+      const cz = Math.floor(z / cell);
+      for (let a = -span; a <= span; a++)
+        for (let b = -span; b <= span; b++) {
+          const list = cells.get(keyOf(cx + a, cz + b));
+          if (!list) continue;
+          for (const [s, i] of list) {
+            const p = streets[s].points[i];
+            if (Math.hypot(p[0] - x, p[1] - z) <= r) return true;
+          }
+        }
+      return false;
     },
   };
 }

@@ -17,7 +17,7 @@
 // waves stay sharp anywhere on the map, even at Malta, some 1900 km out.
 import * as THREE from "three/webgpu";
 import { Fn, If, Loop, clamp, cos, dot, exp, float, instanceIndex, max, pow, select, sin, smoothstep, sqrt, storage, texture, textureStore, uint, uniform, uniformArray, uvec2, vec2, vec3, vec4 } from "three/tsl";
-import type { SeaWeather } from "../water";
+import { jonswap, type SeaWeather } from "../water";
 
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
@@ -41,18 +41,6 @@ export type WaveField = {
   update: (weather: SeaWeather, seconds: number, originX: number, originZ: number) => void;
   dispose: () => void;
 };
-
-/** The JONSWAP spectrum's peak and level for a wind and fetch. */
-function jonswap(w: SeaWeather) {
-  const U = Math.max(0.5, w.wind);
-  const F = Math.max(1000, w.fetch * 1000);
-  // Fetch-limited peak (Hasselmann et al. 1973), never past a fully grown sea.
-  const peak = Math.max(22 * Math.cbrt((G * G) / (U * F)), (0.855 * G) / U);
-  const alpha = 0.076 * Math.pow((U * U) / (F * G), 0.22);
-  // Significant height of a JONSWAP sea, about 4√(m0); m0 ≈ α g² / (5 ωp⁴) × 3.3^0.6.
-  const hs = 4 * Math.sqrt(((alpha * G * G) / (5 * peak ** 4)) * 2.0);
-  return { peak, alpha, hs };
-}
 
 // --- Gerstner: the fallback ------------------------------------------------------
 

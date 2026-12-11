@@ -231,6 +231,45 @@ function slideOffCorner(path: Path, s: number, width: number) {
   return a <= b ? base + Math.max(a, Math.min(b, s - base)) : s;
 }
 
+/**
+ * How far inside a ring's corner the temple mount may lie and the corner be
+ * drawn in onto it (m). The research's first-century ring follows the
+ * mount's real east wall, which is ~9 m east of the platform as drawn (a
+ * box of its mean size, towns.json; the real one is a little wider on the
+ * north): without this the city wall stood in front of the mount's east
+ * face and hid its east gate, though that face WAS the city wall there
+ * (plans/research/jerusalem.md (f), «FC ring snapped»).
+ */
+const HUG = 16;
+
+/**
+ * The ring's corners that lie just outside a place with no wall of its own
+ * (`off`: the temple mount), moved in along the corner's inward bisector
+ * until they are on it. Only inward, and only corners: where a ring crosses
+ * a river, the inward normal runs along the bank, so its corners stay put.
+ */
+function hugSkip(path: Path, off: (x: number, z: number) => boolean): XZ[] {
+  const { p, sgn } = path;
+  const n = p.length;
+  const inward = (a: XZ, b: XZ): XZ => {
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const l = Math.hypot(dx, dz) || 1;
+    return [(-sgn * dz) / l, (sgn * dx) / l];
+  };
+  return p.map((q, i): XZ => {
+    if (off(q[0], q[1])) return q;
+    const a = inward(p[(i - 1 + n) % n], q);
+    const b = inward(q, p[(i + 1) % n]);
+    const l = Math.hypot(a[0] + b[0], a[1] + b[1]);
+    if (l < 1e-6) return q;
+    const nx = (a[0] + b[0]) / l;
+    const nz = (a[1] + b[1]) / l;
+    for (let d = 1; d <= HUG; d++) if (off(q[0] + nx * d, q[1] + nz * d)) return [q[0] + nx * (d + 1), q[1] + nz * (d + 1)];
+    return q;
+  });
+}
+
 /** How far a gate may be from a line and still be on it (m). */
 const ON_LINE = 25;
 
@@ -566,7 +605,11 @@ export function buildCityWall(o: WallOptions): CityWall | null {
   const ringPath = ringLine ? pathOf(ringLine.points.map(toLocal), true, [0, 0]) : null;
   lines.forEach((line, lineIndex) => {
     const spec: WallSpec = line.inner ? { ...o.spec, thick: o.spec.thick * 0.75, height: o.spec.height * 0.85, towerEvery: o.spec.towerEvery * 1.5 } : o.spec;
-    const path = pathOf(line.points.map(toLocal), line.closed, [0, 0]);
+    let path = pathOf(line.points.map(toLocal), line.closed, [0, 0]);
+    // Where the ring runs just outside the temple mount, its corners are drawn
+    // in onto the mount, so the stretch along it is cut below and the wall
+    // meets the mount at its corners instead of standing in front of it.
+    if (skip && line.closed && !line.inner) path = pathOf(hugSkip(path, (x, z) => skip(...world(x, z))), true, [0, 0]);
     if (path.L < 4) return;
     const { L, sgn } = path;
     const h = spec.thick / 2;

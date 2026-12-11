@@ -40,7 +40,7 @@ import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
 import { createEcology } from "./ecology";
 import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
-import { createWater } from "./water";
+import { createWater, LAKE_RAISE, rideHeight } from "./water"; // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
 import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./territories";
@@ -1586,6 +1586,8 @@ export async function createMapScene(
       return kept;
     },
     roads: () => roads.lines(),
+    // [towns worker hook, package 3] The ground for the towns' worker to copy (townGround.ts).
+    ground: () => ({ meta: terrain.meta, wide: terrain.wideHeights, detail: terrain.detailHeights, relief, ultra: ultraGrounds, fine: fineGrounds }),
     keepPads: (pads) => {
       padsByTown.clear();
       for (const [id, list] of pads) if (list.length) padsByTown.set(id, list);
@@ -1976,7 +1978,7 @@ export async function createMapScene(
       const a = b.phase + seconds * b.speed;
       const x = b.home[0] + Math.cos(a) * b.r;
       const z = b.home[1] + Math.sin(a) * b.r * 0.6;
-      b.inst.position.set(x, b.lake ? lakeY : 0, z);
+      b.inst.position.set(x, (b.lake ? lakeY + LAKE_RAISE : 0) + rideHeight(seconds, b.phase) * METER, z); // [boats ride hook, row 32] over the drawn waves (water.ts)
       // Heading along the way it drifts.
       b.inst.yaw = Math.atan2(-Math.sin(a) * b.r, Math.cos(a) * b.r * 0.6);
     }
@@ -2488,6 +2490,8 @@ export async function createMapScene(
       return;
     }
     if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+    // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
+    gpuModels?.afterRender(post?.depth() ?? null);
     // For the benchmarks' first minute (scripts/bench-map/perf): when the map was first drawn.
     if (!pictured) {
       pictured = true;
@@ -2804,6 +2808,7 @@ export async function createMapScene(
       },
       creation,
       storyModels,
+      wakes, // [wakes hook, row 32]
       camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {

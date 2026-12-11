@@ -242,6 +242,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   const color: N = scenePass.getTextureNode("output");
   const glow: N = scenePass.getTextureNode("glow");
   const depth: N = scenePass.getTextureNode("depth");
+  let drewPass = false;
 
   // The camera's own numbers (a quad pass has a camera of its own).
   const near: N = uniform(1);
@@ -676,13 +677,6 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     setRenderScale(scale: number) {
       autoScale = THREE.MathUtils.clamp(scale, MIN_RENDER_SCALE, 1);
     },
-    /**
-     * The scene pass's depth (for a Hi-Z pyramid, package 1): a texture node
-     * at the pass's own size (below the canvas when upsampling), drawn with
-     * TRAA's jitter (under a pixel), reversed or not as the renderer is. It
-     * is last frame's while a frame is being built.
-     */
-    depth: () => depth as N,
     /** New switches: the effects after the scene pass are built again (the pass itself stays). */
     setSettings(next: PostSettings) {
       const changed = (Object.keys(next) as (keyof PostSettings)[]).some((k) => next[k] !== settings[k]);
@@ -703,12 +697,14 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       if (!built) built = build();
       update(f);
       const onlyAO = !(settings.bloom || settings.aa !== "off" || settings.grade || settings.cineFx || settings.rays || settings.shimmer);
+      drewPass = false;
       if (!built.any || (onlyAO && !aoOn)) {
         overlayTo(scene);
         return false;
       }
       overlayTo(overlayScene);
       built.pipeline.render();
+      drewPass = true;
       if (forceGates > 0 && --forceGates === 0) releaseIdle();
       return true;
     },
@@ -808,6 +804,16 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
      */
     warmPasses() {
       forceGates = 2;
+    },
+    /**
+     * (Perf package 1 hook, for package 5's `post.depth()`.) The scene pass's
+     * depth of the last frame drawn through the effects, or null when the
+     * last frame went straight to the screen: webgpu/models.ts's occlusion
+     * test reads it. At the pass's own size (below the canvas when
+     * upsampling, «Reescalado»), drawn with TRAA's jitter (under a pixel).
+     */
+    depth(): THREE.Texture | null {
+      return drewPass ? (scenePass.getTexture("depth") as THREE.Texture) : null;
     },
     /** More frames wanted: TRAA settling after a move, or the film's grain running. */
     wantsFrame() {

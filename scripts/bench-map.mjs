@@ -48,6 +48,8 @@
 //                                 allocations, every GPU texture and buffer
 //   --hitch storm,story,cine,year,new-era,fly,gabaon   the freeze after an action
 //   --load none,4g,slow           load timings with the network throttled
+//   --shots 3km,1km,calle,babilonia   screenshots at fixed poses (PNG in bench/results),
+//                                 to compare two builds by eye; --js "…" runs in the page first
 // Scripts are named through source maps when the build has them
 // (MAP_SOURCEMAPS=1 npm run build; MAP_PROFILE=1 also leaves it unminified).
 // --build-dir <project dir> names those of a build served from elsewhere (--url).
@@ -109,6 +111,7 @@ const TOOLS = {
   probe: opt("probe", null)?.split(","),
   hitch: opt("hitch", null)?.split(","),
   load: opt("load", null)?.split(","),
+  shots: opt("shots", null)?.split(","),
 };
 const TOOL = Object.keys(TOOLS).find((k) => TOOLS[k]);
 
@@ -682,6 +685,10 @@ async function runTool(commit) {
         run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10))]);
         const h = JSON.parse(readFileSync(out, "utf8"));
         rows.push([item, h]);
+      } else if (TOOL === "shots") {
+        const png = out.replace(/\.json$/, ".png");
+        run("shots.mjs", ["--view", item, "--out", png, ...(opt("js", null) ? ["--js", opt("js")] : [])]);
+        md.push(`- ${item}: ${png}`);
       } else if (TOOL === "load") {
         run("load.mjs", ["--net", item, "--out", out]);
         rows.push([item, JSON.parse(readFileSync(out, "utf8"))]);

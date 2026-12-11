@@ -4,8 +4,7 @@
 // 1 m), on a flat ground with a grid, under one sun. Used for development
 // (/estudio/mapa/modelos), not by the map itself.
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { modelLoader } from "./gltf";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -71,7 +70,6 @@ export type ViewerState = {
   error: string | null;
 };
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 export function createViewer(container: HTMLElement, onChange: (state: ViewerState) => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -199,7 +197,7 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
       const file = entry?.files[Math.min(level, entry.files.length - 1)];
       if (!file) return Promise.reject(new Error(`No hay archivo para ${model}`));
       p = Promise.all([
-        loader.loadAsync(file),
+        modelLoader(renderer).loadAsync(file),
         entry.anim ? animTexture(entry.anim) : Promise.resolve(null),
         // Its size as downloaded (already in the cache once the loader has it).
         fetch(file)
