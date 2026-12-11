@@ -726,6 +726,12 @@ Done:
     - The worker is slow to answer at load. The main thread builds
       meanwhile, and the worker is used once it answers.
   - `?pueblos=principal` builds on the main thread as before.
+  - `?pueblos=mudo` tests a worker that never answers. It was checked over
+    six year changes: the state goes to "slow", every town is built on the
+    main thread, and the settle wait ends.
+  - On that main-thread path, Babilonia's wall AO has one 300 ms step
+    (`towns babilonia wall ao grid`, cityWalls.ts, the content agent's).
+    In the worker it is off the main thread.
 - **How the worker starts:**
   - It starts from a Blob over the bundler's chunk list. The bundler is
     asked for the worker as usual, with a stand-in Worker that keeps its
@@ -753,6 +759,10 @@ Done:
   - Same-pose screenshots, worker against main thread, are the same:
     Jerusalén at 1 km and in the temple court, Babilonia, Belén, and after a
     year change.
+  - Against a build of `main` (bf763b8, with row 2), two Jerusalén streets
+    of houses on the slope and Antioquía's paved streets show the same
+    houses, footings, street tones and walls. Only the walkers differ, and
+    they are random each run.
 - **Bench:**
   - towns.ts `busy()` and `lastRebuild()`. A town in the worker queues no
     budgeted work, so chrome.mjs SETTLE now waits on `busy()` too (marked
@@ -796,6 +806,12 @@ Measured on the Mac and the `--phone` proxy, against the build before
 - **Probe at street:**
   - towns part 0.38 ms (0.48 before). The 0.3 ms target is not met: the
     rest is the crowd's ground queries above.
+- **After merging package 1 (cards and textures as KTX2):**
+  - `arrastre` GPU memory: worker 545 MB, main thread 541 MB, and `main`
+    before package 1 749 MB. The earlier 765 → 916 MB came from the
+    content, not from the worker.
+  - `arrastre` peak JS heap: worker 1,049 MB, main thread 1,398 MB.
+  - Street probe GPU attributes: worker 104 MB, main thread 103 MB.
 - **Heap, against `main` with the same content (bf763b8):**
   - `cambio-de-año` after a collection: 1,044 → 790 MB, flat over four
     rounds.
@@ -806,8 +822,9 @@ Measured on the Mac and the `--phone` proxy, against the build before
 - **Probe at street, against `main`:**
   - towns part 0.45 → 0.38 ms;
   - crowd `step` 18.7 → 15.7 ms/s;
-  - garbage charged to it 12.8 → 4.5 MB/s, the rest being `groundOf`
-    above.
+  - garbage charged to it 12.8 → 4.5 MB/s. The rest is probably
+    `groundOf` above. That is inferred, not measured, and the 0.5 MB/s
+    target is not met at the probe.
 
 Not done:
 - **#13, crowds on the GPU.**
@@ -820,6 +837,8 @@ Not done:
     - a way to register a compute pass before the cull;
     - a read-back at ~5 Hz for walk collisions and picking (inspect.ts).
   - The crowd's CPU cost now is ~0.26 ms a frame (15.7 ms/s in the probe).
+  - The names are those in `webgpu/models.ts` after package 1:
+    `posYaw`, `update()`, `firstDynamic`, `renderer.compute(frameList)`.
 - **#28, ecology and planting in a worker.**
   - The coordination list gave ecology.ts and vegetation.ts to no one, so
     they were left alone.
