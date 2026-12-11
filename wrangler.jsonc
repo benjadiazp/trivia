@@ -5,6 +5,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "trivia",
+  // The owner's personal account (the login also sees a company one).
+  "account_id": "0231c1d122b9f820c60a2ec1ea63d8de",
   "compatibility_date": "2026-12-11",
   "main": "./worker/index.ts",
   "workers_dev": true,
