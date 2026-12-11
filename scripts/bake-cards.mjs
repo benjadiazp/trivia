@@ -63,6 +63,14 @@ try {
     // Rows as the target holds them (top first on WebGPU); the KTX2 is
     // sampled unflipped, so it is written bottom row first.
     const raw = Buffer.from(r.rgba, "base64");
+    // The target holds linear colour (three draws into targets in its
+    // linear working space); the file is sRGB, as its format says, so the
+    // darks keep their steps: each colour channel encoded with sRGB's curve.
+    for (let i = 0; i < raw.length; i += 4)
+      for (let c = 0; c < 3; c++) {
+        const v = raw[i + c] / 255;
+        raw[i + c] = Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
+      }
     const png = join(dir, `${id}.png`);
     const ktx2 = join(dir, `${id}.ktx2`);
     await sharp(raw, { raw: { width: r.width, height: r.height, channels: 4 } }).flip().png().toFile(png);
