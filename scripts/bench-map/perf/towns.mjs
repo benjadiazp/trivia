@@ -53,7 +53,8 @@ window.__workers = [];
       super(url, opts);
       const rec = { url: String(url).slice(0, 160), type: opts?.type ?? "classic", messages: 0, errors: [], at: Math.round(performance.now()) };
       window.__workers.push(rec);
-      this.addEventListener("message", () => rec.messages++);
+      rec.types = [];
+      this.addEventListener("message", (e) => { rec.messages++; if (rec.types.length < 8) rec.types.push(String(e.data?.type ?? typeof e.data) + "@" + Math.round(performance.now())); });
       this.addEventListener("error", (e) => rec.errors.push(String(e.message || e.type)));
       this.addEventListener("messageerror", () => rec.errors.push("messageerror"));
     }
@@ -107,7 +108,12 @@ try {
       await sleep(1000);
       if (MODE === "fingerprint") {
         const fp = await page.eval(`mapa.scene.debug().towns.fingerprint()`);
-        result.poses[name] = { settle, fp };
+        const place = POSES[name][0];
+        const ground = await page.eval(`(() => { const t = mapa.scene.debug().towns; return t.groundCheck ? t.groundCheck("${place}") : null; })()`);
+        const stats = await page.eval(`(() => { const t = mapa.scene.debug().towns; return t.workStats ? t.workStats() : null; })()`);
+        result.poses[name] = { settle, fp, ground, stats };
+        if (ground) console.log(`  ground copy at ${place}: ${JSON.stringify(ground)}`);
+        if (stats) console.log(`  work: ${JSON.stringify(stats)}`);
         const total = Object.keys(fp.towns).length;
         console.log(`${name}: ${total} towns, all ${fp.all}${settle.settled ? "" : ` (not settled: ${JSON.stringify(settle)})`}`);
         for (const id of ["jerusalen", "babilonia", "belen", "hebron", "jerico", "siquem", "capernaum"]) if (fp.towns[id]) console.log(`  ${id}: ${JSON.stringify(fp.towns[id])}`);
@@ -140,7 +146,8 @@ try {
         const s = await window.__settle(3000, 60000);
         on = false;
         const after = t.workStats();
-        return { year: ${y}, ms: Math.round(after.mainMs - before.mainMs), longest: after.longest, longestName: after.longestName, worker: after.worker - before.worker, inline: after.inline - before.inline, settledMs: s.ms, framesOver100: frames.filter((f) => f > 100).length, framesOver50: frames.filter((f) => f > 50).length, worstFrame: Math.round(Math.max(...frames)), shownMs: Math.round((after.lastShownAt ?? t0) - t0) };
+        const rb = t.rebuildStats();
+        return { year: ${y}, ms: Math.round(after.mainMs - before.mainMs), longest: after.longest, longestName: after.longestName, worker: after.worker - before.worker, inline: after.inline - before.inline, settledMs: s.ms, framesOver100: frames.filter((f) => f > 100).length, framesOver50: frames.filter((f) => f > 50).length, worstFrame: Math.round(Math.max(...frames)), shownMs: Math.round((after.lastShownAt ?? t0) - t0), swapMs: rb.swapMs, changeMs: rb.changeMs, planMs: rb.planMs, workerMs: (after.workerMs ?? 0) - (before.workerMs ?? 0), missed: after.missed ?? 0, state: after.workerState };
       })()`);
       result.changes.push(r);
       console.log(JSON.stringify(r));
