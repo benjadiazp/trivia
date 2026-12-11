@@ -27,7 +27,7 @@ const nextConfig = {
       // by their text, not their bytes (a clip recorded again keeps its
       // name), so they are left out.
       ...[
-        "/models/:file([^/]+-[0-9a-f]{12}\\.(?:glb|bin))",
+        "/models/:file([^/]+-[0-9a-f]{12}\\.(?:glb|bin|ktx2))", // ktx2: the offline cards (perf package 1)
         "/terrain/:file([^/]+\\.[0-9a-f]{10}\\.(?:bin|jpg))",
         "/terrain/:dir(fine|ultra)/:file([^/]+\\.[0-9a-f]{10}\\.bin)",
         "/audio/:dir/:file([^/]+\\.[0-9a-f]{10}\\.mp3)",

@@ -1,15 +1,17 @@
 // Brings the 3D models made for the map (by Meshy, cleaned up and reduced to
 // three levels of detail in Blender) into the app, compressed for the
-// browser: geometry with meshopt and textures as WebP, which every current
-// browser reads and three.js loads directly. Each file is named by its
-// content's hash (the service worker keeps such files), and
-// src/data/models.json lists them.
+// browser: geometry with meshopt and pictures as KTX2 (scripts/models/ktx2.mjs:
+// Basis ETC1S, kept compressed on the GPU; the map's loader is gltf.ts). That
+// needs KTX-Software's `ktx` (KTX=<path> or --ktx <path>; the owner's is at
+// ~/tools/ktx/bin/ktx); `--webp` makes WebP pictures as before instead. Each
+// file is named by its content's hash (the service worker keeps such files),
+// and src/data/models.json lists them.
 //
 // A person baked with its animation (scripts/models/blender-anim.py) also has
 // anim.bin and anim.json: its clips as bone matrices. Its levels keep the 4
 // bones and weights of each vertex, numbered as in anim.json, but lose the
 // skeleton itself: the map's shader moves the vertices (models.ts).
-//   node scripts/import-models.mjs <folder with <id>/lod0.glb… and manifest.json> [id …]
+//   node scripts/import-models.mjs <folder with <id>/lod0.glb… and manifest.json> [--ktx <path>] [--webp] [id …]
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
@@ -17,8 +19,16 @@ import { ALL_EXTENSIONS, EXTTextureWebP } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune, textureCompress } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
+import { ktxTool, ktxVersion, texturesToKtx2 } from "./models/ktx2.mjs";
 
-const [source, ...only] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const webp = argv.includes("--webp");
+const [source, ...only] = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--ktx");
+const ktx = webp ? null : ktxTool();
+if (ktx && !ktxVersion(ktx)) {
+  console.error(`No ktx tool at "${ktx}": set KTX or pass --ktx <path> (KTX-Software 4.3+), or --webp.`);
+  process.exit(1);
+}
 if (!source) {
   console.error("Usage: node scripts/import-models.mjs <models folder> [id …]");
   process.exit(1);
@@ -48,10 +58,10 @@ for (const m of entries) {
     before += readFileSync(input).length;
     const doc = await io.read(input);
     if (anim) unskin(doc, anim.bones, m.id);
-    const pbr = await addPbrMaps(doc, `${source}/${m.id}/lod${level}`, m.metal === true);
+    const pbr = await addPbrMaps(doc, `${source}/${m.id}/lod${level}`, m.metal === true, !!ktx);
     if (pbr && level > 0) addTangents(doc);
     // A model with Meshy's own PBR keeps its maps, and gets our occlusion.
-    if (!pbr) await addOcclusion(doc, `${source}/${m.id}/lod${level}_orm.png`);
+    if (!pbr) await addOcclusion(doc, `${source}/${m.id}/lod${level}_orm.png`, !!ktx);
     // The baked occlusion, contact, cavity and worn edges in the colour
     // itself, on every level (lod2 too, so nothing pops between them).
     await bakeIntoAlbedo(doc, `${source}/${m.id}/lod0_bake.png`);
@@ -66,9 +76,11 @@ for (const m of entries) {
       prune(),
       dedup(),
       // The baked maps come already encoded (addPbrMaps); only the colour is compressed here.
-      textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82, slots: pbr ? /^baseColorTexture$/ : null }),
+      ...(ktx ? [] : [textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82, slots: pbr ? /^baseColorTexture$/ : null })]),
       meshopt({ encoder: MeshoptEncoder, level: "medium" })
     );
+    // Every picture as KTX2, from the PNGs (one lossy step, not WebP's and then Basis's).
+    if (ktx) await texturesToKtx2(doc, ktx);
     const bytes = await io.writeBinary(doc);
     after += bytes.length;
     const hash = createHash("sha1").update(bytes).digest("hex").slice(0, 12);
@@ -101,6 +113,16 @@ for (const m of entries) {
   process.stdout.write(`${m.id} `);
 }
 writeFileSync(listFile, JSON.stringify(list, null, 1) + "\n");
+// Their cards were baked from the old files: the map bakes them in the
+// browser until scripts/bake-cards.mjs is run again.
+const cardsFile = new URL("src/data/cards.json", root);
+if (existsSync(cardsFile)) {
+  const cards = JSON.parse(readFileSync(cardsFile, "utf8"));
+  const stale = entries.filter((m) => (!only.length || only.includes(m.id)) && cards[m.id]).map((m) => m.id);
+  for (const id of stale) delete cards[id];
+  writeFileSync(cardsFile, JSON.stringify(cards, null, 1) + "\n");
+  if (stale.length) console.log(`Cards to bake again (node scripts/bake-cards.mjs --url …): ${stale.join(" ")}`);
+}
 console.log(`\n${(before / 1e6).toFixed(1)} MB → ${(after / 1e6).toFixed(1)} MB`);
 
 /**
@@ -111,19 +133,22 @@ console.log(`\n${(before / 1e6).toFixed(1)} MB → ${(after / 1e6).toFixed(1)} M
  * size, the ORM at half (occlusion and roughness change slowly). Returns
  * whether it added them.
  */
-async function addPbrMaps(doc, base, metal) {
+async function addPbrMaps(doc, base, metal, png = false) {
   const normalPath = `${base}_normal.png`;
   const ormPath = `${base}_orm.png`;
   if (!existsSync(normalPath) || !existsSync(ormPath)) return false;
   // Meshy's own PBR (meshy-7 with enable_pbr: its normal and metal-roughness
   // pictures) is better than ours: keep it.
   if (doc.getRoot().listMaterials().some((mat) => mat.getNormalTexture())) return false;
-  const normalBytes = await sharp(normalPath).webp({ quality: 85 }).toBuffer();
+  // PNG when the pictures go on to KTX2 (texturesToKtx2), else WebP.
+  const enc = (img) => (png ? img.png() : img.webp({ quality: 85 }));
+  const type = png ? "png" : "webp";
+  const normalBytes = await enc(sharp(normalPath)).toBuffer();
   const { width } = await sharp(ormPath).metadata();
-  const ormBytes = await sharp(ormPath).resize(Math.max(64, width >> 1)).webp({ quality: 85 }).toBuffer();
-  doc.createExtension(EXTTextureWebP).setRequired(true);
-  const normal = doc.createTexture("normal").setImage(normalBytes).setMimeType("image/webp").setURI("normal.webp");
-  const orm = doc.createTexture("orm").setImage(ormBytes).setMimeType("image/webp").setURI("orm.webp");
+  const ormBytes = await enc(sharp(ormPath).resize(Math.max(64, width >> 1))).toBuffer();
+  if (!png) doc.createExtension(EXTTextureWebP).setRequired(true);
+  const normal = doc.createTexture("normal").setImage(normalBytes).setMimeType(`image/${type}`).setURI(`normal.${type}`);
+  const orm = doc.createTexture("orm").setImage(ormBytes).setMimeType(`image/${type}`).setURI(`orm.${type}`);
   for (const mat of doc.getRoot().listMaterials()) {
     mat.setNormalTexture(normal).setNormalScale(1);
     mat.setOcclusionTexture(orm).setOcclusionStrength(1);
@@ -165,12 +190,14 @@ async function bakeIntoAlbedo(doc, bakePath) {
  * Our baked occlusion (R of `<base>_orm.png`) for a model that keeps Meshy's
  * own normal and metal-roughness maps: its own small texture, at half size.
  */
-async function addOcclusion(doc, ormPath) {
+async function addOcclusion(doc, ormPath, png = false) {
   if (!existsSync(ormPath)) return false;
   const { width } = await sharp(ormPath).metadata();
-  const bytes = await sharp(ormPath).resize(Math.max(64, width >> 1)).extractChannel(0).toColourspace("b-w").webp({ quality: 85 }).toBuffer();
-  doc.createExtension(EXTTextureWebP).setRequired(true);
-  const occlusion = doc.createTexture("occlusion").setImage(bytes).setMimeType("image/webp").setURI("occlusion.webp");
+  const grey = sharp(ormPath).resize(Math.max(64, width >> 1)).extractChannel(0).toColourspace("b-w");
+  const bytes = await (png ? grey.png() : grey.webp({ quality: 85 })).toBuffer();
+  if (!png) doc.createExtension(EXTTextureWebP).setRequired(true);
+  const type = png ? "png" : "webp";
+  const occlusion = doc.createTexture("occlusion").setImage(bytes).setMimeType(`image/${type}`).setURI(`occlusion.${type}`);
   for (const mat of doc.getRoot().listMaterials()) if (!mat.getOcclusionTexture()) mat.setOcclusionTexture(occlusion).setOcclusionStrength(1);
   return true;
 }

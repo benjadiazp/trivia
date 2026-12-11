@@ -12,6 +12,7 @@ export const BASIS_PATH = "/basis/";
 export const BASIS_FILES = [`${BASIS_PATH}basis_transcoder.js`, `${BASIS_PATH}basis_transcoder.wasm`];
 
 const loaders = new WeakMap<object, GLTFLoader>();
+const ktx2Loaders = new WeakMap<object, KTX2Loader>();
 
 /** The models' loader for this renderer (WebGL, or WebGPU after its init). */
 export function modelLoader(renderer: object) {
@@ -23,6 +24,13 @@ export function modelLoader(renderer: object) {
     ktx2.detectSupport(renderer as Parameters<KTX2Loader["detectSupport"]>[0]);
     loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
     loaders.set(renderer, loader);
+    ktx2Loaders.set(renderer, ktx2);
   }
   return loader;
+}
+
+/** The KTX2 loader of that renderer (the cards baked offline, src/data/cards.json). */
+export function pictureLoader(renderer: object) {
+  modelLoader(renderer);
+  return ktx2Loaders.get(renderer)!;
 }

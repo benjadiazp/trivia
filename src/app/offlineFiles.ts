@@ -2,6 +2,7 @@ import recordedClips from "@/data/voice-clips.json";
 import { PHOTOS_PER_ANIMAL, animals, photoPath } from "@/data/prizes";
 import terrain from "../../public/terrain/terrain.json";
 import models from "@/data/models.json";
+import cards from "@/data/cards.json";
 import { SFX_FILES } from "./sfx";
 import { MAP_SOUND_FILES } from "./estudio/mapa/ambience";
 import music from "@/data/music.json";
@@ -50,6 +51,8 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           // named here so the home page doesn't load three's loaders).
           "/basis/basis_transcoder.js",
           "/basis/basis_transcoder.wasm",
+          // The models' cards, baked offline (scripts/bake-cards.mjs).
+          ...Object.values(cards as Record<string, { file: string }>).map((c) => c.file),
           // The sounds of the land and of the stories.
           ...MAP_SOUND_FILES,
           // The stories' music (named by content, so old takes are pruned).

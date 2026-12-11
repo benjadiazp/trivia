@@ -19,7 +19,10 @@ export const ELEVATIONS = [12, 40, 72];
  * so they get half the tile of houses, trees and great buildings, a quarter
  * of the memory. The phones' budget halves both.
  */
-export const cardTile = (meters: number[]) => (Math.max(...meters) <= 4 ? BUDGET.cardTile / 2 : BUDGET.cardTile);
+export const cardTile = (meters: number[], tier = BUDGET.tier) => {
+  const tile = tier === "low" ? 64 : 128;
+  return Math.max(...meters) <= 4 ? tile / 2 : tile;
+};
 
 export type Impostor = {
   texture: THREE.Texture;
@@ -28,6 +31,8 @@ export type Impostor = {
   /** Size of a tile's square, and the height of its middle, in the model's metres. */
   size: number;
   middle: number;
+  /** The target it was baked into, when it has one of its own (to read it back: scripts/bake-cards.mjs). */
+  target?: THREE.RenderTarget | THREE.WebGLRenderTarget;
   dispose: () => void;
 };
 
@@ -52,7 +57,7 @@ export const bakeDepth = (renderer: THREE.WebGLRenderer, tile: number) => {
 };
 
 /** Bakes the atlas of a model's views (its lightest level is enough). */
-export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D, tile = BUDGET.cardTile): Impostor {
+export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D, tile: number): Impostor {
   const steps = bakeImpostorSteps(renderer, object, { tile });
   for (;;) {
     const r = steps.next();
@@ -144,7 +149,7 @@ export function* bakeImpostorSteps(
     backend?.generateMipmaps?.(target.texture);
     return { texture: target.texture, layer, size, middle: center.y, dispose: () => {} };
   }
-  return { texture: target.texture, size, middle: center.y, dispose: () => target.dispose() };
+  return { texture: target.texture, size, middle: center.y, target, dispose: () => target.dispose() };
 }
 
 /**

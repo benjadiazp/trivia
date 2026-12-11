@@ -8,7 +8,8 @@
 // (the map's simple shapes stand in for them). Caps keep the triangle count
 // within what an M5 MacBook or M4 iPad draws smoothly.
 import * as THREE from "three";
-import { modelLoader } from "./gltf";
+import { modelLoader, pictureLoader } from "./gltf";
+import CARDS from "@/data/cards.json";
 import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
 import { bakeImpostor, cardTile, impostorMesh, type Impostor } from "./impostors";
@@ -123,7 +124,32 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
   const levels = new Map<string, (Level | "loading" | "failed")[]>();
   // Each model's cards, baked when its lightest level arrives.
   const impostors = new Map<string, { imp: Impostor; mesh: THREE.InstancedMesh }>();
+  const offlinePending = new Set<string>();
+  const offlineFailed = new Set<string>();
   const bake = (model: string, parts: Part[]) => {
+    if (impostors.has(model) || offlinePending.has(model)) return;
+    // Baked offline (scripts/bake-cards.mjs): its KTX2 picture, else baked here.
+    const baked = (CARDS as Record<string, { file: string; tile: number; size: number; middle: number }>)[model];
+    if (baked && !offlineFailed.has(model)) {
+      offlinePending.add(model);
+      pictureLoader(renderer)
+        .loadAsync(baked.file)
+        .then((texture) => {
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          const imp: Impostor = { texture, size: baked.size, middle: baked.middle, dispose: () => texture.dispose() };
+          const mesh = impostorMesh(imp, 256);
+          group.add(mesh);
+          impostors.set(model, { imp, mesh });
+          dirty = true;
+          requestRender();
+        })
+        .catch(() => {
+          offlineFailed.add(model);
+          offlinePending.delete(model);
+          bake(model, parts);
+        });
+      return;
+    }
     const object = new THREE.Group();
     for (const p of parts) {
       const m = new THREE.Mesh(p.geometry, p.material);
@@ -310,15 +336,17 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       if (d > LEVELS[LEVELS.length - 1].until) {
         // A card, if the model's has been baked (and it isn't stretched to fit).
         const card = impostors.get(inst.model);
-        if (!card && !inst.stretch && d < IMPOSTOR_RANGE) load(inst.model, LEVELS.length - 1);
-        if (card && !inst.stretch && d < IMPOSTOR_RANGE) {
+        // The ranges of cards and stand-ins by the plain distance (lodScale picks levels only).
+        const d0 = d * lod;
+        if (!card && !inst.stretch && d0 < IMPOSTOR_RANGE) load(inst.model, LEVELS.length - 1);
+        if (card && !inst.stretch && d0 < IMPOSTOR_RANGE) {
           let list = cards.get(inst.model);
           if (!list) cards.set(inst.model, (list = []));
           list.push(inst);
           continue;
         }
         const s = STAND_IN[inst.model];
-        if (s && d < STAND_IN_RANGE) {
+        if (s && d0 < STAND_IN_RANGE) {
           const m = MODELS[inst.model].meters;
           const k = inst.scale * METER;
           far.push({ part: "box", x: inst.position.x, y: inst.position.y, z: inst.position.z, w: m[0] * k * 0.92, h: m[1] * k * 0.85, d: m[2] * k * 0.92, yaw: inst.yaw, color: s.color, kind: s.kind });

@@ -59,7 +59,12 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { modelLoader } from "../gltf";
+import { modelLoader, pictureLoader } from "../gltf";
+import CARDS from "@/data/cards.json";
+import { BUDGET } from "../memory";
+
+/** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
+type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
 import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
 import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, cardTile, type Impostor } from "../impostors";
 import { runAll, type FrameWork } from "../frameWork";
@@ -213,6 +218,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     // The depth and camera of the frame just drawn (afterRender), for the next cull.
     let fresh: THREE.Texture | null = null;
     const viewProj = new THREE.Matrix4();
+    // The passes are made once per pyramid buffer, their sizes in uniforms:
+    // a new size (dynamic resolution) only changes numbers, no new pipelines.
+    let src: N = null;
+    let madeFor: THREE.StorageBufferAttribute | null = null;
     const make = (tex: THREE.Texture, width: number, height: number) => {
       const levels: { start: number; w: number; h: number }[] = [];
       let w = Math.ceil(width / 2);
@@ -230,33 +239,38 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       }
       levels.forEach((lv, l) => (hizLevels.array[l] as THREE.Vector4).set(lv.start, lv.w, lv.h, 0));
       hizSize.value.set(width, height);
-      const out: N = storage(pyramid, "float", pyramid.count);
-      const src: N = texture(tex);
-      const passes: N[] = [];
-      levels.forEach((lv, l) => {
-        const below = l ? levels[l - 1] : null;
-        passes.push(
+      if (madeFor !== pyramid) {
+        madeFor = pyramid;
+        const out: N = storage(pyramid, "float", pyramid.count);
+        src = texture(tex);
+        built = levels.map((_, l) =>
           Fn(() => {
+            const lv: N = hizLevels.element(l);
+            const lw: N = uint(lv.y);
             const i = instanceIndex;
-            const x: N = int(i.mod(lv.w));
-            const y: N = int(i.div(lv.w));
+            const x: N = int(i.mod(lw));
+            const y: N = int(i.div(lw));
             const far2: N = float(1).toVar();
-            for (let k = 0; k < 4; k++) {
-              const sx: N = x.mul(2).add(k & 1);
-              const sy: N = y.mul(2).add(k >> 1);
-              if (below) {
-                const v: N = out.element(uint(sy.min(below.h - 1).mul(below.w).add(sx.min(below.w - 1))).add(below.start));
-                far2.assign(far2.min(v));
-              } else {
-                const v: N = (src as N).load(ivec2(sx.min(width - 1), sy.min(height - 1))).r;
-                far2.assign(far2.min(v));
+            If(i.lessThan(lw.mul(uint(lv.z))), () => {
+              for (let k = 0; k < 4; k++) {
+                const sx: N = x.mul(2).add(k & 1);
+                const sy: N = y.mul(2).add(k >> 1);
+                if (l) {
+                  const below: N = hizLevels.element(l - 1);
+                  const bw: N = int(below.y);
+                  const bh: N = int(below.z);
+                  far2.assign(far2.min(out.element(uint(sy.min(bh.sub(1)).mul(bw).add(sx.min(bw.sub(1)))).add(uint(below.x)))));
+                } else {
+                  far2.assign(far2.min((src as N).load(ivec2(sx.min(int(hizSize.x).sub(1)), sy.min(int(hizSize.y).sub(1)))).r));
+                }
               }
-            }
-            out.element(i.add(lv.start)).assign(far2);
-          })().compute(lv.w * lv.h)
+              out.element(i.add(uint(lv.x))).assign(far2);
+            });
+          })().compute(1)
         );
-      });
-      return passes;
+      }
+      src.value = tex;
+      levels.forEach((lv, l) => (built[l].count = lv.w * lv.h));
     };
     return {
       get passes() {
@@ -277,7 +291,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         if (tex !== depthTex || k !== key) {
           depthTex = tex;
           key = k;
-          built = make(tex, img.width, img.height);
+          make(tex, img.width, img.height);
         }
         lastViewProj.value.copy(viewProj);
         return true;
@@ -391,6 +405,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       });
       // By its size on screen (models.ts lodScale, and the triangle budget's bias).
       const d = dist.div(data.y.mul(lod)).toVar();
+      // The cards' and stand-ins' ranges by the plain distance: the budget's
+      // bias picks lighter levels, it doesn't drop far copies.
+      const far0: N = dist.div(data.y).toVar();
       const last = LEVELS[L - 1].until;
       // A copy playing its own clip (a fallen soldier) keeps a real level
       // where others become cards: a card would show it standing.
@@ -403,7 +420,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         });
       // Its card is wanted within card range, in view or not (so turning
       // round finds it baked): only the kinds near enough get one.
-      If(flags.bitAnd(SHOWN).notEqual(0).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L)).and(d.lessThan(IMPOSTOR_RANGE)), () => {
+      If(flags.bitAnd(SHOWN).notEqual(0).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L)).and(far0.lessThan(IMPOSTOR_RANGE)), () => {
         atomicStore(cWanted.element(uint(data.z).mul(W).add(L)), uint(1));
       });
       const append = (m: N, slot: number | N) => {
@@ -416,9 +433,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         const m = uint(data.z);
         const mask = cLoaded.element(m);
         const plain = flags.bitAnd(PLAIN).notEqual(0);
-        If(d.lessThan(IMPOSTOR_RANGE).and(plain).and(mask.bitAnd(1 << CARD).notEqual(0)), () => {
+        If(far0.lessThan(IMPOSTOR_RANGE).and(plain).and(mask.bitAnd(1 << CARD).notEqual(0)), () => {
           append(m, CARD);
-        }).ElseIf(d.lessThan(STAND_IN_RANGE).and(mask.bitAnd(1 << STAND).notEqual(0)), () => {
+        }).ElseIf(far0.lessThan(STAND_IN_RANGE).and(mask.bitAnd(1 << STAND).notEqual(0)), () => {
           append(m, STAND);
         });
       });
@@ -770,10 +787,43 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   // A page is one array texture of a tile size, a model's card one layer of
   // it: one material (one pipeline, one binding) per page instead of one per
   // model kind, and the memory only of the kinds near enough to be cards.
-  type Page = { tile: number; layers: number; used: number; texture: THREE.Texture; target: THREE.RenderTarget };
+  // Baked here (`target`, RGBA8), or baked offline (scripts/bake-cards.mjs:
+  // KTX2, kept compressed; `key` their format and size, layers written in
+  // place).
+  type Page = { tile: number; layers: number; used: number; texture: THREE.Texture; target?: THREE.RenderTarget; key?: string };
   const pages: Page[] = [];
+  /** A compressed page with room for a card of this format and size. */
+  const compressedPage = (tex: THREE.CompressedTexture, mips: { data: ArrayBufferView; width: number; height: number }[]) => {
+    const key = `${tex.format}:${tex.type}:${mips[0].width}x${mips[0].height}:${mips.length}`;
+    let page = pages.find((p) => p.key === key && p.used < p.layers);
+    if (!page) {
+      const tile = mips[0].height / ROWS;
+      const layers = tile >= 128 ? 8 : 16;
+      const levels = mips.map((m) => ({ data: new Uint8Array(m.data.byteLength * layers), width: m.width, height: m.height }));
+      const arr = new THREE.CompressedArrayTexture(levels as never, mips[0].width, mips[0].height, layers, tex.format as THREE.CompressedPixelFormat, tex.type);
+      arr.colorSpace = tex.colorSpace;
+      arr.minFilter = THREE.LinearMipmapLinearFilter;
+      arr.magFilter = THREE.LinearFilter;
+      arr.generateMipmaps = false;
+      arr.name = `cards-${tile}-ktx2`;
+      arr.needsUpdate = true;
+      page = { tile, layers, used: 0, texture: arr, key };
+      pages.push(page);
+    }
+    return page;
+  };
+  /** Copies an offline card's pictures into a layer of its page. */
+  const placeCompressed = (page: Page, layer: number, mips: { data: ArrayBufferView; width: number; height: number }[]) => {
+    const arr = page.texture as THREE.CompressedArrayTexture;
+    mips.forEach((m, i) => {
+      const bytes = new Uint8Array(m.data.buffer, m.data.byteOffset, m.data.byteLength);
+      ((arr.mipmaps as unknown as { data: Uint8Array }[])[i].data).set(bytes, layer * bytes.byteLength);
+    });
+    arr.addLayerUpdate(layer);
+    arr.needsUpdate = true;
+  };
   const pageFor = (tile: number) => {
-    let page = pages.find((p) => p.tile === tile && p.used < p.layers);
+    let page = pages.find((p) => p.target && p.tile === tile && p.used < p.layers);
     if (!page) {
       // Fewer layers of the larger tile: a page of houses is 17 MB, of people 8 MB.
       const layers = tile >= 128 ? 8 : 16;
@@ -866,17 +916,48 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const tile = cardTile(MODELS[model].meters);
     const page = pageFor(tile);
     const layer = page.used++;
-    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target, layer } });
+    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target!, layer } });
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
     addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer });
   }
   const cards = new Map<string, Impostor>();
-  // Models whose card the GPU asked for before their lightest level was in.
+  // Models whose card the GPU asked for (before their lightest level was in, for those baked here).
   const cardWanted = new Set<string>();
+  const offlineMissing = new Set<string>();
+  // ?depurar and scripts/bake-cards.mjs: every card baked here, not loaded.
+  let offlineOff = false;
   const wantCard = (model: string) => {
     if (cards.has(model) || cardWanted.has(model)) return;
     cardWanted.add(model);
+    if (MODELS[model].kind === "hero") return;
+    // Baked offline: its KTX2, else baked here as before.
+    const baked = (CARDS as Record<string, OfflineCard>)[model];
+    if (baked && !offlineOff && !offlineMissing.has(model)) {
+      cardsPending++;
+      pictureLoader(renderer)
+        .loadAsync(baked.file)
+        .then((tex) => {
+          let mips = tex.mipmaps as unknown as { data: ArrayBufferView; width: number; height: number }[];
+          // The phones' budget: the next level down (half the tile).
+          if (BUDGET.cardTile < baked.tile && mips.length > 1) mips = mips.slice(1);
+          const page = compressedPage(tex as THREE.CompressedTexture, mips);
+          const layer = page.used++;
+          placeCompressed(page, layer, mips);
+          tex.dispose();
+          const imp: Impostor = { texture: page.texture, layer, size: baked.size, middle: baked.middle, dispose: () => {} };
+          cards.set(model, imp);
+          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer });
+        })
+        .catch(() => {
+          // Not there (an older file): baked here instead.
+          cardWanted.delete(model);
+          offlineMissing.add(model);
+          wantCard(model);
+        })
+        .finally(() => cardsPending--);
+      return;
+    }
     const lvl = levels.get(model)?.[L - 1];
     if (typeof lvl === "object") cardFor(model, lvl.parts);
     else load(model, L - 1);
@@ -1302,6 +1383,44 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       requestRender();
     },
     triangles: () => stats.tris,
+    /**
+     * scripts/bake-cards.mjs: bakes one model's card here (its lightest level
+     * loaded first), at the normal budget's tile, and returns its pixels
+     * (RGBA, rows as in the target) with its size and middle. Null for a
+     * model that has no card (a great building).
+     */
+    async bakeCard(model: string) {
+      offlineOff = true;
+      if (!MODELS[model] || MODELS[model].kind === "hero") return null;
+      indexOf(model);
+      load(model, L - 1);
+      for (let i = 0; i < 600 && typeof levels.get(model)?.[L - 1] !== "object"; i++) {
+        if (levels.get(model)?.[L - 1] === "failed") return null;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const lvl = levels.get(model)?.[L - 1];
+      if (typeof lvl !== "object") return null;
+      if (PROCEDURAL[model]) await new Promise<void>((r) => onMasonryMaps(r));
+      const object = new THREE.Group();
+      for (const p of lvl.parts) {
+        const masonry = p.material.userData.masonry as number | undefined;
+        const mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material;
+        const mesh = new THREE.Mesh(p.geometry, mat);
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.copy(p.local);
+        object.add(mesh);
+      }
+      const tile = cardTile(MODELS[model].meters, "normal");
+      const imp = runAll(bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile }));
+      const target = imp.target as THREE.RenderTarget;
+      const pixels = (await renderer.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height)) as Uint8Array;
+      imp.dispose();
+      let text = "";
+      for (let i = 0; i < pixels.length; i += 0x8000) text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
+      return { width: target.width, height: target.height, tile, size: imp.size, middle: imp.middle, rgba: btoa(text) };
+    },
+    /** ?depurar: the kinds that may have cards. */
+    cardKinds: () => Object.keys(MODELS).filter((m) => MODELS[m].kind !== "hero"),
     /** Cards still to bake (for the benchmarks' settle wait). */
     cardsPending: () => cardsPending,
     /** What the last read back says was drawn (indirect draws don't reach renderer.info). */
@@ -1319,7 +1438,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       }
       for (const m of nodeMaterials.values()) m.dispose();
       for (const imp of cards.values()) imp.dispose();
-      for (const page of pages) page.target.dispose();
+      for (const page of pages) (page.target ?? page.texture).dispose();
       for (const m of pageMaterials.values()) m.dispose();
       for (const list of levels.values())
         for (const lvl of list)
