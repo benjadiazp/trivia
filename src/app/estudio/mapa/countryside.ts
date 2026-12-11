@@ -44,7 +44,7 @@ export type CountrysideContext = {
 // The animals that walk the map (people are the models with walking clips).
 const ANIMALS = new Set(["sheep", "goat", "donkey", "camel", "ox", "horse"]);
 /** A person or an animal (for the people layer in «Capas»). */
-export const isLiving = (model: string) => ANIMALS.has(model) || !!MODELS[model]?.anim || /^(israelite|soldier|water-carrier|levite|pharisee|merchant|roman|greek|egyptian|centurion|priest)/.test(model);
+export const isLiving = (model: string) => ANIMALS.has(model) || !!MODELS[model]?.anim || /^(israelite|soldier|water-carrier|levite|pharisee|merchant$|roman-|greek-|egyptian-|centurion|priest)/.test(model);
 
 /** How near the camera's target the countryside works (world units: 1 = 10 km). */
 const RANGE = 0.1;
@@ -348,9 +348,12 @@ export function createCountryside(ctx: CountrysideContext) {
   };
   const farCrews = (x: number, z: number): Crew[] => {
     const out: Crew[] = [];
+    // Fishermen only where a town of the year stands on the shore near by.
+    const towns = ctx.farmland.towns();
     FISHING.forEach(([lat, lon], i) => {
       const [bx, bz] = ctx.project(lat, lon);
       if (Math.hypot(bx - x, bz - z) > RANGE * 1.5 || !ctx.isLake(bx, bz)) return;
+      if (!towns.some((t) => !t.razed && Math.hypot(t.x - bx, t.z - bz) < 0.08)) return;
       // A boat drifting while two men cast and haul the net (Mateo 4:18).
       const drift = (t: number, o: Place, along: number, across: number) => {
         const a = t * 0.01 + i;
@@ -370,6 +373,9 @@ export function createCountryside(ctx: CountrysideContext) {
         ],
       });
     });
+    // The cedar trade with Tiro and Sidón, from David's time on (2 Samuel 5:11;
+    // 1 Reyes 5:6-10; Esdras 3:7).
+    if (ctx.farmland.year() >= -1077)
     LOGGING.forEach(([lat, lon], i) => {
       const [cx, cz] = ctx.project(lat, lon);
       if (Math.hypot(cx - x, cz - z) > RANGE) return;
@@ -467,7 +473,17 @@ export function createCountryside(ctx: CountrysideContext) {
       shown = on;
     },
     /** For ?depurar: who works where. */
-    debug: () => ({ crews: [...crews.keys()], copies: list.length, budget }),
+    debug: () => ({
+      crews: [...crews.keys()],
+      copies: list.length,
+      budget,
+      /** Where the first crew whose key starts with `prefix` is (to put the camera on it). */
+      where: (prefix: string) => {
+        const c = [...crews.entries()].find(([k]) => k.startsWith(prefix) || k.includes(":" + prefix))?.[1];
+        const at = c?.members[0]?.inst.position ?? c?.statics[0]?.position;
+        return at ? { x: at.x, y: at.y, z: at.z } : null;
+      },
+    }),
     dispose() {
       crews = new Map();
       list = [];

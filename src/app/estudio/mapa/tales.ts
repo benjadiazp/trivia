@@ -301,9 +301,10 @@ export function createTales(g: TaleContext) {
       put(list[n++], sx - (3 + 22 * out) * unit, sz + 2 * unit, back ? Math.PI / 2 : -Math.PI / 2, scale);
     } else if (scene === "run") {
       const L = ways.run.length;
-      // The chariot leaves first; Elías catches it and runs ahead to Jezreel.
-      const chariot = L * mix(0.02, 0.96, smooth(0.5, 15.6, t)) - 40 * unit * (1 - smooth(4, 6, t));
-      const elias = L * mix(0, 1, smooth(0.3, 14.6, t)) + 25 * unit * smooth(3, 7, t) * (1 - smooth(13.5, 14.6, t));
+      // The chariot leaves first; Elías catches it and runs just ahead of it
+      // all the way to Jezreel (kept close, so both are in the frame).
+      const elias = L * smooth(0.3, 14.6, t);
+      const chariot = Math.max(0, elias + 12 * unit * (1 - smooth(2, 5, t)) - 14 * unit * smooth(2, 5, t) - 20 * unit * smooth(14.2, 15.6, t));
       const e = ways.run.at(Math.min(L, elias));
       put(list[n++], e.x, e.z, e.yaw, scale);
       const c = ways.run.at(Math.min(L, chariot));
