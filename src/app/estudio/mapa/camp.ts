@@ -626,7 +626,9 @@ function midTent() {
 function miniTent(wide = false) {
   const c = "#ffffff";
   const [x, z, h] = wide ? [4.8, 3.8, 2.1] : [3.8, 2.8, 1.9];
-  return shape([...quad([-x, 0, -z], [x, 0, -z], [x, h, 0], [-x, h, 0]), ...quad([-x, h, 0], [x, h, 0], [x, 0, z], [-x, 0, z])], [c, c, c, c]);
+  // Both slopes wound to face up and out (they faced down: from above, where
+  // the far camp is seen from, the small tents and the rows were culled away).
+  return shape([...quad([-x, 0, -z], [-x, h, 0], [x, h, 0], [x, 0, -z]), ...quad([-x, h, 0], [-x, 0, z], [x, 0, z], [x, h, 0])], [c, c, c, c]);
 }
 /**
  * A run of tents along a row, seen from far: one ridge 1 m long (stretched),
@@ -640,8 +642,8 @@ function rowRidge() {
   const h = 2.2;
   return shape(
     [
-      ...quad([-0.5, 0, -w], [0.5, 0, -w], [0.5, h, 0], [-0.5, h, 0]),
-      ...quad([-0.5, h, 0], [0.5, h, 0], [0.5, 0, w], [-0.5, 0, w]),
+      ...quad([-0.5, 0, -w], [-0.5, h, 0], [0.5, h, 0], [0.5, 0, -w]),
+      ...quad([-0.5, h, 0], [-0.5, 0, w], [0.5, 0, w], [0.5, h, 0]),
       [
         [-0.5, 0, w],
         [-0.5, h, 0],
@@ -1656,6 +1658,14 @@ export function createCamp(o: CampOptions) {
         blocks: blocks.length,
         cells: cellBlocks.size,
         drawn: { tris, draws },
+        // Some blocks drawn as rows or small tents: where (world), the ground they were set on and the samples there (metres).
+        rows: blocks
+          .filter((b) => b.rows?.visible || b.mini?.visible)
+          .slice(0, 6)
+          .map((b) => {
+            const [x, z] = world(b.e0 + b.size / 2, b.s0 + b.size / 2);
+            return { x, z, tier: b.tier, set: +((b.ground ?? o.groundAt)(x, z) / METER).toFixed(1), samples: +(o.groundAt(x, z) / METER).toFixed(1), keyed: !!b.drawnKey };
+          }),
       };
     },
     dispose() {

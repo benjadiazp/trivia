@@ -966,30 +966,198 @@
   "from": "code"
  },
  "market-stall-0": {
-  "file": "/models/market-stall-0-card-ce1ca0de7b83.ktx2",
+  "file": "/models/market-stall-0-card-9817f861355a.ktx2",
   "tile": 64,
-  "size": 3.15,
+  "size": 3.255,
   "middle": 0.4,
   "from": "code"
  },
  "market-stall-1": {
-  "file": "/models/market-stall-1-card-ed328db4f690.ktx2",
+  "file": "/models/market-stall-1-card-4616088714bf.ktx2",
   "tile": 64,
-  "size": 3.15,
+  "size": 3.255,
   "middle": 0.4,
   "from": "code"
  },
  "market-stall-2": {
-  "file": "/models/market-stall-2-card-17850e4d49db.ktx2",
+  "file": "/models/market-stall-2-card-4e262306b485.ktx2",
   "tile": 64,
-  "size": 3.15,
+  "size": 3.255,
   "middle": 0.4,
   "from": "code"
  },
  "market-stall-3": {
-  "file": "/models/market-stall-3-card-45451ee83c8d.ktx2",
+  "file": "/models/market-stall-3-card-847c30fbc7ba.ktx2",
   "tile": 64,
-  "size": 3.15,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-ashlar-0": {
+  "file": "/models/market-stall-ashlar-0-card-86bd315de61b.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-ashlar-1": {
+  "file": "/models/market-stall-ashlar-1-card-7a5932f96a96.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-ashlar-2": {
+  "file": "/models/market-stall-ashlar-2-card-7b1af493d576.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-ashlar-3": {
+  "file": "/models/market-stall-ashlar-3-card-abc606ebea16.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-basalt-0": {
+  "file": "/models/market-stall-basalt-0-card-3007f167e746.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-basalt-1": {
+  "file": "/models/market-stall-basalt-1-card-09d045641993.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-basalt-2": {
+  "file": "/models/market-stall-basalt-2-card-43efd5d9cf47.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-basalt-3": {
+  "file": "/models/market-stall-basalt-3-card-2424579747b8.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-brick-0": {
+  "file": "/models/market-stall-brick-0-card-658b1296a494.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-brick-1": {
+  "file": "/models/market-stall-brick-1-card-6d334e5ba4be.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-brick-2": {
+  "file": "/models/market-stall-brick-2-card-aae51f4f3d2a.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-brick-3": {
+  "file": "/models/market-stall-brick-3-card-8755091975ae.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-coast-0": {
+  "file": "/models/market-stall-coast-0-card-76e25e1a7a27.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-coast-1": {
+  "file": "/models/market-stall-coast-1-card-b174068c4890.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-coast-2": {
+  "file": "/models/market-stall-coast-2-card-8b244e7e34bd.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-coast-3": {
+  "file": "/models/market-stall-coast-3-card-5c1ceac5c3c5.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-limestone-0": {
+  "file": "/models/market-stall-limestone-0-card-3172b426e5ed.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-limestone-1": {
+  "file": "/models/market-stall-limestone-1-card-94bab99fbd76.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-limestone-2": {
+  "file": "/models/market-stall-limestone-2-card-6042c703fdc7.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-limestone-3": {
+  "file": "/models/market-stall-limestone-3-card-af7fded550b2.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-marble-0": {
+  "file": "/models/market-stall-marble-0-card-53b16c951102.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-marble-1": {
+  "file": "/models/market-stall-marble-1-card-91b2db90768f.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-marble-2": {
+  "file": "/models/market-stall-marble-2-card-e35d055251f3.ktx2",
+  "tile": 64,
+  "size": 3.255,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-marble-3": {
+  "file": "/models/market-stall-marble-3-card-f0f0368c89f5.ktx2",
+  "tile": 64,
+  "size": 3.255,
   "middle": 0.4,
   "from": "code"
  },

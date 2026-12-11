@@ -12,7 +12,7 @@ import { modelLoader, pictureLoader } from "./gltf";
 import CARDS from "@/data/cards.json";
 import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
-import { bakeImpostor, bakeLight, cardTile, impostorMesh, type Impostor } from "./impostors";
+import { bakeImpostor, bakeLight, cardShade, cardTile, impostorMesh, type Impostor } from "./impostors";
 import { PROCEDURAL } from "./buildings";
 import { onMasonryMaps } from "./masonry";
 import { animTexture, animTime, animateMaterial, clipState, gaitOf, type AnimData } from "./animation";
@@ -148,7 +148,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
         .then((texture) => {
           texture.minFilter = THREE.LinearMipmapLinearFilter;
           const imp: Impostor = { texture, size: baked.size, middle: baked.middle, dispose: () => texture.dispose() };
-          const mesh = impostorMesh(imp, 256);
+          const mesh = impostorMesh(imp, 256, cardShade(model));
           group.add(mesh);
           impostors.set(model, { imp, mesh });
           dirty = true;
@@ -169,7 +169,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       object.add(m);
     }
     const imp = bakeImpostor(renderer, object, cardTile(MODELS[model].meters), bakeLight(scene));
-    const mesh = impostorMesh(imp, 256);
+    const mesh = impostorMesh(imp, 256, cardShade(model));
     group.add(mesh);
     impostors.set(model, { imp, mesh });
   };
@@ -424,7 +424,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
         group.remove(mesh);
         mesh.dispose();
         const imp = impostors.get(model)!.imp;
-        target = impostorMesh(imp, Math.ceil(list.length * 1.5));
+        target = impostorMesh(imp, Math.ceil(list.length * 1.5), cardShade(model));
         group.add(target);
         impostors.set(model, { imp, mesh: target });
       }

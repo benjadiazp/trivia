@@ -66,7 +66,7 @@ import { BUDGET } from "../memory";
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
 import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
-import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardTile, type Impostor } from "../impostors";
+import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardShade, cardTile, type Impostor } from "../impostors";
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
@@ -866,6 +866,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const size: N = uniform(1).onObjectUpdate(({ object }: N) => object.userData.cardSize);
     const lift: N = uniform(0).onObjectUpdate(({ object }: N) => object.userData.cardMiddle);
     const layer: N = uniform(0, "int").onObjectUpdate(({ object }: N) => object.userData.cardLayer);
+    // A kind drawn darker than baked (impostors.ts cardShade: the houses in their towns).
+    const shade: N = uniform(new THREE.Vector3(1, 1, 1)).onObjectUpdate(({ object }: N) => object.userData.cardShade);
     const idx = vertex.list.element(listBase.add(instanceIndex));
     const py: N = vertex.pos.element(idx);
     const scale: N = vertex.scale.element(idx).x;
@@ -882,7 +884,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     m.positionNode = middle.add(right.mul(positionLocal.x).add(up.mul(positionLocal.y)).mul(scale.mul(size)));
     const atlas: N = (texture(page.texture, varying(vec2(col, row).add(uv()).div(vec2(COLS, ROWS)))) as N).depth(layer);
     // Baked in daylight: the light of the hour tints them (dusk, night).
-    m.colorNode = vec4(atlas.rgb.mul(u.tint), atlas.a);
+    m.colorNode = vec4(atlas.rgb.mul(u.tint).mul(shade), atlas.a);
     pageMaterials.set(page, m);
     return m;
   };
@@ -935,7 +937,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target!, layer }, light: bakeLight(scene) });
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
-    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer });
+    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)) });
   }
   const cards = new Map<string, Impostor>();
   // Models whose card the GPU asked for (before their lightest level was in, for those baked here).
@@ -963,7 +965,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
           tex.dispose();
           const imp: Impostor = { texture: page.texture, layer, size: baked.size, middle: baked.middle, dispose: () => {} };
           cards.set(model, imp);
-          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer });
+          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)) });
         })
         .catch(() => {
           // Not there (an older file): baked here instead.

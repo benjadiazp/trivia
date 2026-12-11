@@ -177,22 +177,81 @@ function fortress(b: Builder, W: number, D: number, H: number, tall = false) {
   b.box(-W / 2 + 0.5, 0.01, -D / 2 + 0.5, W / 2 - 0.5, 0.1, D / 2 - 0.5, PAVING, 0.03);
 }
 
-function templeMount(b: Builder, W: number, D: number, H: number) {
-  // The retaining walls of great dressed stones, pilasters along the upper part.
-  b.box(-W / 2, 0, -D / 2, W / 2, H, D / 2, ASHLAR, 0.03);
-  for (let x = -W / 2 + 3; x < W / 2 - 2; x += 5) {
-    b.box(x, H - 9, D / 2, x + 1.4, H, D / 2 + 0.6, STONE, 0.04);
-    b.box(x, H - 9, -D / 2 - 0.6, x + 1.4, H, -D / 2, STONE, 0.04);
+/**
+ * The temple mount's four walls in its own frame (metres; x along its width,
+ * south to north, z along its depth, west to east): where each stands along
+ * the other axis. On the research's four corners (plans/research/jerusalem.md,
+ * the OSM outline of the platform) when given, else the box. The real mount
+ * is no rectangle: its west wall runs ~3.5° off the east one, the north-west
+ * corner some 22 m further west than the box and the east wall ~8 m further
+ * east (drawn as the box until 2026-12-11).
+ */
+type MountWalls = { S: (z: number) => number; N: (z: number) => number; Wst: (x: number) => number; E: (x: number) => number; corners: { nw: number[]; ne: number[]; se: number[]; sw: number[] } };
+function mountWalls(W: number, D: number, shape?: number[]): MountWalls {
+  const pts: number[][] = [];
+  if (shape) for (let i = 0; i < shape.length; i += 2) pts.push([shape[i], shape[i + 1]]);
+  const pick = (north: boolean, east: boolean) => pts.find((p) => p[0] > 0 === north && p[1] > 0 === east);
+  const nw = pick(true, false);
+  const ne = pick(true, true);
+  const se = pick(false, true);
+  const sw = pick(false, false);
+  if (!nw || !ne || !se || !sw) {
+    const c = { nw: [W / 2, -D / 2], ne: [W / 2, D / 2], se: [-W / 2, D / 2], sw: [-W / 2, -D / 2] };
+    return { S: () => -W / 2, N: () => W / 2, Wst: () => -D / 2, E: () => D / 2, corners: c };
   }
-  for (let z = -D / 2 + 3; z < D / 2 - 2; z += 5) {
-    b.box(W / 2, H - 9, z, W / 2 + 0.6, H, z + 1.4, STONE, 0.04);
-    b.box(-W / 2 - 0.6, H - 9, z, -W / 2, H, z + 1.4, STONE, 0.04);
+  // The west and east walls run along x: their z at an x. The south and north ones along z: their x at a z.
+  const zOf = (a: number[], b: number[]) => (x: number) => a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+  const xOf = (a: number[], b: number[]) => (z: number) => a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]);
+  return { S: xOf(sw, se), N: xOf(nw, ne), Wst: zOf(sw, nw), E: zOf(se, ne), corners: { nw, ne, se, sw } };
+}
+
+function templeMount(b: Builder, W: number, D: number, H: number, shape?: number[], base = 0) {
+  const wall = mountWalls(W, D, shape);
+  const { nw, ne, se, sw } = wall.corners;
+  // The retaining walls of great dressed stones, from below the ground (its
+  // lowest corner is the block's; the outline reaches past the box, over
+  // lower ground on the Cedrón side) up to the court.
+  const outline = [nw, ne, se, sw].flat();
+  const inner: [number, number, number, number] = [Math.max(sw[0], se[0]), Math.max(nw[1], sw[1]), Math.min(nw[0], ne[0]), Math.min(ne[1], se[1])];
+  b.prism(outline, -base - 12, H, ASHLAR, inner);
+  // Pilasters along the upper part of each wall, every 5 m.
+  for (let x = sw[0] + 3; x < nw[0] - 2; x += 5) {
+    const z = wall.Wst(x + 0.7);
+    b.box(x, H - 9, z - 0.6, x + 1.4, H, z, STONE, 0.04);
   }
-  // Courses of stone, a darker line every few metres.
-  for (let y = 3; y < H - 9; y += 3.2) b.box(-W / 2 - 0.05, y, D / 2, W / 2 + 0.05, y + 0.15, D / 2 + 0.08, "#b9ad92", 0);
+  for (let x = se[0] + 3; x < ne[0] - 2; x += 5) {
+    const z = wall.E(x + 0.7);
+    b.box(x, H - 9, z, x + 1.4, H, z + 0.6, STONE, 0.04);
+  }
+  for (let z = sw[1] + 3; z < se[1] - 2; z += 5) {
+    const x = wall.S(z + 0.7);
+    b.box(x - 0.6, H - 9, z, x, H, z + 1.4, STONE, 0.04);
+  }
+  for (let z = nw[1] + 3; z < ne[1] - 2; z += 5) {
+    const x = wall.N(z + 0.7);
+    b.box(x, H - 9, z, x + 0.6, H, z + 1.4, STONE, 0.04);
+  }
+  // Courses of stone, a darker line every few metres, on each face (a
+  // little out from it, wound both ways: the faces slant).
+  const out = 0.08;
+  const faces: [number[], number[], number[]][] = [
+    [sw, nw, [0, -out]],
+    [ne, se, [0, out]],
+    [se, sw, [-out, 0]],
+    [nw, ne, [out, 0]],
+  ];
+  for (let y = 3; y < H - 9; y += 3.2)
+    for (const [a, c, [ox, oz]] of faces) {
+      const A0 = [a[0] + ox, y, a[1] + oz];
+      const A1 = [a[0] + ox, y + 0.15, a[1] + oz];
+      const C0 = [c[0] + ox, y, c[1] + oz];
+      const C1 = [c[0] + ox, y + 0.15, c[1] + oz];
+      b.face(A0, C0, C1, A1, "#b9ad92");
+      b.face(A0, A1, C1, C0, "#b9ad92");
+    }
   // The esplanade, paved.
-  b.box(-W / 2, H, -D / 2, W / 2, H + 0.2, D / 2, PAVING, 0.02);
-  templeGates(b, W, D, H);
+  b.prism(outline, H, H + 0.2, PAVING, inner, 0.02);
+  templeGates(b, H, wall);
 }
 
 /**
@@ -212,11 +271,7 @@ function templeMount(b: Builder, W: number, D: number, H: number) {
  * - east: the east gate (x +91), where the Golden Gate stands by tradition.
  * Shut doors are not shown: openings in dark wood under stone lintels.
  */
-function templeGates(b: Builder, W: number, D: number, H: number) {
-  const S = -W / 2;
-  const N = W / 2;
-  const Wst = -D / 2;
-  const E = D / 2;
+function templeGates(b: Builder, H: number, wall: MountWalls) {
   const LINTEL = "#e2d8c0";
   // An opening on a face: `along` its middle, `w` wide, from y0 to y1; `face` x or z, `out` +1 or −1.
   const opening = (axis: "x" | "z", at: number, out: number, along: number, w: number, y0: number, y1: number) => {
@@ -252,18 +307,23 @@ function templeGates(b: Builder, W: number, D: number, H: number) {
     [7.5, 3, 4.8, G.triple],
   ] as const) {
     const sill = g + 3;
-    for (let k = 0; k < n; k++) opening("x", S, -1, mid + (k - (n - 1) / 2) * (w + 1.6), w, sill, sill + 7);
+    for (let k = 0; k < n; k++) {
+      const along = mid + (k - (n - 1) / 2) * (w + 1.6);
+      opening("x", wall.S(along), -1, along, w, sill, sill + 7);
+    }
     const half = (n * (w + 1.6)) / 2 + 3;
+    const S = wall.S(mid);
     for (let i = 0; i < 6; i++) b.box(S - 18 + i * 3, g - BURIED, mid - half, S, g + ((i + 1) * 3) / 6, mid + half, "#c9bea6", 0.03);
   }
   // West, at the street of the Tiropeón: Barclay's and Warren's gates.
-  opening("z", Wst, -1, -181, 5.5, G.barclay + 0.3, G.barclay + 9);
-  opening("z", Wst, -1, 60, 5, G.warren + 0.3, G.warren + 8);
+  opening("z", wall.Wst(-181), -1, -181, 5.5, G.barclay + 0.3, G.barclay + 9);
+  opening("z", wall.Wst(60), -1, 60, 5, G.warren + 0.3, G.warren + 8);
   // Robinson's Arch: from a gate high in the wall (at the Royal Portico's
   // level), a span out to a pier, and a stairway down from it southward to
   // the street on its smaller arches.
   const ry = H - 9;
   const rg = G.robinson;
+  const Wst = wall.Wst(-229);
   opening("z", Wst, -1, -229, 6, ry, ry + 6);
   b.box(-236, ry - 2, Wst - 15, -222, ry, Wst, ASHLAR, 0.02);
   b.box(-236, rg - BURIED, Wst - 22, -222, ry, Wst - 15, ASHLAR, 0.03);
@@ -274,12 +334,12 @@ function templeGates(b: Builder, W: number, D: number, H: number) {
     b.box(x1 - 3.6, rg - BURIED, Wst - 22, x1, top, Wst - 15, "#c9bea6", 0.03);
   }
   // Wilson's Arch: the gate at the court's level, the bridge out from it.
-  opening("z", Wst, -1, -89, 7, H - 8, H - 2);
-  wilsonBridge(b, Wst, H - 2, G.wilson - BURIED - 10);
+  opening("z", wall.Wst(-89), -1, -89, 7, H - 8, H - 2);
+  wilsonBridge(b, wall.Wst(-89), H - 2, G.wilson - BURIED - 10);
   // North: Tadi, at the ground there. East: the east gate at the court's
   // level, a double opening.
-  opening("x", N, 1, 11, 4.5, G.tadi + 0.3, G.tadi + 7);
-  for (const k of [-1, 1]) opening("z", E, 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
+  opening("x", wall.N(11), 1, 11, 4.5, G.tadi + 0.3, G.tadi + 7);
+  for (const k of [-1, 1]) opening("z", wall.E(91 + k * 4.4), 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
 }
 
 /**
@@ -303,19 +363,38 @@ const WILSON_GROUND = [-16, -16, -17, -17, -17, -17, -17, -17, -16, -14, -13, -1
  * piece across, so seen from the west it reads as a road on arches, not a
  * tower. In the mount's frame: −z is west, the bridge spans x −96 to −82.
  */
+const wilsonGround = (out: number) => {
+  const i = Math.max(0, Math.min(WILSON_GROUND.length - 1.001, out / 10));
+  const k = Math.floor(i);
+  return WILSON_GROUND[k] + (WILSON_GROUND[k + 1] - WILSON_GROUND[k]) * (i - k);
+};
+const WILSON = { X0: -96, X1: -82, SPAN: 13, PIER: 4 };
+/** How far west of the wall the bridge's spans reach (metres), for a court H high (as wilsonBridge lays them). */
+const wilsonReach = (H: number) => {
+  const crown = H - 2 - 1.4;
+  let at = 0;
+  for (let n = 0; n < 17; n++) {
+    at += WILSON.SPAN + WILSON.PIER;
+    if (wilsonGround(at) > crown - 2) break;
+  }
+  return at;
+};
+/**
+ * Where Wilson's bridge stands, in the mount's frame (metres): across x0-x1,
+ * from the west wall's z westward `length` (the road on into the hill
+ * included). The town keeps houses out of it (townBuild.ts).
+ */
+export function wilsonFootprint(H: number, shape?: number[]) {
+  const z1 = mountWalls(0, 0, shape).Wst(-89);
+  return { x0: WILSON.X0, x1: WILSON.X1, z0: z1 - wilsonReach(H) - 8, z1 };
+}
+
 function wilsonBridge(b: Builder, wall: number, deck: number, deep: number) {
-  const X0 = -96;
-  const X1 = -82;
-  const SPAN = 13;
-  const PIER = 4;
+  const { X0, X1, SPAN, PIER } = WILSON;
   const crown = deck - 1.4;
   const r = SPAN / 2;
   const spring = crown - r;
-  const groundAt = (out: number) => {
-    const i = Math.max(0, Math.min(WILSON_GROUND.length - 1.001, out / 10));
-    const k = Math.floor(i);
-    return WILSON_GROUND[k] + (WILSON_GROUND[k + 1] - WILSON_GROUND[k]) * (i - k);
-  };
+  const groundAt = wilsonGround;
   // Spans west from the wall until the hill is up at the arches' crown.
   let at = 0;
   for (let n = 0; n < 17; n++) {
@@ -399,13 +478,14 @@ function ruin(b: Builder, W: number, D: number) {
  * The geometry of a building, in its own frame: `W`×`D` on the ground, `H`
  * high, standing on a base `base` metres high (a slope's difference).
  */
-export function monument(id: string, W: number, D: number, H: number, base: number) {
+export function monument(id: string, W: number, D: number, H: number, base: number, shape?: number[]) {
   const b = new Builder(id.length * 977);
   const top = new Builder(id.length * 131);
-  // The stone base up to the highest corner.
-  if (base > 0.3) b.box(-W / 2, 0, -D / 2, W / 2, base, D / 2, STONE, 0.04);
+  // The stone base up to the highest corner (the temple mount's walls go down
+  // to it on their own outline).
+  if (base > 0.3 && !(id === "monte-templo" && shape)) b.box(-W / 2, 0, -D / 2, W / 2, base, D / 2, STONE, 0.04);
   const on = top;
-  if (id === "monte-templo") templeMount(on, W, D, H);
+  if (id === "monte-templo") templeMount(on, W, D, H, shape, base > 0.3 ? base : 0);
   else if (id === "portico-real") stoa(on, W, D, H, 4);
   else if (id.startsWith("portico-salomon") || id.startsWith("porticos")) stoa(on, W, D, H, 2);
   else if (id === "portico-columnas") stoa(on, W, D, H, 2);

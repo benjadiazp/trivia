@@ -67,7 +67,7 @@ import {
   viewportSharedTexture,
 } from "three/tsl";
 import { METER } from "../units";
-import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
+import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { shared, skyAt } from "./common";
@@ -339,6 +339,32 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const shoal = (deep: N) => smoothstep(0.2, 5, deep);
   const cloudMap = cloudUniforms.cloudMap.value;
 
+  // The cuts in the waves (water.ts waterCuts), shared by every water:
+  // hulls as (x, z, cos, sin of the yaw) and (half length, half width, top,
+  // gunwale; none where the half length is 0); feet as (x, z, radius, height). World units.
+  const HULLS = 6;
+  const FEET = 4;
+  const hullAArr = Array.from({ length: HULLS }, () => new THREE.Vector4());
+  const hullBArr = Array.from({ length: HULLS }, () => new THREE.Vector4());
+  const feetArr = Array.from({ length: FEET }, () => new THREE.Vector4());
+  const hullA: N = uniformArray(hullAArr, "vec4");
+  const hullB: N = uniformArray(hullBArr, "vec4");
+  const feetU: N = uniformArray(feetArr, "vec4");
+  const writeCuts = () => {
+    for (let i = 0; i < HULLS; i++) {
+      const c = waterCuts.hulls[i];
+      if (c) {
+        hullAArr[i].set(c.x, c.z, Math.cos(c.yaw), Math.sin(c.yaw));
+        hullBArr[i].set(c.halfLength, c.halfWidth, c.top, c.gunwale);
+      } else hullBArr[i].set(0, 0, 0, 0);
+    }
+    for (let i = 0; i < FEET; i++) {
+      const c = waterCuts.feet[i];
+      if (c) feetArr[i].set(c.x, c.z, c.r, c.y);
+      else feetArr[i].set(0, 0, 0, 0);
+    }
+  };
+
   const makeBody = (env: THREE.Texture, id: WaterBodyId, level: number | null, bodyBox: THREE.Vector4, mineral: number): Body => {
     const originsArr = Array.from({ length: RINGS }, () => new THREE.Vector2());
     const u = {
@@ -378,7 +404,32 @@ export function createGpuWater(ctx: GpuWaterContext) {
     const at = waterAt(flat.add(meshOrigin.xz), u.near, lake);
     const disp0: N = waves.displacement(flat.div(METER), far).mul(shoal(at.colour));
     const bed = at.depth.mul(u.relief).mul(7).mul(0.85);
-    const disp: N = vec3(disp0.x, max(disp0.y, bed.negate()), disp0.z);
+    // Where the water gives way (water.ts waterCuts): no waves inside a
+    // boat's hull, the surface held at the feet of who stands on it.
+    const w: N = flat.add(meshOrigin.xz);
+    let dy: N = max(disp0.y, bed.negate());
+    for (let i = 0; i < HULLS; i++) {
+      const a: N = hullA.element(i);
+      const h: N = hullB.element(i);
+      const rel: N = w.sub(a.xy);
+      // Along the hull (its bow toward sin, cos of its yaw) and across it.
+      const along: N = rel.x.mul(a.w).add(rel.y.mul(a.z)).div(max(h.x, 1e-9));
+      const across: N = rel.x.mul(a.z).sub(rel.y.mul(a.w)).div(max(h.y, 1e-9));
+      const q: N = along.mul(along).add(across.mul(across));
+      const on: N = select(h.x.greaterThan(0), 1, 0);
+      // Round the hull, under its gunwale (out to about twice its size), then inside it under its floor.
+      const near: N = smoothstep(1.2, 2.2, q).oneMinus().mul(on);
+      dy = mix(dy, min(dy, h.w.sub(meshOrigin.y).div(METER)), near);
+      const inside: N = smoothstep(0.7, 1, q).oneMinus().mul(on);
+      dy = mix(dy, min(dy, h.z.sub(meshOrigin.y).div(METER)), inside);
+    }
+    for (let i = 0; i < FEET; i++) {
+      const f: N = feetU.element(i);
+      const r: N = max(f.z, 1e-9);
+      const held: N = smoothstep(r.mul(0.25), r, length(w.sub(f.xy))).oneMinus().mul(select(f.z.greaterThan(0), 1, 0));
+      dy = mix(dy, f.w.sub(meshOrigin.y).div(METER), held);
+    }
+    const disp: N = vec3(disp0.x, dy, disp0.z);
     const vHeight: N = varying(disp.y, "vWaterHeight");
     m.positionNode = vec3(flat.x, 0, flat.y).add(disp.mul(METER));
 
@@ -626,6 +677,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const ox = Math.round(cam.position.x * 2) / 2;
       const oz = Math.round(cam.position.z * 2) / 2;
       let anyShown = false;
+      writeCuts();
       for (const b of bodies) {
         const y = yOf(b);
         bounds.min.set(Math.min(b.box.x, b.box.z), y - 0.01, Math.min(b.box.y, b.box.w));

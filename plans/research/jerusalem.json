@@ -5377,7 +5377,7 @@
      "w_m": 280,
      "d_m": 32,
      "h_m": 30,
-     "yaw_deg": 354,
+     "yaw_deg": 350.7,
      "description": "Sala larga en todo el lado sur: cuatro filas de columnas corintias (162), tres naves, la del centro más alta, con techo a dos aguas de tejas rojizas (así en B11 y en las animaciones). Columnas tan gruesas que tres hombres con los brazos abiertos apenas las rodeaban. Debajo, en el muro sur, las Puertas de Julda con grandes escalinatas.",
      "refs": [
       "Perspicacia «Templo»",
@@ -5393,11 +5393,11 @@
      "id": "portico-salomon",
      "name": "Pórtico (Columnata) de Salomón",
      "lat": 31.77819,
-     "lon": 35.23712,
+     "lon": 35.2372,
      "w_m": 460,
      "d_m": 15,
      "h_m": 12,
-     "yaw_deg": 264,
+     "yaw_deg": 264.2,
      "description": "Corredor ancho y cubierto en todo el lado este del Patio de los Gentiles: dos pasillos con hileras de columnas de mármol y techo plano de cedro. Allí Jesús caminaba en invierno y se reunían los primeros cristianos.",
      "refs": [
       "Juan 10:22-24",
@@ -5415,11 +5415,11 @@
      "id": "porticos-norte-oeste",
      "name": "Pórticos del norte y del oeste",
      "lat": 31.77784,
-     "lon": 35.23438,
+     "lon": 35.2343,
      "w_m": 470,
      "d_m": 15,
      "h_m": 10,
-     "yaw_deg": 84,
+     "yaw_deg": 80.5,
      "description": "Columnatas más sencillas en los lados oeste y norte (aquí el del oeste; el del norte corre a lo largo del muro norte).",
      "refs": [
       "Perspicacia «Templo»"

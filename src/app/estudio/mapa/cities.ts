@@ -52,7 +52,7 @@ const seeded = (text: string) => {
 // footing: the stone base under a building on a slope (towns.ts), in
 // courses of real size whatever its height.
 export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8 } as const;
-export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number; /** A great building drawn by monuments.ts: its id, its own height and the slope under it (m). */ monument?: { id: string; height: number; slope: number } };
+export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number; /** A great building drawn by monuments.ts: its id, its own height and the slope under it (m). */ monument?: { id: string; height: number; slope: number; /** Its outline in its own frame (metres, x z pairs), when it is no box: the temple mount. */ shape?: number[] } };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
   place: Place;

@@ -241,7 +241,7 @@ export function createTowns(ctx: TownContext) {
         const mo = k.monument!;
         const key = monumentKey(k);
         let g = monumentCache.get(key);
-        if (!g) monumentCache.set(key, (g = monument(mo.id, k.w / METER, k.d / METER, mo.height, mo.slope)));
+        if (!g) monumentCache.set(key, (g = monument(mo.id, k.w / METER, k.d / METER, mo.height, mo.slope, mo.shape)));
         // Metres to world units, turned and set where the block stands.
         m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(k.x, k.y, k.z)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
         const p = g.clone().applyMatrix4(m);

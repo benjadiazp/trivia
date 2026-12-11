@@ -40,7 +40,7 @@ import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
 import { createEcology } from "./ecology";
 import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
-import { createWater, LAKE_RAISE, rideHeight } from "./water"; // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
+import { createWater, LAKES, LAKE_RAISE, rideHeight } from "./water"; // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
 import { createTerrainBatch, terrainBatchDefault, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
@@ -2112,11 +2112,21 @@ export async function createMapScene(
     return true;
   };
   disposables.push({ dispose: () => (terraceMesh?.geometry.dispose(), terraceMaterial.dispose()) });
+  // The lakes as drawn: where the ground lies under a lake's surface (half a
+  // metre over its level, LAKE_RAISE) nothing grows. The ecology's own test
+  // (lakes.ts underLake, on its heights) missed tamarisks off Capernaúm,
+  // whose ground as drawn lies lower than the ecology's samples there.
+  const underLake = (x: number, z: number) => {
+    const lat = (z - z0) / perLat;
+    const lon = (x - x0) / perLon;
+    for (const l of LAKES) if (lat >= l.lat[0] && lat <= l.lat[1] && lon >= l.lon[0] && lon <= l.lon[1]) return groundY(lat, lon) < terrain.yRift(l.level) * relief + LAKE_RAISE + 0.1 * METER;
+    return false;
+  };
   const vegetation = createVegetation({
     ecology,
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z),
     // Only where the GPU picks the copies: on WebGL they cost ~7 ms of CPU a
     // frame moving (Galilea at 1 km). ?bosques=0|1 to measure.
     far: params.has("bosques") ? params.get("bosques") !== "0" : !!gpu,
@@ -3281,6 +3291,16 @@ export async function createMapScene(
       creation,
       storyModels,
       wakes, // [wakes hook, row 32]
+      // ?depurar: the terrain pieces over a point (cell in metres, attached, shown) and the ground as drawn there against its samples (metres).
+      terrainAt: (x: number, z: number) => {
+        const pieces: { cell: number | null; parent: boolean; visible: boolean }[] = [];
+        for (const [o, b] of occluded) {
+          if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
+          const d = drawnOf(o);
+          pieces.push({ cell: d ? Math.abs(d.p[3] - d.p[0]) / METER : null, parent: !!o.parent, visible: o.visible });
+        }
+        return { drawn: drawnGround(x, z).at(x, z) / METER, sampled: groundY((z - z0) / perLat, (x - x0) / perLon) / METER, pieces };
+      },
       camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
