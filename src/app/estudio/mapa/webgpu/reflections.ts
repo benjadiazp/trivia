@@ -40,8 +40,11 @@ const g0 = typeof window === "undefined" ? null : currentGraphics();
 /** Compiled into the water: on as the page loaded (the phones start without it). */
 export const REFLECT_BUILT = !!g0 && g0.reflections;
 
-const placeholder = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-placeholder.needsUpdate = true;
+// A render target's texture from the start: three decides when the node is
+// built whether to flip a texture's rows (render targets are stored upside
+// down on WebGPU), so a data texture standing in first left the mirror
+// read upside down, the land's reflection in the sky's part of it.
+const placeholder = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType }).texture;
 let mirror: THREE.RenderTarget | null = null;
 
 /**
@@ -58,8 +61,12 @@ export type ReflectionContext = {
   renderer: THREE.WebGPURenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  /** The water's surfaces: their meshes (visible when in view, at their level). */
-  water: () => THREE.Object3D[];
+  /**
+   * The height of the water the camera looks at (or is over): the sea's or
+   * a lake's surface, null over land. (The sea's mesh is "in view" from
+   * anywhere, so the meshes can't say which water is near.)
+   */
+  plane: () => number | null;
 };
 
 export function createReflections(ctx: ReflectionContext) {
@@ -103,12 +110,8 @@ export function createReflections(ctx: ReflectionContext) {
       if (!enabled) return;
       const camera = ctx.camera;
       // The water nearest below the camera, in view, within 3 km of it.
-      let y: number | null = null;
-      for (const o of ctx.water()) {
-        if (!o.visible) continue;
-        const h = camera.position.y - o.position.y;
-        if (h > 0 && h < 0.3 && (y === null || h < camera.position.y - y)) y = o.position.y;
-      }
+      let y = ctx.plane();
+      if (y !== null && !(camera.position.y - y > 0 && camera.position.y - y < 0.3)) y = null;
       if (y === null) {
         stats.skipped++;
         return;
@@ -185,7 +188,7 @@ export function createReflections(ctx: ReflectionContext) {
       reflectUniforms.plane.value = y;
     },
     /** For ?depurar: how often the mirror was drawn, its last CPU cost, the plane, what it draws. */
-    debug: () => ({ built: REFLECT_BUILT, enabled, ...stats, size: mirror ? [mirror.width, mirror.height] : null }),
+    debug: () => ({ built: REFLECT_BUILT, enabled, ...stats, size: mirror ? [mirror.width, mirror.height] : null, target: () => mirror, camera: cam }),
     dispose() {
       mirror?.dispose();
       mirror = null;

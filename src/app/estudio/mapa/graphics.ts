@@ -67,11 +67,14 @@ const BASE_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, shar
  * lighter, where they differ: SMAA instead of TRAA (no history pictures or
  * motion vectors to keep and draw: at 3× those are full-size half-float
  * targets on a small memory budget), and no midday shimmer (a distortion
- * pass over the whole screen). The Macs and iPads keep the full look; anyone
+ * pass over the whole screen), and none of row 48's light of the land and
+ * water's mirror (compiled out of their materials, no worker: the phone
+ * draws exactly as before; see plans/estudio.md "Light of the land and
+ * reflections"). The Macs and iPads keep the full look; anyone
  * can turn them on. The cost of each effect on the phone proxy: plans/estudio.md,
  * "Post-processing".
  */
-export const LOW_TIER_DEFAULTS: Partial<Graphics> = { aa: "smaa", shimmer: false };
+export const LOW_TIER_DEFAULTS: Partial<Graphics> = { aa: "smaa", shimmer: false, skyLight: false, bounce: false, reflections: false };
 export const GRAPHICS_DEFAULTS: Graphics = MEMORY_TIER === "low" ? { ...BASE_DEFAULTS, ...LOW_TIER_DEFAULTS } : BASE_DEFAULTS;
 
 /** Every post-processing switch off (?post=0). */

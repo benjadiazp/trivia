@@ -1668,7 +1668,7 @@ export async function createMapScene(
   const gi = gpu ? gpu.createGi({ groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), surfaceAt, work, requestRender: () => requestRender(), keyLight: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createGi"]>[0]["keyLight"] }) : null;
   if (gi) disposables.push(gi);
   // [reflections hook, row 48] The water's mirror of the land and buildings (webgpu/reflections.ts).
-  const reflections = gpu && gpuRenderer && gpuWater ? gpu.createReflections({ renderer: gpuRenderer, scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["scene"], camera: camera as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["camera"], water: () => gpuWater.group.children as unknown as ReturnType<Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["water"]> }) : null;
+  const reflections = gpu && gpuRenderer && gpuWater ? gpu.createReflections({ renderer: gpuRenderer, scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["scene"], camera: camera as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["camera"], plane: () => surfaceAt(controls.target.x, controls.target.z) ?? surfaceAt(camera.position.x, camera.position.z) }) : null;
   if (reflections) disposables.push(reflections);
 
   // --- Real-size towns and the 3D models ----------------------------------------

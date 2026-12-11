@@ -58,7 +58,7 @@ the rounds below.
 | 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10; the full assessment and its work packages: plans/performance-assessment.md): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. **The towns' worker** (perf package 3, 2026-12-11): done, see its status in plans/performance-assessment.md: the building (townBuild.ts) runs in towns.worker.ts on an exact copy of the ground near each town (townGround.ts: 0 difference against the scene's), the results come back as transferred typed arrays, the same towns (layout fingerprints and same-pose screenshots); a year change's main-thread time 0.8-1.9 s → 0.06-0.22 s on the Mac and 3.7-7.4 s → 0.2-0.8 s on the phone proxy, towns shown after 1-2 s (phone 1-3 s instead of 11-19 s); `?pueblos=principal` builds on the main thread as before. **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). Still to do: parcels and plants computed in a worker (#28; the towns' ground copy can serve) (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them). **Tile churn** (2026-12-10): orbiting reloaded ground tiles ~20 a second and each rebuilt the towns (~1.3 s); fixed, see "The untimed work found" under WebGPU the default. **Benchmarks**: `npm run bench:mapa` (scripts/bench-map.mjs), see "Benchmarks" there; the year switch's freeze and memory over rounds are one of its scenarios. **GPU passes and post** (2026-12-11, package 5): the effects priced by frame time, upsampling as an option, post targets 180 MB at 2×, far shadow maps cached: see "Post-processing" and "Bakes, shadows and AO". **The JS heap leak** (2026-12-10): found and fixed, three r187 kept a WebGPU render object (and its geometry's arrays) for every rebuilt mesh; and a **memory budget for phones** (memory.ts, `?memoria=baja`), the towns waiting for a dragged timeline to rest: see "The heap leak and the phones' memory" under WebGPU the default; **perf package 1** (2026-12-11, models, cards, contact shadows; plans/performance-assessment.md, its status): no garbage per frame in the models, crowds and travellers; contact shadows from a grid of the still copies; cards by size in shared array textures, baked only for kinds in card range, and baked offline as KTX2 (scripts/bake-cards.mjs, src/data/cards.json) — and the WebGPU cards had been their last view stretched over the atlas (a target's viewport is the target's on WebGPU), fixed; level of detail by size on screen with a triangle budget; the parts' matrices in one storage buffer; Hi-Z occlusion (row 6); every model's pictures as KTX2 (ETC1S; KTX-Software's `ktx`, ~/tools/ktx/bin) |
 | 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | first version done (see "Post-processing" below): webgpu/post.ts, one RenderPipeline over one scene pass (colour, depth, a glow mask), the GTAO folded in; glow only from what glows (fire, torches, hearths, lamps, the feast hall's windows, lightning, the sun's disc; run only at night, with the sun on screen, in a flash or a story); TRAA by default with motion vectors from the depth (SMAA, FXAA, none); a colour grade per hour and weather from five moods made in code into one LUT; depth of field, grain, vignette and motion blur on fast moves in Cine and the stories' shots; light shafts toward a low sun and heat shimmer over hot land, written here; caustics in the shallows; fire that licks and flickers, smoke that turns; «Postproceso» in Gráficos and URL switches. Next: raymarched clouds for storm cells, motion vectors for walkers and waves, a quiet-machine benchmark of each effect |
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
-| 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
+| 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | first version done (2026-12-11, see "Light of the land and reflections" below; WebGPU only, Gráficos «Luz y reflejos», on by default on Macs and iPads, off on phones): sky visibility (16 horizons per sample, near 25 m and far 200 m windows round the view, in a worker from the ground as drawn) darkening the indirect light of the ground, the models, masonry and streets in valleys and gorges; irradiance probes (two SH bands, every 100 m and 800 m, sky above the horizon and the sunlit or shaded land below, calibrated to the hemisphere so open ground is unchanged) in the hemisphere's place, recomputed per hour and weather in ~50 ms (no stored bakes); a planar mirror of the land and the code-built buildings for the water under the view (sea, Galilea, Mar Salado), the sky cube elsewhere. Not done, with reasons below: Blender lightmaps of the great buildings (their Cycles AO bake already is the sky-only bake), cube-map probes for glossy materials, SSR in the post chain |
 | 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | done (sky.ts, both paths): cumulus and cirrus painted in the dome on a layer over the camera, placed by the cloud field the ground's shadows read, coverage by region, season and story cover, lit by the sun and moon, in the cube map; see "The sky per hour" |
 | 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | first version done (see "Weather" below): weather.ts draws the weather by region, month and day from Perspicacia's climate (Nisán ... Adar, also the crops' season); «Clima» choice (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) in WeatherControls.tsx; story effect `weather`, fair weather in steps without it; WebGPU: rain, snow, hail and dust round the camera, splashes, lightning, wet ground and streets with puddles, snow by altitude, valley mist; both paths: grey deck, dust haze, flash, cloud cover and shadows, wind on the clouds, grass and water; 5 new sounds; Gabaón's hail on it. Weather stories (2026-12-11, tales.ts): Elías on the Carmelo (3 steps), Jonás (3), the calming of the sea and the walk on the water (2 Jesús steps), Sinaí's thunder on the Law step, the march from Sinaí (Números 10); narration recorded. Next: wadis running, sails and tree sway, snow on roofs from afar |
 | 51 | The UI rethought (owner, 2026-12-10: "the panels are overlapping each other ... they take a huge portion of the screen ... contextual menus, hide a bit more elements ... grouping the stories in a dedicated section") | done (see "Map UI" below): a slim top bar, «Historias» by period, a story player mode, five toolbar buttons with popovers, a one-line timeline, a context menu, the profiler in its own corner, 44 px targets and bottom sheets for the iPad. A people layer in «Capas» (2026-12-11: «Personas», `scene.setPeople`, hides the moving people and animals of the towns, roads, camps and fields, not a story's). Next: real durations per story once the scenes report them |
@@ -2611,3 +2611,117 @@ straight to the screen as before (`post.render()` returns false).
   - Clouds at half resolution (#25): not done, the clouds' ablation is in
     the noise (`nubes=0` saved nothing). The sea's two larger patches make
     their mip chains every other frame, by turns (waterWaves.ts).
+
+### Light of the land and reflections (2026-12-11, row 48)
+
+WebGPU only; Gráficos «Luz y reflejos»: «Luz del cielo» (`?cielo=0|1`),
+«Luz rebotada» (`?sondas=0|1`), «Reflejos» (`?reflejos=0|1`). The owner
+asked to "bake global illumination ... variants per era and time of the
+day ... reflection probes, specially for the water". What was built, and
+why each part is computed where it is:
+
+- **No classic lightmaps for the land and the towns.** Copies are
+  instanced and placed at run time (rotated, on any slope), towns are built
+  in the browser per year, the sun moves with the hour: a baked lightmap
+  would be right for one sun on one placement. What can be baked once is
+  what doesn't depend on the sun: how much sky a point sees. What depends on
+  the sun is recomputed, and cheaply enough that stored variants per hour or
+  era would cost more (memory, download) than redoing them.
+- **Sky visibility** (webgpu/gi.ts, webgpu/giWorker.ts). Not per height
+  tile but two windows round the point looked at, sampled from the ground as
+  drawn (every level, pads and relief included, so the levels' hand-offs
+  can't show a step, and the models standing there read the same field):
+  near 256² at 25 m (6.4 km), far 256² at 200 m (51 km), on a grid snapped
+  to 32 samples so a re-centred window agrees with the last where they
+  overlap. A worker (from a Blob: the bundler's own workers ran the masonry
+  worker's code, towns.ts says why) marches 16 directions from each sample
+  to its horizon: near samples over the near heights, then on over the far
+  ones to 15 km, the far ones to 20 km. Out: the cos²-weighted share of the
+  sky (the horizon below the horizontal counts as open: the hemisphere
+  light already darkens a slope by its normal) and the bent normal; RGBA8,
+  one array texture for both windows. Lakes and the sea are their surfaces,
+  not their beds. Costs: ~0.3 s (near) and ~0.2 s (far) of the worker per
+  window, the heights' sampling 4-20 ms of the main thread per window in
+  frameWork steps of 8 rows; a window is redone when the point looked at
+  moves 1.6 km (near) or 12.8 km (far), when the relief changes, and when
+  finer tiles arrive (24 samples checked every 3 s).
+  - Applied: the ground's three ambient terms (the relit photo, the close-up
+    materials, the fields: one factor, sampled once), and the sky colour
+    the ground's ambient takes is looked up along the bent normal; the lit
+    materials (models and great buildings through `standardNodeMaterial`,
+    masonry, walls, streets) through `withGi`: their `aoNode` (their own
+    aoMap or vertex AO) times the visibility, so only indirect light is
+    darkened (hemisphere and environment), never the sun.
+- **Irradiance probes** (same worker): every 4th sample (100 m near, 800 m
+  far; 64² each), the light from every direction (16 azimuths × 12
+  elevations): the sky above the horizon (the sky's own colours from
+  sky.ts `skyColor`, flattened at night and under cover) and below it the
+  land the march hit, lit by the key light unless that land's own horizon
+  toward the sun hides it, plus the sky it sees. Two bands of spherical
+  harmonics per colour (4 coefficients: the first-order "SH2"; nine would
+  need 7 layers and 7 reads per pixel for detail irradiance doesn't show),
+  stored as E(n) = A + B·n, half floats, 4 layers per window, one array
+  texture (8 layers). **Calibrated to the hemisphere light**: the sky's
+  radiance is scaled so open flat ground gets exactly the hemisphere's sky
+  colour × intensity, and the land's light is the hemisphere's ground
+  colour scaled by how much more or less light falls on that slope than on
+  open flat ground. So on open flat ground nothing changes at any hour (the
+  grade and the exposure were tuned to it), and the shape of the land moves
+  the light round: less in a gorge, warm light off a slope facing a low sun,
+  none off a slope in shadow. Checked in Node: flat ground gives the
+  hemisphere's values to three decimals.
+  - In the materials the probes take the hemisphere's place: `withGi` adds,
+    through the material's light-map hook (an IrradianceNode), the probes'
+    light less the hemisphere's (the hemisphere stays in the scene for every
+    other material), divided by the visibility the AO will multiply in (the
+    probes carry their own); finer than the probes where the 25 m field is
+    (×V/Vprobe). The lightning flash scales them. Past both windows: the
+    hemisphere. Two bands ring a little on a valley floor (the light from
+    below came out near 0): held at 70 % of the hemisphere's ground light.
+  - Recomputed when the hour moves 3 minutes, the night, cover, haze or key
+    light change, or a window is new, at most every 0.3 s: ~50 ms of the
+    worker, an upload of 2 × 64 KB.
+  - **Recompute, not stored bakes**: a stored set would be the probes × hours
+    × weather × places, megabytes to download for what the worker redoes in
+    50 ms. Eras don't change the land (the towns are not in the heights:
+    at 25 m a street isn't resolved; the buildings' own AO and GTAO do that
+    scale).
+  - Not applied: grass, cover and flora (Lambert in cover.ts) and the
+    impostor cards (unlit); in a gorge they keep the full sky light.
+- **Great buildings' lightmaps (Blender)**: not baked, on purpose. Their
+  Meshy models already carry the Cycles bake of the pipeline (AO, cavity,
+  ground contact, into the colour and the ORM occlusion); an indirect bake
+  under a uniform sky is that AO again; one under a sun would be wrong at
+  every other hour and rotation, and per-hour variants would multiply their
+  textures (1-2 MB each per variant). The probes give them the hour's bounce
+  from the land round them and the sky they see. What a bake would still add
+  is light bounced inside their own courts (a bright pavement into a
+  colonnade): worth trying as an "indirect only, sky + bounce" Cycles bake
+  into the ORM occlusion of the temple and the palaces if the courts look
+  too dark; not seen as a problem in the shots.
+- **Reflections** (webgpu/reflections.ts, webgpu/water.ts): a planar mirror
+  of the water the camera looks at (the sea, the Mar de Galilea or the Mar
+  Salado, from scene.ts's `surfaceAt`, within 3 km above it): the ground and
+  the code-built masonry (houses, walls, great buildings in code; their
+  materials say `userData.reflect`, and the lights join the layer) drawn
+  from the mirrored camera into a half-float target at half the CSS size,
+  before the frame; the ground cut away below the water's plane in its own
+  mask (`clipY`). Cleared transparent: the water mixes it over its sky cube
+  only where something was drawn, bent by the waves, less where the water is
+  rough; the sky, clouds and all, stays the cube map's (row 49). Drawn every
+  frame while the camera moves, every 4th when still, never with no water
+  under the view.
+  - Not three's ReflectorNode: it draws the whole scene again (people,
+    trees, grass), and writes its oblique near plane for a standard depth
+    buffer, not this renderer's reversed one.
+  - Not a post-chain SSR: the pass has no normals or reflectivity (adding
+    an attachment rebuilds every material, "one layout per visit"), and the
+    water is transparent, not in the depth it would march. The mirror is the
+    better answer for flat water anyway.
+  - Not cube-map probes near towns for glossy materials: a capture would
+    draw the town's models again six times (culled on the GPU for the main
+    camera), and the only glossy things are wet stone (which mirrors the sky
+    in puddles already) and the bronze sea. The models' environment stays
+    the sky's PMREM.
+  - Rivers (painted in the ground) and Babilonia's river (babylon.ts) keep
+    the sky cube.
