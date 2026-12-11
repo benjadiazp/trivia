@@ -500,6 +500,14 @@ export async function createMapScene(
         // the roads drawn (the road mask warmNewDraws warns of: not seen).
         void warm(undefined, false, false, true);
         yield;
+        // The ground's pieces and batches that draw nothing now (the wide and
+        // detailed maps' batches under the finer tiles at a town): their
+        // pipelines were made in the frame the camera first rose over them,
+        // the start of a flight (hitch «lago»: one frame in eight of ~300 ms
+        // with the light of the land's larger ground shader, the GPU process
+        // compiling, almost no script). Unheld, shown only for the walk.
+        void warm(terrainGroup, true, false);
+        yield;
         // Then one frame with every effect's pass run at its present
         // strength (nothing shows): their pipelines made now, not in the
         // first lightning flash or a story's first shot.
