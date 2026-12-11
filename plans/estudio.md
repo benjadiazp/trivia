@@ -1445,6 +1445,40 @@ loading and on first use, goes first. The tools are in
   - hashed models, tiles and music are served `immutable`, and the service
     worker serves models from its copy first;
   - the sea's FFT is skipped while no water is in view.
+- **Package 0, the freezes (2026-12-11).** The owner saw them on the
+  iPhone 17. Its tables, before and after, are in the assessment file.
+  - **The bench:**
+    - `npm run bench:mapa` now runs the performance tools: `--first-minute`,
+      `--hitch`, `--probe`, `--load`, `--ablate`.
+    - `--phone` is a proxy for the iPhone: 402×874 at 3×, `?memoria=baja`,
+      the CPU slowed 4×.
+    - Every scenario waits for the map to settle before it is measured.
+    - Only one bench runs on the machine at a time, under a lock
+      (guard.mjs). Its Chrome and its server die with it, and an orphaned
+      Chrome is cleared at the next start.
+    - The baseline was saved again (the old one predated the profiler fix).
+  - **One frame budget for the building work** (frameWork.ts). The
+    builders run as generators, a few milliseconds at a time after each
+    frame:
+    - the towns, whose new year shows in one swap;
+    - the reground after finer ground arrives;
+    - the card bakes, a row of views at a time;
+    - the road masks.
+  - **The storm's freeze was the sky.** Each new environment probe was a
+    new texture, and three rebuilt every material's nodes for it, every
+    second while clouds were out. The probe now redraws into its own
+    target. A storm went from 316 new pipelines to 11.
+  - **A storm's fog no longer makes the tiles reload.** Tiles stream for
+    the clear-weather view.
+  - **Pipelines are compiled before the first picture.** This uses
+    `compileAsync`, for the scene pass's own target and outputs, with
+    frames held meanwhile; «Preparando el mapa…» shows while it runs. When
+    the map is idle, the weather layers and the effects' gated passes are
+    compiled too.
+  - **The ground's photos and height files are read in a worker.** It is
+    built from a Blob, because the bundled worker never started. That may
+    also be true of masonry.worker.ts: still to check.
+  - **Phones** start with SMAA instead of TRAA, and without the shimmer.
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
 
