@@ -17,6 +17,7 @@
 // always shown); with "Territorios" on, a stronger wash, and hover and click.
 import * as THREE from "three";
 import data from "@/data/territories.json";
+import { runAll } from "./frameWork";
 
 export type Territory = (typeof data.territories)[number];
 export type TerritoryLabel = (typeof data.labels)[number];
@@ -137,12 +138,14 @@ type Region = { lon: [number, number]; lat: [number, number] };
 /**
  * Fills each territory's rings into `out` (row 0 = north), lower layers first
  * so a kingdom inside an empire wins. Even-odd per ring, at texel centres.
+ * A step (yield) every 48 rows or so, for the frame budget (frameWork.ts).
  */
-function rasterize(out: Uint8Array, w: number, h: number, r: Region, list: Territory[]) {
+function* rasterize(out: Uint8Array, w: number, h: number, r: Region, list: Territory[]) {
   out.fill(0);
   const sx = w / (r.lon[1] - r.lon[0]);
   const sy = h / (r.lat[1] - r.lat[0]);
   const xs: number[] = [];
+  let rows = 0;
   for (const t of list) {
     const id = INDEX.get(t.id)!;
     for (const ring of t.polygons) {
@@ -174,6 +177,7 @@ function rasterize(out: Uint8Array, w: number, h: number, r: Region, list: Terri
           const c1 = Math.min(w - 1, Math.floor(xs[k + 1] - 0.5));
           if (c1 >= c0) out.fill(id, base + c0, base + c1 + 1);
         }
+        if (++rows % 48 === 0) yield "borders";
       }
     }
   }
@@ -190,6 +194,9 @@ export function createTerritories(project: (lat: number, lon: number) => [number
 
   const stats = { rasterMs: 0, shown: 0 };
   let key = "";
+  // The maps the next year is drawn into (setYearSteps).
+  let spareWide: Uint8Array | null = null;
+  let spareDetail: Uint8Array | null = null;
   let shown: Territory[] = [];
   let hovered = 0;
   let chosen = 0;
@@ -219,17 +226,39 @@ export function createTerritories(project: (lat: number, lon: number) => [number
       return TERRITORIES.filter((t) => shownAt(t, year));
     },
     setYear(year: number) {
+      runAll(this.setYearSteps(year));
+    },
+    /**
+     * The year's territories drawn in steps (frameWork.ts) into spare maps,
+     * which take the place of the shown ones at the last step: the borders,
+     * their colours and `pick` change together, never half drawn.
+     */
+    *setYearSteps(year: number): Generator<unknown, void, undefined> {
       const list = TERRITORIES.filter((t) => shownAt(t, year) && t.polygons.length).sort((a, b) => a.layer - b.layer);
       const k = list.map((t) => t.id).join(",");
       if (k === key) return;
+      let ms = 0;
+      let t0 = performance.now();
+      spareWide ??= new Uint8Array(WIDE.w * WIDE.h);
+      spareDetail ??= new Uint8Array(DETAIL.w * DETAIL.h);
+      const nextWide = spareWide;
+      const nextDetail = spareDetail;
+      for (const step of [rasterize(nextWide, WIDE.w, WIDE.h, wide, list), rasterize(nextDetail, DETAIL.w, DETAIL.h, detail, list)])
+        for (const s of step) {
+          ms += performance.now() - t0;
+          yield s;
+          t0 = performance.now();
+        }
+      // The swap: the shown maps become the spares for the next year.
+      spareWide = wideIds.image.data as Uint8Array;
+      spareDetail = detailIds.image.data as Uint8Array;
+      wideIds.image.data = nextWide;
+      detailIds.image.data = nextDetail;
       key = k;
       shown = list;
-      const start = performance.now();
-      rasterize(wideIds.image.data as Uint8Array, WIDE.w, WIDE.h, wide, list);
-      rasterize(detailIds.image.data as Uint8Array, DETAIL.w, DETAIL.h, detail, list);
       wideIds.needsUpdate = true;
       detailIds.needsUpdate = true;
-      stats.rasterMs = performance.now() - start;
+      stats.rasterMs = ms + performance.now() - t0;
       stats.shown = list.length;
     },
     setVisible(on: boolean) {

@@ -1716,6 +1716,8 @@ export async function createMapScene(
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);
   // their names are labels, above.
+  let bordersYear: WorkHandle | null = null;
+  let citiesYear: WorkHandle | null = null;
   const borders = createTerritories(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
   borders.setVisible(true);
   disposables.push(borders);
@@ -3083,13 +3085,18 @@ export async function createMapScene(
       babylonRiver.setYear(year);
       camp.setYear(year);
       travel.setYear(year);
-      borders.setYear(year);
+      // The borders and the far towns' symbols in budgeted steps (they took
+      // up to half a second inside React's effect); a newer year drops the
+      // older one's unfinished work, so scrubbing builds only the last.
+      bordersYear?.cancel();
+      bordersYear = work.add("borders", borders.setYearSteps(year), { priority: -1 });
       for (const b of borderLabels) b.object.visible = !today && shownAt(b, year);
       labelsDirty = true;
       // Before Adán nothing has a name yet.
       const stage = creationStage(year);
       for (const f of featureLabels) f.object.visible = !today && existsAt(f.feature, year) && stage === null;
-      cities.setYear(year);
+      citiesYear?.cancel();
+      citiesYear = work.add("cities", cities.setYearSteps(year), { priority: -1 });
       if (creation) creation.setYear(year, stage);
       else if (year < CREATION_UNTIL && !creationLoading) {
         creationLoading = true;
