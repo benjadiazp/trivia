@@ -1394,18 +1394,16 @@ Done (each in its own commit on the package's branch):
     (four signed bytes a vertex, sent once), so three's batch shader no
     longer warns `Vertex attribute "normal" not found` per pipeline. The
     ground's material never reads normals.
-- **The year change's phone frame (~1.1 s), open:** at -1000 → 30 at
-  Jerusalén, 29 new model draws went through the draw warm before showing
-  (`scene.debug().drawWarm`; 2 came while moving), yet no pipeline was
-  made asynchronously in that window, and the frame still makes ~30
-  pipelines (13 `MeshStandardNodeMaterial`, 7 Lambert, 6 compute), the
-  same count with or without package 4, almost all of the frame inside
-  the scene's render. Two readings fit: the new draws share pipelines
-  already made, or the warm compiles nothing because the reveal is undone
-  before three walks the target. To settle it: count the async pipelines
-  made per warm batch (the `createRenderPipelineAsync` wrapper in
-  post.ts); if it stays at zero over a session, the draw warm only delays
-  models and should come out.
+- **The year change's phone frame (~1.1 s): settled (release check,
+  below).** The draw warm never ran at a year change: every new draw
+  counted as "moving" (the camera nudged by the ground under it,
+  keepToGround, counted as a move), and it watched only the models. Of
+  the ~30 pipelines made in the frame, 13 draw and 6 compute ones came
+  from the models' buffers growing (32,768 → 131,072 copies: every pass
+  and every draw's material made anew), 6 from the road strip (three
+  drops a pipeline with its last user, and the old strip was freed before
+  the new one was drawn), the rest from the towns' new meshes and the
+  journeys' lines.
 - The journeys' lines, checked by eye at 20 km against main: the same
   lines and colours, the edges a little softer. The ~47 MB and the single
   remaining copy are read from three's code (Line2NodeMaterial's
@@ -1420,9 +1418,8 @@ shadows off only, and the bench that prints page warnings hasn't run on
 that build, so the warning's end is not yet confirmed.
 
 Not done here: #17 (now package 2's terrainBatch.ts), #12c (the post
-chain's passes, package 5), #26 (until the owner drops WebGL). Gabaón's and
-the Éxodo's camp is laid out at once when a step starts (camp.ts,
-~0.45 s on the Mac; the content agent's file). The street's heap growth
+chain's passes, package 5), #26 (until the owner drops WebGL). The Éxodo's camp
+is laid out in budgeted steps now (release check, below). The street's heap growth
 (3–14 MB/s, target 0.5).
 
 Measurements (`npm run bench:mapa`, Mac; `--phone` the iPhone proxy,
