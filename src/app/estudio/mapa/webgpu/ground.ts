@@ -8,7 +8,7 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, ivec2, length, log2, mat2, max, min, mix, normalize, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groundDetail";
 
 /**
@@ -77,7 +77,60 @@ const road = {
   on: shared(roadUniforms.roadOn, 0),
   wideBox: shared(roadUniforms.roadWideBox, new THREE.Vector4()),
   detailBox: shared(roadUniforms.roadDetailBox, new THREE.Vector4()),
+  wideRect: shared(roadUniforms.roadWideRect, new THREE.Vector4()),
+  detailRect: shared(roadUniforms.roadDetailRect, new THREE.Vector4()),
 };
+// The roads' mask before it is made: one empty texel.
+const noRoads = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat);
+noRoads.needsUpdate = true;
+/** One texel of the roads' mask (roads.ts): main coverage, track, paved coverage. */
+const roadTexel = (c: N): N => {
+  const t: N = (textureLoad(noRoads, c) as N).onRenderUpdate(() => roadUniforms.roadMask.value ?? noRoads);
+  const r = t.r.mul(255).add(0.5).floor();
+  const paved = step(127.5, r);
+  const cov = r.sub(paved.mul(128)).div(127);
+  return vec3(cov, t.g, cov.mul(paved));
+};
+/** The mask at `dU` (0-1) of a region whose texels are `rect` (x, y, w, h), blended by hand (it is packed). */
+const roadAt = (dU: N, rect: N): N => {
+  const q = rect.xy.add(dU.mul(rect.zw)).sub(0.5);
+  const i = floor(q);
+  const f = q.sub(i);
+  const lo = rect.xy;
+  const hi = rect.xy.add(rect.zw).sub(1);
+  const a: N = clamp(i, lo, hi);
+  const b: N = clamp(i.add(1), lo, hi);
+  const at = (x: N, y: N) => roadTexel(ivec2(vec2(x, y)));
+  return mix(mix(at(a.x, a.y), at(b.x, a.y), f.x), mix(at(a.x, b.y), at(b.x, b.y), f.x), f.y);
+};
+
+/**
+ * Draws the roads' mask on WebGPU (roads.ts, its GLSL twin there): each
+ * stretch a quad whose texels get the coverage of a soft line, packed with
+ * its kind, kept where larger (max blending).
+ */
+export function roadMaskNodeMaterial() {
+  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, fog: false });
+  m.toneMapped = false;
+  m.blending = THREE.CustomBlending;
+  m.blendEquation = THREE.MaxEquation;
+  m.blendSrc = THREE.OneFactor;
+  m.blendDst = THREE.OneFactor;
+  const seg: N = attribute("aSeg", "vec4");
+  const info: N = attribute("aInfo", "vec4");
+  const clip: N = attribute("aClip", "vec4");
+  const p: N = varying(positionGeometry.xy as N);
+  const ab = seg.zw.sub(seg.xy);
+  const t = clamp(dot(p.sub(seg.xy), ab).div(max(dot(ab, ab), 1e-6)), 0, 1);
+  const d = length(p.sub(seg.xy).sub(ab.mul(t)));
+  const cov = clamp(info.x.add(0.5).sub(d), 0, 1);
+  const inside: N = p.x.greaterThanEqual(clip.x).and(p.y.greaterThanEqual(clip.y)).and(p.x.lessThanEqual(clip.z)).and(p.y.lessThanEqual(clip.w));
+  m.maskNode = inside.and(cov.greaterThanEqual(0.5 / 127));
+  const kind = info.y;
+  const r = select(kind.lessThan(1.5), cov.mul(127).add(0.5).floor().add(select(kind.greaterThan(0.5), float(128), float(0))).div(255), float(0));
+  m.colorNode = vec4(r, select(kind.greaterThan(1.5), cov, float(0)), 0, 1);
+  return m;
+}
 const field = {
   on: shared(fieldUniforms.fieldOn, 0),
   box: shared(fieldUniforms.fieldBox, new THREE.Vector4()),
@@ -113,7 +166,7 @@ const inside01 = (p: N): N => p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.gr
  * drawn (the wide map under the detailed one); `under`: a finer level whose
  * loaded tiles this one leaves to it.
  */
-export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null; perTile?: boolean }) {
+export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Texture; normals?: THREE.Texture | null; photo?: boolean; hole?: { min: [number, number]; max: [number, number] }; under?: HoleMask | null; shadow?: THREE.Node | null; perTile?: boolean }) {
   const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide });
   // `perTile`: one material for every streamed tile of a level, each mesh
   // bringing its own pictures (`userData.ground`, read per object). Building
@@ -227,8 +280,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const nm: N = tileTexture(opts.normals, "normals");
       const nx = nm.r.mul(2).sub(1);
       const nz = nm.g.mul(2).sub(1);
-      demN.assign(normalize(vec3(nx, sqrt(max(0, float(1).sub(nx.mul(nx)).sub(nz.mul(nz)))), nz)));
-      const baked = max(nm.b.mul(1.5), 0.2);
+      const ny = sqrt(max(0, float(1).sub(nx.mul(nx)).sub(nz.mul(nz))));
+      demN.assign(normalize(vec3(nx, ny, nz)));
+      // The relief shading painted into the colours (terrain.ts paint: from
+      // the north-west, 45° up), worked out again from the normal, as paint
+      // did, so it can be taken out.
+      const shade = max(0, nx.mul(-0.5).sub(nz.mul(0.5)).add(ny.mul(Math.SQRT1_2)));
+      const painted = opts.photo === false ? min(1.3, shade.mul(0.74 / Math.SQRT1_2).add(0.32)) : min(1.25, shade.mul(0.62 / Math.SQRT1_2).add(0.5));
+      const baked = max(painted, 0.2);
       const skyLight: N = skyAt(demN, float(6));
       const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
       const light = mix(vec3(1), hue, 0.3).mul(0.5).add(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun));
@@ -532,8 +591,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // wide; close in, the strips on the ground take over.
     If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
       const dU = inBox(ground, road.detailBox);
-      const at = { level: float(0) };
-      const rm: N = select(inside01(dU), sharedTexture(roadUniforms.roadDetail, dU, at), sharedTexture(roadUniforms.roadWide, inBox(ground, road.wideBox), at));
+      const inDetail = inside01(dU);
+      const rm: N = roadAt(select(inDetail, dU, clamp(inBox(ground, road.wideBox), 0, 1)), select(inDetail, road.detailRect, road.wideRect));
       const far = smoothstep(0.02, 0.2, px);
       const main = smoothstep(0.15, 0.6, rm.r).mul(far.mul(0.5).oneMinus());
       const track = smoothstep(0.15, 0.6, rm.g).mul(0.7).mul(far.oneMinus());

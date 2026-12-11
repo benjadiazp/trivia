@@ -3,7 +3,7 @@
 // drifting over the land, and flocks of birds. All of it is drawn by the
 // terrain's own shaders and one small mesh, so it costs almost nothing; the
 // page only keeps redrawing while the animation is on.
-import { ROAD_GLSL, roadUniforms } from "./roads";
+import { ROAD_DECLARATIONS, ROAD_GLSL, roadUniforms } from "./roads";
 import { FIELD_GLSL, fieldUniforms } from "./farmland";
 import { TERRITORY_GLSL, territoryUniforms } from "./territories";
 import { SKY_GLSL, skyUniforms } from "./sky";
@@ -133,10 +133,7 @@ float lifeNoise(vec2 p) {
 
 const NOISE = /* glsl */ `
 uniform sampler2D kindMap;
-uniform sampler2D roadWide, roadDetail;
-uniform vec4 roadWideBox, roadDetailBox;
-uniform vec2 roadTexel;
-uniform float roadOn;
+` + ROAD_DECLARATIONS + `
 uniform sampler2D fieldMap;
 uniform vec4 fieldBox;
 uniform float fieldOn, fieldMeters, fieldSeason, fieldTexel;
@@ -402,6 +399,20 @@ export function addLife(shader: THREE.WebGLProgramParametersWithUniforms, kind: 
 }
 
 /** A texture of what the ground is: read as plain data, never smoothed into colors. */
+/**
+ * The ground's normals (terrain.ts paint, WebGPU only): two bytes a sample,
+ * rows from the south up. RG8: half the memory of the RGBA canvas they were.
+ */
+export function normalTexture(data: Uint8Array, width: number, height: number) {
+  const t = new THREE.DataTexture(data, width, height, THREE.RGFormat, THREE.UnsignedByteType);
+  t.colorSpace = THREE.NoColorSpace;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
 export function kindTexture(canvas: HTMLCanvasElement) {
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.NoColorSpace;

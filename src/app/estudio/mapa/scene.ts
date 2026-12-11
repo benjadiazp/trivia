@@ -15,7 +15,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
-import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, storyUniforms } from "./life";
+import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { setWeatherYear } from "./weather";
@@ -355,8 +355,8 @@ export async function createMapScene(
   const detailTexture = texture(built.detailCanvas);
   const wideKind = kindTexture(built.wideKind);
   const detailKind = kindTexture(built.detailKind);
-  const wideNormals = built.wideNormals ? kindTexture(built.wideNormals) : null;
-  const detailNormals = built.detailNormals ? kindTexture(built.detailNormals) : null;
+  const wideNormals = built.wideNormals ? normalTexture(built.wideNormals, meta.regions.wide.width, meta.regions.wide.height) : null;
+  const detailNormals = built.detailNormals ? normalTexture(built.detailNormals, meta.regions.detail.width, meta.regions.detail.height) : null;
 
   // Both sides: the skirts under the chunk edges are seen from either side.
   const detailMaterial = new THREE.MeshBasicMaterial({ map: detailTexture, side: THREE.DoubleSide });
@@ -590,8 +590,8 @@ export async function createMapScene(
   if (gpu) {
     // WebGPU: the ground's node material in place of the patched GLSL.
     const swap = new Map<THREE.Material, THREE.Material>([
-      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] }, shadow: shadows?.node })],
-      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, under: holeMask(fineLevel), shadow: shadows?.node })],
+      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, photo: !!wideColors, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] }, shadow: shadows?.node })],
+      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, photo: !!detailColors, under: holeMask(fineLevel), shadow: shadows?.node })],
     ]);
     const swapped: THREE.Mesh[] = [];
     terrainGroup.traverse((o) => {
@@ -724,11 +724,11 @@ export async function createMapScene(
         map.colorSpace = THREE.SRGBColorSpace;
         map.anisotropy = maxAnisotropy();
         const kindMap = kindTexture(kind);
-        const normalMap = normals ? kindTexture(normals) : null;
+        const normalMap = normals ? normalTexture(normals, canvas.width, canvas.height) : null;
         // WebGPU: the level's one material, each tile's meshes bringing their
         // own pictures (groundNodeMaterial `perTile`), so a new tile doesn't
         // build the ground's shader again.
-        if (gpu && !levelMaterial) levelMaterial = gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, perTile: true });
+        if (gpu && !levelMaterial) levelMaterial = gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, perTile: true });
         const material: THREE.Material = levelMaterial ?? new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
         if (!gpu) {
           material.onBeforeCompile = (shader) => {
@@ -1455,7 +1455,7 @@ export async function createMapScene(
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
   let inTown: (x: number, z: number) => boolean = () => false;
-  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z), work);
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z), work, { renderer, gpuMaterial: gpu ? () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material : undefined });
   roads.setVisible(true);
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);

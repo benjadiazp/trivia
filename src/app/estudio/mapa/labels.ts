@@ -45,8 +45,13 @@ export function createLabelLayer(o: { gpuMaterial?: (atlas: THREE.Texture, size:
   const ctx = canvas.getContext("2d")!;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.generateMipmaps = true;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  // The names are drawn at their atlas size or larger on a Retina screen
+  // (the Mac, the iPads and iPhones: 2-3 device pixels a CSS pixel), so the
+  // atlas needs no smaller copies there (11 MB of them). On a plain screen it
+  // is drawn at half size: there the mips keep the letters smooth.
+  const mips = window.devicePixelRatio < 1.5;
+  texture.generateMipmaps = mips;
+  texture.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   const sprites = new Map<string, Sprite>();
   // Shelves: rows of sprites, each as tall as its tallest.
   let shelfX = 0;
