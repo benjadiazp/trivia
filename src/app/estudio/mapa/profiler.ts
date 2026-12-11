@@ -196,16 +196,18 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     endDraw() {
       if (webgpu && ext) {
         // Every pass of the frame is timed; read them all every few frames.
+        // three's resolve gives the time of the last frame read, not the sum
+        // of the frames since the last read: that is one frame's time as it
+        // is (it used to be divided by the frames, reading ~4× too low).
         unresolved++;
         if (resolving || unresolved < 4) return;
         resolving = true;
-        const n = unresolved;
         unresolved = 0;
         Promise.all([webgpu.resolveTimestampsAsync("render"), webgpu.resolveTimestampsAsync("compute")])
           .then(([r, c]) => {
-            const ms = ((r ?? 0) + (c ?? 0)) / n;
+            const ms = (r ?? 0) + (c ?? 0);
             gpuSum += ms;
-            computeSum += (c ?? 0) / n;
+            computeSum += c ?? 0;
             gpuCount++;
             gpuMean = gpuMean === null ? ms : gpuMean * 0.8 + ms * 0.2;
             if (breakdown) samples.push(ms);

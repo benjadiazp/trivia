@@ -22,6 +22,17 @@ export type Impostor = {
   dispose: () => void;
 };
 
+// The one depth texture the WebGPU bakes draw with (all atlases are the same size).
+let sharedDepth: THREE.DepthTexture | null = null;
+const bakeDepth = (renderer: THREE.WebGLRenderer) => {
+  if (!sharedDepth) {
+    // The type three would pick itself: 32-bit float with a reversed depth buffer.
+    const reversed = (renderer as unknown as { reversedDepthBuffer?: boolean }).reversedDepthBuffer === true;
+    sharedDepth = new THREE.DepthTexture(COLS * TILE, ROWS * TILE, reversed ? THREE.FloatType : THREE.UnsignedIntType);
+  }
+  return sharedDepth;
+};
+
 /** Bakes the atlas of a model's views (its lightest level is enough). */
 export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D): Impostor {
   // The WebGPU renderer (webgpu/models.ts) draws into a plain RenderTarget.
@@ -32,7 +43,11 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object
   const center = box.getCenter(new THREE.Vector3());
   const size = Math.max(dims.x, dims.y, dims.z) * 1.05;
   const options = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter } as const;
-  const target = gpu ? new THREE.RenderTarget(COLS * TILE, ROWS * TILE, options) : new THREE.WebGLRenderTarget(COLS * TILE, ROWS * TILE, options);
+  // On WebGPU every atlas would keep a depth texture of its own for good
+  // (1.6 MB each, ~120 MB over the 77 atlases of Jerusalén), needed only
+  // while it is baked: they all share one. three leaves a depth texture it
+  // didn't make alone when a target is disposed.
+  const target = gpu ? new THREE.RenderTarget(COLS * TILE, ROWS * TILE, { ...options, depthTexture: bakeDepth(renderer) }) : new THREE.WebGLRenderTarget(COLS * TILE, ROWS * TILE, options);
   const scene = new THREE.Scene();
   // The same light as the actors on the map (story.ts).
   const sun = new THREE.DirectionalLight("#fff1d6", 1.6);
