@@ -26,7 +26,7 @@ type Entry = { name: string; task: WorkTask; priority: number; idle: boolean; do
 
 export type FrameWork = ReturnType<typeof createFrameWork>;
 
-export function createFrameWork(o: { moving: () => boolean; requestRender: () => void }) {
+export function createFrameWork(o: { moving: () => boolean; requestRender: () => void; hold?: () => boolean }) {
   const low = BUDGET.tier === "low";
   // Milliseconds of building a frame may take after it is drawn.
   const budget = () => (o.moving() ? (low ? 2.5 : 4) : low ? 4 : 8);
@@ -84,7 +84,8 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
   };
   const afterFrame = () => {
     if (disposed) return;
-    run(budget(), true);
+    // Nothing that draws may run while pipelines are compiled (post.warm).
+    if (!o.hold?.()) run(budget(), true);
     schedule();
   };
   // After the frame is drawn: a message posted from requestAnimationFrame
@@ -105,7 +106,7 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
           (d) => {
             idleId = 0;
             if (disposed) return;
-            run(Math.min(budget(), Math.max(1, d.timeRemaining() - 1)), true);
+            if (!o.hold?.()) run(Math.min(budget(), Math.max(1, d.timeRemaining() - 1)), true);
             schedule();
           },
           { timeout: 500 }

@@ -1,13 +1,16 @@
 // The map's terrain as plain numbers and arrays: the heights, the painted
 // texture and the meshes. Built in steps that let the page breathe between
-// them, so the loading message keeps moving. (A worker was tried: browsers
-// run it on slow cores, three times slower, and the offline cache kept old
-// copies of it after an update, since its file name doesn't change.)
+// them, so the loading message keeps moving. (Building it all in a worker
+// was tried: browsers run it on slow cores, three times slower. Only the
+// reading of the files is there now, terrain.worker.ts: the photos' pixels
+// and the heights, which waited on nothing else and stalled the page.)
 //
 // The meshes come in chunks, each at several levels of detail: the scene
 // draws the fine ones near the camera and coarse ones far away, and skips
 // chunks off screen. The texture carries the fine look (coasts, rivers,
 // shading), so a coarse mesh far away loses nothing visible.
+
+import { undelta } from "./terrainUnpack";
 
 /** A grid of samples: sample (col, row) sits at the centre of its cell. */
 export type Grid = { lon: [number, number]; lat: [number, number]; width: number; height: number };
@@ -19,9 +22,78 @@ export type FineRegion = Grid & { tile: number; tiles: Record<string, string>; c
 /** A loaded photo: its pixels (RGBA) over a region's area. */
 export type ColorGrid = Grid & { rgba: Uint8ClampedArray };
 
+// The photos are read in a worker (terrain.worker.ts) where the browser
+// has OffscreenCanvas; otherwise, or if it fails, here as before.
+let photoWorker: Worker | null | undefined;
+// Asks held until the worker says it is ready; past PHOTO_WAIT ms without
+// that, the photos and heights are read here instead.
+let workerReady: Promise<boolean> = Promise.resolve(false);
+const PHOTO_WAIT = 4000;
+let photoId = 0;
+type WorkerAnswer = { width: number; height: number; rgba: Uint8ClampedArray; heights: Int16Array };
+const photoWaiting = new Map<number, { resolve: (r: WorkerAnswer) => void; reject: (e: Error) => void }>();
+const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: string; width: number }) => {
+  if (photoWorker === undefined) {
+    photoWorker = null;
+    if (typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined")
+      try {
+        photoWorker = new Worker(new URL("./terrain.worker.ts", import.meta.url), { type: "module" });
+        let ready: (ok: boolean) => void = () => {};
+        workerReady = new Promise<boolean>((resolve) => {
+          ready = resolve;
+          setTimeout(() => resolve(false), PHOTO_WAIT);
+        });
+        photoWorker.onmessage = (e) => {
+          if (e.data.ready) return ready(true);
+          const w = photoWaiting.get(e.data.id);
+          photoWaiting.delete(e.data.id);
+          if ("error" in e.data) w?.reject(new Error(e.data.error));
+          else w?.resolve(e.data);
+        };
+        photoWorker.onerror = () => {
+          ready(false);
+          for (const w of photoWaiting.values()) w.reject(new Error("terrain worker"));
+          photoWaiting.clear();
+          photoWorker?.terminate();
+          photoWorker = null;
+        };
+      } catch {
+        photoWorker = null;
+      }
+  }
+  const worker = photoWorker;
+  if (!worker) return null;
+  return workerReady.then(
+    (ok) =>
+      new Promise<WorkerAnswer>((resolve, reject) => {
+        if (!ok) return reject(new Error("terrain worker not ready"));
+        const id = ++photoId;
+        photoWaiting.set(id, { resolve, reject });
+        worker.postMessage({ ...ask, id, url: new URL(ask.url, location.href).href });
+      })
+  );
+};
+
+/** A height file fetched and unpacked (in the worker where there is one). */
+export async function fetchHeights(url: string, width: number) {
+  const off = inWorker({ kind: "heights", url, width });
+  if (off) {
+    const got = await off.catch(() => null);
+    if (got) return got.heights;
+  }
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return unpack(response, width);
+}
+
 /** Loads a region's photo into pixels. */
 export async function loadColors(region: Grid & { color?: ColorFile }): Promise<ColorGrid | undefined> {
   if (!region.color) return undefined;
+  const off = inWorker({ kind: "photo", url: region.color.file });
+  if (off) {
+    const got = await off.catch(() => null);
+    if (got) return { lon: region.lon, lat: region.lat, width: got.width, height: got.height, rgba: got.rgba };
+  }
   const response = await fetch(region.color.file);
   if (!response.ok) throw new Error(`${region.color.file}: ${response.status}`);
   const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none" });
@@ -46,10 +118,7 @@ export type TerrainMeta = { midLat: number; source: string; regions: { wide: Reg
 /** Heights as the build script stores them: row differences, gzipped. */
 export async function unpack(response: Response, width: number) {
   const stream = response.body!.pipeThrough(new DecompressionStream("gzip"));
-  const delta = new Int16Array(await new Response(stream).arrayBuffer());
-  const h = new Int16Array(delta.length);
-  for (let i = 0; i < delta.length; i++) h[i] = i % width === 0 ? delta[i] + (i >= width ? h[i - width] : 0) : delta[i] + h[i - 1];
-  return h;
+  return undelta(new Int16Array(await new Response(stream).arrayBuffer()), width);
 }
 
 // World units: 1 unit = 10 km. Heights are exaggerated so the hills show.
