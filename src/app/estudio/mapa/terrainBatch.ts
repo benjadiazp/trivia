@@ -19,10 +19,12 @@
 // - the shadow twin is a second batch on layer 1 with the caster material,
 //   sharing this one's geometry, instances and matrices, with its own draw
 //   list (each shadow camera culls for itself).
-// Streamed tiles reuse slots: a slot keeps room for a full tile's levels,
-// and the batch's geometry grows (×2) when all are taken. Their pictures
-// are layers of texture arrays (`layers`, made for every slot at once with
-// the level's first tile), the layer being the slot (= instance) number.
+// Streamed tiles reuse slots (instances). Only the level a piece draws is in
+// the batch's buffers: geometries are kept by level and handed from piece to
+// piece as they change level, and the buffers grow by half when full (every
+// level of every slot took +420 MB at street level). Their pictures are
+// layers of texture arrays (`layers`, made for every slot at once with the
+// level's first tile), the layer being the slot (= instance) number.
 import * as THREE from "three";
 import type { Chunk, ChunkLevel } from "./terrain";
 
@@ -45,6 +47,13 @@ export type TerrainPiece = {
   /** The slot: the layer of the batch's texture arrays. */
   readonly slot: number;
 };
+
+/**
+ * How the ground is drawn on WebGPU when the page doesn't say
+ * (`?terreno=lotes|mapas|piezas`): "lotes" every map and streamed level
+ * batched, "mapas" only the wide and detailed maps, "piezas" a LOD each.
+ */
+export const terrainBatchDefault = (): "lotes" | "mapas" | "piezas" => "piezas";
 
 /** A streamed level's pictures, one layer per slot (webgpu/ground.ts reads them by instance). */
 export type TileLayers = { map: THREE.DataArrayTexture; kind: THREE.DataArrayTexture; normals: THREE.DataArrayTexture | null; size: number };
@@ -93,19 +102,21 @@ export function createTerrainBatch(o: {
   material: THREE.Material;
   caster?: THREE.Material | null;
   slots: number;
-  /** Vertices and indices each level of a slot keeps (streamed levels). */
+  /** Vertices and indices a streamed tile's levels take at most (a geometry kept for a level has this room, to be reused by any tile). */
   slot?: { vertices: number; indices: number }[];
-  /** Total room when every piece is known at once (the wide and detailed maps). */
+  /** Every piece's levels together (the wide and detailed maps): the room to start from. */
   total?: { vertices: number; indices: number };
-  /** All slots made at once (no growing): for checking. */
+  /** Was: all slots made at once (no growing), for checking. No longer used. */
   fixed?: boolean;
   pictures?: { size: number; normals: boolean; anisotropy: number };
 }) {
-  const growing = !!o.slot;
+  // Room to start with: one tile's levels, or a sixteenth of every map
+  // piece's levels (most draw a coarse level); it grows by a quarter more
+  // than it lacks when full (makeGeometry). Room is never given back (the
+  // geometries a level no longer draws are kept for the next piece that does).
   const perSlot = o.slot ? o.slot.reduce((s, l) => ({ vertices: s.vertices + l.vertices, indices: s.indices + l.indices }), { vertices: 0, indices: 0 }) : null;
-  let capacity = growing && !o.fixed ? Math.min(o.slots, 8) : o.slots;
-  const room = () => (perSlot ? { vertices: perSlot.vertices * capacity, indices: perSlot.indices * capacity } : o.total!);
-  const batch = new THREE.BatchedMesh(o.slots, room().vertices, room().indices, o.material);
+  const start = perSlot ?? { vertices: Math.ceil(o.total!.vertices / 16), indices: Math.ceil(o.total!.indices / 16) };
+  const batch = new THREE.BatchedMesh(o.slots, start.vertices, start.indices, o.material);
   batch.frustumCulled = false;
   batch.perObjectFrustumCulled = true;
   // Front to back: the GPU skips what nearer ground hides.
@@ -169,10 +180,13 @@ export function createTerrainBatch(o: {
   layers = makeLayers(o.slots, null);
 
   type Slot = TerrainPiece & {
-    geometries: number[];
     instance: number;
+    /** Its levels, as the chunk has them (pads.ts levels them in place; `changed()` sends the drawn one again). */
     levels: ChunkLevel[];
     current: number;
+    /** The geometry of the batch drawing it now, and the level that geometry holds (-1: none). */
+    gid: number;
+    glevel: number;
     attached: boolean;
     shown: boolean;
     center: THREE.Vector3;
@@ -182,40 +196,126 @@ export function createTerrainBatch(o: {
   const free: Slot[] = [];
   const matrix = new THREE.Matrix4();
 
-  // The batch's position array changed (it grew): every slot's views follow.
-  const repoint = () => {
-    const pos = batch.geometry.getAttribute("position").array as Float32Array;
-    for (const s of slots)
-      s.geometries.forEach((g, i) => {
-        const info = self._geometryInfo[g];
-        if (s.levels[i]) s.levels[i].positions = pos.subarray(info.vertexStart * 3, (info.vertexStart + info.vertexCount) * 3);
-      });
+  // Only the level each piece draws is in the batch (it was every level of
+  // every slot: +420 MB of buffers at street level, where most tiles draw a
+  // coarse level). Geometries are kept by level for reuse: a piece that
+  // changes level gives its geometry back and takes (or makes) one of its
+  // new level, which is filled from the chunk's own arrays.
+  type Kept = { id: number; vertices: number; indices: number };
+  const kept = new Map<number, Kept[]>();
+  const room = new Map<number, Kept>();
+  const reserveOf = (level: number, l: ChunkLevel) => ({ vertices: Math.max(l.positions.length / 3, o.slot?.[level]?.vertices ?? 0), indices: Math.max(l.index.length, o.slot?.[level]?.indices ?? 0) });
+  // Where the next geometry goes (three's own counters, read through its fields).
+  const next = () => {
+    const s = batch as unknown as { _nextVertexStart: number; _nextIndexStart: number; _maxVertexCount: number; _maxIndexCount: number };
+    return s;
   };
-  const grow = () => {
-    capacity = Math.min(o.slots, capacity * 2);
-    const r = room();
-    batch.setGeometrySize(r.vertices, r.indices);
-    repoint();
+  const makeGeometry = (level: number, l: ChunkLevel): Kept => {
+    const r = reserveOf(level, l);
+    const s = next();
+    if (s._nextVertexStart + r.vertices > s._maxVertexCount || s._nextIndexStart + r.indices > s._maxIndexCount)
+      // A quarter more than it lacks (by the room taken so far), so it grows now and then, not every tile.
+      batch.setGeometrySize(Math.ceil(Math.max(s._maxVertexCount, (s._nextVertexStart + r.vertices) * 1.25)), Math.ceil(Math.max(s._maxIndexCount, (s._nextIndexStart + r.indices) * 1.25)));
+    const id = batch.addGeometry(levelGeometry(l), r.vertices, r.indices);
+    const k = { id, ...r };
+    room.set(id, k);
+    return k;
+  };
+  const takeGeometry = (level: number, l: ChunkLevel): number => {
+    const list = kept.get(level);
+    const need = l.positions.length / 3;
+    const at = list ? list.findIndex((k) => k.vertices >= need && k.indices >= l.index.length) : -1;
+    const id = at < 0 ? makeGeometry(level, l).id : list!.splice(at, 1)[0].id;
+    fill(id, l);
+    return id;
+  };
+  const giveBack = (s: Slot) => {
+    if (s.gid < 0) return;
+    const list = kept.get(s.glevel) ?? [];
+    list.push(room.get(s.gid)!);
+    kept.set(s.glevel, list);
+    s.gid = -1;
+    s.glevel = -1;
+  };
+  /** A level's vertices and indices into a geometry of the batch (typed-array copies: three's own copy goes value by value). */
+  const fill = (id: number, l: ChunkLevel) => {
+    const info = self._geometryInfo[id] as Internals["_geometryInfo"][number] & { indexStart: number; indexCount: number; start: number; count: number };
+    const g = batch.geometry;
+    const pos = g.getAttribute("position") as THREE.BufferAttribute;
+    const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+    const index = g.getIndex()!;
+    const v0 = info.vertexStart;
+    const n = l.positions.length / 3;
+    (pos.array as Float32Array).set(l.positions, v0 * 3);
+    (uv.array as Float32Array).set(l.uvs, v0 * 2);
+    const dst = index.array as Uint32Array | Uint16Array;
+    const src = l.index;
+    const i0 = info.indexStart;
+    for (let i = 0; i < src.length; i++) dst[i0 + i] = v0 + src[i];
+    pos.addUpdateRange(v0 * 3, n * 3);
+    pos.needsUpdate = true;
+    uv.addUpdateRange(v0 * 2, n * 2);
+    uv.needsUpdate = true;
+    index.addUpdateRange(i0, src.length);
+    index.needsUpdate = true;
+    info.vertexCount = n;
+    info.indexCount = src.length;
+    info.start = i0;
+    info.count = src.length;
+    // Its bounds from the level's own vertices, kept (three would walk the
+    // index for them, twice, at every level change: ~400,000 reads for a
+    // tile's finest level). The same box; the sphere round the box's centre.
+    const b = boundsOf(l);
+    info.boundingBox = b.box.clone();
+    info.boundingSphere = b.sphere.clone();
+    (batch as unknown as { _visibilityChanged: boolean })._visibilityChanged = true;
+  };
+  const bounds = new WeakMap<ChunkLevel, { box: THREE.Box3; sphere: THREE.Sphere }>();
+  const boundsOf = (l: ChunkLevel) => {
+    let b = bounds.get(l);
+    if (b) return b;
+    const p = l.positions;
+    const box = new THREE.Box3();
+    for (let i = 0; i < p.length; i += 3) {
+      if (p[i] < box.min.x) box.min.x = p[i];
+      if (p[i] > box.max.x) box.max.x = p[i];
+      if (p[i + 1] < box.min.y) box.min.y = p[i + 1];
+      if (p[i + 1] > box.max.y) box.max.y = p[i + 1];
+      if (p[i + 2] < box.min.z) box.min.z = p[i + 2];
+      if (p[i + 2] > box.max.z) box.max.z = p[i + 2];
+    }
+    const sphere = new THREE.Sphere();
+    box.getCenter(sphere.center);
+    const { x, y, z } = sphere.center;
+    let r2 = 0;
+    for (let i = 0; i < p.length; i += 3) r2 = Math.max(r2, (p[i] - x) ** 2 + (p[i + 1] - y) ** 2 + (p[i + 2] - z) ** 2);
+    sphere.radius = Math.sqrt(r2);
+    bounds.set(l, (b = { box, sphere }));
+    return b;
+  };
+  /** A piece draws this level now: its geometry in the batch. */
+  const show = (s: Slot, level: number) => {
+    if (s.gid >= 0 && s.glevel === level) return;
+    giveBack(s);
+    s.gid = takeGeometry(level, s.levels[level]);
+    s.glevel = level;
+    batch.setGeometryIdAt(s.instance, s.gid);
   };
 
-  const newSlot = (chunk: Chunk): Slot => {
-    const geometries = chunk.levels.map((level, i) => {
-      const g = levelGeometry(level);
-      const id = batch.addGeometry(g, o.slot ? o.slot[i].vertices : -1, o.slot ? o.slot[i].indices : -1);
-      return id;
-    });
-    makeTwin();
-    const instance = batch.addInstance(geometries[geometries.length - 1]);
+  const newSlot = (): Slot => {
     const slot: Slot = {
-      geometries,
-      instance,
+      instance: -1,
       levels: [],
-      current: geometries.length - 1,
+      current: 0,
+      gid: -1,
+      glevel: -1,
       attached: false,
       shown: true,
       center: new THREE.Vector3(),
       box: { minX: 0, maxX: 0, minZ: 0, maxZ: 0, top: 0 },
-      slot: instance,
+      get slot() {
+        return this.instance;
+      },
       get visible() {
         return this.shown;
       },
@@ -231,19 +331,15 @@ export function createTerrainBatch(o: {
         return this.attached ? this.levels[this.current]?.positions ?? null : null;
       },
       changed() {
-        const attr = batch.geometry.getAttribute("position") as THREE.BufferAttribute;
-        for (const g of this.geometries) {
-          const info = self._geometryInfo[g];
-          attr.addUpdateRange(info.vertexStart * 3, info.vertexCount * 3);
-          info.boundingBox = null;
-          info.boundingSphere = null;
-        }
-        attr.needsUpdate = true;
+        // Levelled by pads: every level's bounds again (when next drawn), the drawn one sent now.
+        for (const l of this.levels) bounds.delete(l);
+        if (this.attached && this.gid >= 0) fill(this.gid, this.levels[this.glevel]);
       },
       release() {
         if (!this.attached) return;
         this.attached = false;
         batch.setVisibleAt(this.instance, false);
+        giveBack(this);
         free.push(this);
       },
     };
@@ -251,30 +347,25 @@ export function createTerrainBatch(o: {
     return slot;
   };
 
-  /** Shows a chunk (a streamed tile: in a free slot, its levels copied in). */
+  /** Shows a chunk (a streamed tile: in a free slot). */
   const add = (chunk: Chunk, pictures?: { map: Uint8Array; kind: Uint8Array; normals?: Uint8Array | null }): TerrainPiece => {
-    let slot = growing ? free.pop() : undefined;
-    if (slot) {
-      chunk.levels.forEach((level, i) => batch.setGeometryAt(slot!.geometries[i], levelGeometry(level)));
-    } else {
-      if (growing && slots.length >= capacity) {
-        if (capacity >= o.slots) throw new Error("terrainBatch: no free slot");
-        grow();
-      }
-      slot = newSlot(chunk);
+    let slot = free.pop();
+    const fresh = !slot;
+    if (!slot) {
+      if (slots.length >= o.slots) throw new Error("terrainBatch: no free slot");
+      slot = newSlot();
     }
-    // The levels from now on are views into the batch's array: pads level
-    // them in place and drawnGround reads what is drawn.
-    const pos = batch.geometry.getAttribute("position").array as Float32Array;
-    slot.levels = chunk.levels.map((level, i) => {
-      const info = self._geometryInfo[slot!.geometries[i]];
-      level.positions = pos.subarray(info.vertexStart * 3, (info.vertexStart + info.vertexCount) * 3);
-      return level;
-    });
+    slot.levels = chunk.levels;
     slot.center.set(...chunk.center);
     slot.box = boxOf(chunk);
     slot.current = chunk.levels.length - 1;
-    batch.setGeometryIdAt(slot.instance, slot.geometries[slot.current]);
+    // The coarsest level first, as THREE.LOD showed a new chunk; update() picks the right one.
+    if (fresh) {
+      slot.gid = takeGeometry(slot.current, slot.levels[slot.current]);
+      slot.glevel = slot.current;
+      makeTwin();
+      slot.instance = batch.addInstance(slot.gid);
+    } else show(slot, slot.current);
     batch.setMatrixAt(slot.instance, matrix.makeTranslation(slot.center));
     slot.attached = true;
     slot.shown = true;
@@ -322,7 +413,7 @@ export function createTerrainBatch(o: {
         }
         if (level !== s.current) {
           s.current = level;
-          batch.setGeometryIdAt(s.instance, s.geometries[level]);
+          show(s, level);
         }
       }
     },
@@ -340,9 +431,13 @@ export function createTerrainBatch(o: {
         return sum > 0;
       };
       const on = slots.filter((s) => s.attached);
+      const g = batch.geometry;
       return {
         slots: slots.length,
-        capacity,
+        geometries: room.size,
+        vertices: (g.getAttribute("position") as THREE.BufferAttribute | undefined)?.count ?? 0,
+        indices: g.getIndex()?.count ?? 0,
+        index16: g.getIndex()?.array instanceof Uint16Array,
         attached: on.length,
         visible: on.filter((s) => s.shown).length,
         levels: on.map((s) => s.current).join(""),
