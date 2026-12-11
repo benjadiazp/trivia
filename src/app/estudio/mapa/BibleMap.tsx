@@ -366,6 +366,8 @@ export default function BibleMap() {
       return;
     }
     const played = scene.playStory(storyStep(journey, step), { shiftX: cardShift() });
+    // The next step's ground and characters, fetched while this one plays.
+    if (step + 1 < journey.steps.length) scene.prefetchStory(storyStep(journey, step + 1));
     // A creative day plays the world changing, from its own period to the next one's.
     const here = journey.steps[step];
     if (here.period !== undefined) {

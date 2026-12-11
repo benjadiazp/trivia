@@ -27,11 +27,11 @@ import { createVfx } from "./vfx";
 import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
 import { createWalk } from "./walk";
-import { createStory, type StoryStep } from "./story";
+import { charactersOf, createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createContactShadows } from "./contactShadows";
 import { currentGraphics, type Graphics } from "./graphics";
-import { createModels, METER } from "./models";
+import { createModels, METER, MODELS } from "./models";
 import { createMasonryMaterial } from "./masonry";
 import { createTowns } from "./towns";
 import { createBabylonRiver } from "./babylon";
@@ -91,6 +91,8 @@ export type MapScene = {
   /** Shows a story step at time t (seconds), still. */
   seekStory: (step: StoryStep, t: number) => void;
   stopStory: () => void;
+  /** While a step plays: the next step's ground tiles and characters' models fetched ahead, into the HTTP cache (#27). */
+  prefetchStory: (step: StoryStep) => void;
   /** The creative days: the world changes from one stage to another (creation.ts); resolves when done. */
   playCreation: (from: number, to: number) => Promise<void>;
   /** Frames a point (a creative day's view); `distance` in world units, `shiftX` as in flyTo. */
@@ -1716,6 +1718,35 @@ export async function createMapScene(
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);
   // their names are labels, above.
+  // The next story step's files, fetched ahead while this one plays (#27):
+  // its ground tiles around the place (fine and ultra, 3×3 each; the centre
+  // alone of each on phones) and its characters' models. Only into the
+  // HTTP cache (the names carry a hash), nothing built: no memory held.
+  let prefetch: WorkHandle | null = null;
+  const prefetched = new Set<string>();
+  const tilesAround = (region: FineRegion | undefined, lat: number, lon: number) => {
+    if (!region) return [];
+    const x = (((lon - region.lon[0]) / (region.lon[1] - region.lon[0])) * region.width) / region.tile;
+    const y = (((region.lat[1] - lat) / (region.lat[1] - region.lat[0])) * region.height) / region.tile;
+    const reach = BUDGET.tier === "low" ? 0 : 1;
+    const out: string[] = [];
+    for (let dy = -reach; dy <= reach; dy++)
+      for (let dx = -reach; dx <= reach; dx++) {
+        const file = region.tiles[`${Math.floor(x) + dx}-${Math.floor(y) + dy}`];
+        if (file) out.push(file);
+      }
+    return out;
+  };
+  function* prefetchSteps(step: StoryStep) {
+    const [lat, lon] = step.to;
+    const files = [...tilesAround(meta.regions.fine, lat, lon), ...tilesAround(meta.regions.ultra, lat, lon), ...charactersOf(step.people, step.year).flatMap((id) => MODELS[id]?.files.slice(0, 2) ?? [])];
+    for (const file of files) {
+      if (prefetched.has(file)) continue;
+      prefetched.add(file);
+      void fetch(file, { priority: "low" } as RequestInit).catch(() => prefetched.delete(file));
+      yield "prefetch";
+    }
+  }
   let bordersYear: WorkHandle | null = null;
   let citiesYear: WorkHandle | null = null;
   const borders = createTerritories(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail);
@@ -3198,7 +3229,12 @@ export async function createMapScene(
       // Low over the land, so the sky of each day is seen too.
       frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity), z)], { distance, shiftX, pitch: 0.42 });
     },
+    prefetchStory(step) {
+      prefetch?.cancel();
+      prefetch = work.add("prefetch", prefetchSteps(step), { idle: true, priority: 10 });
+    },
     stopStory() {
+      prefetch?.cancel();
       story.stop();
       camp.setStory(null);
       score.stop();
