@@ -8,7 +8,8 @@ import { nameAt as at } from "./resolve.mjs";
 
 export function summary(r) {
   const f = r.frames;
-  const pic = r.firstPicture ?? f.find(([, dt]) => dt < 40)?.[0] ?? 0;
+  // The map's own mark (scene.ts); older builds: the first pipeline made (the first frame drawn).
+  const pic = r.marks?.["first-picture"] ?? r.pipes?.[0]?.[0] ?? r.firstPicture ?? 0;
   const after = f.filter(([t]) => t >= pic);
   const first10 = after.filter(([t]) => t < pic + 10000);
   return {
