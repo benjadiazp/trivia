@@ -22,9 +22,34 @@ export { blockNodeMaterial } from "./blocks";
 export { createShadows, shadowQuality, type Shadows } from "./shadows";
 export { createPost, type Post } from "./post";
 
+/**
+ * A journey's line, see-through by blending. three's own see-through wide
+ * line mixes itself with a copy of the frame drawn so far, with mips
+ * (viewportOpaqueMipTexture): a full-screen copy and mip chain every frame,
+ * ~47 MB at 2×, for a few thin lines. Here the line's colour and alpha go
+ * out as they are and the GPU blends them; it is still drawn with the
+ * see-through things (after the ground, farthest first).
+ */
+class RouteLineMaterial extends THREE.Line2NodeMaterial {
+  constructor(look: ConstructorParameters<typeof THREE.Line2NodeMaterial>[0]) {
+    super(look);
+    this.blending = THREE.NormalBlending;
+  }
+  setupDiffuseColor(builder: Parameters<THREE.Line2NodeMaterial["setupDiffuseColor"]>[0]) {
+    // Not see-through for this step only: three's mix with the frame's copy is skipped.
+    const see = this.transparent;
+    this.transparent = false;
+    try {
+      super.setupDiffuseColor(builder);
+    } finally {
+      this.transparent = see;
+    }
+  }
+}
+
 /** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
 export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>
-  new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], new THREE.Line2NodeMaterial(look)) as unknown as import("three").Object3D;
+  new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], new RouteLineMaterial(look)) as unknown as import("three").Object3D;
 export { createGpuWater } from "./water";
 
 /**

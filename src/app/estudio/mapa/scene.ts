@@ -3206,6 +3206,7 @@ export async function createMapScene(
       work: { pending: work.pending, report: work.report },
       masonry: masonryStatus,
       paint: paintStatus,
+      warmStalls: post?.warmStalls,
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
