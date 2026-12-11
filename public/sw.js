@@ -4,7 +4,8 @@
 // - Pages and their data: network first, so a new deploy shows up right
 //   away; the saved copy is used only when the network fails.
 // - Files whose name changes with their content (/_next/static, /audio, the
-//   map's height files, named with a hash): saved copy first, they never change.
+//   map's models and height files, named with a hash): saved copy first,
+//   they never change.
 // - Sound effects, prize photos and terrain.json: saved copy first,
 //   refreshed in the background.
 // Registered only in production builds (see src/app/OfflineSupport.tsx).
@@ -17,7 +18,9 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 const isImmutable = (url) =>
   url.pathname.startsWith("/_next/static/") ||
   url.pathname.startsWith("/audio/") ||
-  /^\/terrain\/.*\.[0-9a-f]{10}\.bin$/.test(url.pathname);
+  /^\/terrain\/.*\.[0-9a-f]{10}\.bin$/.test(url.pathname) ||
+  // The map's models: named with a hash of their content too.
+  /^\/models\/[^/]+-[0-9a-f]{12}\.(glb|bin)$/.test(url.pathname);
 const isRefreshable = (url) => url.pathname.startsWith("/sfx/") || url.pathname.startsWith("/prizes/") || url.pathname.startsWith("/terrain/");
 
 // Full responses only: a partial (206) answer can't be stored or sliced.

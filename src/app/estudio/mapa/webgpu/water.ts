@@ -625,12 +625,14 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // positions from it stay small, so precise, anywhere on the map.
       const ox = Math.round(cam.position.x * 2) / 2;
       const oz = Math.round(cam.position.z * 2) / 2;
+      let anyShown = false;
       for (const b of bodies) {
         const y = yOf(b);
         bounds.min.set(Math.min(b.box.x, b.box.z), y - 0.01, Math.min(b.box.y, b.box.w));
         bounds.max.set(Math.max(b.box.x, b.box.z), y + 0.01, Math.max(b.box.y, b.box.w));
         b.mesh.visible = frustum.intersectsBox(bounds);
         if (!b.mesh.visible) continue;
+        anyShown = true;
         // The finest cell: some 1/48 of the camera's height over the water.
         const h = Math.max(2, Math.abs(cam.position.y - y) / METER);
         const cell = Math.pow(2, Math.floor(Math.log2(h / 48))) * METER;
@@ -647,9 +649,11 @@ export function createGpuWater(ctx: GpuWaterContext) {
         (b.u.box.value as THREE.Vector4).set(Math.min(b.box.x, b.box.z) - ox, Math.min(b.box.y, b.box.w) - oz, Math.max(b.box.x, b.box.z) - ox, Math.max(b.box.y, b.box.w) - oz);
       }
       // The waves are worked out once a frame for the water nearest the
-      // camera; nothing to do while the clock stands still.
+      // camera; nothing to do while the clock stands still, nor while no
+      // water is in view (only the water bodies read them; the waves are a
+      // function of the clock, so they pick up where they should).
       const t = lifeTime.value;
-      if (this.computeOn && (t !== lastTime || ox !== lastOrigin[0] || oz !== lastOrigin[1])) {
+      if (this.computeOn && anyShown && (t !== lastTime || ox !== lastOrigin[0] || oz !== lastOrigin[1])) {
         lastTime = t;
         lastOrigin = [ox, oz];
         waves.update(weather, t, ox / METER, oz / METER);
