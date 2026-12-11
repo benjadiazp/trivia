@@ -541,7 +541,9 @@ export function createTowns(ctx: TownContext) {
   // ?pueblos=principal builds them all here (to compare).
   const workerWanted = !!ctx.ground && !!ctx.work && typeof Worker !== "undefined" && !(typeof location !== "undefined" && new URLSearchParams(location.search).get("pueblos") === "principal");
   let worker: Worker | null = null;
-  let workerState: "off" | "starting" | "ready" | "failed" = workerWanted ? "starting" : "off";
+  // "slow": no answer yet after a few seconds (a phone loading the map):
+  // its town is built here and the next jobs too, until it answers.
+  let workerState: "off" | "starting" | "slow" | "ready" | "failed" = workerWanted ? "starting" : "off";
   let workerStarted = false;
   let readyTimer = 0;
   let seq = 0;
@@ -603,7 +605,17 @@ export function createTowns(ctx: TownContext) {
     }
     post({ type: "init", meta: g.meta, wide: g.wide, detail: g.detail, centers, crowdCap: BUDGET.crowd });
     // A worker that never answers (its script never loaded): here instead.
-    readyTimer = window.setTimeout(() => workerState === "starting" && workerFailed("no answer in 6 s"), 6000);
+    readyTimer = window.setTimeout(() => {
+      if (workerState !== "starting") return;
+      workerState = "slow";
+      note("slow: no answer in 6 s");
+      const j = job;
+      const f = inflight;
+      inflight = null;
+      if (!j) return;
+      if (f && wanted(j, f.todo)) j.inline.unshift(f.todo);
+      continueJob(j);
+    }, 6000);
   };
   // How far round a town its building asks about the ground: its outline's
   // radius 3.6 times (flocks, presses, the shore's boats) and 400 m more.
@@ -684,7 +696,7 @@ export function createTowns(ctx: TownContext) {
     const t0 = performance.now();
     note(`got ${a?.type}${a?.type === "built" ? ` ${a.data.id} ${Math.round(a.ms)} ms` : a?.type === "failed" ? ` ${a.error.slice(0, 200)}` : ""}`);
     if (a.type === "ready") {
-      workerState = "ready";
+      if (workerState === "starting" || workerState === "slow") workerState = "ready";
       clearTimeout(readyTimer);
       return;
     }
@@ -727,7 +739,7 @@ export function createTowns(ctx: TownContext) {
   /** The job goes on: the next town asked, the towns to build here started, the finish once all are in. */
   const continueJob = (j: Job) => {
     if (j !== job) return;
-    if (worker) sendNext(j);
+    if (worker && workerState !== "slow") sendNext(j);
     else if (j.todo.length) {
       j.inline.push(...j.todo);
       j.todo = [];
@@ -1291,6 +1303,10 @@ export function createTowns(ctx: TownContext) {
     },
     /** For ?depurar: the last rebuild's time and the towns built in it, slowest first (ms). */
     rebuildStats: () => (flush(), lastRebuild),
+    /** For the benchmarks: the last rebuild's numbers, finishing nothing. */
+    lastRebuild: () => lastRebuild,
+    /** For the benchmarks' settle wait: a rebuild under way (here or in the worker) or waiting for the timeline to rest. */
+    busy: () => !!job || !!inflight || unpacking.size > 0 || !!settleTimer,
     /** For ?depurar: how a town's streets hold together (parts, share of the largest, gates that reach the market). */
     network: (id: string) => (flush(), built).find((t) => t.id === id)?.network ?? null,
     /** For ?depurar: a town's walls (gates, pieces, triangles) and its mesh. */

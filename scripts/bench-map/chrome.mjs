@@ -188,7 +188,8 @@ window.__settle = async (quietMs = 3000, maxMs = 30000) => {
     if (n !== texCount) { texCount = n; texAt = performance.now(); }
     const lastTex = Math.max(texAt, window.__made?.lastTexture ?? 0);
     const cards = d.models?.cardsPending?.() ?? 0;
-    const work = d.work?.pending?.() ?? 0;
+    // [package 3] Towns built in the worker queue no budgeted work while they build.
+    const work = (d.work?.pending?.() ?? 0) + (d.towns?.busy?.() ? 1 : 0);
     const now = performance.now();
     if (tiles && now - lastTex >= quietMs && cards === 0 && work === 0) return { ms: Math.round(now - t0), settled: true };
     if (now - t0 > maxMs) return { ms: Math.round(now - t0), settled: false, tiles: s.fine.ready + "/" + s.fine.wanted, cards, work, sinceTexture: Math.round(now - lastTex) };

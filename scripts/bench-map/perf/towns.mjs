@@ -61,6 +61,18 @@ window.__workers = [];
   };
 })();`;
 
+// Settled, and no town still being built (in the worker no task is queued for it).
+const SETTLE_TOWNS = `
+window.__settleTowns = async () => {
+  const t0 = performance.now();
+  for (let i = 0; i < 3; i++) {
+    const s = await window.__settle(3000, 60000);
+    let n = 0;
+    while (mapa.scene.debug().towns.busy?.() && n++ < 240) await new Promise((r) => setTimeout(r, 250));
+    if (!mapa.scene.debug().towns.busy?.()) return { ...s, ms: Math.round(performance.now() - t0) };
+  }
+  return { settled: false, busy: true, ms: Math.round(performance.now() - t0) };
+};`;
 const GO = (name) => {
   const [place, year, distance, [dx, dy, dz]] = POSES[name];
   return `(async () => {
@@ -86,6 +98,7 @@ const GO = (name) => {
 const c = await launchChrome({ port: 9333 + Math.floor(Math.random() * 500), width: DEV.width, height: DEV.height });
 const page = await openPage(c, DEV.width, DEV.height, DEV);
 await page.send("Page.addScriptToEvaluateOnNewDocument", { source: WATCH });
+await page.send("Page.addScriptToEvaluateOnNewDocument", { source: SETTLE_TOWNS });
 await page.send("Page.addScriptToEvaluateOnNewDocument", {
   source: `window.__errors = []; addEventListener("error", (e) => window.__errors.push(String(e.message))); { const ce = console.error; console.error = function (...a) { window.__errors.push(a.map(String).join(" ").slice(0, 300)); return ce.apply(this, a); }; }`,
 });
@@ -95,7 +108,7 @@ try {
   await waitForMap(page);
   if (MODE === "workers") {
     await page.eval(GO("jerusalen-30"));
-    await page.eval(`window.__settle(3000, 60000)`);
+    await page.eval(`window.__settleTowns()`);
     result.workers = await page.eval(`window.__workers`);
     result.towns = await page.eval(`(() => { const t = mapa.scene.debug().towns; return t.workStats ? t.workStats() : null; })()`);
     console.log(JSON.stringify(result.workers, null, 1));
@@ -104,7 +117,7 @@ try {
     if (OUT && MODE === "shots") mkdirSync(OUT, { recursive: true });
     for (const name of poses) {
       await page.eval(GO(name));
-      const settle = await page.eval(`window.__settle(3000, 60000)`);
+      const settle = await page.eval(`window.__settleTowns()`);
       await sleep(1000);
       if (MODE === "fingerprint") {
         const fp = await page.eval(`mapa.scene.debug().towns.fingerprint()`);
@@ -129,7 +142,7 @@ try {
     // At Jerusalén 1 km, settled; then each change, settled again, with the
     // towns' main-thread time and longest step over it.
     await page.eval(GO("jerusalen-30"));
-    await page.eval(`window.__settle(3000, 60000)`);
+    await page.eval(`window.__settleTowns()`);
     const years = opt("years", "-1000,30,-539,30,-1943,30").split(",").map(Number);
     result.changes = [];
     for (const y of years) {
@@ -143,10 +156,10 @@ try {
         requestAnimationFrame(tick);
         const t0 = performance.now();
         mapa.setYear(${y});
-        const s = await window.__settle(3000, 60000);
+        const s = await window.__settleTowns();
         on = false;
         const after = t.workStats();
-        const rb = t.rebuildStats();
+        const rb = t.lastRebuild ? t.lastRebuild() : t.rebuildStats();
         return { year: ${y}, ms: Math.round(after.mainMs - before.mainMs), longest: after.longest, longestName: after.longestName, worker: after.worker - before.worker, inline: after.inline - before.inline, settledMs: s.ms, framesOver100: frames.filter((f) => f > 100).length, framesOver50: frames.filter((f) => f > 50).length, worstFrame: Math.round(Math.max(...frames)), shownMs: Math.round((after.lastShownAt ?? t0) - t0), swapMs: rb.swapMs, changeMs: rb.changeMs, planMs: rb.planMs, workerMs: (after.workerMs ?? 0) - (before.workerMs ?? 0), missed: after.missed ?? 0, state: after.workerState };
       })()`);
       result.changes.push(r);
