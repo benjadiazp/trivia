@@ -13,7 +13,8 @@ import roadData from "@/data/roads.json";
 import { METER, type ModelInstance } from "./models";
 
 type Road = { id: string; kind: string; from: number | null; until: number | null; points: [number, number][] };
-type Line = { id: string; kind: string; from: number; until: number; xz: [number, number][]; lengths: number[]; box: [number, number, number, number] };
+type Line = { id: string; kind: string; from: number; until: number; xz: [number, number][]; lengths: number[]; box: [number, number, number, number]; old?: Traveller[]; rome?: Traveller[] };
+type Traveller = { start: number; speed: number; party: Party; members: ModelInstance[] };
 
 export type TravelContext = {
   project: (lat: number, lon: number) => [number, number];
@@ -93,14 +94,14 @@ export function createTravel(ctx: TravelContext) {
     return { id: r.id, kind: r.kind, from: r.from ?? -1e9, until: r.until ?? 1e9, xz, lengths, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
   });
 
-  // Each road's travellers, made once per road and year bracket.
-  type Traveller = { start: number; speed: number; party: Party; members: ModelInstance[] };
-  const travellers = new Map<string, Traveller[]>();
+  // Each road's travellers, made once per road and year bracket (kept on
+  // the line: no key string made per road per frame).
   let year = 0;
   const of = (line: Line) => {
-    const key = `${line.id}|${year < -63 ? "old" : "rome"}`;
-    let list = travellers.get(key);
+    const bracket = year < -63 ? "old" : "rome";
+    let list = line[bracket];
     if (list) return list;
+    const key = `${line.id}|${bracket}`;
     const random = seeded(key);
     const L = line.lengths[line.lengths.length - 1];
     const n = Math.max(1, Math.round((L / (1000 * METER)) * (DENSITY[line.kind] ?? 0.2)));
@@ -113,17 +114,13 @@ export function createTravel(ctx: TravelContext) {
         members: p.members.map((m) => ({ model: m.model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true })),
       };
     });
-    travellers.set(key, list);
+    line[bracket] = list;
     return list;
   };
 
-  /**
-   * Point and heading at distance d along a line, written into `out` (one
-   * object reused: this runs per traveller per frame, and a new object each
-   * time was most of this file's garbage).
-   */
-  type At = { x: number; z: number; dx: number; dz: number };
-  const along = (line: Line, d: number, out: At) => {
+  /** Point and heading at distance d along a line, into one object reused (no garbage per traveller per frame). */
+  const at = { x: 0, z: 0, dx: 0, dz: 0 };
+  const along = (line: Line, d: number) => {
     const L = line.lengths;
     let lo = 0;
     let hi = L.length - 1;
@@ -135,14 +132,12 @@ export function createTravel(ctx: TravelContext) {
     const f = L[hi] > L[lo] ? (d - L[lo]) / (L[hi] - L[lo]) : 0;
     const a = line.xz[lo];
     const b = line.xz[hi];
-    out.x = a[0] + (b[0] - a[0]) * f;
-    out.z = a[1] + (b[1] - a[1]) * f;
-    out.dx = b[0] - a[0];
-    out.dz = b[1] - a[1];
-    return out;
+    at.x = a[0] + (b[0] - a[0]) * f;
+    at.z = a[1] + (b[1] - a[1]) * f;
+    at.dx = b[0] - a[0];
+    at.dz = b[1] - a[1];
+    return at;
   };
-  const lead: At = { x: 0, z: 0, dx: 0, dz: 0 };
-  const at: At = { x: 0, z: 0, dx: 0, dz: 0 };
 
   // Ships between ports: each port to its two nearest, back and forth.
   type Voyage = { a: [number, number]; b: [number, number]; from: number; until: number; inst: ModelInstance; start: number; speed: number };
@@ -184,7 +179,7 @@ export function createTravel(ctx: TravelContext) {
     }
   }
 
-  // Two lists, swapped each frame: the new one is compared with the last.
+  // Two lists, filled in turn: the one shown and the next (no new array a frame).
   let shown: ModelInstance[] = [];
   let spare: ModelInstance[] = [];
   return {
@@ -208,13 +203,13 @@ export function createTravel(ctx: TravelContext) {
             const p = (t.start + t.speed * seconds) % (2 * L);
             const back = p > L;
             const head = back ? 2 * L - p : p;
-            along(line, head, lead);
+            const lead = along(line, head);
             if (Math.hypot(lead.x - target.x, lead.z - target.z) > RANGE) continue;
             const members = t.party.members;
             for (let i = 0; i < members.length; i++) {
               const m = members[i];
               const d = Math.min(L, Math.max(0, head + (back ? 1 : -1) * m.behind * METER));
-              along(line, d, at);
+              const at = along(line, d);
               const len = Math.hypot(at.dx, at.dz) || 1;
               const dir = back ? -1 : 1;
               const nx = (-at.dz / len) * m.side * METER;

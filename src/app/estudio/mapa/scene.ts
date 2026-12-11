@@ -1586,6 +1586,8 @@ export async function createMapScene(
       return kept;
     },
     roads: () => roads.lines(),
+    // [towns worker hook, package 3] The ground for the towns' worker to copy (townGround.ts).
+    ground: () => ({ meta: terrain.meta, wide: terrain.wideHeights, detail: terrain.detailHeights, relief, ultra: ultraGrounds, fine: fineGrounds }),
     keepPads: (pads) => {
       padsByTown.clear();
       for (const [id, list] of pads) if (list.length) padsByTown.set(id, list);
