@@ -115,10 +115,12 @@ export type Settlement = { x: number; z: number; r: number; reach: number };
 export function createEcology(ctx: EcologyContext) {
   const tiles = new Map<string, Tile>();
   let settlements: Settlement[] = [];
-  // Road segments of the year in cells of 100 m, for "how near a road".
-  const ROAD_CELL = 100 * METER;
+  // Road segments of the year in cells of 100 m, for "how near a road":
+  // roadIndex below (typed arrays and number keys; it was a Map of string
+  // keys to arrays, ~70 ms on the Mac and ~200 ms on a phone in the frame
+  // the year's towns appear).
   let roadKey = "";
-  let roadCells = new Map<string, number[]>();
+  let roads = roadIndex([]);
 
   let stamps = 0;
 
@@ -267,46 +269,14 @@ export function createEcology(ctx: EcologyContext) {
     /** The roads of the year, world x, z lines. */
     setRoads(key: string, lines: [number, number][][]) {
       if (key === roadKey) return;
+      const t0 = performance.now();
       roadKey = key;
-      roadCells = new Map();
-      lines.forEach((line, l) => {
-        for (let i = 0; i + 1 < line.length; i++) {
-          const [ax, az] = line[i];
-          const [bx, bz] = line[i + 1];
-          const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / ROAD_CELL));
-          const seen = new Set<string>();
-          for (let s = 0; s <= steps; s++) {
-            const key = `${Math.floor((ax + ((bx - ax) * s) / steps) / ROAD_CELL)},${Math.floor((az + ((bz - az) * s) / steps) / ROAD_CELL)}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            const list = roadCells.get(key);
-            if (list) list.push(l, i, ...line[i], ...line[i + 1]);
-            else roadCells.set(key, [l, i, ...line[i], ...line[i + 1]]);
-          }
-        }
-      });
+      roads = roadIndex(lines);
+      // For the bench (towns.mjs --mode year): what the year change's frame spends here.
+      performance.measure?.("swap:ecology.setRoads", { start: t0 });
     },
     /** Distance to the nearest road of the year (world units), up to ~100 m; Infinity beyond. */
-    roadDistance(x: number, z: number) {
-      const cx = Math.floor(x / ROAD_CELL);
-      const cz = Math.floor(z / ROAD_CELL);
-      let best = Infinity;
-      for (let i = -1; i <= 1; i++)
-        for (let j = -1; j <= 1; j++) {
-          const list = roadCells.get(`${cx + i},${cz + j}`);
-          if (!list) continue;
-          for (let k = 0; k < list.length; k += 6) {
-            const ax = list[k + 2];
-            const az = list[k + 3];
-            const dx = list[k + 4] - ax;
-            const dz = list[k + 5] - az;
-            const len2 = dx * dx + dz * dz || 1e-12;
-            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
-            best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
-          }
-        }
-      return best;
-    },
+    roadDistance: (x: number, z: number) => roads.distance(x, z),
     /** 0-1: how much people use the land here (1 at a town's edge, 0 beyond its reach). */
     use(x: number, z: number) {
       let u = 0;
@@ -337,3 +307,107 @@ export function createEcology(ctx: EcologyContext) {
 }
 
 export type Ecology = ReturnType<typeof createEcology>;
+
+const ROAD_CELL = 100 * METER;
+
+/**
+ * The road segments of a year bucketed by the cells of 100 m they pass
+ * through, for the distance to the nearest road. A counting sort into typed
+ * arrays: an open-addressed table from a cell's (column, row) to its bucket,
+ * each bucket a run of segment numbers. A segment is stepped at most one
+ * cell apart, as before, so it lands in the same cells; the steps go one way
+ * in x and z (each operation rounds monotonically), so a cell repeats only
+ * from one step to the next.
+ */
+export function roadIndex(lines: [number, number][][]) {
+  let nSeg = 0;
+  let nPairs = 0;
+  for (const line of lines)
+    for (let i = 0; i + 1 < line.length; i++) {
+      nSeg++;
+      nPairs += Math.max(1, Math.ceil(Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]) / ROAD_CELL)) + 1;
+    }
+  // ax, az, bx, bz per segment, as the lines have them (no rounding to 32 bits:
+  // the distances decide plants 3-12 m from a road).
+  const seg = new Float64Array(nSeg * 4);
+  // Fewer cells than steps (a segment's steps share cells): at most ~3/4 full.
+  let size = 16;
+  while (size < nPairs * 1.3) size *= 2;
+  const mask = size - 1;
+  // The table, three numbers a slot: a cell's column, its row, and its bucket + 1 (0: empty).
+  const table = new Int32Array(size * 3);
+  const pairBucket = new Int32Array(nPairs);
+  const pairSeg = new Int32Array(nPairs);
+  const counts: number[] = [];
+  const hash = (cx: number, cz: number) => (Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663)) & mask;
+  let p = 0;
+  let s = 0;
+  for (const line of lines)
+    for (let i = 0; i + 1 < line.length; i++, s++) {
+      const [ax, az] = line[i];
+      const [bx, bz] = line[i + 1];
+      seg[s * 4] = ax;
+      seg[s * 4 + 1] = az;
+      seg[s * 4 + 2] = bx;
+      seg[s * 4 + 3] = bz;
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / ROAD_CELL));
+      let lx = NaN;
+      let lz = NaN;
+      for (let k = 0; k <= steps; k++) {
+        const cx = Math.floor((ax + ((bx - ax) * k) / steps) / ROAD_CELL);
+        const cz = Math.floor((az + ((bz - az) * k) / steps) / ROAD_CELL);
+        if (cx === lx && cz === lz) continue;
+        lx = cx;
+        lz = cz;
+        let h = hash(cx, cz) * 3;
+        while (table[h + 2] && (table[h] !== cx || table[h + 1] !== cz)) h = (h + 3) % (size * 3);
+        if (!table[h + 2]) {
+          table[h] = cx;
+          table[h + 1] = cz;
+          table[h + 2] = counts.length + 1;
+          counts.push(0);
+        }
+        const b = table[h + 2] - 1;
+        counts[b]++;
+        pairBucket[p] = b;
+        pairSeg[p++] = s;
+      }
+    }
+  const start = new Int32Array(counts.length + 1);
+  for (let b = 0; b < counts.length; b++) start[b + 1] = start[b] + counts[b];
+  const fill = start.slice(0, counts.length);
+  const entries = new Int32Array(p);
+  for (let q = 0; q < p; q++) entries[fill[pairBucket[q]]++] = pairSeg[q];
+  const bucketOf = (cx: number, cz: number) => {
+    let h = hash(cx, cz) * 3;
+    while (table[h + 2]) {
+      if (table[h] === cx && table[h + 1] === cz) return table[h + 2] - 1;
+      h = (h + 3) % (size * 3);
+    }
+    return -1;
+  };
+  return {
+    /** Distance to the nearest road (world units), up to ~100 m; Infinity beyond. */
+    distance(x: number, z: number) {
+      const cx = Math.floor(x / ROAD_CELL);
+      const cz = Math.floor(z / ROAD_CELL);
+      let best = Infinity;
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++) {
+          const b = bucketOf(cx + i, cz + j);
+          if (b < 0) continue;
+          for (let e = start[b]; e < start[b + 1]; e++) {
+            const o = entries[e] * 4;
+            const ax = seg[o];
+            const az = seg[o + 1];
+            const dx = seg[o + 2] - ax;
+            const dz = seg[o + 3] - az;
+            const len2 = dx * dx + dz * dz || 1e-12;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+            best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+          }
+        }
+      return best;
+    },
+  };
+}

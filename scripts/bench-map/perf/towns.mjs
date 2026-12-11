@@ -162,13 +162,17 @@ try {
         let last = performance.now(), on = true;
         const tick = (now) => { frames.push(now - last); last = now; if (on) requestAnimationFrame(tick); };
         requestAnimationFrame(tick);
+        performance.clearMeasures();
         const t0 = performance.now();
         mapa.setYear(${y});
         const s = await window.__settleTowns();
         on = false;
         const after = t.workStats();
         const rb = t.lastRebuild ? t.lastRebuild() : t.rebuildStats();
-        return { year: ${y}, ms: Math.round(after.mainMs - before.mainMs), longest: after.longest, longestName: after.longestName, worker: after.worker - before.worker, inline: after.inline - before.inline, settledMs: s.ms, framesOver100: frames.filter((f) => f > 100).length, framesOver50: frames.filter((f) => f > 50).length, worstFrame: Math.round(Math.max(...frames)), shownMs: Math.round((after.lastShownAt ?? t0) - t0), swapMs: rb.swapMs, changeMs: rb.changeMs, planMs: rb.planMs, workerMs: (after.workerMs ?? 0) - (before.workerMs ?? 0), missed: after.missed ?? 0, state: after.workerState };
+        // The swap frame's parts that time themselves (performance.measure "swap:…").
+        const parts = {};
+        for (const m of performance.getEntriesByType("measure")) if (m.name.startsWith("swap:")) parts[m.name.slice(5)] = Math.max(parts[m.name.slice(5)] ?? 0, Math.round(m.duration * 10) / 10);
+        return { year: ${y}, ms: Math.round(after.mainMs - before.mainMs), longest: after.longest, longestName: after.longestName, worker: after.worker - before.worker, inline: after.inline - before.inline, settledMs: s.ms, framesOver100: frames.filter((f) => f > 100).length, framesOver50: frames.filter((f) => f > 50).length, worstFrame: Math.round(Math.max(...frames)), shownMs: Math.round((after.lastShownAt ?? t0) - t0), swapMs: rb.swapMs, changeMs: rb.changeMs, planMs: rb.planMs, workerMs: (after.workerMs ?? 0) - (before.workerMs ?? 0), missed: after.missed ?? 0, state: after.workerState, parts };
       })()`);
       result.changes.push(r);
       console.log(JSON.stringify(r));
