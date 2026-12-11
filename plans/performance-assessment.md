@@ -295,7 +295,7 @@ Effort: S (hours), M (a day), L (days). Every item is in scope (owner).
 | 13 | **Dynamic copies on the GPU**: crowds' and walkers' steering (row 1) in compute, positions in the models' storage buffer, nothing copied from the CPU each frame. | −2…−3 ms CPU at a town (models + towns parts) | none | L | walk collisions and inspect picking read positions (read back at 5 Hz) | crowd.ts, towns.ts (walkers), webgpu/models.ts, inspect.ts |
 | 14 | **Screen-size LOD** instead of distance (radius × projection / distance, with the current distances as the defaults at 1470 px): the same look at 1×, fewer triangles on a small screen, more detail at 2×. And a GPU triangle budget per frame (the 120/1500/12000 caps WebGL has; the WebGPU path draws up to 5 M at street). | GPU −10…−30 % on the iPhone; none on the Mac | none | S | — | models.ts (LEVELS), webgpu/models.ts (cull) |
 | 15 | **Hi-Z occlusion** (row 6): a depth pyramid from the last frame's scene-pass depth (the post pipeline already has it), tested in the models' compute cull per copy and per shadow cascade. The hill test extended to whole towns, fields and plant groups. | at street level most houses behind the first row: GPU −20…−40 % of the models' cost, shadow passes likewise | none | M | a one-frame lag on fast turns (conservative test plus a guard band) | webgpu/models.ts, webgpu/post.ts (expose depth), scene.ts (hills) |
-| 16 | **Temporal upsampling**: render the scene pass at 0.67–0.8× and let TRAA reconstruct at 1× (FSR-2-like). Dynamic resolution then acts on the pass, not the canvas. | GPU −30…−50 % at 2× (iPad); post targets −50 % memory | **minor** (to compare by eye at street level) | M | TRAA disocclusion blur on walkers and water | webgpu/post.ts, scene.ts (`setRatio`) |
+| 16 | (done as an option, package 5: −37…−44 % at 2×, not the default) **Temporal upsampling**: render the scene pass at 0.67–0.8× and let TRAA reconstruct at 1× (FSR-2-like). Dynamic resolution then acts on the pass, not the canvas. | GPU −30…−50 % at 2× (iPad); post targets −50 % memory | **minor** (to compare by eye at street level) | M | TRAA disocclusion blur on walkers and water | webgpu/post.ts, scene.ts (`setRatio`) |
 | 17 | **Hills test in a worker or amortised**: test a quarter of the chunks per frame instead of all every 200 ms. | −1 ms bursts at street | none | S | — | scene.ts |
 | 18 | **Labels only on change**: `placeLabels` when the camera moved, a fade runs or the year or the hover changed; otherwise keep last frame's quads. | −0.5 ms CPU a still or slow frame | none | S | — | scene.ts, labels.ts |
 | 19 | **Idle frames**: while "alive" the map draws every display frame even with the camera still. When still, draw the animated layers (people, water, clouds) at 30 Hz and keep TRAA's history; full rate on any input. | −50 % power and heat on iPad and iPhone when watching | **minor** (people move at 30 Hz when nothing else moves) | S | — | scene.ts (`lifeLoop`) |
@@ -309,7 +309,7 @@ Effort: S (hours), M (a day), L (days). Every item is in scope (owner).
 | 22 | GPU-driven indirect draws for town blocks and streets (one draw per material). BatchedMesh was judged not needed (estudio.md), so first measure their draw share with the probe. | CPU per draw | none | L | — | towns.ts, webgpu/blocks |
 | 23 | Painted fine tiles cached in IndexedDB (the colour and normal maps the stream paints), and painted in a worker with OffscreenCanvas. | fewer tile-paint stalls while flying (the fine stream still swaps ~1 tile/s at street level) | none | M | storage quota on iOS | scene.ts (stream), terrain.ts |
 | 24 | Normals as RG8/BC5 (fine tiles, wide/detail, the fields mask's channels). The label atlas without mips if its scale stays ~1. | −20…−30 MB | none | S | — | terrain.ts, scene.ts, labels.ts |
-| 25 | Water: the FFT mips every other frame, or only the nearest cascade's each frame (165 µs CPU of `generateMipmaps`). Half-resolution cloud dome and light shafts (shafts are already half). | −0.2 ms CPU; GPU at the overview | none | S | — | webgpu/waterWaves.ts, webgpu/sky.ts |
+| 25 | (water done, package 5; clouds not needed) Water: the FFT mips every other frame, or only the nearest cascade's each frame (165 µs CPU of `generateMipmaps`). Half-resolution cloud dome and light shafts (shafts are already half). | −0.2 ms CPU; GPU at the overview | none | S | — | webgpu/waterWaves.ts, webgpu/sky.ts |
 | 26 | Drop the WebGL path (row 30). After it, the scene chunk stops pulling `three.module.js` (−68 kB brotli, −~20 ms parse on a phone), and many `if (gpu)` branches go. | load | none | L | the fallback for browsers without WebGPU (iOS before 26) | most map files |
 | 27 | Prefetch the next story step's area: tiles, towns of its year, models, while the current step plays. | step changes without pop-in | none | M | memory on phones (low budget: only the next step) | story.ts, scene.ts |
 | 28 | WASM or worker for ecology tiles and vegetation planting (6 ms/frame at 1 km while orbiting). | −6 ms moving at 1 km | none | M | — | ecology.ts, vegetation.ts |
@@ -541,6 +541,36 @@ Order:
 7. Shadows: why the passes cost with no casters (estudio.md), and cached
    far cascades; the default stays off until the ablation says they fit
    3 ms.
+
+**Status (2026-12-11): done, numbers provisional** (load 2-5 with other
+benches queued; redo `--runs 3` on a quiet machine). Details and tables in
+estudio.md "Post-processing" (Package 5) and "Bakes, shadows and AO".
+1. Ablation: done for post, glow, TRAA/SMAA/none, shafts, grade, clouds,
+   shadows and upsampling, on the Mac at 2× and the phone proxy, in scenes
+   where the gated effects run (new bench scenarios `ocaso`, `noche`; each
+   row records which effects ran). Glow, shafts, grade and clouds are under
+   ~1 ms; TRAA ~1-1.5 ms (Mac 2×), ~2-3 ms (phone); shadows +3.5-4.9 ms.
+   Weather and shadows 2 not priced separately (the storm scene ran clean).
+2. `post.warm()`/`warmPasses()`: package 0's; added a warm of the new chain
+   on a Gráficos switch, and the idle effects' targets released after the
+   warm (pipelines kept).
+3. #16: done as an option, not the default (TAAUNode; `?escala`,
+   «Reescalado»: No / Automático / 75 %). −37…−44 % mean frame at 2× at
+   0.67 (acceptance −25 %: met); screenshots (`bench:mapa --shots`): very
+   slightly softer settled, softer fine ground detail in motion, so off by
+   default (quality first). «Automático» moves the pass with dynamic
+   resolution and keeps the canvas sharp.
+4. Targets: done. ~182 MB at 2× (≤ 200: met; was ~260, ~410 after a warm).
+5. `post.depth()`: done.
+6. #25: the sea's far patches' mips by turns: done. Half-resolution clouds:
+   not done, the clouds measured in the noise.
+7. Shadows: why they cost (draw submission per cascade, the lookups);
+   far cascades cached while nothing moves. Default stays off (over 3 ms).
+Phone defaults: SMAA and no shimmer (package 0's, now `LOW_TIER_DEFAULTS`),
+confirmed by the phone ablation; saved settings from before (version 2,
+every key) no longer hide a changed default (only chosen keys are saved).
+Found for package 4: transparent Line2 routes copy the frame with mipmaps
+every frame (47 MB at 2× and a full-screen copy and mip chain a frame).
 
 Acceptance:
 - Ablation table committed.
