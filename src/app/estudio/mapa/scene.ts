@@ -15,7 +15,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
-import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
+import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, pictureTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { currentWeather, setWeatherYear } from "./weather";
@@ -40,17 +40,18 @@ import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
 import { createEcology } from "./ecology";
 import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
-import { createWater } from "./water";
+import { createWater, LAKE_RAISE, rideHeight } from "./water"; // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
 import { createTerrainBatch, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
+import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
 import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { createCountryside, isLiving } from "./countryside"; // [countryside hook, row 29; people hook]
 import { createWakes } from "./wakes"; // [wakes hook, row 32]
-import { SKY, FINE_STEPS, fineGround, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
+import { SKY, FINE_STEPS, fineGround, fineTileMesh, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
 import { masonryStatus, onMasonryMaps } from "./masonry";
@@ -504,7 +505,7 @@ export async function createMapScene(
   // (package 2) `?terreno=lotes`: on WebGPU the pieces of each map and level
   // are drawn together, one batch each (terrainBatch.ts); a piece stands in
   // for a LOD here.
-  const batched = !!gpu && params.get("terreno") === "lotes";
+  const batched = !!gpu && (params.get("terreno") === "lotes" || params.get("terreno") === "lotes-fijos");
   const terrainBatches: TerrainBatch[] = [];
   const occluded = new Map<THREE.Object3D | TerrainPiece, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
   /** The level a terrain piece draws now (positions relative to its centre). */
@@ -858,7 +859,7 @@ export async function createMapScene(
         const edge = 4 * n - 4;
         return { vertices: n * n + edge, indices: (n - 1) * (n - 1) * 6 + edge * 6 };
       });
-      const b = createTerrainBatch({ material: new THREE.MeshBasicMaterial(), slots: opts.max + PARALLEL + 1, slot, pictures: { size: region.tile + 2, normals: true, anisotropy: maxAnisotropy() } });
+      const b = createTerrainBatch({ material: new THREE.MeshBasicMaterial(), slots: opts.max + PARALLEL + 1, slot, fixed: params.get("terreno") === "lotes-fijos", pictures: { size: region.tile + 2, normals: true, anisotropy: maxAnisotropy() } });
       const layers = b.layers()!;
       const material = gpu!.groundNodeMaterial({ map: layers.map, kind: layers.kind, normals: layers.normals, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, layers: () => b.layers() });
       b.setMaterial(material, shadows ? (material.userData.caster as THREE.Material) : null);
@@ -893,18 +894,37 @@ export async function createMapScene(
           state.status = "idle";
           return;
         }
-        // Painted in terrainPaint.ts's worker where it runs (several tiles
-        // arriving together painted in one ~0.5 s frame on the main thread).
-        const { canvas, kind, normals, chunk } = await buildFineTileOff(terrain, level.name as "fine" | "ultra", region, key, heights, built.rivers, fineColors, !!gpu);
+        // (package 2) Its pictures as painted before, kept in IndexedDB
+        // (tileCache.ts), or painted now and kept for next time.
+        const cacheKey = tileKey(region.tiles[key], !!gpu, !!fineColors);
+        const cached = await readTile(cacheKey);
         if (disposed || camera.position.distanceTo(state.center) > opts.unload) {
           state.status = "idle";
           return;
         }
+        let pictures: PaintedTile;
+        let chunk: Chunk;
+        if (cached) {
+          pictures = cached;
+          chunk = fineTileMesh(terrain, region, key, heights);
+        } else {
+          // Painted in terrainPaint.ts's worker where it runs (several tiles
+          // arriving together painted in one ~0.5 s frame on the main thread).
+          const painted = await buildFineTileOff(terrain, level.name as "fine" | "ultra", region, key, heights, built.rivers, fineColors, !!gpu);
+          if (disposed || camera.position.distanceTo(state.center) > opts.unload) {
+            state.status = "idle";
+            return;
+          }
+          chunk = painted.chunk;
+          pictures = { width: painted.canvas.width, height: painted.canvas.height, color: rowsUp(painted.canvas), kind: rowsUp(painted.kind), normals: painted.normals };
+          void writeTile(cacheKey, pictures);
+        }
+        const { color, normals } = pictures;
         if (batched) {
           // (package 2) Into the level's batch: its pictures a layer of the
           // batch's texture arrays, its levels in a slot.
           const ground = fineGround(terrain, region, key, heights);
-          const piece = tileBatch().add(chunk, { map: rowsUp(canvas), kind: rowsUp(kind), normals });
+          const piece = tileBatch().add(chunk, { map: color, kind: pictures.kind, normals });
           const padded: Padded = { tile: padTile(ground, chunk, terrain.project), geometries: [], piece };
           if (padded.tile.apply(allPads)) piece.changed();
           occluded.set(piece, piece.box);
@@ -924,11 +944,9 @@ export async function createMapScene(
           setMask(key, true);
           return;
         }
-        const map = new THREE.CanvasTexture(canvas);
-        map.colorSpace = THREE.SRGBColorSpace;
-        map.anisotropy = maxAnisotropy();
-        const kindMap = kindTexture(kind);
-        const normalMap = normals ? normalTexture(normals, canvas.width, canvas.height) : null;
+        const map = pictureTexture(color, pictures.width, pictures.height, { srgb: true, anisotropy: maxAnisotropy() });
+        const kindMap = pictureTexture(pictures.kind, pictures.width, pictures.height, { srgb: false });
+        const normalMap = normals ? normalTexture(normals, pictures.width, pictures.height) : null;
         // WebGPU: the level's one material, each tile's meshes bringing their
         // own pictures (groundNodeMaterial `perTile`), so a new tile doesn't
         // build the ground's shader again.
@@ -2304,7 +2322,7 @@ export async function createMapScene(
       const a = b.phase + seconds * b.speed;
       const x = b.home[0] + Math.cos(a) * b.r;
       const z = b.home[1] + Math.sin(a) * b.r * 0.6;
-      b.inst.position.set(x, b.lake ? lakeY : 0, z);
+      b.inst.position.set(x, (b.lake ? lakeY + LAKE_RAISE : 0) + rideHeight(seconds, b.phase) * METER, z); // [boats ride hook, row 32] over the drawn waves (water.ts)
       // Heading along the way it drifts.
       b.inst.yaw = Math.atan2(-Math.sin(a) * b.r, Math.cos(a) * b.r * 0.6);
     }
@@ -3194,7 +3212,8 @@ export async function createMapScene(
       },
       creation,
       storyModels,
-      camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      wakes, // [wakes hook, row 32]
+      camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";

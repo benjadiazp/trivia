@@ -775,7 +775,7 @@ export type FineGround = ReturnType<typeof fineGround>;
 /** A fine tile's painted texture and meshes, once its heights are loaded. */
 /** `withNormals`: also the normal map (the WebGPU path's lighting, see paint). */
 export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid, withNormals = false) {
-  const { grid, cols, rows } = fineTile(f, key);
+  const { grid } = fineTile(f, key);
   const canvas = makeCanvas();
   // Rivers as wide on the ground as on the coarser maps.
   const detail = m.meta.regions.detail;
@@ -783,7 +783,13 @@ export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: 
   const kind = makeCanvas();
   const normals = withNormals ? new Uint8Array(grid.width * grid.height * 2) : undefined;
   paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true, normals });
-  return { canvas, kind, normals, chunk: patch(m, grid, data, 1, cols, 1, rows, false, 4, FINE_STEPS) };
+  return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data) };
+}
+
+/** A fine tile's meshes alone (its pictures kept from before: tileCache.ts). */
+export function fineTileMesh(m: TerrainMath, f: FineRegion, key: string, data: Int16Array) {
+  const { grid, cols, rows } = fineTile(f, key);
+  return patch(m, grid, data, 1, cols, 1, rows, false, 4, FINE_STEPS);
 }
 
 // A canvas to paint into: in the page, or in terrainPaint.worker.ts (which

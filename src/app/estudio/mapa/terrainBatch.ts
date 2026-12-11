@@ -20,8 +20,9 @@
 //   sharing this one's geometry, instances and matrices, with its own draw
 //   list (each shadow camera culls for itself).
 // Streamed tiles reuse slots: a slot keeps room for a full tile's levels,
-// and the batch grows (×2) when all are taken. Their pictures are layers of
-// texture arrays (`layers`), the layer being the slot (= instance) number.
+// and the batch's geometry grows (×2) when all are taken. Their pictures
+// are layers of texture arrays (`layers`, made for every slot at once with
+// the level's first tile), the layer being the slot (= instance) number.
 import * as THREE from "three";
 import type { Chunk, ChunkLevel } from "./terrain";
 
@@ -96,11 +97,13 @@ export function createTerrainBatch(o: {
   slot?: { vertices: number; indices: number }[];
   /** Total room when every piece is known at once (the wide and detailed maps). */
   total?: { vertices: number; indices: number };
+  /** All slots made at once (no growing): for checking. */
+  fixed?: boolean;
   pictures?: { size: number; normals: boolean; anisotropy: number };
 }) {
   const growing = !!o.slot;
   const perSlot = o.slot ? o.slot.reduce((s, l) => ({ vertices: s.vertices + l.vertices, indices: s.indices + l.indices }), { vertices: 0, indices: 0 }) : null;
-  let capacity = growing ? Math.min(o.slots, 8) : o.slots;
+  let capacity = growing && !o.fixed ? Math.min(o.slots, 8) : o.slots;
   const room = () => (perSlot ? { vertices: perSlot.vertices * capacity, indices: perSlot.indices * capacity } : o.total!);
   const batch = new THREE.BatchedMesh(o.slots, room().vertices, room().indices, o.material);
   batch.frustumCulled = false;
@@ -110,17 +113,13 @@ export function createTerrainBatch(o: {
   const self = batch as unknown as Internals;
 
   let twin: THREE.BatchedMesh | null = null;
-  const shareTwin = () => {
-    if (!twin) return;
-    const t = twin as unknown as Internals;
-    twin.geometry = batch.geometry;
-    t._geometryInfo = self._geometryInfo;
-    t._instanceInfo = self._instanceInfo;
-    t._matricesTexture = self._matricesTexture;
-    t._geometryInitialized = self._geometryInitialized;
-    t._geometryCount = self._geometryCount;
-    t._maxVertexCount = self._maxVertexCount;
-    t._maxIndexCount = self._maxIndexCount;
+  // The twin reads the batch's own fields, always the current ones: the batch
+  // gains geometries and replaces its geometry as tiles come (a copy went
+  // stale, and the shadow pass then failed on a geometry it didn't know).
+  const shareTwin = (t: THREE.BatchedMesh) => {
+    const fields = ["geometry", "_geometryInfo", "_instanceInfo", "_matricesTexture", "_geometryInitialized", "_geometryCount", "_maxVertexCount", "_maxIndexCount"] as const;
+    for (const f of fields)
+      Object.defineProperty(t, f, { get: () => (batch as unknown as Record<string, unknown>)[f], set: () => {}, configurable: true });
   };
   const makeTwin = () => {
     if (!o.caster || twin) return;
@@ -132,7 +131,7 @@ export function createTerrainBatch(o: {
     twin.castShadow = true;
     // Its own matrices texture is never read: the batch's is shared.
     (twin as unknown as Internals)._matricesTexture.dispose();
-    shareTwin();
+    shareTwin(twin);
     batch.add(twin);
   };
 
@@ -164,7 +163,10 @@ export function createTerrainBatch(o: {
       normals: p.normals ? array(2, THREE.RGFormat, false, old?.normals) : null,
     };
   };
-  layers = makeLayers(capacity, null);
+  // All the slots' layers at once: a texture replaced under a built
+  // material kept being read as the old one (the tiles drew blank once the
+  // batch grew), so only the geometry grows.
+  layers = makeLayers(o.slots, null);
 
   type Slot = TerrainPiece & {
     geometries: number[];
@@ -193,8 +195,6 @@ export function createTerrainBatch(o: {
     capacity = Math.min(o.slots, capacity * 2);
     const r = room();
     batch.setGeometrySize(r.vertices, r.indices);
-    if (layers) layers = makeLayers(capacity, layers);
-    shareTwin();
     repoint();
   };
 
@@ -297,7 +297,7 @@ export function createTerrainBatch(o: {
   const at = new THREE.Vector3();
   return {
     mesh: batch,
-    /** The texture arrays now (they are replaced when the batch grows). */
+    /** The texture arrays of a streamed level. */
     layers: () => layers,
     add,
     /** The material, once the texture arrays it reads exist (a streamed level), and its shadow caster. */
@@ -327,7 +327,28 @@ export function createTerrainBatch(o: {
       }
     },
     /** How many pieces are shown, of how many slots (for checking). */
-    report: () => ({ slots: slots.length, capacity, attached: slots.filter((s) => s.attached).length }),
+    report: () => {
+      const l = layers;
+      // A layer with pictures has some colour in its middle row.
+      const painted = (s: Slot) => {
+        if (!l) return null;
+        const S = l.size;
+        const d = l.map.image.data as Uint8Array;
+        const o = (s.instance * S * S + (S >> 1) * S) * 4;
+        let sum = 0;
+        for (let i = 0; i < S * 4; i++) sum += d[o + i];
+        return sum > 0;
+      };
+      const on = slots.filter((s) => s.attached);
+      return {
+        slots: slots.length,
+        capacity,
+        attached: on.length,
+        visible: on.filter((s) => s.shown).length,
+        levels: on.map((s) => s.current).join(""),
+        layers: l ? { depth: l.map.image.depth, version: l.map.version, painted: on.filter((s) => painted(s)).length } : null,
+      };
+    },
     dispose() {
       batch.dispose();
       twin?.dispose();

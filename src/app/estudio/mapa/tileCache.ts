@@ -21,6 +21,10 @@ const MAX_TILES = BUDGET.tier === "low" ? 120 : 400;
 export type PaintedTile = { width: number; height: number; color: Uint8Array; kind: Uint8Array; normals?: Uint8Array };
 type Stored = { key: string; used: number; width: number; height: number; color: Blob; kind: Blob; normals?: Blob };
 
+/** What the cache did this visit (for checking: window.__tileCache). */
+export const tileCacheStats = { hits: 0, misses: 0, writes: 0, failed: 0 };
+if (typeof window !== "undefined") (window as unknown as { __tileCache: typeof tileCacheStats }).__tileCache = tileCacheStats;
+
 let opening: Promise<IDBDatabase | null> | null = null;
 const open = () =>
   (opening ??= new Promise<IDBDatabase | null>((resolve) => {
@@ -62,7 +66,11 @@ export async function readTile(key: string): Promise<PaintedTile | null> {
       r.onsuccess = () => resolve(r.result as Stored | undefined);
       r.onerror = () => reject(r.error);
     });
-    if (!got) return null;
+    if (!got) {
+      tileCacheStats.misses++;
+      return null;
+    }
+    tileCacheStats.hits++;
     // Used now: the last to be let go.
     got.used = Date.now();
     store.put(got);
@@ -85,10 +93,12 @@ export async function writeTile(key: string, tile: PaintedTile) {
     const tx = db.transaction(STORE, "readwrite");
     tx.objectStore(STORE).put({ key, used: Date.now(), width: tile.width, height: tile.height, color, kind, normals } satisfies Stored);
     await done(tx);
+    tileCacheStats.writes++;
     // Now and then, the oldest beyond the limit let go.
     if (++writes % 16 === 1) await trim(db);
   } catch {
     // The quota, a private window: painting it again next time is fine.
+    tileCacheStats.failed++;
   }
 }
 

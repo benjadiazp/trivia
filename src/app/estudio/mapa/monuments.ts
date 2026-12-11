@@ -273,17 +273,74 @@ function templeGates(b: Builder, W: number, D: number, H: number) {
     const top = ry + (rg - ry) * ((i + 1) / (steps + 1));
     b.box(x1 - 3.6, rg - BURIED, Wst - 22, x1, top, Wst - 15, "#c9bea6", 0.03);
   }
-  // Wilson's Arch: the bridge at the court's level over the valley, on arches.
-  const wy = H - 2;
-  opening("z", Wst, -1, -89, 7, wy - 6, wy);
-  b.box(-96, wy - 2.5, Wst - 46, -82, wy, Wst, ASHLAR, 0.02);
-  b.box(-96, wy, Wst - 46, -95.4, wy + 1.1, Wst, ASHLAR, 0.02);
-  b.box(-82.6, wy, Wst - 46, -82, wy + 1.1, Wst, ASHLAR, 0.02);
-  for (const z of [Wst - 14, Wst - 30, Wst - 46]) b.box(-96, G.wilson - BURIED - 10, z - 3, -82, wy - 2.5, z, ASHLAR, 0.03);
+  // Wilson's Arch: the gate at the court's level, the bridge out from it.
+  opening("z", Wst, -1, -89, 7, H - 8, H - 2);
+  wilsonBridge(b, Wst, H - 2, G.wilson - BURIED - 10);
   // North: Tadi, at the ground there. East: the east gate at the court's
   // level, a double opening.
   opening("x", N, 1, 11, 4.5, G.tadi + 0.3, G.tadi + 7);
   for (const k of [-1, 1]) opening("z", E, 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
+}
+
+/**
+ * The ground under Wilson's bridge, in the mount's frame (metres; 0 is its
+ * highest corner), every 10 m west from the platform's west wall: measured
+ * on the map's terrain at the near relief (Jerusalén 30 E.C.), as `G` above,
+ * to 190 m; on from there at the slope it had. The drawn western hill is
+ * lower than the court (the real upper city stood about level with it), so
+ * the road reaches it only some 250 m out.
+ */
+const WILSON_GROUND = [-16, -16, -17, -17, -17, -17, -17, -17, -16, -14, -13, -12, -9, -7, -5, -2, 1, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26];
+
+/**
+ * Wilson's bridge (plans/research/jerusalem.md (f); Perspicacia «Puerta»,
+ * «Jerusalén»): the causeway that carried the street (and the aqueduct) at
+ * the court's level from the upper city across the Tiropeón to the
+ * mount's west wall. Archaeology finds it a row of arches, the one against
+ * the wall (the arch named after Wilson) about 13 m across and the bridge
+ * some 15 m broad. Drawn as round arches on square piers until the western
+ * hill rises to the road, where the causeway runs on into it; built as one
+ * piece across, so seen from the west it reads as a road on arches, not a
+ * tower. In the mount's frame: −z is west, the bridge spans x −96 to −82.
+ */
+function wilsonBridge(b: Builder, wall: number, deck: number, deep: number) {
+  const X0 = -96;
+  const X1 = -82;
+  const SPAN = 13;
+  const PIER = 4;
+  const crown = deck - 1.4;
+  const r = SPAN / 2;
+  const spring = crown - r;
+  const groundAt = (out: number) => {
+    const i = Math.max(0, Math.min(WILSON_GROUND.length - 1.001, out / 10));
+    const k = Math.floor(i);
+    return WILSON_GROUND[k] + (WILSON_GROUND[k + 1] - WILSON_GROUND[k]) * (i - k);
+  };
+  // Spans west from the wall until the hill is up at the arches' crown.
+  let at = 0;
+  for (let n = 0; n < 17; n++) {
+    const z0 = wall - at;
+    const z1 = z0 - SPAN;
+    // The arch: its soffit in slices, the spandrel above it to the road.
+    const SLICES = 10;
+    for (let k = 0; k < SLICES; k++) {
+      const u = (k + 0.5) / SLICES;
+      const off = (u - 0.5) * SPAN;
+      const y = spring + Math.sqrt(Math.max(0, r * r - off * off));
+      b.box(X0, y, z0 - (k + 1) * (SPAN / SLICES), X1, deck - 0.4, z0 - k * (SPAN / SLICES), ASHLAR, 0.02);
+    }
+    // A string course at the springing, a pier to the next span.
+    b.box(X0 - 0.3, spring - 0.5, z1 - PIER, X1 + 0.3, spring, z1, "#e2d8c0", 0.02);
+    b.box(X0, deep, z1 - PIER, X1, spring - 0.5, z1, ASHLAR, 0.03);
+    b.box(X0, spring, z1 - PIER, X1, deck - 0.4, z1, ASHLAR, 0.02);
+    at += SPAN + PIER;
+    if (groundAt(at) > crown - 2) break;
+  }
+  // The road and its parapets, on into the hill a little.
+  const end = wall - at - 8;
+  b.box(X0, deck - 0.4, end, X1, deck, wall, PAVING, 0.02);
+  b.box(X0, deck, end, X0 + 0.6, deck + 1.1, wall, ASHLAR, 0.02);
+  b.box(X1 - 0.6, deck, end, X1, deck + 1.1, wall, ASHLAR, 0.02);
 }
 
 function stoa(b: Builder, W: number, D: number, H: number, rows: number) {

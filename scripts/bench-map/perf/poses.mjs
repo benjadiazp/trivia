@@ -58,7 +58,12 @@ await page.send("Page.addScriptToEvaluateOnNewDocument", {
     .sort((a, b) => b.textures - a.textures).slice(0, 6);
 `,
 });
+// --reload: the poses again in a reloaded page (same profile: what a second
+// visit keeps, e.g. tileCache.ts); --eval-each: --eval after every pose.
+const PASSES = args.includes("--reload") ? 2 : 1;
+const EACH = args.includes("--eval-each");
 try {
+ for (let pass = 0; pass < PASSES; pass++) {
   await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${DEV.query}&medir${PARAMS}` });
   await waitForMap(page);
   // The map keeps the owner's nothing: localStorage writes go nowhere here.
@@ -88,14 +93,15 @@ try {
     const settle = await page.eval(`window.__settle()`);
     await sleep(1500);
     const shot = await page.send("Page.captureScreenshot", { format: "png" });
-    const file = `${OUT}/${RENDERER}${DEV.phone ? "-phone" : ""}-${name}.png`;
+    const file = `${OUT}/${RENDERER}${DEV.phone ? "-phone" : ""}-${name}${pass ? "-again" : ""}.png`;
     writeFileSync(file, Buffer.from(shot.data, "base64"));
     console.log(`${name}: ${file}${settle.settled ? "" : ` (not settled: ${JSON.stringify(settle)})`}`);
-    if (EVAL && !evaluated) {
+    if (EVAL && (EACH || !evaluated)) {
       evaluated = true;
       console.log(JSON.stringify(await page.eval(EVAL), null, 1));
     }
   }
+ }
   const errors = await page.eval(`(window.__errors || []).slice(0, 10)`).catch(() => []);
   if (errors?.length) console.log("page errors:", JSON.stringify(errors));
 } catch (e) {
