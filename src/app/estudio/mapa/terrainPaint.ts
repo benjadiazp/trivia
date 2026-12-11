@@ -19,10 +19,14 @@ let nextId = 0;
 let initialized = false;
 const pending = new Map<number, Pending>();
 /** For checking (scene.debug().paint): where the ground was painted, and how many tiles each way. */
-export const paintStatus = { terrain: "main" as "main" | "worker", tilesWorker: 0, tilesMain: 0, error: "" };
+export const paintStatus = { terrain: "main" as "main" | "worker", tilesWorker: 0, tilesMain: 0, error: "", events: [] as string[] };
+const note = (what: string) => {
+  if (paintStatus.events.length < 12) paintStatus.events.push(`${Math.round(performance.now())} ${what}`);
+};
 
 const fail = (why: string) => {
   paintStatus.error ||= why;
+  note(`fail ${why}`);
   initialized = false;
   worker?.terminate();
   worker = null;
@@ -54,11 +58,16 @@ export const startTerrainPaint = () => {
       return resolve(false);
     }
     worker = w;
+    note("created");
+    // Answered once the worker runs (terrainPaint.worker.ts).
+    w.postMessage({ kind: "ping" });
     const timer = setTimeout(() => {
       fail("terrain paint worker never started");
       resolve(false);
     }, 8000);
+    w.onmessageerror = () => note("messageerror");
     w.onerror = (e) => {
+      note(`error ${e.message}`);
       clearTimeout(timer);
       fail(`terrain paint worker: ${e.message || "error"}`);
       resolve(false);
@@ -66,6 +75,7 @@ export const startTerrainPaint = () => {
     w.onmessage = (e) => {
       const m = e.data;
       if (m.ready) {
+        note("ready");
         clearTimeout(timer);
         resolve(true);
         return;
@@ -160,6 +170,7 @@ export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which:
 }
 
 export const disposeTerrainPaint = () => {
+  note("disposed");
   initialized = false;
   worker?.terminate();
   worker = null;

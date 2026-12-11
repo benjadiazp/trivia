@@ -6,7 +6,7 @@
 import { buildFineTile, buildTerrain, snapRivers, terrainMath, type Chunk, type ColorGrid, type Rivers, type TerrainMeta } from "./terrain";
 
 type Init = { kind: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; colors: { wide?: ColorGrid; detail?: ColorGrid; fine?: ColorGrid }; normals: boolean };
-type Ask = Init | { kind: "terrain"; id: number } | { kind: "tile"; id: number; region: "fine" | "ultra"; key: string; heights: Int16Array };
+type Ask = Init | { kind: "ping" } | { kind: "terrain"; id: number } | { kind: "tile"; id: number; region: "fine" | "ultra"; key: string; heights: Int16Array };
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<Ask>) => void) | null; postMessage(m: unknown, transfer?: Transferable[]): void };
 let setup: Init | null = null;
@@ -25,6 +25,12 @@ const once = (list: ArrayBufferLike[]) => [...new Set(list)] as Transferable[];
 scope.onmessage = async (e) => {
   const ask = e.data;
   try {
+    // The page asks whether it runs (a message posted at the start, unasked,
+    // was never seen by the page in a bundled worker).
+    if (ask.kind === "ping") {
+      scope.postMessage({ ready: true });
+      return;
+    }
     if (ask.kind === "init") {
       setup = ask;
       math = terrainMath(ask.meta, ask.wide, ask.detail);
@@ -65,5 +71,3 @@ scope.onmessage = async (e) => {
     scope.postMessage({ id: "id" in ask ? ask.id : 0, error: String(err) });
   }
 };
-// Tells the page it started (a bundled worker that never runs is let go: terrainPaint.ts).
-scope.postMessage({ ready: true });
