@@ -1371,9 +1371,11 @@ Done (each in its own commit on the package's branch):
 - **After the other packages' merges (coordinator's items):**
   - `groundOf` walks the loaded tiles' grounds by index (`GroundMap`: a
     Map that also keeps an array), no iterator per lookup in the crowds'
-    step. The street probe's heap growth went 14.1 → 3.0 MB/s with
-    package 3's crowd work (target 0.5: not there yet; the rest is
-    elsewhere in the crowds' and models' frame).
+    step. The street probe's heap growth reads 3–14 MB/s from run to run
+    on the final build (before: 14.1; a collection inside the probe's
+    window makes it swing): the target of 0.5 is not reached, and the
+    probe needs a longer window (or an allocation profile) to say where
+    the rest comes from.
   - public/sw.js scans the chunks it saves for the chunks they load in
     turn, to any depth: every worker's chunk list (towns, planting,
     masonry, the ground's painting) is reached from the map page (checked
@@ -1405,7 +1407,7 @@ Not done here: #17 (now package 2's terrainBatch.ts), #12c (the post
 chain's passes, package 5), #26 (until the owner drops WebGL). Gabaón's and
 the Éxodo's camp is laid out at once when a step starts (camp.ts,
 ~0.45 s on the Mac; the content agent's file). The street's heap growth
-(3 MB/s, target 0.5).
+(3–14 MB/s, target 0.5).
 
 Measurements (`npm run bench:mapa`, Mac; `--phone` the iPhone proxy,
 CPU ÷4). "Before" is the build at d721ad8 + package 2's 1fd00af; "main" is
@@ -1447,9 +1449,9 @@ Hitches, Mac:
 between "before" and "main" (the merged packages' work, see above); with
 package 4 it is a little shorter.
 
-Load (`--load`): with no throttling the map is ready at 1051 ms (before
-1138). At 4g it reports 3.14 s (before 1.55 s), within the ≤ 5 s target,
-longest task 320 ms (≤ 500): before, the 4 MB of coarse terrain were
+Load (`--load`): with no throttling the map is ready at 1039 ms (before
+1138). At 4g it reports 3.02 s (before 1.55 s), within the ≤ 5 s target,
+longest task 309 ms (≤ 500): before, the 4 MB of coarse terrain were
 fetched by terrain.ts's worker, whose requests CDP's throttling doesn't
 slow (the run counted 0 MB of them); now the page's preload fetches them,
 throttled. Probe: labels 0.06–0.09 ms on a still frame (before 0.16;
