@@ -21,6 +21,8 @@ export { labelNodeMaterial } from "./labels";
 export { blockNodeMaterial } from "./blocks";
 export { createShadows, shadowQuality, type Shadows } from "./shadows";
 export { createPost, type Post } from "./post";
+export { createGi, GI_BUILT, type Gi } from "./gi"; // row 48
+export { createReflections, REFLECT_BUILT, type Reflections } from "./reflections"; // row 48
 
 /** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
 export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>

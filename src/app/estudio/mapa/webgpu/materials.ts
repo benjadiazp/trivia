@@ -47,6 +47,7 @@ import { GROUND_TILE, groundDetailUniforms } from "../groundDetail";
 import { detailPbr } from "./ground";
 import { shared, type N } from "./common";
 import { weatherOnSurface, weatherStreet } from "./weather";
+import { withGi } from "./gi"; // [gi hook, row 48]
 
 /** A glTF model's material as a node material (same look, no onBeforeCompile). */
 export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
@@ -65,7 +66,8 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
   const base: N = vec4(materialColor as N);
   m.colorNode = vec4(mix(base.rgb.mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), w.snow.mul(0.85)), base.a);
   m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.mul(0.5)));
-  return m;
+  // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and the probes.
+  return withGi(m);
 }
 
 /**
@@ -166,7 +168,10 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const nz = max(0.2, nxy.dot(nxy).oneMinus().max(0).sqrt());
     return normalize(N0.add(T.mul(s).mul(nxy.x).add(B.mul(s).mul(nxy.y)).mul(strength).div(nz)));
   })();
-  return m;
+  // [reflections hook, row 48] Drawn in the water's mirror (webgpu/reflections.ts).
+  m.userData.reflect = true;
+  // [gi hook, row 48] The light of the land, with the masonry's own occlusion.
+  return withGi(m, m.aoNode);
 }
 
 
@@ -209,7 +214,7 @@ export function streetNodeMaterial() {
   const wx = weatherStreet();
   m.colorNode = vec4(vec3(mix(float(1), pow(t.mul(2), 1.6), fd.mul(0.8))).mul(wx.dark), 1);
   m.emissiveNode = wx.mirror;
-  return m;
+  return withGi(m); // [gi hook, row 48]
 }
 
 // One node material for each PointsMaterial drawn as sprites (pointSprites).

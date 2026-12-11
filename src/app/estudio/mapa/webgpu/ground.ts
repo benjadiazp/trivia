@@ -60,6 +60,8 @@ import { weatherGround } from "./weather";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
+import { giGroundFactor, giSkyNormal } from "./gi"; // [gi hook, row 48]
+import { reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
 export type HoleMask = {
@@ -226,7 +228,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     }
     return k.greaterThan(0.5);
   });
-  m.maskNode = keep();
+  // [reflections hook, row 48] In the water's mirror (webgpu/reflections.ts):
+  // drawn, and cut away below the water's plane while the mirror is drawn.
+  m.maskNode = keep().and(world.y.greaterThan(reflectUniforms.clipY));
+  m.userData.reflect = true;
   // What casts the ground's shadows (shadows.ts): its shape and holes only.
   // The ground itself reads the shadow maps in its colour, which a shadow
   // pass evaluates too (for alpha): it can't draw into the maps it reads.
@@ -280,6 +285,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // still), with the sky's own colour in the shadows. With the sun in the
     // north-west the map looks as it always did.
     const demN: N = nrm.toVar();
+    // [gi hook, row 48] The light of the land (webgpu/gi.ts): a factor on the
+    // sky's (ambient) light, the same for the relit photo, the close-up
+    // ground and the fields.
+    let giK: N = vec3(1);
     if (opts.normals) {
       const nm: N = tileTexture(opts.normals, "normals");
       const nx = nm.r.mul(2).sub(1);
@@ -292,11 +301,12 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const shade = max(0, nx.mul(-0.5).sub(nz.mul(0.5)).add(ny.mul(Math.SQRT1_2)));
       const painted = opts.photo === false ? min(1.3, shade.mul(0.74 / Math.SQRT1_2).add(0.32)) : min(1.25, shade.mul(0.62 / Math.SQRT1_2).add(0.5));
       const baked = max(painted, 0.2);
-      const skyLight: N = skyAt(demN, float(6));
+      giK = giGroundFactor(demN, ground);
+      const skyLight: N = skyAt(giSkyNormal(demN, ground), float(6));
       const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
-      const light = mix(vec3(1), hue, 0.3).mul(0.5).add(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun));
+      const light = mix(vec3(1), hue, 0.3).mul(0.5).mul(giK).add(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun));
       color.assign(mix(color, color.div(baked).mul(light), float(1).sub(max(water, sea))));
-    }
+    } else giK = giGroundFactor(nrm, ground);
 
     // Rivers and lakes: the waves' light moving on them.
     If(water.greaterThan(0.01), () => {
@@ -430,7 +440,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const view = normalize(cameraPosition.sub(world));
       const half = normalize(view.add(u.sunDirection));
       const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
-      color.assign(mix(color, g.mul(lit.mul(0.9).add(0.45)).mul(ao).add(u.sunColor.mul(sheen)), close.mul(0.9)));
+      color.assign(mix(color, g.mul(vec3(lit.mul(0.9)).add(giK.mul(0.45))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(0.9)));
     });
 
     // The fields round the towns (farmland.ts FIELD_GLSL): parcels of
@@ -541,7 +551,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const edge = smoothstep(0.1, 0.4, cov).mul(smoothstep(0.4, 0.75, cov).oneMinus()).mul(step(0.45, rnd));
         col.assign(mix(col, vec3(0.3, 0.28, 0.22).mul(n2.mul(0.4).add(0.8)), edge.mul(0.6)));
         // Lit like the ground round it, by the sun of the hour.
-        const lit = col.mul(max(dot(demN, u.sunDirection), 0).mul(0.877).add(0.5));
+        const lit = col.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877)).add(giK.mul(0.5)));
         color.assign(mix(color, lit, smoothstep(0, 0.6, cov).mul(0.9)));
       });
     });

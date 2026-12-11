@@ -40,7 +40,7 @@ import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
 import { createEcology } from "./ecology";
 import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
-import { createWater, LAKE_RAISE, rideHeight } from "./water"; // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
+import { createWater, LAKES, LAKE_RAISE, rideHeight } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
 import { createTerrainBatch, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
@@ -123,7 +123,7 @@ export type MapScene = {
    * whether the AO pass and the profiler exist. A setting past these needs
    * a reload; the rest is applied live by `setGraphics`.
    */
-  graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean };
+  graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean; /** [gi hook, row 48] The light of the land and the water's mirror compiled in. */ gi?: boolean; reflections?: boolean };
   setGraphics: (g: Graphics) => void;
   /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
   inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople" | "select" | "peekAt" | "tapAt">;
@@ -1655,6 +1655,22 @@ export async function createMapScene(
   disposables.push(water);
   water.setRelief(relief);
 
+  // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and
+  // irradiance probes from the heights round the camera, in a worker.
+  const surfaceAt = (x: number, z: number) => {
+    const lat = (z - z0) / perLat;
+    const lon = (x - x0) / perLon;
+    if (!terrain.waterAt(terrain.heightAt(lat, lon), lat, lon)) return null;
+    if (!inRiftAt(lat, lon)) return 0;
+    const lake = LAKES.find((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]);
+    return lake ? terrain.yRift(lake.level) * relief + LAKE_RAISE : null;
+  };
+  const gi = gpu ? gpu.createGi({ groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), surfaceAt, work, requestRender: () => requestRender(), keyLight: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createGi"]>[0]["keyLight"] }) : null;
+  if (gi) disposables.push(gi);
+  // [reflections hook, row 48] The water's mirror of the land and buildings (webgpu/reflections.ts).
+  const reflections = gpu && gpuRenderer && gpuWater ? gpu.createReflections({ renderer: gpuRenderer, scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["scene"], camera: camera as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["camera"], water: () => gpuWater.group.children as unknown as ReturnType<Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["water"]> }) : null;
+  if (reflections) disposables.push(reflections);
+
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender(), work) : null;
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
@@ -2566,6 +2582,7 @@ export async function createMapScene(
       cover: weatherFx.cover(cloudClimate((controls.target.z - z0) / perLat, (controls.target.x - x0) / perLon, fieldUniforms.fieldSeason.value)),
     });
     sky.update(camera, lifeOn && clouds.mesh.visible);
+    gi?.update(controls.target, relief); // [gi hook, row 48]
     prof.end("sky");
     gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
@@ -2599,6 +2616,7 @@ export async function createMapScene(
       requestStream();
       return;
     }
+    reflections?.render(performance.now() - movedAt < 100); // [reflections hook, row 48]
     if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
     // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
     gpuModels?.afterRender(post?.depth() ?? null);
@@ -2890,7 +2908,7 @@ export async function createMapScene(
 
   const api: MapScene = {
     pictured: picturedPromise,
-    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats },
+    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats, gi: !!gpu?.GI_BUILT /* [gi hook, row 48] */, reflections: !!gpu?.REFLECT_BUILT },
     setGraphics(g) {
       // Shadows and AO switch off (and back on, at the quality they were made with).
       if (shadows) shadows.enabled = g.shadows > 0;
@@ -2900,10 +2918,14 @@ export async function createMapScene(
       bestRatio = pinnedRatio || FULL_RATIO;
       setRatio(bestRatio);
       weatherFx.setGraphics(g);
+      gi?.setSettings(g); // [gi hook, row 48]
+      reflections?.setEnabled(g.reflections); // [reflections hook, row 48]
       requestRender();
     },
     debug: () => ({
       countryside: countryside.debug(), // [countryside hook, row 29]
+      gi: gi?.debug(), // [gi hook, row 48]
+      reflections: reflections?.debug(), // [reflections hook, row 48]
       work: { pending: work.pending, report: work.report },
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
