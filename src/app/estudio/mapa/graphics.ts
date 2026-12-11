@@ -2,7 +2,7 @@
 // localStorage under one key, and overridden by the URL for testing
 // (?webgpu, ?webgl, ?sombras=0|1|2, ?nitidez=1.5, ?depurar, ?clima=0,
 // ?lluvia=0|1|2, and the post-processing's ?brillo, ?suavizado, ?color,
-// ?efectos, ?rayos, ?calima, ?post=0 for all of it off), so a test never
+// ?efectos, ?rayos, ?calima, ?escala, ?post=0 for all of it off), so a test never
 // has to touch what the owner saved.
 
 export type Graphics = {
@@ -33,6 +33,13 @@ export type Graphics = {
   rays: boolean;
   /** «Calima»: hot air shimmering over the land at midday. */
   shimmer: boolean;
+  /**
+   * «Reescalado» (with «Temporal» only): the scene drawn at this share of the
+   * canvas and rebuilt at full size by TAAU (webgpu/post.ts). 1 = off (native),
+   * 0 = automatic (dynamic resolution lowers the scene, not the canvas: the
+   * names and the picture stay sharp), 0.5-0.99 held.
+   */
+  renderScale: number;
 };
 
 export type Antialias = "traa" | "smaa" | "fxaa" | "off";
@@ -44,12 +51,12 @@ export const GRAPHICS_KEY = "mapa-graficos";
 // time and half the CPU; uncapped, WebGL still draws more frames (three's
 // WebGPU renderer spends more CPU per draw). WebGL stays the fallback when the
 // browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true };
+export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1 };
 
 /** Every post-processing switch off (?post=0). */
 export const POST_OFF: Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer"> = { bloom: false, aa: "off", grade: false, cineFx: false, rays: false, shimmer: false };
 /** The URL parameters of graphics.ts, dropped when the panel reloads the page. */
-export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima"];
+export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima", "escala"];
 
 /** Bumped when a default changes in a way old saved settings must not hide. */
 const SAVED_VERSION = 2;
@@ -105,6 +112,11 @@ export function urlGraphics(params = new URLSearchParams(window.location.search)
   if (params.has("efectos")) out.cineFx = on("efectos");
   if (params.has("rayos")) out.rays = on("rayos");
   if (params.has("calima")) out.shimmer = on("calima");
+  // ?escala=0.67 (held), ?escala=auto (dynamic), ?escala=1 (off).
+  if (params.has("escala")) {
+    const v = params.get("escala");
+    out.renderScale = v === "auto" ? 0 : Math.min(1, Math.max(0.5, Number(v) || 1));
+  }
   return out;
 }
 

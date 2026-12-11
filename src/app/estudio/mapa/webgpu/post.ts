@@ -42,6 +42,7 @@ import * as THREE from "three/webgpu";
 import { Fn, If, Loop, abs, clamp, dot, float, fract, getViewPosition, int, ivec2, length, luminance, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenUV, sin, smoothstep, texture3D, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 import { ao as gtao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { traa } from "three/examples/jsm/tsl/display/TRAANode.js";
+import { taau } from "three/examples/jsm/tsl/display/TAAUNode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import DepthOfFieldNode from "three/examples/jsm/tsl/display/DepthOfFieldNode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
@@ -55,7 +56,7 @@ import type { Graphics } from "../graphics";
 import type { N } from "./common";
 
 /** The settings this file reads (graphics.ts). */
-export type PostSettings = Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer"> & { ao: number };
+export type PostSettings = Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer" | "renderScale"> & { ao: number };
 
 /** What the scene tells the effects each frame. */
 export type PostFrame = {
@@ -181,6 +182,20 @@ const FULL_AO_BELOW = 0.015;
 const AO_OFF_ABOVE = 0.05;
 /** Frames TRAA draws after the camera stops, to settle its history. */
 const SETTLE_FRAMES = 24;
+/**
+ * The same for TAAU (upsampling): it keeps more of its history each frame
+ * (three's current-frame weight 0.025 against TRAA's ~0.05) to fill the
+ * finer grid, so a still picture takes longer to come sharp.
+ */
+const SETTLE_FRAMES_UP = 48;
+/** The smallest share of the canvas the scene pass is drawn at (dynamic resolution on the pass). */
+export const MIN_RENDER_SCALE = 0.5;
+/**
+ * The effects that work at a lower resolution of their own (glow, light
+ * shafts, AO) are sized in CSS pixels, not device pixels: at 2× or 3× the
+ * device pixels add nothing to a blur but cost 4-9× as much.
+ */
+const cssScale = (scale: number, ratio: number) => Math.min(scale, scale / Math.max(1, ratio));
 
 export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; settings: PostSettings; overlay: THREE.Object3D[] }) {
   const { renderer, scene, camera } = o;
@@ -201,6 +216,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       renderer.setClearColor(clear, alpha);
     };
   }
+  // Names in display colours over black: 8 bits a channel are plenty (half the memory of half floats).
+  overlayPass.renderTarget.texture.type = THREE.UnsignedByteType;
   const overlayColor: N = overlayPass.getTextureNode("output");
 
   // The scene pass: no MSAA (TRAA, SMAA or FXAA smooth the edges instead,
@@ -208,7 +225,9 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   const scenePass: N = pass(scene, camera, { samples: 0 });
   scenePass.setMRT(mrt({ output, glow: new GlowMask() }));
   const glowTexture = scenePass.getTexture("glow");
+  // One 8-bit channel: the mask is a single 0-1 number.
   glowTexture.type = THREE.UnsignedByteType;
+  glowTexture.format = THREE.RedFormat;
   const color: N = scenePass.getTextureNode("output");
   const glow: N = scenePass.getTextureNode("glow");
   const depth: N = scenePass.getTextureNode("depth");
@@ -236,7 +255,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     })(),
     null,
     null,
-    { type: THREE.HalfFloatType }
+    // Two channels: a motion vector is x and y (half the memory of RGBA).
+    { type: THREE.HalfFloatType, format: THREE.RGFormat }
   );
 
   // --- AO (was ao.ts): GTAO over the pass's depth, normals rebuilt from it,
@@ -246,9 +266,12 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   let aoNode: N = null;
   let aoOn = false;
   const aoState = { enabled: true };
+  // The AO's own resolution, in CSS pixels (cssScale).
+  let aoScale = 0.5;
   const makeAO = (quality: number) => {
     const node: N = gtao(depth, null as N, camera);
-    node.resolutionScale = quality === 2 ? 0.75 : 0.5;
+    aoScale = quality === 2 ? 0.75 : 0.5;
+    node.resolutionScale = aoScale;
     node.samples.value = quality === 2 ? 12 : 8;
     node.distanceExponent.value = 1;
     node.scale.value = 1.6;
@@ -294,8 +317,26 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   const gradeStrength: N = uniform(1);
 
   /** Built from the settings: what runs, and the pipeline's output. */
-  type Built = { pipeline: THREE.RenderPipeline; output: N; nodes: N[]; usesVelocity: boolean; raysNode: N | null; dof: N | null; any: boolean };
+  type Built = { pipeline: THREE.RenderPipeline; output: N; nodes: N[]; usesVelocity: boolean; raysNode: N | null; bloomNode: N | null; aoBase: N | null; dof: N | null; any: boolean; upscale: boolean };
   let built: Built | null = null;
+
+  // --- Upsampling (TAAU): the scene pass drawn below the canvas's size and
+  // rebuilt at full size by three's TAAUNode, which gathers the jittered
+  // frames on the finer grid (like FSR 2). Only with «Temporal». The canvas,
+  // the names and every effect after it keep the full size; the pass, the
+  // motion vectors and the AO's input follow the scale. `renderScale` 0 lets
+  // dynamic resolution move the scale (scene.ts setRatio), a number holds it.
+  const upscaleWanted = () => settings.aa === "traa" && settings.renderScale !== 1;
+  let autoScale = 1;
+  let passScale = 1;
+  const applyScale = () => {
+    const want = !built?.upscale ? 1 : settings.renderScale > 0 ? THREE.MathUtils.clamp(settings.renderScale, MIN_RENDER_SCALE, 1) : autoScale;
+    if (want === passScale) return;
+    passScale = want;
+    scenePass.setResolutionScale(want);
+    velocity.setResolutionScale(want);
+    built?.aoBase?.setResolutionScale(want);
+  };
 
   const build = (): Built => {
     const s = settings;
@@ -314,12 +355,14 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         .add(aoMap.sample(screenUV.add(texel.mul(vec2(-1, 1)))).r)
         .add(aoMap.sample(screenUV.add(texel.mul(vec2(1, 1)))).r)
         .mul(0.25);
-      base = rtt(vec4(color.rgb.mul(mix(1, occlusion, aoStrength)), color.a), null, null, { type: THREE.HalfFloatType });
+      base = rtt(vec4(color.rgb.mul(mix(1, occlusion, aoStrength)), color.a), null, null, { type: THREE.HalfFloatType, resolutionScale: passScale });
       nodes.push(base);
     }
+    const aoBase: N = aoNode ? base : null;
     const usesVelocity = s.aa === "traa" || s.cineFx;
+    const upscale = upscaleWanted();
     if (s.aa === "traa") {
-      const t: N = traa(base, depth, velocity, camera);
+      const t: N = upscale ? taau(base, depth, velocity, camera) : traa(base, depth, velocity, camera);
       nodes.push(t);
       base = t.getTextureNode();
     }
@@ -374,6 +417,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       })();
     }
     let raysNode: N = null;
+    let bloomNode: N = null;
     if (s.rays) {
       // Light shafts (crepuscular rays): from each pixel, march toward the
       // sun on screen and gather the bright sky seen through the gaps of the
@@ -401,7 +445,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         })(),
         null,
         null,
-        { type: THREE.HalfFloatType, resolutionScale: 0.5 }
+        // One channel (the gathered light); its size is set each frame (cssScale).
+        { type: THREE.HalfFloatType, format: THREE.RedFormat, resolutionScale: 0.5 }
       );
       nodes.push(raysNode);
       c = c.add(vec4(raySun.mul(raysNode.sample(uv()).r).mul(rayStrength), 0));
@@ -412,6 +457,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       b.strength = bloomStrength;
       gate(b, () => bloomOn);
       nodes.push(b);
+      bloomNode = b;
       c = c.add(vec4(b.rgb, 0));
     }
     // To display colours.
@@ -445,7 +491,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     const pipeline = new THREE.RenderPipeline(renderer, out);
     pipeline.outputColorTransform = false;
     const any = s.bloom || s.aa !== "off" || s.grade || s.cineFx || s.rays || s.shimmer || s.ao > 0;
-    return { pipeline, output: out, nodes, usesVelocity, raysNode, dof, any };
+    return { pipeline, output: out, nodes, usesVelocity, raysNode, bloomNode, aoBase, dof, any, upscale };
   };
 
   const dropBuilt = () => {
@@ -494,6 +540,13 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     hasLast = true;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     sizeU.value.copy(size);
+    // The effects with a resolution of their own, in CSS pixels; the pass at its scale.
+    const ratio = renderer.getPixelRatio();
+    if (aoNode) aoNode.resolutionScale = cssScale(aoScale, ratio);
+    const half = cssScale(0.5, ratio);
+    if (built?.raysNode && built.raysNode.getResolutionScale() !== half) built.raysNode.setResolutionScale(half);
+    if (built?.bloomNode && built.bloomNode.getResolutionScale() !== half) built.bloomNode.setResolutionScale(half);
+    applyScale();
 
     // How fast the view turns or travels, for the settling and the blur.
     camera.getWorldDirection(forward);
@@ -507,7 +560,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     const moved = !tmp.copy(camera.matrixWorld).equals(lastCamera) || !camera.projectionMatrix.equals(lastProj);
     lastCamera.copy(camera.matrixWorld);
     lastProj.copy(camera.projectionMatrix);
-    if (moved) settle = SETTLE_FRAMES;
+    if (moved) settle = built?.upscale ? SETTLE_FRAMES_UP : SETTLE_FRAMES;
     else if (settle > 0) settle--;
 
     // Cine.
@@ -574,6 +627,21 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     get settings() {
       return settings;
     },
+    /** Upsampling with the scale left to dynamic resolution (renderScale 0, «Temporal»): scene.ts moves the pass, not the canvas. */
+    get upscaling() {
+      return settings.renderScale === 0 && settings.aa === "traa";
+    },
+    /** Dynamic resolution's share of the canvas for the scene pass (MIN_RENDER_SCALE-1), when `upscaling`. */
+    setRenderScale(scale: number) {
+      autoScale = THREE.MathUtils.clamp(scale, MIN_RENDER_SCALE, 1);
+    },
+    /**
+     * The scene pass's depth (for a Hi-Z pyramid, package 1): a texture node
+     * at the pass's own size (below the canvas when upsampling), drawn with
+     * TRAA's jitter (under a pixel), reversed or not as the renderer is. It
+     * is last frame's while a frame is being built.
+     */
+    depth: () => depth as N,
     /** New switches: the effects after the scene pass are built again (the pass itself stays). */
     setSettings(next: PostSettings) {
       const changed = (Object.keys(next) as (keyof PostSettings)[]).some((k) => next[k] !== settings[k]);
@@ -607,7 +675,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       built.pipeline.needsUpdate = true;
     },
     /** For ?depurar and the benchmarks. */
-    debug: () => ({ settings, aoOn, film: film.value, blur: blur.value, rays: rayStrength.value, shimmer: shimmer.value, weights: lastWeights, settle }),
+    debug: () => ({ settings, aoOn, film: film.value, blur: blur.value, rays: rayStrength.value, shimmer: shimmer.value, weights: lastWeights, settle, passScale, upscale: !!built?.upscale, bloomOn }),
     dispose() {
       dropBuilt();
       velocity.dispose?.();

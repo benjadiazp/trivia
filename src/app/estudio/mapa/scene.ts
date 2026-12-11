@@ -331,7 +331,7 @@ export async function createMapScene(
   // Post-processing (webgpu/post.ts): glow, anti-aliasing, the grade, the
   // Cine effects, light shafts, heat shimmer, and the screen-space AO near the
   // ground that comes with the shadows. The place names are drawn over it.
-  const postSettings = (g: Graphics) => ({ bloom: g.bloom, aa: g.aa, grade: g.grade, cineFx: g.cineFx, rays: g.rays, shimmer: g.shimmer, ao: shadows && g.ao && g.shadows > 0 ? graphics.shadows : 0 });
+  const postSettings = (g: Graphics) => ({ bloom: g.bloom, aa: g.aa, grade: g.grade, cineFx: g.cineFx, rays: g.rays, shimmer: g.shimmer, renderScale: g.renderScale, ao: shadows && g.ao && g.shadows > 0 ? graphics.shadows : 0 });
   const post = gpu && gpuRenderer ? gpu.createPost({ renderer: gpuRenderer, scene: scene as unknown as THREE.Scene & Parameters<NonNullable<typeof gpu>["createPost"]>[0]["scene"], camera, settings: postSettings(graphics), overlay: [labels.mesh as unknown as Parameters<NonNullable<typeof gpu>["createPost"]>[0]["overlay"][number]] }) : null;
 
   const controls = new MapControls(camera, renderer.domElement);
@@ -2153,6 +2153,13 @@ export async function createMapScene(
   // only those come as fast as the device can draw, so only those are timed.
   let chained = false;
   const setRatio = (ratio: number) => {
+    // Upsampling (webgpu/post.ts, «Reescalado» automático): the canvas stays
+    // at full sharpness and the scene pass takes the lower ratio, rebuilt by
+    // TAAU; the names and the effects after the pass keep every pixel.
+    if (post?.upscaling && !pinnedRatio) {
+      post.setRenderScale(ratio / FULL_RATIO);
+      ratio = FULL_RATIO;
+    } else post?.setRenderScale(1);
     if (renderer.getPixelRatio() === ratio) return;
     renderer.setPixelRatio(ratio);
     renderer.setSize(container.clientWidth, container.clientHeight, false);
