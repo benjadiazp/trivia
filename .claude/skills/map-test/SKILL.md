@@ -49,6 +49,11 @@ switch (freeze and memory over rounds of years).
   - They take a machine-wide lock (`$TMPDIR/trivia-bench.lock`, guard.mjs),
     so a second bench waits for the first. Never work around it, and don't
     run two benches at once.
+  - Waiters are served in order (a ticket each in
+    `$TMPDIR/trivia-bench.queue/`; a dead waiter's is dropped), and print
+    their place in the queue. A run that has held the lock `--hold-minutes`
+    (10) hands it on between scenarios when someone waits, and queues again.
+    Keep runs short anyway: `--quick`, `--only`, one tool at a time.
   - A run refuses to start over load 12 (`--max-load N`, `--force` marks the
     results noisy). It stops after `--max-minutes` (20) and gives up a
     scenario after `--scenario-minutes` (4).
