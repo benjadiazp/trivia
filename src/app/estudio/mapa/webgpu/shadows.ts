@@ -47,7 +47,9 @@ const OFF_ABOVE = 0.6;
 export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE.PerspectiveCamera; light: THREE.DirectionalLight; quality: ShadowQuality }) {
   const { renderer, camera, light, quality } = o;
   if (quality === 0) return null;
-  // The ground needs 17 textures a stage with them (webgpu/index.ts).
+  // The ground needs 17 textures a stage with them (webgpu/index.ts), the
+  // light of the land's two included (webgpu/gi.ts; counted in its shaders
+  // 2026-12-11: 14 without shadows, 17 with them at either quality).
   const device = (renderer.backend as unknown as { device?: GPUDevice }).device;
   if (device && device.limits.maxSampledTexturesPerShaderStage < 17) return null;
   renderer.shadowMap.enabled = true;
