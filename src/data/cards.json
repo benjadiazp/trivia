@@ -69,6 +69,20 @@
   "middle": 13.06492,
   "from": "/models/cedar-lod2-b35081523ac8.glb"
  },
+ "cedar-log": {
+  "file": "/models/cedar-log-card-dee52f7c565e.ktx2",
+  "tile": 128,
+  "size": 10.5,
+  "middle": 0.35,
+  "from": "code"
+ },
+ "cedar-logs": {
+  "file": "/models/cedar-logs-card-68c336463745.ktx2",
+  "tile": 128,
+  "size": 8.4,
+  "middle": 0.62,
+  "from": "code"
+ },
  "centurion": {
   "file": "/models/centurion-card-58711ab18a48.ktx2",
   "tile": 64,
@@ -902,6 +916,13 @@
   "middle": 0.87788,
   "from": "/models/levite-priest-lod2-3ca8fd236c7d.glb"
  },
+ "lime-kiln": {
+  "file": "/models/lime-kiln-card-04ac4b0041ff.ktx2",
+  "tile": 128,
+  "size": 4.62,
+  "middle": 1.375,
+  "from": "code"
+ },
  "lion": {
   "file": "/models/lion-card-7982b524cf2f.ktx2",
   "tile": 64,
@@ -1084,6 +1105,13 @@
   "middle": 1.9498,
   "from": "/models/plesiosaur-lod2-b0316e14f40d.glb"
  },
+ "potter-yard": {
+  "file": "/models/potter-yard-card-80a48f0146ce.ktx2",
+  "tile": 128,
+  "size": 6.195,
+  "middle": 1.175,
+  "from": "code"
+ },
  "priest-with-ark": {
   "file": "/models/priest-with-ark-card-89ba382b293e.ktx2",
   "tile": 64,
@@ -1210,6 +1238,13 @@
   "middle": 6.04009,
   "from": "/models/sauropod-lod2-05824abe6ba1.glb"
  },
+ "sheaves": {
+  "file": "/models/sheaves-card-582e2258f8db.ktx2",
+  "tile": 64,
+  "size": 0.7875,
+  "middle": 0.375,
+  "from": "code"
+ },
  "sheep": {
   "file": "/models/sheep-card-d762349967e7.ktx2",
   "tile": 64,
@@ -1272,6 +1307,13 @@
   "size": 1.94498,
   "middle": 0.9058,
   "from": "/models/soldier-israel-lod2-2031c6ee7e6e.glb"
+ },
+ "soldier-persia": {
+  "file": "/models/soldier-persia-card-b2daf9501d58.ktx2",
+  "tile": 64,
+  "size": 2.02695,
+  "middle": 0.95829,
+  "from": "/models/soldier-persia-lod2-b15d27ebbaed.glb"
  },
  "soldier-philistine": {
   "file": "/models/soldier-philistine-card-ed6d3e9afda0.ktx2",
