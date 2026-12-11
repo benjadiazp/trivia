@@ -3013,17 +3013,56 @@ after 10 s).
   2.6 s cold / 2.0 s warm, no frame > 100 ms; phone 5.0 / 4.3 s, one
   133 ms frame. Hitches on the Mac: storm 17, cine 117, year 150, new-era
   133, fly 83, lago 133 ms.
-- Open: the story hitch is worse than production. Same machine, back to
-  back (load 6-7, 2 runs each): this build 200 / 250 ms longest, 13 frames
-  over 50 ms, 30 new pipelines; a2bdd30 167 / 150 ms, 6-8 frames, 22
-  pipelines; one earlier run of this build had a 950 ms frame (11 ms of
-  script: a GPU compile). Not isolated. Not the mirror: with
-  `reflejos=0` the story made as many pipelines (21) and as long frames
-  (433 ms) as without it, in runs where the load climbed from 6 to 10-14
-  (other agents), so those numbers only rule the mirror out. The
-  pipelines made during the story are mostly made in the frame
-  (renderPipeline_MeshLambertNodeMaterial ×7, MeshStandardNodeMaterial ×5,
-  MeshBasicNodeMaterial ×5, MeshBasicMaterial ×3, MeshStandardMaterial
-  ×2-3; 2 async): the story's models and towns, not warmed before it
-  starts. Whether row 48 (b68b6a8) or this work added them needs an
-  A/B of b68b6a8 against this build on a quiet machine.
+- **The story hitch, settled** (2026-12-11, ddedd65). A/B on the same
+  machine (`--hitch story`, load 4-7, `--wait-quiet --quiet 7`): production
+  a2bdd30 made 17-23 pipelines in the story's frames, b68b6a8 (row 48
+  alone) 28, main before this fix 18 (+2 by a warm). So the «30 against
+  22» above was row 48's mirror (b68b6a8's extra 10 were its own target's
+  pipelines, which 6884ae6's `renderAsync` and the idle mirror warm had
+  already taken out); the rest are made on production too: Babilonia's
+  hall (stock MeshBasic ×3) and river (×4, its water now the mirror's
+  Lambert), the people's models (MeshStandardNode ×5), the flora, grass
+  and stones (MeshLambertNode ×5, hidden at 1 km), a mask (1). Not new.
+  - Fixed anyway: `story.kit()` (the sea's walls and pillar, Gabaón,
+    Babilonia's hall and troops, the tales' objects) and the flora, grass
+    and stones are warmed unheld in idle time after the first warm
+    (`warmLater`); while a story runs, its own flights and shots no longer
+    count as steering in `warmNewDraws`, so the draws it brings (its
+    people's models, the year's towns, and Babilonia's river, now watched)
+    wait hidden for their warm, at most `WARM_DRAWS_FOR` (draw warm in the
+    action: 91-94 draws in 19-24 batches, none timed out, none shown
+    unwarmed). There is no title card to warm behind: step 0 plays as the
+    journey is chosen, so the idle warm is what covers it.
+  - After, Mac (interleaved with a2bdd30, 3 rounds, longest ms / frames
+    over 100 ms / made in a frame): this build 167/3/3, 150/1/3, 133/2/3,
+    167/2/3; a2bdd30 150/1/22, 117/2/23, 133/1/22. Phone proxy (2+2
+    rounds): this build 233/4/3, 517/12/5 (load rising to 8.5), 217/5/1,
+    217/5/3; a2bdd30 350/6/22, 333/11/20, 367/10/18, 350/6/21. Phone
+    better; Mac the same within the noise (±50 ms between runs of one
+    build), the step change (`goToStep(2)`, 4 s in) 133-167 ms here
+    against 67-83 on a2bdd30, whose longest frames fall elsewhere: profiled
+    (MAP_PROFILE builds), that frame's extra ~40-70 ms is the scene pass
+    drawing about twice the objects (the mirror over Babilonia's river
+    starting, its first draws), and the farmland's mask (its raster seen
+    at 20-35 ms in that frame on both builds; instrumented, two rows of a
+    small parcel once took 16 ms: the thread stalled, not the raster's
+    work). With
+    `reflejos=0` the step change was 83 ms twice; with the mirror 67-167.
+  - Same-pose story steps against a2bdd30 (look.mjs; Gabaón 3, Babilonia
+    2, Elías 1, Jesús 7 on the lake, the Éxodo's camp 7, each seeked to
+    6 s; and the Babilonia flight at 2.5 and 5.5 s): Mac 0.2-1.9 % of
+    pixels visibly different at the steps, phone 0.4-1.3 % (Gabaón's
+    sky 8 %: its clouds moving); 0 page errors on both. The flight shots
+    differ by where the flight is (its timing varies run to run on either
+    build: a second run of this one matched a2bdd30's frame); nothing
+    missing once the step plays.
+  - **Lake flight** (`lago`, interleaved with a2bdd30, 3 rounds, load
+    4-7): this build 100, 100, 117 ms longest (0-2 frames over 100 ms);
+    a2bdd30 67, 83, 100 (none). Profiled (MAP_PROFILE, one run each), no
+    single new hitch: the extra is row 48's per-frame cost spread over the
+    flight (the mirror's `renderAsync` ~160 ms over the 7 s, its warms'
+    node builds ~+120 ms, more node updates per draw) plus the towns'
+    rebuild restarting on streamed tiles (9-18 restarts on both builds,
+    the same code). Left as row 48's price; `reflejos=0` takes the
+    mirror's part away.
+
