@@ -48,9 +48,15 @@ export const IMPOSTOR_RANGE = 4;
 
 export type ModelId = keyof typeof modelData;
 // The imported models, and those made in code (buildings.ts).
-type ModelInfo = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData };
+type ModelInfo = { kind: string; meters: number[]; tris: number[]; files: string[]; ktx2?: string[]; anim?: AnimData };
+// Each model comes in two sets of files (scripts/import-models.mjs): its
+// pictures as WebP, as they were made (the Mac and the iPads: no second lossy
+// step, and the smaller download), or as KTX2 (Basis ETC1S, kept compressed
+// on the GPU: a quarter of the memory, for the phones, whose tab reloaded
+// when it ran short). `files` is this device's set.
+const filesFor = (m: ModelInfo) => (BUDGET.tier === "low" && m.ktx2 ? m.ktx2 : m.files);
 export const MODELS: Record<string, ModelInfo> = {
-  ...(modelData as Record<string, ModelInfo>),
+  ...Object.fromEntries(Object.entries(modelData as Record<string, ModelInfo>).map(([id, m]) => [id, { ...m, files: filesFor(m) }])),
   ...Object.fromEntries(Object.entries(PROCEDURAL).map(([id, p]) => [id, { kind: p.kind, meters: p.meters, tris: [0, 0, 0], files: [] }])),
 };
 

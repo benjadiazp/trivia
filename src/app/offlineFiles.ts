@@ -5,6 +5,7 @@ import models from "@/data/models.json";
 import cards from "@/data/cards.json";
 import { SFX_FILES } from "./sfx";
 import { MAP_SOUND_FILES } from "./estudio/mapa/ambience";
+import { MEMORY_TIER } from "./estudio/mapa/memory";
 import music from "@/data/music.json";
 
 // What each "save for offline" button downloads. The service worker adds the
@@ -46,7 +47,10 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           ...Object.values(terrain.regions.ultra.tiles),
           // The narrator, and the 3D models at every level of detail.
           ...Object.values(recordedClips.mapa ?? {}),
-          ...Object.values(models).flatMap((m) => [...m.files, ...("anim" in m ? [m.anim.file] : [])]),
+          // Each device its own set (estudio/mapa/models.ts): the phones' budget
+          // the KTX2 pictures, the rest WebP. A device that changes sets has
+          // the other pruned.
+          ...Object.values(models).flatMap((m) => [...(MEMORY_TIER === "low" && "ktx2" in m ? m.ktx2 : m.files), ...("anim" in m ? [m.anim.file] : [])]),
           // Their pictures' transcoder (KTX2, estudio/mapa/gltf.ts BASIS_FILES;
           // named here so the home page doesn't load three's loaders).
           "/basis/basis_transcoder.js",
