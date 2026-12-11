@@ -58,11 +58,11 @@ switch (freeze and memory over rounds of years).
   - A run refuses to start over load 12 (`--max-load N`, `--force` marks the
     results noisy). It stops after `--max-minutes` (20) and gives up a
     scenario after `--scenario-minutes` (4).
-  - Its Chrome and its `next start` are killed however it ends. Orphans of
+  - Its Chrome and its server (`wrangler dev`) are killed however it ends. Orphans of
     crashed runs (a `bench-map-chrome-*` profile whose parent is gone) are
     killed at the next start.
-  - Stop any server you started yourself (`next start -p …`) as soon as you
-    are done with it.
+  - Stop any server you started yourself (`npm run serve`, `wrangler dev`)
+    as soon as you are done with it.
 - `--quick`: two WebGPU scenarios, shorter, for an inner loop. One Chrome
   serves the whole run, a tab per scenario (`--fresh-chrome` for one each).
 - Every frame scenario first waits for the map to settle (tiles in, no new
@@ -100,8 +100,10 @@ Use the steps below (a tab of your own) to look at things, not to time them.
 ## Looking
 
 1. `npx tsc --noEmit && npx eslint src/app/estudio/mapa && npm run check:mapa`
-2. `npm run build`, then `npx next start -p 3001` in the background
-   (stop any earlier one: `pkill -f "next start -p 3001"`).
+2. `npm run build`, then `npm run serve` in the background: wrangler dev
+   on the static export (out/) at port 3001, with Cloudflare's headers and
+   the voice Worker (`next start` refuses a static export). Stop any earlier
+   one: `pkill -f "wrangler dev --port 3001"`.
 3. Open your own tab at `http://localhost:3001/estudio/mapa?depurar`.
    First mute media in the page:
    `HTMLMediaElement.prototype.play` wrapped to set `muted = true`.

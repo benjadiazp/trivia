@@ -38,3 +38,6 @@ next-env.d.ts
 
 # map benchmarks (npm run bench:mapa): only bench/baseline.json is kept
 /bench/results/
+
+# cloudflare (wrangler dev and deploy)
+/.wrangler/

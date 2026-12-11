@@ -1,0 +1,26 @@
+// Hosting on Cloudflare Workers: the static export (`next build` → out/)
+// served as static assets, plus a small Worker for the voice clips' byte
+// ranges (worker/index.ts). Deploy with `npm run deploy:cf`; try a build
+// locally with `npm run serve`.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "trivia",
+  "compatibility_date": "2026-12-11",
+  "main": "./worker/index.ts",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    // /trivia is out/trivia.html and /estudio/mapa is out/estudio/mapa.html
+    // (next.config.js has no trailingSlash): served without a slash, and
+    // with no redirect, so the service worker's saved pages match.
+    "html_handling": "auto-trailing-slash",
+    // An unknown address gets Next's own 404 page (out/404.html).
+    "not_found_handling": "404-page",
+    // Only the voice clips go through the Worker: each run is one of the
+    // free plan's 100,000 daily requests, and a request over the limit gets
+    // a 429 instead of the file. The music is fetched whole, not in ranges.
+    "run_worker_first": ["/audio/*", "!/audio/musica/*"]
+  },
+  "observability": { "enabled": true }
+}
