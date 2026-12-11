@@ -430,6 +430,115 @@ Acceptance (quiet machine, normal budget, WebGPU; also `--memoria baja`):
 - The towns, fields and cards look the same (screenshots at Jerusalén 1 km
   and street, Babilonia, Gabaón step 4).
 
+#### Package 0 status (2026-12-11): mostly done, acceptance not fully met
+
+Done:
+- **Steps 1–2:**
+  - bench:mapa runs every tool (`--first-minute`, `--hitch`, `--probe`,
+    `--load`, `--ablate`) and waits for the map to settle first.
+  - `--compare` uses medians and treats GPU only as an upper bound.
+  - `--phone` is an iPhone proxy: 402×874 at 3×, `?memoria=baja`, CPU ÷4,
+    dynamic resolution.
+  - `MAP_PROFILE=1` makes an unminified profiling build.
+  - Guard (guard.mjs):
+    - a machine-wide lock, with FIFO tickets and a handoff after
+      `--hold-minutes`;
+    - orphan Chromes killed, and a load ceiling;
+    - `--max-minutes` and `--scenario-minutes`, and `--quick`.
+  - Baselines `bench/baseline.json` and `bench/baseline-uncapped.json` were
+    saved under load 25–300. The machine was never quiet. The
+    `--memoria baja` baseline failed and is not saved.
+- **Step 3:** frameWork.ts.
+  - Budget: 4 ms moving and 8 ms still; on the low tier, 2.5 ms and 4 ms.
+  - It runs after each frame. Idle work goes to `requestIdleCallback`
+    where there is one.
+  - Its users:
+    - the towns, per street, block row and house batch, each finished
+      piece built a step at a time, with one atomic swap;
+    - the reground, per town and per 400 plants;
+    - the card bakes, a row of views a step;
+    - the road masks.
+- **Step 4 (partly done):**
+  - Ground photos are decoded (`createImageBitmap` + `OffscreenCanvas`) and
+    height files unpacked in a worker.
+  - The worker is built from a Blob: Turbopack's bundled module worker
+    never started.
+  - `buildTerrain`'s arrays and the fine tiles' paint are still on the main
+    thread.
+- **Step 5:**
+  - `post.warm()` runs `compileAsync` before the first picture, layer by
+    layer. It is capped at 4 s, or 2.5 s on the low tier. It uses the
+    scene pass's own target and MRT, and frames are held meanwhile.
+  - When idle, the weather group is warmed, then every gated pass.
+  - **The storm's 316 pipelines were the sky.** Each environment probe was
+    a new PMREM texture, and three's node cache key includes
+    `scene.environment`, so every material's nodes were rebuilt every
+    ~1 s while clouds were out. The probe now renders into one target.
+  - Not done: models warmed on arrival, and a story's models warmed while
+    its title card shows. Compiling during flight froze frames.
+- **Step 6:**
+  - The tile stream uses the clear-weather far plane.
+  - Reground ran on storm, story and flight because finer tiles arrived
+    (the fog shrank the frustum), not because of the action itself.
+- **Step 7:** «Preparando el mapa…» shows until the first picture.
+- Phones (the low tier) default to SMAA instead of TRAA, and no shimmer.
+  This removes the history targets, the motion vectors and one
+  full-screen pass at 3×. Macs and iPads are unchanged.
+
+Measured on the M5 Mac, WebGPU, under load 2–19. "Before" is bf8093a's
+build (the tools only); "after" is 71cff3c.
+
+First minute:
+
+| Run | first picture s | frames > 100 ms | longest ms | > 50 ms in first 10 s (ms) |
+|---|---|---|---|---|
+| Mac cold, before | 1.98 | 8 | 367 | 14 (2017) |
+| Mac cold, after | 2.31 | 2 | 250 | 3 (467) |
+| Mac warm, before | 1.96 | 7 | 283 | 12 (1817) |
+| Mac warm, after | 1.71 | 1 | 200 | 4 (400) |
+| phone cold, before | 5.33 | 19 | 1283 | 20 (8900) |
+| phone cold, after | 9.27 | 11 | 1017 | 17 (1334) |
+| phone warm, before | 7.71 | 20 | 1617 | 18 (8983) |
+| phone warm, after | 9.95 | 4 | 500 | 22 (1584) |
+
+The phone's later first picture came from warming every pipeline first.
+The warm is now capped (2.5 s on the low tier); this is to be re-measured.
+
+Hitches (longest ms / frames > 100 ms / new pipelines):
+
+| Action | Mac before | Mac after | phone before | phone after |
+|---|---|---|---|---|
+| storm | 100 / 0 / 209 | 17 / 0 / 0 | 350 / 6 / 181 | 33 / 0 / 0 |
+| story | 417 / 21 / 1408 | 117 / 2 / 39 | 2583 / 7 / 614 | 567 / 20 / 27 |
+| cine | 583 / 15 / 650 | 517 / 2 / 41 | 2033 / 17 / 302 | 1883 / 30 / 22 |
+| year | 1033 / 5 / 113 | 500 / 1 / 111 | 3533 / 20 / 108 | 183 / 1 / 10 |
+| new era | 633 / 7 / 107 | 117 / 1 / 17 | 2817 / 15 / 31 | 217 / 1 / 3 |
+| flight | 400 / 5 / 27 | 100 / 0 / 27 | 1350 / 17 / 21 | 300 / 20 / 23 |
+
+Left (for packages 2–4, or a second pass of this one):
+- **Pipelines at story, Cine and year (~40, ~40 and ~110):** the towns'
+  first meshes and the models of a new place. To fix: warm a kind's
+  materials on GLB arrival, outside flight, and a town's materials once.
+- **Long render frames:**
+  - with new pipelines and texture uploads (models' WebP);
+  - Cine's React work (`performWorkUntilDeadline`, up to 400 ms).
+- **frameWork steps over 100 ms:**
+  - the towns' swap `onModels` handler (models.set and place, farmland);
+  - `createCrowd` (package 3);
+  - `monument()`'s geometry.
+- **Not yet in a worker:** `buildTerrain`'s paint and the fine tiles'
+  paint.
+- **Not yet sliced:** `cities.setYear` and the borders.
+- **Not checked:**
+  - whether masonry.worker.ts (the same bundled-worker pattern) ever starts;
+  - the same-pose screenshots;
+  - the low-tier post-processing ablation (SMAA and no shimmer were
+    chosen on memory grounds).
+- **Caveats:**
+  - CDP CPU throttling probably doesn't slow workers, so the phone proxy
+    flatters the worker paths.
+  - All numbers were taken on a busy machine.
+
 ### Package 1: models, cards and contact shadows (after package 0 steps 1–2)
 
 Files: impostors.ts, webgpu/models.ts, models.ts, animation.ts,

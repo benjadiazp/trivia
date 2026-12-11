@@ -26,7 +26,7 @@ type Entry = { name: string; task: WorkTask; priority: number; idle: boolean; do
 
 export type FrameWork = ReturnType<typeof createFrameWork>;
 
-export function createFrameWork(o: { moving: () => boolean; requestRender: () => void }) {
+export function createFrameWork(o: { moving: () => boolean; requestRender: () => void; hold?: () => boolean }) {
   const low = BUDGET.tier === "low";
   // Milliseconds of building a frame may take after it is drawn.
   const budget = () => (o.moving() ? (low ? 2.5 : 4) : low ? 4 : 8);
@@ -35,7 +35,12 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
   let idleId = 0;
   let disposed = false;
   // For ?depurar and the benchmarks: the longest single step so far.
-  const stats = { longestStep: 0, longestName: "", steps: 0, slow: [] as [string, number, number][] };
+  const stats = { longestStep: 0, longestName: "", steps: 0, slow: [] as [string, number, number][], failed: [] as string[] };
+  // A task that throws: logged, and kept for the benchmarks, which fail on any.
+  const fail = (name: string, err: unknown) => {
+    console.error(`frameWork: ${name} failed`, err);
+    if (stats.failed.length < 20) stats.failed.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
+  };
   const channel = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
 
   const step = (e: Entry) => {
@@ -44,7 +49,7 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
     try {
       r = e.task.next();
     } catch (err) {
-      console.error(`frameWork: ${e.name} failed`, err);
+      fail(e.name, err);
       r = { done: true, value: undefined };
     }
     const ms = performance.now() - t0;
@@ -84,7 +89,8 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
   };
   const afterFrame = () => {
     if (disposed) return;
-    run(budget(), true);
+    // Nothing that draws may run while pipelines are compiled (post.warm).
+    if (!o.hold?.()) run(budget(), true);
     schedule();
   };
   // After the frame is drawn: a message posted from requestAnimationFrame
@@ -105,7 +111,7 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
           (d) => {
             idleId = 0;
             if (disposed) return;
-            run(Math.min(budget(), Math.max(1, d.timeRemaining() - 1)), true);
+            if (!o.hold?.()) run(Math.min(budget(), Math.max(1, d.timeRemaining() - 1)), true);
             schedule();
           },
           { timeout: 500 }
@@ -142,10 +148,12 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
         },
       };
     },
+    /** A failure inside a task that goes on (a town that failed to build): logged and counted. */
+    fail,
     /** Tasks still queued (the benchmarks wait for none). */
     pending: () => queue.length,
     /** For ?depurar: what is queued and the longest step so far. */
-    report: () => ({ queued: queue.map((e) => `${e.name} (${e.steps} steps, ${Math.round(e.ms)} ms)`), ...stats, longestStep: Math.round(stats.longestStep * 10) / 10 }),
+    report: () => ({ queued: queue.map((e) => `${e.name} (${e.steps} steps, ${Math.round(e.ms)} ms)`), ...stats, failed: [...stats.failed], longestStep: Math.round(stats.longestStep * 10) / 10 }),
     dispose() {
       disposed = true;
       queue.length = 0;

@@ -30,6 +30,7 @@
 //   --quick                       two WebGPU scenarios, shorter (an inner loop)
 //   --max-load 12 / --force       refuse to start over this 1-min load (or mark noisy and go)
 //   --max-minutes 20, --scenario-minutes 4   wall-clock caps
+//   --hold-minutes 10   after this, the lock is handed on between scenarios when others wait
 //   --fresh-chrome                a new Chrome per scenario (one serves the run by default)
 // One bench at a time machine-wide (scripts/bench-map/guard.mjs: a lock in
 // $TMPDIR, waited for); its Chrome and server die with it however it ends.
@@ -61,7 +62,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { CHROME_PATH, deviceFrom, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
-import { guard, killTree, track } from "./bench-map/guard.mjs";
+import { guard, killTree, shareBenchLock, track } from "./bench-map/guard.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -386,6 +387,7 @@ async function main() {
       for (const variant of variants)
       for (const sc of scenarios.filter((s) => !ABLATE || !s.kind))
         for (const renderer of RENDERERS) {
+          await shareBenchLock(args);
           if (flag("wait-quiet")) await waitQuiet();
           if (Date.now() > deadline - SCENARIO_MINUTES * 60000) {
             console.log(`skipping the rest: not enough of --max-minutes ${MAX_MINUTES} left`);
@@ -443,6 +445,13 @@ async function main() {
               if (sc.motion !== "still") await page.eval(`B.orbit(true)`);
               await page.eval(`B.sleep(${WARM * 1000})`);
               out = summarize(await page.eval(`B.measure(${SECS})`));
+            }
+            // A budgeted task that threw (a town that never got built) fails the run.
+            const workFailed = await page.eval(`window.mapa.scene.debug().work?.report?.().failed ?? []`);
+            if (workFailed.length) {
+              out.workFailed = workFailed;
+              process.exitCode = 1;
+              console.log(`  FAILED budgeted tasks: ${workFailed.slice(0, 3).join(" | ")}`);
             }
             })()]);
           } catch (e) {
@@ -623,12 +632,16 @@ async function runTool(commit) {
   const run = (script, extra) => {
     // Under this run's lock (BENCH_LOCK_PID, in env), killed past --scenario-minutes.
     const r = spawnSync(process.execPath, [`scripts/bench-map/perf/${script}`, "--url", BASE, "--renderer", renderer, ...(params ? ["--params", params] : []), ...device, ...extra], { stdio: "inherit", env, timeout: SCENARIO_MINUTES * 60000 + 120000, killSignal: "SIGTERM" });
-    if (r.status) console.log(`${script} exited ${r.status}`);
+    if (r.status) {
+      console.log(`${script} exited ${r.status}`);
+      process.exitCode = r.status;
+    }
   };
   const md = [`${TOOL} ${new Date().toISOString().slice(0, 16)}, ${commit}, ${renderer}${DEVICE.phone ? `, phone proxy (402×874 at 3×, memoria baja, CPU ÷${DEVICE.throttle})` : ""}${params ? ` ${params}` : ""}, load at start ${loadavg().map((x) => round(x, 2)).join(" ")}`];
   const rows = [];
   for (let n = 0; n < RUNS; n++)
     for (const item of TOOLS[TOOL]) {
+      await shareBenchLock(args);
       if (flag("wait-quiet")) await waitQuiet();
       const out = `${stem}-${item}${RUNS > 1 ? `-${n + 1}` : ""}.json`;
       console.log(`\n${TOOL} ${item}${RUNS > 1 ? ` #${n + 1}` : ""} (load ${load1().toFixed(1)})`);
