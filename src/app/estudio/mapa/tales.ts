@@ -625,7 +625,10 @@ export function createTales(g: TaleContext) {
       // "As small as a man's hand" from 20 km is still a few hundred metres across.
       const size = mix(350, 2600, grow * grow) * METER;
       const y = stand(sx, sz) + mix(700, 900, grow) * METER;
-      puffMaterial.color.setRGB(mix(0.96, 0.32, grow), mix(0.95, 0.34, grow), mix(0.92, 0.37, grow));
+      // Seen from the Carmelo it rises against the low sun over the sea:
+      // backlit, so a grey darker than the glare round it (white was lost in
+      // it), going to the rain's slate as it grows.
+      puffMaterial.color.setRGB(mix(0.5, 0.26, grow), mix(0.49, 0.28, grow), mix(0.5, 0.31, grow));
       puffMaterial.opacity = born * (1 - smooth(16, 18, t) * 0.7);
       for (const p of puffs) {
         p.sprite.visible = born > 0.01;

@@ -20,7 +20,8 @@ const isImmutable = (url) =>
   url.pathname.startsWith("/audio/") ||
   /^\/terrain\/.*\.[0-9a-f]{10}\.bin$/.test(url.pathname) ||
   // The map's models: named with a hash of their content too.
-  /^\/models\/[^/]+-[0-9a-f]{12}\.(glb|bin)$/.test(url.pathname);
+  // (Perf package 1: the cards baked offline are .ktx2.)
+  /^\/models\/[^/]+-[0-9a-f]{12}\.(glb|bin|ktx2)$/.test(url.pathname);
 const isRefreshable = (url) => url.pathname.startsWith("/sfx/") || url.pathname.startsWith("/prizes/") || url.pathname.startsWith("/terrain/");
 
 // Full responses only: a partial (206) answer can't be stored or sliced.

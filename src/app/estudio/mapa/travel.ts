@@ -13,7 +13,8 @@ import roadData from "@/data/roads.json";
 import { METER, type ModelInstance } from "./models";
 
 type Road = { id: string; kind: string; from: number | null; until: number | null; points: [number, number][] };
-type Line = { id: string; kind: string; from: number; until: number; xz: [number, number][]; lengths: number[]; box: [number, number, number, number] };
+type Line = { id: string; kind: string; from: number; until: number; xz: [number, number][]; lengths: number[]; box: [number, number, number, number]; old?: Traveller[]; rome?: Traveller[] };
+type Traveller = { start: number; speed: number; party: Party; members: ModelInstance[] };
 
 export type TravelContext = {
   project: (lat: number, lon: number) => [number, number];
@@ -93,14 +94,14 @@ export function createTravel(ctx: TravelContext) {
     return { id: r.id, kind: r.kind, from: r.from ?? -1e9, until: r.until ?? 1e9, xz, lengths, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
   });
 
-  // Each road's travellers, made once per road and year bracket.
-  type Traveller = { start: number; speed: number; party: Party; members: ModelInstance[] };
-  const travellers = new Map<string, Traveller[]>();
+  // Each road's travellers, made once per road and year bracket (kept on
+  // the line: no key string made per road per frame).
   let year = 0;
   const of = (line: Line) => {
-    const key = `${line.id}|${year < -63 ? "old" : "rome"}`;
-    let list = travellers.get(key);
+    const bracket = year < -63 ? "old" : "rome";
+    let list = line[bracket];
     if (list) return list;
+    const key = `${line.id}|${bracket}`;
     const random = seeded(key);
     const L = line.lengths[line.lengths.length - 1];
     const n = Math.max(1, Math.round((L / (1000 * METER)) * (DENSITY[line.kind] ?? 0.2)));
@@ -113,11 +114,12 @@ export function createTravel(ctx: TravelContext) {
         members: p.members.map((m) => ({ model: m.model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true })),
       };
     });
-    travellers.set(key, list);
+    line[bracket] = list;
     return list;
   };
 
-  /** Point and heading at distance d along a line. */
+  /** Point and heading at distance d along a line, into one object reused (no garbage per traveller per frame). */
+  const at = { x: 0, z: 0, dx: 0, dz: 0 };
   const along = (line: Line, d: number) => {
     const L = line.lengths;
     let lo = 0;
@@ -130,7 +132,11 @@ export function createTravel(ctx: TravelContext) {
     const f = L[hi] > L[lo] ? (d - L[lo]) / (L[hi] - L[lo]) : 0;
     const a = line.xz[lo];
     const b = line.xz[hi];
-    return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, dx: b[0] - a[0], dz: b[1] - a[1] };
+    at.x = a[0] + (b[0] - a[0]) * f;
+    at.z = a[1] + (b[1] - a[1]) * f;
+    at.dx = b[0] - a[0];
+    at.dz = b[1] - a[1];
+    return at;
   };
 
   // Ships between ports: each port to its two nearest, back and forth.
@@ -173,7 +179,9 @@ export function createTravel(ctx: TravelContext) {
     }
   }
 
+  // Two lists, filled in turn: the one shown and the next (no new array a frame).
   let shown: ModelInstance[] = [];
+  let spare: ModelInstance[] = [];
   return {
     setYear(y: number) {
       year = y;
@@ -182,7 +190,8 @@ export function createTravel(ctx: TravelContext) {
     instances: () => shown,
     /** Moves them on; returns true when the set of copies changed. */
     update(target: THREE.Vector3, distance: number, seconds: number) {
-      const next: ModelInstance[] = [];
+      const next = spare;
+      next.length = 0;
       if (distance < SHOW_BELOW) {
         for (const line of lines) {
           if (year < line.from || year >= line.until) continue;
@@ -196,7 +205,9 @@ export function createTravel(ctx: TravelContext) {
             const head = back ? 2 * L - p : p;
             const lead = along(line, head);
             if (Math.hypot(lead.x - target.x, lead.z - target.z) > RANGE) continue;
-            t.party.members.forEach((m, i) => {
+            const members = t.party.members;
+            for (let i = 0; i < members.length; i++) {
+              const m = members[i];
               const d = Math.min(L, Math.max(0, head + (back ? 1 : -1) * m.behind * METER));
               const at = along(line, d);
               const len = Math.hypot(at.dx, at.dz) || 1;
@@ -211,7 +222,7 @@ export function createTravel(ctx: TravelContext) {
               inst.position.set(x, ctx.groundAt(x, z), z);
               inst.yaw = Math.atan2(at.dx * dir, at.dz * dir);
               next.push(inst);
-            });
+            }
           }
         }
       }
@@ -230,7 +241,9 @@ export function createTravel(ctx: TravelContext) {
           v.inst.yaw = Math.atan2((v.b[0] - v.a[0]) * (back ? -1 : 1), (v.b[1] - v.a[1]) * (back ? -1 : 1));
           next.push(v.inst);
         }
-      const changed = next.length !== shown.length || next.some((m, i) => m !== shown[i]);
+      let changed = next.length !== shown.length;
+      for (let i = 0; !changed && i < next.length; i++) changed = next[i] !== shown[i];
+      spare = shown;
       shown = next;
       return changed;
     },

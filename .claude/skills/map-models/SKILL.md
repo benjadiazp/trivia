@@ -59,6 +59,15 @@ spent. Check the balance with `get_balance` first.
    python3 scripts/models/batch.py <batch.json> manifest
    python3 scripts/models/batch.py <batch.json> import    # public/models + models.json
    ```
+   The import writes the pictures as KTX2 (Basis ETC1S, kept compressed on
+   the GPU; scripts/models/ktx2.mjs) with KTX-Software's `ktx`: run it with
+   `KTX=~/tools/ktx/bin/ktx` (the owner's copy, v4.4.2) or `--ktx <path>`;
+   `--webp` falls back to WebP. Then bake the new kinds' far cards in the
+   bench's Chrome (a build served, e.g. on 3071):
+   `KTX=~/tools/ktx/bin/ktx node scripts/bake-cards.mjs --url http://localhost:3071`
+   (only kinds whose lightest level changed; until then the map bakes them
+   in the browser). `node scripts/models-ktx2.mjs` converts models still in
+   WebP.
    Sizes are real: `["height", 1.76]` for a man, the building's real height
    for landmarks. Look at the previews (`models/<id>/preview.jpg`) together.
    Before `import`, bake the maps (free, see "PBR maps and the bake" below):

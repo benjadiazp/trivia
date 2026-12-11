@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Compares two folders of look.mjs screenshots: per picture, the mean
+// Compares two folders of poses.mjs screenshots: per picture, the mean
 // difference and the share of pixels that differ visibly (> 24 of 255 in
 // any channel), and a picture of where (×4, in <b>/diff-<name>.png).
 // node scripts/bench-map/perf/lookdiff.mjs /tmp/look-base /tmp/look-new

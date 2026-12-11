@@ -462,53 +462,115 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
   };
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  /** Draws these blocks (and nothing else). `relief`: see Instance.g. */
-  const draw = (all: Instance[], relief = 1) => {
+  // Each colour as written, parsed once (a town has a few dozen; its blocks thousands).
+  const colors = new Map<string, [number, number, number]>();
+  const rgbOf = (text: string) => {
+    let c = colors.get(text);
+    if (!c) {
+      color.set(text);
+      colors.set(text, (c = [color.r, color.g, color.b]));
+    }
+    return c;
+  };
+  const meshFor = (part: string, n: number) => {
+    let mesh = meshes.get(part);
+    if (!mesh || mesh.instanceMatrix.count < n) {
+      if (mesh) {
+        group.remove(mesh);
+        mesh.dispose();
+      }
+      mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * 1.3) + 16);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
+      mesh.castShadow = mesh.receiveShadow = !!opts.shadows;
+      mesh.geometry.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
+      if (sized) mesh.geometry.setAttribute("aSize", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3));
+      group.add(mesh);
+      meshes.set(part, mesh);
+    }
+    return mesh;
+  };
+  // Each shape's own bounding sphere (the copies' spheres are worked out from it).
+  const shapeSpheres = new Map<string, THREE.Sphere>();
+  const shapeSphere = (part: string) => {
+    let sphere = shapeSpheres.get(part);
+    if (!sphere) {
+      const g = SHAPES[part]();
+      g.computeBoundingSphere();
+      shapeSpheres.set(part, (sphere = g.boundingSphere!.clone()));
+      g.dispose();
+    }
+    return sphere;
+  };
+  /**
+   * The copies of these blocks worked out a batch at a time, nothing shown
+   * changing (plans/performance-assessment.md, package 3: the towns' swap
+   * drew 16,000 blocks in one go); the function returned puts them on
+   * screen at once, as draw would have.
+   */
+  function* prepareSteps(all: Instance[], relief = 1): Generator<unknown, () => void, undefined> {
     const counts = new Map<string, number>();
     for (const i of all) counts.set(i.part, (counts.get(i.part) ?? 0) + 1);
-    for (const [part, n] of counts) {
-      let mesh = meshes.get(part);
-      if (!mesh || mesh.instanceMatrix.count < n) {
-        if (mesh) {
-          group.remove(mesh);
-          mesh.dispose();
-        }
-        mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * 1.3) + 16);
-        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
-        mesh.castShadow = mesh.receiveShadow = !!opts.shadows;
-        mesh.geometry.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
-        if (sized) mesh.geometry.setAttribute("aSize", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3));
-        group.add(mesh);
-        meshes.set(part, mesh);
-      }
-    }
-    const used = new Map<string, number>();
-    for (const i of all) {
-      const mesh = meshes.get(i.part)!;
-      const k = used.get(i.part) ?? 0;
+    type Part = { n: number; matrix: Float32Array; color: Float32Array; kind: Float32Array; size: Float32Array | null; sphere: THREE.Sphere };
+    const parts = new Map<string, Part>();
+    for (const [part, n] of counts) parts.set(part, { n: 0, matrix: new Float32Array(n * 16), color: new Float32Array(n * 3), kind: new Float32Array(n), size: sized ? new Float32Array(n * 3) : null, sphere: new THREE.Sphere().makeEmpty() });
+    const m = new THREE.Matrix4();
+    const sphere = new THREE.Sphere();
+    for (let j = 0; j < all.length; j++) {
+      if (j % 2048 === 2047) yield "blocks";
+      const i = all[j];
+      const p = parts.get(i.part)!;
+      const k = p.n++;
       const g = i.g ?? 0;
       dummy.position.set(i.x, i.y - g + g * relief, i.z);
       dummy.rotation.set(0, i.yaw, 0);
       dummy.scale.set(i.w, i.h, i.d);
       dummy.updateMatrix();
-      mesh.setMatrixAt(k, dummy.matrix);
-      mesh.setColorAt(k, color.set(i.color));
-      (mesh.geometry.getAttribute("aKind") as THREE.InstancedBufferAttribute).setX(k, i.kind ?? 0);
-      if (sized) (mesh.geometry.getAttribute("aSize") as THREE.InstancedBufferAttribute).setXYZ(k, i.w, i.h, i.d);
-      used.set(i.part, k + 1);
+      dummy.matrix.toArray(p.matrix, k * 16);
+      p.color.set(rgbOf(i.color), k * 3);
+      p.kind[k] = i.kind ?? 0;
+      if (p.size) {
+        p.size[k * 3] = i.w;
+        p.size[k * 3 + 1] = i.h;
+        p.size[k * 3 + 2] = i.d;
+      }
+      // InstancedMesh.computeBoundingSphere, from the copy's matrix as stored.
+      m.fromArray(p.matrix, k * 16);
+      sphere.copy(shapeSphere(i.part)).applyMatrix4(m);
+      p.sphere.union(sphere);
     }
-    for (const [part, mesh] of meshes) {
-      mesh.count = used.get(part) ?? 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.geometry.getAttribute("aKind").needsUpdate = true;
-      if (sized) mesh.geometry.getAttribute("aSize").needsUpdate = true;
-      mesh.computeBoundingSphere();
+    yield "blocks";
+    return () => {
+      for (const [part, p] of parts) {
+        const mesh = meshFor(part, p.n);
+        (mesh.instanceMatrix.array as Float32Array).set(p.matrix);
+        (mesh.instanceColor!.array as Float32Array).set(p.color);
+        ((mesh.geometry.getAttribute("aKind") as THREE.InstancedBufferAttribute).array as Float32Array).set(p.kind);
+        if (p.size) ((mesh.geometry.getAttribute("aSize") as THREE.InstancedBufferAttribute).array as Float32Array).set(p.size);
+      }
+      for (const [part, mesh] of meshes) {
+        const p = parts.get(part);
+        mesh.count = p?.n ?? 0;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.geometry.getAttribute("aKind").needsUpdate = true;
+        if (sized) mesh.geometry.getAttribute("aSize").needsUpdate = true;
+        if (p) (mesh.boundingSphere ??= new THREE.Sphere()).copy(p.sphere);
+        else mesh.computeBoundingSphere();
+      }
+    };
+  }
+  /** Draws these blocks (and nothing else). `relief`: see Instance.g. */
+  const draw = (all: Instance[], relief = 1) => {
+    const g = prepareSteps(all, relief);
+    for (;;) {
+      const r = g.next();
+      if (r.done) return r.value();
     }
   };
 
   return {
     draw,
+    prepareSteps,
     dispose() {
       for (const mesh of meshes.values()) {
         mesh.geometry.dispose();
