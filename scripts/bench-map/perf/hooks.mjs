@@ -35,7 +35,7 @@ export const PRE = `
   P.createShaderModule = function (d) { const t0 = performance.now(); const r = cs.call(this, d); window.__gpu.shaders++; window.__gpu.shaderMs += performance.now() - t0; return r; };
   for (const name of ["createRenderPipeline", "createComputePipeline"]) {
     const f = P[name];
-    P[name] = function (d) { const t0 = performance.now(); const r = f.call(this, d); const ms = performance.now() - t0; window.__gpu.pipeMs += ms; window.__gpu.pipes.push({ t: t0, ms, kind: name, label: d.label || "", async: false }); return r; };
+    P[name] = function (d) { const t0 = performance.now(); const r = f.call(this, d); const ms = performance.now() - t0; window.__gpu.pipeMs += ms; window.__gpu.pipes.push({ t: t0, ms, kind: name, label: d.label || "", async: false, fmt: (d.fragment?.targets ?? []).map((t) => t?.format ?? "-").join("+") + "|" + (d.depthStencil?.format ?? "") + "|" + (d.multisample?.count ?? 1) + "|" + (d.primitive?.cullMode ?? ""), stack: name === "createComputePipeline" ? (new Error().stack || "").split("\\n").slice(2, 14).map((x) => x.trim().replace(/^at /, "").replace(/https?:\\/\\/[^/]+\\/_next\\/static\\/chunks\\//, "")).join(" < ") : undefined }); return r; };
   }
   for (const name of ["createRenderPipelineAsync", "createComputePipelineAsync"]) {
     const f = P[name];
