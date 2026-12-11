@@ -1755,7 +1755,10 @@ export async function createMapScene(
     for (const file of files) {
       if (prefetched.has(file)) continue;
       prefetched.add(file);
-      void fetch(file, { priority: "low" } as RequestInit).catch(() => prefetched.delete(file));
+      // Read to the end (as a blob, off the JS heap), so the whole file is in the cache.
+      void fetch(file, { priority: "low" } as RequestInit)
+        .then((r) => r.blob())
+        .catch(() => prefetched.delete(file));
       yield "prefetch";
     }
   }
