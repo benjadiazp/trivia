@@ -443,6 +443,8 @@ async function main() {
               if (sc.motion !== "still") await page.eval(`B.orbit(true)`);
               await page.eval(`B.sleep(${WARM * 1000})`);
               out = summarize(await page.eval(`B.measure(${SECS})`));
+              // Which post effects ran (package 5's ablation: a gated effect prices at ~0 where it was idle).
+              out.post = await page.eval(`(() => { const p = mapa.scene.debug().post?.debug(); return p ? { bloom: p.bloomOn, rays: +p.rays.toFixed(2), shimmer: +p.shimmer.toFixed(2), ao: p.aoOn, film: +p.film.toFixed(2), scale: p.passScale, upscale: p.upscale } : null; })()`).catch(() => null);
             }
             })()]);
           } catch (e) {

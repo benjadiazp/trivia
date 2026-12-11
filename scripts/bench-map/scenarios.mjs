@@ -41,6 +41,19 @@ export const SCENARIOS = [
     setup: `await B.go(30, "jerusalen", 0.1); mapa.weather.setWeatherMode("storm");`,
   },
   {
+    // Package 5: the gated effects at work (glow on the sun, light shafts, the golden grade).
+    id: "ocaso",
+    label: "Jerusalén 30 E.C. at sunset, 1 km, facing the sun (still)",
+    motion: "still",
+    setup: `await B.go(30, "jerusalen", 0.1); mapa.scene.setTime(18.1, false); B.pose(0.09, 0.025); await B.sleep(1500);`,
+  },
+  {
+    // Package 5: night (glow on lamps and fires, the night grade).
+    id: "noche",
+    label: "Jerusalén 30 E.C. at night, 1 km",
+    setup: `await B.go(30, "jerusalen", 0.1); mapa.scene.setTime(22, false); await B.sleep(1500);`,
+  },
+  {
     id: "historia",
     label: "A story step playing (Babilonia 539, step 3)",
     // The story's own shots move the camera.

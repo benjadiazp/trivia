@@ -5,6 +5,8 @@
 // ?efectos, ?rayos, ?calima, ?escala, ?post=0 for all of it off), so a test never
 // has to touch what the owner saved.
 
+import { MEMORY_TIER } from "./memory";
+
 export type Graphics = {
   /** WebGPU or WebGL (also the fallback where WebGPU is missing). */
   renderer: "webgpu" | "webgl";
@@ -51,7 +53,14 @@ export const GRAPHICS_KEY = "mapa-graficos";
 // time and half the CPU; uncapped, WebGL still draws more frames (three's
 // WebGPU renderer spends more CPU per draw). WebGL stays the fallback when the
 // browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1 };
+const BASE_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1 };
+/**
+ * The phones' defaults (memory.ts's low tier: the iPhone 17), where they
+ * differ: what the ablation on the phone proxy found costly (plans/estudio.md,
+ * "Post-processing", the cost of each effect).
+ */
+export const LOW_TIER_DEFAULTS: Partial<Graphics> = {};
+export const GRAPHICS_DEFAULTS: Graphics = MEMORY_TIER === "low" ? { ...BASE_DEFAULTS, ...LOW_TIER_DEFAULTS } : BASE_DEFAULTS;
 
 /** Every post-processing switch off (?post=0). */
 export const POST_OFF: Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer"> = { bloom: false, aa: "off", grade: false, cineFx: false, rays: false, shimmer: false };
@@ -59,7 +68,14 @@ export const POST_OFF: Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "ray
 export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima", "escala"];
 
 /** Bumped when a default changes in a way old saved settings must not hide. */
-const SAVED_VERSION = 2;
+const SAVED_VERSION = 3;
+/**
+ * Version 2 saved every setting, chosen or not, so a default changed later
+ * (the phones' lighter ones) stayed hidden behind it: what equals version 2's
+ * defaults is dropped as not chosen. From version 3 only the settings that
+ * differ from the defaults are saved.
+ */
+const V2_DEFAULTS: Partial<Graphics> = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true };
 
 /** What was saved, or the defaults (no URL overrides). */
 export function savedGraphics(): Graphics {
@@ -69,7 +85,8 @@ export function savedGraphics(): Graphics {
     const saved = JSON.parse(raw) as Partial<Graphics> & { v?: number };
     // Settings saved before WebGPU became the default (2026-12-10) always
     // held "webgl", chosen or not: they no longer decide the renderer.
-    if (saved.v !== SAVED_VERSION) delete saved.renderer;
+    if ((saved.v ?? 0) < 2) delete saved.renderer;
+    if ((saved.v ?? 0) < 3) for (const k of Object.keys(V2_DEFAULTS) as (keyof Graphics)[]) if (saved[k] === V2_DEFAULTS[k]) delete saved[k];
     delete saved.v;
     return { ...GRAPHICS_DEFAULTS, ...saved };
   } catch {
@@ -79,7 +96,9 @@ export function savedGraphics(): Graphics {
 
 export function saveGraphics(g: Graphics) {
   try {
-    window.localStorage.setItem(GRAPHICS_KEY, JSON.stringify({ ...g, v: SAVED_VERSION }));
+    const chosen: Partial<Graphics> = {};
+    for (const k of Object.keys(g) as (keyof Graphics)[]) if (g[k] !== GRAPHICS_DEFAULTS[k]) (chosen as Record<string, unknown>)[k] = g[k];
+    window.localStorage.setItem(GRAPHICS_KEY, JSON.stringify({ ...chosen, v: SAVED_VERSION }));
   } catch {
     // Private mode or full storage: the settings last this visit only.
   }
