@@ -31,6 +31,7 @@ import type { Vfx } from "./vfx";
 import { createCrowd, type Poi } from "./crowd";
 import { dressOf } from "./cityProfiles";
 import { sunAt } from "./sky";
+import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 
 type LatLon = [number, number];
 type Site = { name: string; nominal: LatLon; center: LatLon; origin: LatLon; cell: LatLon; w: number; h: number; flat: string; source: string };
@@ -206,7 +207,19 @@ function decodeBits(b64: string) {
 
 const keyOf = (e: number, s: number, size: number) => `${Math.floor(e / size)},${Math.floor(s / size)}`;
 
-function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number) => [number, number], perMeter: { lat: number; lon: number }): Layout {
+/**
+ * Lays out a stay in steps of a few milliseconds (frameWork.ts): Sinaí's
+ * camp in one go took ~0.45 s on the Mac, a frozen picture when a step of
+ * the Éxodo started. A step ends once 3 ms are used.
+ */
+function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon: number) => [number, number], perMeter: { lat: number; lon: number }): Generator<unknown, Layout, undefined> {
+  let since = performance.now();
+  let count = 0;
+  // Checked every 1,024 slots, so the clock is read rarely.
+  const due = () => (++count & 1023) === 0 && performance.now() - since > 3;
+  const resumed = () => {
+    since = performance.now();
+  };
   const site = SITES[stay.site];
   const bits = decodeBits(site.flat);
   const [clat, clon] = site.center;
@@ -246,14 +259,19 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
   const sides: Layout["sides"] = [];
   const men = TRIBES.reduce((a, t) => a + t.men[census], 0);
   let wanted = 0;
-  const ring = function* (k: number) {
-    for (let i = -k; i <= k; i++) {
-      yield [i, -k];
-      yield [i, k];
-    }
-    for (let j = -k + 1; j <= k - 1; j++) {
-      yield [-k, j];
-      yield [k, j];
+  // Ring k's 8k slots in a fixed order (rows -k and k pairwise, then the
+  // columns -k and k between them), by index: no array made per slot.
+  let ri = 0;
+  let rj = 0;
+  const ringAt = (k: number, p: number) => {
+    const top = 2 * (2 * k + 1);
+    if (p < top) {
+      ri = -k + (p >> 1);
+      rj = p & 1 ? k : -k;
+    } else {
+      const q = p - top;
+      rj = -k + 1 + (q >> 1);
+      ri = q & 1 ? k : -k;
     }
   };
   const dist = (i: number, j: number) => Math.max(Math.abs(slotPos(i)), Math.abs(slotPos(j)));
@@ -279,7 +297,14 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
     let levOuter = 0;
     const clear = Math.max(...COURT) / 2 + 22;
     for (let k = 1; k < MAX_RING && levLeft.some((x) => x > 0); k++)
-      for (const [i, j] of ring(k)) {
+      for (let p = 0; p < 8 * k; p++) {
+        if (due()) {
+          yield "levites";
+          resumed();
+        }
+        ringAt(k, p);
+        const i = ri;
+        const j = rj;
         if (Math.abs(i) === Math.abs(j)) continue;
         const d = dist(i, j);
         if (d < clear) continue;
@@ -295,9 +320,14 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
     let open = 0;
     let all = 0;
     for (let k = 1; slotPos(k) < GAP; k += 3)
-      for (const [i, j] of ring(k)) {
+      for (let p = 0; p < 8 * k; p++) {
+        if (due()) {
+          yield "open ground";
+          resumed();
+        }
+        ringAt(k, p);
         all++;
-        if (flat(slotPos(i), slotPos(j))) open++;
+        if (flat(slotPos(ri), slotPos(rj))) open++;
       }
     const start = open / all > 0.8 ? GAP : levOuter + 60;
     const sideTents = SIDES.map((_, side) => TRIBES.filter((t) => t.side === side).reduce((a, t) => a + Math.round(((PEOPLE - 22000 * 2) * t.men[census]) / men / PER_TENT), 0));
@@ -305,7 +335,14 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
     const left = [...sideTents];
     const bySide: [number, number][][] = SIDES.map(() => []);
     for (let k = 1; k < MAX_RING && left.some((x) => x > 0); k++)
-      for (const [i, j] of ring(k)) {
+      for (let p = 0; p < 8 * k; p++) {
+        if (due()) {
+          yield "tribes";
+          resumed();
+        }
+        ringAt(k, p);
+        const i = ri;
+        const j = rj;
         if (Math.abs(i) === Math.abs(j)) continue;
         if (dist(i, j) < start) continue;
         const side = sideOf(i, j);
@@ -315,20 +352,50 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
       }
     // Within a side, the three tribes side by side: one flank, the leading
     // tribe, the other flank (by the angle from the middle).
-    bySide.forEach((slots, side) => {
+    for (let side = 0; side < bySide.length; side++) {
+      const slots = bySide[side];
       const [dx, dz] = SIDES[side];
       const across = (i: number, j: number) => Math.atan2(dx ? j * dx : -i * dz, dx ? i * dx : j * dz);
-      slots.sort((a, b) => across(a[0], a[1]) - across(b[0], b[1]));
+      // Sorted by angle: a stable merge sort in steps, so the same order as
+      // Array.prototype.sort comparing the angles (stable too), without one
+      // ~45 ms step for a side's ~75,000 slots.
+      const angle = new Float64Array(slots.length);
+      for (let q = 0; q < slots.length; q++) angle[q] = across(slots[q][0], slots[q][1]);
+      let order = new Uint32Array(slots.length).map((_, q) => q);
+      let spare = new Uint32Array(slots.length);
+      for (let width = 1; width < slots.length; width *= 2) {
+        for (let lo = 0; lo < slots.length; lo += 2 * width) {
+          const mid = Math.min(lo + width, slots.length);
+          const hi = Math.min(lo + 2 * width, slots.length);
+          let a = lo;
+          let b = mid;
+          for (let k = lo; k < hi; k++) {
+            if (due()) {
+              yield "side sorted";
+              resumed();
+            }
+            spare[k] = a < mid && (b >= hi || angle[order[a]] <= angle[order[b]]) ? order[a++] : order[b++];
+          }
+        }
+        [order, spare] = [spare, order];
+      }
+      const sorted = Array.from(order, (q) => slots[q]);
+      for (let q = 0; q < slots.length; q++) slots[q] = sorted[q];
       const tribes = TRIBES.map((t, k) => [t, k] as const).filter(([t]) => t.side === side);
       const total = tribes.reduce((a, [t]) => a + t.men[census], 0);
       let at = 0;
       let sumE = 0;
       let sumS = 0;
-      tribes.forEach(([t, k], n) => {
+      for (let n = 0; n < tribes.length; n++) {
+        const [t, k] = tribes[n];
         const count = n === tribes.length - 1 ? slots.length - at : Math.round((slots.length * t.men[census]) / total);
         let front: [number, number] | null = null;
         let frontD = Infinity;
         for (let q = at; q < at + count; q++) {
+          if (due()) {
+            yield "tribe's tents";
+            resumed();
+          }
           const [i, j] = slots[q];
           // A fold for the family's sheep and goats now and then (Éxodo 12:38).
           if (random() < 0.02) pens.push({ e: slotPos(i), s: slotPos(j), yaw: random() * 6.28, big: false });
@@ -345,9 +412,11 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
         }
         if (front) banners.push({ e: slotPos(front[0]) - dx * 16, s: slotPos(front[1]) - dz * 16, tribe: k, lead: LEADS.has(t.name) });
         at += count;
-      });
+      }
       sides.push({ name: TRIBES.find((t) => t.side === side && LEADS.has(t.name))!.name, e: sumE / Math.max(1, slots.length), s: sumS / Math.max(1, slots.length), tents: slots.length });
-    });
+      yield "side done";
+      resumed();
+    }
     // The great folds of the tribes rich in cattle at the edges (Números 32:1).
     for (const side of [1, 2]) {
       const [dx, dz] = SIDES[side];
@@ -374,7 +443,14 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
     for (const c of counts) edges.push((acc += c) / total);
     const left = [...counts];
     for (let k = 4; k < MAX_RING && left.some((x) => x > 0); k++)
-      for (const [i, j] of ring(k)) {
+      for (let p = 0; p < 8 * k; p++) {
+        if (due()) {
+          yield "loose camp";
+          resumed();
+        }
+        ringAt(k, p);
+        const i = ri;
+        const j = rj;
         const e = slotPos(i);
         const s = slotPos(j);
         if (random() < 0.1 || !flat(e, s)) continue;
@@ -401,6 +477,10 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
   let e1 = -Infinity;
   let s1 = -Infinity;
   for (let k = 0; k < n; k++) {
+    if (due()) {
+      yield "blocks";
+      resumed();
+    }
     for (const [map, size] of [
       [chunks, BIG_CHUNK],
       [cells, CELL],
@@ -426,7 +506,13 @@ function buildLayout(stay: Stay, year: number, centre: (lat: number, lon: number
     for (let a = Math.floor((pe - r - e0) / OCC); a <= Math.floor((pe + r - e0) / OCC); a++)
       for (let b = Math.floor((ps - r - s0) / OCC); b <= Math.floor((ps + r - s0) / OCC); b++) if (a >= 0 && b >= 0 && a < w && b < h) occ[b * w + a] = 1;
   };
-  for (let k = 0; k < n; k++) mark(e[k], s[k], 6);
+  for (let k = 0; k < n; k++) {
+    if (due()) {
+      yield "occupied";
+      resumed();
+    }
+    mark(e[k], s[k], 6);
+  }
   if (ordered) mark(0, 0, 40);
   if (meeting) mark(meeting[0], meeting[1], 20);
   return {
@@ -712,6 +798,8 @@ export type CampOptions = {
    * (webgpu/materials.ts pointSprites).
    */
   points?: (geometry: THREE.BufferGeometry, material: THREE.PointsMaterial) => THREE.Mesh;
+  /** The building work's frame budget: a new stay is laid out a few ms after each frame. Without it, at once. */
+  work?: FrameWork;
 };
 
 export function createCamp(o: CampOptions) {
@@ -786,18 +874,18 @@ export function createCamp(o: CampOptions) {
     return b.ground;
   };
 
-  const stayFor = (): { stay: Stay; year: number } | null => {
+  const stayFor = (step = story, y = year): { stay: Stay; year: number } | null => {
     // A step of the Éxodo being shown decides, while the timeline is on its year.
-    if (story && story.year === year) {
+    if (step && step.year === y) {
       for (const st of STAYS)
         for (const p of st.story) {
           const at = o.placeAt(p.place);
-          if (at && p.year === story.year && Math.hypot(at[0] - story.to[0], at[1] - story.to[1]) < 0.01) return { stay: st, year: story.year };
+          if (at && p.year === step.year && Math.hypot(at[0] - step.to[0], at[1] - step.to[1]) < 0.01) return { stay: st, year: step.year };
         }
       return null;
     }
-    const st = STAYS.find((s) => s.years.includes(year));
-    return st ? { stay: st, year } : null;
+    const st = STAYS.find((s) => s.years.includes(y));
+    return st ? { stay: st, year: y } : null;
   };
 
   const disposeBlock = (b: Block) => {
@@ -850,41 +938,98 @@ export function createCamp(o: CampOptions) {
   const choose = () => {
     const pick = stayFor();
     const key = pick ? `${pick.stay.id}:${pick.year >= pick.stay.orderFrom ? 1 : 0}:${pick.year >= pick.stay.censusFrom ? 1 : 0}` : "";
-    if ((layout?.key ?? (pending ? keyOfPick(pending) : "")) === key) return;
+    if ((layout?.key ?? laying?.key ?? (pending ? keyOfPick(pending) : "")) === key) return;
     clear();
+    stopLaying();
     layout = null;
     pending = pick;
     if (pick) {
       o.camera.getWorldPosition(eye);
       const [sx, sz] = siteXZ(pick.stay);
-      if (Math.hypot(eye.x - sx, eye.z - sz) / METER < LAYOUT_RANGE) lay();
+      // Also when out of range if it was already being worked out ahead (the step frames it from afar).
+      if (Math.hypot(eye.x - sx, eye.z - sz) / METER < LAYOUT_RANGE || preparing?.key === key) lay();
     }
     o.changed(true);
   };
   const keyOfPick = (pick: { stay: Stay; year: number }) => `${pick.stay.id}:${pick.year >= pick.stay.orderFrom ? 1 : 0}:${pick.year >= pick.stay.censusFrom ? 1 : 0}`;
-  /** Lays out the chosen stay (or takes it from the cache). */
+  // Layouts being worked out in the frames' spare time (frameWork): the one
+  // the view waits for (`laying`, first in the queue) and the next story
+  // step's, worked out ahead in idle time (`preparing`, prepare()).
+  type Job = { key: string; task: Generator<unknown, void, undefined>; made: Layout | null; handle: WorkHandle | null };
+  let laying: Job | null = null;
+  let preparing: Job | null = null;
+  const stop = (job: Job | null) => job?.handle?.cancel();
+  const stopLaying = () => {
+    stop(laying);
+    laying = null;
+  };
+  const cacheLayout = (key: string, l: Layout) => {
+    if (cache.has(key)) return;
+    cache.set(key, l);
+    if (cache.size > 3) cache.delete(cache.keys().next().value!);
+  };
+  const newJob = (key: string, pick: { stay: Stay; year: number }): Job => {
+    const steps = layoutSteps(pick.stay, pick.year, o.project, perMeter);
+    const job: Job = { key, task: null!, made: null, handle: null };
+    job.task = (function* () {
+      job.made = yield* steps;
+    })();
+    return job;
+  };
+  /**
+   * Queues a job's steps: ahead in idle time, or first in the queue (again,
+   * for a job worked out ahead once the view waits for it: the same
+   * generator goes on). When done it is cached, and shown if the view waits for it.
+   */
+  const schedule = (job: Job, ahead: boolean) => {
+    job.handle?.cancel();
+    job.handle = o.work!.add("camp layout", job.task, {
+      priority: ahead ? 10 : -1,
+      // Not idle: in a story there is always other work queued, and idle tasks wait for none.
+      idle: false,
+      onDone: () => {
+        if (preparing === job) preparing = null;
+        // A step that threw (frameWork logs it) leaves no layout: no camp.
+        if (job.made) cacheLayout(job.key, job.made);
+        if (laying !== job) return;
+        laying = null;
+        if (!job.made) return;
+        adopt(job.key, job.made);
+        o.changed(true);
+      },
+    });
+  };
+  /** Lays out the chosen stay (or takes it from the cache); new ones in budgeted steps when there is a frameWork. */
   const lay = () => {
     const pick = pending;
     pending = null;
-    const key = pick ? keyOfPick(pick) : "";
-    if (pick) {
-      let l = cache.get(key);
-      if (!l) {
-        l = buildLayout(pick.stay, pick.year, o.project, perMeter);
-        cache.set(key, l);
-        if (cache.size > 3) cache.delete(cache.keys().next().value!);
-      }
-      layout = l;
-      for (const [key, tents] of l.chunks) {
-        const [a, b] = key.split(",").map(Number);
-        blocks.push({ key, tents, e0: a * BIG_CHUNK, s0: b * BIG_CHUNK, size: BIG_CHUNK, tier: 0, epoch: -1 });
-      }
-      for (const [key, tents] of l.cells) {
-        const [a, b] = key.split(",").map(Number);
-        cellBlocks.set(key, { key, tents, e0: a * CELL, s0: b * CELL, size: CELL, tier: 0, epoch: -1 });
-      }
-      placeFixed();
+    stopLaying();
+    if (!pick) return;
+    const key = keyOfPick(pick);
+    const cached = cache.get(key);
+    if (cached || !o.work) {
+      adopt(key, cached ?? runAll(layoutSteps(pick.stay, pick.year, o.project, perMeter)));
+      return;
     }
+    // Being worked out ahead: that one goes on, now first in the queue.
+    if (preparing?.key === key) {
+      laying = preparing;
+      preparing = null;
+    } else laying = newJob(key, pick);
+    schedule(laying, false);
+  };
+  const adopt = (key: string, l: Layout) => {
+    cacheLayout(key, l);
+    layout = l;
+    for (const [key, tents] of l.chunks) {
+      const [a, b] = key.split(",").map(Number);
+      blocks.push({ key, tents, e0: a * BIG_CHUNK, s0: b * BIG_CHUNK, size: BIG_CHUNK, tier: 0, epoch: -1 });
+    }
+    for (const [key, tents] of l.cells) {
+      const [a, b] = key.split(",").map(Number);
+      cellBlocks.set(key, { key, tents, e0: a * CELL, s0: b * CELL, size: CELL, tier: 0, epoch: -1 });
+    }
+    placeFixed();
   };
 
   /** The tabernacle, the Levites' carts and oxen, the tent of meeting, the banners. */
@@ -1289,6 +1434,21 @@ export function createCamp(o: CampOptions) {
       story = to && y != null ? { to, year: y } : null;
       choose();
     },
+    /**
+     * The next story step (its place and year): its camp, if it has one,
+     * laid out ahead in idle time, so the step shows it at once (Sinaí's
+     * camp takes ~0.45 s of work on the Mac, several seconds of budgeted
+     * steps on a phone).
+     */
+    prepare(to: LatLon, y: number) {
+      if (!o.work) return;
+      const pick = stayFor({ to, year: y }, y);
+      const key = pick ? keyOfPick(pick) : "";
+      if (!pick || cache.has(key) || laying?.key === key || preparing?.key === key) return;
+      stop(preparing);
+      preparing = newJob(key, pick);
+      schedule(preparing, true);
+    },
     setShown(on: boolean) {
       if (on === shown) return;
       shown = on;
@@ -1461,6 +1621,8 @@ export function createCamp(o: CampOptions) {
       writePillar(now, night);
       return changed || alive;
     },
+    /** For ?depurar: which stay is shown, waited for, worked out ahead, cached. */
+    state: () => ({ shown, layout: layout?.key ?? null, pending: pending ? keyOfPick(pending) : null, laying: laying?.key ?? null, preparing: preparing?.key ?? null, cached: [...cache.keys()], story, year }),
     debug() {
       if (!layout) return null;
       const l = layout;
@@ -1498,6 +1660,8 @@ export function createCamp(o: CampOptions) {
     },
     dispose() {
       clear();
+      stopLaying();
+      stop(preparing);
       for (const g of Object.values(geometries)) g.dispose();
       for (const m of [material, glowMaterial, bannerMaterial, mannaMaterial, cloudMaterial, fireMaterial]) m.dispose();
       glowMaterial.map?.dispose();

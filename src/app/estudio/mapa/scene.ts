@@ -3450,6 +3450,8 @@ export async function createMapScene(
     prefetchStory(step) {
       prefetch?.cancel();
       prefetch = work.add("prefetch", prefetchSteps(step), { idle: true, priority: 10 });
+      // Its camp (the Éxodo's stops), laid out ahead too.
+      if (step.year != null) camp.prepare(step.to, step.year);
     },
     stopStory() {
       prefetch?.cancel();
