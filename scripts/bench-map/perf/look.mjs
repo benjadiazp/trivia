@@ -40,6 +40,10 @@ window.B = {
 const chrome = await launchChrome({ port: 9381, width: DEV.width, height: DEV.height });
 try {
   const page = await openPage(chrome, DEV.width, DEV.height, DEV);
+  // The page's errors and warnings from the start (printed at the end).
+  await page.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.__errs = []; addEventListener("error", (e) => window.__errs.push(String(e.message).slice(0, 300))); for (const k of ["error", "warn"]) { const f = console[k]; console[k] = (...a) => { window.__errs.push(k + ": " + a.map(String).join(" ").slice(0, 300)); return f.apply(console, a); }; }`,
+  });
   await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?depurar&${RENDERER}${DEV.query}${PARAMS}` });
   await waitForMap(page);
   await page.eval(HELPERS);
@@ -58,6 +62,9 @@ try {
       console.log("saved", file);
     }
   }
+  const errs = await page.eval(`window.__errs`).catch(() => null);
+  console.log(`page errors and warnings: ${errs ? errs.length : "?"}`);
+  for (const e of (errs ?? []).slice(0, 20)) console.log(`  ${e.replace(/\n/g, " ").slice(0, 300)}`);
 } finally {
   await chrome.stop();
 }
