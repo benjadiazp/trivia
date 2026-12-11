@@ -140,6 +140,7 @@ export function createCountryside(ctx: CountrysideContext) {
   // Which crews move changes now and then (a new set of copies).
   let restate = false;
   let lastRestate = -Infinity;
+  let restateCount = 0;
 
   /** A parcel's own frame: u along the rows, v across, in metres from its middle. */
   const frame = (p: Parcel) => {
@@ -497,7 +498,10 @@ export function createCountryside(ctx: CountrysideContext) {
         o.x = bx + Math.cos(a) * 25 * METER + (Math.sin(yaw) * along + Math.cos(yaw) * across) * METER;
         o.z = bz + Math.sin(a) * 15 * METER + (Math.cos(yaw) * along - Math.sin(yaw) * across) * METER;
         o.yaw = yaw;
-        o.y = lakeLevel + (along || across ? 0.45 : 0) * METER + Math.sin(t * 1.1 + i) * 0.08 * METER;
+        // On the crests a little above the still level, as the stories' boats
+        // (tales.ts): the drawn waves move, the boat doesn't feel them, and at
+        // the still level its hull sank under them.
+        o.y = lakeLevel + (0.6 + (along || across ? 0.45 : 0)) * METER + Math.sin(t * 1.1 + i) * 0.08 * METER;
       };
       out.push(
         crewOf(
@@ -668,10 +672,13 @@ export function createCountryside(ctx: CountrysideContext) {
         changed = before.length !== list.length || before.some((m, i) => m !== list[i]);
       }
       if (!list.length) return changed;
-      // The relief changed (or finer ground came in under the view): the
-      // ground is read again everywhere.
+      // The relief changed: the ground is read again everywhere. Not on a
+      // few centimetres: where loaded tiles overlap, the ground read at one
+      // point differs a little by which tile answered first (scene.ts
+      // groundOf), which once regrounded everyone every frame. Finer tiles
+      // come through `reground` (regroundSteps).
       const gy = ctx.groundAt(ref.x, ref.z);
-      if (gy !== ref.y) {
+      if (Math.abs(gy - ref.y) > 0.5 * METER) {
         ref.y = gy;
         reground();
       }
@@ -680,6 +687,7 @@ export function createCountryside(ctx: CountrysideContext) {
       if (restate && seconds - lastRestate > RESTATE) {
         restate = false;
         lastRestate = seconds;
+        restateCount++;
         for (const c of crews.values()) {
           c.px = pxOf(c);
           const fixed = !c.always && (c.fixed ? c.px < MOVE_ABOVE : c.px < FIX_BELOW);
@@ -720,6 +728,11 @@ export function createCountryside(ctx: CountrysideContext) {
     debug: () => ({
       crews: [...crews.keys()],
       copies: list.length,
+      /** Times the ground was read again everywhere, and the copies set again for still or moving crews. */
+      regrounds: epoch,
+      /** The countryside alone off and on (the people layer hides it with the rest). */
+      show: (on: boolean) => (shown = on),
+      restates: restateCount,
       budget,
       /** How many crews move at each rate (every frame, 15/s, 4/s, once a second out of view) and stand still. */
       rates: [...crews.values()].reduce((r, c) => (r[c.fixed ? 4 : c.every === 0 ? 0 : c.every < 0.1 ? 1 : c.every < 0.5 ? 2 : 3]++, r), [0, 0, 0, 0, 0]),

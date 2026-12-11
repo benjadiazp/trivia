@@ -21,7 +21,33 @@ const KELVIN = 0.354;
 /** Under this speed (metres a second) a boat leaves no new foam. */
 const STILL = 0.15;
 
-type Track = { x: Float32Array; z: Float32Array; t: Float32Array; head: number; count: number; last: number };
+/**
+ * The foam's look: white, its alpha soft at both edges of an arm (u), fading
+ * toward the tail (v), broken into streaks along it, so the arms read as
+ * churned water rather than flat shapes.
+ */
+function foam() {
+  const W = 32;
+  const H = 64;
+  const data = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const u = (x + 0.5) / W;
+      const v = (y + 0.5) / H;
+      const across = Math.pow(Math.sin(Math.PI * u), 1.5);
+      const streak = 0.6 + 0.4 * Math.sin(u * 23 + Math.sin(v * 9) * 2) * Math.sin(v * 31 + u * 7);
+      const a = across * Math.pow(1 - v, 1.3) * streak;
+      const o = (y * W + x) * 4;
+      data[o] = data[o + 1] = data[o + 2] = 255;
+      data[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+    }
+  const t = new THREE.DataTexture(data, W, H);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+type Track ={ x: Float32Array; z: Float32Array; t: Float32Array; head: number; count: number; last: number };
 
 export function createWakes(scene: THREE.Scene) {
   // Two arms per boat, POINTS cross-sections each, two vertices a section.
@@ -35,11 +61,22 @@ export function createWakes(scene: THREE.Scene) {
         const v = b * perBoat + arm * POINTS * 2 + i * 2;
         index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
       }
+  // Across each arm (u: inner edge to outer) and along it (v: the boat to the tail).
+  const uv = new Float32Array(MAX * perBoat * 2);
+  for (let b = 0; b < MAX; b++)
+    for (let arm = 0; arm < 2; arm++)
+      for (let i = 0; i < POINTS; i++)
+        for (let e = 0; e < 2; e++) {
+          const o = (b * perBoat + arm * POINTS * 2 + i * 2 + e) * 2;
+          uv[o] = e;
+          uv[o + 1] = i / (POINTS - 1);
+        }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", position);
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
-  const material = new THREE.MeshBasicMaterial({ color: "#f2f6f4", transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
+  const material = new THREE.MeshBasicMaterial({ map: foam(), color: "#f2f6f4", transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
@@ -101,12 +138,14 @@ export function createWakes(scene: THREE.Scene) {
         const base = n * perBoat * 3;
         let any = false;
         // The track from the boat (where it is now) back to the oldest point.
-        const m = Math.min(POINTS, tr.count + 1);
+        // A point stored this very frame is where the boat is: skipped.
+        const skip = seconds - tr.t[(tr.head - 1 + POINTS) % POINTS] < 0.05 ? 1 : 0;
+        const m = Math.min(POINTS, tr.count + 1 - skip);
         px[0] = x;
         pz[0] = z;
         pt[0] = seconds;
         for (let i = 1; i < m; i++) {
-          const k = (tr.head - i + POINTS * 2) % POINTS;
+          const k = (tr.head - i - skip + POINTS * 2) % POINTS;
           px[i] = tr.x[k];
           pz[i] = tr.z[k];
           pt[i] = tr.t[k];
@@ -131,7 +170,7 @@ export function createWakes(scene: THREE.Scene) {
             // Spread with the way gone; thinner with age; none where it stood still.
             const spread = beam * 0.45 + dist * KELVIN;
             const life = i >= m ? 0 : Math.max(0, 1 - (seconds - pt[j]) / (POINTS * STEP));
-            const width = speed > STILL ? (0.5 + beam * 0.25) * life : 0;
+            const width = speed > STILL ? (0.8 + beam * 0.35) * life : 0;
             if (width > 0) any = true;
             // Sideways: (dz, −dx) is to the boat's right.
             const sx = dz * side;
@@ -163,6 +202,7 @@ export function createWakes(scene: THREE.Scene) {
     dispose() {
       scene.remove(mesh);
       geometry.dispose();
+      material.map?.dispose();
       material.dispose();
     },
   };
