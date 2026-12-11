@@ -1,9 +1,9 @@
-// Contact shadows on the WebGL path (the default): a soft dark patch on the
-// ground under each person, animal and small thing near the camera, so they
-// stand on the ground instead of floating over it. WebGL draws no shadow
-// maps (cascaded shadows are a WebGPU matter, webgpu/shadows.ts); the
-// buildings carry their contact with the ground in their bake
-// (scripts/models/blender-pbr.py) and in the masonry's grime.
+// Contact shadows wherever no shadow maps are drawn (WebGL, and WebGPU with
+// its shadows off, the default): a soft dark patch on the ground under each
+// person, animal and small thing near the camera, so they stand on the ground
+// instead of floating over it. The buildings carry their contact with the
+// ground in their bake (scripts/models/blender-pbr.py) and in the masonry's
+// grime.
 //
 // One instanced mesh of flat cards with a radial falloff drawn in code, stock
 // material only (no shader patch). The cards follow the copies that move.
@@ -34,10 +34,28 @@ function falloff() {
 }
 
 /** People, animals and things smaller than a house; not houses, not the great buildings. */
+const castsCache = new Map<string, boolean>();
 const casts = (model: string) => {
-  const m = MODELS[model];
-  return !!m && !model.startsWith("house-") && m.kind !== "hero" && Math.max(m.meters[0], m.meters[2]) <= 8 && m.meters[1] <= 12;
+  let c = castsCache.get(model);
+  if (c === undefined) {
+    const m = MODELS[model];
+    c = !!m && !model.startsWith("house-") && m.kind !== "hero" && Math.max(m.meters[0], m.meters[2]) <= 8 && m.meters[1] <= 12;
+    castsCache.set(model, c);
+  }
+  return c;
 };
+
+// The copies that stand still are kept in a grid of CELL-sized squares, so a
+// frame looks only at the squares within RANGE of the camera, not at every
+// copy on the map (that walk was 1-2 ms a frame on WebGPU, where these are
+// the default). Their cards are written again only when the camera has gone
+// MOVE or more, or every REFRESH seconds (a wall falling hides its stones);
+// the moving copies' cards, after them, every frame.
+const CELL = 50 * METER;
+const MOVE = 5 * METER;
+const REFRESH = 0.5;
+const cellKey = (cx: number, cz: number) => cx * 1e6 + cz;
+const cellOf = (x: number, z: number) => cellKey(Math.floor(x / CELL), Math.floor(z / CELL));
 
 export function createContactShadows(scene: THREE.Scene) {
   const texture = falloff();
@@ -48,37 +66,124 @@ export function createContactShadows(scene: THREE.Scene) {
   mesh.count = 0;
   mesh.renderOrder = 1;
   scene.add(mesh);
-  let list: ModelInstance[] = [];
-  const dummy = new THREE.Object3D();
+  const matrices = mesh.instanceMatrix.array as Float32Array;
+  let still: ModelInstance[] = [];
+  let moving: ModelInstance[] = [];
+  // The still ones by cell: `order` lists them cell after cell; `cells` gives
+  // a cell's number, and its stretch of `order` ends at `cellEnd`.
+  let order = new Int32Array(0);
+  const cells = new Map<number, number>();
+  let cellEnd = new Int32Array(0);
+  // Where the still cards were last written from, how many, and when.
+  const from = new THREE.Vector3(Infinity, 0, 0);
+  let stillCount = 0;
+  let stillAt = -Infinity;
+
+  /** Writes a copy's card at slot n (a little wider than its footprint; shrinking away at the edge of the range). */
+  const card = (n: number, inst: ModelInstance, eye: THREE.Vector3) => {
+    const p = inst.position;
+    const dx = p.x - eye.x;
+    const dz = p.z - eye.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > RANGE * RANGE) return false;
+    const m = MODELS[inst.model].meters;
+    const s = inst.scale * METER * (inst.stretch ? Math.max(inst.stretch[0], inst.stretch[2]) : 1);
+    const fade = 1 - Math.max(0, Math.sqrt(d2) / RANGE - 0.8) / 0.2;
+    const sx = Math.max(m[0] * 1.7, 0.9) * s * fade;
+    const sz = Math.max(m[2] * 1.7, 0.9) * s * fade;
+    const c = Math.cos(inst.yaw);
+    const sn = Math.sin(inst.yaw);
+    // A turn about the vertical, then the scale (as Object3D's matrix).
+    const o = n * 16;
+    matrices[o] = c * sx;
+    matrices[o + 1] = 0;
+    matrices[o + 2] = -sn * sx;
+    matrices[o + 3] = 0;
+    matrices[o + 4] = 0;
+    matrices[o + 5] = 1;
+    matrices[o + 6] = 0;
+    matrices[o + 7] = 0;
+    matrices[o + 8] = sn * sz;
+    matrices[o + 9] = 0;
+    matrices[o + 10] = c * sz;
+    matrices[o + 11] = 0;
+    matrices[o + 12] = p.x;
+    matrices[o + 13] = p.y + 0.02 * METER;
+    matrices[o + 14] = p.z;
+    matrices[o + 15] = 1;
+    return true;
+  };
+
   return {
     mesh,
     /** The copies on the map (those that cast are kept). */
     set(all: ModelInstance[]) {
-      list = all.filter((i) => casts(i.model));
+      still = [];
+      moving = [];
+      for (const i of all) if (casts(i.model)) (i.dynamic ? moving : still).push(i);
+      // Sorted by cell: a count per cell, then each copy into its cell's stretch.
+      const keys = new Float64Array(still.length);
+      cells.clear();
+      const counts: number[] = [];
+      for (let i = 0; i < still.length; i++) {
+        const k = cellOf(still[i].position.x, still[i].position.z);
+        keys[i] = k;
+        let c = cells.get(k);
+        if (c === undefined) {
+          c = counts.length;
+          cells.set(k, c);
+          counts.push(0);
+        }
+        counts[c]++;
+      }
+      cellEnd = new Int32Array(counts.length);
+      const fill = new Int32Array(counts.length);
+      let at = 0;
+      for (let c = 0; c < counts.length; c++) {
+        fill[c] = at;
+        at += counts[c];
+        cellEnd[c] = at;
+      }
+      order = new Int32Array(still.length);
+      for (let i = 0; i < still.length; i++) order[fill[cells.get(keys[i])!]++] = i;
+      // Written again next frame.
+      from.set(Infinity, 0, 0);
     },
     /** Each frame: the cards near `eye`, under the copies where they are now. */
     update(eye: THREE.Vector3) {
-      let n = 0;
-      for (const inst of list) {
-        if (n >= CAP) break;
-        if (inst.visible === false) continue;
-        const p = inst.position;
-        const dx = p.x - eye.x;
-        const dz = p.z - eye.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 > RANGE * RANGE) continue;
-        const m = MODELS[inst.model].meters;
-        const s = inst.scale * METER * (inst.stretch ? Math.max(inst.stretch[0], inst.stretch[2]) : 1);
-        // A little wider than the footprint; shrinking away at the edge of the range.
-        const fade = 1 - Math.max(0, Math.sqrt(d2) / RANGE - 0.8) / 0.2;
-        dummy.position.set(p.x, p.y + 0.02 * METER, p.z);
-        dummy.rotation.set(0, inst.yaw, 0);
-        dummy.scale.set(Math.max(m[0] * 1.7, 0.9) * s * fade, 1, Math.max(m[2] * 1.7, 0.9) * s * fade);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(n++, dummy.matrix);
+      const now = performance.now() / 1000;
+      let first = stillCount;
+      if (Math.hypot(eye.x - from.x, eye.z - from.z) >= MOVE || now - stillAt > REFRESH) {
+        from.copy(eye);
+        stillAt = now;
+        let n = 0;
+        const cx = Math.floor(eye.x / CELL);
+        const cz = Math.floor(eye.z / CELL);
+        const span = Math.ceil(RANGE / CELL);
+        for (let a = -span; a <= span && n < CAP; a++)
+          for (let b = -span; b <= span && n < CAP; b++) {
+            const c = cells.get(cellKey(cx + a, cz + b));
+            if (c === undefined) continue;
+            for (let q = c ? cellEnd[c - 1] : 0; q < cellEnd[c] && n < CAP; q++) {
+              const inst = still[order[q]];
+              if (inst.visible !== false && card(n, inst, eye)) n++;
+            }
+          }
+        stillCount = n;
+        first = 0;
+      }
+      let n = stillCount;
+      for (let i = 0; i < moving.length && n < CAP; i++) {
+        const inst = moving[i];
+        if (inst.visible !== false && card(n, inst, eye)) n++;
       }
       mesh.count = n;
-      mesh.instanceMatrix.needsUpdate = true;
+      // Only what was written goes up to the GPU (fewer cards: only the count).
+      if (n > first) {
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(first * 16, (n - first) * 16);
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
     dispose() {
       scene.remove(mesh);
