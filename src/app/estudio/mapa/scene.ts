@@ -18,7 +18,7 @@ import modern from "@/data/modern.json";
 import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
-import { setWeatherYear } from "./weather";
+import { currentWeather, setWeatherYear } from "./weather";
 import { createGrass } from "./grass";
 import { createDebris } from "./debris";
 import { createGroundCover } from "./groundCover";
@@ -2361,12 +2361,43 @@ export async function createMapScene(
   // every other frame.
   let lifeFrame = 0;
   let lifeSkip = false;
-  const lifeLoop = () => {
+  // Idle frames (#19, for battery and heat on the iPads and iPhones): with
+  // the camera still for a while, no touch, flight, walk, film, fade or TRAA
+  // still settling, the map draws at most 60 frames a second while people,
+  // fire or weather move in view (a 120 Hz iPad: every other frame), and 30
+  // when what moves is only the far water and the clouds, seen from high up.
+  // Any touch or camera move brings the full rate back on the next frame.
+  let lastDrawn = 0;
+  const drawnFrom = new THREE.Vector3();
+  const drawnTurn = new THREE.Quaternion();
+  let inputAt = 0;
+  let vfxBusy = false;
+  // The display's own frame interval, measured (16.7 ms at 60 Hz, 8.3 at 120).
+  let displayFrame = 1000 / 60;
+  let lastRaf = 0;
+  const FINE_MOTION = 3;
+  const idleGap = (now: number) => {
+    if (!lifeOn || now - movedAt < 1500 || now - inputAt < 1500) return 0;
+    if (flight || walking || cinema.directing || cine || labelsFading || post?.wantsFrame()) return 0;
+    const w = currentWeather();
+    const near = camera.position.distanceTo(controls.target) < FINE_MOTION;
+    return near || vfxBusy || w.rain + w.snow + w.hail + w.dust > 0.02 || w.storm > 0 ? 1000 / 60 : 1000 / 30;
+  };
+  const onInput = () => (inputAt = performance.now());
+  const INPUTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"] as const;
+  for (const type of INPUTS) window.addEventListener(type, onInput, { capture: true, passive: true });
+  disposables.push({ dispose: () => INPUTS.forEach((type) => window.removeEventListener(type, onInput, { capture: true })) });
+  const lifeLoop = (t: number) => {
     lifeFrame = requestAnimationFrame(lifeLoop);
+    if (lastRaf && t - lastRaf < 50) displayFrame = displayFrame * 0.95 + (t - lastRaf) * 0.05;
+    lastRaf = t;
     lifeSkip = !lifeSkip;
     if (slowDevice && lifeSkip && !pinnedRatio) return;
     if (document.visibilityState === "visible") {
-      pace(performance.now());
+      const now = performance.now();
+      // Dynamic resolution reads the frame rate: not while frames are let go on purpose.
+      if (idleGap(now)) lastLife = 0;
+      else pace(now);
       tick();
     }
   };
@@ -2429,6 +2460,19 @@ export async function createMapScene(
       return;
     }
     const now = performance.now();
+    // Idle frames (#19): nothing moved for a while, so fewer frames are drawn.
+    // A camera moved by anything (a script, a shot) counts as moving too.
+    if (!camera.position.equals(drawnFrom) || !camera.quaternion.equals(drawnTurn)) {
+      movedAt = now;
+      drawnFrom.copy(camera.position);
+      drawnTurn.copy(camera.quaternion);
+    }
+    const gap = idleGap(now);
+    if (gap && now - lastDrawn < gap - displayFrame / 2) {
+      requestRender();
+      return;
+    }
+    lastDrawn = now;
     // Frame times while moving tell a slow device apart.
     const timed = chained;
     chained = false;
@@ -2546,7 +2590,8 @@ export async function createMapScene(
     }
     const vfxNow = performance.now() / 1000;
     prof.begin("vfx");
-    if (vfx.update(Math.min(0.1, vfxNow - lastVfx))) requestRender();
+    vfxBusy = vfx.update(Math.min(0.1, vfxNow - lastVfx));
+    if (vfxBusy) requestRender();
     prof.end("vfx");
     lastVfx = vfxNow;
     prof.begin("roads");
