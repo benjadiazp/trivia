@@ -43,6 +43,9 @@ export const masonryMaps = {
 };
 let ready = false;
 let started = false;
+/** For checking (scene.debug().masonry): where the atlas was drawn, and when it arrived (ms after the start). */
+export const masonryStatus = { via: "waiting" as "waiting" | "worker" | "main", ms: 0 };
+let startedAt = 0;
 const waiting = new Set<() => void>();
 
 /** Runs `then` when the real atlas is in place (at once if it already is), e.g. to draw again. */
@@ -52,7 +55,9 @@ export function onMasonryMaps(then: () => void) {
   startMasonryMaps();
 }
 
-function takeAtlas(r: { width: number; height: number; a: Uint8Array; b: Uint8Array }) {
+function takeAtlas(r: { width: number; height: number; a: Uint8Array; b: Uint8Array }, via: "worker" | "main") {
+  masonryStatus.via = via;
+  masonryStatus.ms = Math.round(performance.now() - startedAt);
   const make = (data: Uint8Array) => {
     const t = new THREE.DataTexture(data, r.width, r.height, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.colorSpace = THREE.NoColorSpace;
@@ -75,19 +80,20 @@ function takeAtlas(r: { width: number; height: number; a: Uint8Array; b: Uint8Ar
 export function startMasonryMaps() {
   if (started || typeof window === "undefined") return;
   started = true;
+  startedAt = performance.now();
   try {
     const worker = new Worker(new URL("./masonry.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (e) => {
-      takeAtlas(e.data);
+      takeAtlas(e.data, "worker");
       worker.terminate();
     };
     worker.onerror = () => {
       worker.terminate();
-      takeAtlas(buildMasonryAtlas());
+      takeAtlas(buildMasonryAtlas(), "main");
     };
     worker.postMessage(0);
   } catch {
-    setTimeout(() => takeAtlas(buildMasonryAtlas()), 0);
+    setTimeout(() => takeAtlas(buildMasonryAtlas(), "main"), 0);
   }
 }
 

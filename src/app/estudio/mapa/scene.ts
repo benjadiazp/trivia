@@ -52,7 +52,7 @@ import { createCountryside, isLiving } from "./countryside"; // [countryside hoo
 import { SKY, FINE_STEPS, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
-import { onMasonryMaps } from "./masonry";
+import { masonryStatus, onMasonryMaps } from "./masonry";
 import { BUDGET } from "./memory";
 import { createFrameWork, type WorkHandle } from "./frameWork";
 import { TERRAIN_JSON, preloaded } from "./preload";
@@ -3024,6 +3024,7 @@ export async function createMapScene(
     debug: () => ({
       countryside: countryside.debug(), // [countryside hook, row 29]
       work: { pending: work.pending, report: work.report },
+      masonry: masonryStatus,
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,

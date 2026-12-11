@@ -47,6 +47,7 @@
 //   --probe calle,1km,…           GPU passes, CPU per drawn object, JS profile,
 //                                 allocations, every GPU texture and buffer
 //   --hitch storm,story,cine,year,new-era,fly,gabaon   the freeze after an action
+//                                 (--profile: with a JS CPU profile of it, its functions named)
 //   --load none,4g,slow           load timings with the network throttled
 // Scripts are named through source maps when the build has them
 // (MAP_SOURCEMAPS=1 npm run build; MAP_PROFILE=1 also leaves it unminified).
@@ -658,7 +659,7 @@ async function runTool(commit) {
         console.log(r.stdout);
         md.push(`\n### ${item}\n\n\`\`\`\n${r.stdout}\`\`\``);
       } else if (TOOL === "hitch") {
-        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10))]);
+        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10)), ...(flag("profile") ? ["--profile"] : [])]);
         const h = JSON.parse(readFileSync(out, "utf8"));
         rows.push([item, h]);
       } else if (TOOL === "load") {
