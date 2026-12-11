@@ -8,11 +8,10 @@
 // (the map's simple shapes stand in for them). Caps keep the triangle count
 // within what an M5 MacBook or M4 iPad draws smoothly.
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { modelLoader } from "./gltf";
 import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
-import { bakeImpostor, impostorMesh, type Impostor } from "./impostors";
+import { bakeImpostor, cardTile, impostorMesh, type Impostor } from "./impostors";
 import { PROCEDURAL } from "./buildings";
 import { onMasonryMaps } from "./masonry";
 import { animTexture, animTime, animateMaterial, clipState, gaitOf, type AnimData } from "./animation";
@@ -78,6 +77,7 @@ export type ModelInstance = {
 };
 
 import { METER } from "./units";
+import { BUDGET } from "./memory";
 export { METER };
 
 // The distance (world units) up to which each level is used, and how many
@@ -93,11 +93,28 @@ export const LEVELS = [
 // temple from much further.
 export const sizeFactor = (model: string) => Math.min(4, Math.max(0.25, Math.max(...MODELS[model].meters) / 8));
 
+// Detail by how large a copy is on screen, in the pixels drawn: the
+// distances above hold for the picture the levels were tuned on (745 px
+// tall at 1×, a 45° view: ~900 px a radian). A larger picture (an iPad or
+// the Mac at 2×) keeps detail further, up to 1.5× the distances; a smaller
+// or lower-resolution one (dynamic resolution on a busy GPU) drops it sooner.
+// The phones' budget never goes past the tuned distances.
+const LOD_PIXELS = 745 / (2 * Math.tan((45 * Math.PI) / 360));
+export function lodScale(renderer: { domElement: HTMLCanvasElement; getPixelRatio(): number }, fov: number) {
+  const pixels = (renderer.domElement.clientHeight * renderer.getPixelRatio()) / (2 * Math.tan((fov * Math.PI) / 360));
+  return Math.min(BUDGET.tier === "low" ? 1 : 1.5, Math.max(0.5, pixels / LOD_PIXELS));
+}
+/**
+ * The triangles a frame may draw (the WebGPU models' copies): past it, the
+ * levels are chosen as if the screen were smaller (webgpu/models.ts), so the
+ * nearest keep their detail and the rest step down. Above what Jerusalén's
+ * streets draw (~5.4 M) on the normal budget; the phones' a third of it.
+ */
+export const TRIANGLE_BUDGET = BUDGET.tier === "low" ? 2_000_000 : 7_000_000;
+
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 type Level = { parts: Part[]; meshes: THREE.InstancedMesh[]; anim?: AnimData };
 
-// The models are compressed with meshopt (scripts/import-models.mjs).
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer: THREE.WebGLRenderer, requestRender: () => void) {
   const group = new THREE.Group();
@@ -114,7 +131,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       m.matrix.copy(p.local);
       object.add(m);
     }
-    const imp = bakeImpostor(renderer, object);
+    const imp = bakeImpostor(renderer, object, cardTile(MODELS[model].meters));
     const mesh = impostorMesh(imp, 256);
     group.add(mesh);
     impostors.set(model, { imp, mesh });
@@ -149,7 +166,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
     // A person that walks: its clips come with its first level.
     const anim = MODELS[model].anim;
     const clips = anim ? animTexture(anim) : Promise.resolve(null);
-    loader.load(
+    modelLoader(renderer).load(
       MODELS[model].files[level],
       async (gltf) => {
         const texture = await clips;
@@ -266,6 +283,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
     lastLook.copy(camera.quaternion);
     drawn = [];
     const pixels = renderer.domElement.clientHeight / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
+    const lod = lodScale(renderer, (camera as THREE.PerspectiveCamera).fov);
     // Only what the camera can see: inside the view, and nearer than the far
     // plane (where the fog is complete).
     camera.updateMatrixWorld();
@@ -285,7 +303,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       if ((sphere.radius / Math.max(1e-9, inst.position.distanceTo(eye))) * pixels < 0.7) continue;
       // By how large it is on screen: a copy scaled up (a story's people seen
       // from afar) is as detailed as a true-size one that much closer.
-      let d = inst.position.distanceTo(eye) / (sizeFactor(inst.model) * inst.scale);
+      let d = inst.position.distanceTo(eye) / (sizeFactor(inst.model) * inst.scale * lod);
       // A copy playing its own clip (a fallen soldier) keeps a real level
       // where others become cards: a card would show it standing.
       if (inst.clip && MODELS[inst.model].anim && d > LEVELS[LEVELS.length - 1].until && d < IMPOSTOR_RANGE) d = LEVELS[LEVELS.length - 1].until * 0.999;

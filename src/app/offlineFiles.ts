@@ -46,6 +46,10 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           // The narrator, and the 3D models at every level of detail.
           ...Object.values(recordedClips.mapa ?? {}),
           ...Object.values(models).flatMap((m) => [...m.files, ...("anim" in m ? [m.anim.file] : [])]),
+          // Their pictures' transcoder (KTX2, estudio/mapa/gltf.ts BASIS_FILES;
+          // named here so the home page doesn't load three's loaders).
+          "/basis/basis_transcoder.js",
+          "/basis/basis_transcoder.wasm",
           // The sounds of the land and of the stories.
           ...MAP_SOUND_FILES,
           // The stories' music (named by content, so old takes are pruned).

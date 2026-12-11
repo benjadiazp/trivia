@@ -59,10 +59,9 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, sizeFactor, type ModelInstance } from "../models";
-import { COLS, ELEVATIONS, ROWS, bakeImpostorSteps, type Impostor } from "../impostors";
+import { modelLoader } from "../gltf";
+import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
+import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, cardTile, type Impostor } from "../impostors";
 import { runAll, type FrameWork } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
@@ -85,13 +84,14 @@ const L = LEVELS.length;
 const CARD = L;
 const STAND = L + 1;
 const S = L + 2;
+// What the GPU asks for, per model: each level, then its card (slot L).
+const W = L + 1;
 // A copy's flags (info.w).
 const SHOWN = 1;
 const PLAIN = 2;
 const CLIP = 4;
 const flagsOf = (inst: ModelInstance) => (inst.visible === false ? 0 : SHOWN) | (inst.stretch ? 0 : PLAIN) | (inst.clip && MODELS[inst.model].anim ? CLIP : 0);
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
@@ -115,11 +115,34 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
 
   // --- Per model and per draw: small, fixed-size buffers ----------------------------
   const counts = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS * S), 1);
-  const wanted = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS * L), 1);
+  const wanted = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS * W), 1);
   const loadedMask = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS), 1);
   const offsets = new THREE.StorageBufferAttribute(new Uint32Array(MAX_MODELS), 1);
   const drawCounter = new THREE.StorageBufferAttribute(new Uint32Array(MAX_DRAWS), 1);
   const args = new THREE.IndirectStorageBufferAttribute(new Uint32Array(MAX_DRAWS * 5), 5);
+  // Per draw of a model's part: its transform (rows 0-3), inverse (4-7),
+  // normal matrix (8-10, padded), then list start and radius (row 12).
+  const DRAW_ROWS = 13;
+  const drawData = new THREE.StorageBufferAttribute(new Float32Array(MAX_DRAWS * DRAW_ROWS * 4), 4);
+  const drawStore: N = storage(drawData, "vec4", MAX_DRAWS * DRAW_ROWS).toReadOnly();
+  const writeDraw = (d: number, mesh: THREE.Mesh) => {
+    const a = drawData.array as Float32Array;
+    const o = d * DRAW_ROWS * 4;
+    const ud = mesh.userData;
+    if (ud.local) {
+      a.set((ud.local as THREE.Matrix4).elements, o);
+      a.set((ud.localInverse as THREE.Matrix4).elements, o + 16);
+      const n = (ud.localNormal as THREE.Matrix3).elements;
+      for (let c = 0; c < 3; c++) {
+        a[o + 32 + c * 4] = n[c * 3];
+        a[o + 33 + c * 4] = n[c * 3 + 1];
+        a[o + 34 + c * 4] = n[c * 3 + 2];
+      }
+    }
+    a[o + 48] = ud.listBase;
+    a[o + 49] = ud.radius ?? 1;
+    drawData.needsUpdate = true;
+  };
   const draws: Draw[] = [];
 
   // --- Per copy: grown when the copies outnumber them --------------------------------
@@ -145,7 +168,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let spare!: { anim: THREE.StorageBufferAttribute; pos: THREE.StorageBufferAttribute };
   let vertex!: { pos: N; scale: N; tilt: N; anim: N; play: N; list: N };
   let passes!: { reset: N; cull: N; args: N; gait: N; carry: N; settle: N };
-  let computeList: N[][] = [];
+  // This frame's compute passes, one array kept (a new one per frame was garbage).
+  const frameList: N[] = [];
+  let remakeCull = () => {};
   const strides = new THREE.StorageBufferAttribute(new Float32Array(MAX_MODELS).fill(1.4), 1);
 
   const eye = uniform(new THREE.Vector3());
@@ -153,6 +178,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   const pixels = uniform(1000);
   const far = uniform(1000);
   const until = uniformArray(LEVELS.map((l) => l.until), "float");
+  const lod = uniform(1);
+  // Eased down while the frame draws more than TRIANGLE_BUDGET (read back),
+  // back up when well under it.
+  let budgetBias = 1;
   const dt = uniform(0);
   // Shadows (shadows.ts): where they fall (away from the key light), how far
   // a copy's shadow reaches per metre of its size, and out to what distance
@@ -161,6 +190,102 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   const sweepPer = uniform(0);
   const sweepFar = uniform(0);
   const firstMoving = uniform(0, "uint");
+
+  // --- Occlusion (Hi-Z): a pyramid of the last frame's depth --------------------------
+  // webgpu/post.ts's scene pass leaves its depth (reversed: 1 near, 0 far
+  // and sky). Before the cull, compute passes fold it into a pyramid in one
+  // storage buffer, each level keeping the farthest depth (the least) of
+  // 2×2 texels of the one below; level 0 is half the depth's size. The cull
+  // then tests each copy against the few texels its box covers. A frame
+  // late: the camera of the frame that drew it is kept with it, and a jump
+  // of the camera, or a frame drawn without the effects, skips the test.
+  const HIZ_LEVELS = 14;
+  const hizOn = uniform(0);
+  const lastViewProj = uniform(new THREE.Matrix4());
+  const hizSize = uniform(new THREE.Vector2(1, 1));
+  // Per level: start in the buffer, width, height.
+  const hizLevels = uniformArray(Array.from({ length: HIZ_LEVELS }, () => new THREE.Vector4(0, 1, 1, 0)), "vec4");
+  let pyramid = new THREE.StorageBufferAttribute(new Float32Array(4), 1);
+  const hiz = (() => {
+    let depthTex: THREE.Texture | null = null;
+    let key = "";
+    let built: N[] = [];
+    // The depth and camera of the frame just drawn (afterRender), for the next cull.
+    let fresh: THREE.Texture | null = null;
+    const viewProj = new THREE.Matrix4();
+    const make = (tex: THREE.Texture, width: number, height: number) => {
+      const levels: { start: number; w: number; h: number }[] = [];
+      let w = Math.ceil(width / 2);
+      let h = Math.ceil(height / 2);
+      let total = 0;
+      for (let l = 0; l < HIZ_LEVELS; l++) {
+        levels.push({ start: total, w, h });
+        total += w * h;
+        w = Math.max(1, Math.ceil(w / 2));
+        h = Math.max(1, Math.ceil(h / 2));
+      }
+      if (total > pyramid.count) {
+        pyramid = new THREE.StorageBufferAttribute(new Float32Array(Math.ceil(total * 1.25)), 1);
+        remakeCull();
+      }
+      levels.forEach((lv, l) => (hizLevels.array[l] as THREE.Vector4).set(lv.start, lv.w, lv.h, 0));
+      hizSize.value.set(width, height);
+      const out: N = storage(pyramid, "float", pyramid.count);
+      const src: N = texture(tex);
+      const passes: N[] = [];
+      levels.forEach((lv, l) => {
+        const below = l ? levels[l - 1] : null;
+        passes.push(
+          Fn(() => {
+            const i = instanceIndex;
+            const x: N = int(i.mod(lv.w));
+            const y: N = int(i.div(lv.w));
+            const far2: N = float(1).toVar();
+            for (let k = 0; k < 4; k++) {
+              const sx: N = x.mul(2).add(k & 1);
+              const sy: N = y.mul(2).add(k >> 1);
+              if (below) {
+                const v: N = out.element(uint(sy.min(below.h - 1).mul(below.w).add(sx.min(below.w - 1))).add(below.start));
+                far2.assign(far2.min(v));
+              } else {
+                const v: N = (src as N).load(ivec2(sx.min(width - 1), sy.min(height - 1))).r;
+                far2.assign(far2.min(v));
+              }
+            }
+            out.element(i.add(lv.start)).assign(far2);
+          })().compute(lv.w * lv.h)
+        );
+      });
+      return passes;
+    };
+    return {
+      get passes() {
+        return built;
+      },
+      /** After a frame is drawn: its depth (null: not through the effects) and camera. */
+      afterRender(tex: THREE.Texture | null) {
+        fresh = tex;
+        if (tex) viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      },
+      /** Whether this frame's cull can test against the last frame's depth (`jump`: the camera's move since). */
+      ready(jump: number) {
+        const tex = fresh;
+        fresh = null;
+        if (!tex || jump > Math.max(0.0005, 0.25 * Math.max(eye.value.y, 1e-4)) || hizOff) return false;
+        const img = tex.image as { width: number; height: number };
+        const k = `${tex.id}:${img.width}x${img.height}`;
+        if (tex !== depthTex || k !== key) {
+          depthTex = tex;
+          key = k;
+          built = make(tex, img.width, img.height);
+        }
+        lastViewProj.value.copy(viewProj);
+        return true;
+      },
+    };
+  })();
+  // ?depurar: `hizOff` turns the test off, to compare.
+  let hizOff = false;
 
   const build = (cap: number) => {
     capacity = cap;
@@ -179,7 +304,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const cInfo: N = storage(info, "vec4", cap).toReadOnly();
     const cList: N = storage(list, "uint", cap * S);
     const cCounts: N = storage(counts, "uint", MAX_MODELS * S).toAtomic();
-    const cWanted: N = storage(wanted, "uint", MAX_MODELS * L).toAtomic();
+    const cWanted: N = storage(wanted, "uint", MAX_MODELS * W).toAtomic();
     const cLoaded: N = storage(loadedMask, "uint", MAX_MODELS).toReadOnly();
     const cOffsets: N = storage(offsets, "uint", MAX_MODELS).toReadOnly();
     const cDrawCounter: N = storage(drawCounter, "uint", MAX_DRAWS).toReadOnly();
@@ -191,7 +316,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
 
     // (No early returns: TSL warns about them in an inline Fn. Each test
     // clears `ok`, and the copy is written only if all passed.)
-    const cull = Fn(() => {
+    // Made again when the depth pyramid outgrows its buffer.
+    const makeCull = () => {
+      const cPyr: N = storage(pyramid, "float", pyramid.count).toReadOnly();
+      return Fn(() => {
       const i = instanceIndex;
       const data = cInfo.element(i).toVar();
       const p = cPos.element(i).xyz.toVar();
@@ -214,7 +342,55 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       ok.assign(ok.and(dist.sub(r).lessThan(far)));
       // Smaller than about a pixel: not drawn.
       ok.assign(ok.and(r.div(dist).mul(pixels).greaterThanEqual(0.7)));
-      const d = dist.div(data.y).toVar();
+      // Hidden behind what the last frame drew (the depth pyramid): the box
+      // round the copy and where its shadow ends, seen with last frame's
+      // camera, is farther than the farthest depth over the screen it
+      // covers. So neither it nor its shadow can show, and it is drawn in no
+      // pass, the shadow maps' included.
+      If(ok.and(hizOn.greaterThan(0.5)), () => {
+        const lo: N = p.min(tip).sub(r);
+        const hi: N = p.max(tip).add(r);
+        const uvMin: N = vec2(1e9, 1e9).toVar();
+        const uvMax: N = vec2(-1e9, -1e9).toVar();
+        const nearest: N = float(0).toVar();
+        const behind: N = float(0).toVar();
+        for (let c = 0; c < 8; c++) {
+          const corner = vec3(c & 1 ? hi.x : lo.x, c & 2 ? hi.y : lo.y, c & 4 ? hi.z : lo.z);
+          const clip: N = lastViewProj.mul(vec4(corner, 1)).toVar();
+          If(clip.w.lessThan(1e-7), () => {
+            behind.assign(1);
+          });
+          const ndc: N = clip.xyz.div(clip.w.max(1e-7));
+          uvMin.assign(uvMin.min(ndc.xy));
+          uvMax.assign(uvMax.max(ndc.xy));
+          // Reversed depth: the nearest point has the largest.
+          nearest.assign(nearest.max(ndc.z));
+        }
+        If(behind.lessThan(0.5), () => {
+          // Pixels of the depth (y down); off screen, clamped.
+          const a: N = vec2(uvMin.x, uvMax.y.negate()).mul(0.5).add(0.5).mul(hizSize).clamp(vec2(0), hizSize.sub(1));
+          const b: N = vec2(uvMax.x, uvMin.y.negate()).mul(0.5).add(0.5).mul(hizSize).clamp(vec2(0), hizSize.sub(1));
+          const span: N = b.sub(a).max(vec2(1));
+          // The level where the box covers at most two texels a side (level
+          // l's texel is 2^(l+1) pixels), and one more for a guard band.
+          const l: N = (int(span.x.max(span.y).log2().ceil()) as N).min(int(HIZ_LEVELS - 1)).max(int(0)).toVar();
+          const level: N = hizLevels.element(l);
+          const texel: N = float(2).pow(float(l).add(1));
+          const t0: N = ivec2(a.div(texel).floor()).toVar();
+          const w: N = int(level.y);
+          const h: N = int(level.z);
+          const far2: N = float(1).toVar();
+          for (let k = 0; k < 4; k++) {
+            const x: N = t0.x.add(k & 1).min(w.sub(1)).max(0);
+            const y: N = t0.y.add(k >> 1).min(h.sub(1)).max(0);
+            far2.assign(far2.min(cPyr.element(uint(level.x).add(uint(y.mul(w).add(x))))));
+          }
+          // A little margin: the nearest point clearly behind.
+          ok.assign(ok.and(nearest.mul(1.002).greaterThanEqual(far2)));
+        });
+      });
+      // By its size on screen (models.ts lodScale, and the triangle budget's bias).
+      const d = dist.div(data.y.mul(lod)).toVar();
       const last = LEVELS[L - 1].until;
       // A copy playing its own clip (a fallen soldier) keeps a real level
       // where others become cards: a card would show it standing.
@@ -225,6 +401,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       for (let l = L - 1; l >= 0; l--) If(d.lessThan(until.element(l)), () => {
           level.assign(l);
         });
+      // Its card is wanted within card range, in view or not (so turning
+      // round finds it baked): only the kinds near enough get one.
+      If(flags.bitAnd(SHOWN).notEqual(0).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L)).and(d.lessThan(IMPOSTOR_RANGE)), () => {
+        atomicStore(cWanted.element(uint(data.z).mul(W).add(L)), uint(1));
+      });
       const append = (m: N, slot: number | N) => {
         const at: N = atomicAdd(cCounts.element(m.mul(S).add(slot)), uint(1));
         cList.element(uint(slot).mul(cap).add(cOffsets.element(m)).add(at)).assign(i);
@@ -243,7 +424,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       });
       If(ok.and(level.lessThan(L)), () => {
         const m = uint(data.z);
-        atomicStore(cWanted.element(m.mul(L).add(level)), uint(1));
+        atomicStore(cWanted.element(m.mul(W).add(level)), uint(1));
         // The nearest level that is loaded, at or past the one wanted.
         const mask = cLoaded.element(m);
         const shown = uint(L).toVar();
@@ -254,7 +435,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
           append(m, shown);
         });
       });
-    })().compute(cap);
+      })().compute(cap);
+    };
+    const cull = makeCull();
+    remakeCull = () => {
+      passes.cull = makeCull();
+    };
 
     const argsPass = Fn(() => {
       cArgs.element(instanceIndex.mul(5).add(1)).assign(atomicLoad(cCounts.element(cDrawCounter.element(instanceIndex))));
@@ -306,12 +492,6 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     })().compute(cap);
 
     passes = { reset, cull, args: argsPass, gait, carry, settle };
-    computeList = [
-      [reset, cull, argsPass],
-      [gait, reset, cull, argsPass],
-      [carry, settle, reset, cull, argsPass],
-      [carry, settle, gait, reset, cull, argsPass],
-    ];
     vertex = {
       pos: storage(posYaw, "vec4", cap).toReadOnly(),
       scale: storage(scaleStretch, "vec4", cap).toReadOnly(),
@@ -322,6 +502,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     };
     // The materials read the old buffers: made again.
     nodeMaterials.clear();
+    pageMaterials.clear();
     for (const d of draws) {
       (d.mesh.material as THREE.Material).dispose();
       d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim);
@@ -338,11 +519,16 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
    * The per-part values come from the mesh (one material serves many parts).
    */
   const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
-    const listBase: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.listBase);
-    const local: N = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }: N) => object.userData.local);
-    const localNormal: N = uniform(new THREE.Matrix3()).onObjectUpdate(({ object }: N) => object.userData.localNormal);
-    const localInverse: N = uniform(new THREE.Matrix4()).onObjectUpdate(({ object }: N) => object.userData.localInverse);
+    // The part's values come from the draws' storage buffer (drawData), by
+    // one per-object number: three updated four uniforms (three of them
+    // matrices) per draw per render, each compared and written on its own.
+    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
+    const row = (k: number): N => drawStore.element(at.mul(DRAW_ROWS).add(k));
     return Fn((builder: N) => {
+      const listBase: N = uint(row(12).x);
+      const local: N = mat4(row(0), row(1), row(2), row(3));
+      const localInverse: N = mat4(row(4), row(5), row(6), row(7));
+      const localNormal: N = mat3(row(8).xyz, row(9).xyz, row(10).xyz);
       // A level with a baked normal map carries tangents: they turn with the copy too.
       const tangents = builder.hasGeometryAttribute("tangent") as boolean;
       const idx = vertex.list.element(listBase.add(instanceIndex));
@@ -455,9 +641,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   // nothing, without the bones or the placing.
   const shadowMapSize = uniform(1024);
   const castCopy = (place: N) => {
-    const listBase: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.listBase);
-    const radius: N = uniform(1).onObjectUpdate(({ object }: N) => object.userData.radius);
+    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
     return Fn(() => {
+      const extra: N = drawStore.element(at.mul(DRAW_ROWS).add(12));
+      const listBase: N = uint(extra.x);
+      const radius: N = extra.y;
       const idx = vertex.list.element(listBase.add(instanceIndex));
       const py = vertex.pos.element(idx);
       const ss = vertex.scale.element(idx);
@@ -535,7 +723,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         localInverse: p.local.clone().invert(),
         localNormal: new THREE.Matrix3().getNormalMatrix(p.local),
         radius: partRadius(p),
+        draw: d,
       };
+      writeDraw(d, mesh);
       group.add(mesh);
       draws.push({ mesh, counter: m * S + level, tris: count / 3, seen: performance.now() / 1000 });
       lvl.draws.push(draws[d]);
@@ -543,7 +733,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     args.needsUpdate = true;
     drawCounter.needsUpdate = true;
     markLoaded(model, level);
-    if (level === L - 1) cardFor(model, lvl.parts);
+    if (level === L - 1 && cardWanted.has(model)) cardFor(model, lvl.parts);
     requestRender();
   };
   // --- Cards and stand-ins, past the last level ---------------------------------------
@@ -560,7 +750,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     mesh.frustumCulled = false;
     mesh.receiveShadow = slot === STAND;
     mesh.count = capacity;
-    mesh.userData = { ...data, remake, listBase: slot * capacity + offsets.array[m], level: slot, model: m };
+    mesh.userData = { ...data, remake, listBase: slot * capacity + offsets.array[m], level: slot, model: m, draw: d };
+    writeDraw(d, mesh);
     group.add(mesh);
     draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000 });
     args.needsUpdate = true;
@@ -575,14 +766,44 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const s = yaw.sin();
     return (v: N) => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, s.negate().mul(v.x).add(c.mul(v.z)));
   };
-  /** impostors.ts's card in TSL: faces the camera, shows the baked view nearest to it. */
-  const cardMaterial = (imp: Impostor) => {
-    const m = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.45, side: THREE.DoubleSide });
+  // --- Card pages: the cards share array textures ---------------------------------------
+  // A page is one array texture of a tile size, a model's card one layer of
+  // it: one material (one pipeline, one binding) per page instead of one per
+  // model kind, and the memory only of the kinds near enough to be cards.
+  type Page = { tile: number; layers: number; used: number; texture: THREE.Texture; target: THREE.RenderTarget };
+  const pages: Page[] = [];
+  const pageFor = (tile: number) => {
+    let page = pages.find((p) => p.tile === tile && p.used < p.layers);
+    if (!page) {
+      // Fewer layers of the larger tile: a page of houses is 17 MB, of people 8 MB.
+      const layers = tile >= 128 ? 8 : 16;
+      const target = new THREE.RenderTarget(COLS * tile, ROWS * tile, {
+        depth: layers,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthTexture: bakeDepth(renderer as unknown as Parameters<typeof bakeDepth>[0], tile),
+      });
+      target.texture.name = `cards-${tile}`;
+      page = { tile, layers, used: 0, texture: target.texture, target };
+      pages.push(page);
+    }
+    return page;
+  };
+  const pageMaterials = new Map<Page, THREE.Material>();
+  /** impostors.ts's card in TSL: faces the camera, shows the baked view nearest to it, from its layer of the page. */
+  const pageMaterial = (page: Page) => {
+    let m = pageMaterials.get(page) as THREE.MeshBasicNodeMaterial | undefined;
+    if (m) return m;
+    m = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.45, side: THREE.DoubleSide });
     const listBase: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.listBase);
+    const size: N = uniform(1).onObjectUpdate(({ object }: N) => object.userData.cardSize);
+    const lift: N = uniform(0).onObjectUpdate(({ object }: N) => object.userData.cardMiddle);
+    const layer: N = uniform(0, "int").onObjectUpdate(({ object }: N) => object.userData.cardLayer);
     const idx = vertex.list.element(listBase.add(instanceIndex));
     const py: N = vertex.pos.element(idx);
     const scale: N = vertex.scale.element(idx).x;
-    const middle: N = py.xyz.add(vec3(0, scale.mul(imp.middle), 0));
+    const middle: N = py.xyz.add(vec3(0, scale.mul(lift), 0));
     const dir: N = cameraPosition.sub(middle).normalize();
     // The view nearest to where the camera stands, around and above.
     const around: N = atan(dir.x, dir.z).sub(py.w).div((Math.PI * 2) / COLS).add(0.5).floor();
@@ -592,10 +813,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const row = select(elev.lessThan(((ELEVATIONS[0] + ELEVATIONS[1]) / 2) * deg), float(0), select(elev.lessThan(((ELEVATIONS[1] + ELEVATIONS[2]) / 2) * deg), float(1), float(2)));
     const right: N = cross(vec3(0, 1, 0), dir).normalize();
     const up: N = cross(dir, right);
-    m.positionNode = middle.add(right.mul(positionLocal.x).add(up.mul(positionLocal.y)).mul(scale.mul(imp.size)));
-    const atlas: N = texture(imp.texture, varying(vec2(col, row).add(uv()).div(vec2(COLS, ROWS))));
+    m.positionNode = middle.add(right.mul(positionLocal.x).add(up.mul(positionLocal.y)).mul(scale.mul(size)));
+    const atlas: N = (texture(page.texture, varying(vec2(col, row).add(uv()).div(vec2(COLS, ROWS)))) as N).depth(layer);
     // Baked in daylight: the light of the hour tints them (dusk, night).
     m.colorNode = vec4(atlas.rgb.mul(u.tint), atlas.a);
+    pageMaterials.set(page, m);
     return m;
   };
   /** A house's plain block (models.ts STAND_IN) with the facade (blocks.ts). */
@@ -641,11 +863,24 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       mesh.matrix.copy(p.local);
       object.add(mesh);
     }
-    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never);
+    const tile = cardTile(MODELS[model].meters);
+    const page = pageFor(tile);
+    const layer = page.used++;
+    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target, layer } });
     cards.set(model, imp);
-    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => cardMaterial(imp), {});
+    // Its own geometry: the indirect arguments hang on it.
+    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer });
   }
   const cards = new Map<string, Impostor>();
+  // Models whose card the GPU asked for before their lightest level was in.
+  const cardWanted = new Set<string>();
+  const wantCard = (model: string) => {
+    if (cards.has(model) || cardWanted.has(model)) return;
+    cardWanted.add(model);
+    const lvl = levels.get(model)?.[L - 1];
+    if (typeof lvl === "object") cardFor(model, lvl.parts);
+    else load(model, L - 1);
+  };
   /** The lightest level is in: its card is baked (after masonry's pictures, for those made in code). */
   // Cards waiting to be baked (the benchmarks wait for none before measuring).
   let cardsPending = 0;
@@ -695,7 +930,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     }
     const anim = MODELS[model].anim;
     const clips = anim ? animTexture(anim) : Promise.resolve(null);
-    loader.load(
+    modelLoader(renderer).load(
       MODELS[model].files[level],
       async (gltf) => {
         const texture = await clips;
@@ -829,7 +1064,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       a.needsUpdate = true;
       whole.add(a);
     }
-    for (const d of draws) d.mesh.userData.listBase = d.mesh.userData.level * capacity + offsets.array[d.mesh.userData.model];
+    draws.forEach((d, i) => {
+      d.mesh.userData.listBase = d.mesh.userData.level * capacity + offsets.array[d.mesh.userData.model];
+      writeDraw(i, d.mesh);
+    });
     // The lightest level of every model at once (the GPU asks for nearer ones).
     for (const model of perModel.keys()) {
       load(modelNames[model], L - 1);
@@ -856,17 +1094,22 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const models = modelNames.length;
     try {
       const [w, c] = await Promise.all([
-        renderer.getArrayBufferAsync(wanted, wantedBack as never, 0, Math.max(1, models * L) * 4),
+        renderer.getArrayBufferAsync(wanted, wantedBack as never, 0, Math.max(1, models * W) * 4),
         renderer.getArrayBufferAsync(counts, countsBack as never, 0, Math.max(1, models * S) * 4),
       ]);
       const want = new Uint32Array((w as unknown as THREE.ReadbackBuffer).buffer as ArrayBuffer);
       let any = false;
-      for (let m = 0; m < models; m++)
+      for (let m = 0; m < models; m++) {
         for (let l = 0; l < L; l++)
-          if (want[m * L + l]) {
+          if (want[m * W + l]) {
             any = true;
             load(modelNames[m], l);
           }
+        if (want[m * W + L]) {
+          any = true;
+          wantCard(modelNames[m]);
+        }
+      }
       if (any) {
         wanted.array.fill(0);
         wanted.needsUpdate = true;
@@ -893,6 +1136,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       stats.draws = dc;
       stats.tris = tris;
       stats.copies = copies;
+      const was = budgetBias;
+      if (tris > TRIANGLE_BUDGET) budgetBias = Math.max(0.35, budgetBias * 0.85);
+      else if (tris < TRIANGLE_BUDGET * 0.75 && budgetBias < 1) budgetBias = Math.min(1, budgetBias * 1.08);
+      if (budgetBias !== was) requestRender();
     } catch {
       // The renderer went away meanwhile (the page closed).
     } finally {
@@ -975,13 +1222,23 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     }
     far.value = camera.far;
     pixels.value = renderer.domElement.clientHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    lod.value = lodScale(renderer as unknown as Parameters<typeof lodScale>[0], camera.fov) * budgetBias;
     passes.cull.count = Math.max(1, instances.length);
     passes.reset.count = Math.max(1, modelNames.length * S);
     passes.args.count = Math.max(1, draws.length);
     passes.gait.count = Math.max(1, instances.length - firstDynamic);
     passes.carry.count = passes.settle.count = Math.max(1, instances.length);
-    // The same few arrays each frame (a new one per frame was garbage too).
-    renderer.compute(computeList[(carryPending ? 2 : 0) + (instances.length > firstDynamic ? 1 : 0)]);
+    const jump = eye.value.distanceTo(lastEye);
+    frameList.length = 0;
+    if (carryPending) frameList.push(passes.carry, passes.settle);
+    if (instances.length > firstDynamic) frameList.push(passes.gait);
+    hizOn.value = 0;
+    if (hiz.ready(jump)) {
+      for (const pass of hiz.passes) frameList.push(pass);
+      hizOn.value = 1;
+    }
+    frameList.push(passes.reset, passes.cull, passes.args);
+    renderer.compute(frameList);
     carryPending = false;
     // Sent with that dispatch.
     whole.clear();
@@ -993,7 +1250,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     // A jump of the camera (a cut in a story's shots, a seek, the end of a
     // flight) needs draws the last views didn't: all are shown again until
     // the read-backs catch up.
-    const step = eye.value.distanceTo(lastEye);
+    const step = jump;
     if (step > Math.max(0.0005, 0.25 * Math.max(eye.value.y, 1e-4))) for (const d of draws) d.seen = now;
     lastEye.copy(eye.value);
     for (const d of draws) d.mesh.visible = now - d.seen < 2;
@@ -1037,6 +1294,13 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       touched = true;
     },
     update,
+    /** After each frame is drawn: the scene pass's depth (post.depth()), for the next frame's occlusion test. */
+    afterRender: (depth: THREE.Texture | null) => hiz.afterRender(depth),
+    /** ?depurar: the occlusion test on or off. */
+    setOcclusion(on: boolean) {
+      hizOff = !on;
+      requestRender();
+    },
     triangles: () => stats.tris,
     /** Cards still to bake (for the benchmarks' settle wait). */
     cardsPending: () => cardsPending,
@@ -1055,6 +1319,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       }
       for (const m of nodeMaterials.values()) m.dispose();
       for (const imp of cards.values()) imp.dispose();
+      for (const page of pages) page.target.dispose();
+      for (const m of pageMaterials.values()) m.dispose();
       for (const list of levels.values())
         for (const lvl of list)
           if (typeof lvl === "object") for (const p of lvl.parts) p.geometry.dispose();

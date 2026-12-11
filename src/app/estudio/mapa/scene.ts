@@ -2376,6 +2376,8 @@ export async function createMapScene(
       shadows.update(distance);
     }
     if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+    // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
+    gpuModels?.afterRender(post?.depth() ?? null);
     // TRAA settling after a move (a few frames), the film look fading in.
     if (post?.wantsFrame()) requestRender();
     prof.endDraw();
