@@ -49,14 +49,13 @@ import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { createCountryside, isLiving } from "./countryside"; // [countryside hook, row 29; people hook]
-import { SKY, FINE_STEPS, fineGround, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
+import { SKY, FINE_STEPS, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
 import { masonryStatus, onMasonryMaps } from "./masonry";
 import { BUDGET } from "./memory";
 import { createFrameWork, type WorkHandle } from "./frameWork";
 import { TERRAIN_JSON, preloaded } from "./preload";
-import { buildFineTileOff, buildTerrainOff, disposeTerrainPaint, paintStatus, startTerrainPaint } from "./terrainPaint";
 import type { Creation } from "./creation";
 import { creationStage } from "../years.mjs";
 
@@ -157,8 +156,6 @@ export async function createMapScene(
     const r = await gpuModule.createRenderer(graphics.stats);
     return r ? { module: gpuModule, renderer: r } : null;
   })().catch(() => null);
-  // The ground's painting worker loads while the files download.
-  void startTerrainPaint();
   const meta: TerrainMeta = await (await fetch(TERRAIN_JSON)).json();
   // In terrain.ts's worker where there is one (the coarse maps are millions
   // of samples), once the page's preload of the file is in the HTTP cache
@@ -183,9 +180,7 @@ export async function createMapScene(
   const gpuChoice = await Promise.race([gpuReady, new Promise<null>((resolve) => setTimeout(() => resolve(null), 10000))]);
   if (!gpuChoice) void gpuReady.then((late) => late?.renderer.dispose());
   const wantNormals = !!gpuChoice;
-  // The coarse maps painted in terrainPaint.ts's worker where it runs (1.5-4 s
-  // of the main thread before the first picture on a phone).
-  const built = await buildTerrainOff(meta, wideData, detailData, { wide: wideColors, detail: detailColors, fine: fineColors }, wantNormals);
+  const built = await buildTerrain(meta, wideData, detailData, { wide: wideColors, detail: detailColors }, wantNormals);
   const terrain = built.m;
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
@@ -404,7 +399,7 @@ export async function createMapScene(
   // camera moves (movedAt, set in render).
   let movedAt = 0;
   const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender(), hold: () => !!post?.warming });
-  disposables.push(work, { dispose: disposeTerrainPaint });
+  disposables.push(work);
   // Pipelines made before they are drawn (post.warm: compileAsync). One
   // compile at a time, so a phone's Safari, slow to compile, gets them one
   // after another between frames rather than all in one.
@@ -865,13 +860,23 @@ export async function createMapScene(
           state.status = "idle";
           return;
         }
-        // Painted in terrainPaint.ts's worker where it runs (several tiles
-        // arriving together painted in one ~0.5 s frame on the main thread).
-        const { canvas, kind, normals, chunk } = await buildFineTileOff(terrain, level.name as "fine" | "ultra", region, key, heights, built.rivers, fineColors, !!gpu);
-        if (disposed || camera.position.distanceTo(state.center) > opts.unload) {
+        // Painted as a step of the frame's building work (frameWork.ts): one
+        // tile after a frame is drawn, ahead of the towns, rather than several
+        // tiles arriving together painted in one long frame (~0.5 s seen).
+        const painted = await new Promise<ReturnType<typeof buildFineTile> | null>((resolve) => {
+          work.add(
+            "tile paint",
+            (function* () {
+              resolve(disposed || camera.position.distanceTo(state.center) > opts.unload ? null : buildFineTile(terrain, region, key, heights, built.rivers, fineColors, !!gpu));
+            })(),
+            { priority: -2 }
+          );
+        });
+        if (!painted || disposed) {
           state.status = "idle";
           return;
         }
+        const { canvas, kind, normals, chunk } = painted;
         if (batched) {
           // (package 2) Into the level's batch: its pictures a layer of the
           // batch's texture arrays, its levels in a slot.
@@ -3141,7 +3146,6 @@ export async function createMapScene(
       countryside: countryside.debug(), // [countryside hook, row 29]
       work: { pending: work.pending, report: work.report },
       masonry: masonryStatus,
-      paint: paintStatus,
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
