@@ -58,11 +58,24 @@ try {
   for (const id of kinds) {
     if (only.length && !only.includes(id)) continue;
     if (!all && !only.length && cards[id]?.from === sourceOf(id) && existsSync(new URL(`public${cards[id].file}`, root))) continue;
-    const r = await page.eval(`mapa.scene.debug().models.bakeCard(${JSON.stringify(id)})`);
+    // The first card baked right after the map loads can come out empty
+    // (market-stall-0 three times running, 1 kB; the same kind baked fine a
+    // few seconds later): baked again until something is drawn on it.
+    let r = null;
+    let raw = null;
+    for (let tries = 0; tries < 4; tries++) {
+      if (tries) await new Promise((done) => setTimeout(done, 2000));
+      r = await page.eval(`mapa.scene.debug().models.bakeCard(${JSON.stringify(id)})`);
+      if (!r) break;
+      // Rows as the target holds them (top first on WebGPU); the KTX2 is
+      // sampled unflipped, so it is written bottom row first.
+      raw = Buffer.from(r.rgba, "base64");
+      let drawn = false;
+      for (let i = 3; i < raw.length && !drawn; i += 4) drawn = raw[i] > 0;
+      if (drawn) break;
+      console.warn(`\n${id}: an empty card, baking it again`);
+    }
     if (!r) continue;
-    // Rows as the target holds them (top first on WebGPU); the KTX2 is
-    // sampled unflipped, so it is written bottom row first.
-    const raw = Buffer.from(r.rgba, "base64");
     // The target holds linear colour (three draws into targets in its
     // linear working space); the file is sRGB, as its format says, so the
     // darks keep their steps: each colour channel encoded with sRGB's curve.
