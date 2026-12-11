@@ -1460,7 +1460,9 @@ target ≤ 0.15). The map page's first JS: 266 kB brotli in 14 files
 ground, labels and towns (lookdiff; the 1 km and 20 km pictures differ
 between any two runs by the fields' planting and drifting cloud, the
 same between two runs of the before build). bench/baseline-baja.json is
-from the final build.
+from 1651fba (package 4 with packages 2, 3 and 5 merged, before package 1's
+follow-ups; load 1.3): saving it again on the final build was refused at
+load 57 (other agents' runs), to be redone on a quiet machine.
 Offline: checked by running the service worker's chunk scan over the
 build (every chunk the map page can load, its workers' included, is
 reached), not by a save and reload in a browser: that is still to do.

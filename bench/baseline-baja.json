@@ -1,0 +1,1169 @@
+{
+  "machine": {
+    "date": "2026-12-11T10:33:44.041Z",
+    "commit": "1651fba",
+    "url": "http://localhost:3085",
+    "nitidez": "1",
+    "chrome": "Chrome/159.0.8154.58",
+    "load": [
+      1.27,
+      1.67,
+      1.85
+    ],
+    "servers": [
+      "*:3085 (LISTEN)"
+    ],
+    "gpu": "apple metal-3",
+    "warm": 30,
+    "secs": 10,
+    "size": "1470×745",
+    "uncapped": false,
+    "quiet": 4.5,
+    "profiler": true,
+    "memoria": "baja",
+    "loadEnd": [
+      2.61,
+      3.31,
+      3.15
+    ]
+  },
+  "results": [
+    {
+      "scenario": "jerusalen-1km",
+      "label": "Jerusalén 30 E.C., 1 km",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3026,
+      "settled": true,
+      "load": [
+        1.27,
+        2.49
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 12.91,
+        "draws": 79,
+        "trisK": 2706,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 4.74,
+          "render": 0.76,
+          "towns": 0.13,
+          "travel": 0.06,
+          "labels": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 1000,
+        "heapMB": 973,
+        "gpuMemMB": null,
+        "geometries": 612,
+        "textures": 160,
+        "tiles": "16/5 fine, 16/14 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-1km",
+      "label": "Jerusalén 30 E.C., 1 km",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3016,
+      "settled": true,
+      "load": [
+        2.49,
+        2.3
+      ],
+      "noisy": false,
+      "fps": 59.9,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 42.64,
+        "draws": 85,
+        "trisK": 3143,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.69,
+          "models": 1.07,
+          "towns": 0.18,
+          "travel": 0.09,
+          "vegetation": 0.07,
+          "labels": 0.07
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 1000,
+        "heapMB": 643,
+        "gpuMemMB": 397,
+        "geometries": 719,
+        "textures": 252,
+        "tiles": "16/5 fine, 16/14 ultra"
+      },
+      "post": {
+        "bloom": false,
+        "rays": 0,
+        "shimmer": 0,
+        "ao": false,
+        "film": 0,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 6,
+        "longestMs": 60
+      }
+    },
+    {
+      "scenario": "jerusalen-calle",
+      "label": "Jerusalén 30 E.C., street level",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3532,
+      "settled": true,
+      "load": [
+        2.3,
+        1.93
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 11.52,
+        "draws": 116,
+        "trisK": 4487,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 4.34,
+          "render": 0.91,
+          "towns": 0.13,
+          "labels": 0.07,
+          "travel": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 60,
+        "heapMB": 1146,
+        "gpuMemMB": null,
+        "geometries": 696,
+        "textures": 233,
+        "tiles": "24/15 fine, 16/10 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-calle",
+      "label": "Jerusalén 30 E.C., street level",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3793,
+      "settled": true,
+      "load": [
+        1.93,
+        3.05
+      ],
+      "noisy": false,
+      "fps": 59.2,
+      "frameMs": {
+        "mean": 16.9,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 33.3,
+        "over20": 1
+      },
+      "profiler": {
+        "gpuMs": 36.99,
+        "draws": 109,
+        "trisK": 4959,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 2.26,
+          "models": 0.78,
+          "towns": 0.14,
+          "labels": 0.08,
+          "travel": 0.07,
+          "vegetation": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 60,
+        "heapMB": 766,
+        "gpuMemMB": 410,
+        "geometries": 773,
+        "textures": 313,
+        "tiles": "24/15 fine, 16/10 ultra"
+      },
+      "post": {
+        "bloom": false,
+        "rays": 0,
+        "shimmer": 0,
+        "ao": false,
+        "film": 0,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 31,
+        "longestMs": 55
+      }
+    },
+    {
+      "scenario": "mediterraneo",
+      "label": "Mediterranean overview",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3028,
+      "settled": true,
+      "load": [
+        3.05,
+        1.88
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 7.61,
+        "draws": 153,
+        "trisK": 1105,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 4.18,
+          "render": 0.64,
+          "labels": 0.07
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 600000,
+        "heapMB": 348,
+        "gpuMemMB": null,
+        "geometries": 454,
+        "textures": 24,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "mediterraneo",
+      "label": "Mediterranean overview",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3020,
+      "settled": true,
+      "load": [
+        1.88,
+        2.19
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 54.84,
+        "draws": 158,
+        "trisK": 1880,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 2.1,
+          "models": 1,
+          "labels": 0.1,
+          "inspect": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 600000,
+        "heapMB": 440,
+        "gpuMemMB": 329,
+        "geometries": 550,
+        "textures": 129,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "post": {
+        "bloom": false,
+        "rays": 0,
+        "shimmer": 0,
+        "ao": false,
+        "film": 0,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-1000-patios",
+      "label": "Jerusalén 1000 a.E.C., the courts from 250 m",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3027,
+      "settled": true,
+      "load": [
+        2.19,
+        1.39
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 11.81,
+        "draws": 78,
+        "trisK": 2072,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 1.96,
+          "render": 1.05,
+          "towns": 0.32,
+          "vegetation": 0.06,
+          "travel": 0.06,
+          "labels": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 250,
+        "heapMB": 516,
+        "gpuMemMB": null,
+        "geometries": 640,
+        "textures": 220,
+        "tiles": "16/5 fine, 16/14 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "jerusalen-1000-patios",
+      "label": "Jerusalén 1000 a.E.C., the courts from 250 m",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3016,
+      "settled": true,
+      "load": [
+        1.39,
+        1.28
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 48.87,
+        "draws": 79,
+        "trisK": 2495,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.92,
+          "models": 0.51,
+          "towns": 0.31,
+          "travel": 0.07,
+          "labels": 0.06,
+          "vegetation": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 250,
+        "heapMB": 553,
+        "gpuMemMB": 356,
+        "geometries": 718,
+        "textures": 282,
+        "tiles": "16/5 fine, 16/14 ultra"
+      },
+      "post": {
+        "bloom": false,
+        "rays": 0,
+        "shimmer": 0,
+        "ao": false,
+        "film": 0,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "babilonia-539",
+      "label": "Babilonia 539 a.E.C., 1 km",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3025,
+      "settled": true,
+      "load": [
+        1.28,
+        1.28
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 12.44,
+        "draws": 50,
+        "trisK": 1219,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 2.85,
+          "render": 0.62,
+          "travel": 0.14,
+          "towns": 0.13,
+          "vegetation": 0.05,
+          "labels": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 1000,
+        "heapMB": 560,
+        "gpuMemMB": null,
+        "geometries": 380,
+        "textures": 75,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "babilonia-539",
+      "label": "Babilonia 539 a.E.C., 1 km",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3017,
+      "settled": true,
+      "load": [
+        1.28,
+        1.76
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 47.26,
+        "draws": 54,
+        "trisK": 1487,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.37,
+          "models": 0.7,
+          "towns": 0.16,
+          "travel": 0.16,
+          "vegetation": 0.07,
+          "labels": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 1000,
+        "heapMB": 573,
+        "gpuMemMB": 380,
+        "geometries": 461,
+        "textures": 131,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "post": {
+        "bloom": false,
+        "rays": 0,
+        "shimmer": 0,
+        "ao": false,
+        "film": 0,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "tormenta",
+      "label": "Storm over Jerusalén 30 E.C., 1 km",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3020,
+      "settled": true,
+      "load": [
+        1.76,
+        1.86
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 12.84,
+        "draws": 80,
+        "trisK": 2675,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 4.69,
+          "render": 0.71,
+          "towns": 0.13,
+          "travel": 0.06,
+          "labels": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 1000,
+        "heapMB": 860,
+        "gpuMemMB": null,
+        "geometries": 617,
+        "textures": 151,
+        "tiles": "16/5 fine, 16/14 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "tormenta",
+      "label": "Storm over Jerusalén 30 E.C., 1 km",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 4519,
+      "settled": true,
+      "load": [
+        1.86,
+        1.8
+      ],
+      "noisy": false,
+      "fps": 59.8,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 64.05,
+        "draws": 93,
+        "trisK": 3193,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.82,
+          "models": 0.96,
+          "towns": 0.18,
+          "travel": 0.07,
+          "labels": 0.06,
+          "vegetation": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 1000,
+        "heapMB": 667,
+        "gpuMemMB": 396,
+        "geometries": 717,
+        "textures": 260,
+        "tiles": "16/5 fine, 16/14 ultra"
+      },
+      "post": {
+        "bloom": true,
+        "rays": 0,
+        "shimmer": 0,
+        "ao": false,
+        "film": 0,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 6,
+        "longestMs": 64
+      }
+    },
+    {
+      "scenario": "ocaso",
+      "label": "Jerusalén 30 E.C. at sunset, 1 km, facing the sun (still)",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3023,
+      "settled": true,
+      "load": [
+        3.25,
+        2.13
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 10.92,
+        "draws": 98,
+        "trisK": 2901,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 2.14,
+          "models": 0.89,
+          "towns": 0.31,
+          "labels": 0.26,
+          "travel": 0.13,
+          "vegetation": 0.11
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 922,
+        "heapMB": 687,
+        "gpuMemMB": null,
+        "geometries": 611,
+        "textures": 137,
+        "tiles": "16/13 fine, 13/8 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "ocaso",
+      "label": "Jerusalén 30 E.C. at sunset, 1 km, facing the sun (still)",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3016,
+      "settled": true,
+      "load": [
+        2.13,
+        1.93
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 115.3,
+        "draws": 116,
+        "trisK": 3114,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.76,
+          "models": 1.01,
+          "towns": 0.17,
+          "labels": 0.09,
+          "travel": 0.07,
+          "vegetation": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 922,
+        "heapMB": 697,
+        "gpuMemMB": 389,
+        "geometries": 717,
+        "textures": 235,
+        "tiles": "16/13 fine, 13/8 ultra"
+      },
+      "post": {
+        "bloom": true,
+        "rays": 0.78,
+        "shimmer": 0,
+        "ao": false,
+        "film": 0,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "noche",
+      "label": "Jerusalén 30 E.C. at night, 1 km",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3025,
+      "settled": true,
+      "load": [
+        1.93,
+        1.4
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 13.02,
+        "draws": 81,
+        "trisK": 2648,
+        "size": "1470×745",
+        "cpuMs": {
+          "models": 4.88,
+          "render": 0.77,
+          "towns": 0.14,
+          "travel": 0.07,
+          "labels": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 1000,
+        "heapMB": 845,
+        "gpuMemMB": null,
+        "geometries": 619,
+        "textures": 160,
+        "tiles": "16/5 fine, 16/14 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "noche",
+      "label": "Jerusalén 30 E.C. at night, 1 km",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3019,
+      "settled": true,
+      "load": [
+        1.4,
+        4.84
+      ],
+      "noisy": false,
+      "fps": 59.9,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 88.91,
+        "draws": 97,
+        "trisK": 3089,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.81,
+          "models": 0.98,
+          "towns": 0.15,
+          "travel": 0.08,
+          "labels": 0.07,
+          "vegetation": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 1000,
+        "heapMB": 728,
+        "gpuMemMB": 397,
+        "geometries": 718,
+        "textures": 262,
+        "tiles": "16/5 fine, 16/14 ultra"
+      },
+      "post": {
+        "bloom": true,
+        "rays": 0,
+        "shimmer": 0,
+        "ao": false,
+        "film": 0,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 6,
+        "longestMs": 56
+      }
+    },
+    {
+      "scenario": "historia",
+      "label": "A story step playing (Babilonia 539, step 3)",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 5536,
+      "settled": true,
+      "load": [
+        4.84,
+        3.4
+      ],
+      "noisy": true,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 5.79,
+        "draws": 54,
+        "trisK": 2959,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.93,
+          "models": 0.26,
+          "towns": 0.24,
+          "labels": 0.23,
+          "travel": 0.17,
+          "vegetation": 0.09,
+          "inspect": 0.05
+        }
+      },
+      "state": {
+        "renderer": "webgl",
+        "camDistM": 12,
+        "heapMB": 416,
+        "gpuMemMB": null,
+        "geometries": 355,
+        "textures": 143,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "post": null,
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "historia",
+      "label": "A story step playing (Babilonia 539, step 3)",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 5519,
+      "settled": true,
+      "load": [
+        3.4,
+        3.14
+      ],
+      "noisy": false,
+      "fps": 60,
+      "frameMs": {
+        "mean": 16.7,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "over20": 0
+      },
+      "profiler": {
+        "gpuMs": 74.27,
+        "draws": 62,
+        "trisK": 2877,
+        "size": "1470×745",
+        "cpuMs": {
+          "render": 1.44,
+          "models": 0.73,
+          "towns": 0.16,
+          "travel": 0.15,
+          "vegetation": 0.06,
+          "labels": 0.06
+        }
+      },
+      "state": {
+        "renderer": "webgpu",
+        "camDistM": 12,
+        "heapMB": 520,
+        "gpuMemMB": 446,
+        "geometries": 440,
+        "textures": 202,
+        "tiles": "0/0 fine, 0/0 ultra"
+      },
+      "post": {
+        "bloom": true,
+        "rays": 0,
+        "shimmer": 0,
+        "ao": false,
+        "film": 1,
+        "scale": 1,
+        "upscale": false,
+        "warming": false
+      },
+      "loaf": {
+        "perSecMs": 0,
+        "longestMs": 0
+      }
+    },
+    {
+      "scenario": "cambio-de-año",
+      "label": "Year switch -1000 → 30 (freeze), then -1943, -1000, 30, -539, 50 in rounds (leaks)",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3026,
+      "settled": true,
+      "load": [
+        3.14,
+        2.55
+      ],
+      "noisy": false,
+      "freeze": {
+        "longestFrameMs": 100,
+        "longestTaskMs": 109,
+        "blockingMs": 59,
+        "count": 2
+      },
+      "rounds": [
+        {
+          "renderer": "webgl",
+          "camDistM": 1000,
+          "heapMB": 841,
+          "gpuMemMB": null,
+          "geometries": 618,
+          "textures": 142,
+          "tiles": "5/5 fine, 12/12 ultra",
+          "heapGcMB": 493
+        },
+        {
+          "renderer": "webgl",
+          "camDistM": 1000,
+          "heapMB": 855,
+          "gpuMemMB": null,
+          "geometries": 618,
+          "textures": 142,
+          "tiles": "5/5 fine, 12/12 ultra",
+          "heapGcMB": 493
+        },
+        {
+          "renderer": "webgl",
+          "camDistM": 1000,
+          "heapMB": 877,
+          "gpuMemMB": null,
+          "geometries": 618,
+          "textures": 142,
+          "tiles": "5/5 fine, 12/12 ultra",
+          "heapGcMB": 493
+        },
+        {
+          "renderer": "webgl",
+          "camDistM": 1000,
+          "heapMB": 857,
+          "gpuMemMB": null,
+          "geometries": 618,
+          "textures": 142,
+          "tiles": "5/5 fine, 12/12 ultra",
+          "heapGcMB": 493
+        }
+      ]
+    },
+    {
+      "scenario": "cambio-de-año",
+      "label": "Year switch -1000 → 30 (freeze), then -1943, -1000, 30, -539, 50 in rounds (leaks)",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3016,
+      "settled": true,
+      "load": [
+        2.55,
+        4.37
+      ],
+      "noisy": false,
+      "freeze": {
+        "longestFrameMs": 450,
+        "longestTaskMs": 463,
+        "blockingMs": 453,
+        "count": 2
+      },
+      "rounds": [
+        {
+          "renderer": "webgpu",
+          "camDistM": 1000,
+          "heapMB": 714,
+          "gpuMemMB": 368,
+          "geometries": 722,
+          "textures": 225,
+          "tiles": "7/5 fine, 12/12 ultra",
+          "heapGcMB": 575
+        },
+        {
+          "renderer": "webgpu",
+          "camDistM": 1000,
+          "heapMB": 610,
+          "gpuMemMB": 368,
+          "geometries": 722,
+          "textures": 225,
+          "tiles": "7/5 fine, 12/12 ultra",
+          "heapGcMB": 576
+        },
+        {
+          "renderer": "webgpu",
+          "camDistM": 1000,
+          "heapMB": 608,
+          "gpuMemMB": 368,
+          "geometries": 722,
+          "textures": 225,
+          "tiles": "7/5 fine, 12/12 ultra",
+          "heapGcMB": 576
+        },
+        {
+          "renderer": "webgpu",
+          "camDistM": 1000,
+          "heapMB": 956,
+          "gpuMemMB": 368,
+          "geometries": 722,
+          "textures": 225,
+          "tiles": "7/5 fine, 12/12 ultra",
+          "heapGcMB": 576
+        }
+      ]
+    },
+    {
+      "scenario": "arrastre",
+      "label": "Timeline dragged through 10 years in 2 s at Jerusalén 1 km (peak memory)",
+      "renderer": "webgl",
+      "run": 0,
+      "settleMs": 3021,
+      "settled": true,
+      "load": [
+        4.37,
+        3.02
+      ],
+      "noisy": false,
+      "scrub": {
+        "beforeHeapMB": 497,
+        "peakHeapMB": 584,
+        "afterHeapMB": 482,
+        "beforeGpuMB": 0,
+        "peakGpuMB": 0,
+        "longestTaskMs": 0,
+        "state": {
+          "renderer": "webgl",
+          "camDistM": 1000,
+          "heapMB": 482,
+          "gpuMemMB": null,
+          "geometries": 606,
+          "textures": 112,
+          "tiles": "8/5 fine, 12/12 ultra"
+        }
+      }
+    },
+    {
+      "scenario": "arrastre",
+      "label": "Timeline dragged through 10 years in 2 s at Jerusalén 1 km (peak memory)",
+      "renderer": "webgpu",
+      "run": 0,
+      "settleMs": 3013,
+      "settled": true,
+      "load": [
+        3.02,
+        2.75
+      ],
+      "noisy": false,
+      "scrub": {
+        "beforeHeapMB": 583,
+        "peakHeapMB": 667,
+        "afterHeapMB": 662,
+        "beforeGpuMB": 365,
+        "peakGpuMB": 365,
+        "longestTaskMs": 113,
+        "state": {
+          "renderer": "webgpu",
+          "camDistM": 1000,
+          "heapMB": 662,
+          "gpuMemMB": 351,
+          "geometries": 693,
+          "textures": 186,
+          "tiles": "7/5 fine, 12/12 ultra"
+        }
+      }
+    }
+  ]
+}
