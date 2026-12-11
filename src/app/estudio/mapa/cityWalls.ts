@@ -23,6 +23,7 @@
 import * as THREE from "three";
 import { METER } from "./units";
 import type { Style } from "./cities";
+import { townStone } from "./cityProfiles";
 
 type XZ = [number, number];
 
@@ -91,6 +92,8 @@ const FIELDSTONE = "#9a8d76";
 const BASALT = "#57524c"; // Galilee and Basán
 const ASHLAR = "#a09886"; // Greek and Roman dressed stone
 const RUBBLE = "#958a76"; // a stone base under mud brick
+const COAST_STONE = "#a3957a"; // the coast's dressed sandstone (cityProfiles.ts townStone)
+const MARBLE = "#b2aa9a"; // the marble cities' paler ashlar
 
 /** The walls of a town in a year: by town and era where researched, else by its land. */
 export function wallSpec(o: { town: string; era: string; style: Style; basalt: boolean; judean: boolean; radius: number }): WallSpec {
@@ -124,8 +127,15 @@ export function wallSpec(o: { town: string; era: string; style: Style; basalt: b
     // Babilonia's inner wall: mud brick, 6.5 m thick, with towers (it-1 «Babilonia»).
     return { ...BASE, thick: 6.5, height: 12, stone: RUBBLE, upper: "#a77b4e", baseH: 1.5, towerEvery: 22, towerW: 8, merlonW: 1, merlonEvery: 2 };
   if (o.style === "egypt") return { ...BASE, thick: 6, height: 10, stone: RUBBLE, upper: "#b38c5e", baseH: 1.5, towerEvery: 30, merlonW: 1, merlonEvery: 2 };
-  if (o.style === "classical") return { ...BASE, thick: 3, height: 9, stone: ASHLAR, upper: ASHLAR, towerEvery: 45, towerW: 7, towerUp: 4, course: 0.6 };
-  const stone = o.basalt ? BASALT : o.judean ? LIMESTONE : FIELDSTONE;
+  // The stone of its land, by the city's profile (cityProfiles.ts).
+  const land = townStone(o.town, o.style);
+  if (o.style === "classical") {
+    const dressed = land === "marble" ? MARBLE : ASHLAR;
+    return { ...BASE, thick: 3, height: 9, stone: dressed, upper: dressed, towerEvery: 45, towerW: 7, towerUp: 4, course: 0.6 };
+  }
+  // The Phoenician and coastal towns: dressed blocks in courses, more towers.
+  if (land === "coast") return { ...BASE, thick: 4.5, height: 9 + size * 4, stone: COAST_STONE, upper: COAST_STONE, towerEvery: 30, towerW: 8, course: 0.6 };
+  const stone = o.basalt || land === "basalt" ? BASALT : o.judean || land === "limestone" ? LIMESTONE : FIELDSTONE;
   return { ...BASE, thick: 4, height: 7 + size * 5, stone, upper: stone, towerEvery: 35, towerW: 7 };
 }
 
