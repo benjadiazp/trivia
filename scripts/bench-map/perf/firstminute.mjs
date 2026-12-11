@@ -27,7 +27,7 @@ const PROFILE = args.includes("--profile");
 const PROFILE_SECS = Number(opt("profile-secs", 15));
 const FRAMES = `
 (() => {
-  window.__fm = { frames: [], tex: [], firstPicture: null };
+  window.__fm = { frames: [], tex: [], firstPicture: null, presents: [] };
   let last = 0;
   const step = (now) => { if (last) window.__fm.frames.push([Math.round(last), +(now - last).toFixed(1)]); last = now; requestAnimationFrame(step); };
   requestAnimationFrame(step);
@@ -36,7 +36,9 @@ const FRAMES = `
   GPUDevice.prototype.createTexture = function (d) { const t0 = performance.now(); const r = ct.call(this, d); window.__fm.tex.push([Math.round(t0), d.size.width ?? d.size[0], d.size.height ?? d.size[1], d.format]); return r; };
   // The first picture: the first time the page's canvas is drawn to.
   const gct = GPUCanvasContext.prototype.getCurrentTexture;
-  GPUCanvasContext.prototype.getCurrentTexture = function () { window.__fm.firstPicture ??= Math.round(performance.now()); return gct.call(this); };
+  // Every picture shown, once a frame (a held or let-go frame shows none).
+  let lastPresent = -1;
+  GPUCanvasContext.prototype.getCurrentTexture = function () { const t = Math.round(performance.now()); window.__fm.firstPicture ??= t; if (t !== lastPresent) { window.__fm.presents.push(t); lastPresent = t; } return gct.call(this); };
 })();`;
 const ORBITER = `
 (() => {
@@ -75,7 +77,7 @@ const run = async (c, label) => {
     const nav = performance.getEntriesByType("navigation")[0];
     const marks = Object.fromEntries(performance.getEntriesByType("mark").filter((m) => m.name.startsWith("mapa:")).map((m) => [m.name.slice(5), Math.round(m.startTime)]));
     const failed = window.mapa?.scene?.debug?.().work?.report?.().failed ?? [];
-    return { failed, frames: fm.frames, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
+    return { failed, frames: fm.frames, presents: fm.presents, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
   })()`);
   page.close();
   if (profile) console.log(`${label}, first ${PROFILE_SECS} s:\n${showProfile(profile)}`);

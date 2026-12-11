@@ -15,12 +15,15 @@ type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
 let worker: Worker | null = null;
 let ready: Promise<boolean> | null = null;
 let nextId = 0;
+// The worker has the heights, photos and rivers (buildTerrainOff).
+let initialized = false;
 const pending = new Map<number, Pending>();
 /** For checking (scene.debug().paint): where the ground was painted, and how many tiles each way. */
 export const paintStatus = { terrain: "main" as "main" | "worker", tilesWorker: 0, tilesMain: 0, error: "" };
 
 const fail = (why: string) => {
   paintStatus.error ||= why;
+  initialized = false;
   worker?.terminate();
   worker = null;
   for (const p of pending.values()) p.reject(new Error(why));
@@ -99,10 +102,19 @@ type TerrainAnswer = {
 
 /** buildTerrain, in the worker where it runs (the same result); `fine`: the fine photo, for the tiles later. */
 export async function buildTerrainOff(meta: TerrainMeta, wideHeights: Int16Array, detailHeights: Int16Array, colors: { wide?: ColorGrid; detail?: ColorGrid; fine?: ColorGrid } = {}, withNormals = false) {
-  if ((await startTerrainPaint()) && worker) {
-    try {
-      // The coarse heights and photos are copied to it (the page keeps its own).
+  // The worker is set up with the coarse heights and photos (copies: the
+  // page keeps its own) as soon as it runs, for the tiles if not for this.
+  void startTerrainPaint().then((on) => {
+    if (on && worker) {
       worker.postMessage({ kind: "init", meta, wide: wideHeights, detail: detailHeights, colors, normals: withNormals });
+      initialized = true;
+    }
+  });
+  // Not waited for long: a worker not running a moment after the data is
+  // here would only delay the first picture; the page paints then.
+  const running = await Promise.race([startTerrainPaint(), new Promise<boolean>((r) => setTimeout(() => r(false), 250))]);
+  if (running && worker) {
+    try {
       const got = await ask<TerrainAnswer>({ kind: "terrain" });
       const m = terrainMath(meta, wideHeights, detailHeights);
       paintStatus.terrain = "worker";
@@ -133,7 +145,7 @@ type TileAnswer = { w: number; h: number; rgba: Uint8ClampedArray; kind: Uint8Cl
  * from a copy, the caller keeps its own).
  */
 export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which: "fine" | "ultra", region: FineRegion, key: string, heights: Int16Array, rivers: ReturnType<typeof snapRivers>, colors?: ColorGrid, withNormals = false) {
-  if (worker && paintStatus.terrain === "worker" && ready && (await ready)) {
+  if (worker && initialized) {
     try {
       const copy = heights.slice();
       const got = await ask<TileAnswer>({ kind: "tile", region: which, key, heights: copy }, [copy.buffer]);
@@ -148,6 +160,7 @@ export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which:
 }
 
 export const disposeTerrainPaint = () => {
+  initialized = false;
   worker?.terminate();
   worker = null;
   ready = null;

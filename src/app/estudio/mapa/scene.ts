@@ -429,9 +429,10 @@ export async function createMapScene(
     };
   };
   /** Compiles what `target` (default: the scene as it is drawn now; `hidden`: also what is hidden in it) needs; resolves when done. */
-  const warm = (target?: THREE.Object3D, hidden = false): Promise<unknown> => {
+  /** `hidden`: also what is hidden in `target`; or a function showing just what is to be compiled (and giving back how to hide it). */
+  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false): Promise<unknown> => {
     if (!post) return Promise.resolve();
-    const run = () => (disposed ? undefined : post.warm(target, target && hidden ? reveal(target) : undefined));
+    const run = () => (disposed ? undefined : post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined));
     warmChain = warmChain.then(run, run);
     return warmChain;
   };
@@ -1800,11 +1801,12 @@ export async function createMapScene(
   const waitingDraws = new Map<THREE.Object3D, number>();
   let drawsWarming = false;
   const warmNewDraws = (now: number) => {
-    if (!gpuModels || firstWarm !== "done") return;
+    if (!gpuModels) return;
     const kids = models.group.children;
     if (kids.length !== drawCount) {
       drawCount = kids.length;
-      const quiet = now - movedAt > 1000 && !flight && !cinema.directing;
+      // Those there by the end of the first warm are its (or are drawn as before).
+      const quiet = firstWarm === "done" && now - movedAt > 1000 && !flight && !cinema.directing;
       for (const k of kids)
         if (!seenDraws.has(k)) {
           seenDraws.add(k);
@@ -1818,12 +1820,25 @@ export async function createMapScene(
     for (const d of waitingDraws.keys()) d.visible = false;
     if (drawsWarming || !waitingDraws.size) return;
     drawsWarming = true;
-    // One compile for all that came (the whole models layer, hidden draws
-    // too: the pipelines already made are found at once), started after this
-    // frame, not inside its render.
+    // One compile for all that came, in the models layer as it is drawn
+    // (the draws on screen find their pipelines made at once), the new ones
+    // shown for the moment of the walk; started after this frame, not inside
+    // its render.
     const batch = [...waitingDraws.keys()];
+    const showBatch = () => {
+      const culled = batch.map((d) => d.frustumCulled);
+      for (const d of batch) {
+        d.visible = true;
+        d.frustumCulled = false;
+      }
+      return () =>
+        batch.forEach((d, i) => {
+          d.visible = false;
+          d.frustumCulled = culled[i];
+        });
+    };
     requestAnimationFrame(() => {
-      void warm(models.group, true).finally(() => {
+      void warm(models.group, showBatch).finally(() => {
         for (const d of batch) waitingDraws.delete(d);
         drawsWarming = false;
         requestRender();
@@ -2454,6 +2469,8 @@ export async function createMapScene(
   // when what moves is only the far water and the clouds, seen from high up.
   // Any touch or camera move brings the full rate back on the next frame.
   let lastDrawn = 0;
+  let storyRunning = false;
+  let creationRunning = false;
   const drawnFrom = new THREE.Vector3();
   const drawnTurn = new THREE.Quaternion();
   let inputAt = 0;
@@ -2462,12 +2479,19 @@ export async function createMapScene(
   let displayFrame = 1000 / 60;
   let lastRaf = 0;
   const FINE_MOTION = 3;
+  // ?reposo=0: every frame drawn, still or not (the benchmarks' uncapped and
+  // ablation runs time frames by the display's clock).
+  const idleFrames = params.get("reposo") !== "0";
   const idleGap = (now: number) => {
-    if (!lifeOn || now - movedAt < 1500 || now - inputAt < 1500) return 0;
-    if (flight || walking || cinema.directing || cine || labelsFading || post?.wantsFrame()) return 0;
+    if (!idleFrames || !lifeOn || now - movedAt < 1500 || now - inputAt < 1500) return 0;
+    // A story or a creative day plays: its people, effects and camera at full rate.
+    if (storyRunning || creationRunning || flight || walking || cinema.directing || cine || labelsFading || post?.wantsFrame()) return 0;
     const w = currentWeather();
     const near = camera.position.distanceTo(controls.target) < FINE_MOTION;
-    return near || vfxBusy || w.rain + w.snow + w.hail + w.dust > 0.02 || w.storm > 0 ? 1000 / 60 : 1000 / 30;
+    // The birds keep their size on screen from any height (life.ts): they
+    // fly at 60 too while they show; so do travellers on the roads.
+    const moving = near || birds.mesh.visible || travel.instances().length > 0 || vfxBusy;
+    return moving || w.rain + w.snow + w.hail + w.dust > 0.02 || w.storm > 0 ? 1000 / 60 : 1000 / 30;
   };
   const onInput = () => (inputAt = performance.now());
   const INPUTS = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"] as const;
@@ -2773,7 +2797,6 @@ export async function createMapScene(
     prof.end("sky");
     gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
-    scene.updateMatrixWorld();
     prof.beginDraw();
     contact?.update(camera.position);
     // (package 2) The batched terrain pieces choose their levels of detail.
@@ -2782,6 +2805,9 @@ export async function createMapScene(
       for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
       shadows.update(distance);
     }
+    // The world matrices, once for the frame, where three's render() did it
+    // (it no longer does in each render() of the scene: #12d).
+    scene.updateMatrixWorld();
     if (firstWarm !== "done") {
       if (firstWarm === "no") {
         firstWarm = "running";
@@ -3261,6 +3287,10 @@ export async function createMapScene(
       userMoved = false;
       camp.setStory(step.to, step.year);
       const done = story.play(step);
+      storyRunning = true;
+      void done.finally(() => {
+        if (lastPlayed === step) storyRunning = false;
+      });
       // The music on the story's own clock.
       score.play(step, story.startedAt());
       const playing = step;
@@ -3273,10 +3303,14 @@ export async function createMapScene(
       score.seek(step, t);
     },
     playCreation(from, to) {
-      if (creation) return creation.play(from, to);
+      creationRunning = true;
+      const ended = () => {
+        creationRunning = false;
+      };
+      if (creation) return creation.play(from, to).finally(ended);
       // Still loading: play once it is there.
       return new Promise<void>((done) => {
-        pendingCreation = () => void creation?.play(from, to).then(done);
+        pendingCreation = () => void creation?.play(from, to).then(done).finally(ended);
       });
     },
     frameAt(lat, lon, distance, shiftX) {
@@ -3290,6 +3324,7 @@ export async function createMapScene(
     },
     stopStory() {
       prefetch?.cancel();
+      storyRunning = false;
       story.stop();
       camp.setStory(null);
       score.stop();

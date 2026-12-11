@@ -413,7 +413,8 @@ async function main() {
           try {
             await Promise.race([limit, (async () => {
             const debugParam = flag("no-profiler") ? "medir" : "depurar";
-            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}${NITIDEZ ? `&nitidez=${NITIDEZ}` : ""}&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}${variant ? `&${variant}` : ""}` });
+            // reposo=0: every frame drawn, so a still view is timed as before idle frames (scene.ts).
+            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}${NITIDEZ ? `&nitidez=${NITIDEZ}` : ""}&reposo=0&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}${variant ? `&${variant}` : ""}` });
             await waitForMap(page);
             await page.eval(PAGE);
             if (!machine.gpu)
@@ -668,12 +669,12 @@ async function runTool(commit) {
       }
     }
   if (TOOL === "first-minute") {
-    md.push("", "| Run | first picture s | frames > 100 ms after it | longest ms | frames > 50 ms in its first 10 s | frozen ms | pipelines (after it) | load |", "|---|---|---|---|---|---|---|---|");
-    for (const [label, x, load] of rows) md.push(`| ${label} | ${(x.firstPicture / 1000).toFixed(2)} | ${x.over100} | ${x.longest} | ${x.over50first10} | ${x.frozenFirst10} | ${x.pipelines} (${x.pipelinesAfter}) | ${load?.join(" → ")} |`);
+    md.push("", "| Run | first picture s | frames > 100 ms after it | longest ms | frames > 50 ms in its first 10 s | frozen ms | picture gaps > 100 ms (longest) | pipelines (after it) | load |", "|---|---|---|---|---|---|---|---|---|");
+    for (const [label, x, load] of rows) md.push(`| ${label} | ${(x.firstPicture / 1000).toFixed(2)} | ${x.over100} | ${x.longest} | ${x.over50first10} | ${x.frozenFirst10} | ${x.pictureGaps100 ?? "-"} (${x.pictureGap ?? "-"}) | ${x.pipelines} (${x.pipelinesAfter}) | ${load?.join(" → ")} |`);
   } else if (TOOL === "hitch") {
-    md.push("", "| Action | longest ms | frames > 100 ms | > 50 ms (ms) | new pipelines | shader modules | textures | top scripts | load |", "|---|---|---|---|---|---|---|---|---|");
+    md.push("", "| Action | longest ms | frames > 100 ms | > 50 ms (ms) | picture gaps > 100 ms (longest) | new pipelines | shader modules | textures | top scripts | load |", "|---|---|---|---|---|---|---|---|---|---|");
     for (const [item, h] of rows)
-      md.push(h.error ? `| ${item} | error: ${h.error} |` : `| ${item} | ${h.longest} | ${h.over100} | ${h.over50} (${h.sumOver50}) | ${h.newPipelines} | ${h.newShaders} | ${h.newTextures} | ${h.loafTop.slice(0, 3).map((e) => `${e.ms}: ${e.scripts.slice(0, 2).map((x) => `${x[0]} ${x[3]}`).join(", ")}`).join("; ")} | ${h.load.join(" → ")} |`);
+      md.push(h.error ? `| ${item} | error: ${h.error} |` : `| ${item} | ${h.longest} | ${h.over100} | ${h.over50} (${h.sumOver50}) | ${h.pictureGaps100 ?? "-"} (${h.pictureGap ?? "-"}) | ${h.newPipelines} | ${h.newShaders} | ${h.newTextures} | ${h.loafTop.slice(0, 3).map((e) => `${e.ms}: ${e.scripts.slice(0, 2).map((x) => `${x[0]} ${x[3]}`).join(", ")}`).join("; ")} | ${h.load.join(" → ")} |`);
   } else if (TOOL === "load") {
     md.push("", "| Network | first paint | canvas | map ready | settled | longest tasks | load |", "|---|---|---|---|---|---|---|");
     for (const [item, l] of rows) md.push(`| ${item} | ${l.marks.fcp} | ${l.marks.canvas} | ${l.marks.mapa} | ${l.marks.settled} | ${l.loafTop.slice(0, 3).map((x) => `${x[1]} at ${x[0]}`).join(", ")} | ${l.load} |`);

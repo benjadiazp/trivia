@@ -25,7 +25,7 @@ export const firstViewFiles = (meta: Meta) => {
  * once if there was none (another page, or a browser that ignored it).
  * Never waits more than `cap` ms.
  */
-export const preloaded = (url: string, cap = 15000): Promise<void> => {
+export const preloaded = (url: string, cap = 3000): Promise<void> => {
   const abs = new URL(url, location.href).href;
   const link = [...document.querySelectorAll<HTMLLinkElement>('link[rel="preload"]')].find((l) => l.href === abs);
   // Done already: its timing entry is written when it finishes.

@@ -20,7 +20,27 @@ export function summary(r) {
     frozenFirst10: Math.round(first10.filter(([, dt]) => dt > 50).reduce((a, x) => a + x[1], 0)),
     pipelines: r.pipes.length,
     pipelinesAfter: r.pipes.filter(([t]) => t > pic).length,
+    ...presentGaps(r.presents, pic),
   };
+}
+
+/**
+ * The pictures actually shown (each getCurrentTexture of the map's canvas):
+ * frames held while pipelines are made, or let go while the map is idle,
+ * keep the display's frames (rAF) short but show nothing new. The longest
+ * gap between pictures after `from`, and how many exceed 100 ms.
+ */
+export function presentGaps(presents, from = 0) {
+  if (!presents?.length) return { pictureGap: null, pictureGaps100: null };
+  const p = presents.filter((t) => t >= from);
+  let longest = 0;
+  let over = 0;
+  for (let i = 1; i < p.length; i++) {
+    const g = p[i] - p[i - 1];
+    longest = Math.max(longest, g);
+    if (g > 100) over++;
+  }
+  return { pictureGap: Math.round(longest), pictureGaps100: over };
 }
 
 export function show(runs, brief = false) {
@@ -29,7 +49,7 @@ export function show(runs, brief = false) {
   for (const r of runs) {
     const f = r.frames;
     const s = summary(r);
-    log(`\n=== ${r.label}${r.orbit ? " (orbiting from 9 s)" : ""}${r.params ? ` ${r.params}` : ""}: first picture ${(s.firstPicture / 1000).toFixed(2)} s; after it: ${s.over100} frames > 100 ms (longest ${s.longest}), ${s.over50first10} frames > 50 ms in its first 10 s (${s.frozenFirst10} ms); pipelines ${s.pipelines} (${s.pipelinesAfter} after the first picture), textures ${r.tex.length}; load ${r.load?.join(" → ") ?? "?"}`);
+    log(`\n=== ${r.label}${r.orbit ? " (orbiting from 9 s)" : ""}${r.params ? ` ${r.params}` : ""}: first picture ${(s.firstPicture / 1000).toFixed(2)} s; after it: ${s.over100} frames > 100 ms (longest ${s.longest}), ${s.over50first10} frames > 50 ms in its first 10 s (${s.frozenFirst10} ms)${s.pictureGap != null ? `; pictures: longest gap ${s.pictureGap} ms, ${s.pictureGaps100} gaps > 100 ms` : ""}; pipelines ${s.pipelines} (${s.pipelinesAfter} after the first picture), textures ${r.tex.length}; load ${r.load?.join(" → ") ?? "?"}`);
     if (r.marks && Object.keys(r.marks).length) log(`marks: ${Object.entries(r.marks).map(([k, v]) => `${k} ${(v / 1000).toFixed(2)} s`).join(", ")}`);
     log("by 10 s: [frames>50ms, frozen ms in them, longest, pipelines made, textures made]");
     for (let b = 0; b < 6; b++) {
