@@ -480,6 +480,47 @@ Acceptance:
 - Roads and fields look the same from 1 km and 20 km on both renderers
   (screenshots).
 
+**Status (2026-12-11).** Done: #1, #24, and the ground's texture count.
+#12b and #23 wait for package 0's tile stream (coordinator's order).
+- **#1 Road mask** (roads.ts, life.ts, webgpu/ground.ts):
+  - The GPU draws each stretch of road as a quad with a soft, box-filtered
+    edge (as a canvas line is), into one RG8 render target with max
+    blending. The detailed region sits on top at 4096 texels across, and
+    the whole map below it at 2048: 4096 × 5037 × 2 bytes, 41 MB, in
+    place of two 4096-wide RGBA canvases (100 MB).
+  - Red holds main-road coverage (0–127), plus 128 where the road is
+    paved; green holds tracks.
+  - The shaders read four texels with `texelFetch`/`textureLoad` and blend
+    them by hand. Packed values can't be filtered: a paved edge would
+    pass through the unpaved range.
+  - The mask is drawn only when the year's set of roads changes, on a step
+    of the frame budget, never inside a frame. There is no canvas redraw
+    or 100 MB upload any more.
+  - A WebGPU render target's row 0 is the top of the picture, WebGL's the
+    bottom, so the mask camera flips on WebGPU. Checked in screenshots.
+  - On the whole map a line is at least one texel wide (1.8 km): a thinner
+    one only read fainter from high up.
+- **#24**:
+  - The ground's normals are RG8 (wide, detail and every streamed tile):
+    two bytes a sample, from `paint` straight into a `DataTexture`. The
+    relief shade painted into the photo (B before) is worked out again
+    in the shader from the normal, the light and the formula `paint` used
+    (with or without the photo). Equal up to the 8-bit rounding.
+  - The label atlas has no mips where `devicePixelRatio ≥ 1.5` (Mac,
+    iPads, iPhones): there the names are drawn at the atlas's size or
+    larger. Plain screens keep the mips (−11 MB on Retina only; the
+    bench's 1× desktop keeps them, `--phone` shows it).
+- **The ground's texture count** (WebGPU, read from the WGSL of the ground's
+  pipeline: `look.mjs --eval "window.__textures()"`): 13 → 12 at 1 km with
+  the default shadows off. With three cascades that makes 15, under
+  WebGPU's default of 16, so the shadows no longer need the raised limit
+  (webgpu/index.ts still asks for it). three merges texture bindings by
+  texture, so the four mask reads are one binding.
+- Tools: `scripts/bench-map/perf/look.mjs` (same-pose screenshots under
+  the bench lock, the shaders' texture counts, page errors), `lookdiff.mjs`
+  (two folders compared, with a difference picture), `lookcrop.mjs` (a
+  detail enlarged).
+
 ### Package 3: towns and crowds (after package 0 is done: same files)
 
 Files: towns.ts, townPlan.ts, streets.ts, crowd.ts, travel.ts, ecology.ts,

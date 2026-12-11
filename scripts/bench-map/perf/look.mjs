@@ -30,6 +30,9 @@ const POSES = {
   "20km": ["jerusalen", 30, 2, [0.5, 0.75, 0.45]],
   "200km": ["jerusalen", 30, 20, [0.2, 0.95, 0.25]],
   mar: ["jerusalen", 30, 60, [0, 1, 0.3]],
+  "50km": ["jerusalen", 30, 5, [0.4, 0.8, 0.45]],
+  // Outside the detailed region: the whole map's coarser road mask.
+  mesopotamia: ["babilonia", -539, 20, [0.2, 0.95, 0.25]],
   cesarea: ["cesarea", 30, 0.4, [0.5, 0.5, 0.6]],
 };
 const poses = opt("poses", "1km,calle,20km,200km").split(",");
@@ -66,8 +69,15 @@ try {
     await page.eval(`(async () => {
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       mapa.setYear(${year}); await sleep(2500);
-      mapa.scene.flyTo(["${place}"], { distance: ${distance} }); await sleep(4500);
+      mapa.scene.flyTo(["${place}"], { distance: ${distance} }); await sleep(3000);
       const { camera, controls } = mapa.scene.debug();
+      // The flight over (the camera still for a second), or 20 s.
+      const at = camera.position.clone();
+      for (let i = 0, still = 0; i < 80 && still < 4; i++) {
+        await sleep(250);
+        still = camera.position.distanceTo(at) < 1e-7 ? still + 1 : 0;
+        at.copy(camera.position);
+      }
       const t = controls.target;
       const len = Math.hypot(${dx}, ${dy}, ${dz});
       camera.position.set(t.x + ${dx} / len * ${distance}, t.y + ${dy} / len * ${distance}, t.z + ${dz} / len * ${distance});

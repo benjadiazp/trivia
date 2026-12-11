@@ -1445,6 +1445,18 @@ loading and on first use, goes first. The tools are in
   - hashed models, tiles and music are served `immutable`, and the service
     worker serves models from its copy first;
   - the sea's FFT is skipped while no water is in view.
+- **Package 2, ground and roads (2026-12-11)**, details under the package in
+  the assessment:
+  - The road mask is drawn by the GPU into one two-channel texture: 41 MB
+    instead of 100 MB, and no canvas redraw or upload at a year change.
+  - The ground's normals are RG8. The painted relief shade is worked out
+    in the shader from the normal.
+  - The label atlas has no mips on Retina screens.
+  - The ground's WebGPU shader samples 12 textures instead of 13, so three
+    shadow cascades fit WebGPU's default limit of 16.
+  - Still to do, once package 0's tile stream lands: the terrain pieces
+    merged per level (#12b) and painted tiles kept in IndexedDB (#23,
+    tileCache.ts is ready).
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
 
