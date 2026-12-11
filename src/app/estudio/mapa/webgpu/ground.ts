@@ -60,7 +60,7 @@ import { weatherGround } from "./weather";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
-import { giGroundFactor, giSkyNormal } from "./gi"; // [gi hook, row 48]
+import { giGround, giGroundFactor } from "./gi"; // [gi hook, row 48]
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
@@ -302,8 +302,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const shade = max(0, nx.mul(-0.5).sub(nz.mul(0.5)).add(ny.mul(Math.SQRT1_2)));
       const painted = opts.photo === false ? min(1.3, shade.mul(0.74 / Math.SQRT1_2).add(0.32)) : min(1.25, shade.mul(0.62 / Math.SQRT1_2).add(0.5));
       const baked = max(painted, 0.2);
-      giK = giGroundFactor(demN, ground);
-      const skyLight: N = skyAt(giSkyNormal(demN, ground), float(6));
+      const land = giGround(demN, ground);
+      giK = land.factor;
+      const skyLight: N = skyAt(land.skyNormal, float(6));
       const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
       const light = mix(vec3(1), hue, 0.3).mul(0.5).mul(giK).add(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun));
       color.assign(mix(color, color.div(baked).mul(light), float(1).sub(max(water, sea))));

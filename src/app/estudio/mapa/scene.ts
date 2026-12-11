@@ -511,10 +511,11 @@ export async function createMapScene(
         yield;
         // [reflections hook, row 48] The water's mirror's pipelines (its own
         // target and outputs), for what it would draw now: the first flight to
-        // a lake no longer makes them inside its frames. Held, as the weather's:
-        // it walks the ground pieces, whose road mask must not be drawn by a
-        // compile step while frames go on (warmNewDraws says why).
-        void warm(undefined, false, true, true);
+        // a lake no longer makes them inside its frames. Not held: held, it
+        // froze the map for its 3 s cap after loading (the mirror's ground
+        // pipelines are slow to make); unheld it ran with no page errors and
+        // the roads drawn (the road mask warmNewDraws warns of: not seen).
+        void warm(undefined, false, false, true);
         yield;
         // Then one frame with every effect's pass run at its present
         // strength (nothing shows): their pipelines made now, not in the

@@ -148,16 +148,19 @@ export function giAt(n: N, p: N) {
  * for the same normal (1 on open flat ground).
  */
 export function giGroundFactor(n: N, p: N): N {
-  if (!GI_BUILT) return vec3(1);
-  const g = giAt(n, p);
-  const ratio = g.e.div(max(hemiAt(n), vec3(1e-4)));
-  return mix(vec3(g.vs), min(ratio, vec3(2.5)), giUniforms.probes);
+  return giGround(n, p).factor;
 }
 
-/** The direction to look the sky up toward for the ground's ambient colour: bent toward the open sky. */
-export function giSkyNormal(n: N, p: N): N {
-  if (!GI_BUILT) return n;
-  return mix(n, giField(p).bent, giUniforms.sky.mul(0.6)).normalize();
+/**
+ * The ground's factor and the direction to look the sky up toward for its
+ * ambient colour (bent toward the open sky), from one read of the fields
+ * (the two asked apart read the sky field twice per pixel).
+ */
+export function giGround(n: N, p: N): { factor: N; skyNormal: N } {
+  if (!GI_BUILT) return { factor: vec3(1), skyNormal: n };
+  const g = giAt(n, p);
+  const ratio = g.e.div(max(hemiAt(n), vec3(1e-4)));
+  return { factor: mix(vec3(g.vs), min(ratio, vec3(2.5)), giUniforms.probes), skyNormal: mix(n, g.bent, giUniforms.sky.mul(0.6)).normalize() };
 }
 
 /**
