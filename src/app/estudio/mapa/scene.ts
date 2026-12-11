@@ -103,6 +103,8 @@ export type MapScene = {
   dispose: () => void;
   /** For ?depurar: the camera, controls and layers. */
   debug: () => Record<string, unknown>;
+  /** Resolves once the map is first drawn (its pipelines are made before that: «Preparando»). */
+  pictured: Promise<void>;
   /** "Cine": while shots direct the camera, the place names and journey lines step aside. */
   setCine: (on: boolean) => void;
   /** Hears when a story's shots start and stop directing the camera. */
@@ -416,6 +418,8 @@ export async function createMapScene(
   // and will be needed at once later (the weather, the effects' passes).
   let firstWarm: "no" | "running" | "done" = post ? "no" : "done";
   let pictured = false;
+  let onPictured: () => void = () => {};
+  const picturedPromise = new Promise<void>((resolve) => (onPictured = resolve));
   const warmLater = () =>
     work.add(
       "warm",
@@ -2448,6 +2452,7 @@ export async function createMapScene(
     if (!pictured) {
       pictured = true;
       performance.mark("mapa:first-picture");
+      onPictured();
     }
     // TRAA settling after a move (a few frames), the film look fading in.
     if (post?.wantsFrame()) requestRender();
@@ -2729,6 +2734,7 @@ export async function createMapScene(
   };
 
   const api: MapScene = {
+    pictured: picturedPromise,
     graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats },
     setGraphics(g) {
       // Shadows and AO switch off (and back on, at the quality they were made with).

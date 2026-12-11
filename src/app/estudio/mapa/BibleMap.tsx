@@ -91,6 +91,8 @@ export default function BibleMap() {
   const container = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<MapScene | null>(null);
   const [ready, setReady] = useState(false);
+  // The first picture: the map's pipelines are made before it (scene.ts).
+  const [pictured, setPictured] = useState(false);
   // The moving water, clouds, flowers and birds. Unset: on, unless the device
   // asks for less motion.
   const [life, setLife] = useState<boolean | null>(null);
@@ -177,6 +179,7 @@ export default function BibleMap() {
         created.onCinema(setFilming);
         created.onPick((id) => setPlaceId(id));
         setReady(true);
+        void created.pictured.then(() => !disposed && setPictured(true));
       })
       .catch(() => setFailed("load"));
     return () => {
@@ -957,9 +960,9 @@ export default function BibleMap() {
           </p>
         </div>
       )}
-      {!ready && !failed && (
-        <div className="absolute inset-0 grid place-items-center">
-          <p className="font-display font-extrabold text-3xl text-violet-500 animate-pulse">Cargando el mapa…</p>
+      {!pictured && !failed && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <p className="font-display font-extrabold text-3xl text-violet-500 animate-pulse">{ready ? "Preparando el mapa…" : "Cargando el mapa…"}</p>
         </div>
       )}
 

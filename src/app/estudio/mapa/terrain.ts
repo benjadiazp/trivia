@@ -2,7 +2,7 @@
 // texture and the meshes. Built in steps that let the page breathe between
 // them, so the loading message keeps moving. (Building it all in a worker
 // was tried: browsers run it on slow cores, three times slower. Only the
-// reading of the files is there now, terrain.worker.ts: the photos' pixels
+// reading of the files is there now (terrainWorker): the photos' pixels
 // and the heights, which waited on nothing else and stalled the page.)
 //
 // The meshes come in chunks, each at several levels of detail: the scene
@@ -10,7 +10,6 @@
 // chunks off screen. The texture carries the fine look (coasts, rivers,
 // shading), so a coarse mesh far away loses nothing visible.
 
-import { undelta } from "./terrainUnpack";
 
 /** A grid of samples: sample (col, row) sits at the centre of its cell. */
 export type Grid = { lon: [number, number]; lat: [number, number]; width: number; height: number };
@@ -22,63 +21,89 @@ export type FineRegion = Grid & { tile: number; tiles: Record<string, string>; c
 /** A loaded photo: its pixels (RGBA) over a region's area. */
 export type ColorGrid = Grid & { rgba: Uint8ClampedArray };
 
-// The photos are read in a worker (terrain.worker.ts) where the browser
-// has OffscreenCanvas; otherwise, or if it fails, here as before.
-let photoWorker: Worker | null | undefined;
-// Asks held until the worker says it is ready; past PHOTO_WAIT ms without
-// that, the photos and heights are read here instead.
-let workerReady: Promise<boolean> = Promise.resolve(false);
-const PHOTO_WAIT = 4000;
-let photoId = 0;
+/** The height files' row differences undone (each sample stored as its difference from the one before it in the row, the first of a row from the one above). */
+function undelta(delta: Int16Array, width: number) {
+  const h = new Int16Array(delta.length);
+  for (let i = 0; i < delta.length; i++) h[i] = i % width === 0 ? delta[i] + (i >= width ? h[i - width] : 0) : delta[i] + h[i - 1];
+  return h;
+}
+
+// The ground's files read off the main thread (plans/performance-assessment.md,
+// package 0). Drawing a photo of up to ~25 megapixels into a canvas and
+// reading it back with getImageData took the main thread 80–600 ms each as
+// the map opened, and so did undoing the height files' row differences.
+// A worker does both: the photo decoded with createImageBitmap and read from
+// an OffscreenCanvas (Safari 17+, Chrome), the heights unzipped and summed,
+// the result handed over without a copy. Its program is this function, run
+// from a Blob: the bundler's worker loader never started it here, and a
+// file of its own was what the offline cache once kept stale. Where there
+// is no OffscreenCanvas, or it fails, the files are read here as before.
+function terrainWorker(unpackRows: typeof undelta) {
+  const scope = self as unknown as { onmessage: (e: MessageEvent) => void; postMessage(m: unknown, transfer?: Transferable[]): void };
+  scope.onmessage = async (e) => {
+    const ask = e.data as { id: number; kind: "photo" | "heights"; url: string; width: number };
+    try {
+      const response = await fetch(ask.url);
+      if (!response.ok) throw new Error(`${ask.url}: ${response.status}`);
+      if (ask.kind === "heights") {
+        const stream = response.body!.pipeThrough(new DecompressionStream("gzip"));
+        const heights = unpackRows(new Int16Array(await new Response(stream).arrayBuffer()), ask.width);
+        scope.postMessage({ id: ask.id, heights }, [heights.buffer]);
+        return;
+      }
+      const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none" });
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+      ctx.drawImage(image, 0, 0);
+      image.close();
+      const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      scope.postMessage({ id: ask.id, width: canvas.width, height: canvas.height, rgba }, [rgba.buffer]);
+    } catch (err) {
+      scope.postMessage({ id: ask.id, error: String(err) });
+    }
+  };
+}
+let fileWorker: Worker | null | undefined;
+let askId = 0;
 type WorkerAnswer = { width: number; height: number; rgba: Uint8ClampedArray; heights: Int16Array };
-const photoWaiting = new Map<number, { resolve: (r: WorkerAnswer) => void; reject: (e: Error) => void }>();
+const asked = new Map<number, { resolve: (r: WorkerAnswer) => void; reject: (e: Error) => void }>();
 const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: string; width: number }) => {
-  if (photoWorker === undefined) {
-    photoWorker = null;
-    if (typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined")
+  if (fileWorker === undefined) {
+    fileWorker = null;
+    if (typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof DecompressionStream !== "undefined")
       try {
-        photoWorker = new Worker(new URL("./terrain.worker.ts", import.meta.url), { type: "module" });
-        let ready: (ok: boolean) => void = () => {};
-        workerReady = new Promise<boolean>((resolve) => {
-          ready = resolve;
-          setTimeout(() => resolve(false), PHOTO_WAIT);
-        });
-        photoWorker.onmessage = (e) => {
-          if (e.data.ready) return ready(true);
-          const w = photoWaiting.get(e.data.id);
-          photoWaiting.delete(e.data.id);
+        const program = URL.createObjectURL(new Blob([`(${terrainWorker.toString()})(${undelta.toString()});`], { type: "text/javascript" }));
+        fileWorker = new Worker(program);
+        fileWorker.onmessage = (e) => {
+          const w = asked.get(e.data.id);
+          asked.delete(e.data.id);
           if ("error" in e.data) w?.reject(new Error(e.data.error));
           else w?.resolve(e.data);
         };
-        photoWorker.onerror = () => {
-          ready(false);
-          for (const w of photoWaiting.values()) w.reject(new Error("terrain worker"));
-          photoWaiting.clear();
-          photoWorker?.terminate();
-          photoWorker = null;
+        fileWorker.onerror = () => {
+          for (const w of asked.values()) w.reject(new Error("terrain worker"));
+          asked.clear();
+          fileWorker?.terminate();
+          fileWorker = null;
         };
       } catch {
-        photoWorker = null;
+        fileWorker = null;
       }
   }
-  const worker = photoWorker;
+  const worker = fileWorker;
   if (!worker) return null;
-  return workerReady.then(
-    (ok) =>
-      new Promise<WorkerAnswer>((resolve, reject) => {
-        if (!ok) return reject(new Error("terrain worker not ready"));
-        const id = ++photoId;
-        photoWaiting.set(id, { resolve, reject });
-        worker.postMessage({ ...ask, id, url: new URL(ask.url, location.href).href });
-      })
-  );
+  return new Promise<WorkerAnswer>((resolve, reject) => {
+    const id = ++askId;
+    asked.set(id, { resolve, reject });
+    worker.postMessage({ ...ask, id, url: new URL(ask.url, location.href).href });
+  });
 };
 
 /** A height file fetched and unpacked (in the worker where there is one). */
 export async function fetchHeights(url: string, width: number) {
   const off = inWorker({ kind: "heights", url, width });
   if (off) {
-    const got = await off.catch(() => null);
+    const got = await off.catch((e) => (console.warn("terrain worker:", String(e)), null));
     if (got) return got.heights;
   }
   const response = await fetch(url);
@@ -91,7 +116,7 @@ export async function loadColors(region: Grid & { color?: ColorFile }): Promise<
   if (!region.color) return undefined;
   const off = inWorker({ kind: "photo", url: region.color.file });
   if (off) {
-    const got = await off.catch(() => null);
+    const got = await off.catch((e) => (console.warn("terrain worker:", String(e)), null));
     if (got) return { lon: region.lon, lat: region.lat, width: got.width, height: got.height, rgba: got.rgba };
   }
   const response = await fetch(region.color.file);
