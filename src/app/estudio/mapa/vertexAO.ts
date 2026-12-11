@@ -75,6 +75,7 @@ export type Prism = { c: [number, number][]; y0: number; y1: number };
 // Fewer rays for the city walls (a city's are some 100 000 vertices): eight
 // over the hemisphere at one distance, 70 cm.
 const HEMI8: [number, number, number][] = [];
+const CHUNK = 6000;
 for (let i = 0; i < 8; i++) {
   const r = Math.sqrt((i + 0.5) / 8);
   const a = i * 2.399963;
@@ -90,7 +91,16 @@ for (let i = 0; i < 8; i++) {
  * units. The ground's share is held to `groundMax`, or a tall face would go
  * dark to its middle.
  */
-export function prismOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, prisms: Prism[], groundOf: (v: number) => number, from = 0, to = pos.length / 3, groundMax = 0.45): Float32Array {
+export function* prismOcclusionSteps(
+  pos: ArrayLike<number>,
+  nor: ArrayLike<number>,
+  prisms: Prism[],
+  groundOf: (v: number) => number,
+  out: Float32Array,
+  from = 0,
+  to = pos.length / 3,
+  groundMax = 0.45
+): Generator<string, void, undefined> {
   const PCELL = 4;
   const grid = new Map<number, number[]>();
   const key = (cx: number, cz: number) => cx * 73856093 + cz * 19349663;
@@ -137,7 +147,13 @@ export function prismOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, p
       }
     return y < ground ? 2 : 0;
   };
-  return occlusionBy(pos, nor, inside, HEMI8, [0.7], [1], from, to, (v) => (ground = groundOf(v)), groundMax);
+  yield "wall ao grid";
+  // A few thousand vertices a step (~2 ms): a city's walls take some 40 steps.
+  const seen = new Map<number, number>();
+  for (let v = from; v < to; v += CHUNK) {
+    occlusionBy(pos, nor, inside, HEMI8, [0.7], [1], v, Math.min(to, v + CHUNK), (u) => (ground = groundOf(u)), groundMax, out, seen);
+    yield "wall ao";
+  }
 }
 
 /**
@@ -155,11 +171,13 @@ function occlusionBy(
   from = 0,
   to = pos.length / 3,
   before?: (v: number) => void,
-  groundMax = 1
-): Float32Array {
-  const n = pos.length / 3;
-  const out = new Float32Array(n);
-  const seen = new Map<string, number>();
+  groundMax = 1,
+  out: Float32Array<ArrayBufferLike> = new Float32Array(pos.length / 3),
+  seen = new Map<number, number>()
+): Float32Array<ArrayBufferLike> {
+  // Vertices already worked out, by place (cm) and normal (tenths), hashed
+  // to a number: a string key per vertex cost more than the rays on a city's
+  // walls. A rare collision only borrows a neighbour's shade.
   const wsum = weights.reduce((a, w) => a + w, 0);
   for (let v = from; v < to; v++) {
     const px = pos[v * 3];
@@ -168,7 +186,9 @@ function occlusionBy(
     const nx = nor[v * 3];
     const ny = nor[v * 3 + 1];
     const nz = nor[v * 3 + 2];
-    const id = `${px.toFixed(2)},${py.toFixed(2)},${pz.toFixed(2)},${nx.toFixed(1)},${ny.toFixed(1)},${nz.toFixed(1)}`;
+    let h = Math.imul(Math.round(px * 100), 73856093) ^ Math.imul(Math.round(py * 100), 19349663) ^ Math.imul(Math.round(pz * 100), 83492791);
+    h = Math.imul(h ^ (Math.round(nx * 10) + 11 * Math.round(ny * 10) + 121 * Math.round(nz * 10)), 2654435761);
+    const id = (h >>> 0) * 4096 + ((Math.round(px * 100) + Math.round(pz * 100) * 7) & 4095);
     const known = seen.get(id);
     if (known !== undefined) {
       out[v] = known;

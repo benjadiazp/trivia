@@ -769,6 +769,7 @@ function* buildEraSteps(townId: string, era: Era, year: number, outerCtx: TownCo
       houseWidth: MODELS["rahab-house"].meters[0] * 0.9,
     });
     if (wall) {
+      yield* wall.occlusion(); // [wall AO hook, row 2] The wall's ambient occlusion, in steps (cityWalls.ts).
       for (const g of gateModel ? wall.gates : [])
         wallModels.push({ inst: model("city-gate", g.x, g.z, Math.atan2(g.out[0], g.out[1])), delay: fallDelay(wall.pieces.length + wallModels.length) });
       if (wall.house) wallHouse = model("rahab-house", wall.house.x, wall.house.z, Math.atan2(wall.house.out[0], wall.house.out[1]));

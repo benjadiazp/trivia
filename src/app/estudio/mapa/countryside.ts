@@ -29,12 +29,15 @@
 // a pure function of the clock, so nothing piles up over time. Counts follow
 // the memory budget (memory.ts).
 //
-// Cost (the people were ~3.4 ms of a frame by Jerusalén): a crew is moved
-// every frame only while its people look big (over ~10 px tall); smaller
-// ones 15 times a second, specks 4 times, and crews out of view once a
-// second, so they are in place when the view turns. The ground under a copy
-// is read again only after it has moved half a metre or the ground changed.
-// Nothing is allocated per frame.
+// Cost: the moving copies cost the model layer every frame (their stretch
+// of its buffers is written again), so a crew moves only while it can be
+// seen to: under ~3 px tall its copies stand still as plain copies (a pose
+// held), and move again from ~6 px; the switch is a new set of copies, at
+// most every 1.5 s. Those that move are moved every frame while big (over
+// ~10 px), 15 times a second when small, 4 times as specks, and once a
+// second out of view. The props never move. The ground under a copy is read
+// again only after it has moved half a metre or the ground changed. Nothing
+// is allocated per frame.
 import * as THREE from "three";
 import { METER } from "./units";
 import { hash2, type Ecology } from "./ecology";
@@ -63,19 +66,22 @@ export const isLiving = (model: string) => ANIMALS.has(model) || !!MODELS[model]
 const RANGE = 0.1;
 /** Beyond this camera distance, nobody is shown (too small to see). */
 const SHOWN_WITHIN = 0.35;
-/** A town on the shore within this of a fishing ground (world units): its boats. */
-const SHORE_TOWN = 0.3;
 /** A person's height in metres, for how big a crew looks. */
 const PERSON = 1.7;
 /** The ground is read again after a copy has moved this far. */
 const REGROUND = 0.5 * METER;
+/** A crew's people this small (px) stand still as plain copies; this big, they move again. */
+const FIX_BELOW = 3;
+const MOVE_ABOVE = 6;
+/** Seconds between two changes of which crews move (each a new set of the map's copies). */
+const RESTATE = 1.5;
 
 /** A copy and where it is at second t; the ground under it as last read (gx, gz, gy). */
-type Member = { inst: ModelInstance; move: (t: number, out: Place) => void; gx: number; gz: number; gy: number; epoch: number };
+type Member = { inst: ModelInstance; move: (t: number, out: Place) => void; gx: number; gz: number; gy: number; epoch: number; prop: boolean };
 /** y: NaN stands it on the ground. */
 type Place = { x: number; z: number; yaw: number; y: number };
 /** Who works where (x, z and a radius, for the view tests); when it is moved next, and how often. */
-type Crew = { key: string; members: Member[]; x: number; z: number; r: number; y: number; next: number; every: number };
+type Crew = { key: string; members: Member[]; x: number; z: number; r: number; y: number; next: number; every: number; fixed: boolean; px: number; always: boolean };
 
 const PEOPLE = { man: "israelite-man", farmer: "israelite-farmer", woman: "israelite-woman", child: "israelite-child", shepherd: "israelite-shepherd", elder: "israelite-elder", fisher: "israelite-fisherman" };
 
@@ -87,16 +93,9 @@ const LOGGING: [number, number][] = [
   [33.98, 35.82],
   [33.85, 35.75],
 ];
-// Fishing grounds near the north shore of the Mar de Galilea, off Capernaúm,
-// Betsaida and Magdala (Mateo 4:18; Lucas 5:1-7).
-const FISHING: [number, number][] = [
-  [32.872, 35.565],
-  [32.868, 35.592],
-  [32.86, 35.62],
-  [32.845, 35.555],
-  [32.83, 35.535],
-  [32.815, 35.56],
-];
+// The Mar de Galilea (the boats fish there, off the towns on its shore:
+// Mateo 4:18; Lucas 5:1-7), not the Mar Muerto, where nothing lives.
+const GALILEE = { lat: [32.69, 32.93], lon: [35.5, 35.67] };
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -134,12 +133,13 @@ export function createCountryside(ctx: CountrysideContext) {
   const sphere = new THREE.Sphere();
   const eye = new THREE.Vector3();
 
-  // Every copy moves as far as the model layers know (its place is written
-  // each frame): the props too, so a new ground height under them reaches
-  // the layer without all the map's copies being set again.
+  // Whether the copies move is set per crew (`fixed`); props never do.
   const inst = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true });
-  const member = (i: ModelInstance, move: (t: number, out: Place) => void): Member => ({ inst: i, move, gx: Infinity, gz: Infinity, gy: 0, epoch: -1 });
-  const crewOf = (key: string, members: Member[], x: number, z: number, r: number): Crew => ({ key, members, x, z, r, y: ctx.groundAt(x, z), next: 0, every: 0 });
+  const member = (i: ModelInstance, move: (t: number, out: Place) => void, prop = false): Member => ({ inst: i, move, gx: Infinity, gz: Infinity, gy: 0, epoch: -1, prop });
+  const crewOf = (key: string, members: Member[], x: number, z: number, r: number, always = false): Crew => ({ key, members, x, z, r, y: ctx.groundAt(x, z), next: 0, every: 0, fixed: false, px: Infinity, always });
+  // Which crews move changes now and then (a new set of copies).
+  let restate = false;
+  let lastRestate = -Infinity;
 
   /** A parcel's own frame: u along the rows, v across, in metres from its middle. */
   const frame = (p: Parcel) => {
@@ -422,9 +422,12 @@ export function createCountryside(ctx: CountrysideContext) {
           const prop = inst(s.model);
           out.push(
             crewOf(
-              `${s.model}:${town.id}`,
+              // Its place in the key: a spot found again on a new layout of
+              // the fields (found first while they were still being laid out)
+              // is a new crew, not the old one kept.
+              `${s.model}:${town.id}:${Math.round(sx / METER)},${Math.round(sz / METER)}`,
               [
-                member(prop, (_, o) => ((o.x = sx), (o.z = sz), (o.yaw = a + Math.PI))),
+                member(prop, (_, o) => ((o.x = sx), (o.z = sz), (o.yaw = a + Math.PI)), true),
                 member(inst(s.worker), (t, o) => ((o.x = sx + Math.cos(a) * 4 * METER), (o.z = sz + Math.sin(a) * 4 * METER), (o.yaw = a + Math.PI + Math.sin(t * 0.2) * 0.4))),
               ],
               sx,
@@ -444,15 +447,49 @@ export function createCountryside(ctx: CountrysideContext) {
     // The lake's ground reads 1 m under its surface (−213 against −212 m).
     return ctx.groundAt(x, z) * (212 / 213);
   };
+  /**
+   * Fishing grounds off the towns of the year on the lake's shore near
+   * (x, z): open water 500 m to 1.5 km out from the town, at least 150 m
+   * from any shore, up to three a town, apart from one another. Worked out
+   * once a town (cached by its key).
+   */
+  const groundsCache = new Map<string, [number, number][]>();
+  // The lake's box in world units (x0, x1, z0, z1).
+  const corners = [ctx.project(GALILEE.lat[0], GALILEE.lon[0]), ctx.project(GALILEE.lat[1], GALILEE.lon[1])];
+  const galilee = [Math.min(corners[0][0], corners[1][0]), Math.max(corners[0][0], corners[1][0]), Math.min(corners[0][1], corners[1][1]), Math.max(corners[0][1], corners[1][1])];
+  const fishingGrounds = (x: number, z: number) => {
+    const out: [number, number][] = [];
+    for (const t of ctx.farmland.towns()) {
+      if (t.razed || t.open === "camp" || Math.hypot(t.x - x, t.z - z) > RANGE * 3) continue;
+      const key = `${t.id}:${t.key}`;
+      let list = groundsCache.get(key);
+      if (!list) {
+        list = [];
+        const open = (px: number, pz: number) => {
+          if (px < galilee[0] || px > galilee[1] || pz < galilee[2] || pz > galilee[3] || !ctx.isLake(px, pz)) return false;
+          for (let k = 0; k < 8; k++) if (!ctx.isLake(px + Math.cos(k * 0.785) * 150 * METER, pz + Math.sin(k * 0.785) * 150 * METER)) return false;
+          return true;
+        };
+        const seed = hash2(Math.round(t.x / METER), Math.round(t.z / METER), 9) * Math.PI * 2;
+        for (const d of [500, 800, 1100, 1500])
+          for (let k = 0; k < 24 && list.length < 3; k++) {
+            const a = seed + (k * Math.PI * 2) / 24;
+            const px = t.x + Math.cos(a) * (t.r + d * METER);
+            const pz = t.z + Math.sin(a) * (t.r + d * METER);
+            if (list.every(([qx, qz]) => Math.hypot(qx - px, qz - pz) > 400 * METER) && open(px, pz)) list.push([px, pz]);
+          }
+        groundsCache.set(key, list);
+      }
+      out.push(...list);
+    }
+    return out;
+  };
   const farCrews = (x: number, z: number): Crew[] => {
     const out: Crew[] = [];
-    // Fishermen only where a town of the year stands on the shore near by
-    // (the grounds lie 1-2 km off Capernaúm, Betsaida and Magdala).
-    const towns = ctx.farmland.towns();
-    FISHING.forEach(([lat, lon], i) => {
-      const [bx, bz] = ctx.project(lat, lon);
-      if (Math.hypot(bx - x, bz - z) > RANGE * 2 || !ctx.isLake(bx, bz)) return;
-      if (!towns.some((t) => !t.razed && t.open !== "camp" && Math.hypot(t.x - bx, t.z - bz) < SHORE_TOWN)) return;
+    // Fishermen off the shore towns of the year (Capernaúm, Betsaida,
+    // Magdala...): grounds found on the lake round each.
+    for (const [i, [bx, bz]] of fishingGrounds(x, z).entries()) {
+      if (Math.hypot(bx - x, bz - z) > RANGE * 2) continue;
       // A boat drifting while two men cast and haul the net (Mateo 4:18).
       const drift = (t: number, o: Place, along: number, across: number) => {
         const a = t * 0.01 + i;
@@ -464,7 +501,7 @@ export function createCountryside(ctx: CountrysideContext) {
       };
       out.push(
         crewOf(
-          `boat:${i}`,
+          `boat:${Math.round(bx / METER)},${Math.round(bz / METER)}`,
           [
             member(inst("fishing-boat"), (t, o) => drift(t, o, 0, 0)),
             member(inst(PEOPLE.fisher), (t, o) => (drift(t, o, 1.5, 0.6), (o.yaw += Math.PI / 2))),
@@ -472,10 +509,12 @@ export function createCountryside(ctx: CountrysideContext) {
           ],
           bx,
           bz,
-          35 * METER
+          35 * METER,
+          // A boat on the open lake is seen moving from far.
+          true
         )
       );
-    });
+    }
     // The cedar trade with Tiro and Sidón, from David's time on (2 Samuel 5:11;
     // 1 Reyes 5:6-10; Esdras 3:7).
     if (ctx.farmland.year() >= -1077)
@@ -495,7 +534,7 @@ export function createCountryside(ctx: CountrysideContext) {
           crewOf(
             `logging:${i}`,
             [
-              member(inst("cedar-logs"), (_, o) => ((o.x = cx), (o.z = cz), (o.yaw = i))),
+              member(inst("cedar-logs"), (_, o) => ((o.x = cx), (o.z = cz), (o.yaw = i)), true),
               member(inst("ox"), (t, o) => haul(t, o, 0, -0.75)),
               member(inst("ox"), (t, o) => haul(t, o, 0, 0.75)),
               member(inst("cedar-log"), (t, o) => haul(t, o, 7.5, 0)),
@@ -513,7 +552,7 @@ export function createCountryside(ctx: CountrysideContext) {
   };
 
   /** Chooses who works near the camera (when it moves on or the season or parcels change). */
-  const choose = (x: number, z: number, season: number) => {
+  const choose = (x: number, z: number, season: number, t: number) => {
     const next = new Map<string, Crew>();
     let count = 0;
     lakeLevel = lakeY();
@@ -539,6 +578,12 @@ export function createCountryside(ctx: CountrysideContext) {
       add(crews.get(key) ?? crewFor(p, work));
     }
     crews = next;
+    // The new crews: still or moving by how big they look now.
+    for (const c of crews.values())
+      if (c.every === 0 && c.next === 0) {
+        c.px = pxOf(c);
+        setFixed(c, !c.always && c.px < FIX_BELOW, t);
+      }
     list = [...crews.values()].flatMap((c) => c.members.map((m) => m.inst));
     ref.x = x;
     ref.z = z;
@@ -565,12 +610,34 @@ export function createCountryside(ctx: CountrysideContext) {
     }
   };
 
+  // The view, for how big each crew looks.
+  let pixels = 0;
+  const view = () => {
+    const cam = ctx.camera;
+    cam.getWorldPosition(eye);
+    projScreen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projScreen, cam.coordinateSystem, cam.reversedDepth);
+    // A person's height in pixels at unit distance.
+    pixels = ((typeof window !== "undefined" ? window.innerHeight : 800) / (2 * Math.tan((cam.fov * Math.PI) / 360))) * PERSON * METER;
+  };
+  /** How tall a person of the crew looks, in pixels. */
+  const pxOf = (c: Crew) => pixels / Math.max(METER, Math.hypot(eye.x - c.x, eye.y - c.y, eye.z - c.z) - c.r);
+  /** A crew's copies still (placed once at second t, plain copies) or moving. */
+  const setFixed = (c: Crew, fixed: boolean, t: number) => {
+    c.fixed = fixed;
+    for (const m of c.members) m.inst.dynamic = !fixed && !m.prop;
+    move(c, t);
+    c.next = 0;
+  };
+
   const reground = () => {
     epoch++;
     for (const c of crews.values()) {
       c.y = ctx.groundAt(c.x, c.z);
       c.next = 0;
     }
+    // The still copies and the props are placed again: a new set.
+    restate = true;
   };
 
   return {
@@ -589,7 +656,10 @@ export function createCountryside(ctx: CountrysideContext) {
         const before = list;
         // A new layout of the fields: the workplaces are looked for again.
         if (version !== at.version) spotCache.clear();
-        if (near) choose(target.x, target.z, season);
+        if (near) {
+          view();
+          choose(target.x, target.z, season, seconds);
+        }
         else {
           crews = new Map();
           list = [];
@@ -605,16 +675,30 @@ export function createCountryside(ctx: CountrysideContext) {
         ref.y = gy;
         reground();
       }
-      const cam = ctx.camera;
-      cam.getWorldPosition(eye);
-      projScreen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-      frustum.setFromProjectionMatrix(projScreen, cam.coordinateSystem, cam.reversedDepth);
-      // A person's height in pixels at unit distance.
-      const pixels = ((typeof window !== "undefined" ? window.innerHeight : 800) / (2 * Math.tan((cam.fov * Math.PI) / 360))) * PERSON * METER;
+      view();
+      // Crews that grew or shrank past the thresholds: still or moving again.
+      if (restate && seconds - lastRestate > RESTATE) {
+        restate = false;
+        lastRestate = seconds;
+        for (const c of crews.values()) {
+          c.px = pxOf(c);
+          const fixed = !c.always && (c.fixed ? c.px < MOVE_ABOVE : c.px < FIX_BELOW);
+          // Still ones are placed again too (the ground may have changed under them).
+          if (fixed || fixed !== c.fixed) setFixed(c, fixed, seconds);
+          else if (c.members.some((m) => m.prop)) move(c, seconds);
+        }
+        list = [...list];
+        changed = true;
+      }
       for (const c of crews.values()) {
         sphere.center.set(c.x, c.y, c.z);
         sphere.radius = c.r + 10 * METER;
-        const px = pixels / Math.max(METER, Math.hypot(eye.x - c.x, eye.y - c.y, eye.z - c.z) - c.r);
+        const px = (c.px = pxOf(c));
+        if (c.fixed) {
+          if (px > MOVE_ABOVE) restate = true;
+          continue;
+        }
+        if (px < FIX_BELOW && !c.always) restate = true;
         // Every frame while big; then 15 times a second, 4, and once a second out of view.
         const every = !frustum.intersectsSphere(sphere) ? 1 : px > 10 ? 0 : px > 4 ? 1 / 15 : 0.25;
         if (seconds < c.next && every >= c.every) continue;
@@ -637,8 +721,13 @@ export function createCountryside(ctx: CountrysideContext) {
       crews: [...crews.keys()],
       copies: list.length,
       budget,
-      /** How many crews were moved at each rate last time (every frame, 15/s, 4/s, out of view). */
-      rates: [...crews.values()].reduce((r, c) => (r[c.every === 0 ? 0 : c.every < 0.1 ? 1 : c.every < 0.5 ? 2 : 3]++, r), [0, 0, 0, 0]),
+      /** How many crews move at each rate (every frame, 15/s, 4/s, once a second out of view) and stand still. */
+      rates: [...crews.values()].reduce((r, c) => (r[c.fixed ? 4 : c.every === 0 ? 0 : c.every < 0.1 ? 1 : c.every < 0.5 ? 2 : 3]++, r), [0, 0, 0, 0, 0]),
+      /** The fishing grounds near the view's target, and how far from it (world units). */
+      fishing: () =>
+        fishingGrounds(at.x, at.z).map(([bx, bz]) => ({ x: bx, z: bz, d: Math.hypot(bx - at.x, bz - at.z) })),
+      /** Copies the model layer moves each frame. */
+      moving: list.filter((i) => i.dynamic).length,
       /** Where the first crew whose key starts with `prefix` is (to put the camera on it). */
       where: (prefix: string) => {
         const c = [...crews.entries()].find(([k]) => k.startsWith(prefix) || k.includes(":" + prefix))?.[1];

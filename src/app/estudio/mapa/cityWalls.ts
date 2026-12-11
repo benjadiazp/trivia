@@ -24,7 +24,7 @@ import * as THREE from "three";
 import { METER } from "./units";
 import type { Style } from "./cities";
 import { townStone } from "./cityProfiles";
-import { prismOcclusion, type Prism } from "./vertexAO";
+import { prismOcclusionSteps, type Prism } from "./vertexAO";
 
 type XZ = [number, number];
 
@@ -402,8 +402,11 @@ export type CityWall = {
   tris: number;
   /** How long it took to build (ms), for ?depurar. */
   ms: number;
-  /** Of which the ambient occlusion. */
+  /** The ambient occlusion's own time (in steps, after), and from its start to its end. */
   aoMs: number;
+  aoSpan?: number;
+  /** Works out the ambient occlusion in steps (run by the town's build after the wall is made). */
+  occlusion: () => Generator<string, void, undefined>;
   /** For a new relief (regroundWall): the anchors (x, z, ground as built; local metres), each vertex's and piece's anchor, their heights as built. */
   relief: { anchors: Float32Array; vertexAnchor: Uint32Array; baseY: Float32Array; baseStub: Float32Array; pieceAnchor: Uint32Array; pieceY: Float64Array; applied: Float32Array };
 };
@@ -945,7 +948,6 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     out.set(b.subarray(0, detail.n * k), main.n * k);
     return out;
   };
-  let aoMs = 0;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(join(main.pos, detail.pos, 3), 3));
   geometry.setAttribute("normal", new THREE.BufferAttribute(join(main.nor, detail.nor, 3), 3));
@@ -955,13 +957,30 @@ export function buildCityWall(o: WallOptions): CityWall | null {
   // Ambient occlusion by vertex (masonry.ts reads aAO): where towers meet
   // the curtain, under the parapets, between merlons, and the foot of each
   // face by the ground at its anchor. The merlons themselves (detail) are
-  // left open: small, and dropped from afar.
-  {
+  // left open: small, and dropped from afar. Worked out after the wall is
+  // made, in steps (`occlusion`, run by the town's build: ~70 ms for
+  // Jerusalén's walls in one go); open until then.
+  const ao = new THREE.BufferAttribute(new Float32Array(main.n + detail.n), 1);
+  geometry.setAttribute("aAO", ao);
+  const solids = [...main.solids, ...detail.solids];
+  const mainAnchor = main.anchor;
+  const mainN = main.n;
+  const built: CityWall = { geometry, detailStart: main.n, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: 0, ms: 0, aoMs: 0, relief: null!, occlusion: null! };
+  built.occlusion = function* () {
     const t0 = performance.now();
-    const ao = prismOcclusion(geometry.getAttribute("position").array as Float32Array, geometry.getAttribute("normal").array as Float32Array, [...main.solids, ...detail.solids], (v) => anchors[main.anchor[v] * 3 + 2], 0, main.n);
-    geometry.setAttribute("aAO", new THREE.BufferAttribute(ao, 1));
-    aoMs = performance.now() - t0;
-  }
+    let ms = 0;
+    const steps = prismOcclusionSteps(geometry.getAttribute("position").array as Float32Array, geometry.getAttribute("normal").array as Float32Array, solids, (v) => anchors[mainAnchor[v] * 3 + 2], ao.array as Float32Array, 0, mainN);
+    for (;;) {
+      const s0 = performance.now();
+      const r = steps.next();
+      ms += performance.now() - s0;
+      if (r.done) break;
+      yield r.value;
+    }
+    ao.needsUpdate = true;
+    built.aoMs = ms;
+    built.aoSpan = performance.now() - t0;
+  };
   // The bounds from the plan (walls a few tens of metres high), not from every vertex.
   const bx = ((collider.minX + collider.maxX) / 2 - cx) / METER;
   const bz = ((collider.minZ + collider.maxZ) / 2 - cz) / METER;
@@ -983,7 +1002,10 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     pieceY: new Float64Array(pieces.map((p) => p.y)),
     applied: new Float32Array(anchors.length / 3),
   };
-  return { geometry, detailStart: main.n, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: total / 3, ms: performance.now() - started, aoMs, relief };
+  built.tris = total / 3;
+  built.ms = performance.now() - started;
+  built.relief = relief;
+  return built;
 }
 
 /** For the walk: is a body of radius r at x, z (world) inside a wall or a tower? */

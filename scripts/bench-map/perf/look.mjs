@@ -34,7 +34,7 @@ window.B = {
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   async go(year, place, distance) { mapa.setYear(year); await B.sleep(3000); mapa.scene.flyTo([place], { distance }); await B.sleep(4000); },
   pose(dx, dy, dz = 0) { const { camera, controls } = mapa.scene.debug(); const t = controls.target; camera.position.set(t.x + dx, t.y + dy, t.z + dz); controls.update(); },
-  look(tx, ty, tz, px, py, pz) { const { camera, controls } = mapa.scene.debug(); controls.target.set(tx, ty, tz); camera.position.set(px, py, pz); controls.update(); },
+  look(tx, ty, tz, px, py, pz) { const { camera, controls } = mapa.scene.debug(); controls.minDistance = 0; controls.target.set(tx, ty, tz); camera.position.set(px, py, pz); controls.update(); },
 };`;
 
 const chrome = await launchChrome({ port: 9381, width: DEV.width, height: DEV.height });
