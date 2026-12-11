@@ -1552,6 +1552,66 @@ share its files). Within that: 1.6 waits for 5.5; 5.2 early, for 0.5; 1.7 and 2.
 the same deploy. Package 4's scene.ts lands first each day, and the others
 rebase their small scene.ts lines on it.
 
+### Release check (2026-12-11, local main + c44008d/d450d50)
+
+Done before pushing main (live was d721ad8). Commits 24b4330 … d450d50.
+
+- **Temple's west wall at street level:** bisected with same-pose shots
+  (50ed694^ and 50ed694 built in worktrees) to 50ed694, where the west
+  portico moved 8 m in onto the mount. The move is right. The cause was the
+  orbit camera, which stood on the natural ground 39 m under the court,
+  inside the mount, whose walls are drawn only from outside. The portico's
+  old base, raised from the Tiropeón's floor, had hidden that. Now the orbit
+  point and the camera stand on `towns.surfaceAt` (as walking does), and a
+  flight lands on it. Side effect: panning from the street onto the mount
+  lifts the camera ~40 m over a few frames, as a hill does.
+- **Year change (-1000 → 30) on the phone proxy:** the frame made ~30
+  pipelines and the longest was 1.1–1.8 s. Now 1 pipeline in the frame,
+  longest 0.2–0.4 s; Mac 0.3 s → 0.10–0.15 s (c1db7c4). The draw warm now
+  lets frames go on (`post.warm(..., hold=false)`): what is compiled waits
+  hidden, and `post.restore()` puts the renderer's own target and MRT back
+  every frame and at the warm's end, because three's compile steps leave
+  the pass's MRT set. Without that, the road mask's and the cards'
+  pipelines were built for the wrong outputs and every frame failed. The
+  models' buffers start at 131,072 copies (~23 MB). The road strip's old
+  geometry is freed 2 s late. `hitch.mjs` now lists warms, in-frame
+  pipelines by object and output formats, the page's errors, and
+  compute-pipeline stacks.
+- **Camp:** laid out in budgeted steps, with the same tents (checked in
+  Node against the old function for every stay and year). The next story
+  step's camp is laid out ahead (`camp.prepare`).
+- **Same-pose sweep against d721ad8** (Mac and phone, 16 poses each:
+  Jerusalén 1 km, 3 km, street, temple court and air, night and storm;
+  Babilonia 539; Belén; Mar de Galilea; the Mediterranean; story steps of
+  Gabaón, Babilonia, Elías, Jesús on the lake and the camp at Sinaí; WebGL
+  once): 0 page errors or warnings in every run. Differences, all intended:
+  - Wilson's bridge and Robinson's stair;
+  - the mount's west face and Barclay's gate seen from the street;
+  - the camera on the court rather than inside the mount;
+  - a greyer, denser city at 3 km (package 1's cards, the same on 4454d2f);
+  - the lake's water in the Jesús story.
+- **Benches** (load 3–9; today's floor is ~5 because of other projects, so
+  runs were at `--quiet 7`, at most 25 min each):
+  - `bench/baseline.json` re-saved: runs 1, both renderers, all default
+    scenarios except `arrastre`. Everything held 59–60 fps except
+    jerusalen-calle on WebGL (52.7 fps, p95 33 ms).
+  - Phone proxy (WebGPU): 60 fps everywhere except the street (54 fps, p95
+    33 ms). The year rounds were flat at 330 MB of GPU memory and ~530 MB of
+    heap after a collection.
+  - First minute: Mac first picture at 1.31 s cold and 1.47 s warm, no
+    frame over 100 ms. Phone first picture at 4.5 s cold and 5.0 s warm,
+    one frame over 100 ms (133 ms).
+  - Hitches, Mac (longest ms): storm 17, story 150, cine 117, year 133,
+    new-era 100, fly 67.
+  - Hitches, phone (longest ms): storm 33, story 333, cine 400, year 233,
+    new-era 183, fly 350.
+  - The phone's story and fly look worse than the package 4 table, which
+    was measured on a quieter machine. An A/B against 4454d2f at the same
+    load, two runs each: story equal (317/467 vs 317/283 ms); fly better
+    (250/133 vs 333/317 ms, frames over 100 ms 8/1 vs 17/14).
+  - `baseline-uncapped.json` and `baseline-baja.json` were not re-saved:
+    the machine never got quiet enough to price headroom.
+
 ## Bench matrix
 
 Not run to the end: the machine stayed at load 33–134 all evening (other
