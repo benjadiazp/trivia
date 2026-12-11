@@ -128,6 +128,10 @@ export function* bakeImpostorSteps(
     if (gpu) target.scissorTest = false;
     if (row === 0) renderer.clear();
     if (gpu) target.scissorTest = true;
+    // A WebGPU render pass clears its whole target when it starts (the
+    // scissor limits only the drawing): each view would wipe the others.
+    const previousAutoClear = renderer.autoClear;
+    renderer.autoClear = false;
     renderer.setScissorTest(true);
     for (let col = 0; col < COLS; col++) {
       // Column 0 looks at the model's front (+Z); columns go round it.
@@ -150,6 +154,7 @@ export function* bakeImpostorSteps(
       }
       renderer.render(scene, camera);
     }
+    renderer.autoClear = previousAutoClear;
     renderer.setScissorTest(previousScissor);
     renderer.setViewport(previousViewport);
     renderer.setScissor(previousScissorBox);

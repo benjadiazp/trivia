@@ -458,6 +458,51 @@ Acceptance:
 - Far cards look the same in a screenshot at 3 km (the before and after
   side by side in the plan's scratchpad).
 
+**Status (2026-12-11): every item done** (commits 595dac6 … on the package 1
+branch). What each became:
+- #4: `clipState` writes one shared array; the moving copies are written
+  element by element; the 5 Hz read-backs go into two kept `ReadbackBuffer`s
+  and read the lists' lengths for the models known (not the 160 kB of draw
+  arguments); the compute list is one kept array. crowd.ts's neighbour grid
+  is a counting sort into typed arrays and the group trail a ring;
+  travel.ts reuses its points and two lists (package 3's #4 part: done
+  here). `webgpu/models.ts` left the allocation profile (23.5 MB/s → under
+  its 0.8 MB/s floor); crowd 12.8 → 5.6, travel 4.5 → 3.0 MB/s.
+- #3: the still copies in a 50 m grid, their cards rewritten only when the
+  camera moves 5 m or every 0.5 s; only the written stretch uploaded.
+  22–28 → 9 ms/s (0.15 ms a frame, the moving copies).
+- #2: tiles by size (64 px for things ≤ 4 m, 128 for the rest; the phones
+  half), the WebGPU cards in array textures (pages of 8 or 16 layers, one
+  material each), baked only for the kinds the cull finds within card range
+  (a "card wanted" slot in the GPU's wanted list). Cards 170 → 67 MB at the
+  street, pipelines 322 → 257. **Found on the way:** WebGPU takes a target's
+  viewport and scissor from the target, not the renderer, so every WebGPU
+  card had been its last view stretched over the whole atlas; fixed
+  (impostors.ts).
+- #14: `lodScale` (models.ts): detail by the drawn pixels a radian, the
+  tuned distances at 745 px, 0.5–1.5× (the phones never past 1); a
+  triangle budget (7 M, phones 2 M) eases a bias down from the read-backs.
+  Card and stand-in ranges keep the plain distance.
+- #12a: each part's matrices and list start in one storage buffer, one
+  per-draw index uniform instead of four (three matrices).
+- #15: Hi-Z in the cull (estudio.md row 6), with the shadow's reach in the
+  tested box so the shadow passes skip hidden copies too; `post.depth()` is
+  a small marked hook in webgpu/post.ts (package 5's file). Street level:
+  5.6 → 3.7 M triangles, 129 → 80 draws.
+- #11: KTX2 through KTX-Software's `ktx` (KTX env or `--ktx`;
+  scripts/models/ktx2.mjs). Measured on four models before choosing:
+  UASTC 47 dB but 5× the WebP's bytes even with Zstandard, its RDO losing
+  more than ETC1S; ETC1S at its best quality 37 dB (colour) and 36 dB
+  (normals) at ~1.4×. So ETC1S everywhere (**minor**, to compare by eye;
+  `KTX2_NORMALS=uastc` for UASTC normals at 2.3×). The work folder's PNGs
+  were not at hand, so the published WebP was the source (a second lossy
+  step); new imports encode from the PNGs. 453 files 98.2 → 153.3 MB.
+- #20: scripts/bake-cards.mjs bakes every kind's card with the map's own
+  code in the bench's Chrome, encodes it as KTX2 (ETC1S, mipmaps; the
+  phones take the next level) and lists it in src/data/cards.json; the map
+  copies them into compressed array pages and bakes in the browser only
+  what has no file (import-models.mjs drops a re-imported kind's entry).
+
 ### Package 2: ground, roads and terrain (after package 0 steps 1–2; parallel with 1)
 
 Files: roads.ts, terrain.ts, life.ts (road/field GLSL), webgpu/ground.ts,
