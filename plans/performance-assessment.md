@@ -1394,14 +1394,30 @@ Done (each in its own commit on the package's branch):
     (four signed bytes a vertex, sent once), so three's batch shader no
     longer warns `Vertex attribute "normal" not found` per pipeline. The
     ground's material never reads normals.
-- **The year change's phone frame (~1.1 s):** the new year's model draws
-  are warmed before they show (`scene.debug().drawWarm`: at -1000 → 30 at
-  Jerusalén, 29 new draws warmed in 3 batches, 2 came while moving), and
-  they need no new pipeline of their own. The ~30 pipelines made inside
-  that frame are the same with or without package 4 (main alone: 30): not
-  the models' main-pass draws, but other render contexts (6 compute
-  pipelines, the towns' Lambert materials, cards baked into their own
-  target). Left for package 1 and 3 with that list.
+- **The year change's phone frame (~1.1 s), open:** at -1000 → 30 at
+  Jerusalén, 29 new model draws went through the draw warm before showing
+  (`scene.debug().drawWarm`; 2 came while moving), yet no pipeline was
+  made asynchronously in that window, and the frame still makes ~30
+  pipelines (13 `MeshStandardNodeMaterial`, 7 Lambert, 6 compute), the
+  same count with or without package 4, almost all of the frame inside
+  the scene's render. Two readings fit: the new draws share pipelines
+  already made, or the warm compiles nothing because the reveal is undone
+  before three walks the target. To settle it: count the async pipelines
+  made per warm batch (the `createRenderPipelineAsync` wrapper in
+  post.ts); if it stays at zero over a session, the draw warm only delays
+  models and should come out.
+- The journeys' lines, checked by eye at 20 km against main: the same
+  lines and colours, the edges a little softer. The ~47 MB and the single
+  remaining copy are read from three's code (Line2NodeMaterial's
+  `viewportOpaqueMipTexture`), not measured.
+
+Caveats: the phone proxy slows the page's thread, not its workers, so
+the painting worker's gain on the first picture (3.6 → 2.6 s) is larger
+there than a real iPhone will see. Idle frames were judged by their rule
+(what moves near the camera keeps 60), not by eye: the owner should look.
+The ground's zero normal (three's fallback was (0, 1, 0)) was seen with
+shadows off only, and the bench that prints page warnings hasn't run on
+that build, so the warning's end is not yet confirmed.
 
 Not done here: #17 (now package 2's terrainBatch.ts), #12c (the post
 chain's passes, package 5), #26 (until the owner drops WebGL). Gabaón's and
