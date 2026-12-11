@@ -66,7 +66,7 @@ import { BUDGET } from "../memory";
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
 import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
-import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, cardTile, type Impostor } from "../impostors";
+import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardTile, type Impostor } from "../impostors";
 import { runAll, type FrameWork } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
@@ -916,7 +916,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const tile = cardTile(MODELS[model].meters);
     const page = pageFor(tile);
     const layer = page.used++;
-    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target!, layer } });
+    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target!, layer }, light: bakeLight(scene) });
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
     addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer });
@@ -1170,6 +1170,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   wantedBack.name = "models-wanted";
   countsBack.name = "models-counts";
   const counted = new Uint8Array(MAX_MODELS * S);
+  // ?depurar: the copies each draw had at the last read-back, the models
+  // hidden by hand and a level-of-detail scale set by hand (to look at a
+  // card and its model side by side).
+  let lastDrawn: number[] = [];
+  let hidden: Set<string> | null = null;
+  let lodByHand: number | null = null;
   const readBack = async () => {
     reading = true;
     const models = modelNames.length;
@@ -1196,6 +1202,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         wanted.needsUpdate = true;
       }
       const drawn = new Uint32Array((c as unknown as THREE.ReadbackBuffer).buffer as ArrayBuffer);
+      lastDrawn = draws.map((d) => (d.counter < drawn.length ? drawn[d.counter] : 0));
       let dc = 0;
       let tris = 0;
       let copies = 0;
@@ -1303,7 +1310,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     }
     far.value = camera.far;
     pixels.value = renderer.domElement.clientHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    lod.value = lodScale(renderer as unknown as Parameters<typeof lodScale>[0], camera.fov) * budgetBias;
+    lod.value = lodByHand ?? lodScale(renderer as unknown as Parameters<typeof lodScale>[0], camera.fov) * budgetBias;
     passes.cull.count = Math.max(1, instances.length);
     passes.reset.count = Math.max(1, modelNames.length * S);
     passes.args.count = Math.max(1, draws.length);
@@ -1334,7 +1341,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const step = jump;
     if (step > Math.max(0.0005, 0.25 * Math.max(eye.value.y, 1e-4))) for (const d of draws) d.seen = now;
     lastEye.copy(eye.value);
-    for (const d of draws) d.mesh.visible = now - d.seen < 2;
+    for (const d of draws) d.mesh.visible = now - d.seen < 2 && !hidden?.has(modelNames[d.mesh.userData.model]);
     if (!reading && now - lastRead > 0.2) {
       lastRead = now;
       readBack();
@@ -1411,13 +1418,28 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         object.add(mesh);
       }
       const tile = cardTile(MODELS[model].meters, "normal");
-      const imp = runAll(bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile }));
+      // In the map's daylight (bakeLight): scripts/bake-cards.mjs checks the page is in it.
+      const light = bakeLight(scene);
+      if (!light) throw new Error("bakeCard: the map is not in daylight (or its sky's reflection isn't made yet)");
+      const imp = runAll(bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, light }));
       const target = imp.target as THREE.RenderTarget;
       const pixels = (await renderer.readRenderTargetPixelsAsync(target, 0, 0, target.width, target.height)) as Uint8Array;
       imp.dispose();
       let text = "";
       for (let i = 0; i < pixels.length; i += 0x8000) text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
       return { width: target.width, height: target.height, tile, size: imp.size, middle: imp.middle, rgba: btoa(text) };
+    },
+    /** ?depurar: what each draw holds (model, slot: 0-2 levels, 3 card, 4 stand-in; copies at the last read-back). */
+    drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0 })).filter((d) => d.copies > 0),
+    /** ?depurar: these models not drawn (null: all drawn again). */
+    hide(models: string[] | null) {
+      hidden = models ? new Set(models) : null;
+      requestRender();
+    },
+    /** ?depurar: the level-of-detail scale by hand (tiny: every copy a card; null: as measured). */
+    setLodScale(scale: number | null) {
+      lodByHand = scale;
+      requestRender();
     },
     /** ?depurar: the kinds that may have cards. */
     cardKinds: () => Object.keys(MODELS).filter((m) => MODELS[m].kind !== "hero"),

@@ -56,9 +56,34 @@ export const bakeDepth = (renderer: THREE.WebGLRenderer, tile: number) => {
   return depth;
 };
 
+/**
+ * The light a card is baked in: the live scene's by day (its sky's
+ * reflection, the sky light and the sun's colour and strength), so a card
+ * is as bright as its model at the switch. Without the sky's reflection the
+ * cards came out ~25 % darker than the models they stand for (measured at
+ * Jerusalén from 3 km, the olive groves and the houses, 2026-12-11). At
+ * dusk, night or under a story's sky the hour's tint (storyUniforms.tint)
+ * darkens the cards when they are drawn, so they are never baked in that
+ * light: then the fixed daylight below, without the reflection.
+ */
+export type BakeLight = { environment: THREE.Texture | null; hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight };
+export function bakeLight(scene: THREE.Scene): BakeLight | undefined {
+  const tint = storyUniforms.tint.value;
+  if (Math.min(tint.r, tint.g, tint.b) < 0.97 || !scene.environment) return undefined;
+  let hemi: THREE.HemisphereLight | undefined;
+  let sun: THREE.DirectionalLight | undefined;
+  for (const o of scene.children) {
+    if (!hemi && (o as THREE.HemisphereLight).isHemisphereLight) hemi = o as THREE.HemisphereLight;
+    // The first is sky.ts's sun (then the moon).
+    if (!sun && (o as THREE.DirectionalLight).isDirectionalLight) sun = o as THREE.DirectionalLight;
+  }
+  if (!hemi || !sun || sun.intensity < 1) return undefined;
+  return { environment: scene.environment as THREE.Texture, hemi, sun };
+}
+
 /** Bakes the atlas of a model's views (its lightest level is enough). */
-export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D, tile: number): Impostor {
-  const steps = bakeImpostorSteps(renderer, object, { tile });
+export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D, tile: number, light?: BakeLight): Impostor {
+  const steps = bakeImpostorSteps(renderer, object, { tile, light });
   for (;;) {
     const r = steps.next();
     if (r.done) return r.value;
@@ -74,7 +99,7 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object
 export function* bakeImpostorSteps(
   renderer: THREE.WebGLRenderer,
   object: THREE.Object3D,
-  opts: { tile: number; into?: { target: THREE.RenderTarget; layer: number } }
+  opts: { tile: number; into?: { target: THREE.RenderTarget; layer: number }; light?: BakeLight }
 ): Generator<unknown, Impostor, undefined> {
   // The WebGPU renderer (webgpu/models.ts) draws into a plain RenderTarget,
   // or a layer of one shared by many cards (`into`).
@@ -95,10 +120,15 @@ export function* bakeImpostorSteps(
   // the 24 renders for all of its layers.
   if (opts.into) target.texture.mipmapsAutoUpdate = false;
   const scene = new THREE.Scene();
-  // The same light as the actors on the map (story.ts).
-  const sun = new THREE.DirectionalLight("#fff1d6", 1.6);
+  // The same light as the models on the map by day (bakeLight), else the
+  // actors' daylight (story.ts). The sun keeps its place over the model:
+  // each view is a side of it, not a place on the map.
+  const live = opts.light;
+  const sun = new THREE.DirectionalLight(live ? live.sun.color : "#fff1d6", live ? live.sun.intensity : 1.6);
   sun.position.set(-1, 2, -0.6);
-  scene.add(new THREE.HemisphereLight("#fff6e6", "#6b5a44", 1.6), sun);
+  const hemi = live ? new THREE.HemisphereLight(live.hemi.color, live.hemi.groundColor, live.hemi.intensity) : new THREE.HemisphereLight("#fff6e6", "#6b5a44", 1.6);
+  scene.add(hemi, sun);
+  if (live) scene.environment = live.environment;
   const holder = new THREE.Group();
   holder.add(object);
   scene.add(holder);

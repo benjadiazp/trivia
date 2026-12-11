@@ -12,7 +12,7 @@ import { modelLoader, pictureLoader } from "./gltf";
 import CARDS from "@/data/cards.json";
 import modelData from "@/data/models.json";
 import { KIND, createBlockLayer, type Instance } from "./cities";
-import { bakeImpostor, cardTile, impostorMesh, type Impostor } from "./impostors";
+import { bakeImpostor, bakeLight, cardTile, impostorMesh, type Impostor } from "./impostors";
 import { PROCEDURAL } from "./buildings";
 import { onMasonryMaps } from "./masonry";
 import { animTexture, animTime, animateMaterial, clipState, gaitOf, type AnimData } from "./animation";
@@ -163,7 +163,7 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
       m.matrix.copy(p.local);
       object.add(m);
     }
-    const imp = bakeImpostor(renderer, object, cardTile(MODELS[model].meters));
+    const imp = bakeImpostor(renderer, object, cardTile(MODELS[model].meters), bakeLight(scene));
     const mesh = impostorMesh(imp, 256);
     group.add(mesh);
     impostors.set(model, { imp, mesh });
