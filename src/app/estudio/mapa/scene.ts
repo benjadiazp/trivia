@@ -1852,6 +1852,9 @@ export async function createMapScene(
   let drawCount = 0;
   const waitingDraws = new Map<THREE.Object3D, number>();
   let drawsWarming = false;
+  // For checking (scene.debug().drawWarm): new draws warmed before shown,
+  // and those that came while the view moved (compiled as drawn).
+  const drawWarm = { warmed: 0, batches: 0, moving: 0, timedOut: 0 };
   const warmNewDraws = (now: number) => {
     if (!gpuModels) return;
     const kids = models.group.children;
@@ -1862,13 +1865,19 @@ export async function createMapScene(
       for (const k of kids)
         if (!seenDraws.has(k)) {
           seenDraws.add(k);
-          if (quiet && (k as THREE.Mesh).isMesh) waitingDraws.set(k, now);
+          if (!(k as THREE.Mesh).isMesh) continue;
+          if (quiet) waitingDraws.set(k, now);
+          else drawWarm.moving++;
         }
     }
     if (!waitingDraws.size) return;
     // A move, a removed draw or a wait too long: shown now, compiled as drawn.
     const moving = now - movedAt < 300 || !!flight || cinema.directing;
-    for (const [d, since] of waitingDraws) if (moving || !d.parent || now - since > WARM_DRAWS_FOR) waitingDraws.delete(d);
+    for (const [d, since] of waitingDraws)
+      if (moving || !d.parent || now - since > WARM_DRAWS_FOR) {
+        if (!drawsWarming || moving) drawWarm.timedOut++;
+        waitingDraws.delete(d);
+      }
     for (const d of waitingDraws.keys()) d.visible = false;
     if (drawsWarming || !waitingDraws.size) return;
     drawsWarming = true;
@@ -1877,6 +1886,8 @@ export async function createMapScene(
     // shown for the moment of the walk; started after this frame, not inside
     // its render.
     const batch = [...waitingDraws.keys()];
+    drawWarm.batches++;
+    drawWarm.warmed += batch.length;
     const showBatch = () => {
       const culled = batch.map((d) => d.frustumCulled);
       for (const d of batch) {
@@ -3212,6 +3223,7 @@ export async function createMapScene(
       work: { pending: work.pending, report: work.report },
       masonry: masonryStatus,
       paint: paintStatus,
+      drawWarm,
       warmStalls: post?.warmStalls,
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
