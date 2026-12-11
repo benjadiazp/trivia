@@ -591,7 +591,7 @@ Acceptance:
 
 **Status (2026-12-11).**
 - Done: #1, #24, #23 and the ground's texture count.
-- #12b is built, behind `?terreno=lotes` on WebGPU, and is being checked.
+- #12b is built and checked, behind `?terreno=lotes` on WebGPU. It stays off: +420 MB of buffers (see below).
   Below is what each one changed and what was measured.
 
 GPU textures, by probe (desktop 1470×745 at 1×; `--phone` is 402×874 at
@@ -685,6 +685,35 @@ budgeted step, and the mask is now a sub-millisecond GPU draw.
     for every slot when the level's first tile arrives. Arrays replaced
     while growing were still read as the old ones, and the tiles drew
     blank, so the arrays don't grow.
+  - Checked against the pieces on the same build, same poses:
+    - 1 km 3.3 % of pixels differ (the fields' planting, as between any
+      two visits), 20 km 0.5 %, 50 km 0.7 %, street 0.3 %, Mesopotamia
+      0.05 %.
+    - With `sombras=2`: 1 km 3.3 %, street 0.1 %, 20 km only clouds. The
+      shadow twin first failed here (a stale copy of the batch's geometry
+      count), fixed in 2b8a7f8.
+  - Bench (`--runs 2`, desktop, interleaved):
+
+    | | pieces | lotes |
+    |---|---|---|
+    | 1 km draws | 83 | 71 |
+    | 1 km render CPU | 1.92 ms | 1.65 ms |
+    | street probe: draws | 143 | 90 |
+    | street probe: render() CPU | 0.75 ms | 0.55 ms |
+    | street probe: GPU passes | 13.7 ms | 12.0 ms |
+    | street probe: textures | 889 MB | 902 MB |
+    | street probe: buffers | **238 MB** | **658 MB** |
+
+  - **Not on by default.** The streamed levels' batches set room aside
+    for every slot, at every level, with 32-bit indices: +420 MB of
+    buffers at street level (+163 MB attributes, +257 MB index). Frames
+    are already at 60 on the Mac, so the CPU saved doesn't pay for that,
+    and phones can't afford it.
+  - Next for #12b:
+    - grow the streamed batches in small steps, or give each level of a
+      slot its own smaller room (most slots draw a coarse level);
+    - 16-bit indices per level batch;
+    - or batch only the wide and detailed maps, whose room is exact.
 - Tools: `scripts/bench-map/perf/look.mjs` (same-pose screenshots under
   the bench lock, the shaders' texture counts, page errors), `lookdiff.mjs`
   (two folders compared, with a difference picture), `lookcrop.mjs` (a

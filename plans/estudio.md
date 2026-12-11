@@ -1494,7 +1494,8 @@ loading and on first use, goes first. The tools are in
     level.
   - The terrain pieces can be merged per level, one BatchedMesh for each
     map and streamed level (terrainBatch.ts). It is behind
-    `?terreno=lotes` on WebGPU until the bench shows it is no slower.
+    `?terreno=lotes` on WebGPU. It saves draws and CPU but sets aside
+    +420 MB of buffers, so it stays off for now.
     It draws the same as the pieces.
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
