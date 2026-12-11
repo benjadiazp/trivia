@@ -17,6 +17,9 @@ let ready: Promise<boolean> | null = null;
 let nextId = 0;
 // The worker has the heights, photos and rivers (buildTerrainOff).
 let initialized = false;
+// What the worker is set up with, kept for a second worker (startTerrainPaint).
+let lastInit: Record<string, unknown> | null = null;
+let retried = false;
 const pending = new Map<number, Pending>();
 /** For checking (scene.debug().paint): where the ground was painted, and how many tiles each way. */
 export const paintStatus = { terrain: "main" as "main" | "worker", tilesWorker: 0, tilesMain: 0, error: "", events: [] as string[] };
@@ -59,15 +62,37 @@ export const startTerrainPaint = () => {
     }
     worker = w;
     note("created");
-    // Answered once the worker runs (terrainPaint.worker.ts).
-    w.postMessage({ kind: "ping" });
+    // Answered once the worker runs (terrainPaint.worker.ts); asked again
+    // until it answers, in case a message sent before its script ran is lost.
+    let pings = 0;
+    const ping = () => {
+      pings++;
+      w.postMessage({ kind: "ping" });
+    };
+    ping();
+    const again = setInterval(ping, 250);
     const timer = setTimeout(() => {
-      fail("terrain paint worker never started");
+      clearInterval(again);
+      fail(`terrain paint worker never started (${pings} pings)`);
       resolve(false);
+      // One more try, now that the page has settled (seen: one made while
+      // the page loaded never ran, the masonry one made later did).
+      if (!retried) {
+        retried = true;
+        ready = null;
+        paintStatus.error = "";
+        void startTerrainPaint().then((on) => {
+          if (on && worker && lastInit) {
+            worker.postMessage(lastInit);
+            initialized = true;
+          }
+        });
+      }
     }, 8000);
     w.onmessageerror = () => note("messageerror");
     w.onerror = (e) => {
       note(`error ${e.message}`);
+      clearInterval(again);
       clearTimeout(timer);
       fail(`terrain paint worker: ${e.message || "error"}`);
       resolve(false);
@@ -75,7 +100,10 @@ export const startTerrainPaint = () => {
     w.onmessage = (e) => {
       const m = e.data;
       if (m.ready) {
-        note("ready");
+        if (!pings) return;
+        note(`ready after ${pings} pings`);
+        pings = 0;
+        clearInterval(again);
         clearTimeout(timer);
         resolve(true);
         return;
@@ -114,9 +142,11 @@ type TerrainAnswer = {
 export async function buildTerrainOff(meta: TerrainMeta, wideHeights: Int16Array, detailHeights: Int16Array, colors: { wide?: ColorGrid; detail?: ColorGrid; fine?: ColorGrid } = {}, withNormals = false) {
   // The worker is set up with the coarse heights and photos (copies: the
   // page keeps its own) as soon as it runs, for the tiles if not for this.
+  // (The tiles' worker needs only the fine photo of the three.)
+  lastInit = { kind: "init", meta, wide: wideHeights, detail: detailHeights, colors: { fine: colors.fine }, normals: withNormals };
   void startTerrainPaint().then((on) => {
     if (on && worker) {
-      worker.postMessage({ kind: "init", meta, wide: wideHeights, detail: detailHeights, colors, normals: withNormals });
+      worker.postMessage({ ...lastInit, colors });
       initialized = true;
     }
   });
