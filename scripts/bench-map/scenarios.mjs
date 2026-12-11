@@ -55,13 +55,14 @@ export const SCENARIOS = [
     setup: `await B.go(30, "jerusalen", 0.1); mapa.scene.setTime(22, false); await B.sleep(1500);`,
   },
   {
-    // Row 48: the Mar de Galilea at sunset, orbiting Capernaúm 600 m out and
-    // 300 m up, 27° down (the water's mirror runs only under 35° and while the
-    // camera is over the water: it was 35.0° before, just past it, so the
-    // mirror never ran here), the probes' warm light off the slopes.
+    // Row 48: the Mar de Galilea at sunset, orbiting Capernaúm 1.2 km out
+    // and 300 m up (the controls lift it a little), starting over the water
+    // toward the lake's middle (the water's mirror runs only under 35° and
+    // while the camera is over the water: before, 500 m east along the shore
+    // at 35.0°, it never ran here), the probes' warm light off the slopes.
     id: "galilea",
     label: "Mar de Galilea 30 E.C. at sunset, over the lake",
-    setup: `await B.go(30, "capernaum", 0.3); mapa.scene.setTime(17.4, false); await B.sleep(1000); B.pose(0.06, 0.03); await B.sleep(1500);`,
+    setup: `await B.go(30, "capernaum", 0.3); mapa.scene.setTime(17.4, false); await B.sleep(1000); const D = mapa.scene.debug(); const t = D.controls.target; const [lx, lz] = D.project(32.83, 35.59); const k = 0.12 / Math.hypot(lx - t.x, lz - t.z); D.camera.position.set(t.x + (lx - t.x) * k, t.y + 0.03, t.z + (lz - t.z) * k); D.controls.update(); await B.sleep(1500);`,
   },
   {
     // Row 48: the Wadi Qelt's gorge by Jericó, mid-morning (sky visibility, probes).

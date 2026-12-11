@@ -60,8 +60,8 @@ export const ACTIONS = {
   // A year whose towns, roads and borders were never built in this page.
   "new-era": { setup: JERUSALEN, act: `mapa.setYear(-700)` },
   fly: { setup: JERUSALEN, act: `mapa.scene.flyTo(["capernaum"], { distance: 0.1 })` },
-  // Row 48: flying to the Mar de Galilea and looking across it from 300 m (the water's mirror's first frames: its own pipelines).
-  lago: { setup: JERUSALEN, act: `mapa.scene.flyTo(["capernaum"], { distance: 0.05 }); setTimeout(() => { const { camera, controls } = mapa.scene.debug(); const t = controls.target; camera.position.set(t.x + 0.06, t.y + 0.03, t.z); controls.update(); }, 5000)` },
+  // Row 48: flying to the Mar de Galilea and 1.2 km out over the water toward its middle once the flight is over, looking back across it (the water's mirror's first frames: its own pipelines).
+  lago: { setup: JERUSALEN, act: `(async () => { mapa.scene.flyTo(["capernaum"], { distance: 0.05 }); const D = mapa.scene.debug(); const at = D.camera.position.clone(); await B.sleep(1500); for (let i = 0, still = 0; i < 60 && still < 3; i++) { await B.sleep(150); still = D.camera.position.distanceTo(at) < 1e-7 ? still + 1 : 0; at.copy(D.camera.position); } const t = D.controls.target; const [lx, lz] = D.project(32.83, 35.59); const k = 0.12 / Math.hypot(lx - t.x, lz - t.z); D.camera.position.set(t.x + (lx - t.x) * k, t.y + 0.03, t.z + (lz - t.z) * k); D.controls.update(); window.__lagoPosed = performance.now(); })()` },
 };
 
 const A = ACTIONS[VIEW];
