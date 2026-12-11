@@ -1488,9 +1488,14 @@ loading and on first use, goes first. The tools are in
   - The label atlas has no mips on Retina screens.
   - The ground's WebGPU shader samples 12 textures instead of 13, so three
     shadow cascades fit WebGPU's default limit of 16.
-  - Still to do, once package 0's tile stream lands: the terrain pieces
-    merged per level (#12b) and painted tiles kept in IndexedDB (#23,
-    tileCache.ts is ready).
+  - Streamed tiles' painted pictures are kept in IndexedDB
+    (tileCache.ts). Going back to a place, or reloading the page, builds
+    only the tiles' meshes: 37 of 40 tiles came from the cache at street
+    level.
+  - The terrain pieces can be merged per level, one BatchedMesh for each
+    map and streamed level (terrainBatch.ts). It is behind
+    `?terreno=lotes` on WebGPU until the bench shows it is no slower.
+    It draws the same as the pieces.
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
 
