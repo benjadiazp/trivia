@@ -529,10 +529,18 @@ function midTent() {
   push(quad([-3.9, 0, 1.2], [3.9, 0, 1.2], [3.9, 2.1, 1.2], [-3.9, 2.1, 1.2]), inside);
   return shape(tris, cols);
 }
-/** A far tent: two roof slopes to the ground (4 triangles), inside the near one. */
-function miniTent() {
+/**
+ * A far tent: two roof slopes to the ground (4 triangles), inside the near
+ * one. `wide`: a little longer and wider than the tent (with its shade and
+ * ropes, as the far rows are), for blocks with no near tents in them, so
+ * that from half a kilometre and more, where a tent is a few pixels, the
+ * camp still reads as tents in rows rather than a faint dotted grid (seen
+ * at Sinaí from 1.2 km, 2026-12-11).
+ */
+function miniTent(wide = false) {
   const c = "#ffffff";
-  return shape([...quad([-3.8, 0, -2.8], [3.8, 0, -2.8], [3.8, 1.9, 0], [-3.8, 1.9, 0]), ...quad([-3.8, 1.9, 0], [3.8, 1.9, 0], [3.8, 0, 2.8], [-3.8, 0, 2.8])], [c, c, c, c]);
+  const [x, z, h] = wide ? [4.8, 3.8, 2.1] : [3.8, 2.8, 1.9];
+  return shape([...quad([-x, 0, -z], [x, 0, -z], [x, h, 0], [-x, h, 0]), ...quad([-x, h, 0], [x, h, 0], [x, 0, z], [-x, 0, z])], [c, c, c, c]);
 }
 /**
  * A run of tents along a row, seen from far: one ridge 1 m long (stretched),
@@ -655,7 +663,9 @@ function puffTexture() {
 
 // Distances (metres) at which each way of drawing takes over.
 const MID_RANGE = 450;
-const MINI_RANGE = 1600;
+// Beyond ~900 m the small tents were a dotted grid two pixels wide the
+// anti-aliasing smoothed away: the runs of rows read from there on.
+const MINI_RANGE = 900;
 const ROWS_RANGE = 30000;
 const NEAR_RANGE = 110;
 const NEAR_MAX = 40;
@@ -669,6 +679,8 @@ type Block = {
   s0: number;
   size: number;
   tier: number;
+  /** From the eye to its nearest point (metres), as last measured. */
+  d?: number;
   mini?: THREE.InstancedMesh;
   rows?: THREE.InstancedMesh;
   mid?: THREE.InstancedMesh;
@@ -713,7 +725,7 @@ export function createCamp(o: CampOptions) {
   const perMeter = { lat: 0.001 / ((dz - oz) / METER), lon: 0.001 / ((dx - ox) / METER) };
 
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const geometries = { mid: midTent(), mini: miniTent(), rows: rowRidge() };
+  const geometries = { mid: midTent(), mini: miniTent(), miniWide: miniTent(true), rows: rowRidge() };
   const glowMaterial = new THREE.PointsMaterial({ size: 8 * METER, map: softSprite(1), color: "#ffb35c", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const bannerMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   const mannaMaterial = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: "#f6f3ea", transparent: true, opacity: 0, depthWrite: false });
@@ -1006,7 +1018,11 @@ export function createCamp(o: CampOptions) {
       const y0 = ground(x0, zz0);
       const y1 = ground(x1, zz1);
       const rise = run.length > 1 ? ((y1 - y0) * len) / (len - 10) : 0;
-      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, ground(mx, mz) - 0.5 * METER), mz - bz, yaw, len * METER, METER, METER, rise);
+      // Lifted a little: the block's ground is the chunk drawn at its middle,
+      // and where a coarser one is drawn toward its edges the rows sank out
+      // of sight (Sinaí's camp from 3 km). Seen only from 900 m on, where
+      // a metre and a half is under a pixel.
+      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, ground(mx, mz) - 0.5 * METER) + 1.5 * METER, mz - bz, yaw, len * METER, METER, METER, rise);
       const c = TONES[l.tone[a] % 6];
       colors.set([c.r, c.g, c.b], k * 3);
     });
@@ -1255,6 +1271,7 @@ export function createCamp(o: CampOptions) {
     const dx = Math.max(x0 - eye.x, 0, eye.x - (x0 + s));
     const dzz = Math.max(z0 - eye.z, 0, eye.z - (z0 + s));
     const d = Math.hypot(dx, dzz, eyeHeight) / METER;
+    b.d = d;
     // A little give, so a block on the edge doesn't flip back and forth.
     const give = (limit: number, tier: number) => limit * (current === tier ? 1.1 : 1);
     if (b.size === CELL) return d < give(MID_RANGE, 1) ? 1 : 0;
@@ -1381,7 +1398,15 @@ export function createCamp(o: CampOptions) {
         changed = true;
       }
       for (const b of blocks) {
-        if (b.mini) b.mini.visible = b.tier === 1;
+        if (b.mini) {
+          b.mini.visible = b.tier === 1;
+          // Wider small tents once the block has no near tents (those stand inside the small ones).
+          const g = (b.d ?? 0) > MID_RANGE * 1.2 ? geometries.miniWide : geometries.mini;
+          if (b.mini.geometry !== g) {
+            b.mini.geometry = g;
+            changed = true;
+          }
+        }
         if (b.rows) b.rows.visible = b.tier === 2;
         if (b.glow) b.glow.visible = b.tier > 0 && night > 0.02;
         // Far ones not needed for a while are let go.
