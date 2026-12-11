@@ -61,7 +61,7 @@ localStorage.
 - Review docs for the owner: `npm run review:questions` and
   `npm run review:rosco` and `npm run review:quien`. They regenerate `docs/*.md`, which are generated
   files: never edit them by hand.
-- Hosting: Cloudflare Workers, at https://trivia.<account>.workers.dev
+- Hosting: Cloudflare Workers, at https://trivia.osoparty.workers.dev
   (`wrangler.jsonc`). The site is a static export (`output: "export"`):
   `next build` writes it to `out/`, so there is no Next server, no
   `headers()` and no `next start`.
@@ -76,7 +76,8 @@ localStorage.
     static files ignore. Each run counts against the free plan's 100,000
     Worker requests a day (over it, a 429), so keep it off other paths.
   - Limits: under 20,000 files in `out/` and none over 25 MiB.
-  - The old Vercel project stays until the owner retires it.
+  - The old Vercel project stays until the owner retires it. Details and
+    the Worker request estimate: `plans/hosting-cloudflare.md`.
 - Work on `main`: there are no long-lived branches. Agents in worktrees merge
   local `main`. For a look before going live, `npm run build && npx wrangler
   versions upload` prints a preview URL and leaves the live site as it is.
