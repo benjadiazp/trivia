@@ -56,7 +56,7 @@ the rounds below.
 | 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows working (2026-12-10: the ground's pipeline had failed on the 16-texture limit) with GTAO near the ground, `?sombras=1|2`, still off by default: over the 3 ms budget at street level |
 | 44 | The fall of Babilonia to the Persians, 539 a.E.C. (owner, 2026-12-10) | first version done (see "The fall of Babilonia" below): Babilonia researched for 625-520 a.E.C. on both banks of the Éufrates, the river drawn through it with its quays, moat and bridge, and a story of 8 steps (dusk, the river turned, Belsasar's feast and the writing, Daniel reads it, the troops in the riverbed, the city taken, Darío, the return in 537); narration not recorded yet |
 | 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. The worker itself is still to do: `buildEra` reads the streamed ground (`groundAt`, `waterAt`) and levels it with pads as it builds, so it needs a snapshot of the ground per town first, then `masonry.worker.ts`'s pattern (and the worker chunk in the offline save). **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). Still to do: towns (then parcels and plants) computed in a worker as above (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them). **Tile churn** (2026-12-10): orbiting reloaded ground tiles ~20 a second and each rebuilt the towns (~1.3 s); fixed, see "The untimed work found" under WebGPU the default. **Benchmarks**: `npm run bench:mapa` (scripts/bench-map.mjs), see "Benchmarks" there; the year switch's freeze and memory over rounds are one of its scenarios |
-| 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | to do, after WebGPU becomes the default: RenderPipeline with bloom (sun, fire, torches, lamps, the feast hall), TRAA, colour grading per hour and mood (LUTs), depth of field, grain and vignette in Cine and stories only, motion blur on fast moves; ShaderToy-style techniques written by us in TSL (never copied): raymarched volumetric clouds, god rays through haze, heat shimmer, caustics in the shallows, procedural fire and smoke; each one a switch in the Gráficos menu; budget: no slower than before with the defaults |
+| 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | first version done (see "Post-processing" below): webgpu/post.ts, one RenderPipeline over one scene pass (colour, depth, a glow mask), the GTAO folded in; glow only from what glows (fire, torches, hearths, lamps, the feast hall's windows, lightning, the sun's disc; run only at night, with the sun on screen, in a flash or a story); TRAA by default with motion vectors from the depth (SMAA, FXAA, none); a colour grade per hour and weather from five moods made in code into one LUT; depth of field, grain, vignette and motion blur on fast moves in Cine and the stories' shots; light shafts toward a low sun and heat shimmer over hot land, written here; caustics in the shallows; fire that licks and flickers, smoke that turns; «Postproceso» in Gráficos and URL switches. Next: raymarched clouds for storm cells, motion vectors for walkers and waves, a quiet-machine benchmark of each effect |
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
 | 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | done (sky.ts, both paths): cumulus and cirrus painted in the dome on a layer over the camera, placed by the cloud field the ground's shadows read, coverage by region, season and story cover, lit by the sun and moon, in the cube map; see "The sky per hour" |
@@ -1348,7 +1348,7 @@ that."
     500 m); the far two are redrawn by turns, one each frame, also while
     moving (their lookup keeps the matrix they were drawn with: three's
     `lightShadowMatrix` returns `shadow.matrix`, set only when drawn).
-- **GTAO** (webgpu/ao.ts, same switch): three's GTAONode in a
+- **GTAO** (webgpu/ao.ts, same switch; since row 46 part of webgpu/post.ts's pipeline): three's GTAONode in a
   RenderPipeline over `pass(scene, camera)`, normals from depth, half
   resolution, 8 samples (12 at `sombras=2`), a 4-tap blur, multiplied into
   the colour. Fully on within 150 m of the target, gone by 500 m; reach
@@ -1923,3 +1923,117 @@ appendix B15 was not found by the search.
   the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
   wheat harvest (1 Sa 12:17, 18), the east wind that dried Jonás's plant
   (Jon 4:8).
+
+### Post-processing (2026-12-10, row 46)
+
+WebGPU only (webgpu/post.ts); WebGL draws as before. One `RenderPipeline`
+over a single scene pass; when no effect has anything to do the frame goes
+straight to the screen as before (`post.render()` returns false).
+
+- **The chain**, in linear light: the scene pass (colour, depth and a glow
+  mask; no MSAA) → GTAO (the old ao.ts, folded in, same switch and
+  distances) → TRAA → heat shimmer → depth of field or motion blur → light
+  shafts and glow added → `renderOutput` (to sRGB; `outputColorTransform`
+  off) → the grade's LUT → SMAA or FXAA → vignette and grain → the place
+  names laid over it.
+- **One layout for the whole visit.** Every scene material is compiled for
+  the render target it draws into; changing the pass's attachments would
+  build them all again. So the pass (colour, depth, glow) never changes;
+  the panel's switches rebuild only the effects after it, and the
+  contextual effects (Cine, shafts, glow, shimmer) are gated: uniforms pick
+  them in the final quad (branches on uniforms only) and the effects with
+  passes of their own skip them when idle (`gate()` wraps their
+  `updateBefore`; RTTs use `autoUpdate`). Entering Cine builds nothing.
+- **Glow (bloom)**: three's BloomNode over the colour times the glow mask,
+  never over the colour alone: sunlit limestone is as bright as a flame here
+  (no tone mapping; sun 1.6 + sky 1.4), so a luminance threshold could not
+  keep daylight stone from glowing. The mask is an 8-bit attachment written
+  by a node decided per material when it compiles (`GlowMask`): 1 for
+  additive blending (vfx fire, sparks, lava, the camps' hearths, the feast
+  hall's lamp flames, the lightning bolt), `userData.glow` where a material
+  says so (the feast hall's windows 0.8), `userData.glowNode` for the sky
+  dome (only the sun's disc and a thin ring). The sun's ~80 is held to 8
+  before the blur. The bloom passes run only when something may glow: at
+  night (dark > 0.15), with the sun on screen and no grey cover, during a
+  lightning flash, or while filming a story; it fades in and out over a few
+  frames.
+- **Anti-aliasing** («Suavizado»: Temporal / SMAA / FXAA / No): TRAA by
+  default. Three's `velocity` node compares each vertex with
+  `positionPrevious`, which only Instance, Skinning and Batch rewrite: every
+  material that places its own vertices (`positionNode`: the compute-placed
+  models, grass, cover, water, rain, labels, sprites) would get a motion
+  vector from the raw geometry, wrong even at rest. So the motion vectors
+  come from the depth: a small pass rebuilds each pixel's point with the
+  jittered inverse projection and projects it with this frame's and the last
+  frame's unjittered camera (camera-relative matrices, so no float trouble
+  at map scale). Checked at rest: zero everywhere (`post.show("velocity")`).
+  Exact for everything that stands still (nearly all the map); walkers,
+  waves and rain have no motion of their own in it and lean on TRAA's
+  variance clipping. TRAA's reversed-depth handling was read in TAAUtils
+  (current depth flipped, previous depth rebuilt through the inverse
+  projection: consistent). Rendering on demand: after the camera stops, 24
+  more frames are asked for (`wantsFrame`) so the history settles, then the
+  map is still and costs nothing. SMAA and FXAA run on display colours
+  (after the grade), each with a copy of the picture first.
+- **Colour grade** («Color»): five moods written as functions of a display
+  colour (warm afternoon, golden hour, cool night, grey storm or overcast,
+  dust haze: white balance, saturation, contrast, split toning, lifted
+  blacks), mixed by weights into one 32³ LUT on the CPU (Data3DTexture,
+  rebaked at most every 250 ms when a weight moves by 0.01; ~1 ms), read
+  by three's `lut3D`. Weights (`moodWeights`): the night by sky.ts's dark,
+  golden by its gold (low sun, not under cover), storm by the grey cover
+  (a story's or the weather's), rain and thunder, dust by the east wind's
+  haze and dust, warm by the afternoon hours; never more than 1 in all, so
+  some of the plain picture stays. sky.ts exports `skyMood` (dark, gold,
+  cover, haze, hour) from its `apply()`. Story overrides come through the
+  sky and the weather the stories already set (night, cover, storm, dust):
+  a story effect for a mood of its own is not added.
+- **Cine effects** («Efectos de cine», only while shots direct the camera or
+  Cine is on): three's DepthOfFieldNode on the scene's view z, focused on
+  the distance to the controls' target (cinema.ts puts it on the shot's
+  subject), in focus over 60 % of that distance (at least 15 m), bokeh 2.2;
+  a soft vignette and a fine grain (darker parts grainier); motion blur
+  along the depth-derived vectors, 8 taps, only on fast camera moves
+  (turning over ~40°/s or travelling over 1.5 view distances a second),
+  instead of the DOF on those frames. They fade in over a few frames.
+- **Light shafts** («Rayos de luz», written here): from each pixel at half
+  resolution, 28 steps toward the sun's place on screen, gathering the
+  bright sky (depth at the far plane, luminance over 0.35, near the sun) that
+  shows through the gaps of the land, the walls and the dome's clouds, each
+  step weaker; added in the sun's colour. Strength: the sun up and within
+  ~1.8 screens, 0.25 + 0.75 golden hour + 0.7 haze, dust or mist, less under
+  cover, none at night; the pass is skipped at 0.
+- **Heat shimmer** («Calima», written here): in the final quad, pixels of
+  land 60-600 m and more away, near the horizon, sampled a few pixels off
+  along two crossing sine waves rising with time. Strength: midday sun
+  (height 0.5-0.8), hot air (24-33 °C from weather.ts's temperature, so the
+  Négueb, the Arabá, Egypt and summer), dry, clear, and the camera within a
+  few km of the ground.
+- **The place names** are drawn in a small pass of their own (an overlay
+  scene, clear background) and laid over the finished picture in display
+  colours: never graded, glowing, blurred or jittered. (A second render
+  straight to the canvas after the pipeline did not work: the canvas's
+  multisampled buffer was resolved over the pipeline's picture.)
+- **Natural effects outside the pipeline**: caustics on the bed of the
+  shallows in the WebGPU water (three wavy line sets a third of a turn
+  apart, the brightest kept, bent by the waves' slope; only in the first
+  couple of metres of water, close in, under a shining sun; skipped by a
+  branch elsewhere); fire that licks and flickers per particle (its spin is
+  its seed), white-hot at the root and redder at the tip, 1.3× brighter so
+  the glow takes it; smoke and dust puffs that turn slowly as they rise.
+- **Not done**: raymarched volumetric clouds for the storm cells (the
+  dome's clouds and the cloud layers stand in; a raymarch at quarter
+  resolution inside the storm cell's circle, `weatherUniforms.wCell`, would
+  be the place to start, with its own switch); a story effect for a grade of
+  its own; motion vectors for things that move on their own (walkers,
+  waves): would need a previous-position node in each `positionNode`
+  material.
+- **Gráficos** («Postproceso»): Brillo, Suavizado, Color, Efectos de cine,
+  Rayos de luz, Calima; live (no reload). URL: `?post=0` (all off),
+  `?brillo=0|1`, `?suavizado=traa|smaa|fxaa|no`, `?color=0|1`,
+  `?efectos=0|1`, `?rayos=0|1`, `?calima=0|1`; the panel drops them on a
+  reload (`GRAPHICS_PARAMS`). `?depurar`: `scene.debug().post` (`.debug()`
+  for the weights and gates, `.show("color" | "glow" | "velocity" | null)`,
+  `.setSettings`), `.ao.enabled` as before.
+- **Benchmarks**: `npm run bench:mapa -- --params "post=0"` (any URL
+  parameters) and `--nitidez 2`.
