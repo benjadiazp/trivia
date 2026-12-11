@@ -410,10 +410,10 @@ export async function createMapScene(
       }
     };
   };
-  /** Compiles what `target` (default: the scene as it is drawn now) needs; resolves when done. */
-  const warm = (target?: THREE.Object3D): Promise<unknown> => {
+  /** Compiles what `target` (default: the scene as it is drawn now; `hidden`: also what is hidden in it) needs; resolves when done. */
+  const warm = (target?: THREE.Object3D, hidden = false): Promise<unknown> => {
     if (!post) return Promise.resolve();
-    const run = () => (disposed ? undefined : post.warm(target, target ? reveal(target) : undefined));
+    const run = () => (disposed ? undefined : post.warm(target, target && hidden ? reveal(target) : undefined));
     warmChain = warmChain.then(run, run);
     return warmChain;
   };
@@ -421,6 +421,11 @@ export async function createMapScene(
   // made (at most a few seconds); then, in idle time, what is hidden now
   // and will be needed at once later (the weather, the effects' passes).
   let firstWarm: "no" | "running" | "done" = post ? "no" : "done";
+  // At most this long behind «Preparando»: what isn't compiled by then is
+  // compiled as it is first drawn. The phone proxy (CPU ÷4) took ~4 s more to
+  // its first picture with a longer wait, for fewer freezes after it; this
+  // keeps the first picture near what it was.
+  const WARM_WAIT = BUDGET.tier === "low" ? 2500 : 4000;
   let pictured = false;
   let onPictured: () => void = () => {};
   const picturedPromise = new Promise<void>((resolve) => (onPictured = resolve));
@@ -430,7 +435,7 @@ export async function createMapScene(
       (function* () {
         // The weather's layers, hidden until it rains, snows or storms.
         const weather = scene.getObjectByName("weather");
-        if (weather) void warm(weather);
+        if (weather) void warm(weather, true);
         yield;
         // Then one frame with every effect's pass run at its present
         // strength (nothing shows): their pipelines made now, not in the
@@ -2456,7 +2461,15 @@ export async function createMapScene(
     if (firstWarm !== "done") {
       if (firstWarm === "no") {
         firstWarm = "running";
-        Promise.race([warm(), new Promise((resolve) => setTimeout(resolve, BUDGET.tier === "low" ? 8000 : 5000))]).finally(() => {
+        // Layer by layer until WARM_WAIT: a compile can't be stopped once
+        // begun, so each is kept small and no new one starts past the wait.
+        const until = performance.now() + WARM_WAIT;
+        (async () => {
+          for (const layer of [...scene.children]) {
+            if (disposed || performance.now() > until) break;
+            if (layer.visible) await warm(layer);
+          }
+        })().finally(() => {
           firstWarm = "done";
           warmLater();
           requestRender();

@@ -61,7 +61,8 @@ const run = async (c, label) => {
     const loaf = (window.__loaf || []).map((e) => ({ at: Math.round(e.startTime), ms: Math.round(e.duration), block: Math.round(e.blockingDuration), scripts: e.scripts.map((s) => [Math.round(s.duration), s.invokerType + ":" + s.invoker, s.sourceFunctionName, (s.sourceURL || "").split("/").pop() + ":" + s.sourceCharPosition]).sort((a, b) => b[0] - a[0]).slice(0, 4) }));
     const nav = performance.getEntriesByType("navigation")[0];
     const marks = Object.fromEntries(performance.getEntriesByType("mark").filter((m) => m.name.startsWith("mapa:")).map((m) => [m.name.slice(5), Math.round(m.startTime)]));
-    return { frames: fm.frames, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
+    const failed = window.mapa?.scene?.debug?.().work?.report?.().failed ?? [];
+    return { failed, frames: fm.frames, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
   })()`);
   page.close();
   return { label, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, orbit: ORBIT, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], ...r };
@@ -78,3 +79,9 @@ try {
 const file = opt("out", `/tmp/bench-map-perf-firstminute${ORBIT ? "-orbit" : ""}${PARAMS.replace(/[^a-z0-9]/gi, "")}.json`);
 writeFileSync(file, JSON.stringify(out));
 console.log("written", file);
+// A budgeted task that threw (frameWork: a town that never got built) fails the run.
+for (const r of out)
+  if (r.failed?.length) {
+    console.log(`${r.label}: FAILED budgeted tasks: ${r.failed.join(" | ")}`);
+    process.exitCode = 1;
+  }
