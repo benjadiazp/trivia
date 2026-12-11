@@ -205,33 +205,3 @@ export const groundDetailUniforms = {
   groundDetailMap: { value: null as THREE.Texture | null },
   groundDetailOrigin: { value: new THREE.Vector2() },
 };
-
-/**
- * Lays the ground pictures on another ground-hugging material (the towns'
- * fields and streets): `kind` picks the picture (soil, or dry grass and
- * litter), at the same two sizes as the open ground.
- */
-export function withGroundDetail(shader: THREE.WebGLProgramParametersWithUniforms, kind: "soil" | "litter", strength = 1) {
-  groundDetailUniforms.groundDetailMap.value ??= groundDetailTexture();
-  Object.assign(shader.uniforms, groundDetailUniforms);
-  const o = kind === "soil" ? "vec2(0.0)" : "vec2(0.5)";
-  shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nuniform vec2 groundDetailOrigin;\nvarying vec2 vGroundUV;")
-    .replace("#include <begin_vertex>", `#include <begin_vertex>\nvGroundUV = ((modelMatrix * vec4(transformed, 1.0)).xz - groundDetailOrigin) / ${GROUND_TILE.toFixed(6)};`);
-  shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", "#include <common>\nuniform sampler2D groundDetailMap;\nvarying vec2 vGroundUV;")
-    .replace(
-      "#include <color_fragment>",
-      `#include <color_fragment>
-      {
-        vec2 gA = fract(vGroundUV) * 0.49 + 0.005;
-        vec2 gB = fract(mat2(0.8, 0.6, -0.6, 0.8) * vGroundUV * 0.37 + 0.31) * 0.49 + 0.005;
-        vec2 dA = fwidth(vGroundUV) * 0.49;
-        vec2 dB = fwidth(vGroundUV * 0.37) * 0.49;
-        float t = (textureGrad(groundDetailMap, gA + ${o}, dA, dA).r + textureGrad(groundDetailMap, gB + ${o}, dB, dB).r) * 0.5;
-        // Faded out where a picture would be under a pixel (from high up).
-        float fd = 1.0 - smoothstep(0.03, 0.15, length(dA));
-        diffuseColor.rgb *= mix(1.0, pow(t * 2.0, 1.6), fd * ${strength.toFixed(2)});
-      }`
-    );
-}

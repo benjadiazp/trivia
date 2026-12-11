@@ -1,5 +1,5 @@
 // The water's reflections of the land and the buildings (row 48, «Reflejos»,
-// `?reflejos=0|1`; WebGPU only).
+// `?reflejos=0|1`).
 //
 // A planar mirror for the water nearest below the camera (the Mar de
 // Galilea, the Mar Salado or the sea, each flat at its level): the land and
@@ -67,8 +67,8 @@ export function mirrorAt(bend: N): N {
  * on it the sky's cube map, or the mirror where it drew the city, its walls
  * and the far bank, by the Fresnel of a flat surface. Only where the mirror
  * was drawn for this river (its plane within a few metres: the ribbon
- * follows the plain's slight fall). Without the mirror compiled in (WebGL,
- * phones) the stock material stays.
+ * follows the plain's slight fall). Without the mirror compiled in (phones)
+ * the stock material stays.
  */
 export function mirrorWaterMaterial(stock: THREE.MeshStandardMaterial): THREE.Material {
   if (!REFLECT_BUILT) return stock;

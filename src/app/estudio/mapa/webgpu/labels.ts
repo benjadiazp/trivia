@@ -1,5 +1,5 @@
-// The place names on WebGPU (labels.ts): the atlas's quads, each placed in
-// CSS pixels round the point it names, as the WebGL shader in labels.ts.
+// The place names (labels.ts): the atlas's quads, each placed in CSS pixels
+// round the point it names.
 import * as THREE from "three/webgpu";
 import { Fn, attribute, cameraProjectionMatrix, cameraViewMatrix, mix, positionGeometry, texture, uniform, renderGroup, varying, vec2, vec4 } from "three/tsl";
 import type { N } from "./common";

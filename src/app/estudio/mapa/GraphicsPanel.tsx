@@ -1,9 +1,9 @@
 "use client";
 // "Gráficos": the map's graphics settings (graphics.ts), to try the
-// renderer, shadows, AO and sharpness without editing the URL. What the scene
-// can change live it does (scene.setGraphics); the rest (the renderer, or a
-// shadow quality its materials weren't made with) reloads the page. Saved in
-// localStorage under one key; the URL's ?webgpu, ?webgl, ?sombras, ?nitidez,
+// shadows, AO and sharpness without editing the URL. What the scene can
+// change live it does (scene.setGraphics); the rest (a shadow quality its
+// materials weren't made with, what row 48 compiles in) reloads the page.
+// Saved in localStorage under one key; the URL's ?sombras, ?nitidez,
 // ?clima, ?lluvia, ?depurar and the post-processing's switches (graphics.ts)
 // still win, for testing. It lives in the «Ajustes» popover.
 import { useEffect, useState } from "react";
@@ -20,7 +20,6 @@ export default function GraphicsPanel({ getScene }: Props) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the scene lives in a ref, outside React
     setBuilt(getScene()?.graphicsBuilt ?? null);
   }, [getScene]);
-  const gpu = built?.renderer === "webgpu";
   const [fps, setFps] = useState<string | null>(null);
 
   // The cost, cheaply: the profiler's own reading when it is on.
@@ -44,14 +43,13 @@ export default function GraphicsPanel({ getScene }: Props) {
     const scene = getScene();
     if (!scene || !built) return;
     const reload =
-      next.renderer !== built.renderer ||
-      (next.renderer === "webgpu" && next.shadows > 0 && next.shadows !== built.shadows) ||
+      (next.shadows > 0 && next.shadows !== built.shadows) ||
       (next.stats && !built.stats) ||
       // The light of the land, when the page was built without it (the phones' default).
-      (next.renderer === "webgpu" && (next.skyLight || next.bounce) && built.gi === false) ||
+      ((next.skyLight || next.bounce) && built.gi === false) ||
       // The probes are compiled in only when «Luz rebotada» was on as the page loaded.
-      (next.renderer === "webgpu" && next.bounce && built.probes === false) ||
-      (next.renderer === "webgpu" && next.reflections && built.reflections === false);
+      (next.bounce && built.probes === false) ||
+      (next.reflections && built.reflections === false);
     if (reload) {
       // The URL's own switches would undo the choice: they go.
       const u = new URL(window.location.href);
@@ -84,35 +82,22 @@ export default function GraphicsPanel({ getScene }: Props) {
         {fps && <span className="text-xs font-mono text-violet-700">{fps}</span>}
       </p>
       <div className={row}>
-        <span className={label}>Renderizador</span>
-        {options("renderer", [
-          ["WebGPU", "webgpu"],
-          ["WebGL", "webgl"],
+        <span className={label}>Sombras</span>
+        {options("shadows", [
+          ["Apagadas", 0],
+          ["Normales", 1],
+          ["Altas", 2],
         ])}
-        {g.renderer === "webgpu" && built?.renderer === "webgl" && <span className="text-xs">Este navegador no tiene WebGPU: se usa WebGL.</span>}
-        <span className="text-xs">Cambiarlo recarga la página.</span>
       </div>
       <div className={row}>
-        <span className={label}>Sombras {gpu ? "" : "(solo WebGPU)"}</span>
-        {options(
-          "shadows",
-          [
-            ["Apagadas", 0],
-            ["Normales", 1],
-            ["Altas", 2],
-          ],
-          !gpu
-        )}
-      </div>
-      <div className={row}>
-        <span className={label}>Oclusión ambiental {gpu ? "(con las sombras)" : "(solo WebGPU)"}</span>
+        <span className={label}>Oclusión ambiental (con las sombras)</span>
         {options(
           "ao",
           [
             ["Sí", true],
             ["No", false],
           ],
-          !gpu || g.shadows === 0
+          g.shadows === 0
         )}
       </div>
       <div className={row}>
@@ -132,7 +117,7 @@ export default function GraphicsPanel({ getScene }: Props) {
         ])}
       </div>
       <div className={row}>
-        <span className={label}>Lluvia y nieve {gpu ? "" : "(solo WebGPU)"}</span>
+        <span className={label}>Lluvia y nieve</span>
         {options(
           "precip",
           [
@@ -140,57 +125,57 @@ export default function GraphicsPanel({ getScene }: Props) {
             ["Media", 1],
             ["Toda", 2],
           ],
-          !gpu || !g.weather
+          !g.weather
         )}
       </div>
-      <p className="font-display font-bold text-ink mt-1">Postproceso {gpu ? "" : "(solo WebGPU)"}</p>
+      <p className="font-display font-bold text-ink mt-1">Postproceso</p>
       <div className={row}>
         <span className={label}>Brillo</span>
-        {options("bloom", [["Sí", true], ["No", false]], !gpu)}
+        {options("bloom", [["Sí", true], ["No", false]])}
         <span className="text-xs">Fuego, lámparas, relámpagos y el sol.</span>
       </div>
       <div className={row}>
         <span className={label}>Suavizado</span>
-        {options("aa", [["Temporal", "traa"], ["SMAA", "smaa"], ["FXAA", "fxaa"], ["No", "off"]], !gpu)}
+        {options("aa", [["Temporal", "traa"], ["SMAA", "smaa"], ["FXAA", "fxaa"], ["No", "off"]])}
       </div>
       <div className={row}>
         <span className={label}>Reescalado</span>
-        {options("renderScale", [["No", 1], ["Automático", 0], ["75 %", 0.75]], !gpu || g.aa !== "traa")}
+        {options("renderScale", [["No", 1], ["Automático", 0], ["75 %", 0.75]], g.aa !== "traa")}
         <span className="text-xs">Dibuja la escena más pequeña y la reconstruye con el suavizado temporal.</span>
       </div>
       <div className={row}>
         <span className={label}>Color</span>
-        {options("grade", [["Sí", true], ["No", false]], !gpu)}
+        {options("grade", [["Sí", true], ["No", false]])}
         <span className="text-xs">Según la hora y el clima.</span>
       </div>
       <div className={row}>
         <span className={label}>Efectos de cine</span>
-        {options("cineFx", [["Sí", true], ["No", false]], !gpu)}
+        {options("cineFx", [["Sí", true], ["No", false]])}
         <span className="text-xs">Desenfoque, grano y viñeta en Cine y en las historias.</span>
       </div>
       <div className={row}>
         <span className={label}>Rayos de luz</span>
-        {options("rays", [["Sí", true], ["No", false]], !gpu)}
+        {options("rays", [["Sí", true], ["No", false]])}
       </div>
       <div className={row}>
         <span className={label}>Calima</span>
-        {options("shimmer", [["Sí", true], ["No", false]], !gpu)}
+        {options("shimmer", [["Sí", true], ["No", false]])}
         <span className="text-xs">El aire caliente que tiembla sobre el desierto a mediodía.</span>
       </div>
-      <p className="font-display font-bold text-ink mt-1">Luz y reflejos {gpu ? "" : "(solo WebGPU)"}</p>
+      <p className="font-display font-bold text-ink mt-1">Luz y reflejos</p>
       <div className={row}>
         <span className={label}>Luz del cielo</span>
-        {options("skyLight", [["Sí", true], ["No", false]], !gpu)}
+        {options("skyLight", [["Sí", true], ["No", false]])}
         <span className="text-xs">Los valles y los barrancos ven menos cielo.</span>
       </div>
       <div className={row}>
         <span className={label}>Luz rebotada</span>
-        {options("bounce", [["Sí", true], ["No", false]], !gpu)}
+        {options("bounce", [["Sí", true], ["No", false]])}
         <span className="text-xs">La luz del cielo y de las laderas al sol según la forma del terreno.</span>
       </div>
       <div className={row}>
         <span className={label}>Reflejos</span>
-        {options("reflections", [["Sí", true], ["No", false]], !gpu)}
+        {options("reflections", [["Sí", true], ["No", false]])}
         <span className="text-xs">El agua refleja el terreno y los edificios.</span>
       </div>
       <div className={row}>

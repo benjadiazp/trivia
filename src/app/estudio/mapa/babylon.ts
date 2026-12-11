@@ -185,16 +185,16 @@ export type BabylonRiverContext = {
   /** Ground height (world y, current relief) at a world position. */
   groundAt: (x: number, z: number) => number;
   /**
-   * [reflections hook, row 48] The water's material on WebGPU with the
-   * water's mirror (webgpu/reflections.ts mirrorWaterMaterial): the city and
-   * its walls mirrored in the river. Absent (WebGL, phones): the stock one.
+   * [reflections hook, row 48] The water's material with the water's mirror
+   * (webgpu/reflections.ts mirrorWaterMaterial): the city and its walls
+   * mirrored in the river. Without the mirror (phones): the stock one.
    */
   waterMaterial?: (stock: THREE.MeshStandardMaterial) => THREE.Material;
 };
 
 export function createBabylonRiver(ctx: BabylonRiverContext) {
   const group = new THREE.Group();
-  // Stock materials: drawn on the WebGPU path too.
+  // Stock materials: the renderer converts them to node materials.
   group.visible = false;
   ctx.scene.add(group);
   const plan = cityRiver(PLAN, ERA.walls, ctx.project);

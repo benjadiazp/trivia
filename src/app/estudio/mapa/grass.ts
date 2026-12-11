@@ -13,7 +13,6 @@
 import * as THREE from "three";
 import { METER } from "./models";
 import { lifeTime } from "./life";
-import { weatherUniforms } from "./weather";
 import { BUDGET } from "./memory";
 
 export type GrassContext = {
@@ -22,8 +21,8 @@ export type GrassContext = {
   densityAt: (x: number, z: number) => number;
   /** The crop at a world spot: how thickly (0-1), how tall (metres), its colour (linear). */
   cropAt?: (x: number, z: number) => { density: number; height: number; r: number; g: number; b: number };
-  /** On the WebGPU path: the blades' node material (webgpu/cover.ts). */
-  gpu?: typeof import("./webgpu/cover").grassNodeMaterial;
+  /** The blades' node material (webgpu/cover.ts). */
+  gpu: typeof import("./webgpu/cover").grassNodeMaterial;
 };
 
 // Two layers: full tufts close by, and beyond them a sparse layer of plain
@@ -147,94 +146,7 @@ export function createGrass(ctx: GrassContext) {
   const makeLayer = (layer: { side: number; patch: number; seg: number }, hole: number, crops = false) => {
   const geometry = crops ? cropTufts(layer.side, layer.patch, layer.seg) : tufts(layer.side, layer.patch, layer.seg);
   const own = { grassPatch: { value: layer.patch }, grassHole: { value: hole }, grassEdge: { value: crops ? 0.2 : hole > 0 ? 0.12 : 0.3 } };
-  if (ctx.gpu) {
-    const mesh = new THREE.Mesh(geometry, ctx.gpu(uniforms, layer.patch, hole, own.grassEdge.value, crops) as unknown as THREE.Material);
-    mesh.frustumCulled = false;
-    return mesh;
-  }
-  const material = new THREE.MeshLambertMaterial({ vertexColors: false, side: THREE.DoubleSide });
-  material.customProgramCacheKey = () => `grass-${layer.seg}-${crops}`;
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms, own, { wWind: weatherUniforms.wWind });
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-attribute vec2 aOffset;
-attribute vec4 aRand;
-uniform vec2 grassCenter;
-uniform vec2 grassTexCenter;
-uniform vec2 wWind;
-uniform float grassPatch;
-uniform float grassHole;
-uniform float grassEdge;
-uniform float grassSpan;
-uniform sampler2D grassHeight;
-uniform sampler2D grassDensity;
-uniform sampler2D grassCrop;
-uniform sampler2D grassCropColor;
-uniform float grassFade;
-uniform float lifeTime;
-varying float vTip;
-varying vec3 vGrassColor;`
-      )
-      .replace(
-        "#include <begin_vertex>",
-        `
-        // Each blade keeps its spot on the ground: the patch wraps around the
-        // camera's target, so blades only come and go at its edge.
-        vec2 world = aOffset + grassPatch * floor((grassCenter - aOffset) / grassPatch + 0.5);
-        vec2 rel = (world - grassCenter) / grassPatch;
-        vec2 uvG = (world - grassTexCenter) / grassSpan + 0.5;
-        float dens = texture2D(grassDensity, uvG).r;
-        // Shrink toward the patch's edge, so it never shows.
-        float edge = 1.0 - smoothstep(grassEdge, 0.5, length(rel) + (aRand.y - 0.5) * 0.12);
-        // The far layer leaves out what the near one covers, blending across.
-        float fromEye = length(world - grassCenter);
-        edge *= grassHole > 0.0 ? smoothstep(grassHole * 0.8, grassHole, fromEye + (aRand.x - 0.5) * grassHole * 0.2) : 1.0;
-        ${
-          crops
-            ? `// The crop here: how thickly, how tall (metres), its colour.
-        vec4 cropHere = texture2D(grassCrop, uvG);
-        float grow = step(aRand.x, cropHere.r) * edge * grassFade;
-        float h = cropHere.g * (0.8 + 0.35 * aRand.y) * ${METER.toFixed(6)} * grow;
-        float w = (0.8 + 0.4 * aRand.w) * ${METER.toFixed(6)} * grow;`
-            : `float grow = step(aRand.x, dens) * edge * grassFade;
-        float h = (0.25 + 0.45 * aRand.y * aRand.y) * ${METER.toFixed(6)} * grow;
-        float w = (0.35 + 0.3 * aRand.w) * ${METER.toFixed(6)} * grow;`
-        }
-        float ground = texture2D(grassHeight, uvG).r;
-        float c = cos(aRand.z), s = sin(aRand.z);
-        vec3 transformed = vec3((position.x * c - position.z * s) * w, position.y * h, (position.x * s + position.z * c) * w);
-        // The wind: gusts rolling across, and each blade's own flutter.
-        float gust = sin(world.x * 2200.0 + lifeTime * 1.6) * 0.5 + sin(world.y * 1700.0 + lifeTime * 1.1) * 0.5;
-        // Stronger and faster with the weather's wind (weather.ts), bent the way it blows.
-        float windS = length(wWind);
-        vec2 lean = normalize(wWind + vec2(1.0, 0.4) * 0.6);
-        float bend = (0.25 + 0.35 * gust + 0.15 * sin(lifeTime * (4.0 + 0.4 * windS) + aRand.z * 7.0)) * (0.55 + 0.09 * windS) * position.y * position.y;
-        transformed.x += bend * h * 0.65 * lean.x;
-        transformed.z += bend * h * 0.65 * lean.y;
-        transformed += vec3(world.x, ground, world.y);
-        vTip = position.y;
-        ${
-          crops
-            ? `// Stems greener below, the ears the crop's colour.
-        vGrassColor = texture2D(grassCropColor, uvG).rgb * (0.85 + 0.3 * aRand.w);`
-            : `// Greener and drier blades, mixed.
-        vGrassColor = mix(vec3(0.16, 0.2, 0.05), vec3(0.42, 0.36, 0.13), aRand.w * 0.8 + aRand.y * 0.2);`
-        }
-        `
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vTip;\nvarying vec3 vGrassColor;")
-      .replace(
-        "#include <color_fragment>",
-        crops
-          ? "#include <color_fragment>\ndiffuseColor.rgb = mix(vGrassColor * vec3(0.55, 0.75, 0.45), vGrassColor, smoothstep(0.45, 0.8, vTip)) * (0.5 + 0.6 * vTip);"
-          : "#include <color_fragment>\ndiffuseColor.rgb = vGrassColor * (0.45 + 0.75 * vTip);"
-      );
-  };
-  const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, ctx.gpu(uniforms, layer.patch, hole, own.grassEdge.value, crops) as unknown as THREE.Material);
   mesh.frustumCulled = false;
   return mesh;
   };

@@ -1,4 +1,4 @@
-// Real-time shadows on the WebGPU path (?webgpu): cascaded shadow maps from
+// Real-time shadows: cascaded shadow maps from
 // the key light (sky.ts `keyLight`: the sun, or the moon at night, a story's
 // held sun included), with three's CSMShadowNode.
 //
@@ -12,8 +12,8 @@
 // turns.
 //
 // `?sombras=0|1|2`: off (the default, for now); three 1024 maps; three 2048 maps.
-// With them comes screen-space AO near the ground (ao.ts). WebGL has none
-// of this (it keeps the baked occlusion and the contact shadows).
+// With them comes screen-space AO near the ground (ao.ts). Off, the map
+// keeps the baked occlusion and the contact shadows.
 //
 // They were drawn but never seen until 2026-12-10: the ground's material
 // reads 14 textures, the three cascades made 17, past WebGPU's default

@@ -7,8 +7,8 @@
 // an id texture (one byte per texel: which territory, 0 for none) for each of
 // the map's two regions, finer over Israel. A tiny palette texture holds each
 // territory's colour and its state (normal, chosen, under the pointer), so a
-// hover changes one texel. The ground's shader (life.ts on WebGL,
-// webgpu/ground.ts on WebGPU) reads the four ids round each point: the share
+// hover changes one texel. The ground's shader (webgpu/ground.ts) reads the
+// four ids round each point: the share
 // of them that match gives a soft edge, and where that share crosses one half
 // it draws a line about a pixel wide at any zoom. Picking reads the same ids
 // on the CPU at the ground point under the pointer: no rays against polygons.
@@ -78,60 +78,6 @@ export const territoryUniforms = {
   /** 0: the faint everyday look; 1: "Territorios" on. */
   territoryMode: { value: 0 },
 };
-
-// In life.ts's fragment shader (WebGL): `vLife` is the ground's world x, z;
-// `water`, `sea` and `px` (world units per pixel) are already worked out.
-export const TERRITORY_GLSL = /* glsl */ `
-  if (territoryOn > 0.5) {
-    vec2 tD = (vLife - territoryDetailBox.xy) / (territoryDetailBox.zw - territoryDetailBox.xy);
-    bool tIn = tD.x > 0.0 && tD.x < 1.0 && tD.y > 0.0 && tD.y < 1.0;
-    vec2 tSize = tIn ? territorySize.zw : territorySize.xy;
-    vec2 tP = (tIn ? tD : (vLife - territoryWideBox.xy) / (territoryWideBox.zw - territoryWideBox.xy)) * tSize - 0.5;
-    vec2 tF = fract(tP);
-    ivec2 t0 = ivec2(floor(tP));
-    ivec2 tHi = ivec2(tSize) - 1;
-    ivec2 c00 = clamp(t0, ivec2(0), tHi);
-    ivec2 c11 = clamp(t0 + 1, ivec2(0), tHi);
-    float i00, i10, i01, i11;
-    if (tIn) {
-      i00 = texelFetch(territoryDetail, c00, 0).r; i10 = texelFetch(territoryDetail, ivec2(c11.x, c00.y), 0).r;
-      i01 = texelFetch(territoryDetail, ivec2(c00.x, c11.y), 0).r; i11 = texelFetch(territoryDetail, c11, 0).r;
-    } else {
-      i00 = texelFetch(territoryWide, c00, 0).r; i10 = texelFetch(territoryWide, ivec2(c11.x, c00.y), 0).r;
-      i01 = texelFetch(territoryWide, ivec2(c00.x, c11.y), 0).r; i11 = texelFetch(territoryWide, c11, 0).r;
-    }
-    // How much of the four round the point each of them covers (bilinear):
-    // the point belongs to the one that covers most, so borders follow a
-    // smooth line, not the texels' steps; one half is the border.
-    #define T_COV(v) mix(mix(step(abs(i00 - v), 0.002), step(abs(i10 - v), 0.002), tF.x), mix(step(abs(i01 - v), 0.002), step(abs(i11 - v), 0.002), tF.x), tF.y)
-    float tId = i00;
-    float tCov = T_COV(i00);
-    float tC = T_COV(i10);
-    if (tC > tCov) { tCov = tC; tId = i10; }
-    tC = T_COV(i01);
-    if (tC > tCov) { tCov = tC; tId = i01; }
-    tC = T_COV(i11);
-    if (tC > tCov) { tCov = tC; tId = i11; }
-    #undef T_COV
-    float tPx = abs(tCov - 0.5) / max(fwidth(tCov), 1e-4);
-    if (tId > 0.002) {
-      vec4 pal = texelFetch(territoryPalette, ivec2(int(tId * 255.0 + 0.5), 0), 0);
-      // The maps' tints are pale: livelier with "Territorios" on.
-      pal.rgb = clamp(mix(vec3(dot(pal.rgb, vec3(0.333))), pal.rgb, 1.0 + 1.2 * territoryMode), 0.0, 1.0);
-      float emph = clamp((pal.a - 0.5) * 2.0, 0.0, 1.0);
-      float land = 1.0 - max(water, sea);
-      // The area: a wash of its colour, less on water, gone right down among
-      // the towns (where the ground's own colours matter more).
-      float wash = (mix(mix(0.08, 0.18, land), mix(0.16, 0.36, land), territoryMode) + emph * 0.25 * territoryMode) * smoothstep(0.001, 0.008, px);
-      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.6 + pal.rgb * 0.55, wash);
-      // The border: about a pixel wide (more for the one under the pointer).
-      float tHalf = 0.5 + 0.35 * territoryMode + emph * territoryMode;
-      float edge = (1.0 - smoothstep(tHalf, tHalf + 1.0, tPx)) * smoothstep(0.0003, 0.002, px);
-      vec3 lineC = mix(pal.rgb * 0.55, vec3(1.0), 0.15 + 0.5 * emph * territoryMode);
-      diffuseColor.rgb = mix(diffuseColor.rgb, lineC, edge * 0.85);
-    }
-  }
-`;
 
 type Region = { lon: [number, number]; lat: [number, number] };
 

@@ -1,8 +1,8 @@
 // The roads of each era, painted into the ground (src/data/roads.json, from
 // the TNM appendix maps: plans/research/roads.md). They are drawn on a mask
 // over the map's regions (the land of Israel in detail, the whole map
-// coarser) as thin lines, which the ground's shader (life.ts,
-// webgpu/ground.ts) paints. So the roads lie on the terrain at any relief
+// coarser) as thin lines, which the ground's shader
+// (webgpu/ground.ts) paints. So the roads lie on the terrain at any relief
 // and cost nothing to draw. A mask can't draw a line thinner than its
 // texel, so close in the roads become strips. The mask is drawn again only
 // when the year's set of roads changes.
@@ -20,6 +20,7 @@
 // another stays paved. Being packed, the mask is read texel by texel (four
 // reads) and blended in the shader.
 import * as THREE from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 import roads from "@/data/roads.json";
 
@@ -42,104 +43,15 @@ export const roadUniforms = {
   roadOn: { value: 0 },
 };
 
-/** The roads' declarations in the ground's shader (life.ts): the mask read into r main, g track, b paved. */
-export const ROAD_DECLARATIONS = /* glsl */ `
-uniform sampler2D roadMask;
-uniform vec4 roadWideBox, roadDetailBox, roadWideRect, roadDetailRect;
-uniform float roadOn;
-vec3 roadTexel(ivec2 c) {
-  vec2 t = texelFetch(roadMask, c, 0).rg;
-  float r = floor(t.r * 255.0 + 0.5);
-  float paved = step(127.5, r);
-  float cov = (r - 128.0 * paved) / 127.0;
-  return vec3(cov, t.g, cov * paved);
-}
-vec3 roadAt(vec2 dU, vec4 rect) {
-  vec2 q = rect.xy + dU * rect.zw - 0.5;
-  vec2 i = floor(q);
-  vec2 f = q - i;
-  ivec2 lo = ivec2(rect.xy);
-  ivec2 hi = ivec2(rect.xy + rect.zw) - 1;
-  ivec2 a = clamp(ivec2(i), lo, hi);
-  ivec2 b = clamp(ivec2(i) + 1, lo, hi);
-  return mix(mix(roadTexel(a), roadTexel(ivec2(b.x, a.y)), f.x), mix(roadTexel(ivec2(a.x, b.y)), roadTexel(b), f.x), f.y);
-}
-`;
-
-/** The roads part of the ground's shader; `px` (world size of a screen pixel) is in scope. */
-export const ROAD_GLSL = /* glsl */ `
-  if (roadOn > 0.5 && max(water, sea) < 0.5) {
-    vec2 dU = (vLife - roadDetailBox.xy) / (roadDetailBox.zw - roadDetailBox.xy);
-    bool inDetail = dU.x > 0.0 && dU.x < 1.0 && dU.y > 0.0 && dU.y < 1.0;
-    vec3 rm = inDetail ? roadAt(dU, roadDetailRect) : roadAt(clamp((vLife - roadWideBox.xy) / (roadWideBox.zw - roadWideBox.xy), 0.0, 1.0), roadWideRect);
-    // A thin line one texel of the mask wide; close in, strips take over.
-    float main_ = smoothstep(0.15, 0.6, rm.r);
-    float track = smoothstep(0.15, 0.6, rm.g) * 0.7;
-    // From very high up, only the great roads, and faintly.
-    float far = smoothstep(0.02, 0.2, px);
-    track *= 1.0 - far;
-    main_ *= 1.0 - far * 0.5;
-    vec3 earth = vec3(0.55, 0.45, 0.32) * (0.92 + 0.16 * lifeNoise(vLife * 3000.0));
-    vec3 stone = vec3(0.56, 0.54, 0.5) * (0.85 + 0.3 * lifeNoise(vLife * 9000.0));
-    vec3 roadC = mix(earth, stone, smoothstep(0.5, 0.9, rm.b));
-    // Close in, the roads are real strips on the ground instead (roadStrips).
-    float handOff = smoothstep(0.0025, 0.0035, px);
-    diffuseColor.rgb = mix(diffuseColor.rgb, roadC, max(main_, track) * 0.75 * handOff);
-  }
-`;
-
 /**
- * The mask's quads on WebGL. Each carries its stretch (a, b in mask texels),
- * its half width and kind, and the rectangle of its region, which it may not
- * leave.
+ * What draws the mask: the map's renderer and the mask's node material
+ * (webgpu/ground.ts roadMaskNodeMaterial). Each quad carries its stretch (a,
+ * b in mask texels), its half width and kind, and the rectangle of its
+ * region, which it may not leave.
  */
-const maskMaterialGL = () =>
-  new THREE.ShaderMaterial({
-    vertexShader: /* glsl */ `
-      attribute vec4 aSeg;
-      attribute vec4 aInfo;
-      attribute vec4 aClip;
-      varying vec2 vP;
-      varying vec4 vSeg;
-      varying vec4 vInfo;
-      varying vec4 vClip;
-      void main() {
-        vP = position.xy;
-        vSeg = aSeg;
-        vInfo = aInfo;
-        vClip = aClip;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      varying vec2 vP;
-      varying vec4 vSeg;
-      varying vec4 vInfo;
-      varying vec4 vClip;
-      void main() {
-        if (vP.x < vClip.x || vP.y < vClip.y || vP.x > vClip.z || vP.y > vClip.w) discard;
-        vec2 ab = vSeg.zw - vSeg.xy;
-        float t = clamp(dot(vP - vSeg.xy, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-        float d = length(vP - vSeg.xy - ab * t);
-        // A line of the given half width as a canvas draws it (box filtered), round ends.
-        float cov = clamp(vInfo.x + 0.5 - d, 0.0, 1.0);
-        if (cov < 0.5 / 127.0) discard;
-        float kind = vInfo.y;
-        float r = kind < 1.5 ? (floor(cov * 127.0 + 0.5) + (kind > 0.5 ? 128.0 : 0.0)) / 255.0 : 0.0;
-        gl_FragColor = vec4(r, kind > 1.5 ? cov : 0.0, 0.0, 0.0);
-      }`,
-    side: THREE.DoubleSide,
-    depthTest: false,
-    depthWrite: false,
-    blending: THREE.CustomBlending,
-    blendEquation: THREE.MaxEquation,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneFactor,
-  });
-
-/** What draws the mask: the map's renderer, and on WebGPU the node material (webgpu/ground.ts roadMaskNodeMaterial). */
 export type RoadPainter = {
-  renderer: Pick<THREE.WebGLRenderer, "getRenderTarget" | "setRenderTarget" | "getClearColor" | "getClearAlpha" | "setClearColor" | "clear" | "render">;
-  gpuMaterial?: () => THREE.Material;
+  renderer: Pick<WebGPURenderer, "getRenderTarget" | "setRenderTarget" | "getClearColor" | "getClearAlpha" | "setClearColor" | "clear" | "render">;
+  gpuMaterial: () => THREE.Material;
 };
 
 export function createRoads(
@@ -166,9 +78,8 @@ export function createRoads(
   const wideRegion = regionOf(wide, WIDE_WIDTH, detailRegion.rect.w);
   const maskWidth = DETAIL_WIDTH;
   const maskHeight = detailRegion.rect.w + wideRegion.rect.w;
-  const gpu = !!painter?.gpuMaterial;
   const targetOptions = { format: THREE.RGFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
-  const target = painter ? (gpu ? new THREE.RenderTarget(maskWidth, maskHeight, targetOptions) : new THREE.WebGLRenderTarget(maskWidth, maskHeight, targetOptions)) : null;
+  const target = painter ? new THREE.RenderTarget(maskWidth, maskHeight, targetOptions) : null;
   if (target) target.texture.colorSpace = THREE.NoColorSpace;
   roadUniforms.roadMask.value = target?.texture ?? null;
   roadUniforms.roadWideBox.value.copy(wideRegion.box);
@@ -177,11 +88,11 @@ export function createRoads(
   roadUniforms.roadDetailRect.value.copy(detailRegion.rect);
 
   // The quads, seen by a camera whose units are the mask's texels, row 0 the
-  // north edge of the detailed region. (A WebGPU render target has its row 0
-  // at the top of the picture, WebGL's at the bottom: the camera flips.)
+  // north edge of the detailed region (a render target has its row 0 at the
+  // top of the picture).
   const maskScene = new THREE.Scene();
-  const maskCamera = gpu ? new THREE.OrthographicCamera(0, maskWidth, 0, maskHeight, -1, 1) : new THREE.OrthographicCamera(0, maskWidth, maskHeight, 0, -1, 1);
-  const maskMaterial = painter ? (painter.gpuMaterial?.() ?? maskMaterialGL()) : null;
+  const maskCamera = new THREE.OrthographicCamera(0, maskWidth, 0, maskHeight, -1, 1);
+  const maskMaterial = painter ? painter.gpuMaterial() : null;
   let maskGeometry = new THREE.BufferGeometry();
   const maskMesh = maskMaterial ? new THREE.Mesh(maskGeometry, maskMaterial) : null;
   if (maskMesh) {
@@ -245,7 +156,7 @@ export function createRoads(
     const before = r.getRenderTarget();
     r.getClearColor(clearColor);
     const alpha = r.getClearAlpha();
-    r.setRenderTarget(target as THREE.WebGLRenderTarget);
+    r.setRenderTarget(target);
     r.setClearColor(0x000000, 0);
     r.clear(true, false, false);
     r.render(maskScene, maskCamera);

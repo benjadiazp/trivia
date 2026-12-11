@@ -1,4 +1,4 @@
-// The sky's moving things on the WebGPU path (?webgpu), in TSL: life.ts
+// The sky's moving things, in TSL, the materials of life.ts's
 // createClouds (clouds with volume, marched through their slab),
 // createCloudLayer (thin cirrus and scud), and createBirds.
 import * as THREE from "three/webgpu";

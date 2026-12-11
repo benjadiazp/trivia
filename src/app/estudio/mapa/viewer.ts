@@ -13,7 +13,8 @@ import modelData from "@/data/models.json";
 import { METER } from "./units";
 import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
-import { animTexture, animateMaterial, clipState, type AnimData } from "./animation";
+import { animTexture, clipState, type AnimData } from "./animation";
+import { animateMaterial } from "./viewerAnimation";
 import { applyPose, evaluateShots, makePose, prepareShots, type PathKey, type Shot } from "./cinema";
 
 type Entry = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData; referenceFrom?: string };
@@ -129,7 +130,9 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
   const debrisRoot = new THREE.Group();
   debrisRoot.scale.setScalar(1 / METER);
   scene.add(debrisRoot);
-  const debris = createDebris(debrisRoot as unknown as THREE.Scene);
+  // The workbench draws with WebGL (the map's masonry is a WebGPU node
+  // material): its blocks in plain vertex colours.
+  const debris = createDebris(debrisRoot as unknown as THREE.Scene, (() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true })) as unknown as Parameters<typeof createDebris>[1]);
 
   const box = new THREE.Box3Helper(new THREE.Box3(), "#ff3d7f");
   box.visible = false;

@@ -1,6 +1,5 @@
-// The WebGPU path's materials (?webgpu): TSL node materials standing for the
-// GLSL that the WebGL path patches in with onBeforeCompile, which WebGPU
-// doesn't run. Each says which GLSL it follows; what it leaves out is listed
+// The map's own node materials (TSL): masonry, the city walls, the streets,
+// the glTF models' materials, point sprites. What each leaves out is listed
 // with it.
 import * as THREE from "three/webgpu";
 import {
@@ -176,10 +175,11 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
 
 
 /**
- * cityWallMaterial.ts in TSL: masonry in metres, every vertex of a stretch
- * that has given way (`aDelay`) brought down to its stub (`aStub`) once
- * `since` (seconds since the town's walls fell; below 0, standing) passes
- * it. Same `{ material, since }` as createWallMaterial.
+ * The city walls' material (cityWalls.ts): masonry in metres, every vertex
+ * of a stretch that has given way (`aDelay`: seconds after the fall when it
+ * gives way; 1e6 never) brought down to its stub (`aStub`: the height in
+ * metres it falls to) once `since` (seconds since the town's walls fell;
+ * below 0, standing) passes `aDelay` + 0.05.
  */
 export function wallNodeMaterial() {
   const since = { value: -1 };

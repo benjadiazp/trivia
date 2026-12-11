@@ -1,5 +1,5 @@
-// What the WebGPU path's materials share (?webgpu): the shared `{ value }`
-// uniforms of the GLSL side read by nodes, the noise, the clouds' density,
+// What the map's node materials share: the shared `{ value }` uniforms the
+// map's modules keep (life.ts, sky.ts, roads.ts...) read by nodes, the noise, the clouds' density,
 // and the trains of waves of the water and the rivers. One TSL function per
 // effect, so every material that shows it draws it the same way.
 //
@@ -15,7 +15,7 @@ import { skyUniforms } from "../sky";
 export type N = any;
 
 /**
- * A shared `{ value }` uniform of the GLSL side, read each frame by a node.
+ * A shared `{ value }` uniform of the map's modules, read each frame by a node.
  * In the render's shared group: a uniform in the default (object) group is
  * copied into every drawn object's own buffer and written again for each,
  * which three's renderer spends CPU on per draw.
@@ -28,7 +28,7 @@ const placeholder = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 placeholder.needsUpdate = true;
 
 /**
- * A shared texture uniform of the GLSL side, sampled at `uv`: the node
+ * A shared texture uniform of the map's modules, sampled at `uv`: the node
  * follows its `.value` (it may be made, or replaced, after the material).
  * `at`: how to sample ("auto" only outside branches and loops).
  */
@@ -73,7 +73,7 @@ export const noise = Fn(([p]: [N]) => {
   return mix(mix(hash(i), hash(i.add(vec2(1, 0))), f.x), mix(hash(i.add(vec2(0, 1))), hash(i.add(vec2(1, 1))), f.x), f.y);
 });
 
-// --- Clouds (life.ts CLOUD_GLSL) -----------------------------------------------------
+// --- Clouds (life.ts's cloud texture) -----------------------------------------------
 /** The cloud texture sampled at `uv` (see sharedTexture for `at`). */
 export const cloudAt = (uv: N, at: Parameters<typeof sharedTexture>[2] = "auto"): N => {
   ensureClouds();

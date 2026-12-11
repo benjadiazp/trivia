@@ -1,6 +1,6 @@
-// vfx.ts's particles on the WebGPU path (?webgpu), in TSL: cards facing the
-// camera, spun and sized per particle, a picture of the atlas each. The CPU
-// still moves them (as on WebGL); a compute pass for them is for later.
+// vfx.ts's particles, in TSL: cards facing the camera, spun and sized per
+// particle, a picture of the atlas each. The CPU moves them; a compute pass
+// for them is for later.
 import * as THREE from "three/webgpu";
 import { attribute, cameraWorldMatrix, cos, float, mix, positionGeometry, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { u, type N } from "./common";

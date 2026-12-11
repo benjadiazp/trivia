@@ -1,5 +1,5 @@
-// Contact shadows wherever no shadow maps are drawn (WebGL, and WebGPU with
-// its shadows off, the default): a soft dark patch on the ground under each
+// Contact shadows wherever no shadow maps are drawn (the shadows off, the
+// default): a soft dark patch on the ground under each
 // person, animal and small thing near the camera, so they stand on the ground
 // instead of floating over it. The buildings carry their contact with the
 // ground in their bake (scripts/models/blender-pbr.py) and in the masonry's

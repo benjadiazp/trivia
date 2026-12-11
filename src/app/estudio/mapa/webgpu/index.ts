@@ -1,12 +1,11 @@
-// The WebGPU path of the map (graphics.ts: ?webgpu or the Gráficos panel):
-// loaded only when chosen and the browser has WebGPU, so the WebGL path
-// never downloads three/webgpu.
+// The map's renderer and its node materials, passes and compute work: the
+// map draws only with WebGPU (owner, 2026-12-11; where the browser has none,
+// BibleMap.tsx shows a message instead). Loaded by scene.ts while the
+// terrain downloads, once the browser is known to have WebGPU.
 //
-// Each module that draws with a GLSL patch on WebGL has its node material
-// here (materials.ts and the files beside it), picked by scene.ts when `gpu`
-// is set. Nothing is hidden on this path: a stock material is converted by
-// the renderer, but an onBeforeCompile patch is silently left out, so new
-// materials are written in TSL.
+// A stock material is converted by the renderer, but an onBeforeCompile
+// patch is silently left out, so the map's materials are written in TSL
+// (materials.ts and the files beside it).
 import * as THREE from "three/webgpu";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
@@ -56,7 +55,7 @@ export { createGpuWater } from "./water";
 
 /**
  * A WebGPURenderer on the WebGPU backend (three would silently fall back to
- * WebGL 2 otherwise: then this path refuses, and the map uses WebGL).
+ * WebGL 2 otherwise: then this refuses, and the map shows its message).
  * `timing`: GPU timestamps for the profiler (?depurar).
  */
 export async function createRenderer(timing: boolean) {

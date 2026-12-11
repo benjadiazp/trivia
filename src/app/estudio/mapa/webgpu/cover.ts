@@ -1,7 +1,6 @@
-// What grows and lies on the ground near the camera, on the WebGPU path
-// (?webgpu), in TSL: grass.ts (the blades), groundCover.ts (stones and
-// shrubs) and flora.ts (wildflowers). Placement stays in the vertex stage,
-// as on WebGL: each copy finds its spot in the patch round the camera and
+// What grows and lies on the ground near the camera, in TSL: grass.ts (the
+// blades), groundCover.ts (stones and shrubs) and flora.ts (wildflowers).
+// Placement is in the vertex stage: each copy finds its spot in the patch round the camera and
 // its height and kind of ground from the small maps the CPU fills when the
 // camera has moved on. (Moving it to a compute pass that keeps only the
 // copies that grow, drawn indirectly, is left for later: the patches are
@@ -29,8 +28,8 @@ export type GrassUniforms = { grassCenter: V2; grassTexCenter: V2; grassSpan: Nu
  */
 export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number, edge: number, crops = false) {
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide });
-  // Both sides lit as the front (as the WebGL material draws them): the
-  // back of a blade or a card is not in its own shadow.
+  // Both sides lit as the front: the back of a blade or a card is not in
+  // its own shadow.
   m.normalNode = normalViewGeometry;
   const center = shared(g.grassCenter, new THREE.Vector2());
   const texCenter = shared(g.grassTexCenter, new THREE.Vector2());
@@ -153,8 +152,8 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
 /** flora.ts's clumps: the atlas's picture of each copy's kind (`kinds` side by side). */
 export function floraNodeMaterial(map: THREE.Texture, kinds: number) {
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.5 });
-  // Both sides lit as the front (as the WebGL material draws them): the
-  // back of a blade or a card is not in its own shadow.
+  // Both sides lit as the front: the back of a blade or a card is not in
+  // its own shadow.
   m.normalNode = normalViewGeometry;
   const kind: N = attribute("aKind", "float");
   m.colorNode = texture(map, vec2(uv().x.add(kind).div(kinds), uv().y));

@@ -1,4 +1,4 @@
-// The weather on the WebGPU path (weather.ts gives the values): rain, snow,
+// The weather's drawing (weather.ts gives the values): rain, snow,
 // hail and blowing dust falling round the camera, rain splashing on the
 // ground, lightning bolts, and what the weather does to the ground and the
 // buildings (wet and darker, puddles that mirror the sky, rain rings in

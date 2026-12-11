@@ -45,7 +45,7 @@ const seeded = (text: string) => {
 };
 
 /**
- * What the facade shader draws on a box (see FACADE): plain, a house (stone
+ * What the facade shader draws on a box (webgpu/blocks.ts): plain, a house (stone
  * courses, a door on its front, small high windows, a parapet), city wall,
  * tower, gate, fine temple ashlar, outside stair, or mud brick.
  */
@@ -344,83 +344,6 @@ function jerusalemTemple(year: number, add: (i: Omit<Instance, "y"> & { y?: numb
   return 0;
 }
 
-// The facade shader: draws on each building what is too small to model,
-// sized from the building's own measures, so a house always has one door
-// and a wall its courses. Up close it shows the masonry (stone courses with
-// staggered joints, mud bricks), the plank door on a house's front with its
-// lintel, small high windows (study edition, "Una casa del siglo primero"),
-// a lighter parapet and the roof hatch; gates get their dark passage. From
-// afar the detail fades into the plain colour, so it never shimmers.
-const FACADE = /* glsl */ `
-if (vKind > 0.5) {
-  vec3 p = vCityP;
-  float h = vCitySize.y;
-  bool top = vCityN.y > 0.5;
-  bool alongZ = abs(vCityN.x) > 0.5;
-  float u = alongZ ? p.z : p.x;
-  float faceW = alongZ ? vCitySize.z : vCitySize.x;
-  float k = floor(vKind + 0.5);
-  // World units per pixel: how much detail this pixel can carry.
-  float px = max(length(fwidth(p)), 1e-6);
-  vec3 c = diffuseColor.rgb;
-  if (k == 6.0) {
-    // Stair steps.
-    float st = fract(p.y / (h / 9.0));
-    c *= 1.0 - 0.25 * smoothstep(0.75, 0.95, st) * (1.0 - smoothstep(h / 40.0, h / 12.0, px));
-  } else if (top) {
-    // The flat roof: a lighter parapet round the edge, beaten earth inside,
-    // and the hatch down into the house.
-    float edge = min(vCitySize.x * 0.5 - abs(p.x), vCitySize.z * 0.5 - abs(p.z));
-    float rim = min(vCitySize.x, vCitySize.z) * 0.09;
-    float fine = 1.0 - smoothstep(rim * 0.3, rim * 1.2, px);
-    c *= mix(1.0, edge < rim ? 1.08 : 0.86, fine);
-    if (k == 1.0 || k == 7.0) {
-      vec2 hatch = abs(p.xz - vec2(vCitySize.x * 0.22, -vCitySize.z * 0.18));
-      float hs = min(vCitySize.x, vCitySize.z) * 0.09;
-      c = mix(c, vec3(0.12, 0.09, 0.07), step(max(hatch.x, hatch.y), hs) * fine);
-    }
-  } else if (abs(vCityN.y) < 0.5) {
-    // Masonry: stone courses with staggered joints, or small mud bricks.
-    // A footing's courses are about half a metre (world units: 1 m = 0.0001).
-    float course = k == 8.0 ? 0.000055 : k == 7.0 ? h / 14.0 : k == 5.0 ? h / 12.0 : k == 1.0 ? h / 7.0 : h / 10.0;
-    float blockW = course * (k == 7.0 ? 2.2 : k == 5.0 ? 3.0 : k == 8.0 ? 2.0 : 1.8);
-    float row = floor(p.y / course);
-    float fy = fract(p.y / course);
-    float bx = u / blockW + row * 0.5;
-    float fx = fract(bx);
-    float fine = 1.0 - smoothstep(course * 0.12, course * 0.45, px);
-    float joint = max(1.0 - smoothstep(0.0, 0.1, min(fy, 1.0 - fy)), 1.0 - smoothstep(0.0, 0.06, min(fx, 1.0 - fx)));
-    float n = fract(sin(dot(vec2(row, floor(bx)), vec2(12.9898, 78.233))) * 43758.5453);
-    c *= 1.0 + ((n - 0.5) * 0.14 - joint * 0.2) * fine;
-    // Walls: a sloping base of larger stones (lfb lesson 30); the top course lighter.
-    if ((k == 2.0 || k == 3.0 || k == 7.0) && p.y < h * 0.28) c *= mix(1.0, 0.9, fine);
-    float big = 1.0 - smoothstep(h * 0.03, h * 0.12, px);
-    if (p.y > h * 0.9) c *= mix(1.0, 1.07, big);
-    if (k == 1.0 || k == 7.0) {
-      // The door on the front, with a lintel; small high windows.
-      bool front = vCityN.z > 0.5;
-      float dw = faceW * 0.1;
-      float du = abs(u + faceW * 0.18);
-      if (front && du < dw && p.y < h * 0.52) c = mix(c, vec3(0.33, 0.21, 0.12) * (0.85 + 0.15 * step(0.5, fract(u / (dw * 0.5)))), big);
-      if (front && du < dw * 1.5 && abs(p.y - h * 0.56) < h * 0.04) c = mix(c, c * 1.15, big);
-      float wu = min(abs(u - faceW * 0.25), abs(u + faceW * (front ? 0.6 : 0.2)));
-      if (wu < faceW * 0.045 && abs(p.y - h * 0.72) < h * 0.07) c = mix(c, vec3(0.1, 0.08, 0.06), big);
-    }
-    if (k == 3.0) {
-      // Narrow arrow slits in the towers.
-      if (abs(u) < faceW * 0.035 && abs(p.y - h * 0.7) < h * 0.08) c = mix(c, vec3(0.1, 0.08, 0.06), big);
-    }
-    if (k == 4.0 && !alongZ) {
-      // The gate's passage, with its wooden doors.
-      float gw = faceW * 0.16;
-      float arch = h * 0.5 + sqrt(max(0.0, gw * gw - u * u)) * 0.6;
-      if (abs(u) < gw && p.y < arch) c = mix(c, vec3(0.28, 0.18, 0.1) * (0.8 + 0.2 * step(0.5, fract(u / (gw * 0.25)))), big);
-    }
-  }
-  diffuseColor.rgb = c;
-}
-`;
-
 /** All the cities, drawn many at once; updated when the year changes. */
 
 /**
@@ -428,8 +351,8 @@ if (vKind > 0.5) {
  * shader: the symbolic towns, and the buildings of the real-size towns that
  * have no model.
  */
-// On the WebGPU path (?webgpu): the facade's node material (webgpu/blocks.ts),
-// set once by scene.ts before any layer is made.
+// The facade's node material (webgpu/blocks.ts), set once by scene.ts before
+// any layer is made (without it, a plain material: nothing draws blocks then).
 let gpuBlocks: (() => THREE.Material) | null = null;
 export const setGpuBlocks = (make: (() => THREE.Material) | null) => {
   gpuBlocks = make;
@@ -441,25 +364,6 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
   const material = gpuBlocks ? (gpuBlocks() as THREE.MeshLambertMaterial) : new THREE.MeshLambertMaterial({ color: "#ffffff" });
   // The node material reads each copy's size from its own attribute.
   const sized = !!gpuBlocks;
-  if (!sized) material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aKind;\nvarying vec3 vCityP;\nvarying vec3 vCityN;\nvarying vec3 vCitySize;\nvarying float vKind;")
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-          vCitySize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-        #else
-          vCitySize = vec3(1.0);
-        #endif
-        vCityP = position * vCitySize;
-        vCityN = normal;
-        vKind = aKind;`
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vCityP;\nvarying vec3 vCityN;\nvarying vec3 vCitySize;\nvarying float vKind;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\n" + FACADE);
-  };
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   // Each colour as written, parsed once (a town has a few dozen; its blocks thousands).

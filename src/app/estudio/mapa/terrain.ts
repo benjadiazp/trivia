@@ -379,7 +379,7 @@ export function paint(
     // The fine heights have no sea floor (the sea reads 0): take its depth
     // from the coarser maps, so the sea's color matches theirs.
     coarseSea?: boolean;
-    // The WebGPU path relights the ground with the sun of the hour: the
+    // The ground is relit with the sun of the hour: the
     // surface's normal (world x, z), two bytes a sample, rows from the
     // south edge up (as the colour canvases are read, flipped). Its shader
     // works out from it the relief shading painted into the colours, to take
@@ -773,15 +773,15 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
 export type FineGround = ReturnType<typeof fineGround>;
 
 /** A fine tile's painted texture and meshes, once its heights are loaded. */
-/** `withNormals`: also the normal map (the WebGPU path's lighting, see paint). */
-export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid, withNormals = false) {
+/** With its normal map (the ground's lighting, see paint). */
+export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid) {
   const { grid } = fineTile(f, key);
   const canvas = makeCanvas();
   // Rivers as wide on the ground as on the coarser maps.
   const detail = m.meta.regions.detail;
   const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
   const kind = makeCanvas();
-  const normals = withNormals ? new Uint8Array(grid.width * grid.height * 2) : undefined;
+  const normals = new Uint8Array(grid.width * grid.height * 2);
   paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true, normals });
   return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data) };
 }
@@ -804,9 +804,7 @@ export async function buildTerrain(
   meta: TerrainMeta,
   wideHeights: Int16Array,
   detailHeights: Int16Array,
-  colors: { wide?: ColorGrid; detail?: ColorGrid } = {},
-  /** Also the normal maps (the WebGPU path's lighting, see paint). */
-  withNormals = false
+  colors: { wide?: ColorGrid; detail?: ColorGrid } = {}
 ) {
   const m = terrainMath(meta, wideHeights, detailHeights);
   const rivers = snapRivers(m);
@@ -815,8 +813,9 @@ export async function buildTerrain(
   const wideKind = makeCanvas();
   const detailKind = makeCanvas();
   const { wide, detail } = meta.regions;
-  const wideNormals = withNormals ? new Uint8Array(wide.width * wide.height * 2) : undefined;
-  const detailNormals = withNormals ? new Uint8Array(detail.width * detail.height * 2) : undefined;
+  // With the normal maps (the ground's lighting, see paint).
+  const wideNormals = new Uint8Array(wide.width * wide.height * 2);
+  const detailNormals = new Uint8Array(detail.width * detail.height * 2);
   paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide, kind: wideKind, normals: wideNormals });
   await breathe();
   paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5, colors: colors.detail, kind: detailKind, normals: detailNormals });

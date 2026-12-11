@@ -1,5 +1,4 @@
-// The 3D models on the WebGPU path (?webgpu): the same copies as models.ts,
-// but the GPU picks what to draw. Every copy (its place, facing, size) lives
+// The 3D models (models.ts's list): the GPU picks what to draw. Every copy (its place, facing, size) lives
 // in a storage buffer, written again only when the copies change (`set`) or,
 // for the few that move, their own stretch of it each frame. A compute pass
 // then tests each copy against the view, picks its level of detail by

@@ -16,12 +16,9 @@ import * as THREE from "three";
 import { KIND, createBlockLayer, type Instance } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { monument } from "./monuments";
-import { createMasonryMaterial } from "./masonry";
 import type { Breakable } from "./debris";
-import { withGroundDetail } from "./groundDetail";
 import type { Pad } from "./pads";
 import { regroundWall, wallBlocks } from "./cityWalls";
-import { createWallMaterial } from "./cityWallMaterial";
 import { guardOf, planKey } from "./townPlan";
 import { BUDGET } from "./memory";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
@@ -88,16 +85,13 @@ export type TownContext = Omit<BuildContext, "crowdCap"> & {
   keepPads: (pads: Map<string, Pad[]>) => void;
   /** Every other place on the map, to be given a town of its own. */
   places: TownPlace[];
-  /**
-   * On the WebGPU path: the node materials (webgpu/materials.ts) for the
-   * walls, the great buildings and the streets, in place of the GLSL ones.
-   */
-  gpu?: {
+  /** The node materials (webgpu/materials.ts) for the walls, the great buildings and the streets. */
+  gpu: {
     wall: () => { material: THREE.Material; since: { value: number } };
     monument: () => THREE.Material;
     street: () => THREE.Material;
   };
-  /** Shadow maps are drawn (WebGPU): the towns cast and receive. */
+  /** Shadow maps are drawn: the towns cast and receive. */
   shadows?: boolean;
   /** The frame budget the towns are built on (frameWork.ts); without it, at once. */
   work?: FrameWork;
@@ -146,7 +140,7 @@ export function createTowns(ctx: TownContext) {
   const fallen = new Map<string, number>();
   // The walls (cityWalls.ts): one mesh for each town, built in metres around
   // its middle and placed there.
-  const makeWall = (): { material: THREE.Material; since: { value: number } } => (ctx.gpu ? ctx.gpu.wall() : createWallMaterial());
+  const makeWall = (): { material: THREE.Material; since: { value: number } } => ctx.gpu.wall();
   const wallMaterial = makeWall();
   // A town whose walls are falling gets a material of its own (the same
   // shader), with its own time since they gave way.
@@ -212,16 +206,10 @@ export function createTowns(ctx: TownContext) {
     }
   };
   // The streets: ribbons of packed earth laid on the ground.
-  let streetMaterial: THREE.Material;
-  if (ctx.gpu) streetMaterial = ctx.gpu.street();
-  else {
-    streetMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    // Streets of packed earth and pebbles.
-    streetMaterial.onBeforeCompile = (shader) => withGroundDetail(shader, "soil", 0.8);
-  }
+  const streetMaterial: THREE.Material = ctx.gpu.street();
   let streetMesh: THREE.Mesh | null = null;
   // The great buildings, each made by monuments.ts, merged into one mesh.
-  const monumentMaterial = ctx.gpu ? ctx.gpu.monument() : createMasonryMaterial(METER, {}, undefined, true);
+  const monumentMaterial = ctx.gpu.monument();
   const monumentCache = new Map<string, THREE.BufferGeometry>();
   let monumentMesh: THREE.Mesh | null = null;
   /** The great buildings merged into one geometry, in steps (`pause` before each), not yet shown. */

@@ -4,25 +4,16 @@
 // queries; Safari has none), and how long each part of the frame takes on
 // the CPU (towns, models, travellers, particles...). Averaged over half a
 // second so the numbers can be read. Off, it costs nothing: every call
-// returns at once. On the WebGPU path (?webgpu) the GPU time comes from
-// three's timestamp queries (render and compute passes).
+// returns at once. The GPU time comes from three's timestamp queries (render
+// and compute passes).
 import type * as THREE from "three";
+import type { WebGPURenderer } from "three/webgpu";
 
 /** A part of the scene whose GPU cost the breakdown measures (press G with ?depurar). */
 export type ProfiledPart = { name: string; objects: () => THREE.Object3D[] };
 
-type Timer = { query: WebGLQuery; started: number };
-
-/** What the WebGPU renderer offers the profiler (three/webgpu's WebGPURenderer). */
-type GpuTimed = {
-  isWebGPURenderer: true;
-  resolveTimestampsAsync: (type: "render" | "compute") => Promise<number | undefined>;
-  info: { render: { drawCalls: number; triangles: number } };
-};
-
-export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLElement, on: boolean, requestRender: () => void = () => {}) {
-  const webgpu = (renderer as unknown as Partial<GpuTimed>).isWebGPURenderer ? (renderer as unknown as GpuTimed) : null;
-  // Draws the renderer doesn't count (the WebGPU path's indirect draws).
+export function createProfiler(renderer: WebGPURenderer, container: HTMLElement, on: boolean, requestRender: () => void = () => {}) {
+  // Draws the renderer doesn't count (the models' indirect draws).
   let extra: () => { draws: number; tris: number } = () => ({ draws: 0, tris: 0 });
   let computeSum = 0;
   const sections = new Map<string, number>();
@@ -86,7 +77,7 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     }
   };
   const onKey = (e: KeyboardEvent) => {
-    if ((e.key === "g" || e.key === "G") && !breakdown && ext && parts.length && !(e.target instanceof HTMLInputElement)) {
+    if ((e.key === "g" || e.key === "G") && !breakdown && on && parts.length && !(e.target instanceof HTMLInputElement)) {
       samples.length = 0;
       breakdown = { step: 0, frames: 0, base: 0, hidden: [], result: [] };
       requestRender();
@@ -97,15 +88,10 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
   // The last half second's numbers, for the benchmarks (scripts/bench-map.mjs).
   let last: { fps: number; frameMs: number; gpuMs: number | null; computeMs: number | null; draws: number; tris: number; width: number; height: number; parts: Record<string, number> } | null = null;
 
-  // GPU time: a timer query round each frame's drawing, read back a few
-  // frames later when the GPU has finished.
-  const gl = webgpu ? null : (renderer.getContext() as WebGL2RenderingContext);
-  const ext = on && gl ? (gl.getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null) : on && webgpu ? ({} as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }) : null;
-  // WebGPU: the queries of the frames since the last read, read together.
+  // GPU time (the renderer's timestamps, asked for with ?depurar): the
+  // queries of the frames since the last read, read together.
   let resolving = false;
   let unresolved = 0;
-  const pending: Timer[] = [];
-  let current: Timer | null = null;
 
   if (on) {
     panel = document.createElement("pre");
@@ -131,14 +117,14 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     const now = performance.now();
     const span = now - windowStart;
     if (span < 500 || !frames) return;
-    const info = webgpu ? { calls: webgpu.info.render.drawCalls, triangles: webgpu.info.render.triangles } : renderer.info.render;
+    const info = { calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles };
     const more = extra();
     const ms = frameTime / frames;
     last = {
       fps: 1000 / ms,
       frameMs: ms,
       gpuMs: gpuCount ? gpuSum / gpuCount : null,
-      computeMs: webgpu && gpuCount ? computeSum / gpuCount : null,
+      computeMs: gpuCount ? computeSum / gpuCount : null,
       draws: info.calls + more.draws,
       tris: info.triangles + more.tris,
       width: renderer.domElement.width,
@@ -147,16 +133,16 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
     };
     const lines = [
       `${(1000 / ms).toFixed(0).padStart(4)} fps  ${ms.toFixed(1).padStart(5)} ms/frame`,
-      `gpu   ${ext ? (gpuCount ? (gpuSum / gpuCount).toFixed(1) + " ms" + (webgpu ? ` (compute ${(computeSum / gpuCount).toFixed(2)})` : "") : "…") : "n/a (no timer queries)"}`,
+      `gpu   ${gpuCount ? (gpuSum / gpuCount).toFixed(1) + " ms" + ` (compute ${(computeSum / gpuCount).toFixed(2)})` : "…"}`,
       `size  ${renderer.domElement.width}×${renderer.domElement.height} @${renderer.getPixelRatio()}x`,
-      `draws ${info.calls + more.draws}  tris ${((info.triangles + more.tris) / 1000).toFixed(0)}k${webgpu ? "  (webgpu)" : ""}`,
+      `draws ${info.calls + more.draws}  tris ${((info.triangles + more.tris) / 1000).toFixed(0)}k  (webgpu)`,
       `cpu per frame:`,
       ...[...sections.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `  ${k.padEnd(12)}${(v / frames).toFixed(2).padStart(6)} ms`),
       ...(breakdown
         ? [`gpu by part: measuring ${Math.floor(breakdown.step / 2) + 1}/${parts.length}…`]
         : lastBreakdown.length
           ? [`gpu by part (G again):`, ...lastBreakdown.map(([k, v]) => `  ${k.padEnd(12)}${v.toFixed(2).padStart(6)} ms`)]
-          : ext && parts.length
+          : parts.length
             ? [`G: gpu by part`]
             : []),
     ];
@@ -185,56 +171,29 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
       const t = open.get(name);
       if (t != null) sections.set(name, (sections.get(name) ?? 0) + performance.now() - t);
     },
-    /** Round the drawing itself (GPU time). */
-    beginDraw() {
-      if (!ext || current || !gl) return;
-      const query = gl.createQuery();
-      if (!query) return;
-      gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
-      current = { query, started: performance.now() };
-    },
+    /** Round the drawing itself (GPU time): every pass of the frame is timed, the timestamps read here. */
     endDraw() {
-      if (webgpu && ext) {
-        // Every pass of the frame is timed; read them all every few frames.
-        // three's resolve gives the time of the last frame read, not the sum
-        // of the frames since the last read: that is one frame's time as it
-        // is (it used to be divided by the frames, reading ~4× too low).
-        unresolved++;
-        if (resolving || unresolved < 4) return;
-        resolving = true;
-        unresolved = 0;
-        Promise.all([webgpu.resolveTimestampsAsync("render"), webgpu.resolveTimestampsAsync("compute")])
-          .then(([r, c]) => {
-            const ms = (r ?? 0) + (c ?? 0);
-            gpuSum += ms;
-            computeSum += c ?? 0;
-            gpuCount++;
-            gpuMean = gpuMean === null ? ms : gpuMean * 0.8 + ms * 0.2;
-            if (breakdown) samples.push(ms);
-          })
-          // The renderer went away meanwhile (the page closed).
-          .catch(() => {})
-          .finally(() => (resolving = false));
-        return;
-      }
-      if (!ext || !current || !gl) return;
-      gl.endQuery(ext.TIME_ELAPSED_EXT);
-      pending.push(current);
-      current = null;
-      // Read the ones the GPU has finished.
-      const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
-      while (pending.length && gl.getQueryParameter(pending[0].query, gl.QUERY_RESULT_AVAILABLE)) {
-        const q = pending.shift()!;
-        if (!disjoint) {
-          const ms = gl.getQueryParameter(q.query, gl.QUERY_RESULT) / 1e6;
+      if (!on) return;
+      // Read them all every few frames. three's resolve gives the time of
+      // the last frame read, not the sum of the frames since the last read:
+      // that is one frame's time as it is (it used to be divided by the
+      // frames, reading ~4× too low).
+      unresolved++;
+      if (resolving || unresolved < 4) return;
+      resolving = true;
+      unresolved = 0;
+      Promise.all([renderer.resolveTimestampsAsync("render"), renderer.resolveTimestampsAsync("compute")])
+        .then(([r, c]) => {
+          const ms = (r ?? 0) + (c ?? 0);
           gpuSum += ms;
+          computeSum += c ?? 0;
           gpuCount++;
-          gpuMean = gpuMean === null ? ms : gpuMean * 0.95 + ms * 0.05;
+          gpuMean = gpuMean === null ? ms : gpuMean * 0.8 + ms * 0.2;
           if (breakdown) samples.push(ms);
-        }
-        gl.deleteQuery(q.query);
-      }
-      if (pending.length > 8) gl.deleteQuery(pending.shift()!.query);
+        })
+        // The renderer went away meanwhile (the page closed).
+        .catch(() => {})
+        .finally(() => (resolving = false));
     },
     /** Once a frame, after drawing. */
     frame() {
@@ -268,7 +227,6 @@ export function createProfiler(renderer: THREE.WebGLRenderer, container: HTMLEle
       window.removeEventListener("keydown", onKey);
       if (breakdown) restore(breakdown.hidden);
       panel?.remove();
-      if (gl) for (const q of pending) gl.deleteQuery(q.query);
     },
   };
 }

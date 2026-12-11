@@ -1,8 +1,11 @@
-// The ground on the WebGPU path (?webgpu): life.ts addLife and scene.ts
-// holeUnder in TSL, with roads.ts ROAD_GLSL and territories.ts TERRITORY_GLSL.
+// The ground's node material: the painted map, the living ground (water,
+// sand, flowers, cloud shadows: life.ts's uniforms), the holes under the
+// finer levels (scene.ts holeMask), the roads (roads.ts) and the borders
+// (territories.ts).
 //
-// One difference by design: in life.ts the rivers' and lakes' branch
-// declares its own `sea = 0.0`, which switches off everything in it that is
+// One difference by design from the GLSL ground it replaced (WebGL, removed
+// 2026-12-11): there the rivers' and lakes' branch declared its own
+// `sea = 0.0`, which switches off everything in it that is
 // multiplied by `sea` (sky reflection, glint, shallows, caustics,
 // whitecaps, breakers, surf at the shore; the sea itself is water.ts). What
 // it really draws is the waves' light on the rivers and lakes, so that is
@@ -107,7 +110,7 @@ const roadAt = (dU: N, rect: N): N => {
 };
 
 /**
- * Draws the roads' mask on WebGPU (roads.ts, its GLSL twin there): each
+ * Draws the roads' mask (roads.ts): each
  * stretch a quad whose texels get the coverage of a soft line, packed with
  * its kind, kept where larger (max blending).
  */
@@ -445,7 +448,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       color.assign(mix(color, g.mul(vec3(lit.mul(0.9)).add(giK.mul(0.45))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(0.9)));
     });
 
-    // The fields round the towns (farmland.ts FIELD_GLSL): parcels of
+    // The fields round the towns (farmland.ts's mask): parcels of
     // grain, flax, gardens, fallow, groves and vineyards from the mask the
     // CPU draws round the camera, with rows, terraces and ragged edges.
     const fieldSize = field.box.zw.sub(field.box.xy);

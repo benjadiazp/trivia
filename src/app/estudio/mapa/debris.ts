@@ -11,7 +11,6 @@
 // (wall stretches, towers, houses, a roof) and how they fall.
 import * as THREE from "three";
 import { METER } from "./units";
-import { createMasonryMaterial } from "./masonry";
 
 /** A piece to break: a box standing on the ground, in world units. */
 export type Breakable = {
@@ -64,15 +63,15 @@ type Block = {
   landed: boolean;
 };
 
-/** `gpu`: on the WebGPU path, the blocks' masonry node material (webgpu/materials.ts). */
-export function createDebris(scene: THREE.Scene, gpu?: typeof import("./webgpu/materials").masonryNodeMaterial) {
+/** `gpu`: the blocks' masonry node material (webgpu/materials.ts). */
+export function createDebris(scene: THREE.Scene, gpu: typeof import("./webgpu/materials").masonryNodeMaterial) {
   // A unit block with white vertex colours (the instance colour tints it).
   const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
   box.setAttribute("color", new THREE.Float32BufferAttribute(new Array(box.attributes.position.count * 3).fill(1), 3));
   box.computeVertexNormals();
   // The block's own faces carry the masonry picture: a block is ~1.5 m, so
   // two units of its geometry make a metre-ish patch of stone.
-  const material = gpu ? (gpu(0.6, { instanced: true }) as unknown as THREE.MeshStandardMaterial) : createMasonryMaterial(0.6);
+  const material = gpu(0.6, { instanced: true }) as unknown as THREE.MeshStandardMaterial;
   const collapses = new Map<string, { mesh: THREE.InstancedMesh; blocks: Block[]; pieces: Breakable[]; opts: CollapseOptions; shown: number }>();
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();

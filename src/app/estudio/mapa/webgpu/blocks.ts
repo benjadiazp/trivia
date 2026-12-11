@@ -1,4 +1,4 @@
-// cities.ts's facade shader on the WebGPU path (?webgpu), in TSL: boxes
+// cities.ts's facade shader, in TSL: boxes
 // drawn as houses, walls, towers, gates, stairs, ashlar, brick and footings,
 // by what kind each is. Used by the block layers (cities.ts
 // createBlockLayer: the symbolic towns) and by the houses' stand-ins past

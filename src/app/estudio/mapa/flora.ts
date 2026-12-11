@@ -12,8 +12,8 @@ export type FloraContext = {
   meadowAt: (x: number, z: number) => { green: number; water: boolean };
   groundAt: (x: number, z: number) => number;
   inTown: (x: number, z: number) => boolean;
-  /** On the WebGPU path: the clumps' node material (webgpu/cover.ts). */
-  gpu?: typeof import("./webgpu/cover").floraNodeMaterial;
+  /** The clumps' node material (webgpu/cover.ts). */
+  gpu: typeof import("./webgpu/cover").floraNodeMaterial;
 };
 
 // The picture atlas: 5 kinds side by side.
@@ -108,12 +108,7 @@ export function createFlora(ctx: FloraContext) {
   const kindAttr = new THREE.InstancedBufferAttribute(new Float32Array(6000), 1);
   geometry.setAttribute("aKind", kindAttr);
   const pictures = atlas();
-  const material = ctx.gpu ? (ctx.gpu(pictures, KINDS) as unknown as THREE.MeshLambertMaterial) : new THREE.MeshLambertMaterial({ map: pictures, alphaTest: 0.5, side: THREE.DoubleSide });
-  if (!ctx.gpu) material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\nattribute float aKind;`)
-      .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vec2((uv.x + aKind) / ${KINDS}.0, uv.y);`);
-  };
+  const material = ctx.gpu(pictures, KINDS) as unknown as THREE.MeshLambertMaterial;
   const mesh = new THREE.InstancedMesh(geometry, material, 6000);
   mesh.count = 0;
   mesh.frustumCulled = false;

@@ -1,6 +1,6 @@
 // The map's graphics settings (the "Gráficos" panel, BibleMap.tsx): kept in
 // localStorage under one key, and overridden by the URL for testing
-// (?webgpu, ?webgl, ?sombras=0|1|2, ?nitidez=1.5, ?depurar, ?clima=0,
+// (?sombras=0|1|2, ?nitidez=1.5, ?depurar, ?clima=0,
 // ?lluvia=0|1|2, and the post-processing's ?brillo, ?suavizado, ?color,
 // ?efectos, ?rayos, ?calima, ?escala, ?post=0 for all of it off; the light of
 // the land's ?cielo, ?sondas and the water's ?reflejos), so a test never
@@ -8,12 +8,12 @@
 
 import { MEMORY_TIER } from "./memory";
 
+// The map draws with WebGPU only (owner, 2026-12-11: browsers without it get
+// a message instead of the map, BibleMap.tsx), so there is no renderer to choose.
 export type Graphics = {
-  /** WebGPU or WebGL (also the fallback where WebGPU is missing). */
-  renderer: "webgpu" | "webgl";
-  /** Shadow maps from the sun (WebGPU only): 0 off, 1 normal, 2 high. */
+  /** Shadow maps from the sun: 0 off, 1 normal, 2 high. */
   shadows: 0 | 1 | 2;
-  /** Screen-space ambient occlusion near the ground, with the shadows (WebGPU only). */
+  /** Screen-space ambient occlusion near the ground, with the shadows. */
   ao: boolean;
   /** Pixels per point: 0 follows the GPU (dynamic resolution), else held still. */
   sharpness: number;
@@ -21,9 +21,9 @@ export type Graphics = {
   stats: boolean;
   /** The weather (weather.ts): off keeps the sky fair. */
   weather: boolean;
-  /** Rain, snow and dust falling (WebGPU only): 0 none, 1 half, 2 all. */
+  /** Rain, snow and dust falling: 0 none, 1 half, 2 all. */
   precip: 0 | 1 | 2;
-  // Post-processing (WebGPU only, webgpu/post.ts; «Postproceso» in the panel).
+  // Post-processing (webgpu/post.ts; «Postproceso» in the panel).
   /** «Brillo»: a glow round fire, lamps, lightning and the sun. */
   bloom: boolean;
   /** «Suavizado»: temporal (TRAA), SMAA, FXAA or none. */
@@ -43,7 +43,7 @@ export type Graphics = {
    * names and the picture stay sharp), 0.5-0.99 held.
    */
   renderScale: number;
-  // The light of the land and the reflections (row 48; WebGPU only, webgpu/gi.ts, webgpu/reflections.ts).
+  // The light of the land and the reflections (row 48; webgpu/gi.ts, webgpu/reflections.ts).
   /** «Luz del cielo»: valleys and gorges see less of the sky (sky visibility from the heights). */
   skyLight: boolean;
   /** «Luz rebotada»: irradiance probes (the sky and the sunlit land round each point) instead of one hemisphere light. */
@@ -56,12 +56,7 @@ export type Antialias = "traa" | "smaa" | "fxaa" | "off";
 const AA: Record<string, Antialias> = { traa: "traa", smaa: "smaa", fxaa: "fxaa", no: "off", off: "off", "0": "off" };
 
 export const GRAPHICS_KEY = "mapa-graficos";
-// WebGPU is the default (owner, 2026-12-10: the map targets 60 Hz). At 60 fps
-// both renderers hold every benchmark scene, WebGPU on a quarter of the GPU
-// time and half the CPU; uncapped, WebGL still draws more frames (three's
-// WebGPU renderer spends more CPU per draw). WebGL stays the fallback when the
-// browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
-const BASE_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1, skyLight: true, bounce: true, reflections: true };
+const BASE_DEFAULTS: Graphics = { shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1, skyLight: true, bounce: true, reflections: true };
 /**
  * Phones (memory.ts's low budget, the iPhone the owner saw freeze on) start
  * lighter, where they differ: SMAA instead of TRAA (no history pictures or
@@ -79,28 +74,32 @@ export const GRAPHICS_DEFAULTS: Graphics = MEMORY_TIER === "low" ? { ...BASE_DEF
 
 /** Every post-processing switch off (?post=0). */
 export const POST_OFF: Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer"> = { bloom: false, aa: "off", grade: false, cineFx: false, rays: false, shimmer: false };
-/** The URL parameters of graphics.ts, dropped when the panel reloads the page. */
+/**
+ * The URL parameters of graphics.ts, dropped when the panel reloads the page
+ * (with ?webgpu and ?webgl, which chose the renderer until 2026-12-11 and are
+ * now ignored: old links and the benchmarks' URLs still carry them).
+ */
 export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima", "escala", "cielo", "sondas", "reflejos"];
 
 /** Bumped when a default changes in a way old saved settings must not hide. */
-const SAVED_VERSION = 3;
+const SAVED_VERSION = 4;
 /**
  * Version 2 saved every setting, chosen or not, so a default changed later
  * (the phones' lighter ones) stayed hidden behind it: what equals version 2's
  * defaults is dropped as not chosen. From version 3 only the settings that
  * differ from the defaults are saved.
  */
-const V2_DEFAULTS: Partial<Graphics> = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true };
+const V2_DEFAULTS: Partial<Graphics> = { shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true };
 
 /** What was saved, or the defaults (no URL overrides). */
 export function savedGraphics(): Graphics {
   try {
     const raw = window.localStorage.getItem(GRAPHICS_KEY);
     if (!raw) return { ...GRAPHICS_DEFAULTS };
-    const saved = JSON.parse(raw) as Partial<Graphics> & { v?: number };
-    // Settings saved before WebGPU became the default (2026-12-10) always
-    // held "webgl", chosen or not: they no longer decide the renderer.
-    if ((saved.v ?? 0) < 2) delete saved.renderer;
+    const saved = JSON.parse(raw) as Partial<Graphics> & { v?: number; renderer?: unknown };
+    // Version 4 (2026-12-11): the renderer is no longer a setting (WebGPU
+    // only); what older versions saved of it is dropped.
+    delete saved.renderer;
     if ((saved.v ?? 0) < 3) for (const k of Object.keys(V2_DEFAULTS) as (keyof Graphics)[]) if (saved[k] === V2_DEFAULTS[k]) delete saved[k];
     delete saved.v;
     return { ...GRAPHICS_DEFAULTS, ...saved };
@@ -122,8 +121,6 @@ export function saveGraphics(g: Graphics) {
 /** The URL's overrides, as a part of the settings. */
 export function urlGraphics(params = new URLSearchParams(window.location.search)): Partial<Graphics> {
   const out: Partial<Graphics> = {};
-  if (params.has("webgl")) out.renderer = "webgl";
-  else if (params.has("webgpu")) out.renderer = "webgpu";
   if (params.has("sombras")) {
     const v = Number(params.get("sombras"));
     out.shadows = v <= 0 ? 0 : v === 1 ? 1 : 2;

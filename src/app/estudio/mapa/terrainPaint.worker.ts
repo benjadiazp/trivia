@@ -5,7 +5,7 @@
 // into its own canvases, so everything that reads those canvases is unchanged.
 import { buildFineTile, buildTerrain, snapRivers, terrainMath, type Chunk, type ColorGrid, type Rivers, type TerrainMeta } from "./terrain";
 
-type Init = { kind: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; colors: { wide?: ColorGrid; detail?: ColorGrid; fine?: ColorGrid }; normals: boolean };
+type Init = { kind: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; colors: { wide?: ColorGrid; detail?: ColorGrid; fine?: ColorGrid } };
 type Ask = Init | { kind: "ping" } | { kind: "terrain"; id: number } | { kind: "tile"; id: number; region: "fine" | "ultra"; key: string; heights: Int16Array };
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<Ask>) => void) | null; postMessage(m: unknown, transfer?: Transferable[]): void };
@@ -39,7 +39,7 @@ scope.onmessage = async (e) => {
     }
     if (!setup || !math) throw new Error("terrain paint worker: not set up");
     if (ask.kind === "terrain") {
-      const b = await buildTerrain(setup.meta, setup.wide, setup.detail, { wide: setup.colors.wide, detail: setup.colors.detail }, setup.normals);
+      const b = await buildTerrain(setup.meta, setup.wide, setup.detail, { wide: setup.colors.wide, detail: setup.colors.detail });
       const out = {
         id: ask.id,
         rivers: b.rivers,
@@ -61,7 +61,7 @@ scope.onmessage = async (e) => {
     if (ask.kind === "tile") {
       const region = setup.meta.regions[ask.region];
       if (!region) throw new Error(`no ${ask.region} region`);
-      const t = buildFineTile(math, region, ask.key, ask.heights, rivers ?? [], setup.colors.fine, setup.normals);
+      const t = buildFineTile(math, region, ask.key, ask.heights, rivers ?? [], setup.colors.fine);
       const out = { id: ask.id, w: t.canvas.width, h: t.canvas.height, rgba: pixels(t.canvas), kind: pixels(t.kind), normals: t.normals, chunk: t.chunk };
       const list: ArrayBufferLike[] = [out.rgba.buffer, out.kind.buffer, ...buffersOf([t.chunk])];
       if (t.normals) list.push(t.normals.buffer);

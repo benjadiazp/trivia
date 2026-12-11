@@ -83,7 +83,7 @@ const MAX = BUDGET.particles;
 
 type Gpu = typeof import("./webgpu/vfx").vfxNodeMaterial;
 
-function pool(texture: THREE.Texture, glow: boolean, gpu?: Gpu) {
+function pool(texture: THREE.Texture, glow: boolean, gpu: Gpu) {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
@@ -96,45 +96,7 @@ function pool(texture: THREE.Texture, glow: boolean, gpu?: Gpu) {
   geometry.setAttribute("aLook", look);
   geometry.setAttribute("aColor", color);
   geometry.instanceCount = 0;
-  const material = gpu
-    ? (gpu(texture, glow) as unknown as THREE.MeshBasicMaterial)
-    : new THREE.MeshBasicMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false,
-    blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
-    fog: true,
-  });
-  if (!gpu) material.onBeforeCompile = (shader) => {
-    shader.uniforms.vfxTint = storyUniforms.tint;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 aCenter;\nattribute vec4 aLook;\nattribute vec3 aColor;\nvarying vec4 vLook;\nvarying vec3 vColor;")
-      .replace(
-        "#include <uv_vertex>",
-        `#include <uv_vertex>
-        // The atlas has three pictures side by side.
-        vMapUv = vec2((uv.x + aLook.z) / 3.0, uv.y);`
-      )
-      .replace(
-        "#include <project_vertex>",
-        `// Turned to face the camera, spun a little, sized.
-        float c = cos(aLook.w), s = sin(aLook.w);
-        vec2 corner = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * aLook.x;
-        vec4 mvPosition = viewMatrix * vec4(aCenter, 1.0);
-        mvPosition.xy += corner;
-        gl_Position = projectionMatrix * mvPosition;
-        vLook = aLook;
-        vColor = aColor;`
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec4 vLook;\nvarying vec3 vColor;\nuniform vec3 vfxTint;`)
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        diffuseColor.rgb *= vColor * ${glow ? "1.0" : "vfxTint"};
-        diffuseColor.a *= vLook.y;`
-      );
-  };
+  const material = gpu(texture, glow) as unknown as THREE.MeshBasicMaterial;
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 3;
@@ -143,8 +105,8 @@ function pool(texture: THREE.Texture, glow: boolean, gpu?: Gpu) {
 
 type Particle = { kind: VfxKind; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; spinV: number; r: number; g: number; b: number };
 
-/** `gpu`: on the WebGPU path, the particles' node material (webgpu/vfx.ts). */
-export function createVfx(scene: THREE.Scene, gpu?: Gpu) {
+/** `gpu`: the particles' node material (webgpu/vfx.ts). */
+export function createVfx(scene: THREE.Scene, gpu: Gpu) {
   const texture = atlas();
   const soft = pool(texture, false, gpu);
   const glow = pool(texture, true, gpu);

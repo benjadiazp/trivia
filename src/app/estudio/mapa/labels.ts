@@ -31,12 +31,8 @@ const STRIDE = 12;
 
 export type LabelLayer = ReturnType<typeof createLabelLayer>;
 
-/**
- * `gpuMaterial`: on WebGPU, the node material (webgpu/labels.ts) for the
- * atlas; otherwise a plain shader (with the logarithmic depth where the
- * WebGL renderer uses it: its chunks follow the renderer's define).
- */
-export function createLabelLayer(o: { gpuMaterial?: (atlas: THREE.Texture, size: { value: THREE.Vector2 }) => THREE.Material; max?: number }) {
+/** `gpuMaterial`: the node material (webgpu/labels.ts) for the atlas. */
+export function createLabelLayer(o: { gpuMaterial: (atlas: THREE.Texture, size: { value: THREE.Vector2 }) => THREE.Material; max?: number }) {
   // Drawn twice as fine as CSS pixels, so the names stay sharp on Retina.
   const scale = 2;
   const canvas = document.createElement("canvas");
@@ -108,45 +104,7 @@ export function createLabelLayer(o: { gpuMaterial?: (atlas: THREE.Texture, size:
   geometry.setAttribute("aAlpha", new THREE.InterleavedBufferAttribute(buffer, 1, 11));
   geometry.instanceCount = 0;
   const size = { value: new THREE.Vector2(1, 1) };
-  const material =
-    o.gpuMaterial?.(texture, size) ??
-    new THREE.ShaderMaterial({
-      uniforms: { atlas: { value: texture }, uSize: size },
-      vertexShader: /* glsl */ `
-        #include <common>
-        #include <logdepthbuf_pars_vertex>
-        attribute vec3 aPos;
-        attribute vec4 aRect;
-        attribute vec4 aUV;
-        attribute float aAlpha;
-        uniform vec2 uSize;
-        varying vec2 vUv;
-        varying float vAlpha;
-        void main() {
-          vec4 clip = projectionMatrix * viewMatrix * vec4(aPos, 1.0);
-          // The corner in CSS pixels from the projected point (y down on screen).
-          vec2 px = vec2(aRect.x + position.x * aRect.z, aRect.y - position.y * aRect.w);
-          clip.xy += vec2(px.x, -px.y) * 2.0 / uSize * clip.w;
-          gl_Position = clip;
-          vUv = mix(aUV.xy, aUV.zw, position.xy + 0.5);
-          vAlpha = aAlpha;
-          #include <logdepthbuf_vertex>
-        }`,
-      fragmentShader: /* glsl */ `
-        #include <common>
-        #include <logdepthbuf_pars_fragment>
-        uniform sampler2D atlas;
-        varying vec2 vUv;
-        varying float vAlpha;
-        void main() {
-          #include <logdepthbuf_fragment>
-          vec4 c = texture2D(atlas, vUv);
-          gl_FragColor = vec4(c.rgb, c.a * vAlpha);
-          #include <colorspace_fragment>
-        }`,
-      transparent: true,
-      depthWrite: false,
-    });
+  const material = o.gpuMaterial(texture, size);
   material.transparent = true;
   material.depthWrite = false;
   material.depthTest = false;

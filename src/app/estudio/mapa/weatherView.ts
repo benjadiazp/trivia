@@ -1,8 +1,8 @@
 // The weather in the scene (weather.ts gives the values; this hands them
 // out each frame): the fields' season from the month, the sky's grey deck,
 // haze and flash (sky.ts), the clouds' wind (life.ts), the waves (water.ts),
-// the fog's range, the sounds, and on WebGPU the falling rain, snow, hail
-// and dust, the splashes, the bolts and the valleys' mist (webgpu/weather.ts).
+// the fog's range, the sounds, and the falling rain, snow, hail and dust, the
+// splashes, the bolts and the valleys' mist (webgpu/weather.ts).
 // scene.ts makes one and calls it at a few points of its frame.
 import * as THREE from "three";
 import { setCloudWind } from "./life";
@@ -32,8 +32,8 @@ export function createWeatherScene(ctx: {
   latLon: (x: number, z: number) => [number, number];
   /** The ground's world y at world x, z (with the relief). */
   groundAt: (x: number, z: number) => number;
-  /** WebGPU's part (null on WebGL). */
-  gpu: GpuWeather | null;
+  /** The falling things, the bolts and the mist (webgpu/weather.ts). */
+  gpu: GpuWeather;
   /** The grass's height picture round the target (the splashes stand on it). */
   grass: unknown;
   /** The settings: on, and the falling things' quality. */
@@ -44,15 +44,15 @@ export function createWeatherScene(ctx: {
   play: (name: StorySound, volume: number) => void;
 }) {
   setWeatherEnabled(ctx.graphics.weather);
-  const view = ctx.gpu ? ctx.gpu.createWeatherView({ scene: ctx.scene as never, quality: ctx.graphics.precip, grass: ctx.grass as never }) : null;
-  if (ctx.gpu) (ctx.scene as unknown as { fogNode: unknown }).fogNode = ctx.gpu.weatherFogNode(ctx.fog);
+  const view = ctx.gpu.createWeatherView({ scene: ctx.scene as never, quality: ctx.graphics.precip, grass: ctx.grass as never });
+  (ctx.scene as unknown as { fogNode: unknown }).fogNode = ctx.gpu.weatherFogNode(ctx.fog);
   let season = -1;
   let lowGround = 0;
   let lastLow = -Infinity;
   let last = performance.now() / 1000;
   const timers = new Set<number>();
   const stopStrikes = onStrike((s) => {
-    view?.strike(s, ctx.camera, ctx.groundAt);
+    view.strike(s, ctx.camera, ctx.groundAt);
     // The thunder, after the light: sound takes about 3 s a kilometre
     // (shortened past 3 km, so a far storm is still heard in time).
     const delay = Math.min(s.distance, 3000) / 343 + Math.max(0, s.distance - 3000) / 1500;
@@ -98,7 +98,7 @@ export function createWeatherScene(ctx: {
       setWeatherSky({ overcast: w.overcast, haze: w.haze, flash: weatherUniforms.wFlash.value });
       setWeatherSea({ wind: w.wind, direction: w.windDir, storm: w.storm });
       setCloudWind(Math.cos(w.windDir), Math.sin(w.windDir));
-      const shown = view?.update(seconds) ?? false;
+      const shown = view.update(seconds);
       if (live && (moving || shown)) ctx.requestRender();
       return moving || shown;
     },
@@ -112,12 +112,11 @@ export function createWeatherScene(ctx: {
     },
     /**
      * The fog's range, after scene.ts set it for the zoom: rain, snow and
-     * dust shorten the view; on WebGL (no mist node) the mist too.
+     * dust shorten the view (the mist is the fog node's, webgpu/weather.ts).
      */
     fogRange(fog: THREE.Fog, distance: number) {
       const w = currentWeather();
-      const mist = ctx.gpu ? 0 : w.fog * 0.6;
-      const k = Math.max(0.25, 1 - 0.45 * w.rain - 0.5 * w.snow - 0.35 * w.haze - mist - 0.3 * w.hail);
+      const k = Math.max(0.25, 1 - 0.45 * w.rain - 0.5 * w.snow - 0.35 * w.haze - 0.3 * w.hail);
       if (k >= 0.999) return;
       fog.near *= 0.4 + 0.6 * k;
       fog.far = Math.max(distance * 1.6, fog.far * k);
@@ -143,13 +142,13 @@ export function createWeatherScene(ctx: {
     },
     setGraphics(g: { weather: boolean; precip: number }) {
       setWeatherEnabled(g.weather);
-      view?.setQuality(g.weather ? g.precip : 0);
+      view.setQuality(g.weather ? g.precip : 0);
       ctx.requestRender();
     },
     dispose() {
       stopStrikes();
       for (const id of timers) clearTimeout(id);
-      view?.dispose();
+      view.dispose();
       setWeatherSky({ overcast: 0, haze: 0, flash: 0 });
       setWeatherSea(null);
     },

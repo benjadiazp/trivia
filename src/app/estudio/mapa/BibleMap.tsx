@@ -100,9 +100,10 @@ export default function BibleMap() {
   // The moving water, clouds, flowers and birds. Unset: on, unless the device
   // asks for less motion.
   const [life, setLife] = useState<boolean | null>(null);
-  // Why the map can't show: no WebGL, or the terrain didn't load (offline
-  // without the saved files).
-  const [failed, setFailed] = useState<"webgl" | "load" | null>(null);
+  // Why the map can't show: no WebGPU (the map draws only with it since
+  // 2026-12-11), a GPU that never answered, or the terrain didn't load
+  // (offline without the saved files).
+  const [failed, setFailed] = useState<"webgpu" | "gpu" | "load" | null>(null);
   // The last event played, so play goes through events that share a year.
   const played = useRef<string | null>(null);
   const [year, setYear] = useState(-1943);
@@ -168,10 +169,9 @@ export default function BibleMap() {
     let scene: MapScene | null = null;
     const el = container.current;
     if (!el) return;
-    const probe = document.createElement("canvas");
-    if (!probe.getContext("webgl2") && !probe.getContext("webgl")) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- no WebGL: show a message instead of the map
-      setFailed("webgl");
+    if (!("gpu" in navigator) || !navigator.gpu) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- no WebGPU: show a message instead of the map
+      setFailed("webgpu");
       return;
     }
     // The sounds of the land can start only after the user touches the page.
@@ -194,7 +194,9 @@ export default function BibleMap() {
           loadPeopleWhenIdle();
         });
       })
-      .catch(() => setFailed("load"));
+      // createMapScene throws MapUnsupported (scene.ts) when there is no
+      // adapter or the GPU never answers; anything else is the download.
+      .catch((e: unknown) => setFailed(e instanceof Error && e.name === "MapUnsupported" ? ((e as Error & { reason?: string }).reason === "timeout" ? "gpu" : "webgpu") : "load"));
     return () => {
       disposed = true;
       el.removeEventListener("pointerdown", unlock);
@@ -981,9 +983,11 @@ export default function BibleMap() {
       {failed && (
         <div className="absolute inset-0 grid place-items-center p-8 text-center">
           <p className="card p-6 text-xl font-semibold text-ink max-w-xl">
-            {failed === "webgl"
-              ? "Este dispositivo no puede mostrar el mapa en 3D. Prueba con otro navegador o con la computadora."
-              : "No se pudo cargar el mapa. Revisa la conexión a internet; para usarlo sin internet, guarda todo desde la página de inicio."}
+            {failed === "webgpu"
+              ? "El mapa en 3D necesita un navegador reciente: Safari 26 o más nuevo, o Chrome. El resto del sitio funciona igual en este."
+              : failed === "gpu"
+                ? "El mapa no pudo preparar los gráficos. Vuelve a cargar la página."
+                : "No se pudo cargar el mapa. Revisa la conexión a internet; para usarlo sin internet, guarda todo desde la página de inicio."}
           </p>
         </div>
       )}

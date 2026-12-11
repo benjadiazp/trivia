@@ -52,7 +52,9 @@ const done = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => {
 });
 
 /** The key of a tile's pictures: its height file, the paint version, and whether normals and a photo went into it. */
-export const tileKey = (file: string, normals: boolean, photo: boolean) => `${file}|v${PAINT_VERSION}|${normals ? "n" : "-"}${photo ? "p" : "-"}`;
+// The "n" (painted with normals) stays in the key, so the tiles saved before
+// the renderer was always WebGPU (2026-12-11) are still found.
+export const tileKey = (file: string, photo: boolean) => `${file}|v${PAINT_VERSION}|n${photo ? "p" : "-"}`;
 
 /** A tile's stored pictures, or null (never stored, or anything failed). */
 export async function readTile(key: string): Promise<PaintedTile | null> {

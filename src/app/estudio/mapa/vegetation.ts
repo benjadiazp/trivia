@@ -51,7 +51,7 @@ export type VegetationContext = {
   groundAt: (x: number, z: number) => number;
   /** Is this spot in a town or the camp (no trees in the streets)? */
   inTown: (x: number, z: number) => boolean;
-  /** The woods far away (WebGPU only by default; ?bosques=0|1 in scene.ts). */
+  /** The woods far away (on by default; ?bosques=0|1 in scene.ts). */
   far?: boolean;
   /** scene.ts's unproject numbers (x0, z0, per degree of latitude, of longitude), for the planting worker. */
   frame?: [number, number, number, number];

@@ -6,16 +6,15 @@
 // (colors, relief shading, coasts, lakes and rivers), draped over a lighter
 // mesh: sharp coastlines and hills without more triangles for tablets.
 import * as THREE from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import { MapControls } from "three/addons/controls/MapControls.js";
 import { LabelAnchor, createLabelLayer, createScreenGrid, fillText, roundRect, shadowsOf, textWidth, type Sprite, type SpriteSpec } from "./labels";
-import { Line2 } from "three/addons/lines/Line2.js";
 import type { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { existsAt, features, type Place } from "./atlas.mjs";
 import styles from "./map.module.css";
 import modern from "@/data/modern.json";
-import { addLife, blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, pictureTexture, storyUniforms } from "./life";
+import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, pictureTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { currentWeather, setWeatherYear } from "./weather";
@@ -31,8 +30,7 @@ import { charactersOf, createStory, type StoryStep } from "./story";
 import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
 import { createContactShadows } from "./contactShadows";
 import { currentGraphics, type Graphics } from "./graphics";
-import { createModels, METER, MODELS } from "./models";
-import { createMasonryMaterial } from "./masonry";
+import { METER, MODELS } from "./models";
 import { createTowns } from "./towns";
 import { createBabylonRiver } from "./babylon";
 import { createInspect, type Inspect } from "./inspect";
@@ -40,7 +38,7 @@ import { createCamp } from "./camp";
 import { createVegetation } from "./vegetation";
 import { createEcology } from "./ecology";
 import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
-import { createWater, LAKES, LAKE_RAISE, rideHeight } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
+import { LAKES, LAKE_RAISE, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createFlora } from "./flora";
 import { createRoads } from "./roads";
 import { createTerrainBatch, terrainBatchDefault, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
@@ -127,7 +125,7 @@ export type MapScene = {
    * whether the AO pass and the profiler exist. A setting past these needs
    * a reload; the rest is applied live by `setGraphics`.
    */
-  graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean; /** [gi hook, row 48] The light of the land and the water's mirror compiled in. */ gi?: boolean; probes?: boolean; reflections?: boolean };
+  graphicsBuilt: { shadows: number; ao: boolean; stats: boolean; /** [gi hook, row 48] The light of the land and the water's mirror compiled in. */ gi?: boolean; probes?: boolean; reflections?: boolean };
   setGraphics: (g: Graphics) => void;
   /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
   inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople" | "select" | "peekAt" | "tapAt">;
@@ -157,20 +155,27 @@ class GroundMap extends Map<string, FineGround> {
   }
 }
 
+/** The map can't be drawn here (BibleMap.tsx says so): no WebGPU or no adapter, or the GPU never answered. */
+export class MapUnsupported extends Error {
+  constructor(readonly reason: "webgpu" | "timeout") {
+    super(`the map needs WebGPU (${reason})`);
+    this.name = "MapUnsupported";
+  }
+}
+
 export async function createMapScene(
   container: HTMLDivElement,
   places: Place[],
   importance: Map<string, number>
 ): Promise<MapScene> {
-  // The renderer (graphics.ts): WebGPU (?webgpu, or chosen in the Gráficos
-  // panel), with compute passes choosing the models to draw and TSL
-  // materials (webgpu/); WebGL by default for now, with ?webgl, or where the
-  // browser has no WebGPU (or no adapter). Asked for while the terrain loads; the WebGPU chunk is only
-  // downloaded where it can run.
+  // The renderer: WebGPU, with compute passes choosing the models to draw
+  // and TSL materials (webgpu/). The only one since 2026-12-11 (owner): where
+  // the browser has no WebGPU (or no adapter) the map is not drawn and
+  // BibleMap.tsx says why (NoWebGPU). Asked for while the terrain loads.
   const params = new URLSearchParams(window.location.search);
   const graphics = currentGraphics();
   const gpuReady = (async () => {
-    if (graphics.renderer !== "webgpu" || !("gpu" in navigator)) return null;
+    if (!("gpu" in navigator)) return null;
     // The chunk downloads while the adapter is asked for, not after.
     const chunk = import("./webgpu");
     chunk.catch(() => {});
@@ -197,18 +202,22 @@ export async function createMapScene(
     photo(meta.regions.detail),
     photo(meta.regions.fine),
   ]);
-  // WebGPU lights the ground by the hour: it needs the normal maps too.
-  // A GPU that never answers gets 10 s, then the map draws on WebGL; a
-  // renderer that comes later is let go. (Seen in the benchmarks: in one
-  // headless Chrome with frames uncapped, the third WebGPU page in a row stayed
-  // on «Cargando» with no canvas; the adapter or device request is the
-  // likely wait, not confirmed.)
-  const gpuChoice = await Promise.race([gpuReady, new Promise<null>((resolve) => setTimeout(() => resolve(null), 10000))]);
-  if (!gpuChoice) void gpuReady.then((late) => late?.renderer.dispose());
-  const wantNormals = !!gpuChoice;
+  // A GPU that never answers gets 20 s, then the map gives up with a message
+  // (BibleMap.tsx) rather than wait at «Cargando» for ever; a renderer that
+  // comes later is let go. (Seen in the benchmarks: in one headless Chrome
+  // with frames uncapped, the third WebGPU page in a row stayed on «Cargando»
+  // with no canvas; the adapter or device request is the likely wait, not
+  // confirmed.)
+  const gpuChoice = await Promise.race([gpuReady, new Promise<"late">((resolve) => setTimeout(() => resolve("late"), 20000))]);
+  if (gpuChoice === "late") {
+    void gpuReady.then((late) => late?.renderer.dispose());
+    throw new MapUnsupported("timeout");
+  }
+  if (!gpuChoice) throw new MapUnsupported("webgpu");
   // The coarse maps painted in terrainPaint.ts's worker where it runs (1.5-4 s
-  // of the main thread before the first picture on a phone).
-  const built = await buildTerrainOff(meta, wideData, detailData, { wide: wideColors, detail: detailColors, fine: fineColors }, wantNormals);
+  // of the main thread before the first picture on a phone), with the normal
+  // maps the ground is lit by.
+  const built = await buildTerrainOff(meta, wideData, detailData, { wide: wideColors, detail: detailColors, fine: fineColors });
   const terrain = built.m;
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
@@ -267,25 +276,13 @@ export async function createMapScene(
   const SKY_COLOR = new THREE.Color(SKY);
 
   // --- Renderer, camera, controls -------------------------------------------
-  // A logarithmic depth buffer: precise from a street to the whole map.
   // Depth from a street to the whole map: a reversed depth buffer keeps it
   // precise and still lets the GPU skip hidden pixels before shading them
-  // (a logarithmic one writes each pixel's depth from the shader, which
-  // turns that off and cost the painted ground most of its time). Where the
-  // browser can't reverse depth, the logarithmic one it is.
-  // ?profundidad-log forces the old way, to compare.
-  const forceLog = new URLSearchParams(window.location.search).has("profundidad-log");
-  const gpuRenderer = gpuChoice?.renderer ?? null;
-  // Its materials only with its renderer.
-  const gpu = gpuChoice?.module ?? null;
-  // Typed as the WebGL one: the calls the map makes on it exist on both;
-  // where they differ (anisotropy, the profiler, the sky) it is asked for.
-  let renderer = gpuRenderer ? (gpuRenderer as unknown as THREE.WebGLRenderer) : new THREE.WebGLRenderer({ antialias: true, reversedDepthBuffer: !forceLog, logarithmicDepthBuffer: forceLog });
-  const maxAnisotropy = () => (gpuRenderer ? gpuRenderer.getMaxAnisotropy() : renderer.capabilities.getMaxAnisotropy());
-  if (!gpuRenderer && !forceLog && !renderer.capabilities.reversedDepthBuffer) {
-    renderer.dispose();
-    renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-  }
+  // (webgpu/index.ts createRenderer).
+  const renderer: WebGPURenderer = gpuChoice.renderer;
+  // The node materials, passes and compute work (webgpu/).
+  const gpu = gpuChoice.module;
+  const maxAnisotropy = () => renderer.getMaxAnisotropy();
   // Full sharpness at rest. On a device too slow to keep up while the map
   // moves (frames over ~22 ms), it moves at normal resolution and sharpens
   // again when it stops.
@@ -338,7 +335,7 @@ export async function createMapScene(
   // The names of places, seas, lands and nations (labels.ts): drawn by the
   // GPU, one draw for all. Their buttons stay in the page out of sight, for
   // screen readers and for finding a place by its name.
-  const labels = createLabelLayer({ gpuMaterial: gpu ? (atlas, size) => gpu.labelNodeMaterial(atlas as never, size) as unknown as THREE.Material : undefined });
+  const labels = createLabelLayer({ gpuMaterial: (atlas, size) => gpu.labelNodeMaterial(atlas as never, size) as unknown as THREE.Material });
   const labelList = document.createElement("div");
   labelList.className = "sr-only";
   labelList.setAttribute("aria-label", "Lugares del mapa");
@@ -359,13 +356,11 @@ export async function createMapScene(
     renderer,
     fog,
     storyUniforms.tint.value,
-    gpu && gpuRenderer
-      ? {
-          dome: gpu.skyDomeMaterial,
-          pmrem: () => gpu.pmremFor(gpuRenderer) as unknown as ReturnType<NonNullable<Parameters<typeof createSky>[4]>["pmrem"]>,
-          cubeTarget: gpu.skyCubeTarget as unknown as NonNullable<Parameters<typeof createSky>[4]>["cubeTarget"],
-        }
-      : undefined
+    {
+      dome: gpu.skyDomeMaterial,
+      pmrem: () => gpu.pmremFor(renderer) as unknown as ReturnType<Parameters<typeof createSky>[4]["pmrem"]>,
+      cubeTarget: gpu.skyCubeTarget as unknown as Parameters<typeof createSky>[4]["cubeTarget"],
+    }
   );
   let timeFlowing = false;
   let lastSkyTime = performance.now() / 1000;
@@ -375,14 +370,14 @@ export async function createMapScene(
   const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 3000);
   const HOME = { position: new THREE.Vector3(0, 150, 125), target: new THREE.Vector3(0, 0, 8) };
   camera.position.copy(HOME.position);
-  // ?webgpu: cascaded shadows from the sun (or the moon), ?sombras=0|1|2
-  // (webgpu/shadows.ts). WebGL has none: baked occlusion and contact shadows.
-  const shadows = gpu && gpuRenderer ? gpu.createShadows({ renderer: gpuRenderer, camera, light: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createShadows"]>[0]["light"], quality: graphics.shadows }) : null;
+  // Cascaded shadows from the sun (or the moon), ?sombras=0|1|2
+  // (webgpu/shadows.ts); off, baked occlusion and contact shadows.
+  const shadows = gpu.createShadows({ renderer, camera, light: sky.keyLight as unknown as Parameters<typeof gpu.createShadows>[0]["light"], quality: graphics.shadows });
   // Post-processing (webgpu/post.ts): glow, anti-aliasing, the grade, the
   // Cine effects, light shafts, heat shimmer, and the screen-space AO near the
   // ground that comes with the shadows. The place names are drawn over it.
   const postSettings = (g: Graphics) => ({ bloom: g.bloom, aa: g.aa, grade: g.grade, cineFx: g.cineFx, rays: g.rays, shimmer: g.shimmer, renderScale: g.renderScale, ao: shadows && g.ao && g.shadows > 0 ? graphics.shadows : 0 });
-  const post = gpu && gpuRenderer ? gpu.createPost({ renderer: gpuRenderer, scene: scene as unknown as THREE.Scene & Parameters<NonNullable<typeof gpu>["createPost"]>[0]["scene"], camera, settings: postSettings(graphics), overlay: [labels.mesh as unknown as Parameters<NonNullable<typeof gpu>["createPost"]>[0]["overlay"][number]] }) : null;
+  const post = gpu.createPost({ renderer, scene: scene as unknown as THREE.Scene & Parameters<typeof gpu.createPost>[0]["scene"], camera, settings: postSettings(graphics), overlay: [labels.mesh as unknown as Parameters<typeof gpu.createPost>[0]["overlay"][number]] });
 
   const controls = new MapControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -409,23 +404,11 @@ export async function createMapScene(
   const detailNormals = built.detailNormals ? normalTexture(built.detailNormals, meta.regions.detail.width, meta.regions.detail.height) : null;
 
   // Both sides: the skirts under the chunk edges are seen from either side.
+  // Stand-ins the wide and detailed maps' meshes are built with; swapped for
+  // the ground's node materials below (the wide map not drawn where the
+  // detailed patch is, the detailed one not where finer tiles are loaded).
   const detailMaterial = new THREE.MeshBasicMaterial({ map: detailTexture, side: THREE.DoubleSide });
   const wideMaterial = new THREE.MeshBasicMaterial({ map: wideTexture, side: THREE.DoubleSide });
-  // The wide terrain isn't drawn where the detailed patch is.
-  wideMaterial.onBeforeCompile = (shader) => {
-    shader.uniforms.holeMin = { value: new THREE.Vector2(...terrain.hole.min) };
-    shader.uniforms.holeMax = { value: new THREE.Vector2(...terrain.hole.max) };
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vGround;\nuniform vec2 holeMin;\nuniform vec2 holeMax;")
-      .replace(
-        "void main() {",
-        "void main() {\n  if (vGround.x > holeMin.x && vGround.x < holeMax.x && vGround.y > holeMin.y && vGround.y < holeMax.y) discard;"
-      );
-    addLife(shader, wideKind);
-  };
   const disposables: { dispose: () => void }[] = [detailMaterial, wideMaterial, wideTexture, detailTexture, wideKind, detailKind];
   if (post) disposables.push(post);
   // The building work's frame budget (frameWork.ts): towns, regrounding,
@@ -538,7 +521,7 @@ export async function createMapScene(
   // are drawn together, one batch each (terrainBatch.ts); a piece stands in
   // for a LOD here.
   // [terrain batches hook, #12b] `?terreno=lotes|mapas|piezas` (mapas: only the wide and detailed maps batched); without it, terrainBatch.ts's default.
-  const terreno = gpu ? (params.get("terreno") ?? terrainBatchDefault()) : "piezas";
+  const terreno = params.get("terreno") ?? terrainBatchDefault();
   const batched = terreno === "lotes" || terreno === "lotes-fijos" || terreno === "mapas";
   const batchedTiles = batched && terreno !== "mapas";
   const terrainBatches: TerrainBatch[] = [];
@@ -686,53 +669,7 @@ export async function createMapScene(
   const fine = meta.regions.fine;
   const fineLevel = levelOf("fine", fine);
   const ultraLevel = meta.regions.ultra ? levelOf("ultra", meta.regions.ultra) : null;
-  /** Leaves a hole where the finer level's tiles are loaded (keeping a thin edge under them). */
-  const holeUnder = (shader: THREE.WebGLProgramParametersWithUniforms, level: Level) => {
-    const p = level.name;
-    const origin = level.sampleAt(0, 0);
-    const end = level.sampleAt(level.region.width - 1, level.region.height - 1);
-    Object.assign(shader.uniforms, {
-      [`${p}Mask`]: { value: level.mask },
-      [`${p}Origin`]: { value: new THREE.Vector2(...origin) },
-      [`${p}Step`]: { value: new THREE.Vector2((end[0] - origin[0]) / (level.region.width - 1), (end[1] - origin[1]) / (level.region.height - 1)) },
-      [`${p}Size`]: { value: new THREE.Vector2(level.region.width - 1, level.region.height - 1) },
-      [`${p}Tiles`]: { value: new THREE.Vector2(level.tilesX, level.tilesY) },
-      [`${p}Tile`]: { value: level.region.tile },
-    });
-    if (!shader.vertexShader.includes("varying vec2 vGround;"))
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>\n${shader.fragmentShader.includes("varying vec2 vGround;") ? "" : "varying vec2 vGround;\n"}uniform sampler2D ${p}Mask;\nuniform vec2 ${p}Origin, ${p}Step, ${p}Size, ${p}Tiles;\nuniform float ${p}Tile;\nbool ${p}At(vec2 t) { return all(greaterThanEqual(t, vec2(0.0))) && all(lessThan(t, ${p}Tiles)) && texture2D(${p}Mask, (t + 0.5) / ${p}Tiles).r > 0.5; }`
-      )
-      .replace(
-        "void main() {",
-        [
-          "void main() {",
-          `  { vec2 s = (vGround - ${p}Origin) / ${p}Step;`,
-          `  if (all(greaterThanEqual(s, vec2(0.0))) && all(lessThanEqual(s, ${p}Size))) {`,
-          `    vec2 t = floor(min(s, ${p}Size - 0.001) / ${p}Tile);`,
-          `    if (${p}At(t)) {`,
-          // Along an edge with no loaded neighbour, this map stays drawn under
-          // the tile's edge, so the step between the two never shows a gap.
-          `      vec2 f = s - t * ${p}Tile;`,
-          "      float inset = 2.0;",
-          `      bool keep = (f.x < inset && !${p}At(t - vec2(1.0, 0.0))) || (f.x > ${p}Tile - inset && !${p}At(t + vec2(1.0, 0.0)))`,
-          `        || (f.y < inset && !${p}At(t - vec2(0.0, 1.0))) || (f.y > ${p}Tile - inset && !${p}At(t + vec2(0.0, 1.0)));`,
-          "      if (!keep) discard;",
-          "    }",
-          "  } }",
-        ].join("\n")
-      );
-  };
-  detailMaterial.onBeforeCompile = (shader) => {
-    holeUnder(shader, fineLevel);
-    addLife(shader, detailKind);
-  };
-  /** A level's tiles as the WebGPU ground material reads them (as holeUnder). */
+  /** A level's tiles as the ground material reads them: where it leaves a hole for the finer level's loaded tiles. */
   const holeMask = (level: Level) => {
     const origin = level.sampleAt(0, 0);
     const end = level.sampleAt(level.region.width - 1, level.region.height - 1);
@@ -745,46 +682,44 @@ export async function createMapScene(
       tile: level.region.tile,
     };
   };
-  if (gpu) {
-    // WebGPU: the ground's node material in place of the patched GLSL.
-    const swap = new Map<THREE.Material, THREE.Material>([
-      [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, photo: !!wideColors, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] }, shadow: shadows?.node })],
-      [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, photo: !!detailColors, under: holeMask(fineLevel), shadow: shadows?.node })],
-    ]);
-    const swapped: THREE.Mesh[] = [];
-    terrainGroup.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      const next = mesh.isMesh && swap.get(mesh.material as THREE.Material);
-      if (next) {
-        mesh.material = next;
-        swapped.push(mesh);
-      }
-    });
-    for (const mesh of swapped) addGroundCaster(mesh);
-    disposables.push(...swap.values());
-    // (package 2) The wide and detailed maps' pieces, one batch each.
-    if (batched)
-      for (const [chunks, material] of [
-        [built.wideChunks, swap.get(wideMaterial)!],
-        [built.detailChunks, swap.get(detailMaterial)!],
-      ] as const) {
-        let vertices = 0;
-        let indices = 0;
-        for (const c of chunks)
-          for (const l of c.levels) {
-            vertices += l.positions.length / 3;
-            indices += l.index.length;
-          }
-        const b = createTerrainBatch({ material, caster: shadows ? (material.userData.caster as THREE.Material) : null, slots: chunks.length, total: { vertices, indices } });
-        for (const c of chunks) {
-          const piece = b.add(c);
-          occluded.set(piece, piece.box);
+  // The ground's node materials in place of the stand-ins.
+  const swap = new Map<THREE.Material, THREE.Material>([
+    [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, photo: !!wideColors, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] }, shadow: shadows?.node })],
+    [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, photo: !!detailColors, under: holeMask(fineLevel), shadow: shadows?.node })],
+  ]);
+  const swapped: THREE.Mesh[] = [];
+  terrainGroup.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const next = mesh.isMesh && swap.get(mesh.material as THREE.Material);
+    if (next) {
+      mesh.material = next;
+      swapped.push(mesh);
+    }
+  });
+  for (const mesh of swapped) addGroundCaster(mesh);
+  disposables.push(...swap.values());
+  // (package 2) The wide and detailed maps' pieces, one batch each.
+  if (batched)
+    for (const [chunks, material] of [
+      [built.wideChunks, swap.get(wideMaterial)!],
+      [built.detailChunks, swap.get(detailMaterial)!],
+    ] as const) {
+      let vertices = 0;
+      let indices = 0;
+      for (const c of chunks)
+        for (const l of c.levels) {
+          vertices += l.positions.length / 3;
+          indices += l.index.length;
         }
-        terrainGroup.add(b.mesh);
-        terrainBatches.push(b);
-        disposables.push(b);
+      const b = createTerrainBatch({ material, caster: shadows ? (material.userData.caster as THREE.Material) : null, slots: chunks.length, total: { vertices, indices } });
+      for (const c of chunks) {
+        const piece = b.add(c);
+        occluded.set(piece, piece.box);
       }
-  }
+      terrainGroup.add(b.mesh);
+      terrainBatches.push(b);
+      disposables.push(b);
+    }
 
   // When a fine tile comes or goes, what stands on the ground follows it
   // (once, after a burst of tiles).
@@ -896,7 +831,7 @@ export async function createMapScene(
       });
       const b = createTerrainBatch({ material: new THREE.MeshBasicMaterial(), slots: opts.max + PARALLEL + 1, slot, fixed: params.get("terreno") === "lotes-fijos", pictures: { size: region.tile + 2, normals: true, anisotropy: maxAnisotropy() } });
       const layers = b.layers()!;
-      const material = gpu!.groundNodeMaterial({ map: layers.map, kind: layers.kind, normals: layers.normals, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, layers: () => b.layers() });
+      const material = gpu.groundNodeMaterial({ map: layers.map, kind: layers.kind, normals: layers.normals, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, layers: () => b.layers() });
       b.setMaterial(material, shadows ? (material.userData.caster as THREE.Material) : null);
       terrainGroup.add(b.mesh);
       terrainBatches.push(b);
@@ -922,7 +857,7 @@ export async function createMapScene(
         }
         // (package 2) Its pictures as painted before, kept in IndexedDB
         // (tileCache.ts), or painted now and kept for next time.
-        const cacheKey = tileKey(region.tiles[key], !!gpu, !!fineColors);
+        const cacheKey = tileKey(region.tiles[key], !!fineColors);
         const cached = await readTile(cacheKey);
         if (disposed || camera.position.distanceTo(state.center) > opts.unload) {
           state.status = "idle";
@@ -936,7 +871,7 @@ export async function createMapScene(
         } else {
           // Painted in terrainPaint.ts's worker where it runs (several tiles
           // arriving together painted in one ~0.5 s frame on the main thread).
-          const painted = await buildFineTileOff(terrain, level.name as "fine" | "ultra", region, key, heights, built.rivers, fineColors, !!gpu);
+          const painted = await buildFineTileOff(terrain, level.name as "fine" | "ultra", region, key, heights, built.rivers, fineColors);
           if (disposed || camera.position.distanceTo(state.center) > opts.unload) {
             state.status = "idle";
             return;
@@ -973,26 +908,18 @@ export async function createMapScene(
         const map = pictureTexture(color, pictures.width, pictures.height, { srgb: true, anisotropy: maxAnisotropy() });
         const kindMap = pictureTexture(pictures.kind, pictures.width, pictures.height, { srgb: false });
         const normalMap = normals ? normalTexture(normals, pictures.width, pictures.height) : null;
-        // WebGPU: the level's one material, each tile's meshes bringing their
-        // own pictures (groundNodeMaterial `perTile`), so a new tile doesn't
+        // The level's one material, each tile's meshes bringing their own
+        // pictures (groundNodeMaterial `perTile`), so a new tile doesn't
         // build the ground's shader again.
-        if (gpu && !levelMaterial) levelMaterial = gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, perTile: true });
-        const material: THREE.Material = levelMaterial ?? new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
-        if (!gpu) {
-          material.onBeforeCompile = (shader) => {
-            if (opts.under) holeUnder(shader, opts.under);
-            addLife(shader, kindMap);
-          };
-          // Every tile's shader of a level is the same program: no recompiling per tile.
-          material.customProgramCacheKey = () => `${level.name}-tile`;
-        }
+        levelMaterial ??= gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, perTile: true });
+        const material: THREE.Material = levelMaterial;
         const geometries: THREE.BufferGeometry[] = [];
         // Levelled under the great buildings already standing, before it is drawn.
         const ground = fineGround(terrain, region, key, heights);
         const padded = { tile: padTile(ground, chunk, terrain.project), geometries };
         padded.tile.apply(allPads);
         const lod = makeLod(chunk, material, geometries);
-        if (gpu) for (const l of lod.levels) l.object.userData.ground = { map, kind: kindMap, normals: normalMap };
+        for (const l of lod.levels) l.object.userData.ground = { map, kind: kindMap, normals: normalMap };
         terrainGroup.add(lod);
         state.lod = lod;
         opts.grounds.set(key, ground);
@@ -1007,7 +934,6 @@ export async function createMapScene(
           if (lastFine === ground) lastFine = null;
           groundChanged(state.box);
           for (const g of geometries) g.dispose();
-          if (material !== levelMaterial) material.dispose();
           map.dispose();
           kindMap.dispose();
           normalMap?.dispose();
@@ -1777,7 +1703,7 @@ export async function createMapScene(
   const [x0, z0] = terrain.project(0, 0);
   const perLon = terrain.project(0, 1)[0] - x0;
   const perLat = terrain.project(1, 0)[1] - z0;
-  setGpuBlocks(gpu ? (gpu.blockNodeMaterial as unknown as () => THREE.Material) : null);
+  setGpuBlocks(gpu.blockNodeMaterial as unknown as () => THREE.Material);
   const cities = createCities(
     {
       scene,
@@ -1797,7 +1723,7 @@ export async function createMapScene(
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
   let inTown: (x: number, z: number) => boolean = () => false;
-  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z), work, { renderer, gpuMaterial: gpu ? () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material : undefined });
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z), work, { renderer, gpuMaterial: () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material });
   roads.setVisible(true);
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);
@@ -1841,8 +1767,8 @@ export async function createMapScene(
   disposables.push(borders);
 
   // --- Water: the sea and the lakes as their own surfaces (water.ts) -------------
-  // On WebGPU: meshes that follow the camera, with FFT waves (webgpu/water.ts).
-  const waterContext: Parameters<typeof createWater>[0] = {
+  // Meshes that follow the camera, with FFT waves (webgpu/water.ts).
+  const waterContext: WaterContext = {
     project: terrain.project,
     wide: terrain.meta.regions.wide,
     detail: terrain.meta.regions.detail,
@@ -1855,8 +1781,7 @@ export async function createMapScene(
     lakeY: (meters) => terrain.yRift(meters),
     rift: RIFT,
   };
-  const gpuWater = gpu && gpuRenderer ? gpu.createGpuWater({ ...waterContext, renderer: gpuRenderer, camera, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour }) : null;
-  const water = gpuWater ?? createWater(waterContext);
+  const water = gpu.createGpuWater({ ...waterContext, renderer, camera, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour });
   scene.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
@@ -1871,28 +1796,25 @@ export async function createMapScene(
     const lake = LAKES.find((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]);
     return lake ? terrain.yRift(lake.level) * relief + LAKE_RAISE : null;
   };
-  const gi = gpu ? gpu.createGi({ groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), surfaceAt, work, requestRender: () => requestRender(), keyLight: sky.keyLight as unknown as Parameters<NonNullable<typeof gpu>["createGi"]>[0]["keyLight"] }) : null;
-  if (gi) disposables.push(gi);
+  const gi = gpu.createGi({ groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), surfaceAt, work, requestRender: () => requestRender(), keyLight: sky.keyLight as unknown as Parameters<typeof gpu.createGi>[0]["keyLight"] });
+  disposables.push(gi);
   // [reflections hook, row 48] The water's mirror of the land and buildings (webgpu/reflections.ts).
   // The water under the view: the sea or a lake, else Babilonia's river (babylon.ts) when it is drawn near.
   let riverSurface: ((x: number, z: number) => number | null) | null = null; // set with babylonRiver, below
   const mirrorPlane = (x: number, z: number) => surfaceAt(x, z) ?? riverSurface?.(x, z) ?? null;
-  const reflections =
-    gpu && gpuRenderer && gpuWater
-      ? gpu.createReflections({
-          renderer: gpuRenderer,
-          scene: scene as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["scene"],
-          camera: camera as unknown as Parameters<NonNullable<typeof gpu>["createReflections"]>[0]["camera"],
-          plane: () => mirrorPlane(controls.target.x, controls.target.z) ?? mirrorPlane(camera.position.x, camera.position.z),
-          // Read at draw time (made below).
-          models: { cullFor: (c) => gpuModels?.cullFor(c as unknown as THREE.Camera) },
-        })
-      : null;
-  if (reflections) disposables.push(reflections);
+  const reflections = gpu.createReflections({
+    renderer,
+    scene: scene as unknown as Parameters<typeof gpu.createReflections>[0]["scene"],
+    camera: camera as unknown as Parameters<typeof gpu.createReflections>[0]["camera"],
+    plane: () => mirrorPlane(controls.target.x, controls.target.z) ?? mirrorPlane(camera.position.x, camera.position.z),
+    // Read at draw time (made below).
+    models: { cullFor: (c) => gpuModels.cullFor(c as unknown as THREE.Camera) },
+  });
+  disposables.push(reflections);
 
   // --- Real-size towns and the 3D models ----------------------------------------
-  const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender(), work) : null;
-  const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
+  const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work);
+  const models = gpuModels;
   // New draws (a model kind's when its file arrives; a year's town walls,
   // great buildings and blocks; the journeys' lines) have their pipelines made (compileAsync, all that came
   // together) before they are first drawn, instead of one by one inside the
@@ -1922,7 +1844,6 @@ export async function createMapScene(
   const drawWarm = { warmed: 0, batches: 0, moving: 0, timedOut: 0 };
   const drawable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh === true;
   const warmNewDraws = (now: number) => {
-    if (!gpuModels) return;
     // The models' draws, the towns' meshes and the journeys' lines. Not the
     // scene's other children: a ground piece's material draws the road mask
     // when compiled (its updateBefore), which inside a compile step went to
@@ -1994,7 +1915,7 @@ export async function createMapScene(
       });
     });
   };
-  if (gpuModels) prof.setExtra(gpuModels.stats);
+  prof.setExtra(gpuModels.stats);
   // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
   const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon", "carmelo" /* [tales hook: Elías on the Carmelo, a ridge] */]);
   const CAMPS = new Set(["madian"]);
@@ -2010,13 +1931,11 @@ export async function createMapScene(
   const towns = createTowns({
     scene,
     work,
-    gpu: gpu
-      ? {
-          wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number } },
-          monument: () => gpu.masonryNodeMaterial(METER, { dressed: true }) as unknown as THREE.Material,
-          street: () => gpu.streetNodeMaterial() as unknown as THREE.Material,
-        }
-      : undefined,
+    gpu: {
+      wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number } },
+      monument: () => gpu.masonryNodeMaterial(METER, { dressed: true }) as unknown as THREE.Material,
+      street: () => gpu.streetNodeMaterial() as unknown as THREE.Material,
+    },
     shadows: !!shadows,
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
@@ -2135,7 +2054,7 @@ export async function createMapScene(
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     // [reflections hook, row 48] The city mirrored in the river.
-    waterMaterial: gpu ? (stock) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<NonNullable<typeof gpu>["mirrorWaterMaterial"]>[0]) as unknown as THREE.Material : undefined,
+    waterMaterial: (stock) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<typeof gpu.mirrorWaterMaterial>[0]) as unknown as THREE.Material,
   });
   riverSurface = babylonRiver.surfaceAt; // [reflections hook, row 48]
   disposables.push(babylonRiver);
@@ -2150,7 +2069,7 @@ export async function createMapScene(
   // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
   const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera });
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
-  const terraceMaterial = gpu ? (gpu.masonryNodeMaterial(METER) as unknown as THREE.Material) : createMasonryMaterial(METER);
+  const terraceMaterial = gpu.masonryNodeMaterial(METER) as unknown as THREE.Material;
   let terraceMesh: THREE.Mesh | null = null;
   let terraceAt = { x: Infinity, z: Infinity, version: -1, relief: -1 };
   const terraceWalls = (target: THREE.Vector3, distance: number) => {
@@ -2188,9 +2107,8 @@ export async function createMapScene(
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z),
-    // Only where the GPU picks the copies: on WebGL they cost ~7 ms of CPU a
-    // frame moving (Galilea at 1 km). ?bosques=0|1 to measure.
-    far: params.has("bosques") ? params.get("bosques") !== "0" : !!gpu,
+    // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
+    far: params.has("bosques") ? params.get("bosques") !== "0" : true,
     frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
   });
   disposables.push(vegetation); // [plants worker hook, #28]
@@ -2228,7 +2146,7 @@ export async function createMapScene(
     },
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: noPlants,
-    gpu: gpu?.floraNodeMaterial,
+    gpu: gpu.floraNodeMaterial,
   });
   scene.add(flora.mesh);
   disposables.push(flora);
@@ -2243,7 +2161,7 @@ export async function createMapScene(
       if (!look) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
       return { ...look, density: look.density * smoothstep(0.25, 0.7, c.cover) };
     },
-    gpu: gpu?.grassNodeMaterial,
+    gpu: gpu.grassNodeMaterial,
   });
   scene.add(grass.mesh);
   disposables.push(grass);
@@ -2257,7 +2175,7 @@ export async function createMapScene(
       return { green: Math.min(1, f.moist * 1.1), sand: f.sand, water: f.water > 0.5, open: 1 - smoothstep(0.15, 0.6, c.cover) };
     },
     inTown: noPlants,
-    gpu: gpu?.coverNodeMaterial,
+    gpu: gpu.coverNodeMaterial,
   });
   scene.add(cover.group);
   // WebGPU shadows (webgpu/shadows.ts): grass, crops, stones, shrubs and
@@ -2272,9 +2190,9 @@ export async function createMapScene(
   }
   disposables.push(cover);
   // Particles: the stories' dust, fire and spray, and smoke from the towns (vfx.ts).
-  const vfx = createVfx(scene, gpu?.vfxNodeMaterial);
+  const vfx = createVfx(scene, gpu.vfxNodeMaterial);
   // Things breaking apart in the stories (debris.ts).
-  const debris = createDebris(scene, gpu?.masonryNodeMaterial);
+  const debris = createDebris(scene, gpu.masonryNodeMaterial);
   disposables.push(debris);
   disposables.push(vfx);
   // Israel's camp in the wilderness (camp.ts), where and when the people were there.
@@ -2292,7 +2210,7 @@ export async function createMapScene(
     },
     vfx,
     changed: (ground) => campChanged(ground),
-    points: gpu ? (g, m) => gpu.pointSprites(g as never, m as never) as unknown as THREE.Mesh : undefined,
+    points: (g, m) => gpu.pointSprites(g as never, m as never) as unknown as THREE.Mesh,
     work,
   });
   campContains = (x, z) => camp.contains(x, z);
@@ -2509,8 +2427,8 @@ export async function createMapScene(
   let pendingCreation: (() => void) | null = null;
   const primeval = () => !!creation?.look.active;
   // Soft contact shadows under people, animals and small things
-  // (contactShadows.ts) wherever no shadow maps are drawn: WebGL, and WebGPU
-  // with its shadows off (the default; webgpu/shadows.ts).
+  // (contactShadows.ts) wherever no shadow maps are drawn: with the shadows
+  // off (the default; webgpu/shadows.ts).
   const contact = shadows ? null : createContactShadows(scene);
   if (contact) disposables.push(contact);
   // [people hook] «Capas» › Personas off: the moving people and animals go (not a story's).
@@ -2587,12 +2505,12 @@ export async function createMapScene(
   }
 
   // --- Life: birds, and the clock of the moving water, clouds and grass ------------
-  const birds = createBirds(terrain.project, groundY, gpu?.birdsNodeMaterial);
-  const clouds = createClouds(gpu?.cloudsNodeMaterial);
+  const birds = createBirds(terrain.project, groundY, gpu.birdsNodeMaterial);
+  const clouds = createClouds(gpu.cloudsNodeMaterial);
   scene.add(clouds.mesh);
   // Two more layers, each with its own wind: high cirrus, low scud.
-  const cirrus = createCloudLayer("cirrus", gpu?.cloudLayerNodeMaterial);
-  const scud = createCloudLayer("scud", gpu?.cloudLayerNodeMaterial);
+  const cirrus = createCloudLayer("cirrus", gpu.cloudLayerNodeMaterial);
+  const scud = createCloudLayer("scud", gpu.cloudLayerNodeMaterial);
   scene.add(cirrus.mesh, scud.mesh);
   // The clouds show in the sky's cube map (what the water reflects).
   sky.reflect([clouds.mesh, cirrus.mesh, scud.mesh]);
@@ -2720,7 +2638,6 @@ export async function createMapScene(
     labelsDirty = true;
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
-    for (const child of routeGroup.children) ((child as Line2).material as LineMaterial).resolution?.set(w, h);
     requestRender();
   };
   let walking = false;
@@ -2897,7 +2814,7 @@ export async function createMapScene(
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
-    if (shadows && gpuModels) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.size);
+    if (shadows) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.size);
     models.update();
     warmNewDraws(now);
     prof.end("models");
@@ -2984,9 +2901,8 @@ export async function createMapScene(
     sky.update(camera, lifeOn && clouds.mesh.visible);
     gi?.update(controls.target, relief); // [gi hook, row 48]
     prof.end("sky");
-    gpuWater?.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
+    water.update(controls.target, (x, z) => [(z - z0) / perLat, (x - x0) / perLon]);
     prof.begin("render");
-    prof.beginDraw();
     contact?.update(camera.position);
     // (package 2) The batched terrain pieces choose their levels of detail.
     for (const b of terrainBatches) b.update(camera);
@@ -3022,7 +2938,7 @@ export async function createMapScene(
     reflections?.render(performance.now() - movedAt < 100); // [reflections hook, row 48]
     if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
     // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
-    gpuModels?.afterRender(post?.depth() ?? null);
+    gpuModels.afterRender(post.depth());
     // For the benchmarks' first minute (scripts/bench-map/perf): when the map was first drawn.
     if (!pictured) {
       pictured = true;
@@ -3321,7 +3237,7 @@ export async function createMapScene(
 
   const api: MapScene = {
     pictured: picturedPromise,
-    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats, gi: !!gpu?.GI_BUILT /* [gi hook, row 48] */, probes: !!gpu?.PROBES_BUILT, reflections: !!gpu?.REFLECT_BUILT },
+    graphicsBuilt: { shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats, gi: !!gpu.GI_BUILT /* [gi hook, row 48] */, probes: !!gpu.PROBES_BUILT, reflections: !!gpu.REFLECT_BUILT },
     setGraphics(g) {
       // Shadows and AO switch off (and back on, at the quality they were made with).
       if (shadows) shadows.enabled = g.shadows > 0;
@@ -3483,14 +3399,8 @@ export async function createMapScene(
         // As wide on screen at any zoom: a band up close would hide the story.
         const geometry = new LineSegmentsGeometry().setPositions(pairs) as LineGeometry;
         const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
-        if (gpu) {
-          // WebGPU: its own wide lines (they size themselves to the screen).
-          routeGroup.add(gpu.routeLine(geometry, look));
-          continue;
-        }
-        const routeMaterial = new LineMaterial(look);
-        routeMaterial.resolution.set(container.clientWidth, container.clientHeight);
-        routeGroup.add(new Line2(geometry, routeMaterial));
+        // Wide lines that size themselves to the screen (webgpu/index.ts routeLine).
+        routeGroup.add(gpu.routeLine(geometry, look));
       }
       requestRender();
     },

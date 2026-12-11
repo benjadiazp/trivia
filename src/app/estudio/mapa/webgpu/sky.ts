@@ -1,6 +1,6 @@
-// sky.ts's dome on the WebGPU path (?webgpu), in TSL: the same sky as the
-// GLSL dome there (Preetham's daylight sky, the night's stars and Milky
-// Way, the moon with its phase, the clouds painted in it).
+// sky.ts's dome, in TSL: the same sky as sky.ts's skyColor (Preetham's
+// daylight sky), the night's stars and Milky Way, the moon with its phase,
+// the clouds painted in it.
 import * as THREE from "three/webgpu";
 import { Fn, If, acos, cameraPosition, clamp, dot, exp, float, floor, fract, length, mat2, max, min, mix, normalize, positionLocal, pow, smoothstep, sqrt, step, texture, uniform, renderGroup, varying, vec2, vec3, vec4 } from "three/tsl";
 import { DOME_CLOUDS, MIE_CONST, SKY_AIR, TOTAL_RAYLEIGH, type SkyDomeUniforms } from "../sky";

@@ -12,7 +12,7 @@
 // - Both faces, the walk on top, a parapet on the outer side with merlons;
 //   towers at the corners and along the straight stretches; gates with two
 //   towers and a passage at street height; all in the masonry material
-//   (masonry.ts, through cityWallMaterial.ts), coloured with the stone (or mud brick on a stone base) of
+//   (webgpu/materials.ts wallNodeMaterial), coloured with the stone (or mud brick on a stone base) of
 //   the land.
 // - Every ~10 m stretch carries its own moment to fall (Jericó): the
 //   vertex shader brings a fallen stretch down to a stub of its lowest

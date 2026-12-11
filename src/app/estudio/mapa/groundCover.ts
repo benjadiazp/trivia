@@ -17,8 +17,8 @@ export type GroundCoverContext = {
   landAt: (x: number, z: number) => { green: number; sand: number; water: boolean; open: number };
   /** Inside a town's buildings and streets: nothing grows there. */
   inTown: (x: number, z: number) => boolean;
-  /** On the WebGPU path: the stones' and shrubs' node material (webgpu/cover.ts). */
-  gpu?: typeof import("./webgpu/cover").coverNodeMaterial;
+  /** The stones' and shrubs' node material (webgpu/cover.ts). */
+  gpu: typeof import("./webgpu/cover").coverNodeMaterial;
 };
 
 const TEX = 96;
@@ -150,70 +150,7 @@ export function createGroundCover(ctx: GroundCoverContext) {
     coverFade: { value: 1 },
     lifeTime,
   };
-  const HEAD = `
-attribute vec2 aOffset;
-attribute vec4 aRand;
-uniform vec2 coverCenter;
-uniform vec2 coverTexCenter;
-uniform float coverPatch;
-uniform float coverSpan;
-uniform sampler2D coverHeight;
-uniform sampler2D coverLand;
-uniform float coverFade;
-uniform float lifeTime;
-varying vec3 vCoverTint;`;
-  // Where a copy stands, and whether (and how big) it is there.
-  const PLACE = `
-    vec2 world = aOffset + coverPatch * floor((coverCenter - aOffset) / coverPatch + 0.5);
-    vec2 rel = (world - coverCenter) / coverPatch;
-    vec2 uvC = (world - coverTexCenter) / coverSpan + 0.5;
-    vec4 landHere = texture2D(coverLand, uvC);
-    float ground = texture2D(coverHeight, uvC).r;
-    float edge = 1.0 - smoothstep(0.08, 0.5, length(rel) + (aRand.y - 0.5) * 0.25);
-    // The slope, from the height map around: rocky slopes have more stones.
-    vec2 texel = vec2(1.0 / ${TEX}.0);
-    float slope = length(vec2(texture2D(coverHeight, uvC + vec2(texel.x, 0.0)).r - texture2D(coverHeight, uvC - vec2(texel.x, 0.0)).r,
-                              texture2D(coverHeight, uvC + vec2(0.0, texel.y)).r - texture2D(coverHeight, uvC - vec2(0.0, texel.y)).r)) / (2.0 * coverSpan / ${TEX}.0);
-    float c = cos(aRand.z * 6.2832), s = sin(aRand.z * 6.2832);`;
-  const makeMaterial = (kind: "stone" | "shrub", map?: THREE.Texture): THREE.Material => {
-    if (ctx.gpu) return ctx.gpu(uniforms, kind, map ?? null, TEX) as unknown as THREE.Material;
-    const material = new THREE.MeshLambertMaterial({ map: map ?? null, alphaTest: map ? 0.5 : 0, side: map ? THREE.DoubleSide : THREE.FrontSide });
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
-      const body =
-        kind === "stone"
-          ? `
-    // Stones everywhere on land, more on the bare and steep ground.
-    float want = landHere.b * (0.12 + 0.25 * (1.0 - landHere.r) + 0.9 * smoothstep(0.08, 0.35, slope)) * (1.0 - landHere.g * 0.7) * (0.35 + 0.65 * landHere.a);
-    float grow = step(aRand.x, want) * edge * coverFade;
-    float size = (0.08 + 0.5 * pow(aRand.w, 4.0)) * ${METER.toFixed(6)} * grow;
-    vec3 p = position * size;
-    vec3 transformed = vec3(p.x * c - p.z * s, p.y - size * 0.08, p.x * s + p.z * c) + vec3(world.x, ground, world.y);
-    // Limestone, flint and the odd dark basalt.
-    vCoverTint = aRand.y < 0.15 ? vec3(0.22, 0.21, 0.2) : mix(vec3(0.42, 0.38, 0.32), vec3(0.56, 0.52, 0.45), aRand.y);`
-          : `
-    // Shrubs where the land isn't sand, thickest on the scrubby hills.
-    float want = landHere.b * landHere.a * (1.0 - landHere.g) * (0.12 + 0.35 * (1.0 - abs(landHere.r - 0.45) * 2.0)) * (1.0 - smoothstep(0.3, 0.6, slope));
-    float grow = step(aRand.x, want) * edge * coverFade;
-    float size = (0.35 + 0.8 * aRand.w * aRand.w) * ${METER.toFixed(6)} * grow;
-    vec3 p = position * vec3(size * (1.1 + aRand.y * 0.6), size, size * (1.1 + aRand.y * 0.6));
-    // A breath of wind in the tops.
-    p.x += sin(lifeTime * 1.3 + world.x * 3000.0) * position.y * size * 0.05;
-    vec3 transformed = vec3(p.x * c - p.z * s, p.y - size * 0.05, p.x * s + p.z * c) + vec3(world.x, ground, world.y);
-    vCoverTint = vec3(0.85 + 0.3 * aRand.y);
-    vUvKind = aRand.y < 0.5 ? 0.0 : 0.5;`;
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\n" + HEAD + (kind === "shrub" ? "\nvarying float vUvKind;" : ""))
-        .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n{ float cn = cos(aRand.z * 6.2832), sn = sin(aRand.z * 6.2832); objectNormal = vec3(objectNormal.x * cn - objectNormal.z * sn, objectNormal.y, objectNormal.x * sn + objectNormal.z * cn); }")
-        .replace("#include <begin_vertex>", PLACE + body);
-      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vCoverTint;" + (kind === "shrub" ? "\nvarying float vUvKind;" : ""));
-      if (kind === "shrub")
-        shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "vec4 sampledDiffuseColor = texture2D(map, vec2(vMapUv.x * 0.5 + vUvKind, vMapUv.y));\ndiffuseColor *= sampledDiffuseColor;");
-      shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vCoverTint;");
-    };
-    material.customProgramCacheKey = () => `cover-${kind}`;
-    return material;
-  };
+  const makeMaterial = (kind: "stone" | "shrub", map?: THREE.Texture): THREE.Material => ctx.gpu(uniforms, kind, map ?? null, TEX) as unknown as THREE.Material;
   const stoneGeo = stoneGeometry();
   const shrubGeo = shrubGeometry();
   const shrubMap = shrubTexture();

@@ -1,4 +1,4 @@
-// The light of the land (row 48; WebGPU only): how much of the sky each
+// The light of the land (row 48): how much of the sky each
 // point sees, and the light that reaches it from the sky and bounced off the
 // land round it, instead of the same hemisphere light everywhere.
 //

@@ -11,14 +11,13 @@
 //   model copy, a monument block), each seen as an oriented box. Picking is
 //   a ray against those boxes, and only on pointer events: the models'
 //   instanced meshes are re-sorted on every pass with no copy-to-instance
-//   map, people are posed in the shader, and the WebGPU path culls in a
+//   map, people are posed in the shader, and the models are culled in a
 //   compute pass, so neither instanceId nor a GPU picking pass would hold.
 // - Tags are a small pool of DOM elements moved with transforms; their
 //   widths are estimated from the text, so no layout is read per frame.
 //   Helper candidates are gathered a few times a second, not every frame.
 // - The highlight is a box drawn with built-in materials (lines and a faint
-//   additive fill with soft edges), so it draws the same on WebGL and on
-//   WebGPURenderer. A true rim glow would be, in TSL:
+//   additive fill with soft edges). A true rim glow would be, in TSL:
 //     const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2);
 //     material.colorNode = color(0xfbbf24); material.opacityNode = rim.mul(pulse);
 //   on a copy of the picked model; not needed while boxes read well.

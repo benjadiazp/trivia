@@ -188,7 +188,7 @@ const KING_GUARD = 32;
 export function createGabaon(g: GabaonContext) {
   const stand = (x: number, z: number) => g.standAt?.(x, z) ?? g.groundAt(x, z);
   const group = new THREE.Group();
-  // Stock materials: drawn on the WebGPU path too.
+  // Stock materials: the renderer converts them to node materials.
   group.visible = false;
   g.scene.add(group);
 

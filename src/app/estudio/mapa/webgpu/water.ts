@@ -1,4 +1,4 @@
-// The water on the WebGPU path (?webgpu): the sea, the Mar de Galilea and
+// The water: the sea, the Mar de Galilea and
 // the Mar Salado, each a mesh that follows the camera.
 //
 // The mesh is a clipmap: square rings of the same number of cells, each

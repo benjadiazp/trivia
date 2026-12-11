@@ -16,7 +16,7 @@ export const BASIS_FILES = [`${BASIS_PATH}basis_transcoder.js`, `${BASIS_PATH}ba
 const loaders = new WeakMap<object, GLTFLoader>();
 const ktx2Loaders = new WeakMap<object, KTX2Loader>();
 
-/** The models' loader for this renderer (WebGL, or WebGPU after its init). */
+/** The models' loader for this renderer (after its init). */
 export function modelLoader(renderer: object) {
   let loader = loaders.get(renderer);
   if (!loader) {

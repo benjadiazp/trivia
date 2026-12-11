@@ -126,12 +126,12 @@ type TerrainAnswer = {
 };
 
 /** buildTerrain, in the worker where it runs (the same result); `fine`: the fine photo, for the tiles later. */
-export async function buildTerrainOff(meta: TerrainMeta, wideHeights: Int16Array, detailHeights: Int16Array, colors: { wide?: ColorGrid; detail?: ColorGrid; fine?: ColorGrid } = {}, withNormals = false) {
+export async function buildTerrainOff(meta: TerrainMeta, wideHeights: Int16Array, detailHeights: Int16Array, colors: { wide?: ColorGrid; detail?: ColorGrid; fine?: ColorGrid } = {}) {
   // The worker is set up with the coarse heights and photos (copies: the
   // page keeps its own) as soon as it runs, for the tiles if not for this.
   void startTerrainPaint().then((on) => {
     if (on && worker) {
-      worker.postMessage({ kind: "init", meta, wide: wideHeights, detail: detailHeights, colors, normals: withNormals });
+      worker.postMessage({ kind: "init", meta, wide: wideHeights, detail: detailHeights, colors });
       initialized = true;
     }
   });
@@ -159,7 +159,7 @@ export async function buildTerrainOff(meta: TerrainMeta, wideHeights: Int16Array
       fail(String(e));
     }
   }
-  return buildTerrain(meta, wideHeights, detailHeights, { wide: colors.wide, detail: colors.detail }, withNormals);
+  return buildTerrain(meta, wideHeights, detailHeights, { wide: colors.wide, detail: colors.detail });
 }
 
 type TileAnswer = { w: number; h: number; rgba: Uint8ClampedArray; kind: Uint8ClampedArray; normals?: Uint8Array; chunk: ReturnType<typeof buildFineTile>["chunk"] };
@@ -186,7 +186,7 @@ const pixelsOf = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0
  * in this handler). Every alpha is 255, so the bytes are the same as the
  * canvas gave.
  */
-export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which: "fine" | "ultra", region: FineRegion, key: string, heights: Int16Array, rivers: ReturnType<typeof snapRivers>, colors?: ColorGrid, withNormals = false) {
+export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which: "fine" | "ultra", region: FineRegion, key: string, heights: Int16Array, rivers: ReturnType<typeof snapRivers>, colors?: ColorGrid) {
   if (worker && initialized) {
     try {
       const copy = heights.slice();
@@ -198,7 +198,7 @@ export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which:
     }
   }
   paintStatus.tilesMain++;
-  const t = buildFineTile(m, region, key, heights, rivers, colors, withNormals);
+  const t = buildFineTile(m, region, key, heights, rivers, colors);
   const { width: w, height: h } = t.canvas;
   return { width: w, height: h, color: rowsUp(pixelsOf(t.canvas), w, h), kind: rowsUp(pixelsOf(t.kind), w, h), normals: t.normals, chunk: t.chunk };
 }

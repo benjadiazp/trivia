@@ -31,9 +31,10 @@
 // over the hour of the map. It can also hold the sun still and place the
 // moon (Josué 10:12-14): setCelestialOverride.
 //
-// The sky's formula is here three times, once per language: JS (skyColor,
-// for the fog and the lights), GLSL (the WebGL dome) and TSL (webgpu/sky.ts).
+// The sky's formula is here twice, once per language: JS (skyColor, for the
+// fog and the lights) and TSL (the dome, webgpu/sky.ts).
 import * as THREE from "three";
+import type { WebGPURenderer } from "three/webgpu";
 
 /** Shared by the water, the ground's rivers and the clouds. */
 export const skyUniforms = {
@@ -49,7 +50,6 @@ export const skyUniforms = {
   /** The sky as a cube map (skyEnvironment): sample it by world direction. */
   skyEnv: { value: null as THREE.Texture | null },
 };
-export const SKY_GLSL = "uniform vec3 sunDirection;\nuniform vec3 sunColor;\nuniform vec3 skyReflect;\n";
 
 /** The sky as a cube map of world directions, redrawn when the light changes; null until the first frame. */
 export const skyEnvironment = () => skyUniforms.skyEnv.value;
@@ -198,32 +198,6 @@ export function skyColor(d: THREE.Vector3, sun: THREE.Vector3, out = new THREE.C
   return out.setRGB(c[0], c[1], c[2]);
 }
 
-// The same in GLSL (Sky.js's shader, with the curve above).
-const SKY_FORMULA_GLSL = /* glsl */ `
-const vec3 totalRayleigh = vec3(${TOTAL_RAYLEIGH.join(", ")});
-const vec3 mieConst = vec3(${MIE_CONST.map((v) => v.toExponential()).join(", ")});
-vec3 skyAces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-// The daylight sky toward d, with the sun's disc.
-vec3 daySky(vec3 d, vec3 sunD) {
-  vec3 bR = totalRayleigh * ${SKY_AIR.rayleigh.toFixed(4)};
-  vec3 bM = 0.434 * 0.2 * ${SKY_AIR.turbidity.toFixed(4)} * 1e-17 * mieConst * ${SKY_AIR.mie.toFixed(6)};
-  float sunE = 1000.0 * max(0.0, 1.0 - exp(-((1.6110731556870734 - acos(clamp(sunD.y, -1.0, 1.0))) / 1.5)));
-  float zen = acos(max(0.0, d.y));
-  float inv = 1.0 / (cos(zen) + 0.15 * pow(93.885 - zen * 57.29577951, -1.253));
-  vec3 fex = exp(-(bR * 8400.0 * inv + bM * 1250.0 * inv));
-  float ct = dot(d, sunD);
-  float rPhase = 0.05968310365946075 * (1.0 + pow(ct * 0.5 + 0.5, 2.0));
-  float g = ${SKY_AIR.mieG.toFixed(4)};
-  float mPhase = 0.07957747154594767 * (1.0 - g * g) / pow(1.0 - 2.0 * g * ct + g * g, 1.5);
-  vec3 ratio = (bR * rPhase + bM * mPhase) / (bR + bM);
-  vec3 lin = pow(sunE * ratio * (1.0 - fex), vec3(1.5));
-  lin *= mix(vec3(1.0), pow(sunE * ratio * fex, vec3(0.5)), clamp(pow(1.0 - sunD.y, 5.0), 0.0, 1.0));
-  float disc = clamp((ct - 0.99995) * 30000.0, 0.0, 1.0);
-  vec3 tex = (lin + 0.1 * fex) * 0.04 + vec3(0.0, 0.0003, 0.00075) + disc * min(sunE * fex, vec3(80.0)) * 0.6;
-  return skyAces(pow(tex, vec3(1.0 / 2.4)) * ${SKY_AIR.exposure.toFixed(4)});
-}
-`;
-
 // --- The clouds in the dome ------------------------------------------------------------
 // Their shapes: a tiling texture of puffs made here (cellular noise: the
 // distance to the nearest of points scattered one to a cell, inverted, so
@@ -302,164 +276,6 @@ export function cloudClimate(lat: number, lon: number, season: number) {
   return (wet - 0.5) * 0.18 + 0.05 * coast + 0.08 * north - 0.17 * desert;
 }
 
-// The clouds in GLSL: the field at the layer where the view ray meets it.
-const CLOUD_UNIFORMS_GLSL = /* glsl */ `
-uniform sampler2D cloudMap;
-uniform vec2 cloudOffset;
-uniform float cloudHeight;
-uniform float cloudCover;
-varying float vCloudMass;
-`;
-// The cloud masses (life.ts's cloudDensity, five dependent reads), worked
-// out at the dome's vertices: the field changes over kilometres, so it is
-// smooth across the sky, and the pixels only read the puffs.
-const CLOUD_MASS_GLSL = /* glsl */ `
-float domeMacro(vec2 w) {
-  vec2 o = cloudOffset;
-  float weather = textureLod(cloudMap, (w - o * 0.3) / 420.0 + 0.13, 0.0).r;
-  vec2 wp = (w - o * 0.5) / 90.0;
-  vec2 warp = vec2(textureLod(cloudMap, wp + 0.71, 0.0).r, textureLod(cloudMap, wp.yx + 0.29, 0.0).r) - 0.5;
-  vec2 q = w + warp * 16.0;
-  vec2 a = (q - o) / 41.0;
-  vec2 b = mat2(0.8, -0.6, 0.6, 0.8) * (q - o * vec2(0.7, 1.4)) / 17.3 + 0.37;
-  return textureLod(cloudMap, a, 0.0).r * 0.6 + textureLod(cloudMap, b, 0.0).r * 0.4 + (weather - 0.5) * 0.6;
-}
-float cloudMassAt(vec3 d) {
-  float t = max(cloudHeight - cameraPosition.y, 0.0) / max(d.y, 0.004);
-  return domeMacro(cameraPosition.xz + d.xz * t) + cloudCover;
-}
-`;
-const CLOUDS_GLSL = /* glsl */ `
-uniform sampler2D puffMap;
-uniform float cloudFade;
-uniform float cirrusFade;
-uniform vec3 cloudLit;
-uniform vec3 cloudShade;
-uniform vec3 cloudHaze;
-uniform vec3 cloudLightDir;
-// Over the sky's colour: cirrus, then the cumulus.
-vec3 domeClouds(vec3 d, vec3 sky) {
-  float dy = max(d.y, 0.004);
-  vec3 ro = cameraPosition;
-  vec2 o = cloudOffset;
-  // Where the view ray meets the cumulus' layer, and how far that is.
-  float t = max(cloudHeight - ro.y, 0.0) / dy;
-  vec2 w = ro.xz + d.xz * t;
-  // The cloud masses where the map's field has them (as the heaped clouds
-  // seen from above), with this place and season's share.
-  float k = smoothstep(0.25, 0.7, vCloudMass);
-  float fine = texture2D(puffMap, (w - o * 1.15) / ${DOME_CLOUDS.puffFine.toFixed(3)} + 0.37).r * 0.38;
-  float c = clamp((texture2D(puffMap, (w - o) / ${DOME_CLOUDS.puff.toFixed(3)}).r * 0.62 + fine - 0.7 + k * 0.45) * 4.0, 0.0, 1.0);
-  // A step toward the light: more cloud there shades this side of it.
-  vec2 toLight = normalize(cloudLightDir.xz + vec2(1e-4)) * ${DOME_CLOUDS.toSun.toFixed(3)};
-  float cs = clamp((texture2D(puffMap, (w + toLight - o) / ${DOME_CLOUDS.puff.toFixed(3)}).r * 0.62 + fine - 0.7 + k * 0.45) * 4.0, 0.0, 1.0);
-  // Thin edges bright, thick middles grey underneath, the lit side brighter.
-  float light = clamp(1.0 - c * 0.65 + (c - cs) * 0.6, 0.0, 1.0);
-  vec3 col = mix(cloudShade, cloudLit, light);
-  float toSun = max(dot(d, cloudLightDir), 0.0);
-  // The silver lining: thin cloud near the sun lit through.
-  col += cloudLit * (pow(toSun, 12.0) * 1.3 + pow(toSun, 3.0) * 0.08) * (1.0 - c * 0.8);
-  // Far clouds pale into the haze of the horizon.
-  float low = 1.0 - smoothstep(0.0, 0.3, d.y);
-  col = mix(col, cloudHaze, min(0.9, (1.0 - exp(-t * 0.1)) * 0.6 + low * 0.25));
-  float a = c * cloudFade * smoothstep(0.0, 0.035, d.y);
-
-  // Cirrus: streaks combed out along the high wind, far above.
-  float tc = max(cloudHeight + ${DOME_CLOUDS.cirrusAbove.toFixed(3)} - ro.y, 0.0) / dy;
-  vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * (ro.xz + d.xz * tc - o * vec2(1.9, -1.2));
-  float streak = texture2D(cloudMap, vec2(q.x / 5.0, q.y / 0.7) + 0.41).r * 0.6 + texture2D(cloudMap, vec2(q.x / 1.6, q.y / 0.13) + 0.77).r * 0.4;
-  float ci = smoothstep(0.6, 0.85, streak) * smoothstep(0.25, 0.6, k + 0.25) * cirrusFade * smoothstep(0.02, 0.15, d.y);
-  vec3 cirrus = mix(cloudLit, cloudHaze, 0.25 + low * 0.4) + cloudLit * pow(toSun, 8.0) * 0.5;
-  sky = mix(sky, cirrus, ci * 0.3);
-  return mix(sky, col, a);
-}
-`;
-
-const DOME_VERTEX = /* glsl */ `
-varying vec3 vDir;
-${CLOUD_UNIFORMS_GLSL}
-${CLOUD_MASS_GLSL}
-void main() {
-  vDir = normalize(position);
-  vCloudMass = cloudMassAt(vDir);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-
-const DOME_FRAGMENT = /* glsl */ `
-uniform vec3 sunDir;
-uniform vec3 moonDir;
-uniform float night;
-uniform float day;
-uniform float moonShow;
-uniform float overcast;
-uniform vec3 overcastZenith;
-uniform vec3 overcastHorizon;
-uniform vec3 nightZenith;
-uniform vec3 nightHorizon;
-uniform mat3 starTurn;
-varying vec3 vDir;
-${SKY_FORMULA_GLSL}
-${CLOUD_UNIFORMS_GLSL}
-${CLOUDS_GLSL}
-float skyHash(vec3 p) {
-  p = fract(p * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-float skyNoise(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(skyHash(i), skyHash(i + vec3(1, 0, 0)), f.x), mix(skyHash(i + vec3(0, 1, 0)), skyHash(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(skyHash(i + vec3(0, 0, 1)), skyHash(i + vec3(1, 0, 1)), f.x), mix(skyHash(i + vec3(0, 1, 1)), skyHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-// A star in the cell of a grid of n cells a radian where d falls (one cell in
-// so many, rare): a round point somewhere in it, brighter or fainter.
-float skyStar(vec3 d, float n, float rare, float seed) {
-  vec3 cell = floor(d * n);
-  vec3 at = (cell + 0.5 + (vec3(skyHash(cell + seed + 1.0), skyHash(cell + seed + 2.0), skyHash(cell + seed + 3.0)) - 0.5) * 0.6) / n;
-  float r = length(d - normalize(at)) * n;
-  return step(rare, skyHash(cell + seed)) * pow(skyHash(cell + seed + 7.0), 3.0) * (1.0 - smoothstep(0.1, 0.24, r));
-}
-void main() {
-  vec3 d = normalize(vDir);
-  float up = clamp(d.y, -0.2, 1.0);
-  // The day's sky, faded by a story's night; under it the night's own blue.
-  vec3 col = daySky(d, sunDir) * day;
-  // Under a story's cloud cover: grey, no disk of the sun.
-  col = mix(col, mix(overcastHorizon, overcastZenith, pow(smoothstep(-0.02, 0.9, up), 0.6)) * day, overcast);
-  col += mix(nightHorizon, nightZenith, pow(smoothstep(-0.02, 0.9, up), 0.6)) * night;
-  if (night > 0.01) {
-    // The stars, turning about the pole with the hour: a few bright ones and
-    // many faint, fewer toward the horizon; the Milky Way a band of light.
-    vec3 s = starTurn * d;
-    float star = skyStar(s, 300.0, 0.9965, 0.0) * 2.2 + skyStar(s, 700.0, 0.996, 3.0) * 0.35;
-    float band = dot(s, normalize(vec3(0.35, 0.55, 0.76)));
-    float milky = exp(-band * band * 40.0) * (0.35 + 0.65 * skyNoise(s * 9.0)) * (0.6 + 0.4 * skyNoise(s * 31.0));
-    float clear = (1.0 - overcast) * night * smoothstep(0.02, 0.25, d.y) * (1.0 - smoothstep(0.05, 0.3, dot(col, vec3(0.33)) - 0.05));
-    col += (vec3(0.85, 0.9, 1.0) * star + vec3(0.11, 0.12, 0.16) * milky) * clear;
-  }
-  // The moon: lit on the side facing the sun (its phase), pale by day.
-  float mc = dot(d, moonDir);
-  if (mc > 0.999) {
-    vec3 o = (d - moonDir * mc) / 0.022;
-    float r = length(o);
-    float disc = 1.0 - smoothstep(0.92, 1.0, r);
-    vec3 n = o - moonDir * sqrt(max(0.0, 1.0 - r * r));
-    float lit = smoothstep(-0.06, 0.06, dot(n, sunDir));
-    float maria = 0.78 + 0.22 * skyNoise(o * 3.0 + 4.0);
-    vec3 face = vec3(0.95, 0.94, 0.88) * maria;
-    float show = (1.0 - overcast) * disc * smoothstep(-0.01, 0.02, d.y) * mix(moonShow, 1.0, night);
-    col = mix(col, max(col, face * lit * mix(0.9, 0.8, night)) + vec3(0.012, 0.014, 0.02) * night, show);
-  }
-  float glow = pow(max(mc, 0.0), 60.0) * 0.08 * night * smoothstep(-0.02, 0.1, moonDir.y);
-  col += vec3(0.75, 0.8, 0.95) * glow;
-  // The clouds last, over the stars and the moon.
-  if (cloudFade + cirrusFade > 0.002) col = domeClouds(d, col);
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
-}`;
-
 type Probe = { texture: THREE.Texture; dispose: () => void };
 type Pmrem = { fromCubemap: (cube: THREE.Texture, target?: Probe | null) => Probe; dispose: () => void };
 type CubeTarget = THREE.RenderTarget & { texture: THREE.Texture };
@@ -506,7 +322,7 @@ export type SkyClouds = {
   /** The weather's cloud cover (weather.ts), in place of the climate's when given. */
   cover?: number;
 };
-/** On the WebGPU path (?webgpu): the dome's node material, its probe maker and its cube target (webgpu/). */
+/** The dome's node material, its probe maker and its cube target (webgpu/). */
 export type SkyGpu = {
   dome: (u: SkyDomeUniforms, clouds: boolean) => THREE.Material;
   pmrem: () => Pmrem;
@@ -520,7 +336,7 @@ const CUBE = 256;
 const CLOUD_REFRESH = 2;
 
 /** `tint`: the colour the ground and water are multiplied by (life.ts). */
-export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog: THREE.Fog, tint: THREE.Color, gpu?: SkyGpu) {
+export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THREE.Fog, tint: THREE.Color, gpu: SkyGpu) {
   const domeUniforms: SkyDomeUniforms = {
     sunDir: { value: new THREE.Vector3() },
     moonDir: { value: new THREE.Vector3() },
@@ -547,17 +363,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   };
   // ?nubes=0 (to measure): no clouds in the dome, not even compiled in.
   const noClouds = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).get("nubes") === "0";
-  const domeMaterial = gpu
-    ? gpu.dome(domeUniforms, !noClouds)
-    : new THREE.ShaderMaterial({
-        uniforms: domeUniforms,
-        vertexShader: DOME_VERTEX,
-        fragmentShader: noClouds ? DOME_FRAGMENT.replace("if (cloudFade + cirrusFade > 0.002) col = domeClouds(d, col);", "") : DOME_FRAGMENT,
-        side: THREE.BackSide,
-        depthTest: true,
-        depthWrite: false,
-        fog: false,
-      });
+  const domeMaterial = gpu.dome(domeUniforms, !noClouds);
   const domeGeometry = new THREE.SphereGeometry(1, 64, 32);
   const dome = new THREE.Mesh(domeGeometry, domeMaterial);
   // Drawn after everything opaque, just inside the far plane, with the depth
@@ -578,10 +384,8 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   // The sky as a cube map, drawn from where the camera is: a scene of its
   // own (the dome again), lent the clouds while it is drawn (walking the
   // whole map six times for it would cost more than drawing it).
-  const cubeTarget: CubeTarget = gpu
-    ? gpu.cubeTarget(CUBE)
-    : new THREE.WebGLCubeRenderTarget(CUBE, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  const cubeCamera = new THREE.CubeCamera(0.1, 4000, cubeTarget as THREE.WebGLCubeRenderTarget);
+  const cubeTarget: CubeTarget = gpu.cubeTarget(CUBE);
+  const cubeCamera = new THREE.CubeCamera(0.1, 4000, cubeTarget as unknown as THREE.WebGLCubeRenderTarget);
   const skyScene = new THREE.Scene();
   skyScene.fog = fog;
   const skyDome = new THREE.Mesh(domeGeometry, domeMaterial);
@@ -591,7 +395,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
   let reflected: THREE.Object3D[] = [];
   skyUniforms.skyEnv.value = cubeTarget.texture;
   // Blurred, for the models.
-  const pmrem: Pmrem = gpu ? gpu.pmrem() : (new THREE.PMREMGenerator(renderer) as unknown as Pmrem);
+  const pmrem: Pmrem = gpu.pmrem();
   let probe: Probe | null = null;
 
   let hour = 15;
