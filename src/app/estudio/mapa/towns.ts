@@ -1350,6 +1350,28 @@ export function createTowns(ctx: TownContext) {
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
   let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0, swapMs: 0 };
+  // For the benchmarks (scripts/bench-map/perf/towns.mjs), read without
+  // finishing anything: the main thread's time in the towns' building
+  // (planning, steps, the swap and what it calls), the longest single piece
+  // of it, and how many towns were built in the worker or here.
+  const work = { mainMs: 0, longest: 0, longestName: "", worker: 0, inline: 0, lastShownAt: 0 };
+  const timeMain = (name: string, ms: number) => {
+    work.mainMs += ms;
+    if (ms > work.longest) {
+      work.longest = ms;
+      work.longestName = name;
+    }
+  };
+  /** A task's steps, each timed as main-thread work of the towns. */
+  function* timed<T>(name: string, g: Generator<unknown, T, undefined>): Generator<unknown, T, undefined> {
+    for (;;) {
+      const t0 = performance.now();
+      const r = g.next();
+      timeMain(typeof r.value === "string" ? `${name} ${r.value}` : name, performance.now() - t0);
+      if (r.done) return r.value;
+      yield r.value;
+    }
+  }
   let planMs = 0;
   // Rebuilds asked for while one was under way (?depurar).
   let restarts = 0;
@@ -1383,6 +1405,7 @@ export function createTowns(ctx: TownContext) {
     const tPlan = performance.now();
     const list = allTowns().map((t) => ({ ...t, key: keyOf(t.id, t.era) }));
     planMs = Math.round(performance.now() - tPlan);
+    timeMain("plan", performance.now() - tPlan);
     const done = new Map<string, Built>();
     const todo = list.filter((t) => {
       const c = carried.get(t.id);
@@ -1402,7 +1425,7 @@ export function createTowns(ctx: TownContext) {
     const keep = going && todo.find((t) => t.id === going.todo.id && t.key === going.todo.key);
     if (keep) todo.splice(todo.indexOf(keep), 1);
     job = { list, todo, done, t0: performance.now(), timed: [], year, frames: 0, handle: null, current: keep ? going : null };
-    const steps = jobSteps(job);
+    const steps = timed("towns", jobSteps(job));
     if (ctx.work) job.handle = ctx.work.add("towns", steps);
     else runAll(steps);
   };
@@ -1435,6 +1458,7 @@ export function createTowns(ctx: TownContext) {
         const b = r.value;
         j.current = null;
         j.timed.push([c.todo.id, Math.round(c.cpu)]);
+        work.inline++;
         b.key = c.todo.key;
         b.epoch = c.epoch;
         j.done.set(c.todo.id, b);
@@ -1548,6 +1572,7 @@ export function createTowns(ctx: TownContext) {
     onChange(built.flatMap((b) => b.models));
     const end = performance.now();
     pause();
+    work.lastShownAt = end;
     lastRebuild = { ms: Math.round(end - j.t0), towns: j.timed.sort((a, b) => b[1] - a[1]), frames: j.frames, restarts, planMs, finishMs: Math.round(cpu - (end - tFinish)), changeMs: Math.round(end - tChange), swapMs: Math.round(tChange - tFinish) };
   }
 
@@ -1800,6 +1825,66 @@ export function createTowns(ctx: TownContext) {
             }
           }
       return best;
+    },
+    /** For the benchmarks: the towns' main-thread time so far, without finishing anything. */
+    workStats: () => ({ ...work, longest: Math.round(work.longest * 10) / 10, mainMs: Math.round(work.mainMs) }),
+    resetLongest() {
+      work.longest = 0;
+      work.longestName = "";
+    },
+    /**
+     * For the benchmarks: each town shown now, hashed (without finishing
+     * anything): `layout` its models' kinds and places on the map, streets,
+     * exits, houses, blocks, pads and crowd; `heights` how high each stands;
+     * `wall` its wall's mesh. Equal hashes, the same towns.
+     */
+    fingerprint() {
+      const hash = (text: string) => {
+        let x = 2166136261;
+        for (let i = 0; i < text.length; i++) x = Math.imul(x ^ text.charCodeAt(i), 16777619);
+        return (x >>> 0).toString(36);
+      };
+      const f = (n: number | undefined) => (n == null ? "-" : String(n));
+      const towns: Record<string, { models: number; layout: string; heights: string; wall: string; crowd: number }> = {};
+      const all: string[] = [];
+      for (const b of built) {
+        const layout: string[] = [];
+        const heights: string[] = [];
+        for (const m of b.models) {
+          if (m.dynamic) {
+            layout.push(m.model);
+            continue;
+          }
+          layout.push(`${m.model} ${f(m.position.x)} ${f(m.position.z)} ${f(m.yaw)} ${f(m.scale)} ${m.stretch?.map(f).join(",") ?? ""} ${m.tilt?.map(f).join(",") ?? ""}`);
+          heights.push(f(Math.round(m.position.y * 1e7)));
+        }
+        for (const st of [...b.streets, ...b.exits]) layout.push(`st ${f(st.width)} ${st.points.map(([x, z]) => `${f(x)},${f(z)}`).join(" ")}`);
+        layout.push(`houses ${b.houses.map(([x, z]) => `${f(x)},${f(z)}`).join(" ")}`);
+        for (const k of b.blocks) {
+          layout.push(`bl ${k.part} ${f(k.x)} ${f(k.z)} ${f(k.w)} ${f(k.d)} ${f(k.yaw)} ${k.color} ${f(k.kind)} ${k.monument ? `${k.monument.id} ${k.monument.height} ${k.monument.slope}` : ""}`);
+          heights.push(`${f(Math.round(k.y * 1e7))} ${f(Math.round(k.h * 1e7))}`);
+        }
+        for (const p of b.pads) layout.push(`pad ${f(p.x)} ${f(p.z)} ${f(p.hw)} ${f(p.hd)} ${f(p.yaw)} ${f(p.y)} ${f(p.limit)}`);
+        for (const a of b.crowd?.agents ?? []) layout.push(`ag ${a.role} ${a.home} ${f(a.speed)} ${f(a.lane)} ${a.members.map((m) => `${m.inst.model}/${m.behind}/${m.side}`).join(" ")}`);
+        const wall: string[] = [];
+        if (b.wall) {
+          const pos = b.wall.geometry.getAttribute("position").array as Float32Array;
+          let sum = 0;
+          for (let i = 0; i < pos.length; i++) sum += pos[i] * ((i % 7) + 1);
+          wall.push(`${pos.length} ${b.wall.detailStart} ${b.wall.pieces.length} ${b.wall.gates.map((g) => `${f(g.x)},${f(g.z)}`).join(" ")} ${Math.round(sum)}`);
+        }
+        const t = { models: b.models.length, layout: hash(layout.join("\n")), heights: hash(heights.join("\n")), wall: hash(wall.join("\n")), crowd: b.crowd?.agents.length ?? 0 };
+        towns[b.id] = t;
+        all.push(`${b.id} ${t.layout}`);
+      }
+      const meshSum = (m: THREE.Mesh | null) => {
+        if (!m) return "none";
+        const pos = m.geometry.getAttribute("position").array as Float32Array;
+        let sum = 0;
+        for (let i = 0; i < pos.length; i++) sum += Math.round(pos[i] * 1e5) * ((i % 7) + 1);
+        return `${pos.length}:${sum}`;
+      };
+      return { all: hash(all.join("\n")), towns, streets: meshSum(streetMesh), monuments: meshSum(monumentMesh), building: !!job };
     },
     /** For ?depurar: the last rebuild's time and the towns built in it, slowest first (ms). */
     rebuildStats: () => (flush(), lastRebuild),
