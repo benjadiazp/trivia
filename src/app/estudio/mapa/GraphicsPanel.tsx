@@ -49,6 +49,8 @@ export default function GraphicsPanel({ getScene }: Props) {
       (next.stats && !built.stats) ||
       // The light of the land, when the page was built without it (the phones' default).
       (next.renderer === "webgpu" && (next.skyLight || next.bounce) && built.gi === false) ||
+      // The probes are compiled in only when «Luz rebotada» was on as the page loaded.
+      (next.renderer === "webgpu" && next.bounce && built.probes === false) ||
       (next.renderer === "webgpu" && next.reflections && built.reflections === false);
     if (reload) {
       // The URL's own switches would undo the choice: they go.

@@ -127,7 +127,7 @@ export type MapScene = {
    * whether the AO pass and the profiler exist. A setting past these needs
    * a reload; the rest is applied live by `setGraphics`.
    */
-  graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean; /** [gi hook, row 48] The light of the land and the water's mirror compiled in. */ gi?: boolean; reflections?: boolean };
+  graphicsBuilt: { renderer: "webgpu" | "webgl"; shadows: number; ao: boolean; stats: boolean; /** [gi hook, row 48] The light of the land and the water's mirror compiled in. */ gi?: boolean; probes?: boolean; reflections?: boolean };
   setGraphics: (g: Graphics) => void;
   /** Name tags, highlight and the "¿Qué es esto?" helper (inspect.ts). */
   inspect: Pick<Inspect, "setHelper" | "setHidden" | "onSelect" | "onLegend" | "clear" | "setPeople" | "select" | "peekAt" | "tapAt">;
@@ -3330,7 +3330,7 @@ export async function createMapScene(
 
   const api: MapScene = {
     pictured: picturedPromise,
-    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats, gi: !!gpu?.GI_BUILT /* [gi hook, row 48] */, reflections: !!gpu?.REFLECT_BUILT },
+    graphicsBuilt: { renderer: gpu ? "webgpu" : "webgl", shadows: shadows ? graphics.shadows : 0, ao: !!post && postSettings(graphics).ao > 0, stats: graphics.stats, gi: !!gpu?.GI_BUILT /* [gi hook, row 48] */, probes: !!gpu?.PROBES_BUILT, reflections: !!gpu?.REFLECT_BUILT },
     setGraphics(g) {
       // Shadows and AO switch off (and back on, at the quality they were made with).
       if (shadows) shadows.enabled = g.shadows > 0;

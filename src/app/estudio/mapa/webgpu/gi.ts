@@ -54,6 +54,12 @@ const LEVELS = [
 const g0 = typeof window === "undefined" ? null : currentGraphics();
 /** Compiled into the materials: either switch on as the page loaded. */
 export const GI_BUILT = !!g0 && (g0.skyLight || g0.bounce);
+/**
+ * The probes compiled in: «Luz rebotada» on as the page loaded. They are
+ * the costly part (eight reads per pixel in the ground and every lit
+ * material); off at load, the materials read only the sky field.
+ */
+export const PROBES_BUILT = !!g0 && g0.bounce;
 
 // --- Uniforms and textures every material reads ---------------------------------------
 const shared = <T>(v: T): N => uniform(v as N).setGroup(renderGroup);
@@ -137,6 +143,8 @@ export function giProbe(n: N, p: N) {
 export function giAt(n: N, p: N) {
   const f = giField(p);
   const vs = mix(float(1), f.v, giUniforms.sky);
+  // Without the probes: the hemisphere's light, occluded (as the AO will).
+  if (!PROBES_BUILT) return { vs, e: hemiAt(n).mul(vs), bent: f.bent, v: f.v };
   const pr = giProbe(n, p);
   const fine = mix(float(1), min(f.v.div(max(pr.vc, 0.05)), 1.5), giUniforms.sky);
   return { vs, e: pr.e.mul(fine), bent: f.bent, v: f.v };
@@ -159,6 +167,7 @@ export function giGroundFactor(n: N, p: N): N {
 export function giGround(n: N, p: N): { factor: N; skyNormal: N } {
   if (!GI_BUILT) return { factor: vec3(1), skyNormal: n };
   const g = giAt(n, p);
+  if (!PROBES_BUILT) return { factor: vec3(g.vs), skyNormal: mix(n, g.bent, giUniforms.sky.mul(0.6)).normalize() };
   const ratio = g.e.div(max(hemiAt(n), vec3(1e-4)));
   return { factor: mix(vec3(g.vs), min(ratio, vec3(2.5)), giUniforms.probes), skyNormal: mix(n, g.bent, giUniforms.sky.mul(0.6)).normalize() };
 }
@@ -178,6 +187,8 @@ export function withGi(m: THREE.NodeMaterial, ao?: N) {
   // (three's materialAO, which TSL doesn't export: the map's red, by its intensity.)
   const own: N = ao ?? (aoMap ? (texture(aoMap, uv(aoMap.channel)) as N).r.sub(1).mul(intensity).add(1) : null);
   m.aoNode = own ? own.mul(g.vs) : g.vs;
+  m.userData.gi = true;
+  if (!PROBES_BUILT) return m;
   // The probes in the hemisphere's place: their light, less the hemisphere's
   // (still in the scene for everything else), divided by the occlusion
   // that the AO above will apply to it (the probes carry their own).
