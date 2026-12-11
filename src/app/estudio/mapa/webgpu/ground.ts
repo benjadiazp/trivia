@@ -61,7 +61,7 @@ import { weatherGround } from "./weather";
 import { BUDGET } from "../memory";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 import { giGroundFactor, giSkyNormal } from "./gi"; // [gi hook, row 48]
-import { reflectUniforms } from "./reflections"; // [reflections hook, row 48]
+import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
 export type HoleMask = {
@@ -230,7 +230,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
   });
   // [reflections hook, row 48] In the water's mirror (webgpu/reflections.ts):
   // drawn, and cut away below the water's plane while the mirror is drawn.
-  m.maskNode = keep().and(world.y.greaterThan(reflectUniforms.clipY));
+  // (Without the mirror, as on the phones, the mask is as it was.)
+  m.maskNode = REFLECT_BUILT ? keep().and(world.y.greaterThan(reflectUniforms.clipY)) : keep();
   m.userData.reflect = true;
   // What casts the ground's shadows (shadows.ts): its shape and holes only.
   // The ground itself reads the shadow maps in its colour, which a shadow

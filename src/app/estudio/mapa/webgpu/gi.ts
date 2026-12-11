@@ -409,17 +409,17 @@ export function createGi(ctx: GiContext) {
         }
       }
       if (!settings.probes) return;
-      // The light changed enough to show (or a new field came): the probes again, at most every 0.3 s.
+      // The light changed enough to show (or a new field came): the probes again, at most every 0.3 s (every 1 s while only the hour moves: with time flowing, a day in three minutes, 0.1 h passes every 0.75 s).
       const key = ctx.keyLight;
       const changed =
         lightAsked.fields !== stats.fields ||
-        !(Math.abs(skyMood.hour - lightAsked.hour) < 0.05) ||
+        !(Math.abs(skyMood.hour - lightAsked.hour) < 0.1) ||
         Math.abs(skyMood.dark - lightAsked.dark) > 0.02 ||
         Math.abs(skyMood.cover - lightAsked.cover) > 0.03 ||
         Math.abs(skyMood.haze - lightAsked.haze) > 0.03 ||
         Math.abs(key.intensity - lightAsked.key) > 0.02 ||
         key.position.clone().normalize().dot(lightAsked.sun) < 0.9995;
-      if (changed && now - lightAsked.at > 300 && stats.fields > 0) askLight(now);
+      if (changed && now - lightAsked.at > (lightAsked.fields !== stats.fields ? 300 : 1000) && stats.fields > 0) askLight(now);
     },
     /** For ?depurar: what has been worked out and what it cost. */
     debug: () => ({ built: true, settings: { ...settings }, windows: windows.map((w) => (w ? { cx: w.cx, cz: w.cz } : null)), ...stats, sampling: sampling?.level ?? null, waiting }),

@@ -68,6 +68,12 @@ export const SCENARIOS = [
     setup: `await B.go(30, "jerico", 0.1); mapa.scene.setTime(10, false); await B.sleep(1500);`,
   },
   {
+    // Row 48: time flowing (a day in three minutes), at the street: the probes recomputed as the sun moves.
+    id: "hora",
+    label: "Jerusalén 30 E.C., street level, time flowing from 9:00",
+    setup: `await B.go(30, "jerusalen", 0.1); B.pose(0.004, 0.0008); mapa.scene.setTime(9, true); await B.sleep(1000);`,
+  },
+  {
     id: "historia",
     label: "A story step playing (Babilonia 539, step 3)",
     // The story's own shots move the camera.

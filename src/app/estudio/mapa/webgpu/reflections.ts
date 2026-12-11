@@ -11,13 +11,15 @@
 //
 // Why not three's ReflectorNode: it draws the whole scene again (the
 // people, the trees, the grass: everything the frame draws), from inside
-// the frame, and its oblique near plane is written for a standard depth
-// buffer, not this renderer's reversed one. Here only what is tagged
+// the frame, and (read in its source, not tried) its oblique near plane
+// looks written for a standard depth buffer, not this renderer's reversed
+// one. Here only what is tagged
 // (`userData.reflect` on its material: the ground, masonry) is on the
 // mirror's layer, the ground below the water's plane is cut away in its own
 // shader (`reflectUniforms.clipY`), and the pass runs only while such water
-// is in view and near: every frame while the camera moves, every 4th when
-// it is still (the hour, the clouds), none when no water is near.
+// is under the view, the camera within 600 m of it and looking across it
+// (walking on a shore, a boat, the stories' low shots): every frame while
+// the camera moves, every 4th when it is still (the hour, the clouds).
 import * as THREE from "three/webgpu";
 import { renderGroup, screenUV, texture, uniform, vec2 } from "three/tsl";
 import { currentGraphics } from "../graphics";
@@ -109,9 +111,15 @@ export function createReflections(ctx: ReflectionContext) {
       reflectUniforms.on.value = 0;
       if (!enabled) return;
       const camera = ctx.camera;
-      // The water nearest below the camera, in view, within 3 km of it.
+      // The water under the view, within 600 m below the camera, and a view
+      // that looks across it (at most 35° down): from higher or steeper the
+      // land's reflection is a sliver at the far shore (checked: from 2 km
+      // over the Mar de Galilea at the controls' steepest, nothing to see),
+      // and the pass would cost its draws for nothing.
       let y = ctx.plane();
-      if (y !== null && !(camera.position.y - y > 0 && camera.position.y - y < 0.3)) y = null;
+      const h = y === null ? -1 : camera.position.y - y;
+      fwd.set(0, 0, -1).transformDirection(camera.matrixWorld);
+      if (!(h > 0 && h < 0.06 && fwd.y > -0.57)) y = null;
       if (y === null) {
         stats.skipped++;
         return;
