@@ -11,7 +11,7 @@ import siteData from "@/data/sites.json";
 import { KIND, type Instance, type Style } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { PROCEDURAL, housesOf, type HouseStyle } from "./buildings";
-import { cityProfile, dressOf, type CityProfile } from "./cityProfiles";
+import { cityProfile, dressOf, townStone, type CityProfile, type TownStone } from "./cityProfiles";
 import { createCrowdSteps, crowdData, crowdFromData, type Crowd, type CrowdData, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
@@ -206,8 +206,13 @@ const BURY = 0.7;
 // No footing under a drop smaller than this (m): it wouldn't show.
 const FOOTING_MIN = 0.35;
 /** The stone a footing is built of, by what stands on it. */
-const footingColor = (model: string) =>
-  model.startsWith("house-bas")
+// The footings in the town's own stone where its land has one (cityProfiles.ts
+// townStone, as its walls), else by the house's style (row 2).
+const LAND_FOOTING: Partial<Record<TownStone, string>> = { basalt: "#57524c", coast: "#a3957a", marble: "#cfc6b3", ashlar: "#c4baa5" };
+const footingColor = (model: string, land: TownStone | null = null) =>
+  land && LAND_FOOTING[land] && !model.startsWith("house-egy") && !model.startsWith("house-mes")
+    ? LAND_FOOTING[land]!
+    : model.startsWith("house-bas")
     ? "#57524c" // Galilee's basalt
     : model.startsWith("house-egy") || model.startsWith("house-mes")
       ? "#a08b6c" // a rubble base under mud brick
@@ -256,7 +261,7 @@ export type Walker = {
 export type Taken = { x: number; z: number; hw: number; hd: number; yaw: number };
 /** A platform, court or step people stand on: its box and how high its top stands over the ground under its middle. */
 export type Raised = { x: number; z: number; w: number; d: number; yaw: number; top: number; c: number; s: number; over: number };
-export type Built = { padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
+export type Built = { paving: string; paved: boolean; padsIn: Pad[]; raised: Raised[]; randomState: number; noWall: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: Crowd };
 
 /**
  * A town as it stood in a year, built in steps (each `yield` a few
@@ -272,6 +277,21 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const random = seeded(`${townId}/${era.id}`);
   const look = era.look ?? { style: "levant" as Style, israel: true };
   const profile = cityProfile(townId, year, look.style, look.israel, era.open);
+  // The town's stone and its streets (row 2): the Greek and Roman towns'
+  // streets paved with slabs of their stone; elsewhere packed earth, as
+  // Jerusalén's were (plans/research/jerusalem.md §4: unpaved), darker on
+  // Galilee's basalt soil, the silt's colour in Egypt and Mesopotamia.
+  const land = townStone(townId, look.style);
+  const paved = look.style === "classical";
+  const paving = paved
+    ? land === "marble"
+      ? "#bdb5a5"
+      : "#a49a86"
+    : land === "basalt"
+      ? "#6e6558"
+      : look.style === "egypt" || look.style === "mesopotamia"
+        ? "#9a8566"
+        : "#8f7a5a";
   const models: ModelInstance[] = [];
   const blocks: Instance[] = [];
   let wallHouse: ModelInstance | undefined;
@@ -291,7 +311,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const exists = (b: { from?: number; until?: number }) => (b.from == null || year >= b.from) && (b.until == null || year < b.until);
   // Stone footings under the buildings on slopes (blocks, drawn many at once).
   const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number) => {
-    blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w, h: top - bottom + 0.3 * METER, d, yaw: inst.yaw, color: footingColor(inst.model), kind: KIND.footing });
+    blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w, h: top - bottom + 0.3 * METER, d, yaw: inst.yaw, color: footingColor(inst.model, land), kind: KIND.footing });
   };
   const model = (id: string, x: number, z: number, yaw: number, scale = 1, stretch?: [number, number, number]) => {
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
@@ -758,6 +778,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       houseWidth: MODELS["rahab-house"].meters[0] * 0.9,
     });
     if (wall) {
+      yield* wall.occlusion(); // [wall AO hook, row 2] The wall's ambient occlusion, in steps (cityWalls.ts).
       for (const g of gateModel ? wall.gates : [])
         wallModels.push({ inst: model("city-gate", g.x, g.z, Math.atan2(g.out[0], g.out[1])), delay: fallDelay(wall.pieces.length + wallModels.length) });
       if (wall.house) wallHouse = model("rahab-house", wall.house.x, wall.house.z, Math.atan2(wall.house.out[0], wall.house.out[1]));
@@ -980,7 +1001,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // follows the ground when the relief changes).
   const raised: Raised[] = platforms.map((p) => ({ ...p, c: Math.cos(p.yaw), s: Math.sin(p.yaw), over: p.top - ctx.groundAt(p.x, p.z) }));
   const surfaceAt = surfaceOf(raised, ctx.groundAt);
-  return { padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
+  return { paving, paved, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
 }
 
 
@@ -1007,6 +1028,8 @@ export function surfaceOf(raised: Raised[], groundAt: (x: number, z: number) => 
 type GeometryData = { attributes: Record<string, { array: Float32Array; itemSize: number; normalized: boolean }>; index: Uint32Array | Uint16Array | null; sphere: [number, number, number, number] | null };
 export type BuiltData = {
   id: string;
+  paving: string;
+  paved: boolean;
   center: [number, number];
   noWall: boolean;
   open?: "village" | "camp";
@@ -1035,7 +1058,7 @@ export type BuiltData = {
   blk: Float64Array;
   blkStr: Int32Array;
   blockOff: Float64Array;
-  wall: (Omit<CityWall, "geometry"> & { geometry: GeometryData }) | null;
+  wall: (Omit<CityWall, "geometry" | "occlusion"> & { geometry: GeometryData }) | null;
   wallModels: [number, number][];
   wallHouse: number;
   walkers: (Omit<Walker, "inst"> & { inst: number })[];
@@ -1116,11 +1139,14 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
     crowd = c.data;
     transfer.push(...c.transfer);
   }
-  const wall = b.wall ? { ...b.wall, geometry: geometryData(b.wall.geometry, transfer) } : null;
+  // (Its occlusion, a function, is done already: aAO is in the geometry.)
+  const wall = b.wall ? (({ occlusion: _o, ...w }) => (void _o, { ...w, geometry: geometryData(b.wall!.geometry, transfer) }))(b.wall) : null;
   if (wall) for (const v of Object.values(wall.relief)) if (ArrayBuffer.isView(v)) transfer.push(v.buffer as ArrayBuffer);
   return {
     data: {
       id: b.id,
+      paving: b.paving,
+      paved: b.paved,
       center: b.center,
       noWall: b.noWall,
       open: b.open,
@@ -1187,8 +1213,10 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
   yield "unpack crowd";
   const random = seeded(townSeed, d.randomState);
   const crowd = d.crowd ? crowdFromData(d.crowd, models, random) : undefined;
-  const wall: CityWall | null = d.wall ? { ...d.wall, geometry: geometryFrom(d.wall.geometry) } : null;
+  const wall: CityWall | null = d.wall ? { ...d.wall, geometry: geometryFrom(d.wall.geometry), occlusion: function* () {} } : null;
   return {
+    paving: d.paving,
+    paved: d.paved,
     padsIn: d.padsIn,
     raised: d.raised,
     randomState: d.randomState,

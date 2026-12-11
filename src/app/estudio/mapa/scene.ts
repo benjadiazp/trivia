@@ -48,6 +48,7 @@ import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
 import { createCountryside, isLiving } from "./countryside"; // [countryside hook, row 29; people hook]
+import { createWakes } from "./wakes"; // [wakes hook, row 32]
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
@@ -1695,7 +1696,7 @@ export async function createMapScene(
   });
   disposables.push(farmland);
   // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
-  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon) });
+  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera });
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
   const terraceMaterial = gpu ? (gpu.masonryNodeMaterial(METER) as unknown as THREE.Material) : createMasonryMaterial(METER);
   let terraceMesh: THREE.Mesh | null = null;
@@ -2051,12 +2052,15 @@ export async function createMapScene(
   let peopleShown = true;
   let storySet = new Set<import("./models").ModelInstance>();
   const peopleFilter = (m: import("./models").ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
+  const wakes = createWakes(scene); // [wakes hook, row 32]
+  disposables.push(wakes);
   const pushModels = () => {
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
       : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
     contact?.set(list);
     models.set(list);
+    wakes.setCopies(list); // [wakes hook, row 32]
   };
   campChanged = (ground) => {
     pushModels();
@@ -2111,7 +2115,7 @@ export async function createMapScene(
     ecology.refine();
     yield;
     yield* vegetation.regroundSteps();
-    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver]) {
+    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver, countryside /* [countryside hook, row 29] */]) {
       layer?.reground();
       yield;
     }
@@ -2322,13 +2326,17 @@ export async function createMapScene(
     if (plants && cover.update(controls.target, distance)) requestRender();
     prof.end("grass");
     if (lifeOn && distance < 3 && !pv) moveBoats(performance.now() / 1000);
+    // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
+    if (wakes.update(camera.position, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance);
     prof.begin("travel");
     if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
     prof.end("travel");
     // [countryside hook, row 29] The fields' workers (countryside.ts): chosen near the camera, moved by the clock.
+    prof.begin("countryside");
     if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) pushModels();
     if (lifeOn && countryside.instances().length) requestRender();
+    prof.end("countryside");
     prof.begin("creation");
     if (creation) {
       const done = creation.update(Math.min(0.1, seconds - lastCreation), distance, lifeOn);

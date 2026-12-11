@@ -297,12 +297,19 @@ export function createTowns(ctx: TownContext) {
   const ribbons = new WeakMap<Built, { ribbon: Ribbon; gen: number }>();
   const groundGen = new WeakMap<Built, number>();
   const genOf = (b: Built) => groundGen.get(b) ?? 0;
-  const STREET_TONE = new THREE.Color("#8f7a5a");
-  // The roads out of the gates in the colour of the highways (roads.ts).
+  // The roads out of the gates in the colour of the highways (roads.ts);
+  // the streets in the town's own (row 2, townBuild.ts paving).
   const EXIT_TONE = new THREE.Color("#9b8260");
+  const tones = new Map<string, THREE.Color>();
+  const toneOf = (hex: string) => {
+    let t = tones.get(hex);
+    if (!t) tones.set(hex, (t = new THREE.Color(hex)));
+    return t;
+  };
   /** The streets' ribbons of these towns as one geometry, in steps (a town each), not yet shown. */
   function* streetSteps(towns: Built[], pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
     const list: Ribbon[] = [];
+    const looks: { tone: THREE.Color; paved: boolean; exitPaved: boolean }[] = [];
     let vertices = 0;
     let indices = 0;
     for (const b of towns) {
@@ -314,6 +321,8 @@ export function createTowns(ctx: TownContext) {
         ribbons.set(b, r);
       }
       list.push(r.ribbon);
+      // (An exit in the street's own colour, were they ever the same, counts as paved: as before.)
+      looks.push({ tone: toneOf(b.paving), paved: b.paved, exitPaved: b.paved && b.paving === "#9b8260" });
       vertices += r.ribbon.pos.length / 3;
       indices += r.ribbon.idx.length;
     }
@@ -329,15 +338,17 @@ export function createTowns(ctx: TownContext) {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     let v = 0;
     let t = 0;
-    for (const r of list) {
+    for (const [k, r] of list.entries()) {
+      const look = looks[k];
       pos.set(r.pos, v * 3);
       nor.set(r.nor, v * 3);
       for (let i = 0; i < r.idx.length; i++) idx[t + i] = r.idx[i] + v;
       t += r.idx.length;
       const n = r.pos.length / 3;
       for (let i = 0; i < n; i++) {
-        // Packed earth, a little uneven, worn lighter in the middle.
-        c.copy(r.exit[i] ? EXIT_TONE : STREET_TONE).multiplyScalar(0.92 + rnd() * 0.12);
+        // Packed earth, a little uneven, worn lighter in the middle; slabs more even.
+        const slab = r.exit[i] ? look.exitPaved : look.paved;
+        c.copy(r.exit[i] ? EXIT_TONE : look.tone).multiplyScalar(slab ? 0.97 + rnd() * 0.05 : 0.92 + rnd() * 0.12);
         col[(v + i) * 3] = c.r;
         col[(v + i) * 3 + 1] = c.g;
         col[(v + i) * 3 + 2] = c.b;

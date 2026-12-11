@@ -600,7 +600,10 @@ export function createGabaon(g: GabaonContext) {
         const x = mouth.position.x + Math.cos(outward) * side * METER + Math.sin(outward) * (1 + (i > 2 ? 1.2 : 0)) * METER;
         const z = mouth.position.z - Math.sin(outward) * side * METER + Math.cos(outward) * (1 + (i > 2 ? 1.2 : 0)) * METER;
         const r = (1.1 + (i % 3) * 0.2) * METER;
-        s.position.set(x, stand(x, z) + r * 0.8, z);
+        // On the ground's own samples, not the drawn chunk's (`stand`): by the
+        // knoll a coarser chunk's edge read metres higher and the rolled-away
+        // stone hung in the air beside the cave (seen on the kings step).
+        s.position.set(x, g.groundAt(x, z) + r * 0.8, z);
         s.scale.set(r, r * 0.9, r);
         s.rotation.set(k * 4 * (i % 2 ? 1 : -1), i, 0);
       });
