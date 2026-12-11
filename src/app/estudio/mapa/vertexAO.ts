@@ -40,9 +40,7 @@ for (let i = 0; i < DIRS; i++) {
  * and a normal are worked out once.
  */
 export function vertexOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, solids: Solid[]): Float32Array {
-  const n = pos.length / 3;
-  const out = new Float32Array(n);
-  if (!solids.length) return out;
+  if (!solids.length) return new Float32Array(pos.length / 3);
   // The blocks by cell of the ground plan.
   const grid = new Map<number, number[]>();
   const key = (cx: number, cz: number) => cx * 73856093 + cz * 19349663;
@@ -57,15 +55,113 @@ export function vertexOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, 
   });
   const inside = (x: number, y: number, z: number) => {
     const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
-    if (!list) return false;
+    if (!list) return 0;
     for (const i of list) {
       const s = solids[i];
-      if (x > s.x0 + 1e-3 && x < s.x1 - 1e-3 && y > s.y0 + 1e-3 && y < s.y1 - 1e-3 && z > s.z0 + 1e-3 && z < s.z1 - 1e-3) return true;
+      if (x > s.x0 + 1e-3 && x < s.x1 - 1e-3 && y > s.y0 + 1e-3 && y < s.y1 - 1e-3 && z > s.z0 + 1e-3 && z < s.z1 - 1e-3) return 1;
     }
-    return false;
+    return 0;
   };
+  return occlusionBy(pos, nor, inside, HEMI, DISTANCES, WEIGHTS);
+}
+
+/**
+ * A block on four ground corners in order round it (x, z; convex), from `y0`
+ * to `y1`, in the geometry's own units: the towers, curtains and parapets of
+ * a city wall (cityWalls.ts), which turn with the wall and so aren't boxes.
+ */
+export type Prism = { c: [number, number][]; y0: number; y1: number };
+
+// Fewer rays for the city walls (a city's are some 100 000 vertices): eight
+// over the hemisphere at one distance, 70 cm.
+const HEMI8: [number, number, number][] = [];
+for (let i = 0; i < 8; i++) {
+  const r = Math.sqrt((i + 0.5) / 8);
+  const a = i * 2.399963;
+  HEMI8.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(Math.max(0, 1 - r * r))]);
+}
+
+/**
+ * Occlusion of the vertices `from` to `to` by `prisms` and by the ground:
+ * the inner corners where a tower meets the curtain, the walk under its
+ * parapet, the faces between merlons; and the foot of every face (its
+ * vertices are buried a little under the ground, so the darkening fades up
+ * the face). `groundOf(v)`: the ground's height under vertex v, in the same
+ * units. The ground's share is held to `groundMax`, or a tall face would go
+ * dark to its middle.
+ */
+export function prismOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, prisms: Prism[], groundOf: (v: number) => number, from = 0, to = pos.length / 3, groundMax = 0.45): Float32Array {
+  const PCELL = 4;
+  const grid = new Map<number, number[]>();
+  const key = (cx: number, cz: number) => cx * 73856093 + cz * 19349663;
+  prisms.forEach((p, i) => {
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let z0 = Infinity;
+    let z1 = -Infinity;
+    for (const [x, z] of p.c) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+    for (let cx = Math.floor(x0 / PCELL); cx <= Math.floor(x1 / PCELL); cx++)
+      for (let cz = Math.floor(z0 / PCELL); cz <= Math.floor(z1 / PCELL); cz++) {
+        const k = key(cx, cz);
+        const list = grid.get(k);
+        if (list) list.push(i);
+        else grid.set(k, [i]);
+      }
+  });
+  // Inside a convex quad: on the same side of all four edges.
+  const inQuad = (c: [number, number][], x: number, z: number) => {
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = c[i];
+      const [bx, bz] = c[(i + 1) & 3];
+      const cr = (bx - ax) * (z - az) - (bz - az) * (x - ax);
+      if (Math.abs(cr) < 1e-4) return false;
+      const sg = cr > 0 ? 1 : -1;
+      if (sign && sg !== sign) return false;
+      sign = sg;
+    }
+    return true;
+  };
+  let ground = 0;
+  const inside = (x: number, y: number, z: number) => {
+    const list = grid.get(key(Math.floor(x / PCELL), Math.floor(z / PCELL)));
+    if (list)
+      for (const i of list) {
+        const p = prisms[i];
+        if (y > p.y0 + 1e-3 && y < p.y1 - 1e-3 && inQuad(p.c, x, z)) return 1;
+      }
+    return y < ground ? 2 : 0;
+  };
+  return occlusionBy(pos, nor, inside, HEMI8, [0.7], [1], from, to, (v) => (ground = groundOf(v)), groundMax);
+}
+
+/**
+ * The rays: from each vertex (a little out from its surface and into its
+ * triangle), over the hemisphere about its normal; the weighted share that
+ * ends inside something (`inside`: 0 open, 1 a solid, 2 the ground).
+ */
+function occlusionBy(
+  pos: ArrayLike<number>,
+  nor: ArrayLike<number>,
+  inside: (x: number, y: number, z: number) => number,
+  hemi: [number, number, number][],
+  distances: number[],
+  weights: number[],
+  from = 0,
+  to = pos.length / 3,
+  before?: (v: number) => void,
+  groundMax = 1
+): Float32Array {
+  const n = pos.length / 3;
+  const out = new Float32Array(n);
   const seen = new Map<string, number>();
-  for (let v = 0; v < n; v++) {
+  const wsum = weights.reduce((a, w) => a + w, 0);
+  for (let v = from; v < to; v++) {
     const px = pos[v * 3];
     const py = pos[v * 3 + 1];
     const pz = pos[v * 3 + 2];
@@ -78,6 +174,7 @@ export function vertexOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, 
       out[v] = known;
       continue;
     }
+    before?.(v);
     // Out from the surface, and a little into its own triangle, so a block
     // that only touches this corner doesn't count as covering it.
     const t = Math.floor(v / 3) * 3;
@@ -106,23 +203,26 @@ export function vertexOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, 
     const by = nz * tx - nx * tz;
     const bz = nx * ty - ny * tx;
     let hit = 0;
+    let low = 0;
     let all = 0;
     // A wall's own floor is left out: a wall has vertices only at its foot
     // and top, so the floor's occlusion at the foot would spread up the whole
     // wall. The material's grime darkens the foot instead.
     const wall = Math.abs(ny) < 0.5;
-    for (const [hx, hy, hz] of HEMI) {
+    for (const [hx, hy, hz] of hemi) {
       const dx = tx * hx + bx * hy + nx * hz;
       const dy = ty * hx + by * hy + ny * hz;
       const dz = tz * hx + bz * hy + nz * hz;
       if (wall && dy < -0.25) continue;
-      all += WEIGHTS[0] + WEIGHTS[1];
-      for (let k = 0; k < DISTANCES.length; k++) {
-        const d = DISTANCES[k];
-        if (inside(ox + dx * d, oy + dy * d, oz + dz * d)) hit += WEIGHTS[k];
+      all += wsum;
+      for (let k = 0; k < distances.length; k++) {
+        const d = distances[k];
+        const r = inside(ox + dx * d, oy + dy * d, oz + dz * d);
+        if (r === 1) hit += weights[k];
+        else if (r === 2) low += weights[k];
       }
     }
-    const occ = all ? hit / all : 0;
+    const occ = all ? Math.min(1, hit / all + Math.min(groundMax, low / all)) : 0;
     seen.set(id, occ);
     out[v] = occ;
   }

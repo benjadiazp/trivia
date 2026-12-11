@@ -192,8 +192,82 @@ function templeMount(b: Builder, W: number, D: number, H: number) {
   for (let y = 3; y < H - 9; y += 3.2) b.box(-W / 2 - 0.05, y, D / 2, W / 2 + 0.05, y + 0.15, D / 2 + 0.08, "#b9ad92", 0);
   // The esplanade, paved.
   b.box(-W / 2, H, -D / 2, W / 2, H + 0.2, D / 2, PAVING, 0.02);
-  // The gates in the south wall (the Huldah gates) and the arches west.
-  for (const x of [-W * 0.25, W * 0.05]) b.box(x, H - 18, D / 2 - 0.02, x + 9, H - 12, D / 2 + 0.7, DARK, 0);
+  templeGates(b, W, D, H);
+}
+
+/**
+ * The gates of the temple mount in the first century (Perspicacia «Puerta»;
+ * plans/research/jerusalem.md (f), whose positions are the archaeological
+ * ones). The platform is laid long north-south (towns.json: w 485 along the
+ * west wall, d 280, bearing 84°), so in its own frame −x is the south wall,
+ * +x the north, −z the west, +z the east. Each gate is at the research's
+ * place, projected into this frame and set on the nearest wall:
+ * - south: the Huldah gates, the double (z −50) and the triple (z +7.5),
+ *   high on the wall where the steps from the Ofel reached them;
+ * - west: Robinson's Arch near the south-west corner (x −229), the
+ *   stairway that came down to the Tiropeón street on arches; Barclay's gate
+ *   (x −181) and Warren's (x +60) at the street; Wilson's Arch (x −89), the
+ *   bridge over the Tiropeón to the upper city (perhaps the Coponio gate);
+ * - north: Tadi (z +11; its place is invented in the research);
+ * - east: the east gate (x +91), where the Golden Gate stands by tradition.
+ * Shut doors are not shown: openings in dark wood under stone lintels.
+ */
+function templeGates(b: Builder, W: number, D: number, H: number) {
+  const S = -W / 2;
+  const N = W / 2;
+  const Wst = -D / 2;
+  const E = D / 2;
+  const LINTEL = "#e2d8c0";
+  // An opening on a face: `along` its middle, `w` wide, from y0 to y1; `face` x or z, `out` +1 or −1.
+  const opening = (axis: "x" | "z", at: number, out: number, along: number, w: number, y0: number, y1: number) => {
+    const t0 = at + out * 0.02;
+    const t1 = at + out * 0.6;
+    const [a, c] = [Math.min(t0, t1), Math.max(t0, t1)];
+    const [a2, c2] = [Math.min(at, at + out * 1.1), Math.max(at, at + out * 1.1)];
+    if (axis === "x") {
+      b.box(a, y0, along - w / 2, c, y1, along + w / 2, DARK, 0);
+      // The lintel and the jambs, a lighter dressed stone.
+      b.box(a2, y1, along - w / 2 - 1, c2, y1 + 1.4, along + w / 2 + 1, LINTEL, 0.02);
+      b.box(a2, y0, along - w / 2 - 1, c2, y1, along - w / 2, LINTEL, 0.02);
+      b.box(a2, y0, along + w / 2, c2, y1, along + w / 2 + 1, LINTEL, 0.02);
+    } else {
+      b.box(along - w / 2, y0, a, along + w / 2, y1, c, DARK, 0);
+      b.box(along - w / 2 - 1, y1, a2, along + w / 2 + 1, y1 + 1.4, c2, LINTEL, 0.02);
+      b.box(along - w / 2 - 1, y0, a2, along - w / 2, y1, c2, LINTEL, 0.02);
+      b.box(along + w / 2, y0, a2, along + w / 2 + 1, y1, c2, LINTEL, 0.02);
+    }
+  };
+  // South: the Huldah gates, double and triple (each opening its own arch).
+  const hy = H - 18;
+  for (const k of [-1, 1]) opening("x", S, -1, -50 + k * 4.2, 5.5, hy, hy + 7);
+  for (const k of [-1, 0, 1]) opening("x", S, -1, 7.5 + k * 6.6, 4.8, hy, hy + 7);
+  // The broad steps up to them from the south (the Ofel), across both.
+  for (let i = 0; i < 8; i++) b.box(S - 24 + i * 3, 0, -62, S, Math.min(hy, ((i + 1) * hy) / 8), 22, "#c9bea6", 0.03);
+  // West, at the street of the Tiropeón: Barclay's and Warren's gates.
+  opening("z", Wst, -1, -181, 5.5, 0, 9);
+  opening("z", Wst, -1, 60, 5, 0, 8);
+  // Robinson's Arch: from a gate high in the wall, a span out to a pier, and
+  // a stairway down from it southward to the street.
+  const ry = H - 9;
+  opening("z", Wst, -1, -229, 6, ry, ry + 6);
+  b.box(-236, ry - 2, Wst - 15, -222, ry, Wst, ASHLAR, 0.02);
+  b.box(-236, 0, Wst - 22, -222, ry, Wst - 15, ASHLAR, 0.03);
+  const steps = 14;
+  for (let i = 0; i < steps; i++) {
+    const x1 = -236 - i * 3.2;
+    b.box(x1 - 3.2, 0, Wst - 22, x1, ry * (1 - (i + 1) / (steps + 1)), Wst - 15, "#c9bea6", 0.03);
+  }
+  // Wilson's Arch: the bridge at the court's level over the valley, on arches.
+  const wy = H - 2;
+  opening("z", Wst, -1, -89, 7, wy - 6, wy);
+  b.box(-96, wy - 2.5, Wst - 46, -82, wy, Wst, ASHLAR, 0.02);
+  b.box(-96, wy, Wst - 46, -95.4, wy + 1.1, Wst, ASHLAR, 0.02);
+  b.box(-82.6, wy, Wst - 46, -82, wy + 1.1, Wst, ASHLAR, 0.02);
+  for (const z of [Wst - 14, Wst - 30, Wst - 46]) b.box(-96, 0, z - 3, -82, wy - 2.5, z, ASHLAR, 0.03);
+  // North: Tadi. East: the east gate, a double opening in a gatehouse.
+  opening("x", N, 1, 11, 4.5, H - 11, H - 4);
+  b.box(91 - 11, H - 16, E, 91 + 11, H + 5, E + 4, ASHLAR, 0.02);
+  for (const k of [-1, 1]) opening("z", E + 4, 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
 }
 
 function stoa(b: Builder, W: number, D: number, H: number, rows: number) {
