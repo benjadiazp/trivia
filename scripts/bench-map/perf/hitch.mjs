@@ -106,7 +106,7 @@ try {
 } catch (e) {
   res = { error: String(e) };
 }
-page.close();
+await page.close();
 await c.stop();
 res = { action: VIEW, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], ...res };
 const out = opt("out", null);

@@ -81,7 +81,7 @@ while (Date.now() < until) {
 }
 // The longest main-thread blocks during load.
 const loaf = await page.eval(`(window.__loaf || []).map((e) => [Math.round(e.startTime), Math.round(e.duration)]).sort((a, b) => b[1] - a[1]).slice(0, 8)`);
-page.close();
+await page.close();
 await c.stop();
 const out = { net: NET, load: +loadavg()[0].toFixed(2), marks, kinds: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, { n: v.n, MB: +(v.bytes / 1e6).toFixed(2), enc: [...v.enc].join(",") }])), loafTop: loaf, firstModelMs: timeline.find((t) => t[1] === "models")?.[0], lastBeforeSettled: timeline.filter((t) => t[0] < (marks.settled ?? 1e9)).length };
 console.log(JSON.stringify(out, null, 1));

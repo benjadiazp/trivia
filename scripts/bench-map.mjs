@@ -63,7 +63,7 @@
 import { execSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
-import { CHROME_PATH, deviceFrom, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
+import { CHROME_PATH, deviceFrom, idleChrome, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
 import { guard, killTree, shareBenchLock, track } from "./bench-map/guard.mjs";
 
@@ -393,7 +393,7 @@ async function main() {
       for (const variant of variants)
       for (const sc of scenarios.filter((s) => !ABLATE || !s.kind))
         for (const renderer of RENDERERS) {
-          await shareBenchLock(args);
+          await shareBenchLock(args, () => idleChrome(chrome));
           if (flag("wait-quiet")) await waitQuiet();
           if (Date.now() > deadline - SCENARIO_MINUTES * 60000) {
             console.log(`skipping the rest: not enough of --max-minutes ${MAX_MINUTES} left`);
@@ -485,7 +485,7 @@ async function main() {
             failed = true;
           } finally {
             clearTimeout(timer);
-            page.close();
+            await page.close();
             if (failed || flag("fresh-chrome")) await stopChrome();
           }
           const loadEnd = load1();

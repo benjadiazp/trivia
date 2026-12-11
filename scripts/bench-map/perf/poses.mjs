@@ -107,6 +107,6 @@ try {
 } catch (e) {
   console.log(`error: ${e}`);
 } finally {
-  page.close();
+  await page.close();
   await c.stop();
 }

@@ -184,7 +184,7 @@ try {
   console.log(`error: ${e}`);
   result.error = String(e);
 } finally {
-  page.close();
+  await page.close();
   await c.stop();
 }
 if (OUT && MODE !== "shots") writeFileSync(OUT, JSON.stringify(result, null, 1));

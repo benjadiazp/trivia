@@ -79,7 +79,7 @@ const run = async (c, label) => {
     const failed = window.mapa?.scene?.debug?.().work?.report?.().failed ?? [];
     return { failed, frames: fm.frames, presents: fm.presents, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
   })()`);
-  page.close();
+  await page.close();
   if (profile) console.log(`${label}, first ${PROFILE_SECS} s:\n${showProfile(profile)}`);
   return { label, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, orbit: ORBIT, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], profile, ...r };
 };
