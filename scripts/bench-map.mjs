@@ -41,7 +41,7 @@
 //
 // The performance tools (scripts/bench-map/perf, plans/performance-assessment.md),
 // on the same served build (WebGPU unless --renderers webgl):
-//   --first-minute [--orbit]      the first 60 s after opening, cold then warm:
+//   --first-minute [--orbit] [--profile]   the first 60 s after opening, cold then warm
 //                                 frames over 100 ms after the first picture,
 //                                 over 50 ms in its first 10 s, and what ran
 //   --probe calle,1km,…           GPU passes, CPU per drawn object, JS profile,
@@ -647,7 +647,7 @@ async function runTool(commit) {
       const out = `${stem}-${item}${RUNS > 1 ? `-${n + 1}` : ""}.json`;
       console.log(`\n${TOOL} ${item}${RUNS > 1 ? ` #${n + 1}` : ""} (load ${load1().toFixed(1)})`);
       if (TOOL === "first-minute") {
-        run("firstminute.mjs", ["--out", out, ...(item === "orbit" ? ["--orbit"] : []), "--secs", String(opt("secs", 60))]);
+        run("firstminute.mjs", ["--out", out, ...(item === "orbit" ? ["--orbit"] : []), "--secs", String(opt("secs", 60)), ...(flag("profile") ? ["--profile"] : [])]);
         const runs = JSON.parse(readFileSync(out, "utf8"));
         const text = showFirstMinute(runs);
         console.log(text);

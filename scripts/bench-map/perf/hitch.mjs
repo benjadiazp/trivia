@@ -10,7 +10,8 @@ const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { PRE } from "./hooks.mjs";
-import { name, nameAt } from "./resolve.mjs";
+import { nameAt } from "./resolve.mjs";
+import { showProfile, startProfile, stopProfile } from "./cpuprofile.mjs";
 import { guard } from "../guard.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
@@ -68,11 +69,7 @@ try {
   const settle = await page.eval(`window.__settle()`);
   // --profile: a JS CPU profile of the action's seconds (it slows them a little).
   const PROFILE = args.includes("--profile");
-  if (PROFILE) {
-    await page.send("Profiler.enable");
-    await page.send("Profiler.setSamplingInterval", { interval: 250 });
-    await page.send("Profiler.start");
-  }
+  if (PROFILE) await startProfile(page);
   res = await page.eval(`(async () => {
     const p0 = window.__made.pipelines, s0 = window.__made.shaders, t0n = window.__made.textures, g0 = window.__gpu.pipes.length;
     window.__loaf.length = 0; window.__frames = [];
@@ -90,38 +87,7 @@ try {
       loafTop: window.__loaf.map((e) => ({ at: Math.round(e.startTime - t0), ms: Math.round(e.duration), scripts: e.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 4).map((s) => [Math.round(s.duration), s.sourceFunctionName, (s.sourceURL || "").split("/").pop() + ":" + s.sourceCharPosition]) })).sort((a, b) => b.ms - a.ms).slice(0, 8) };
   })()`);
   res.settle = settle;
-  if (PROFILE) {
-    const { profile } = await page.send("Profiler.stop");
-    const byId = new Map(profile.nodes.map((n) => [n.id, n]));
-    const parent = new Map();
-    for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
-    const key = (n) => {
-      const cf = n.callFrame;
-      return `${cf.functionName || "(anon)"} ${(cf.url || "").split("/").pop() || "-"}:${cf.lineNumber}:${cf.columnNumber}`;
-    };
-    // Self time per function, and total time (on the stack anywhere, once a sample).
-    const self = {};
-    const total = {};
-    profile.samples.forEach((id, i) => {
-      const ms = (profile.timeDeltas[i] || 0) / 1000;
-      const k0 = key(byId.get(id));
-      self[k0] = (self[k0] || 0) + ms;
-      const seen = new Set();
-      for (let at = id; at !== undefined; at = parent.get(at)) {
-        const k = key(byId.get(at));
-        if (seen.has(k)) continue;
-        seen.add(k);
-        total[k] = (total[k] || 0) + ms;
-      }
-    });
-    const top = (o, n) =>
-      Object.entries(o)
-        .filter(([k]) => !/^\((idle|program|root|garbage collector)\)/.test(k))
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, n)
-        .map(([k, v]) => [name(k), Math.round(v)]);
-    res.profile = { self: top(self, 25), total: top(total, 45) };
-  }
+  if (PROFILE) res.profile = await stopProfile(page);
   for (const e of res.loafTop) for (const s of e.scripts) s[3] = nameAt(s[2]);
 } catch (e) {
   res = { error: String(e) };
@@ -145,9 +111,6 @@ else {
   if (res.work) console.log(`  slowest budgeted steps: ${res.work.slow.map((x) => `${x[0]}#${x[2]} ${x[1]} ms`).join(", ")}`);
   if (res.pipelinesBy?.length) console.log(`  new pipelines by material: ${res.pipelinesBy.slice(0, 25).map(([k, n]) => `${n} ${k}`).join(", ")}`);
   if (res.towns) console.log(`  towns: ${JSON.stringify(res.towns).slice(0, 400)}`);
-  if (res.profile) {
-    console.log(`  profile, self ms: ${res.profile.self.map(([k, v]) => `${v} ${k}`).join(" | ")}`);
-    console.log(`  profile, total ms: ${res.profile.total.map(([k, v]) => `${v} ${k}`).join(" | ")}`);
-  }
+  if (res.profile) console.log(showProfile(res.profile));
   for (const e of res.loafTop.slice(0, 5)) console.log(`  at ${e.at} ms ${e.ms} ms: ${e.scripts.map((s) => `${s[0]} ${s[3]}`).join(" | ")}`);
 }
