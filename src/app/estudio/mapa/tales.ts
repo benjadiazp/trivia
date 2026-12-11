@@ -35,7 +35,7 @@
 import * as THREE from "three";
 import siteData from "@/data/camp-sites.json";
 import { METER } from "./units";
-import { puffTexture, setCelestialOverride } from "./sky";
+import { setCelestialOverride } from "./sky";
 import { setSeaWeather } from "./water";
 import { MARCH_ORDER } from "./camp";
 import type { ModelInstance } from "./models";
@@ -130,6 +130,27 @@ class Way {
   }
 }
 
+/** A soft round puff of cloud (overlapping blobs, clear at the edges), for sprites. */
+function softPuff() {
+  const S = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = S;
+  const c = canvas.getContext("2d")!;
+  for (let i = 0; i < 16; i++) {
+    const x = S / 2 + (hash(i, 11) - 0.5) * S * 0.38;
+    const y = S / 2 + (hash(i, 12) - 0.5) * S * 0.3;
+    const r = S * (0.14 + hash(i, 13) * 0.16);
+    const grad = c.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, "rgba(255,255,255,0.5)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, S, S);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export function createTales(g: TaleContext) {
   const stand = (x: number, z: number) => g.standAt?.(x, z) ?? g.groundAt(x, z);
   const at = (p: LatLon) => g.project(p[0], p[1]);
@@ -162,7 +183,7 @@ export function createTales(g: TaleContext) {
   // Cargo thrown from the ship (Jonás 1:5).
   const cargo = Array.from({ length: 6 }, () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woodMaterial));
   // The small cloud from the sea (1 Reyes 18:44): soft puffs facing the camera.
-  const puffMaterial = new THREE.SpriteMaterial({ map: puffTexture(), color: "#f4f1ea", transparent: true, depthWrite: false, fog: true });
+  const puffMaterial = new THREE.SpriteMaterial({ map: softPuff(), color: "#f4f1ea", transparent: true, depthWrite: false, fog: true });
   const puffs = Array.from({ length: 14 }, (_, i) => ({ sprite: new THREE.Sprite(puffMaterial), dx: (hash(i, 1) - 0.5) * 2, dy: hash(i, 2), dz: (hash(i, 3) - 0.5) * 1.4, s: 0.6 + hash(i, 4) * 0.6 }));
   // Each tribe's banner on the march: a pole and a plain cloth in two of the
   // tabernacle's dyes, as camp.ts draws them (the Bible doesn't say how they looked).
@@ -303,6 +324,8 @@ export function createTales(g: TaleContext) {
     } else if (scene === "calm" || scene === "walkWater") {
       const y = lakeY();
       const k = storm(scene, t);
+      // The boats ride on the waves' crests a little above the still level (the drawn waves move; they don't).
+      const ride = 0.5 * unit * Math.max(0.3, k);
       const rock = (i: number) => (Math.sin(t * 2.1 + i) * 0.35 + Math.sin(t * 3.3 + i * 2) * 0.15) * k * unit;
       const boatAt = (i: number) => {
         if (scene === "walkWater") {
@@ -318,14 +341,14 @@ export function createTales(g: TaleContext) {
       const boats = scene === "calm" ? N.boatsCalm : 1;
       for (let i = 0; i < boats; i++) {
         const b = boatAt(i);
-        put(list[n++], b.x, b.z, b.yaw, scale, y + rock(i));
+        put(list[n++], b.x, b.z, b.yaw, scale, y + ride + rock(i));
       }
       // Who is in the main boat: places along it (metres from the middle).
       const b = boatAt(0);
       const fwd = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };
       const side = { x: Math.cos(b.yaw), z: -Math.sin(b.yaw) };
       const inBoat = (along: number, across: number, o: ModelInstance, yaw = b.yaw) =>
-        put(o, b.x + (fwd.x * along + side.x * across) * unit, b.z + (fwd.z * along + side.z * across) * unit, yaw, scale, y + 0.45 * unit + rock(0));
+        put(o, b.x + (fwd.x * along + side.x * across) * unit, b.z + (fwd.z * along + side.z * across) * unit, yaw, scale, y + ride + 0.45 * unit + rock(0));
       if (scene === "calm") {
         // Jesús in the stern (Marcos 4:38), turned to the sea when he speaks.
         inBoat(-3.2, 0, list[n++], b.yaw + Math.PI * smooth(9.5, 10.5, t));
@@ -334,7 +357,7 @@ export function createTales(g: TaleContext) {
         for (let i = 0; i < 8; i++) {
           const ob = boatAt(1 + (i % 2));
           const f = { x: Math.sin(ob.yaw), z: Math.cos(ob.yaw) };
-          put(list[n++], ob.x + f.x * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.z + f.z * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.yaw, scale, y + 0.45 * unit + rock(1 + (i % 2)));
+          put(list[n++], ob.x + f.x * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.z + f.z * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.yaw, scale, y + ride + 0.45 * unit + rock(1 + (i % 2)));
         }
       } else {
         // Jesús comes over the water from the east (Mateo 14:25), then Pedro to him (14:29-31).
@@ -478,7 +501,7 @@ export function createTales(g: TaleContext) {
         return { mode: "clear", cover: -0.2 + 0.9 * k, overcast: k, rain: 0.8 * k, storm: 0.9 * k, wind: mix(5, 26, k), windDir: Math.PI * 0.1 };
       case "calm":
       case "walkWater":
-        return { mode: "clear", cover: -0.2 + 0.7 * k, overcast: 0.7 * k, rain: scene === "calm" ? 0.6 * k : 0.1 * k, storm: scene === "calm" ? 0.5 * k : 0, wind: mix(1.5, scene === "calm" ? 10 : 8, k), windDir: scene === "calm" ? 0.4 : Math.PI * 0.1 };
+        return { mode: "clear", cover: -0.2 + 0.7 * k, overcast: 0.7 * k, rain: scene === "calm" ? 0.6 * k : 0.1 * k, storm: scene === "calm" ? 0.5 * k : 0, wind: mix(1.5, scene === "calm" ? 8 : 7, k), windDir: scene === "calm" ? 0.4 : Math.PI * 0.1 };
       case "sinai": {
         // A thick cloud on the mountain, thunder and lightning (19:16): the
         // storm held over the mountain and the foot of it.
@@ -744,7 +767,7 @@ export function createTales(g: TaleContext) {
       const k = storm(scene, t);
       if (scene === "jonahStorm") setSeaWeather({ wind: mix(5, 26, k), storm: k, direction: Math.PI * 0.1 });
       // The lake's waves are drawn, not felt by the boats (they ride at one level), so they are kept below the gunwale.
-      else if (scene === "calm" || scene === "walkWater") setSeaWeather({ wind: mix(1.5, scene === "calm" ? 10 : 8, k), storm: 0.6 * k, direction: scene === "calm" ? 0.4 : Math.PI * 0.1 });
+      else if (scene === "calm" || scene === "walkWater") setSeaWeather({ wind: mix(1.5, scene === "calm" ? 8 : 7, k), storm: 0.45 * k, direction: scene === "calm" ? 0.4 : Math.PI * 0.1 });
       else setSeaWeather(null);
       return { list, night: nightOf(scene), weather: weatherOf(scene, t) };
     },
@@ -809,6 +832,7 @@ export function createTales(g: TaleContext) {
       this.clear();
       g.scene.remove(group);
       for (const m of [stoneGeometry, boxGeometry, altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
+      puffMaterial.map?.dispose();
       for (const m of [stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
     },
   };
