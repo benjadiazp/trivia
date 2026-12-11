@@ -58,7 +58,7 @@ the rounds below.
 | 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10; the full assessment and its work packages: plans/performance-assessment.md): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. **The towns' worker** (perf package 3, 2026-12-11): done, see its status in plans/performance-assessment.md: the building (townBuild.ts) runs in towns.worker.ts on an exact copy of the ground near each town (townGround.ts: 0 difference against the scene's), the results come back as transferred typed arrays, the same towns (layout fingerprints and same-pose screenshots); a year change's main-thread time 0.8-1.9 s → 0.06-0.22 s on the Mac and 3.7-7.4 s → 0.2-0.8 s on the phone proxy, towns shown after 1-2 s (phone 1-3 s instead of 11-19 s); `?pueblos=principal` builds on the main thread as before. **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). **Plants in a worker** (#28, 2026-12-11): the ecology's tiles and the wild plants' candidates are worked out in plants.worker.ts from heights the main thread reads off its own ground, so the same plants (lockstep and in-page checks; `?plantas=principal` plants on the main thread); the year's roads indexed in typed arrays (the year change's swap frame lost its 70 ms, phones 200 ms); the scene's list of copies handed over at most every 0.3 s while the camera moves (it was ~25 times a second panning at 1 km): see plans/performance-assessment.md, "Follow-ups: ecology, planting, terrain batches, the crowds' API". Still to do: the farmland's parcels in the worker (they are laid out a few ms a frame near the camera; no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them). **Tile churn** (2026-12-10): orbiting reloaded ground tiles ~20 a second and each rebuilt the towns (~1.3 s); fixed, see "The untimed work found" under WebGPU the default. **Benchmarks**: `npm run bench:mapa` (scripts/bench-map.mjs), see "Benchmarks" there; the year switch's freeze and memory over rounds are one of its scenarios. **GPU passes and post** (2026-12-11, package 5): the effects priced by frame time, upsampling as an option, post targets 180 MB at 2×, far shadow maps cached: see "Post-processing" and "Bakes, shadows and AO". **The JS heap leak** (2026-12-10): found and fixed, three r187 kept a WebGPU render object (and its geometry's arrays) for every rebuilt mesh; and a **memory budget for phones** (memory.ts, `?memoria=baja`), the towns waiting for a dragged timeline to rest: see "The heap leak and the phones' memory" under WebGPU the default; **perf package 1** (2026-12-11, models, cards, contact shadows; plans/performance-assessment.md, its status): no garbage per frame in the models, crowds and travellers; contact shadows from a grid of the still copies; cards by size in shared array textures, baked only for kinds in card range, and baked offline as KTX2 (scripts/bake-cards.mjs, src/data/cards.json) — and the WebGPU cards had been their last view stretched over the atlas (a target's viewport is the target's on WebGPU), fixed; level of detail by size on screen with a triangle budget; the parts' matrices in one storage buffer; Hi-Z occlusion (row 6); every model's pictures as KTX2 (ETC1S; KTX-Software's `ktx`, ~/tools/ktx/bin) |
 | 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | first version done (see "Post-processing" below): webgpu/post.ts, one RenderPipeline over one scene pass (colour, depth, a glow mask), the GTAO folded in; glow only from what glows (fire, torches, hearths, lamps, the feast hall's windows, lightning, the sun's disc; run only at night, with the sun on screen, in a flash or a story); TRAA by default with motion vectors from the depth (SMAA, FXAA, none); a colour grade per hour and weather from five moods made in code into one LUT; depth of field, grain, vignette and motion blur on fast moves in Cine and the stories' shots; light shafts toward a low sun and heat shimmer over hot land, written here; caustics in the shallows; fire that licks and flickers, smoke that turns; «Postproceso» in Gráficos and URL switches. Next: raymarched clouds for storm cells, motion vectors for walkers and waves, a quiet-machine benchmark of each effect |
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
-| 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | first version done (2026-12-11, see "Light of the land and reflections" below; WebGPU only, Gráficos «Luz y reflejos», on by default on Macs and iPads, off on phones): sky visibility (16 horizons per sample, near 25 m and far 200 m windows round the view, in a worker from the ground as drawn) darkening the indirect light of the ground, the models, masonry and streets in valleys and gorges; irradiance probes (two SH bands, every 100 m and 800 m, sky above the horizon and the sunlit or shaded land below, calibrated to the hemisphere so open ground is unchanged) in the hemisphere's place, recomputed per hour and weather in ~50 ms (no stored bakes); a planar mirror of the land and the code-built buildings for the water under the view (sea, Galilea, Mar Salado), the sky cube elsewhere. Not done, with reasons below: Blender lightmaps of the great buildings (their Cycles AO bake already is the sky-only bake), cube-map probes for glossy materials, SSR in the post chain |
+| 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | first version done (2026-12-11, see "Light of the land and reflections" below; WebGPU only, Gráficos «Luz y reflejos», on by default on Macs and iPads, off on phones): sky visibility (16 horizons per sample, near 25 m and far 200 m windows round the view, in a worker from the ground as drawn) darkening the indirect light of the ground, the models, masonry and streets in valleys and gorges; irradiance probes (two SH bands, every 100 m and 800 m, sky above the horizon and the sunlit or shaded land below, calibrated to the hemisphere so open ground is unchanged) in the hemisphere's place, recomputed per hour and weather in ~50 ms (no stored bakes); a planar mirror of the land, the code-built buildings and (2026-12-11) the compute-placed houses, great buildings and boats (their cull run again for the mirrored camera) for the water under the view (sea, Galilea, Mar Salado, Babilonia's Éufrates), the sky cube elsewhere, its pipelines warmed ahead (hitch `lago`: no frame over 100 ms); grass, cover, flora, cards and stand-ins take the sky visibility too; shadows at both qualities checked (17 textures a shader). Cost on the Mac at 2×: not settled (the machine at load 5-7, ±5 ms between runs; Galilea with the mirror running ~3 ms for all three, one run); phones unchanged (compiled out). Not done, with reasons below: Blender lightmaps of the great buildings (their Cycles AO bake already is the sky-only bake), cube-map probes for glossy materials, SSR in the post chain |
 | 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | done (sky.ts, both paths): cumulus and cirrus painted in the dome on a layer over the camera, placed by the cloud field the ground's shadows read, coverage by region, season and story cover, lit by the sun and moon, in the cube map; see "The sky per hour" |
 | 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | first version done (see "Weather" below): weather.ts draws the weather by region, month and day from Perspicacia's climate (Nisán ... Adar, also the crops' season); «Clima» choice (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) in WeatherControls.tsx; story effect `weather`, fair weather in steps without it; WebGPU: rain, snow, hail and dust round the camera, splashes, lightning, wet ground and streets with puddles, snow by altitude, valley mist; both paths: grey deck, dust haze, flash, cloud cover and shadows, wind on the clouds, grass and water; 5 new sounds; Gabaón's hail on it. Weather stories (2026-12-11, tales.ts): Elías on the Carmelo (3 steps), Jonás (3), the calming of the sea and the walk on the water (2 Jesús steps), Sinaí's thunder on the Law step, the march from Sinaí (Números 10); narration recorded. Next: wadis running, sails and tree sway, snow on roofs from afar |
 | 51 | The UI rethought (owner, 2026-12-10: "the panels are overlapping each other ... they take a huge portion of the screen ... contextual menus, hide a bit more elements ... grouping the stories in a dedicated section") | done (see "Map UI" below): a slim top bar, «Historias» by period, a story player mode, five toolbar buttons with popovers, a one-line timeline, a context menu, the profiler in its own corner, 44 px targets and bottom sheets for the iPad. A people layer in «Capas» (2026-12-11: «Personas», `scene.setPeople`, hides the moving people and animals of the towns, roads, camps and fields, not a story's). Next: real durations per story once the scenes report them |
@@ -2728,8 +2728,19 @@ why each part is computed where it is:
     50 ms. Eras don't change the land (the towns are not in the heights:
     at 25 m a street isn't resolved; the buildings' own AO and GTAO do that
     scale).
-  - Not applied: grass, cover and flora (Lambert in cover.ts) and the
-    impostor cards (unlit); in a gorge they keep the full sky light.
+  - Grass, crops, stones, shrubs and flowers (webgpu/cover.ts,
+    `withSkyVisibility`): the sky visibility only, as their indirect
+    light's occlusion, read once per vertex (two reads, not the probes'
+    ten). The impostor cards (unlit, models.ts `pageMaterial`,
+    `giCardFactor`): the ground's ambient factor at the copy's foot on the
+    sky's share of their baked light (0.45: the hemisphere at 1.4 against
+    the sun at 1.6 by day); the stand-in blocks through `withGi`. Checked at
+    the hand-off in a valley (Siquem, 1000 a.E.C., 10:00, the town from
+    1.5 km with live houses, then every copy a card): cards against live
+    houses 0.891 with the light of the land, 0.893 without, so the card
+    keeps its step from before (the house cards' `cardShade`) and adds none.
+    (The town lies on the valley's open floor: the light of the land made it
+    only ~1 % darker there.)
 - **Great buildings' lightmaps (Blender)**: not baked, on purpose. Their
   Meshy models already carry the Cycles bake of the pipeline (AO, cavity,
   ground contact, into the colour and the ORM occlusion); an indirect bake
@@ -2765,13 +2776,49 @@ why each part is computed where it is:
     trees, grass), and (read in its source, not tried) its oblique near
     plane looks written for a standard depth buffer, not this renderer's
     reversed one.
-  - **Not in the mirror** (other owners' code): the Meshy houses and great
-    buildings and every other compute-placed model (webgpu/models.ts:
-    their materials would need `userData.reflect`, and their copies are
-    culled for the main camera, so package 1 would have to say whether the
-    mirror may draw them), and Babilonia's river (babylon.ts, a stock
-    material: it would need to read `mirrorAt` at its own level). So
-    Babilonia by the river shows no change.
+  - **The compute-placed models** (2026-12-11, webgpu/models.ts `cullFor`):
+    the houses (Meshy and code), the great buildings, walls, gates, tents,
+    boats and ships (`reflects`: not people, animals or trees), their
+    cards and stand-ins. Their draws say `userData.reflect` themselves
+    (materials are shared with people). Their lists are the view's, so
+    before the mirror is drawn the cull runs for the mirrored camera (no
+    occlusion test: the depth pyramid is the main view's), and after it
+    again for the view (the pyramid this frame built is still there): two
+    more small dispatches per mirror frame, kept in order with the renders
+    by the GPU's queue. Checked: the main view's model triangles the same
+    with the mirror on and off at the Galilea and Babilonia poses (4.4k and
+    377k), no missing houses.
+  - **Shadow maps held off in the mirror's render**: three draws a shadow
+    map in the first render of a frame that reads it (ShadowNode), which
+    was the mirror's, with the models culled for the mirrored view. Their
+    `needsUpdate`/`autoUpdate` are held false for the mirror and put back.
+  - **Babilonia's river** (babylon.ts `waterMaterial`, `surfaceAt`;
+    reflections.ts `mirrorWaterMaterial`): on WebGPU with the mirror compiled
+    in, its water is a Lambert node material (the water's colour lit as
+    before) with the sky cube or the mirror by a flat surface's Fresnel,
+    the mirror only within a few metres of the plane it was drawn for (the
+    ribbon follows the plain's fall). Its plane: the ground under the
+    river's course nearest the view plus the water's height, within 400 m
+    of the course while it is drawn. Its quay walls and towers stand
+    mirrored in it (shots below); its earth banks (stock material) are not
+    in the mirror.
+  - **Its pipelines warmed** (scene.ts `warm(…, mirror)`, post.warm's
+    `into`; reflections.ts `warmInto`): the mirror's target has its own
+    format and no outputs, so every material it draws needs pipelines of its
+    own, which the first frames over a lake made. Now compiled ahead: once
+    in idle time after the first warm (held, as the weather's: it walks the
+    ground pieces, whose road mask must not be drawn by a compile step while
+    frames go on), and with each batch of new model and town draws that the
+    mirror draws (unheld, as theirs). Hitch `lago` (Jerusalén → Capernaúm,
+    then 1.2 km out over the water once the flight ends; the mirror checked
+    running there: 59 drawn), two runs: longest frame 67 and 50 ms, none
+    over 100 ms; 4 mirror pipelines still made in a frame (Galilea's ground
+    pieces and terrain batches, not loaded when the idle warm ran), none of
+    them over 70 ms. Before (the merged build, mirror unwarmed, but its
+    `lago` pose was then off the water, so the mirror never ran): 267 and
+    33 ms; the ~270 ms frame comes at the flight's start (~1.1 s) in both
+    builds and has nothing of the mirror in it (the second build's run
+    puts it on the bundled worker's creation, chunk line 437).
   - Not a post-chain SSR: the pass has no normals or reflectivity (adding
     an attachment rebuilds every material, "one layout per visit"), and the
     water is transparent, not in the depth it would march. The mirror is the
@@ -2781,24 +2828,54 @@ why each part is computed where it is:
     camera), and the only glossy things are wet stone (which mirrors the sky
     in puddles already) and the bronze sea. The models' environment stays
     the sky's PMREM.
-  - Rivers (painted in the ground) and Babilonia's river (babylon.ts) keep
-    the sky cube.
-- **Costs** (bench:mapa `--ablate`, Mac, `--nitidez 2 --uncapped
-  --no-profiler`, one or two runs: the machine was overloaded, a third of
-  the runs fell back to WebGL (seen in other agents' runs too), so ±3 ms;
-  reflejos=0 "saved" 2.9 ms at Jericó, where the mirror never runs): the
-  default against each switch off, mean frame: Jerusalén 1 km 26.3 ms
-  (reflejos=0 −1.2), Galilea 23.3 (cielo=0 −1.5, sondas=0 −2.3), Jericó and
-  the Wadi Qelt 31.8 (cielo=0 −2.1, sondas=0 −1.5). Read: each within the
-  noise, together perhaps 2-4 ms at 2×; to redo on a quiet machine
-  (`--runs 3`, scenarios galilea, wadi-qelt, hora). The phone proxy, the
-  GPU memory (`--probe`), the textures per shader and a look with shadows
-  on: not run yet. A second, shorter ablation after the bench fix (main 4454d2f) ran at load 7-23 and was stopped: half its runs fell back to WebGL and the rest read 25-36 ms, noise. To run on a quiet machine: `--only galilea,wadi-qelt,hora --ablate cielo=0,sondas=0,reflejos=0 --nitidez 2 --runs 3`, `--phone --ablate cielo=1,sondas=1,reflejos=1`, `--probe calle` with and without `--params "cielo=0&sondas=0&reflejos=0"`, poses.mjs `--params "&sombras=1" --eval "__textures()"`.
+  - Rivers painted in the ground keep the sky cube.
+- **Costs** (2026-12-11, final code 22e1212; bench:mapa `--ablate`, Mac,
+  `--nitidez 2 --uncapped --no-profiler --runs 2 --warm 15 --secs 8
+  --wait-quiet --quiet 7`: the machine's floor was load ~5 all day, so 7 was
+  taken as quiet, and runs went on at 2-7; about one run in eight fell back
+  to WebGL and was dropped; medians of what was left, often one run).
+  `cielo=0&sondas=0` compiles the light of the land out (GI_BUILT false),
+  `reflejos=0` the mirror; a single switch off at run time compiles nothing
+  out, so it saves no GPU time. Mean frame ms, default and the change with
+  each off:
+
+  | Scenario | default | cielo=0&sondas=0 | reflejos=0 | all three off |
+  |---|---|---|---|---|
+  | galilea (mirror running) | 25.3 | −0.4 | +1.5 | −2.9 |
+  | wadi-qelt | 34.0 | −1.2 | +5.0 | −1.6 |
+  | hora (time flowing) | 24.9 | +1.7 | +6.3 | +23.2 (noisy) |
+  | jerusalen-calle | 30.1 | −7.4 | WebGL | +7.9 (noisy) |
+
+  Read: the spread between runs of one variant was ±5 ms and more (the
+  "all off" being 23 ms slower at `hora` is the machine, not the switch),
+  so this run cannot price the three to the 2 ms budget. The one clean
+  reading, Galilea with the mirror running, puts all three together at
+  ~3 ms at 2× (−2.9) with the light of the land about nothing (−0.4); it
+  is one run. Not decided from it: nothing turned off by default. To redo
+  when the machine is quiet (load under 4.5): the same command with
+  `--runs 3`. The phone proxy and GPU memory: below.
+- **Textures per shader and shadows** (poses.mjs `__textures()`, Jerusalén
+  at the street): the ground's fragment shader reads 12 textures with
+  everything off, 14 with the light of the land, 17 with shadows at either
+  quality; the device is asked for up to 32 (Apple GPUs: 48), shadows.ts
+  needs 17. `sombras=1` and `2` draw (shots in row48b/sombras), no page
+  errors. Nothing to fix.
 - **Defaults**: on for the Macs and iPads (quality first); off on phones
   (`LOW_TIER_DEFAULTS`), where they are compiled out (no worker, no extra
   texture reads, the ground's mask as before), so the phone draws as on
   main until the phone proxy is measured with them on.
-- **Shots** (~/trivia-research-cache/shots/row48/; `on`/`off` the same
+- **Shots, second round** (2026-12-11, ~/trivia-research-cache/shots/row48b/,
+  look.mjs with `steps.mjs` there; `on` the defaults, `off`
+  `?cielo=0&sondas=0&reflejos=0`, `on/diff-*` ×4): Jerusalén at 8:00 (diff
+  mean 4.9) and 17:36 (12.5: the land warmer and greener at sunset, the
+  probes' light off the slopes), the Wadi Qelt from upstream of St
+  George's at 10:00 (8.6, the gorge's floor and walls darker), the Mar de
+  Galilea from a boat 3 m over the water at sunset (the hills and the
+  shore mirrored), Babilonia 539 a.E.C. from ~10 m over the Éufrates (its
+  quay walls, towers and the bridge's piers mirrored; before, the river
+  showed only the sky). `cards/` the valley hand-off check, `sombras/`
+  shadows at both qualities with everything on.
+- **Shots, first round** (~/trivia-research-cache/shots/row48/; `on`/`off` the same
   poses, `diff-*` where they differ ×4): Jerusalén at 8:00 and at 17:36 (the
   houses and the Temple change too, not only the ground), the Wadi Qelt by
   St George's at 10:00 (the gorge's floor and walls darker, the plateau as
@@ -2806,8 +2883,10 @@ why each part is computed where it is:
   river (unchanged but for the light); `gal4/barca.png` the mirror from a
   boat's height and `gal4/barca-espejo.png` the mirror's own picture;
   `gal3` the same lake from 2 km at 72°, mirror on and off (no difference).
-- **Bench scenarios added**: `galilea` (targets Capernaúm on the shore: the
-  mirror runs only while the orbit is over the water and low enough),
+- **Bench scenarios added**: `galilea` (targets Capernaúm on the shore; the
+  camera 1.2 km out toward the lake's middle and ~300 m up: first posed
+  500 m east along the shore at 35.0° down, where the mirror never ran),
+  hitch `lago` (above),
   `wadi-qelt` (Jericó at 1 km, 10:00: the gorge's mouth, not the gorge),
   `hora` (the street with time flowing: the probes recomputed as the sun
   moves; not measured yet).
