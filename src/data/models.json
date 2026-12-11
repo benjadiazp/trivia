@@ -727,9 +727,9 @@
  "soldier-persia": {
   "kind": "prop",
   "meters": [
-   0.792,
+   0.876,
    1.92,
-   0.605
+   0.71
   ],
   "tris": [
    14999,
@@ -737,10 +737,29 @@
    800
   ],
   "files": [
-   "/models/soldier-persia-lod0-2d85f22c95c8.glb",
-   "/models/soldier-persia-lod1-8b0954e74291.glb",
-   "/models/soldier-persia-lod2-6e3dc45d5dbb.glb"
+   "/models/soldier-persia-lod0-b74b7c5bff32.glb",
+   "/models/soldier-persia-lod1-6093783878f1.glb",
+   "/models/soldier-persia-lod2-17180ed42540.glb"
   ],
+  "anim": {
+   "file": "/models/soldier-persia-anim-ee0baa739dc3.bin",
+   "bones": 28,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5284
+    },
+    "idle": {
+     "start": 31,
+     "frames": 90,
+     "seconds": 3,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "references.md §4 Medo-Persian common guard (lfb 647; quiver from lfb 628)",
   "note": "Height 1.92 m includes the spear tip."
  },

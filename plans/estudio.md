@@ -1843,11 +1843,18 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   restores the full river and the afternoon, the sky back to normal after.
   On `?webgpu` the river, hall and letters draw (the towns themselves aren't
   on WebGPU yet). The siege is by day into dusk, so the water is seen falling.
-- **Left:** record the 8 narration lines (dry run: about 1,586 script
-  characters, ~550-650 credits); sounds of the feast, wading and a gate
+- **2026-12-11:** the Persian soldier rigged and given a walk (Meshy
+  check 1 + rig 5 credits, the rig's own walk, the idle made in the bake,
+  his spear held rigid; re-baked and imported), so the 96 in the riverbed
+  and the guards walk instead of gliding; the great buildings drawn in code
+  in Mesopotamia and Egypt (palace, courts, Esagila, the summer palace) are
+  now brick (monuments.ts reads each building's era style in towns.json:
+  fired brick in Mesopotamia, mud brick in Egypt), the stone tones turned
+  to brick, wood and gold kept. The ziggurat and the Ishtar gate are Meshy
+  models and keep their own colours.
+- **Left:** sounds of the feast, wading and a gate
   (only existing sounds are used: crowd, march, fire); Persian soldiers have
-  no walk or fall clips yet (they glide); the great buildings are drawn as
-  pale ashlar, not brick; the hall's people are generic models (no Belsasar
+  no fall clips; the hall's people are generic models (no Belsasar
   or Daniel model); info cards for the new buildings; the Hanging Gardens;
   the town's walkers cross the bridge's street at ground level, under the
   deck; the existing event «Decreto de Ciro» (537, at Babilonia) stands
