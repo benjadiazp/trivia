@@ -4,7 +4,7 @@
 // to a place in a year, then sets the camera by hand at a fixed offset from
 // the target, waits for the map to settle and takes a picture.
 //
-// node scripts/bench-map/perf/poses.mjs --url http://localhost:3083 --out /tmp/look-new [--renderer webgpu|webgl] [--phone]
+// node scripts/bench-map/perf/poses.mjs --url http://localhost:3083 --out /tmp/look-new [--phone]
 //   [--poses 1km,20km,200km,calle] [--eval "js expression"]   (--eval: printed as JSON after the first pose)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";

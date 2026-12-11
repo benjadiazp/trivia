@@ -16,7 +16,8 @@ and a markdown summary to `bench/results/`:
 - `--phone` on any of them (and on the frame scenarios): a proxy for the
   iPhone 17, 402×874 at 3×, touch, `?memoria=baja`, the CPU slowed 4×
   (`--throttle N`), the map's dynamic resolution.
-- `--memoria baja`, `--params "post=0"`, `--renderers webgl`, `--wait-quiet`.
+- `--memoria baja`, `--params "post=0"`, `--wait-quiet`. (WebGPU only: the
+  map has had no WebGL path since 2026-12-11.)
 
 Scripts are named through source maps when the build has them:
 `MAP_SOURCEMAPS=1 npm run build`, or `MAP_PROFILE=1 npm run build` for an

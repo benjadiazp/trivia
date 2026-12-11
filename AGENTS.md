@@ -36,7 +36,8 @@ localStorage.
     written by hand, with dates worked out from the ages the Bible gives
     (`genealogy.mjs`). `npm run check:genealogia` checks the dates against
     the JW chronology and the long Bible lines.
-  - **Mapa bíblico** (`src/app/estudio/mapa/`): a 3D map (three.js) with
+  - **Mapa bíblico** (`src/app/estudio/mapa/`): a 3D map (three.js,
+    WebGPU only: a browser without it gets a message instead of the map) with
     places (`src/data/places.json`), journeys (`journeys.json`) and events
     (`events.json`) on a timeline. Events name the people in them, which
     links the map and the genealogy (`?persona=<id>` on both pages).

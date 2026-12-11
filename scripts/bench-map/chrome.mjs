@@ -196,7 +196,7 @@ export async function openPage(c, width, height, { dpr = 1, mobile = false, thro
 }
 
 // Waits, in the page, until the map has settled after a setup: the fine and
-// ultra tiles wanted are all ready, no GPU texture (or WebGL texture) made
+// ultra tiles wanted are all ready, no GPU texture made
 // for `quietMs`, no model card waiting to be baked and no budgeted work
 // queued (frameWork.ts). Gives up after `maxMs`. Returns how long it took and
 // whether it settled.

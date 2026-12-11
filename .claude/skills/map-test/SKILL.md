@@ -15,7 +15,8 @@ For anything about speed, run the benchmarks before opening a tab by hand:
 scripts/bench-map/scenarios.mjs). It serves the production build on port
 3056 (`--build` builds first; `--url` measures a server already running,
 e.g. another build), opens its own headless Chrome (temporary profile,
-WebGPU on, muted) and runs each scenario in a fresh tab for webgl and webgpu:
+WebGPU on, muted) and runs each scenario in a fresh tab (WebGPU: the map has
+had no WebGL path since 2026-12-11; without WebGPU it shows a message):
 Jerusalén 30 E.C. at 1 km and at street level, the Mediterranean, Jerusalén
 1000 a.E.C.'s courts, Babilonia 539, a storm, a story step, and the year
 switch (freeze and memory over rounds of years).
@@ -26,7 +27,7 @@ switch (freeze and memory over rounds of years).
   parts and GPU ms (`window.mapa.bench()`), draws, triangles, JS heap and
   GPU memory; the load average and other 30xx servers. Results go to
   bench/results/ (git-ignored) as JSON and a markdown table.
-- `--only a,b`, `--renderers webgpu`, `--runs 3` (interleaved),
+- `--only a,b`, `--runs 3` (interleaved),
   `--warm 30 --secs 10`, `--wait-quiet` (load under 4.5, `--quiet N`, before each scenario: this Mac idles at ~2.5-3.3;
   noisier ones are marked), `--uncapped` (frames not held to 60: headroom),
   `--no-profiler` (?medir: window.mapa without the GPU timestamps).
@@ -83,7 +84,7 @@ switch (freeze and memory over rounds of years).
 
 ## Leaks
 
-`node scripts/bench-map/heap.mjs --renderer webgpu --rounds 5 [--snapshot]`
+`node scripts/bench-map/heap.mjs --rounds 5 [--snapshot]`
 switches years in rounds in the benchmarks' Chrome, prints the heap after a
 forced collection per round and what the sampling profiler still holds by
 allocating line (named through source maps when built with

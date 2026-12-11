@@ -213,7 +213,7 @@ plays one with `clip: { name: "fall-back", start }` on its `ModelInstance`:
 from `start` seconds on the story's clock (`clipClock`, set by story.ts to
 the step's time) it plays once and holds the last frame; before, it walks
 or stands. It is a pure function of the clock, so seeking backward stands
-it up again (WebGL `animPlay` attribute, WebGPU `play` buffer). A copy with
+it up again (the `play` buffer, webgpu/models.ts). A copy with
 a clip is never drawn as a card (a card would stand it up). Soldiers with
 falls: soldier-israel, -canaan, -egypt, -rome. Try it with `?depurar`:
 `mapa.scene.debug().showModels([...])` and `mapa.clipClock.value = t`.

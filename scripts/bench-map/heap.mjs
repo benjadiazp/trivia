@@ -10,7 +10,7 @@
 // allocated it (named through the source maps when the build has them:
 // MAP_SOURCEMAPS=1 npm run build).
 //
-//   node scripts/bench-map/heap.mjs [--renderer webgpu|webgl] [--rounds 4]
+//   node scripts/bench-map/heap.mjs [--rounds 4]
 //     [--url http://localhost:3057] [--port 3057] [--snapshot]
 //
 // --snapshot also writes heap snapshots after the second and the last round

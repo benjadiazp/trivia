@@ -11,7 +11,7 @@
 // parts and GPU time (window.mapa.bench(), its panel hidden), draws,
 // triangles, the JS heap and the renderer's memory.
 //
-//   npm run bench:mapa                      all scenarios, webgl and webgpu
+//   npm run bench:mapa                      all scenarios (WebGPU: the map's only renderer since 2026-12-11)
 //   npm run bench:mapa -- --only jerusalen-1km,jerusalen-calle --renderers webgpu
 //   npm run bench:mapa -- --build           build first
 //   npm run bench:mapa -- --url http://localhost:3055   a server already running (another build)
@@ -40,7 +40,7 @@
 //                                 (--runs), and the frame-time change of each
 //
 // The performance tools (scripts/bench-map/perf, plans/performance-assessment.md),
-// on the same served build (WebGPU unless --renderers webgl):
+// on the same served build:
 //   --first-minute [--orbit] [--profile]   the first 60 s after opening, cold then warm
 //                                 frames over 100 ms after the first picture,
 //                                 over 50 ms in its first 10 s, and what ran
@@ -79,7 +79,11 @@ const BASE = opt("url", `http://localhost:${PORT}`);
 const QUICK = flag("quick");
 // --shots: screenshots per scenario and variant (bench/results/shots/), to compare by eye.
 const SHOTS = flag("shots");
-const RENDERERS = opt("renderers", QUICK ? "webgpu" : "webgl,webgpu").split(",");
+// WebGPU only: the map lost its WebGL path on 2026-12-11. `--renderers webgl`
+// (old commands) is let through as nothing: it runs WebGPU.
+const ASKED = opt("renderers", "webgpu").split(",");
+if (ASKED.includes("webgl")) console.log("--renderers webgl: the map has no WebGL path any more; measuring WebGPU");
+const RENDERERS = [...new Set(ASKED.map(() => "webgpu"))];
 const ONLY = opt("only", QUICK ? "jerusalen-1km,tormenta" : null)?.split(",");
 const WARM = Number(opt("warm", QUICK ? 10 : 30));
 const SECS = Number(opt("secs", QUICK ? 5 : 10));
