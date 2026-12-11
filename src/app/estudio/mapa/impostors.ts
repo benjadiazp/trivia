@@ -121,7 +121,13 @@ export function* bakeImpostorSteps(
     renderer.getScissor(previousScissorBox);
     renderer.setRenderTarget(target as THREE.WebGLRenderTarget, layer);
     renderer.setClearColor(0x000000, 0);
+    // WebGPU takes a target's viewport and scissor from the target itself,
+    // not from the renderer's (which only WebGL follows): set on both. Until
+    // 2026-12-11 every WebGPU card was its last view stretched over the
+    // whole atlas.
+    if (gpu) target.scissorTest = false;
     if (row === 0) renderer.clear();
+    if (gpu) target.scissorTest = true;
     renderer.setScissorTest(true);
     for (let col = 0; col < COLS; col++) {
       // Column 0 looks at the model's front (+Z); columns go round it.
@@ -135,6 +141,13 @@ export function* bakeImpostorSteps(
       // Sun fixed to the world, as on the map.
       renderer.setViewport(col * TILE, row * TILE, TILE, TILE);
       renderer.setScissor(col * TILE, row * TILE, TILE, TILE);
+      if (gpu) {
+        // Its y counts from the top (WebGL's from the bottom); sampled with
+        // v flipped, row 0 then sits at the bottom as on WebGL.
+        const y = (ROWS - 1 - row) * TILE;
+        target.viewport.set(col * TILE, y, TILE, TILE);
+        target.scissor.set(col * TILE, y, TILE, TILE);
+      }
       renderer.render(scene, camera);
     }
     renderer.setScissorTest(previousScissor);
