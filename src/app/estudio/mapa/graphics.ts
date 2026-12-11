@@ -5,6 +5,8 @@
 // ?efectos, ?rayos, ?calima, ?post=0 for all of it off), so a test never
 // has to touch what the owner saved.
 
+import { MEMORY_TIER } from "./memory";
+
 export type Graphics = {
   /** WebGPU or WebGL (also the fallback where WebGPU is missing). */
   renderer: "webgpu" | "webgl";
@@ -44,7 +46,13 @@ export const GRAPHICS_KEY = "mapa-graficos";
 // time and half the CPU; uncapped, WebGL still draws more frames (three's
 // WebGPU renderer spends more CPU per draw). WebGL stays the fallback when the
 // browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true };
+// Phones (memory.ts's low budget, the iPhone the owner saw freeze on) start
+// lighter: SMAA instead of TRAA (no history pictures or motion vectors to
+// keep and draw: at 3× those are full-size half-float targets on a small
+// memory budget), and no midday shimmer (a distortion pass over the whole
+// screen). The Macs and iPads keep the full look; anyone can turn them on.
+const phone = MEMORY_TIER === "low";
+export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: phone ? "smaa" : "traa", grade: true, cineFx: true, rays: true, shimmer: !phone };
 
 /** Every post-processing switch off (?post=0). */
 export const POST_OFF: Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer"> = { bloom: false, aa: "off", grade: false, cineFx: false, rays: false, shimmer: false };
