@@ -100,7 +100,7 @@ Use the steps below (a tab of your own) to look at things, not to time them.
 ## Looking
 
 1. `npx tsc --noEmit && npx eslint src/app/estudio/mapa && npm run check:mapa`
-2. `npm run build`, then `npm run serve` in the background: wrangler dev
+2. `npm run build`, then `npm run serve -- --port 3001` in the background: wrangler dev
    on the static export (out/) at port 3001, with Cloudflare's headers and
    the voice Worker (`next start` refuses a static export). Stop any earlier
    one: `pkill -f "wrangler dev --port 3001"`.
