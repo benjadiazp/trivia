@@ -310,7 +310,7 @@ Effort: S (hours), M (a day), L (days). Every item is in scope (owner).
 | 23 | Painted fine tiles cached in IndexedDB (the colour and normal maps the stream paints), and painted in a worker with OffscreenCanvas. | fewer tile-paint stalls while flying (the fine stream still swaps ~1 tile/s at street level) | none | M | storage quota on iOS | scene.ts (stream), terrain.ts |
 | 24 | Normals as RG8/BC5 (fine tiles, wide/detail, the fields mask's channels). The label atlas without mips if its scale stays ~1. | −20…−30 MB | none | S | — | terrain.ts, scene.ts, labels.ts |
 | 25 | (water done, package 5; clouds not needed) Water: the FFT mips every other frame, or only the nearest cascade's each frame (165 µs CPU of `generateMipmaps`). Half-resolution cloud dome and light shafts (shafts are already half). | −0.2 ms CPU; GPU at the overview | none | S | — | webgpu/waterWaves.ts, webgpu/sky.ts |
-| 26 | Drop the WebGL path (row 30). After it, the scene chunk stops pulling `three.module.js` (−68 kB brotli, −~20 ms parse on a phone), and many `if (gpu)` branches go. | load | none | L | the fallback for browsers without WebGPU (iOS before 26) | most map files |
+| 26 | **Done 2026-12-11** (plans/estudio.md, "WebGPU only"): the map's chunks no longer pull `three.module.js`; what the map loads fell 4391 → 3926 kB (1791 → 1670 kB gzip). Was: drop the WebGL path (row 30). After it, the scene chunk stops pulling `three.module.js` (−68 kB brotli, −~20 ms parse on a phone), and many `if (gpu)` branches go. | load | none | L | the fallback for browsers without WebGPU (iOS before 26) | most map files |
 | 27 | **Done (package 4: files into the HTTP cache).** Prefetch the next story step's area: tiles, towns of its year, models, while the current step plays. | step changes without pop-in | none | M | memory on phones (low budget: only the next step) | story.ts, scene.ts |
 | 28 | (done, 2026-12-11: plants.worker.ts; see "Follow-ups: ecology, planting…") WASM or worker for ecology tiles and vegetation planting (6 ms/frame at 1 km while orbiting). | −6 ms moving at 1 km | none | M | — | ecology.ts, vegetation.ts |
 | 29 | `content-visibility: auto` on the closed panels and the Historias list; the profiler `<pre>` updated at 2 Hz (it already is). | small layout savings on iPad | none | S | — | map.module.css |
@@ -1295,7 +1295,7 @@ Order:
 4. #19 (idle frames).
 5. #12c and #12d.
 6. #27 (prefetch the next story step, on package 0's scheduler).
-7. #26 when the owner drops WebGL.
+7. #26: done 2026-12-11.
 
 Acceptance:
 - Load scenario at 4g: map ready ≤ 5 s, longest task ≤ 500 ms.
@@ -1633,7 +1633,7 @@ is the matrix to run on a quiet machine (package 0, step 2):
   and the storm;
 - D: ablations at street and 1 km, uncapped: `post=0`, `nubes=0`,
   `clima=0`, `bosques=0`, `sombras=1`;
-- E: WebGL against WebGPU, held to 60.
+- E: (gone: WebGPU only since 2026-12-11).
 
 **The baseline** (`bench/baseline.json`, 49cd28c) predates post-processing
 and the profiler fix. Its `gpu` values are the old quarter figures, so

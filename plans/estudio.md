@@ -2998,7 +2998,7 @@ after 10 s).
   the workbench's chunk. three/webgpu still carries three's WebGL 2
   backend (createRenderer refuses it).
 - Checked: same-pose sweep of 16 poses against production a2bdd30 on the
-  Mac and the phone proxy (/tmp shots, look.mjs): differences only where
+  Mac and the phone proxy (shots and logs in ~/trivia-research-cache/shots/webgpu-only/, look.mjs): differences only where
   row 48 changes the light on the Mac (Jerusalén at 1 km also had its
   fields drawn in one shot and not yet in the other); the phone the same
   within 1-4 % of pixels; 0 page errors (two «post.warm: still
@@ -3017,6 +3017,13 @@ after 10 s).
   back (load 6-7, 2 runs each): this build 200 / 250 ms longest, 13 frames
   over 50 ms, 30 new pipelines; a2bdd30 167 / 150 ms, 6-8 frames, 22
   pipelines; one earlier run of this build had a 950 ms frame (11 ms of
-  script: a GPU compile). The 8 extra pipelines on «Contar la historia»
-  are the next thing to find (row 48's light, or the mirror's async
-  pipelines now made during the story instead of at warm-up).
+  script: a GPU compile). Not isolated. Not the mirror: with
+  `reflejos=0` the story made as many pipelines (21) and as long frames
+  (433 ms) as without it, in runs where the load climbed from 6 to 10-14
+  (other agents), so those numbers only rule the mirror out. The
+  pipelines made during the story are mostly made in the frame
+  (renderPipeline_MeshLambertNodeMaterial ×7, MeshStandardNodeMaterial ×5,
+  MeshBasicNodeMaterial ×5, MeshBasicMaterial ×3, MeshStandardMaterial
+  ×2-3; 2 async): the story's models and towns, not warmed before it
+  starts. Whether row 48 (b68b6a8) or this work added them needs an
+  A/B of b68b6a8 against this build on a quiet machine.
