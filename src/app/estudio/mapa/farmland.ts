@@ -956,7 +956,18 @@ export function createFarmland(ctx: FarmlandContext) {
 
     /** The ground changed: stand the plants on it again. */
     reground() {
-      for (const p of all) if (p.plants) for (const m of p.plants) m.position.y = ctx.groundAt(m.position.x, m.position.z);
+      const steps = this.regroundSteps();
+      while (!steps.next().done);
+    },
+    /** As reground, a few hundred plants a step (frameWork.ts). */
+    *regroundSteps(): Generator<unknown, void, undefined> {
+      let n = 0;
+      for (const p of all)
+        if (p.plants)
+          for (const m of p.plants) {
+            m.position.y = ctx.groundAt(m.position.x, m.position.z);
+            if (++n % 400 === 0) yield;
+          }
     },
     /** Every parcel of the year (for the workers and animals to come). */
     parcels: () => all,

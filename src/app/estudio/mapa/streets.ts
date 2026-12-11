@@ -16,20 +16,31 @@ type XZ = [number, number];
 const JOIN = 3.5 * METER; // the crowd's own rule for a crossing
 
 /** A grid of cells over a box: where a street may run, and the way to one spot from anywhere. */
-export function pathField(o: { minX: number; maxX: number; minZ: number; maxZ: number; cell: number; free: (x: number, z: number) => boolean; to: XZ; cost?: (x: number, z: number) => number }) {
+type FieldOptions = { minX: number; maxX: number; minZ: number; maxZ: number; cell: number; free: (x: number, z: number) => boolean; to: XZ; cost?: (x: number, z: number) => number };
+export function pathField(o: FieldOptions) {
+  const steps = pathFieldSteps(o);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+/** As pathField, in steps of a few milliseconds (a town is built on the frame budget, frameWork.ts). */
+export function* pathFieldSteps(o: FieldOptions) {
   const { minX, minZ, cell } = o;
   const nx = Math.max(2, Math.ceil((o.maxX - minX) / cell) + 1);
   const nz = Math.max(2, Math.ceil((o.maxZ - minZ) / cell) + 1);
   const free = new Uint8Array(nx * nz);
   // How dear each cell is to cross (an inner wall: only where it must).
   const dear = new Float32Array(nx * nz).fill(1);
-  for (let j = 0; j < nz; j++)
+  for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
       const x = minX + i * cell;
       const z = minZ + j * cell;
       free[j * nx + i] = o.free(x, z) ? 1 : 0;
       if (o.cost && free[j * nx + i]) dear[j * nx + i] = o.cost(x, z);
     }
+    if (j % 8 === 7) yield "field";
+  }
   const cellOf = (x: number, z: number) => {
     const i = Math.min(nx - 1, Math.max(0, Math.round((x - minX) / cell)));
     const j = Math.min(nz - 1, Math.max(0, Math.round((z - minZ) / cell)));
@@ -98,7 +109,9 @@ export function pathField(o: { minX: number; maxX: number; minZ: number; maxZ: n
     dist[goal] = 0;
     push(goal);
     const done = new Uint8Array(nx * nz);
+    let popped = 0;
     while (heap.length) {
+      if (++popped % 4000 === 0) yield "paths";
       const c = pop();
       if (done[c]) continue;
       done[c] = 1;

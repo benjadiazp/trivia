@@ -410,9 +410,26 @@ export function createVegetation(ctx: VegetationContext) {
     },
     /** The ground changed: set every plant on it again. */
     reground() {
-      for (const cands of tiles.values()) for (const c of cands.list) if (c.inst) c.inst.position.y = ctx.groundAt(c.x, c.z);
-      for (const cands of farTiles.values()) for (const c of cands) if (c.inst) c.inst.position.y = ctx.groundAt(c.x, c.z);
-      ctx.farmland.reground();
+      const steps = this.regroundSteps();
+      while (!steps.next().done);
+    },
+    /** As reground, in steps of a few hundred plants (frameWork.ts). */
+    *regroundSteps(): Generator<unknown, void, undefined> {
+      let n = 0;
+      for (const cands of tiles.values())
+        for (const c of cands.list)
+          if (c.inst) {
+            c.inst.position.y = ctx.groundAt(c.x, c.z);
+            if (++n % 400 === 0) yield;
+          }
+      for (const cands of farTiles.values())
+        for (const c of cands)
+          if (c.inst) {
+            c.inst.position.y = ctx.groundAt(c.x, c.z);
+            if (++n % 400 === 0) yield;
+          }
+      yield;
+      yield* ctx.farmland.regroundSteps();
     },
     instances: () => list,
     /** Still planting: keep the frames coming. */

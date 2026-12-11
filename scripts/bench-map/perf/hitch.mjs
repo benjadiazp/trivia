@@ -64,7 +64,7 @@ try {
   await page.eval(`(async () => { ${A.setup} })()`);
   const settle = await page.eval(`window.__settle()`);
   res = await page.eval(`(async () => {
-    const p0 = window.__made.pipelines, s0 = window.__made.shaders, t0n = window.__made.textures;
+    const p0 = window.__made.pipelines, s0 = window.__made.shaders, t0n = window.__made.textures, g0 = window.__gpu.pipes.length;
     window.__loaf.length = 0; window.__frames = [];
     const t0 = performance.now();
     ${A.act};
@@ -73,6 +73,8 @@ try {
     const dt = f.map((x) => x[0]);
     const long = dt.filter((x) => x > 50);
     return { frames: f.length, over50: long.length, over100: dt.filter((x) => x > 100).length, longest: Math.round(Math.max(...dt)), sumOver50: Math.round(long.reduce((a, b) => a + b, 0)),
+      work: mapa.scene.debug().work?.report?.(), towns: mapa.scene.debug().towns?.rebuildStats?.(),
+      pipelinesBy: Object.entries(window.__gpu.pipes.slice(g0).reduce((m, p) => { const k = (p.label || p.kind).replace(/_\\d+$/, ""); m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]),
       newPipelines: window.__made.pipelines - p0, newShaders: window.__made.shaders - s0, newTextures: window.__made.textures - t0n,
       longFrames: f.filter((x) => x[0] > 50).map((x) => [Math.round(x[1] - x[0] - t0), Math.round(x[0])]),
       loafTop: window.__loaf.map((e) => ({ at: Math.round(e.startTime - t0), ms: Math.round(e.duration), scripts: e.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 4).map((s) => [Math.round(s.duration), s.sourceFunctionName, (s.sourceURL || "").split("/").pop() + ":" + s.sourceCharPosition]) })).sort((a, b) => b.ms - a.ms).slice(0, 8) };
@@ -90,5 +92,8 @@ if (out) writeFileSync(out, JSON.stringify(res, null, 1));
 if (res.error) console.log(`${VIEW}: error ${res.error}`);
 else {
   console.log(`${VIEW}: longest ${res.longest} ms, frames > 50 ms ${res.over50} (${res.sumOver50} ms), > 100 ms ${res.over100}, new pipelines ${res.newPipelines}, shader modules ${res.newShaders}, textures ${res.newTextures}; load ${res.load.join(" → ")}${res.settle.settled ? "" : ` (not settled: ${JSON.stringify(res.settle)})`}`);
+  if (res.work) console.log(`  slowest budgeted steps: ${res.work.slow.map((x) => `${x[0]}#${x[2]} ${x[1]} ms`).join(", ")}`);
+  if (res.pipelinesBy?.length) console.log(`  new pipelines by material: ${res.pipelinesBy.slice(0, 25).map(([k, n]) => `${n} ${k}`).join(", ")}`);
+  if (res.towns) console.log(`  towns: ${JSON.stringify(res.towns).slice(0, 400)}`);
   for (const e of res.loafTop.slice(0, 5)) console.log(`  at ${e.at} ms ${e.ms} ms: ${e.scripts.map((s) => `${s[0]} ${s[3]}`).join(" | ")}`);
 }

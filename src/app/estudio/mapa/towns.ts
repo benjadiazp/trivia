@@ -18,12 +18,13 @@ import { withGroundDetail } from "./groundDetail";
 import { cityProfile, dressOf, type CityProfile } from "./cityProfiles";
 import { createCrowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
-import { exitRoad, joinNetwork, networkStats, pointGrid, pathField, resample } from "./streets";
+import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
 import { buildCityWall, gatesOnRing, regroundWall, wallBlocks, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
 import { createWallMaterial } from "./cityWallMaterial";
-import { generatedPlan, growLanes, guardOf, packHouses, planKey } from "./townPlan";
+import { generatedPlan, growLanesSteps, guardOf, packHousesSteps, planKey } from "./townPlan";
 import { cityRiver, type CityRiverPlan } from "./cityRiver";
 import { BUDGET } from "./memory";
+import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 
 // Gates: in walls of mud brick on a stone base (Jericó, Egypt, Mesopotamia)
 // the Meshy city-gate model, made in that very style, set in a gap of its
@@ -127,6 +128,8 @@ export type TownContext = {
   };
   /** Shadow maps are drawn (WebGPU): the towns cast and receive. */
   shadows?: boolean;
+  /** The frame budget the towns are built on (frameWork.ts); without it, at once. */
+  work?: FrameWork;
 };
 
 /** A place without a researched plan: it gets a walled town in its land's style. */
@@ -266,7 +269,13 @@ type Walker = {
 type Taken = { x: number; z: number; hw: number; hd: number; yaw: number };
 type Built = { noWall: boolean; taken: Taken[]; surfaceAt: (x: number, z: number) => number; pads: Pad[]; houseGrid: ReturnType<typeof pointGrid>; exits: Street[]; network: ReturnType<typeof networkStats> | null; open?: "village" | "camp"; razed: boolean; id: string; modelOff: number[]; blockOff: number[]; key: string; epoch: number; exact: boolean; center: [number, number]; models: ModelInstance[]; blocks: Instance[]; wallHouse?: ModelInstance; wall: CityWall | null; wallModels: { inst: ModelInstance; delay: number }[]; walkers: Walker[]; houses: [number, number][]; streets: Street[]; poly: [number, number][] | null; crowd?: ReturnType<typeof createCrowd> };
 
-function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext, skipWall = false): Built {
+/**
+ * A town as it stood in a year, built in steps (each `yield` a few
+ * milliseconds at most for Jerusalén on a phone): the frame budget
+ * (frameWork.ts) runs them between frames, so a town is no longer one lump of
+ * 0.3–0.7 s on the main thread.
+ */
+function* buildEraSteps(townId: string, era: Era, year: number, outerCtx: TownContext, skipWall = false): Generator<unknown, Built, undefined> {
   // A river through the town (Babilonia) is water for everything built here;
   // the ground's data there is too coarse to know it (cityRiver.ts).
   const river = era.river ? cityRiver(era.river, era.walls, outerCtx.project) : null;
@@ -383,6 +392,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
   const innerLines = era.inner.filter(exists).map((w) => w.path.map(([lat, lon]) => ctx.project(lat, lon)));
   // The inner walls' gates where the streets go through them.
   const innerGates: [number, number][][] = innerLines.map(() => []);
+  yield "1";
   // A gate that opens onto the temple mount leads into its courts, not to a street.
   const platformGate = (g: { x: number; z: number; out: [number, number] }) => {
     const d = (half + 8) * METER;
@@ -461,6 +471,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
       monument: { id: b.id, height: b.flat ? b.h : b.ruin ? Math.min(b.h, 3) : b.h, slope: (high - low) / METER },
     });
   }
+  yield "2";
   for (const w of era.water) {
     const [x, z] = ctx.project(w.lat, w.lon);
     taken.push({ x, z, hw: (w.w * METER) / 2, hd: (w.d * METER) / 2, yaw: 0 });
@@ -530,7 +541,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
     // and along the walls' inside (cells of 6 m).
     const xs = poly.map((p) => p[0]);
     const zs = poly.map((p) => p[1]);
-    const field = pathField({
+    const field = yield* pathFieldSteps({
       minX: Math.min(...xs),
       maxX: Math.max(...xs),
       minZ: Math.min(...zs),
@@ -542,6 +553,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
       cost: (x, z) => (walls.length > 1 && nearWall(x, z, clear) ? 25 : 1),
       to: [mx, mz],
     });
+    yield "3";
     // The main streets: from the gate's passage straight in, then on to the
     // market, or into a main street already laid where they meet it (gates
     // close together share their way in).
@@ -571,6 +583,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
       main.add(streets.length);
       streets.push({ points: resample(pts), width: 6 * METER });
       streets[streets.length - 1].points.forEach((_, i) => mainGrid.add(streets.length - 1, i));
+      yield "4";
     }
     // The grid, turned to follow the first main street.
     const gates = planGates.length ? planGates : gateWays.map((g) => [g.x, g.z] as [number, number]);
@@ -584,8 +597,8 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
     const bend = (u: number, v: number) => Math.sin(u / (70 * METER) + v * 37.0) * 3 * METER + Math.sin(u / (23 * METER) + v * 11.0) * 1 * METER;
     // A town that grew (the generated ones, Salem, Jebús): lanes branching
     // off the main streets, alleys into the corners (townPlan.ts).
-    if (organic)
-      growLanes({
+    if (organic) {
+      yield* growLanesSteps({
         streets,
         main,
         open: openOrganic,
@@ -599,7 +612,9 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
           return path.length * 4 * METER < 160 * METER ? path : null;
         },
       });
-    else for (let v = -extent; v <= extent; v += LANE) {
+      yield "5";
+    } else
+      for (let v = -extent; v <= extent; v += LANE) {
       const n = Math.round((2 * extent) / (4 * METER));
       let run: [number, number][] = [];
       const flush = () => {
@@ -615,6 +630,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
         else flush();
       }
       flush();
+      yield "6";
     }
     if (!organic) for (let u = -extent; u <= extent; u += CROSS) lay(cx + ux * u + uz * extent, cz + uz * u - ux * extent, cx + ux * u - uz * extent, cz + uz * u + ux * extent, 3.5);
     // One network: junctions where streets meet, cut-off stretches joined by
@@ -627,6 +643,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
       for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
       return len < 60 * METER ? path : null;
     });
+    yield "7";
     streets.length = 0;
     streets.push(...joined);
     // Where a street goes through an inner wall, the wall has a gate there
@@ -653,7 +670,10 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
     // Out of each gate, a road to the nearest highway of the time.
     const highways = ctx.roads().list;
     const outside = (x: number, z: number) => inside(x, z, poly) || ctx.waterAt(x, z);
-    for (const g of gateWays) exits.push({ points: exitRoad([g.x, g.z], g.out, highways, outside), width: 4.5 * METER });
+    for (const g of gateWays) {
+      exits.push({ points: exitRoad([g.x, g.z], g.out, highways, outside), width: 4.5 * METER });
+      yield "8";
+    }
     // The gates with a street in (not those onto the temple mount's courts).
     network = networkStats(streets, gateWays.filter((g) => !walled || !platformGate(g)).map((g) => [g.x, g.z] as [number, number]), [mx, mz]);
     streetGrid = pointGrid(streets);
@@ -671,7 +691,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
     if (organic) {
       // Packed along the streets; a great city gets fewer (gardens and open lots), and at most 1,200.
       const ha = area / (100 * METER) ** 2;
-      const placed = packHouses({
+      const placed = yield* packHousesSteps({
         streets,
         open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(6, half + 3) * METER) && !onBuilding(x, z, 3 * METER) && Math.hypot(x - mx, z - mz) > plaza && !ctx.waterAt(x, z),
         random,
@@ -685,13 +705,16 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
         // Babilonia's inner city (some 470 ha) is the largest town drawn.
         max: river ? 2400 : 1200,
       });
-      for (const h of placed) {
+      yield "9";
+      for (const [n, h] of placed.entries()) {
+        if (n % 64 === 63) yield "10";
         houses.push([h.x, h.z]);
         const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(h.kind) ? 0.62 : 1;
         model(h.kind, h.x, h.z, h.yaw, h.scale * fit);
       }
     } else
-    for (let v = -extent; v <= extent; v += LANE)
+    for (let v = -extent; v <= extent; v += LANE) {
+      yield "11";
       for (const [off, facing] of [
         [6.5, -1],
         [17.5, 1],
@@ -714,7 +737,9 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
           const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1;
           model(kind, x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, (0.85 + random() * 0.35) * fit);
         }
+    }
   }
+  yield "12";
 
   // The walls themselves, now the gates are known; Rahab's house in Jericó's
   // (Josué 2:15) and, in mud-brick walls, the gate model in each gate.
@@ -750,6 +775,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
     }
   }
 
+  yield "13";
   // A city that is no more: broken walls, roofless houses, heaps of stones,
   // grass growing over them. Fire leaves only scorched ground (Génesis 19:28).
   if (poly && era.fate) {
@@ -778,18 +804,29 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
   // Everyday things in the yards: storage jars, firewood, a loom.
   if (poly && !era.razed && era.open !== "camp") {
     const yard = ["jars", "jars", "woodpile", "loom"];
-    for (const [hx, hz] of houses) {
+    // Each house's neighbours from a grid, not by testing every house
+    // against every other (Jerusalén's 1,200 houses: ~0.3 s).
+    const others = pointGrid([{ points: houses, width: 0 }]);
+    for (const [n, [hx, hz]] of houses.entries()) {
+      if (n % 128 === 127) yield "yards";
       if (random() > 0.4) continue;
       const a = random() * Math.PI * 2;
       const x = hx + Math.cos(a) * 6 * METER;
       const z = hz + Math.sin(a) * 6 * METER;
       let onStreet = false;
       streetGrid.near(x, z, 4.5 * METER, (st, _, dd) => (onStreet ||= dd < streets[st].width / 2 + 1.2 * METER));
-      if (ctx.waterAt(x, z) || onStreet || houses.some(([ox, oz]) => (ox !== hx || oz !== hz) && Math.hypot(ox - x, oz - z) < 5 * METER)) continue;
+      if (ctx.waterAt(x, z) || onStreet) continue;
+      let crowded = false;
+      others.near(x, z, 5 * METER, (_, i, d) => {
+        const [ox, oz] = houses[i];
+        crowded ||= (ox !== hx || oz !== hz) && d < 5 * METER;
+      });
+      if (crowded) continue;
       model(yard[Math.floor(random() * yard.length)], x, z, random() * Math.PI * 2);
     }
   }
 
+  yield "14";
   // Life: people walking the streets, donkeys led along them, soldiers of
   // the time at the gates, and flocks grazing outside the walls.
   const walkers: Walker[] = [];
@@ -880,6 +917,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
       }
     }
   }
+  yield "15";
   // The crowd (crowd.ts): people with somewhere to go, by the city's profile.
   let crowd: ReturnType<typeof createCrowd> | undefined;
   if (poly && !era.razed && streets.length) {
@@ -940,6 +978,7 @@ function buildEra(townId: string, era: Era, year: number, outerCtx: TownContext,
     const count = Math.min(BUDGET.crowd, Math.max(14, Math.round(houses.length * profile.crowd)));
     crowd = createCrowd({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year, era.look, townId), houses, dress: dressOf(look.style, year, profile.port) });
   }
+  yield "16";
   // How high each thing stands over the ground, so a new relief only moves
   // them up or down (no new layout while zooming).
   for (const w of walkers) w.inst.dynamic = true;
@@ -1056,15 +1095,13 @@ export function createTowns(ctx: TownContext) {
   const monumentMaterial = ctx.gpu ? ctx.gpu.monument() : createMasonryMaterial(METER, {}, undefined, true);
   const monumentCache = new Map<string, THREE.BufferGeometry>();
   let monumentMesh: THREE.Mesh | null = null;
-  const drawMonuments = (list: Instance[]) => {
-    if (monumentMesh) {
-      group.remove(monumentMesh);
-      monumentMesh.geometry.dispose();
-      monumentMesh = null;
-    }
+  /** The great buildings merged into one geometry, in steps (`pause` before each), not yet shown. */
+  function* monumentSteps(list: Instance[], pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
     const parts: THREE.BufferGeometry[] = [];
     const m = new THREE.Matrix4();
     for (const k of list) {
+      pause();
+      yield "monuments";
       const mo = k.monument!;
       const W = k.w / METER;
       const D = k.d / METER;
@@ -1075,7 +1112,9 @@ export function createTowns(ctx: TownContext) {
       m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(k.x, k.y, k.z)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
       parts.push(g.clone().applyMatrix4(m));
     }
-    if (!parts.length) return;
+    pause();
+    yield "monuments";
+    if (!parts.length) return null;
     let count = 0;
     for (const p of parts) count += p.getAttribute("position").count;
     const pos = new Float32Array(count * 3);
@@ -1097,6 +1136,15 @@ export function createTowns(ctx: TownContext) {
     geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
     geometry.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     geometry.setAttribute("aAO", new THREE.BufferAttribute(ao, 1));
+    return geometry;
+  }
+  const attachMonuments = (geometry: THREE.BufferGeometry | null) => {
+    if (monumentMesh) {
+      group.remove(monumentMesh);
+      monumentMesh.geometry.dispose();
+      monumentMesh = null;
+    }
+    if (!geometry) return;
     monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
     monumentMesh.castShadow = monumentMesh.receiveShadow = !!ctx.shadows;
     group.add(monumentMesh);
@@ -1106,19 +1154,17 @@ export function createTowns(ctx: TownContext) {
   const CELL = 5 * METER;
   const cellOf = (x: number, z: number) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
 
-  const drawStreets = () => {
-    if (streetMesh) {
-      group.remove(streetMesh);
-      streetMesh.geometry.dispose();
-      streetMesh = null;
-    }
+  /** The streets' ribbons of these towns as one geometry, in steps (a town each), not yet shown. */
+  function* streetSteps(towns: Built[], pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
     const pos: number[] = [];
     const col: number[] = [];
     const idx: number[] = [];
     const c = new THREE.Color();
     let seed = 1;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (const b of built)
+    for (const b of towns) {
+      pause();
+      yield "streets";
       for (const st of [...b.streets, ...b.exits]) {
         const pts = st.points;
         // The roads out of the gates in the colour of the highways (roads.ts).
@@ -1142,12 +1188,24 @@ export function createTowns(ctx: TownContext) {
           if (i > 0) idx.push(base - 2, base - 1, base, base - 1, base + 1, base);
         }
       }
-    if (!pos.length) return;
+    }
+    pause();
+    yield "streets";
+    if (!pos.length) return null;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     geometry.setIndex(idx);
     geometry.computeVertexNormals();
+    return geometry;
+  }
+  const attachStreets = (geometry: THREE.BufferGeometry | null) => {
+    if (streetMesh) {
+      group.remove(streetMesh);
+      streetMesh.geometry.dispose();
+      streetMesh = null;
+    }
+    if (!geometry) return;
     streetMesh = new THREE.Mesh(geometry, streetMaterial);
     streetMesh.receiveShadow = !!ctx.shadows;
     group.add(streetMesh);
@@ -1267,25 +1325,35 @@ export function createTowns(ctx: TownContext) {
   const stale = (b: Built) => (isNear(b) && (!b.exact || b.epoch !== epoch)) || (b.noWall && (wallsAsked.has(b.id) || wallsWanted(b.center, WALL_REACH - 0.1)));
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
-  let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0 };
+  let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0, swapMs: 0 };
   let planMs = 0;
   // Rebuilds asked for while one was under way (?depurar).
   let restarts = 0;
-  // A rebuild builds the towns that changed a few at a time between frames
-  // (the nearest first), so a new year doesn't hold the map still for
-  // seconds; the towns shown change together once all are built, so what is
+  // A rebuild builds the towns that changed step by step between frames
+  // (frameWork.ts, the nearest first), so a new year doesn't hold the map
+  // still; the towns shown change together once all are built, so what is
   // drawn is the same as building them at once. Anything that must see the
   // new towns at once (a story's walls, ?depurar) finishes it first (flush).
-  type Job = { list: { id: string; era: Era; key: string }[]; todo: { id: string; era: Era; key: string }[]; done: Map<string, Built>; t0: number; timed: [string, number][]; year: number; frames: number; timer: number };
+  type Todo = { id: string; era: Era; key: string };
+  // The town being built when a rebuild came (new ground streaming in): it
+  // goes on from where it was rather than starting again, so a stream of
+  // tiles can't keep a great town from ever being finished. It is regrounded
+  // at the end, and built again exactly once the ground rests (stale).
+  type Current = { todo: Todo; steps: Generator<unknown, Built, undefined>; epoch: number; cpu: number };
+  type Job = { list: Todo[]; todo: Todo[]; done: Map<string, Built>; t0: number; timed: [string, number][]; year: number; frames: number; handle: WorkHandle | null; current: Current | null };
   let job: Job | null = null;
-  const SLICE_MS = 12;
+  const stopJob = () => {
+    job?.handle?.cancel();
+    job = null;
+  };
   const rebuild = () => {
     // Towns a rebuild still under way has built already are kept, if still
     // wanted: a new ground (tiles streaming in) only regrounds those away
     // from the focus, as it would have done had they been built at once.
     const carried = job?.done ?? new Map<string, Built>();
+    const going = job?.current ?? null;
     if (job) {
-      clearTimeout(job.timer);
+      job.handle?.cancel();
       restarts++;
     }
     const tPlan = performance.now();
@@ -1306,30 +1374,43 @@ export function createTowns(ctx: TownContext) {
       return focus && c ? Math.hypot(c[0] - focus.x, c[1] - focus.z) : Infinity;
     };
     todo.sort((a, b) => at(a) - at(b));
-    job = { list, todo, done, t0: performance.now(), timed: [], year, frames: 0, timer: 0 };
-    work(job, false);
+    // The town half built goes on first, if it is still wanted as it was.
+    const keep = going && todo.find((t) => t.id === going.todo.id && t.key === going.todo.key);
+    if (keep) todo.splice(todo.indexOf(keep), 1);
+    job = { list, todo, done, t0: performance.now(), timed: [], year, frames: 0, handle: null, current: keep ? going : null };
+    const steps = jobSteps(job);
+    if (ctx.work) job.handle = ctx.work.add("towns", steps);
+    else runAll(steps);
   };
-  /** Builds the job's towns for a slice of time (all of them when `all`), then shows them once none is left. */
-  const work = (j: Job, all: boolean) => {
-    if (job !== j) return;
-    const start = performance.now();
-    while (j.todo.length && (all || performance.now() - start < SLICE_MS)) {
-      const t = j.todo.shift()!;
+  /** Builds the job's towns step by step, then shows them once none is left. */
+  function* jobSteps(j: Job): Generator<unknown, void, undefined> {
+    for (;;) {
+      if (!j.current) {
+        const t = j.todo.shift();
+        if (!t) break;
+        // The ground it is built on: a change while it is built is caught when it is shown.
+        j.current = { todo: t, epoch, cpu: 0, steps: buildEraSteps(t.id, t.era, j.year, ctx, !wallsAsked.has(t.id) && !wallsWanted(realCenter.get(t.id) ?? placeCenter.get(t.id))) };
+      }
+      const c = j.current;
       const t1 = performance.now();
-      const b = buildEra(t.id, t.era, j.year, ctx, !wallsAsked.has(t.id) && !wallsWanted(realCenter.get(t.id) ?? placeCenter.get(t.id)));
-      j.timed.push([t.id, Math.round(performance.now() - t1)]);
-      b.key = t.key;
-      b.epoch = epoch;
-      j.done.set(t.id, b);
+      const r = c.steps.next();
+      c.cpu += performance.now() - t1;
+      if (r.done) {
+        const b = r.value;
+        yield `${c.todo.id} done`;
+        j.timed.push([c.todo.id, Math.round(c.cpu)]);
+        b.key = c.todo.key;
+        b.epoch = c.epoch;
+        j.done.set(c.todo.id, b);
+        j.current = null;
+        j.frames++;
+        continue;
+      }
+      // Named for ?depurar's slowest steps: the town and the part just built.
+      yield `${c.todo.id} ${r.value}`;
     }
-    if (j.todo.length) {
-      j.frames++;
-      j.timer = window.setTimeout(() => work(j, false), 0);
-      return;
-    }
-    job = null;
-    finish(j);
-  };
+    yield* finishSteps(j);
+  }
   // A year change waiting for the timeline to rest (setYear).
   let lastYearAt = -Infinity;
   let settleTimer = 0;
@@ -1345,7 +1426,7 @@ export function createTowns(ctx: TownContext) {
   /** A rebuild still under way (or waiting for the timeline to rest) is finished now. */
   const flush = () => {
     if (settleTimer) settle();
-    if (job) work(job, true);
+    job?.handle?.drain();
   };
   /** As flush, with this town's walls built even if it was built without them (a story brings them down). */
   const flushWalls = (id: string) => {
@@ -1357,58 +1438,83 @@ export function createTowns(ctx: TownContext) {
       flush();
     }
   };
-  const finish = (j: Job) => {
-    const tFinish = performance.now();
-    const t0 = j.t0;
-    const timed = j.timed;
-    raiseWalls();
-    built = j.list.map((t) => {
-      const fresh = j.done.get(t.id);
-      if (fresh) {
-        if (fresh.epoch !== epoch) regroundOne(fresh);
-        const old = cache.get(t.id);
-        if (old) dropWall(old);
-        cache.set(t.id, fresh);
-        return fresh;
+  // The new towns' streets as crossing cells (walkers turn at crossings).
+  const crossingsOf = (b: Built) => {
+    const grid = new Map<string, [number, number][]>();
+    b.streets.forEach((st, s) =>
+      st.points.forEach(([x, z], i) => {
+        const key = cellOf(x, z);
+        const list = grid.get(key);
+        if (list) list.push([s, i]);
+        else grid.set(key, [[s, i]]);
+      })
+    );
+    return grid;
+  };
+  /**
+   * Shows the job's towns: the heavy part (regrounding, the great buildings'
+   * and the streets' meshes) in steps, out of sight; then everything swapped
+   * in one step, so no frame shows new streets under old houses.
+   */
+  function* finishSteps(j: Job): Generator<unknown, void, undefined> {
+    let cpu = 0;
+    let t = performance.now();
+    const pause = () => {
+      cpu += performance.now() - t;
+      t = performance.now();
+    };
+    const next = j.list.map((x) => j.done.get(x.id) ?? cache.get(x.id)!);
+    for (const b of next)
+      if (b.epoch !== epoch) {
+        regroundOne(b);
+        pause();
+        yield "finish";
       }
-      const b = cache.get(t.id)!;
-      if (b.epoch !== epoch) regroundOne(b);
-      return b;
-    });
+    const nextCrossings: Map<string, [number, number][]>[] = [];
+    for (const b of next) {
+      nextCrossings.push(crossingsOf(b));
+      pause();
+      yield "finish";
+    }
+    const allBlocks = next.flatMap((b) => b.blocks);
+    const monuments = yield* monumentSteps(allBlocks.filter((k) => k.monument), pause);
+    const streetGeometry = yield* streetSteps(next, pause);
+    // The swap, at once.
+    const tFinish = performance.now();
+    if (job === j) job = null;
+    raiseWalls();
+    for (const x of j.list) {
+      const fresh = j.done.get(x.id);
+      if (!fresh) continue;
+      const old = cache.get(x.id);
+      if (old && old !== fresh) dropWall(old);
+      cache.set(x.id, fresh);
+    }
+    built = next;
     // On phones (memory.ts) only the towns standing now are kept: going back
     // to a year builds its towns again rather than holding every town seen.
     if (BUDGET.tier === "low") {
-      const standing = new Set(j.list.map((t) => t.id));
+      const standing = new Set(j.list.map((x) => x.id));
       for (const [id, b] of cache)
         if (!standing.has(id)) {
           dropWall(b);
           cache.delete(id);
         }
     }
-    crossings = built.map((b) => {
-      const grid = new Map<string, [number, number][]>();
-      b.streets.forEach((st, s) =>
-        st.points.forEach(([x, z], i) => {
-          const key = cellOf(x, z);
-          const list = grid.get(key);
-          if (list) list.push([s, i]);
-          else grid.set(key, [[s, i]]);
-        })
-      );
-      return grid;
-    });
+    crossings = nextCrossings;
     ctx.keepPads(new Map(built.map((b) => [b.id, b.pads])));
-    const allBlocks = built.flatMap((b) => b.blocks);
     blockLayer.draw(allBlocks.filter((k) => !k.monument));
-    drawMonuments(allBlocks.filter((k) => k.monument));
+    attachMonuments(monuments);
     drawWalls();
     applyFall();
-    drawStreets();
+    attachStreets(streetGeometry);
     const tChange = performance.now();
     onChange(built.flatMap((b) => b.models));
     const end = performance.now();
-    lastRebuild = { ms: Math.round(end - t0), towns: timed.sort((a, b) => b[1] - a[1]), frames: j.frames, restarts, planMs, finishMs: Math.round(tChange - tFinish), changeMs: Math.round(end - tChange) };
-  };
+    pause();
+    lastRebuild = { ms: Math.round(end - j.t0), towns: j.timed.sort((a, b) => b[1] - a[1]), frames: j.frames, restarts, planMs, finishMs: Math.round(cpu - (end - tFinish)), changeMs: Math.round(end - tChange), swapMs: Math.round(tChange - tFinish) };
+  }
+
 
   return {
     group,
@@ -1526,10 +1632,7 @@ export function createTowns(ctx: TownContext) {
       if (quick && now - (settleSince || now) < SETTLE_MAX_MS) {
         settleSince ||= now;
         // The rebuild under way is for a year already gone.
-        if (job) {
-          clearTimeout(job.timer);
-          job = null;
-        }
+        stopJob();
         settleTimer = window.setTimeout(settle, BUDGET.settleMs);
         return;
       }
@@ -1719,9 +1822,8 @@ export function createTowns(ctx: TownContext) {
       if (near) rebuild();
     },
     dispose() {
-      if (job) clearTimeout(job.timer);
+      stopJob();
       clearTimeout(settleTimer);
-      job = null;
       blockLayer.dispose();
       streetMesh?.geometry.dispose();
       streetMaterial.dispose();

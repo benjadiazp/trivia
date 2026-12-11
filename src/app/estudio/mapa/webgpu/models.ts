@@ -62,7 +62,8 @@ import {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, sizeFactor, type ModelInstance } from "../models";
-import { COLS, ELEVATIONS, ROWS, bakeImpostor, type Impostor } from "../impostors";
+import { COLS, ELEVATIONS, ROWS, bakeImpostorSteps, type Impostor } from "../impostors";
+import { runAll, type FrameWork } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
 import { u } from "./common";
@@ -95,7 +96,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
 
-export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer, requestRender: () => void) {
+export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer, requestRender: () => void, work?: FrameWork) {
   const group = new THREE.Group();
   scene.add(group);
   const levels = new Map<string, (Level | "loading" | "failed")[]>();
@@ -617,7 +618,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   };
   // The parts' materials for baking: masonry by its node material, the rest as they are.
   const bakeMaterials = new Map<THREE.Material, THREE.Material>();
-  const bakeCard = (model: string, parts: Part[]) => {
+  // A row of views a step on the frame budget (frameWork.ts), one atlas
+  // finished before the next starts (they share one depth texture).
+  function* bakeCardSteps(model: string, parts: Part[]): Generator<unknown, void, undefined> {
     const object = new THREE.Group();
     for (const p of parts) {
       let mat = bakeMaterials.get(p.material);
@@ -631,23 +634,39 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       mesh.matrix.copy(p.local);
       object.add(mesh);
     }
-    const imp = bakeImpostor(renderer as unknown as Parameters<typeof bakeImpostor>[0], object as never);
+    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never);
     cards.set(model, imp);
     addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => cardMaterial(imp), {});
-  };
+  }
   const cards = new Map<string, Impostor>();
   /** The lightest level is in: its card is baked (after masonry's pictures, for those made in code). */
   // Cards waiting to be baked (the benchmarks wait for none before measuring).
   let cardsPending = 0;
+  const queuedCards = new Set<string>();
   const cardFor = (model: string, parts: Part[]) => {
     if (MODELS[model].kind === "hero" || cards.has(model)) return;
     cardsPending++;
-    const go = () =>
-      setTimeout(() => {
-        cardsPending--;
-        if (cards.has(model)) return;
-        bakeCard(model, parts);
-      }, 0);
+    // Queued once: a second call for the same model before it is baked finds it here.
+    if (queuedCards.has(model)) {
+      cardsPending--;
+      return;
+    }
+    queuedCards.add(model);
+    const steps = function* () {
+      if (!cards.has(model)) yield* bakeCardSteps(model, parts);
+    };
+    const done = () => {
+      cardsPending--;
+      queuedCards.delete(model);
+    };
+    const go = () => {
+      if (work) work.add(`card ${model}`, steps(), { priority: 2, onDone: done });
+      else
+        setTimeout(() => {
+          runAll(steps());
+          done();
+        }, 0);
+    };
     if (PROCEDURAL[model]) onMasonryMaps(go);
     else go();
   };
