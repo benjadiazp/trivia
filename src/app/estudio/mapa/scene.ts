@@ -1789,6 +1789,7 @@ export async function createMapScene(
     },
     land: landSmooth,
     inRift: inRiftAt,
+    landData: kinds, // [plants worker hook, #28]
   });
   // The parcels round the towns of the year (farmland.ts), painted on the ground.
   // The Éufrates through Babilonia, its moat, bridge, and the canal of 539
@@ -1837,7 +1838,9 @@ export async function createMapScene(
     // Only where the GPU picks the copies: on WebGL they cost ~7 ms of CPU a
     // frame moving (Galilea at 1 km). ?bosques=0|1 to measure.
     far: params.has("bosques") ? params.get("bosques") !== "0" : !!gpu,
+    frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
   });
+  disposables.push(vegetation); // [plants worker hook, #28]
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);

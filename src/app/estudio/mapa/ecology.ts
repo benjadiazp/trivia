@@ -37,7 +37,63 @@ export type EcologyContext = {
   land: (lat: number, lon: number) => LandSample;
   /** In the Jordan rift (its lakes and river lie below the sea). */
   inRift: (lat: number, lon: number) => boolean;
+  /** The photo's land kinds behind `land`, for the planting worker's own copy (plantWorker.ts). */
+  landData?: LandKind[];
 };
+
+/** A region's picture of what the land is (scene.ts: the photo's kind canvas, RGBA). */
+export type LandKind = { r: { lon: [number, number]; lat: [number, number] }; img: { width: number; height: number; data: Uint8ClampedArray } };
+/** The same, packed for a worker: blue (green against sand) and water (0/1) per pixel. */
+export type LandPacked = { lon: [number, number]; lat: [number, number]; width: number; height: number; blue: Uint8Array; water: Uint8Array };
+
+export const packLand = (kinds: LandKind[]): LandPacked[] =>
+  kinds.map(({ r, img }) => {
+    const n = img.width * img.height;
+    const blue = new Uint8Array(n);
+    const water = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      blue[i] = img.data[i * 4 + 2];
+      water[i] = img.data[i * 4] > 20 || img.data[i * 4 + 1] > 120 ? 1 : 0;
+    }
+    return { lon: r.lon, lat: r.lat, width: img.width, height: img.height, blue, water };
+  });
+
+/** scene.ts's landSmooth over packed kinds (the same sums in the same order). */
+export function smoothLand(kinds: LandPacked[]) {
+  const out: LandSample = { green: 0, sand: 0, water: 0 };
+  return (lat: number, lon: number): LandSample => {
+    for (const r of kinds) {
+      if (lon < r.lon[0] || lon > r.lon[1] || lat < r.lat[0] || lat > r.lat[1]) continue;
+      const fx = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width - 0.5;
+      const fy = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height - 0.5;
+      const x0 = Math.max(0, Math.min(r.width - 2, Math.floor(fx)));
+      const y0 = Math.max(0, Math.min(r.height - 2, Math.floor(fy)));
+      const tx = Math.max(0, Math.min(1, fx - x0));
+      const ty = Math.max(0, Math.min(1, fy - y0));
+      let green = 0;
+      let sand = 0;
+      let water = 0;
+      for (let q = 0; q < 4; q++) {
+        const dx = q & 1;
+        const dy = q >> 1;
+        const w = q === 0 ? (1 - tx) * (1 - ty) : q === 1 ? tx * (1 - ty) : q === 2 ? (1 - tx) * ty : tx * ty;
+        const o = (y0 + dy) * r.width + x0 + dx;
+        const b = r.blue[o] / 255;
+        green += Math.max(0, (b - 0.5) * 2) * w;
+        sand += Math.max(0, (0.5 - b) * 2) * w;
+        water += r.water[o] * w;
+      }
+      out.green = green;
+      out.sand = sand;
+      out.water = water;
+      return out;
+    }
+    out.green = 0;
+    out.sand = 0;
+    out.water = 1;
+    return out;
+  };
+}
 
 /** Everything known at a point. Slopes in metres per metre. */
 export type Fields = {
@@ -107,7 +163,127 @@ export function noise2(x: number, z: number, size: number, seed = 0) {
 /** Two octaves: natural clumps with ragged edges. */
 export const fbm2 = (x: number, z: number, size: number, seed = 0) => noise2(x, z, size, seed) * 0.65 + noise2(x, z, size * 0.37, seed + 7) * 0.35;
 
-type Tile = { fine: boolean; stamp: number; h: Float32Array; gx: Float32Array; gz: Float32Array; valley: Float32Array; wet: Float32Array; green: Float32Array; sand: Float32Array; water: Float32Array; rift: Uint8Array };
+/** A tile's fields on its nodes (plain typed arrays: a worker builds them too, plantWorker.ts). */
+export type EcoTile = { fine: boolean; stamp: number; h: Float32Array; gx: Float32Array; gz: Float32Array; valley: Float32Array; wet: Float32Array; green: Float32Array; sand: Float32Array; water: Float32Array; rift: Uint8Array };
+type Tile = EcoTile;
+
+/** The heights a tile is worked out from: its nodes and 600 m beyond, in metres (rounded to 32 bits, as ever). */
+export const ECO_GRID = N + 2 * MARGIN;
+export function ecoHeights(heightAt: (x: number, z: number) => number, tx: number, tz: number) {
+  const G = ECO_GRID;
+  const hs = new Float32Array(G * G);
+  // Read in rows (the ground's lookup keeps its last tile, so rows are cheap).
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) hs[j * G + i] = heightAt(tx * ECO_TILE + (i - MARGIN) * STEP, tz * ECO_TILE + (j - MARGIN) * STEP);
+  return hs;
+}
+
+type LandCtx = Pick<EcologyContext, "unproject" | "land" | "inRift">;
+
+/** A tile's fields from its heights (ecoHeights) and the photo's land. */
+export function buildTile(tx: number, tz: number, hs: Float32Array, fine: boolean, stamp: number, ctx: LandCtx): EcoTile {
+  const n = N * N;
+  const t: Tile = { fine, stamp, h: new Float32Array(n), gx: new Float32Array(n), gz: new Float32Array(n), valley: new Float32Array(n), wet: new Float32Array(n), green: new Float32Array(n), sand: new Float32Array(n), water: new Float32Array(n), rift: new Uint8Array(n) };
+  const G = ECO_GRID;
+  const H = (i: number, j: number) => hs[(j + MARGIN) * G + i + MARGIN];
+  // The mean of the heights at `r` nodes round a node, in eight directions.
+  const ring = (i: number, j: number, r: number) => {
+    const q = Math.round(r * 0.7);
+    return (H(i + r, j) + H(i - r, j) + H(i, j + r) + H(i, j - r) + H(i + q, j + q) + H(i - q, j + q) + H(i + q, j - q) + H(i - q, j - q)) / 8;
+  };
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      const x = tx * ECO_TILE + i * STEP;
+      const z = tz * ECO_TILE + j * STEP;
+      const [lat, lon] = ctx.unproject(x, z);
+      const cos = Math.cos((lat * Math.PI) / 180);
+      const h = H(i, j);
+      t.h[k] = h;
+      // The gradient over a node each way (world +z is south).
+      t.gx[k] = (H(i + 1, j) - H(i - 1, j)) / (2 * STEP_M);
+      t.gz[k] = (H(i, j + 1) - H(i, j - 1)) / (2 * STEP_M);
+      // A hollow is lower than the ground around it: a gully at ~150 m, a
+      // valley or wadi at ~600 m.
+      t.valley[k] = Math.max(-1, Math.min(1, (ring(i, j, 3) - h) / 30 + (ring(i, j, MARGIN) - h) / 90));
+      const here = ctx.land(lat, lon);
+      t.green[k] = here.green;
+      t.sand[k] = here.sand;
+      t.water[k] = here.water;
+      t.rift[k] = ctx.inRift(lat, lon) ? 1 : 0;
+      // Near water: the nearest of eight rays at 4 distances.
+      let wet = here.water;
+      for (const m of [60, 200, 500]) {
+        if (wet >= 1 - m / 650) break;
+        for (let a = 0; a < 6; a++) {
+          const ang = (a / 6) * Math.PI * 2 + m;
+          if (ctx.land(lat + (Math.sin(ang) * m) / M_PER_DEG, lon + (Math.cos(ang) * m) / (M_PER_DEG * cos)).water > 0.5) {
+            wet = Math.max(wet, 1 - m / 650);
+            break;
+          }
+        }
+      }
+      t.wet[k] = wet;
+    }
+  return t;
+}
+
+/** The fields at a point of a tile, read bilinearly (createEcology's sample, for any tile). */
+export function sampleTile(t: EcoTile, tx: number, tz: number, x: number, z: number, lat: number, lon: number, into: Fields): Fields {
+  const fx = (x - tx * ECO_TILE) / STEP;
+  const fz = (z - tz * ECO_TILE) / STEP;
+  const i = Math.min(N - 2, Math.floor(fx));
+  const j = Math.min(N - 2, Math.floor(fz));
+  const u = fx - i;
+  const v = fz - j;
+  const k = j * N + i;
+  const lerp = (a: Float32Array) => (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + N] * (1 - u) + a[k + N + 1] * u) * v;
+  into.lat = lat;
+  into.lon = lon;
+  into.h = lerp(t.h);
+  into.gx = lerp(t.gx);
+  into.gz = lerp(t.gz);
+  into.slope = Math.hypot(into.gx, into.gz);
+  // Facing north: the ground rises toward the south (+z).
+  into.north = clamp01(into.gz / (into.slope + 1e-3)) * smooth(0.03, 0.15, into.slope);
+  into.valley = lerp(t.valley);
+  into.wet = lerp(t.wet);
+  into.green = lerp(t.green);
+  into.sand = lerp(t.sand);
+  into.water = lerp(t.water);
+  into.rift = t.rift[k] === 1;
+  into.stamp = t.stamp;
+  // Rain falls on the north and west and on the heights; the south and
+  // the rift are dry (the photo's green already shows most of it).
+  // Galilea, the Carmel and Basán get the most rain of the land.
+  const rain = smooth(29.5, 33, lat) * 0.5 + smooth(32.3, 32.9, lat) * 0.5 + smooth(300, 1200, into.h) * 0.25 - (into.rift ? 0.3 : 0);
+  into.moist = clamp01(0.08 + into.green * 0.6 + rain * 0.35 + into.north * 0.22 + Math.max(0, into.valley) * 0.35 + into.wet * 0.45 - into.sand * 0.55);
+  return into;
+}
+
+/** How far east and south coarse() reads its slope's two other heights (world units). */
+export const COARSE_D = 2 * STEP;
+
+/** createEcology's coarse, from the three heights it reads (at x, z; x + d, z; x, z + d). */
+export function coarseFrom(lat: number, lon: number, h: number, hx: number, hz: number, ctx: Pick<EcologyContext, "land" | "inRift">, into: Fields): Fields {
+  into.lat = lat;
+  into.lon = lon;
+  into.h = h;
+  into.gx = (hx - h) / (2 * STEP_M);
+  into.gz = (hz - h) / (2 * STEP_M);
+  into.slope = Math.hypot(into.gx, into.gz);
+  into.north = clamp01(into.gz / (into.slope + 1e-3)) * smooth(0.03, 0.15, into.slope);
+  into.valley = 0;
+  const here = ctx.land(lat, lon);
+  into.green = here.green;
+  into.sand = here.sand;
+  into.water = here.water;
+  into.wet = here.water;
+  into.rift = ctx.inRift(lat, lon);
+  into.stamp = 0;
+  const rain = smooth(29.5, 33, lat) * 0.5 + smooth(32.3, 32.9, lat) * 0.5 + smooth(300, 1200, h) * 0.25 - (into.rift ? 0.3 : 0);
+  into.moist = clamp01(0.08 + into.green * 0.6 + rain * 0.35 + into.north * 0.22 + into.wet * 0.45 - into.sand * 0.55);
+  return into;
+}
 
 /** A settlement of the year: its middle, its radius and how far its farmland and pasture reach (world units). */
 export type Settlement = { x: number; z: number; r: number; reach: number };
@@ -115,6 +291,9 @@ export type Settlement = { x: number; z: number; r: number; reach: number };
 export function createEcology(ctx: EcologyContext) {
   const tiles = new Map<string, Tile>();
   let settlements: Settlement[] = [];
+  // The settlements by cells of 1 km (keys unique while |cell| < 32768: 32,000 km).
+  const USE_CELL = 1000 * METER;
+  let settlementCells = new Map<number, Settlement[]>();
   // Road segments of the year in cells of 100 m, for "how near a road":
   // roadIndex below (typed arrays and number keys; it was a Map of string
   // keys to arrays, ~70 ms on the Mac and ~200 ms on a phone in the frame
@@ -124,56 +303,7 @@ export function createEcology(ctx: EcologyContext) {
 
   let stamps = 0;
 
-  const build = (tx: number, tz: number): Tile => {
-    const n = N * N;
-    const t: Tile = { fine: ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE), stamp: ++stamps, h: new Float32Array(n), gx: new Float32Array(n), gz: new Float32Array(n), valley: new Float32Array(n), wet: new Float32Array(n), green: new Float32Array(n), sand: new Float32Array(n), water: new Float32Array(n), rift: new Uint8Array(n) };
-    // The heights on the nodes' grid and 600 m beyond, read in rows (the
-    // ground's lookup keeps its last tile, so rows are cheap).
-    const G = N + 2 * MARGIN;
-    const hs = new Float32Array(G * G);
-    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) hs[j * G + i] = ctx.heightAt(tx * ECO_TILE + (i - MARGIN) * STEP, tz * ECO_TILE + (j - MARGIN) * STEP);
-    const H = (i: number, j: number) => hs[(j + MARGIN) * G + i + MARGIN];
-    // The mean of the heights at `r` nodes round a node, in eight directions.
-    const ring = (i: number, j: number, r: number) => {
-      const q = Math.round(r * 0.7);
-      return (H(i + r, j) + H(i - r, j) + H(i, j + r) + H(i, j - r) + H(i + q, j + q) + H(i - q, j + q) + H(i + q, j - q) + H(i - q, j - q)) / 8;
-    };
-    for (let j = 0; j < N; j++)
-      for (let i = 0; i < N; i++) {
-        const k = j * N + i;
-        const x = tx * ECO_TILE + i * STEP;
-        const z = tz * ECO_TILE + j * STEP;
-        const [lat, lon] = ctx.unproject(x, z);
-        const cos = Math.cos((lat * Math.PI) / 180);
-        const h = H(i, j);
-        t.h[k] = h;
-        // The gradient over a node each way (world +z is south).
-        t.gx[k] = (H(i + 1, j) - H(i - 1, j)) / (2 * STEP_M);
-        t.gz[k] = (H(i, j + 1) - H(i, j - 1)) / (2 * STEP_M);
-        // A hollow is lower than the ground around it: a gully at ~150 m, a
-        // valley or wadi at ~600 m.
-        t.valley[k] = Math.max(-1, Math.min(1, (ring(i, j, 3) - h) / 30 + (ring(i, j, MARGIN) - h) / 90));
-        const here = ctx.land(lat, lon);
-        t.green[k] = here.green;
-        t.sand[k] = here.sand;
-        t.water[k] = here.water;
-        t.rift[k] = ctx.inRift(lat, lon) ? 1 : 0;
-        // Near water: the nearest of eight rays at 4 distances.
-        let wet = here.water;
-        for (const m of [60, 200, 500]) {
-          if (wet >= 1 - m / 650) break;
-          for (let a = 0; a < 6; a++) {
-            const ang = (a / 6) * Math.PI * 2 + m;
-            if (ctx.land(lat + (Math.sin(ang) * m) / M_PER_DEG, lon + (Math.cos(ang) * m) / (M_PER_DEG * cos)).water > 0.5) {
-              wet = Math.max(wet, 1 - m / 650);
-              break;
-            }
-          }
-        }
-        t.wet[k] = wet;
-      }
-    return t;
-  };
+  const build = (tx: number, tz: number): Tile => buildTile(tx, tz, ecoHeights(ctx.heightAt, tx, tz), ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE), ++stamps, ctx);
 
   const tileOf = (tx: number, tz: number) => {
     const key = `${tx},${tz}`;
@@ -197,36 +327,8 @@ export function createEcology(ctx: EcologyContext) {
     const tx = Math.floor(x / ECO_TILE);
     const tz = Math.floor(z / ECO_TILE);
     const t = tileOf(tx, tz);
-    const fx = (x - tx * ECO_TILE) / STEP;
-    const fz = (z - tz * ECO_TILE) / STEP;
-    const i = Math.min(N - 2, Math.floor(fx));
-    const j = Math.min(N - 2, Math.floor(fz));
-    const u = fx - i;
-    const v = fz - j;
-    const k = j * N + i;
-    const lerp = (a: Float32Array) => (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + N] * (1 - u) + a[k + N + 1] * u) * v;
     const [lat, lon] = ctx.unproject(x, z);
-    into.lat = lat;
-    into.lon = lon;
-    into.h = lerp(t.h);
-    into.gx = lerp(t.gx);
-    into.gz = lerp(t.gz);
-    into.slope = Math.hypot(into.gx, into.gz);
-    // Facing north: the ground rises toward the south (+z).
-    into.north = clamp01(into.gz / (into.slope + 1e-3)) * smooth(0.03, 0.15, into.slope);
-    into.valley = lerp(t.valley);
-    into.wet = lerp(t.wet);
-    into.green = lerp(t.green);
-    into.sand = lerp(t.sand);
-    into.water = lerp(t.water);
-    into.rift = t.rift[k] === 1;
-    into.stamp = t.stamp;
-    // Rain falls on the north and west and on the heights; the south and
-    // the rift are dry (the photo's green already shows most of it).
-    // Galilea, the Carmel and Basán get the most rain of the land.
-    const rain = smooth(29.5, 33, lat) * 0.5 + smooth(32.3, 32.9, lat) * 0.5 + smooth(300, 1200, into.h) * 0.25 - (into.rift ? 0.3 : 0);
-    into.moist = clamp01(0.08 + into.green * 0.6 + rain * 0.35 + into.north * 0.22 + Math.max(0, into.valley) * 0.35 + into.wet * 0.45 - into.sand * 0.55);
-    return into;
+    return sampleTile(t, tx, tz, x, z, lat, lon, into);
   };
 
   /**
@@ -237,27 +339,12 @@ export function createEcology(ctx: EcologyContext) {
    */
   const coarse = (x: number, z: number, into: Fields): Fields => {
     const [lat, lon] = ctx.unproject(x, z);
-    const h = ctx.heightAt(x, z);
-    const d = 2 * STEP;
-    into.lat = lat;
-    into.lon = lon;
-    into.h = h;
-    into.gx = (ctx.heightAt(x + d, z) - h) / (2 * STEP_M);
-    into.gz = (ctx.heightAt(x, z + d) - h) / (2 * STEP_M);
-    into.slope = Math.hypot(into.gx, into.gz);
-    into.north = clamp01(into.gz / (into.slope + 1e-3)) * smooth(0.03, 0.15, into.slope);
-    into.valley = 0;
-    const here = ctx.land(lat, lon);
-    into.green = here.green;
-    into.sand = here.sand;
-    into.water = here.water;
-    into.wet = here.water;
-    into.rift = ctx.inRift(lat, lon);
-    into.stamp = 0;
-    const rain = smooth(29.5, 33, lat) * 0.5 + smooth(32.3, 32.9, lat) * 0.5 + smooth(300, 1200, h) * 0.25 - (into.rift ? 0.3 : 0);
-    into.moist = clamp01(0.08 + into.green * 0.6 + rain * 0.35 + into.north * 0.22 + into.wet * 0.45 - into.sand * 0.55);
-    return into;
+    return coarseFrom(lat, lon, ctx.heightAt(x, z), ctx.heightAt(x + COARSE_D, z), ctx.heightAt(x, z + COARSE_D), ctx, into);
   };
+
+  // Changes when tiles are let go (finer ground, a new elevation): a tile a
+  // worker worked out from the ground before is not taken after.
+  let epoch = 0;
 
   return {
     sample,
@@ -265,6 +352,18 @@ export function createEcology(ctx: EcologyContext) {
     /** The towns standing in the year (their farmland and pastures). */
     setSettlements(list: Settlement[]) {
       settlements = list;
+      // Each in the 1 km cells its reach's box touches.
+      settlementCells = new Map();
+      for (const s of settlements) {
+        const far = s.r + s.reach;
+        for (let i = Math.floor((s.x - far) / USE_CELL); i <= Math.floor((s.x + far) / USE_CELL); i++)
+          for (let j = Math.floor((s.z - far) / USE_CELL); j <= Math.floor((s.z + far) / USE_CELL); j++) {
+            const k = i * 65536 + j;
+            const cell = settlementCells.get(k);
+            if (cell) cell.push(s);
+            else settlementCells.set(k, [s]);
+          }
+      }
     },
     /** The roads of the year, world x, z lines. */
     setRoads(key: string, lines: [number, number][][]) {
@@ -280,7 +379,10 @@ export function createEcology(ctx: EcologyContext) {
     /** 0-1: how much people use the land here (1 at a town's edge, 0 beyond its reach). */
     use(x: number, z: number) {
       let u = 0;
-      for (const s of settlements) {
+      // Only the settlements whose reach takes in this cell (the same maximum as over all of them).
+      const list = settlementCells.get(Math.floor(x / USE_CELL) * 65536 + Math.floor(z / USE_CELL));
+      if (!list) return 0;
+      for (const s of list) {
         const dx = Math.abs(x - s.x);
         const dz = Math.abs(z - s.z);
         const far = s.r + s.reach;
@@ -292,17 +394,66 @@ export function createEcology(ctx: EcologyContext) {
     /** Forget the tiles (the elevation changed). */
     reset() {
       tiles.clear();
+      epoch++;
     },
     /** Finer ground arrived: tiles worked out on the coarse data are worked out again when next read. */
     refine() {
       for (const [key, t] of tiles) {
         if (t.fine) continue;
         const [tx, tz] = key.split(",").map(Number);
-        if (ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE)) tiles.delete(key);
+        if (ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE)) {
+          tiles.delete(key);
+          epoch++;
+        }
       }
     },
     /** The stamp of a tile's current build (0 if not built). */
     stampOf: (tx: number, tz: number) => tiles.get(`${tx},${tz}`)?.stamp ?? 0,
+    // --- For the planting worker (plantWorker.ts) ---
+    /** Changes whenever tiles are let go. */
+    epoch: () => epoch,
+    /** A tile as built here (null: not yet), to hand to the worker. */
+    tile: (tx: number, tz: number): EcoTile | null => tiles.get(`${tx},${tz}`) ?? null,
+    /** What the worker needs to work a tile out: its heights and whether finer ground is under it. */
+    heightsOf: (tx: number, tz: number) => ({ hs: ecoHeights(ctx.heightAt, tx, tz), fine: ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE) }),
+    /**
+     * A tile the worker built from heightsOf, kept unless one was built here
+     * meanwhile or the ground changed since (`at`: epoch() when asked).
+     * Its stamp is given here. False: not kept.
+     */
+    adopt(tx: number, tz: number, t: Omit<EcoTile, "stamp">, at: number) {
+      const key = `${tx},${tz}`;
+      if (at !== epoch) return false;
+      if (tiles.has(key)) return true;
+      tiles.set(key, { ...t, stamp: ++stamps });
+      if (tiles.size > 600) tiles.delete(tiles.keys().next().value!);
+      return true;
+    },
+    /** The heights coarse() reads at each point: here, east and south (metres, unrounded). */
+    coarseHeights(xs: Float64Array, zs: Float64Array) {
+      const out = new Float64Array(xs.length * 3);
+      for (let i = 0; i < xs.length; i++) {
+        out[i * 3] = ctx.heightAt(xs[i], zs[i]);
+        out[i * 3 + 1] = ctx.heightAt(xs[i] + COARSE_D, zs[i]);
+        out[i * 3 + 2] = ctx.heightAt(xs[i], zs[i] + COARSE_D);
+      }
+      return out;
+    },
+    landData: () => ctx.landData ?? null,
+    /** ?depurar: a tile as kept (built here or by the worker) against one worked out here now; null: none kept. */
+    verify(tx: number, tz: number) {
+      const t = tiles.get(`${tx},${tz}`);
+      if (!t) return null;
+      const again = build(tx, tz);
+      stamps--;
+      if (again.fine !== t.fine) return false;
+      for (const k of ["h", "gx", "gz", "valley", "wet", "green", "sand", "water", "rift"] as const) {
+        const a = t[k];
+        const b = again[k];
+        for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
+      }
+      return true;
+    },
   };
 }
 

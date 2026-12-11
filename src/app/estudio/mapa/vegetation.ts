@@ -29,12 +29,20 @@
 // Stand-ins until their own models exist: oaks and terebinths are drawn as
 // the sycamore fig (a big spreading tree), junipers as small cedars,
 // poplars as tall tamarisks, reeds as papyrus.
+//
+// The candidates of a tile don't depend on the year, so they are worked out
+// once (plantScatter.ts), in the planting worker when it runs
+// (plantJobs.ts: plans/performance-assessment.md #28), and only which of
+// them stand in the year is chosen here.
 import * as THREE from "three";
 import type { ModelInstance } from "./models";
 import { METER } from "./units";
-import { ECO_TILE, fbm2, hash2, smooth, type Ecology, type Fields } from "./ecology";
+import { ECO_TILE, fbm2, smooth, type Ecology, type Fields } from "./ecology";
 import type { Farmland } from "./farmland";
 import { BUDGET } from "./memory";
+import { FAR_TILE, candidatesHash, scatterFarTile, scatterTile, type Candidate as Spot } from "./plantScatter";
+import { createPlanter } from "./plantJobs";
+import { RIFT } from "./terrain";
 
 export type VegetationContext = {
   ecology: Ecology;
@@ -45,9 +53,10 @@ export type VegetationContext = {
   inTown: (x: number, z: number) => boolean;
   /** The woods far away (WebGPU only by default; ?bosques=0|1 in scene.ts). */
   far?: boolean;
+  /** scene.ts's unproject numbers (x0, z0, per degree of latitude, of longitude), for the planting worker. */
+  frame?: [number, number, number, number];
 };
 
-const CELL = 17 * METER;
 /** How far trees are placed round the camera's target, and the vines. */
 const RANGE = 0.24;
 const VINES = 0.04;
@@ -60,73 +69,9 @@ const FARM = 0.13;
 // a card, so these cost a card each. Their edge is ragged by a slow noise,
 // not the square of a tile.
 const FAR = 1.2;
-const FAR_TILE = 0.2;
-const FAR_CELL = 45 * METER;
 const FAR_BUDGET = BUDGET.farTrees;
-const FAR_KINDS = new Set(["cedar", "sycamore-fig", "olive-tree", "tamarisk", "date-palm", "acacia"]);
 
-type Candidate = { x: number; z: number; model: string; yaw: number; scale: number; tilt: [number, number]; p: number; density: number; inst?: ModelInstance };
-
-const oasisAt = (lat: number, lon: number) => {
-  let o = 0;
-  // Jericó's spring, En-guedí, Elim's twelve springs and seventy palms (Éxodo 15:27).
-  for (const [la, lo, km] of [
-    [31.871, 35.444, 4],
-    [31.461, 35.392, 1.5],
-    [29.31, 32.97, 2],
-  ])
-    o = Math.max(o, 1 - smooth(km * 0.4, km, Math.hypot((lat - la) * 111, (lon - lo) * 95)));
-  return o;
-};
-
-/** What grows wild at a point: each kind's weight, and how thickly trees stand (0-1). */
-function wildAt(f: Fields, x: number, z: number) {
-  const { lat, lon, h } = f;
-  if (f.water > 0.35) return null;
-  // Soft regions, no edges.
-  const lebanon = smooth(33.1, 33.4, lat) * (1 - smooth(34.6, 34.9, lat)) * smooth(35.5, 35.7, lon) * (1 - smooth(36.6, 36.8, lon));
-  const levant = smooth(30.9, 31.3, lat) * (1 - smooth(36.5, 37, lat)) * smooth(34.15, 34.4, lon) * (1 - smooth(37, 37.5, lon));
-  const egypt = (1 - smooth(31.55, 31.7, lat)) * smooth(24, 24.5, lat) * smooth(29.3, 29.7, lon) * (1 - smooth(32.4, 32.7, lon));
-  const southDesert = (1 - smooth(31.2, 31.7, lat)) * smooth(32.5, 32.9, lon) * (1 - smooth(36, 36.5, lon));
-  const arid = 1 - smooth(0.25, 0.55, f.moist);
-  const valley = Math.max(0, f.valley);
-  const jordan = f.rift ? smooth(0.35, 0.8, f.wet) * (1 - smooth(32.75, 32.9, lat)) : 0;
-  const oasis = oasisAt(lat, lon);
-  const w = {
-    cedar: lebanon * smooth(1150, 1500, h),
-    juniper: lebanon * smooth(800, 1100, h) * (1 - smooth(1500, 1800, h)) * 0.6,
-    oak: levant * smooth(0.28, 0.6, f.moist) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan),
-    olive: levant * smooth(0.25, 0.5, f.moist) * smooth(80, 250, h) * (1 - smooth(900, 1200, h)) * 0.7,
-    sycamore: (levant + egypt) * (1 - smooth(200, 400, h)) * smooth(0.3, 0.55, f.moist) * 0.5 * (1 - jordan),
-    tamarisk: jordan * 0.9 + southDesert * smooth(0.05, 0.3, valley) * 0.5 + levant * smooth(0.5, 0.9, f.sand) * smooth(0.4, 0.8, f.wet) * 0.6,
-    poplar: jordan * smooth(0.7, 0.95, f.wet) * 0.5,
-    palm: Math.max(oasis, egypt * smooth(0.45, 0.85, f.wet), jordan * 0.35 * (1 - smooth(32.1, 32.4, lat))),
-    reeds: Math.max(egypt, jordan, smooth(33.0, 33.1, lat) * (1 - smooth(33.2, 33.3, lat)) * levant) * smooth(0.85, 0.98, f.wet),
-    acacia: southDesert * arid * smooth(0.02, 0.2, valley) * (0.4 + 0.6 * (1 - smooth(0.4, 0.8, f.sand))),
-    shrub: (1 - arid * 0.75) * (0.25 + 0.4 * f.moist) * 0.45 * (1 - lebanon * smooth(1200, 1500, h) * 0.5),
-  };
-  // How thickly trees stand: woods where it is moist, groves and clearings
-  // by a slow noise, open land in between.
-  const grove = smooth(0.38, 0.72, fbm2(x, z, 260 * METER, 3));
-  const wood = Math.max(jordan * 0.8, w.cedar * 0.6, w.juniper * 0.4, w.oak * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, w.reeds * 0.9, w.acacia * 0.35, w.shrub * 0.18);
-  const density = wood * (0.2 + 1.3 * grove) * (1 - smooth(0.55, 0.9, f.slope) * 0.6);
-  return { w, density };
-}
-
-const KINDS: [keyof NonNullable<ReturnType<typeof wildAt>>["w"], string, number, number][] = [
-  // weight's name, model, smallest and largest scale
-  ["cedar", "cedar", 0.55, 1.05],
-  ["juniper", "cedar", 0.3, 0.45],
-  ["oak", "sycamore-fig", 0.45, 0.8],
-  ["olive", "olive-tree", 0.6, 1.0],
-  ["sycamore", "sycamore-fig", 0.7, 1.1],
-  ["tamarisk", "tamarisk", 0.7, 1.4],
-  ["poplar", "tamarisk", 1.5, 2.2],
-  ["palm", "date-palm", 0.7, 1.15],
-  ["reeds", "papyrus", 0.5, 0.9],
-  ["acacia", "acacia", 0.45, 0.9],
-  ["shrub", "shrub", 0.7, 1.4],
-];
+type Candidate = Spot & { inst?: ModelInstance };
 
 export function createVegetation(ctx: VegetationContext) {
   const eco = ctx.ecology;
@@ -147,86 +92,19 @@ export function createVegetation(ctx: VegetationContext) {
   let crowd = 1;
   // Thinned again: another frame is needed to choose again.
   let again = false;
+  const timing = { ms: 0, frames: 0, pushes: 0 };
   const f: Fields = { stamp: 0, lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
 
   /** All candidates in a tile (always the same). */
-  const scatter = (tx: number, tz: number): Candidate[] => {
-    const out: Candidate[] = [];
-    const n = Math.round(ECO_TILE / CELL);
-    const i0 = Math.round((tx * ECO_TILE) / CELL);
-    const j0 = Math.round((tz * ECO_TILE) / CELL);
-    for (let i = i0; i < i0 + n; i++)
-      for (let j = j0; j < j0 + n; j++) {
-        const x = (i + 0.1 + 0.8 * hash2(i, j, 1)) * CELL;
-        const z = (j + 0.1 + 0.8 * hash2(i, j, 2)) * CELL;
-        const p = hash2(i, j, 3);
-        eco.sample(x, z, f);
-        const wild = wildAt(f, x, z);
-        if (!wild || p > wild.density) continue;
-        // Which kind, by the weights here.
-        let total = 0;
-        for (const [k] of KINDS) total += wild.w[k];
-        if (total <= 0) continue;
-        let r = hash2(i, j, 4) * total;
-        let pick = KINDS[KINDS.length - 1];
-        for (const kind of KINDS) {
-          r -= wild.w[kind[0]];
-          if (r <= 0) {
-            pick = kind;
-            break;
-          }
-        }
-        // Bigger where it is moist; leaning a little with the slope.
-        const s = pick[2] + (pick[3] - pick[2]) * (0.5 * hash2(i, j, 5) + 0.5 * f.moist);
-        const lean = Math.min(0.1, f.slope * 0.25);
-        const tilt: [number, number] = [(-f.gz / (f.slope + 1e-6)) * lean, (f.gx / (f.slope + 1e-6)) * lean];
-        out.push({ x, z, model: pick[1], yaw: hash2(i, j, 6) * Math.PI * 2, scale: s, tilt, p, density: wild.density });
-        // Shrubs round the trees of the woods: the understory.
-        if (pick[0] !== "shrub" && pick[0] !== "reeds" && pick[0] !== "palm" && hash2(i, j, 7) < 0.35) {
-          const a = hash2(i, j, 8) * Math.PI * 2;
-          const d = (3 + hash2(i, j, 9) * 3) * METER * s;
-          out.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, model: "shrub", yaw: a * 3, scale: 0.7 + hash2(i, j, 10) * 0.6, tilt, p: p * 1.1, density: wild.density });
-        }
-      }
-    return out;
-  };
+  const scatter = (tx: number, tz: number): Candidate[] => scatterTile(tx, tz, eco.sample, f);
+  // The planting worker (plantJobs.ts); null: no worker, planted here.
+  const planter = ctx.frame ? createPlanter(eco, { frame: ctx.frame, rift: RIFT }) : null;
 
   // --- The far woods ---------------------------------------------------------------
   const farTiles = new Map<string, Candidate[]>();
   const ff: Fields = { ...f };
   /** The far trees of a 2 km tile (always the same): the coarse fields, trees only. */
-  const scatterFar = (tx: number, tz: number): Candidate[] => {
-    const out: Candidate[] = [];
-    const n = Math.round(FAR_TILE / FAR_CELL);
-    const i0 = Math.round((tx * FAR_TILE) / FAR_CELL);
-    const j0 = Math.round((tz * FAR_TILE) / FAR_CELL);
-    for (let i = i0; i < i0 + n; i++)
-      for (let j = j0; j < j0 + n; j++) {
-        const x = (i + 0.1 + 0.8 * hash2(i, j, 21)) * FAR_CELL;
-        const z = (j + 0.1 + 0.8 * hash2(i, j, 22)) * FAR_CELL;
-        const p = hash2(i, j, 23);
-        eco.coarse(x, z, ff);
-        const wild = wildAt(ff, x, z);
-        if (!wild || p > wild.density) continue;
-        let total = 0;
-        for (const [k, model] of KINDS) if (FAR_KINDS.has(model)) total += wild.w[k];
-        if (total <= 0) continue;
-        let r = hash2(i, j, 24) * total;
-        let pick: (typeof KINDS)[number] | null = null;
-        for (const kind of KINDS) {
-          if (!FAR_KINDS.has(kind[1])) continue;
-          r -= wild.w[kind[0]];
-          if (r <= 0) {
-            pick = kind;
-            break;
-          }
-        }
-        if (!pick) continue;
-        const s = (pick[2] + (pick[3] - pick[2]) * (0.5 * hash2(i, j, 25) + 0.5 * ff.moist)) * 1.6;
-        out.push({ x, z, model: pick[1], yaw: hash2(i, j, 26) * Math.PI * 2, scale: s, tilt: [0, 0], p, density: wild.density });
-      }
-    return out;
-  };
+  const scatterFar = (tx: number, tz: number): Candidate[] => scatterFarTile(tx, tz, (_q, x, z, into) => eco.coarse(x, z, into), ff);
   let far: ModelInstance[] = [];
   let farAt = { x: Infinity, z: Infinity, version: -1, nearKey: -1 };
   // Counts changes to the near tiles shown (the far woods leave their tiles to them).
@@ -240,6 +118,7 @@ export function createVegetation(ctx: VegetationContext) {
     const cz = Math.floor(target.z / FAR_TILE);
     const r = Math.ceil(FAR / FAR_TILE);
     const tilesNow: Candidate[][] = [];
+    let waiting = false;
     for (let i = -r; i <= r; i++)
       for (let j = -r; j <= r; j++) {
         const tx = cx + i;
@@ -251,11 +130,21 @@ export function createVegetation(ctx: VegetationContext) {
         let cands = farTiles.get(key);
         if (!cands) {
           if (performance.now() > until) return false;
-          farTiles.set(key, (cands = scatterFar(tx, tz)));
+          if (planter?.on()) {
+            // From the worker: asked now, taken when it comes (the far woods wait for all their tiles, as before).
+            const got = planter.far(tx, tz);
+            if (!got) {
+              waiting = true;
+              continue;
+            }
+            cands = got;
+          } else cands = scatterFar(tx, tz);
+          farTiles.set(key, cands);
           if (farTiles.size > 260) farTiles.delete(farTiles.keys().next().value!);
         }
         tilesNow.push(cands);
       }
+    if (waiting) return false;
     const out: ModelInstance[] = [];
     for (const cands of tilesNow)
       for (const c of cands) {
@@ -321,6 +210,15 @@ export function createVegetation(ctx: VegetationContext) {
   return {
     /** Plants round this point (world x, z), a little each frame; true when the copies to draw changed. */
     update(target: THREE.Vector3, on: boolean, budget = 2) {
+      const t0 = performance.now();
+      const changed = this.plant(target, on, budget);
+      timing.ms += performance.now() - t0;
+      timing.frames++;
+      if (changed) timing.pushes++;
+      return changed;
+    },
+    /** update's work. */
+    plant(target: THREE.Vector3, on: boolean, budget: number) {
       if (!on) {
         const had = enabled;
         enabled = false;
@@ -370,7 +268,16 @@ export function createVegetation(ctx: VegetationContext) {
           break;
         }
         if (!cands || !fresh) {
-          const list = scatter(w.tx, w.tz);
+          let list: Candidate[];
+          if (planter?.on()) {
+            // From the worker: asked now, shown when it comes; the tiles after it go on meanwhile.
+            const got = planter.near(w.tx, w.tz);
+            if (!got) {
+              pending = true;
+              continue;
+            }
+            list = got;
+          } else list = scatter(w.tx, w.tz);
           tiles.set(w.key, (cands = { stamp: eco.stampOf(w.tx, w.tz), list }));
           if (tiles.size > 400) tiles.delete(tiles.keys().next().value!);
         }
@@ -433,6 +340,55 @@ export function createVegetation(ctx: VegetationContext) {
     },
     instances: () => list,
     /** Still planting: keep the frames coming. */
-    busy: () => enabled && (busy || again),
+    busy: () => enabled && (busy || again || !!planter?.busy()),
+    /** ?depurar: the planting worker's state and counts. */
+    planter: () => planter?.stats() ?? null,
+    /** ?depurar and the bench: update()'s own time (ms, summed), frames and the times it asked for the copies to be pushed. */
+    timing: () => ({ ...timing }),
+    /**
+     * ?depurar and the bench: a hash of the candidates of the tiles round a
+     * point, as planted (worker or not) and as the main thread plants them
+     * now: the two must be equal.
+     */
+    fingerprint(x: number, z: number, r = 2) {
+      const cx = Math.floor(x / ECO_TILE);
+      const cz = Math.floor(z / ECO_TILE);
+      let planted = 0;
+      let here = 0;
+      let tilesSeen = 0;
+      for (let i = -r; i <= r; i++)
+        for (let j = -r; j <= r; j++) {
+          const t = tiles.get(`${cx + i},${cz + j}`);
+          if (!t) continue;
+          tilesSeen++;
+          planted = candidatesHash(t.list, planted);
+          here = candidatesHash(scatter(cx + i, cz + j), here);
+        }
+      const fx = Math.floor(x / FAR_TILE);
+      const fz = Math.floor(z / FAR_TILE);
+      let farPlanted = 0;
+      let farHere = 0;
+      let farSeen = 0;
+      for (let i = -r; i <= r; i++)
+        for (let j = -r; j <= r; j++) {
+          const t = farTiles.get(`${fx + i},${fz + j}`);
+          if (!t) continue;
+          farSeen++;
+          farPlanted = candidatesHash(t, farPlanted);
+          farHere = candidatesHash(scatterFar(fx + i, fz + j), farHere);
+        }
+      // The ecology's tiles (some built by the worker) against the same worked out here now.
+      let ecoTiles = 0;
+      let ecoSame = 0;
+      for (let i = -r - 1; i <= r + 1; i++)
+        for (let j = -r - 1; j <= r + 1; j++) {
+          const v = eco.verify(cx + i, cz + j);
+          if (v == null) continue;
+          ecoTiles++;
+          if (v) ecoSame++;
+        }
+      return { tiles: tilesSeen, same: planted === here, planted, here, farTiles: farSeen, farSame: farPlanted === farHere, ecoTiles, ecoSame };
+    },
+    dispose: () => planter?.dispose(),
   };
 }
