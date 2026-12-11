@@ -1018,7 +1018,11 @@ export function createCamp(o: CampOptions) {
       const y0 = ground(x0, zz0);
       const y1 = ground(x1, zz1);
       const rise = run.length > 1 ? ((y1 - y0) * len) / (len - 10) : 0;
-      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, ground(mx, mz) - 0.5 * METER), mz - bz, yaw, len * METER, METER, METER, rise);
+      // Lifted a little: the block's ground is the chunk drawn at its middle,
+      // and where a coarser one is drawn toward its edges the rows sank out
+      // of sight (Sinaí's camp from 3 km). Seen only from 900 m on, where
+      // a metre and a half is under a pixel.
+      matrix(arr, k * 16, mx - bx, Math.max((y0 + y1) / 2, ground(mx, mz) - 0.5 * METER) + 1.5 * METER, mz - bz, yaw, len * METER, METER, METER, rise);
       const c = TONES[l.tone[a] % 6];
       colors.set([c.r, c.g, c.b], k * 3);
     });

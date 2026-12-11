@@ -281,10 +281,9 @@ function templeGates(b: Builder, W: number, D: number, H: number) {
   b.box(-82.6, wy, Wst - 46, -82, wy + 1.1, Wst, ASHLAR, 0.02);
   for (const z of [Wst - 14, Wst - 30, Wst - 46]) b.box(-96, G.wilson - BURIED - 10, z - 3, -82, wy - 2.5, z, ASHLAR, 0.03);
   // North: Tadi, at the ground there. East: the east gate at the court's
-  // level, a double opening in a gatehouse standing out from the wall.
+  // level, a double opening.
   opening("x", N, 1, 11, 4.5, G.tadi + 0.3, G.tadi + 7);
-  b.box(91 - 11, H - 16, E, 91 + 11, H + 5, E + 4, ASHLAR, 0.02);
-  for (const k of [-1, 1]) opening("z", E + 4, 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
+  for (const k of [-1, 1]) opening("z", E, 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
 }
 
 function stoa(b: Builder, W: number, D: number, H: number, rows: number) {

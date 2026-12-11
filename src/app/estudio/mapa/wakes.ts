@@ -18,8 +18,13 @@ const MAX = 40;
 const RANGE = 0.4;
 /** tan(19.5°): how fast the arms spread for each metre the boat goes on. */
 const KELVIN = 0.354;
-/** Under this speed (metres a second) a boat leaves no new foam. */
-const STILL = 0.15;
+/**
+ * Under this speed (metres a second) a boat leaves no foam: a fishing boat
+ * drifting over its nets at a few decimetres a second left two white
+ * flakes behind it that read as litter, not a wake (seen off Capernaúm).
+ * Rowing, sailing and the ships between the ports are well above it.
+ */
+const STILL = 0.8;
 
 /**
  * The foam's look: white, its alpha soft at both edges of an arm (u), fading

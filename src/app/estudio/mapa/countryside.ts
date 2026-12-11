@@ -627,6 +627,11 @@ export function createCountryside(ctx: CountrysideContext) {
   /** How tall a person of the crew looks, in pixels. */
   const pxOf = (c: Crew) => pixels / Math.max(METER, Math.hypot(eye.x - c.x, eye.y - c.y, eye.z - c.z) - c.r);
   /** A crew's copies still (placed once at second t, plain copies) or moving. */
+  let lastLook = -Infinity;
+  const allStill = () => {
+    for (const c of crews.values()) if (!c.fixed) return false;
+    return true;
+  };
   const setFixed = (c: Crew, fixed: boolean, t: number) => {
     c.fixed = fixed;
     for (const m of c.members) m.inst.dynamic = !fixed && !m.prop;
@@ -682,6 +687,9 @@ export function createCountryside(ctx: CountrysideContext) {
         ref.y = gy;
         reground();
       }
+      // All still (the usual view from afar): looked at four times a second only.
+      if (!changed && !restate && seconds - lastLook < 0.25 && allStill()) return changed;
+      lastLook = seconds;
       view();
       // Crews that grew or shrank past the thresholds: still or moving again.
       if (restate && seconds - lastRestate > RESTATE) {
