@@ -1,0 +1,47 @@
+// Names "fn chunk.js:line:col" entries of a probe JSON through the build's source maps.
+// node resolve.mjs probe-calle.json
+import { readFileSync, existsSync } from "node:fs";
+import { createRequire } from "node:module";
+const ROOT = new URL("../../../", import.meta.url).pathname.replace(/\/$/, "");
+const require = createRequire(ROOT + "/package.json");
+const { SourceMapConsumer } = require("source-map-js");
+const dir = ROOT + "/.next/static/chunks";
+const cache = new Map();
+const consumer = (chunk) => {
+  if (cache.has(chunk)) return cache.get(chunk);
+  let c = null;
+  const f = `${dir}/${chunk}`;
+  if (existsSync(f)) {
+    const tail = readFileSync(f).subarray(-200).toString();
+    const m = tail.match(/sourceMappingURL=(\S+)/);
+    if (m && existsSync(`${dir}/${m[1]}`)) {
+      const raw = JSON.parse(readFileSync(`${dir}/${m[1]}`, "utf8"));
+      c = raw.sections ? raw.sections.map((s) => ({ off: s.offset, c: new SourceMapConsumer(s.map) })) : [{ off: { line: 0, column: 0 }, c: new SourceMapConsumer(raw) }];
+    }
+  }
+  cache.set(chunk, c);
+  return c;
+};
+export const name = (k) => {
+  const m = k.match(/^(.*) ([\w.-]+\.js):(\d+):(\d+)$/);
+  if (!m) return k;
+  const [, fn, chunk, line, col] = m;
+  const secs = consumer(chunk);
+  if (!secs) return k;
+  const L = Number(line), C = Number(col);
+  let sec = null;
+  for (const s of secs) if (s.off.line < L || (s.off.line === L && s.off.column <= C)) sec = s;
+  if (!sec) return k;
+  const p = sec.c.originalPositionFor({ line: L - sec.off.line + 1, column: sec.off.line === L ? C - sec.off.column : C });
+  if (!p.source) return k;
+  return `${p.name || fn} ${p.source.replace(/.*\[project\]\//, "").replace(/node_modules\/three\/src\//, "three/")}:${p.line}`;
+};
+if (process.argv[2]?.endsWith(".json") && import.meta.url.endsWith("resolve.mjs") && process.argv[1].endsWith("resolve.mjs")) {
+  const o = JSON.parse(readFileSync(process.argv[2], "utf8"));
+  const show = (title, list, n = 35) => {
+    console.log(title);
+    for (const [k, v] of list.slice(0, n)) console.log("  " + String(v).padStart(7), name(k));
+  };
+  if (o.cpuProfile) show("CPU self ms/s:", o.cpuProfile.top.map(([k, v]) => [k, v]));
+  if (o.alloc) show(`ALLOC MB/s (total ${o.alloc.MBperSec}):`, o.alloc.top.map(([k, v]) => [k, v]), 20);
+}

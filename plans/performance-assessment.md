@@ -1,0 +1,583 @@
+# Bible map: performance assessment (2026-12-10)
+
+Owner's ask: "I'd like the richer look, but definitely needs more
+optimization ... a full assessment on performance to identify where we could
+make it look faster while preserving the quality." Then: implement every
+technique found, small gains included (other devices may notice them), in
+work packages that can run in parallel. Targets: the M5 MacBook, the M4 iPads
+(full memory budget) and the iPhone 17 (low budget), all at 60 Hz.
+
+This file is the plan for that work. `plans/estudio.md` keeps the history
+(row 45, "WebGPU the default", "Bakes, shadows and AO", "Post-processing")
+and points here.
+
+## In plain words (for the owner)
+
+- **"It freezes at times, especially right after loading" (owner, first
+  item).** Measured: in the first 10 seconds after opening, the map is
+  frozen for about **8 of them**, in ~28 stalls. After that a still or
+  turning camera runs smoothly. A second visit (warm cache) is the same, so
+  it is not downloading: it is work done in big lumps on the main thread.
+  The lumps are:
+  - the towns being built: each town is one lump, Jerusalén's ~0.4–0.7 s,
+    3 s in all;
+  - the first picture: preparing ~40 graphics recipes and uploading ~100 MB
+    of road maps and ground pictures at once, 1.0–1.3 s;
+  - two setup steps before that, 0.6 and 0.8 s;
+  - the far-away "cards" being drawn, 0.15–0.4 s each.
+
+  The same kind of lump comes back the first time you start a storm, a
+  story or a flight to a new place, 1–2.7 s. Every one of these can be cut
+  into pieces of a few milliseconds, moved off the main thread, or prepared
+  in advance behind the first picture. That is **work package 0**, done
+  first.
+- **The biggest waste was memory, not speed.** At Jerusalén the map holds
+  about 740 MB of pictures on the graphics chip. Almost 40 % of it was the
+  little "cards" that stand in for far-away trees, houses and people: each
+  kept a scratch buffer it only needed while it was being made. That scratch
+  is now shared (about **120 MB less**, already done). The next largest
+  are the road maps (100 MB of mostly empty picture) and the cards
+  themselves (160 MB). Both can shrink by two thirds or more with no visible
+  change. Compressing the models' pictures the way games do (KTX2) is the
+  other big step. Together that is roughly **half the graphics memory**.
+  The iPhone needs exactly this. The iPads get room for more detail.
+- **What you feel as slowness is mostly freezes, not a low frame rate.**
+  Starting a story, a storm, a flight to another town or a year change
+  freezes the picture for 1–2.7 s. The causes are known:
+  - the graphics chip preparing hundreds of new "recipes" (pipelines) on
+    first use;
+  - the towns being regrounded and replanted in one go when finer ground
+    arrives;
+  - the roads being repainted onto two huge pictures.
+
+  All three can be prepared ahead or spread over many frames.
+- **Moving the camera**, the main costs are three.js's own work per draw
+  (5–10 ms of the processor a frame) and a few of our loops that run every
+  frame although nothing changed:
+  - the contact shadows walk every model copy on the map, about 1–2 ms;
+  - the model copies that move are copied out again, making garbage the
+    browser then has to collect (36–56 MB a second);
+  - the place names are re-sorted every frame.
+
+  Each fix is small, and together they give back about a third of the frame.
+- **Loading**: the first picture comes ~4.4 s after opening, even on a fast
+  connection. One 2 s block happens before anything shows. Some data is
+  downloaded that the map doesn't need at first: all 3,000 people of the
+  genealogy and the list of voice clips. The models were also checked with
+  the server again on every visit. That last part is fixed now: they are
+  kept for good, since their names change when they do.
+- **One measuring bug found**: the profiler's GPU time on WebGPU read about
+  4× too low. This is fixed. Part of the old "WebGPU uses a quarter of
+  WebGL's GPU time" came from it, so the GPU budget is tighter than the
+  plan thought.
+- **Quality**: nothing below makes the picture worse. Lowering the
+  resolution with TRAA upsampling, and the cheaper ETC1S compression for
+  colour pictures, are marked "minor" (to be compared by eye). Everything
+  else is "none".
+
+## How it was measured, and how far to trust it
+
+- Production build of local `main` (82bad25, with post-processing) plus the
+  fixes below. 1470×745 at 1× (`nitidez=1`), WebGPU, year 30 unless said.
+  The bench's own headless Chrome; tools in `scripts/bench-map/perf/` (committed
+  with this plan; package 0 folds them into `bench:mapa`):
+  - `probe.mjs`: per-pass GPU timestamps, CPU time per drawn object, JS
+    sampling profile, allocation sampling, every GPU texture and buffer
+    created (wrapping `GPUDevice`), pipelines compiled, React commits;
+  - `hitch.mjs`: the freezes after an action;
+  - `load.mjs`: load timings with CDP network throttling;
+  - `resolve.mjs` and `charpos.mjs`: source-map naming, built with
+    `MAP_SOURCEMAPS=1`.
+- **The machine was swamped all evening**: load average 7 to 56 from other
+  projects' builds (rustc, next-build, ffmpeg) and another Chrome. **Frame
+  times and fps below are not quiet-machine figures.** Under that load the
+  CPU parts read about 2–3× their quiet values, as the plan found before.
+  What survives the load, and is used to rank:
+  - memory (bytes are bytes);
+  - allocation rates and the share of CPU per function (they are ratios);
+  - pipeline counts;
+  - the freezes' causes (their lengths are inflated, their causes not).
+- **GPU time on Apple GPUs can't be read per pass.** Each pass's timestamp
+  pair reads about 2.5 ms whatever it draws: a 91×46 bloom pass reads the
+  same as the full scene pass. The passes overlap on a tile-based GPU, so
+  the sum (13–50 ms a frame) is an upper bound, not a cost. The post agent
+  saw the same. The profiler's single figure, now ×4 (see the fix), is the
+  last frame's sum of those timestamps, so it is an upper bound too.
+  **Effects must be priced by frame-time ablation**: uncapped, interleaved,
+  one switch off at a time (`bench:mapa --uncapped --params …`). The matrix
+  for it is below and must be re-run on a quiet machine (package 0).
+- The probe's windows were not all steady-state: card bakes (5–6 a frame)
+  and tile streaming still ran in the calle window. Package 0 adds a settle
+  wait (tiles ready = wanted, no new textures for 3 s).
+
+## Fixes committed with this assessment
+
+| Commit | What | Gain |
+|---|---|---|
+| cf0c8be | `next.config.js`: `Cache-Control: public, max-age=31536000, immutable` for content-hashed `/models/*-<12 hex>.glb/.bin`, `/terrain/**.<10 hex>.bin/.jpg` and the music (`/audio/<dir>/*.<10 hex>.mp3`). `sw.js`: models served from its copy first. | Before, every visit revalidated ~100+ models and every tile (Vercel's default `max-age=0`). On a phone that is a round trip each (~50–150 ms) before a model can draw. Checked with `curl -I` on `next start`: `terrain.json` is unchanged. |
+| cf0c8be | `webgpu/water.ts`: the sea's FFT (3 cascades of 128², compute plus mip generation every frame) is skipped while no water body is in view. | Nothing at the bench views (all three seas are in the frustum at Jerusalén). It helps inland views away from the coasts, and stories. |
+| 7632750 + 78367ba | `impostors.ts`: the WebGPU card bakes share one depth texture per renderer. Each of the 77–81 atlases kept a 1024×384 depth32 texture for good. | **−121 MB of GPU memory** at Jerusalén (742 → 623 MB of textures at street level). No page errors or warnings (bench, 1 km). |
+| 7632750 | `profiler.ts`: three's `resolveTimestampsAsync` returns the **last frame's** time, but the profiler divided it by the ~4 frames since the last read. | The GPU ms in `?depurar` and in `bench:mapa` read ~4× too low on WebGPU. All WebGPU GPU figures in `plans/estudio.md` before this date are a quarter of the timestamp sum. `bench/baseline.json`'s `gpu` will flag ×4 until it is re-saved (package 0, step 1). With `?depurar`, dynamic resolution's `gpu < 9` test now sees the larger figure and sharpens less. |
+
+## Current numbers
+
+### The first minute after loading (owner's report: "freezing at times, specially when it recently loaded")
+
+`firstminute.mjs`: `/estudio/mapa?webgpu&medir` on a fresh profile (cold),
+then a new tab in the same profile (warm: HTTP cache, service worker,
+Chrome's shader cache). Every frame's time, long animation frames with their
+scripts named through the source maps, and every pipeline and texture
+created, for 60 s. Default view (−1943, the whole map), camera still; then
+the same while orbiting from 9 s. The machine was at load 45–65, so the
+stalls are maybe 1.5–2× their quiet length; their causes and order are not
+affected.
+
+| Window | Cold: stalls > 50 ms, frozen ms, longest | Warm | Pipelines made | Textures made |
+|---|---|---|---|---|
+| 0–10 s | 28, **8,067 ms**, 2,117 ms | 30, 8,200 ms, 1,833 ms | 109 | 128 |
+| 10–60 s, still | 2, 117 ms | 1, 67 ms | 0 | 0 |
+| 10–60 s, orbiting | 2, 200 ms | 5, 317 ms | 0 | 0 |
+
+What the 8 s are, by script time inside long frames over the minute (cold;
+warm within 10 %):
+
+| Script (source-mapped) | Total | Pieces | What |
+|---|---|---|---|
+| towns.ts:1327 `work` (setTimeout) | 3,014 ms | 176–656 ms each | one `buildEra` per town per step: the "12 ms slices" only stop *between* towns, and Jerusalén's or Hebrón's one town is ~0.3–0.7 s |
+| scene.ts:2136 `render`, the first frame | 1,285 ms | 1 | 41 pipelines and 50 textures created: the ground's materials, post-processing's chain, and the uploads of the road masks (2 × 4096², ~100 MB), the wide/detail pictures, the fields' mask and the label atlas |
+| scene.ts `render`, later frames | ~1,000 ms | 18–260 ms | new pipelines as layers first draw (13 at 7.6 s, 11 at 8.3 s), new textures |
+| unnamed `setTimeout` callbacks | 1,432 ms | 609 ms at 1.7 s, 823 ms at 2.4 s | no source URL (a blob or eval'd function): before the first frame, so building the terrain (`buildTerrain`, normal maps) or a worker's result handled on the main thread. To name with an unminified profiling build |
+| webgpu/models.ts:643 card bakes | 214 ms | 11–20 ms each, several per frame | 24 renders a model kind, 77–81 kinds |
+| three `arrayBuffer` (GLB and tile responses) | 241 ms | | |
+| React `performWorkUntilDeadline` | 133 ms | 133 ms | the panels' first render after the scene is ready |
+| terrain.ts:27 `loadColors`, terrain.ts:49 `unpack` | 83–624 ms | | the photos decoded through a 2D canvas and `getImageData` (the fine photo is ~25 MP), and tile heights unpacked, on the main thread |
+| a 573 ms and a 227 ms stall with no script | | | style, layout and hydration before the map (`Cargando…`) |
+
+Not seen in the first minute: GC pauses (no long frame without a script),
+label atlas drawing (labels paint at most a few names a frame), tile
+painting at the default view (the overview streams no fine tiles; it is
+there when the camera comes down: `loadColors` and `unpack` above, and the
+flight's stall below).
+
+**Later, on first use** (`hitch.mjs`, below): a storm 1.65 s (316 new
+pipelines, plus `regroundTowns` 1.1 s), a story 2.8 s (379 pipelines,
+`regroundTowns` 1.5 s + 1.1 s, card bakes 350–420 ms), a flight to a new
+town 1.7 s (`render`) + `regroundTowns` 0.9–1.0 s ×3, a year change 1.15 s
+(`setYear` inside React's effect, mostly the road masks) and then town slices
+of 270–620 ms. Cine's depth of field is part of the story's pipelines (its
+shots turn it on). The owner's "the year changes work well now" fits the
+year switch being the smallest of these.
+
+### GPU memory (WebGPU, normal budget, after the fixes above)
+
+Textures as created through `GPUDevice.createTexture` (live, destroyed ones
+removed). The labels are what the sizes and code show (three creates most
+textures lazily inside `render`, so the stacks don't name them):
+
+| | Jerusalén street | 1 km | Mediterranean | Story (Babilonia step 3) |
+|---|---|---|---|---|
+| All textures | 636 MB (314) | 659 MB (354) | 539 MB (205) | 739 MB (267) |
+| Model cards, colour (impostors.ts, 1024×384 RGBA8 + mips, one per model kind) | 163 | 172 | 161 | 165 |
+| Road masks (roads.ts, 4096×3962 + 4096×2150 RGBA8 canvases) | 100 | 100 | 100 | 100 |
+| Place-name atlas (labels.ts, 4096×2048 sRGB + mips) | 45 | 45 | 45 | 45 |
+| Model textures (glTF WebP decoded to RGBA8 + mips) | 72 | 76 | 34 | 141 |
+| Wide/detail ground pictures (1600×996, 1292×1482 colour/normal) | ~48 | ~48 | ~48 | ~48 |
+| Fields mask and others (2048², 2048×1024) | ~45 | ~45 | ~45 | ~45 |
+| Streamed fine tiles (258², colour + normal) | 33 | 44 | 0 | 0 |
+| Post-processing and screen targets (1470×745: 4× RGBA16F, TRAA history and resolve, depth, glow) | 90 | 90 | 90 | 134 (bloom, DOF) |
+| Buffers (geometry, storage, uniforms) | 113 | 99 | 152 | 120 |
+| JS heap (not collected) | 836 | 944 | 633 | 630 |
+
+- The cards are baked for every model kind on the map, wherever the camera
+  is (the Mediterranean overview holds 161 MB of them).
+- Post targets scale with the pixel count. At 2× (an iPad at 2048×2732,
+  or the Mac at `nitidez=2`) the 90 MB becomes ~360 MB.
+- Before the depth fix the 1 km figure was ~780 MB of textures; the plan's
+  earlier "~440 MB at Jerusalén" did not count render targets and cards.
+
+### Frame CPU (WebGPU, orbiting, ms a frame; busy machine, so ~2× quiet)
+
+From the profiler's parts, the temporary parts added for this (`x-…`) and
+the JS sampling profile:
+
+| Part | Street | 1 km | Overview | What it is |
+|---|---|---|---|---|
+| render (three: 5 `render()` calls a frame, 110–200 draws) | 7.4–12.6 | 8.5–9.9 | 10.3 | per-draw `_renderObjectDirect`, `getForRender`, `updateForRender`, `project`, bind groups, `writeBuffer` |
+| models (webgpu/models.ts `update`) | 3.8–4.6 | 4.1–4.8 | 4.6 | the dynamic copies' loop (`writePlay` → `clipState` allocates per copy per frame), uploads, `renderer.compute` of 4–6 passes, read-backs |
+| contact shadows (contactShadows.ts) | 1.5–1.9 | 1.5 | ~0.5 | walks **every** copy on the map each frame; WebGPU default (`sombras=0`) |
+| towns (crowd.ts `step`, walkers) | 0.9–1.7 | 1.2–1.5 | 0 | a `Map` of new arrays rebuilt per step, per town near the camera |
+| hills (`hideBehindHills`) | 1.1 (bursts every 200 ms) | ~0 | 0 | 5 line-of-sight tests × 7 `groundY` per terrain chunk |
+| labels (`placeLabels`) | 0.65–0.76 | 0.5 | 0.5 | sorts all markers and builds string keys every frame |
+| roads | 0.24 | 1.47 | 0 | strip rebuilds while moving |
+| vegetation | 0.15 | 6.1 | 0 | planting tiles while orbiting 1 km |
+| water, weather, clouds, sky, listen, stream | < 0.3 together | | | |
+
+- **Garbage**: 36–56 MB allocated a second while orbiting:
+  - `webgpu/models.ts` update: 16–22 MB/s, even at the overview;
+  - `crowd.ts` step: 7–10 MB/s;
+  - `travel.ts` update: 3–6.5 MB/s;
+  - `terrain.ts` samplers: 2–4 MB/s (boxed numbers or `null` returns);
+  - `placeLabels`: 1.6–2.9 MB/s.
+
+  Minor GCs showed only 7.5 ms/s of self time on the M5, but they are the
+  stutter on a phone.
+- `scene.ts render` shows 170–265 ms/s of **self** time in the sampling
+  profile. Minified, V8 inlines three's `render` path and our small
+  closures into it, so it is not a hidden loop of ours: the `x-` parts
+  around every remaining step of the loop add up to under 0.5 ms. Package 4
+  checks this with an unminified profiling build.
+- React: **0 commits a second** while orbiting. The map's React is quiet.
+  At a year change, `scene.setYear` runs inside React's effect and shows as
+  React's scheduler (1.0 s, below).
+
+### Freezes after an action (hitch.mjs; load 20–50, so lengths ×~2)
+
+| Action | Longest frame | Frames > 100 ms in 10 s | New pipelines / shader modules | Main causes (from long-animation-frame scripts, named by source maps) |
+|---|---|---|---|---|
+| Storm starts (Jerusalén 1 km, camera still) | 1,650 ms | 13 | 316 / 386 | `render` 1.6 s (first-use pipelines); `regroundTowns` 1.1 s (scene.ts:2008), likely from the storm shortening the fog, hence the far plane and frustum, so the tile stream drops and reloads tiles (to confirm); glTF `arrayBuffer` |
+| Story starts (Babilonia, step 3) | 2,767 ms | 9 of 9 frames | 379 / 443 | `regroundTowns` 1.5 s and 1.1 s; `render` 0.7 s; card bakes 350–420 ms blocks (webgpu/models.ts:643) |
+| Flight Jerusalén → Capernaúm | 1,683 ms | 19 | 26 / 49 | `render` 1.7 s (tile textures uploading, pipelines); `regroundTowns` 0.9–1.0 s ×3 |
+| Year −1000 → 30 | 1,150 ms | 23 | 104 / 112 | `scene.setYear` inside React's effect 1.0 s (roads' two 4096² canvases redrawn and uploaded, borders, cities); then the towns' "12 ms slices" taking **270–620 ms each** (towns.ts:1327) |
+
+### Loading (local `next start`, fresh profile, no cache)
+
+| Connection | First paint | Canvas | Map ready (`window.mapa`) | Longest task |
+|---|---|---|---|---|
+| none | 0.30 s | 4.4 s | 6.2 s | 2.1 s (at 2.3 s) |
+| 20 Mbps / 40 ms | 0.54 s | 6.0 s | 7.9 s | 2.5 s (at 3.5 s) |
+
+- JS: 31 files, 1.22 MB gzip. On the map page's first HTML:
+  - `people.json` (604 kB raw, 84 kB brotli, the whole genealogy);
+  - `voice-clips.json` (151 kB, 40 kB brotli);
+  - `territories.json` (132 kB).
+
+  The scene chunk loads after hydration and pulls `three.module.js`
+  (WebGLRenderer, 348 kB, 68 kB brotli) on the WebGPU path too, then the
+  WebGPU chunk (804 kB, 187 kB brotli).
+- Waterfall: HTML → initial JS → hydrate → `import("./scene")` → then
+  `terrain.json` → the coarse bins (4 MB, incompressible: already packed).
+  Nothing is preloaded.
+- Models: 453 GLBs, 98 MB, already meshopt + quantized + WebP. LOD0 has a
+  mean of 10.8k triangles and 1024² textures; LOD1 3.4k; LOD2 0.7k.
+- On Vercel: `.bin`/`.glb` are served with `max-age=0` (fixed above).
+
+### Benchmarks (bench:mapa)
+
+See "Bench matrix" at the end: it could not be run on this machine tonight.
+
+## Opportunities, ranked
+
+Gain: expected, from the numbers above (CPU and GPU figures on a quiet M5;
+an iPhone is ~2–3× slower on the CPU). Quality: none / minor / visible.
+Effort: S (hours), M (a day), L (days). Every item is in scope (owner).
+
+### Do now (largest gain for the effort)
+
+| # | Opportunity | Gain | Quality | Effort | Risk | Files |
+|---|---|---|---|---|---|---|
+| 1 | **Road masks**: RG8 (main/paved in R by value, track in G), the wide one at 2048, drawn on the GPU (line strips into a render target) instead of 2D canvases, and redrawn only when the year's road set changes (key by the set). | −65 MB GPU textures, −~100 MB of canvas backing store; most of the year switch's 1.0 s in `setYear` | none (the strips take over close in) | M | the shader's channel reads change; WebGL path too | roads.ts, life.ts (`FIELD_GLSL`/road GLSL), webgpu/ground.ts (road read) |
+| 2 | **Card atlases**: tile size by model size (people, animals and small things at 64 px; houses and trees 128); only for kinds within card range of the year's copies; then a single texture array (one binding, fewer pipelines). Later: baked offline as KTX2 (#20). | −80…−120 MB | none (a card is under 64 px on screen at its range) | M | atlas UVs in the card material | impostors.ts, webgpu/models.ts (cards) |
+| 3 | **Contact shadows on WebGPU**: only copies within 250 m of the camera from a per-cell index (or the models' compute cull writing the card list), and recomputed only when the camera moves > 5 m or dynamic copies move. Static copies cached. | −1–2 ms CPU a frame (WebGPU default) | none | S | — | contactShadows.ts |
+| 4 | **Garbage per frame**: `clipState` returns a shared constant for "no clip" and is compared in place; the dynamic loop writes floats without arrays; `crowd.ts` grid as typed arrays (counting sort into a cell index, no `Map` of arrays); `travel.ts:184`; the terrain samplers return `NaN` for "outside" instead of `null`; `placeLabels` keeps keys per marker and sorts only when states change. | −36…−50 MB/s of garbage, −~1 ms CPU | none | S | — | webgpu/models.ts, animation.ts, crowd.ts, travel.ts, terrain.ts, scene.ts (labels) |
+| 5 | (package 0) **Pipeline warm-up**: after load, during idle frames, `renderer.compileAsync` of the weather layers (rain, snow, hail, splashes, bolt), the post chain's gated passes (bloom, DOF, motion blur, shafts) and the models' materials as they load (before their first draw). On a story's title card, compile its models and effects. Find what makes a storm build **316** pipelines (suspects: the labels' overlay moving scenes when post gates flip, a light-set change, the wet branches) and remove the cause. | storm and story freezes −0.5…−1.5 s | none | M | three's `compileAsync` with node materials and indirect draws | scene.ts (idle hook), webgpu/post.ts, webgpu/weather.ts, webgpu/models.ts, story.ts |
+| 6 | (package 0) **Reground spread over frames**: `regroundTowns` (towns.reground + ecology.refine + vegetation.reground + flora.reground) cut into ≤ 8 ms steps through the existing job runner, nearest town first; and a weather fog change must not shrink the tile stream's frustum (stream on the clear-weather far plane). | −0.9…−1.5 s freezes on flights, stories and storms | none | M | towns stand on the old ground a few frames longer | scene.ts (`regroundTowns`, stream frustum), towns.ts, ecology.ts, vegetation.ts, flora.ts |
+| 7 | (package 0) **The towns' slices keep their budget**: the "12 ms" slices take 270–620 ms (one town's plan is one step). Split `buildEra` per street and per block row, and yield; the finishing step (blocks, monuments, streets meshes, ~1.2 s at Jerusalén) likewise. | year switch −0.5…−1 s of frozen frames | none | M | — | towns.ts, townPlan.ts, streets.ts |
+| 8 | **Lazy data on the map page**: `people.json` only when a person card or the genealogy link opens (dynamic import; the map needs names only, already in events); `voice-clips.json` with the narrator's first line; `territories.json` with the Territorios layer or the first era that shows them. | −~1 MB raw / ~150 kB brotli of initial JS, −JSON parse (~10–20 ms on a phone) | none | S | a first card waits a fetch (tens of ms) | BibleMap.tsx, Inspector.tsx, inspect.ts, landmarks.ts, stories.ts, story.ts, src/app/useSpeech.ts |
+| 9 | **Preload the critical path**: `<link rel="preload">` for `terrain.json` and the coarse bins and photos (names from `terrain.json` known at build), `modulepreload` for the scene and WebGPU chunks from the page, so they download during hydration. | first picture −0.5…−1.5 s on a phone connection | none | S | hashed names must come from the build (generate a small manifest in build-terrain.mjs) | src/app/estudio/mapa/page.tsx (or layout), scripts/build-terrain.mjs |
+| 10 | (package 0) **The 2 s block before the first picture**: name it with a profiling build (likely `buildTerrain` with WebGPU normal maps, all coarse chunks' geometry, and the first frame compiling ~170 pipelines synchronously), then move the terrain build to a worker (it is pure arrays) and compile the first frame's pipelines with `compileAsync` behind the «Cargando» screen. | first picture −1…−2 s; no frozen page | none | M | — | scene.ts (start), terrain.ts, a new terrain.worker.ts |
+
+### Next
+
+| # | Opportunity | Gain | Quality | Effort | Risk | Files |
+|---|---|---|---|---|---|---|
+| 11 | **KTX2 textures for the models** (BasisU via `KTX2Loader`, transcoded to ASTC on iPad/iPhone and BC7 on the Mac). UASTC for normals and ORM, ETC1S or UASTC for colour. Import pipeline: `gltf-transform` `toktx`/`ktxfix`. | model textures −75 % on the GPU (Jerusalén −55 MB, a story −105 MB); faster first draw (no WebP decode on the main thread) | none with UASTC; ETC1S colour **minor** | M | download size: UASTC+zstd is larger than WebP (±20–60 %); ETC1S is smaller. Measure per kind and pick | scripts/import-models.mjs, models.ts / webgpu/models.ts (loader), public/models (re-import), offlineFiles.ts |
+| 12 | **three's per-draw CPU**: (a) the models' per-object uniforms (`listBase`, `local`, `localNormal`, `localInverse`) into one storage buffer indexed by draw (~0.5 ms); (b) merge the terrain chunks per level into one geometry, or one indirect draw per level, with a texture array for the tiles' pictures (≤ 0.8 ms at street); (c) skip `render()` calls with nothing to draw (5 a frame); (d) `matrixWorldAutoUpdate = false` on static groups (`updateMatrixWorld` is 30–70 ms/s). | −1.5…−2.5 ms CPU a frame | none | M–L | terrain merging must keep per-piece LOD, ridge hiding, pads, shadow twins (estudio.md) | webgpu/models.ts, scene.ts (terrain), terrain.ts, webgpu/ground.ts |
+| 13 | **Dynamic copies on the GPU**: crowds' and walkers' steering (row 1) in compute, positions in the models' storage buffer, nothing copied from the CPU each frame. | −2…−3 ms CPU at a town (models + towns parts) | none | L | walk collisions and inspect picking read positions (read back at 5 Hz) | crowd.ts, towns.ts (walkers), webgpu/models.ts, inspect.ts |
+| 14 | **Screen-size LOD** instead of distance (radius × projection / distance, with the current distances as the defaults at 1470 px): the same look at 1×, fewer triangles on a small screen, more detail at 2×. And a GPU triangle budget per frame (the 120/1500/12000 caps WebGL has; the WebGPU path draws up to 5 M at street). | GPU −10…−30 % on the iPhone; none on the Mac | none | S | — | models.ts (LEVELS), webgpu/models.ts (cull) |
+| 15 | **Hi-Z occlusion** (row 6): a depth pyramid from the last frame's scene-pass depth (the post pipeline already has it), tested in the models' compute cull per copy and per shadow cascade. The hill test extended to whole towns, fields and plant groups. | at street level most houses behind the first row: GPU −20…−40 % of the models' cost, shadow passes likewise | none | M | a one-frame lag on fast turns (conservative test plus a guard band) | webgpu/models.ts, webgpu/post.ts (expose depth), scene.ts (hills) |
+| 16 | **Temporal upsampling**: render the scene pass at 0.67–0.8× and let TRAA reconstruct at 1× (FSR-2-like). Dynamic resolution then acts on the pass, not the canvas. | GPU −30…−50 % at 2× (iPad); post targets −50 % memory | **minor** (to compare by eye at street level) | M | TRAA disocclusion blur on walkers and water | webgpu/post.ts, scene.ts (`setRatio`) |
+| 17 | **Hills test in a worker or amortised**: test a quarter of the chunks per frame instead of all every 200 ms. | −1 ms bursts at street | none | S | — | scene.ts |
+| 18 | **Labels only on change**: `placeLabels` when the camera moved, a fade runs or the year or the hover changed; otherwise keep last frame's quads. | −0.5 ms CPU a still or slow frame | none | S | — | scene.ts, labels.ts |
+| 19 | **Idle frames**: while "alive" the map draws every display frame even with the camera still. When still, draw the animated layers (people, water, clouds) at 30 Hz and keep TRAA's history; full rate on any input. | −50 % power and heat on iPad and iPhone when watching | **minor** (people move at 30 Hz when nothing else moves) | S | — | scene.ts (`lifeLoop`) |
+
+### Later
+
+| # | Opportunity | Gain | Quality | Effort | Risk | Files |
+|---|---|---|---|---|---|---|
+| 20 | Cards baked offline (scripts, Blender or headless) as one KTX2 texture array per budget, shipped with the models. | −160 MB GPU, no 24 renders per model kind at load (the 350–420 ms bake blocks), −~0.5 s of startup | none | M | re-bake on every model import | scripts/import-models.mjs, impostors.ts |
+| 21 | Impostors for town blocks far away: a town past ~3 km as a few cards or one merged low mesh (houses already have stand-ins). | draws and triangles at the overview | none | M | — | towns.ts, impostors.ts |
+| 22 | GPU-driven indirect draws for town blocks and streets (one draw per material). BatchedMesh was judged not needed (estudio.md), so first measure their draw share with the probe. | CPU per draw | none | L | — | towns.ts, webgpu/blocks |
+| 23 | Painted fine tiles cached in IndexedDB (the colour and normal maps the stream paints), and painted in a worker with OffscreenCanvas. | fewer tile-paint stalls while flying (the fine stream still swaps ~1 tile/s at street level) | none | M | storage quota on iOS | scene.ts (stream), terrain.ts |
+| 24 | Normals as RG8/BC5 (fine tiles, wide/detail, the fields mask's channels). The label atlas without mips if its scale stays ~1. | −20…−30 MB | none | S | — | terrain.ts, scene.ts, labels.ts |
+| 25 | Water: the FFT mips every other frame, or only the nearest cascade's each frame (165 µs CPU of `generateMipmaps`). Half-resolution cloud dome and light shafts (shafts are already half). | −0.2 ms CPU; GPU at the overview | none | S | — | webgpu/waterWaves.ts, webgpu/sky.ts |
+| 26 | Drop the WebGL path (row 30). After it, the scene chunk stops pulling `three.module.js` (−68 kB brotli, −~20 ms parse on a phone), and many `if (gpu)` branches go. | load | none | L | the fallback for browsers without WebGPU (iOS before 26) | most map files |
+| 27 | Prefetch the next story step's area: tiles, towns of its year, models, while the current step plays. | step changes without pop-in | none | M | memory on phones (low budget: only the next step) | story.ts, scene.ts |
+| 28 | WASM or worker for ecology tiles and vegetation planting (6 ms/frame at 1 km while orbiting). | −6 ms moving at 1 km | none | M | — | ecology.ts, vegetation.ts |
+| 29 | `content-visibility: auto` on the closed panels and the Historias list; the profiler `<pre>` updated at 2 Hz (it already is). | small layout savings on iPad | none | S | — | map.module.css |
+| 30 | HTTP: brotli for `.json` (Vercel does), HTTP/2 push is gone from browsers: use preload (#9) instead. | — | — | — | — | — |
+
+Not proposed: a Rust or engine rewrite (owner's decision); BatchedMesh for
+the code-built pieces (already model copies); a smaller label atlas (it
+would repaint names over and over).
+
+## Work packages
+
+Every implementer: **merge local `main` first**, work in your own worktree,
+run `npm run bench:mapa -- --compare bench/baseline.json` before and after
+(after package 0 has re-saved it). Update `plans/estudio.md` (row 45 and
+the section you touch) and the table above (mark items done). Merge local
+`main` again before your final check. One map tab at a time, closed after;
+stub `localStorage.setItem`; mute.
+
+`scene.ts` is shared. **Package 0 owns it until it is done, then package 4.** The others add hooks in their
+own modules (an `update()` that returns whether it did something, a
+`warm()` to call when idle). They touch `scene.ts` only in the lines named
+here, in small commits, rebased on package 4's.
+
+### Package 0: freezes after loading and on first use (first; one agent, owns its files until done)
+
+The owner's first complaint. Nothing else starts before steps 1–2 land
+(they give everyone the measuring tools and the baseline). Steps 3–9 may
+overlap with packages 1, 2 and 5 (other files), but not with 3 and 4
+(towns and scene.ts are this package's until it is done).
+
+Files: scripts/bench-map.mjs, scripts/bench-map/*, bench/baseline.json, the
+map-test skill; towns.ts, townPlan.ts, streets.ts (build slicing only);
+scene.ts (start-up, first frame, `regroundTowns`, the stream's frustum, an
+idle hook); terrain.ts (`loadColors`, `unpack`, `buildTerrain`) and a new
+terrain.worker.ts; webgpu/models.ts and impostors.ts (card bake queue
+only); ecology.ts, vegetation.ts, flora.ts (reground slicing only);
+roads.ts (when the masks are drawn and uploaded only; their format is
+package 2's).
+
+1. **Harness.**
+   - Fold `scripts/bench-map/perf/` (firstminute, fmshow, probe, hitch, load,
+     resolve, charpos, stacks, show) into the bench:
+     `npm run bench:mapa -- --first-minute [--orbit]`, `--probe <view>`,
+     `--hitch storm|story|cine|year|fly|new-era`, `--load none|4g|slow`.
+     Fix `probe.mjs`'s pass labels: post quads are orthographic, not
+     shadows.
+   - A settle wait in every frame scenario: tiles ready = wanted, no
+     `createTexture` for 3 s, no card bake running.
+   - `--compare` treats `gpu` as an upper bound and doesn't fail on it alone.
+   - `--ablate post=0,nubes=0,…` runs each switch interleaved against the
+     default and prints frame-time deltas.
+   - An unminified profiling build (`MAP_PROFILE=1`: no minify, source
+     maps), to name the unnamed `setTimeout` callbacks and the `render`
+     self time.
+2. **Baseline.** On a quiet machine (`--wait-quiet`): `--runs 3`, both
+   renderers; `--uncapped --no-profiler`; `--memoria baja`; the first
+   minute cold and warm; the hitches. Then `--save-baseline` and commit.
+3. **A frame budget for every builder** (#7). One scheduler (`frameWork.ts`,
+   new) that runs queued steps while the frame has budget left: ≤ 4 ms a
+   frame while the camera moves or a story plays, ≤ 8 ms when still.
+   `requestIdleCallback` (with a timeout) for work nothing on screen
+   waits for. Users:
+   - `buildEra` cut per street, block row and house batch;
+   - the finishing step (blocks, monuments, street meshes) per mesh;
+   - `regroundTowns` per town, then ecology, vegetation and flora per tile
+     (#6);
+   - the card bakes, one view (or one model kind) per step, nearest kinds
+     first (models.ts:643);
+   - the roads' redraw and upload (until package 2 moves them to the GPU).
+   The old year's towns stay until the new ones are complete, as now.
+4. **Off the main thread** (#10): `loadColors` with `createImageBitmap` +
+   `OffscreenCanvas` in a worker (no `getImageData` of a ~25 MP photo on
+   the main thread); `unpack` and `buildTerrain`'s arrays (heights, normals)
+   in terrain.worker.ts, transferred back. The fine tiles' paint goes
+   there too (#23's worker part).
+5. **Pipelines before they are needed** (#5):
+   - Behind the «Cargando» screen, `await renderer.compileAsync(scene,
+     camera)` for the first view, and upload the big textures before the
+     first frame.
+   - Then, in idle frames, warm hidden layers once: rain, snow, hail,
+     splashes, the bolt, the post chain's gated passes (bloom, DOF, motion
+     blur, shafts, shimmer), the water and the camp's sprites. Do it by
+     `compileAsync` on a small scene holding one instance of each, or by
+     drawing them once off-screen. Packages 1 and 5 add `warm()` functions
+     for their materials.
+   - Models: compile a kind's materials when its GLB arrives, before its
+     first draw.
+   - A story: compile its models and effects while its title card shows
+     (`story.ts` asks the scene).
+   - Find why a storm makes **316** pipelines (suspects: the labels' overlay
+     moving between scenes when post gates flip, a light-set change, the
+     post chain rebuilt) and remove the cause.
+6. **The storm's reground** (#6): the tile stream's frustum on the
+   clear-weather far plane, so a weather fog doesn't drop and reload tiles
+   (confirm with the hitch first).
+7. **A short, honest «Preparando el mapa…»**: only if steps 3–5 leave a
+   start-up wait over ~1 s. A progress line under «Cargando» (terrain,
+   towns, models), with the map shown and moving as soon as the first
+   frame is ready, never a frozen picture.
+8. Defer what is out of view until idle: towns past 15 km (already
+   without walls), far ecology tiles, cards for model kinds not in
+   range, and the creation scene's chunk prefetch.
+9. Check: the first minute, cold and warm, and every hitch, on a quiet
+   machine. Then update the tables above and `plans/estudio.md`.
+
+Acceptance (quiet machine, normal budget, WebGPU; also `--memoria baja`):
+- **First minute**: no frame over 100 ms after the first picture; frames
+  over 50 ms ≤ 5 in the first 10 s, cold and warm; the first picture no
+  later than today (4.4 s locally).
+- **Hitches**: storm, story, Cine, flight, new era: longest frame
+  ≤ 100 ms; pipelines created at the action ≤ 20 (the rest warmed
+  before).
+- Year switch: no task over 50 ms after `setYear`; the new year's towns
+  shown within 3 s.
+- `--compare bench/baseline.json` passes (no frame-time regression while
+  orbiting: the budgeted builders must not slow the steady state).
+- The towns, fields and cards look the same (screenshots at Jerusalén 1 km
+  and street, Babilonia, Gabaón step 4).
+
+### Package 1: models, cards and contact shadows (after package 0 steps 1–2)
+
+Files: impostors.ts, webgpu/models.ts, models.ts, animation.ts,
+contactShadows.ts, scripts/import-models.mjs, public/models/,
+src/app/offlineFiles.ts (model file list only). scene.ts: only the
+`contact?.update` and `gpuModels.setShadows` lines.
+
+Order:
+1. #4 (models' garbage).
+2. #3 (contact shadows).
+3. #2 (card tile sizes, texture array).
+4. #14 (screen-size LOD and triangle cap).
+5. #12a (per-draw uniforms into a storage buffer).
+6. #15 (Hi-Z in the cull; it needs the post pipeline's depth from
+   package 5's `post.depth()`, so after that lands).
+7. #11 (KTX2: re-import every model; check download size per kind).
+8. #20 (offline cards).
+
+Acceptance:
+- Probe at street and 1 km: allocation in `webgpu/models.ts` < 1 MB/s;
+  contact shadows < 0.2 ms; texture memory at street level ≤ 500 MB after
+  #2 and ≤ 400 MB after #11.
+- `--compare`: no regression, mean frame time −1 ms or better on the
+  uncapped run.
+- `--memoria baja` year rounds flat.
+- Far cards look the same in a screenshot at 3 km (the before and after
+  side by side in the plan's scratchpad).
+
+### Package 2: ground, roads and terrain (after package 0 steps 1–2; parallel with 1)
+
+Files: roads.ts, terrain.ts, life.ts (road/field GLSL), webgpu/ground.ts,
+groundDetail.ts, labels.ts (atlas mips only), a new terrain.worker.ts.
+scene.ts: only the `createStream` and `buildTerrain` call sites, with
+package 4.
+
+Order:
+1. #1 (road masks; check `setYear`'s time in the year-switch hitch).
+2. #24 (normals RG8, label atlas mips).
+3. #12b (terrain chunks merged per level, tile pictures in a texture
+   array).
+4. #23 (painted tiles in IndexedDB; the worker comes from package 0).
+
+Acceptance:
+- Textures −85 MB or more at every view (probe).
+- The year −1000 → 30 hitch: `setYear` under 150 ms.
+- Load scenario: the canvas 1 s sooner at none and 4g.
+- `--compare` render CPU −0.5 ms at street.
+- Roads and fields look the same from 1 km and 20 km on both renderers
+  (screenshots).
+
+### Package 3: towns and crowds (after package 0 is done: same files)
+
+Files: towns.ts, townPlan.ts, streets.ts, crowd.ts, travel.ts, ecology.ts,
+vegetation.ts, flora.ts, cityWalls.ts, a new towns.worker.ts. scene.ts:
+only `regroundTowns`, with package 4.
+
+Order:
+1. #4's crowd and travel part (typed-array grid, no garbage).
+2. #28 (ecology and planting in a worker, on package 0's scheduler).
+3. Row 45's towns worker (`buildEra` with a ground snapshot).
+4. #13 (crowds on the GPU; needs package 1's storage layout, so last).
+
+Acceptance:
+- Package 0's first-minute and hitch acceptance still holds.
+- Probe at street: towns part < 0.3 ms, crowd garbage < 0.5 MB/s.
+- `cambio-de-año` heap flat; `arrastre` peak heap not higher.
+
+### Package 4: frame loop, labels, loading (after package 0 is done; then owns scene.ts)
+
+Files: scene.ts, labels.ts and webgpu/labels.ts (placing), inspect.ts,
+BibleMap.tsx, Inspector.tsx, landmarks.ts, stories.ts, story.ts,
+src/app/useSpeech.ts, src/app/estudio/mapa/page.tsx, public/sw.js,
+src/app/offlineFiles.ts (chunks), next.config.js, scripts/build-terrain.mjs
+(preload manifest only).
+
+Order:
+1. #18 (labels on change) and #17 (hills amortised).
+2. #8 (lazy JSON).
+3. #9 (preload).
+4. #19 (idle frames).
+5. #12c and #12d.
+6. #27 (prefetch the next story step, on package 0's scheduler).
+7. #26 when the owner drops WebGL.
+
+Acceptance:
+- Load scenario at 4g: map ready ≤ 5 s, longest task ≤ 500 ms.
+- Package 0's first-minute and hitch acceptance still holds.
+- Probe: labels ≤ 0.15 ms on a still frame.
+- Initial JS of /estudio/mapa −150 kB brotli (`next build` output).
+- Offline save still works (`npm run build && npx next start -p 3001`, save,
+  go offline, reload).
+
+### Package 5: GPU passes and post (after package 0 steps 1–2; post-processing is in `main`)
+
+Files: webgpu/post.ts, webgpu/shadows.ts, webgpu/sky.ts, sky.ts,
+webgpu/water.ts, webgpu/waterWaves.ts, webgpu/weather.ts, webgpu/vfx.ts.
+scene.ts: only `setRatio` and the post call, with package 4.
+
+Order:
+1. Price every effect by frame-time ablation with package 0's `--ablate`
+   (post, bloom, TRAA vs SMAA, shafts, shimmer, clouds, weather, shadows 1
+   and 2). Put the table in estudio.md.
+2. `post.warm()` for package 0's step 5 (early: package 0 calls it).
+3. #16 (TRAA upsampling, render scale, dynamic resolution on the pass).
+4. Post targets: half floats only where needed, ping-pong reused; check
+   memory at 2×.
+5. Expose `post.depth()` for package 1's Hi-Z.
+6. #25 (water mips, half-resolution clouds).
+7. Shadows: why the passes cost with no casters (estudio.md), and cached
+   far cascades; the default stays off until the ablation says they fit
+   3 ms.
+
+Acceptance:
+- Ablation table committed.
+- At `--nitidez 2`, uncapped street: mean frame −25 % with upsampling on;
+  screenshots at street level side by side (owner judges).
+- Post target memory at 2× ≤ 200 MB.
+- `--compare` passes.
+
+Dependencies: package 0 steps 1–2 first (tools and baseline). Then 1, 2
+and 5 in parallel with the rest of 0. Then 3 and 4 once 0 is done (they
+share its files). Within that: 1.6 waits for 5.5; 5.2 early, for 0.5; 1.7 and 2.4 both re-import or re-layout assets, so they don't land in
+the same deploy. Package 4's scene.ts lands first each day, and the others
+rebase their small scene.ts lines on it.
+
+## Bench matrix
+
+Not run to the end: the machine stayed at load 33–134 all evening (other
+projects' rustc and next builds, ffmpeg, another Chrome). The one finished
+row, **Jerusalén 1 km, WebGPU, held to 60, with the profiler (load 33.5)**,
+showed:
+- 15.3 fps, mean 66 ms, p95 150 ms, a 2.1 s long frame;
+- the profiler's GPU figure 15.05 ms (the new, undivided sum of
+  timestamps);
+- CPU parts: render 29.2 ms, vegetation 7.0 ms, models 5.4 ms, towns 1.4 ms;
+- 721 MB of GPU memory, a 972 MB heap;
+- **no page errors or warnings** with the shared card depth.
+
+Swamped, so these numbers don't rank anything. `scripts/bench-map/perf/matrix.sh`
+is the matrix to run on a quiet machine (package 0, step 2):
+- A: 1 km, errors;
+- B: `--memoria baja`, 1 km and the year rounds;
+- C: uncapped, ×3 interleaved, at 1 km, street, the overview, the story
+  and the storm;
+- D: ablations at street and 1 km, uncapped: `post=0`, `nubes=0`,
+  `clima=0`, `bosques=0`, `sombras=1`;
+- E: WebGL against WebGPU, held to 60.
+
+**The baseline** (`bench/baseline.json`, 49cd28c) predates post-processing
+and the profiler fix. Its `gpu` values are the old quarter figures, so
+`--compare` will flag GPU ×4 until package 0 re-saves it.
