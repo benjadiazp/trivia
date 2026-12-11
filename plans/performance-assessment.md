@@ -659,7 +659,9 @@ estudio.md "Post-processing" (Package 5) and "Bakes, shadows and AO".
    where the gated effects run (new bench scenarios `ocaso`, `noche`; each
    row records which effects ran). Glow, shafts, grade and clouds are under
    ~1 ms; TRAA ~1-1.5 ms (Mac 2×), ~2-3 ms (phone); shadows +3.5-4.9 ms.
-   Weather and shadows 2 not priced separately (the storm scene ran clean).
+   Street: shadows +3.6 ms (AO on), shadows 2 +2.9, weather off in the noise.
+   The storm scene froze under package 0's warm (`warming` stuck): a 3 s cap
+   added in post.warm; the stuck compile is package 0's to find.
 2. `post.warm()`/`warmPasses()`: package 0's; added a warm of the new chain
    on a Gráficos switch, and the idle effects' targets released after the
    warm (pipelines kept).
@@ -669,7 +671,7 @@ estudio.md "Post-processing" (Package 5) and "Bakes, shadows and AO".
    slightly softer settled, softer fine ground detail in motion, so off by
    default (quality first). «Automático» moves the pass with dynamic
    resolution and keeps the canvas sharp.
-4. Targets: done. ~182 MB at 2× (≤ 200: met; was ~260, ~410 after a warm).
+4. Targets: done. 180 MB at 2× (≤ 200: met; was ~255, ~400 after a warm).
 5. `post.depth()`: done.
 6. #25: the sea's far patches' mips by turns: done. Half-resolution clouds:
    not done, the clouds measured in the noise.
@@ -678,6 +680,13 @@ estudio.md "Post-processing" (Package 5) and "Bakes, shadows and AO".
 Phone defaults: SMAA and no shimmer (package 0's, now `LOW_TIER_DEFAULTS`),
 confirmed by the phone ablation; saved settings from before (version 2,
 every key) no longer hide a changed default (only chosen keys are saved).
+Dynamic resolution on the pass checked on the phone proxy (scale 0.5).
+`--compare bench/baseline-uncapped.json` (single runs, against another
+commit's baseline taken at load 36-100): means 27.7 → 11.2 ms (1 km),
+14.9 → 8.8 (Mediterranean), 9.7 → 8.2 (story); p95 flagged (33 → 54,
+27 → 44), not attributable (streaming and towns in single runs). The
+always-on changes (targets, water mips, shadow cache) have no frame-time
+A/B of their own.
 Found for package 4: transparent Line2 routes copy the frame with mipmaps
 every frame (47 MB at 2× and a full-screen copy and mip chain a frame).
 

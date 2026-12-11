@@ -188,6 +188,8 @@ const SETTLE_FRAMES = 24;
  * finer grid, so a still picture takes longer to come sharp.
  */
 const SETTLE_FRAMES_UP = 48;
+/** The longest a warm (compileAsync) may hold the map's frames. */
+const WARM_HOLD_MS = 3000;
 /** The smallest share of the canvas the scene pass is drawn at (dynamic resolution on the pass). */
 export const MIN_RENDER_SCALE = 0.5;
 /**
@@ -765,13 +767,33 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         renderer.setMRT(currentMRT);
         hide?.();
       }
+      // A cap on the hold (package 5): in the storm scene a warm was seen to
+      // keep `warming` set for the whole benchmark (the map drew nothing for
+      // 20 s and more). A frozen map is worse than a frame drawn while a
+      // compile still runs, so frames go on after WARM_HOLD_MS (the compile
+      // itself goes on). Package 0: find which compile never ends.
+      let held = true;
+      const release = () => {
+        if (!held) return;
+        held = false;
+        warming--;
+      };
+      const cap = setTimeout(() => {
+        console.warn(`post.warm: still compiling after ${WARM_HOLD_MS} ms; frames go on`);
+        renderer.setRenderTarget(currentTarget);
+        renderer.setMRT(currentMRT);
+        release();
+      }, WARM_HOLD_MS);
       try {
         await pending;
       } finally {
+        clearTimeout(cap);
         // three put the pass's outputs back after each step it compiled.
-        renderer.setRenderTarget(currentTarget);
-        renderer.setMRT(currentMRT);
-        warming--;
+        if (held) {
+          renderer.setRenderTarget(currentTarget);
+          renderer.setMRT(currentMRT);
+        }
+        release();
       }
     },
     /** A warm (compileAsync) is under way: draw nothing until it ends. */
