@@ -1,11 +1,15 @@
 // Brings the 3D models made for the map (by Meshy, cleaned up and reduced to
 // three levels of detail in Blender) into the app, compressed for the
-// browser: geometry with meshopt and pictures as KTX2 (scripts/models/ktx2.mjs:
-// Basis ETC1S, kept compressed on the GPU; the map's loader is gltf.ts). That
-// needs KTX-Software's `ktx` (KTX=<path> or --ktx <path>; the owner's is at
-// ~/tools/ktx/bin/ktx); `--webp` makes WebP pictures as before instead. Each
-// file is named by its content's hash (the service worker keeps such files),
-// and src/data/models.json lists them.
+// browser: geometry with meshopt, and each level written twice, its pictures
+// as WebP (`files` in src/data/models.json: the Mac and the iPads load these,
+// the pictures as they were made and the smaller download) and as KTX2
+// (`ktx2`: scripts/models/ktx2.mjs, Basis ETC1S kept compressed on the GPU,
+// for the phones' memory budget; the map's loader is gltf.ts). Both are made
+// from the work folder's PNGs, one lossy step each. KTX2 needs
+// KTX-Software's `ktx` (KTX=<path> or --ktx <path>; the owner's is at
+// ~/tools/ktx/bin/ktx); `--webp` writes the WebP set only (the phones then
+// load it too). Each file is named by its content's hash (the service worker
+// keeps such files).
 //
 // A person baked with its animation (scripts/models/blender-anim.py) also has
 // anim.bin and anim.json: its clips as bone matrices. Its levels keep the 4
@@ -50,44 +54,22 @@ let before = 0;
 let after = 0;
 for (const m of entries) {
   if (only.length && !only.includes(m.id)) continue;
-  const files = [];
   const animPath = `${source}/${m.id}/anim.json`;
   const anim = existsSync(animPath) ? JSON.parse(readFileSync(animPath, "utf8")) : null;
+  const sets = { webp: [], ktx2: [] };
   for (const level of [0, 1, 2]) {
     const input = `${source}/${m.id}/lod${level}.glb`;
     before += readFileSync(input).length;
-    const doc = await io.read(input);
-    if (anim) unskin(doc, anim.bones, m.id);
-    const pbr = await addPbrMaps(doc, `${source}/${m.id}/lod${level}`, m.metal === true, !!ktx);
-    if (pbr && level > 0) addTangents(doc);
-    // A model with Meshy's own PBR keeps its maps, and gets our occlusion.
-    if (!pbr) await addOcclusion(doc, `${source}/${m.id}/lod${level}_orm.png`, !!ktx);
-    // The baked occlusion, contact, cavity and worn edges in the colour
-    // itself, on every level (lod2 too, so nothing pops between them).
-    await bakeIntoAlbedo(doc, `${source}/${m.id}/lod0_bake.png`);
-    // A level without maps (lod2) takes the mean roughness of the one before,
-    // so the switch between them doesn't show.
-    const prevOrm = `${source}/${m.id}/lod${level - 1}_orm.png`;
-    if (!pbr && level > 0 && existsSync(prevOrm)) {
-      const { channels } = await sharp(prevOrm).stats();
-      for (const mat of doc.getRoot().listMaterials()) if (!mat.getMetallicRoughnessTexture()) mat.setRoughnessFactor(+(channels[1].mean / 255).toFixed(3));
+    for (const format of ktx ? ["webp", "ktx2"] : ["webp"]) {
+      const bytes = await importLevel(m, level, input, anim, format === "ktx2" ? ktx : null);
+      after += bytes.length;
+      const hash = createHash("sha1").update(bytes).digest("hex").slice(0, 12);
+      const name = `${m.id}-lod${level}-${hash}.glb`;
+      writeFileSync(new URL(name, out), bytes);
+      sets[format].push(`/models/${name}`);
     }
-    await doc.transform(
-      prune(),
-      dedup(),
-      // The baked maps come already encoded (addPbrMaps); only the colour is compressed here.
-      ...(ktx ? [] : [textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82, slots: pbr ? /^baseColorTexture$/ : null })]),
-      meshopt({ encoder: MeshoptEncoder, level: "medium" })
-    );
-    // Every picture as KTX2, from the PNGs (one lossy step, not WebP's and then Basis's).
-    if (ktx) await texturesToKtx2(doc, ktx);
-    const bytes = await io.writeBinary(doc);
-    after += bytes.length;
-    const hash = createHash("sha1").update(bytes).digest("hex").slice(0, 12);
-    const name = `${m.id}-lod${level}-${hash}.glb`;
-    writeFileSync(new URL(name, out), bytes);
-    files.push(`/models/${name}`);
   }
+  const files = [...sets.webp, ...sets.ktx2];
   let animEntry;
   if (anim) {
     const bytes = readFileSync(`${source}/${m.id}/anim.bin`);
@@ -105,7 +87,8 @@ for (const m of entries) {
     kind: m.kind,
     meters: m.meters,
     tris: m.tris,
-    files: animEntry ? files.slice(0, 3) : files,
+    files: sets.webp,
+    ...(sets.ktx2.length ? { ktx2: sets.ktx2 } : {}),
     ...(animEntry ? { anim: animEntry } : {}),
     referenceFrom: m.referenceFrom,
     ...(m.note ? { note: m.note } : {}),
@@ -124,6 +107,39 @@ if (existsSync(cardsFile)) {
   if (stale.length) console.log(`Cards to bake again (node scripts/bake-cards.mjs --url …): ${stale.join(" ")}`);
 }
 console.log(`\n${(before / 1e6).toFixed(1)} MB → ${(after / 1e6).toFixed(1)} MB`);
+
+/**
+ * One level of a model, as a GLB: its pictures as WebP, or as KTX2 when
+ * `ktxTool` is given (every picture encoded from the PNGs).
+ */
+async function importLevel(m, level, input, anim, ktxTool) {
+  const doc = await io.read(input);
+  if (anim) unskin(doc, anim.bones, m.id);
+  const pbr = await addPbrMaps(doc, `${source}/${m.id}/lod${level}`, m.metal === true, !!ktxTool);
+  if (pbr && level > 0) addTangents(doc);
+  // A model with Meshy's own PBR keeps its maps, and gets our occlusion.
+  if (!pbr) await addOcclusion(doc, `${source}/${m.id}/lod${level}_orm.png`, !!ktxTool);
+  // The baked occlusion, contact, cavity and worn edges in the colour
+  // itself, on every level (lod2 too, so nothing pops between them).
+  await bakeIntoAlbedo(doc, `${source}/${m.id}/lod0_bake.png`);
+  // A level without maps (lod2) takes the mean roughness of the one before,
+  // so the switch between them doesn't show.
+  const prevOrm = `${source}/${m.id}/lod${level - 1}_orm.png`;
+  if (!pbr && level > 0 && existsSync(prevOrm)) {
+    const { channels } = await sharp(prevOrm).stats();
+    for (const mat of doc.getRoot().listMaterials()) if (!mat.getMetallicRoughnessTexture()) mat.setRoughnessFactor(+(channels[1].mean / 255).toFixed(3));
+  }
+  await doc.transform(
+    prune(),
+    dedup(),
+    // The baked maps come already encoded (addPbrMaps); only the colour is compressed here.
+    ...(ktxTool ? [] : [textureCompress({ encoder: sharp, targetFormat: "webp", quality: 82, slots: pbr ? /^baseColorTexture$/ : null })]),
+    meshopt({ encoder: MeshoptEncoder, level: "medium" })
+  );
+  // Every picture as KTX2, from the PNGs (one lossy step, not WebP's and then Basis's).
+  if (ktxTool) await texturesToKtx2(doc, ktxTool);
+  return io.writeBinary(doc);
+}
 
 /**
  * The PBR maps baked for a level (scripts/models/blender-pbr.py), if any:

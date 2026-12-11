@@ -643,6 +643,61 @@ pictures both. What each became:
   copies them into compressed array pages and bakes in the browser only
   what has no file (import-models.mjs drops a re-imported kind's entry).
 
+**Follow-ups (2026-12-11, after the merge; commits 5f78451 … 5fab063):**
+- **The white wedge west of the temple platform** in the 3 km shot is not a
+  card or a model: with every model kind hidden (`models.hide(...)`, the
+  same pose) it stays. It is the temple mount's west gates drawn in code
+  (monuments.ts `templeGates`, Wilson's Arch bridge and Robinson's stair on
+  their piers, from package 3's c510caf/63a394a), merged into one pale mass
+  from 3 km. Package 3's to judge; no card had an unset tile (all 209
+  checked: coverage and brightness per view).
+- **Cards as bright as their models.** No mipmap darkening (mean colour of
+  the opaque texels the same at levels 0-4). The bake lacked the sky's
+  reflection the live models get (scene.environment × 0.6, masonry 0.45):
+  the cards were ~25 % darker in linear light. Now `bakeLight(scene)`
+  (impostors.ts) bakes in the live scene's daylight (its environment, sky
+  light and sun colour and strength; the sun keeps its place over the
+  model), only when the hour's tint is white (else the fixed daylight, so
+  dusk is never applied twice); `bakeCard` refuses a page not in daylight.
+  All 209 baked again. Same pose at 3 km, models forced
+  (`models.setLodScale(40)`) against cards forced (`setLodScale(0.0001)`),
+  mean luminance of the darkest 8 % (the trees): olive groves models 95.8 /
+  cards 94.8 (were 96.8 / 86.8); the city's houses now read as on main
+  (88.4 against main's 87.6; 78.7 before), ~3 % brighter than their models
+  in shadow.
+- **Model pictures by memory tier** (owner priority: quality and load
+  time). `files` in models.json is the WebP set again (restored byte for
+  byte from before the KTX2 conversion: no second lossy step), `ktx2` the
+  ETC1S set; models.ts loads `ktx2` on the low budget (phones) and `files`
+  elsewhere; offlineFiles.ts saves only the device's set (the other is
+  pruned); import-models.mjs writes both from the PNGs (tried on the sheep:
+  6 files, both lists), models-ktx2.mjs makes a missing KTX2 set from the
+  WebP. Cards stay KTX2 everywhere. public/models: 906 GLBs + cards,
+  254 MB in the tree (98 + 153 + 9.5 MB cards); the WebP blobs were
+  already in git history, so the repository grows by nothing new.
+  Checked by file hashes in the page's resource list: the Mac loads the
+  WebP files, `--phone` the KTX2 ones. Downloaded model bytes per view
+  (WebP / KTX2): 3 km 2.6 / 3.6 MB, 1 km 3.6 / 4.6 MB, street 6.8 / 8.4 MB.
+  GPU memory, WebGPU held to 60 (5fab063): Mac 1 km 778 MB, street
+  1042 MB (package 1 with KTX2 everywhere: 556 / 690; main before: 874 /
+  1186), so the Mac's texture acceptance above (≤ 400 MB at street) is
+  further off with WebP, by choice; phone proxy 452 / 490 MB (was 416 /
+  461). Load at 4g: Mac canvas 1.5 s, map ready 1.6 s, first model 1.5 s;
+  phone proxy canvas 3.3 s, map ready 3.4 s, first model 3.3 s.
+- **Year change: models.set off the swap frame** (package 3's finding).
+  webgpu/models.ts `place()` now writes a large list (≥ 2 chunks) a few
+  thousand copies a step on the frame budget into staging copies of the
+  buffers while the old list is drawn, then copies them in at once and
+  sends only the stretch in use; per-model lookups once a model, no arrays
+  per copy. Measured inside the scene's `onModels` (towns.mjs year,
+  instrumented by hand, not committed): models.set 0.4-1.3 ms on the Mac
+  and 0.9-3 ms on the phone proxy for ~30-104 k copies. The swap frame is
+  still 88 ms (Mac) / 255 ms (phone) at -1000/-539 → 30: **ecology.setRoads
+  takes 68-75 ms / 148-218 ms of it**, then inspect.setTown 6-24 ms,
+  contactShadows.set 2-7 ms, wakes 1-4 ms (package 3's and 4's files). A
+  story step that pushes the whole list now shows its copies a few frames
+  later (the steps), not in the same frame.
+
 ### Package 2: ground, roads and terrain (after package 0 steps 1–2; parallel with 1)
 
 Files: roads.ts, terrain.ts, life.ts (road/field GLSL), webgpu/ground.ts,
