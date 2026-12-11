@@ -47,6 +47,8 @@ import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./ter
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
+import { createCountryside, isLiving } from "./countryside"; // [countryside hook, row 29; people hook]
+import { createWakes } from "./wakes"; // [wakes hook, row 32]
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
@@ -77,6 +79,8 @@ export type MapScene = {
   /** Lowers the sounds of the land while the narrator speaks. */
   duck: (on: boolean) => void;
   setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
+  /** [people hook] The people and animals of the towns, roads, camps and fields: off hides them (a story's own stay). */
+  setPeople: (on: boolean) => void;
   /** shiftX: move the places right on screen by this share of its width,
    *  to clear a card on the left. */
   flyTo: (placeIds: string[], options?: { distance?: number; shiftX?: number }) => void;
@@ -406,10 +410,10 @@ export async function createMapScene(
       }
     };
   };
-  /** Compiles what `target` (default: the scene as it is drawn now) needs; resolves when done. */
-  const warm = (target?: THREE.Object3D): Promise<unknown> => {
+  /** Compiles what `target` (default: the scene as it is drawn now; `hidden`: also what is hidden in it) needs; resolves when done. */
+  const warm = (target?: THREE.Object3D, hidden = false): Promise<unknown> => {
     if (!post) return Promise.resolve();
-    const run = () => (disposed ? undefined : post.warm(target, target ? reveal(target) : undefined));
+    const run = () => (disposed ? undefined : post.warm(target, target && hidden ? reveal(target) : undefined));
     warmChain = warmChain.then(run, run);
     return warmChain;
   };
@@ -417,6 +421,11 @@ export async function createMapScene(
   // made (at most a few seconds); then, in idle time, what is hidden now
   // and will be needed at once later (the weather, the effects' passes).
   let firstWarm: "no" | "running" | "done" = post ? "no" : "done";
+  // At most this long behind «Preparando»: what isn't compiled by then is
+  // compiled as it is first drawn. The phone proxy (CPU ÷4) took ~4 s more to
+  // its first picture with a longer wait, for fewer freezes after it; this
+  // keeps the first picture near what it was.
+  const WARM_WAIT = BUDGET.tier === "low" ? 2500 : 4000;
   let pictured = false;
   let onPictured: () => void = () => {};
   const picturedPromise = new Promise<void>((resolve) => (onPictured = resolve));
@@ -426,7 +435,7 @@ export async function createMapScene(
       (function* () {
         // The weather's layers, hidden until it rains, snows or storms.
         const weather = scene.getObjectByName("weather");
-        if (weather) void warm(weather);
+        if (weather) void warm(weather, true);
         yield;
         // Then one frame with every effect's pass run at its present
         // strength (nothing shows): their pipelines made now, not in the
@@ -1543,7 +1552,7 @@ export async function createMapScene(
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
   if (gpuModels) prof.setExtra(gpuModels.stats);
   // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
-  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon"]);
+  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon", "carmelo" /* [tales hook: Elías on the Carmelo, a ridge] */]);
   const CAMPS = new Set(["madian"]);
   // A Midianite herders' camp while Madián is heard of: from the traders who
   // bought José (Génesis 37:28, about 1750 a.E.C.) to the days of the Judges,
@@ -1684,6 +1693,8 @@ export async function createMapScene(
     project: terrain.project,
   });
   disposables.push(farmland);
+  // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
+  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera });
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
   const terraceMaterial = gpu ? (gpu.masonryNodeMaterial(METER) as unknown as THREE.Material) : createMasonryMaterial(METER);
   let terraceMesh: THREE.Mesh | null = null;
@@ -2035,12 +2046,19 @@ export async function createMapScene(
   // with its shadows off (the default; webgpu/shadows.ts).
   const contact = shadows ? null : createContactShadows(scene);
   if (contact) disposables.push(contact);
+  // [people hook] «Capas» › Personas off: the moving people and animals go (not a story's).
+  let peopleShown = true;
+  let storySet = new Set<import("./models").ModelInstance>();
+  const peopleFilter = (m: import("./models").ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
+  const wakes = createWakes(scene); // [wakes hook, row 32]
+  disposables.push(wakes);
   const pushModels = () => {
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
-      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...(creation?.models() ?? [])];
+      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
     contact?.set(list);
     models.set(list);
+    wakes.setCopies(list); // [wakes hook, row 32]
   };
   campChanged = (ground) => {
     pushModels();
@@ -2095,7 +2113,7 @@ export async function createMapScene(
     ecology.refine();
     yield;
     yield* vegetation.regroundSteps();
-    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver]) {
+    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver, countryside /* [countryside hook, row 29] */]) {
       layer?.reground();
       yield;
     }
@@ -2313,10 +2331,17 @@ export async function createMapScene(
     if (plants && cover.update(controls.target, distance)) requestRender();
     prof.end("grass");
     if (lifeOn && distance < 3 && !pv) moveBoats(performance.now() / 1000);
+    // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
+    if (wakes.update(camera.position, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance);
     prof.begin("travel");
     if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
     prof.end("travel");
+    // [countryside hook, row 29] The fields' workers (countryside.ts): chosen near the camera, moved by the clock.
+    prof.begin("countryside");
+    if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) pushModels();
+    if (lifeOn && countryside.instances().length) requestRender();
+    prof.end("countryside");
     prof.begin("creation");
     if (creation) {
       const done = creation.update(Math.min(0.1, seconds - lastCreation), distance, lifeOn);
@@ -2443,7 +2468,15 @@ export async function createMapScene(
     if (firstWarm !== "done") {
       if (firstWarm === "no") {
         firstWarm = "running";
-        Promise.race([warm(), new Promise((resolve) => setTimeout(resolve, BUDGET.tier === "low" ? 8000 : 5000))]).finally(() => {
+        // Layer by layer until WARM_WAIT: a compile can't be stopped once
+        // begun, so each is kept small and no new one starts past the wait.
+        const until = performance.now() + WARM_WAIT;
+        (async () => {
+          for (const layer of [...scene.children]) {
+            if (disposed || performance.now() > until) break;
+            if (layer.visible) await warm(layer);
+          }
+        })().finally(() => {
           firstWarm = "done";
           warmLater();
           requestRender();
@@ -2709,6 +2742,7 @@ export async function createMapScene(
     },
     showModels: (list) => {
       storyModels = list;
+      if (!peopleShown) storySet = new Set(list); // [people hook]
       inspect.setStory(list);
       pushModels();
     },
@@ -2755,6 +2789,7 @@ export async function createMapScene(
       requestRender();
     },
     debug: () => ({
+      countryside: countryside.debug(), // [countryside hook, row 29]
       work: { pending: work.pending, report: work.report },
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
@@ -2847,6 +2882,14 @@ export async function createMapScene(
           requestRender();
         });
       }
+      requestRender();
+    },
+    // [people hook]
+    setPeople(on) {
+      peopleShown = on;
+      storySet = new Set(storyModels);
+      countryside.setShown(on);
+      pushModels();
       requestRender();
     },
     setRoutes(routes) {

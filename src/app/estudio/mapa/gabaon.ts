@@ -13,9 +13,16 @@
 //    whole day while the pursuit goes on (10:12-14).
 // 6. cave: the five kings hide in the cave of Maquedá and are shut in with
 //    great stones (10:16-18).
+// 7. kings: after the pursuit the stones are rolled away and the five kings
+//    brought out before Josué, who tells his men not to be afraid; at sunset
+//    the cave is closed again (10:22-27). Told without the executions: the
+//    kings are led out of sight before the evening comes.
 //
 // Like the rest of story.ts, every frame is a pure function of the step's
 // second t (positions, falls, the sky), so seeking shows the same picture.
+// The fallen play their model's fall clip (ModelInstance.clip, from the
+// moment they fall on the story's clock) where the model has one, and topple
+// only where it hasn't.
 // Only the particles (torches, hail, dust) and the sounds need playing.
 //
 // Illustration, not from the Bible: the numbers of men, the tents, the
@@ -25,18 +32,18 @@ import * as THREE from "three";
 import { METER } from "./units";
 import { setCelestialOverride, sunAt } from "./sky";
 import { placeById } from "./atlas.mjs";
-import type { ModelInstance } from "./models";
+import { MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
 
 type LatLon = [number, number];
 
-export type GabaonPhase = "siege" | "march" | "rout" | "hail" | "sun" | "cave";
-export const GABAON_PHASES: GabaonPhase[] = ["siege", "march", "rout", "hail", "sun", "cave"];
+export type GabaonPhase = "siege" | "march" | "rout" | "hail" | "sun" | "cave" | "kings";
+export const GABAON_PHASES: GabaonPhase[] = ["siege", "march", "rout", "hail", "sun", "cave", "kings"];
 
 /** How long each step's scene lasts, in seconds. */
-export const GABAON_LENGTH: Record<GabaonPhase, number> = { siege: 12, march: 14, rout: 16, hail: 14, sun: 18, cave: 11 };
+export const GABAON_LENGTH: Record<GabaonPhase, number> = { siege: 12, march: 14, rout: 16, hail: 14, sun: 18, cave: 11, kings: 17 };
 
 /** The subjects its shots can name (shots.mjs STORY_SUBJECTS). */
 export const GABAON_SUBJECTS = ["@israel", "@amorites", "@josue", "@sun", "@moon", "@cave", "@kings"] as const;
@@ -131,6 +138,20 @@ class Way {
   }
 }
 
+/** Seconds of the kings step (Josué 10:22-27): the stones rolled away, the
+ *  kings out and before Josué, led away, the stones back at sunset. */
+const KINGS = { open: [2, 5] as const, out: [5, 8.5] as const, away: 11.5, close: [12.5, 15.5] as const };
+
+/** A copy is down (a fall clip playing, or toppled). */
+const down = (o: ModelInstance) => !!o.clip || !!o.tilt;
+/** Which fall clip a model has, if any (models.json `anim`). */
+const fallClip = (model: string, side: number) => {
+  const clips = MODELS[model]?.anim?.clips;
+  if (!clips) return null;
+  const name = side > 0 ? "fall-back" : "fall-front";
+  return clips[name] ? name : clips["fall-back"] ? "fall-back" : null;
+};
+
 /** A soldier: where he stands in the ranks, his own sway, and when he falls (Infinity: never). */
 type Man = { row: number; col: number; jx: number; jz: number; ph: number; fall: number; side: number; torch: boolean; camp: number; cx: number; cz: number };
 
@@ -161,6 +182,8 @@ function army(count: number, cols: number, seed: number, falls: { share: number;
 const AMORITES = 250;
 const ISRAEL = 200;
 const COLS = 6;
+// Israel's men round the cave while the kings are brought out.
+const KING_GUARD = 32;
 
 export function createGabaon(g: GabaonContext) {
   const stand = (x: number, z: number) => g.standAt?.(x, z) ?? g.groundAt(x, z);
@@ -233,7 +256,9 @@ export function createGabaon(g: GabaonContext) {
             ? [...tents, ...men(AMORITES, "soldier-canaan"), ...men(ISRAEL, "soldier-israel")]
             : phase === "sun"
               ? [inst("josue"), ...men(7, "soldier-israel"), ...men(AMORITES, "soldier-canaan"), ...men(ISRAEL, "soldier-israel")]
-              : [...men(5, "soldier-canaan"), inst("josue"), ...men(14, "soldier-israel")];
+              : phase === "cave"
+                ? [...men(5, "soldier-canaan"), inst("josue"), ...men(14, "soldier-israel")]
+                : [...men(5, "soldier-canaan"), inst("josue"), ...men(KING_GUARD, "soldier-israel")];
     lists.set(key, list);
     return list;
   };
@@ -270,11 +295,18 @@ export function createGabaon(g: GabaonContext) {
     o.scale = scale;
     o.visible = true;
     o.tilt = undefined;
+    o.clip = undefined;
     if (m && t > m.fall) {
-      // Down on the ground (toppling, like debris: there is no fall clip yet).
-      const k = smooth(0, 0.6, t - m.fall);
-      o.tilt = [(Math.PI / 2) * 0.97 * k, m.side * 0.25 * k];
-      o.position.y -= 0.15 * unit * k;
+      // Down on the ground: the model's own fall (a clip played once from
+      // the moment he falls, on the story's clock), or toppling like debris
+      // where the model has none.
+      const clip = fallClip(o.model, m.side);
+      if (clip) o.clip = { name: clip, start: m.fall };
+      else {
+        const k = smooth(0, 0.6, t - m.fall);
+        o.tilt = [(Math.PI / 2) * 0.97 * k, m.side * 0.25 * k];
+        o.position.y -= 0.15 * unit * k;
+      }
     } else if (running) o.position.y += Math.abs(Math.sin(t * 11 + (m?.ph ?? 0.37) * 40)) * 0.12 * unit;
   };
   /** Where a man is in flight at t (his place frozen once he falls). */
@@ -360,10 +392,15 @@ export function createGabaon(g: GabaonContext) {
     sun: { hour: sunHour, moon: true },
     // The sun still where it stood.
     cave: { hour: sunHour, moon: true },
+    // The afternoon after the pursuit, to sunset (Josué 10:27).
+    kings: { hour: 16 },
   };
+  /** The kings step's hour at t: afternoon into sunset, in quarter hours (each change redraws the sky). */
+  const kingsHour = (t: number) => Math.round((16 + 2 * smooth(KINGS.away - 1, KINGS.close[1], t)) * 4) / 4;
   let skySet = "";
-  const setSky = (phase: GabaonPhase | null) => {
-    const s = phase ? SKY[phase] : undefined;
+  const setSky = (phase: GabaonPhase | null, t = 0) => {
+    const base = phase ? SKY[phase] : undefined;
+    const s = base && phase === "kings" ? { ...base, hour: kingsHour(t) } : base;
     const key = s ? `${s.hour}|${s.moon}` : "";
     if (key === skySet) return;
     skySet = key;
@@ -385,6 +422,7 @@ export function createGabaon(g: GabaonContext) {
     hail: [["hail", 0.6, 0.85], ["battle", 4, 0.35]],
     sun: [["battle", 8, 0.45]],
     cave: [["march", 3.5, 0.4]],
+    kings: [["march", 0.5, 0.3]],
   };
   let fired = new Set<string>();
   let lastT = 0;
@@ -398,9 +436,9 @@ export function createGabaon(g: GabaonContext) {
     let z = 0;
     let n = 0;
     // Those still on their feet: the fallen stay behind on the way.
-    const standing = list.slice(from, to).some((o) => !o.tilt);
+    const standing = list.slice(from, to).some((o) => !down(o));
     for (let i = from; i < to; i++) {
-      if (standing && list[i].tilt) continue;
+      if (standing && down(list[i])) continue;
       x += list[i].position.x;
       z += list[i].position.z;
       n++;
@@ -457,6 +495,34 @@ export function createGabaon(g: GabaonContext) {
         put(list[n++], p, scale, unit, t, m, t < T - 0.2 && (phase !== "rout" || t > 2.5));
       }
       for (const m of israel) put(list[n++], inRanks(m, way.pursuit, L.isr(t), unit, 0.35, 5, t), scale, unit, t, m, t < T - 0.2);
+    } else if (phase === "kings") {
+      // The kings brought out of the cave before Josué (Josué 10:22-24),
+      // then led away out of sight before the evening (10:26 is not shown).
+      const [cx, cz] = at(CAVE);
+      const [mx, mz] = at(MAQUEDA);
+      const outward = Math.atan2(cx - mx, cz - mz);
+      const josueAt = 11 * unit;
+      for (let i = 0; i < 5; i++) {
+        const k = smooth(KINGS.out[0] + i * 0.45, KINGS.out[0] + 2 + i * 0.45, t);
+        // Out of the mouth to a row before Josué, a little apart.
+        const across = (i - 2) * 1.5 * unit * k;
+        const r = (0.5 + 5.5 * k) * unit;
+        const away = smooth(KINGS.away - 1.2, KINGS.away, t);
+        const side = outward + Math.PI / 2;
+        const x = cx + Math.sin(outward) * r + Math.sin(side) * (across + away * 18 * unit);
+        const z = cz + Math.cos(outward) * r + Math.cos(side) * (across + away * 18 * unit);
+        put(list[n], { x, z, yaw: away > 0.05 ? side : outward }, scale, unit, t, null, (k > 0.02 && k < 0.98) || (away > 0.02 && away < 0.98));
+        list[n++].visible = t > KINGS.out[0] + i * 0.45 && t < KINGS.away;
+      }
+      // Josué facing the cave, then turned to his men (10:25).
+      const turn = smooth(8.8, 9.6, t) * (1 - smooth(11, 11.8, t));
+      put(list[n++], { x: cx + Math.sin(outward) * josueAt, z: cz + Math.cos(outward) * josueAt, yaw: outward + Math.PI + turn * Math.PI }, scale, unit, t, null, false);
+      // His men in a wide half ring before the mouth; those nearest roll the stones.
+      for (let i = 0; i < KING_GUARD; i++) {
+        const a = outward + (i / (KING_GUARD - 1) - 0.5) * 2.4 + Math.sin(i * 7.3) * 0.04;
+        const r = (15 + (i % 3) * 2.2 + Math.cos(i * 3.1) * 0.8) * unit;
+        put(list[n++], { x: cx + Math.sin(a) * r, z: cz + Math.cos(a) * r, yaw: a + Math.PI + Math.sin(i * 5.7) * 0.25 }, scale, unit, t, null, false);
+      }
     } else {
       // The cave at Maquedá: the five kings run in and are shut inside.
       const [cx, cz] = at(CAVE);
@@ -486,7 +552,7 @@ export function createGabaon(g: GabaonContext) {
   let stormCell: { x: number; z: number; r: number; y: number; hail: number } | null = null;
   const props = (phase: GabaonPhase, t: number, unit: number, list: ModelInstance[]) => {
     const storm = phase === "hail";
-    const cave = phase === "cave";
+    const cave = phase === "cave" || phase === "kings";
     group.visible = storm || cave;
     // The storm itself is the map's weather now (weather.ts: the grey sky,
     // lightning, hail falling over the army); the old bank of round clouds
@@ -524,13 +590,20 @@ export function createGabaon(g: GabaonContext) {
       mouth.rotation.set(0, outward, 0);
       mouth.scale.setScalar(2.6 * METER);
       stones.forEach((s, i) => {
-        // From beside the mouth, rolled over it one after another.
-        const k = smooth(6 + i * 0.5, 8 + i * 0.5, t);
+        // From beside the mouth, rolled over it one after another; on the
+        // kings step rolled away first (10:22) and back at sunset (10:27).
+        const k =
+          phase === "kings"
+            ? 1 - smooth(KINGS.open[0] + i * 0.4, KINGS.open[0] + 1.6 + i * 0.4, t) + smooth(KINGS.close[0] + i * 0.4, KINGS.close[0] + 1.8 + i * 0.4, t)
+            : smooth(6 + i * 0.5, 8 + i * 0.5, t);
         const side = (i % 2 ? 1 : -1) * (9 - k * (8 - (i - 2) * 0.9));
         const x = mouth.position.x + Math.cos(outward) * side * METER + Math.sin(outward) * (1 + (i > 2 ? 1.2 : 0)) * METER;
         const z = mouth.position.z - Math.sin(outward) * side * METER + Math.cos(outward) * (1 + (i > 2 ? 1.2 : 0)) * METER;
         const r = (1.1 + (i % 3) * 0.2) * METER;
-        s.position.set(x, stand(x, z) + r * 0.8, z);
+        // On the ground's own samples, not the drawn chunk's (`stand`): by the
+        // knoll a coarser chunk's edge read metres higher and the rolled-away
+        // stone hung in the air beside the cave (seen on the kings step).
+        s.position.set(x, g.groundAt(x, z) + r * 0.8, z);
         s.scale.set(r, r * 0.9, r);
         s.rotation.set(k * 4 * (i % 2 ? 1 : -1), i, 0);
       });
@@ -581,7 +654,7 @@ export function createGabaon(g: GabaonContext) {
       const from = tentCount + (phase === "sun" ? 8 : 0);
       for (let i = 0; i < rate(phase === "sun" ? 10 : 22); i++) {
         const o = list[from + Math.floor(Math.random() * (AMORITES + ISRAEL))];
-        if (o.tilt) continue;
+        if (down(o)) continue;
         g.emit("dust", o.position, 1, 2 * scale, 0.12 * scale);
       }
     }
@@ -602,7 +675,8 @@ export function createGabaon(g: GabaonContext) {
       for (let i = 0; i < rate(160 * k); i++) g.emit("dust", spot(), 1, 1.5, 0.1 * Math.max(1, scale * 0.6));
     }
     // The stones dragged over the cave's mouth raise dust.
-    if (phase === "cave" && t > 6 && t < 10.5) for (const s of stones) if (Math.random() < dt * 4) g.emit("dust", s.position, 1, 1.5, 0.12);
+    const rolling = phase === "cave" ? t > 6 && t < 10.5 : phase === "kings" && ((t > KINGS.open[0] && t < KINGS.open[1] + 1) || (t > KINGS.close[0] && t < KINGS.close[1] + 1));
+    if (rolling) for (const s of stones) if (Math.random() < dt * 4) g.emit("dust", s.position, 1, 1.5, 0.12);
   };
 
   return {
@@ -622,7 +696,7 @@ export function createGabaon(g: GabaonContext) {
       props(phase, t, unit, list);
       if (playing) live(phase, t, unit, list);
       else lastT = t;
-      setSky(phase);
+      setSky(phase, t);
       // The hours pass while the sun stands still (Josué 10:13).
       if (phase === "sun") {
         const hours = Math.floor(((t - 6) / (GABAON_LENGTH.sun - 7)) * 22) + 1;
@@ -642,10 +716,12 @@ export function createGabaon(g: GabaonContext) {
       // Sampled on the second set of copies, so what is drawn stays at the step's own t.
       const sample = (t: number) => place(phase, t, unit, true);
       const tentCount = phase === "siege" || phase === "march" || phase === "rout" ? CAMP_BEARINGS.length * 8 : 0;
+      // Seen from Josué below Bet-Horón; on the kings step from the cave.
+      const [ox, oz] = phase === "kings" ? at(CAVE) : [jx, jz];
       const sky = (dir: () => THREE.Vector3): Subject => () => {
         const d = dir();
-        const y = stand(jx, jz);
-        return { pos: out.set(jx + d.x * 4000 * METER, y + d.y * 4000 * METER, jz + d.z * 4000 * METER) };
+        const y = stand(ox, oz);
+        return { pos: out.set(ox + d.x * 4000 * METER, y + d.y * 4000 * METER, oz + d.z * 4000 * METER) };
       };
       switch (ref) {
         case "@israel":
@@ -654,7 +730,7 @@ export function createGabaon(g: GabaonContext) {
             if (phase === "siege") return { pos: ground(...at(STAGING)) };
             const l = sample(t);
             if (phase === "march") return { pos: centroid(l, tentCount, tentCount + 12) };
-            if (phase === "cave") return { pos: centroid(l, 6, l.length) };
+            if (phase === "cave" || phase === "kings") return { pos: centroid(l, 6, l.length) };
             const from = l.length - ISRAEL;
             return { pos: centroid(l, from, from + 60) };
           };
@@ -666,23 +742,25 @@ export function createGabaon(g: GabaonContext) {
               return { pos: ground(cx, cz) };
             }
             const l = sample(t);
-            if (phase === "cave") return { pos: centroid(l, 0, 5) };
+            if (phase === "cave" || phase === "kings") return { pos: centroid(l, 0, 5) };
             const from = tentCount + (phase === "sun" ? 8 : 0);
             return { pos: centroid(l, from, from + 90) };
           };
         case "@josue":
           return (t) => {
-            if (phase === "cave") return { pos: out.copy(sample(t)[5].position) };
+            if (phase === "cave" || phase === "kings") return { pos: out.copy(sample(t)[5].position) };
             return { pos: ground(jx, jz), yaw: Math.atan2(gx - jx, gz - jz) };
           };
         case "@sun":
-          return sky(() => sunAt(SKY[phase]?.hour ?? sunHour));
+          return (t) => sky(() => sunAt(phase === "kings" ? kingsHour(t) : (SKY[phase]?.hour ?? sunHour)))(t);
         case "@moon":
           return sky(() => moonDir);
         case "@cave":
         case "@kings": {
           const [cx, cz] = at(CAVE);
           const [mx, mz] = at(MAQUEDA);
+          // The kings themselves once out of the cave.
+          if (ref === "@kings" && phase === "kings") return (t) => ({ pos: centroid(sample(Math.max(t, KINGS.out[1])), 0, 5), yaw: Math.atan2(cx - mx, cz - mz) });
           return () => ({ pos: ground(cx, cz), yaw: Math.atan2(cx - mx, cz - mz) });
         }
       }

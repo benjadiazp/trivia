@@ -23,6 +23,8 @@
 import * as THREE from "three";
 import { METER } from "./units";
 import type { Style } from "./cities";
+import { townStone } from "./cityProfiles";
+import { prismOcclusionSteps, type Prism } from "./vertexAO";
 
 type XZ = [number, number];
 
@@ -91,6 +93,8 @@ const FIELDSTONE = "#9a8d76";
 const BASALT = "#57524c"; // Galilee and Basán
 const ASHLAR = "#a09886"; // Greek and Roman dressed stone
 const RUBBLE = "#958a76"; // a stone base under mud brick
+const COAST_STONE = "#a3957a"; // the coast's dressed sandstone (cityProfiles.ts townStone)
+const MARBLE = "#b2aa9a"; // the marble cities' paler ashlar
 
 /** The walls of a town in a year: by town and era where researched, else by its land. */
 export function wallSpec(o: { town: string; era: string; style: Style; basalt: boolean; judean: boolean; radius: number }): WallSpec {
@@ -124,8 +128,15 @@ export function wallSpec(o: { town: string; era: string; style: Style; basalt: b
     // Babilonia's inner wall: mud brick, 6.5 m thick, with towers (it-1 «Babilonia»).
     return { ...BASE, thick: 6.5, height: 12, stone: RUBBLE, upper: "#a77b4e", baseH: 1.5, towerEvery: 22, towerW: 8, merlonW: 1, merlonEvery: 2 };
   if (o.style === "egypt") return { ...BASE, thick: 6, height: 10, stone: RUBBLE, upper: "#b38c5e", baseH: 1.5, towerEvery: 30, merlonW: 1, merlonEvery: 2 };
-  if (o.style === "classical") return { ...BASE, thick: 3, height: 9, stone: ASHLAR, upper: ASHLAR, towerEvery: 45, towerW: 7, towerUp: 4, course: 0.6 };
-  const stone = o.basalt ? BASALT : o.judean ? LIMESTONE : FIELDSTONE;
+  // The stone of its land, by the city's profile (cityProfiles.ts).
+  const land = townStone(o.town, o.style);
+  if (o.style === "classical") {
+    const dressed = land === "marble" ? MARBLE : ASHLAR;
+    return { ...BASE, thick: 3, height: 9, stone: dressed, upper: dressed, towerEvery: 45, towerW: 7, towerUp: 4, course: 0.6 };
+  }
+  // The Phoenician and coastal towns: dressed blocks in courses, more towers.
+  if (land === "coast") return { ...BASE, thick: 4.5, height: 9 + size * 4, stone: COAST_STONE, upper: COAST_STONE, towerEvery: 30, towerW: 8, course: 0.6 };
+  const stone = o.basalt || land === "basalt" ? BASALT : o.judean || land === "limestone" ? LIMESTONE : FIELDSTONE;
   return { ...BASE, thick: 4, height: 7 + size * 5, stone, upper: stone, towerEvery: 35, towerW: 7 };
 }
 
@@ -272,6 +283,8 @@ class Geo {
   anchor = new Uint32Array(4096);
   /** Vertices written. */
   n = 0;
+  /** The solid blocks drawn (for the ambient occlusion, vertexAO.ts prismOcclusion). */
+  solids: Prism[] = [];
   color = new THREE.Color();
   d = 1e6;
   s = 0;
@@ -347,6 +360,7 @@ class Geo {
    * bottom and top: its sides face away from its middle, its top up.
    */
   prism(c: XZ[], yb: number[], yt: number[], bottom = false) {
+    this.solids.push({ c, y0: Math.min(...yb), y1: (yt[0] + yt[1] + yt[2] + yt[3]) / 4 });
     const mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4;
     const mz = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
     for (let i = 0; i < 4; i++) {
@@ -388,6 +402,11 @@ export type CityWall = {
   tris: number;
   /** How long it took to build (ms), for ?depurar. */
   ms: number;
+  /** The ambient occlusion's own time (in steps, after), and from its start to its end. */
+  aoMs: number;
+  aoSpan?: number;
+  /** Works out the ambient occlusion in steps (run by the town's build after the wall is made). */
+  occlusion: () => Generator<string, void, undefined>;
   /** For a new relief (regroundWall): the anchors (x, z, ground as built; local metres), each vertex's and piece's anchor, their heights as built. */
   relief: { anchors: Float32Array; vertexAnchor: Uint32Array; baseY: Float32Array; baseStub: Float32Array; pieceAnchor: Uint32Array; pieceY: Float64Array; applied: Float32Array };
 };
@@ -776,6 +795,9 @@ export function buildCityWall(o: WallOptions): CityWall | null {
         main.quad(v(k, -h, T0), v(k1, -h, T0), v(k1, h - p, T0), v(k, h - p, T0), [0, 1, 0]);
         main.quad(v(k, h - p, T0), v(k1, h - p, T0), v(k1, h - p, T0 + ph), v(k, h - p, T0 + ph), inn);
         main.quad(v(k, h - p, T0 + ph), v(k1, h - p, T0 + ph), v(k1, h, T0 + ph), v(k, h, T0 + ph), [0, 1, 0]);
+        // Its solid for the occlusion: the body to the walk, the parapet on it.
+        main.solids.push({ c: [at(k, -h), at(k1, -h), at(k1, h), at(k, h)], y0: Math.min(B[k], B[k1]), y1: T0 });
+        main.solids.push({ c: [at(k, h - p), at(k1, h - p), at(k1, h), at(k, h)], y0: T0, y1: T0 + ph });
         // Ends: of the run, and of each stretch (back to back while both stand).
         if (k === 0 || st[k].boundary) cap(k, T0, [-s.tx, 0, -s.tz], main);
         if (k1 === N - 1 || st[k1].boundary) cap(k1, T0, [s.tx, 0, s.tz], main);
@@ -932,6 +954,33 @@ export function buildCityWall(o: WallOptions): CityWall | null {
   geometry.setAttribute("color", new THREE.BufferAttribute(join(main.col, detail.col, 3), 3));
   geometry.setAttribute("aDelay", new THREE.BufferAttribute(join(main.delay, detail.delay, 1), 1));
   geometry.setAttribute("aStub", new THREE.BufferAttribute(join(main.stub, detail.stub, 1), 1));
+  // Ambient occlusion by vertex (masonry.ts reads aAO): where towers meet
+  // the curtain, under the parapets, between merlons, and the foot of each
+  // face by the ground at its anchor. The merlons themselves (detail) are
+  // left open: small, and dropped from afar. Worked out after the wall is
+  // made, in steps (`occlusion`, run by the town's build: ~70 ms for
+  // Jerusalén's walls in one go); open until then.
+  const ao = new THREE.BufferAttribute(new Float32Array(main.n + detail.n), 1);
+  geometry.setAttribute("aAO", ao);
+  const solids = [...main.solids, ...detail.solids];
+  const mainAnchor = main.anchor;
+  const mainN = main.n;
+  const built: CityWall = { geometry, detailStart: main.n, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: 0, ms: 0, aoMs: 0, relief: null!, occlusion: null! };
+  built.occlusion = function* () {
+    const t0 = performance.now();
+    let ms = 0;
+    const steps = prismOcclusionSteps(geometry.getAttribute("position").array as Float32Array, geometry.getAttribute("normal").array as Float32Array, solids, (v) => anchors[mainAnchor[v] * 3 + 2], ao.array as Float32Array, 0, mainN);
+    for (;;) {
+      const s0 = performance.now();
+      const r = steps.next();
+      ms += performance.now() - s0;
+      if (r.done) break;
+      yield r.value;
+    }
+    ao.needsUpdate = true;
+    built.aoMs = ms;
+    built.aoSpan = performance.now() - t0;
+  };
   // The bounds from the plan (walls a few tens of metres high), not from every vertex.
   const bx = ((collider.minX + collider.maxX) / 2 - cx) / METER;
   const bz = ((collider.minZ + collider.maxZ) / 2 - cz) / METER;
@@ -953,7 +1002,10 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     pieceY: new Float64Array(pieces.map((p) => p.y)),
     applied: new Float32Array(anchors.length / 3),
   };
-  return { geometry, detailStart: main.n, origin: [cx, y0, cz], pieces, collider, gates: gatesOut, house, tris: total / 3, ms: performance.now() - started, relief };
+  built.tris = total / 3;
+  built.ms = performance.now() - started;
+  built.relief = relief;
+  return built;
 }
 
 /** For the walk: is a body of radius r at x, z (world) inside a wall or a tower? */

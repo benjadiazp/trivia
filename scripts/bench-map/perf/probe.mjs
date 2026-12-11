@@ -33,6 +33,8 @@ const VIEWS = {
   tormenta: `await B.go(30, "jerusalen", 0.1); mapa.weather.setWeatherMode("storm");`,
   historia: `mapa.chooseJourney("babilonia-539"); await B.sleep(6000); mapa.goToStep(2); await B.sleep(2000);`,
   gabaon: `mapa.chooseJourney("gabaon"); await B.sleep(6000); mapa.goToStep(3); await B.sleep(2000);`,
+  // The countryside at work (countryside.ts): over a reaping crew by Jerusalén, ~150 m off.
+  campo: `await B.go(30, "jerusalen", 0.1); await B.sleep(4000); const c = mapa.scene.debug().countryside; const w = c.where("reap") ?? c.where("glean") ?? c.where("flock"); if (w) { const { camera, controls } = mapa.scene.debug(); controls.target.set(w.x, w.y, w.z); camera.position.set(w.x + 0.012, w.y + 0.006, w.z + 0.008); controls.update(); } await B.sleep(3000);`,
 };
 
 

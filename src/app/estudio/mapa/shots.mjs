@@ -57,6 +57,23 @@ export const STORY_SUBJECTS = [
   "@riverbed", // the river where it comes in under the north wall
   "@diversion", // where the river was turned into the canal
   "@camp", // the Persian camp west of the city
+  // The stories told with the weather (tales.ts):
+  "@elias", // Elías (at his altar, on the summit, running to Jezreel)
+  "@altar", // Jehová's altar on the Carmelo
+  "@baal", // Baal's prophets' heap of stones
+  "@crowd", // the people watching on the Carmelo
+  "@servant", // Elías's servant looking to the sea
+  "@raincloud", // the small cloud from the sea, growing
+  "@chariot", // Acab's chariot on the way to Jezreel
+  "@ship", // the ship from Jope in the storm
+  "@jonas", // Jonás thrown into the sea
+  "@boat", // the disciples' boat on the Mar de Galilea
+  "@jesus", // Jesús (in the stern; walking on the water)
+  "@pedro", // Pedro (walking on the water)
+  "@mountain", // Ras Safsafa, the mountain in smoke
+  "@people", // Israel at the foot of the mountain
+  "@ark", // the Ark at the head of the march
+  "@column", // the head of the marching column
 ];
 
 const NUMBERS = ["distance", "height", "angle", "tilt", "fov", "roll"];

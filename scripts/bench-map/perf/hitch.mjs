@@ -92,7 +92,15 @@ await c.stop();
 res = { action: VIEW, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], ...res };
 const out = opt("out", null);
 if (out) writeFileSync(out, JSON.stringify(res, null, 1));
-if (res.error) console.log(`${VIEW}: error ${res.error}`);
+// A budgeted task that threw (frameWork: a town that never got built) fails the run.
+if (res.work?.failed?.length) {
+  console.log(`${VIEW}: FAILED budgeted tasks: ${res.work.failed.join(" | ")}`);
+  process.exitCode = 1;
+}
+if (res.error) {
+  console.log(`${VIEW}: error ${res.error}`);
+  process.exitCode = 1;
+}
 else {
   console.log(`${VIEW}: longest ${res.longest} ms, frames > 50 ms ${res.over50} (${res.sumOver50} ms), > 100 ms ${res.over100}, new pipelines ${res.newPipelines}, shader modules ${res.newShaders}, textures ${res.newTextures}; load ${res.load.join(" → ")}${res.settle.settled ? "" : ` (not settled: ${JSON.stringify(res.settle)})`}`);
   if (res.work) console.log(`  slowest budgeted steps: ${res.work.slow.map((x) => `${x[0]}#${x[2]} ${x[1]} ms`).join(", ")}`);

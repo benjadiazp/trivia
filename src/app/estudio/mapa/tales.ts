@@ -1,0 +1,845 @@
+// Stories told with the weather (roadmap row 50), each a scene of the effect
+// `{ type: "tale", scene }` (journeys.json):
+//
+// - carmel: Elías on the Carmelo after three and a half years without rain
+//   (1 Reyes 18:19-39; Santiago 5:17). Told briefly: Baal's prophets round
+//   a plain heap of stones (no image), Elías repairs Jehová's altar with 12
+//   stones and a trench of water, and the fire comes down.
+// - cloud: on the summit Elías prays; seven times his servant looks to the
+//   sea, and the seventh a small cloud rises from it; the sky goes black,
+//   the wind blows and a downpour falls (1 Reyes 18:41-45).
+// - run: Acab drives his chariot to Jezreel and Elías runs ahead of it in the
+//   rain, some 30 km (18:46).
+// - jonahStorm: the ship from Jope to Tarsis in the storm Jehová sends; the
+//   cargo thrown over, Jonás thrown into the sea, and the sea calm at once
+//   (Jonás 1:4-15). The great fish is not shown.
+// - calm: Jesús crosses the Mar de Galilea at nightfall with his disciples
+//   and other boats; the squall fills the boat and stops at his word
+//   (Marcos 4:35-41).
+// - walkWater: before dawn, the wind against them, Jesús walks on the water;
+//   Pedro walks to him, sinks, is caught, and the wind stops when they are in
+//   the boat (Mateo 14:24-32).
+// - sinai: the third day at the mountain: thunder, lightning, a thick cloud,
+//   smoke as from a kiln and the horn's sound growing louder, the people at
+//   the foot of the mountain (Éxodo 19:16-19).
+// - march: the cloud lifts from the tabernacle and the camp sets out by
+//   divisions for the first time, the Ark ahead (Números 10:11-28, 33, 34).
+//
+// Like gabaon.ts, every frame is a pure function of the step's second t
+// (positions, the weather, the sky), so seeking shows the same picture; only
+// particles and sounds need playing. Research: ~/trivia-research-cache/
+// research/stories.md (§3 Elías, §7d Mar de Galilea) and stories/camp.md.
+//
+// Illustration, not from the Bible: the numbers of people, where they stand,
+// the altars' and the boats' look, the routes, the exact seconds.
+import * as THREE from "three";
+import siteData from "@/data/camp-sites.json";
+import { METER } from "./units";
+import { setCelestialOverride } from "./sky";
+import { setSeaWeather } from "./water";
+import { MARCH_ORDER } from "./camp";
+import type { ModelInstance } from "./models";
+import type { StorySound } from "./ambience";
+import type { VfxKind } from "./vfx";
+import type { Subject } from "./cinema";
+import type { WeatherMode } from "./weather";
+
+type LatLon = [number, number];
+
+export type TaleScene = "carmel" | "cloud" | "run" | "jonahStorm" | "calm" | "walkWater" | "sinai" | "march";
+export const TALE_SCENES: TaleScene[] = ["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march"];
+
+/** How long each scene lasts, in seconds. */
+export const TALE_LENGTH: Record<TaleScene, number> = { carmel: 20, cloud: 19, run: 16, jonahStorm: 20, calm: 18, walkWater: 21, sinai: 16, march: 20 };
+
+/** The subjects their shots can name (shots.mjs STORY_SUBJECTS). */
+export const TALE_SUBJECTS = ["@elias", "@altar", "@baal", "@crowd", "@servant", "@raincloud", "@chariot", "@ship", "@jonas", "@boat", "@jesus", "@pedro", "@mountain", "@people", "@ark", "@column"] as const;
+
+export type TaleContext = {
+  scene: THREE.Scene;
+  project: (lat: number, lon: number) => [number, number];
+  groundAt: (x: number, z: number) => number;
+  standAt?: (x: number, z: number) => number;
+  sound: (name: StorySound, volume?: number) => void;
+  emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
+  note?: (text: string | null) => void;
+};
+
+type TaleWeather = { mode?: WeatherMode; temp?: number; snowLine?: number; cover?: number; overcast?: number; rain?: number; storm?: number; hail?: number; wind?: number; windDir?: number; haze?: number; dust?: number; fog?: number; cell?: { x: number; z: number; r: number; y: number } };
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/** A number from a seed, 0-1. */
+const hash = (i: number, s: number) => {
+  const h = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+
+// --- The places -----------------------------------------------------------------
+// stories.md §3: the test at the traditional el-Muhraqa site on the Carmelo's
+// south-east ridge (Perspicacia names no spot), a summit with a view of the
+// sea, Jezreel ~26 km away in a straight line (the road "at least 30 km").
+const ALTAR: LatLon = [32.67, 35.087];
+const SUMMIT: LatLon = [32.676, 35.072];
+const SEA_CLOUD: LatLon = [32.71, 34.86];
+const JEZREEL: LatLon = [32.557, 35.329];
+const RUN_WAY: LatLon[] = [[32.666, 35.093], [32.655, 35.115], [32.637, 35.15], [32.612, 35.205], [32.588, 35.26], [32.567, 35.305], JEZREEL];
+// The ship some 20 km out from Jope, on the way west to Tarsis (Jonás 1:3).
+const SHIP: LatLon = [32.075, 34.56];
+// The Mar de Galilea: from near Capernaúm toward the other shore, the
+// region of the Gerasenes (Marcos 4:35; 5:1); the night crossing back toward
+// Capernaúm (Juan 6:17, 19: some five or six km out).
+const CALM_WAY: LatLon[] = [[32.872, 35.578], [32.855, 35.6], [32.838, 35.622]];
+const WALK_BOAT: LatLon = [32.845, 35.6];
+// A deep point of the lake, whose ground reads its surface (terrain.ts).
+const LAKE_DEEP: LatLon = [32.83, 35.59];
+// Sinaí: the people at the foot of Ras Safsafa, the northern summit, facing
+// the plain of er-Raha (Perspicacia «Sinaí»; stories/camp.md).
+const SAFSAFA: LatLon = [28.553, 33.962];
+const FOOT: LatLon = [28.5585, 33.9595];
+type Site = { center: LatLon };
+const CAMP = (siteData as unknown as { sites: Record<string, Site> }).sites.sinai.center;
+// Números 10:12: from the wilderness of Sinaí toward that of Parán, north and
+// east (the route between is an illustration).
+const MARCH_BEARING = 28;
+
+/** A way over the ground, in world units. */
+class Way {
+  xz: [number, number][];
+  lengths = [0];
+  constructor(lls: LatLon[], project: (lat: number, lon: number) => [number, number]) {
+    this.xz = lls.map(([a, b]) => project(a, b));
+    for (let i = 1; i < this.xz.length; i++) this.lengths.push(this.lengths[i - 1] + Math.hypot(this.xz[i][0] - this.xz[i - 1][0], this.xz[i][1] - this.xz[i - 1][1]));
+  }
+  get length() {
+    return this.lengths[this.lengths.length - 1];
+  }
+  at(d: number) {
+    const L = this.lengths;
+    d = Math.max(0, Math.min(this.length, d));
+    let i = 1;
+    while (i < L.length - 1 && L[i] < d) i++;
+    const [ax, az] = this.xz[i - 1];
+    const [bx, bz] = this.xz[i];
+    const f = (d - L[i - 1]) / (L[i] - L[i - 1] || 1);
+    return { x: ax + (bx - ax) * f, z: az + (bz - az) * f, yaw: Math.atan2(bx - ax, bz - az) };
+  }
+}
+
+/** A soft round puff of cloud (overlapping blobs, clear at the edges), for sprites. */
+function softPuff() {
+  const S = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = S;
+  const c = canvas.getContext("2d")!;
+  for (let i = 0; i < 16; i++) {
+    const x = S / 2 + (hash(i, 11) - 0.5) * S * 0.38;
+    const y = S / 2 + (hash(i, 12) - 0.5) * S * 0.3;
+    const r = S * (0.14 + hash(i, 13) * 0.16);
+    const grad = c.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, "rgba(255,255,255,0.5)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, S, S);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export function createTales(g: TaleContext) {
+  const stand = (x: number, z: number) => g.standAt?.(x, z) ?? g.groundAt(x, z);
+  const at = (p: LatLon) => g.project(p[0], p[1]);
+  const group = new THREE.Group();
+  group.visible = false;
+  g.scene.add(group);
+
+  // The lake's surface: its ground reads 1 m below it (−213 against −212 m),
+  // and both scale with the relief, so the ratio holds at any relief.
+  const lakeY = () => {
+    const [x, z] = at(LAKE_DEEP);
+    return g.groundAt(x, z) * (212 / 213);
+  };
+
+  // --- Props built here (stock materials: drawn on both renderers) ---------------
+  const stoneMaterial = new THREE.MeshLambertMaterial({ color: "#a39578", flatShading: true });
+  const woodMaterial = new THREE.MeshLambertMaterial({ color: "#6b4a2c" });
+  const waterMaterial = new THREE.MeshLambertMaterial({ color: "#5f8fa6", transparent: true, opacity: 0.85, emissive: "#14323f" });
+  const stoneGeometry = new THREE.DodecahedronGeometry(1, 0);
+  // Jehová's altar: 12 stones (1 Reyes 18:31), wood on top, a trench round it.
+  const altarStones = Array.from({ length: 12 }, () => new THREE.Mesh(stoneGeometry, stoneMaterial));
+  const altarWood = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woodMaterial);
+  const trench = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 48, 1).rotateX(-Math.PI / 2), waterMaterial);
+  // Baal's altar: a plain heap of stones with wood, no image or symbol (stories.md).
+  const baalStones = Array.from({ length: 9 }, () => new THREE.Mesh(stoneGeometry, stoneMaterial));
+  const baalWood = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woodMaterial);
+  // The fire from above: a column of light that fades (the particles do the rest).
+  const fireMaterial = new THREE.MeshBasicMaterial({ color: "#ffbf66", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const fireColumn = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1, 1, 20, 1, true).translate(0, 0.5, 0), fireMaterial);
+  // Cargo thrown from the ship (Jonás 1:5).
+  const cargo = Array.from({ length: 6 }, () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), woodMaterial));
+  // The small cloud from the sea (1 Reyes 18:44): soft puffs facing the camera.
+  const puffMaterial = new THREE.SpriteMaterial({ map: softPuff(), color: "#f4f1ea", transparent: true, depthWrite: false, fog: true });
+  const puffs = Array.from({ length: 14 }, (_, i) => ({ sprite: new THREE.Sprite(puffMaterial), dx: (hash(i, 1) - 0.5) * 2, dy: hash(i, 2), dz: (hash(i, 3) - 0.5) * 1.4, s: 0.6 + hash(i, 4) * 0.6 }));
+  // Each tribe's banner on the march: a pole and a plain cloth in two of the
+  // tabernacle's dyes, as camp.ts draws them (the Bible doesn't say how they looked).
+  const clothMaterials = new Map<string, THREE.MeshLambertMaterial>();
+  const cloth = (c: string) => clothMaterials.get(c) ?? clothMaterials.set(c, new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })).get(c)!;
+  const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+  const banners = MARCH_ORDER.flatMap((d) => d.tribes).map((t) => ({ pole: new THREE.Mesh(boxGeometry, woodMaterial), a: new THREE.Mesh(boxGeometry, cloth(t.flag[0])), b: new THREE.Mesh(boxGeometry, cloth(t.flag[1])) }));
+  const bannerAt: { x: number; z: number; yaw: number }[] = banners.map(() => ({ x: 0, z: 0, yaw: 0 }));
+  const bannerMeshes = banners.flatMap((b) => [b.pole, b.a, b.b]);
+  group.add(...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
+  const props = [...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
+
+  const ways = {
+    run: new Way(RUN_WAY, g.project),
+    calm: new Way(CALM_WAY, g.project),
+  };
+
+  // --- Who is in each scene: fixed lists, written in place every frame ----------
+  const inst = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true });
+  const many = (n: number, models: string[]) => Array.from({ length: n }, (_, i) => inst(models[i % models.length]));
+  const TOWNS = ["israelite-man", "israelite-woman", "israelite-man", "israelite-elder", "israelite-child", "israelite-woman", "israelite-shepherd"];
+  const CREW = ["israelite-fisherman", "israelite-man", "israelite-fisherman"];
+  const order = MARCH_ORDER;
+  // A second set per scene for the shots to sample other moments without moving what is drawn.
+  const lists = new Map<string, ModelInstance[]>();
+  // How many of each kind, at the start of each list.
+  const N = { baal: 40, crowd: 140, boatsCalm: 3, disciples: 11, sinaiPeople: 180, perTribe: 16 };
+  const listOf = (scene: TaleScene, scratch: boolean) => {
+    const key = `${scene}${scratch ? "+" : ""}`;
+    let list = lists.get(key);
+    if (list) return list;
+    switch (scene) {
+      case "carmel":
+        list = [inst("elias"), ...many(N.baal, ["israelite-man"]), ...many(N.crowd, TOWNS)];
+        break;
+      case "cloud":
+        list = [inst("elias"), inst("israelite-man")];
+        break;
+      case "run":
+        list = [inst("elias"), inst("chariot-egypt")];
+        break;
+      case "jonahStorm":
+        list = [inst("merchant-ship"), inst("jonas")];
+        break;
+      case "calm":
+        list = [...many(N.boatsCalm, ["fishing-boat"]), inst("jesus"), inst("pedro"), inst("juan-apostol"), ...many(N.disciples - 2, CREW), ...many(8, CREW)];
+        break;
+      case "walkWater":
+        list = [inst("fishing-boat"), inst("jesus"), inst("pedro"), inst("juan-apostol"), ...many(N.disciples - 2, CREW)];
+        break;
+      case "sinai":
+        list = [inst("moises"), inst("aaron"), ...many(N.sinaiPeople, TOWNS)];
+        break;
+      case "march":
+        list = [
+          inst("priest-with-ark"),
+          ...many(6, ["levite-priest"]),
+          ...order.flatMap((d) => [...d.tribes.flatMap(() => many(N.perTribe, ["israelite-man", "israelite-woman", "israelite-man", "israelite-child", "donkey", "israelite-man", "sheep", "israelite-woman"])), ...(d.levites ? [...many(6, ["levite-priest"]), ...(d.levites === "carts" ? many(4, ["cart", "ox"]) : [])] : [])]),
+        ];
+        break;
+    }
+    lists.set(key, list!);
+    return list!;
+  };
+
+  /** Puts a copy at x, z on the ground (or at y), facing yaw, bobbing while it walks. */
+  const put = (o: ModelInstance, x: number, z: number, yaw: number, scale: number, y?: number) => {
+    o.position.set(x, y ?? stand(x, z), z);
+    o.yaw = yaw;
+    o.scale = scale;
+    o.visible = true;
+  };
+
+  // --- The march order (Números 10:14-28) laid out along the way -------------------
+  const [campX, campZ] = at(CAMP);
+  const bearing = (MARCH_BEARING * Math.PI) / 180;
+  const marchDir = { x: Math.sin(bearing), z: -Math.cos(bearing) };
+
+  // --- Where everyone is at t ----------------------------------------------------
+  const place = (scene: TaleScene, t: number, unit: number, scratch = false) => {
+    const list = listOf(scene, scratch);
+    const scale = unit / METER;
+    let n = 0;
+    if (scene === "carmel") {
+      const [ax, az] = at(ALTAR);
+      // Elías by Jehová's altar, facing it from the west.
+      put(list[n++], ax - 5 * unit, az + 1 * unit, Math.PI / 2, scale);
+      // Baal's prophets round their heap, 30 m west, from morning; still once Elías starts (18:29).
+      const bx = ax - 32 * unit;
+      const still = smooth(6, 7.5, t);
+      for (let i = 0; i < N.baal; i++) {
+        const ring = 6 + (i % 3) * 2.2;
+        const dir = i % 2 ? 1 : -1;
+        const a = (i / N.baal) * Math.PI * 2 + dir * (1 - still) * t * 0.35 + still * dir * 6 * 0.35;
+        const x = bx + Math.cos(a) * ring * unit;
+        const z = az + Math.sin(a) * ring * unit;
+        put(list[n++], x, z, mix(a + (dir * Math.PI) / 2, Math.atan2(ax - x, az - z), still), scale);
+      }
+      // The people in a wide half ring on the slope to the east and south.
+      for (let i = 0; i < N.crowd; i++) {
+        const a = -0.4 + (i / N.crowd) * 2.6 + (hash(i, 7) - 0.5) * 0.05;
+        const r = (24 + (i % 5) * 2.4 + hash(i, 9) * 1.5) * unit;
+        const x = ax - 14 * unit + Math.cos(a) * r;
+        const z = az + Math.sin(a) * r;
+        put(list[n++], x, z, Math.atan2(ax - 14 * unit - x, az - z) + (hash(i, 5) - 0.5) * 0.4, scale);
+      }
+    } else if (scene === "cloud") {
+      const [sx, sz] = at(SUMMIT);
+      // Elías on the summit, facing the sea (west).
+      put(list[n++], sx, sz, -Math.PI / 2, scale);
+      // His servant goes up to look at the sea and comes back: seven times (18:43).
+      const trip = Math.min(7, t / 1.2);
+      const out = trip >= 7 ? 1 : Math.sin((trip % 1) * Math.PI);
+      const back = trip < 7 && trip % 1 > 0.5;
+      put(list[n++], sx - (3 + 22 * out) * unit, sz + 2 * unit, back ? Math.PI / 2 : -Math.PI / 2, scale);
+    } else if (scene === "run") {
+      const L = ways.run.length;
+      // The chariot leaves first; Elías catches it and runs just ahead of it
+      // all the way to Jezreel (kept close, so both are in the frame).
+      const elias = L * smooth(0.3, 14.6, t);
+      const chariot = Math.max(0, elias + 12 * unit * (1 - smooth(2, 5, t)) - 14 * unit * smooth(2, 5, t) - 20 * unit * smooth(14.2, 15.6, t));
+      const e = ways.run.at(Math.min(L, elias));
+      put(list[n++], e.x, e.z, e.yaw, scale);
+      const c = ways.run.at(Math.min(L, chariot));
+      put(list[n++], c.x, c.z, c.yaw, scale);
+    } else if (scene === "jonahStorm") {
+      const [x, z] = at(SHIP);
+      const k = storm(scene, t);
+      // Heading west into the wind, pitching in the swell (y bob, yaw swing).
+      const bob = Math.sin(t * 1.7) * 1.2 * k + Math.sin(t * 2.9) * 0.4 * k;
+      // Its hull down in the water (the model's keel is at its feet).
+      put(list[n++], x, z, -Math.PI / 2 + Math.sin(t * 0.9) * 0.12 * k, scale, (bob - 1.4) * unit);
+      // Jonás over the side (1:15): a fall from the deck into the sea, then gone.
+      const fall = smooth(11, 12.2, t);
+      const side = 5 * unit + fall * 6 * unit;
+      const jo = list[n++];
+      put(jo, x, z + side, Math.PI, scale, (3.2 - 4.6 * fall * fall) * unit + bob * unit * (1 - fall));
+      jo.visible = t > 10.4 && t < 12.6;
+    } else if (scene === "calm" || scene === "walkWater") {
+      const y = lakeY();
+      const k = storm(scene, t);
+      // The boats ride on the waves' crests a little above the still level (the drawn waves move; they don't).
+      const ride = 0.5 * unit * Math.max(0.3, k);
+      const rock = (i: number) => (Math.sin(t * 2.1 + i) * 0.35 + Math.sin(t * 3.3 + i * 2) * 0.15) * k * unit;
+      const boatAt = (i: number) => {
+        if (scene === "walkWater") {
+          // Rowing against the wind toward Capernaúm, little headway.
+          const [bx, bz] = at(WALK_BOAT);
+          const head = Math.atan2(-1, -1.2);
+          const go = (t / TALE_LENGTH.walkWater) * 60 * unit;
+          return { x: bx + Math.sin(head) * go, z: bz + Math.cos(head) * go, yaw: head + Math.sin(t * 0.8) * 0.1 * k };
+        }
+        const p = ways.calm.at(ways.calm.length * mix(0.05, 0.62, t / TALE_LENGTH.calm) - i * 70 * unit);
+        return { x: p.x + Math.cos(p.yaw) * i * 30 * unit * (i % 2 ? 1 : -1), z: p.z - Math.sin(p.yaw) * i * 30 * unit * (i % 2 ? 1 : -1), yaw: p.yaw + Math.sin(t * 0.7 + i) * 0.15 * k };
+      };
+      const boats = scene === "calm" ? N.boatsCalm : 1;
+      for (let i = 0; i < boats; i++) {
+        const b = boatAt(i);
+        put(list[n++], b.x, b.z, b.yaw, scale, y + ride + rock(i));
+      }
+      // Who is in the main boat: places along it (metres from the middle).
+      const b = boatAt(0);
+      const fwd = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };
+      const side = { x: Math.cos(b.yaw), z: -Math.sin(b.yaw) };
+      const inBoat = (along: number, across: number, o: ModelInstance, yaw = b.yaw) =>
+        put(o, b.x + (fwd.x * along + side.x * across) * unit, b.z + (fwd.z * along + side.z * across) * unit, yaw, scale, y + ride + 0.45 * unit + rock(0));
+      if (scene === "calm") {
+        // Jesús in the stern (Marcos 4:38), turned to the sea when he speaks.
+        inBoat(-3.2, 0, list[n++], b.yaw + Math.PI * smooth(9.5, 10.5, t));
+        for (let i = 0; i < N.disciples; i++) inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
+        // The other boats' men (4:36).
+        for (let i = 0; i < 8; i++) {
+          const ob = boatAt(1 + (i % 2));
+          const f = { x: Math.sin(ob.yaw), z: Math.cos(ob.yaw) };
+          put(list[n++], ob.x + f.x * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.z + f.z * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.yaw, scale, y + ride + 0.45 * unit + rock(1 + (i % 2)));
+        }
+      } else {
+        // Jesús comes over the water from the east (Mateo 14:25), then Pedro to him (14:29-31).
+        const towardBoat = smooth(0, 9.5, t);
+        const meet = { x: b.x + side.x * 16 * unit, z: b.z + side.z * 16 * unit };
+        const startJ = { x: b.x + side.x * 160 * unit, z: b.z + side.z * 160 * unit };
+        const pedroOut = smooth(10, 13.2, t);
+        const sink = smooth(12.6, 13.8, t) * (1 - smooth(14.4, 15.2, t));
+        const back = smooth(15.4, 17.6, t);
+        // Jesús: toward the boat, meets Pedro, both back to the boat.
+        let jxz = { x: mix(startJ.x, meet.x + side.x * 6 * unit, towardBoat), z: mix(startJ.z, meet.z + side.z * 6 * unit, towardBoat) };
+        jxz = { x: mix(jxz.x, meet.x + side.x * 1 * unit, smooth(13.4, 14.4, t)), z: mix(jxz.z, meet.z + side.z * 1 * unit, smooth(13.4, 14.4, t)) };
+        jxz = { x: mix(jxz.x, b.x + side.x * 2 * unit, back), z: mix(jxz.z, b.z + side.z * 2 * unit, back) };
+        const ji = list[n++];
+        // Back in the boat, they sit with the rest at the stern.
+        if (back >= 0.98) inBoat(-3.2, 0.5, ji);
+        else put(ji, jxz.x, jxz.z, Math.atan2(b.x - jxz.x, b.z - jxz.z) + (t > 13.4 && t < 15.4 ? Math.PI : 0), scale, y + 0.05 * unit);
+        // Pedro: from the boat's side out toward Jesús, sinks to the chest, caught, back.
+        const pxz = { x: mix(mix(b.x + side.x * 1.2 * unit, meet.x, pedroOut), b.x + side.x * 2.6 * unit, back), z: mix(mix(b.z + side.z * 1.2 * unit, meet.z, pedroOut), b.z + side.z * 2.6 * unit, back) };
+        const pi = list[n++];
+        if (t < 10) inBoat(0.4, 0.8, pi, b.yaw + Math.PI / 2);
+        else if (back >= 0.98) inBoat(-3.2, -0.5, pi);
+        else put(pi, pxz.x, pxz.z, b.yaw + (back > 0.02 ? -Math.PI / 2 : Math.PI / 2), scale, y + 0.05 * unit - sink * 1.1 * unit);
+        for (let i = 0; i < N.disciples - 1; i++) inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, list[n++], b.yaw + (i < 4 ? Math.PI / 2 : (hash(i, 3) - 0.5) * 1.2));
+      }
+    } else if (scene === "sinai") {
+      const [mx, mz] = at(SAFSAFA);
+      const [fx, fz] = at(FOOT);
+      const face = Math.atan2(mx - fx, mz - fz);
+      // Moisés leads the people out of the camp to the foot of the mountain (19:17).
+      const come = smooth(0, 6, t);
+      const fromX = fx - Math.sin(face) * 120 * unit;
+      const fromZ = fz - Math.cos(face) * 120 * unit;
+      put(list[n++], mix(fromX, fx, come), mix(fromZ, fz, come), face, scale);
+      put(list[n++], mix(fromX, fx, come) - Math.cos(face) * 3 * unit, mix(fromZ, fz, come) + Math.sin(face) * 3 * unit, face, scale);
+      for (let i = 0; i < N.sinaiPeople; i++) {
+        const row = Math.floor(i / 20);
+        const col = (i % 20) - 9.5;
+        const back = (10 + row * 3.2 + hash(i, 4) * 1.5) * unit;
+        const across = (col * 2.4 + (hash(i, 6) - 0.5) * 1.4) * unit;
+        const k = smooth(0 + row * 0.25, 6 + row * 0.3, t);
+        const bx = mix(fromX, fx, k) - Math.sin(face) * back + Math.cos(face) * across;
+        const bz = mix(fromZ, fz, k) - Math.cos(face) * back - Math.sin(face) * across;
+        // The trembling: some step back as the sound grows (19:16).
+        const shrink = smooth(9, 12, t) * hash(i, 8) * 4 * unit;
+        put(list[n++], bx - Math.sin(face) * shrink, bz - Math.cos(face) * shrink, face + (hash(i, 2) - 0.5) * 0.5, scale);
+      }
+    } else {
+      // The march: the Ark ahead (10:33), then Judá's division, the
+      // tabernacle's carriers (Guersón and Merarí), Rubén's, the Cohatitas with
+      // the holy things, Efraín's, and Dan's as the rear guard (10:14-28).
+      const lead = smooth(1, TALE_LENGTH.march, t) * 1900 * unit + 300 * unit;
+      const posAt = (d: number, across: number) => {
+        const w = Math.sin(d / (400 * unit)) * 60 * unit;
+        return { x: campX + marchDir.x * d + marchDir.z * -(across + w), z: campZ + marchDir.z * d + marchDir.x * (across + w) };
+      };
+      const yaw = Math.atan2(marchDir.x, marchDir.z);
+      let d = lead;
+      const ark = posAt(d, 0);
+      put(list[n++], ark.x, ark.z, yaw, scale);
+      for (let i = 0; i < 6; i++) {
+        const p = posAt(d - (2 + Math.floor(i / 2) * 1.6) * unit, (i % 2 ? 1 : -1) * 1.4 * unit);
+        put(list[n++], p.x, p.z, yaw, scale);
+      }
+      d -= 45 * unit;
+      let banner = 0;
+      for (const div of order) {
+        for (let ti = 0; ti < div.tribes.length; ti++) {
+          // The tribe's banner at its head.
+          if (!scratch) {
+            const p = posAt(d + 2 * unit, 0);
+            bannerAt[banner] = { x: p.x, z: p.z, yaw };
+          }
+          banner++;
+          for (let i = 0; i < N.perTribe; i++) {
+            const row = Math.floor(i / 4);
+            const p = posAt(d - row * 2.6 * unit - hash(i, ti) * unit, ((i % 4) - 1.5) * 1.9 * unit + (hash(i, ti + 7) - 0.5) * 0.6 * unit);
+            put(list[n++], p.x, p.z, yaw + (hash(i, ti + 3) - 0.5) * 0.2, scale);
+          }
+          d -= (Math.ceil(N.perTribe / 4) * 2.6 + 8) * unit;
+        }
+        if (div.levites) {
+          for (let i = 0; i < 6; i++) {
+            const p = posAt(d - Math.floor(i / 2) * 2.4 * unit, (i % 2 ? 1 : -1) * 1.3 * unit);
+            put(list[n++], p.x, p.z, yaw, scale);
+          }
+          d -= 9 * unit;
+          if (div.levites === "carts")
+            for (let i = 0; i < 4; i++) {
+              // Two carts, each with its ox ahead (Números 7:6-8).
+              const p = posAt(d - Math.floor(i / 2) * 8 * unit - (i % 2 ? 0 : 3.6) * unit, 0);
+              put(list[n++], p.x, p.z, yaw, scale);
+            }
+          d -= 18 * unit;
+        }
+        d -= 30 * unit;
+      }
+    }
+    return list;
+  };
+
+  // --- The weather and the sky -----------------------------------------------------
+
+  /** How stormy a scene is at t (0-1). */
+  function storm(scene: TaleScene, t: number) {
+    switch (scene) {
+      case "jonahStorm":
+        // Jehová hurls a great wind (1:4); calm the moment Jonás is in the sea (1:15).
+        return smooth(0, 4, t) * (1 - smooth(12.3, 13.6, t));
+      case "calm":
+        // The squall comes down on the lake; still at his word (Marcos 4:39).
+        return smooth(2.5, 7, t) * (1 - smooth(10.8, 11.4, t));
+      case "walkWater":
+        // A strong wind against them all night; it stops as they get in (Mateo 14:24, 32).
+        return 0.75 * (1 - smooth(17.6, 18.4, t));
+      case "cloud":
+        return smooth(12.5, 15.5, t);
+      case "run":
+        return 0.6;
+      case "sinai":
+        return smooth(0, 3, t);
+      default:
+        return 0;
+    }
+  }
+
+  const weatherOf = (scene: TaleScene, t: number): TaleWeather => {
+    const k = storm(scene, t);
+    switch (scene) {
+      case "carmel":
+        // Three and a half years without rain: hazy, hot, dusty (stories.md §3).
+        return { mode: "clear", cover: -0.4, overcast: 0, haze: 0.4, dust: 0.15, wind: 3 };
+      case "cloud": {
+        // From the sea (west), so the wind blows toward the east (x).
+        const grey = smooth(10.5, 15, t);
+        return { mode: "clear", cover: -0.3 + 1 * grey, overcast: grey, haze: 0.4 * (1 - grey), rain: smooth(14.2, 16, t), storm: 0.5 * k, wind: mix(3, 15, grey), windDir: 0 };
+      }
+      case "run":
+        return { mode: "rain", cover: 0.7, overcast: 1, rain: 0.85, storm: 0.3, wind: 11, windDir: 0.3 };
+      case "jonahStorm":
+        return { mode: "clear", cover: -0.2 + 0.9 * k, overcast: k, rain: 0.8 * k, storm: 0.9 * k, wind: mix(5, 26, k), windDir: Math.PI * 0.1 };
+      case "calm":
+      case "walkWater":
+        return { mode: "clear", cover: -0.2 + 0.7 * k, overcast: 0.7 * k, rain: scene === "calm" ? 0.6 * k : 0.1 * k, storm: scene === "calm" ? 0.5 * k : 0, wind: mix(1.5, scene === "calm" ? 8 : 7, k), windDir: scene === "calm" ? 0.4 : Math.PI * 0.1 };
+      case "sinai": {
+        // A thick cloud on the mountain, thunder and lightning (19:16): the
+        // storm held over the mountain and the foot of it.
+        const [mx, mz] = at(SAFSAFA);
+        // Warm: the third month (Éxodo 19:1), no snow on the peaks.
+        return { mode: "clear", cover: 0.4, overcast: 0.8 * k, rain: 0.1, storm: k, wind: 8, windDir: 0.6, temp: 24, snowLine: 5000, cell: { x: mx, z: mz, r: 2600 * METER, y: stand(mx, mz) } };
+      }
+      case "march":
+        return { mode: "clear", cover: -0.1, wind: 4 };
+    }
+  };
+
+  /** The sky held at each scene's hour (the moon at the walk on the water). */
+  const hourOf = (scene: TaleScene, t: number) => {
+    switch (scene) {
+      case "carmel":
+        // The test from morning to the evening grain offering (18:26, 29, 36).
+        return 15;
+      case "cloud":
+        return Math.round(mix(16.8, 17.6, t / TALE_LENGTH.cloud) * 4) / 4;
+      case "run":
+        return 17.75;
+      case "jonahStorm":
+        return 11;
+      case "calm":
+        // Evening had come (Marcos 4:35).
+        return 18.75;
+      case "walkWater":
+        // The fourth watch of the night (Mateo 14:25), near Passover: a bright moon.
+        return 4.75;
+      case "sinai":
+        // The third day, when morning came (19:16).
+        return 7.5;
+      case "march":
+        return 9;
+    }
+  };
+  let skySet = "";
+  const setSky = (scene: TaleScene | null, t = 0) => {
+    const hour = scene ? hourOf(scene, t) : null;
+    const key = String(hour);
+    if (key === skySet) return;
+    skySet = key;
+    setCelestialOverride(hour == null ? null : { hour });
+  };
+  // The night's darkness the map adds over the hour's own sky (story.ts setStoryNight).
+  const nightOf = (scene: TaleScene) => (scene === "walkWater" ? 0.25 : scene === "calm" ? 0.2 : 0);
+
+  // --- The props at t ---------------------------------------------------------------
+  const setProps = (scene: TaleScene, t: number, unit: number) => {
+    for (const p of props) p.visible = false;
+    group.visible = scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march";
+    if (scene === "march")
+      banners.forEach((b, i) => {
+        const { x, z, yaw } = bannerAt[i];
+        const y = stand(x, z);
+        const across = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+        const sway = Math.sin(t * 1.3 + i) * 0.1;
+        b.pole.position.set(x, y + 2.2 * unit, z);
+        b.pole.scale.set(0.1 * unit, 4.4 * unit, 0.1 * unit);
+        // The cloth hangs from the top of the pole, two bands of colour.
+        for (const [m, k] of [[b.a, 0], [b.b, 1]] as const) {
+          m.position.set(x + across.x * 0.75 * unit, y + (3.95 - k * 0.6) * unit, z + across.z * 0.75 * unit);
+          m.scale.set(1.5 * unit, 0.6 * unit, 0.04 * unit);
+          m.rotation.set(0, yaw + sway, 0);
+        }
+        for (const m of [b.pole, b.a, b.b]) m.visible = true;
+      });
+    if (scene === "carmel") {
+      const [ax, az] = at(ALTAR);
+      const gy = stand(ax, az);
+      // Built stone by stone (6-9 s), the wood laid, the trench filled (9-11 s);
+      // all of it consumed by the fire (18:38).
+      const gone = smooth(12, 13.6, t);
+      altarStones.forEach((s, i) => {
+        const a = (i / 12) * Math.PI * 2;
+        const k = smooth(6 + i * 0.22, 6.3 + i * 0.22, t) * (1 - gone);
+        s.visible = k > 0.01;
+        s.position.set(ax + Math.cos(a) * 1.3 * unit, gy + 0.45 * unit, az + Math.sin(a) * 1.3 * unit);
+        s.scale.setScalar(0.55 * unit * k);
+        s.rotation.set(i, i * 2, 0);
+      });
+      altarWood.visible = t > 8.8 && gone < 1;
+      altarWood.position.set(ax, gy + (1 + 0.25) * unit, az);
+      altarWood.scale.set(1.8 * unit, 0.5 * unit * (1 - gone), 1.1 * unit);
+      // The trench round it, some 32 m a side (Perspicacia, «Elías»), drawn round.
+      const fill = smooth(9.2, 11, t) * (1 - smooth(12.3, 13.4, t));
+      trench.visible = fill > 0.01;
+      trench.position.set(ax, gy + 0.08 * unit, az);
+      trench.scale.setScalar(9 * unit);
+      waterMaterial.opacity = 0.85 * fill;
+      // Baal's heap, as it stood all day.
+      const bx = ax - 32 * unit;
+      const by = stand(bx, az);
+      baalStones.forEach((s, i) => {
+        const a = (i / 9) * Math.PI * 2;
+        s.visible = true;
+        s.position.set(bx + Math.cos(a) * 1.2 * unit * (i % 3 ? 1 : 0.3), by + (0.4 + (i % 3 ? 0 : 0.6)) * unit, az + Math.sin(a) * 1.2 * unit * (i % 3 ? 1 : 0.3));
+        s.scale.setScalar(0.6 * unit);
+        s.rotation.set(i * 3, i, 0);
+      });
+      baalWood.visible = true;
+      baalWood.position.set(bx, by + 1.35 * unit, az);
+      baalWood.scale.set(1.6 * unit, 0.45 * unit, 1 * unit);
+      // The column of fire, bright for a moment and fading.
+      const f = smooth(11.4, 11.9, t) * (1 - smooth(12.6, 14.5, t));
+      fireColumn.visible = f > 0.01;
+      fireColumn.position.set(ax, gy, az);
+      fireColumn.scale.set(3 * unit, 60 * unit, 3 * unit);
+      fireMaterial.opacity = 0.75 * f;
+    } else if (scene === "cloud") {
+      // A cloud as small as a hand over the sea (18:44), growing and coming in.
+      const [cx, cz] = at(SEA_CLOUD);
+      const [sx, sz] = at(SUMMIT);
+      const born = smooth(8.2, 9.2, t);
+      const grow = smooth(9, 15, t);
+      const come = smooth(10, 17, t);
+      const x = mix(cx, sx, come * 0.85);
+      const z = mix(cz, sz, come * 0.85);
+      // "As small as a man's hand" from 20 km is still a few hundred metres across.
+      const size = mix(350, 2600, grow * grow) * METER;
+      const y = stand(sx, sz) + mix(700, 900, grow) * METER;
+      // Seen from the Carmelo it rises against the low sun over the sea:
+      // backlit, so a grey darker than the glare round it (white was lost in
+      // it), going to the rain's slate as it grows.
+      puffMaterial.color.setRGB(mix(0.5, 0.26, grow), mix(0.49, 0.28, grow), mix(0.5, 0.31, grow));
+      puffMaterial.opacity = born * (1 - smooth(16, 18, t) * 0.7);
+      for (const p of puffs) {
+        p.sprite.visible = born > 0.01;
+        p.sprite.position.set(x + p.dx * size, y + p.dy * size * 0.35, z + p.dz * size);
+        p.sprite.scale.setScalar(size * p.s * 1.3);
+      }
+    } else if (scene === "jonahStorm") {
+      // The cargo thrown over (1:5): crates arcing into the sea and gone.
+      const [x, z] = at(SHIP);
+      cargo.forEach((c, i) => {
+        const t0 = 5 + i * 0.6;
+        const k = clamp01((t - t0) / 1.1);
+        c.visible = t > t0 && t < t0 + 1.4;
+        const side = i % 2 ? 1 : -1;
+        c.position.set(x + (i - 2.5) * 3 * unit, (3 + 2 * Math.sin(k * Math.PI) - 4.5 * k * k) * unit, z + side * (4 + 7 * k) * unit);
+        c.scale.set(1.2 * unit, 0.9 * unit, 0.9 * unit);
+        c.rotation.set(k * 3 * side, i, k * 2);
+      });
+    }
+  };
+
+  // --- Notes on screen ------------------------------------------------------------
+  let noteShown: string | null = null;
+  const note = (text: string | null) => {
+    if (text === noteShown) return;
+    noteShown = text;
+    g.note?.(text);
+  };
+  const noteOf = (scene: TaleScene, t: number) => {
+    if (scene !== "cloud" || t > 11) return null;
+    const n = Math.min(7, Math.floor(t / 1.2) + 1);
+    return n < 7 ? `El ayudante mira hacia el mar: ${n === 1 ? "1 vez" : `${n} veces`}, nada` : "A la séptima vez, una nube pequeña sube del mar";
+  };
+
+  // --- Sounds, once each as their moment passes while playing --------------------------
+  const SOUNDS: Record<TaleScene, [StorySound, number, number][]> = {
+    carmel: [["crowd", 0.5, 0.45], ["fire", 11.5, 0.9], ["crowd", 13.5, 0.7]],
+    cloud: [["thunderFar", 11.5, 0.6], ["thunderNear", 14, 0.6], ["downpour", 14.5, 0.7]],
+    run: [["chariots", 0.4, 0.5], ["thunderFar", 6, 0.5]],
+    jonahStorm: [["thunderNear", 3, 0.6], ["thunderNear", 8.5, 0.5]],
+    calm: [["thunderFar", 6, 0.5]],
+    walkWater: [],
+    sinai: [["thunderNear", 1.2, 0.8], ["ramsHorn", 3, 0.45], ["thunderNear", 6, 0.7], ["ramsHorn", 8, 0.7], ["longBlast", 11.5, 0.9]],
+    march: [["ramsHorn", 0.6, 0.6], ["march", 2, 0.5], ["crowd", 6, 0.4]],
+  };
+  let fired = new Set<string>();
+  let lastT = 0;
+  let current: TaleScene | null = null;
+
+  /** Particles and sounds: only while playing. */
+  const live = (scene: TaleScene, t: number, unit: number, list: ModelInstance[]) => {
+    for (const [name, time, volume] of SOUNDS[scene]) {
+      const key = `${name}@${time}`;
+      if (t < time || fired.has(key)) continue;
+      fired.add(key);
+      if (t - time < 0.5) g.sound(name, volume);
+    }
+    const dt = Math.max(0, Math.min(0.1, t - lastT));
+    lastT = t;
+    if (!dt) return;
+    const scale = unit / METER;
+    const rate = (n: number) => {
+      const k = n * dt;
+      return Math.floor(k) + (Math.random() < k % 1 ? 1 : 0);
+    };
+    const v = new THREE.Vector3();
+    if (scene === "carmel" && t > 11.3 && t < 15.5) {
+      const [ax, az] = at(ALTAR);
+      const gy = stand(ax, az);
+      // Fire coming down onto the altar, then steam where the water was.
+      if (t < 13.2) for (let i = 0; i < rate(160); i++) g.emit("fire", v.set(ax, gy + Math.random() * 40 * unit, az), 1, 2 * scale, 1.6 * scale);
+      if (t < 13.6) for (let i = 0; i < rate(50); i++) g.emit("spark", v.set(ax, gy + 1 * unit, az), 1, 3 * scale, scale);
+      if (t > 12.3) for (let i = 0; i < rate(30); i++) g.emit("smoke", v.set(ax + (Math.random() - 0.5) * 16 * unit, gy, az + (Math.random() - 0.5) * 16 * unit), 1, 3 * scale, 1.2 * scale);
+    }
+    if (scene === "run") {
+      // Spray off the chariot's wheels on the wet road.
+      const c = list[1];
+      for (let i = 0; i < rate(14); i++) g.emit("spray", c.position, 1, 1.5 * scale, 0.3 * scale);
+    }
+    if (scene === "jonahStorm") {
+      const k = storm(scene, t);
+      const ship = list[0];
+      for (let i = 0; i < rate(30 * k); i++) g.emit("spray", v.set(ship.position.x + (Math.random() - 0.5) * 30 * unit, 0, ship.position.z + (Math.random() - 0.5) * 14 * unit), 1, 4 * scale, 1.2 * scale);
+      cargo.forEach((c, i) => {
+        if (c.visible && c.position.y < 0.3 * unit && Math.random() < dt * 8) g.emit("spray", v.set(c.position.x, 0, c.position.z), 3, 2 * scale, scale * (i % 2 ? 0.8 : 1));
+      });
+      if (t > 12 && t < 12.6) g.emit("spray", v.copy(list[1].position).setY(0), rate(80), 2 * scale, scale);
+    }
+    if (scene === "calm" || scene === "walkWater") {
+      const k = storm(scene, t);
+      const y = lakeY();
+      const boat = list[0];
+      for (let i = 0; i < rate(24 * k); i++) g.emit("spray", v.set(boat.position.x + (Math.random() - 0.5) * 10 * unit, y, boat.position.z + (Math.random() - 0.5) * 10 * unit), 1, 2 * scale, 0.7 * scale);
+      // Pedro going down in the waves.
+      if (scene === "walkWater" && t > 12.6 && t < 15) for (let i = 0; i < rate(20); i++) g.emit("spray", v.copy(list[2].position).setY(y), 1, 1.2 * scale, 0.6 * scale);
+    }
+    if (scene === "sinai") {
+      // The mountain smoking like a kiln, Jehová come down on it in fire (19:18).
+      const [mx, mz] = at(SAFSAFA);
+      const top = stand(mx, mz);
+      for (let i = 0; i < rate(22 * storm(scene, t)); i++) g.emit("ash", v.set(mx + (Math.random() - 0.5) * 500 * METER, top + Math.random() * 200 * METER, mz + (Math.random() - 0.5) * 500 * METER), 1, 300, 0.6);
+      for (let i = 0; i < rate(8); i++) g.emit("fire", v.set(mx + (Math.random() - 0.5) * 120 * METER, top, mz + (Math.random() - 0.5) * 120 * METER), 1, 40, 14);
+    }
+    if (scene === "march") for (let i = 0; i < rate(16); i++) g.emit("dust", list[Math.floor(Math.random() * list.length)].position, 1, 2 * scale, 0.12 * scale);
+  };
+
+  /** Where everyone is drawn, sampled for the shots without moving what is drawn. */
+  const out = new THREE.Vector3();
+  const ground = (x: number, z: number) => out.set(x, stand(x, z), z);
+  const centroid = (list: ModelInstance[], from: number, to: number) => {
+    let x = 0;
+    let z = 0;
+    let y = 0;
+    let n = 0;
+    for (let i = from; i < Math.min(to, list.length); i++) {
+      x += list[i].position.x;
+      y += list[i].position.y;
+      z += list[i].position.z;
+      n++;
+    }
+    return n ? out.set(x / n, y / n, z / n) : out.set(0, 0, 0);
+  };
+
+  return {
+    begin(scene: TaleScene) {
+      current = scene;
+      fired = new Set();
+      lastT = 0;
+    },
+    /** Draws the scene at t; its figures (one list per scene), darkness and weather. */
+    at(scene: TaleScene, t: number, unit: number, playing: boolean) {
+      if (current !== scene) this.begin(scene);
+      const list = place(scene, t, unit);
+      setProps(scene, t, unit);
+      if (playing) live(scene, t, unit, list);
+      else lastT = t;
+      setSky(scene, t);
+      note(noteOf(scene, t));
+      // The waves on the water follow the storm (water.ts).
+      const k = storm(scene, t);
+      if (scene === "jonahStorm") setSeaWeather({ wind: mix(5, 26, k), storm: k, direction: Math.PI * 0.1 });
+      // The lake's waves are drawn, not felt by the boats (they ride at one level), so they are kept below the gunwale.
+      else if (scene === "calm" || scene === "walkWater") setSeaWeather({ wind: mix(1.5, scene === "calm" ? 8 : 7, k), storm: 0.45 * k, direction: scene === "calm" ? 0.4 : Math.PI * 0.1 });
+      else setSeaWeather(null);
+      return { list, night: nightOf(scene), weather: weatherOf(scene, t) };
+    },
+    /** Where a shot's subject is (null: not one of these scenes'). */
+    subject(ref: string, scene: TaleScene, unit: number): Subject | null {
+      // A second list per scene would be needed to sample other moments without
+      // moving what is drawn; these subjects are read at the step's own t or
+      // fixed places, so the drawn list is sampled and put back.
+      const sample = (t: number) => place(scene, t, unit, true);
+      const of = (fn: (t: number) => THREE.Vector3, yaw?: number): Subject => (t) => ({ pos: out.copy(fn(t)), yaw });
+      switch (ref) {
+        case "@elias":
+          return of((t) => sample(t)[0].position);
+        case "@altar":
+          return () => ({ pos: ground(...at(ALTAR)), yaw: -Math.PI / 2 });
+        case "@baal": {
+          const [ax, az] = at(ALTAR);
+          return () => ({ pos: ground(ax - 32 * unit, az) });
+        }
+        case "@crowd":
+          return of((t) => centroid(sample(t), 1 + N.baal, 1 + N.baal + N.crowd));
+        case "@servant":
+          return of((t) => sample(t)[1].position);
+        case "@raincloud": {
+          return (t) => {
+            const [cx, cz] = at(SEA_CLOUD);
+            const [sx, sz] = at(SUMMIT);
+            const come = smooth(10, 17, t);
+            return { pos: out.set(mix(cx, sx, come * 0.85), stand(sx, sz) + 750 * METER, mix(cz, sz, come * 0.85)) };
+          };
+        }
+        case "@chariot":
+          return of((t) => sample(t)[1].position);
+        case "@ship":
+          return () => ({ pos: out.set(...((p) => [p[0], 0, p[1]] as const)(at(SHIP))), yaw: -Math.PI / 2 });
+        case "@jonas":
+          return of((t) => sample(Math.max(10.5, Math.min(t, 12.4)))[1].position);
+        case "@boat":
+          return of((t) => sample(t)[0].position, undefined);
+        case "@jesus":
+          return of((t) => sample(t)[scene === "calm" ? N.boatsCalm : 1].position);
+        case "@pedro":
+          return of((t) => sample(t)[scene === "calm" ? N.boatsCalm + 1 : 2].position);
+        case "@mountain":
+          return () => ({ pos: ground(...at(SAFSAFA)) });
+        case "@people":
+          return of((t) => centroid(sample(t), 0, 2 + N.sinaiPeople));
+        case "@ark":
+          return of((t) => sample(t)[0].position, (MARCH_BEARING * Math.PI) / 180);
+        case "@column":
+          return of((t) => centroid(sample(t), 7, 7 + N.perTribe * 6));
+      }
+      return null;
+    },
+    clear() {
+      current = null;
+      group.visible = false;
+      setSky(null);
+      note(null);
+    },
+    dispose() {
+      this.clear();
+      g.scene.remove(group);
+      for (const m of [stoneGeometry, boxGeometry, altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
+      puffMaterial.map?.dispose();
+      for (const m of [stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
+    },
+  };
+}
+
+export type Tales = ReturnType<typeof createTales>;

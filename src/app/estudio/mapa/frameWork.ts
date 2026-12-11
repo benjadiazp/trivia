@@ -35,7 +35,12 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
   let idleId = 0;
   let disposed = false;
   // For ?depurar and the benchmarks: the longest single step so far.
-  const stats = { longestStep: 0, longestName: "", steps: 0, slow: [] as [string, number, number][] };
+  const stats = { longestStep: 0, longestName: "", steps: 0, slow: [] as [string, number, number][], failed: [] as string[] };
+  // A task that throws: logged, and kept for the benchmarks, which fail on any.
+  const fail = (name: string, err: unknown) => {
+    console.error(`frameWork: ${name} failed`, err);
+    if (stats.failed.length < 20) stats.failed.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
+  };
   const channel = typeof MessageChannel !== "undefined" ? new MessageChannel() : null;
 
   const step = (e: Entry) => {
@@ -44,7 +49,7 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
     try {
       r = e.task.next();
     } catch (err) {
-      console.error(`frameWork: ${e.name} failed`, err);
+      fail(e.name, err);
       r = { done: true, value: undefined };
     }
     const ms = performance.now() - t0;
@@ -143,10 +148,12 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
         },
       };
     },
+    /** A failure inside a task that goes on (a town that failed to build): logged and counted. */
+    fail,
     /** Tasks still queued (the benchmarks wait for none). */
     pending: () => queue.length,
     /** For ?depurar: what is queued and the longest step so far. */
-    report: () => ({ queued: queue.map((e) => `${e.name} (${e.steps} steps, ${Math.round(e.ms)} ms)`), ...stats, longestStep: Math.round(stats.longestStep * 10) / 10 }),
+    report: () => ({ queued: queue.map((e) => `${e.name} (${e.steps} steps, ${Math.round(e.ms)} ms)`), ...stats, failed: [...stats.failed], longestStep: Math.round(stats.longestStep * 10) / 10 }),
     dispose() {
       disposed = true;
       queue.length = 0;

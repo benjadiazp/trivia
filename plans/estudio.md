@@ -12,7 +12,7 @@ the rounds below.
 | # | Request | Status |
 |---|---------|--------|
 | 1 | Crowd system: groups of people moving realistically (steering, avoiding each other, gathering) | done (crowd.ts) |
-| 2 | City system: each city its own look and feel (architecture mix, density, colours, landmarks) | in progress (cityProfiles.ts: regional stone, markets, shore) |
+| 2 | City system: each city its own look and feel (architecture mix, density, colours, landmarks) | mostly done (cityProfiles.ts: regional stone, markets, shore, crowds by role; 2026-12-11: `townStone` gives each town its land's stone, read by cityWalls.ts without touching towns.ts: Judean limestone, Galilean basalt, the coast's dressed sandstone for Jope, Tiro and Sidón (courses, more towers), Greek and Roman ashlar, paler for the marble cities Atenas, Corinto and Éfeso; Egypt's and Mesopotamia's great buildings in brick (monuments.ts)). 2026-12-11: vertex AO on the city walls (cityWalls.ts, vertexAO.ts `prismOcclusionSteps`: the towers, curtains and parapets as prisms; the corners where towers meet the curtain, the walk under the parapet, between merlons, the foot of each face by its anchor's ground; worked out in steps after the wall is made, ~47 ms in all for Jerusalén's walls, ~1 ms a step, one marked hook in towns.ts); the temple mount's gates (monuments.ts `templeGates`, from the research's positions: Huldah double and triple on the south wall at the top of steps from the Ofel, Robinson's Arch with its stair down to the Tiropeón, Barclay's and Warren's at the street, Wilson's bridge, Tadi, the east gate; seen: the Huldah gates and their steps, Robinson's stair, Barclay's gate, Wilson's bridge end-on; the east gate's openings drew only their stone frames with a gatehouse, now on the wall itself, not seen again). The towns.ts part (2026-12-11, after package 0's merge): footings in the town's land stone, streets paved with slabs in the Greek and Roman towns (seen at Éfeso), packed earth elsewhere (Jerusalén unpaved, research §4), darker on Galilee's basalt (seen at Capernaúm), silt in Egypt and Mesopotamia. Left: a roof and plaster palette per land, the stalls in the land's stone. |
 | 3 | People behave differently by city (fishermen, soldiers, merchants, market crowds, pilgrims) | done (roles per city profile) |
 | 4 | First-person walk through a city (mouse/keys on the Mac, touch on the iPad) | done (walk.ts; collisions with houses, buildings, walls) |
 | 5 | Shadows the M5/M4 can afford (sun shadow map near the camera) | in progress (shadows agent): cascaded sun/moon shadows and screen-space AO on ?webgpu, contact shadows on WebGL, Substance-style bakes (AO, curvature, cavity, ground contact) for all models |
@@ -31,25 +31,25 @@ the rounds below.
 | 18 | Cities that disappear leave ruins by what happened to them | done: places carry `until` and `fate` (ruins, burned, fire); Nínive, Hai, Sodoma added; Jericó burned until rebuilt, Jerusalén after 70 |
 | 19 | Skills to generate models, sound effects and other assets | done: .claude/skills (map-models, map-sounds, map-code-assets, map-test, bible-research); scripts/models |
 | 20 | Houses inconsistent: some textured, some flat | done: Meshy houses per style; masonry.ts draws stone, plaster, brick and earth on everything still built in code |
-| 21 | Landmarks and great buildings with Meshy | done: 13 great buildings on Meshy PBR; still in code: the Royal Portico (its model broke), the stronghold of Zion; landmarks of other lands done (2026-12-10, meshy-t2 15000 + n1, 15 credits each, free PBR step): temple of Ártemis at Éfeso, Parthenon at Atenas, Ishtar gate at Babilonia (redone with bulls only, no dragons: owner, Marduk's symbol), Caesarea's theatre and aqueduct (its picture redone without the tiled roof), the Pharos at Alejandría (new place). In src/data/sites.json (real coordinates, years, fitted measures from the sources), taken as buildings by the generated towns; cards in landmarks.json. The Pharos stands in the sea: the terrain has no Pharos island |
+| 21 | Landmarks and great buildings with Meshy | done: 13 great buildings on Meshy PBR; still in code: the Royal Portico (its model broke; monuments.ts draws it as a basilica of four rows of columns with a high nave, Josefo's description: kept), the stronghold of Zion; landmarks of other lands done (2026-12-10, meshy-t2 15000 + n1, 15 credits each, free PBR step): temple of Ártemis at Éfeso, Parthenon at Atenas, Ishtar gate at Babilonia (redone with bulls only, no dragons: owner, Marduk's symbol), Caesarea's theatre and aqueduct (its picture redone without the tiled roof), the Pharos at Alejandría (new place). In src/data/sites.json (real coordinates, years, fitted measures from the sources), taken as buildings by the generated towns; cards in landmarks.json. The Pharos stands in the sea: the terrain has no Pharos island |
 | 22 | Performance for what is still to come | done: reversed depth buffer (the ground's GPU time halved), detail chosen once for all models, full pass only when the camera moves, grass in two layers; next: animation by vertex textures |
 | 23 | Animations for the models | done for 7 townspeople (man, woman, shepherd, child, farmer, water carrier with her jar held on the shoulder, elder remade in an A-pose so Meshy rigs him, library "Casual Walk") and 4 soldiers (Israel, Canaan, Egypt, Rome: walk, idle, fall-back, fall-front; shield and spear rigid); left: dinosaurs (quadruped rig), the other 4 soldiers (~24 credits) |
-| 24 | Destruction in the stories (Jericó's walls) | done: debris.ts (blocks fall, bounce, settle; seekable). Battle falls: ModelInstance.clip = { name, start } plays a fall once from a time on the story clock (clipClock) and holds it, seekable, WebGL and WebGPU (see map-models skill); no story uses it yet |
+| 24 | Destruction in the stories (Jericó's walls) | done: debris.ts (blocks fall, bounce, settle; seekable). Battle falls: ModelInstance.clip = { name, start } plays a fall once from a time on the story clock (clipClock) and holds it, seekable, WebGL and WebGPU (see map-models skill); Gabaón's fallen Amorites use it (2026-12-11) |
 | 25 | Ground detail up close | done: groundDetail.ts pictures on land, fields and streets; groundCover.ts stones and shrubs; next: soften the patch edge, more grass and flowers on dry land |
 | 26 | Accurate placement; terrain adapting around buildings | done: things sampled over their footprint; stone footings on slopes; the ground levelled under great buildings of 20 m and more (pads.ts, in the tiles' own heights, so mesh and groundAt agree). Houses get footings, not pads: the finest mesh has a vertex every 30 m |
 | 27 | Streets connected; clear exits through the gates | done: streets.ts; one network per town, a main street from each gate to the market round the buildings, a gate where a street crosses an inner wall, a road from each gate to the nearest highway |
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
-| 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
+| 29 | The countryside at work | first version done (2026-12-11, countryside.ts, see "The countryside at work" below): crews by parcel and season from farmland.ts's `parcels()` and `WORK` (ploughing and sowing with a yoke of oxen, reaping with binders and stooks of sheaves, gleaning, pulling flax, pruning, the vintage, beating olives), flocks with their shepherds on fallow, oxen treading the threshing floors in summer, a lime kiln and a potter's yard outside walled towns, fishermen's boats on the Mar de Galilea, cedar loggers and oxen hauling logs in the Lebanon; existing models only (walk and idle clips: work shown by place, pace and pauses), props in code; 420 copies at most (120 on the low budget) within ~1 km of the camera. Third check (2026-12-11): threshing, kiln, potter's yard and fishing boats seen; props regrounded; far crews still (see the section). Next: work clips (bending, swinging: a Meshy animation per kind, ~3 credits each, from the library), smiths, tanners, quarries, farmsteads and hamlets, kiln smoke |
 | 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | done: WebGPU is the default (owner, 2026-12-10: "60hz is fine"); WebGL is the fallback (no adapter, ?webgl, Gráficos); settings saved before the switch no longer pin WebGL. Next: three's per-draw CPU (merge terrain pieces), then delete the WebGL path |
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | done (sky.ts per-hour physical sky, cube map, stars, moon phase, setCelestialOverride) |
-| 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Next: boat wakes, caustics, spray in storms, sky.ts's cube of the sky in the reflection |
-| 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | done (gabaon.ts, journey "gabaon", see "The battle for Gabaón" below): six steps (the five kings camped round Gabaón, the night march from Guilgal with torches, the rout at dawn up Bet-Horón, hail on the descent to Azecá under a storm bank, the sun held over Gabaón and the moon over the valley of Ayalón with the hours passing on screen, the kings shut in the cave at Maquedá); narration recorded. Next: a fall clip for the soldiers, tilt on ?webgpu |
+| 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Boat wakes (2026-12-11, wakes.ts): two arms of soft foam at the Kelvin angle behind boats under way (over 0.8 m/s), from each boat's track, both renderers. Next: caustics, spray in storms, sky.ts's cube of the sky in the reflection |
+| 33 | Story: the battle for Gabaón, the sun stands still (Josué 10) | done (gabaon.ts, journey "gabaon", see "The battle for Gabaón" below): six steps (the five kings camped round Gabaón, the night march from Guilgal with torches, the rout at dawn up Bet-Horón, hail on the descent to Azecá under a storm bank, the sun held over Gabaón and the moon over the valley of Ayalón with the hours passing on screen, the kings shut in the cave at Maquedá), and a seventh (2026-12-11): the five kings brought out of the cave before Josué and the cave closed again at sunset (Josué 10:22-27, told without the executions); the fallen play their fall clips (both renderers); narration recorded for the first six |
 | 34 | Walls that adapt to the terrain and stay contiguous | done: cityWalls.ts builds each town's walls in code, one mesh per town in metres around its middle. Stations every 4 m, mitred corners, the foot below the lowest ground across the wall, the top smoothed along it and stepped in courses; parts follow a new relief by anchors along the wall. A parapet with merlons (dropped beyond 1.5 km by draw range), towers at corners and every 22–45 m. Gates: in stone walls built in code (two towers, a passage at street height); in mud-brick walls (Jericó, Egypt, Mesopotamia) the Meshy city-gate, made in that style; both tried. Rahab's house in Jericó's gap. Stone or mud brick by land and era (plans/research/walls.md). Each ~10 m stretch carries its fall time; the vertex shader takes it down to a stub (cityWallMaterial.ts: one uniform per falling town; a TSL positionNode later). Walk collisions follow the wall line, with a clear passage at every gate (91 gates in 41 towns probed in 30 E.C.). Gates far from the ring (the temple mount's own) no longer cut it; gates onto the temple courts get no street; inner walls along the ring are left to the ring. Jerusalén in 30 E.C.: 80k triangles, built in 50–100 ms |
 | 35 | Cinematic cameras for storytelling (owner, 2026-12-09) | done (cinema.ts): shots on the story clock (establish, dolly, orbit, crane, track, ground, path, locked, lookUp), cuts and blends, handheld, clearance over ground, sea and buildings; Jericó and the Red Sea filmed; "Cine" mode (bars, no panels, C; Esc or a touch gives the camera back); camera keyframes in the workbench. Next: shots for more steps, depth of field on ?webgpu |
 | 36 | UI to show what is what and who is who: name tags, highlight, info cards | done (inspect.ts, Inspector.tsx, src/data/landmarks.json): tags over the great buildings, named gates, pools and named people when close (by importance, faded by distance, no overlaps, 12 at most); hover (Mac) or tap (iPad) highlights a building or person with a box; a tap opens a card (what it is, years it stood or the periods it is shown in, a summary, references, sources, related events; people link to the genealogy and list their events); "¿Qué es esto?" (Q) labels one or two of each kind of thing in view and lists the kinds; hidden in Hoy. Content for the owner to review: 51 buildings, 15 gates, 80 kinds. Next: a rim glow in TSL on the picked model, tags for the countryside's workplaces once they exist |
 | 37 | Music for the stories: suspense, epic, sacred... fitting each story | first version done (score.ts, see "Music" below): 12 ElevenLabs cues (about 5,300 credits), beds per step, the Jericó and Red Sea hits on their moments, a music button. The owner listens and judges; the exploring bed is recorded but off |
 | 38 | The Earth before Adán: the creative days of Génesis 1 on the timeline, with dinosaurs and volcanoes (owner, 2026-12-09) | done (see "Creation" below): a "Creación" era without dates, a 10-step story, creation.ts, six dinosaur models; to do: narration clips, animated dinosaurs, the WebGPU materials adopting the hooks |
-| 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. Next: the march of Números 10 as a story effect, Elim's 70 palms and 12 springs |
+| 39 | Israel's camp in the wilderness, with the tents (owner, 2026-12-09) | done (camp.ts; research in ~/trivia-research-cache/research/stories/camp.md): ~300,000 goat-hair tents for ~3 million people laid out by Números 2-3 (tabernacle court 44.5 × 22.2 m in the middle, Levites round it, four divisions of three tribes with plain banners), on flat-ground masks per stop (scripts/build-camp-sites.mjs → src/data/camp-sites.json; at Sinaí the plain of er-Raha and the wadis within ~7 km on foot, ~1/3 of the tents fit); shown only while Israel is there (Sinaí 1513 loose and 1512 with the tabernacle, Cadés 1511 and 1474, Moab 1473, Guilgal 1472-1468; Sucot, Mará, Elim, Hor on their Éxodo steps); far rows / small tents / code tents / Meshy tents by distance, people on the lanes (crowd.ts), folds, fires, morning manna, pillar of cloud by day and fire by night. The march of Números 10 (2026-12-11): an Éxodo step at Sinaí in 1512 (tales.ts `march`, camp.ts `MARCH_ORDER`), the Ark ahead, the four divisions in their order with their banners, the tabernacle's carriers and carts after Judá's, the holy things after Rubén's. From the middle distance (2026-12-11): at 1.2-3 km Sinaí's camp was a faint dotted grid; the small tents are now wider once a block has no near tents and the rows of runs take over from 900 m (was 1.6 km): at 1.2 km the rows round the tabernacle now read. From 3 km the camp round the tabernacle is still almost unseen although ~18,000 row and ~15,000 small-tent copies are drawn (the far band toward the wadi shows): not yet explained (a 1.5 m lift of the rows did not change it); to look into with the ground hidden. Next: Elim's 70 palms and 12 springs; the tents struck as the march leaves |
 | 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
 | 41 | Jerusalén in 1943 was the generic round town; towns without a plan must look like real towns (owner, 2026-12-09) | done (see "Early Jerusalén and the generated towns" below): Salem and Jebús researched and drawn; generated towns sized by age, walled by rule, fitted to their hill, gates to the roads and the water, streets grown street by street; a new year's towns built a few at a time between frames, nearest first (row 45); to do: build towns in a worker, courtyard compounds |
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
@@ -60,8 +60,8 @@ the rounds below.
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
 | 49 | Clouds in the sky itself, so the water reflects them (owner, 2026-12-10: "a sky with some clouds during the day, so the reflections would add realism") | done (sky.ts, both paths): cumulus and cirrus painted in the dome on a layer over the camera, placed by the cloud field the ground's shadows read, coverage by region, season and story cover, lit by the sun and moon, in the cube map; see "The sky per hour" |
-| 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | first version done (see "Weather" below): weather.ts draws the weather by region, month and day from Perspicacia's climate (Nisán ... Adar, also the crops' season); «Clima» choice (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) in WeatherControls.tsx; story effect `weather`, fair weather in steps without it; WebGPU: rain, snow, hail and dust round the camera, splashes, lightning, wet ground and streets with puddles, snow by altitude, valley mist; both paths: grey deck, dust haze, flash, cloud cover and shadows, wind on the clouds, grass and water; 5 new sounds; Gabaón's hail on it. Next: story steps (Elías on Carmelo, Jonás, the calming of the sea, Sinaí), wadis running, sails and tree sway, snow on roofs from afar |
-| 51 | The UI rethought (owner, 2026-12-10: "the panels are overlapping each other ... they take a huge portion of the screen ... contextual menus, hide a bit more elements ... grouping the stories in a dedicated section") | done (see "Map UI" below): a slim top bar, «Historias» by period, a story player mode, five toolbar buttons with popovers, a one-line timeline, a context menu, the profiler in its own corner, 44 px targets and bottom sheets for the iPad. Next: a people layer in «Capas» when the scene can hide the crowds, real durations per story once the scenes report them |
+| 50 | Weather system (owner, 2026-12-10: "can we add a weather system?") | first version done (see "Weather" below): weather.ts draws the weather by region, month and day from Perspicacia's climate (Nisán ... Adar, also the crops' season); «Clima» choice (Automático, Despejado, Nublado, Lluvia, Tormenta, Niebla, Viento del desierto, Nieve) in WeatherControls.tsx; story effect `weather`, fair weather in steps without it; WebGPU: rain, snow, hail and dust round the camera, splashes, lightning, wet ground and streets with puddles, snow by altitude, valley mist; both paths: grey deck, dust haze, flash, cloud cover and shadows, wind on the clouds, grass and water; 5 new sounds; Gabaón's hail on it. Weather stories (2026-12-11, tales.ts): Elías on the Carmelo (3 steps), Jonás (3), the calming of the sea and the walk on the water (2 Jesús steps), Sinaí's thunder on the Law step, the march from Sinaí (Números 10); narration recorded. Next: wadis running, sails and tree sway, snow on roofs from afar |
+| 51 | The UI rethought (owner, 2026-12-10: "the panels are overlapping each other ... they take a huge portion of the screen ... contextual menus, hide a bit more elements ... grouping the stories in a dedicated section") | done (see "Map UI" below): a slim top bar, «Historias» by period, a story player mode, five toolbar buttons with popovers, a one-line timeline, a context menu, the profiler in its own corner, 44 px targets and bottom sheets for the iPad. A people layer in «Capas» (2026-12-11: «Personas», `scene.setPeople`, hides the moving people and animals of the towns, roads, camps and fields, not a story's). Next: real durations per story once the scenes report them |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene, roads looking more real.
@@ -802,7 +802,18 @@ On `?webgpu` the sea, the Mar de Galilea and the Mar Salado are new
   Mac shared with 2–6 other agents' map tabs, so ±0.3 ms): water (mesh +
   FFT) ~0.45 ms at Galilee close up, within noise at the Jope coast, ~0.8 ms
   with open sea filling the screen from 2 km; the FFT compute ~0.12–0.15 ms.
-- Not done: boat wakes, caustics, spray in storms, the lakes' real beds
+- Boat wakes (2026-12-11, `wakes.ts`, marked hooks in scene.ts): the boats
+  among the map's copies (fishing boats, merchant ships, the stories'
+  boats) keep a track of 16 points, one every 0.35 s; two arms of foam
+  spread from behind the stern at 19.5° each side, thinning with age, a
+  streaked alpha texture across and along them; nothing for a boat slower
+  than 0.8 m/s (a fishing boat drifting over its nets left white flakes)
+  or over 4 km from the eye. One mesh, 40 boats at most. Seen only as
+  flakes behind a drifting fishing boat (hence the threshold); a wake
+  behind a boat under way not yet caught in a still. The calmed storm's
+  boats sit under the squall's waves (the disciples seen chest-deep at
+  6.5-8 s): tales.ts's ride over the waves is too low for that wind.
+- Not done: caustics, spray in storms, the lakes' real beds
   (Galilea's bed is ~1 m under its surface in the data: storm troughs are
   clamped there), trees standing in the lake near Capernaúm (vegetation).
 
@@ -1445,6 +1456,40 @@ loading and on first use, goes first. The tools are in
   - hashed models, tiles and music are served `immutable`, and the service
     worker serves models from its copy first;
   - the sea's FFT is skipped while no water is in view.
+- **Package 0, the freezes (2026-12-11).** The owner saw them on the
+  iPhone 17. Its tables, before and after, are in the assessment file.
+  - **The bench:**
+    - `npm run bench:mapa` now runs the performance tools: `--first-minute`,
+      `--hitch`, `--probe`, `--load`, `--ablate`.
+    - `--phone` is a proxy for the iPhone: 402×874 at 3×, `?memoria=baja`,
+      the CPU slowed 4×.
+    - Every scenario waits for the map to settle before it is measured.
+    - Only one bench runs on the machine at a time, under a lock
+      (guard.mjs). Its Chrome and its server die with it, and an orphaned
+      Chrome is cleared at the next start.
+    - The baseline was saved again (the old one predated the profiler fix).
+  - **One frame budget for the building work** (frameWork.ts). The
+    builders run as generators, a few milliseconds at a time after each
+    frame:
+    - the towns, whose new year shows in one swap;
+    - the reground after finer ground arrives;
+    - the card bakes, a row of views at a time;
+    - the road masks.
+  - **The storm's freeze was the sky.** Each new environment probe was a
+    new texture, and three rebuilt every material's nodes for it, every
+    second while clouds were out. The probe now redraws into its own
+    target. A storm went from 316 new pipelines to 11.
+  - **A storm's fog no longer makes the tiles reload.** Tiles stream for
+    the clear-weather view.
+  - **Pipelines are compiled before the first picture.** This uses
+    `compileAsync`, for the scene pass's own target and outputs, with
+    frames held meanwhile; «Preparando el mapa…» shows while it runs. When
+    the map is idle, the weather layers and the effects' gated passes are
+    compiled too.
+  - **The ground's photos and height files are read in a worker.** It is
+    built from a Blob, because the bundled worker never started. That may
+    also be true of masonry.worker.ts: still to check.
+  - **Phones** start with SMAA instead of TRAA, and without the shimmer.
 
 ### Bakes, shadows and AO (owner, 2026-12-10)
 
@@ -1722,9 +1767,118 @@ the note that it was after Jericó and Hai.
 - **Illustration, not from the Bible:** numbers of men, tents, torches, the
   routes between the named places, the clouds, Josué's exact place, the
   cave's look.
-- **Left:** a fall clip for soldiers (Meshy animation); `tilt` is not read by
-  webgpu/models.ts, so on ?webgpu the fallen stand; the march of the kings
-  out of the cave (Josué 10:22-27) is not shown.
+- **Falls** (2026-12-11): a man who falls plays his model's `fall-back` or
+  `fall-front` clip from the second he falls (`ModelInstance.clip`, on the
+  story clock), so seeking stands him up again; the toppling (`tilt`) is
+  kept only for models without fall clips. The camera's subjects and the
+  dust skip the fallen either way. Checked at the hail step, second 9: 80 of
+  the 250 Amorites playing a fall on ?webgpu.
+- **The kings brought out** (2026-12-11, phase `kings`, 17 s, step 7,
+  Josué 10:22-27): the stones rolled away from the cave's mouth, the five
+  kings led out to stand before Josué with his men in a half ring, Josué
+  turning to his men (10:25), the kings led aside and out of sight before
+  the evening (the executions and the stakes of 10:26 are not shown, only
+  said in the text), and the stones rolled back as the sky goes to sunset
+  (16:00 to 18:00). Shots: the knoll from the plain, the stones, the kings
+  from in front with the cave behind, Josué, a crane up into the dusk.
+  Music `stillness`, then `sacred`. Its narration line is new (recorded with
+  the weather stories' lines).
+- **Seen** (2026-12-11, free camera after `seek` with
+  `scene.debug().cinema.release("inPlace")`): a fallen Amorite close up
+  lies in his `fall-front` pose on the ground; the kings step at 7, 10 and
+  14 s (the kings out of the cave, Josué turned to his men, the crane into
+  the dusk). A rolled-away stone hung in the air beside the cave (placed on
+  the drawn chunk's height, metres above the samples by the knoll): now on
+  the ground's samples. Left: the kings come out with the Canaanite
+  soldier's sword and shield (the only rigged Canaanite model); an unarmed
+  royal model would need Meshy (~6 credits with its rig and walk).
+- **Babilonia by day** (2026-12-11): the Persian soldier (rigged with a walk
+  the pass before) seen close in Ciro's camp at the diversion step,
+  standing with his spear; his walk itself not caught in a still.
+
+### The countryside at work (2026-12-11, row 29)
+
+`countryside.ts`, hooked into scene.ts by three marked lines (create, a
+per-frame update beside the travellers', its copies in `pushModels`).
+- **Who works where:** every parcel within ~1 km of the camera's target is
+  asked what its crop needs this season (`WORK`, the season from
+  `fieldUniforms.fieldSeason`, i.e. the weather's month); about a third of
+  those in season are being worked, a hash of the parcel deciding, so the
+  same parcels work every visit. Fallow parcels get a flock and its
+  shepherd. Nearest first, up to the budget (420 copies, 120 on the low
+  memory budget). Chosen again when the target moves ~250 m, the parcels
+  change or the season changes; a crew that stays keeps its copies.
+- **How:** every member's place is a pure function of the clock, in the
+  parcel's own frame (along and across its rows), so nothing drifts: the
+  ploughman behind his yoke walks the furrow and turns at the end, lane by
+  lane, a sower behind; reapers creep along the rows in short steps (a
+  stretch, a pause), binders follow, stooks (code, `sheaves`) appear over
+  what is reaped; gleaners wander slowly; olive pickers and grape gatherers
+  move from tree to tree and stand at each, a donkey waits; flocks drift
+  round their shepherd. The threshing floors the towns keep (their spots,
+  14 m) get two oxen treading round and a man winnowing, from the barley
+  harvest to the end of summer. Outside walled towns, a lime kiln and a
+  potter's yard (code, `lime-kiln`, `potter-yard`) with a man each, where
+  no parcel is. On the Mar de Galilea, six fishing grounds off the north
+  shore with a boat and two fishermen each; in the Lebanon, four logging
+  sites with a stack of cedar logs (`cedar-logs`) and a yoke of oxen
+  dragging a log (`cedar-log`) up and down.
+- **Checked** (production build, ?webgpu, Belén 30 E.C. from ~500 m):
+  Nisán 57 crews (reaping, gleaning, flocks, ploughing; 420 copies), Hesván
+  ploughing and sowing everywhere (382), Ab the vintage (270).
+- **Left:** only walk and idle clips, so nobody bends, swings a sickle or
+  beats a tree (a library clip per kind would cost ~3 credits each, after
+  rigging the models that lack one); the oxen and flocks glide (no animal
+  rigs); no threshing seen at Belén (its town set down no floor that year);
+  kiln smoke; smiths, tanners, quarries, farmsteads.
+- **Second check (2026-12-11, after merging package 0's bench guard):**
+  Jerusalén 30 E.C. 166-184 copies (reaping, gleaning, flocks); the
+  Lebanon logging crew seen (oxen dragging a log among the cedars, 960
+  a.E.C.). Personas off takes the model layer's CPU from 3.6 ms to 0.15 ms
+  at a field by Jerusalén (the people and animals cost ~3.4 ms of frame
+  CPU: a target for the performance agents). Not seen yet: the fishing
+  boats (none chosen at Capernaúm from ~1 km: the lake test or the
+  shore-town test is likely wrong), the potter's yard and lime kiln at
+  Jerusalén (none chosen), threshing floors anywhere. The kiln, yard and
+  log props keep the ground height they were placed on: not re-grounded
+  when finer tiles arrive.
+- **Third check (2026-12-11, seen through scripts/bench-map/perf/look.mjs):**
+  - Threshing floors: none before because the default season (Nisán,
+    0.45) fell just outside `season > 0.45`; now from 0.42. Seen at
+    Jerusalén: two oxen treading round the floor, the winnower beside it.
+  - Kiln and potter's yard: the spot 45-65 m out from the town was always in
+    a field (Jerusalén's outskirts are all parcels). Now `freeSpot` tries
+    rings round the town for open, fairly level ground off fields, roads,
+    the gates' streets, the town's own spots and water; Jerusalén's potters
+    toward the Hinnom (Jeremías 19:2). Seen: the round kiln with its man
+    by a terrace of olives, the yard's shade on a slope south of the city.
+  - Fishing boats: the fixed grounds were 1.4-2 km from Capernaúm, past the
+    800 m town test, and one was on land. Now grounds are found on the Mar
+    de Galilea (open water, 150 m from any shore) 0.5-1.5 km off each shore
+    town of the year, three a town. Seen off Capernaúm: a boat with its two
+    fishermen; lifted 0.6 m over the still level (its hull sank under the
+    drawn waves).
+  - Regrounding: the props move with the crews; `reground()` is in
+    scene.ts regroundSteps (marked) and sets every copy on the new ground.
+    A check of the ground at the view's target had regrounded everyone
+    every frame (two loaded tiles answer a point a few centimetres apart):
+    now only over half a metre.
+  - Cost: each crew is moved every frame only while its people are over
+    ~10 px tall, 15/s or 4/s smaller, once a second out of view; under
+    ~3 px a crew's copies stand still as plain copies (moving again from
+    6 px; a new set of copies at most every 1.5 s). Nothing allocated per
+    frame. Measured (A/B in one page, Jerusalén 30 E.C. from 1 km, the
+    profiler's parts averaged over 8 s): the countryside's own part is
+    0.01-0.03 ms on the Mac and was 0.07 ms on the phone proxy; with the
+    countryside alone off the model layer's part doesn't move (Mac 1.43 →
+    1.46 ms, phone 1.85 → 2.05 ms), while all people off takes it to 0.2 ms
+    (Mac) and 0.37 ms (phone). So the ~1.2 ms (Mac) / ~1.7 ms (phone) is
+    the towns' crowds and the travellers in the model layer, not the
+    countryside: the probe shows webgpu/models.ts `update` allocating ~22
+    MB/s (clipState's array per moving copy per frame) and crowd.ts `step`
+    ~11 MB/s. For package 1.
+  - Left: the props are plain copies (a new ground reaches them with a new
+    set of copies); the kiln's and yard's spot is found once per layout.
 
 ### Plants and farmland (2026-12-10)
 
@@ -1849,11 +2003,18 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   restores the full river and the afternoon, the sky back to normal after.
   On `?webgpu` the river, hall and letters draw (the towns themselves aren't
   on WebGPU yet). The siege is by day into dusk, so the water is seen falling.
-- **Left:** record the 8 narration lines (dry run: about 1,586 script
-  characters, ~550-650 credits); sounds of the feast, wading and a gate
+- **2026-12-11:** the Persian soldier rigged and given a walk (Meshy
+  check 1 + rig 5 credits, the rig's own walk, the idle made in the bake,
+  his spear held rigid; re-baked and imported), so the 96 in the riverbed
+  and the guards walk instead of gliding; the great buildings drawn in code
+  in Mesopotamia and Egypt (palace, courts, Esagila, the summer palace) are
+  now brick (monuments.ts reads each building's era style in towns.json:
+  fired brick in Mesopotamia, mud brick in Egypt), the stone tones turned
+  to brick, wood and gold kept. The ziggurat and the Ishtar gate are Meshy
+  models and keep their own colours.
+- **Left:** sounds of the feast, wading and a gate
   (only existing sounds are used: crowd, march, fire); Persian soldiers have
-  no walk or fall clips yet (they glide); the great buildings are drawn as
-  pale ashlar, not brick; the hall's people are generic models (no Belsasar
+  no fall clips; the hall's people are generic models (no Belsasar
   or Daniel model); info cards for the new buildings; the Hanging Gardens;
   the town's walkers cross the bridge's street at ground level, under the
   deck; the existing event «Decreto de Ciro» (537, at Babilonia) stands
@@ -1964,8 +2125,10 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   - Cámara: Acercar, Alejar, Ver todo (0), Pantalla completa (F), Cine (C),
     Caminar, «Tomar la cámara» while a story films.
   - Capas: Territorios (T), Lugares, Rutas de los viajes, ¿Qué es esto? (Q),
-    Animación. Lugares and Rutas are session-only (not saved). No people
-    layer: the scene has no switch for the crowds yet.
+    Personas, Animación. Lugares, Rutas and Personas are session-only (not
+    saved). Personas (2026-12-11) filters the copies sent to the model layer
+    (scene.ts `setPeople`, a marked hook): moving people and animals go,
+    a story's stay; the countryside's crews stop being chosen.
   - Hora y clima: the hour slider, presets, «El tiempo pasa»; a marked slot
     for WeatherControls (row 50).
   - Sonido: Narrador, Música, Sonidos del lugar (ambience.ts follows the
@@ -2102,14 +2265,62 @@ appendix B15 was not found by the search.
   in a storm with a bolt, the Hermón and Anti-Lebanon under snow from
   ~20 km (Sebat), Siquem's valley in dawn mist (Tamuz), Beer-seba in the
   east wind's dust, Gabaón step 4 before and after, the hour panel.
+- **Stories told with the weather** (2026-12-11, `tales.ts`, effect
+  `{ type: "tale", scene }`, check:mapa knows its scenes; research in
+  ~/trivia-research-cache/research/stories.md §3 and §7d). Like gabaon.ts,
+  each frame a pure function of the step's second; each scene returns its
+  people, its night and a weather that changes over the step (the story's
+  weather, not the «Clima» choice), sets the sea's waves (water.ts) and holds
+  the sky at its hour.
+  - New journey **Elías y la sequía** (hacia 935 a.E.C., Acab's reign; places
+    Monte Carmelo, natural, at el-Muhraqa, and Jezreel, a city):
+    `carmel` (20 s) a dry hazy afternoon, Baal's prophets circling a plain
+    heap of stones (no image), 140 people on the slope, Elías building
+    Jehová's altar of 12 stones, the trench filling, a column of fire coming
+    down and everything consumed (fire, sparks, steam); `cloud` (19 s) Elías
+    on the summit facing the sea, his servant going to look seven times (a
+    counter on screen), a small cloud rising from the sea (sprites growing
+    and darkening as they come in), the sky going black, the wind from the
+    sea and a downpour; `run` (16 s, scale 6) Acab's chariot and Elías in the
+    rain along the north edge of the plain to Jezreel, Elías ahead.
+  - New journey **Jonás** (hacia 844 a.E.C.; place Jope, a city): Jope, the
+    `jonahStorm` (20 s) some 20 km out on the way west (the cargo thrown over,
+    Jonás thrown in, the sea calm at once; the fish is not shown), Nínive.
+  - **Jesús** gets two steps at Capernaúm: `calm` (hacia 31 E.C., 18 s) three
+    boats crossing at nightfall, Jesús in the stern, the squall and the sudden
+    calm at 11 s; `walkWater` (hacia 32 E.C., 21 s, the fourth watch) the boat
+    rowing against the wind, Jesús coming over the water, Pedro walking out,
+    sinking to the chest, caught, both back in the boat and the wind stopping.
+    Boats and people ride at the lake's level (its ground reads 1 m below
+    it); the waves are drawn but not felt, so the lake's storm is kept to
+    10 m/s of wind (stronger waves hid the boat).
+  - **Éxodo**: the Law step at Sinaí gets `sinai` (16 s, scale 2): the people
+    led out to the foot of Ras Safsafa, a storm cell over the mountain
+    (lightning, thunder, a thick cloud), smoke rising as from a kiln, the
+    horn growing louder (Éxodo 19:16-19); no snow (the third month). A new
+    step **El campamento se pone en marcha** (1512) with `march` (above).
+  - Shots: new subjects `@elias @altar @baal @crowd @servant @raincloud
+    @chariot @ship @jonas @boat @jesus @pedro @mountain @people @ark @column`.
+    Fast subjects (Elías's run) take no lag or lead: at story speed a lead
+    of 0.2 s is hundreds of metres.
+  - Checked on the production build (?webgpu, headless): each scene seeked
+    at two or three seconds; fixes made from what was seen (the Carmelo got
+    a generated town until added to the places without towns; the boat sank
+    under the lake's storm waves; the walk's close shot went under the
+    water; the Sinaí peaks got snow from the storm preset).
+  - Third check (2026-12-11): the small cloud was in its shot (sprites
+    at the frame's middle, full opacity) but white against the low sun's
+    glare over the sea; now grey, backlit, darkening to slate as it grows:
+    seen at 9.5 s and growing at 11.5 s.
+  - Left: the route lines of the journeys cross the close shots (all
+    stories); the run's chariot is the Egyptian chariot model; people can't
+    kneel or fall on their faces (no clips); the walk's Jesús and Pedro
+    stand on the drawn water, which moves more than the level they keep.
 - **Not done:** wadis running after rain; tree sway (webgpu/models.ts is
   the performance agent's), sails; dew only on the ground; snow on Meshy
   roofs only by the faces' normal; WebGL particles; the WebGPU water's
-  reflection of the flash. Story ideas for later: Elías on Carmelo (1 Re
-  18:44, 45: the small cloud from the sea, then the downpour), Jonás's
-  storm (Jon 1:4), the calming of the sea (Mr 4:37-39), walking on the
-  water in the wind (Mt 14:24-32), Sinaí's thunder and cloud (Éx 19:16),
-  the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
+  reflection of the flash. Story ideas for later (the first five
+  are done, above): the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
   wheat harvest (1 Sa 12:17, 18), the east wind that dried Jonás's plant
   (Jon 4:8).
 

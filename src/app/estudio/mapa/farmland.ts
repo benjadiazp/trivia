@@ -969,8 +969,10 @@ export function createFarmland(ctx: FarmlandContext) {
             if (++n % 400 === 0) yield;
           }
     },
-    /** Every parcel of the year (for the workers and animals to come). */
+    /** Every parcel of the year (for the workers and animals: countryside.ts). */
     parcels: () => all,
+    /** The towns of the year as handed over (their outline and the spots they keep: countryside.ts). */
+    towns: () => towns,
     version: () => version,
     year: () => year,
     dispose() {
