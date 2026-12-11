@@ -150,6 +150,8 @@ const saveAll = async ({ pages, files, prune = [] }, report) => {
           for (const chunk of lazyChunks(await saved.text()))
             if (!known.has(chunk)) {
               known.add(chunk);
+              // A lazy chunk can load others in turn (the scene its WebGPU part).
+              scanned.add(chunk);
               all.push(chunk);
               queue.push(chunk);
             }

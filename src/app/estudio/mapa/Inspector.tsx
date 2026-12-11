@@ -9,18 +9,23 @@ import Link from "next/link";
 import { useEffect, useState, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { XMarkIcon } from "@heroicons/react/24/solid";
-import peopleData from "@/data/people.json";
 import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
-import { resolvePeople, type PersonData } from "../genealogia/genealogy.mjs";
 import { events, eventsOf, placeById } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene } from "./scene";
 import type { LegendGroup, Picked } from "./inspect";
 import { GATES, GROUPS, LANDMARKS, gateEras, kindOf, shortName, standing } from "./landmarks";
-import { territoryById } from "./territories";
+import { loadPeople, peopleNow, personNameOf, usePeople } from "./people";
 
-const people = resolvePeople(peopleData as PersonData[]);
+// The territories (territories.json and three.js) come with the scene's
+// chunk, not the page's: a territory's card is picked on the map, so they
+// are there by then.
+let territoryById: (typeof import("./territories"))["territoryById"] | null = null;
+const loadTerritories = () =>
+  import("./territories").then((m) => {
+    territoryById = m.territoryById;
+  });
 const when = (e: AtlasEvent) => (e.exact ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
 const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);
 
@@ -84,7 +89,7 @@ function cardOf(picked: Picked): Card | null {
     };
   }
   if (picked.type === "person") {
-    const p = people.get(picked.id);
+    const p = peopleNow()?.get(picked.id);
     if (!p) return null;
     const born = p.birthYear != null ? `${p.birthExact ? "" : "hacia "}${formatYear(p.birthYear)}` : "";
     const died = p.deathYear != null ? `${p.deathExact ? "" : "hacia "}${formatYear(p.deathYear)}` : "";
@@ -99,7 +104,7 @@ function cardOf(picked: Picked): Card | null {
     };
   }
   if (picked.type === "territory") {
-    const t = territoryById.get(picked.id);
+    const t = territoryById?.get(picked.id);
     if (!t) return null;
     const cautions = [t.approx ? `Límites aproximados: ${t.approxNote}` : "", "noShape" in t && t.noShape ? t.noShape : "", "beyondMap" in t && t.beyondMap ? "Se extiende más allá del mapa." : ""].filter(Boolean);
     return {
@@ -142,11 +147,15 @@ export const personOf = (picked: Picked | null): string | undefined => (picked ?
 
 export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, helper, setHelper, className }: Props) {
   const [legend, setLegend] = useState<LegendGroup[]>([]);
+  // Re-rendered when the people and the territories arrive (loaded apart from the page).
+  usePeople();
+  const [, setTerritories] = useState(false);
 
   useEffect(() => {
     const inspect = sceneRef.current?.inspect;
     if (!ready || !inspect) return;
-    inspect.setPeople((id) => people.get(id)?.name);
+    void loadTerritories().then(() => setTerritories(true));
+    inspect.setPeople(personNameOf);
     inspect.onSelect(setPicked);
     inspect.onLegend(setLegend);
   }, [ready, sceneRef, setPicked]);
@@ -164,6 +173,11 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
     setPicked(null);
     sceneRef.current?.inspect.clear();
   };
+
+  // A person picked before the people were loaded: their card shows once they are.
+  useEffect(() => {
+    if (picked?.type === "person" && !peopleNow()) void loadPeople();
+  }, [picked]);
 
   const card = picked && !hidden ? cardOf(picked) : null;
   if (!ready || hidden) return null;

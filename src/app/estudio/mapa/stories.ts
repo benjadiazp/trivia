@@ -2,13 +2,10 @@
 // period, with how many steps they have, about how long they play and a
 // short line. journeys.json has no period or summary of its own: both come
 // from the steps, so a new journey finds its place by itself.
-import peopleData from "@/data/people.json";
 import { ADAN_YEAR, formatYear } from "../years.mjs";
-import { resolvePeople, type PersonData } from "../genealogia/genealogy.mjs";
 import { events, journeys, placeById } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
-
-const people = resolvePeople(peopleData as PersonData[]);
+import { peopleNow } from "./people";
 
 /** The periods, in Bible order; a story belongs to the last one that started by its first step. */
 export const PERIODS = [
@@ -41,8 +38,8 @@ export type Story = {
   line: string;
   minutes: number;
   places: Set<string>;
-  /** Everything the search looks in, folded. */
-  haystack: string;
+  /** Everything the search looks in, folded; the people's names once they are loaded (people.ts). */
+  readonly haystack: string;
 };
 
 const years = (a: number, b: number) => {
@@ -67,7 +64,8 @@ export const STORIES: Story[] = journeys.map((j) => {
   // as long as its text, at least 9 s (Abrahán played at about 10 s a
   // step), plus the pause before the next one.
   const ms = steps.reduce((sum, s) => sum + Math.max(readingTime(s.text), 9000) + 1200, 0);
-  const who = j.people.map((id) => people.get(id)?.name ?? "").join(" ");
+  const text = fold([j.title, ...steps.flatMap((s) => [s.title, name(s.place)])].join(" "));
+  let withNames: string | null = null;
   return {
     id: j.id,
     title: j.title,
@@ -77,7 +75,12 @@ export const STORIES: Story[] = journeys.map((j) => {
     line: [route, span].filter(Boolean).join(" · ") || first.title,
     minutes: Math.max(1, Math.round(ms / 60000)),
     places: new Set(steps.map((s) => s.place)),
-    haystack: fold([j.title, who, ...steps.flatMap((s) => [s.title, name(s.place)])].join(" ")),
+    get haystack() {
+      if (withNames) return withNames;
+      const people = peopleNow();
+      if (!people) return text;
+      return (withNames = `${text} ${fold(j.people.map((id) => people.get(id)?.name ?? "").join(" "))}`);
+    },
   };
 });
 

@@ -55,6 +55,7 @@ import { createCinema } from "./cinema";
 import { onMasonryMaps } from "./masonry";
 import { BUDGET } from "./memory";
 import { createFrameWork, type WorkHandle } from "./frameWork";
+import { TERRAIN_JSON, preloaded } from "./preload";
 import type { Creation } from "./creation";
 import { creationStage } from "../years.mjs";
 
@@ -144,17 +145,23 @@ export async function createMapScene(
   const graphics = currentGraphics();
   const gpuReady = (async () => {
     if (graphics.renderer !== "webgpu" || !("gpu" in navigator)) return null;
+    // The chunk downloads while the adapter is asked for, not after.
+    const chunk = import("./webgpu");
+    chunk.catch(() => {});
     const adapter = await navigator.gpu.requestAdapter().catch(() => null);
     if (!adapter) return null;
-    const gpuModule = await import("./webgpu");
+    const gpuModule = await chunk;
     const r = await gpuModule.createRenderer(graphics.stats);
     return r ? { module: gpuModule, renderer: r } : null;
   })().catch(() => null);
-  const meta: TerrainMeta = await (await fetch("/terrain/terrain.json")).json();
-  // In terrain.ts's worker where there is one (the coarse maps are millions of samples).
-  const load = (file: string, width: number) => fetchHeightsOff(file, width);
+  const meta: TerrainMeta = await (await fetch(TERRAIN_JSON)).json();
+  // In terrain.ts's worker where there is one (the coarse maps are millions
+  // of samples), once the page's preload of the file is in the HTTP cache
+  // (preload.ts).
+  const load = (file: string, width: number) => preloaded(file).then(() => fetchHeightsOff(file, width));
   // A missing photo only costs the natural colors: the map paints by height then.
-  const photo = (r: Parameters<typeof loadColors>[0]) => loadColors(r).catch(() => undefined);
+  const photo = (r: Parameters<typeof loadColors>[0]) =>
+    (r.color ? preloaded(r.color.file) : Promise.resolve()).then(() => loadColors(r)).catch(() => undefined);
   const [wideData, detailData, wideColors, detailColors, fineColors] = await Promise.all([
     load(meta.regions.wide.file, meta.regions.wide.width),
     load(meta.regions.detail.file, meta.regions.detail.width),
