@@ -293,10 +293,16 @@ export function createVegetation(ctx: VegetationContext) {
         farmAt = { x: target.x, z: target.z, version };
         dirty = true;
       }
-      // While planting goes on, show it now and then rather than every frame.
+      // Shown now and then rather than every frame: each time is the
+      // scene's whole list of copies handed to the models again (~100,000
+      // at a year's towns). Only while planting went on, before: moving
+      // the camera, the tiles changing their band of thinning, the
+      // farmland's plants (every 150 m) and the far woods (every 500 m)
+      // pushed too, ~25 times a second panning at 1 km. After a rest the
+      // first change is shown at once.
       const now = performance.now();
       busy = pending || dirty;
-      if (dirty && (!pending || now - lastPush > 300)) {
+      if (dirty && now - lastPush > 300) {
         dirty = false;
         lastPush = now;
         rebuild();
