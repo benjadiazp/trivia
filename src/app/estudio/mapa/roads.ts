@@ -10,6 +10,7 @@
 // Channels: red = highways and Roman roads, green = tracks, blue = paved
 // (Roman stone roads, once paved).
 import * as THREE from "three";
+import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 import roads from "@/data/roads.json";
 
 type Road = { id: string; kind: string; from: number | null; until: number | null; points: number[][]; pavedFrom?: number };
@@ -57,6 +58,8 @@ export function createRoads(
   groundAt: (x: number, z: number) => number,
   /** Where no strip is laid: inside the towns, whose own streets carry the way through. */
   skip: (x: number, z: number) => boolean = () => false,
+  /** The frame budget (frameWork.ts) the masks are redrawn on; without it, at once. */
+  work?: FrameWork,
 ) {
   const make = (r: Region, width: number) => {
     const height = Math.round((width * (r.lat[1] - r.lat[0])) / (r.lon[1] - r.lon[0]));
@@ -110,6 +113,7 @@ export function createRoads(
   // camera become strips on the ground, at their real width, sampled every
   // few metres so they follow it.
   let current: Road[] = [];
+  let masks: WorkHandle | null = null;
   let currentYear = 0;
   const stripMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   let strip: THREE.Mesh | null = null;
@@ -229,8 +233,17 @@ export function createRoads(
       currentYear = year;
       if (key === shown) return;
       shown = key;
-      draw(wideMask, list, year);
-      draw(detailMask, list, year);
+      // Each mask on a step of its own after the year changes (two 4096²
+      // canvases and their upload were most of a year switch's 1 s freeze);
+      // a newer year replaces one still waiting.
+      masks?.cancel();
+      const steps = function* () {
+        draw(wideMask, list, year);
+        yield;
+        draw(detailMask, list, year);
+      };
+      if (work) masks = work.add("roads", steps());
+      else runAll(steps());
     },
     setVisible(on: boolean) {
       roadUniforms.roadOn.value = on ? 1 : 0;

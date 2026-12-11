@@ -2,9 +2,16 @@
 // (long-animation-frame scripts), pipelines and textures created in it.
 // Cold (fresh profile) then warm (same profile, a new tab: HTTP cache,
 // service worker, Chrome's own shader cache).
-// node firstminute.mjs --url http://localhost:3057 [--secs 60] [--orbit] [--params ""]
-import { launchChrome, openPage, sleep } from "../chrome.mjs";
-import { writeFileSync, readFileSync } from "node:fs";
+// node firstminute.mjs --url http://localhost:3057 [--secs 60] [--orbit] [--params "&memoria=baja"] [--renderer webgpu] [--out file.json]
+// (npm run bench:mapa -- --first-minute [--orbit] serves the build, runs this, then fmshow.mjs.)
+import { launchChrome, openPage, sleep, deviceFrom } from "../chrome.mjs";
+const DEV = deviceFrom(process.argv.slice(2));
+import { writeFileSync } from "node:fs";
+import { loadavg } from "node:os";
+import { PRE } from "./hooks.mjs";
+import { guard } from "../guard.mjs";
+// One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
+await guard(process.argv.slice(2));
 const args = process.argv.slice(2);
 const opt = (n, f) => {
   const i = args.indexOf(`--${n}`);
@@ -14,16 +21,19 @@ const URL_ = opt("url", "http://localhost:3057");
 const SECS = Number(opt("secs", 60));
 const PARAMS = opt("params", "");
 const ORBIT = args.includes("--orbit");
-const probeSrc = readFileSync(new URL("./probe.mjs", import.meta.url), "utf8");
-const PRE = eval(probeSrc.match(/const PRE = (`[\s\S]*?`);\n/)[1]);
+const RENDERER = opt("renderer", "webgpu");
 const FRAMES = `
 (() => {
-  window.__fm = { frames: [], tex: [] };
+  window.__fm = { frames: [], tex: [], firstPicture: null };
   let last = 0;
   const step = (now) => { if (last) window.__fm.frames.push([Math.round(last), +(now - last).toFixed(1)]); last = now; requestAnimationFrame(step); };
   requestAnimationFrame(step);
+  if (!window.GPUDevice) return;
   const ct = GPUDevice.prototype.createTexture;
   GPUDevice.prototype.createTexture = function (d) { const t0 = performance.now(); const r = ct.call(this, d); window.__fm.tex.push([Math.round(t0), d.size.width ?? d.size[0], d.size.height ?? d.size[1], d.format]); return r; };
+  // The first picture: the first time the page's canvas is drawn to.
+  const gct = GPUCanvasContext.prototype.getCurrentTexture;
+  GPUCanvasContext.prototype.getCurrentTexture = function () { window.__fm.firstPicture ??= Math.round(performance.now()); return gct.call(this); };
 })();`;
 const ORBITER = `
 (() => {
@@ -38,24 +48,26 @@ const ORBITER = `
 })();`;
 
 const run = async (c, label) => {
-  const page = await openPage(c, 1470, 745);
+  const page = await openPage(c, DEV.width, DEV.height, DEV);
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRE });
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FRAMES });
   if (ORBIT) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: ORBITER });
-  await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?webgpu&medir${PARAMS}` });
+  const load0 = loadavg()[0];
+  await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${DEV.query}&medir${PARAMS}` });
   await sleep(SECS * 1000);
   const r = await page.eval(`(() => {
     const fm = window.__fm, g = window.__gpu;
     const pipes = g.pipes.map((p) => [Math.round(p.t), +p.ms.toFixed(1), p.kind]);
     const loaf = (window.__loaf || []).map((e) => ({ at: Math.round(e.startTime), ms: Math.round(e.duration), block: Math.round(e.blockingDuration), scripts: e.scripts.map((s) => [Math.round(s.duration), s.invokerType + ":" + s.invoker, s.sourceFunctionName, (s.sourceURL || "").split("/").pop() + ":" + s.sourceCharPosition]).sort((a, b) => b[0] - a[0]).slice(0, 4) }));
     const nav = performance.getEntriesByType("navigation")[0];
-    return { frames: fm.frames, pipes, tex: fm.tex, loaf, mapaAt: null, canvasAt: null, dcl: Math.round(nav.domContentLoadedEventEnd) };
+    const marks = Object.fromEntries(performance.getEntriesByType("mark").filter((m) => m.name.startsWith("mapa:")).map((m) => [m.name.slice(5), Math.round(m.startTime)]));
+    return { frames: fm.frames, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
   })()`);
   page.close();
-  return { label, ...r };
+  return { label, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, orbit: ORBIT, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], ...r };
 };
 
-const c = await launchChrome({ port: 9500 + Math.floor(Math.random() * 300), width: 1470, height: 745 });
+const c = await launchChrome({ port: 9500 + Math.floor(Math.random() * 300), width: DEV.width, height: DEV.height });
 const out = [];
 try {
   out.push(await run(c, "cold"));
@@ -63,6 +75,6 @@ try {
 } finally {
   await c.stop();
 }
-const file = `/tmp/bench-map-perf-firstminute${ORBIT ? "-orbit" : ""}${PARAMS.replace(/[^a-z0-9]/gi, "")}.json`;
+const file = opt("out", `/tmp/bench-map-perf-firstminute${ORBIT ? "-orbit" : ""}${PARAMS.replace(/[^a-z0-9]/gi, "")}.json`);
 writeFileSync(file, JSON.stringify(out));
 console.log("written", file);

@@ -5,7 +5,8 @@ import { createRequire } from "node:module";
 const ROOT = new URL("../../../", import.meta.url).pathname.replace(/\/$/, "");
 const require = createRequire(ROOT + "/package.json");
 const { SourceMapConsumer } = require("source-map-js");
-const dir = ROOT + "/.next/static/chunks";
+// The build named: this checkout's, or another one served with --url (BENCH_BUILD=<project dir>).
+const dir = (process.env.BENCH_BUILD || ROOT) + "/.next/static/chunks";
 const cache = new Map();
 const consumer = (chunk) => {
   if (cache.has(chunk)) return cache.get(chunk);
@@ -35,6 +36,26 @@ export const name = (k) => {
   const p = sec.c.originalPositionFor({ line: L - sec.off.line + 1, column: sec.off.line === L ? C - sec.off.column : C });
   if (!p.source) return k;
   return `${p.name || fn} ${p.source.replace(/.*\[project\]\//, "").replace(/node_modules\/three\/src\//, "three/")}:${p.line}`;
+};
+// "chunk.js:charPosition" (a long animation frame's script) → "name file:line".
+const texts = new Map();
+export const nameAt = (loc) => {
+  const m = loc?.match(/^([\w.-]+\.js):(\d+)$/);
+  if (!m) return loc;
+  let t = texts.get(m[1]);
+  if (t === undefined) {
+    try {
+      t = readFileSync(`${dir}/${m[1]}`, "utf8");
+    } catch {
+      t = null;
+    }
+    texts.set(m[1], t);
+  }
+  if (!t) return loc;
+  const before = t.slice(0, Number(m[2]));
+  const line = before.split("\n").length;
+  const col = Number(m[2]) - (before.lastIndexOf("\n") + 1);
+  return name(`fn ${m[1]}:${line - 1}:${col}`).replace(/^fn /, "").replace(/src\/app\/estudio\/mapa\//, "").replace(/node_modules\/(three\/build|next\/dist\/compiled)\//, "");
 };
 if (process.argv[2]?.endsWith(".json") && import.meta.url.endsWith("resolve.mjs") && process.argv[1].endsWith("resolve.mjs")) {
   const o = JSON.parse(readFileSync(process.argv[2], "utf8"));

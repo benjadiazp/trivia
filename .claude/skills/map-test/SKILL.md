@@ -43,6 +43,38 @@ switch (freeze and memory over rounds of years).
   `?memoria=baja`).
 - It refuses a port already taken: a server left over from an older build
   hangs the page at «Cargando» (its chunks are gone).
+- **The machine is shared** (several agents, the owner's apps). Rules:
+  - Only through `npm run bench:mapa` or the scripts in `scripts/bench-map/`:
+    never a Chrome launched by hand for timing.
+  - They take a machine-wide lock (`$TMPDIR/trivia-bench.lock`, guard.mjs),
+    so a second bench waits for the first. Never work around it, and don't
+    run two benches at once.
+  - A run refuses to start over load 12 (`--max-load N`, `--force` marks the
+    results noisy). It stops after `--max-minutes` (20) and gives up a
+    scenario after `--scenario-minutes` (4).
+  - Its Chrome and its `next start` are killed however it ends. Orphans of
+    crashed runs (a `bench-map-chrome-*` profile whose parent is gone) are
+    killed at the next start.
+  - Stop any server you started yourself (`next start -p …`) as soon as you
+    are done with it.
+- `--quick`: two WebGPU scenarios, shorter, for an inner loop. One Chrome
+  serves the whole run, a tab per scenario (`--fresh-chrome` for one each).
+- Every frame scenario first waits for the map to settle (tiles in, no new
+  texture for 3 s, no card bake or budgeted work queued), then warms up.
+- `--compare` takes the median over runs; the GPU figure is an upper bound
+  (overlapping pass timestamps on Apple GPUs): flagged, never a failure alone.
+  Other configurations keep their own baseline
+  (`--save-baseline bench/baseline-uncapped.json`).
+- `--ablate post=0,nubes=0,clima=0` runs each switch interleaved against
+  the default (`--runs 3 --uncapped --no-profiler`) and prints the deltas:
+  how effects are priced (per-pass GPU timestamps can't be on Apple GPUs).
+- Freezes: `--first-minute [--orbit]` (the first 60 s, cold then warm),
+  `--hitch storm,story,cine,year,new-era,fly`, `--probe calle,1km,…`,
+  `--load none,4g,slow` (scripts/bench-map/perf/README.md). Build with
+  `MAP_SOURCEMAPS=1` (or `MAP_PROFILE=1`, unminified) to name the scripts.
+- `--phone` on any of these: a proxy for the iPhone 17 (402×874 at 3×,
+  `?memoria=baja`, CPU slowed 4×, dynamic resolution). The owner's freezes
+  were on the iPhone: check changes there too.
 
 ## Leaks
 

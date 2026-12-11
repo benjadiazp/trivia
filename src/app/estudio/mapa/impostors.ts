@@ -41,6 +41,20 @@ const bakeDepth = (renderer: THREE.WebGLRenderer) => {
 
 /** Bakes the atlas of a model's views (its lightest level is enough). */
 export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object3D): Impostor {
+  const steps = bakeImpostorSteps(renderer, object);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * As bakeImpostor, a row of views a step (frameWork.ts): the 24 renders of
+ * one atlas took 11–20 ms, several atlases a frame. The renderer's target,
+ * viewport and clear colour are set and put back within each step, so the
+ * map's own frames between steps draw as usual.
+ */
+export function* bakeImpostorSteps(renderer: THREE.WebGLRenderer, object: THREE.Object3D): Generator<unknown, Impostor, undefined> {
   // The WebGPU renderer (webgpu/models.ts) draws into a plain RenderTarget.
   const gpu = (renderer as unknown as { isWebGPURenderer?: boolean }).isWebGPURenderer === true;
   object.updateMatrixWorld(true);
@@ -67,17 +81,21 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object
   const distance = size / 2 / Math.tan(((fov / 2) * Math.PI) / 180);
   const camera = new THREE.PerspectiveCamera(fov, 1, distance - size, distance + size);
 
-  const previousTarget = renderer.getRenderTarget();
-  const previousClear = renderer.getClearColor(new THREE.Color());
-  const previousAlpha = renderer.getClearAlpha();
-  const previousScissor = renderer.getScissorTest();
-  const previousViewport = renderer.getViewport(new THREE.Vector4());
-  const previousScissorBox = renderer.getScissor(new THREE.Vector4());
-  renderer.setRenderTarget(target as THREE.WebGLRenderTarget);
-  renderer.setClearColor(0x000000, 0);
-  renderer.clear();
-  renderer.setScissorTest(true);
-  for (let row = 0; row < ROWS; row++)
+  const previousClear = new THREE.Color();
+  const previousViewport = new THREE.Vector4();
+  const previousScissorBox = new THREE.Vector4();
+  for (let row = 0; row < ROWS; row++) {
+    if (row > 0) yield;
+    const previousTarget = renderer.getRenderTarget();
+    renderer.getClearColor(previousClear);
+    const previousAlpha = renderer.getClearAlpha();
+    const previousScissor = renderer.getScissorTest();
+    renderer.getViewport(previousViewport);
+    renderer.getScissor(previousScissorBox);
+    renderer.setRenderTarget(target as THREE.WebGLRenderTarget);
+    renderer.setClearColor(0x000000, 0);
+    if (row === 0) renderer.clear();
+    renderer.setScissorTest(true);
     for (let col = 0; col < COLS; col++) {
       // Column 0 looks at the model's front (+Z); columns go round it.
       const a = (col / COLS) * Math.PI * 2;
@@ -92,11 +110,12 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object
       renderer.setScissor(col * TILE, row * TILE, TILE, TILE);
       renderer.render(scene, camera);
     }
-  renderer.setScissorTest(previousScissor);
-  renderer.setViewport(previousViewport);
-  renderer.setScissor(previousScissorBox);
-  renderer.setRenderTarget(previousTarget);
-  renderer.setClearColor(previousClear, previousAlpha);
+    renderer.setScissorTest(previousScissor);
+    renderer.setViewport(previousViewport);
+    renderer.setScissor(previousScissorBox);
+    renderer.setRenderTarget(previousTarget);
+    renderer.setClearColor(previousClear, previousAlpha);
+  }
   holder.remove(object);
   return { texture: target.texture, size, middle: center.y, dispose: () => target.dispose() };
 }

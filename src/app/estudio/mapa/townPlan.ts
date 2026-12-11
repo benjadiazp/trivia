@@ -184,7 +184,7 @@ export function guardOf(year: number, look?: { style: Style; israel: boolean }, 
  * building; some branch again. Then short alleys into what is still far from
  * any street. Added to `streets` (the main ones stay first).
  */
-export function growLanes(o: {
+type LaneOptions = {
   streets: Street[];
   main: Set<number>;
   open: (x: number, z: number) => boolean;
@@ -192,7 +192,13 @@ export function growLanes(o: {
   random: () => number;
   box: { minX: number; maxX: number; minZ: number; maxZ: number };
   alley: (from: XZ, onStreet: (x: number, z: number) => boolean) => XZ[] | null;
-}) {
+};
+export function growLanes(o: LaneOptions) {
+  const steps = growLanesSteps(o);
+  while (!steps.next().done);
+}
+/** As growLanes, in steps of a few milliseconds (frameWork.ts). */
+export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefined> {
   const { streets, random } = o;
   const grid = pointGrid(streets);
   const STEP = 4 * METER;
@@ -217,8 +223,9 @@ export function growLanes(o: {
   const e = 3 * METER;
   const MAX_STREETS = 700;
   let q = 0;
-  const grow = () => {
+  const grow = function* () {
     for (; q < seeds.length && streets.length < MAX_STREETS; q++) {
+      if (q % 16 === 15) yield "lanes";
       const sd = seeds[q];
       let { x, z, h } = sd;
       const pts: XZ[] = [[x, z]];
@@ -268,13 +275,14 @@ export function growLanes(o: {
       if (sd.depth < 3) branch(s, sd.depth + 1, 22 * METER);
     }
   };
-  grow();
+  yield* grow();
   // Alleys into the parts still far from a street, from which lanes grow
   // again (a great city's quarters away from the main ways).
   const cell = 14 * METER;
   for (let round = 0; round < 3 && streets.length < MAX_STREETS; round++) {
     let added = 0;
-    for (let x = o.box.minX; x <= o.box.maxX; x += cell)
+    for (let x = o.box.minX; x <= o.box.maxX; x += cell) {
+      yield "alleys";
       for (let z = o.box.minZ; z <= o.box.maxZ; z += cell) {
         const px = x + (random() - 0.5) * cell * 0.6;
         const pz = z + (random() - 0.5) * cell * 0.6;
@@ -294,7 +302,8 @@ export function growLanes(o: {
         branch(s, 2, 22 * METER);
         added++;
       }
-    grow();
+    }
+    yield* grow();
     if (!added) break;
   }
 }
@@ -304,7 +313,7 @@ export function growLanes(o: {
  * back to back behind the first where there is room, and the blocks between
  * filled, each house turned to its nearest street. Gives where each stands.
  */
-export function packHouses(o: {
+type PackOptions = {
   streets: Street[];
   open: (x: number, z: number) => boolean;
   random: () => number;
@@ -312,7 +321,16 @@ export function packHouses(o: {
   size: (kind: string) => [number, number];
   keep: number;
   max: number;
-}) {
+};
+export function packHouses(o: PackOptions) {
+  const steps = packHousesSteps(o);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+/** As packHouses, in steps of a few milliseconds (frameWork.ts). */
+export function* packHousesSteps(o: PackOptions) {
   const { streets, random } = o;
   const grid = pointGrid(streets);
   const out: { x: number; z: number; yaw: number; kind: string; scale: number; r: number }[] = [];
@@ -352,7 +370,8 @@ export function packHouses(o: {
     return { kind, scale, w: w * scale * METER, d: d * scale * METER };
   };
   // Along each street, both sides; a second row behind.
-  for (const st of streets) {
+  for (const [n, st] of streets.entries()) {
+    if (n % 8 === 7) yield "houses";
     const pts = st.points;
     for (const side of [-1, 1]) {
       let along = random() * 4 * METER;
@@ -405,7 +424,8 @@ export function packHouses(o: {
     const step = 9 * METER;
     // Coarse cells for the nearest street: a fine grid's ring of cells is dear at 45 m.
     const coarse = pointGrid(streets, 15 * METER);
-    for (let x = minX; x <= maxX; x += step)
+    for (let x = minX; x <= maxX; x += step) {
+      yield "blocks";
       for (let z = minZ; z <= maxZ; z += step) {
         if (random() > o.keep * 0.85) continue;
         const px = x + (random() - 0.5) * step * 0.7;
@@ -424,6 +444,7 @@ export function packHouses(o: {
         const h = pick();
         put(px, pz, (sx - px) / len, (sz - pz) / len, h.kind, h.scale, Math.max(h.w, h.d) / 2);
       }
+    }
   }
   // Too many for a great city: a random share of them, spread over all of it.
   for (let i = out.length - 1; i > 0 && out.length > o.max; i--) {

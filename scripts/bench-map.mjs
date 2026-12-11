@@ -27,14 +27,41 @@
 //   --rounds 4 --heap-growth 60   the year switch's rounds; --compare calls it a
 //                                 leak when the heap after a collection grows
 //                                 more than 60 MB from the second round to the last
+//   --quick                       two WebGPU scenarios, shorter (an inner loop)
+//   --max-load 12 / --force       refuse to start over this 1-min load (or mark noisy and go)
+//   --max-minutes 20, --scenario-minutes 4   wall-clock caps
+//   --fresh-chrome                a new Chrome per scenario (one serves the run by default)
+// One bench at a time machine-wide (scripts/bench-map/guard.mjs: a lock in
+// $TMPDIR, waited for); its Chrome and server die with it however it ends.
+//   --phone [--throttle 4]        a proxy for the iPhone 17: 402×874 at 3×, touch,
+//                                 ?memoria=baja, CPU slowed 4×, dynamic resolution
+//   --ablate post=0,nubes=0       each switch against the default, interleaved
+//                                 (--runs), and the frame-time change of each
+//
+// The performance tools (scripts/bench-map/perf, plans/performance-assessment.md),
+// on the same served build (WebGPU unless --renderers webgl):
+//   --first-minute [--orbit]      the first 60 s after opening, cold then warm:
+//                                 frames over 100 ms after the first picture,
+//                                 over 50 ms in its first 10 s, and what ran
+//   --probe calle,1km,…           GPU passes, CPU per drawn object, JS profile,
+//                                 allocations, every GPU texture and buffer
+//   --hitch storm,story,cine,year,new-era,fly,gabaon   the freeze after an action
+//   --load none,4g,slow           load timings with the network throttled
+// Scripts are named through source maps when the build has them
+// (MAP_SOURCEMAPS=1 npm run build; MAP_PROFILE=1 also leaves it unminified).
+// --build-dir <project dir> names those of a build served from elsewhere (--url).
+//
+// Every frame scenario first waits for the map to settle (tiles in, no new
+// texture for 3 s, no card or budgeted work queued: chrome.mjs SETTLE).
 //
 // Results: bench/results/<date>T<time>-<commit>.json and .md (git-ignored). A
 // scenario that started with the load average at --quiet (4.5: the owner's own apps keep this machine at ~2.5-3.3 idle) or more, or ended 2 over it, is marked noisy.
-import { execSync, spawn } from "node:child_process";
+import { execSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
-import { CHROME_PATH, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
+import { CHROME_PATH, deviceFrom, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
+import { guard, killTree, track } from "./bench-map/guard.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -44,25 +71,43 @@ const opt = (name, fallback) => {
 };
 const PORT = Number(opt("port", 3056));
 const BASE = opt("url", `http://localhost:${PORT}`);
-const RENDERERS = opt("renderers", "webgl,webgpu").split(",");
-const ONLY = opt("only", null)?.split(",");
-const WARM = Number(opt("warm", 30));
-const SECS = Number(opt("secs", 10));
+// --quick: the inner loop's check (two WebGPU scenarios, shorter).
+const QUICK = flag("quick");
+const RENDERERS = opt("renderers", QUICK ? "webgpu" : "webgl,webgpu").split(",");
+const ONLY = opt("only", QUICK ? "jerusalen-1km,tormenta" : null)?.split(",");
+const WARM = Number(opt("warm", QUICK ? 10 : 30));
+const SECS = Number(opt("secs", QUICK ? 5 : 10));
+// The whole run's wall-clock cap, and one scenario's (minutes).
+const MAX_MINUTES = Number(opt("max-minutes", 20));
+const SCENARIO_MINUTES = Number(opt("scenario-minutes", 4));
 const RUNS = Number(opt("runs", 1));
 const THRESHOLD = Number(opt("threshold", 10));
 const CHROME = opt("chrome", CHROME_PATH);
-const WIDTH = 1470;
-const HEIGHT = 745;
+// --phone: a proxy for the iPhone 17 (chrome.mjs PHONE): its viewport at 3×,
+// the low memory budget, the CPU slowed 4× (--throttle N), dynamic resolution.
+const DEVICE = deviceFrom(args);
+const WIDTH = DEVICE.width;
+const HEIGHT = DEVICE.height;
 const QUIET = Number(opt("quiet", 4.5));
 // Rounds of years in the year switch, and the heap growth over them (MB,
 // first round to last, after a forced collection) --compare calls a leak.
 const ROUNDS = Number(opt("rounds", 4));
 const HEAP_GROWTH = Number(opt("heap-growth", 60));
 // The memory budget (memory.ts): --memoria baja measures the phones' one on this machine.
-const MEMORIA = opt("memoria", null);
+const MEMORIA = opt("memoria", DEVICE.phone ? "baja" : null);
 // Extra URL parameters (e.g. "post=0" or "brillo=0&suavizado=no"), and the sharpness held.
 const PARAMS = opt("params", "");
-const NITIDEZ = opt("nitidez", "1");
+const NITIDEZ = opt("nitidez", DEVICE.phone ? null : "1");
+// Ablation: each switch (URL parameters) run against the default.
+const ABLATE = opt("ablate", null)?.split(",");
+// The performance tools (scripts/bench-map/perf).
+const TOOLS = {
+  "first-minute": flag("first-minute") ? [flag("orbit") ? "orbit" : "still"] : null,
+  probe: opt("probe", null)?.split(","),
+  hitch: opt("hitch", null)?.split(","),
+  load: opt("load", null)?.split(","),
+};
+const TOOL = Object.keys(TOOLS).find((k) => TOOLS[k]);
 
 const load1 = () => loadavg()[0];
 const sh = (cmd) => {
@@ -252,6 +297,13 @@ const summarize = (m) => {
 
 // --- Running -----------------------------------------------------------------
 async function main() {
+  // One bench at a time on this machine, no orphans, a load ceiling (guard.mjs).
+  await guard(args);
+  const deadline = Date.now() + MAX_MINUTES * 60000;
+  setTimeout(() => {
+    console.error(`\nstopped: over --max-minutes ${MAX_MINUTES}`);
+    process.exit(3);
+  }, MAX_MINUTES * 60000).unref();
   const commit = sh("git rev-parse --short HEAD") || "unknown";
   const dirty = sh("git status --porcelain --untracked-files=no") ? "+dirty" : "";
   let server = null;
@@ -260,16 +312,19 @@ async function main() {
     // Something already there would be measured instead (an old build whose chunks are gone hangs at «Cargando»).
     if (await waitHttp(`${BASE}/`, 500)) throw new Error(`port ${PORT} is taken: stop that server or pass --url`);
     // next itself, not through npx: killing npx left the server running.
-    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" });
+    server = track(spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" }));
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
-  // A fresh Chrome for every run: after a few WebGPU pages in one browser the
-  // next one's adapter request could hang, and so each run starts equal. Each
-  // on a port of its own (the last one may still hold its port a moment), and
-  // tried again if it doesn't answer (a slow start on a busy machine).
+  // One Chrome for the run, a fresh tab per scenario (--fresh-chrome: a
+  // new Chrome each time). After a few WebGPU pages in one browser the next
+  // one's adapter request could hang: a scenario that fails starts a new
+  // Chrome. Each on a port of its own (the last one may still hold its port
+  // a moment), and tried again if it doesn't answer (a slow start on a busy
+  // machine).
   let chrome = null;
   let launches = 0;
   const startChrome = async () => {
+    if (chrome && !flag("fresh-chrome")) return chrome;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         return await launchChrome();
@@ -290,16 +345,12 @@ async function main() {
     await c.stop();
   };
   const cleanup = () => {
-    chrome?.proc.kill();
-    server?.kill();
+    if (chrome?.proc.pid) killTree(chrome.proc.pid, "SIGKILL");
+    if (server?.pid) killTree(server.pid);
   };
-  process.on("SIGINT", () => {
-    cleanup();
-    process.exit(130);
-  });
   try {
+    if (TOOL) return await runTool(commit + dirty);
     const { version } = await startChrome();
-    await stopChrome();
     const machine = {
       date: new Date().toISOString(),
       commit: commit + dirty,
@@ -317,39 +368,57 @@ async function main() {
       gpu: null,
       warm: WARM,
       secs: SECS,
-      size: `${WIDTH}×${HEIGHT}`,
+      size: `${WIDTH}×${HEIGHT}${DEVICE.dpr > 1 ? ` at ${DEVICE.dpr}×` : ""}`,
       uncapped: flag("uncapped"),
       quiet: QUIET,
       profiler: !flag("no-profiler"),
       memoria: MEMORIA ?? "auto",
+      phone: DEVICE.phone || undefined,
+      throttle: DEVICE.throttle > 1 ? DEVICE.throttle : undefined,
     };
     const results = [];
     const scenarios = SCENARIOS.filter((s) => !ONLY || ONLY.includes(s.id));
+    const variants = ABLATE ? ["", ...ABLATE] : [""];
+    if (ABLATE) machine.ablate = ABLATE;
     // Runs interleaved (each round goes through every scenario and renderer),
     // so a busy spell on the machine doesn't land on one of them only.
     for (let run = 0; run < RUNS; run++)
-      for (const sc of scenarios)
+      for (const variant of variants)
+      for (const sc of scenarios.filter((s) => !ABLATE || !s.kind))
         for (const renderer of RENDERERS) {
           if (flag("wait-quiet")) await waitQuiet();
+          if (Date.now() > deadline - SCENARIO_MINUTES * 60000) {
+            console.log(`skipping the rest: not enough of --max-minutes ${MAX_MINUTES} left`);
+            break;
+          }
           const loadStart = load1();
-          const label = `${sc.id} ${renderer}${RUNS > 1 ? ` #${run + 1}` : ""}`;
+          const label = `${sc.id} ${renderer}${variant ? ` ${variant}` : ""}${RUNS > 1 ? ` #${run + 1}` : ""}`;
           process.stdout.write(`${label.padEnd(36)} load ${loadStart.toFixed(1)} … `);
-          const page = await openPage(await startChrome(), WIDTH, HEIGHT);
+          const page = await openPage(await startChrome(), WIDTH, HEIGHT, DEVICE);
           let out;
           // The page's errors (an exception, a console error, a lost GPU device), kept with the result.
           const errors = [];
+          let settle = null;
           page.listeners.push((msg) => {
             if (msg.method === "Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails.exception?.description?.split("\n")[0] ?? msg.params.exceptionDetails.text);
             else if (msg.method === "Runtime.consoleAPICalled" && (msg.params.type === "error" || msg.params.type === "warning")) errors.push(`${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200)}`);
           });
+          // A scenario that hangs is given up after --scenario-minutes.
+          let timer = 0;
+          const limit = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`over --scenario-minutes ${SCENARIO_MINUTES}`)), SCENARIO_MINUTES * 60000)));
+          let failed = false;
           try {
+            await Promise.race([limit, (async () => {
             const debugParam = flag("no-profiler") ? "medir" : "depurar";
-            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}&nitidez=${NITIDEZ}&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}` });
+            await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}${NITIDEZ ? `&nitidez=${NITIDEZ}` : ""}&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}${variant ? `&${variant}` : ""}` });
             await waitForMap(page);
             await page.eval(PAGE);
             if (!machine.gpu)
               machine.gpu = await page.eval(`(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? [a.info?.vendor, a.info?.architecture, a.info?.description].filter(Boolean).join(" ") || "adapter" : "no WebGPU adapter"; })()`);
             await page.eval(`(async () => { ${sc.setup} })()`);
+            // Tiles in, textures made, cards and budgeted work done: what is measured is the steady state.
+            settle = await page.eval(`window.__settle()`);
+            if (!settle.settled) console.log(`  not settled after ${settle.ms} ms: ${JSON.stringify(settle)}`);
             const got = await page.eval(`window.mapa.scene.debug().renderer.isWebGPURenderer ? "webgpu" : "webgl"`);
             if (got !== renderer) throw new Error(`asked for ${renderer}, got ${got}`);
             if (sc.kind === "scrub") {
@@ -375,20 +444,26 @@ async function main() {
               await page.eval(`B.sleep(${WARM * 1000})`);
               out = summarize(await page.eval(`B.measure(${SECS})`));
             }
+            })()]);
           } catch (e) {
             out = { error: String(e.message ?? e) };
+            failed = true;
           } finally {
+            clearTimeout(timer);
             page.close();
-            await stopChrome();
+            if (failed || flag("fresh-chrome")) await stopChrome();
           }
           const loadEnd = load1();
           // The bench's own Chrome lifts the load by about one while it runs,
           // so the end is allowed more: noisy is someone else's work.
           const noisy = loadStart >= QUIET || loadEnd >= QUIET + 2;
-          results.push({ scenario: sc.id, label: sc.label, renderer, run, load: [round(loadStart, 2), round(loadEnd, 2)], noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
+          results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, load: [round(loadStart, 2), round(loadEnd, 2)], noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
           console.log(out.error ? `error: ${out.error}` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
         }
+    await stopChrome();
+    // The machine's load at the end too: what the numbers were measured under.
+    machine.loadEnd = loadavg().map((x) => round(x, 2));
     const report = { machine, results };
     mkdirSync("bench/results", { recursive: true });
     const stem = `bench/results/${machine.date.slice(0, 16).replace(":", "")}-${commit}${dirty}`;
@@ -397,9 +472,16 @@ async function main() {
     writeFileSync(`${stem}.md`, md);
     console.log(`\n${md}\nWritten ${stem}.json and .md`);
     if (flag("save-baseline")) {
+      // --save-baseline bench/baseline-uncapped.json keeps another configuration's.
+      const file = opt("save-baseline", "bench/baseline.json");
       mkdirSync("bench", { recursive: true });
-      writeFileSync("bench/baseline.json", JSON.stringify(slim(report), null, 2) + "\n");
-      console.log("Written bench/baseline.json");
+      writeFileSync(file, JSON.stringify(slim(report), null, 2) + "\n");
+      console.log(`Written ${file}`);
+    }
+    if (ABLATE) {
+      const abl = ablation(results);
+      writeFileSync(`${stem}-ablation.md`, abl);
+      console.log(`\n${abl}`);
     }
     const against = opt("compare", null);
     if (against && compare(JSON.parse(readFileSync(against, "utf8")), report)) process.exitCode = 1;
@@ -416,14 +498,14 @@ const slim = (report) => ({
 
 function markdown({ machine, results }) {
   const lines = [
-    `Map benchmark ${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} at 1×${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}${machine.memoria && machine.memoria !== "auto" ? `, memoria ${machine.memoria}` : ""}.`,
+    `Map benchmark ${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.loadEnd ? ` → ${machine.loadEnd.join(" ")}` : ""}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} ${machine.phone ? `(phone proxy, CPU ÷${machine.throttle})` : "at 1×"}${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}${machine.memoria && machine.memoria !== "auto" ? `, memoria ${machine.memoria}` : ""}.`,
     "",
     "| Scenario | Renderer | fps | mean | p50 | p95 | p99 | >20 ms | LoAF ms/s | longest | GPU ms | CPU parts (ms) | draws | tris | GPU MB | heap MB | load |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
   ];
   for (const r of results) {
     if (r.error) {
-      lines.push(`| ${r.scenario} | ${r.renderer} | error: ${r.error} |`);
+      lines.push(`| ${r.scenario}${r.variant ? ` ${r.variant}` : ""} | ${r.renderer} | error: ${r.error} |`);
       continue;
     }
     const load = `${r.load[0]}${r.noisy ? " noisy" : ""}`;
@@ -439,7 +521,7 @@ function markdown({ machine, results }) {
     }
     const p = r.profiler;
     const parts = p ? Object.entries(p.cpuMs).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(", ") : "";
-    lines.push(`| ${r.scenario} | ${r.renderer} | ${r.fps} | ${r.frameMs.mean} | ${r.frameMs.p50} | ${r.frameMs.p95} | ${r.frameMs.p99} | ${r.frameMs.over20}% | ${r.loaf.perSecMs} | ${r.loaf.longestMs} | ${p?.gpuMs ?? ""} | ${parts} | ${p?.draws ?? ""} | ${p ? `${p.trisK}k` : ""} | ${r.state.gpuMemMB ?? ""} | ${r.state.heapMB ?? ""} | ${load} |`);
+    lines.push(`| ${r.scenario}${r.variant ? ` ${r.variant}` : ""} | ${r.renderer} | ${r.fps} | ${r.frameMs.mean} | ${r.frameMs.p50} | ${r.frameMs.p95} | ${r.frameMs.p99} | ${r.frameMs.over20}% | ${r.loaf.perSecMs} | ${r.loaf.longestMs} | ${p?.gpuMs ?? ""} | ${parts} | ${p?.draws ?? ""} | ${p ? `${p.trisK}k` : ""} | ${r.state.gpuMemMB ?? ""} | ${r.state.heapMB ?? ""} | ${load} |`);
   }
   const top = results.filter((r) => r.loaf?.scripts?.length && r.loaf.perSecMs > 50);
   if (top.length) {
@@ -453,29 +535,42 @@ function markdown({ machine, results }) {
 // since frames held to 60 a second all read 16.7 ms, the CPU parts' sum and
 // the GPU time too (with the profiler).
 function compare(base, now) {
-  const key = (r) => `${r.scenario} ${r.renderer}`;
-  const old = new Map(base.results.filter((r) => r.frameMs).map((r) => [key(r), r]));
+  const key = (r) => `${r.scenario} ${r.renderer}${r.variant ? ` ${r.variant}` : ""}`;
   const metrics = {
     mean: (r) => r.frameMs.mean,
     p95: (r) => r.frameMs.p95,
     cpu: (r) => (r.profiler ? round(Object.values(r.profiler.cpuMs).reduce((a, b) => a + b, 0), 2) : null),
     gpu: (r) => r.profiler?.gpuMs ?? null,
   };
+  // With --runs N each scenario has N results: their median per metric.
+  const byKey = (results) => {
+    const groups = new Map();
+    for (const r of results.filter((x) => x.frameMs)) groups.set(key(r), [...(groups.get(key(r)) ?? []), r]);
+    return new Map(
+      [...groups].map(([k, list]) => [k, { noisy: list.some((x) => x.noisy), n: list.length, ...Object.fromEntries(Object.entries(metrics).map(([m, get]) => [m, median(list.map(get))])) }])
+    );
+  };
+  const old = byKey(base.results);
   let regressions = 0;
-  console.log(`\nAgainst ${base.machine.commit} (${base.machine.date.slice(0, 16)}):`);
-  for (const r of now.results) {
-    const b = r.frameMs && old.get(key(r));
+  console.log(`\nAgainst ${base.machine.commit} (${base.machine.date.slice(0, 16)}, load ${base.machine.load?.join(" ")}):`);
+  // Frames held to 60 against uncapped ones, or with the profiler against without, compare nothing.
+  for (const k of ["uncapped", "profiler", "memoria", "nitidez", "phone", "throttle"]) if ((base.machine[k] ?? null) !== (now.machine[k] ?? null)) console.log(`  warning: ${k} differs (baseline ${base.machine[k]}, now ${now.machine[k]})`);
+  for (const [k, r] of byKey(now.results)) {
+    const b = old.get(k);
     if (!b) continue;
-    const cells = Object.entries(metrics).flatMap(([m, get]) => {
-      const was = get(b);
-      const is = get(r);
+    const cells = Object.keys(metrics).flatMap((m) => {
+      const was = b[m];
+      const is = r[m];
       if (was == null || is == null) return [];
       const d = is - was;
       const worse = d > 0.5 && d / was > THRESHOLD / 100;
-      if (worse) regressions++;
-      return [`${m} ${was} → ${is} ms${worse ? " REGRESSION" : ""}`];
+      // The GPU figure is the last frame's sum of pass timestamps, which
+      // overlap on Apple's tile-based GPUs: an upper bound, flagged but never
+      // a failure on its own (plans/performance-assessment.md).
+      if (worse && m !== "gpu") regressions++;
+      return [`${m} ${was} → ${is} ms${worse ? (m === "gpu" ? " higher (upper bound)" : " REGRESSION") : ""}`];
     });
-    console.log(`  ${key(r).padEnd(34)} ${cells.join(", ")}${r.noisy || b.noisy ? " (noisy)" : ""}`);
+    console.log(`  ${k.padEnd(34)} ${cells.join(", ")}${r.n > 1 ? ` (median of ${r.n})` : ""}${r.noisy || b.noisy ? " (noisy)" : ""}`);
   }
   // The year switch: the heap after a collection should stay flat over the
   // rounds (a leak grows it every round, whatever the baseline did). From the
@@ -490,6 +585,89 @@ function compare(base, now) {
   }
   if (regressions) console.log(`${regressions} regression(s) over ${THRESHOLD} %`);
   return regressions > 0;
+}
+
+// --ablate: each switch against the default, the medians over --runs.
+function ablation(results) {
+  const groups = new Map();
+  for (const r of results.filter((x) => x.frameMs)) {
+    const k = `${r.scenario} ${r.renderer}`;
+    const g = groups.get(k) ?? new Map();
+    groups.set(k, g);
+    g.set(r.variant ?? "", [...(g.get(r.variant ?? "") ?? []), r]);
+  }
+  const lines = ["Ablation (median over runs; change against the default; negative = the switch saves that much):", "", "| Scenario | Switch | runs | mean ms | Δ mean | p95 ms | Δ p95 | fps | load |", "|---|---|---|---|---|---|---|---|---|"];
+  for (const [k, g] of groups) {
+    const stat = (list) => ({ mean: median(list.map((r) => r.frameMs.mean)), p95: median(list.map((r) => r.frameMs.p95)), fps: median(list.map((r) => r.fps)), load: median(list.map((r) => r.load[0])) });
+    const base = g.has("") ? stat(g.get("")) : null;
+    for (const [v, list] of g) {
+      const x = stat(list);
+      const d = (a, b) => (base ? `${a - b >= 0 ? "+" : ""}${round(a - b, 2)}` : "");
+      lines.push(`| ${k} | ${v || "default"} | ${list.length} | ${x.mean} | ${v ? d(x.mean, base?.mean) : ""} | ${x.p95} | ${v ? d(x.p95, base?.p95) : ""} | ${x.fps} | ${x.load} |`);
+    }
+  }
+  return lines.join("\n") + "\n";
+}
+
+// The performance tools (scripts/bench-map/perf), each a process of its own
+// against the server this run serves; their JSON and a summary go to
+// bench/results/.
+async function runTool(commit) {
+  const { show: showFirstMinute, summary } = await import("./bench-map/perf/fmshow.mjs");
+  const stem = `bench/results/${new Date().toISOString().slice(0, 16).replace(":", "")}-${commit}-${TOOL}`;
+  mkdirSync("bench/results", { recursive: true });
+  const env = { ...process.env, BENCH_BUILD: opt("build-dir", process.env.BENCH_BUILD ?? process.cwd()) };
+  const params = `${MEMORIA && !DEVICE.phone ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}`;
+  const device = [...(DEVICE.phone ? ["--phone"] : []), ...(opt("throttle", null) ? ["--throttle", opt("throttle")] : [])];
+  const renderer = opt("renderers", "webgpu").split(",")[0];
+  const run = (script, extra) => {
+    // Under this run's lock (BENCH_LOCK_PID, in env), killed past --scenario-minutes.
+    const r = spawnSync(process.execPath, [`scripts/bench-map/perf/${script}`, "--url", BASE, "--renderer", renderer, ...(params ? ["--params", params] : []), ...device, ...extra], { stdio: "inherit", env, timeout: SCENARIO_MINUTES * 60000 + 120000, killSignal: "SIGTERM" });
+    if (r.status) console.log(`${script} exited ${r.status}`);
+  };
+  const md = [`${TOOL} ${new Date().toISOString().slice(0, 16)}, ${commit}, ${renderer}${DEVICE.phone ? `, phone proxy (402×874 at 3×, memoria baja, CPU ÷${DEVICE.throttle})` : ""}${params ? ` ${params}` : ""}, load at start ${loadavg().map((x) => round(x, 2)).join(" ")}`];
+  const rows = [];
+  for (let n = 0; n < RUNS; n++)
+    for (const item of TOOLS[TOOL]) {
+      if (flag("wait-quiet")) await waitQuiet();
+      const out = `${stem}-${item}${RUNS > 1 ? `-${n + 1}` : ""}.json`;
+      console.log(`\n${TOOL} ${item}${RUNS > 1 ? ` #${n + 1}` : ""} (load ${load1().toFixed(1)})`);
+      if (TOOL === "first-minute") {
+        run("firstminute.mjs", ["--out", out, ...(item === "orbit" ? ["--orbit"] : []), "--secs", String(opt("secs", 60))]);
+        const runs = JSON.parse(readFileSync(out, "utf8"));
+        const text = showFirstMinute(runs);
+        console.log(text);
+        md.push(text);
+        for (const r of runs) rows.push([`${item} ${r.label}`, summary(r), r.load]);
+      } else if (TOOL === "probe") {
+        run("probe.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 8)), "--warm", String(opt("warm", 20)), ...(flag("uncapped") ? ["--uncapped"] : [])]);
+        const r = spawnSync(process.execPath, ["scripts/bench-map/perf/show.mjs", out], { encoding: "utf8", env });
+        console.log(r.stdout);
+        md.push(`\n### ${item}\n\n\`\`\`\n${r.stdout}\`\`\``);
+      } else if (TOOL === "hitch") {
+        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10))]);
+        const h = JSON.parse(readFileSync(out, "utf8"));
+        rows.push([item, h]);
+      } else if (TOOL === "load") {
+        run("load.mjs", ["--net", item, "--out", out]);
+        rows.push([item, JSON.parse(readFileSync(out, "utf8"))]);
+      }
+    }
+  if (TOOL === "first-minute") {
+    md.push("", "| Run | first picture s | frames > 100 ms after it | longest ms | frames > 50 ms in its first 10 s | frozen ms | pipelines (after it) | load |", "|---|---|---|---|---|---|---|---|");
+    for (const [label, x, load] of rows) md.push(`| ${label} | ${(x.firstPicture / 1000).toFixed(2)} | ${x.over100} | ${x.longest} | ${x.over50first10} | ${x.frozenFirst10} | ${x.pipelines} (${x.pipelinesAfter}) | ${load?.join(" → ")} |`);
+  } else if (TOOL === "hitch") {
+    md.push("", "| Action | longest ms | frames > 100 ms | > 50 ms (ms) | new pipelines | shader modules | textures | top scripts | load |", "|---|---|---|---|---|---|---|---|---|");
+    for (const [item, h] of rows)
+      md.push(h.error ? `| ${item} | error: ${h.error} |` : `| ${item} | ${h.longest} | ${h.over100} | ${h.over50} (${h.sumOver50}) | ${h.newPipelines} | ${h.newShaders} | ${h.newTextures} | ${h.loafTop.slice(0, 3).map((e) => `${e.ms}: ${e.scripts.slice(0, 2).map((x) => `${x[0]} ${x[3]}`).join(", ")}`).join("; ")} | ${h.load.join(" → ")} |`);
+  } else if (TOOL === "load") {
+    md.push("", "| Network | first paint | canvas | map ready | settled | longest tasks | load |", "|---|---|---|---|---|---|---|");
+    for (const [item, l] of rows) md.push(`| ${item} | ${l.marks.fcp} | ${l.marks.canvas} | ${l.marks.mapa} | ${l.marks.settled} | ${l.loafTop.slice(0, 3).map((x) => `${x[1]} at ${x[0]}`).join(", ")} | ${l.load} |`);
+  }
+  const text = md.join("\n") + "\n";
+  writeFileSync(`${stem}.md`, text);
+  if (TOOL !== "probe") console.log(`\n${text.split("\n").filter((l) => l.startsWith("|")).join("\n")}`);
+  console.log(`\nWritten ${stem}.md and its JSON`);
 }
 
 main().catch((e) => {

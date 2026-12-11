@@ -22,6 +22,9 @@ import { join } from "node:path";
 // source-map-js comes with Next (not a dependency of ours): without it, positions stay unnamed.
 const SourceMapConsumer = await import("source-map-js").then((m) => m.SourceMapConsumer).catch(() => null);
 import { launchChrome, openPage, sleep, waitForMap, waitHttp } from "./chrome.mjs";
+import { guard, track } from "./guard.mjs";
+// One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
+await guard(process.argv.slice(2));
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -77,7 +80,7 @@ async function main() {
   if (!opt("url", null)) {
     // Something already there would be measured instead (an old build whose chunks are gone hangs at «Cargando»).
     if (await waitHttp(`${BASE}/`, 500)) throw new Error(`port ${PORT} is taken: stop that server or pass --url`);
-    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" });
+    server = track(spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" }));
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
   const chrome = await launchChrome({ port: PORT + 1000, width: 1470, height: 745, extra: ["--js-flags=--expose-gc"] });

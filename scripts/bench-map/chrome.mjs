@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { killTree, track } from "./guard.mjs";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -20,6 +21,20 @@ export const PRELUDE = `
   HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this); };
   Storage.prototype.setItem = function () {};
   window.__loaf = [];
+  // What the settle wait (bench-map.mjs B.settle) and the freezes read: when
+  // the last GPU texture was made, and how many pipelines so far.
+  window.__made = { lastTexture: 0, textures: 0, pipelines: 0, shaders: 0 };
+  if (window.GPUDevice) {
+    const P = GPUDevice.prototype;
+    const ct = P.createTexture;
+    P.createTexture = function (d) { window.__made.lastTexture = performance.now(); window.__made.textures++; return ct.call(this, d); };
+    const cs = P.createShaderModule;
+    P.createShaderModule = function (d) { window.__made.shaders++; return cs.call(this, d); };
+    for (const name of ["createRenderPipeline", "createComputePipeline", "createRenderPipelineAsync", "createComputePipelineAsync"]) {
+      const f = P[name];
+      P[name] = function (d) { window.__made.pipelines++; return f.call(this, d); };
+    }
+  }
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__loaf.push(e); }).observe({ type: "long-animation-frame", buffered: true }); } catch {}
 })();`;
 
@@ -96,15 +111,21 @@ export async function launchChrome({ port, width, height, headed = false, uncapp
       ...extra,
       "about:blank",
     ],
-    { stdio: "ignore" }
+    { stdio: "ignore", detached: false }
   );
+  // Killed with this process however it ends (guard.mjs): an orphaned
+  // headless Chrome kept its renderer at ~90 % CPU for hours.
+  track(proc);
   const c = { proc, profileDir, port };
   c.stop = async () => {
     c.browser?.close();
     if (proc.exitCode === null) {
       const exited = new Promise((r) => proc.once("exit", r));
-      proc.kill();
+      killTree(proc.pid);
+      // Not gone in 5 s: killed outright.
+      const hard = setTimeout(() => killTree(proc.pid, "SIGKILL"), 5000);
       await exited;
+      clearTimeout(hard);
     }
     try {
       rmSync(profileDir, { recursive: true, force: true });
@@ -119,16 +140,61 @@ export async function launchChrome({ port, width, height, headed = false, uncapp
   return c;
 }
 
-// A new tab with the prelude in place, at the given size.
-export async function openPage(c, width, height) {
+// The device a tool measures as: the Mac (1470×745 at 1×, the sharpness
+// held at 1) or, with --phone, a proxy for the iPhone 17 the owner saw the
+// freezes on: its viewport (402×874 CSS px at 3×, touch), the phones' memory
+// budget (memory.ts, ?memoria=baja), the CPU slowed 4× (CDP) and the map's
+// own dynamic resolution (no ?nitidez). Only a proxy: Safari compiles
+// pipelines and paints canvases at its own pace.
+export const PHONE = { width: 402, height: 874, dpr: 3, mobile: true, throttle: 4 };
+export function deviceFrom(args) {
+  const phone = args.includes("--phone");
+  const i = args.indexOf("--throttle");
+  const throttle = i >= 0 ? Number(args[i + 1]) : phone ? PHONE.throttle : 1;
+  return phone
+    ? { ...PHONE, throttle, phone: true, query: "&memoria=baja" }
+    : { width: 1470, height: 745, dpr: 1, mobile: false, throttle, phone: false, query: "&nitidez=1" };
+}
+
+// A new tab with the prelude in place, at the given size (and, for the
+// phone proxy, its pixel ratio, touch and a slowed CPU).
+export async function openPage(c, width, height, { dpr = 1, mobile = false, throttle = 1 } = {}) {
   const { targetId } = await c.browser.send("Target.createTarget", { url: "about:blank" });
   const page = new Cdp(`ws://127.0.0.1:${c.port}/devtools/page/${targetId}`);
   await page.send("Page.enable");
   await page.send("Runtime.enable");
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRELUDE });
-  await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: SETTLE });
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile });
+  if (mobile) await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  if (throttle > 1) await page.send("Emulation.setCPUThrottlingRate", { rate: throttle });
   return page;
 }
+
+// Waits, in the page, until the map has settled after a setup: the fine and
+// ultra tiles wanted are all ready, no GPU texture (or WebGL texture) made
+// for `quietMs`, no model card waiting to be baked and no budgeted work
+// queued (frameWork.ts). Gives up after `maxMs`. Returns how long it took and
+// whether it settled.
+export const SETTLE = `
+window.__settle = async (quietMs = 3000, maxMs = 30000) => {
+  const t0 = performance.now();
+  let texCount = -1, texAt = performance.now();
+  for (;;) {
+    const d = window.mapa.scene.debug();
+    const s = d.streams;
+    const tiles = s.fine.ready >= s.fine.wanted && (!s.ultra || s.ultra.ready >= s.ultra.wanted);
+    const n = d.renderer.info?.memory?.textures ?? 0;
+    if (n !== texCount) { texCount = n; texAt = performance.now(); }
+    const lastTex = Math.max(texAt, window.__made?.lastTexture ?? 0);
+    const cards = d.models?.cardsPending?.() ?? 0;
+    const work = d.work?.pending?.() ?? 0;
+    const now = performance.now();
+    if (tiles && now - lastTex >= quietMs && cards === 0 && work === 0) return { ms: Math.round(now - t0), settled: true };
+    if (now - t0 > maxMs) return { ms: Math.round(now - t0), settled: false, tiles: s.fine.ready + "/" + s.fine.wanted, cards, work, sinceTexture: Math.round(now - lastTex) };
+    await new Promise((r) => setTimeout(r, 250));
+  }
+};`;
 
 // Waits for window.mapa.scene after a navigation.
 export async function waitForMap(page) {

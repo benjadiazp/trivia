@@ -3,7 +3,11 @@ const nextConfig = {
   // Source maps for the browser only when asked (MAP_SOURCEMAPS=1 npm run
   // build): scripts/bench-map/heap.mjs reads them to name where leaked
   // memory was allocated. Never in the deployed build.
-  productionBrowserSourceMaps: process.env.MAP_SOURCEMAPS === "1",
+  productionBrowserSourceMaps: process.env.MAP_SOURCEMAPS === "1" || process.env.MAP_PROFILE === "1",
+  // MAP_PROFILE=1 npm run build: a profiling build, unminified, so the
+  // benchmarks' profiles keep every function's own name and V8 doesn't
+  // fold our closures into three's render (plans/performance-assessment.md).
+  ...(process.env.MAP_PROFILE === "1" ? { experimental: { turbopackMinify: false } } : {}),
   // The service worker must never be cached, or a fix to it would not reach
   // the browsers that already have it.
   async headers() {

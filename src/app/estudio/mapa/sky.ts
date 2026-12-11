@@ -455,7 +455,7 @@ void main() {
 }`;
 
 type Probe = { texture: THREE.Texture; dispose: () => void };
-type Pmrem = { fromCubemap: (cube: THREE.Texture) => Probe; dispose: () => void };
+type Pmrem = { fromCubemap: (cube: THREE.Texture, target?: Probe | null) => Probe; dispose: () => void };
 type CubeTarget = THREE.RenderTarget & { texture: THREE.Texture };
 export type SkyDomeUniforms = {
   sunDir: { value: THREE.Vector3 };
@@ -736,9 +736,14 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer, fog
     cubeMs = t1 - t0;
     const sunHour = override.hour ?? hour;
     if (light && (!probe || !(Math.abs(sunHour - blurred.hour) < 0.5 && Math.abs(storyNight - blurred.night) < 0.1 && overrideKey === blurred.override && Math.abs(overcastOf() - blurred.overcast) < 0.15))) {
-      probe?.dispose();
-      probe = pmrem.fromCubemap(cubeTarget.texture);
-      scene.environment = probe.texture;
+      // Drawn again into the same target: a new texture each time made
+      // three build every material's nodes again (the environment is part of
+      // their key), half a second each time the clouds refreshed it in a
+      // storm.
+      const next = pmrem.fromCubemap(cubeTarget.texture, probe);
+      if (probe && next !== probe) probe.dispose();
+      probe = next;
+      if (scene.environment !== probe.texture) scene.environment = probe.texture;
       blurred = { hour: sunHour, night: storyNight, override: overrideKey, overcast: overcastOf() };
       blurMs = performance.now() - t1;
     }

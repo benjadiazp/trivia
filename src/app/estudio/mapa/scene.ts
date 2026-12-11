@@ -53,6 +53,7 @@ import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
 import { onMasonryMaps } from "./masonry";
 import { BUDGET } from "./memory";
+import { createFrameWork, type WorkHandle } from "./frameWork";
 import type { Creation } from "./creation";
 import { creationStage } from "../years.mjs";
 
@@ -380,6 +381,12 @@ export async function createMapScene(
   };
   const disposables: { dispose: () => void }[] = [detailMaterial, wideMaterial, wideTexture, detailTexture, wideKind, detailKind];
   if (post) disposables.push(post);
+  // The building work's frame budget (frameWork.ts): towns, regrounding,
+  // card bakes, roads, a few milliseconds after each frame. Less while the
+  // camera moves (movedAt, set in render).
+  let movedAt = 0;
+  const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender() });
+  disposables.push(work);
 
   // Level of detail: each chunk shows a finer mesh near the camera and a
   // coarser one far away, and chunks off screen aren't drawn at all. The
@@ -833,10 +840,21 @@ export async function createMapScene(
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   let streamTimer = 0;
+  // The tiles are streamed for the view as it is in clear weather: a storm's
+  // or rain's fog pulls the far plane in, and the tiles past it were let go
+  // and fetched again when it lifted, each regrounding the towns (a rebuild
+  // of Jerusalén, ~1 s, at the start of every storm).
+  let clearFar = 0;
+  const streamCamera = new THREE.PerspectiveCamera();
   const stream = () => {
     streamTimer = 0;
     if (disposed) return;
-    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    streamCamera.copy(camera);
+    if (clearFar * 1.02 > camera.far) {
+      streamCamera.far = clearFar * 1.02;
+      streamCamera.updateProjectionMatrix();
+    }
+    viewProjection.multiplyMatrices(streamCamera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
     // The finest first: close in, it is what the eye sees.
     ultraStream?.stream(frustum);
@@ -1440,7 +1458,7 @@ export async function createMapScene(
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
   let inTown: (x: number, z: number) => boolean = () => false;
-  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z));
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z), work);
   roads.setVisible(true);
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);
@@ -1471,7 +1489,7 @@ export async function createMapScene(
   water.setRelief(relief);
 
   // --- Real-size towns and the 3D models ----------------------------------------
-  const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender()) : null;
+  const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender(), work) : null;
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
   if (gpuModels) prof.setExtra(gpuModels.stats);
   // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
@@ -1488,6 +1506,7 @@ export async function createMapScene(
   let campContains = (x: number, z: number) => (void x, void z, false);
   const towns = createTowns({
     scene,
+    work,
     gpu: gpu
       ? {
           wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number } },
@@ -2017,20 +2036,26 @@ export async function createMapScene(
     townTimer = window.setTimeout(() => {
       const changed = townAreas;
       townAreas = [];
-      towns.reground(changed ?? undefined);
-      // Finer ground: the ecology's tiles on the coarse data are worked out again.
-      ecology.refine();
-      vegetation.reground();
-      flora.reground();
-      grass.reground();
-      cover.reground();
-      roads.reground();
-      creation?.reground();
-      camp.reground();
-      babylonRiver.reground();
-      requestRender();
+      // Once lumped into one task of up to 1.5 s: now a step each on the
+      // frame budget (frameWork.ts), before the towns it sets building. A
+      // newer change starts again from the top.
+      regrounding?.cancel();
+      regrounding = work.add("reground", regroundSteps(changed), { priority: -1 });
     }, 150);
   };
+  let regrounding: WorkHandle | null = null;
+  function* regroundSteps(changed: THREE.Box3[] | null): Generator<unknown, void, undefined> {
+    towns.reground(changed ?? undefined);
+    yield;
+    // Finer ground: the ecology's tiles on the coarse data are worked out again.
+    ecology.refine();
+    yield;
+    yield* vegetation.regroundSteps();
+    for (const layer of [flora, grass, cover, roads, creation, camp, babylonRiver]) {
+      layer?.reground();
+      yield;
+    }
+  }
 
   // --- Life: birds, and the clock of the moving water, clouds and grass ------------
   const birds = createBirds(terrain.project, groundY, gpu?.birdsNodeMaterial);
@@ -2170,6 +2195,7 @@ export async function createMapScene(
     const cineMoved = cinema.update(now);
     controls.enabled = !walking && !cinema.owns;
     const moving = cinema.owns ? cineMoved : walking ? walkMoving : controls.update();
+    if (moving || flight || cinema.directing) movedAt = now;
     keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
@@ -2287,6 +2313,7 @@ export async function createMapScene(
     fog.far = distance * (3.6 + 2 * (1 - low)) + 60 - low * 45;
     // The weather where the view looks; rain, snow and dust shorten the view.
     weatherFx.frame(controls.target, sky.hour, pv, lifeOn);
+    clearFar = fog.far;
     weatherFx.fogRange(fog, distance);
     // Before the second day, mist down to the water (creation.ts).
     // The ground under the view stays dimly in sight.
@@ -2656,6 +2683,7 @@ export async function createMapScene(
     },
     debug: () => ({
       countryside: countryside.debug(), // [countryside hook, row 29]
+      work: { pending: work.pending, report: work.report },
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
