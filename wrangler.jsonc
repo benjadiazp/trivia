@@ -8,6 +8,8 @@
   "compatibility_date": "2026-12-11",
   "main": "./worker/index.ts",
   "workers_dev": true,
+  // `wrangler versions upload` gives a preview URL before going live.
+  "preview_urls": true,
   "assets": {
     "directory": "./out",
     "binding": "ASSETS",

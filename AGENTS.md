@@ -61,11 +61,25 @@ localStorage.
 - Review docs for the owner: `npm run review:questions` and
   `npm run review:rosco` and `npm run review:quien`. They regenerate `docs/*.md`, which are generated
   files: never edit them by hand.
-- Pushing to `main` deploys to production on Vercel. Push only when the user
-  asks.
+- Hosting: Cloudflare Workers, at https://trivia.<account>.workers.dev
+  (`wrangler.jsonc`). The site is a static export (`output: "export"`):
+  `next build` writes it to `out/`, so there is no Next server, no
+  `headers()` and no `next start`.
+  - Deploy with `npm run deploy:cf` (build, then `wrangler deploy`; needs
+    `npx wrangler login`). Pushing `main` deploys only if the Cloudflare
+    project is connected to GitHub (Workers Builds). Deploy or push only
+    when the user asks.
+  - Cache headers are in `public/_headers` (at most 100 rules; they don't
+    apply to the Worker's answers).
+  - `worker/index.ts` runs only for `/audio/*` (not `/audio/musica/`): it
+    answers byte ranges, which Safari's `<audio>` needs and Cloudflare's
+    static files ignore. Each run counts against the free plan's 100,000
+    Worker requests a day (over it, a 429), so keep it off other paths.
+  - Limits: under 20,000 files in `out/` and none over 25 MiB.
+  - The old Vercel project stays until the owner retires it.
 - Work on `main`: there are no long-lived branches. Agents in worktrees merge
-  local `main`. For a look before going live, push a short-lived branch for
-  its preview.
+  local `main`. For a look before going live, `npm run build && npx wrangler
+  versions upload` prints a preview URL and leaves the live site as it is.
 
 ## Content
 
@@ -170,7 +184,8 @@ wol.jw.org and jw.org). Use the TNM's spelling ("Abrahán", "Míriam").
   group in `src/app/offlineFiles.ts`. Add new kinds of files there, in the
   right group.
 - Test offline and the service worker on a production build on another port
-  (`npm run build && npx next start -p 3001`), never on the user's
+  (`npm run build && npm run serve`: wrangler dev on `out/` at port 3001,
+  as Cloudflare serves it), never on the user's
   `localhost:3000`.
 - Timers use `src/app/useInterval.ts`. The countdowns live in small memoized
   components, so the rest of the page doesn't redraw every 10 ms.
