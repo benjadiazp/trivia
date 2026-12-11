@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { killTree, track } from "./guard.mjs";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -110,15 +111,21 @@ export async function launchChrome({ port, width, height, headed = false, uncapp
       ...extra,
       "about:blank",
     ],
-    { stdio: "ignore" }
+    { stdio: "ignore", detached: false }
   );
+  // Killed with this process however it ends (guard.mjs): an orphaned
+  // headless Chrome kept its renderer at ~90 % CPU for hours.
+  track(proc);
   const c = { proc, profileDir, port };
   c.stop = async () => {
     c.browser?.close();
     if (proc.exitCode === null) {
       const exited = new Promise((r) => proc.once("exit", r));
-      proc.kill();
+      killTree(proc.pid);
+      // Not gone in 5 s: killed outright.
+      const hard = setTimeout(() => killTree(proc.pid, "SIGKILL"), 5000);
       await exited;
+      clearTimeout(hard);
     }
     try {
       rmSync(profileDir, { recursive: true, force: true });

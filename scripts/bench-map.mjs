@@ -27,6 +27,12 @@
 //   --rounds 4 --heap-growth 60   the year switch's rounds; --compare calls it a
 //                                 leak when the heap after a collection grows
 //                                 more than 60 MB from the second round to the last
+//   --quick                       two WebGPU scenarios, shorter (an inner loop)
+//   --max-load 12 / --force       refuse to start over this 1-min load (or mark noisy and go)
+//   --max-minutes 20, --scenario-minutes 4   wall-clock caps
+//   --fresh-chrome                a new Chrome per scenario (one serves the run by default)
+// One bench at a time machine-wide (scripts/bench-map/guard.mjs: a lock in
+// $TMPDIR, waited for); its Chrome and server die with it however it ends.
 //   --phone [--throttle 4]        a proxy for the iPhone 17: 402×874 at 3×, touch,
 //                                 ?memoria=baja, CPU slowed 4×, dynamic resolution
 //   --ablate post=0,nubes=0       each switch against the default, interleaved
@@ -55,6 +61,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { CHROME_PATH, deviceFrom, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
+import { guard, killTree, track } from "./bench-map/guard.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -64,10 +71,15 @@ const opt = (name, fallback) => {
 };
 const PORT = Number(opt("port", 3056));
 const BASE = opt("url", `http://localhost:${PORT}`);
-const RENDERERS = opt("renderers", "webgl,webgpu").split(",");
-const ONLY = opt("only", null)?.split(",");
-const WARM = Number(opt("warm", 30));
-const SECS = Number(opt("secs", 10));
+// --quick: the inner loop's check (two WebGPU scenarios, shorter).
+const QUICK = flag("quick");
+const RENDERERS = opt("renderers", QUICK ? "webgpu" : "webgl,webgpu").split(",");
+const ONLY = opt("only", QUICK ? "jerusalen-1km,tormenta" : null)?.split(",");
+const WARM = Number(opt("warm", QUICK ? 10 : 30));
+const SECS = Number(opt("secs", QUICK ? 5 : 10));
+// The whole run's wall-clock cap, and one scenario's (minutes).
+const MAX_MINUTES = Number(opt("max-minutes", 20));
+const SCENARIO_MINUTES = Number(opt("scenario-minutes", 4));
 const RUNS = Number(opt("runs", 1));
 const THRESHOLD = Number(opt("threshold", 10));
 const CHROME = opt("chrome", CHROME_PATH);
@@ -285,6 +297,13 @@ const summarize = (m) => {
 
 // --- Running -----------------------------------------------------------------
 async function main() {
+  // One bench at a time on this machine, no orphans, a load ceiling (guard.mjs).
+  await guard(args);
+  const deadline = Date.now() + MAX_MINUTES * 60000;
+  setTimeout(() => {
+    console.error(`\nstopped: over --max-minutes ${MAX_MINUTES}`);
+    process.exit(3);
+  }, MAX_MINUTES * 60000).unref();
   const commit = sh("git rev-parse --short HEAD") || "unknown";
   const dirty = sh("git status --porcelain --untracked-files=no") ? "+dirty" : "";
   let server = null;
@@ -293,16 +312,19 @@ async function main() {
     // Something already there would be measured instead (an old build whose chunks are gone hangs at «Cargando»).
     if (await waitHttp(`${BASE}/`, 500)) throw new Error(`port ${PORT} is taken: stop that server or pass --url`);
     // next itself, not through npx: killing npx left the server running.
-    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" });
+    server = track(spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" }));
     if (!(await waitHttp(`${BASE}/estudio/mapa`, 30000))) throw new Error(`no server on ${BASE}`);
   }
-  // A fresh Chrome for every run: after a few WebGPU pages in one browser the
-  // next one's adapter request could hang, and so each run starts equal. Each
-  // on a port of its own (the last one may still hold its port a moment), and
-  // tried again if it doesn't answer (a slow start on a busy machine).
+  // One Chrome for the run, a fresh tab per scenario (--fresh-chrome: a
+  // new Chrome each time). After a few WebGPU pages in one browser the next
+  // one's adapter request could hang: a scenario that fails starts a new
+  // Chrome. Each on a port of its own (the last one may still hold its port
+  // a moment), and tried again if it doesn't answer (a slow start on a busy
+  // machine).
   let chrome = null;
   let launches = 0;
   const startChrome = async () => {
+    if (chrome && !flag("fresh-chrome")) return chrome;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         return await launchChrome();
@@ -323,17 +345,12 @@ async function main() {
     await c.stop();
   };
   const cleanup = () => {
-    chrome?.proc.kill();
-    server?.kill();
+    if (chrome?.proc.pid) killTree(chrome.proc.pid, "SIGKILL");
+    if (server?.pid) killTree(server.pid);
   };
-  process.on("SIGINT", () => {
-    cleanup();
-    process.exit(130);
-  });
   try {
     if (TOOL) return await runTool(commit + dirty);
     const { version } = await startChrome();
-    await stopChrome();
     const machine = {
       date: new Date().toISOString(),
       commit: commit + dirty,
@@ -370,6 +387,10 @@ async function main() {
       for (const sc of scenarios.filter((s) => !ABLATE || !s.kind))
         for (const renderer of RENDERERS) {
           if (flag("wait-quiet")) await waitQuiet();
+          if (Date.now() > deadline - SCENARIO_MINUTES * 60000) {
+            console.log(`skipping the rest: not enough of --max-minutes ${MAX_MINUTES} left`);
+            break;
+          }
           const loadStart = load1();
           const label = `${sc.id} ${renderer}${variant ? ` ${variant}` : ""}${RUNS > 1 ? ` #${run + 1}` : ""}`;
           process.stdout.write(`${label.padEnd(36)} load ${loadStart.toFixed(1)} … `);
@@ -382,7 +403,12 @@ async function main() {
             if (msg.method === "Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails.exception?.description?.split("\n")[0] ?? msg.params.exceptionDetails.text);
             else if (msg.method === "Runtime.consoleAPICalled" && (msg.params.type === "error" || msg.params.type === "warning")) errors.push(`${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200)}`);
           });
+          // A scenario that hangs is given up after --scenario-minutes.
+          let timer = 0;
+          const limit = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`over --scenario-minutes ${SCENARIO_MINUTES}`)), SCENARIO_MINUTES * 60000)));
+          let failed = false;
           try {
+            await Promise.race([limit, (async () => {
             const debugParam = flag("no-profiler") ? "medir" : "depurar";
             await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}${NITIDEZ ? `&nitidez=${NITIDEZ}` : ""}&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}${variant ? `&${variant}` : ""}` });
             await waitForMap(page);
@@ -418,11 +444,14 @@ async function main() {
               await page.eval(`B.sleep(${WARM * 1000})`);
               out = summarize(await page.eval(`B.measure(${SECS})`));
             }
+            })()]);
           } catch (e) {
             out = { error: String(e.message ?? e) };
+            failed = true;
           } finally {
+            clearTimeout(timer);
             page.close();
-            await stopChrome();
+            if (failed || flag("fresh-chrome")) await stopChrome();
           }
           const loadEnd = load1();
           // The bench's own Chrome lifts the load by about one while it runs,
@@ -432,6 +461,7 @@ async function main() {
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
           console.log(out.error ? `error: ${out.error}` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
         }
+    await stopChrome();
     // The machine's load at the end too: what the numbers were measured under.
     machine.loadEnd = loadavg().map((x) => round(x, 2));
     const report = { machine, results };
@@ -591,7 +621,8 @@ async function runTool(commit) {
   const device = [...(DEVICE.phone ? ["--phone"] : []), ...(opt("throttle", null) ? ["--throttle", opt("throttle")] : [])];
   const renderer = opt("renderers", "webgpu").split(",")[0];
   const run = (script, extra) => {
-    const r = spawnSync(process.execPath, [`scripts/bench-map/perf/${script}`, "--url", BASE, "--renderer", renderer, ...(params ? ["--params", params] : []), ...device, ...extra], { stdio: "inherit", env });
+    // Under this run's lock (BENCH_LOCK_PID, in env), killed past --scenario-minutes.
+    const r = spawnSync(process.execPath, [`scripts/bench-map/perf/${script}`, "--url", BASE, "--renderer", renderer, ...(params ? ["--params", params] : []), ...device, ...extra], { stdio: "inherit", env, timeout: SCENARIO_MINUTES * 60000 + 120000, killSignal: "SIGTERM" });
     if (r.status) console.log(`${script} exited ${r.status}`);
   };
   const md = [`${TOOL} ${new Date().toISOString().slice(0, 16)}, ${commit}, ${renderer}${DEVICE.phone ? `, phone proxy (402×874 at 3×, memoria baja, CPU ÷${DEVICE.throttle})` : ""}${params ? ` ${params}` : ""}, load at start ${loadavg().map((x) => round(x, 2)).join(" ")}`];
