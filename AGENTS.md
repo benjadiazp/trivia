@@ -62,6 +62,9 @@ localStorage.
   files: never edit them by hand.
 - Pushing to `main` deploys to production on Vercel. Push only when the user
   asks.
+- Work on `main`: there are no long-lived branches. Agents in worktrees merge
+  local `main`. For a look before going live, push a short-lived branch for
+  its preview.
 
 ## Content
 
