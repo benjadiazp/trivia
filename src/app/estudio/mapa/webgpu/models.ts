@@ -637,10 +637,14 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   };
   const cards = new Map<string, Impostor>();
   /** The lightest level is in: its card is baked (after masonry's pictures, for those made in code). */
+  // Cards waiting to be baked (the benchmarks wait for none before measuring).
+  let cardsPending = 0;
   const cardFor = (model: string, parts: Part[]) => {
     if (MODELS[model].kind === "hero" || cards.has(model)) return;
+    cardsPending++;
     const go = () =>
       setTimeout(() => {
+        cardsPending--;
         if (cards.has(model)) return;
         bakeCard(model, parts);
       }, 0);
@@ -964,6 +968,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     },
     update,
     triangles: () => stats.tris,
+    /** Cards still to bake (for the benchmarks' settle wait). */
+    cardsPending: () => cardsPending,
     /** What the last read back says was drawn (indirect draws don't reach renderer.info). */
     stats: () => stats,
     /** For ?depurar: the models known, and each draw's model, level and copies (last read back). */

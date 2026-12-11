@@ -1,6 +1,10 @@
 // Load timing of the map: first picture, map ready, ground settled, bytes by kind.
 // node load.mjs --url http://localhost:3057 [--net none|4g|slow] [--year 30] [--renderer webgpu]
-import { launchChrome, openPage, sleep } from "../chrome.mjs";
+// (npm run bench:mapa -- --load 4g serves the build and runs this.)
+import { launchChrome, openPage, sleep, deviceFrom } from "../chrome.mjs";
+const DEV = deviceFrom(process.argv.slice(2));
+import { writeFileSync } from "node:fs";
+import { loadavg } from "node:os";
 const args = process.argv.slice(2);
 const opt = (n, f) => {
   const i = args.indexOf(`--${n}`);
@@ -16,8 +20,8 @@ const NETS = {
   "4g": { latency: 40, downloadThroughput: (20e6 / 8), uploadThroughput: (5e6 / 8) },
   slow: { latency: 150, downloadThroughput: (4e6 / 8), uploadThroughput: (1e6 / 8) },
 };
-const c = await launchChrome({ port: 9900 + Math.floor(Math.random() * 90), width: 1470, height: 745 });
-const page = await openPage(c, 1470, 745);
+const c = await launchChrome({ port: 9900 + Math.floor(Math.random() * 90), width: DEV.width, height: DEV.height });
+const page = await openPage(c, DEV.width, DEV.height, DEV);
 await page.send("Network.enable");
 await page.send("Network.setCacheDisabled", { cacheDisabled: true });
 if (NETS[NET]) await page.send("Network.emulateNetworkConditions", { offline: false, ...NETS[NET] });
@@ -45,7 +49,7 @@ page.listeners.push((m) => {
 });
 const { timestamp } = await page.send("Runtime.evaluate", { expression: "0" }).then(() => ({ timestamp: 0 }));
 const start = Date.now();
-await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}&nitidez=1&medir${PARAMS}` });
+await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${DEV.query}&medir${PARAMS}` });
 // t0 in CDP monotonic seconds: take it from the first request.
 const firstReq = await new Promise((res) => page.listeners.push((m) => m.method === "Network.requestWillBeSent" && res(m.params.timestamp)));
 t0 = firstReq * 1000;
@@ -76,5 +80,6 @@ while (Date.now() < until) {
 const loaf = await page.eval(`(window.__loaf || []).map((e) => [Math.round(e.startTime), Math.round(e.duration)]).sort((a, b) => b[1] - a[1]).slice(0, 8)`);
 page.close();
 await c.stop();
-const out = { net: NET, marks, kinds: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, { n: v.n, MB: +(v.bytes / 1e6).toFixed(2), enc: [...v.enc].join(",") }])), loafTop: loaf, firstModelMs: timeline.find((t) => t[1] === "models")?.[0], lastBeforeSettled: timeline.filter((t) => t[0] < (marks.settled ?? 1e9)).length };
+const out = { net: NET, load: +loadavg()[0].toFixed(2), marks, kinds: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, { n: v.n, MB: +(v.bytes / 1e6).toFixed(2), enc: [...v.enc].join(",") }])), loafTop: loaf, firstModelMs: timeline.find((t) => t[1] === "models")?.[0], lastBeforeSettled: timeline.filter((t) => t[0] < (marks.settled ?? 1e9)).length };
 console.log(JSON.stringify(out, null, 1));
+if (opt("out", null)) writeFileSync(opt("out"), JSON.stringify(out, null, 1));

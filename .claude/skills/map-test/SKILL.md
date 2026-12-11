@@ -43,6 +43,22 @@ switch (freeze and memory over rounds of years).
   `?memoria=baja`).
 - It refuses a port already taken: a server left over from an older build
   hangs the page at «Cargando» (its chunks are gone).
+- Every frame scenario first waits for the map to settle (tiles in, no new
+  texture for 3 s, no card bake or budgeted work queued), then warms up.
+- `--compare` takes the median over runs; the GPU figure is an upper bound
+  (overlapping pass timestamps on Apple GPUs): flagged, never a failure alone.
+  Other configurations keep their own baseline
+  (`--save-baseline bench/baseline-uncapped.json`).
+- `--ablate post=0,nubes=0,clima=0` runs each switch interleaved against
+  the default (`--runs 3 --uncapped --no-profiler`) and prints the deltas:
+  how effects are priced (per-pass GPU timestamps can't be on Apple GPUs).
+- Freezes: `--first-minute [--orbit]` (the first 60 s, cold then warm),
+  `--hitch storm,story,cine,year,new-era,fly`, `--probe calle,1km,…`,
+  `--load none,4g,slow` (scripts/bench-map/perf/README.md). Build with
+  `MAP_SOURCEMAPS=1` (or `MAP_PROFILE=1`, unminified) to name the scripts.
+- `--phone` on any of these: a proxy for the iPhone 17 (402×874 at 3×,
+  `?memoria=baja`, CPU slowed 4×, dynamic resolution). The owner's freezes
+  were on the iPhone: check changes there too.
 
 ## Leaks
 

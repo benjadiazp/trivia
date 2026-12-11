@@ -3,8 +3,10 @@
 // buffers created, pipelines compiled, React commits, while orbiting a view.
 //
 // node /tmp/bench-map-perf-probe.mjs --url http://localhost:3057 --view calle [--secs 8] [--warm 20] [--params "&memoria=baja"]
-import { launchChrome, openPage, waitForMap, sleep } from "../chrome.mjs";
+import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
+const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
+import { PRE } from "./hooks.mjs";
 
 const args = process.argv.slice(2);
 const opt = (n, f) => {
@@ -30,51 +32,6 @@ const VIEWS = {
   gabaon: `mapa.chooseJourney("gabaon"); await B.sleep(6000); mapa.goToStep(3); await B.sleep(2000);`,
 };
 
-// Installed before the page: GPU object inventory, pipeline compiles, React commits.
-const PRE = `
-(() => {
-  window.__gpu = { tex: new Map(), buf: new Map(), pipes: [], shaders: 0, shaderMs: 0, pipeMs: 0 };
-  const bpp = (f) => /^(rgba32|rg32float.*)/.test(f) ? 16 : /rgba16|rg32/.test(f) ? 8 : /^(rgba8|bgra8|rg16|r32|depth32|depth24|rgb10|rg11|rgb9)/.test(f) ? 4 : /^(rg8|r16|depth16)/.test(f) ? 2 : /^r8/.test(f) ? 1 : /bc1|etc2-rgb8|eac-r11/.test(f) ? 0.5 : /bc|astc-4x4|etc2-rgba|eac-rg/.test(f) ? 1 : 4;
-  let tid = 0;
-  const P = GPUDevice.prototype;
-  const ct = P.createTexture;
-  P.createTexture = function (d) {
-    const t = ct.call(this, d);
-    const s = d.size;
-    const w = s.width ?? s[0], h = s.height ?? s[1] ?? 1, l = s.depthOrArrayLayers ?? s[2] ?? 1;
-    const mips = d.mipLevelCount ?? 1;
-    const samples = d.sampleCount ?? 1;
-    let bytes = 0;
-    for (let m = 0; m < mips; m++) bytes += Math.max(1, w >> m) * Math.max(1, h >> m) * (d.dimension === "3d" ? Math.max(1, l >> m) : l);
-    bytes *= bpp(d.format) * samples;
-    const st = (new Error().stack || "").split("\\n").slice(2, 9).map((x) => x.trim().replace(/^at /, "").replace(/https?:\\/\\/[^/]+\\/_next\\/static\\/chunks\\//, "")).join(" < ");
-    const rec = { id: ++tid, label: d.label || "", w, h, l, mips, format: d.format, samples, usage: d.usage, bytes, stack: st };
-    window.__gpu.tex.set(t, rec);
-    const de = t.destroy;
-    t.destroy = function () { window.__gpu.tex.delete(t); return de.call(this); };
-    return t;
-  };
-  const cb = P.createBuffer;
-  P.createBuffer = function (d) {
-    const b = cb.call(this, d);
-    window.__gpu.buf.set(b, { label: d.label || "", size: d.size, usage: d.usage });
-    const de = b.destroy;
-    b.destroy = function () { window.__gpu.buf.delete(b); return de.call(this); };
-    return b;
-  };
-  const cs = P.createShaderModule;
-  P.createShaderModule = function (d) { const t0 = performance.now(); const r = cs.call(this, d); window.__gpu.shaders++; window.__gpu.shaderMs += performance.now() - t0; return r; };
-  for (const name of ["createRenderPipeline", "createComputePipeline"]) {
-    const f = P[name];
-    P[name] = function (d) { const t0 = performance.now(); const r = f.call(this, d); const ms = performance.now() - t0; window.__gpu.pipeMs += ms; window.__gpu.pipes.push({ t: t0, ms, kind: name, label: d.label || "", async: false }); return r; };
-  }
-  for (const name of ["createRenderPipelineAsync", "createComputePipelineAsync"]) {
-    const f = P[name];
-    P[name] = function (d) { const t0 = performance.now(); return f.call(this, d).then((r) => { window.__gpu.pipes.push({ t: t0, ms: performance.now() - t0, kind: name, label: d.label || "", async: true }); return r; }); };
-  }
-  window.__react = { commits: 0 };
-  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, renderers: new Map(), inject() { return 1; }, onCommitFiberRoot() { window.__react.commits++; }, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onScheduleFiberRoot() {}, checkDCE() {} };
-})();`;
 
 // After the map is up: per-pass timestamps and CPU per rendered object.
 const HOOK = `
@@ -87,7 +44,10 @@ const HOOK = `
     const rt = ctx.renderTarget;
     const cam = ctx.camera;
     let l = rt ? (rt.texture?.name || rt.name || "rt") + " " + (rt.width + "x" + rt.height) + (rt.depthTexture && rt.textures?.length === 0 ? " depth" : "") : "screen";
-    if (cam?.isOrthographicCamera) l = "ortho(shadow?) " + l;
+    // Shadow maps are drawn into three's "ShadowMap" targets; the post chain's
+    // full-screen quads use an orthographic camera too, but into its own targets.
+    if (rt?.texture?.name === "ShadowMap") l = "shadow " + l;
+    else if (cam?.isOrthographicCamera) l = "post quad " + l;
     if (ctx.activeCubeFace) l += " cube" + ctx.activeCubeFace;
     return l;
   };
@@ -129,7 +89,8 @@ const HOOK = `
     if (!P.on) return rod(o, m, s, c, l, g, cc, pid);
     const t0 = performance.now();
     const res = rod(o, m, s, c, l, g, cc, pid);
-    const k = (c.isOrthographicCamera ? "[shadow] " : "") + name(o, m);
+    const rt = r.getRenderTarget();
+    const k = (rt?.texture?.name === "ShadowMap" ? "[shadow] " : c.isOrthographicCamera ? "[post] " : "") + name(o, m);
     const e = P.objs[k] ?? (P.objs[k] = { ms: 0, n: 0 });
     e.ms += performance.now() - t0; e.n++;
     return res;
@@ -168,16 +129,18 @@ window.B = (() => {
   };
 })();`;
 
-const c = await launchChrome({ port: 9333 + Math.floor(Math.random() * 500), width: 1470, height: 745, uncapped: args.includes("--uncapped") });
-const page = await openPage(c, 1470, 745);
+const c = await launchChrome({ port: 9333 + Math.floor(Math.random() * 500), width: DEV.width, height: DEV.height, uncapped: args.includes("--uncapped") });
+const page = await openPage(c, DEV.width, DEV.height, DEV);
 await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRE });
 const out = { view: VIEW, params: PARAMS };
 try {
-  await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}&nitidez=1&depurar${PARAMS}` });
+  await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${DEV.query}&depurar${PARAMS}` });
   await waitForMap(page);
   await page.eval(B_PAGE);
   out.hook = await page.eval(HOOK);
   await page.eval(`(async () => { ${VIEWS[VIEW]} })()`);
+  // Tiles in, textures made and cards baked before the warm-up (B.settle).
+  out.settle = await page.eval(`window.__settle()`);
   if (VIEW !== "historia" && VIEW !== "gabaon") await page.eval(`B.orbit(true)`);
   await sleep(WARM * 1000);
   // Phase 1: timing (no profiler).
