@@ -71,6 +71,11 @@ export type ModelInstance = {
   visible?: boolean;
   /** It moves (people, animals, boats): its place is written again every frame. */
   dynamic?: boolean;
+  /**
+   * Its place is written on the GPU by a pass of webgpu/models.ts `driven`
+   * (crowds stepped there, #13), not sent from here each frame. Also `dynamic`.
+   */
+  driven?: boolean;
   /** Leaning with the ground under it (a cart on a slope): forward and sideways, in radians. */
   tilt?: [number, number];
   /**

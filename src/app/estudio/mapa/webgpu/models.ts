@@ -175,6 +175,14 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let passes!: { reset: N; cull: N; args: N; gait: N; carry: N; settle: N };
   // This frame's compute passes, one array kept (a new one per frame was garbage).
   const frameList: N[] = [];
+  // Copies driven from outside (#13, crowds on the GPU): passes that write
+  // their places into posYaw, run each frame after the carry and before the
+  // gait and the cull; the buffers' generation (posYaw is made anew when the
+  // copies outgrow it, and the passes must be made again on it); and who
+  // wants to know each placement's slots.
+  const drivenPasses: N[] = [];
+  let generation = 0;
+  const placedListeners = new Set<(slotOf: (inst: ModelInstance) => number) => void>();
   let remakeCull = () => {};
   const strides = new THREE.StorageBufferAttribute(new Float32Array(MAX_MODELS).fill(1.4), 1);
 
@@ -303,6 +311,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
 
   const build = (cap: number) => {
     capacity = cap;
+    generation++;
     posYaw = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     scaleStretch = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     tilts = new THREE.StorageBufferAttribute(new Float32Array(cap * 2), 2);
@@ -1039,6 +1048,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let carryPending = false;
   // Those that move, at the end of the buffers: only that stretch is sent each frame.
   let firstDynamic = 0;
+  // The copies from here on are driven from outside (inst.driven): their places come from a registered pass.
+  let firstDriven = 0;
   let lastUpdate = 0;
   // Written element by element: no small arrays made per copy (they ran
   // for every moving copy that grew or shrank, every frame). Into the
@@ -1139,8 +1150,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   function* placeSteps(list: ModelInstance[], staged: boolean): Generator<unknown, void, undefined> {
     const statics: ModelInstance[] = [];
     const moving: ModelInstance[] = [];
-    for (const i of list) if (MODELS[i.model]) (i.dynamic ? moving : statics).push(i);
-    const next = statics.concat(moving);
+    // Driven from outside: last, so the moving copies' upload stops short of them.
+    const driven: ModelInstance[] = [];
+    for (const i of list) if (MODELS[i.model]) (i.driven ? driven : i.dynamic ? moving : statics).push(i);
+    const next = statics.concat(moving, driven);
     const n = next.length;
     if (n > capacity) {
       // New buffers: nothing to carry over, and the old list can't be drawn
@@ -1178,7 +1191,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         (a.array as Float32Array | Uint32Array).set(arr.subarray(0, n * a.itemSize));
     instances = next;
     firstDynamic = statics.length;
+    firstDriven = statics.length + moving.length;
     slotOf = slots;
+    for (const listener of placedListeners) listener((inst) => slots.get(inst) ?? -1);
     let offset = 0;
     for (const [m, count] of perModel) {
       offsets.array[m] = offset;
@@ -1322,11 +1337,14 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       for (let n = firstDynamic; n < instances.length; n++) {
         const inst = instances[n];
         const o = n * 4;
-        const a = posYaw.array;
-        a[o] = inst.position.x;
-        a[o + 1] = inst.position.y;
-        a[o + 2] = inst.position.z;
-        a[o + 3] = inst.yaw;
+        // A driven copy's place is written on the GPU (drivenPasses): not sent from here.
+        if (n < firstDriven) {
+          const a = posYaw.array;
+          a[o] = inst.position.x;
+          a[o + 1] = inst.position.y;
+          a[o + 2] = inst.position.z;
+          a[o + 3] = inst.yaw;
+        }
         // A fallen soldier's lean (gabaon.ts) comes and goes.
         const t = tilts.array;
         const tx = inst.tilt?.[0] ?? 0;
@@ -1350,7 +1368,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         }
       }
       if (played) upload(play, firstDynamic, instances.length);
-      upload(posYaw, firstDynamic, instances.length);
+      upload(posYaw, firstDynamic, firstDriven);
       if (leaned) upload(tilts, firstDynamic, instances.length);
       if (resized) {
         upload(scaleStretch, firstDynamic, instances.length);
@@ -1389,6 +1407,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const jump = eye.value.distanceTo(lastEye);
     frameList.length = 0;
     if (carryPending) frameList.push(passes.carry, passes.settle);
+    if (instances.length > firstDriven) for (const p of drivenPasses) frameList.push(p);
     if (instances.length > firstDynamic) frameList.push(passes.gait);
     hizOn.value = 0;
     if (hiz.ready(jump)) {
@@ -1498,6 +1517,79 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       let text = "";
       for (let i = 0; i < pixels.length; i += 0x8000) text += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
       return { width: target.width, height: target.height, tile, size: imp.size, middle: imp.middle, rgba: btoa(text) };
+    },
+    /**
+     * Copies driven from outside (plans/performance-assessment.md #13:
+     * crowds stepped on the GPU). Mark them `driven` (and `dynamic`) before
+     * set(): update() then sends nothing for them, and a pass added here
+     * writes their places into `positions()` (x, y, z, yaw a slot), at the
+     * slots `slotOf` gives once their list is placed (`onPlaced` says when:
+     * a large list is placed over a few frames). The passes run each frame
+     * after the carry and before the gait and the cull. The buffers are made
+     * anew when the copies outgrow them (`generation` changes): the passes
+     * must then be made again on the new ones.
+     */
+    driven: {
+      positions: () => ({ attribute: posYaw, capacity, generation }),
+      slotOf: (inst: ModelInstance) => slotOf.get(inst) ?? -1,
+      onPlaced(listener: (slotOf: (inst: ModelInstance) => number) => void) {
+        placedListeners.add(listener);
+        return () => void placedListeners.delete(listener);
+      },
+      addPass(pass: N) {
+        drivenPasses.push(pass);
+        requestRender();
+        return () => {
+          const i = drivenPasses.indexOf(pass);
+          if (i >= 0) drivenPasses.splice(i, 1);
+        };
+      },
+      renderer,
+    },
+    /**
+     * ?depurar: the driven copies' path checked on the live list: up to
+     * `count` moving copies driven by a pass that writes a known place for
+     * each, read back, then given back to the CPU. True if every driven slot
+     * holds its place and every other moving copy its own.
+     */
+    async drivenCheck(count = 64) {
+      const chosen = instances.slice(firstDynamic, firstDriven).slice(0, count);
+      if (!chosen.length) return { ok: false, why: "no moving copies" };
+      const list = instances.slice();
+      for (const i of chosen) i.driven = true;
+      runAll(placeSteps(list, false));
+      const slots = new THREE.StorageBufferAttribute(Uint32Array.from(chosen, (i) => slotOf.get(i)!), 1);
+      const n = chosen.length;
+      const cSlots: N = storage(slots, "uint", n).toReadOnly();
+      const cOut: N = storage(posYaw, "vec4", capacity);
+      const pass = Fn(() => {
+        If(instanceIndex.lessThan(uint(n)), () => {
+          const s = cSlots.element(instanceIndex);
+          const f = float(s);
+          cOut.element(s).assign(vec4(f.mul(0.5), float(1), f.negate(), float(0.25)));
+        });
+      })().compute(n);
+      const remove = this.driven.addPass(pass);
+      update();
+      // What update() sent for the others (the crowds may step before the read comes back).
+      const sent = new Float32Array(posYaw.array.subarray(firstDynamic * 4, firstDriven * 4));
+      const data = new Float32Array((await renderer.getArrayBufferAsync(posYaw)) as ArrayBuffer);
+      remove();
+      let bad = 0;
+      for (const i of chosen) {
+        const s = slotOf.get(i)!;
+        if (data[s * 4] !== Math.fround(s * 0.5) || data[s * 4 + 1] !== 1 || data[s * 4 + 2] !== -s || data[s * 4 + 3] !== 0.25) bad++;
+      }
+      // The other moving copies: as the CPU sent them (none written by the pass).
+      let other = 0;
+      for (let k = firstDynamic; k < firstDriven; k++) {
+        const o = (k - firstDynamic) * 4;
+        if (data[k * 4] !== sent[o] || data[k * 4 + 2] !== sent[o + 2]) other++;
+      }
+      const report = { ok: bad === 0 && other === 0, driven: n, wrong: bad, othersChanged: other, moving: firstDriven - firstDynamic };
+      for (const i of chosen) delete i.driven;
+      runAll(placeSteps(instances.slice(), false));
+      return report;
     },
     /** ?depurar: what each draw holds (model, slot: 0-2 levels, 3 card, 4 stand-in; copies at the last read-back). */
     drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0 })).filter((d) => d.copies > 0),
