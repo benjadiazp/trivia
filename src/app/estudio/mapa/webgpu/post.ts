@@ -282,8 +282,12 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   // --- Effects that draw passes of their own skip them when idle.
   function gate(node: N, on: () => boolean) {
     const run = node.updateBefore.bind(node);
-    node.updateBefore = (frame: N) => (on() ? run(frame) : undefined);
+    node.updateBefore = (frame: N) => (on() || forceGates > 0 ? run(frame) : undefined);
   }
+  // Frames left with every gated pass run (warmPasses).
+  let forceGates = 0;
+  // Warms under way (warm).
+  let warming = 0;
 
   // Bloom of the masked colour.
   const bloomStrength: N = uniform(0);
@@ -616,8 +620,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       lastBake = now;
     }
     if (built) {
-      if (built.raysNode) built.raysNode.autoUpdate = rayStrength.value > 0.005;
-      velocity.autoUpdate = s.aa === "traa" || blur.value > 0.01;
+      if (built.raysNode) built.raysNode.autoUpdate = rayStrength.value > 0.005 || forceGates > 0;
+      velocity.autoUpdate = s.aa === "traa" || blur.value > 0.01 || forceGates > 0;
     }
   };
 
@@ -646,7 +650,13 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     setSettings(next: PostSettings) {
       const changed = (Object.keys(next) as (keyof PostSettings)[]).some((k) => next[k] !== settings[k]);
       settings = { ...next };
-      if (changed) dropBuilt();
+      if (changed) {
+        dropBuilt();
+        // The new chain's passes that wait for their moment (glow, shafts,
+        // depth of field, AO) are made in the frame the switch was pressed,
+        // where a pause is expected, not later in a flash or a story's shot.
+        forceGates = 2;
+      }
     },
     /**
      * Draws the frame through the effects; false when none has anything to
@@ -662,7 +672,85 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       }
       overlayTo(overlayScene);
       built.pipeline.render();
+      if (forceGates > 0) forceGates--;
       return true;
+    },
+    /**
+     * Prepares the pipelines `target` (the whole scene by default) will need,
+     * without drawing (renderer.compileAsync, whose pipelines three creates
+     * with createRenderPipelineAsync and whose node builds yield between
+     * frames): drawn for the first time later, they no longer stop the frame
+     * while the GPU driver compiles them (a storm, a story, a model's first
+     * draw). Compiled for the scene pass's own target and outputs, or for the
+     * screen when no effect runs, so the pipelines are the ones a frame uses.
+     * `reveal` makes hidden things visible for the moment the scene is
+     * walked (synchronously, at the call) and gives back how to hide them.
+     *
+     * While it runs (`warming`) no frame may be drawn: three keeps the pass's
+     * target and outputs set on the renderer between the compile's steps,
+     * and a frame drawn then goes to the wrong target (seen: the output
+     * quad compiled for the glow output too, the depth copied between
+     * formats that don't match). scene.ts holds its frames and frameWork
+     * its steps meanwhile; so it is used only behind «Cargando» and when the
+     * map is idle.
+     */
+    async warm(target: THREE.Object3D = scene, reveal?: () => () => void) {
+      if (!built) built = build();
+      const r = renderer as unknown as { _initialized: boolean; init(): Promise<unknown> };
+      if (!r._initialized) await r.init();
+      const onlyAO = !(settings.bloom || settings.aa !== "off" || settings.grade || settings.cineFx || settings.rays || settings.shimmer);
+      const direct = !built.any || (onlyAO && !aoOn);
+      const currentTarget = renderer.getRenderTarget();
+      const currentMRT = renderer.getMRT();
+      let pending: Promise<unknown> = Promise.resolve();
+      warming++;
+      // Everything from here to the call's first await runs now: three walks
+      // the scene and takes the target before it awaits anything, so the
+      // target is put back before any frame can be drawn in between.
+      const hide = reveal?.();
+      try {
+        overlayTo(direct ? scene : overlayScene);
+        if (!direct) {
+          const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+          scenePass.setSize(size.width, size.height);
+          // The target set up as the pass's own setup() does before its first
+          // frame: made now with three's defaults, its depth stayed 24-bit
+          // where the pass reads a 32-bit float one (reversed depth).
+          const target = scenePass.renderTarget as THREE.RenderTarget;
+          const r2 = renderer as unknown as { reversedDepthBuffer?: boolean; getOutputBufferType(): THREE.TextureDataType };
+          target.samples = 0;
+          target.texture.type = r2.getOutputBufferType();
+          if (r2.reversedDepthBuffer && target.depthTexture) target.depthTexture.type = THREE.FloatType;
+          renderer.setRenderTarget(scenePass.renderTarget);
+          renderer.setMRT(scenePass.getMRT());
+        }
+        pending = target === scene ? renderer.compileAsync(scene, camera) : renderer.compileAsync(target, camera, scene);
+      } finally {
+        renderer.setRenderTarget(currentTarget);
+        renderer.setMRT(currentMRT);
+        hide?.();
+      }
+      try {
+        await pending;
+      } finally {
+        // three put the pass's outputs back after each step it compiled.
+        renderer.setRenderTarget(currentTarget);
+        renderer.setMRT(currentMRT);
+        warming--;
+      }
+    },
+    /** A warm (compileAsync) is under way: draw nothing until it ends. */
+    get warming() {
+      return warming > 0;
+    },
+    /**
+     * The next frame runs every effect's passes that wait for their moment
+     * (glow, depth of field, motion blur, light shafts, AO) at their present
+     * strengths, so their pipelines are made then, in a frame chosen for it,
+     * rather than in a lightning flash or a story's first shot.
+     */
+    warmPasses() {
+      forceGates = 2;
     },
     /** More frames wanted: TRAA settling after a move, or the film's grain running. */
     wantsFrame() {

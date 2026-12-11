@@ -55,11 +55,15 @@ export const GRAPHICS_KEY = "mapa-graficos";
 // browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
 const BASE_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1 };
 /**
- * The phones' defaults (memory.ts's low tier: the iPhone 17), where they
- * differ: what the ablation on the phone proxy found costly (plans/estudio.md,
- * "Post-processing", the cost of each effect).
+ * Phones (memory.ts's low budget, the iPhone the owner saw freeze on) start
+ * lighter, where they differ: SMAA instead of TRAA (no history pictures or
+ * motion vectors to keep and draw: at 3× those are full-size half-float
+ * targets on a small memory budget), and no midday shimmer (a distortion
+ * pass over the whole screen). The Macs and iPads keep the full look; anyone
+ * can turn them on. The cost of each effect on the phone proxy: plans/estudio.md,
+ * "Post-processing".
  */
-export const LOW_TIER_DEFAULTS: Partial<Graphics> = {};
+export const LOW_TIER_DEFAULTS: Partial<Graphics> = { aa: "smaa", shimmer: false };
 export const GRAPHICS_DEFAULTS: Graphics = MEMORY_TIER === "low" ? { ...BASE_DEFAULTS, ...LOW_TIER_DEFAULTS } : BASE_DEFAULTS;
 
 /** Every post-processing switch off (?post=0). */
