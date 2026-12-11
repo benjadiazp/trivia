@@ -958,8 +958,10 @@ export function createFarmland(ctx: FarmlandContext) {
     reground() {
       for (const p of all) if (p.plants) for (const m of p.plants) m.position.y = ctx.groundAt(m.position.x, m.position.z);
     },
-    /** Every parcel of the year (for the workers and animals to come). */
+    /** Every parcel of the year (for the workers and animals: countryside.ts). */
     parcels: () => all,
+    /** The towns of the year as handed over (their outline and the spots they keep: countryside.ts). */
+    towns: () => towns,
     version: () => version,
     year: () => year,
     dispose() {

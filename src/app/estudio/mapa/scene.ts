@@ -47,6 +47,7 @@ import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./ter
 import { createAmbience, levelsFor } from "./ambience";
 import { createScore } from "./score";
 import { RIFT, inRift as inRiftAt } from "./terrain";
+import { createCountryside, isLiving } from "./countryside"; // [countryside hook, row 29; people hook]
 import { SKY, buildFineTile, fineGround, buildTerrain, fineTile, loadColors, unpack, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
 import { createCinema } from "./cinema";
@@ -76,6 +77,8 @@ export type MapScene = {
   /** Lowers the sounds of the land while the narrator speaks. */
   duck: (on: boolean) => void;
   setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
+  /** [people hook] The people and animals of the towns, roads, camps and fields: off hides them (a story's own stay). */
+  setPeople: (on: boolean) => void;
   /** shiftX: move the places right on screen by this share of its width,
    *  to clear a card on the left. */
   flyTo: (placeIds: string[], options?: { distance?: number; shiftX?: number }) => void;
@@ -1612,6 +1615,8 @@ export async function createMapScene(
     project: terrain.project,
   });
   disposables.push(farmland);
+  // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
+  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon) });
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
   const terraceMaterial = gpu ? (gpu.masonryNodeMaterial(METER) as unknown as THREE.Material) : createMasonryMaterial(METER);
   let terraceMesh: THREE.Mesh | null = null;
@@ -1963,10 +1968,14 @@ export async function createMapScene(
   // with its shadows off (the default; webgpu/shadows.ts).
   const contact = shadows ? null : createContactShadows(scene);
   if (contact) disposables.push(contact);
+  // [people hook] «Capas» › Personas off: the moving people and animals go (not a story's).
+  let peopleShown = true;
+  let storySet = new Set<import("./models").ModelInstance>();
+  const peopleFilter = (m: import("./models").ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
   const pushModels = () => {
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
-      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...(creation?.models() ?? [])];
+      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
     contact?.set(list);
     models.set(list);
   };
@@ -2226,6 +2235,9 @@ export async function createMapScene(
     prof.begin("travel");
     if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
     prof.end("travel");
+    // [countryside hook, row 29] The fields' workers (countryside.ts): chosen near the camera, moved by the clock.
+    if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) pushModels();
+    if (lifeOn && countryside.instances().length) requestRender();
     prof.begin("creation");
     if (creation) {
       const done = creation.update(Math.min(0.1, seconds - lastCreation), distance, lifeOn);
@@ -2597,6 +2609,7 @@ export async function createMapScene(
     },
     showModels: (list) => {
       storyModels = list;
+      if (!peopleShown) storySet = new Set(list); // [people hook]
       inspect.setStory(list);
       pushModels();
     },
@@ -2642,6 +2655,7 @@ export async function createMapScene(
       requestRender();
     },
     debug: () => ({
+      countryside: countryside.debug(), // [countryside hook, row 29]
       shadows: shadows?.report(),
       // For profiling: `.enabled = false` turns either off without a reload.
       shadowMaps: shadows,
@@ -2733,6 +2747,14 @@ export async function createMapScene(
           requestRender();
         });
       }
+      requestRender();
+    },
+    // [people hook]
+    setPeople(on) {
+      peopleShown = on;
+      storySet = new Set(storyModels);
+      countryside.setShown(on);
+      pushModels();
       requestRender();
     },
     setRoutes(routes) {

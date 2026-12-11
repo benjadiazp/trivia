@@ -568,6 +568,81 @@ function woodpile(level: number) {
   return part(b);
 }
 
+// --- The countryside at work (countryside.ts) ---------------------------------
+
+/**
+ * Sheaves stood up in a stook to dry in the field after reaping and binding
+ * (Rut 2:7, 15; Génesis 37:7): bundles of straw, their ears up.
+ */
+function sheaves(level: number) {
+  const b = new Builder(7310);
+  const n = level === 2 ? 3 : 6;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const x = Math.cos(a) * 0.25;
+    const z = Math.sin(a) * 0.25;
+    b.round(x, z, 0.16, 0, 0.75, i % 2 ? "#c9a75e" : "#bf9b52", level ? 5 : 7);
+    if (level === 0) b.round(x * 1.1, z * 1.1, 0.2, 0.75, 1.0, "#d8b86c", 7, true);
+  }
+  return part(b);
+}
+
+/**
+ * A lime kiln outside a town: a squat round stone kiln with its stoking
+ * mouth, a heap of limestone beside it (Isaías 33:12; Amós 2:1 speak of
+ * burning to lime). Its smoke is drawn by countryside.ts.
+ */
+function limeKiln(level: number) {
+  const b = new Builder(7311);
+  b.round(0, 0, 2.2, 0, 2.6, "#a8997e", level ? 10 : 16);
+  b.round(0, 0, 1.5, 2.6, 2.75, "#5e554a", level ? 10 : 16);
+  if (level < 2) {
+    b.box(-0.5, 0, 2.0, 0.5, 0.9, 2.35, "#1e1915", 0);
+    b.round(3.4, 0.5, 1.1, 0, 0.7, "#cfc6b1", 8, true);
+  }
+  if (level === 0) b.round(-3.1, -0.8, 0.8, 0, 0.6, "#6b5236", 8, true);
+  return part(b);
+}
+
+/**
+ * A potter's yard (Jeremías 18:2-4): a low shed of poles and a reed roof over
+ * the wheel, rows of jars drying in the sun, a heap of clay.
+ */
+function potterYard(level: number) {
+  const b = new Builder(7312);
+  for (const [x, z] of [[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.2], [1.6, 1.2]]) b.round(x, z, 0.08, 0, 2.2, "#6b5236", 6);
+  b.box(-1.9, 2.2, -1.5, 1.9, 2.35, 1.5, "#b39a68", 0.1);
+  b.round(0, 0, 0.45, 0, 0.55, "#7a5a3a", level ? 8 : 12);
+  if (level < 2)
+    for (let i = 0; i < 10; i++) {
+      const x = 2.6 + (i % 5) * 0.7;
+      const z = -1.4 + Math.floor(i / 5) * 1.1;
+      b.round(x, z, 0.25, 0, 0.55, "#b07a52", level ? 6 : 9);
+      if (level === 0) b.round(x, z, 0.16, 0.55, 0.75, "#a06e48", 8);
+    }
+  b.round(-3, 0.5, 1, 0, 0.6, "#8a6a4c", 8, true);
+  return part(b);
+}
+
+/** Cedar logs, trimmed, stacked for hauling to the sea (1 Reyes 5:6, 9). */
+function cedarLogs(level: number) {
+  const b = new Builder(7313);
+  const rows = level === 2 ? 2 : 3;
+  for (let r = 0; r < rows; r++)
+    for (let i = 0; i < rows - r + 1; i++) {
+      const x = (i - (rows - r) / 2) * 0.75;
+      b.box(x - 0.33, r * 0.62, -4, x + 0.33, r * 0.62 + 0.62, 4, i % 2 ? "#8a5f3c" : "#7a5233", 0.1);
+    }
+  return part(b);
+}
+
+/** One cedar log being dragged by its oxen. */
+function cedarLog(level: number) {
+  const b = new Builder(7314);
+  b.box(-0.35, 0, -5, 0.35, 0.7, 5, "#7a5233", level ? 0.05 : 0.1);
+  return part(b);
+}
+
 // --- Ruins ---------------------------------------------------------------------
 
 // What is left of a city: stubs of its wall, the shells of houses without
@@ -656,6 +731,11 @@ add("wine-press", "prop", [4, 0.6, 5.4], winePress);
 add("loom", "prop", [1.8, 2, 0.2], loom);
 add("booth", "prop", [2.8, 2.6, 2.6], booth);
 add("woodpile", "prop", [3, 1, 1], woodpile);
+add("sheaves", "prop", [0.9, 1.1, 0.9], sheaves);
+add("lime-kiln", "prop", [9, 2.8, 6], limeKiln);
+add("potter-yard", "prop", [10, 2.4, 4], potterYard);
+add("cedar-logs", "prop", [2.6, 1.9, 8], cedarLogs);
+add("cedar-log", "prop", [0.7, 0.7, 10], cedarLog);
 for (const burned of [false, true]) {
   const tag = burned ? "-burned" : "";
   for (let v = 0; v < 3; v++) {

@@ -39,7 +39,7 @@ the rounds below.
 | 26 | Accurate placement; terrain adapting around buildings | done: things sampled over their footprint; stone footings on slopes; the ground levelled under great buildings of 20 m and more (pads.ts, in the tiles' own heights, so mesh and groundAt agree). Houses get footings, not pads: the finest mesh has a vertex every 30 m |
 | 27 | Streets connected; clear exits through the gates | done: streets.ts; one network per town, a main street from each gate to the market round the buildings, a gate where a street crosses an inner wall, a road from each gate to the nearest highway |
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
-| 29 | The countryside at work | to do: land use around each town by era and region — terraced fields of grain, vineyards with watchtowers and winepresses, olive groves and presses, pastures with flocks and folds, threshing floors; workplaces outside the walls (potters, smiths, lime kilns, tanners downwind, quarries, carpenters, fishermen's sheds, cedar loggers in Lebanon); farmsteads and hamlets; the workers and animals at it (needs new models: farmer, ploughman with oxen, reaper, vinedresser, smith, potter, quarryman, logger, goats, cattle, oxen, donkeys; code for terraces, rows, groves, kilns) |
+| 29 | The countryside at work | first version done (2026-12-11, countryside.ts, see "The countryside at work" below): crews by parcel and season from farmland.ts's `parcels()` and `WORK` (ploughing and sowing with a yoke of oxen, reaping with binders and stooks of sheaves, gleaning, pulling flax, pruning, the vintage, beating olives), flocks with their shepherds on fallow, oxen treading the threshing floors in summer, a lime kiln and a potter's yard outside walled towns, fishermen's boats on the Mar de Galilea, cedar loggers and oxen hauling logs in the Lebanon; existing models only (walk and idle clips: work shown by place, pace and pauses), props in code; 420 copies at most (120 on the low budget) within ~1 km of the camera. Next: work clips (bending, swinging: a Meshy animation per kind, ~3 credits each, from the library), smiths, tanners, quarries, farmsteads and hamlets, kiln smoke |
 | 30 | WebGPU and compute shaders (owner approved, 2026-12-09) | done: WebGPU is the default (owner, 2026-12-10: "60hz is fine"); WebGL is the fallback (no adapter, ?webgl, Gráficos); settings saved before the switch no longer pin WebGL. Next: three's per-draw CPU (merge terrain pieces), then delete the WebGL path |
 | 31 | Textured sky per hour; sun and moon as lights; story control of the sky | done (sky.ts per-hour physical sky, cube map, stars, moon phase, setCelestialOverride) |
 | 32 | Water more realistic (owner: "water takes a huge portion of the map"), sky reflected in it | done on `?webgpu` (webgpu/water.ts, waterWaves.ts; see "WebGPU water" below); WebGL keeps water.ts as it was. Next: boat wakes, caustics, spray in storms, sky.ts's cube of the sky in the reflection |
@@ -1719,6 +1719,42 @@ the note that it was after Jericó and Hai.
   from in front with the cave behind, Josué, a crane up into the dusk.
   Music `stillness`, then `sacred`. Its narration line is new (recorded with
   the weather stories' lines).
+
+### The countryside at work (2026-12-11, row 29)
+
+`countryside.ts`, hooked into scene.ts by three marked lines (create, a
+per-frame update beside the travellers', its copies in `pushModels`).
+- **Who works where:** every parcel within ~1 km of the camera's target is
+  asked what its crop needs this season (`WORK`, the season from
+  `fieldUniforms.fieldSeason`, i.e. the weather's month); about a third of
+  those in season are being worked, a hash of the parcel deciding, so the
+  same parcels work every visit. Fallow parcels get a flock and its
+  shepherd. Nearest first, up to the budget (420 copies, 120 on the low
+  memory budget). Chosen again when the target moves ~250 m, the parcels
+  change or the season changes; a crew that stays keeps its copies.
+- **How:** every member's place is a pure function of the clock, in the
+  parcel's own frame (along and across its rows), so nothing drifts: the
+  ploughman behind his yoke walks the furrow and turns at the end, lane by
+  lane, a sower behind; reapers creep along the rows in short steps (a
+  stretch, a pause), binders follow, stooks (code, `sheaves`) appear over
+  what is reaped; gleaners wander slowly; olive pickers and grape gatherers
+  move from tree to tree and stand at each, a donkey waits; flocks drift
+  round their shepherd. The threshing floors the towns keep (their spots,
+  14 m) get two oxen treading round and a man winnowing, from the barley
+  harvest to the end of summer. Outside walled towns, a lime kiln and a
+  potter's yard (code, `lime-kiln`, `potter-yard`) with a man each, where
+  no parcel is. On the Mar de Galilea, six fishing grounds off the north
+  shore with a boat and two fishermen each; in the Lebanon, four logging
+  sites with a stack of cedar logs (`cedar-logs`) and a yoke of oxen
+  dragging a log (`cedar-log`) up and down.
+- **Checked** (production build, ?webgpu, Belén 30 E.C. from ~500 m):
+  Nisán 57 crews (reaping, gleaning, flocks, ploughing; 420 copies), Hesván
+  ploughing and sowing everywhere (382), Ab the vintage (270).
+- **Left:** only walk and idle clips, so nobody bends, swings a sickle or
+  beats a tree (a library clip per kind would cost ~3 credits each, after
+  rigging the models that lack one); the oxen and flocks glide (no animal
+  rigs); no threshing seen at Belén (its town set down no floor that year);
+  kiln smoke; smiths, tanners, quarries, farmsteads.
 
 ### Plants and farmland (2026-12-10)
 
