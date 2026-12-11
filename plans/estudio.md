@@ -2707,10 +2707,12 @@ why each part is computed where it is:
   is light bounced inside their own courts (a bright pavement into a
   colonnade): worth trying as an "indirect only, sky + bounce" Cycles bake
   into the ORM occlusion of the temple and the palaces if the courts look
-  too dark; not seen as a problem in the shots.
+  too dark. Not checked yet: no shot of a court (Jerusalén 1000 a.E.C.'s
+  patios) with the visibility on top of the baked AO.
 - **Reflections** (webgpu/reflections.ts, webgpu/water.ts): a planar mirror
   of the water the camera looks at (the sea, the Mar de Galilea or the Mar
-  Salado, from scene.ts's `surfaceAt`, within 3 km above it): the ground and
+  Salado, from scene.ts's `surfaceAt`; the camera within 600 m above it and
+  looking at most 35° down): the ground and
   the code-built masonry (houses, walls, great buildings in code; their
   materials say `userData.reflect`, and the lights join the layer) drawn
   from the mirrored camera into a half-float target at half the CSS size,
@@ -2719,10 +2721,24 @@ why each part is computed where it is:
   only where something was drawn, bent by the waves, less where the water is
   rough; the sky, clouds and all, stays the cube map's (row 49). Drawn every
   frame while the camera moves, every 4th when still, never with no water
-  under the view.
+  under the view. ~0.6-0.8 ms of CPU and ~35 more draws while it runs (the
+  probe's counter, Galilea). **Where it shows**: from a boat's height or a
+  shore (walking, the stories' low shots) the hills across the Mar de
+  Galilea stand mirrored in it (shots below); from 2 km up at the controls'
+  steepest (72°) the on/off difference was nil (mean 1.9 of 255, waves), so
+  the pass is skipped there. At the task's sunset pose the lake lay under
+  the weather's valley mist in both shots.
   - Not three's ReflectorNode: it draws the whole scene again (people,
-    trees, grass), and writes its oblique near plane for a standard depth
-    buffer, not this renderer's reversed one.
+    trees, grass), and (read in its source, not tried) its oblique near
+    plane looks written for a standard depth buffer, not this renderer's
+    reversed one.
+  - **Not in the mirror** (other owners' code): the Meshy houses and great
+    buildings and every other compute-placed model (webgpu/models.ts:
+    their materials would need `userData.reflect`, and their copies are
+    culled for the main camera, so package 1 would have to say whether the
+    mirror may draw them), and Babilonia's river (babylon.ts, a stock
+    material: it would need to read `mirrorAt` at its own level). So
+    Babilonia by the river shows no change.
   - Not a post-chain SSR: the pass has no normals or reflectivity (adding
     an attachment rebuilds every material, "one layout per visit"), and the
     water is transparent, not in the depth it would march. The mirror is the
@@ -2734,3 +2750,31 @@ why each part is computed where it is:
     the sky's PMREM.
   - Rivers (painted in the ground) and Babilonia's river (babylon.ts) keep
     the sky cube.
+- **Costs** (bench:mapa `--ablate`, Mac, `--nitidez 2 --uncapped
+  --no-profiler`, one or two runs: the machine was overloaded, a third of
+  the runs fell back to WebGL (seen in other agents' runs too), so ±3 ms;
+  reflejos=0 "saved" 2.9 ms at Jericó, where the mirror never runs): the
+  default against each switch off, mean frame: Jerusalén 1 km 26.3 ms
+  (reflejos=0 −1.2), Galilea 23.3 (cielo=0 −1.5, sondas=0 −2.3), Jericó and
+  the Wadi Qelt 31.8 (cielo=0 −2.1, sondas=0 −1.5). Read: each within the
+  noise, together perhaps 2-4 ms at 2×; to redo on a quiet machine
+  (`--runs 3`, scenarios galilea, wadi-qelt, hora). The phone proxy, the
+  GPU memory (`--probe`), the textures per shader and a look with shadows
+  on: not run yet (the bench was stopped for the overloaded machine).
+- **Defaults**: on for the Macs and iPads (quality first); off on phones
+  (`LOW_TIER_DEFAULTS`), where they are compiled out (no worker, no extra
+  texture reads, the ground's mask as before), so the phone draws as on
+  main until the phone proxy is measured with them on.
+- **Shots** (~/trivia-research-cache/shots/row48/; `on`/`off` the same
+  poses, `diff-*` where they differ ×4): Jerusalén at 8:00 and at 17:36 (the
+  houses and the Temple change too, not only the ground), the Wadi Qelt by
+  St George's at 10:00 (the gorge's floor and walls darker, the plateau as
+  before: diff mean 9.3), Galilea at sunset (under mist), Babilonia by the
+  river (unchanged but for the light); `gal4/barca.png` the mirror from a
+  boat's height and `gal4/barca-espejo.png` the mirror's own picture;
+  `gal3` the same lake from 2 km at 72°, mirror on and off (no difference).
+- **Bench scenarios added**: `galilea` (targets Capernaúm on the shore: the
+  mirror runs only while the orbit is over the water and low enough),
+  `wadi-qelt` (Jericó at 1 km, 10:00: the gorge's mouth, not the gorge),
+  `hora` (the street with time flowing: the probes recomputed as the sun
+  moves; not measured yet).
