@@ -29,10 +29,30 @@ export const animTime = { value: 0 };
 /** The story's clock (seconds into the step playing), which per-copy clips start on. */
 export const clipClock = { value: 0 };
 
-/** A copy's own clip, as the `animPlay` attribute holds it: first row, frames, seconds, start (frames 0: none). */
-export function clipState(anim: AnimData | undefined, clip: { name: string; start: number } | undefined): [number, number, number, number] {
+// The one array clipState writes into: it runs per moving copy per frame,
+// and a new array each time was garbage the phones then had to collect.
+const clipScratch: [number, number, number, number] = [0, 0, 1, 0];
+
+/**
+ * A copy's own clip, as the `animPlay` attribute holds it: first row, frames,
+ * seconds, start (frames 0: none). The array is shared and overwritten by the
+ * next call: read or copy it at once.
+ */
+export function clipState(anim: AnimData | undefined, clip: { name: string; start: number } | undefined): readonly [number, number, number, number] {
   const c = clip && anim?.clips[clip.name];
-  return c ? [c.start, c.frames, c.seconds, clip.start] : [0, 0, 1, 0];
+  const o = clipScratch;
+  if (c) {
+    o[0] = c.start;
+    o[1] = c.frames;
+    o[2] = c.seconds;
+    o[3] = clip.start;
+  } else {
+    o[0] = 0;
+    o[1] = 0;
+    o[2] = 1;
+    o[3] = 0;
+  }
+  return o;
 }
 
 const textures = new Map<string, Promise<THREE.DataTexture | null>>();

@@ -212,7 +212,8 @@ export function createModels(scene: THREE.Scene, camera: THREE.Camera, renderer:
   const pose = (mesh: THREE.InstancedMesh, n: number, inst: ModelInstance, anim: AnimData) => {
     const g = gaitOf(inst, inst.position.x, inst.position.z, 1 / (METER * inst.scale), anim.clips.walk.stride || 1.4, now);
     (mesh.geometry.getAttribute("animState") as THREE.InstancedBufferAttribute).setXYZW(n, 1, g.phase, g.idle, g.walking);
-    (mesh.geometry.getAttribute("animPlay") as THREE.InstancedBufferAttribute).setXYZW(n, ...clipState(anim, inst.clip));
+    const c = clipState(anim, inst.clip);
+    (mesh.geometry.getAttribute("animPlay") as THREE.InstancedBufferAttribute).setXYZW(n, c[0], c[1], c[2], c[3]);
   };
   const lastEye = new THREE.Vector3(Infinity, 0, 0);
   const lastLook = new THREE.Quaternion();

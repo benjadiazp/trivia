@@ -117,8 +117,13 @@ export function createTravel(ctx: TravelContext) {
     return list;
   };
 
-  /** Point and heading at distance d along a line. */
-  const along = (line: Line, d: number) => {
+  /**
+   * Point and heading at distance d along a line, written into `out` (one
+   * object reused: this runs per traveller per frame, and a new object each
+   * time was most of this file's garbage).
+   */
+  type At = { x: number; z: number; dx: number; dz: number };
+  const along = (line: Line, d: number, out: At) => {
     const L = line.lengths;
     let lo = 0;
     let hi = L.length - 1;
@@ -130,8 +135,14 @@ export function createTravel(ctx: TravelContext) {
     const f = L[hi] > L[lo] ? (d - L[lo]) / (L[hi] - L[lo]) : 0;
     const a = line.xz[lo];
     const b = line.xz[hi];
-    return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, dx: b[0] - a[0], dz: b[1] - a[1] };
+    out.x = a[0] + (b[0] - a[0]) * f;
+    out.z = a[1] + (b[1] - a[1]) * f;
+    out.dx = b[0] - a[0];
+    out.dz = b[1] - a[1];
+    return out;
   };
+  const lead: At = { x: 0, z: 0, dx: 0, dz: 0 };
+  const at: At = { x: 0, z: 0, dx: 0, dz: 0 };
 
   // Ships between ports: each port to its two nearest, back and forth.
   type Voyage = { a: [number, number]; b: [number, number]; from: number; until: number; inst: ModelInstance; start: number; speed: number };
@@ -173,7 +184,9 @@ export function createTravel(ctx: TravelContext) {
     }
   }
 
+  // Two lists, swapped each frame: the new one is compared with the last.
   let shown: ModelInstance[] = [];
+  let spare: ModelInstance[] = [];
   return {
     setYear(y: number) {
       year = y;
@@ -182,7 +195,8 @@ export function createTravel(ctx: TravelContext) {
     instances: () => shown,
     /** Moves them on; returns true when the set of copies changed. */
     update(target: THREE.Vector3, distance: number, seconds: number) {
-      const next: ModelInstance[] = [];
+      const next = spare;
+      next.length = 0;
       if (distance < SHOW_BELOW) {
         for (const line of lines) {
           if (year < line.from || year >= line.until) continue;
@@ -194,11 +208,13 @@ export function createTravel(ctx: TravelContext) {
             const p = (t.start + t.speed * seconds) % (2 * L);
             const back = p > L;
             const head = back ? 2 * L - p : p;
-            const lead = along(line, head);
+            along(line, head, lead);
             if (Math.hypot(lead.x - target.x, lead.z - target.z) > RANGE) continue;
-            t.party.members.forEach((m, i) => {
+            const members = t.party.members;
+            for (let i = 0; i < members.length; i++) {
+              const m = members[i];
               const d = Math.min(L, Math.max(0, head + (back ? 1 : -1) * m.behind * METER));
-              const at = along(line, d);
+              along(line, d, at);
               const len = Math.hypot(at.dx, at.dz) || 1;
               const dir = back ? -1 : 1;
               const nx = (-at.dz / len) * m.side * METER;
@@ -211,7 +227,7 @@ export function createTravel(ctx: TravelContext) {
               inst.position.set(x, ctx.groundAt(x, z), z);
               inst.yaw = Math.atan2(at.dx * dir, at.dz * dir);
               next.push(inst);
-            });
+            }
           }
         }
       }
@@ -230,7 +246,9 @@ export function createTravel(ctx: TravelContext) {
           v.inst.yaw = Math.atan2((v.b[0] - v.a[0]) * (back ? -1 : 1), (v.b[1] - v.a[1]) * (back ? -1 : 1));
           next.push(v.inst);
         }
-      const changed = next.length !== shown.length || next.some((m, i) => m !== shown[i]);
+      let changed = next.length !== shown.length;
+      for (let i = 0; !changed && i < next.length; i++) changed = next[i] !== shown[i];
+      spare = shown;
       shown = next;
       return changed;
     },

@@ -145,6 +145,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let spare!: { anim: THREE.StorageBufferAttribute; pos: THREE.StorageBufferAttribute };
   let vertex!: { pos: N; scale: N; tilt: N; anim: N; play: N; list: N };
   let passes!: { reset: N; cull: N; args: N; gait: N; carry: N; settle: N };
+  let computeList: N[][] = [];
   const strides = new THREE.StorageBufferAttribute(new Float32Array(MAX_MODELS).fill(1.4), 1);
 
   const eye = uniform(new THREE.Vector3());
@@ -305,6 +306,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     })().compute(cap);
 
     passes = { reset, cull, args: argsPass, gait, carry, settle };
+    computeList = [
+      [reset, cull, argsPass],
+      [gait, reset, cull, argsPass],
+      [carry, settle, reset, cull, argsPass],
+      [carry, settle, gait, reset, cull, argsPass],
+    ];
     vertex = {
       pos: storage(posYaw, "vec4", cap).toReadOnly(),
       scale: storage(scaleStretch, "vec4", cap).toReadOnly(),
@@ -717,16 +724,35 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   // Those that move, at the end of the buffers: only that stretch is sent each frame.
   let firstDynamic = 0;
   let lastUpdate = 0;
+  // Written element by element: no small arrays made per copy (they ran
+  // for every moving copy that grew or shrank, every frame).
   const write = (n: number, inst: ModelInstance) => {
-    posYaw.array.set([inst.position.x, inst.position.y, inst.position.z, inst.yaw], n * 4);
-    const st = inst.stretch ?? [1, 1, 1];
-    scaleStretch.array.set([inst.scale * METER, st[0], st[1], st[2]], n * 4);
-    tilts.array.set(inst.tilt ?? [0, 0], n * 2);
+    const o = n * 4;
+    const p = posYaw.array;
+    p[o] = inst.position.x;
+    p[o + 1] = inst.position.y;
+    p[o + 2] = inst.position.z;
+    p[o + 3] = inst.yaw;
+    const s = scaleStretch.array;
+    const st = inst.stretch;
+    s[o] = inst.scale * METER;
+    s[o + 1] = st ? st[0] : 1;
+    s[o + 2] = st ? st[1] : 1;
+    s[o + 3] = st ? st[2] : 1;
+    const t = tilts.array;
+    t[n * 2] = inst.tilt ? inst.tilt[0] : 0;
+    t[n * 2 + 1] = inst.tilt ? inst.tilt[1] : 0;
   };
   const writeInfo = (n: number, inst: ModelInstance) => {
     const m = MODELS[inst.model].meters;
-    const radius = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (inst.stretch ? Math.max(...inst.stretch) : 1);
-    info.array.set([radius, sizeFactor(inst.model) * inst.scale, indexOf(inst.model), flagsOf(inst)], n * 4);
+    const st = inst.stretch;
+    const radius = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (st ? Math.max(st[0], st[1], st[2]) : 1);
+    const a = info.array;
+    const o = n * 4;
+    a[o] = radius;
+    a[o + 1] = sizeFactor(inst.model) * inst.scale;
+    a[o + 2] = indexOf(inst.model);
+    a[o + 3] = flagsOf(inst);
   };
   /** The state a copy starts with (its walk then goes on on the GPU). */
   const writeStart = (n: number, inst: ModelInstance, now: number) => {
@@ -745,7 +771,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const a = play.array as Float32Array;
     const o = n * 4;
     if (a[o] === v[0] && a[o + 1] === v[1] && a[o + 2] === Math.fround(v[2]) && a[o + 3] === Math.fround(v[3])) return false;
-    a.set(v, o);
+    a[o] = v[0];
+    a[o + 1] = v[1];
+    a[o + 2] = v[2];
+    a[o + 3] = v[3];
     return true;
   };
   // Buffers whose whole contents wait to be sent (a range would cut that short).
@@ -812,14 +841,27 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   // --- Reading back what the GPU wanted, and what it drew ----------------------------
   let reading = false;
   let lastRead = 0;
-  let stats = { draws: 0, tris: 0, copies: 0 };
+  const stats = { draws: 0, tris: 0, copies: 0 };
+  // Read back into two buffers kept for good, and only the models known: a
+  // new buffer per read (and the whole 160 kB of draw arguments, 5 times a
+  // second) was most of this file's garbage. The lists' lengths (`counts`)
+  // say the same as the arguments: each draw's count is its list's.
+  const wantedBack = new THREE.ReadbackBuffer(wanted.array.byteLength);
+  const countsBack = new THREE.ReadbackBuffer(counts.array.byteLength);
+  wantedBack.name = "models-wanted";
+  countsBack.name = "models-counts";
+  const counted = new Uint8Array(MAX_MODELS * S);
   const readBack = async () => {
     reading = true;
+    const models = modelNames.length;
     try {
-      const [w, a] = await Promise.all([renderer.getArrayBufferAsync(wanted), renderer.getArrayBufferAsync(args)]);
-      const want = new Uint32Array(w as ArrayBuffer);
+      const [w, c] = await Promise.all([
+        renderer.getArrayBufferAsync(wanted, wantedBack as never, 0, Math.max(1, models * L) * 4),
+        renderer.getArrayBufferAsync(counts, countsBack as never, 0, Math.max(1, models * S) * 4),
+      ]);
+      const want = new Uint32Array((w as unknown as THREE.ReadbackBuffer).buffer as ArrayBuffer);
       let any = false;
-      for (let m = 0; m < modelNames.length; m++)
+      for (let m = 0; m < models; m++)
         for (let l = 0; l < L; l++)
           if (want[m * L + l]) {
             any = true;
@@ -829,29 +871,34 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         wanted.array.fill(0);
         wanted.needsUpdate = true;
       }
-      const drawn = new Uint32Array(a as ArrayBuffer);
+      const drawn = new Uint32Array((c as unknown as THREE.ReadbackBuffer).buffer as ArrayBuffer);
       let dc = 0;
       let tris = 0;
       let copies = 0;
-      const counted = new Set<number>();
+      counted.fill(0);
       const at = performance.now() / 1000;
-      draws.forEach((d, i) => {
-        const c = drawn[i * 5 + 1];
-        if (!c) return;
+      for (const d of draws) {
+        const n = d.counter < drawn.length ? drawn[d.counter] : 0;
+        if (!n) continue;
         // Hidden until now: the map may be still, so draw again to show it.
         if (!d.mesh.visible) requestRender();
         d.seen = at;
         dc++;
-        tris += c * d.tris;
-        if (!counted.has(d.counter)) {
-          counted.add(d.counter);
-          copies += c;
+        tris += n * d.tris;
+        if (!counted[d.counter]) {
+          counted[d.counter] = 1;
+          copies += n;
         }
-      });
-      stats = { draws: dc, tris, copies };
+      }
+      stats.draws = dc;
+      stats.tris = tris;
+      stats.copies = copies;
     } catch {
       // The renderer went away meanwhile (the page closed).
     } finally {
+      // Mapped until released, and a mapped one can't be read into again.
+      wantedBack.release();
+      countsBack.release();
       reading = false;
     }
   };
@@ -922,7 +969,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     camera.updateMatrixWorld();
     projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(projScreen, camera.coordinateSystem, camera.reversedDepth);
-    frustum.planes.forEach((p, k) => (planes.array[k] as THREE.Vector4).set(p.normal.x, p.normal.y, p.normal.z, p.constant));
+    for (let k = 0; k < 6; k++) {
+      const p = frustum.planes[k];
+      (planes.array[k] as THREE.Vector4).set(p.normal.x, p.normal.y, p.normal.z, p.constant);
+    }
     far.value = camera.far;
     pixels.value = renderer.domElement.clientHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
     passes.cull.count = Math.max(1, instances.length);
@@ -930,7 +980,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     passes.args.count = Math.max(1, draws.length);
     passes.gait.count = Math.max(1, instances.length - firstDynamic);
     passes.carry.count = passes.settle.count = Math.max(1, instances.length);
-    renderer.compute([...(carryPending ? [passes.carry, passes.settle] : []), ...(instances.length > firstDynamic ? [passes.gait] : []), passes.reset, passes.cull, passes.args]);
+    // The same few arrays each frame (a new one per frame was garbage too).
+    renderer.compute(computeList[(carryPending ? 2 : 0) + (instances.length > firstDynamic ? 1 : 0)]);
     carryPending = false;
     // Sent with that dispatch.
     whole.clear();

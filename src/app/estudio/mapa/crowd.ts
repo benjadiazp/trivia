@@ -32,7 +32,11 @@ type Agent = {
   linger: number; // seconds left where it is
   home: number; // its node
   goal: Poi["kind"] | "home" | "wander";
-  trail: number[]; // the leader's last positions, x, z, yaw (for its group)
+  // The leader's last TRAIL_KEEP positions (x, z, yaw), for its group: a
+  // ring, so walking adds no garbage. `trailEnd` is where the next goes.
+  trail: Float64Array;
+  trailCount: number;
+  trailEnd: number;
   travelled: number;
   comp: number;
 };
@@ -54,6 +58,7 @@ export type CrowdOptions = {
 };
 
 const TRAIL_STEP = 0.35 * METER;
+const TRAIL_KEEP = 64;
 
 export function createCrowd(o: CrowdOptions) {
   const d = o.dress;
@@ -257,7 +262,9 @@ export function createCrowd(o: CrowdOptions) {
       linger: o.random() * 20,
       home,
       goal: "home",
-      trail: [],
+      trail: new Float64Array(members.length ? TRAIL_KEEP * 3 : 0),
+      trailCount: 0,
+      trailEnd: 0,
       travelled: 0,
       comp: comp[home],
     });
@@ -300,10 +307,20 @@ export function createCrowd(o: CrowdOptions) {
     }
   };
 
-  // Neighbours: a grid of 2 m cells rebuilt each step.
+  // Neighbours: a grid of 2 m cells rebuilt each step, as typed arrays (a
+  // counting sort of the agents by their cell's slot in a small hash table)
+  // instead of a Map of new arrays each step: that was 7-10 MB of garbage a
+  // second. Cells that share a slot only add candidates the distance test
+  // then drops.
   const NEAR = 2 * METER;
-  const crowdGrid = new Map<number, Agent[]>();
-  const cellKey = (x: number, z: number) => Math.floor(x / NEAR) * 73856093 + Math.floor(z / NEAR) * 19349663;
+  let slots = 64;
+  while (slots < agents.length * 4) slots *= 2;
+  const slotStart = new Int32Array(slots + 1);
+  const slotFill = new Int32Array(slots);
+  const slotOf = new Int32Array(agents.length);
+  const bySlot = new Int32Array(agents.length);
+  const slotKey = (x: number, z: number) => (Math.imul(Math.floor(x / NEAR), 73856093) ^ Math.imul(Math.floor(z / NEAR), 19349663)) & (slots - 1);
+  const seenSlots = new Int32Array(9);
   const place = (inst: ModelInstance, x: number, z: number, yaw: number, groundAt: (x: number, z: number) => number) => {
     inst.position.set(x, groundAt(x, z), z);
     inst.yaw = yaw;
@@ -312,13 +329,15 @@ export function createCrowd(o: CrowdOptions) {
 
   /** Moves everyone on by dt seconds; true if anyone moved. */
   const step = (dt: number, groundAt: (x: number, z: number) => number) => {
-    crowdGrid.clear();
-    for (const a of agents) {
-      const k = cellKey(a.inst.position.x, a.inst.position.z);
-      const list = crowdGrid.get(k);
-      if (list) list.push(a);
-      else crowdGrid.set(k, [a]);
+    slotStart.fill(0);
+    for (let i = 0; i < agents.length; i++) {
+      const k = slotKey(agents[i].inst.position.x, agents[i].inst.position.z);
+      slotOf[i] = k;
+      slotStart[k + 1]++;
     }
+    for (let k = 0; k < slots; k++) slotStart[k + 1] += slotStart[k];
+    for (let k = 0; k < slots; k++) slotFill[k] = slotStart[k];
+    for (let i = 0; i < agents.length; i++) bySlot[slotFill[slotOf[i]]++] = i;
     let moved = false;
     for (const a of agents) {
       if (a.linger > 0) {
@@ -355,11 +374,17 @@ export function createCrowd(o: CrowdOptions) {
       let push = 0;
       const x0 = a.inst.position.x;
       const z0 = a.inst.position.z;
+      let seen = 0;
       for (let gx = -1; gx <= 1; gx++)
         for (let gz = -1; gz <= 1; gz++) {
-          const list = crowdGrid.get(cellKey(x0 + gx * NEAR, z0 + gz * NEAR));
-          if (!list) continue;
-          for (const b of list) {
+          const k = slotKey(x0 + gx * NEAR, z0 + gz * NEAR);
+          // Two cells in one slot: its agents once.
+          let again = false;
+          for (let j = 0; j < seen; j++) if (seenSlots[j] === k) again = true;
+          if (again) continue;
+          seenSlots[seen++] = k;
+          for (let q = slotStart[k]; q < slotStart[k + 1]; q++) {
+            const b = agents[bySlot[q]];
             if (b === a) continue;
             const rx = b.inst.position.x - x0;
             const rz = b.inst.position.z - z0;
@@ -402,15 +427,21 @@ export function createCrowd(o: CrowdOptions) {
       // The group follows along the leader's trail.
       if (a.members.length) {
         a.travelled += stepLen;
-        if (!a.trail.length || a.travelled >= TRAIL_STEP) {
+        if (!a.trailCount || a.travelled >= TRAIL_STEP) {
           a.travelled = 0;
-          a.trail.push(x, z, yaw);
-          if (a.trail.length > 3 * 64) a.trail.splice(0, 3);
+          const e = a.trailEnd * 3;
+          a.trail[e] = x;
+          a.trail[e + 1] = z;
+          a.trail[e + 2] = yaw;
+          a.trailEnd = (a.trailEnd + 1) % TRAIL_KEEP;
+          a.trailCount = Math.min(TRAIL_KEEP, a.trailCount + 1);
         }
         for (const m of a.members) {
-          const back = Math.min(a.trail.length / 3 - 1, Math.round((m.behind * METER) / TRAIL_STEP));
-          const q = a.trail.length - 3 * (back + 1);
-          const [mx, mz, my] = [a.trail[q], a.trail[q + 1], a.trail[q + 2]];
+          const back = Math.min(a.trailCount - 1, Math.round((m.behind * METER) / TRAIL_STEP));
+          const q = ((a.trailEnd - 1 - back + TRAIL_KEEP) % TRAIL_KEEP) * 3;
+          const mx = a.trail[q];
+          const mz = a.trail[q + 1];
+          const my = a.trail[q + 2];
           const sx = mx + Math.cos(my) * m.side * METER;
           const sz = mz - Math.sin(my) * m.side * METER;
           place(m.inst, sx, sz, my, groundAt);
