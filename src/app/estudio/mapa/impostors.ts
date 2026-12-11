@@ -22,15 +22,21 @@ export type Impostor = {
   dispose: () => void;
 };
 
-// The one depth texture the WebGPU bakes draw with (all atlases are the same size).
-let sharedDepth: THREE.DepthTexture | null = null;
+// The one depth texture the WebGPU bakes of a renderer draw with (all
+// atlases are the same size). three makes the first target that takes it its
+// owner and frees it with that target; the atlases are only freed together,
+// when the map goes away, so that is when it goes too. One per renderer, so
+// a map opened again doesn't draw into the last one's.
+const sharedDepth = new WeakMap<object, THREE.DepthTexture>();
 const bakeDepth = (renderer: THREE.WebGLRenderer) => {
-  if (!sharedDepth) {
+  let depth = sharedDepth.get(renderer);
+  if (!depth) {
     // The type three would pick itself: 32-bit float with a reversed depth buffer.
     const reversed = (renderer as unknown as { reversedDepthBuffer?: boolean }).reversedDepthBuffer === true;
-    sharedDepth = new THREE.DepthTexture(COLS * TILE, ROWS * TILE, reversed ? THREE.FloatType : THREE.UnsignedIntType);
+    depth = new THREE.DepthTexture(COLS * TILE, ROWS * TILE, reversed ? THREE.FloatType : THREE.UnsignedIntType);
+    sharedDepth.set(renderer, depth);
   }
-  return sharedDepth;
+  return depth;
 };
 
 /** Bakes the atlas of a model's views (its lightest level is enough). */
@@ -45,8 +51,7 @@ export function bakeImpostor(renderer: THREE.WebGLRenderer, object: THREE.Object
   const options = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter } as const;
   // On WebGPU every atlas would keep a depth texture of its own for good
   // (1.6 MB each, ~120 MB over the 77 atlases of Jerusalén), needed only
-  // while it is baked: they all share one. three leaves a depth texture it
-  // didn't make alone when a target is disposed.
+  // while it is baked: they all share one (bakeDepth).
   const target = gpu ? new THREE.RenderTarget(COLS * TILE, ROWS * TILE, { ...options, depthTexture: bakeDepth(renderer) }) : new THREE.WebGLRenderTarget(COLS * TILE, ROWS * TILE, options);
   const scene = new THREE.Scene();
   // The same light as the actors on the map (story.ts).
