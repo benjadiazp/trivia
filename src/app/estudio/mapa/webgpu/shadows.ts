@@ -117,6 +117,14 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   let fov = NaN;
   let frame = 0;
   let on = true;
+  // Cached far cascades: what each map was last drawn for (the view's
+  // camera, the light, the cascades' ends) and how many frames ago.
+  const viewKey = new Float64Array(20);
+  const drawnFor: Float64Array[] = Array.from({ length: CASCADES }, () => new Float64Array(20).fill(NaN));
+  const age = new Array(CASCADES).fill(0);
+  /** Frames a far map may be kept while nothing moves (walkers and smoke move in it). */
+  const MAX_AGE = 8;
+  let skipped = 0;
   let fitted = false;
   const refit = (distance: number) => {
     const s = Math.round(Math.log2(Math.max(distance, 1e-4)) * 4);
@@ -156,6 +164,15 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
       const changed = refit(distance);
       const want = this.enabled && distance < OFF_ABOVE && light.shadow.intensity > 0.01;
       frame++;
+      // The far maps are kept while the view, the light and the cascades
+      // stay as they were drawn for (a still camera, TRAA settling, a story
+      // holding a shot): the map draws only when something changes, and each
+      // of those frames used to draw every cascade again, though nothing had moved.
+      camera.matrixWorld.elements.forEach((e, k) => (viewKey[k] = e));
+      viewKey[16] = light.position.x - light.target.position.x;
+      viewKey[17] = light.position.y - light.target.position.y;
+      viewKey[18] = light.position.z - light.target.position.z;
+      viewKey[19] = ends[2] + camera.fov * 1e-3 + camera.aspect * 1e-6;
       csm.lights.forEach((l, i) => {
         const shadow = l.shadow!;
         shadow.intensity = light.shadow.intensity;
@@ -163,8 +180,21 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
         // The nearest every frame; the others every other frame, by turns,
         // also while moving: a far map a frame late is not seen (its lookup
         // keeps the matrix it was drawn with), and they cost the most.
-        shadow.needsUpdate = want && (i === 0 || changed || (frame + i) % 2 === 0);
-        if (!want) shadow.intensity = 0;
+        let draw = want && (i === 0 || changed || (frame + i) % 2 === 0);
+        const same = drawnFor[i].every((v, k) => v === viewKey[k]);
+        if (draw && i > 0 && same && age[i] < MAX_AGE) {
+          draw = false;
+          skipped++;
+        }
+        shadow.needsUpdate = draw;
+        if (draw) {
+          drawnFor[i].set(viewKey);
+          age[i] = 0;
+        } else age[i]++;
+        if (!want) {
+          shadow.intensity = 0;
+          drawnFor[i].fill(NaN);
+        }
       });
       on = want;
     },
@@ -186,6 +216,8 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
       }),
       size,
       on,
+      /** Far-map draws saved by the cache since the start. */
+      skipped,
     }),
     dispose() {
       csm.dispose();

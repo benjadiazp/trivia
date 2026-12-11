@@ -53,9 +53,9 @@ the rounds below.
 | 40 | PBR textures (owner: "can the textures be PBR? including buildings and terrain?") | done for masonry and the Meshy models, free route (see "PBR textures" below); the ground is the WebGPU ground work. The 13 great buildings use Meshy's own PBR (owner approved, 2026-12-09): 7 retextured (70 credits), 6 already had it |
 | 41 | Jerusalén in 1943 was the generic round town; towns without a plan must look like real towns (owner, 2026-12-09) | done (see "Early Jerusalén and the generated towns" below): Salem and Jebús researched and drawn; generated towns sized by age, walled by rule, fitted to their hill, gates to the roads and the water, streets grown street by street; a new year's towns built a few at a time between frames, nearest first (row 45); towns built in a worker since 2026-12-11 (perf package 3, row 45); to do: courtyard compounds |
 | 42 | Trees in a grid; crops not realistic (owner, 2026-12-09: "make a system for trees and foliage placement"; "the crops are not looking realistic at all") | done (see "Plants and farmland" below): ecology.ts fields (moisture, slope, hollows, water, use) read by every plant layer; wild trees scattered by the fields, no cells; farmland.ts: a Voronoi patchwork of parcels round each town of the year, terraced along the contours on slopes, crops by season (Nisán default), painted by the ground shader on both paths, 3D stalks up close, stone terrace walls in code. Next: oak, terebinth, juniper, poplar and reed models; measure on a quiet machine; workers in the fields (row 29) |
-| 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows working (2026-12-10: the ground's pipeline had failed on the 16-texture limit) with GTAO near the ground, `?sombras=1|2`, still off by default: over the 3 ms budget at street level |
+| 43 | "What happened to the shadows and ambient occlusion? Everything looks flat" (owner, 2026-12-10): a Substance-style bake for every model, occlusion for what is built in code, real-time shadows | in progress (see "Bakes, shadows and AO" below): bake pipeline done, all 131 models baked and imported (public/models 97.6 → 98.2 MB); vertex AO for buildings and great buildings done (subtle: inner court walls and corners); WebGL contact shadows done; WebGPU cascaded shadows working (2026-12-10: the ground's pipeline had failed on the 16-texture limit) with GTAO near the ground, `?sombras=1|2`, still off by default: over the 3 ms budget at street level (2026-12-11, package 5: +3.5-4.9 ms at 2× by frame time; far cascades now cached while nothing moves) |
 | 44 | The fall of Babilonia to the Persians, 539 a.E.C. (owner, 2026-12-10) | first version done (see "The fall of Babilonia" below): Babilonia researched for 625-520 a.E.C. on both banks of the Éufrates, the river drawn through it with its quays, moat and bridge, and a story of 8 steps (dusk, the river turned, Belsasar's feast and the writing, Daniel reads it, the troops in the riverbed, the city taken, Darío, the return in 537); narration not recorded yet |
-| 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10; the full assessment and its work packages: plans/performance-assessment.md): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. **The towns' worker** (perf package 3, 2026-12-11): done, see its status in plans/performance-assessment.md: the building (townBuild.ts) runs in towns.worker.ts on an exact copy of the ground near each town (townGround.ts: 0 difference against the scene's), the results come back as transferred typed arrays, the same towns (layout fingerprints and same-pose screenshots); a year change's main-thread time 0.8-1.9 s → 0.06-0.22 s on the Mac and 3.7-7.4 s → 0.2-0.8 s on the phone proxy, towns shown after 1-2 s (phone 1-3 s instead of 11-19 s); `?pueblos=principal` builds on the main thread as before. **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). Still to do: parcels and plants computed in a worker (#28; the towns' ground copy can serve) (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them). **Tile churn** (2026-12-10): orbiting reloaded ground tiles ~20 a second and each rebuilt the towns (~1.3 s); fixed, see "The untimed work found" under WebGPU the default. **Benchmarks**: `npm run bench:mapa` (scripts/bench-map.mjs), see "Benchmarks" there; the year switch's freeze and memory over rounds are one of its scenarios. **The JS heap leak** (2026-12-10): found and fixed, three r187 kept a WebGPU render object (and its geometry's arrays) for every rebuilt mesh; and a **memory budget for phones** (memory.ts, `?memoria=baja`), the towns waiting for a dragged timeline to rest: see "The heap leak and the phones' memory" under WebGPU the default; **perf package 1** (2026-12-11, models, cards, contact shadows; plans/performance-assessment.md, its status): no garbage per frame in the models, crowds and travellers; contact shadows from a grid of the still copies; cards by size in shared array textures, baked only for kinds in card range, and baked offline as KTX2 (scripts/bake-cards.mjs, src/data/cards.json) — and the WebGPU cards had been their last view stretched over the atlas (a target's viewport is the target's on WebGPU), fixed; level of detail by size on screen with a triangle budget; the parts' matrices in one storage buffer; Hi-Z occlusion (row 6); every model's pictures as KTX2 (ETC1S; KTX-Software's `ktx`, ~/tools/ktx/bin) |
+| 45 | Cleanup and performance after the three.js manual (owner approved, 2026-12-10) | in progress (2026-12-10; the full assessment and its work packages: plans/performance-assessment.md): **leaks**: switching -1943, -1000, 30, -539, 50 in rounds on WebGPU (renderer.info.memory, Jerusalén at 1 km), per round after a warm-up: 460/254/547 MB (geometries, textures, GPU bytes), then 462/260/549, 462/260/549, 583/362/727, 606/413/839, 606/413/839, 606/413/839: flat over five of six rounds, two steps of first loads arriving late on a loaded machine (models and their levels), so no leak per year change; an earlier run of 30 switches grew +115 geometries, +163 textures and +242 MB overall, likewise in steps and flat over its last ten; walls were already disposed on rebuild; the towns' generated plans, keyed by each year's highways too, piled up and are now kept for the last eight years only. **Towns off the main thread, first step**: a rebuild builds the towns that changed a few at a time between frames (12 ms slices, nearest first) and shows them together once all are built: same result (Jerusalén 30 E.C. 163 streets, 12,673 points, 11 gates, 7 exits, 600 people; Hebrón, Siquem, Belén, Jericó, Capernaúm, Babilonia; 58,543 houses and 16,352 blocks in all, against the build before), and the longest freeze of -1000 to 30 went from 11.3 s to 4.6 s on a loaded machine; what still holds a frame is the finishing step (blocks, monuments and streets meshes, ~1.2 s there) and onModels (~0.4 s); `rebuildStats()` gives plan, finish and onModels times and the restarts (14 while tiles streamed in at load, Jerusalén 30 E.C.: the towns already built are kept through them, the far ones regrounded). Until it is done the old year's towns stand for a few seconds after a change. **The towns' worker** (perf package 3, 2026-12-11): done, see its status in plans/performance-assessment.md: the building (townBuild.ts) runs in towns.worker.ts on an exact copy of the ground near each town (townGround.ts: 0 difference against the scene's), the results come back as transferred typed arrays, the same towns (layout fingerprints and same-pose screenshots); a year change's main-thread time 0.8-1.9 s → 0.06-0.22 s on the Mac and 3.7-7.4 s → 0.2-0.8 s on the phone proxy, towns shown after 1-2 s (phone 1-3 s instead of 11-19 s); `?pueblos=principal` builds on the main thread as before. **Place names on the GPU** (labels.ts, webgpu/labels.ts): done, one draw on both renderers from a canvas atlas (pills, dots by state, fonts, colours and shadows read from map.module.css), a screen grid for overlaps, fades as before, a name behind a hill hidden whole by a line-of-sight check (a depth test cut names on the exaggerated relief), hover and clicks picked against the quads (inspect.ts skips a tap a name took; the event goes on, so the controls see the button go up), the buttons kept out of sight for screen readers; 0.4-0.7 ms a frame instead of 5-16. **Forests as cards** (row 7): done, WebGPU only. BatchedMesh: not needed (the small pieces are model copies, not draws). Still to do: parcels and plants computed in a worker (#28; the towns' ground copy can serve) (no OffscreenCanvas renderer for now: the slow part is the CPU work around drawing); the towns' finishing step spread or moved too; writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces (the labels' atlas can draw them). **Tile churn** (2026-12-10): orbiting reloaded ground tiles ~20 a second and each rebuilt the towns (~1.3 s); fixed, see "The untimed work found" under WebGPU the default. **Benchmarks**: `npm run bench:mapa` (scripts/bench-map.mjs), see "Benchmarks" there; the year switch's freeze and memory over rounds are one of its scenarios. **GPU passes and post** (2026-12-11, package 5): the effects priced by frame time, upsampling as an option, post targets 180 MB at 2×, far shadow maps cached: see "Post-processing" and "Bakes, shadows and AO". **The JS heap leak** (2026-12-10): found and fixed, three r187 kept a WebGPU render object (and its geometry's arrays) for every rebuilt mesh; and a **memory budget for phones** (memory.ts, `?memoria=baja`), the towns waiting for a dragged timeline to rest: see "The heap leak and the phones' memory" under WebGPU the default; **perf package 1** (2026-12-11, models, cards, contact shadows; plans/performance-assessment.md, its status): no garbage per frame in the models, crowds and travellers; contact shadows from a grid of the still copies; cards by size in shared array textures, baked only for kinds in card range, and baked offline as KTX2 (scripts/bake-cards.mjs, src/data/cards.json) — and the WebGPU cards had been their last view stretched over the atlas (a target's viewport is the target's on WebGPU), fixed; level of detail by size on screen with a triangle budget; the parts' matrices in one storage buffer; Hi-Z occlusion (row 6); every model's pictures as KTX2 (ETC1S; KTX-Software's `ktx`, ~/tools/ktx/bin) |
 | 46 | Post-processing and natural effects on WebGPU (owner approved all, 2026-12-10) | first version done (see "Post-processing" below): webgpu/post.ts, one RenderPipeline over one scene pass (colour, depth, a glow mask), the GTAO folded in; glow only from what glows (fire, torches, hearths, lamps, the feast hall's windows, lightning, the sun's disc; run only at night, with the sun on screen, in a flash or a story); TRAA by default with motion vectors from the depth (SMAA, FXAA, none); a colour grade per hour and weather from five moods made in code into one LUT; depth of field, grain, vignette and motion blur on fast moves in Cine and the stories' shots; light shafts toward a low sun and heat shimmer over hot land, written here; caustics in the shallows; fire that licks and flickers, smoke that turns; «Postproceso» in Gráficos and URL switches. Next: raymarched clouds for storm cells, motion vectors for walkers and waves, a quiet-machine benchmark of each effect |
 | 47 | Territories by era (owner approved, 2026-12-10) | first version done (see "Territories by era" below): territories.ts replaces borders.ts: 52 territories with shapes plus Simeón and Leví without (tribes, the united kingdom, Judá and Israel and their neighbours, Asiria, Babilonia, Medopersia, Grecia and its four kingdoms, Roma, the regions of the Gospels and the provinces of Pablo's journeys), drawn from an id texture per map region and a palette texture on both paths; a "Territorios" button (T) makes them stronger, lights the one under the pointer and opens its card on a tap (tribes link their patriarch in the genealogy). Next: the same id-texture trick for picking in «¿Qué es esto?», territories on in the stories where they help |
 | 48 | Global illumination and reflections (owner approved, 2026-12-10: "bake global illumination ... variants per era and time of the day ... reflection probes, specially for the water") | to do, after row 46 (WebGPU only, switches in Gráficos): no classic lightmaps (instanced copies, towns built at run time, a moving sun); instead an irradiance probe grid per town (spherical harmonics, rendered on the GPU in the browser per era and per hour bucket, blended by the hour, read by instanced models and the ground), the terrain's sky visibility baked once in build-terrain.mjs, Blender GPU bakes of the great buildings' indirect sky light (the bake pipeline); water: planar reflections (ReflectorNode) for the Mar de Galilea, the Mar Salado and the near Mediterranean, SSR for rivers, box-projected reflection probes for pools, the bronze sea and wet stone, refreshed per hour bucket or era; spread over frames, measured against a budget |
@@ -1642,6 +1642,27 @@ that."
   measure with frame times on a quiet machine), and the AO's own cost
   against the pass indirection (offscreen MSAA target, resolve, composite:
   draw the pass alone).
+- **Cost, again (package 5, 2026-12-11)**, by frame time (ablation in
+  "Post-processing"): `sombras=1` (shadows and the AO) +3.5 ms at sunset and
+  +4.9 ms at night orbiting, Jerusalén 1 km, at 2×; still over the 3 ms
+  budget, still off. **Why the passes cost with no casters**: it is not the
+  GPU drawing shadows but the work around it. The probe (street, 2×) counts
+  ~135 shadow draws a frame (67 in the near cascade, ~34 in each far one):
+  every model kind's indirect draw, the terrain's casting twins and the
+  code-built pieces are submitted to every cascade whether anything of them
+  falls inside (the compute cull collapses them to points, but the draw, its
+  bindings and the pass still happen), ~0.8 ms of CPU; and every lit
+  material samples three maps with a five-tap filter. **Cached far
+  cascades** (webgpu/shadows.ts): a far map is drawn again only when the
+  view, the light or the cascades' ends changed since it was last drawn, or
+  after 8 frames (walkers and smoke move in it); before, every frame drew
+  them by turns, also while TRAA settled or a story held a shot with nothing
+  moving. The near cascade is still drawn every frame (the people).
+  `scene.debug().shadows.skipped` counts the draws saved (the bench row
+  records it: ~460-590 far-map draws saved in a 13 s street run while
+  orbiting, so it hits between moves, not only when still). Next, if shadows
+  are to fit: skip the casters' draws per cascade on the CPU from the
+  models' per-cell index (package 1's), and the far cascades at 512.
 - Not yet seen in the browser: people, trees, crops and terraces casting
   (only houses, the Temple and the terrain were looked at); Gabaón's held
   sun was checked through `setCelestialOverride` (the shadows follow it),
@@ -2511,3 +2532,110 @@ straight to the screen as before (`post.render()` returns false).
   it now keeps bright warm light), Babilonia step 5 in Cine (the near
   troops out of focus). Seen in passing, not from this work: ground cover
   (dark shrubs) shows through the feast hall's floor on both paths.
+- **Package 5 (2026-12-11, plans/performance-assessment.md)**: what each
+  effect costs, measured by frame time (Apple's per-pass timestamps overlap
+  and can't price them), and what was changed.
+  - **Ablation** (bench:mapa `--ablate`, WebGPU, `--uncapped --no-profiler`,
+    production build, interleaved; medians of 2 runs where both were good,
+    else the one; load 2-5 with other agents' benches queued, so ±1-2 ms;
+    p95 is set by streaming and town building, not by the effects).
+    Scenes where the gated effects run: `ocaso` (Jerusalén 1 km at 17:24,
+    facing the sun: glow on the sun, light shafts, the golden grade; still),
+    `noche` (22:00, glow on lamps and fires, the night grade; orbiting),
+    `jerusalen-calle` (street, orbiting). The bench now records which effects
+    ran in each row (`post`: bloom, rays, shimmer, AO, film, scale).
+
+    | Mac, 1470×745 at 2× (2940×1490) | street | sunset | night |
+    |---|---|---|---|
+    | defaults (mean frame) | 23.1 ms | 22.2 ms | 21.0 ms |
+    | `post=0` (all off: back to the canvas's 4× MSAA) | +2.5 | +5.8 | +4.5 |
+    | `brillo=0` (glow) | −1.0 | 0 | +0.9 |
+    | `suavizado=smaa` (TRAA → SMAA) | −1.3 | −0.7 | −0.2 |
+    | `suavizado=no` | −1.5 | −1.9 | −1.2 |
+    | `rayos=0` (shafts) | −1.6 | −0.4 | +0.8 |
+    | `color=0` (grade) | (noisy) | +0.4 | +0.9 |
+    | `nubes=0` (the dome's and layers' clouds) | +1.2 | +2.5 | +0.7 |
+    | `sombras=1` (shadows; with the AO at the street) | +3.6 | +3.5 | +4.9 |
+    | `sombras=2` | +2.9 | | |
+    | `clima=0` (weather off) | +2.8 (noise) | | |
+    | `escala=0.67` (upsampling, below) | **−44 %** (12.9) | **−39 %** (13.6) | **−37 %** (13.3) |
+
+    | Phone proxy (402×874 at 2×, CPU ÷4, memoria baja; defaults SMAA, no shimmer) | street | sunset |
+    |---|---|---|
+    | defaults | 12.0 ms | 10.2 ms |
+    | `suavizado=traa` | +3.2 | +2.3 |
+    | `suavizado=traa&escala=0.67` | 0 (12.0) | — |
+    | `suavizado=no` | (noisy) | +0.9 |
+    | `brillo=0` | (noisy) | +0.7 |
+    | `rayos=0` | (noisy) | +1.0 |
+    | `post=0` | +4.7 | +6.1 |
+
+    Rows where the map drew nothing (0.1-0.2 ms, thousands of fps) were
+    dropped: in the storm the post chain's `warming` (package 0's
+    `post.warm`, which holds the frames while a compile runs) stayed set for
+    the whole run, so the map froze. Now a warm holds the frames at most 3 s
+    (`WARM_HOLD_MS`, a console warning says so; the storm then drew at
+    ~24 ms, and the warning fired once): which compile never ends is for
+    package 0 to find. The storm's own numbers (`sombras=2` +27.7 ms against
+    a frozen default) are not usable.
+    Read: the chain as a whole is cheaper than no chain (the pass has no
+    MSAA; TRAA does the edges). Glow, shafts, the grade and the clouds are
+    within the noise (under ~1 ms) everywhere, so they stay on everywhere.
+    TRAA costs ~1-1.5 ms at 2× on the Mac and ~2-3 ms on the phone proxy, so
+    the phones keep SMAA (package 0's choice, now `LOW_TIER_DEFAULTS` in
+    graphics.ts) and no shimmer; the Macs and iPads keep TRAA. Shadows with
+    AO cost 3.5-5 ms at 1 km at 2×: over the 3 ms budget, so still off.
+    Shimmer and the Cine effects run only at hot middays and while filming
+    (uniform branches in the final quad, and their passes gated), not priced
+    here. **To redo on a quiet machine** (`--runs 3`); nothing here moved a
+    desktop default.
+  - **Upsampling** («Reescalado», `?escala=0.67|auto|1`, graphics.ts
+    `renderScale`; WebGPU with «Temporal» only): the scene pass is drawn at a
+    share of the canvas and rebuilt at full size by three's TAAUNode (the
+    jittered frames gathered on the finer grid, a Blackman-Harris filter,
+    like FSR 2). The canvas, the names (their own pass) and every effect
+    after the pass keep the full size; the pass, the motion vectors and the
+    AO's input follow the scale. At 2× it saves 37-44 % of the frame at 0.67.
+    Seen side by side (bench `--shots`, same pose, settled): the city at
+    sunset is very slightly softer at 0.67 (house edges, the pebbles of the
+    ground), sharper names; in motion TAAU smears fine ground detail more
+    than TRAA. **Not the default** (owner: keep quality): `renderScale` 1.
+    «Automático» (0) lets dynamic resolution lower the pass instead of the
+    canvas (scene.ts `setRatio`: the canvas stays at full sharpness, so the
+    names and the picture's edges stay crisp when the GPU is short); TAAU
+    settles over 48 frames instead of TRAA's 24. Checked on the phone proxy
+    (dynamic resolution on, `suavizado=traa&escala=auto`): the pass went to
+    0.5 of the canvas. «Automático» builds TAAU only on screens over 1×
+    (on 1× dynamic resolution never goes below 1). Screenshots in
+    bench/results/shots/ (git-ignored; a 2× canvas captured at 1×, which
+    hides some softness; the street pose faces a slope).
+  - **Targets**: the glow mask one 8-bit channel (was RGBA8), the motion
+    vectors two half floats (was four), the names' pass 8-bit RGBA (was half
+    floats; PassNode's setup() resets the type, so it is set after it), the
+    shafts one channel; the glow, the shafts and the AO sized in CSS pixels
+    (half of 1470×745, not of 2940×1490: at 2× or 3× device pixels add
+    nothing to a blur and cost 4-9×). After package 0's warm frames
+    (`warmPasses`, every gated pass run once so its pipelines are made), the
+    targets of the effects that are off are let go (pipelines kept): the
+    depth of field alone held ~150 MB at 2× for a Cine never opened. Measured
+    (probe, street, 2×, twice with the same settings, live textures): the
+    chain's targets **180 MB** (scene colour 35, depth 17.5, glow 4.4,
+    motion 17.5, TRAA history, resolve and previous depth 87.5, names 17.5,
+    shafts 0.5); before, from the formats, ~255 MB, and ~400 MB once the
+    warm had run the depth of field (its 105 MB of full-size blur and
+    composite stayed live until they were shrunk rather than disposed). Not post's, found on the
+    way: the water's seabed reads `viewportSharedTexture` (a full-size copy
+    of the frame, 35 MB at 2×, each frame the shallows are in view), and
+    three's **Line2NodeMaterial with `transparent`** (the journeys' routes,
+    scene.ts) copies the whole frame **with mipmaps** every frame to blend
+    by hand (`viewportOpaqueMipTexture`: 47 MB at 2×, a full-screen copy and
+    a mip chain a frame): for package 4 (routes drawn with plain blending).
+  - `post.warm()` and `warmPasses()` are package 0's (in post.ts); added:
+    a switch in Gráficos runs the new chain's gated passes once at once
+    (`forceGates`), so its pipelines are made where a pause is expected.
+  - `post.depth()`: package 1 added it (the scene pass's depth texture of
+    the last frame drawn through the effects, for its Hi-Z); under
+    upsampling it is at the pass's own size, jittered under a pixel.
+  - Clouds at half resolution (#25): not done, the clouds' ablation is in
+    the noise (`nubes=0` saved nothing). The sea's two larger patches make
+    their mip chains every other frame, by turns (waterWaves.ts).
