@@ -1,1 +1,1430 @@
-{}
+{
+ "aaron": {
+  "file": "/models/aaron-card-0da388a01184.ktx2",
+  "tile": 64,
+  "size": 1.86797,
+  "middle": 0.88571,
+  "from": "/models/aaron-lod2-a03aa6165edc.glb"
+ },
+ "abrahan": {
+  "file": "/models/abrahan-card-e61340747ffc.ktx2",
+  "tile": 64,
+  "size": 1.87372,
+  "middle": 0.88203,
+  "from": "/models/abrahan-lod2-c9ef1a30dc8c.glb"
+ },
+ "acacia": {
+  "file": "/models/acacia-card-6952117ce0f2.ktx2",
+  "tile": 128,
+  "size": 9.82371,
+  "middle": 2.97813,
+  "from": "/models/acacia-lod2-62dd3a3f14f6.glb"
+ },
+ "adan": {
+  "file": "/models/adan-card-f27c67441896.ktx2",
+  "tile": 64,
+  "size": 1.90466,
+  "middle": 0.90288,
+  "from": "/models/adan-lod2-a62c34a0de7b.glb"
+ },
+ "bear": {
+  "file": "/models/bear-card-ccfdf86e23d6.ktx2",
+  "tile": 64,
+  "size": 2.10094,
+  "middle": 0.59343,
+  "from": "/models/bear-lod2-59c3c1f0491f.glb"
+ },
+ "bernabe": {
+  "file": "/models/bernabe-card-05776a5f1f9f.ktx2",
+  "tile": 64,
+  "size": 1.88018,
+  "middle": 0.89662,
+  "from": "/models/bernabe-lod2-0d71438cb34f.glb"
+ },
+ "booth": {
+  "file": "/models/booth-card-2347ed3ef2d1.ktx2",
+  "tile": 64,
+  "size": 2.94,
+  "middle": 1.225,
+  "from": "code"
+ },
+ "camel": {
+  "file": "/models/camel-card-ebcef2a12c11.ktx2",
+  "tile": 64,
+  "size": 3.11731,
+  "middle": 1.13248,
+  "from": "/models/camel-lod2-078815f0d017.glb"
+ },
+ "cart": {
+  "file": "/models/cart-card-1c75fa0ab9dd.ktx2",
+  "tile": 128,
+  "size": 4.41,
+  "middle": 0.62,
+  "from": "code"
+ },
+ "cedar": {
+  "file": "/models/cedar-card-40d4742c92a2.ktx2",
+  "tile": 128,
+  "size": 28.82756,
+  "middle": 13.06492,
+  "from": "/models/cedar-lod2-b35081523ac8.glb"
+ },
+ "centurion": {
+  "file": "/models/centurion-card-e7cbae539781.ktx2",
+  "tile": 64,
+  "size": 2.03263,
+  "middle": 0.96327,
+  "from": "/models/centurion-lod2-cc346ac41a4b.glb"
+ },
+ "ceratopsian": {
+  "file": "/models/ceratopsian-card-3f14d4357b72.ktx2",
+  "tile": 128,
+  "size": 8.43742,
+  "middle": 1.91457,
+  "from": "/models/ceratopsian-lod2-de20dfbb3d13.glb"
+ },
+ "chariot-egypt": {
+  "file": "/models/chariot-egypt-card-655e2a60bf7d.ktx2",
+  "tile": 64,
+  "size": 3.60748,
+  "middle": 1.15782,
+  "from": "/models/chariot-egypt-lod2-bdfb77f45cbf.glb"
+ },
+ "city-gate": {
+  "file": "/models/city-gate-card-c93f24a92941.ktx2",
+  "tile": 128,
+  "size": 18.81239,
+  "middle": 6.46312,
+  "from": "/models/city-gate-lod2-84fe2c8cae2e.glb"
+ },
+ "daniel": {
+  "file": "/models/daniel-card-33587df593c0.ktx2",
+  "tile": 64,
+  "size": 1.862,
+  "middle": 0.88469,
+  "from": "/models/daniel-lod2-b91d1c22101f.glb"
+ },
+ "date-palm": {
+  "file": "/models/date-palm-card-1687b8707322.ktx2",
+  "tile": 128,
+  "size": 12.66269,
+  "middle": 5.97441,
+  "from": "/models/date-palm-lod2-c2ed5734df24.glb"
+ },
+ "david": {
+  "file": "/models/david-card-c58d2f635676.ktx2",
+  "tile": 64,
+  "size": 1.7912,
+  "middle": 0.84565,
+  "from": "/models/david-lod2-ec54c4f973a6.glb"
+ },
+ "deer": {
+  "file": "/models/deer-card-88d4690cded8.ktx2",
+  "tile": 64,
+  "size": 1.79337,
+  "middle": 0.845,
+  "from": "/models/deer-lod2-c112d343fc34.glb"
+ },
+ "dolphin": {
+  "file": "/models/dolphin-card-0592353c64b7.ktx2",
+  "tile": 64,
+  "size": 2.73337,
+  "middle": 0.47856,
+  "from": "/models/dolphin-lod2-94f6d5a4a28b.glb"
+ },
+ "donkey": {
+  "file": "/models/donkey-card-7d13424d25bc.ktx2",
+  "tile": 64,
+  "size": 1.64301,
+  "middle": 0.76842,
+  "from": "/models/donkey-lod2-045b657e4264.glb"
+ },
+ "egyptian-man": {
+  "file": "/models/egyptian-man-card-9913693e6556.ktx2",
+  "tile": 64,
+  "size": 1.83496,
+  "middle": 0.87208,
+  "from": "/models/egyptian-man-lod2-dacbaf667331.glb"
+ },
+ "egyptian-woman": {
+  "file": "/models/egyptian-woman-card-9dcdf337c1c5.ktx2",
+  "tile": 64,
+  "size": 1.68126,
+  "middle": 0.79719,
+  "from": "/models/egyptian-woman-lod2-08814373defc.glb"
+ },
+ "elephant": {
+  "file": "/models/elephant-card-04f488607a0c.ktx2",
+  "tile": 128,
+  "size": 5.25405,
+  "middle": 1.64728,
+  "from": "/models/elephant-lod2-572a72600832.glb"
+ },
+ "elias": {
+  "file": "/models/elias-card-85b7caf9e5a3.ktx2",
+  "tile": 64,
+  "size": 1.92908,
+  "middle": 0.91435,
+  "from": "/models/elias-lod2-9ff0f46fc132.glb"
+ },
+ "esau": {
+  "file": "/models/esau-card-8490314b0dbf.ktx2",
+  "tile": 64,
+  "size": 1.87996,
+  "middle": 0.88824,
+  "from": "/models/esau-lod2-cfd8cae8a0c9.glb"
+ },
+ "ester": {
+  "file": "/models/ester-card-703bbc134a5f.ktx2",
+  "tile": 64,
+  "size": 1.70905,
+  "middle": 0.80187,
+  "from": "/models/ester-lod2-ee1fe13e4995.glb"
+ },
+ "eva": {
+  "file": "/models/eva-card-e3d9b211e31a.ktx2",
+  "tile": 64,
+  "size": 1.74313,
+  "middle": 0.8215,
+  "from": "/models/eva-lod2-58a1da47ca61.glb"
+ },
+ "faraon": {
+  "file": "/models/faraon-card-7afd066cda7d.ktx2",
+  "tile": 64,
+  "size": 1.91787,
+  "middle": 0.89343,
+  "from": "/models/faraon-lod2-906335f48aa6.glb"
+ },
+ "fishing-boat": {
+  "file": "/models/fishing-boat-card-70e0bd132263.ktx2",
+  "tile": 128,
+  "size": 8.42374,
+  "middle": 2.13386,
+  "from": "/models/fishing-boat-lod2-13eb374bfc56.glb"
+ },
+ "gedeon": {
+  "file": "/models/gedeon-card-71b8a1802bc9.ktx2",
+  "tile": 64,
+  "size": 1.87022,
+  "middle": 0.87767,
+  "from": "/models/gedeon-lod2-1e4c0213038c.glb"
+ },
+ "giraffe": {
+  "file": "/models/giraffe-card-3ab2571b87ef.ktx2",
+  "tile": 128,
+  "size": 5.47675,
+  "middle": 2.58427,
+  "from": "/models/giraffe-lod2-ef7ade783645.glb"
+ },
+ "goat": {
+  "file": "/models/goat-card-bf497b15fa8f.ktx2",
+  "tile": 64,
+  "size": 1.38661,
+  "middle": 0.53249,
+  "from": "/models/goat-lod2-e3e876f630a4.glb"
+ },
+ "grapevine": {
+  "file": "/models/grapevine-card-a55ff7240749.ktx2",
+  "tile": 64,
+  "size": 4.19203,
+  "middle": 0.75057,
+  "from": "/models/grapevine-lod2-6c2e18383a36.glb"
+ },
+ "greek-man": {
+  "file": "/models/greek-man-card-d356334242f7.ktx2",
+  "tile": 64,
+  "size": 1.83898,
+  "middle": 0.86796,
+  "from": "/models/greek-man-lod2-527ead879dbb.glb"
+ },
+ "horse": {
+  "file": "/models/horse-card-517e8ba4cc7e.ktx2",
+  "tile": 64,
+  "size": 2.85195,
+  "middle": 0.99357,
+  "from": "/models/horse-lod2-3411119f9b5a.glb"
+ },
+ "house-bas-0": {
+  "file": "/models/house-bas-0-card-8829fc88eee7.ktx2",
+  "tile": 128,
+  "size": 10.626,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-bas-1": {
+  "file": "/models/house-bas-1-card-b0496598cbb6.ktx2",
+  "tile": 128,
+  "size": 10.626,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-bas-2": {
+  "file": "/models/house-bas-2-card-c126220da9b2.ktx2",
+  "tile": 128,
+  "size": 11.7852,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-bas-3": {
+  "file": "/models/house-bas-3-card-017f01ccc435.ktx2",
+  "tile": 128,
+  "size": 11.7852,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-bas-4": {
+  "file": "/models/house-bas-4-card-c61ab9dbf897.ktx2",
+  "tile": 128,
+  "size": 12.9444,
+  "middle": 1.7,
+  "from": "code"
+ },
+ "house-bas-5": {
+  "file": "/models/house-bas-5-card-9a4c4ecb194f.ktx2",
+  "tile": 128,
+  "size": 12.9444,
+  "middle": 1.7,
+  "from": "code"
+ },
+ "house-bas-m0": {
+  "file": "/models/house-bas-m0-card-ec8c187ae2a0.ktx2",
+  "tile": 128,
+  "size": 8.17509,
+  "middle": 1.50724,
+  "from": "/models/house-bas-m0-lod2-c73ba90e1fca.glb"
+ },
+ "house-bas-m1": {
+  "file": "/models/house-bas-m1-card-25ec60a0fe1b.ktx2",
+  "tile": 128,
+  "size": 9.23994,
+  "middle": 1.69786,
+  "from": "/models/house-bas-m1-lod2-54aaf5a4005f.glb"
+ },
+ "house-bas-m2": {
+  "file": "/models/house-bas-m2-card-d3aa4a39fe53.ktx2",
+  "tile": 128,
+  "size": 7.80575,
+  "middle": 1.73615,
+  "from": "/models/house-bas-m2-lod2-fe1e435303d2.glb"
+ },
+ "house-bas-m3": {
+  "file": "/models/house-bas-m3-card-0c2bbc13a7ae.ktx2",
+  "tile": 128,
+  "size": 7.91978,
+  "middle": 2.77323,
+  "from": "/models/house-bas-m3-lod2-83930eba1e2e.glb"
+ },
+ "house-can-0": {
+  "file": "/models/house-can-0-card-7967cde5ce5b.ktx2",
+  "tile": 128,
+  "size": 10.5,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-can-1": {
+  "file": "/models/house-can-1-card-9c72f268e3ab.ktx2",
+  "tile": 128,
+  "size": 12.6,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-can-2": {
+  "file": "/models/house-can-2-card-1c971b06f4b0.ktx2",
+  "tile": 128,
+  "size": 12.6,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-can-3": {
+  "file": "/models/house-can-3-card-e4d70cc717d6.ktx2",
+  "tile": 128,
+  "size": 12.6,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-can-4": {
+  "file": "/models/house-can-4-card-58ceba8d7707.ktx2",
+  "tile": 128,
+  "size": 10.5,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-can-5": {
+  "file": "/models/house-can-5-card-8783745991bf.ktx2",
+  "tile": 128,
+  "size": 12.6,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-can-m0": {
+  "file": "/models/house-can-m0-card-39922b8c425c.ktx2",
+  "tile": 128,
+  "size": 8.13154,
+  "middle": 1.93107,
+  "from": "/models/house-can-m0-lod2-d02af0964900.glb"
+ },
+ "house-can-m1": {
+  "file": "/models/house-can-m1-card-271f0447e144.ktx2",
+  "tile": 128,
+  "size": 7.64434,
+  "middle": 2.98335,
+  "from": "/models/house-can-m1-lod2-fd224ce88d99.glb"
+ },
+ "house-can-m2": {
+  "file": "/models/house-can-m2-card-955c0e784b80.ktx2",
+  "tile": 128,
+  "size": 7.94274,
+  "middle": 1.39952,
+  "from": "/models/house-can-m2-lod2-fc18d9d6c128.glb"
+ },
+ "house-cla-0": {
+  "file": "/models/house-cla-0-card-da0617fa3690.ktx2",
+  "tile": 128,
+  "size": 15.75,
+  "middle": 2,
+  "from": "code"
+ },
+ "house-cla-1": {
+  "file": "/models/house-cla-1-card-53c008d9d294.ktx2",
+  "tile": 128,
+  "size": 15.75,
+  "middle": 2,
+  "from": "code"
+ },
+ "house-cla-2": {
+  "file": "/models/house-cla-2-card-6750f73030f9.ktx2",
+  "tile": 128,
+  "size": 14.7,
+  "middle": 3.2,
+  "from": "code"
+ },
+ "house-cla-3": {
+  "file": "/models/house-cla-3-card-d89f52203c57.ktx2",
+  "tile": 128,
+  "size": 15.75,
+  "middle": 2,
+  "from": "code"
+ },
+ "house-cla-4": {
+  "file": "/models/house-cla-4-card-0c4f7f42bd52.ktx2",
+  "tile": 128,
+  "size": 15.75,
+  "middle": 2,
+  "from": "code"
+ },
+ "house-cla-5": {
+  "file": "/models/house-cla-5-card-2b9f66daa17c.ktx2",
+  "tile": 128,
+  "size": 14.7,
+  "middle": 4.8,
+  "from": "code"
+ },
+ "house-cla-m0": {
+  "file": "/models/house-cla-m0-card-5580fa93e7c2.ktx2",
+  "tile": 128,
+  "size": 12.65066,
+  "middle": 2.5954,
+  "from": "/models/house-cla-m0-lod2-0066fa4a67e0.glb"
+ },
+ "house-cla-m1": {
+  "file": "/models/house-cla-m1-card-77ae1a9a423a.ktx2",
+  "tile": 128,
+  "size": 13.04613,
+  "middle": 4.17682,
+  "from": "/models/house-cla-m1-lod2-84b8972f27b6.glb"
+ },
+ "house-cla-m2": {
+  "file": "/models/house-cla-m2-card-427f66316638.ktx2",
+  "tile": 128,
+  "size": 12.46831,
+  "middle": 3.01867,
+  "from": "/models/house-cla-m2-lod2-1e2e70ef529a.glb"
+ },
+ "house-egy-0": {
+  "file": "/models/house-egy-0-card-fd230b1fd297.ktx2",
+  "tile": 128,
+  "size": 9.45,
+  "middle": 1.7,
+  "from": "code"
+ },
+ "house-egy-1": {
+  "file": "/models/house-egy-1-card-ff2fe06c3749.ktx2",
+  "tile": 128,
+  "size": 11.55,
+  "middle": 1.95,
+  "from": "code"
+ },
+ "house-egy-2": {
+  "file": "/models/house-egy-2-card-760c2adc3cd8.ktx2",
+  "tile": 128,
+  "size": 9.45,
+  "middle": 2.2,
+  "from": "code"
+ },
+ "house-egy-3": {
+  "file": "/models/house-egy-3-card-a5caa8b0369c.ktx2",
+  "tile": 128,
+  "size": 11.55,
+  "middle": 1.7,
+  "from": "code"
+ },
+ "house-egy-4": {
+  "file": "/models/house-egy-4-card-43029dfb56e8.ktx2",
+  "tile": 128,
+  "size": 9.45,
+  "middle": 1.95,
+  "from": "code"
+ },
+ "house-egy-5": {
+  "file": "/models/house-egy-5-card-694d466c8c7f.ktx2",
+  "tile": 128,
+  "size": 11.55,
+  "middle": 2.2,
+  "from": "code"
+ },
+ "house-egy-m0": {
+  "file": "/models/house-egy-m0-card-5ac1949eda93.ktx2",
+  "tile": 128,
+  "size": 8.01963,
+  "middle": 2.51975,
+  "from": "/models/house-egy-m0-lod2-5d4d39e724a5.glb"
+ },
+ "house-egy-m1": {
+  "file": "/models/house-egy-m1-card-a92954f9fa04.ktx2",
+  "tile": 128,
+  "size": 7.875,
+  "middle": 2.79688,
+  "from": "/models/house-egy-m1-lod2-954aa7fd5eb6.glb"
+ },
+ "house-egy-m2": {
+  "file": "/models/house-egy-m2-card-0101f74f5e64.ktx2",
+  "tile": 128,
+  "size": 7.88033,
+  "middle": 3.25182,
+  "from": "/models/house-egy-m2-lod2-79fbf422b98b.glb"
+ },
+ "house-egy-m3": {
+  "file": "/models/house-egy-m3-card-651cc39c997e.ktx2",
+  "tile": 128,
+  "size": 13.67658,
+  "middle": 2.10077,
+  "from": "/models/house-egy-m3-lod2-8f83a9ef8877.glb"
+ },
+ "house-egypt": {
+  "file": "/models/house-egypt-card-f1e8d03c08fd.ktx2",
+  "tile": 128,
+  "size": 7.49046,
+  "middle": 3.27214,
+  "from": "/models/house-egypt-lod2-468a70d74998.glb"
+ },
+ "house-greco-roman": {
+  "file": "/models/house-greco-roman-card-e8e5ea8deb14.ktx2",
+  "tile": 128,
+  "size": 9.19408,
+  "middle": 3.4633,
+  "from": "/models/house-greco-roman-lod2-930e3d8830c6.glb"
+ },
+ "house-isr-0": {
+  "file": "/models/house-isr-0-card-03a3a78b9ae3.ktx2",
+  "tile": 128,
+  "size": 11.55,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-isr-1": {
+  "file": "/models/house-isr-1-card-8b120679fe77.ktx2",
+  "tile": 128,
+  "size": 11.55,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-isr-2": {
+  "file": "/models/house-isr-2-card-7ac7bbd08259.ktx2",
+  "tile": 128,
+  "size": 12.81,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-isr-3": {
+  "file": "/models/house-isr-3-card-73b7bb05c952.ktx2",
+  "tile": 128,
+  "size": 12.81,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-isr-4": {
+  "file": "/models/house-isr-4-card-491246ae8b0a.ktx2",
+  "tile": 128,
+  "size": 14.07,
+  "middle": 1.7,
+  "from": "code"
+ },
+ "house-isr-5": {
+  "file": "/models/house-isr-5-card-5135c4ba498e.ktx2",
+  "tile": 128,
+  "size": 14.07,
+  "middle": 1.7,
+  "from": "code"
+ },
+ "house-isr-m0": {
+  "file": "/models/house-isr-m0-card-a0f9a8dbe365.ktx2",
+  "tile": 128,
+  "size": 9.47406,
+  "middle": 1.80639,
+  "from": "/models/house-isr-m0-lod2-3af656429f34.glb"
+ },
+ "house-isr-m1": {
+  "file": "/models/house-isr-m1-card-b844d748de1c.ktx2",
+  "tile": 128,
+  "size": 8.08761,
+  "middle": 1.70718,
+  "from": "/models/house-isr-m1-lod2-de894dd5d8bb.glb"
+ },
+ "house-isr-m2": {
+  "file": "/models/house-isr-m2-card-e17f7faf1a95.ktx2",
+  "tile": 128,
+  "size": 7.87916,
+  "middle": 2.70996,
+  "from": "/models/house-isr-m2-lod2-1f0346048df0.glb"
+ },
+ "house-isr-m3": {
+  "file": "/models/house-isr-m3-card-0a763cdc349e.ktx2",
+  "tile": 128,
+  "size": 10.34416,
+  "middle": 1.3968,
+  "from": "/models/house-isr-m3-lod2-6b365af83fb3.glb"
+ },
+ "house-israelite": {
+  "file": "/models/house-israelite-card-2a6cf1afd789.ktx2",
+  "tile": 128,
+  "size": 6.92659,
+  "middle": 2.25673,
+  "from": "/models/house-israelite-lod2-58d795f22622.glb"
+ },
+ "house-jud-0": {
+  "file": "/models/house-jud-0-card-64e44986e15f.ktx2",
+  "tile": 128,
+  "size": 12.474,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-jud-1": {
+  "file": "/models/house-jud-1-card-2c4331322ede.ktx2",
+  "tile": 128,
+  "size": 12.474,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-jud-2": {
+  "file": "/models/house-jud-2-card-658d024f1e4b.ktx2",
+  "tile": 128,
+  "size": 13.8348,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-jud-3": {
+  "file": "/models/house-jud-3-card-65c041ac642c.ktx2",
+  "tile": 128,
+  "size": 13.8348,
+  "middle": 1.5,
+  "from": "code"
+ },
+ "house-jud-4": {
+  "file": "/models/house-jud-4-card-8a517f272d8c.ktx2",
+  "tile": 128,
+  "size": 15.1956,
+  "middle": 1.7,
+  "from": "code"
+ },
+ "house-jud-5": {
+  "file": "/models/house-jud-5-card-ea307597dd7a.ktx2",
+  "tile": 128,
+  "size": 15.1956,
+  "middle": 1.7,
+  "from": "code"
+ },
+ "house-jud-m0": {
+  "file": "/models/house-jud-m0-card-3df025eb8eb2.ktx2",
+  "tile": 128,
+  "size": 8.08902,
+  "middle": 3.41105,
+  "from": "/models/house-jud-m0-lod2-f3f193cbb04f.glb"
+ },
+ "house-jud-m1": {
+  "file": "/models/house-jud-m1-card-e01adf18ff37.ktx2",
+  "tile": 128,
+  "size": 10.89447,
+  "middle": 2.68119,
+  "from": "/models/house-jud-m1-lod2-1414b5f8a690.glb"
+ },
+ "house-jud-m2": {
+  "file": "/models/house-jud-m2-card-0f2db414bce2.ktx2",
+  "tile": 128,
+  "size": 7.87565,
+  "middle": 1.84275,
+  "from": "/models/house-jud-m2-lod2-7552fe8d6beb.glb"
+ },
+ "house-mes-0": {
+  "file": "/models/house-mes-0-card-93ccfe891cae.ktx2",
+  "tile": 128,
+  "size": 11.55,
+  "middle": 2.75,
+  "from": "code"
+ },
+ "house-mes-1": {
+  "file": "/models/house-mes-1-card-a82b849a7ffe.ktx2",
+  "tile": 128,
+  "size": 13.65,
+  "middle": 3.05,
+  "from": "code"
+ },
+ "house-mes-2": {
+  "file": "/models/house-mes-2-card-8e2e711b45df.ktx2",
+  "tile": 128,
+  "size": 11.55,
+  "middle": 3.35,
+  "from": "code"
+ },
+ "house-mes-3": {
+  "file": "/models/house-mes-3-card-1440d9a5b966.ktx2",
+  "tile": 128,
+  "size": 13.65,
+  "middle": 2.75,
+  "from": "code"
+ },
+ "house-mes-4": {
+  "file": "/models/house-mes-4-card-695de8f43625.ktx2",
+  "tile": 128,
+  "size": 11.55,
+  "middle": 3.05,
+  "from": "code"
+ },
+ "house-mes-5": {
+  "file": "/models/house-mes-5-card-af400c502390.ktx2",
+  "tile": 128,
+  "size": 13.65,
+  "middle": 3.35,
+  "from": "code"
+ },
+ "house-mes-m0": {
+  "file": "/models/house-mes-m0-card-71da45315edc.ktx2",
+  "tile": 128,
+  "size": 10.53254,
+  "middle": 3.00983,
+  "from": "/models/house-mes-m0-lod2-5e6b4a28c3cb.glb"
+ },
+ "house-mes-m1": {
+  "file": "/models/house-mes-m1-card-be435134532c.ktx2",
+  "tile": 128,
+  "size": 7.83395,
+  "middle": 3.16696,
+  "from": "/models/house-mes-m1-lod2-894747ad5cbb.glb"
+ },
+ "house-mes-m2": {
+  "file": "/models/house-mes-m2-card-340b9a5e9e2f.ktx2",
+  "tile": 128,
+  "size": 8.83721,
+  "middle": 1.84076,
+  "from": "/models/house-mes-m2-lod2-a48223999e8a.glb"
+ },
+ "house-mes-m3": {
+  "file": "/models/house-mes-m3-card-0ddfc986757e.ktx2",
+  "tile": 128,
+  "size": 14.11035,
+  "middle": 2.27593,
+  "from": "/models/house-mes-m3-lod2-752cfb414d14.glb"
+ },
+ "house-shell-0": {
+  "file": "/models/house-shell-0-card-1d195d360b86.ktx2",
+  "tile": 128,
+  "size": 9.45,
+  "middle": 0.77736,
+  "from": "code"
+ },
+ "house-shell-1": {
+  "file": "/models/house-shell-1-card-0032fb69d702.ktx2",
+  "tile": 128,
+  "size": 9.45,
+  "middle": 0.74999,
+  "from": "code"
+ },
+ "house-shell-2": {
+  "file": "/models/house-shell-2-card-99185aa4aefe.ktx2",
+  "tile": 128,
+  "size": 10.5,
+  "middle": 0.7992,
+  "from": "code"
+ },
+ "house-shell-burned-0": {
+  "file": "/models/house-shell-burned-0-card-8fb5724a5bb3.ktx2",
+  "tile": 128,
+  "size": 9.45,
+  "middle": 0.77006,
+  "from": "code"
+ },
+ "house-shell-burned-1": {
+  "file": "/models/house-shell-burned-1-card-f246211417c5.ktx2",
+  "tile": 128,
+  "size": 9.45,
+  "middle": 0.66239,
+  "from": "code"
+ },
+ "house-shell-burned-2": {
+  "file": "/models/house-shell-burned-2-card-b33e75c8ffef.ktx2",
+  "tile": 128,
+  "size": 10.5,
+  "middle": 0.79457,
+  "from": "code"
+ },
+ "isaac": {
+  "file": "/models/isaac-card-5ce4711b7e30.ktx2",
+  "tile": 64,
+  "size": 1.8523,
+  "middle": 0.87482,
+  "from": "/models/isaac-lod2-4e6d7250ff3b.glb"
+ },
+ "israelite-child": {
+  "file": "/models/israelite-child-card-53a8b2e3aabe.ktx2",
+  "tile": 64,
+  "size": 1.31203,
+  "middle": 0.6248,
+  "from": "/models/israelite-child-lod2-7b04ad2635c0.glb"
+ },
+ "israelite-elder": {
+  "file": "/models/israelite-elder-card-f6eda1360aae.ktx2",
+  "tile": 64,
+  "size": 2.09966,
+  "middle": 0.85849,
+  "from": "/models/israelite-elder-lod2-36c2373e93eb.glb"
+ },
+ "israelite-farmer": {
+  "file": "/models/israelite-farmer-card-b4881e46a2ac.ktx2",
+  "tile": 64,
+  "size": 1.81395,
+  "middle": 0.85429,
+  "from": "/models/israelite-farmer-lod2-66d7074725d4.glb"
+ },
+ "israelite-fisherman": {
+  "file": "/models/israelite-fisherman-card-50148af5a4da.ktx2",
+  "tile": 64,
+  "size": 1.83721,
+  "middle": 0.87174,
+  "from": "/models/israelite-fisherman-lod2-5afaae58e2f6.glb"
+ },
+ "israelite-man": {
+  "file": "/models/israelite-man-card-3fc57aa45034.ktx2",
+  "tile": 64,
+  "size": 1.84835,
+  "middle": 0.86702,
+  "from": "/models/israelite-man-lod2-9547f11f31ad.glb"
+ },
+ "israelite-shepherd": {
+  "file": "/models/israelite-shepherd-card-cfd7160ada11.ktx2",
+  "tile": 64,
+  "size": 1.82193,
+  "middle": 0.86383,
+  "from": "/models/israelite-shepherd-lod2-20083a294c3a.glb"
+ },
+ "israelite-woman": {
+  "file": "/models/israelite-woman-card-f2a37e81df06.ktx2",
+  "tile": 64,
+  "size": 1.70534,
+  "middle": 0.79438,
+  "from": "/models/israelite-woman-lod2-7994e0a4c535.glb"
+ },
+ "jacob": {
+  "file": "/models/jacob-card-2f05831ea69f.ktx2",
+  "tile": 64,
+  "size": 1.85183,
+  "middle": 0.87252,
+  "from": "/models/jacob-lod2-b4b59ff3279d.glb"
+ },
+ "jars": {
+  "file": "/models/jars-card-c9f40717d43f.ktx2",
+  "tile": 64,
+  "size": 1.323,
+  "middle": 0.55,
+  "from": "code"
+ },
+ "jesus": {
+  "file": "/models/jesus-card-7ba9aefb2274.ktx2",
+  "tile": 64,
+  "size": 1.88336,
+  "middle": 0.88519,
+  "from": "/models/jesus-lod2-e6873b4298b2.glb"
+ },
+ "jonas": {
+  "file": "/models/jonas-card-d689936a5c63.ktx2",
+  "tile": 64,
+  "size": 1.83584,
+  "middle": 0.86222,
+  "from": "/models/jonas-lod2-c94a68fbb51b.glb"
+ },
+ "jose": {
+  "file": "/models/jose-card-11c65e56cfcc.ktx2",
+  "tile": 64,
+  "size": 1.84248,
+  "middle": 0.87092,
+  "from": "/models/jose-lod2-f0eca6c51a14.glb"
+ },
+ "jose-carpintero": {
+  "file": "/models/jose-carpintero-card-f74e7017f7bf.ktx2",
+  "tile": 64,
+  "size": 1.85371,
+  "middle": 0.87713,
+  "from": "/models/jose-carpintero-lod2-0307fdb57ed8.glb"
+ },
+ "josue": {
+  "file": "/models/josue-card-25b9edaa1245.ktx2",
+  "tile": 64,
+  "size": 1.88572,
+  "middle": 0.88868,
+  "from": "/models/josue-lod2-09ecfca8e662.glb"
+ },
+ "juan-apostol": {
+  "file": "/models/juan-apostol-card-71f2adfae5c4.ktx2",
+  "tile": 64,
+  "size": 1.86149,
+  "middle": 0.87374,
+  "from": "/models/juan-apostol-lod2-e17b4645a80c.glb"
+ },
+ "juan-bautista": {
+  "file": "/models/juan-bautista-card-4f1705ee0423.ktx2",
+  "tile": 64,
+  "size": 1.86865,
+  "middle": 0.8823,
+  "from": "/models/juan-bautista-lod2-e19fe76ceab9.glb"
+ },
+ "levite-priest": {
+  "file": "/models/levite-priest-card-4dd615620417.ktx2",
+  "tile": 64,
+  "size": 1.87786,
+  "middle": 0.87788,
+  "from": "/models/levite-priest-lod2-3ca8fd236c7d.glb"
+ },
+ "lion": {
+  "file": "/models/lion-card-6f2c545a627d.ktx2",
+  "tile": 64,
+  "size": 2.92811,
+  "middle": 0.78587,
+  "from": "/models/lion-lod2-e3539bfb3297.glb"
+ },
+ "loom": {
+  "file": "/models/loom-card-df3c41149de2.ktx2",
+  "tile": 64,
+  "size": 2.1,
+  "middle": 1,
+  "from": "code"
+ },
+ "lot": {
+  "file": "/models/lot-card-be602c33cde2.ktx2",
+  "tile": 64,
+  "size": 1.86149,
+  "middle": 0.87691,
+  "from": "/models/lot-lod2-163373d8309c.glb"
+ },
+ "lucas": {
+  "file": "/models/lucas-card-f5a2b7f7ac72.ktx2",
+  "tile": 64,
+  "size": 1.83077,
+  "middle": 0.87087,
+  "from": "/models/lucas-lod2-8c9f748d8fa8.glb"
+ },
+ "maria": {
+  "file": "/models/maria-card-b6994d4adb5b.ktx2",
+  "tile": 64,
+  "size": 1.70498,
+  "middle": 0.80428,
+  "from": "/models/maria-lod2-0a2f7f702005.glb"
+ },
+ "market-awning": {
+  "file": "/models/market-awning-card-5150d250a18a.ktx2",
+  "tile": 128,
+  "size": 8.82,
+  "middle": 1.45,
+  "from": "code"
+ },
+ "market-stall-0": {
+  "file": "/models/market-stall-0-card-417590f56786.ktx2",
+  "tile": 64,
+  "size": 3.15,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-1": {
+  "file": "/models/market-stall-1-card-73b96edef122.ktx2",
+  "tile": 64,
+  "size": 3.15,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-2": {
+  "file": "/models/market-stall-2-card-c184640158a6.ktx2",
+  "tile": 64,
+  "size": 3.15,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "market-stall-3": {
+  "file": "/models/market-stall-3-card-1558f7bf08d5.ktx2",
+  "tile": 64,
+  "size": 3.15,
+  "middle": 0.4,
+  "from": "code"
+ },
+ "merchant": {
+  "file": "/models/merchant-card-4b9c7a4a0e48.ktx2",
+  "tile": 64,
+  "size": 1.83663,
+  "middle": 0.87142,
+  "from": "/models/merchant-lod2-235357a4ec03.glb"
+ },
+ "miriam": {
+  "file": "/models/miriam-card-269446768521.ktx2",
+  "tile": 64,
+  "size": 1.70408,
+  "middle": 0.79811,
+  "from": "/models/miriam-lod2-d3b461c7046d.glb"
+ },
+ "moises": {
+  "file": "/models/moises-card-f8d47b94b9c9.ktx2",
+  "tile": 64,
+  "size": 1.88191,
+  "middle": 0.88316,
+  "from": "/models/moises-lod2-79f8e3875fa6.glb"
+ },
+ "nabucodonosor": {
+  "file": "/models/nabucodonosor-card-23e57217e0c0.ktx2",
+  "tile": 64,
+  "size": 1.89968,
+  "middle": 0.89834,
+  "from": "/models/nabucodonosor-lod2-c3b8e44da6fa.glb"
+ },
+ "nehemias": {
+  "file": "/models/nehemias-card-2fe7c1c0f8a0.ktx2",
+  "tile": 64,
+  "size": 1.85651,
+  "middle": 0.87965,
+  "from": "/models/nehemias-lod2-87961f68ed1b.glb"
+ },
+ "net-rack": {
+  "file": "/models/net-rack-card-cb97b3a10b72.ktx2",
+  "tile": 128,
+  "size": 5.88,
+  "middle": 0.95,
+  "from": "code"
+ },
+ "noe": {
+  "file": "/models/noe-card-afa7969b1f0d.ktx2",
+  "tile": 64,
+  "size": 1.84707,
+  "middle": 0.8756,
+  "from": "/models/noe-lod2-c9209ea1a9eb.glb"
+ },
+ "olive-press": {
+  "file": "/models/olive-press-card-5cf28ef396d2.ktx2",
+  "tile": 128,
+  "size": 3.36,
+  "middle": 0.45,
+  "from": "code"
+ },
+ "olive-tree": {
+  "file": "/models/olive-tree-card-d8f9e07133c4.ktx2",
+  "tile": 128,
+  "size": 7.29859,
+  "middle": 2.98488,
+  "from": "/models/olive-tree-lod2-67501dd3da7c.glb"
+ },
+ "ostrich": {
+  "file": "/models/ostrich-card-bfa8f76e3ba1.ktx2",
+  "tile": 64,
+  "size": 2.63565,
+  "middle": 1.24525,
+  "from": "/models/ostrich-lod2-ebcc3acdc871.glb"
+ },
+ "ox": {
+  "file": "/models/ox-card-c12d0e2753d9.ktx2",
+  "tile": 64,
+  "size": 2.74765,
+  "middle": 0.7952,
+  "from": "/models/ox-lod2-57ce1de81170.glb"
+ },
+ "pablo": {
+  "file": "/models/pablo-card-5c736d51857a.ktx2",
+  "tile": 64,
+  "size": 1.83038,
+  "middle": 0.8571,
+  "from": "/models/pablo-lod2-6fe81623d54b.glb"
+ },
+ "papyrus": {
+  "file": "/models/papyrus-card-2f7801017509.ktx2",
+  "tile": 64,
+  "size": 3.27165,
+  "middle": 1.56565,
+  "from": "/models/papyrus-lod2-780432cc70fb.glb"
+ },
+ "pedro": {
+  "file": "/models/pedro-card-c9402aaa5915.ktx2",
+  "tile": 64,
+  "size": 1.87072,
+  "middle": 0.88221,
+  "from": "/models/pedro-lod2-d1f301988634.glb"
+ },
+ "pharisee": {
+  "file": "/models/pharisee-card-1b678235dd8e.ktx2",
+  "tile": 64,
+  "size": 1.82277,
+  "middle": 0.86794,
+  "from": "/models/pharisee-lod2-bf358f265671.glb"
+ },
+ "plesiosaur": {
+  "file": "/models/plesiosaur-card-e798b172fbe3.ktx2",
+  "tile": 128,
+  "size": 10.48617,
+  "middle": 1.9498,
+  "from": "/models/plesiosaur-lod2-b0316e14f40d.glb"
+ },
+ "priest-with-ark": {
+  "file": "/models/priest-with-ark-card-9d7aa42fa879.ktx2",
+  "tile": 64,
+  "size": 3.1933,
+  "middle": 0.87309,
+  "from": "/models/priest-with-ark-lod2-e57ca824dd53.glb"
+ },
+ "pterosaur": {
+  "file": "/models/pterosaur-card-f29663f97fb8.ktx2",
+  "tile": 128,
+  "size": 7.34751,
+  "middle": 1.62734,
+  "from": "/models/pterosaur-lod2-32ac70dbba89.glb"
+ },
+ "rahab": {
+  "file": "/models/rahab-card-261629295f4a.ktx2",
+  "tile": 64,
+  "size": 1.71282,
+  "middle": 0.80309,
+  "from": "/models/rahab-lod2-94245652080b.glb"
+ },
+ "rahab-house": {
+  "file": "/models/rahab-house-card-fe10bb1f9222.ktx2",
+  "tile": 128,
+  "size": 15.92046,
+  "middle": 5.51967,
+  "from": "/models/rahab-house-lod2-375fb1a3c021.glb"
+ },
+ "raquel": {
+  "file": "/models/raquel-card-a2e12d699aa7.ktx2",
+  "tile": 64,
+  "size": 1.69014,
+  "middle": 0.79385,
+  "from": "/models/raquel-lod2-40ee4f89f25b.glb"
+ },
+ "rebeca": {
+  "file": "/models/rebeca-card-0c80134dd34b.ktx2",
+  "tile": 64,
+  "size": 1.71259,
+  "middle": 0.80423,
+  "from": "/models/rebeca-lod2-59ebda02ad20.glb"
+ },
+ "roman-citizen": {
+  "file": "/models/roman-citizen-card-468a952c820f.ktx2",
+  "tile": 64,
+  "size": 1.82908,
+  "middle": 0.85755,
+  "from": "/models/roman-citizen-lod2-94855845cbb2.glb"
+ },
+ "roman-woman": {
+  "file": "/models/roman-woman-card-35f20aad4871.ktx2",
+  "tile": 64,
+  "size": 1.71401,
+  "middle": 0.81051,
+  "from": "/models/roman-woman-lod2-1f6cb076bf4d.glb"
+ },
+ "rubble-0": {
+  "file": "/models/rubble-0-card-a86d7a12c341.ktx2",
+  "tile": 128,
+  "size": 4.62,
+  "middle": 1.24,
+  "from": "code"
+ },
+ "rubble-1": {
+  "file": "/models/rubble-1-card-f48c48ded80d.ktx2",
+  "tile": 128,
+  "size": 5.46,
+  "middle": 1.42,
+  "from": "code"
+ },
+ "rubble-2": {
+  "file": "/models/rubble-2-card-f47fec4bc66a.ktx2",
+  "tile": 128,
+  "size": 6.3,
+  "middle": 1.6,
+  "from": "code"
+ },
+ "rubble-burned-0": {
+  "file": "/models/rubble-burned-0-card-5150b532c98d.ktx2",
+  "tile": 128,
+  "size": 4.62,
+  "middle": 1.24,
+  "from": "code"
+ },
+ "rubble-burned-1": {
+  "file": "/models/rubble-burned-1-card-aa0564374ba2.ktx2",
+  "tile": 128,
+  "size": 5.46,
+  "middle": 1.42,
+  "from": "code"
+ },
+ "rubble-burned-2": {
+  "file": "/models/rubble-burned-2-card-2f240b9ab1a3.ktx2",
+  "tile": 128,
+  "size": 6.3,
+  "middle": 1.6,
+  "from": "code"
+ },
+ "salomon": {
+  "file": "/models/salomon-card-f775ce5669c8.ktx2",
+  "tile": 64,
+  "size": 1.89638,
+  "middle": 0.87774,
+  "from": "/models/salomon-lod2-85fc895803cd.glb"
+ },
+ "samuel": {
+  "file": "/models/samuel-card-d548f1aa0e12.ktx2",
+  "tile": 64,
+  "size": 1.82569,
+  "middle": 0.86269,
+  "from": "/models/samuel-lod2-b7b89c4c6070.glb"
+ },
+ "sara": {
+  "file": "/models/sara-card-03bf3e7bdfe0.ktx2",
+  "tile": 64,
+  "size": 1.75763,
+  "middle": 0.80645,
+  "from": "/models/sara-lod2-1eee177adbce.glb"
+ },
+ "sauropod": {
+  "file": "/models/sauropod-card-f3ec7b852a33.ktx2",
+  "tile": 128,
+  "size": 23.12339,
+  "middle": 6.04009,
+  "from": "/models/sauropod-lod2-05824abe6ba1.glb"
+ },
+ "sheep": {
+  "file": "/models/sheep-card-d8ec78d10ffb.ktx2",
+  "tile": 64,
+  "size": 1.36583,
+  "middle": 0.52767,
+  "from": "/models/sheep-lod2-7234ed4e3f68.glb"
+ },
+ "sheepfold": {
+  "file": "/models/sheepfold-card-0a3d9adc338d.ktx2",
+  "tile": 128,
+  "size": 19.77014,
+  "middle": 0.67744,
+  "from": "code"
+ },
+ "shrub": {
+  "file": "/models/shrub-card-9c4ab4de17aa.ktx2",
+  "tile": 64,
+  "size": 1.81267,
+  "middle": 0.41922,
+  "from": "/models/shrub-lod2-0f712e8fdde2.glb"
+ },
+ "silas": {
+  "file": "/models/silas-card-9bd6e689bd98.ktx2",
+  "tile": 64,
+  "size": 1.85266,
+  "middle": 0.88091,
+  "from": "/models/silas-lod2-a7266b7e5307.glb"
+ },
+ "soldier-assyria": {
+  "file": "/models/soldier-assyria-card-d5fadf93d1ac.ktx2",
+  "tile": 64,
+  "size": 2.06077,
+  "middle": 0.96929,
+  "from": "/models/soldier-assyria-lod2-f5b4fd1d086b.glb"
+ },
+ "soldier-babylon": {
+  "file": "/models/soldier-babylon-card-de440235d98d.ktx2",
+  "tile": 64,
+  "size": 2.11296,
+  "middle": 1.0011,
+  "from": "/models/soldier-babylon-lod2-65c0cc0fcbae.glb"
+ },
+ "soldier-canaan": {
+  "file": "/models/soldier-canaan-card-0ef32def90ce.ktx2",
+  "tile": 64,
+  "size": 1.83122,
+  "middle": 0.86618,
+  "from": "/models/soldier-canaan-lod2-1fea09124c49.glb"
+ },
+ "soldier-egypt": {
+  "file": "/models/soldier-egypt-card-aaf89bafb2e0.ktx2",
+  "tile": 64,
+  "size": 2.00121,
+  "middle": 0.94968,
+  "from": "/models/soldier-egypt-lod2-4475e86854da.glb"
+ },
+ "soldier-israel": {
+  "file": "/models/soldier-israel-card-e77b08bbdbb8.ktx2",
+  "tile": 64,
+  "size": 1.94498,
+  "middle": 0.9058,
+  "from": "/models/soldier-israel-lod2-2031c6ee7e6e.glb"
+ },
+ "soldier-persia": {
+  "file": "/models/soldier-persia-card-7dae71ac3e43.ktx2",
+  "tile": 64,
+  "size": 2.02695,
+  "middle": 0.95829,
+  "from": "/models/soldier-persia-lod2-bc803064e2e3.glb"
+ },
+ "soldier-philistine": {
+  "file": "/models/soldier-philistine-card-0dda8276d664.ktx2",
+  "tile": 64,
+  "size": 2.17003,
+  "middle": 1.02115,
+  "from": "/models/soldier-philistine-lod2-f7a423ee51db.glb"
+ },
+ "soldier-rome": {
+  "file": "/models/soldier-rome-card-770a083fc3e1.ktx2",
+  "tile": 64,
+  "size": 1.96313,
+  "middle": 0.92825,
+  "from": "/models/soldier-rome-lod2-9d26f705f442.glb"
+ },
+ "stegosaur": {
+  "file": "/models/stegosaur-card-f3eea928e979.ktx2",
+  "tile": 128,
+  "size": 8.40572,
+  "middle": 2.07161,
+  "from": "/models/stegosaur-lod2-d78e87dbaa2b.glb"
+ },
+ "sycamore-fig": {
+  "file": "/models/sycamore-fig-card-1d13242aa6e1.ktx2",
+  "tile": 128,
+  "size": 13.66497,
+  "middle": 5.0855,
+  "from": "/models/sycamore-fig-lod2-4c2dfd1964c6.glb"
+ },
+ "tamarisk": {
+  "file": "/models/tamarisk-card-f84883f60c1b.ktx2",
+  "tile": 128,
+  "size": 5.20862,
+  "middle": 2.46238,
+  "from": "/models/tamarisk-lod2-97b52affc1b1.glb"
+ },
+ "temple-altar": {
+  "file": "/models/temple-altar-card-65a9603b1101.ktx2",
+  "tile": 128,
+  "size": 13.06431,
+  "middle": 2.25176,
+  "from": "/models/temple-altar-lod2-d81083d05011.glb"
+ },
+ "temple-molten-sea": {
+  "file": "/models/temple-molten-sea-card-def3c36c5aaf.ktx2",
+  "tile": 128,
+  "size": 5.21945,
+  "middle": 1.31132,
+  "from": "/models/temple-molten-sea-lod2-827c9459e0ba.glb"
+ },
+ "tent": {
+  "file": "/models/tent-card-771992c41bb6.ktx2",
+  "tile": 128,
+  "size": 8.42781,
+  "middle": 1.1143,
+  "from": "/models/tent-lod2-473c6b2933c2.glb"
+ },
+ "theropod": {
+  "file": "/models/theropod-card-ee4d42fb0c12.ktx2",
+  "tile": 128,
+  "size": 12.60643,
+  "middle": 2.87535,
+  "from": "/models/theropod-lod2-d055bd95f18e.glb"
+ },
+ "threshing-floor": {
+  "file": "/models/threshing-floor-card-2fc09f8d32cc.ktx2",
+  "tile": 128,
+  "size": 14.7,
+  "middle": 0.93,
+  "from": "code"
+ },
+ "timoteo": {
+  "file": "/models/timoteo-card-d4d529f396f8.ktx2",
+  "tile": 64,
+  "size": 1.84213,
+  "middle": 0.87312,
+  "from": "/models/timoteo-lod2-83a705024dfb.glb"
+ },
+ "wall-section": {
+  "file": "/models/wall-section-card-39afc70ca345.ktx2",
+  "tile": 128,
+  "size": 30.41945,
+  "middle": 4.99643,
+  "from": "/models/wall-section-lod2-d40f31119153.glb"
+ },
+ "wall-stub": {
+  "file": "/models/wall-stub-card-7697ccd144b2.ktx2",
+  "tile": 128,
+  "size": 29.4,
+  "middle": 1.02015,
+  "from": "code"
+ },
+ "wall-stub-burned": {
+  "file": "/models/wall-stub-burned-card-f599838052cc.ktx2",
+  "tile": 128,
+  "size": 29.4,
+  "middle": 1.08516,
+  "from": "code"
+ },
+ "wall-tower": {
+  "file": "/models/wall-tower-card-0cee4b431225.ktx2",
+  "tile": 128,
+  "size": 14.76232,
+  "middle": 7.02906,
+  "from": "/models/wall-tower-lod2-e008c12f7871.glb"
+ },
+ "water-carrier": {
+  "file": "/models/water-carrier-card-034e61ed1af7.ktx2",
+  "tile": 64,
+  "size": 1.70474,
+  "middle": 0.8068,
+  "from": "/models/water-carrier-lod2-b0d1d8ce870e.glb"
+ },
+ "well": {
+  "file": "/models/well-card-dfff57f09276.ktx2",
+  "tile": 128,
+  "size": 1.89,
+  "middle": 0.405,
+  "from": "code"
+ },
+ "whale": {
+  "file": "/models/whale-card-8b9cae190e7b.ktx2",
+  "tile": 128,
+  "size": 14.70828,
+  "middle": 2.40994,
+  "from": "/models/whale-lod2-eac83a7068a0.glb"
+ },
+ "wine-press": {
+  "file": "/models/wine-press-card-b63161587223.ktx2",
+  "tile": 128,
+  "size": 5.67,
+  "middle": 0.25,
+  "from": "code"
+ },
+ "woodpile": {
+  "file": "/models/woodpile-card-a3ae8d8a2e99.ktx2",
+  "tile": 64,
+  "size": 1.68,
+  "middle": 0.235,
+  "from": "code"
+ },
+ "zebra": {
+  "file": "/models/zebra-card-d63fd6cc24ef.ktx2",
+  "tile": 64,
+  "size": 2.34926,
+  "middle": 0.85716,
+  "from": "/models/zebra-lod2-f23da0a9d29c.glb"
+ }
+}
