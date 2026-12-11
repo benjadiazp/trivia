@@ -149,6 +149,11 @@ export default function GraphicsPanel({ getScene }: Props) {
         {options("aa", [["Temporal", "traa"], ["SMAA", "smaa"], ["FXAA", "fxaa"], ["No", "off"]], !gpu)}
       </div>
       <div className={row}>
+        <span className={label}>Reescalado</span>
+        {options("renderScale", [["No", 1], ["Automático", 0], ["75 %", 0.75]], !gpu || g.aa !== "traa")}
+        <span className="text-xs">Dibuja la escena más pequeña y la reconstruye con el suavizado temporal.</span>
+      </div>
+      <div className={row}>
         <span className={label}>Color</span>
         {options("grade", [["Sí", true], ["No", false]], !gpu)}
         <span className="text-xs">Según la hora y el clima.</span>

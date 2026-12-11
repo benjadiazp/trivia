@@ -2,7 +2,7 @@
 // localStorage under one key, and overridden by the URL for testing
 // (?webgpu, ?webgl, ?sombras=0|1|2, ?nitidez=1.5, ?depurar, ?clima=0,
 // ?lluvia=0|1|2, and the post-processing's ?brillo, ?suavizado, ?color,
-// ?efectos, ?rayos, ?calima, ?post=0 for all of it off), so a test never
+// ?efectos, ?rayos, ?calima, ?escala, ?post=0 for all of it off), so a test never
 // has to touch what the owner saved.
 
 import { MEMORY_TIER } from "./memory";
@@ -35,6 +35,13 @@ export type Graphics = {
   rays: boolean;
   /** «Calima»: hot air shimmering over the land at midday. */
   shimmer: boolean;
+  /**
+   * «Reescalado» (with «Temporal» only): the scene drawn at this share of the
+   * canvas and rebuilt at full size by TAAU (webgpu/post.ts). 1 = off (native),
+   * 0 = automatic (dynamic resolution lowers the scene, not the canvas: the
+   * names and the picture stay sharp), 0.5-0.99 held.
+   */
+  renderScale: number;
 };
 
 export type Antialias = "traa" | "smaa" | "fxaa" | "off";
@@ -46,21 +53,33 @@ export const GRAPHICS_KEY = "mapa-graficos";
 // time and half the CPU; uncapped, WebGL still draws more frames (three's
 // WebGPU renderer spends more CPU per draw). WebGL stays the fallback when the
 // browser has no WebGPU adapter, and ?webgl or Gráficos choose it.
-// Phones (memory.ts's low budget, the iPhone the owner saw freeze on) start
-// lighter: SMAA instead of TRAA (no history pictures or motion vectors to
-// keep and draw: at 3× those are full-size half-float targets on a small
-// memory budget), and no midday shimmer (a distortion pass over the whole
-// screen). The Macs and iPads keep the full look; anyone can turn them on.
-const phone = MEMORY_TIER === "low";
-export const GRAPHICS_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: phone ? "smaa" : "traa", grade: true, cineFx: true, rays: true, shimmer: !phone };
+const BASE_DEFAULTS: Graphics = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1 };
+/**
+ * Phones (memory.ts's low budget, the iPhone the owner saw freeze on) start
+ * lighter, where they differ: SMAA instead of TRAA (no history pictures or
+ * motion vectors to keep and draw: at 3× those are full-size half-float
+ * targets on a small memory budget), and no midday shimmer (a distortion
+ * pass over the whole screen). The Macs and iPads keep the full look; anyone
+ * can turn them on. The cost of each effect on the phone proxy: plans/estudio.md,
+ * "Post-processing".
+ */
+export const LOW_TIER_DEFAULTS: Partial<Graphics> = { aa: "smaa", shimmer: false };
+export const GRAPHICS_DEFAULTS: Graphics = MEMORY_TIER === "low" ? { ...BASE_DEFAULTS, ...LOW_TIER_DEFAULTS } : BASE_DEFAULTS;
 
 /** Every post-processing switch off (?post=0). */
 export const POST_OFF: Pick<Graphics, "bloom" | "aa" | "grade" | "cineFx" | "rays" | "shimmer"> = { bloom: false, aa: "off", grade: false, cineFx: false, rays: false, shimmer: false };
 /** The URL parameters of graphics.ts, dropped when the panel reloads the page. */
-export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima"];
+export const GRAPHICS_PARAMS = ["webgpu", "webgl", "sombras", "nitidez", "clima", "lluvia", "post", "brillo", "suavizado", "color", "efectos", "rayos", "calima", "escala"];
 
 /** Bumped when a default changes in a way old saved settings must not hide. */
-const SAVED_VERSION = 2;
+const SAVED_VERSION = 3;
+/**
+ * Version 2 saved every setting, chosen or not, so a default changed later
+ * (the phones' lighter ones) stayed hidden behind it: what equals version 2's
+ * defaults is dropped as not chosen. From version 3 only the settings that
+ * differ from the defaults are saved.
+ */
+const V2_DEFAULTS: Partial<Graphics> = { renderer: "webgpu", shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true };
 
 /** What was saved, or the defaults (no URL overrides). */
 export function savedGraphics(): Graphics {
@@ -70,7 +89,8 @@ export function savedGraphics(): Graphics {
     const saved = JSON.parse(raw) as Partial<Graphics> & { v?: number };
     // Settings saved before WebGPU became the default (2026-12-10) always
     // held "webgl", chosen or not: they no longer decide the renderer.
-    if (saved.v !== SAVED_VERSION) delete saved.renderer;
+    if ((saved.v ?? 0) < 2) delete saved.renderer;
+    if ((saved.v ?? 0) < 3) for (const k of Object.keys(V2_DEFAULTS) as (keyof Graphics)[]) if (saved[k] === V2_DEFAULTS[k]) delete saved[k];
     delete saved.v;
     return { ...GRAPHICS_DEFAULTS, ...saved };
   } catch {
@@ -80,7 +100,9 @@ export function savedGraphics(): Graphics {
 
 export function saveGraphics(g: Graphics) {
   try {
-    window.localStorage.setItem(GRAPHICS_KEY, JSON.stringify({ ...g, v: SAVED_VERSION }));
+    const chosen: Partial<Graphics> = {};
+    for (const k of Object.keys(g) as (keyof Graphics)[]) if (g[k] !== GRAPHICS_DEFAULTS[k]) (chosen as Record<string, unknown>)[k] = g[k];
+    window.localStorage.setItem(GRAPHICS_KEY, JSON.stringify({ ...chosen, v: SAVED_VERSION }));
   } catch {
     // Private mode or full storage: the settings last this visit only.
   }
@@ -113,6 +135,11 @@ export function urlGraphics(params = new URLSearchParams(window.location.search)
   if (params.has("efectos")) out.cineFx = on("efectos");
   if (params.has("rayos")) out.rays = on("rayos");
   if (params.has("calima")) out.shimmer = on("calima");
+  // ?escala=0.67 (held), ?escala=auto (dynamic), ?escala=1 (off).
+  if (params.has("escala")) {
+    const v = params.get("escala");
+    out.renderScale = v === "auto" ? 0 : Math.min(1, Math.max(0.5, Number(v) || 1));
+  }
   return out;
 }
 

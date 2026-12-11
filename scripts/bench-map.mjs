@@ -76,6 +76,8 @@ const PORT = Number(opt("port", 3056));
 const BASE = opt("url", `http://localhost:${PORT}`);
 // --quick: the inner loop's check (two WebGPU scenarios, shorter).
 const QUICK = flag("quick");
+// --shots: screenshots per scenario and variant (bench/results/shots/), to compare by eye.
+const SHOTS = flag("shots");
 const RENDERERS = opt("renderers", QUICK ? "webgpu" : "webgl,webgpu").split(",");
 const ONLY = opt("only", QUICK ? "jerusalen-1km,tormenta" : null)?.split(",");
 const WARM = Number(opt("warm", QUICK ? 10 : 30));
@@ -445,9 +447,28 @@ async function main() {
                 rounds,
               };
             } else {
+              // --shots: the same still pose for every variant (settled), then one
+              // frame a second into the orbit (what TRAA/TAAU do to motion).
+              const shot = async (name) => {
+                const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+                mkdirSync("bench/results/shots", { recursive: true });
+                writeFileSync(`bench/results/shots/${sc.id}-${(variant || "default").replace(/[^a-z0-9.=]+/gi, "_")}-${name}.png`, Buffer.from(data, "base64"));
+              };
+              if (SHOTS) {
+                await page.eval(`B.sleep(4000)`);
+                await shot("still");
+                if (sc.motion !== "still") {
+                  await page.eval(`B.orbit(true)`);
+                  await page.eval(`B.sleep(1000)`);
+                  await shot("moving");
+                  await page.eval(`B.orbit(false)`);
+                }
+              }
               if (sc.motion !== "still") await page.eval(`B.orbit(true)`);
               await page.eval(`B.sleep(${WARM * 1000})`);
               out = summarize(await page.eval(`B.measure(${SECS})`));
+              // Which post effects ran (package 5's ablation: a gated effect prices at ~0 where it was idle).
+              out.post = await page.eval(`(() => { const p = mapa.scene.debug().post?.debug(); return p ? { bloom: p.bloomOn, rays: +p.rays.toFixed(2), shimmer: +p.shimmer.toFixed(2), ao: p.aoOn, film: +p.film.toFixed(2), scale: p.passScale, upscale: p.upscale, warming: mapa.scene.debug().post?.warming, shadowSkips: mapa.scene.debug().shadows?.skipped } : null; })()`).catch(() => null);
             }
             // A budgeted task that threw (a town that never got built) fails the run.
             const workFailed = await page.eval(`window.mapa.scene.debug().work?.report?.().failed ?? []`);

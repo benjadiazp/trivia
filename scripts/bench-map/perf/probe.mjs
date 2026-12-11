@@ -139,7 +139,7 @@ const page = await openPage(c, DEV.width, DEV.height, DEV);
 await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRE });
 const out = { view: VIEW, params: PARAMS };
 try {
-  await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${DEV.query}&depurar${PARAMS}` });
+  await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${PARAMS.includes("nitidez=") ? DEV.query.replace(/&nitidez=[^&]*/, "") : DEV.query}&depurar${PARAMS}` });
   await waitForMap(page);
   await page.eval(B_PAGE);
   out.hook = await page.eval(HOOK);
