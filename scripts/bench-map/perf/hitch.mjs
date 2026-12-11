@@ -91,6 +91,24 @@ try {
     return { presents: pr, frames: f.length, over50: long.length, over100: dt.filter((x) => x > 100).length, longest: Math.round(Math.max(...dt)), sumOver50: Math.round(long.reduce((a, b) => a + b, 0)),
       work: mapa.scene.debug().work?.report?.(), towns: mapa.scene.debug().towns?.rebuildStats?.(),
       pipelinesBy: Object.entries(window.__gpu.pipes.slice(g0).reduce((m, p) => { const k = (p.label || p.kind).replace(/_\\d+$/, ""); m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]),
+      // Made in a frame (sync) or ahead by a warm (async), and which of the
+      // scene's objects uses each sync one's material (the label ends in the material's id).
+      pipelinesSync: window.__gpu.pipes.slice(g0).filter((p) => !p.async).length,
+      pipelinesAsync: window.__gpu.pipes.slice(g0).filter((p) => p.async).length,
+      syncWho: (() => {
+        const users = new Map();
+        const path = (o) => { const n = []; for (let p = o; p && n.length < 4; p = p.parent) n.push(p.name || p.type); return n.join("<"); };
+        mapa.scene.debug().scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m && !users.has(m.id)) users.set(m.id, path(o) + (o.isInstancedMesh ? " (instanced)" : o.isBatchedMesh ? " (batched)" : "")); });
+        const out = {};
+        for (const p of window.__gpu.pipes.slice(g0)) {
+          if (p.async) continue;
+          const id = Number((p.label.match(/_(\\d+)$/) || [])[1]);
+          const k = (p.label || p.kind).replace(/_\\d+$/, "") + " @ " + (p.kind.includes("Compute") ? "compute" : users.get(id) ?? "not in scene");
+          out[k] = (out[k] || 0) + 1;
+        }
+        return Object.entries(out).sort((a, b) => b[1] - a[1]);
+      })(),
+      drawWarm: mapa.scene.debug().drawWarm,
       newPipelines: window.__made.pipelines - p0, newShaders: window.__made.shaders - s0, newTextures: window.__made.textures - t0n,
       longFrames: f.filter((x) => x[0] > 50).map((x) => [Math.round(x[1] - x[0] - t0), Math.round(x[0])]),
       loafTop: window.__loaf.map((e) => ({ at: Math.round(e.startTime - t0), ms: Math.round(e.duration), scripts: e.scripts.slice().sort((a, b) => b.duration - a.duration).slice(0, 4).map((s) => [Math.round(s.duration), s.sourceFunctionName, (s.sourceURL || "").split("/").pop() + ":" + s.sourceCharPosition]) })).sort((a, b) => b.ms - a.ms).slice(0, 8) };
@@ -124,6 +142,8 @@ else {
   console.log(`${VIEW}: longest ${res.longest} ms, frames > 50 ms ${res.over50} (${res.sumOver50} ms), > 100 ms ${res.over100}, pictures: longest gap ${res.pictureGap} ms, ${res.pictureGaps100} gaps > 100 ms, new pipelines ${res.newPipelines}, shader modules ${res.newShaders}, textures ${res.newTextures}; load ${res.load.join(" → ")}${res.settle.settled ? "" : ` (not settled: ${JSON.stringify(res.settle)})`}`);
   if (res.work) console.log(`  slowest budgeted steps: ${res.work.slow.map((x) => `${x[0]}#${x[2]} ${x[1]} ms`).join(", ")}`);
   if (res.pipelinesBy?.length) console.log(`  new pipelines by material: ${res.pipelinesBy.slice(0, 25).map(([k, n]) => `${n} ${k}`).join(", ")}`);
+  if (res.pipelinesBy?.length) console.log(`  made in a frame ${res.pipelinesSync}, by a warm ${res.pipelinesAsync}; draw warm ${JSON.stringify(res.drawWarm)}`);
+  if (res.syncWho?.length) console.log(`  made in a frame, by user: ${res.syncWho.slice(0, 30).map(([k, n]) => `${n} ${k}`).join(" | ")}`);
   if (res.towns) console.log(`  towns: ${JSON.stringify(res.towns).slice(0, 400)}`);
   if (res.profile) console.log(showProfile(res.profile));
   for (const e of res.loafTop.slice(0, 5)) console.log(`  at ${e.at} ms ${e.ms} ms: ${e.scripts.map((s) => `${s[0]} ${s[3]}`).join(" | ")}`);
