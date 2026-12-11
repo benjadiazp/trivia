@@ -134,6 +134,27 @@ export type MapScene = {
 };
 
 /** `importance`: how many events happen at each place; busier places keep their names first. */
+// The loaded tiles' grounds by key, also kept in an array (`list`) for the
+// hot lookups (groundOf), which walk it by index without an iterator.
+class GroundMap extends Map<string, FineGround> {
+  list: FineGround[] = [];
+  set(key: string, g: FineGround) {
+    const old = super.get(key);
+    if (old) this.list.splice(this.list.indexOf(old), 1);
+    this.list.push(g);
+    return super.set(key, g);
+  }
+  delete(key: string) {
+    const old = super.get(key);
+    if (old) this.list.splice(this.list.indexOf(old), 1);
+    return super.delete(key);
+  }
+  clear() {
+    this.list.length = 0;
+    super.clear();
+  }
+}
+
 export async function createMapScene(
   container: HTMLDivElement,
   places: Place[],
@@ -193,8 +214,8 @@ export async function createMapScene(
   // down: everything placed on the ground uses this factor.
   let relief = 1;
   // The ground as drawn: a loaded fine tile's own heights where there is one.
-  const fineGrounds = new Map<string, FineGround>();
-  const ultraGrounds = new Map<string, FineGround>();
+  const fineGrounds = new GroundMap();
+  const ultraGrounds = new GroundMap();
   // The tile that answered last is asked first: a town asks thousands of
   // times in a row about the same few tiles.
   let lastUltra: FineGround | null = null;
@@ -207,7 +228,11 @@ export async function createMapScene(
       const y = base ? lastUltra.baseAt(lat, lon) : lastUltra.at(lat, lon);
       if (y != null) return y;
     }
-    for (const g of ultraGrounds.values()) {
+    // Walked by index: a Map's iterator is garbage, and the crowds ask
+    // thousands of times a second (crowd.ts step).
+    const ultras = ultraGrounds.list;
+    for (let i = 0; i < ultras.length; i++) {
+      const g = ultras[i];
       if (g === lastUltra) continue;
       const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
       if (y != null) {
@@ -219,7 +244,9 @@ export async function createMapScene(
       const y = base ? lastFine.baseAt(lat, lon) : lastFine.at(lat, lon);
       if (y != null) return y;
     }
-    for (const g of fineGrounds.values()) {
+    const fines = fineGrounds.list;
+    for (let i = 0; i < fines.length; i++) {
+      const g = fines[i];
       if (g === lastFine) continue;
       const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
       if (y != null) {
@@ -1963,8 +1990,8 @@ export async function createMapScene(
     fineAt: (x, z) => {
       const lat = (z - z0) / perLat;
       const lon = (x - x0) / perLon;
-      for (const g of ultraGrounds.values()) if (g.at(lat, lon) != null) return true;
-      for (const g of fineGrounds.values()) if (g.at(lat, lon) != null) return true;
+      for (const g of ultraGrounds.list) if (g.at(lat, lon) != null) return true;
+      for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return true;
       return false;
     },
     land: landSmooth,
