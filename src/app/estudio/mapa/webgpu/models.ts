@@ -84,6 +84,13 @@ type Level = { parts: Part[]; draws: Draw[]; anim?: AnimData; texture?: THREE.Da
 
 const MAX_MODELS = 1024;
 const MAX_DRAWS = 8192;
+// Room for copies made at once: Jerusalén 30 E.C. needs 131,072 (some
+// 55,000 copies). Growing makes every pass and every draw's material anew,
+// so their pipelines are made inside a frame (a year change -1000 -> 30:
+// 6 compute and 13 draw pipelines, part of a 1.1-1.8 s frame on the phone
+// proxy); the map opens on -1943 and grew three times on the way there.
+// ~176 bytes a copy: ~23 MB of GPU buffers from the start.
+const MIN_CAPACITY = 131072;
 const L = LEVELS.length;
 // The lists per model: the levels, then the cards (CARD), then the stand-ins (STAND).
 const CARD = L;
@@ -1158,7 +1165,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     if (n > capacity) {
       // New buffers: nothing to carry over, and the old list can't be drawn
       // from them meanwhile, so this one is written at once.
-      build(Math.max(4096, 2 ** Math.ceil(Math.log2(n * 1.25))));
+      build(Math.max(MIN_CAPACITY, 2 ** Math.ceil(Math.log2(n * 1.25))));
       slotOf = new Map();
       staged = false;
     }

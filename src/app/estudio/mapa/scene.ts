@@ -432,7 +432,7 @@ export async function createMapScene(
   // card bakes, roads, a few milliseconds after each frame. Less while the
   // camera moves (movedAt, set in render).
   let movedAt = 0;
-  const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender(), hold: () => !!post?.warming });
+  const work = createFrameWork({ moving: () => performance.now() - movedAt < 300, requestRender: () => requestRender(), hold: () => !!post?.warming || !!post?.compiling });
   disposables.push(work, { dispose: disposeTerrainPaint });
   // Pipelines made before they are drawn (post.warm: compileAsync). One
   // compile at a time, so a phone's Safari, slow to compile, gets them one
@@ -459,9 +459,10 @@ export async function createMapScene(
   };
   /** Compiles what `target` (default: the scene as it is drawn now; `hidden`: also what is hidden in it) needs; resolves when done. */
   /** `hidden`: also what is hidden in `target`; or a function showing just what is to be compiled (and giving back how to hide it). */
-  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false): Promise<unknown> => {
+  // `hold` false: the frames go on meanwhile (what is compiled must stay hidden till then).
+  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false, hold = true): Promise<unknown> => {
     if (!post) return Promise.resolve();
-    const run = () => (disposed ? undefined : post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined));
+    const run = () => (disposed ? undefined : post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined, hold));
     warmChain = warmChain.then(run, run);
     return warmChain;
   };
@@ -1841,50 +1842,75 @@ export async function createMapScene(
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu && gpuRenderer ? gpu.createGpuModels(scene, camera, gpuRenderer, () => requestRender(), work) : null;
   const models = gpuModels ?? createModels(scene, camera, renderer, () => requestRender());
-  // A model kind's draws, new when its file arrives, have their pipelines
-  // made (compileAsync, all of them together) before they are first drawn,
-  // instead of one by one inside the frame that draws them. Only when the
-  // view is still: the frames are held while the compile runs (post.warm),
-  // so in a flight or a story the draws show at once, as before. A new
-  // draw waits at most WARM_DRAWS_FOR before it shows anyway.
+  // New draws (a model kind's when its file arrives; a year's town walls,
+  // great buildings and blocks; the journeys' lines) have their pipelines made (compileAsync, all that came
+  // together) before they are first drawn, instead of one by one inside the
+  // frame that draws them: a year change made ~30 there, a 1.1-1.8 s frame
+  // on the phone proxy. They wait hidden meanwhile; the frames go on (an
+  // unheld warm: post.warm's `hold` false). Only while nobody steers the
+  // view (the controls, a flight, a shot): then they show at once, compiled
+  // as drawn. The camera nudged up or down by the ground under it
+  // (keepToGround) doesn't count: at a year change the courts and pads
+  // change under it for seconds. A draw waits at most WARM_DRAWS_FOR.
   const WARM_DRAWS_FOR = 1500;
   const seenDraws = new WeakSet<THREE.Object3D>();
-  let drawCount = 0;
-  const waitingDraws = new Map<THREE.Object3D, number>();
+  // Each watched parent's child count and last child (a mesh swapped for a new one keeps the count).
+  const drawCounts = new Map<THREE.Object3D, [number, THREE.Object3D | undefined]>();
+  const waitingDraws = new Map<THREE.Object3D, { since: number; visible: boolean }>();
   let drawsWarming = false;
+  // Steered by someone: the controls held (and their glide after), a flight, a shot.
+  let steering = false;
+  let steeredAt = 0;
+  controls.addEventListener("start", () => (steering = true));
+  controls.addEventListener("end", () => {
+    steering = false;
+    steeredAt = performance.now();
+  });
   // For checking (scene.debug().drawWarm): new draws warmed before shown,
-  // and those that came while the view moved (compiled as drawn).
+  // and those that came while the view was steered (compiled as drawn).
   const drawWarm = { warmed: 0, batches: 0, moving: 0, timedOut: 0 };
+  const drawable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh === true;
   const warmNewDraws = (now: number) => {
     if (!gpuModels) return;
-    const kids = models.group.children;
-    if (kids.length !== drawCount) {
-      drawCount = kids.length;
+    // The models' draws, the towns' meshes and the journeys' lines. Not the
+    // scene's other children: a ground piece's material draws the road mask
+    // when compiled (its updateBefore), which inside a compile step went to
+    // the pass's outputs and broke the mask's pipeline.
+    for (const parent of [models.group, towns.group, routeGroup]) {
+      const kids = parent.children;
+      const seen = drawCounts.get(parent);
+      if (seen && kids.length === seen[0] && kids[kids.length - 1] === seen[1]) continue;
+      drawCounts.set(parent, [kids.length, kids[kids.length - 1]]);
       // Those there by the end of the first warm are its (or are drawn as before).
-      const quiet = firstWarm === "done" && now - movedAt > 1000 && !flight && !cinema.directing;
+      const quiet = firstWarm === "done" && now - steeredAt > 1000 && !steering && !flight && !cinema.directing && !walking;
       for (const k of kids)
         if (!seenDraws.has(k)) {
           seenDraws.add(k);
-          if (!(k as THREE.Mesh).isMesh) continue;
-          if (quiet) waitingDraws.set(k, now);
+          if (!drawable(k)) continue;
+          if (quiet) waitingDraws.set(k, { since: now, visible: k.visible });
           else drawWarm.moving++;
         }
     }
     if (!waitingDraws.size) return;
-    // A move, a removed draw or a wait too long: shown now, compiled as drawn.
-    const moving = now - movedAt < 300 || !!flight || cinema.directing;
-    for (const [d, since] of waitingDraws)
-      if (moving || !d.parent || now - since > WARM_DRAWS_FOR) {
+    // Steered, a removed draw or a wait too long: shown now, compiled as drawn.
+    const moving = steering || now - steeredAt < 300 || !!flight || cinema.directing || walking;
+    for (const [d, w] of waitingDraws)
+      if (moving || !d.parent || now - w.since > WARM_DRAWS_FOR) {
         if (!drawsWarming || moving) drawWarm.timedOut++;
+        d.visible = w.visible;
         waitingDraws.delete(d);
       }
-    for (const d of waitingDraws.keys()) d.visible = false;
+    // Hidden each frame after their own parts have set them (the models set theirs every frame).
+    for (const [d, w] of waitingDraws) {
+      if (d.visible) w.visible = true;
+      d.visible = false;
+    }
     if (drawsWarming || !waitingDraws.size) return;
     drawsWarming = true;
-    // One compile for all that came, in the models layer as it is drawn
-    // (the draws on screen find their pipelines made at once), the new ones
-    // shown for the moment of the walk; started after this frame, not inside
-    // its render.
+    // One compile for all that came, in the layer they are drawn in (the
+    // draws on screen find their pipelines made at once), the new ones shown
+    // for the moment of the walk; started after this frame, not inside its
+    // render.
     const batch = [...waitingDraws.keys()];
     drawWarm.batches++;
     drawWarm.warmed += batch.length;
@@ -1900,9 +1926,15 @@ export async function createMapScene(
           d.frustumCulled = culled[i];
         });
     };
+    // Walked by layer: the models', the towns' or the lines' group whole.
+    const layers = [...new Set(batch.map((d) => d.parent!))];
     requestAnimationFrame(() => {
-      void warm(models.group, showBatch).finally(() => {
-        for (const d of batch) waitingDraws.delete(d);
+      void Promise.all(layers.map((layer) => warm(layer, showBatch, false))).finally(() => {
+        for (const d of batch) {
+          const w = waitingDraws.get(d);
+          if (w) d.visible = w.visible;
+          waitingDraws.delete(d);
+        }
         drawsWarming = false;
         requestRender();
       });
@@ -2648,6 +2680,8 @@ export async function createMapScene(
       requestRender();
       return;
     }
+    // A warm that lets frames go on leaves its outputs set between its steps.
+    post?.restore();
     const now = performance.now();
     // Idle frames (#19): nothing moved for a while, so fewer frames are drawn.
     // A camera moved by anything (a script, a shot) counts as moving too.

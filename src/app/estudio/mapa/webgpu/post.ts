@@ -320,8 +320,16 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   };
   // Frames left with every gated pass run (warmPasses).
   let forceGates = 0;
-  // Warms under way (warm).
+  // Warms under way (warm) that hold the frames.
   let warming = 0;
+  // Warms under way while frames go on, and the target and outputs a frame starts from meanwhile.
+  let unheldCount = 0;
+  let unheld: { target: THREE.RenderTarget | null; mrt: ReturnType<THREE.WebGPURenderer["getMRT"]> } | null = null;
+  const restoreTargets = () => {
+    if (!unheld) return;
+    renderer.setRenderTarget(unheld.target);
+    renderer.setMRT(unheld.mrt);
+  };
   // Which compiles a warm still waits for when it runs past WARM_HOLD_MS
   // (scene.debug().warmStalls): the GPU pipelines asked for and not yet
   // made (createRenderPipelineAsync, by label), and the warm's progress.
@@ -716,6 +724,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
      */
     render(f: PostFrame) {
       if (!built) built = build();
+      restoreTargets();
       update(f);
       const onlyAO = !(settings.bloom || settings.aa !== "off" || settings.grade || settings.cineFx || settings.rays || settings.shimmer);
       drewPass = false;
@@ -746,9 +755,11 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
      * quad compiled for the glow output too, the depth copied between
      * formats that don't match). scene.ts holds its frames and frameWork
      * its steps meanwhile; so it is used only behind «Cargando» and when the
-     * map is idle.
+     * map is idle. `hold` false lets the frames go on (what is compiled stays
+     * hidden meanwhile, the caller's part): each frame then starts from the
+     * renderer's own target and outputs (render), and `compiling` is set.
      */
-    async warm(target: THREE.Object3D = scene, reveal?: () => () => void) {
+    async warm(target: THREE.Object3D = scene, reveal?: () => () => void, hold = true) {
       if (!built) built = build();
       const r = renderer as unknown as { _initialized: boolean; init(): Promise<unknown> };
       if (!r._initialized) await r.init();
@@ -763,7 +774,17 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         progress.loaded = e.loaded;
         progress.total = e.total;
       };
-      warming++;
+      if (hold) warming++;
+      // Frames drawn while this compile still runs (not held, or past the
+      // cap): render() puts the renderer's own target and outputs back first.
+      let goingOn = false;
+      const goOn = () => {
+        if (goingOn) return;
+        goingOn = true;
+        unheldCount++;
+        unheld = { target: currentTarget, mrt: currentMRT };
+      };
+      if (!hold) goOn();
       // Everything from here to the call's first await runs now: three walks
       // the scene and takes the target before it awaits anything, so the
       // target is put back before any frame can be drawn in between.
@@ -795,11 +816,12 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       // 20 s and more). A frozen map is worse than a frame drawn while a
       // compile still runs, so frames go on after WARM_HOLD_MS (the compile
       // itself goes on). Package 0: find which compile never ends.
-      let held = true;
+      let held = hold;
       const release = () => {
         if (!held) return;
         held = false;
         warming--;
+        goOn();
       };
       const cap = setTimeout(() => {
         const now = performance.now();
@@ -820,16 +842,32 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         await pending;
       } finally {
         clearTimeout(cap);
-        // three put the pass's outputs back after each step it compiled.
-        if (held) {
+        // three put the pass's outputs back after each step it compiled:
+        // undone here too when frames went on (what runs next, a bake or the
+        // road mask in a budgeted step, would draw to them).
+        if (held || goingOn) {
           renderer.setRenderTarget(currentTarget);
           renderer.setMRT(currentMRT);
         }
         release();
+        if (goingOn && --unheldCount === 0) unheld = null;
       }
     },
     /** Warms that ran past WARM_HOLD_MS, and what they waited for. */
     warmStalls,
+    /**
+     * While a warm lets frames go on (warm's `hold` false), three puts the
+     * pass's outputs back after each step it compiles (its _finishPreCompile
+     * restores the MRT taken at the call): a frame calls this before it
+     * draws anything (the road mask, bakes, the scene), so it starts from
+     * the renderer's own target and outputs. Seen without it: every other
+     * target's pipelines made for the pass's outputs, and failing.
+     */
+    restore: () => restoreTargets(),
+    /** A warm that lets frames go on is compiling (budgeted building that draws, card bakes, waits for it). */
+    get compiling() {
+      return unheldCount > 0;
+    },
     /** A warm (compileAsync) is under way: draw nothing until it ends. */
     get warming() {
       return warming > 0;

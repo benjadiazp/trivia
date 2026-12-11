@@ -266,7 +266,12 @@ export function createRoads(
   const clearStrip = () => {
     if (!strip) return;
     scene.remove(strip);
-    strip.geometry.dispose();
+    // Freed a little later: three drops a pipeline with its last user, so
+    // freeing the old strip before the new one is first drawn made its
+    // pipeline anew inside a frame at every rebuild (six times in a year
+    // change's first seconds, and while panning near a road).
+    const old = strip.geometry;
+    setTimeout(() => old.dispose(), 2000);
     strip = null;
   };
   let stripPixel = 0;
