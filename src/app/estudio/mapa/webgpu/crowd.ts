@@ -171,6 +171,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       for (let k = 0; k < N; k++) if (p.linger[k] <= 0) live += p.path[k].length;
       if (live * 2 > poolCap) {
         poolCap = pow2(live * 2);
+        pool.dispose();
         pool = new THREE.StorageBufferAttribute(new Uint32Array(poolCap), 1);
         remake();
       }
@@ -508,8 +509,31 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
     const stateBack = new THREE.ReadbackBuffer(N * 12 * 4);
     const membersBack = M ? new THREE.ReadbackBuffer(M * 4 * 4) : null;
     let arrivals = 0;
+    // Between read-backs the CPU's copies move on at the speed the last two
+    // read-backs gave (x, y, z a second each, people then group members):
+    // what reads them every frame (a chosen walker's box and tag, walking
+    // among them) sees them glide, not jump five times a second.
+    const all = [...p.inst, ...p.memberInst];
+    const velocity = new Float32Array(all.length * 3);
+    const lastPlace = new Float64Array(all.length * 3);
+    let lastReadAt = 0;
+    const settle = (n: number, x: number, y: number, z: number, yaw: number, since: number) => {
+      const o = n * 3;
+      const inst = all[n];
+      if (lastReadAt && since > 0.05) {
+        velocity[o] = (x - lastPlace[o]) / since;
+        velocity[o + 1] = (y - lastPlace[o + 1]) / since;
+        velocity[o + 2] = (z - lastPlace[o + 2]) / since;
+      }
+      lastPlace[o] = x;
+      lastPlace[o + 1] = y;
+      lastPlace[o + 2] = z;
+      inst.position.set(x, y, z);
+      inst.yaw = yaw;
+    };
     const readBack = async () => {
       reading = true;
+      const asked = performance.now() / 1000;
       try {
         const [a, b] = await Promise.all([
           driven.renderer.getArrayBufferAsync(state, stateBack as never, 0, N * 12 * 4),
@@ -517,11 +541,18 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         ]);
         if (disposed) return;
         const s = new Float32Array((a as unknown as THREE.ReadbackBuffer).buffer as ArrayBuffer);
+        const since = asked - lastReadAt;
         for (let k = 0; k < N; k++) {
           const o12 = k * 12;
-          const inst = p.inst[k];
-          inst.position.set(s[o12] + cx, s[o12 + 1], s[o12 + 2] + cz);
-          inst.yaw = s[o12 + 3];
+          settle(k, s[o12] + cx, s[o12 + 1], s[o12 + 2] + cz, s[o12 + 3], since);
+          // Where it is on its trip, kept here too: a town handed over again
+          // (its year left and come back to) goes on from there.
+          if (s[o12 + 11] === trip[k]) {
+            p.i[k] = s[o12 + 4];
+            p.t[k] = s[o12 + 5];
+            p.side[k] = s[o12 + 6];
+            p.travelled[k] = s[o12 + 8];
+          }
           // At the end of the trip the CPU sent last: its wait there.
           if (s[o12 + 7] % MOVED === ARRIVED && s[o12 + 11] === trip[k] && p.linger[k] <= 0) {
             crowd.brain.arrive(k);
@@ -530,12 +561,9 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         }
         if (b) {
           const q = new Float32Array((b as unknown as THREE.ReadbackBuffer).buffer as ArrayBuffer);
-          for (let m = 0; m < M; m++) {
-            const inst = p.memberInst[m];
-            inst.position.set(q[m * 4] + cx, q[m * 4 + 1], q[m * 4 + 2] + cz);
-            inst.yaw = q[m * 4 + 3];
-          }
+          for (let m = 0; m < M; m++) settle(N + m, q[m * 4] + cx, q[m * 4 + 1], q[m * 4 + 2] + cz, q[m * 4 + 3], since);
         }
+        lastReadAt = asked;
       } catch {
         // The renderer went away meanwhile (the page closed).
       } finally {
@@ -582,6 +610,10 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         reliefU.value = relief;
         for (let k = 0; k < N; k++) if (p.linger[k] > 0 && crowd.brain.wait(k, dt)) send(k);
         pending += dt;
+        for (let n = 0; n < all.length; n++) {
+          const o = n * 3;
+          if (velocity[o] || velocity[o + 2]) all[n].position.set(all[n].position.x + velocity[o] * dt, all[n].position.y + velocity[o + 1] * dt, all[n].position.z + velocity[o + 2] * dt);
+        }
         const now = performance.now() / 1000;
         if (!reading && now - lastRead > READ_EVERY) {
           lastRead = now;
@@ -592,6 +624,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       setGround(next: GroundPatch, raisedGround: number[]) {
         patch = next;
         if (next.heights.length > heights.count) {
+          heights.dispose();
           heights = new THREE.StorageBufferAttribute(next.heights, 1);
           remake();
         } else {
@@ -619,8 +652,14 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         cards?.mesh.removeFromParent();
         cards?.material.dispose();
         cards?.mesh.geometry.dispose();
+        cards?.data.dispose();
+        for (const pass of passes) pass.dispose?.();
+        for (const a of [world, heights, info, state, trail, near, members, mstate, pool]) a.dispose();
         stateBack.dispose();
         membersBack?.dispose();
+        // The trail the groups follow was the GPU's: started again if the town is handed over again.
+        p.trailCount.fill(0);
+        p.trailHead.fill(0);
       },
     };
   }

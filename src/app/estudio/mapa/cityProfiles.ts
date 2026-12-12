@@ -123,7 +123,9 @@ export function townStone(id: string, style: string): TownStone | null {
  * - Mesopotamia: sun-dried brick, buff to yellow, roofs and footings sealed
  *   with bitumen (Génesis 11:3; Perspicacia «Betún»): some roofs dark.
  * - Greek and Roman towns: lime stucco, white or washed ochre and pink;
- *   roofs of fired tile (Lucas 5:19, "por entre las tejas").
+ *   roofs of fired tile (Lucas 5:19, "por entre las tejas"). On the coast of
+ *   Canaan (Cesarea, Jope, Tiro, Sidón...), the stucco over the coast's
+ *   sandstone: warmer, under the same tile.
  * - Elsewhere in Israel and Canaan: fieldstone and mud brick, plastered.
  * Each entry: plaster colours, then roof colours (r, g, b multipliers).
  */
@@ -134,6 +136,7 @@ const PALETTES: Record<string, { plaster: Swatch[]; roof: Swatch[] }> = {
   coast: { plaster: [[1.03, 0.98, 0.9], [1.0, 0.95, 0.86], [1.04, 1.01, 0.95]], roof: [[0.97, 0.93, 0.86], [0.94, 0.9, 0.84]] },
   egypt: { plaster: [[0.95, 0.92, 0.86], [1.04, 1.03, 1.0], [1.0, 0.96, 0.89], [0.93, 0.9, 0.85]], roof: [[0.93, 0.9, 0.85], [0.97, 0.94, 0.88]] },
   mesopotamia: { plaster: [[1.0, 0.95, 0.87], [0.95, 0.9, 0.83], [1.02, 0.98, 0.92]], roof: [[0.8, 0.77, 0.74], [0.92, 0.88, 0.82], [0.95, 0.91, 0.85]] },
+  coastClassical: { plaster: [[1.04, 0.99, 0.91], [1.02, 0.96, 0.87], [1.05, 1.02, 0.96], [1.03, 0.97, 0.9]], roof: [[1.04, 0.94, 0.88], [0.98, 0.92, 0.88], [1.0, 0.9, 0.84]] },
   classical: { plaster: [[1.05, 1.03, 0.99], [1.03, 0.97, 0.88], [1.02, 0.95, 0.92], [1.04, 1.02, 0.97]], roof: [[1.04, 0.94, 0.88], [0.98, 0.92, 0.88], [1.0, 0.9, 0.84]] },
   levant: { plaster: [[1.0, 0.98, 0.95], [0.97, 0.94, 0.89], [1.02, 1.0, 0.97]], roof: [[0.95, 0.92, 0.87], [0.92, 0.9, 0.86]] },
 };
@@ -141,7 +144,7 @@ const PALETTES: Record<string, { plaster: Swatch[]; roof: Swatch[] }> = {
 function paletteOf(model: string, townId: string) {
   if (model.startsWith("house-egy") || model === "house-egypt") return PALETTES.egypt;
   if (model.startsWith("house-mes")) return PALETTES.mesopotamia;
-  if (model.startsWith("house-cla") || model === "house-greco-roman") return PALETTES.classical;
+  if (model.startsWith("house-cla") || model === "house-greco-roman") return COAST.has(townId) || townId === "cesarea" ? PALETTES.coastClassical : PALETTES.classical;
   if (GALILEE_LAKE.has(townId) || model.startsWith("house-bas")) return PALETTES.galilean;
   if (JUDEAN.has(townId) || model.startsWith("house-jud")) return PALETTES.judean;
   if (COAST.has(townId)) return PALETTES.coast;

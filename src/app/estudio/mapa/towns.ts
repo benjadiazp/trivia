@@ -911,6 +911,8 @@ export function createTowns(ctx: TownContext) {
    * in one step, so no frame shows new streets under old houses.
    */
   const tinted = new WeakSet<Built>();
+  // ?tinte=0: the houses as modelled, without their land's palette (to compare).
+  const tintOff = typeof location !== "undefined" && new URLSearchParams(location.search).get("tinte") === "0";
 
   // --- [crowds hook, #13] The crowds on the GPU ---------------------------------
   // A town's crowd is handed to the GPU the first time the camera comes near
@@ -1021,7 +1023,7 @@ export function createTowns(ctx: TownContext) {
     // colours (cityProfiles.ts houseTint), once per town built, here on the
     // main thread for a town from the worker or built here alike.
     for (const b of next)
-      if (!tinted.has(b)) {
+      if (!tintOff && !tinted.has(b)) {
         tinted.add(b);
         for (const m of b.models) m.tint = houseTint(m.model, b.id, m.position.x, m.position.z);
       }
