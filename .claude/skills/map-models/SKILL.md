@@ -217,3 +217,87 @@ it up again (the `play` buffer, webgpu/models.ts). A copy with
 a clip is never drawn as a card (a card would stand it up). Soldiers with
 falls: soldier-israel, -canaan, -egypt, -rome. Try it with `?depurar`:
 `mapa.scene.debug().showModels([...])` and `mapa.clipClock.value = t`.
+
+## Mixamo (the people's motions, shared)
+
+50 people (named characters and generic kinds) play Mixamo's motions:
+`anim.family: "mixamo"` in models.json. Mixamo's auto-rigger refuses our
+people (arms down against the body, robes joining arms, torso and legs), so
+they are rigged in Blender and only the motions come from Mixamo.
+
+- **Rig** (`scripts/models/autorig.py`, called by `mixamo.py rig`): a
+  22-bone skeleton with Mixamo's names (no fingers, no leaf ends: unseen at
+  the map's distances, and each bone is three texels per frame), fitted
+  from the mesh in its own pose: joint heights from the Meshy-rigged
+  people's proportions, the spine through the torso's cross-sections,
+  shoulders, elbows and wrists inside the outermost point at their heights,
+  ankles and toes from the vertices near the ground. Blender's automatic
+  weights, then the robe below the hips shared between the legs by which is
+  nearer (soft across the middle) and the top of it partly on the hips, so a
+  walk sways it instead of tearing it, then smoothed. Heat weighting misses
+  loose pieces (10-16 % of the vertices on many of these models;
+  `UNWEIGHTED` in the log): each missed vertex takes the weights of the
+  nearest weighted one of its own piece, so no piece tears between bones;
+  where it failed on the body itself (soldier-babylon) the body is weighted
+  by distance to its two nearest bones (`ENVELOPE`). A long thin piece or a
+  broad flat one near a hand (a staff, spear, bow, shield) is bound rigid to
+  that forearm (`PROP`); a flat piece on the ground rides the hips
+  (`PLINTH`). Cloth hanging off an arm (a mantle over the forearm) keeps
+  less of the arm the further it is from the arm's bones, the rest on the
+  chest and shoulder (`DRAPE`): otherwise it swings out like a board when
+  the arm bends (kneeling to pray). The rest pose stays the model's own (its cards and static
+  look don't change). A character rigged by Mixamo after all
+  (`<root>/rigged/<id>.fbx`) is used instead. Look at every rig
+  (`mixamo-shots.mjs`): one that looks wrong goes back to static with
+  `--unrig <id>` and into `STATIC` (soldier-philistine: its loose striped
+  cloth tangles with the legs; silas: his cloak flaps apart in the walk). A
+  rig that only fails kneeling drops those clips (`SKIP`: faraon, adan and
+  david kneel with an arm or a leg flung out, so they have no pray, kneel,
+  dig, plant, milk, sit, work or pull). Known flaw: a shield held
+  out at the side is taken for the arm's edge, so that arm's joints sit
+  off (soldier-assyria holds its spear level).
+- **Motions**: downloaded once on a stock character (X Bot), FBX Binary,
+  Without Skin, 30 fps, In Place for walks, into the main checkout's
+  `.mixamo/clips/<name>.fbx` (git-ignored; the file name is the clip's
+  name, or Mixamo's title is mapped: `TITLES` in import-mixamo.mjs).
+  Mixamo's Farming Pack unzipped in `.mixamo/clips/farming/` gives plant,
+  water, pick-fruit, milk, kneel, carry-walk, pull (`FARMING`). All go into
+  one shared `public/models/mixamo-clips-<hash>.glb` (1.7 MB): the
+  skeleton they were made on and where each clip sits in the texture are in
+  its scene's extras.
+- **Retarget** (`src/app/estudio/mapa/mixamo.ts`), in the browser when a
+  person's first level loads (and in node for the strides): world-space
+  turns against a T-pose on both sides (each skeleton's rest with arms and
+  legs swung to the T directions), hips moved by the ratio of hip heights,
+  the skeleton turned to face +Z first. Into the same texture layout as
+  Meshy's bake, so the shaders are shared; the level carries its skeleton's
+  rest in its scene extras (`mixamoRig`). Per person models.json lists every
+  clip (same rows for all) with its own stride, and `walk`/`idle` point at
+  the women's rows (`walk-female`, `idle-female`; `WOMEN` in
+  import-mixamo.mjs). `ELDERS` would take `walk-old`, but it is empty: that
+  walk covers 0.46 m a step, and at the map's walking pace the legs would
+  whirl at the gait's cap. Texture: ~1.7 MB of GPU memory per person shown,
+  baked a clip at a time (15-30 ms in all) with pauses for the page.
+- **Clips on the map**: walk and idle as before; any other clip with
+  `clip: { name, start }` on the copy loops on the free clock (a clip played
+  once, a fall, still runs on the story's). Clip names: walk, walk-female,
+  walk-old, idle, idle-female, talk, pray, sit, point, carry, bow, look,
+  work (picking up), dig, plant, water, pick-fruit, milk, kneel, carry-walk,
+  pull. The generic workers of countryside.ts are Meshy's people, so they
+  don't have the work clips yet.
+
+```sh
+KTX=~/tools/ktx/bin/ktx node scripts/import-mixamo.mjs --all     # or ids
+node scripts/import-mixamo.mjs --from ~/Downloads --clips-only  # new motions only
+node scripts/models/mixamo-check.mjs public/models/mixamo-clips-*.glb ~/trivia-research-cache/scratchpad/models/<id>/lod0.glb
+node scripts/models/mixamo-shots.mjs --url http://localhost:3201 --out /tmp/shots <id> …   # a build served
+```
+
+The static levels are kept in `<work>/models-static/<id>` (the rig reads
+its lod0 from there on every run). `--export` writes `<root>/upload/<id>.fbx`
+for Mixamo's auto-rigger (it refused them). `scripts/models/mixamo-fixtures.py`
+makes Mixamo-shaped test FBX from Meshy's rigs. Licence: Mixamo's characters
+and motions are royalty-free for use in projects, including commercial ones;
+don't redistribute the raw files on their own. They ship only baked into the
+map's models and the shared clips file; the downloads in `.mixamo/` stay out
+of git.

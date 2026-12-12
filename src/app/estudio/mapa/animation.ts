@@ -18,11 +18,19 @@
 // that the copy walks or stands as usual; after it, the clip plays and holds
 // its last frame. It is a pure function of the clock, so a story scrubbed
 // backward stands its fallen up again.
+//
+// People of the Mixamo family (mixamo.ts) share one file of motions instead
+// of a texture each: `family: "mixamo"`, `file` that shared GLB. Their
+// texture, in the same layout, is made in the browser from it and the
+// skeleton their level carries (`mixamoRig` in its extras), once per model.
+// A copy's own clip loops unless it is `once` (talking, praying, at work).
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { bakeClipsGently, type ClipSet, type Skeleton, type Track } from "./mixamo";
 
 /** `once`: baked with its last frame, played a single time and held (a fall). */
 export type Clip = { start: number; frames: number; seconds: number; stride: number; once?: boolean };
-export type AnimData = { file: string; bones: number; fps: number; clips: Record<string, Clip> };
+export type AnimData = { family?: string; file: string; bones: number; fps: number; clips: Record<string, Clip> };
 
 /** The clock of every idle loop (seconds). */
 export const animTime = { value: 0 };
@@ -34,16 +42,16 @@ export const clipClock = { value: 0 };
 const clipScratch: [number, number, number, number] = [0, 0, 1, 0];
 
 /**
- * A copy's own clip, as the `animPlay` attribute holds it: first row, frames,
- * seconds, start (frames 0: none). The array is shared and overwritten by the
- * next call: read or copy it at once.
+ * A copy's own clip, as the `animPlay` attribute holds it: first row, frames
+ * (negative: it loops), seconds, start (frames 0: none). The array is shared
+ * and overwritten by the next call: read or copy it at once.
  */
 export function clipState(anim: AnimData | undefined, clip: { name: string; start: number } | undefined): readonly [number, number, number, number] {
   const c = clip && anim?.clips[clip.name];
   const o = clipScratch;
   if (c) {
     o[0] = c.start;
-    o[1] = c.frames;
+    o[1] = c.once ? c.frames : -c.frames;
     o[2] = c.seconds;
     o[3] = clip.start;
   } else {
@@ -57,23 +65,60 @@ export function clipState(anim: AnimData | undefined, clip: { name: string; star
 
 const textures = new Map<string, Promise<THREE.DataTexture | null>>();
 
-/** The model's clips as a texture of half floats (loaded once). */
-export function animTexture(anim: AnimData) {
-  let p = textures.get(anim.file);
+const halfTexture = (data: Uint16Array, bones: number, rows: number) => {
+  const texture = new THREE.DataTexture(data, bones * 3, rows, THREE.RGBAFormat, THREE.HalfFloatType);
+  texture.minFilter = texture.magFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+};
+
+/**
+ * The model's clips as a texture of half floats (made once per model). A
+ * Mixamo person's needs its level's skeleton (`rig`, the scene's
+ * `mixamoRig` extras) and its model id (`key`): the file is shared.
+ */
+export function animTexture(anim: AnimData, rig?: unknown, key?: string) {
+  const mixamo = anim.family === "mixamo";
+  const id = mixamo ? `${anim.file}#${key}` : anim.file;
+  let p = textures.get(id);
   if (!p) {
     const rows = Object.values(anim.clips).reduce((n, c) => Math.max(n, c.start + c.frames), 0);
-    p = fetch(anim.file)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
-      .then((buffer) => {
-        const texture = new THREE.DataTexture(new Uint16Array(buffer), anim.bones * 3, rows, THREE.RGBAFormat, THREE.HalfFloatType);
-        texture.minFilter = texture.magFilter = THREE.NearestFilter;
-        texture.generateMipmaps = false;
-        texture.needsUpdate = true;
-        return texture;
-      })
-      // Without its clips the model still stands, as before.
-      .catch(() => null);
-    textures.set(anim.file, p);
+    const made: Promise<THREE.DataTexture> = mixamo
+      ? rig
+        ? mixamoClips(anim.file).then(async (set) => {
+            const all = Object.values(set.layout).reduce((n, c) => Math.max(n, c.start + c.frames), 0);
+            return halfTexture(await bakeClipsGently(rig as Skeleton, set), (rig as Skeleton).names.length, all);
+          })
+        : Promise.reject(new Error("no skeleton"))
+      : fetch(anim.file)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
+          .then((buffer) => halfTexture(new Uint16Array(buffer), anim.bones, rows));
+    // Without its clips the model still stands, as before.
+    p = made.catch(() => null);
+    textures.set(id, p);
+  }
+  return p;
+}
+
+const clipSets = new Map<string, Promise<ClipSet>>();
+
+/** The shared Mixamo motions (scripts/import-mixamo.mjs), loaded once. */
+function mixamoClips(file: string) {
+  let p = clipSets.get(file);
+  if (!p) {
+    p = new GLTFLoader().loadAsync(file).then((gltf) => {
+      const tracks: Record<string, Track[]> = {};
+      for (const clip of gltf.animations)
+        tracks[clip.name] = clip.tracks.flatMap((t): Track[] => {
+          const dot = t.name.lastIndexOf(".");
+          const prop = t.name.slice(dot + 1);
+          const path = prop === "quaternion" ? "rotation" : prop === "position" ? "translation" : null;
+          return path ? [{ bone: t.name.slice(0, dot), path, times: t.times, values: t.values }] : [];
+        });
+      return { ...(gltf.scene.userData.mixamo as Omit<ClipSet, "tracks">), tracks };
+    });
+    clipSets.set(file, p);
   }
   return p;
 }

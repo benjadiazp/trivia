@@ -46,7 +46,7 @@ export function animateMaterial(material: THREE.Material, texture: THREE.DataTex
         attribute vec4 skinWeight;
         // x: animated (0 = at rest), y: walk phase, z: idle offset, w: walking (0-1).
         attribute vec4 animState;
-        // A clip played once: first row, frames, seconds, start on animClock (frames 0: none).
+        // A copy's own clip: first row, frames (negative: looped), seconds, start on animClock (frames 0: none).
         attribute vec4 animPlay;
         mat4 animBone(float bone, int row) {
           int x = int(bone + 0.5) * 3;
@@ -69,15 +69,19 @@ export function animateMaterial(material: THREE.Material, texture: THREE.DataTex
           #endif
           return m;
         }
-        // Played once and held at its last frame.
+        // Played once and held at its last frame, or (negative frames) looped.
         mat4 animOnce() {
-          float last = animPlay.y - 1.0;
-          float f = clamp((animClock - animPlay.w) / animPlay.z, 0.0, 1.0) * last;
+          float frames = abs(animPlay.y);
+          bool loops = animPlay.y < 0.0;
+          float last = frames - 1.0;
+          // A loop runs on the free clock, a clip played once on the story's.
+          float along = ((loops ? animTime : animClock) - animPlay.w) / animPlay.z;
+          float f = loops ? fract(along) * frames : clamp(along, 0.0, 1.0) * last;
           float f0 = floor(f);
           mat4 m = animPose(int(animPlay.x + f0));
           #ifdef ANIM_SMOOTH
           float t = f - f0;
-          if (t > 0.01) m = m * (1.0 - t) + animPose(int(animPlay.x + min(f0 + 1.0, last))) * t;
+          if (t > 0.01) m = m * (1.0 - t) + animPose(int(animPlay.x + (loops ? mod(f0 + 1.0, frames) : min(f0 + 1.0, last)))) * t;
           #endif
           return m;
         }
@@ -85,7 +89,7 @@ export function animateMaterial(material: THREE.Material, texture: THREE.DataTex
           if (animState.x < 0.5) return mat4(1.0);
           float w = animState.w;
           mat4 m;
-          if (animPlay.y > 0.5 && animClock >= animPlay.w) m = animOnce();
+          if (animPlay.y < -0.5 || (animPlay.y > 0.5 && animClock >= animPlay.w)) m = animOnce();
           // Only while starting or stopping are both clips read.
           else if (w > 0.99) m = animClip(animState.y, animWalk);
           else {

@@ -619,17 +619,24 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
           }
           return m;
         };
-        // A clip played once from its start on the story's clock, held at its last frame.
+        // A copy's own clip from its start: played once and held at its last
+        // frame, or (negative frames) looped.
         const own: N = vertex.play.element(idx);
         const once = () => {
-          const last: N = own.y.sub(1);
-          const f: N = float(clipClockNode).sub(own.w).div(own.z).clamp(0, 1).mul(last);
+          const frames: N = own.y.abs();
+          const loops: N = own.y.lessThan(0);
+          const last: N = frames.sub(1);
+          // A loop runs on the free clock (a worker at it all day), a clip
+          // played once on the story's.
+          const along: N = select(loops, float(animTimeNode), float(clipClockNode)).sub(own.w).div(own.z);
+          const f: N = select(loops, along.fract().mul(frames), along.clamp(0, 1).mul(last));
           const f0 = f.floor();
           const m: N = pose(int(f0.add(own.x))).toVar();
           if (anim.smooth) {
             const t = f.sub(f0);
             If(t.greaterThan(0.01), () => {
-              m.assign(m.mul(t.oneMinus()).add(pose(int(f0.add(1).min(last).add(own.x))).mul(t)));
+              const next: N = select(loops, f0.add(1).mod(frames), f0.add(1).min(last));
+              m.assign(m.mul(t.oneMinus()).add(pose(int(next.add(own.x))).mul(t)));
             });
           }
           return m;
@@ -638,9 +645,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         If(state.x.greaterThan(0.5), () => {
           const w = state.w;
           const m: N = mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1).toVar();
-          // Its own clip once it has started; else walking or standing, and
+          // Its own clip (a loop always, one played once from its start); else walking or standing, and
           // only while starting or stopping are both clips read.
-          If(own.y.greaterThan(0.5).and(float(clipClockNode).greaterThanEqual(own.w)), () => {
+          If(own.y.lessThan(-0.5).or(own.y.greaterThan(0.5).and(float(clipClockNode).greaterThanEqual(own.w))), () => {
             m.assign(once());
           }).ElseIf(w.greaterThan(0.99), () => {
             m.assign(clip(state.y, walk.start, walk.frames));
@@ -1089,11 +1096,13 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       return;
     }
     const anim = MODELS[model].anim;
-    const clips = anim ? animTexture(anim) : Promise.resolve(null);
+    // A Mixamo person's texture is made from its level's skeleton (animation.ts).
+    const mixamo = anim?.family === "mixamo";
+    const clips = anim && !mixamo ? animTexture(anim) : Promise.resolve(null);
     modelLoader(renderer).load(
       MODELS[model].files[level],
       async (gltf) => {
-        const texture = await clips;
+        const texture = mixamo ? await animTexture(anim, gltf.scene.userData.mixamoRig, model) : await clips;
         const parts: Part[] = [];
         gltf.scene.updateMatrixWorld(true);
         gltf.scene.traverse((o) => {

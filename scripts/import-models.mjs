@@ -15,6 +15,10 @@
 // anim.bin and anim.json: its clips as bone matrices. Its levels keep the 4
 // bones and weights of each vertex, numbered as in anim.json, but lose the
 // skeleton itself: the map's shader moves the vertices (models.ts).
+// A person of the Mixamo family (scripts/import-mixamo.mjs) has no anim.bin:
+// its anim.json names the shared motions file, and each level keeps its
+// skeleton's rest pose in the scene's extras (`mixamoRig`) for the browser's
+// retarget (mixamo.ts).
 //   node scripts/import-models.mjs <folder with <id>/lod0.glb… and manifest.json> [--ktx <path>] [--webp] [id …]
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -24,6 +28,7 @@ import { dedup, meshopt, prune, textureCompress } from "@gltf-transform/function
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
 import { ktxTool, ktxVersion, texturesToKtx2 } from "./models/ktx2.mjs";
+import { rigOf } from "./models/mixamo-rig.mjs";
 
 const argv = process.argv.slice(2);
 const webp = argv.includes("--webp");
@@ -71,7 +76,12 @@ for (const m of entries) {
   }
   const files = [...sets.webp, ...sets.ktx2];
   let animEntry;
-  if (anim) {
+  if (anim?.family === "mixamo") {
+    // The Mixamo family: the motions are one shared file
+    // (scripts/import-mixamo.mjs), retargeted in the browser to the
+    // skeleton each level carries in its extras.
+    animEntry = { family: "mixamo", file: anim.file, bones: anim.bones.length, fps: anim.fps, clips: anim.clips };
+  } else if (anim) {
     const bytes = readFileSync(`${source}/${m.id}/anim.bin`);
     const hash = createHash("sha1").update(bytes).digest("hex").slice(0, 12);
     const name = `${m.id}-anim-${hash}.bin`;
@@ -114,6 +124,14 @@ console.log(`\n${(before / 1e6).toFixed(1)} MB → ${(after / 1e6).toFixed(1)} M
  */
 async function importLevel(m, level, input, anim, ktxTool) {
   const doc = await io.read(input);
+  if (anim?.family === "mixamo") {
+    // The skeleton in the order of the bones the vertices will be numbered by.
+    const rig = rigOf(doc, m.id);
+    const at = anim.bones.map((b) => rig.names.indexOf(b));
+    if (at.some((i) => i < 0)) throw new Error(`${m.id}: anim.json names a bone the skin lacks`);
+    const mixamoRig = { names: anim.bones, parents: at.map((i) => (rig.parents[i] < 0 ? -1 : at.indexOf(rig.parents[i]))), rest: at.map((i) => rig.rest[i]) };
+    doc.getRoot().listScenes()[0].setExtras({ mixamoRig });
+  }
   if (anim) unskin(doc, anim.bones, m.id);
   const pbr = await addPbrMaps(doc, `${source}/${m.id}/lod${level}`, m.metal === true, !!ktxTool);
   if (pbr && level > 0) addTangents(doc);

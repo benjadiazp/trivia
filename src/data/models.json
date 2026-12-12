@@ -832,15 +832,149 @@
    800
   ],
   "files": [
-   "/models/soldier-assyria-lod0-a38583ada918.glb",
-   "/models/soldier-assyria-lod1-d8b13593ac11.glb",
-   "/models/soldier-assyria-lod2-ad8aa238a53a.glb"
+   "/models/soldier-assyria-lod0-77710ee3f818.glb",
+   "/models/soldier-assyria-lod1-796dc4209b20.glb",
+   "/models/soldier-assyria-lod2-6774be185f83.glb"
   ],
   "ktx2": [
-   "/models/soldier-assyria-lod0-005bfc6169ba.glb",
-   "/models/soldier-assyria-lod1-8b78a21f719f.glb",
-   "/models/soldier-assyria-lod2-f5b4fd1d086b.glb"
+   "/models/soldier-assyria-lod0-913d64d2c9d5.glb",
+   "/models/soldier-assyria-lod1-1343c044f124.glb",
+   "/models/soldier-assyria-lod2-15977c8cf841.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.7664
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.5014
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.5003
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.6432
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "references.md §2 Assyrian soldier (wcg 1399; tall oval shield from mwb17 45/49)",
   "note": "Height 1.95 m to the helmet point."
  },
@@ -853,19 +987,153 @@
   ],
   "tris": [
    14999,
-   3998,
-   800
+   3997,
+   799
   ],
   "files": [
-   "/models/soldier-babylon-lod0-8dcb61e7ca0d.glb",
-   "/models/soldier-babylon-lod1-f512ba4b8131.glb",
-   "/models/soldier-babylon-lod2-cd12d8b96974.glb"
+   "/models/soldier-babylon-lod0-13a7a033f093.glb",
+   "/models/soldier-babylon-lod1-782c9ac49492.glb",
+   "/models/soldier-babylon-lod2-46d2dcaf9af0.glb"
   ],
   "ktx2": [
-   "/models/soldier-babylon-lod0-5837afcaec49.glb",
-   "/models/soldier-babylon-lod1-d23fffaa313e.glb",
-   "/models/soldier-babylon-lod2-65c0cc0fcbae.glb"
+   "/models/soldier-babylon-lod0-97a63fde9663.glb",
+   "/models/soldier-babylon-lod1-b6b34fd6b361.glb",
+   "/models/soldier-babylon-lod2-156dca62d75e.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.763
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.5552
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.5055
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.6869
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "references.md §3 Babylonian soldier (wcg 935/937)",
   "note": "Height 2.0 m includes the spear tip."
  },
@@ -1009,15 +1277,149 @@
    800
   ],
   "files": [
-   "/models/centurion-lod0-e509993db453.glb",
-   "/models/centurion-lod1-8510ebb45c51.glb",
-   "/models/centurion-lod2-6edec87a8d3e.glb"
+   "/models/centurion-lod0-2b4b4d9cc8a3.glb",
+   "/models/centurion-lod1-1cb9834b5742.glb",
+   "/models/centurion-lod2-a397f5a20e21.glb"
   ],
   "ktx2": [
-   "/models/centurion-lod0-fc47521be242.glb",
-   "/models/centurion-lod1-c88699960106.glb",
-   "/models/centurion-lod2-cc346ac41a4b.glb"
+   "/models/centurion-lod0-825039eb35a9.glb",
+   "/models/centurion-lod1-8d72a82ee964.glb",
+   "/models/centurion-lod2-5cd31e1e20f6.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.7607
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.4799
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4883
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.609
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "references-nt.md Roman centurion (nwtsty 2026/536, lfb 90/100)",
   "note": "Height 1.93 m to the top of the crest."
  },
@@ -1584,15 +1986,149 @@
    600
   ],
   "files": [
-   "/models/abrahan-lod0-54a8b8b5c195.glb",
-   "/models/abrahan-lod1-c6c9aef95006.glb",
-   "/models/abrahan-lod2-5299fb9c9756.glb"
+   "/models/abrahan-lod0-72e6183c9451.glb",
+   "/models/abrahan-lod1-cd185bc77b1d.glb",
+   "/models/abrahan-lod2-ee3e625b72f0.glb"
   ],
   "ktx2": [
-   "/models/abrahan-lod0-1b1a5b58073e.glb",
-   "/models/abrahan-lod1-d4a1e5bba4be.glb",
-   "/models/abrahan-lod2-c9ef1a30dc8c.glb"
+   "/models/abrahan-lod0-9c5c7928d151.glb",
+   "/models/abrahan-lod1-9f49a838f13f.glb",
+   "/models/abrahan-lod2-04ed6b770cf8.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5984
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3503
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4579
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4659
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "sara": {
@@ -1608,15 +2144,149 @@
    600
   ],
   "files": [
-   "/models/sara-lod0-f343b91789a4.glb",
-   "/models/sara-lod1-772339a65c99.glb",
-   "/models/sara-lod2-b69b4c75631d.glb"
+   "/models/sara-lod0-f9ddc02663ac.glb",
+   "/models/sara-lod1-16fcc7631150.glb",
+   "/models/sara-lod2-0037f3862a16.glb"
   ],
   "ktx2": [
-   "/models/sara-lod0-8449fa91e503.glb",
-   "/models/sara-lod1-1e5348a4b433.glb",
-   "/models/sara-lod2-1eee177adbce.glb"
+   "/models/sara-lod0-c91c004a4ec1.glb",
+   "/models/sara-lod1-e78e84b84cbd.glb",
+   "/models/sara-lod2-35c411dc6b08.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2474
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2474
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4118
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.349
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "jacob": {
@@ -1632,15 +2302,149 @@
    600
   ],
   "files": [
-   "/models/jacob-lod0-a4a9d18db4a6.glb",
-   "/models/jacob-lod1-20107fd7355b.glb",
-   "/models/jacob-lod2-d3f3aa70c3fb.glb"
+   "/models/jacob-lod0-f2a5b707b6ac.glb",
+   "/models/jacob-lod1-0280489e1c8e.glb",
+   "/models/jacob-lod2-ea2f7c7bb9ed.glb"
   ],
   "ktx2": [
-   "/models/jacob-lod0-b0669f9700da.glb",
-   "/models/jacob-lod1-68c441ac6c04.glb",
-   "/models/jacob-lod2-b4b59ff3279d.glb"
+   "/models/jacob-lod0-7d8f40874434.glb",
+   "/models/jacob-lod1-530ed61d24cd.glb",
+   "/models/jacob-lod2-8e23d0423fae.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6003
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3544
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4542
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4746
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "jose": {
@@ -1656,15 +2460,149 @@
    600
   ],
   "files": [
-   "/models/jose-lod0-1369c42db5e5.glb",
-   "/models/jose-lod1-b13522da649f.glb",
-   "/models/jose-lod2-2f16c94b754d.glb"
+   "/models/jose-lod0-f9f8a5fa2c8c.glb",
+   "/models/jose-lod1-0ae9c8503bcf.glb",
+   "/models/jose-lod2-9a4c6f4dad65.glb"
   ],
   "ktx2": [
-   "/models/jose-lod0-f5396f3f120c.glb",
-   "/models/jose-lod1-e6704076c393.glb",
-   "/models/jose-lod2-f0eca6c51a14.glb"
+   "/models/jose-lod0-6dd2e91b9356.glb",
+   "/models/jose-lod1-f6ce69d3efdf.glb",
+   "/models/jose-lod2-d4139a11c5dd.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5899
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3641
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4525
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4942
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "moises": {
@@ -1680,15 +2618,149 @@
    600
   ],
   "files": [
-   "/models/moises-lod0-40b058a9a9af.glb",
-   "/models/moises-lod1-d9f79acbd9a5.glb",
-   "/models/moises-lod2-c26871e5f07a.glb"
+   "/models/moises-lod0-ffc2b3e62f6a.glb",
+   "/models/moises-lod1-c34296cfba06.glb",
+   "/models/moises-lod2-3eb07dd9588a.glb"
   ],
   "ktx2": [
-   "/models/moises-lod0-2adf157ca02b.glb",
-   "/models/moises-lod1-48d60153d040.glb",
-   "/models/moises-lod2-79f8e3875fa6.glb"
+   "/models/moises-lod0-5eda4605a771.glb",
+   "/models/moises-lod1-ca7c432ac201.glb",
+   "/models/moises-lod2-2696ff940acc.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6142
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3653
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.453
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4755
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "aaron": {
@@ -1704,15 +2776,149 @@
    600
   ],
   "files": [
-   "/models/aaron-lod0-47e7a8af3930.glb",
-   "/models/aaron-lod1-606d67a316fd.glb",
-   "/models/aaron-lod2-c13cb911cf95.glb"
+   "/models/aaron-lod0-38b61792253e.glb",
+   "/models/aaron-lod1-2e6afd04b032.glb",
+   "/models/aaron-lod2-9edc0d9ab45a.glb"
   ],
   "ktx2": [
-   "/models/aaron-lod0-a542497e4192.glb",
-   "/models/aaron-lod1-6bdbc770437b.glb",
-   "/models/aaron-lod2-a03aa6165edc.glb"
+   "/models/aaron-lod0-e3955437c41e.glb",
+   "/models/aaron-lod1-4e5cdb8196d8.glb",
+   "/models/aaron-lod2-1e11a7e23cd0.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5791
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3532
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4515
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.483
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "josue": {
@@ -1728,15 +2934,149 @@
    600
   ],
   "files": [
-   "/models/josue-lod0-53143d340874.glb",
-   "/models/josue-lod1-fb6d4d37abeb.glb",
-   "/models/josue-lod2-95646c620d4a.glb"
+   "/models/josue-lod0-c6db0ed19e13.glb",
+   "/models/josue-lod1-b5526c38d0b5.glb",
+   "/models/josue-lod2-fe41e63e799e.glb"
   ],
   "ktx2": [
-   "/models/josue-lod0-235373bdf7fd.glb",
-   "/models/josue-lod1-363503932fc0.glb",
-   "/models/josue-lod2-09ecfca8e662.glb"
+   "/models/josue-lod0-c6056a1320a4.glb",
+   "/models/josue-lod1-b8ec27dcb17f.glb",
+   "/models/josue-lod2-e5a56b3a4ba5.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6381
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.383
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4623
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.5249
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "jesus": {
@@ -1752,15 +3092,149 @@
    600
   ],
   "files": [
-   "/models/jesus-lod0-fee6a6ebfb39.glb",
-   "/models/jesus-lod1-ab77a5c8ae52.glb",
-   "/models/jesus-lod2-529e32733744.glb"
+   "/models/jesus-lod0-94121fc9a37c.glb",
+   "/models/jesus-lod1-8a71e7bd21bb.glb",
+   "/models/jesus-lod2-ecbdba63039c.glb"
   ],
   "ktx2": [
-   "/models/jesus-lod0-213dcb333575.glb",
-   "/models/jesus-lod1-7ed2c3b9a0ae.glb",
-   "/models/jesus-lod2-e6873b4298b2.glb"
+   "/models/jesus-lod0-148d60c103bd.glb",
+   "/models/jesus-lod1-e110bab67804.glb",
+   "/models/jesus-lod2-cd3fcb7e3156.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6109
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3632
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4577
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4868
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "pedro": {
@@ -1776,15 +3250,149 @@
    599
   ],
   "files": [
-   "/models/pedro-lod0-409b802838e7.glb",
-   "/models/pedro-lod1-5b8074a07723.glb",
-   "/models/pedro-lod2-453c52d94e20.glb"
+   "/models/pedro-lod0-c3adcead341c.glb",
+   "/models/pedro-lod1-65a81b11a3c7.glb",
+   "/models/pedro-lod2-c3d80005bca8.glb"
   ],
   "ktx2": [
-   "/models/pedro-lod0-8d94f6cc4f49.glb",
-   "/models/pedro-lod1-4cb826e40bf1.glb",
-   "/models/pedro-lod2-d1f301988634.glb"
+   "/models/pedro-lod0-120c93e8c9ec.glb",
+   "/models/pedro-lod1-c065fad09b8c.glb",
+   "/models/pedro-lod2-9f831f3c35c8.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6369
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3687
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4594
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4999
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "pablo": {
@@ -1800,15 +3408,149 @@
    600
   ],
   "files": [
-   "/models/pablo-lod0-a61f8c7322cd.glb",
-   "/models/pablo-lod1-64dd62440daf.glb",
-   "/models/pablo-lod2-9b4289035dda.glb"
+   "/models/pablo-lod0-80b8089e0df3.glb",
+   "/models/pablo-lod1-3f6a659c575b.glb",
+   "/models/pablo-lod2-794bea58087d.glb"
   ],
   "ktx2": [
-   "/models/pablo-lod0-d7114c62f05a.glb",
-   "/models/pablo-lod1-4cd612400954.glb",
-   "/models/pablo-lod2-6fe81623d54b.glb"
+   "/models/pablo-lod0-1296990aadcb.glb",
+   "/models/pablo-lod1-bc70c927d90f.glb",
+   "/models/pablo-lod2-4e580e4df18b.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5548
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3132
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4356
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4293
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "bernabe": {
@@ -1820,19 +3562,153 @@
   ],
   "tris": [
    8000,
-   2499,
+   2498,
    599
   ],
   "files": [
-   "/models/bernabe-lod0-43cf482f03c3.glb",
-   "/models/bernabe-lod1-82420cdd578c.glb",
-   "/models/bernabe-lod2-4577b6347f23.glb"
+   "/models/bernabe-lod0-8bfba255c0f5.glb",
+   "/models/bernabe-lod1-e4e6871f3595.glb",
+   "/models/bernabe-lod2-c46aa4a66a50.glb"
   ],
   "ktx2": [
-   "/models/bernabe-lod0-2ff2d007e093.glb",
-   "/models/bernabe-lod1-a5bc584d3bd5.glb",
-   "/models/bernabe-lod2-0d71438cb34f.glb"
+   "/models/bernabe-lod0-bf6aeb642fd9.glb",
+   "/models/bernabe-lod1-41688ee21937.glb",
+   "/models/bernabe-lod2-8f76d4bfe101.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6226
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3624
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4596
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4812
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "juan-bautista": {
@@ -1840,7 +3716,7 @@
   "meters": [
    0.632,
    1.76,
-   0.465
+   0.464
   ],
   "tris": [
    7999,
@@ -1848,15 +3724,149 @@
    600
   ],
   "files": [
-   "/models/juan-bautista-lod0-c73d4170f2e2.glb",
-   "/models/juan-bautista-lod1-85bfa75be45e.glb",
-   "/models/juan-bautista-lod2-af0378b9bc56.glb"
+   "/models/juan-bautista-lod0-69b6926a1b49.glb",
+   "/models/juan-bautista-lod1-282437f8ff22.glb",
+   "/models/juan-bautista-lod2-77a3cb061f4f.glb"
   ],
   "ktx2": [
-   "/models/juan-bautista-lod0-e4789412f4c7.glb",
-   "/models/juan-bautista-lod1-788237aaf1c6.glb",
-   "/models/juan-bautista-lod2-e19fe76ceab9.glb"
+   "/models/juan-bautista-lod0-81d24d47b273.glb",
+   "/models/juan-bautista-lod1-c51dd61cbb44.glb",
+   "/models/juan-bautista-lod2-6ab77ea99883.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5951
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3576
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4529
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4863
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "israelite-elder": {
@@ -2001,15 +4011,149 @@
    600
   ],
   "files": [
-   "/models/israelite-fisherman-lod0-9bc587f37592.glb",
-   "/models/israelite-fisherman-lod1-58153280a2c0.glb",
-   "/models/israelite-fisherman-lod2-b4e83dba6ee1.glb"
+   "/models/israelite-fisherman-lod0-77fead2a3497.glb",
+   "/models/israelite-fisherman-lod1-885ee207153e.glb",
+   "/models/israelite-fisherman-lod2-7b9b79270203.glb"
   ],
   "ktx2": [
-   "/models/israelite-fisherman-lod0-a3fb613019fc.glb",
-   "/models/israelite-fisherman-lod1-1a8252b4ff41.glb",
-   "/models/israelite-fisherman-lod2-5afaae58e2f6.glb"
+   "/models/israelite-fisherman-lod0-d2c1fe2ee17c.glb",
+   "/models/israelite-fisherman-lod1-171661ba0653.glb",
+   "/models/israelite-fisherman-lod2-31c1a24c6a92.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5821
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.328
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4467
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4506
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "water-carrier": {
@@ -2060,7 +4204,7 @@
   "meters": [
    0.583,
    1.75,
-   0.461
+   0.46
   ],
   "tris": [
    8000,
@@ -2068,15 +4212,149 @@
    600
   ],
   "files": [
-   "/models/levite-priest-lod0-f693cdd701d7.glb",
-   "/models/levite-priest-lod1-1d6bbf6b1d9c.glb",
-   "/models/levite-priest-lod2-71e950b45959.glb"
+   "/models/levite-priest-lod0-eca1d781e0ec.glb",
+   "/models/levite-priest-lod1-e8d86e1b1ea6.glb",
+   "/models/levite-priest-lod2-1d7fea8025c8.glb"
   ],
   "ktx2": [
-   "/models/levite-priest-lod0-7294d21c643b.glb",
-   "/models/levite-priest-lod1-240fd67b553f.glb",
-   "/models/levite-priest-lod2-3ca8fd236c7d.glb"
+   "/models/levite-priest-lod0-5af93679ca3d.glb",
+   "/models/levite-priest-lod1-bc64d0bda9d4.glb",
+   "/models/levite-priest-lod2-d65ef50f50ab.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5894
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3496
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4457
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4775
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "pharisee": {
@@ -2088,19 +4366,153 @@
   ],
   "tris": [
    7531,
-   2500,
+   2499,
    600
   ],
   "files": [
-   "/models/pharisee-lod0-7ec94a35514a.glb",
-   "/models/pharisee-lod1-c93985beb83a.glb",
-   "/models/pharisee-lod2-952790b3375b.glb"
+   "/models/pharisee-lod0-57512cc0d64a.glb",
+   "/models/pharisee-lod1-fe95a960a7da.glb",
+   "/models/pharisee-lod2-d44e7e54b4f0.glb"
   ],
   "ktx2": [
-   "/models/pharisee-lod0-6767f1735d61.glb",
-   "/models/pharisee-lod1-1577f5c3d747.glb",
-   "/models/pharisee-lod2-bf358f265671.glb"
+   "/models/pharisee-lod0-afbcfeedb62a.glb",
+   "/models/pharisee-lod1-5daf00209de5.glb",
+   "/models/pharisee-lod2-87cdc0d8e4c5.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6023
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3565
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4534
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4869
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "merchant": {
@@ -2116,15 +4528,149 @@
    600
   ],
   "files": [
-   "/models/merchant-lod0-d3f42793cbbe.glb",
-   "/models/merchant-lod1-82b888148569.glb",
-   "/models/merchant-lod2-1b0c19bc9983.glb"
+   "/models/merchant-lod0-ba8afff32192.glb",
+   "/models/merchant-lod1-b9ce3543b7b2.glb",
+   "/models/merchant-lod2-78bdedeaa00c.glb"
   ],
   "ktx2": [
-   "/models/merchant-lod0-5f66914b460f.glb",
-   "/models/merchant-lod1-94a60ae6a5dc.glb",
-   "/models/merchant-lod2-235357a4ec03.glb"
+   "/models/merchant-lod0-b875a5e1d4b9.glb",
+   "/models/merchant-lod1-fb5c40b71f76.glb",
+   "/models/merchant-lod2-1cc56f5d6be6.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.592
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3394
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4496
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4745
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "roman-citizen": {
@@ -2140,15 +4686,149 @@
    600
   ],
   "files": [
-   "/models/roman-citizen-lod0-42ccc6388f80.glb",
-   "/models/roman-citizen-lod1-69ef92bff39a.glb",
-   "/models/roman-citizen-lod2-6bbe540a41a7.glb"
+   "/models/roman-citizen-lod0-907cdb42dfef.glb",
+   "/models/roman-citizen-lod1-dcc16f9717bb.glb",
+   "/models/roman-citizen-lod2-d8e67c5b5ea5.glb"
   ],
   "ktx2": [
-   "/models/roman-citizen-lod0-4964ebd2c121.glb",
-   "/models/roman-citizen-lod1-e848ee93d304.glb",
-   "/models/roman-citizen-lod2-94855845cbb2.glb"
+   "/models/roman-citizen-lod0-46f1a45752ee.glb",
+   "/models/roman-citizen-lod1-4136a56acc9f.glb",
+   "/models/roman-citizen-lod2-5605fb921ec4.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5985
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3313
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.446
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4538
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "roman-woman": {
@@ -2164,15 +4844,149 @@
    600
   ],
   "files": [
-   "/models/roman-woman-lod0-dac5b43ab558.glb",
-   "/models/roman-woman-lod1-6d522427d3c4.glb",
-   "/models/roman-woman-lod2-873f3d518736.glb"
+   "/models/roman-woman-lod0-1dc94921f50e.glb",
+   "/models/roman-woman-lod1-5a9093da5b80.glb",
+   "/models/roman-woman-lod2-8aa75839c4a1.glb"
   ],
   "ktx2": [
-   "/models/roman-woman-lod0-1bd0f21e1ce7.glb",
-   "/models/roman-woman-lod1-0921de19ccb7.glb",
-   "/models/roman-woman-lod2-1f6cb076bf4d.glb"
+   "/models/roman-woman-lod0-c90a6c20287a.glb",
+   "/models/roman-woman-lod1-20ae64a1d049.glb",
+   "/models/roman-woman-lod2-5d3fb7212974.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2222
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2222
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4102
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.3269
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "greek-man": {
@@ -2184,19 +4998,153 @@
   ],
   "tris": [
    8000,
-   2500,
+   2499,
    600
   ],
   "files": [
-   "/models/greek-man-lod0-432b55d1cc4f.glb",
-   "/models/greek-man-lod1-791f6741041b.glb",
-   "/models/greek-man-lod2-1ab3cd13db13.glb"
+   "/models/greek-man-lod0-8ba9f3a80a13.glb",
+   "/models/greek-man-lod1-c2d87f77dad3.glb",
+   "/models/greek-man-lod2-cb9d334e2454.glb"
   ],
   "ktx2": [
-   "/models/greek-man-lod0-d867bdf39830.glb",
-   "/models/greek-man-lod1-473be27b3285.glb",
-   "/models/greek-man-lod2-527ead879dbb.glb"
+   "/models/greek-man-lod0-649036fad3d2.glb",
+   "/models/greek-man-lod1-9c2c20358b19.glb",
+   "/models/greek-man-lod2-8badd384f726.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5775
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3285
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4423
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4471
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "egyptian-man": {
@@ -2209,18 +5157,152 @@
   "tris": [
    8000,
    2500,
-   599
+   598
   ],
   "files": [
-   "/models/egyptian-man-lod0-a3efc7e62663.glb",
-   "/models/egyptian-man-lod1-e94b5ca2f7bd.glb",
-   "/models/egyptian-man-lod2-4f9d05c7c219.glb"
+   "/models/egyptian-man-lod0-bfd8cc06bd4f.glb",
+   "/models/egyptian-man-lod1-25acaf6549c7.glb",
+   "/models/egyptian-man-lod2-15fbea4919cf.glb"
   ],
   "ktx2": [
-   "/models/egyptian-man-lod0-6bf18b6e6494.glb",
-   "/models/egyptian-man-lod1-2ee6eca45704.glb",
-   "/models/egyptian-man-lod2-dacbaf667331.glb"
+   "/models/egyptian-man-lod0-7497d582e865.glb",
+   "/models/egyptian-man-lod1-bae797df18aa.glb",
+   "/models/egyptian-man-lod2-b9098d1175d1.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5586
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.342
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4453
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4648
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "egyptian-woman": {
@@ -2232,19 +5314,153 @@
   ],
   "tris": [
    7999,
-   2500,
+   2499,
    600
   ],
   "files": [
-   "/models/egyptian-woman-lod0-6270de0c6498.glb",
-   "/models/egyptian-woman-lod1-ff580a7e9321.glb",
-   "/models/egyptian-woman-lod2-9dc0a4a12b30.glb"
+   "/models/egyptian-woman-lod0-32488b36ffef.glb",
+   "/models/egyptian-woman-lod1-1c91b70eb9ce.glb",
+   "/models/egyptian-woman-lod2-e144b10a2eae.glb"
   ],
   "ktx2": [
-   "/models/egyptian-woman-lod0-ffbc9604f32f.glb",
-   "/models/egyptian-woman-lod1-97660d451376.glb",
-   "/models/egyptian-woman-lod2-08814373defc.glb"
+   "/models/egyptian-woman-lod0-77b6f32a3076.glb",
+   "/models/egyptian-woman-lod1-5755a6d0772c.glb",
+   "/models/egyptian-woman-lod2-ccd3f2c7e165.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2206
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2206
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.402
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.3362
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image (nano-banana-2) from a prompt following the Bible and JW publications"
  },
  "noe": {
@@ -2256,19 +5472,153 @@
   ],
   "tris": [
    7999,
-   2500,
+   2499,
    599
   ],
   "files": [
-   "/models/noe-lod0-7d8b159d2f0d.glb",
-   "/models/noe-lod1-11795329978b.glb",
-   "/models/noe-lod2-102b1c8430db.glb"
+   "/models/noe-lod0-2204d463f408.glb",
+   "/models/noe-lod1-229a7b6afa20.glb",
+   "/models/noe-lod2-20257c5e4466.glb"
   ],
   "ktx2": [
-   "/models/noe-lod0-89a20535263d.glb",
-   "/models/noe-lod1-6169695331e8.glb",
-   "/models/noe-lod2-c9209ea1a9eb.glb"
+   "/models/noe-lod0-a68530fe6d9e.glb",
+   "/models/noe-lod1-68179d350002.glb",
+   "/models/noe-lod2-c3606db8b689.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6078
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.345
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4505
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4655
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "lot": {
@@ -2284,15 +5634,149 @@
    600
   ],
   "files": [
-   "/models/lot-lod0-ca1108589c8a.glb",
-   "/models/lot-lod1-a6fa0e8c3f43.glb",
-   "/models/lot-lod2-e88e298e5503.glb"
+   "/models/lot-lod0-29ac31710bb3.glb",
+   "/models/lot-lod1-ed701f165a67.glb",
+   "/models/lot-lod2-fda377cde783.glb"
   ],
   "ktx2": [
-   "/models/lot-lod0-fc74dfa5d856.glb",
-   "/models/lot-lod1-8f24f1ae9727.glb",
-   "/models/lot-lod2-163373d8309c.glb"
+   "/models/lot-lod0-7f941adbaf37.glb",
+   "/models/lot-lod1-5b872a6ff2fe.glb",
+   "/models/lot-lod2-8195c1fb6bbf.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5829
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3407
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4508
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4623
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "isaac": {
@@ -2304,19 +5788,153 @@
   ],
   "tris": [
    7999,
-   2500,
+   2499,
    600
   ],
   "files": [
-   "/models/isaac-lod0-2706855662a7.glb",
-   "/models/isaac-lod1-a427ac87109e.glb",
-   "/models/isaac-lod2-3b4884174f4c.glb"
+   "/models/isaac-lod0-7ff514a4926e.glb",
+   "/models/isaac-lod1-8a96944f9d97.glb",
+   "/models/isaac-lod2-f9fde8b68f3e.glb"
   ],
   "ktx2": [
-   "/models/isaac-lod0-3008c5a8c8ff.glb",
-   "/models/isaac-lod1-0723aff0c2af.glb",
-   "/models/isaac-lod2-4e6d7250ff3b.glb"
+   "/models/isaac-lod0-f4c4142d941a.glb",
+   "/models/isaac-lod1-41d4efa4498f.glb",
+   "/models/isaac-lod2-bcce336b6b61.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5666
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3448
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4506
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4946
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "rebeca": {
@@ -2328,19 +5946,153 @@
   ],
   "tris": [
    7999,
-   2500,
+   2499,
    600
   ],
   "files": [
-   "/models/rebeca-lod0-d844a6183563.glb",
-   "/models/rebeca-lod1-2d39956b287e.glb",
-   "/models/rebeca-lod2-c8507cbc459c.glb"
+   "/models/rebeca-lod0-982f54879f71.glb",
+   "/models/rebeca-lod1-0738b4b779f6.glb",
+   "/models/rebeca-lod2-3ab7b02b7096.glb"
   ],
   "ktx2": [
-   "/models/rebeca-lod0-d9fd5b93c67d.glb",
-   "/models/rebeca-lod1-79e0e82e8f36.glb",
-   "/models/rebeca-lod2-59ebda02ad20.glb"
+   "/models/rebeca-lod0-d2103cd7db7b.glb",
+   "/models/rebeca-lod1-dd177d16bc56.glb",
+   "/models/rebeca-lod2-655688a19645.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2399
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2399
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4123
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.37
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "raquel": {
@@ -2356,15 +6108,149 @@
    600
   ],
   "files": [
-   "/models/raquel-lod0-4cc1c795cbcb.glb",
-   "/models/raquel-lod1-0326e631e185.glb",
-   "/models/raquel-lod2-f1e8b6180cba.glb"
+   "/models/raquel-lod0-3a1857344e2a.glb",
+   "/models/raquel-lod1-f7eafe4322bd.glb",
+   "/models/raquel-lod2-94ded3ccbf0a.glb"
   ],
   "ktx2": [
-   "/models/raquel-lod0-f8f27afd5932.glb",
-   "/models/raquel-lod1-17cfae9b6186.glb",
-   "/models/raquel-lod2-40ee4f89f25b.glb"
+   "/models/raquel-lod0-1f1f7a51d48a.glb",
+   "/models/raquel-lod1-580ee120517f.glb",
+   "/models/raquel-lod2-5ffefc4ac9f3.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2282
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2282
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4034
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.3394
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "esau": {
@@ -2372,7 +6258,7 @@
   "meters": [
    0.794,
    1.82,
-   0.549
+   0.548
   ],
   "tris": [
    8000,
@@ -2380,15 +6266,149 @@
    600
   ],
   "files": [
-   "/models/esau-lod0-4fee12d548d3.glb",
-   "/models/esau-lod1-e93c4ce198e2.glb",
-   "/models/esau-lod2-81fc67b361ed.glb"
+   "/models/esau-lod0-1997246c23f6.glb",
+   "/models/esau-lod1-0c301f90ac8f.glb",
+   "/models/esau-lod2-bce311c4963e.glb"
   ],
   "ktx2": [
-   "/models/esau-lod0-5e70479e53d6.glb",
-   "/models/esau-lod1-da6cc9f0aade.glb",
-   "/models/esau-lod2-cfd8cae8a0c9.glb"
+   "/models/esau-lod0-34f413f1e00f.glb",
+   "/models/esau-lod1-fb3b65436ea7.glb",
+   "/models/esau-lod2-4d57795f404a.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6534
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.4043
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4699
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.5335
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "miriam": {
@@ -2404,15 +6424,149 @@
    600
   ],
   "files": [
-   "/models/miriam-lod0-f2253c18e4c1.glb",
-   "/models/miriam-lod1-583b5ca3df04.glb",
-   "/models/miriam-lod2-470911939134.glb"
+   "/models/miriam-lod0-30ab44cf587d.glb",
+   "/models/miriam-lod1-9bb995d4e701.glb",
+   "/models/miriam-lod2-c6188c551275.glb"
   ],
   "ktx2": [
-   "/models/miriam-lod0-13b29715003a.glb",
-   "/models/miriam-lod1-9749d4021466.glb",
-   "/models/miriam-lod2-d3b461c7046d.glb"
+   "/models/miriam-lod0-38073e2eb163.glb",
+   "/models/miriam-lod1-94eeb08c2279.glb",
+   "/models/miriam-lod2-d548195f6b17.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2255
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2255
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4075
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.3346
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "rahab": {
@@ -2428,15 +6582,149 @@
    600
   ],
   "files": [
-   "/models/rahab-lod0-40b2f1e7741a.glb",
-   "/models/rahab-lod1-0218359a78c0.glb",
-   "/models/rahab-lod2-dd8c93aab9f6.glb"
+   "/models/rahab-lod0-c24439c5c4b8.glb",
+   "/models/rahab-lod1-f434afc294a5.glb",
+   "/models/rahab-lod2-91b6090f693c.glb"
   ],
   "ktx2": [
-   "/models/rahab-lod0-d57e403eb22a.glb",
-   "/models/rahab-lod1-58c73670c6f3.glb",
-   "/models/rahab-lod2-94245652080b.glb"
+   "/models/rahab-lod0-94278c24ca91.glb",
+   "/models/rahab-lod1-5ed690903600.glb",
+   "/models/rahab-lod2-f0bd0c07321b.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2447
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2447
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4184
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.3616
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "gedeon": {
@@ -2452,15 +6740,149 @@
    600
   ],
   "files": [
-   "/models/gedeon-lod0-2857c26bca91.glb",
-   "/models/gedeon-lod1-450e89281cd4.glb",
-   "/models/gedeon-lod2-198f6de32478.glb"
+   "/models/gedeon-lod0-90bf5ba46447.glb",
+   "/models/gedeon-lod1-70f330c503be.glb",
+   "/models/gedeon-lod2-3d7909519cb0.glb"
   ],
   "ktx2": [
-   "/models/gedeon-lod0-800f2bb0498c.glb",
-   "/models/gedeon-lod1-fdf950836ac3.glb",
-   "/models/gedeon-lod2-1e4c0213038c.glb"
+   "/models/gedeon-lod0-8a317a8d4073.glb",
+   "/models/gedeon-lod1-fd8ce650af3b.glb",
+   "/models/gedeon-lod2-5f79dfecc40f.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6234
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3742
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4592
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.5204
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "house-isr-m0": {
@@ -3076,15 +7498,149 @@
    600
   ],
   "files": [
-   "/models/samuel-lod0-ed75df47d2ca.glb",
-   "/models/samuel-lod1-83d08af41880.glb",
-   "/models/samuel-lod2-13aebaa9c805.glb"
+   "/models/samuel-lod0-e640702fcc89.glb",
+   "/models/samuel-lod1-4efb1db585f2.glb",
+   "/models/samuel-lod2-71ae8b7c7d12.glb"
   ],
   "ktx2": [
-   "/models/samuel-lod0-46f5b3bcc68a.glb",
-   "/models/samuel-lod1-c398f16b0306.glb",
-   "/models/samuel-lod2-b7b89c4c6070.glb"
+   "/models/samuel-lod0-fd3c9f89a219.glb",
+   "/models/samuel-lod1-84b4e7636ea5.glb",
+   "/models/samuel-lod2-32df68385e2b.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5587
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.336
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4437
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4635
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "david": {
@@ -3100,15 +7656,101 @@
    600
   ],
   "files": [
-   "/models/david-lod0-6311213a8153.glb",
-   "/models/david-lod1-437a50f3c6dc.glb",
-   "/models/david-lod2-33ba66da86f2.glb"
+   "/models/david-lod0-831dfa1bdfa2.glb",
+   "/models/david-lod1-2b877155fa8f.glb",
+   "/models/david-lod2-9f202072d43b.glb"
   ],
   "ktx2": [
-   "/models/david-lod0-381f3e6e025a.glb",
-   "/models/david-lod1-177b6f744d20.glb",
-   "/models/david-lod2-ec54c4f973a6.glb"
+   "/models/david-lod0-fde7bbbb248a.glb",
+   "/models/david-lod1-6f43879d0f1f.glb",
+   "/models/david-lod2-2671e95ee1ca.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5419
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2922
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4352
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4114
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "salomon": {
@@ -3120,19 +7762,153 @@
   ],
   "tris": [
    7999,
-   2500,
+   2499,
    600
   ],
   "files": [
-   "/models/salomon-lod0-0686ed528977.glb",
-   "/models/salomon-lod1-a165a429a561.glb",
-   "/models/salomon-lod2-6184b5940289.glb"
+   "/models/salomon-lod0-7f2c5c5214e2.glb",
+   "/models/salomon-lod1-f5181304f0fa.glb",
+   "/models/salomon-lod2-16ecb099f37e.glb"
   ],
   "ktx2": [
-   "/models/salomon-lod0-d7c2d424b61f.glb",
-   "/models/salomon-lod1-13cd330077cb.glb",
-   "/models/salomon-lod2-85fc895803cd.glb"
+   "/models/salomon-lod0-ca950024f752.glb",
+   "/models/salomon-lod1-07e52dbebd7f.glb",
+   "/models/salomon-lod2-c56c36a0c60a.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6298
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3855
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4617
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.5382
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "elias": {
@@ -3148,15 +7924,149 @@
    600
   ],
   "files": [
-   "/models/elias-lod0-6cd2b1cff456.glb",
-   "/models/elias-lod1-f85efb49a9c4.glb",
-   "/models/elias-lod2-888d73320b96.glb"
+   "/models/elias-lod0-64606fe995f6.glb",
+   "/models/elias-lod1-42873b51fb8e.glb",
+   "/models/elias-lod2-b47f533d6ec9.glb"
   ],
   "ktx2": [
-   "/models/elias-lod0-a6848ee62158.glb",
-   "/models/elias-lod1-fe07cca30c67.glb",
-   "/models/elias-lod2-9ff0f46fc132.glb"
+   "/models/elias-lod0-c158e83dca0f.glb",
+   "/models/elias-lod1-c031061d8645.glb",
+   "/models/elias-lod2-aa35b25b0055.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5996
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3664
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4555
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.5003
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "antonia": {
@@ -3635,15 +8545,149 @@
    600
   ],
   "files": [
-   "/models/maria-lod0-026309d0c905.glb",
-   "/models/maria-lod1-68895b16fe8c.glb",
-   "/models/maria-lod2-b3202be715b4.glb"
+   "/models/maria-lod0-e6eef2e8c5a3.glb",
+   "/models/maria-lod1-c765d90bc2d0.glb",
+   "/models/maria-lod2-ea56eeebea6b.glb"
   ],
   "ktx2": [
-   "/models/maria-lod0-dd3264766fb5.glb",
-   "/models/maria-lod1-3994bbfa2123.glb",
-   "/models/maria-lod2-0a2f7f702005.glb"
+   "/models/maria-lod0-0bf2cf42e4d6.glb",
+   "/models/maria-lod1-1b345697748c.glb",
+   "/models/maria-lod2-c5ac3991d03c.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2289
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2289
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4075
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.3519
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "jose-carpintero": {
@@ -3659,15 +8703,149 @@
    600
   ],
   "files": [
-   "/models/jose-carpintero-lod0-f31554998e38.glb",
-   "/models/jose-carpintero-lod1-60147be0af1a.glb",
-   "/models/jose-carpintero-lod2-647a66de416a.glb"
+   "/models/jose-carpintero-lod0-abac78d3cd7d.glb",
+   "/models/jose-carpintero-lod1-8fb60b87e3fe.glb",
+   "/models/jose-carpintero-lod2-4650b06dd546.glb"
   ],
   "ktx2": [
-   "/models/jose-carpintero-lod0-26c447ea9174.glb",
-   "/models/jose-carpintero-lod1-8744fea181f9.glb",
-   "/models/jose-carpintero-lod2-0307fdb57ed8.glb"
+   "/models/jose-carpintero-lod0-c445628bc805.glb",
+   "/models/jose-carpintero-lod1-68d6562d8205.glb",
+   "/models/jose-carpintero-lod2-fb7ca829c692.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5966
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3623
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4547
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4831
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "daniel": {
@@ -3683,15 +8861,149 @@
    600
   ],
   "files": [
-   "/models/daniel-lod0-2ac626460b27.glb",
-   "/models/daniel-lod1-93988f7110e7.glb",
-   "/models/daniel-lod2-3ea93ecf8768.glb"
+   "/models/daniel-lod0-c2f0c0a752cc.glb",
+   "/models/daniel-lod1-6fc8385e8675.glb",
+   "/models/daniel-lod2-89298bb681a4.glb"
   ],
   "ktx2": [
-   "/models/daniel-lod0-4cc35eb75d5b.glb",
-   "/models/daniel-lod1-48d5fa6914e7.glb",
-   "/models/daniel-lod2-b91d1c22101f.glb"
+   "/models/daniel-lod0-932088958338.glb",
+   "/models/daniel-lod1-97abbe500476.glb",
+   "/models/daniel-lod2-ea515d3dacfc.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5853
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3467
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4508
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4648
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "ester": {
@@ -3707,15 +9019,149 @@
    600
   ],
   "files": [
-   "/models/ester-lod0-081ee36ddf3a.glb",
-   "/models/ester-lod1-f482e89542c3.glb",
-   "/models/ester-lod2-46245389e286.glb"
+   "/models/ester-lod0-25dcb35a0815.glb",
+   "/models/ester-lod1-cbadde2e86ba.glb",
+   "/models/ester-lod2-ceaecf06b5e9.glb"
   ],
   "ktx2": [
-   "/models/ester-lod0-542a7a5a99f4.glb",
-   "/models/ester-lod1-7d5e8e7440a5.glb",
-   "/models/ester-lod2-ee1fe13e4995.glb"
+   "/models/ester-lod0-a46d963c69ee.glb",
+   "/models/ester-lod1-adab1426eca0.glb",
+   "/models/ester-lod2-673ecf6a7339.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.4184
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.4184
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4759
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.5546
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "juan-apostol": {
@@ -3727,19 +9173,153 @@
   ],
   "tris": [
    8000,
-   2500,
+   2499,
    600
   ],
   "files": [
-   "/models/juan-apostol-lod0-d6cd83e6a128.glb",
-   "/models/juan-apostol-lod1-93ee524ee841.glb",
-   "/models/juan-apostol-lod2-734de64d2904.glb"
+   "/models/juan-apostol-lod0-dc82b8258f74.glb",
+   "/models/juan-apostol-lod1-68ebda5e6da5.glb",
+   "/models/juan-apostol-lod2-e2b6b8de2594.glb"
   ],
   "ktx2": [
-   "/models/juan-apostol-lod0-379b3d955ec9.glb",
-   "/models/juan-apostol-lod1-cc20d3e1fec0.glb",
-   "/models/juan-apostol-lod2-e17b4645a80c.glb"
+   "/models/juan-apostol-lod0-eddf31f358e8.glb",
+   "/models/juan-apostol-lod1-2c4f37991e7b.glb",
+   "/models/juan-apostol-lod2-532baec9d473.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5512
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3347
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4431
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4734
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "silas": {
@@ -3779,15 +9359,149 @@
    600
   ],
   "files": [
-   "/models/timoteo-lod0-f50ee162f787.glb",
-   "/models/timoteo-lod1-b871b2d65254.glb",
-   "/models/timoteo-lod2-f4d7b06a9d2f.glb"
+   "/models/timoteo-lod0-905a2e9972c4.glb",
+   "/models/timoteo-lod1-b82fc8c42ae7.glb",
+   "/models/timoteo-lod2-800608b8d8e4.glb"
   ],
   "ktx2": [
-   "/models/timoteo-lod0-e7b69d53c9df.glb",
-   "/models/timoteo-lod1-8d5f8ad54f6f.glb",
-   "/models/timoteo-lod2-83a705024dfb.glb"
+   "/models/timoteo-lod0-144747b57d7e.glb",
+   "/models/timoteo-lod1-b5b28481db10.glb",
+   "/models/timoteo-lod2-d08e030868a2.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5387
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3346
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4398
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4552
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "lucas": {
@@ -3803,15 +9517,149 @@
    599
   ],
   "files": [
-   "/models/lucas-lod0-8f4729468766.glb",
-   "/models/lucas-lod1-da31a364b7bd.glb",
-   "/models/lucas-lod2-ce9e4efcfecb.glb"
+   "/models/lucas-lod0-3892c3767630.glb",
+   "/models/lucas-lod1-eb9ec27d5810.glb",
+   "/models/lucas-lod2-2347c931d068.glb"
   ],
   "ktx2": [
-   "/models/lucas-lod0-51756b9c2ab8.glb",
-   "/models/lucas-lod1-8a308fcdfaaf.glb",
-   "/models/lucas-lod2-8c9f748d8fa8.glb"
+   "/models/lucas-lod0-f2c6f61ae9db.glb",
+   "/models/lucas-lod1-d9699707bd57.glb",
+   "/models/lucas-lod2-809853ed02f1.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5783
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3447
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4462
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4643
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "nehemias": {
@@ -3827,15 +9675,149 @@
    600
   ],
   "files": [
-   "/models/nehemias-lod0-c28e3b0b4047.glb",
-   "/models/nehemias-lod1-336fb240338c.glb",
-   "/models/nehemias-lod2-42974e0fff3e.glb"
+   "/models/nehemias-lod0-8c7cdae4d301.glb",
+   "/models/nehemias-lod1-4bf5efc7a0f7.glb",
+   "/models/nehemias-lod2-61389e729029.glb"
   ],
   "ktx2": [
-   "/models/nehemias-lod0-ed23d66448c6.glb",
-   "/models/nehemias-lod1-a2e754118511.glb",
-   "/models/nehemias-lod2-87961f68ed1b.glb"
+   "/models/nehemias-lod0-833ef96cde0e.glb",
+   "/models/nehemias-lod1-41e5e954fcbc.glb",
+   "/models/nehemias-lod2-4453fa96b61b.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5855
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3488
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4499
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4724
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "jonas": {
@@ -3851,15 +9833,149 @@
    600
   ],
   "files": [
-   "/models/jonas-lod0-bb9119f608ba.glb",
-   "/models/jonas-lod1-0f0a426aa540.glb",
-   "/models/jonas-lod2-1019d82fccad.glb"
+   "/models/jonas-lod0-16995ce3c8d5.glb",
+   "/models/jonas-lod1-41f1e7255f3f.glb",
+   "/models/jonas-lod2-420c211e08b6.glb"
   ],
   "ktx2": [
-   "/models/jonas-lod0-13db95c8c84c.glb",
-   "/models/jonas-lod1-8ffc68140c16.glb",
-   "/models/jonas-lod2-c94a68fbb51b.glb"
+   "/models/jonas-lod0-ea313ea9b990.glb",
+   "/models/jonas-lod1-4d892f764b43.glb",
+   "/models/jonas-lod2-83d4bb3af804.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.5548
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.334
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4461
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4773
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "faraon": {
@@ -3875,15 +9991,101 @@
    600
   ],
   "files": [
-   "/models/faraon-lod0-b090febb1cdd.glb",
-   "/models/faraon-lod1-13833e335c13.glb",
-   "/models/faraon-lod2-03877d599b92.glb"
+   "/models/faraon-lod0-d210f37ecfe8.glb",
+   "/models/faraon-lod1-2e2f35a7349d.glb",
+   "/models/faraon-lod2-6edb705e2d75.glb"
   ],
   "ktx2": [
-   "/models/faraon-lod0-311a456cdc31.glb",
-   "/models/faraon-lod1-b649325ebede.glb",
-   "/models/faraon-lod2-906335f48aa6.glb"
+   "/models/faraon-lod0-ca88967427a8.glb",
+   "/models/faraon-lod1-cd2a7472eff5.glb",
+   "/models/faraon-lod2-d0f7d850c551.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6241
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3866
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4631
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.5261
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "nabucodonosor": {
@@ -3899,15 +10101,149 @@
    600
   ],
   "files": [
-   "/models/nabucodonosor-lod0-8931fa3ee473.glb",
-   "/models/nabucodonosor-lod1-fc412f255576.glb",
-   "/models/nabucodonosor-lod2-ed33d5cc3af6.glb"
+   "/models/nabucodonosor-lod0-f11345a9e3e1.glb",
+   "/models/nabucodonosor-lod1-b12adab9173b.glb",
+   "/models/nabucodonosor-lod2-fcf4dacfa177.glb"
   ],
   "ktx2": [
-   "/models/nabucodonosor-lod0-fafbe149f0cc.glb",
-   "/models/nabucodonosor-lod1-af9919a912a4.glb",
-   "/models/nabucodonosor-lod2-c3b8e44da6fa.glb"
+   "/models/nabucodonosor-lod0-07be10ef7ec9.glb",
+   "/models/nabucodonosor-lod1-a5846ed20c65.glb",
+   "/models/nabucodonosor-lod2-62483a7fa945.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6331
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3763
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4602
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.4891
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "adan": {
@@ -3923,15 +10259,101 @@
    600
   ],
   "files": [
-   "/models/adan-lod0-a26673670107.glb",
-   "/models/adan-lod1-9f2a547d9c85.glb",
-   "/models/adan-lod2-f1306ae6544e.glb"
+   "/models/adan-lod0-e10d2f1efe08.glb",
+   "/models/adan-lod1-fc54c8847bec.glb",
+   "/models/adan-lod2-e8edafbca1e5.glb"
   ],
   "ktx2": [
-   "/models/adan-lod0-99b5dedf1536.glb",
-   "/models/adan-lod1-9708f53675b8.glb",
-   "/models/adan-lod2-a62c34a0de7b.glb"
+   "/models/adan-lod0-d7d7cec04da6.glb",
+   "/models/adan-lod1-b4607c9ccab7.glb",
+   "/models/adan-lod2-4d4a3db13226.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 31,
+     "seconds": 1.0333,
+     "stride": 1.6364
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.3809
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4576
+    },
+    "idle": {
+     "start": 104,
+     "frames": 298,
+     "seconds": 9.9333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.5017
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  },
  "eva": {
@@ -3943,19 +10365,153 @@
   ],
   "tris": [
    7999,
-   2499,
+   2498,
    600
   ],
   "files": [
-   "/models/eva-lod0-089a6ffc02af.glb",
-   "/models/eva-lod1-ad20836dac23.glb",
-   "/models/eva-lod2-ada5c701271a.glb"
+   "/models/eva-lod0-1d764c3a2702.glb",
+   "/models/eva-lod1-0e99188d31b0.glb",
+   "/models/eva-lod2-0f52f4565b28.glb"
   ],
   "ktx2": [
-   "/models/eva-lod0-2c4cb3684d66.glb",
-   "/models/eva-lod1-fece8f8d8924.glb",
-   "/models/eva-lod2-58a1da47ca61.glb"
+   "/models/eva-lod0-1b39bace6993.glb",
+   "/models/eva-lod1-62d299cd8d3e.glb",
+   "/models/eva-lod2-9135a5de0461.glb"
   ],
+  "anim": {
+   "family": "mixamo",
+   "file": "/models/mixamo-clips-40b384c62264.glb",
+   "bones": 22,
+   "fps": 30,
+   "clips": {
+    "walk": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2646
+    },
+    "walk-female": {
+     "start": 31,
+     "frames": 35,
+     "seconds": 1.1667,
+     "stride": 1.2646
+    },
+    "walk-old": {
+     "start": 66,
+     "frames": 38,
+     "seconds": 1.2667,
+     "stride": 0.4237
+    },
+    "idle": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "idle-female": {
+     "start": 402,
+     "frames": 250,
+     "seconds": 8.3333,
+     "stride": 0
+    },
+    "talk": {
+     "start": 652,
+     "frames": 308,
+     "seconds": 10.2667,
+     "stride": 0
+    },
+    "pray": {
+     "start": 960,
+     "frames": 58,
+     "seconds": 1.9333,
+     "stride": 0
+    },
+    "sit": {
+     "start": 1018,
+     "frames": 192,
+     "seconds": 6.4,
+     "stride": 0
+    },
+    "point": {
+     "start": 1210,
+     "frames": 108,
+     "seconds": 3.6,
+     "stride": 0
+    },
+    "carry": {
+     "start": 1318,
+     "frames": 189,
+     "seconds": 6.3,
+     "stride": 0
+    },
+    "bow": {
+     "start": 1507,
+     "frames": 82,
+     "seconds": 2.7333,
+     "stride": 0
+    },
+    "look": {
+     "start": 1589,
+     "frames": 190,
+     "seconds": 6.3333,
+     "stride": 0
+    },
+    "work": {
+     "start": 1779,
+     "frames": 287,
+     "seconds": 9.5667,
+     "stride": 0
+    },
+    "dig": {
+     "start": 2066,
+     "frames": 163,
+     "seconds": 5.4333,
+     "stride": 0
+    },
+    "plant": {
+     "start": 2229,
+     "frames": 224,
+     "seconds": 7.4667,
+     "stride": 0
+    },
+    "water": {
+     "start": 2453,
+     "frames": 168,
+     "seconds": 5.6,
+     "stride": 0
+    },
+    "pick-fruit": {
+     "start": 2621,
+     "frames": 240,
+     "seconds": 8,
+     "stride": 0
+    },
+    "milk": {
+     "start": 2861,
+     "frames": 135,
+     "seconds": 4.5,
+     "stride": 0
+    },
+    "kneel": {
+     "start": 2996,
+     "frames": 128,
+     "seconds": 4.2667,
+     "stride": 0
+    },
+    "carry-walk": {
+     "start": 3124,
+     "frames": 41,
+     "seconds": 1.3667,
+     "stride": 1.3759
+    },
+    "pull": {
+     "start": 3165,
+     "frames": 140,
+     "seconds": 4.6667,
+     "stride": 0
+    }
+   }
+  },
   "referenceFrom": "Meshy text-to-image from a prompt following the Bible and JW publications"
  }
 }

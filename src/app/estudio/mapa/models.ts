@@ -80,6 +80,9 @@ export type ModelInstance = {
    * `fall-back` or `fall-front`. Before then it walks or stands as usual. Set
    * it before the copies go to the layer, or call `touch()` after changing it
    * on a copy that doesn't move.
+   * A clip that isn't `once` (a Mixamo person's talk, pray, dig…) loops
+   * instead, from the start on the free clock (animation.ts animTime: a
+   * worker at it all day), whatever the story's clock says.
    */
   clip?: { name: string; start: number };
   /**

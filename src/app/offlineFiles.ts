@@ -50,7 +50,8 @@ export const offlineFiles = (group: OfflineGroup): OfflineList =>
           // Each device its own set (estudio/mapa/models.ts): the phones' budget
           // the KTX2 pictures, the rest WebP. A device that changes sets has
           // the other pruned.
-          ...Object.values(models).flatMap((m) => [...(MEMORY_TIER === "low" && "ktx2" in m ? m.ktx2 : m.files), ...("anim" in m ? [m.anim.file] : [])]),
+          // The Mixamo people share one motions file: listed once.
+          ...new Set(Object.values(models).flatMap((m) => [...(MEMORY_TIER === "low" && "ktx2" in m ? m.ktx2 : m.files), ...("anim" in m ? [m.anim.file] : [])])),
           // Their pictures' transcoder (KTX2, estudio/mapa/gltf.ts BASIS_FILES;
           // named here so the home page doesn't load three's loaders).
           "/basis/basis_transcoder.js",

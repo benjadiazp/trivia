@@ -41,3 +41,6 @@ next-env.d.ts
 
 # cloudflare (wrangler dev and deploy)
 /.wrangler/
+
+# Mixamo round trip (scripts/import-mixamo.mjs): uploads, rigged downloads, clips
+.mixamo/

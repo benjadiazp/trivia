@@ -201,13 +201,15 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
       if (!file) return Promise.reject(new Error(`No hay archivo para ${model}`));
       p = Promise.all([
         modelLoader(renderer).loadAsync(file),
-        entry.anim ? animTexture(entry.anim) : Promise.resolve(null),
+        entry.anim && entry.anim.family !== "mixamo" ? animTexture(entry.anim) : Promise.resolve(null),
         // Its size as downloaded (already in the cache once the loader has it).
         fetch(file)
           .then((r) => r.arrayBuffer())
           .then((b) => b.byteLength)
           .catch(() => null),
-      ]).then(([gltf, texture, bytes]) => {
+      ]).then(async ([gltf, baked, bytes]) => {
+        // A Mixamo person's texture is made from its level's skeleton (animation.ts).
+        const texture = entry.anim?.family === "mixamo" ? await animTexture(entry.anim, gltf.scene.userData.mixamoRig, model) : baked;
         gltf.scene.traverse((o) => {
           const mesh = o as THREE.Mesh;
           if (!mesh.isMesh) return;
@@ -363,8 +365,8 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
         state.setXYZW(0, 1, 0, b.t / clip.seconds, 0);
       } else {
         uniforms.animWalk.value.set(clip.start, clip.frames);
-        // A walk loops; anything else (a fall) holds its last frame.
-        const phase = o.clip === "walk" ? (b.t / clip.seconds) % 1 : Math.min(b.t / clip.seconds, (clip.frames - 1) / clip.frames);
+        // A clip loops (walking, talking, at work); a fall holds its last frame.
+        const phase = !clip.once ? (b.t / clip.seconds) % 1 : Math.min(b.t / clip.seconds, (clip.frames - 1) / clip.frames);
         state.setXYZW(0, 1, phase, 0, 1);
       }
       state.needsUpdate = true;
