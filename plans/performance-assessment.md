@@ -292,7 +292,7 @@ Effort: S (hours), M (a day), L (days). Every item is in scope (owner).
 |---|---|---|---|---|---|---|
 | 11 | **KTX2 textures for the models** (BasisU via `KTX2Loader`, transcoded to ASTC on iPad/iPhone and BC7 on the Mac). UASTC for normals and ORM, ETC1S or UASTC for colour. Import pipeline: `gltf-transform` `toktx`/`ktxfix`. | model textures −75 % on the GPU (Jerusalén −55 MB, a story −105 MB); faster first draw (no WebP decode on the main thread) | none with UASTC; ETC1S colour **minor** | M | download size: UASTC+zstd is larger than WebP (±20–60 %); ETC1S is smaller. Measure per kind and pick | scripts/import-models.mjs, models.ts / webgpu/models.ts (loader), public/models (re-import), offlineFiles.ts |
 | 12 | (d) **done (package 4)**; (c) is the post chain's passes (package 5). **three's per-draw CPU**: (a) the models' per-object uniforms (`listBase`, `local`, `localNormal`, `localInverse`) into one storage buffer indexed by draw (~0.5 ms); (b) merge the terrain chunks per level into one geometry, or one indirect draw per level, with a texture array for the tiles' pictures (≤ 0.8 ms at street); (c) skip `render()` calls with nothing to draw (5 a frame); (d) `matrixWorldAutoUpdate = false` on static groups (`updateMatrixWorld` is 30–70 ms/s). | −1.5…−2.5 ms CPU a frame | none | M–L | terrain merging must keep per-piece LOD, ridge hiding, pads, shadow twins (estudio.md) | webgpu/models.ts, scene.ts (terrain), terrain.ts, webgpu/ground.ts |
-| 13 | (first step done, 2026-12-11: the driven copies API in webgpu/models.ts; the steering not, see "Follow-ups: ecology, planting…") **Dynamic copies on the GPU**: crowds' and walkers' steering (row 1) in compute, positions in the models' storage buffer, nothing copied from the CPU each frame. | −2…−3 ms CPU at a town (models + towns parts) | none | L | walk collisions and inspect picking read positions (read back at 5 Hz) | crowd.ts, towns.ts (walkers), webgpu/models.ts, inspect.ts |
+| 13 | (done, 2026-12-11: the driven copies API, then the towns' crowds stepped on the GPU by default, `?gente=cpu` on the CPU; see "Follow-ups: ecology, planting…", 4 and 5. The towns' `walkers` (flocks) and the camp's crowd stay on the CPU) **Dynamic copies on the GPU**: crowds' and walkers' steering (row 1) in compute, positions in the models' storage buffer, nothing copied from the CPU each frame. | −2…−3 ms CPU at a town (models + towns parts) | none | L | walk collisions and inspect picking read positions (read back at 5 Hz) | crowd.ts, towns.ts (walkers), webgpu/models.ts, inspect.ts |
 | 14 | **Screen-size LOD** instead of distance (radius × projection / distance, with the current distances as the defaults at 1470 px): the same look at 1×, fewer triangles on a small screen, more detail at 2×. And a GPU triangle budget per frame (the 120/1500/12000 caps WebGL has; the WebGPU path draws up to 5 M at street). | GPU −10…−30 % on the iPhone; none on the Mac | none | S | — | models.ts (LEVELS), webgpu/models.ts (cull) |
 | 15 | **Hi-Z occlusion** (row 6): a depth pyramid from the last frame's scene-pass depth (the post pipeline already has it), tested in the models' compute cull per copy and per shadow cascade. The hill test extended to whole towns, fields and plant groups. | at street level most houses behind the first row: GPU −20…−40 % of the models' cost, shadow passes likewise | none | M | a one-frame lag on fast turns (conservative test plus a guard band) | webgpu/models.ts, webgpu/post.ts (expose depth), scene.ts (hills) |
 | 16 | (done as an option, package 5: −37…−44 % at 2×, not the default) **Temporal upsampling**: render the scene pass at 0.67–0.8× and let TRAA reconstruct at 1× (FSR-2-like). Dynamic resolution then acts on the pass, not the canvas. | GPU −30…−50 % at 2× (iPad); post targets −50 % memory | **minor** (to compare by eye at street level) | M | TRAA disocclusion blur on walkers and water | webgpu/post.ts, scene.ts (`setRatio`) |
@@ -1236,7 +1236,7 @@ The budgeted steps' longest are the towns (81 ms) and `models place`
     driven slot and that no other moving copy changed: 64 and 4,000 of
     the ~25,000 moving copies at Jerusalén's street, every slot right,
     none of the others touched, no page errors.
-- **Not done: the steering itself on the GPU.** What stands in the way,
+- **Not done then: the steering itself on the GPU** (done since: 5 below). What stood in the way,
   found here:
   - The contact shadows (the WebGPU default) read every moving copy's
     `inst.position` on the CPU each frame (contactShadows.ts, package 1's):
@@ -1265,6 +1265,108 @@ The budgeted steps' longest are the towns (81 ms) and `models place`
   - Checked: the ground's pictures hold no height (the tiles' `kind`
     picture is sea depth, water, and green against sand; the colour
     picture is the photo), so the GPU has no ground height to sample.
+
+**5. #13: the crowds stepped on the GPU** (agent a1d, 2026-12-11; eed396a,
+on the API above). The towns' crowds are now stepped in compute passes by
+default; `?gente=cpu` keeps crowd.ts's stepping, as before. Files:
+webgpu/crowd.ts (new), crowdGround.ts (new), crowd.ts (`brain`), the
+marked hooks in towns.ts, scene.ts and contactShadows.ts, and
+webgpu/models.ts (`addPass` takes a function).
+- **What runs where.** Per town, three passes a frame: a snapshot of where
+  everyone is, the leaders (their path's edge, the neighbours' slowing and
+  stepping aside, the side of the street, the step along, the ground, the
+  trail for the group) and the group members on the leader's trail; each
+  writes its place into the models' `posYaw` at the slot `onPlaced` gave.
+  The people's state lives in the crowd's own buffers, in the town's own
+  frame (Babilonia is ~90 units from the map's middle: a float's step
+  there is ~8 cm). `posYaw` is only an output: a new list of copies writes
+  the CPU's (read-back) places there, and the same frame's passes write
+  the GPU's over them. The CPU keeps the decisions (crowd.ts `brain`:
+  `wait` counts a wait down and sets off on a new route, `arrive`): a new
+  trip goes as a command (its stretch of a path pool, its length, a trip
+  number the pass adopts when it changes), so the CPU never writes what the
+  GPU steps. Places and arrivals come back at 5 Hz (picking, walking among
+  them, the statistics): a person waits up to 0.2 s longer at a stop.
+  Neighbours: all pairs of a town's leaders, from the snapshot (the CPU
+  stepped them in order, each seeing those before it moved).
+- **Ground** (crowdGround.ts): a patch of the drawn ground's own vertices
+  round the town's streets, at full relief, sampled with the mesh's
+  two-triangle rule times the relief (a uniform), then the raised courts,
+  platforms and steps as boxes or outlines (townBuild.ts surfaceOf). Which
+  grid draws the ground there isn't asked of the scene: ultra, fine, the
+  detailed map's every other sample and the wide map's are tried, finest
+  first, against the CPU's ground at 64 points; the first within 1 cm is
+  kept (a 2 m grid otherwise). A new ground epoch checks the patch at 48
+  street points and makes it again only if it moved. Feet against the
+  CPU's `surfaceAt` (?depurar `towns.crowdFeet`), every person and group
+  member, read back:
+
+| Town | grid | worst foot (mm) |
+|---|---|---|
+| Jerusalén 30 (600 people, 684 in groups, 2 raised: the temple mount) | ultra | 0.16 |
+| Capernaúm 30 (98) | ultra | 0.03 |
+| Cesarea 30 (564) | ultra | 0.004 |
+| Babilonia -539 (600, 7 raised) | wide | 0.007 |
+| Éfeso 55 (600) | wide | 0.04 |
+
+- **Contact shadows**: contactShadows.ts leaves driven copies out; each GPU
+  town draws its own cards (one instanced draw, the same falloff and
+  look) from the places the passes wrote that frame, the range and fade in
+  the vertex stage: they don't trail the walkers.
+- **The same behaviour.** Jerusalén's street, 40 s each, sampled every
+  0.5 s (`towns.crowdStats`), one build, `?gente=cpu` against the default:
+
+| | CPU | GPU |
+|---|---|---|
+| trips begun a minute | 603 | 591 |
+| share walking | 0.904 | 0.905 |
+| speed mean (m/s) | 1.208 | 1.208 |
+| speed p10 / p90 | 0.92 / 1.43 | 0.85 / 1.65 |
+| nearest other, p10 / p50 (m) | 2.24 / 13.7 | 2.12 / 13.5 |
+| closer than 40 cm (pairs a sample) | 4.3 | 4.2 |
+| group member from its leader, mean / p90 (m) | 1.53 / 2.19 | 1.53 / 2.19 |
+| feet off the surface | 0 | 0 (< 0.2 mm) |
+
+  The wider speed spread on the GPU is the measurement's: its places come
+  back at 5 Hz, so a 0.5 s sample spans 0.4-0.6 s of walking.
+- **Measured** (bench lock, load 4-7; the base build served beside the new
+  one; the phone proxy slows the CPU 4× but not the GPU, so its GPU column
+  says nothing of an iPhone's):
+
+| Jerusalén 30 | before | after |
+|---|---|---|
+| Mac street probe: crowd `step` self time | 26.8 ms/s (~0.45 ms a frame) | gone |
+| Mac street probe: towns part / models part (ms) | 0.39 / 0.95 | 0.06 / 1.96* |
+| Mac street probe: JS allocation | 39.6 MB/s | 16.9 MB/s |
+| Mac street probe: GPU compute | 0.95 ms | 1.31 ms (600 people, all pairs) |
+| Mac frames, street, 2 runs: towns part (ms) | 0.43-0.92 | ≤ 0.05 |
+| Mac frames, street: mean / p95 (ms) | 16.7 / 16.7-16.8 | 16.7 / 16.7-16.8 |
+| phone frames, street, interleaved: towns part (ms) | 0.36-0.40 | 0.05 or under |
+| phone frames, street: models part (ms) | 1.48-1.49 | 1.19-1.25 |
+| phone frames, street: mean / p95 (ms) | 17.0-17.1 / 16.8 | 17.1 / 16.8 |
+| phone frames, 1 km: towns part (ms) | 0.30-0.32 | 0.05 or under |
+| phone street probe: crowd `step` self time | 13.9 ms/s | gone |
+
+  (* the probe's models part varies run to run, 0.95-2.0 ms on both builds;
+  the frame runs read it 0.97-1.46 before, 0.96-1.15 after.) Hitches from a
+  settled map (`--hitch year,fly,story`), longest frame (frames > 50 ms):
+
+| | Mac before | Mac after | phone before | phone after |
+|---|---|---|---|---|
+| year -1000 → 30 | 83 (2) | 50 (1) | 233 (6) | 150 (5) |
+| fly | 67 (2) | 33 (0) | 133 (29) | 100 (23) |
+| story | 150 (5) | 100 (2) | 233 (32) | 183 (9) |
+
+  No new hitch; a town's crowd is handed over on the frame budget (its
+  ground's patch in steps, then its passes made and run once there), and
+  the passes of every town are the same shaders (counts as uniforms), so
+  they share pipelines. The draws at the street read 84 in the very first
+  run of the base build and 120-125 in every later run of either build:
+  the view's own variance, not this change.
+- **Found on the way**: TSL names every `Loop` variable `i`, so a loop
+  inside another reads the inner one where the outer was meant (the
+  raised surfaces' outline test put the whole town on the temple mount's
+  court): name them (`name:`; three's types don't list it).
 
 **For other owners, found on the way:**
 - Package 4: the planting worker's chunk is not in the offline save
