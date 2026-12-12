@@ -3065,4 +3065,19 @@ after 10 s).
     rebuild restarting on streamed tiles (9-18 restarts on both builds,
     the same code). Left as row 48's price; `reflejos=0` takes the
     mirror's part away.
+  - **Final, on the merged build** (563d413: this work plus the static
+    export, served by `wrangler dev`), machine quiet (load 3-5),
+    interleaved with a2bdd30 (`next start`), longest ms / frames over
+    50 ms / made in a frame: story, Mac, this build 100/1/3, 67/1/3;
+    a2bdd30 83/2/22, 67/2/23. Story, phone proxy: this build 317/14/6,
+    200/16/5; a2bdd30 183/13/19, 200/13/19 (the longest on both the frame
+    ~130 ms after the journey is chosen, year change and flight start).
+    Lake: this build 83/1, 83/6; a2bdd30 83/8, 183/3. At this load the
+    story and the lake are at production's level; the 30-50 ms gaps seen
+    at load 5-7 above did not show.
+  - `bench/baseline.json` re-saved on 563d413 (runs 2, all 14 default
+    scenarios in three parts merged, WebGPU only, load 3-7): 59.9-60 fps
+    everywhere, p95 16.7-16.8 ms, longest frame 0; year rounds flat
+    (709-760 MB GPU, heap after a collection ~850-866 MB); `arrastre`
+    peak heap 1081-1112 MB.
 
