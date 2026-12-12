@@ -21,6 +21,7 @@ import type { Pad } from "./pads";
 import { regroundWall, wallBlocks } from "./cityWalls";
 import { guardOf, planKey } from "./townPlan";
 import { BUDGET } from "./memory";
+import { houseTint } from "./cityProfiles";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, monumentKey, streetRibbon, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type Ribbon, type TownPlace } from "./townBuild";
 import { townGround, type TileData, type TileLevel } from "./townGround";
@@ -902,6 +903,7 @@ export function createTowns(ctx: TownContext) {
    * and the streets' meshes) in steps, out of sight; then everything swapped
    * in one step, so no frame shows new streets under old houses.
    */
+  const tinted = new WeakSet<Built>();
   function* finishSteps(j: Job): Generator<unknown, void, undefined> {
     let cpu = 0;
     let t = performance.now();
@@ -916,6 +918,14 @@ export function createTowns(ctx: TownContext) {
         regroundOne(b);
         pause();
         yield "finish";
+      }
+    // [palette hook, row 2] The houses' plaster and roof in their land's
+    // colours (cityProfiles.ts houseTint), once per town built, here on the
+    // main thread for a town from the worker or built here alike.
+    for (const b of next)
+      if (!tinted.has(b)) {
+        tinted.add(b);
+        for (const m of b.models) m.tint = houseTint(m.model, b.id, m.position.x, m.position.z);
       }
     const nextCrossings: Map<string, [number, number][]>[] = [];
     for (const b of next) {

@@ -35,6 +35,9 @@ import {
   floor,
   fract,
   select,
+  smoothstep,
+  mix,
+  normalWorld,
   instanceIndex,
   int,
   ivec2,
@@ -125,6 +128,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     return i;
   };
 
+  /** The copies that may carry a tint (models.ts `tint`): the houses. */
+  const tintable = (model: string) => model.startsWith("house-");
+
   /** [reflections hook, row 48] Which models the mirror draws: the houses, the great buildings, walls and gates, the boats and ships (not people, animals or trees). */
   const reflects = (model: string) => MODELS[model]?.kind === "hero" || /^(house|rahab-house|wall-|city-gate|fishing-boat|merchant-ship|tent)/.test(model);
 
@@ -164,7 +170,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let capacity = 0;
   let posYaw!: THREE.StorageBufferAttribute; // x, y, z, yaw
   let scaleStretch!: THREE.StorageBufferAttribute; // scale (world), stretch x, y, z
-  let tilts!: THREE.StorageBufferAttribute; // lean forward and sideways (radians; models.ts `tilt`)
+  // Lean forward and sideways (radians; models.ts `tilt`), then the tint of
+  // its plaster and of its roof (models.ts packTint; 0: none): the tint
+  // rides in the lean's buffer, not one more (the vertex stage of an
+  // animated material binds 7 of the 8 storage buffers allowed).
+  let tilts!: THREE.StorageBufferAttribute;
   // radius, distance scale, model, flags (SHOWN, PLAIN: not stretched, CLIP:
   // plays its own clip). Flags, not more buffers: a compute stage may bind
   // only 8 storage buffers everywhere (Apple GPUs allow 10).
@@ -190,7 +200,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   // gait and the cull; the buffers' generation (posYaw is made anew when the
   // copies outgrow it, and the passes must be made again on it); and who
   // wants to know each placement's slots.
-  const drivenPasses: N[] = [];
+  // A pass, or a function giving this frame's passes (null: none), called
+  // right before the dispatch: it can hand over the time since it last ran
+  // (webgpu/crowd.ts), so a frame that dispatches twice (set() then the
+  // frame's own update) doesn't step twice.
+  const drivenPasses: (N | (() => N[] | null))[] = [];
   let generation = 0;
   const placedListeners = new Set<(slotOf: (inst: ModelInstance) => number) => void>();
   let remakeCull = () => {};
@@ -324,7 +338,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     generation++;
     posYaw = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     scaleStretch = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    tilts = new THREE.StorageBufferAttribute(new Float32Array(cap * 2), 2);
+    tilts = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     info = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     animState = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
     play = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
@@ -531,7 +545,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     vertex = {
       pos: storage(posYaw, "vec4", cap).toReadOnly(),
       scale: storage(scaleStretch, "vec4", cap).toReadOnly(),
-      tilt: storage(tilts, "vec2", cap).toReadOnly(),
+      tilt: storage(tilts, "vec4", cap).toReadOnly(),
       anim: storage(animState, "vec4", cap).toReadOnly(),
       play: storage(play, "vec4", cap).toReadOnly(),
       list: storage(list, "uint", cap * S).toReadOnly(),
@@ -541,7 +555,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     pageMaterials.clear();
     for (const d of draws) {
       (d.mesh.material as THREE.Material).dispose();
-      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim);
+      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted);
     }
   };
 
@@ -701,14 +715,45 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   // In the render's shared group, not copied into each draw's own buffer.
   const animTimeNode: N = uniform(0).setGroup(renderGroup).onRenderUpdate(() => animTime.value);
   const clipClockNode: N = uniform(0).setGroup(renderGroup).onRenderUpdate(() => clipClock.value);
-  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
+  // --- A house's tint (models.ts packTint): plaster and roof, read per copy ----------
+  /** A packed tint as a multiplier (0: none, white). */
+  const decodeTint = (p: N): N => {
+    const q: N = uint(p);
+    const c: N = vec3(float(q.bitAnd(uint(255))), float(q.shiftRight(uint(8)).bitAnd(uint(255))), float(q.shiftRight(uint(16)).bitAnd(uint(255)))).div(128);
+    return select(p.lessThan(0.5), vec3(1), c);
+  };
+  /** The copy's plaster and roof tints, worked out in the vertex stage (from the draw's list, as placeCopy). */
+  const copyTint = (listBaseOf?: N) => {
+    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
+    const listBase: N = listBaseOf ?? uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x);
+    const t: N = vertex.tilt.element(vertex.list.element(listBase.add(instanceIndex)));
+    return { plaster: varying(decodeTint(t.z)), roof: varying(decodeTint(t.w)) };
+  };
+  /**
+   * The tint on a colour: the roof's where `roofness` (what faces up), the
+   * plaster's elsewhere, only on the light parts of the picture (plaster,
+   * whitewash, rolled clay): doors, timber, openings and shadowed recesses
+   * keep their own colour.
+   */
+  const tintAlbedo = (rgb: N, plaster: N, roof: N, roofness: N): N => {
+    const light: N = smoothstep(0.1, 0.32, rgb.dot(vec3(0.2126, 0.7152, 0.0722)));
+    return rgb.mul(mix(vec3(1), mix(plaster, roof, roofness), light));
+  };
+  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));
-    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}`;
+    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}`;
     let m = nodeMaterials.get(key);
     if (!m) {
       const masonry = source.userData.masonry as number | undefined;
-      const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial);
+      // Only the houses carry a tint: people's and trees' pipelines stay as they were.
+      const tint = tinted ? copyTint() : null;
+      const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : undefined;
+      const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo);
+      if (masonry !== undefined && albedo && node.colorNode) {
+        const c: N = node.colorNode;
+        node.colorNode = vec4(albedo(c.rgb), c.a);
+      }
       node.positionNode = placeCopy(anim);
       node.castShadowPositionNode = castCopy(node.positionNode);
       nodeMaterials.set(key, (m = node));
@@ -743,7 +788,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       g.setIndirect(args, d * 20);
       drawCounter.array[d] = m * S + level;
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
-      const mesh = new THREE.Mesh(g, materialFor(p.material, anim));
+      const tinted = tintable(model);
+      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted));
       mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true;
       // The instance count comes from the arguments; this marks it
@@ -752,6 +798,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       mesh.userData = {
         source: p.material,
         anim,
+        tinted,
         listBase: level * capacity + offsets.array[m],
         level,
         model: m,
@@ -888,11 +935,15 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const up: N = cross(dir, right);
     m.positionNode = middle.add(right.mul(positionLocal.x).add(up.mul(positionLocal.y)).mul(scale.mul(size)));
     const atlas: N = (texture(page.texture, varying(vec2(col, row).add(uv()).div(vec2(COLS, ROWS)))) as N).depth(layer);
+    // A house's tint, as its model has it: the card shows the roof more the
+    // higher the view it was baked from (the roof's share of the picture).
+    const tint = copyTint(listBase);
+    const rgb: N = tintAlbedo(atlas.rgb, tint.plaster, tint.roof, varying(row.mul(0.25).add(0.2)));
     // Baked in daylight: the light of the hour tints them (dusk, night).
     // [gi hook, row 48] And the light of the land at the copy's foot, as the
     // models round it get it: no step at the hand-off in a valley.
     const land: N = giCardFactor(py.xz);
-    m.colorNode = vec4(land ? atlas.rgb.mul(u.tint).mul(shade).mul(land) : atlas.rgb.mul(u.tint).mul(shade), atlas.a);
+    m.colorNode = vec4(land ? rgb.mul(u.tint).mul(shade).mul(land) : rgb.mul(u.tint).mul(shade), atlas.a);
     pageMaterials.set(page, m);
     return m;
   };
@@ -911,7 +962,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       normalLocal.assign(turn(normalLocal));
       return turn(positionLocal.mul(size)).add(py.xyz);
     })();
-    m.colorNode = vec4(facade(colour, varying(positionGeometry.mul(size)), varying(normalGeometry), varying(size), kind), 1);
+    // Its plaster's tint on the block (a stand-in shows no roof).
+    const tint = copyTint(listBase);
+    m.colorNode = vec4(facade(colour, varying(positionGeometry.mul(size)), varying(normalGeometry), varying(size), kind).mul(tint.plaster), 1);
     return withGi(m); // [gi hook, row 48]
   };
   const addStandIn = (model: string) => {
@@ -1082,8 +1135,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     s[o + 1] = st ? st[0] : 1;
     s[o + 2] = st ? st[1] : 1;
     s[o + 3] = st ? st[2] : 1;
-    t[n * 2] = inst.tilt ? inst.tilt[0] : 0;
-    t[n * 2 + 1] = inst.tilt ? inst.tilt[1] : 0;
+    t[o] = inst.tilt ? inst.tilt[0] : 0;
+    t[o + 1] = inst.tilt ? inst.tilt[1] : 0;
+    t[o + 2] = inst.tint ? inst.tint[0] : 0;
+    t[o + 3] = inst.tint ? inst.tint[1] : 0;
   };
   // What a copy's info needs of its model, looked up once a model (the
   // spread Math.max over its metres ran for every copy of every placement).
@@ -1366,9 +1421,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         const t = tilts.array;
         const tx = inst.tilt?.[0] ?? 0;
         const tz = inst.tilt?.[1] ?? 0;
-        if (t[n * 2] !== Math.fround(tx) || t[n * 2 + 1] !== Math.fround(tz)) {
-          t[n * 2] = tx;
-          t[n * 2 + 1] = tz;
+        if (t[o] !== Math.fround(tx) || t[o + 1] !== Math.fround(tz)) {
+          t[o] = tx;
+          t[o + 1] = tz;
           leaned = true;
         }
         // Grown or shrunk in place (a story's people seen from afar).
@@ -1424,7 +1479,14 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const jump = eye.value.distanceTo(lastEye);
     frameList.length = 0;
     if (carryPending) frameList.push(passes.carry, passes.settle);
-    if (instances.length > firstDriven) for (const p of drivenPasses) frameList.push(p);
+    if (instances.length > firstDriven)
+      for (const p of drivenPasses) {
+        if (typeof p !== "function") frameList.push(p);
+        else {
+          const list = p();
+          if (list) for (const q of list) frameList.push(q);
+        }
+      }
     if (instances.length > firstDynamic) frameList.push(passes.gait);
     hizOn.value = 0;
     if (hiz.ready(jump)) {
@@ -1595,7 +1657,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         placedListeners.add(listener);
         return () => void placedListeners.delete(listener);
       },
-      addPass(pass: N) {
+      addPass(pass: N | (() => N[] | null)) {
         drivenPasses.push(pass);
         requestRender();
         return () => {

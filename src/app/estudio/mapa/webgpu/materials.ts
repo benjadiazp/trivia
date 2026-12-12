@@ -49,7 +49,12 @@ import { weatherOnSurface, weatherStreet } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
 
 /** A glTF model's material as a node material (same look, no onBeforeCompile). */
-export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
+/**
+ * A model's material as a node material, with the weather on it. `albedo`
+ * changes its colour before the weather (a house's tint per copy:
+ * webgpu/models.ts).
+ */
+export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (rgb: N) => N) {
   const m = new THREE.MeshStandardNodeMaterial();
   const keys = [
     "color", "map", "roughness", "metalness", "roughnessMap", "metalnessMap", "normalMap", "normalScale", "emissive", "emissiveMap",
@@ -63,7 +68,8 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial) {
   // (webgpu/weather.ts). The map's own colour and alpha are kept.
   const w = weatherOnSurface(normalWorld.y);
   const base: N = vec4(materialColor as N);
-  m.colorNode = vec4(mix(base.rgb.mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), w.snow.mul(0.85)), base.a);
+  const rgb: N = albedo ? albedo(base.rgb) : base.rgb;
+  m.colorNode = vec4(mix(rgb.mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), w.snow.mul(0.85)), base.a);
   m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.mul(0.5)));
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and the probes.
   return withGi(m);

@@ -19,7 +19,7 @@
 // - Everywhere: the elders sit at the gate (Rut 4:1, Proverbios 31:23),
 //   women go to the well, children run about.
 import type { HouseStyle } from "./buildings";
-import { MODELS } from "./models";
+import { MODELS, packTint } from "./models";
 
 /** Why someone walks: what they go to, and what goes with them. */
 export type Role = "resident" | "merchant" | "pilgrim" | "priest" | "soldier" | "fisher" | "elder" | "child" | "water";
@@ -103,6 +103,64 @@ export function townStone(id: string, style: string): TownStone | null {
   if (JUDEAN.has(id)) return "limestone";
   if (COAST.has(id)) return "coast";
   return null;
+}
+
+/**
+ * The colours of a land's houses, as multipliers on the modelled houses'
+ * own pictures (webgpu/models.ts, only on their light parts: plaster,
+ * whitewash, rolled clay), so that houses of one model differ a little from
+ * house to house and a land's town reads as its own. Small on purpose: the
+ * models are already textured in their style.
+ * - Judea: limestone, the walls whitewashed with lime (plans/research/
+ *   jerusalem.md §4: "walls about 1 m thick and whitewashed"), roofs of
+ *   rolled clay over beams and branches (Deuteronomio 22:8).
+ * - Round the Mar de Galilea: black basalt laid in mud mortar and plastered
+ *   with mud, roofs of earth and straw that could be dug through (Marcos 2:4):
+ *   darker, browner walls.
+ * - The coast (Jope, Tiro, Sidón...): the coast's yellow sandstone.
+ * - Egypt: Nile mud brick, grey-brown, some houses washed white; roofs of
+ *   palm ribs and mud (Perspicacia «Ladrillo»).
+ * - Mesopotamia: sun-dried brick, buff to yellow, roofs and footings sealed
+ *   with bitumen (Génesis 11:3; Perspicacia «Betún»): some roofs dark.
+ * - Greek and Roman towns: lime stucco, white or washed ochre and pink;
+ *   roofs of fired tile (Lucas 5:19, "por entre las tejas").
+ * - Elsewhere in Israel and Canaan: fieldstone and mud brick, plastered.
+ * Each entry: plaster colours, then roof colours (r, g, b multipliers).
+ */
+type Swatch = [number, number, number];
+const PALETTES: Record<string, { plaster: Swatch[]; roof: Swatch[] }> = {
+  judean: { plaster: [[1.05, 1.04, 1.01], [1.0, 0.98, 0.94], [0.97, 0.95, 0.91], [1.03, 1.02, 0.98]], roof: [[0.98, 0.95, 0.9], [0.94, 0.92, 0.88]] },
+  galilean: { plaster: [[0.84, 0.84, 0.86], [0.9, 0.88, 0.85], [0.94, 0.91, 0.87], [0.87, 0.86, 0.86]], roof: [[0.93, 0.88, 0.8], [0.88, 0.85, 0.8]] },
+  coast: { plaster: [[1.03, 0.98, 0.9], [1.0, 0.95, 0.86], [1.04, 1.01, 0.95]], roof: [[0.97, 0.93, 0.86], [0.94, 0.9, 0.84]] },
+  egypt: { plaster: [[0.95, 0.92, 0.86], [1.04, 1.03, 1.0], [1.0, 0.96, 0.89], [0.93, 0.9, 0.85]], roof: [[0.93, 0.9, 0.85], [0.97, 0.94, 0.88]] },
+  mesopotamia: { plaster: [[1.0, 0.95, 0.87], [0.95, 0.9, 0.83], [1.02, 0.98, 0.92]], roof: [[0.8, 0.77, 0.74], [0.92, 0.88, 0.82], [0.95, 0.91, 0.85]] },
+  classical: { plaster: [[1.05, 1.03, 0.99], [1.03, 0.97, 0.88], [1.02, 0.95, 0.92], [1.04, 1.02, 0.97]], roof: [[1.04, 0.94, 0.88], [0.98, 0.92, 0.88], [1.0, 0.9, 0.84]] },
+  levant: { plaster: [[1.0, 0.98, 0.95], [0.97, 0.94, 0.89], [1.02, 1.0, 0.97]], roof: [[0.95, 0.92, 0.87], [0.92, 0.9, 0.86]] },
+};
+/** A house's land: its model's style where that is foreign (Egypt, Mesopotamia, Greek and Roman), else its town's. */
+function paletteOf(model: string, townId: string) {
+  if (model.startsWith("house-egy") || model === "house-egypt") return PALETTES.egypt;
+  if (model.startsWith("house-mes")) return PALETTES.mesopotamia;
+  if (model.startsWith("house-cla") || model === "house-greco-roman") return PALETTES.classical;
+  if (GALILEE_LAKE.has(townId) || model.startsWith("house-bas")) return PALETTES.galilean;
+  if (JUDEAN.has(townId) || model.startsWith("house-jud")) return PALETTES.judean;
+  if (COAST.has(townId)) return PALETTES.coast;
+  return PALETTES.levant;
+}
+/**
+ * A house's plaster and roof tint (packed: models.ts packTint), the same
+ * every time for a house at the same place: picked by a hash of its place,
+ * never by the town's seeded draws (which would change its layout).
+ */
+export function houseTint(model: string, townId: string, x: number, z: number): [number, number] | undefined {
+  if (!model.startsWith("house-") || model.startsWith("house-shell")) return undefined;
+  const p = paletteOf(model, townId);
+  let h = Math.imul(Math.round(x * 1e5), 73856093) ^ Math.imul(Math.round(z * 1e5), 19349663);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h ^= h >>> 12;
+  const a = p.plaster[(h >>> 0) % p.plaster.length];
+  const b = p.roof[(h >>> 8) % p.roof.length];
+  return [packTint(...a), packTint(...b)];
 }
 
 /** A model if the map has it, else the stand-in (models still being made). */

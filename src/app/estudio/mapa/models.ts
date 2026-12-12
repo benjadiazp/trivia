@@ -82,7 +82,23 @@ export type ModelInstance = {
    * on a copy that doesn't move.
    */
   clip?: { name: string; start: number };
+  /**
+   * A colour its albedo is multiplied by (a house's plaster and roof in its
+   * land's palette: cityProfiles.ts houseTint), each packed by `packTint`;
+   * 0: none. Set before the copies go to the layer.
+   */
+  tint?: [plaster: number, roof: number];
 };
+
+/**
+ * A multiplier (each channel 0-2, 1 = unchanged) packed into one float the
+ * GPU reads with the copy's lean (webgpu/models.ts): 8 bits a channel, 128 =
+ * 1, so a float holds it exactly (under 2^24). Never 0 (0 means no tint).
+ */
+export function packTint(r: number, g: number, b: number) {
+  const c = (v: number) => Math.max(1, Math.min(255, Math.round(v * 128)));
+  return c(r) + c(g) * 256 + c(b) * 65536;
+}
 
 import { METER } from "./units";
 import { BUDGET } from "./memory";
