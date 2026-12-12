@@ -116,11 +116,16 @@ export function createContactShadows(scene: THREE.Scene) {
 
   return {
     mesh,
+    /** [crowds hook, #13] The falloff and the scene, for the GPU crowds' own cards (the same look). */
+    driven: { texture, scene },
     /** The copies on the map (those that cast are kept). */
     set(all: ModelInstance[]) {
       still = [];
       moving = [];
-      for (const i of all) if (casts(i.model)) (i.dynamic ? moving : still).push(i);
+      // [crowds hook, #13] A crowd stepped on the GPU draws its own cards
+      // (webgpu/crowd.ts), from the places the GPU wrote this frame: from
+      // here they would trail its walkers by the read-back's 0.2 s.
+      for (const i of all) if (casts(i.model) && !i.driven) (i.dynamic ? moving : still).push(i);
       // Sorted by cell: a count per cell, then each copy into its cell's stretch.
       const keys = new Float64Array(still.length);
       cells.clear();

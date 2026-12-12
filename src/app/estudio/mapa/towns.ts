@@ -25,6 +25,8 @@ import { houseTint } from "./cityProfiles";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, monumentKey, streetRibbon, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type Ribbon, type TownPlace } from "./townBuild";
 import { townGround, type TileData, type TileLevel } from "./townGround";
+import { groundPatchSteps, patchAt, type GroundPatch } from "./crowdGround";
+import type { GpuCrowds, GpuTownCrowd } from "./webgpu/crowd";
 import type { TerrainMeta, FineGround } from "./terrain";
 import type { TownsAnswer, TownsAsk } from "./towns.worker";
 
@@ -102,6 +104,11 @@ export type TownContext = Omit<BuildContext, "crowdCap"> & {
    * now. Without it the towns are built on this thread.
    */
   ground?: () => { meta: TerrainMeta; wide: Int16Array; detail: Int16Array; relief: number; ultra: Map<string, FineGround>; fine: Map<string, FineGround> };
+  /**
+   * [crowds hook, #13] The crowds stepped on the GPU (webgpu/crowd.ts);
+   * without it (`?gente=cpu`) here, as before. Needs `ground` too.
+   */
+  crowds?: GpuCrowds;
 };
 
 export function createTowns(ctx: TownContext) {
@@ -904,6 +911,97 @@ export function createTowns(ctx: TownContext) {
    * in one step, so no frame shows new streets under old houses.
    */
   const tinted = new WeakSet<Built>();
+
+  // --- [crowds hook, #13] The crowds on the GPU ---------------------------------
+  // A town's crowd is handed to the GPU the first time the camera comes near
+  // it (its ground worked out on the frame budget, then its passes made and
+  // run once there, so their pipelines aren't made inside a frame). Its
+  // copies are `driven` from the swap on, so the models' layer leaves their
+  // places to the passes; a town not yet handed over stands still, as one
+  // out of reach always did.
+  const gpuCrowds = ctx.crowds && ctx.ground ? ctx.crowds : null;
+  type CrowdEntry = { gpu: GpuTownCrowd | null; making: WorkHandle | null; epoch: number; patch: GroundPatch | null };
+  const crowdEntries = new Map<Built, CrowdEntry>();
+  const syncCrowds = (next: Built[]) => {
+    if (!gpuCrowds) return;
+    const keep = new Set(next);
+    for (const [b, e] of crowdEntries)
+      if (!keep.has(b)) {
+        e.making?.cancel();
+        e.gpu?.dispose();
+        crowdEntries.delete(b);
+      }
+    for (const b of next) if (b.crowd) for (const m of b.crowd.all) m.driven = true;
+  };
+  /** The box the crowd walks in (its streets, and room for the groups beside them). */
+  const crowdBox = (b: Built) => {
+    const { xs, zs } = b.crowd!.brain.net;
+    let minX = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < xs.length; i++) {
+      minX = Math.min(minX, xs[i]);
+      maxX = Math.max(maxX, xs[i]);
+      minZ = Math.min(minZ, zs[i]);
+      maxZ = Math.max(maxZ, zs[i]);
+    }
+    const pad = 12 * METER;
+    return { minX: minX - pad, minZ: minZ - pad, maxX: maxX + pad, maxZ: maxZ + pad };
+  };
+  let crowdSeed = 1;
+  function* crowdGroundSteps(b: Built, e: CrowdEntry): Generator<unknown, void, undefined> {
+    const g = ctx.ground!();
+    const relief = g.relief || 1;
+    const epochNow = b.epoch;
+    // A new epoch often leaves this town's ground as it was (tiles came
+    // elsewhere): the patch it has is checked first, at points along its
+    // streets and at its raised surfaces' middles.
+    if (e.gpu && e.patch) {
+      const old = e.patch;
+      const { xs, zs } = b.crowd!.brain.net;
+      const [cx, cz] = b.center;
+      let same = true;
+      for (let k = 0; k < 48 && same; k++) {
+        const i = Math.floor(((k + 0.5) / 48) * xs.length);
+        same = Math.abs(patchAt(old, xs[i] - cx, zs[i] - cz) * relief - ctx.groundAt(xs[i], zs[i])) <= 0.01 * METER;
+      }
+      if (same) {
+        e.epoch = epochNow;
+        return;
+      }
+      yield "crowd ground";
+    }
+    const patch = yield* groundPatchSteps({ meta: g.meta, project: ctx.project, groundAt: ctx.groundAt, relief, center: b.center, box: crowdBox(b), seed: crowdSeed++ });
+    const raisedGround = b.raised.map((r) => ctx.groundAt(r.x, r.z) / relief);
+    yield "crowd ground";
+    e.epoch = epochNow;
+    e.patch = patch;
+    if (e.gpu) e.gpu.setGround(patch, raisedGround);
+    else e.gpu = gpuCrowds!.add({ crowd: b.crowd!, center: b.center, patch, raised: b.raised, raisedGround });
+  }
+  /** Steps a town's crowd on the GPU (handing it over first); true while it walks. */
+  const crowdOnGpu = (b: Built, dt: number) => {
+    let e = crowdEntries.get(b);
+    if (!e) crowdEntries.set(b, (e = { gpu: null, making: null, epoch: -1, patch: null }));
+    // New ground under it since its patch was made: made again (it walks on the old one meanwhile).
+    if (!e.making && e.epoch !== b.epoch && b.crowd!.brain.people.count > 0) {
+      const entry = e;
+      if (!ctx.work) runAll(crowdGroundSteps(b, entry));
+      else {
+        const handle: WorkHandle = ctx.work.add(`crowd ${b.id}`, crowdGroundSteps(b, entry), {
+          priority: 1,
+          onDone: () => {
+            if (entry.making === handle) entry.making = null;
+          },
+        });
+        e.making = handle;
+      }
+    }
+    if (!e.gpu) return false;
+    e.gpu.step(dt, ctx.ground!().relief || 1);
+    return true;
+  };
   function* finishSteps(j: Job): Generator<unknown, void, undefined> {
     let cpu = 0;
     let t = performance.now();
@@ -967,6 +1065,7 @@ export function createTowns(ctx: TownContext) {
     drawWalls();
     applyFall();
     attachStreets(streetGeometry);
+    syncCrowds(next);
     const tChange = performance.now();
     onChange(built.flatMap((b) => b.models));
     const end = performance.now();
@@ -1111,7 +1210,11 @@ export function createTowns(ctx: TownContext) {
       built.forEach((b, bi) => {
         // Only the towns near where the camera looks: the others stand still.
         if (Math.hypot(b.center[0] - focus!.x, b.center[1] - focus!.z) > REACH) return;
-        if (b.crowd?.step(dt, b.surfaceAt)) moved = true;
+        if (b.crowd) {
+          if (gpuCrowds) {
+            if (crowdOnGpu(b, dt)) moved = true;
+          } else if (b.crowd.step(dt, b.surfaceAt)) moved = true;
+        }
         for (const w of b.walkers) {
           if (w.wait > 0) {
             w.wait -= dt;
@@ -1330,6 +1433,89 @@ export function createTowns(ctx: TownContext) {
       flush();
       const b = built.find((t) => t.id === id);
       return b ? { streets: b.streets, exits: b.exits } : null;
+    },
+    /** For ?depurar: the crowds on the GPU (their ground's grid and how far it is from the CPU's, people, arrivals read back). */
+    crowds: () => Object.fromEntries([...crowdEntries].map(([b, e]) => [b.id, e.gpu?.report() ?? (e.making ? "making" : "waiting")])),
+    /**
+     * For ?depurar: a town's crowd watched for `seconds` (every half second):
+     * how many walk and how fast, how close they come to each other, how far
+     * their feet are from the CPU's surface, how far a group keeps from its
+     * leader and how many trips begin, to compare the GPU's stepping with
+     * the CPU's (`?gente=cpu`) by their statistics.
+     */
+    async crowdStats(id: string, seconds = 60) {
+      flush();
+      const b = built.find((t) => t.id === id);
+      if (!b?.crowd) return null;
+      const brain = b.crowd.brain;
+      const p = brain.people;
+      const leaders = p.inst;
+      const N = leaders.length;
+      const trips0 = brain.trips();
+      let last = leaders.map((i) => [i.position.x, i.position.z]);
+      const speeds: number[] = [];
+      const nearest: number[] = [];
+      const feet: number[] = [];
+      const groups: number[] = [];
+      let walking = 0;
+      let samples = 0;
+      let close = 0;
+      const t0 = performance.now();
+      while (performance.now() - t0 < seconds * 1000) {
+        await new Promise((r) => setTimeout(r, 500));
+        samples++;
+        const now = leaders.map((i) => [i.position.x, i.position.z]);
+        for (let k = 0; k < N; k++) {
+          const d = Math.hypot(now[k][0] - last[k][0], now[k][1] - last[k][1]) / METER;
+          if (d > 0.05) {
+            walking++;
+            speeds.push(d / 0.5);
+          }
+          let best = Infinity;
+          for (let j = 0; j < N; j++) if (j !== k) best = Math.min(best, Math.hypot(now[k][0] - now[j][0], now[k][1] - now[j][1]));
+          nearest.push(best / METER);
+          if (best < 0.4 * METER) close++;
+          for (let m = p.memberStart[k]; m < p.memberStart[k + 1]; m++) groups.push(Math.hypot(p.memberInst[m].position.x - now[k][0], p.memberInst[m].position.z - now[k][1]) / METER);
+        }
+        for (const inst of b.crowd.all) feet.push(Math.abs(inst.position.y - b.surfaceAt(inst.position.x, inst.position.z)) / METER);
+        last = now;
+      }
+      const q = (a: number[], f: number) => {
+        if (!a.length) return null;
+        const s = a.slice().sort((x, y) => x - y);
+        return Math.round(s[Math.min(s.length - 1, Math.floor(f * s.length))] * 1000) / 1000;
+      };
+      const mean = (a: number[]) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 1000) / 1000 : null);
+      return {
+        mode: gpuCrowds ? "gpu" : "cpu",
+        people: N,
+        members: p.memberStart[N],
+        seconds,
+        tripsPerMinute: Math.round(((brain.trips() - trips0) / seconds) * 60 * 10) / 10,
+        walkingShare: Math.round((walking / Math.max(1, samples * N)) * 1000) / 1000,
+        speed: { mean: mean(speeds), p10: q(speeds, 0.1), p50: q(speeds, 0.5), p90: q(speeds, 0.9) },
+        nearest: { p10: q(nearest, 0.1), p50: q(nearest, 0.5) },
+        closerThan40cm: Math.round((close / Math.max(1, samples)) * 10) / 10,
+        feet: { mean: mean(feet), p99: q(feet, 0.99), max: q(feet, 1) },
+        groupFromLeader: { mean: mean(groups), p90: q(groups, 0.9) },
+      };
+    },
+    /** For ?depurar: the WGSL of a town's crowd pass. */
+    crowdShader: (id: string) => [...crowdEntries].find(([b]) => b.id === id)?.[1].gpu?.shader() ?? null,
+    /** For ?depurar: the people whose feet are furthest from the CPU's surface (metres): the GPU's place, the surface, the ground, the patch. */
+    crowdFeet(id: string, worst = 6) {
+      flush();
+      const b = built.find((t) => t.id === id);
+      const e = b && crowdEntries.get(b);
+      if (!b?.crowd || !e?.patch) return null;
+      const relief = ctx.ground!().relief || 1;
+      const rows = b.crowd.all.map((inst) => {
+        const { x, y, z } = inst.position;
+        const surface = b.surfaceAt(x, z);
+        return { model: inst.model, off: (y - surface) / METER, y: y / METER, surface: surface / METER, ground: ctx.groundAt(x, z) / METER, patch: (patchAt(e.patch!, x - b.center[0], z - b.center[1]) * relief) / METER };
+      });
+      rows.sort((a, c) => Math.abs(c.off) - Math.abs(a.off));
+      return { relief, raised: b.raised.length, worst: rows.slice(0, worst) };
     },
     /** For ?depurar: where a town's crowd is and what each one is doing. */
     people(id: string) {

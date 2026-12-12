@@ -1830,6 +1830,9 @@ export async function createMapScene(
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work);
   const models = gpuModels;
+  // [crowds hook, #13] The towns' crowds stepped on the GPU (webgpu/crowd.ts); `?gente=cpu` on the CPU as before.
+  const gpuCrowds = params.get("gente") === "cpu" ? undefined : gpu.createGpuCrowds(gpuModels.driven, { requestRender: () => requestRender(), contact: () => contact?.driven ?? null });
+  if (gpuCrowds) disposables.push(gpuCrowds);
   // New draws (a model kind's when its file arrives; a year's town walls,
   // great buildings and blocks; the journeys' lines) have their pipelines made (compileAsync, all that came
   // together) before they are first drawn, instead of one by one inside the
@@ -1958,6 +1961,7 @@ export async function createMapScene(
       street: () => gpu.streetNodeMaterial() as unknown as THREE.Material,
     },
     shadows: !!shadows,
+    crowds: gpuCrowds, // [crowds hook, #13]
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,

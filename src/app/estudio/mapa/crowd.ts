@@ -44,9 +44,9 @@ export type CrowdOptions = {
   dress: Dress;
 };
 
-const TRAIL_STEP = 0.35 * METER;
+export const TRAIL_STEP = 0.35 * METER;
 // The leader's last positions its group follows: 64 of them (x, z, yaw).
-const TRAIL = 64;
+export const TRAIL = 64;
 const CELL = 5 * METER;
 // Neighbours: a grid of 2 m cells rebuilt each step.
 const NEAR = 2 * METER;
@@ -536,6 +536,21 @@ function makeCrowd(net: Net, p: People, o: CrowdOptions, nav = net.n ? navigatio
   // Each bucket's fill cursor (its end, moved down as it fills).
   const ends = new Int32Array(buckets);
 
+  // Trips begun (for ?depurar's statistics: the CPU and the GPU's stepping compared).
+  let trips = 0;
+  /** Person k's wait is over: its next trip (path, goal, the wait at its end). */
+  const setOff = (k: number) => {
+    const [goal, to, linger] = nextGoal(k);
+    const path = p.path[k];
+    const from = path[Math.min(path.length - 1, p.i[k] + (p.t[k] > 0 ? 1 : 0))];
+    p.path[k] = nav!.route(from, to);
+    p.i[k] = 0;
+    p.t[k] = 0;
+    p.goal[k] = GOAL[goal];
+    p.linger[k] = p.path[k].length < 2 ? linger : -linger; // negative: the wait at the end of the trip
+    trips++;
+  };
+
   /** Moves everyone on by dt seconds; true if anyone moved. */
   const step = (dt: number, groundAt: (x: number, z: number) => number) => {
     // The grid of where everyone is now.
@@ -562,16 +577,7 @@ function makeCrowd(net: Net, p: People, o: CrowdOptions, nav = net.n ? navigatio
           inst.yaw += (Math.random() - 0.5) * 2;
           moved = true;
         }
-        if (p.linger[k] <= 0) {
-          const [goal, to, linger] = nextGoal(k);
-          const path = p.path[k];
-          const from = path[Math.min(path.length - 1, p.i[k] + (p.t[k] > 0 ? 1 : 0))];
-          p.path[k] = nav!.route(from, to);
-          p.i[k] = 0;
-          p.t[k] = 0;
-          p.goal[k] = GOAL[goal];
-          p.linger[k] = p.path[k].length < 2 ? linger : -linger; // negative: the wait at the end of the trip
-        }
+        if (p.linger[k] <= 0) setOff(k);
         continue;
       }
       const path = p.path[k];
@@ -674,6 +680,29 @@ function makeCrowd(net: Net, p: People, o: CrowdOptions, nav = net.n ? navigatio
   return {
     all,
     step,
+    /**
+     * For the crowd stepped on the GPU (webgpu/crowd.ts): the network and the
+     * people's arrays, and the decisions, which stay here. `wait` counts a
+     * waiting person's wait down and, when it is over, sets them off (their
+     * new path in `people.path[k]`): true if they walk now. `arrive`: the
+     * GPU found them at the end of their trip.
+     */
+    brain: {
+      net,
+      people: p,
+      wait(k: number, dt: number) {
+        p.linger[k] -= dt;
+        if (p.linger[k] > 0) return false;
+        setOff(k);
+        return p.linger[k] <= 0;
+      },
+      arrive(k: number) {
+        p.i[k] = Math.max(0, p.path[k].length - 1);
+        p.t[k] = 0;
+        p.linger[k] = Math.max(1, -p.linger[k]);
+      },
+      trips: () => trips,
+    },
     /** The state, for crowdData (a worker hands the crowd over). */
     state: { net, people: p, o },
     /** For ?depurar and the benchmarks: each person, made on asking. */
