@@ -23,6 +23,7 @@
     "review:genealogia": "node scripts/export-people-review.mjs",
     "check:mapa": "node scripts/check-atlas.mjs",
     "bench:mapa": "node scripts/bench-map.mjs",
+    "bench:chrome": "npx -y @puppeteer/browsers install chrome@stable --path \"$HOME/.cache/chrome-for-testing\"",
     "review:mapa": "node scripts/export-atlas-review.mjs",
     "music": "node --env-file=.env scripts/generate-music.mjs"
   },

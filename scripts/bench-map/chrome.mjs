@@ -1,15 +1,53 @@
 // A headless Chrome of its own over the DevTools protocol, for the map's
 // benchmarks (scripts/bench-map.mjs) and heap checks (scripts/bench-map/heap.mjs).
-// Node's own WebSocket, no dependency; a temporary profile, never the owner's.
+// Node's own WebSocket, no dependency; Chrome for Testing (chromePath) with a
+// temporary profile, never the owner's Chrome or profile.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { killTree, track } from "./guard.mjs";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export const CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+// Chrome for Testing, a separate app bundle (`npm run bench:chrome` installs
+// or updates it here). Never the owner's /Applications/Google Chrome: while a
+// headless copy of it ran, macOS took Chrome for already open and the owner's
+// own Chrome would not start until the bench ended.
+export const CFT_DIR = join(homedir(), ".cache", "chrome-for-testing");
+const CFT_BINARY = "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+const OWNERS_CHROME = "/Applications/Google Chrome.app/";
+
+// Newest build first (folders are named like mac_arm-159.0.8154.59).
+const versionOf = (name) => (name.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/) ?? []).slice(1).map(Number);
+const newestFirst = (a, b) => {
+  const [x, y] = [versionOf(a), versionOf(b)];
+  for (let i = 0; i < 4; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
+  return 0;
+};
+
+/**
+ * The one place a bench's Chrome is chosen: $BENCH_CHROME if set (a binary),
+ * else the newest Chrome for Testing in CFT_DIR, else an error saying how to
+ * install it. Never falls back to the owner's Chrome. Resolved when a Chrome
+ * is launched, so scripts that only read results need none.
+ */
+export function chromePath() {
+  const env = process.env.BENCH_CHROME;
+  if (env) {
+    if (env.startsWith(OWNERS_CHROME)) throw new Error(`BENCH_CHROME is the owner's Chrome (${env}): while a bench ran, their own Chrome would not open. Use Chrome for Testing: npm run bench:chrome`);
+    if (!existsSync(env)) throw new Error(`BENCH_CHROME is set, but ${env} does not exist`);
+    return env;
+  }
+  const root = join(CFT_DIR, "chrome");
+  const builds = existsSync(root) ? readdirSync(root).filter((d) => /^mac.*-\d+\.\d+\.\d+\.\d+$/.test(d)).sort(newestFirst) : [];
+  for (const b of builds)
+    for (const sub of readdirSync(join(root, b))) {
+      const bin = join(root, b, sub, CFT_BINARY);
+      if (existsSync(bin)) return bin;
+    }
+  throw new Error(`No Chrome for Testing in ${root}. Install it with \`npm run bench:chrome\` (or set BENCH_CHROME to another Chrome binary, never /Applications/Google Chrome.app).`);
+}
 
 // Installed before the page's own scripts: silences audio, keeps
 // localStorage as it is, collects long animation frames from the start.
@@ -111,7 +149,8 @@ export const waitHttp = async (url, ms) => {
 
 // Starts Chrome on its own debugging port. Returns { proc, profileDir, port,
 // version, browser, stop() }.
-export async function launchChrome({ port, width, height, headed = false, uncapped = false, chrome = CHROME_PATH, extra = [] }) {
+export async function launchChrome({ port, width, height, headed = false, uncapped = false, chrome = chromePath(), extra = [] }) {
+  if (chrome.startsWith(OWNERS_CHROME)) throw new Error(`Not launching the owner's Chrome (${chrome}) for a bench: use Chrome for Testing (npm run bench:chrome)`);
   const profileDir = mkdtempSync(join(tmpdir(), "bench-map-chrome-"));
   const proc = spawn(
     chrome,
