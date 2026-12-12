@@ -2,7 +2,11 @@
 
 Run them through the bench, which serves the production build on its own
 port (or `--url`), runs each tool in a process of its own and writes the JSON
-and a markdown summary to `bench/results/`:
+and a markdown summary to `bench/results/`. Every tool's Chrome is Chrome for
+Testing (`../chrome.mjs` `chromePath()`: `$BENCH_CHROME`, else
+`~/.cache/chrome-for-testing`; `npm run bench:chrome` installs or updates it),
+never `/Applications/Google Chrome.app`, so the owner's Chrome opens while a
+bench runs.
 
 - `npm run bench:mapa -- --first-minute [--orbit] [--runs 2]`: the first 60 s
   after opening, cold then warm (frames over 100 ms after the first picture,

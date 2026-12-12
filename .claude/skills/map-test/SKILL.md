@@ -14,13 +14,21 @@ For anything about speed, run the benchmarks before opening a tab by hand:
 `npm run bench:mapa` (scripts/bench-map.mjs, scenarios in
 scripts/bench-map/scenarios.mjs). It serves the production build on port
 3056 (`--build` builds first; `--url` measures a server already running,
-e.g. another build), opens its own headless Chrome (temporary profile,
-WebGPU on, muted) and runs each scenario in a fresh tab (WebGPU: the map has
+e.g. another build), opens its own headless Chrome for Testing (temporary
+profile, WebGPU on, muted) and runs each scenario in a fresh tab (WebGPU: the map has
 had no WebGL path since 2026-12-11; without WebGPU it shows a message):
 Jerusalén 30 E.C. at 1 km and at street level, the Mediterranean, Jerusalén
 1000 a.E.C.'s courts, Babilonia 539, a storm, a story step, and the year
 switch (freeze and memory over rounds of years).
 
+- **Chrome for Testing, never the owner's Chrome.** Every bench and tool
+  launches Chrome through `scripts/bench-map/chrome.mjs` (`chromePath()`):
+  `$BENCH_CHROME` if set, else the newest Chrome for Testing in
+  `~/.cache/chrome-for-testing`, else an error. Install or update it with
+  `npm run bench:chrome`. It is a separate app bundle: a headless copy of
+  `/Applications/Google Chrome.app` made macOS take Chrome for open, and the
+  owner's own Chrome would not start while a bench ran. Never point
+  `BENCH_CHROME` or `--chrome` at that bundle (refused).
 - It records fps, frame time mean/p50/p95/p99, long animation frames with
   the scripts behind them (work the profiler's parts don't time shows up
   here, by file and character position in the chunk), the profiler's CPU

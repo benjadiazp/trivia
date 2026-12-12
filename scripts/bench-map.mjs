@@ -2,8 +2,9 @@
 // Benchmarks for the Bible map (src/app/estudio/mapa): npm run bench:mapa.
 //
 // Serves a production build (wrangler dev on out/, port 3056, or --url), opens its
-// own headless Chrome (a temporary profile, never the owner's; WebGPU on,
-// audio muted) and drives it over the DevTools protocol with Node's own
+// own headless Chrome for Testing (`npm run bench:chrome` installs it; never
+// the owner's Chrome, which macOS would then take for open; a temporary
+// profile, WebGPU on, audio muted) and drives it over the DevTools protocol with Node's own
 // WebSocket, no extension and no shared tabs. Each scenario of
 // scripts/bench-map/scenarios.mjs runs in a fresh tab per renderer and
 // records frame times, long animation frames with the scripts behind them
@@ -63,7 +64,7 @@
 import { execSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
-import { CHROME_PATH, deviceFrom, idleChrome, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
+import { chromePath, deviceFrom, idleChrome, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
 import { guard, killTree, shareBenchLock, track } from "./bench-map/guard.mjs";
 
@@ -92,7 +93,13 @@ const MAX_MINUTES = Number(opt("max-minutes", 20));
 const SCENARIO_MINUTES = Number(opt("scenario-minutes", 4));
 const RUNS = Number(opt("runs", 1));
 const THRESHOLD = Number(opt("threshold", 10));
-const CHROME = opt("chrome", CHROME_PATH);
+// Chrome for Testing (chrome.mjs chromePath; `npm run bench:chrome` installs
+// it), or --chrome <binary> / $BENCH_CHROME. Resolved before anything is
+// served, so a missing install fails at once; handed to the tools this runs
+// through $BENCH_CHROME.
+if (opt("chrome", null)) process.env.BENCH_CHROME = opt("chrome", null);
+const CHROME = chromePath();
+process.env.BENCH_CHROME = CHROME;
 // --phone: a proxy for the iPhone 17 (chrome.mjs PHONE): its viewport at 3×,
 // the low memory budget, the CPU slowed 4× (--throttle N), dynamic resolution.
 const DEVICE = deviceFrom(args);
@@ -427,16 +434,22 @@ async function main() {
           let timer = 0;
           const limit = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`over --scenario-minutes ${SCENARIO_MINUTES}`)), SCENARIO_MINUTES * 60000)));
           let failed = false;
+          // Where a scenario was when it failed or hung, kept with its error.
+          let step = "navigate";
           try {
             await Promise.race([limit, (async () => {
             const debugParam = flag("no-profiler") ? "medir" : "depurar";
             // reposo=0: every frame drawn, so a still view is timed as before idle frames (scene.ts).
             await page.send("Page.navigate", { url: `${BASE}/estudio/mapa?${renderer}${NITIDEZ ? `&nitidez=${NITIDEZ}` : ""}&reposo=0&${debugParam}${MEMORIA ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}${variant ? `&${variant}` : ""}` });
+            step = "wait for window.mapa";
             await waitForMap(page);
             await page.eval(PAGE);
+            step = "WebGPU adapter";
             if (!machine.gpu)
               machine.gpu = await page.eval(`(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? [a.info?.vendor, a.info?.architecture, a.info?.description].filter(Boolean).join(" ") || "adapter" : "no WebGPU adapter"; })()`);
+            step = "setup";
             await page.eval(`(async () => { ${sc.setup} })()`);
+            step = "settle";
             // Tiles in, textures made, cards and budgeted work done: what is measured is the steady state.
             settle = await page.eval(`window.__settle()`);
             if (!settle.settled) console.log(`  not settled after ${settle.ms} ms: ${JSON.stringify(settle)}`);
@@ -478,6 +491,7 @@ async function main() {
                   await page.eval(`B.orbit(false)`);
                 }
               }
+              step = "warm and measure";
               if (sc.motion !== "still") await page.eval(`B.orbit(true)`);
               await page.eval(`B.sleep(${WARM * 1000})`);
               out = summarize(await page.eval(`B.measure(${SECS})`));
@@ -493,7 +507,9 @@ async function main() {
             }
             })()]);
           } catch (e) {
-            out = { error: String(e.message ?? e) };
+            // What the page showed (e.g. the map's own «no pudo preparar los gráficos»).
+            const shown = await Promise.race([page.eval(`document.body?.innerText.replace(/\s+/g, " ").slice(0, 200)`).catch(() => null), sleep(3000).then(() => "(page did not answer)")]);
+            out = { error: String(e.message ?? e), step, shown };
             failed = true;
           } finally {
             clearTimeout(timer);
@@ -506,7 +522,7 @@ async function main() {
           const noisy = loadStart >= QUIET || loadEnd >= QUIET + 2;
           results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, load: [round(loadStart, 2), round(loadEnd, 2)], noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
-          console.log(out.error ? `error: ${out.error}` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
+          console.log(out.error ? `error: ${out.error} (at: ${out.step}; page: ${out.shown})` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
         }
     await stopChrome();
     // The machine's load at the end too: what the numbers were measured under.
