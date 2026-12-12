@@ -3080,4 +3080,15 @@ after 10 s).
     everywhere, p95 16.7-16.8 ms, longest frame 0; year rounds flat
     (709-760 MB GPU, heap after a collection ~850-866 MB); `arrastre`
     peak heap 1081-1112 MB.
+  - `bench/baseline-baja.json` re-saved on 563d413 (`--memoria baja`,
+    runs 1, all 14 scenarios in two parts, load 4-7): 59.8-60.1 fps
+    everywhere; year rounds flat at 395 MB GPU, heap after a collection
+    ~578 MB. `baseline-uncapped.json` NOT re-saved: the run (load 6-15,
+    other projects' ffmpeg) was marked noisy, cut at its 20 minutes, and 2
+    of its 10 pages never drew: «El mapa no pudo preparar los gráficos»
+    (no adapter answer within 20 s), 4 times in all over the two uncapped
+    attempts, never in the 60+ capped runs. Only with Chrome's
+    `--disable-gpu-vsync --disable-frame-rate-limit` under load (on
+    a2bdd30 those pages fell back to WebGL instead): a bench flag's
+    flakiness, not seen by users, but worth watching on a busy iPad.
 
