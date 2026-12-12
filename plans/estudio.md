@@ -3106,3 +3106,36 @@ after 10 s).
     quad in the scene (ids 74-76, two formats), a terrain batch on the
     phone, and an rg8unorm mask; the same on a2bdd30.
 
+  - **Benches on Chrome for Testing** (2026-12-12). A headless copy of
+    /Applications/Google Chrome.app made macOS take Chrome for open, so the
+    owner's own Chrome would not start while a bench ran. Every automated
+    launch (bench-map.mjs, heap.mjs, the perf tools, bake-cards.mjs) now
+    goes through `chrome.mjs` `chromePath()`: `$BENCH_CHROME`, else the
+    newest Chrome for Testing in `~/.cache/chrome-for-testing`
+    (`npm run bench:chrome` installs or updates it), else an error; the
+    owner's bundle is refused. Chrome for Testing 159.0.8154.59 (the
+    owner's is 159.0.8154.58): WebGPU works headless, adapter
+    `apple metal-3`. While a bench ran, its Chrome's whole process tree was
+    Chrome for Testing and no process of the owner's bundle had a bench
+    profile. Capped `--quick` (profiler on): the old Chrome at load 3.2,
+    1 km and storm 60 fps, 0 % over 20 ms, render 2.3 / 3.0 ms; Chrome for
+    Testing at load 2.4-2.7 (two runs), both 60.1 fps, 0 % over 20 ms,
+    render 2.1 ms. GPU ms swing run to run on both (1 km 26-37, storm
+    25-63). Earlier Chrome for Testing runs at load 5-15 had 1 km at
+    57-58 fps (3-4 % of frames over 20 ms). One capped page (1 km, the
+    first of a fresh Chrome, load 4.2) hung past `--scenario-minutes`:
+    1 hang in 10 capped profiler pages on Chrome for Testing, against
+    none in 60+ on the old Chrome; a failed scenario now records its step
+    and what the page showed, to tell next time. The 27 uncapped pages
+    ran without the profiler, so they don't speak to it.
+  - `bench/baseline-uncapped.json` re-saved on Chrome for Testing (app as
+    758800e; 5 scenarios × runs 2, `--no-profiler --warm 15 --secs 8`,
+    one invocation per page, each started at load < 7, none noisy): 1 km
+    95-127 fps, street 81-95, Mediterranean 160-161, storm 108-138, story
+    166-176. «El mapa no pudo preparar los gráficos» did not appear in any
+    of the 27 uncapped pages on Chrome for Testing (load 3-50), so the open
+    WebGPU risk above was not reproduced here. A first pass taken while
+    other projects' tests ran (load up to 50) was thrown away. Uncapped,
+    the bench's own Chrome takes ~4 cores, so the load rises 2-5 during
+    each page. The two runs differ by 15-30 % (1 km 127 against 95 fps):
+    a loose gate.
