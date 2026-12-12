@@ -1363,6 +1363,40 @@ webgpu/models.ts (`addPass` takes a function).
   they share pipelines. The draws at the street read 84 in the very first
   run of the base build and 120-125 in every later run of either build:
   the view's own variance, not this change.
+- **Second pass (same day).** A town's GPU crowd is let go with its town
+  (its buffers and passes disposed); the read-backs keep each walker's
+  place on its trip (`p.i`, `t`, side) on the CPU, so a town handed over
+  again goes on from there (the groups' trail starts again). Between
+  read-backs the CPU's copies glide on at the last read-backs' speed, so a
+  chosen walker's box and tag (inspect.ts reads `inst.position` every
+  frame) no longer jump 5 times a second. Year switch in rounds
+  (`cambio-de-año`, one build, default against `?gente=cpu`): Mac heap
+  after GC 876-877 MB flat (CPU 865-866), GPU 730 MB flat (CPU 708: the
+  crowds' buffers and passes, ~22 MB with Jerusalén's 600); phone proxy
+  heap 538-549 flat (CPU 556-561), GPU 342 both. The statistics again over
+  60 s each:
+
+| 60 s, Jerusalén's street | CPU | GPU |
+|---|---|---|
+| trips begun a minute | 264 | 276 |
+| share walking | 0.970 | 0.966 |
+| speed mean, p10 / p50 / p90 (m/s) | 1.199, 0.92 / 1.20 / 1.42 | 1.209, 0.91 / 1.20 / 1.42 |
+| nearest other, p10 / p50 (m) | 1.87 / 12.2 | 1.84 / 12.3 |
+| closer than 40 cm (pairs a sample) | 0.3 | 0.5 |
+| group member from its leader, mean / p90 (m) | 1.67 / 2.22 | 1.67 / 2.36 |
+| feet off the surface, p99 / max (m) | 0 / 0 | 0.005 / 0.29 |
+
+  (The feet here are the CPU's gliding copies, not what is drawn: the
+  read-back itself stays within 0.2 mm; a walker who stops between two
+  read-backs glides on for up to 0.2 s.)
+- **Limits.** No automatic fallback: a town whose hand-over failed would
+  stand still (none seen). The walkers' pass binds 8 storage buffers, the
+  WebGPU default limit per stage: nothing more can go in it without
+  packing. The towns' `walkers` (flocks) and the camp's crowd stay on the
+  CPU. The phone proxy slows the CPU only, so the GPU's all-pairs pass
+  (+0.36 ms compute on the Mac at 600 people; phones have 160) is
+  unmeasured on an iPhone. New tool: scripts/bench-map/perf/errs.mjs (a
+  page's errors while the map opens, for a map that never comes).
 - **Found on the way**: TSL names every `Loop` variable `i`, so a loop
   inside another reads the inner one where the outer was meant (the
   raised surfaces' outline test put the whole town on the temple mount's
