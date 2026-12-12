@@ -3086,9 +3086,23 @@ after 10 s).
     ~578 MB. `baseline-uncapped.json` NOT re-saved: the run (load 6-15,
     other projects' ffmpeg) was marked noisy, cut at its 20 minutes, and 2
     of its 10 pages never drew: «El mapa no pudo preparar los gráficos»
-    (no adapter answer within 20 s), 4 times in all over the two uncapped
-    attempts, never in the 60+ capped runs. Only with Chrome's
-    `--disable-gpu-vsync --disable-frame-rate-limit` under load (on
-    a2bdd30 those pages fell back to WebGL instead): a bench flag's
-    flakiness, not seen by users, but worth watching on a busy iPad.
+    (no adapter answer within 20 s): 4 of 10 pages in a first uncapped
+    attempt (on the pre-merge build, load 6-23) and 2 of 10 in this one,
+    never in the 60+ capped runs today. Seen only with Chrome's
+    `--disable-gpu-vsync --disable-frame-rate-limit` under load; older
+    notes (the row 48 ablation) had such pages fall back to WebGL, which
+    no longer exists. **Open, for the owner**: a WebGPU-only risk (an
+    adapter that never answers leaves the message), not proven to be the
+    bench's alone; worth watching on a busy iPad.
+  - First minute on 0c36c0e (the idle warm of the stories' objects and
+    plants included): Mac first picture 1.22 s cold / 1.00 s warm, no
+    frame over 100 ms after it, one 287 ms frame before it (the page's
+    load); phone proxy 2.71 / 2.59 s, no frame over 100 ms (longest 67 /
+    83 ms; 97017d7 had one 133 ms frame); no «still compiling» warnings.
+    Hitches `cine` and `gabaon` (stories, after the warmNewDraws change):
+    longest 50 ms each, 5 pipelines made in a frame, draw warm 50-51 draws
+    in 19-22 batches, none timed out, no page errors.
+  - What is still made in a story's frame (3-6): a hidden MeshBasicNode
+    quad in the scene (ids 74-76, two formats), a terrain batch on the
+    phone, and an rg8unorm mask; the same on a2bdd30.
 
