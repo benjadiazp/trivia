@@ -64,6 +64,12 @@ export const cloudUniforms = {
   cloudOffset: { value: new THREE.Vector2() },
   /** How much cloudier than the field the place, season and weather make it (sky.ts setClouds, weather.ts). */
   cloudBias: { value: 0 },
+  /**
+   * How much the heaped clouds' shadows show (scene.ts): they fade with
+   * their clouds from atlas heights, where the specks of a cloud field
+   * covered the whole map in white.
+   */
+  cloudShade: { value: 1 },
 };
 /** The cloud texture, made on first use (also by the WebGPU materials). */
 export const ensureClouds = () => (cloudUniforms.cloudMap.value ??= cloudTexture());

@@ -62,6 +62,7 @@ export const u = {
   partAmount: shared(storyUniforms.partAmount, 0),
   cloudOffset: shared(cloudUniforms.cloudOffset, new THREE.Vector2()),
   cloudBias: shared(cloudUniforms.cloudBias, 0),
+  cloudShade: shared(cloudUniforms.cloudShade, 1),
 };
 
 // --- Noise (life.ts lifeHash, lifeNoise) ---------------------------------------------

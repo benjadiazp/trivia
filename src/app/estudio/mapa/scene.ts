@@ -2922,10 +2922,14 @@ export async function createMapScene(
     const clearSky = THREE.MathUtils.smoothstep(distance, 0.15, 0.8);
     // The thin layers are weather seen from the middle distance: from high
     // over the whole map they would only show their texture, so they fade.
-    const midSky = clearSky * (1 - THREE.MathUtils.smoothstep(distance, 4, 9));
+    const farSky = 1 - THREE.MathUtils.smoothstep(distance, 4, 9);
+    const midSky = clearSky * farSky;
     // Under the cloud cover of the first days, no fair-weather clouds.
     const fair = pv ? 1 - world!.overcast : 1;
-    clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) * clearSky * fair : 0, cloudDepth);
+    // The heaped clouds fade from atlas heights too (their specks covered
+    // the whole map in white), and their shadows with them.
+    clouds.update(camera, cloudY, Math.max(40, distance * 10), lifeOn ? THREE.MathUtils.smoothstep(fromLayer, 0.02, 0.3) * clearSky * fair * farSky : 0, cloudDepth);
+    cloudUniforms.cloudShade.value = farSky;
     const layerNow = performance.now() / 1000;
     const layerDt = lifeOn ? Math.min(0.1, layerNow - lastLayerTime) : 0;
     lastLayerTime = layerNow;

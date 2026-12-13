@@ -208,6 +208,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const partWidth = shared(storyUniforms.partWidth, 0);
   const partAmount = shared(storyUniforms.partAmount, 0);
   const cloudOffset = shared(cloudUniforms.cloudOffset, new THREE.Vector2());
+  const cloudShade = shared(cloudUniforms.cloudShade, 1);
   const storm = uniform(0);
   const view_: N = uniform(0);
 
@@ -481,8 +482,13 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const nrm = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
       const view = normalize(u.camera.sub(vec3(p.x, 0, p.y)));
       // Fresnel (water's index 1.33: 2 % head-on, all at grazing angles).
+      // From atlas heights (10-40 km up) it eases away: a far flat view is
+      // all grazing angles, and under an overcast sky the whole sea
+      // mirrored it paper-white. The sea settles into its own deep blue
+      // (the scatter below), which every weather lights but none whitens.
+      const atlas = smoothstep(1, 4, u.camera.y);
       const cosV = clamp(dot(nrm, view), 0, 1);
-      const fres = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5)));
+      const fres = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5))).mul(float(1).sub(atlas.mul(0.85)));
       // The sky reflected, blurred by the waves too small to see.
       const rough = clamp(surf.variance.mul(3).add(0.03).add(storm.mul(0.1)), 0.03, 0.6);
       const R = reflect(view.negate(), nrm);
@@ -566,7 +572,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
         const a = w.add(vec2(0.6, 0.4)).sub(cloudOffset).div(41);
         const b2 = (mat2(0.8, -0.6, 0.6, 0.8) as N).mul(w.add(vec2(0.6, 0.4)).sub(cloudOffset.mul(vec2(0.7, 1.4)))).div(17.3).add(0.37);
         const cl = smoothstep(0.55, 0.75, (texture(cloudMap, a) as N).r.mul(0.6).add((texture(cloudMap, b2) as N).r.mul(0.4)));
-        col.mulAssign(float(1).sub(cl.mul(0.14)));
+        col.mulAssign(float(1).sub(cl.mul(0.14).mul(cloudShade)));
       }
       // Fades into the sky at the edges of the map, like the land.
       const e = w.sub(vec2(wideBox.x, wideBox.y)).div(vec2(wideBox.z - wideBox.x, wideBox.w - wideBox.y));

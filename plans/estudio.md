@@ -3304,3 +3304,18 @@ IMPROVED 5.85→5.45 ms (the strips' rebuilds are gone). No frame over
 (open finding 2, flooring fine tiles under the ultra mask, would claw
 back most of it). Worth re-running on the Mac against its own baseline
 before the next deploy.
+
+### Map still white from atlas heights (owner, 2026-12-13, second report)
+
+The mist fade had removed the fog veil, but two more layers whitened
+the far view under winter weather. The sea at grazing angles is all
+Fresnel, so from high up it mirrored the overcast sky paper-white: the
+Fresnel now eases away as the camera climbs 10-40 km (webgpu/water.ts
+`atlas`), letting the sea settle into its own deep scatter blue, which
+every weather lights and none whitens. And the heaped clouds never
+faded with height (the thin layers already did, scene.ts midSky):
+their specks covered the map in white confetti. They now fade over the
+same 40-90 km band (farSky), and their ground and water shadows with
+them (life.ts cloudUniforms.cloudShade, read by webgpu/ground.ts and
+water.ts). Street, town and storm views are untouched: both fades
+begin far above them.

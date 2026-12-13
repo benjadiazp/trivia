@@ -284,9 +284,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const fieldDl = fwidth(world.y).mul(field.meters).div(TERRACE_STEP);
 
     // Cloud shadows, drifting slowly from the west (a little offset from the
-    // cloud itself, as the sun is not overhead).
+    // cloud itself, as the sun is not overhead); gone with their clouds
+    // from atlas heights (scene.ts cloudShade).
     const cloud = smoothstep(0.55, 0.75, cloudDensity(ground.add(vec2(0.6, 0.4))));
-    color.mulAssign(float(1).sub(cloud.mul(0.16)));
+    color.mulAssign(float(1).sub(cloud.mul(0.16).mul(u.cloudShade)));
     const sea = smoothstep(0.07, 0.1, kind.r);
     const water = smoothstep(0.4, 0.6, kind.g);
 
