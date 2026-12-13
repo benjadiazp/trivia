@@ -84,20 +84,27 @@ const road = {
   detailBox: shared(roadUniforms.roadDetailBox, new THREE.Vector4()),
   wideRect: shared(roadUniforms.roadWideRect, new THREE.Vector4()),
   detailRect: shared(roadUniforms.roadDetailRect, new THREE.Vector4()),
+  nearOn: shared(roadUniforms.roadNearOn, 0),
+  nearBox: shared(roadUniforms.roadNearBox, new THREE.Vector4()),
+  nearRect: shared(roadUniforms.roadNearRect, new THREE.Vector4()),
 };
 // The roads' mask before it is made: one empty texel.
 const noRoads = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat);
 noRoads.needsUpdate = true;
-/** One texel of the roads' mask (roads.ts): main coverage, track, paved coverage. */
-const roadTexel = (c: N): N => {
-  const t: N = (textureLoad(noRoads, c) as N).onRenderUpdate(() => roadUniforms.roadMask.value ?? noRoads);
+/** One texel of a roads' mask (roads.ts): main coverage, track, paved coverage. */
+const unpackRoad = (t: N): N => {
   const r = t.r.mul(255).add(0.5).floor();
   const paved = step(127.5, r);
   const cov = r.sub(paved.mul(128)).div(127);
   return vec3(cov, t.g, cov.mul(paved));
 };
-/** The mask at `dU` (0-1) of a region whose texels are `rect` (x, y, w, h), blended by hand (it is packed). */
-const roadAt = (dU: N, rect: N): N => {
+const roadTexel = (c: N): N => unpackRoad((textureLoad(noRoads, c) as N).onRenderUpdate(() => roadUniforms.roadMask.value ?? noRoads));
+/** One texel of the ring that follows the camera (roads.ts). */
+const noNearRoads = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat);
+noNearRoads.needsUpdate = true;
+const roadNearTexel = (c: N): N => unpackRoad((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
+/** A mask at `dU` (0-1) of a region whose texels are `rect` (x, y, w, h), blended by hand (it is packed). */
+const roadAt = (dU: N, rect: N, texel: (c: N) => N = roadTexel): N => {
   const q = rect.xy.add(dU.mul(rect.zw)).sub(0.5);
   const i = floor(q);
   const f = q.sub(i);
@@ -105,7 +112,7 @@ const roadAt = (dU: N, rect: N): N => {
   const hi = rect.xy.add(rect.zw).sub(1);
   const a: N = clamp(i, lo, hi);
   const b: N = clamp(i.add(1), lo, hi);
-  const at = (x: N, y: N) => roadTexel(ivec2(vec2(x, y)));
+  const at = (x: N, y: N) => texel(ivec2(vec2(x, y)));
   return mix(mix(at(a.x, a.y), at(b.x, a.y), f.x), mix(at(a.x, b.y), at(b.x, b.y), f.x), f.y);
 };
 
@@ -607,18 +614,26 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     });
 
     // The roads of the year (roads.ts): a thin line one texel of the mask
-    // wide; close in, the strips on the ground take over.
+    // wide. Close in, the regions' texels (~130 m) are far too coarse: the
+    // ring that follows the camera takes over inside its box, blended out
+    // at its border, so the roads are painted on the ground at any zoom.
     If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
       const dU = inBox(ground, road.detailBox);
       const inDetail = inside01(dU);
-      const rm: N = roadAt(select(inDetail, dU, clamp(inBox(ground, road.wideBox), 0, 1)), select(inDetail, road.detailRect, road.wideRect));
+      const rmFar: N = roadAt(select(inDetail, dU, clamp(inBox(ground, road.wideBox), 0, 1)), select(inDetail, road.detailRect, road.wideRect));
+      const nU = inBox(ground, road.nearBox);
+      const border = min(min(nU.x, float(1).sub(nU.x)), min(nU.y, float(1).sub(nU.y)));
+      const nearness = road.nearOn.mul(smoothstep(0.0, 0.05, border));
+      const rmNear: N = roadAt(clamp(nU, 0, 1), road.nearRect, roadNearTexel);
+      const rm: N = mix(rmFar, rmNear, nearness);
       const far = smoothstep(0.02, 0.2, px);
       const main = smoothstep(0.15, 0.6, rm.r).mul(far.mul(0.5).oneMinus());
       const track = smoothstep(0.15, 0.6, rm.g).mul(0.7).mul(far.oneMinus());
       const earth = vec3(0.55, 0.45, 0.32).mul(noise(ground.mul(3000)).mul(0.16).add(0.92));
       const stone = vec3(0.56, 0.54, 0.5).mul(noise(ground.mul(9000)).mul(0.3).add(0.85));
       const roadC = mix(earth, stone, smoothstep(0.5, 0.9, rm.b));
-      const handOff = smoothstep(0.0025, 0.0035, px);
+      // The regions' fat line fades out near the camera (the ring shows there).
+      const handOff = mix(smoothstep(0.0025, 0.0035, px), float(1), nearness);
       color.assign(mix(color, roadC, max(main, track).mul(0.75).mul(handOff)));
     });
 

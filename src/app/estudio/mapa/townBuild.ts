@@ -1352,7 +1352,10 @@ export function streetRibbon(b: Pick<Built, "streets" | "exits">, groundAt: (x: 
         const px = x + nx * side;
         const pz = z + nz * side;
         pos[v * 3] = px;
-        pos[v * 3 + 1] = groundAt(px, pz) + 0.25 * METER;
+        // On the ground itself: the street material lifts it a whisker in
+        // the vertex stage, more with distance, where coarser terrain
+        // levels can drift from the sampled ground.
+        pos[v * 3 + 1] = groundAt(px, pz);
         pos[v * 3 + 2] = pz;
         exit[v] = out;
         v++;

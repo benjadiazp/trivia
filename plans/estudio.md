@@ -3255,3 +3255,37 @@ Open findings for later rounds, in rough order of value:
    as a placeholder; Jerusalén's temple court and Babilonia's blocks
    are bare compared to their walls; the Jericó march shot draws 9.7M
    triangles.
+
+## Roads painted on the ground at every zoom (owner, 2026-12-13)
+
+The owner: roads and streets still read as floating over the terrain,
+above all in first person — could they be painted over it? They could.
+The far roads always were (roads.ts: a 2-channel mask the ground's
+shader paints, ~130 m a texel), but close in a mesh of strips lifted
+0.3 m over the ground took over — the floating the owner saw. Now:
+
+- **A third mask follows the camera** (roads.ts `drawRing`): 2048²
+  texels over a box a few times the viewing distance (1.2 m a texel at
+  street level), redrawn on the GPU when the camera leaves its cell,
+  zooms a step (×1.5) or the year's roads change, cut where it crosses
+  a town. The ground's shader blends it over the regions' masks inside
+  its box (webgpu/ground.ts `roadNearTexel`, `nearness`), so roads are
+  painted on the terrain at any zoom: they follow every undulation,
+  take the terrain's light, shadows and weather, and can never float.
+  The strip meshes are gone, and with them their per-pan rebuilds
+  (groundAt per 8 m sample), their Lambert lighting mismatch and their
+  missing shadows.
+- **Town streets are laid on the ground itself** (townBuild.ts
+  streetRibbon: lift 0.25 m → 0): the street material raises them a
+  whisker in the vertex stage, growing with camera distance
+  (webgpu/materials.ts streetNodeMaterial positionNode), since far
+  from the camera a coarser terrain level can drift a metre or two
+  from the sampled ground. Near, they are flush: walkers' feet now
+  stand on the street surface, not in it. Kept as ribbons (not the
+  mask) so each town keeps its own paving colour and slabs.
+
+Verified on the Jericó oasis roads (painted strip sweeping to the
+gate, junctions, terrain shadows across it) and Jericó's streets
+(flush, no z-fighting, 60 fps; the roads part of the frame now costs
+0.00 ms). The masks don't care about terrain height, so reground no
+longer touches roads.

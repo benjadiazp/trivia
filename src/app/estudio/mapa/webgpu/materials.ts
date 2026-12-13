@@ -6,6 +6,7 @@ import {
   Fn,
   abs,
   attribute,
+  cameraPosition,
   cross,
   dFdx,
   dFdy,
@@ -205,6 +206,14 @@ export function wallNodeMaterial() {
  */
 export function streetNodeMaterial() {
   const m = new THREE.MeshLambertNodeMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  // The ribbons are laid on the sampled ground itself (townBuild.ts
+  // streetRibbon). Near the camera that IS the drawn ground (the finest
+  // terrain level follows the camera), so a whisker of lift and the depth
+  // offset keep them flush, never floating; far away a coarser level can
+  // drift from the sampled ground by a metre or two, so the lift grows
+  // with distance to keep the streets above it (unseen from that far).
+  const away: N = length(positionLocal.sub(cameraPosition));
+  m.positionNode = positionLocal.add(vec3(0, float(0.000002).add(smoothstep(0.12, 0.6, away).mul(0.00015)), 0));
   const map = detailPbr();
   const origin = shared(groundDetailUniforms.groundDetailOrigin, new THREE.Vector2());
   const uv: N = varying(positionWorld.xz.sub(origin).div(GROUND_TILE));

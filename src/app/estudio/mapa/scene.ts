@@ -1775,7 +1775,7 @@ export async function createMapScene(
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
   let inTown: (x: number, z: number) => boolean = () => false;
-  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, scene, (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), (x, z) => inTown(x, z), work, { renderer, gpuMaterial: () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material });
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, (x, z) => inTown(x, z), work, { renderer, gpuMaterial: () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material });
   roads.setVisible(true);
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);
