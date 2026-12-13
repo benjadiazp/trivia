@@ -425,13 +425,20 @@ export function createTerrainBatch(o: {
       o.caster = caster;
       if (twin && caster) twin.material = caster;
     },
-    /** Each piece's level of detail for this camera (as THREE.LOD chose it, 10 % hysteresis). */
+    /** Each piece's level of detail for this camera (10 % hysteresis).
+     *  Measured to the piece's own ground, not its centre: a streamed tile
+     *  is kilometres wide, and towns, roads and people stand on the ground
+     *  as sampled (terrain.ts FINE_STEPS), so the every-sample level must
+     *  show wherever the camera is near any part of the tile. */
     update(camera: THREE.Camera) {
       at.setFromMatrixPosition(camera.matrixWorld);
       const zoom = (camera as THREE.PerspectiveCamera).zoom ?? 1;
       for (const s of slots) {
         if (!s.attached) continue;
-        const d = Math.hypot(at.x - s.center.x, at.y, at.z - s.center.z) / zoom;
+        const dx = Math.max(s.box.minX - at.x, 0, at.x - s.box.maxX);
+        const dz = Math.max(s.box.minZ - at.z, 0, at.z - s.box.maxZ);
+        const dy = Math.max(at.y - s.box.top, 0);
+        const d = Math.hypot(dx, dy, dz) / zoom;
         let level = 0;
         for (let i = 1; i < s.levels.length; i++) {
           let reach = s.levels[i].distance;

@@ -368,6 +368,7 @@ export function paint(
     z,
     colors,
     kind,
+    kindRiver = 255,
     coarseSea,
     normals,
   }: {
@@ -376,6 +377,12 @@ export function paint(
     z: number;
     colors?: ColorGrid;
     kind?: HTMLCanvasElement;
+    // The G (fresh water) the rivers are stroked with into the kind canvas.
+    // On the wide map a texel is ~2.3 km: a river stroked at full strength
+    // painted moving water kilometres wide there (a lake over Nínive), so it
+    // is stroked under the shader's and the ecology's thresholds, and the
+    // river stays only a line of colour.
+    kindRiver?: number;
     // The fine heights have no sea floor (the sea reads 0): take its depth
     // from the coarser maps, so the sea's color matches theirs.
     coarseSea?: boolean;
@@ -513,7 +520,7 @@ export function paint(
     kind.width = r.width;
     kind.height = r.height;
     kctx.putImageData(kindImage, 0, 0);
-    kctx.strokeStyle = "rgb(0, 255, 128)";
+    kctx.strokeStyle = `rgb(0, ${kindRiver}, 128)`;
     kctx.lineCap = "round";
     kctx.lineJoin = "round";
   }
@@ -816,7 +823,7 @@ export async function buildTerrain(
   // With the normal maps (the ground's lighting, see paint).
   const wideNormals = new Uint8Array(wide.width * wide.height * 2);
   const detailNormals = new Uint8Array(detail.width * detail.height * 2);
-  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide, kind: wideKind, normals: wideNormals });
+  paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide, kind: wideKind, kindRiver: 96, normals: wideNormals });
   await breathe();
   paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5, colors: colors.detail, kind: detailKind, normals: detailNormals });
   await breathe();

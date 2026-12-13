@@ -455,7 +455,12 @@ export function weatherFogNode(sceneFog: THREE.Fog) {
   const base: N = rangeFogFactor(near, far);
   const below = W.mistTop.sub(positionWorld.y).div(W.yPerMeter).max(0);
   const dist = length(cameraPosition.sub(positionWorld)).div(METER);
-  const mist = float(1).sub(exp(dist.mul(smoothstep(0, 150, below)).mul(W.mist).mul(-0.0025))).mul(0.9);
+  // The mist lies on the ground: a camera far above its top (a town from
+  // the air, the whole map) would see every lowland and the sea veiled
+  // white, so it thins as the camera climbs and is gone from high up.
+  const camAbove = cameraPosition.y.sub(W.mistTop).div(W.yPerMeter);
+  const fade = float(1).sub(smoothstep(600, 3000, camAbove));
+  const mist = float(1).sub(exp(dist.mul(smoothstep(0, 150, below)).mul(W.mist).mul(-0.0025))).mul(0.9).mul(fade);
   const mistColor = mix(color, vec3(0.86, 0.87, 0.89).mul(u.tint), 0.8);
   const k = max(base, mist);
   const c = mix(color, mistColor, mist.div(max(k, 1e-4)).min(1));

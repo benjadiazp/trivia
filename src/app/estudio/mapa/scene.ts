@@ -541,6 +541,38 @@ export async function createMapScene(
   const batchedTiles = batched && terreno !== "mapas";
   const terrainBatches: TerrainBatch[] = [];
   const occluded = new Map<THREE.Object3D | TerrainPiece, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
+  // The streamed tiles' LODs, levelled by the camera's distance to the tile
+  // itself (updateTileLod), not to its centre as THREE.LOD does: a tile is
+  // kilometres wide, and towns, roads and people stand on the ground as
+  // sampled (terrain.ts FINE_STEPS), so the every-sample level must show
+  // wherever the camera is near any part of the tile. With the centre, a
+  // town at a tile's corner kept a coarser mesh that stood metres over the
+  // sampled ground: houses buried to their roofs, guards in the ground.
+  const tileLods = new Set<THREE.LOD>();
+  const updateTileLod = (lod: THREE.LOD) => {
+    const box = occluded.get(lod);
+    if (!box) return;
+    const cam = camera.position;
+    const dx = Math.max(box.minX - cam.x, 0, cam.x - box.maxX);
+    const dz = Math.max(box.minZ - cam.z, 0, cam.z - box.maxZ);
+    const dy = Math.max(cam.y - box.top, 0);
+    const d = Math.hypot(dx, dy, dz) / (camera.zoom ?? 1);
+    const levels = lod.levels;
+    const current = lod.getCurrentLevel();
+    let level = 0;
+    for (let i = 1; i < levels.length; i++) {
+      let reach = levels[i].distance;
+      if (i === current) reach -= reach * levels[i].hysteresis;
+      if (d >= reach) level = i;
+      else break;
+    }
+    // A fresh LOD has every level's mesh visible (three only sorts them out
+    // in its own update): the first pass always applies the choice.
+    if (level === current && lod.userData.levelled) return;
+    lod.userData.levelled = true;
+    for (let i = 0; i < levels.length; i++) levels[i].object.visible = i === level;
+    (lod as unknown as { _currentLevel: number })._currentLevel = level;
+  };
   /** The level a terrain piece draws now (positions relative to its centre). */
   const drawnOf = (o: THREE.Object3D | TerrainPiece): { p: ArrayLike<number>; center: THREE.Vector3; key: object } | null => {
     if ("positions" in o) {
@@ -935,6 +967,10 @@ export async function createMapScene(
         padded.tile.apply(allPads);
         const lod = makeLod(chunk, material, geometries);
         for (const l of lod.levels) l.object.userData.ground = { map, kind: kindMap, normals: normalMap };
+        // Levelled by distance to the tile itself (updateTileLod), never by three.
+        lod.autoUpdate = false;
+        tileLods.add(lod);
+        updateTileLod(lod);
         terrainGroup.add(lod);
         state.lod = lod;
         opts.grounds.set(key, ground);
@@ -943,6 +979,7 @@ export async function createMapScene(
         state.release = () => {
           terrainGroup.remove(lod);
           occluded.delete(lod);
+          tileLods.delete(lod);
           opts.grounds.delete(key);
           padTiles.delete(`${level.name}/${key}`);
           if (lastUltra === ground) lastUltra = null;
@@ -2931,8 +2968,10 @@ export async function createMapScene(
     contact?.update(camera.position);
     // (package 2) The batched terrain pieces choose their levels of detail.
     for (const b of terrainBatches) b.update(camera);
+    // The streamed tiles': by distance to the tile itself (see tileLods).
+    for (const lod of tileLods) updateTileLod(lod);
     if (shadows) {
-      for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD) (o as THREE.LOD).update(camera);
+      for (const o of terrainGroup.children) if ((o as THREE.LOD).isLOD && !tileLods.has(o as THREE.LOD)) (o as THREE.LOD).update(camera);
       shadows.update(distance);
     }
     // The world matrices, once for the frame, where three's render() did it

@@ -36,7 +36,7 @@ the rounds below.
 | 23 | Animations for the models | done for 7 townspeople (man, woman, shepherd, child, farmer, water carrier with her jar held on the shoulder, elder remade in an A-pose so Meshy rigs him, library "Casual Walk") and 4 soldiers (Israel, Canaan, Egypt, Rome: walk, idle, fall-back, fall-front; shield and spear rigid); left: dinosaurs (quadruped rig), the other 4 soldiers (~24 credits); 2026-12-12: 50 more people (every named character and generic kind without Meshy's rig) with Mixamo's motions (owner's decision): Mixamo's auto-rigger refused them (arms against the body, robes), so they are rigged in Blender (scripts/models/autorig.py: a 22-bone Mixamo-named skeleton fitted from the mesh, the robe shared between the legs) and 21 motions downloaded once on X Bot (walk, walk-female, walk-old, idle, idle-female, talk, pray, sit, point, carry, bow, look, work, dig, and the Farming Pack's plant, water, pick-fruit, milk, kneel, carry-walk, pull) are one shared file retargeted in the browser (mixamo.ts: world turns against a T-pose on both sides); a copy's own clip now loops unless played once (map-models skill, «Mixamo»). soldier-philistine and silas stay static (loose striped cloth tangling with the legs; a cloak flapping apart), and faraon, adan and david have no kneeling clips (an arm or a leg flung out). Left: the countryside's workers are Meshy's people (no work clips) |
 | 24 | Destruction in the stories (Jericó's walls) | done: debris.ts (blocks fall, bounce, settle; seekable). Battle falls: ModelInstance.clip = { name, start } plays a fall once from a time on the story clock (clipClock) and holds it, seekable, WebGL and WebGPU (see map-models skill); Gabaón's fallen Amorites use it (2026-12-11) |
 | 25 | Ground detail up close | done: groundDetail.ts pictures on land, fields and streets; groundCover.ts stones and shrubs; next: soften the patch edge, more grass and flowers on dry land |
-| 26 | Accurate placement; terrain adapting around buildings | done: things sampled over their footprint; stone footings on slopes; the ground levelled under great buildings of 20 m and more (pads.ts, in the tiles' own heights, so mesh and groundAt agree). Houses get footings, not pads: the finest mesh has a vertex every 30 m |
+| 26 | Accurate placement; terrain adapting around buildings | done: things sampled over their footprint; stone footings on slopes; the ground levelled under great buildings of 20 m and more (pads.ts, in the tiles' own heights, so mesh and groundAt agree). Houses get footings, not pads: the finest mesh has a vertex every 30 m. 2026-12-12: a tile's LOD now follows the tile's own box, not its centre, so that finest mesh truly shows under towns (see «Owner's bug reports fixed») |
 | 27 | Streets connected; clear exits through the gates | done: streets.ts; one network per town, a main street from each gate to the market round the buildings, a gate where a street crosses an inner wall, a road from each gate to the nearest highway |
 | 28 | GPU breakdown in the profiler | done: G with ?depurar |
 | 29 | The countryside at work | first version done (2026-12-11, countryside.ts, see "The countryside at work" below): crews by parcel and season from farmland.ts's `parcels()` and `WORK` (ploughing and sowing with a yoke of oxen, reaping with binders and stooks of sheaves, gleaning, pulling flax, pruning, the vintage, beating olives), flocks with their shepherds on fallow, oxen treading the threshing floors in summer, a lime kiln and a potter's yard outside walled towns, fishermen's boats on the Mar de Galilea, cedar loggers and oxen hauling logs in the Lebanon; existing models only (walk and idle clips: work shown by place, pace and pauses), props in code; 420 copies at most (120 on the low budget) within ~1 km of the camera. Third check (2026-12-11): threshing, kiln, potter's yard and fishing boats seen; props regrounded; far crews still (see the section). Next: work clips (bending, swinging: a Meshy animation per kind, ~3 credits each, from the library), smiths, tanners, quarries, farmsteads and hamlets, kiln smoke Lakes (2026-12-11): the ecology counts ground under a lake's drawn surface as water (lakes.ts `underLake`, worker and main alike), and the wild plants keep off ground drawn under it (scene.ts `underLake`): tamarisks stood in the Mar de Galilea off Capernaúm; the fields along its shore kept (a margin of 1.5 m had cleared them). |
@@ -3139,3 +3139,50 @@ after 10 s).
     the bench's own Chrome takes ~4 cores, so the load rises 2-5 during
     each page. The two runs differ by 15-30 % (1 km 127 against 95 fps):
     a loose gate.
+
+## Owner's bug reports fixed (2026-12-12)
+
+The owner sent screenshots: Siquem's houses buried to their roofs, guards
+waist-deep at Jericó's gates, roads and streets floating, Nínive under a
+lake, the whole map white when zoomed far out, and at La Creación's last
+step no Adán y Eva and an Edén that wasn't green. Four causes, all fixed:
+
+- **Towns buried / people sunk / roads floating** (breaks row 26's
+  guarantee): a streamed tile's level of detail was chosen by the camera's
+  distance to the tile's *centre* (THREE.LOD, and terrainBatch.ts alike),
+  but an ultra tile is 7.7 km wide and its every-sample level only showed
+  within 1.8 km of the centre — so towns near a tile's edge stood on the
+  full-res *sampled* ground while the eye saw a coarser mesh metres above
+  it (3.45 m at Siquem's centre, more on slopes). Now the level is chosen
+  by the distance to the tile's own box (scene.ts `updateTileLod`, always
+  manual, `lod.userData.levelled` applies the first pass; terrainBatch.ts
+  `update` same rule), so the every-sample mesh shows wherever the camera
+  is near any part of the tile and drawn == sampled there exactly. Worth
+  watching on the Mac bench: near a four-tile corner up to 4 ultra tiles
+  can now draw at full resolution (~130 k triangles each).
+- **Nínive flooded**: the Tigris is stroked into the *wide* map's kind
+  canvas as full fresh water (G 255), but a wide texel is ~2.3 km, so the
+  ground shader painted a moving-water band kilometres wide (mips widen it
+  further with distance) right through the generated town. The wide map's
+  kind rivers are now stroked at G 96 (terrain.ts `kindRiver`), under the
+  shader's water threshold (0.4) and the ecology's (>120): rivers keep
+  their painted colour line, and only the detail map (443 m texels) and
+  the fine tiles keep animated rivers.
+- **Map white when zoomed out**: the weather's valley mist
+  (webgpu/weather.ts fog node) whitened every fragment below `mistTop`
+  (local low ground + ~60-75 m) by distance — from map-wide zoom that is
+  the sea and every lowland, with only mountains poking through. The mist
+  now fades as the camera climbs above its top (gone between 600 m and
+  3 km above `mistTop`), so dawn mist still lies in the valleys at street
+  level but never veils the whole map. What remains at far zoom under
+  cloudy weather is the grey sky mirrored by the sea — real weather,
+  owner to say if it should also fade with zoom.
+- **Edén**: the garden's 700 trees were sown over ~4 km (r 0.02°) and read
+  as scattered scrub; now ~700 m across (r 0.003, creation.ts), a solid
+  green garden at the step's framing. And a step that nobody travels to
+  but that names people (journeys.json `people`) now stands those
+  characters at the place (story.ts `build`: a standing company sized to
+  the named list) — Adán and Eva stand in the garden; a journey's first
+  step with named people gains the same. Known pre-existing quirk: a
+  company's symbolic size freezes when the step ends, so zooming close
+  after it shows outsized figures (true of every step).

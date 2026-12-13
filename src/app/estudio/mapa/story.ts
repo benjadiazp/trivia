@@ -480,6 +480,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const members = travel === "ship" ? [] : company(travel);
     // The people the step names lead the company, each in their own likeness.
     const named = charactersOf(step.people, step.year);
+    // A step nobody travels to (Edén, a journey's first place) still names
+    // its people: they stand at the place, as many as are named.
+    if (!members.length && travel !== "ship" && named.length) members.push(...company("group").slice(0, named.length));
     members.filter((m) => m.kind === "person").forEach((m, i) => (m.character = named[i]));
     const g = step.effects.find((e): e is Extract<Effect, { type: "gabaon" }> => e.type === "gabaon");
     if (g) gabaon.begin(g.phase);

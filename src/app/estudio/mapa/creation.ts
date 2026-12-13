@@ -142,7 +142,10 @@ const GROVES = [
   { lat: 32.95, lon: 35.75, r: 0.05, n: 100 },
   { lat: 32.78, lon: 34.98, r: 0.04, n: 90 },
 ];
-const EDEN = { lat: 38.25, lon: 42.45, r: 0.02, n: 700 };
+// Close enough together (r in degrees: ~700 m across, trees ~20 m apart)
+// that the 700 trees read as one green garden at the step's framing, not
+// as scattered scrub (they were sown over 4 km).
+const EDEN = { lat: 38.25, lon: 42.45, r: 0.003, n: 700 };
 
 /** Seeded random numbers, so every visit shows the same world. */
 const random = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
