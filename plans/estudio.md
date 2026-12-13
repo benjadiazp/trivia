@@ -3289,3 +3289,18 @@ gate, junctions, terrain shadows across it) and Jericó's streets
 (flush, no z-fighting, 60 fps; the roads part of the frame now costs
 0.00 ms). The masks don't care about terrain height, so reground no
 longer touches roads.
+
+### Benchmarks of the week's fixes (2026-12-13, owner's Windows PC)
+
+`bench:mapa --runs 2 --uncapped --no-profiler` on six scenarios, 1f0d705
+against e5018f8 (before the tile-LOD, roads and story fixes), Chrome for
+Testing 159 on the PC's NVIDIA Pascal (not the Mac: absolute numbers
+differ, the delta is what counts). Mean frame: jerusalen-1km 2.7→2.9 ms,
+galilea 2.85→3.1, wadi-qelt 2.8→3.0, babilonia 2.2→2.3, tormenta and
+jerusalen-calle unchanged within run noise — and the street view's p95
+IMPROVED 5.85→5.45 ms (the strips' rebuilds are gone). No frame over
+20 ms anywhere; every scenario 230+ fps uncapped. GPU memory rose
+~50-120 MB per scene: the always-on step-1 tiles' geometry, as expected
+(open finding 2, flooring fine tiles under the ultra mask, would claw
+back most of it). Worth re-running on the Mac against its own baseline
+before the next deploy.
