@@ -72,6 +72,11 @@ export type ModelInstance = {
    * (crowds stepped there, #13), not sent from here each frame. Also `dynamic`.
    */
   driven?: boolean;
+  /**
+   * Carried by a boat or cart: the movement is the vehicle's, so the gait
+   * never counts it as walking (it stands in its idle loop instead).
+   */
+  ride?: boolean;
   /** Leaning with the ground under it (a cart on a slope): forward and sideways, in radians. */
   tilt?: [number, number];
   /**

@@ -340,6 +340,8 @@ export function createTales(g: TaleContext) {
       const fall = smooth(11, 12.2, t);
       const side = 5 * unit + fall * 6 * unit;
       const jo = list[n++];
+      // Thrown, not walking: the ship and the fall move him.
+      jo.ride = true;
       put(jo, x, z + side, Math.PI, scale, (3.2 - 4.6 * fall * fall) * unit + bob * (1 - fall));
       jo.visible = t > 10.4 && t < 12.6;
     } else if (scene === "calm" || scene === "walkWater") {
@@ -377,8 +379,11 @@ export function createTales(g: TaleContext) {
       const b = boatAt(0);
       const fwd = { x: Math.sin(b.yaw), z: Math.cos(b.yaw) };
       const side = { x: Math.cos(b.yaw), z: -Math.sin(b.yaw) };
-      const inBoat = (along: number, across: number, o: ModelInstance, yaw = b.yaw) =>
+      const inBoat = (along: number, across: number, o: ModelInstance, yaw = b.yaw) => {
+        // Aboard, the boat moves them: no walking in the boat.
+        o.ride = true;
         put(o, b.x + (fwd.x * along + side.x * across) * unit, b.z + (fwd.z * along + side.z * across) * unit, yaw, scale, y + ride + 0.45 * unit + rock(0));
+      };
       if (scene === "calm") {
         // Jesús in the stern (Marcos 4:38), turned to the sea when he speaks.
         inBoat(-3.2, 0, list[n++], b.yaw + Math.PI * smooth(9.5, 10.5, t));
@@ -387,7 +392,9 @@ export function createTales(g: TaleContext) {
         for (let i = 0; i < 8; i++) {
           const ob = boatAt(1 + (i % 2));
           const f = { x: Math.sin(ob.yaw), z: Math.cos(ob.yaw) };
-          put(list[n++], ob.x + f.x * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.z + f.z * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.yaw, scale, y + ride + 0.45 * unit + rock(1 + (i % 2)));
+          const man = list[n++];
+          man.ride = true;
+          put(man, ob.x + f.x * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.z + f.z * (1.8 - Math.floor(i / 2) * 1.2) * unit, ob.yaw, scale, y + ride + 0.45 * unit + rock(1 + (i % 2)));
         }
       } else {
         // Jesús comes over the water from the east (Mateo 14:25), then Pedro to him (14:29-31).
@@ -409,6 +416,8 @@ export function createTales(g: TaleContext) {
         // Back in the boat, they sit with the rest at the stern.
         if (back >= 0.98) inBoat(-3.2, 0.5, ji);
         else {
+          // On the sea his steps are his own (a seek back out of the boat too).
+          ji.ride = false;
           put(ji, jxz.x, jxz.z, Math.atan2(b.x - jxz.x, b.z - jxz.z) + (t > 13.4 && t < 15.4 ? Math.PI : 0), scale, walkOn + 0.02 * unit);
           feet.push({ x: jxz.x, z: jxz.z, r: 3.2 * unit, y: walkOn });
         }
@@ -419,6 +428,7 @@ export function createTales(g: TaleContext) {
         else if (back >= 0.98) inBoat(-3.2, -0.5, pi);
         else {
           // Sinking, the water held where his feet were: up to his chest.
+          pi.ride = false;
           put(pi, pxz.x, pxz.z, b.yaw + (back > 0.02 ? -Math.PI / 2 : Math.PI / 2), scale, walkOn + 0.02 * unit - sink * 1.1 * unit);
           feet.push({ x: pxz.x, z: pxz.z, r: 3.2 * unit, y: walkOn });
         }

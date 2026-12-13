@@ -1183,7 +1183,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     a[o] = 1;
     a[o + 1] = g.phase;
     a[o + 2] = g.idle;
-    a[o + 3] = g.walking;
+    // A passenger moves with its vehicle, not on its legs.
+    a[o + 3] = inst.ride ? 0 : g.walking;
   };
   /** Its own clip, if any; true if that changed. */
   const writePlay = (n: number, inst: ModelInstance, a = play.array as Float32Array, r = recOf(inst.model)) => {

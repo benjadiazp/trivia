@@ -3186,3 +3186,14 @@ step no Adán y Eva and an Edén that wasn't green. Four causes, all fixed:
   step with named people gains the same. Known pre-existing quirk: a
   company's symbolic size freezes when the step ends, so zooming close
   after it shows outsized figures (true of every step).
+- **Apostles walking in the boat** (reported 2026-12-13): the gait
+  (animation.ts `gaitOf`) counts any copy that covers ground as walking,
+  and a boat's passengers move with the boat — so the disciples played
+  their walk cycle aboard. A copy can now say `ride: true`
+  (models.ts): carried by a vehicle, its walking is held at zero and it
+  stands in its idle loop (webgpu/models.ts `writeStart`). tales.ts sets
+  it on everyone put in a boat (`inBoat`, the calm scene's other boats,
+  Jonás on the ship) and clears it when Jesús and Pedro step onto the
+  water, where their steps are their own. The models all have a `sit`
+  clip (unused so far): seated passengers would look better still, but
+  the pose is untried — owner to say if we try it.
