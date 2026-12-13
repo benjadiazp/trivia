@@ -105,7 +105,9 @@ const W = L + 1;
 const SHOWN = 1;
 const PLAIN = 2;
 const CLIP = 4;
-const flagsOf = (inst: ModelInstance) => (inst.visible === false ? 0 : SHOWN) | (inst.stretch ? 0 : PLAIN) | (inst.clip && MODELS[inst.model].anim ? CLIP : 0);
+const RIDE = 8;
+const flagsOf = (inst: ModelInstance) =>
+  (inst.visible === false ? 0 : SHOWN) | (inst.stretch ? 0 : PLAIN) | (inst.clip && MODELS[inst.model].anim ? CLIP : 0) | (inst.ride ? RIDE : 0);
 
 
 // Typed loosely: TSL's node types don't follow chained calls well.
@@ -509,7 +511,9 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const here = cPos.element(i).xz;
       const last = cLast.element(i).toVar();
       If(st.x.greaterThan(0.5).and(last.z.greaterThan(0.5)).and(dt.greaterThan(0)).and(dt.lessThanEqual(0.5)), () => {
-        const metres = here.sub(last.xy).length().div(cScale.element(i).x);
+        // A passenger's motion is its vehicle's (RIDE): no step taken.
+        const riding = uint(cInfo.element(i).w).bitAnd(RIDE).notEqual(0);
+        const metres = select(riding, float(0), here.sub(last.xy).length().div(cScale.element(i).x));
         const stride = cStrides.element(uint(cInfo.element(i).z));
         st.y.assign(fract(st.y.add(metres.div(stride).min(dt.mul(1.6)))));
         const target = select(metres.div(dt).greaterThan(0.2), float(1), float(0));
@@ -1445,7 +1449,13 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         // The story's pooled copies change roles: a clip given or taken.
         if (writePlay(n, inst)) {
           played = true;
-          info.array[o + 3] = flagsOf(inst);
+          resized = true;
+        }
+        // Shown, hidden, boarded or landed in place (a tale's throw, a
+        // boat's passengers): flags written at placement go stale here.
+        const f = flagsOf(inst);
+        if (info.array[o + 3] !== f) {
+          info.array[o + 3] = f;
           resized = true;
         }
       }

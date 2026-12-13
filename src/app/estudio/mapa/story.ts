@@ -481,8 +481,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // The people the step names lead the company, each in their own likeness.
     const named = charactersOf(step.people, step.year);
     // A step nobody travels to (Edén, a journey's first place) still names
-    // its people: they stand at the place, as many as are named.
-    if (!members.length && travel !== "ship" && named.length) members.push(...company("group").slice(0, named.length));
+    // its people: they stand at the place, as many as are named. Not a
+    // step whose scripted scene (tale, Gabaón, Babilonia) stages its own
+    // people, and not a moved step, whose stand-ins would walk the way.
+    const staged = step.effects.some((e) => e.type === "tale" || e.type === "gabaon" || e.type === "babylon");
+    if (!members.length && travel !== "ship" && !staged && !step.from && named.length) members.push(...company("group").slice(0, named.length));
     members.filter((m) => m.kind === "person").forEach((m, i) => (m.character = named[i]));
     const g = step.effects.find((e): e is Extract<Effect, { type: "gabaon" }> => e.type === "gabaon");
     if (g) gabaon.begin(g.phase);
