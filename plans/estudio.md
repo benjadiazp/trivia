@@ -3324,14 +3324,10 @@ begin far above them.
 
 Three reports, one root: how a town sits on the ground.
 
-- **"Zooming to a hill, the terrain disappears"** was snow. A December
-  snow front drops the snow line below Jerusalén's height and the
-  terrain whitens — but the streets stayed dark mud ribbons and the
-  roofs half bare (their snow test lacked the ground's ragged edge), so
-  it read as a missing texture, not weather. Now the ground's ragged
-  snow edge is shared (webgpu/weather.ts snowRagged) by the buildings'
-  weatherOnSurface, and the streets are painted into the ground (below),
-  so weatherGround blankets them too. A snowy town now reads as one.
+- **"Zooming to a hill, the terrain disappears"**: first taken for snow,
+  wrongly (see the second round below). What that work did leave is
+  right in itself: roofs share the ground's ragged snow edge
+  (webgpu/weather.ts snowRagged), and painted streets whiten with it.
 - **Painted roads hit the walls instead of the gates.** The highway
   polylines cross the town wherever they cross it; the ring cut them at
   the town outline, leaving a blind stub at the wall. Now the run bends
@@ -3360,3 +3356,24 @@ by the market could be painted like the streets; and the owner's idea
 of a layout system that places houses and props along the painted
 streets (the generator already lays houses in rows along the lanes,
 but pads and props ignore them).
+
+### The towns' ground, second round (owner, 2026-12-14)
+
+- **The vanished hill was a hidden tile.** hideBehindHills (scene.ts)
+  hid a terrain piece when five points at its top were behind a ridge. A
+  tile is 7.7 km wide: standing low on it, all five can be, and the
+  coarser maps leave a hole under it, so the sky showed through. 13 of 80
+  low cameras round Jerusalen had the finest tile missing underfoot. Now a
+  piece within 5 km of the eye or the target is always drawn, the others
+  are looked at on a 5 x 5 grid, and their top comes from the finest level
+  (the coarse one steps over the peaks).
+- **Streets were never drawn** after they moved into the ring's blue
+  channel: three types a texture read by the texture the node is made
+  with, and the stand-in had two channels. It has four now.
+- **Roads through the cities**: bending a cut road to the nearest gate drew
+  a straight line across the town. roadRoute.ts now leads each highway
+  round a walled town, 35 m outside its walls (its convex hull), the
+  shorter way; one that ends in the town goes round to the nearest gate.
+  Worked out when the year or the towns change, not at every redraw.
+- **Review by numbers**: `debug().roads()` and `debug().hidden()`, used by
+  the new skill `.claude/skills/map-visual-review`.

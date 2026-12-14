@@ -1022,34 +1022,29 @@ export function createTowns(ctx: TownContext) {
         return x > box[0] && z > box[1] && x < box[2] && z < box[3] && inside(x, z, b.poly);
       });
     },
-    /**
-     * The nearest gate of the walled town standing on this point, or null
-     * (no town here, or it has no wall): where a painted road should bend
-     * to enter (roads.ts drawRing).
-     */
-    gateNear(x: number, z: number): [number, number] | null {
-      for (const b of built) {
-        if (!b.poly || !b.wall?.gates.length) continue;
-        let box = boxes.get(b.poly);
-        if (!box) boxes.set(b.poly, (box = b.poly.reduce((m, [px, pz]) => [Math.min(m[0], px), Math.min(m[1], pz), Math.max(m[2], px), Math.max(m[3], pz)], [Infinity, Infinity, -Infinity, -Infinity])));
-        if (!(x > box[0] && z > box[1] && x < box[2] && z < box[3] && inside(x, z, b.poly))) continue;
-        let best: [number, number] | null = null;
-        let near = Infinity;
-        for (const g of b.wall.gates) {
-          const d = Math.hypot(g.x - x, g.z - z);
-          if (d < near) {
-            near = d;
-            best = [g.x, g.z];
-          }
-        }
-        return best;
-      }
-      return null;
-    },
     /** Grows when the towns standing change (a build finishing): the painted roads redraw their ring against it. */
     version: () => builtVersion,
-    /** Every standing town's streets and gate roads, for the ring that paints them on the ground (roads.ts). */
-    paintable: () => built.filter((b) => !b.razed).map((b) => ({ streets: b.streets, exits: b.exits, paved: b.paved })),
+    /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */
+    paintable: () =>
+      built
+        .filter((b) => !b.razed && b.poly)
+        .map((b) => {
+          const poly = b.poly!;
+          const xs = poly.map((p) => p[0]);
+          const zs = poly.map((p) => p[1]);
+          return {
+            id: b.id,
+            poly,
+            box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] as [number, number, number, number],
+            // Also one whose walls are left out for now (phones, from afar).
+            walled: !!b.wall || b.noWall,
+            // Each way out starts at its gate, then straight out of it (streets.ts exitRoad).
+            gates: b.exits.filter((e) => e.points.length > 1).map((e) => e.points[0]),
+            streets: b.streets,
+            exits: b.exits,
+            paved: b.paved,
+          };
+        }),
     /** Brings a town's walls down: seconds since they gave way, or null standing. */
     fall(id: string, since: number | null) {
       flushWalls(id);

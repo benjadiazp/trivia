@@ -76,6 +76,9 @@ const boxOf = (chunk: Chunk): Box => {
     minZ = Math.min(minZ, p[i + 2]);
     maxZ = Math.max(maxZ, p[i + 2]);
   }
+  // The finest level has the peaks the coarse one steps over.
+  const fine = chunk.levels[0].positions;
+  for (let i = 1; i < fine.length; i += 3) top = Math.max(top, fine[i]);
   const [cx, cy, cz] = chunk.center;
   return { minX: cx + minX, maxX: cx + maxX, minZ: cz + minZ, maxZ: cz + maxZ, top: cy + top };
 };

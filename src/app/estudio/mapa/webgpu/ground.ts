@@ -100,7 +100,9 @@ const unpackRoad = (t: N): N => {
 };
 const roadTexel = (c: N): N => unpackRoad((textureLoad(noRoads, c) as N).onRenderUpdate(() => roadUniforms.roadMask.value ?? noRoads));
 /** One texel of the ring that follows the camera (roads.ts). */
-const noNearRoads = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat);
+// Four channels, as the ring has: three types the shader's reads by this
+// stand-in, and a two-channel one left the streets (blue) always empty.
+const noNearRoads = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
 noNearRoads.needsUpdate = true;
 const roadNearTexel = (c: N): N => unpackRoad((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
 /** The streets in the ring's blue channel: coverage and its paved share. */
@@ -657,7 +659,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const trodden = vec3(0.47, 0.39, 0.285).mul(noise(ground.mul(5200)).mul(0.14).add(0.93));
       const slabs = vec3(0.54, 0.52, 0.47).mul(noise(ground.mul(11000)).mul(0.24).add(0.86));
       const streetC = mix(trodden, slabs, smoothstep(0.5, 0.9, sm.y.div(max(sm.x, 0.004))));
-      color.assign(mix(color, streetC, sCov.mul(0.7)));
+      // Gone once a lane is thinner than a pixel: the town would be one smear.
+      const lanes = smoothstep(0.00018, 0.0004, px).oneMinus();
+      color.assign(mix(color, streetC, sCov.mul(0.7).mul(lanes)));
       // The regions' fat line fades out near the camera (the ring shows there).
       const handOff = mix(smoothstep(0.0025, 0.0035, px), float(1), nearness);
       color.assign(mix(color, roadC, max(main, track).mul(0.75).mul(handOff)));

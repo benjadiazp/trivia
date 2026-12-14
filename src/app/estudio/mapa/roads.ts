@@ -15,7 +15,9 @@
 // Close in, those texels (~130 m) are far too coarse, so a third mask
 // follows the camera: a 2048² ring over a box that shrinks as the camera
 // comes down (1.2 km of radius at street level: ~1.2 m a texel), redrawn
-// on the GPU when the camera leaves its cell or the year's roads change.
+// on the GPU when the camera leaves its cell, the year's roads change or a
+// town is built (the roads go round the walled towns: roadRoute.ts). The ring
+// also holds the towns' streets, in its blue channel.
 // The ground's shader blends it over the regions' masks inside its box, so
 // near roads are painted on the terrain too — never a strip hovering over
 // it, lit and shadowed and weathered as the ground is. (Strips laid as
@@ -31,6 +33,7 @@
 // reads) and blended in the shader.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
+import { exitWay, routeRoad, wellInside, type RoadTown } from "./roadRoute";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
 import roads from "@/data/roads.json";
 
@@ -70,24 +73,23 @@ export const roadUniforms = {
  * region, which it may not leave.
  */
 export type RoadPainter = {
-  renderer: Pick<WebGPURenderer, "getRenderTarget" | "setRenderTarget" | "getClearColor" | "getClearAlpha" | "setClearColor" | "clear" | "render">;
+  renderer: Pick<WebGPURenderer, "getRenderTarget" | "setRenderTarget" | "getClearColor" | "getClearAlpha" | "setClearColor" | "clear" | "render" | "readRenderTargetPixelsAsync">;
   gpuMaterial: () => THREE.Material;
 };
+
+type Line = { points: [number, number][]; width: number };
+export type PaintTown = RoadTown & { streets: Line[]; exits: Line[]; paved: boolean };
 
 export function createRoads(
   project: (lat: number, lon: number) => [number, number],
   wide: Region,
   detail: Region,
-  /** Where no road is painted: inside the towns, whose own streets carry the way through. */
-  skip: (x: number, z: number) => boolean = () => false,
   /** The frame budget (frameWork.ts) the mask is redrawn on; without it, at once. */
   work?: FrameWork,
   /** Without it, no masks (and so no roads on the ground). */
   painter?: RoadPainter,
-  /** The nearest gate of the walled town on this point (towns.ts): a cut road bends to it instead of ending blind at the wall. */
-  gateFor: (x: number, z: number) => [number, number] | null = () => null,
-  /** The towns' streets and the roads out of their gates (towns.ts paintable): painted into the ring with the roads. */
-  townPaint: () => { streets: { points: [number, number][]; width: number }[]; exits: { points: [number, number][]; width: number }[]; paved: boolean }[] = () => [],
+  /** The towns standing now (towns.ts paintable): the roads go round them (roadRoute.ts), and their streets and gate roads are painted into the ring. */
+  townsNow: () => PaintTown[] = () => [],
 ) {
   const regionOf = (r: Region, width: number, y: number) => {
     const height = Math.round((width * (r.lat[1] - r.lat[0])) / (r.lon[1] - r.lon[0]));
@@ -214,88 +216,56 @@ export function createRoads(
   let current: Road[] = [];
   let masks: WorkHandle | null = null;
   let currentYear = 0;
+  let shown = "";
   let ringKey = "";
   let ringGeometry: THREE.BufferGeometry | null = null;
   const METER = 0.0001;
-  const drawRing = (cx: number, cz: number, radius: number) => {
+  // The year's roads led round the towns standing now: worked out when
+  // either changes, not at every redraw of the ring.
+  let routed: { key: string; towns: PaintTown[]; list: { kind: number; runs: [number, number][][] }[] } = { key: "", towns: [], list: [] };
+  const route = (townsKey: number) => {
+    const key = `${shown}|${currentYear}|${townsKey}`;
+    if (routed.key !== key) {
+      const towns = townsNow();
+      routed = { key, towns, list: current.map((road) => ({ kind: kindOf(road, currentYear), runs: routeRoad(road.points.map(([lat, lon]) => project(lat, lon)), towns) })) };
+    }
+    return routed;
+  };
+  const ring = { radius: 0, texel: 0, roads: 0, streets: 0 };
+  const drawRing = (cx: number, cz: number, radius: number, townsKey: number) => {
     if (!painter || !nearTarget || !maskMesh) return;
     const texel = (2 * radius) / NEAR_WIDTH;
     const rect = roadUniforms.roadNearRect.value;
     const toX = (x: number) => (x - (cx - radius)) / texel;
     const toY = (z: number) => (z - (cz - radius)) / texel;
     const q = newQuads();
-    // Cut where a segment runs through a town (their own streets carry the
-    // way): sampled only on segments that touch one, in steps a few texels
-    // long, and laid as runs between the cuts.
-    const step = Math.max(10 * METER, texel * 6);
-    for (const road of current) {
-      const kind = kindOf(road, currentYear);
-      const half = Math.max(0.6, ((kind === 2 ? HALF_M.track : kind === 1 ? HALF_M.paved : HALF_M.dirt) * METER) / texel);
-      const reachW = (half + 1) * texel;
-      for (let k = 0; k < road.points.length - 1; k++) {
-        const [ax, az] = project(road.points[k][0], road.points[k][1]);
-        const [bx, bz] = project(road.points[k + 1][0], road.points[k + 1][1]);
-        // A stretch wholly outside the ring's box isn't drawn.
-        if (Math.min(ax, bx) > cx + radius + reachW || Math.max(ax, bx) < cx - radius - reachW || Math.min(az, bz) > cz + radius + reachW || Math.max(az, bz) < cz - radius - reachW) continue;
-        const len = Math.hypot(bx - ax, bz - az);
-        const mx = (ax + bx) / 2;
-        const mz = (az + bz) / 2;
-        if (!skip(ax, az) && !skip(mx, mz) && !skip(bx, bz)) {
-          pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), half, kind, rect);
-          continue;
-        }
-        // Through a town: keep only the runs outside it. Where a run meets
-        // a walled town, its end bends to the town's nearest gate (the wall
-        // point the polyline happened to hit has no way in).
-        const n = Math.max(1, Math.ceil(len / step));
-        const at = (j: number): [number, number] => [ax + ((bx - ax) * j) / n, az + ((bz - az) * j) / n];
-        let from = -1;
-        for (let j = 0; j <= n; j++) {
-          const ok = !skip(...at(j));
-          if (ok && from < 0) {
-            from = j;
-            // Coming out of a town: the run starts at its gate.
-            if (j > 0) {
-              const gate = gateFor(...at(j - 1));
-              const [sx, sz] = at(j);
-              if (gate && Math.hypot(gate[0] - sx, gate[1] - sz) < radius) pushQuad(q, toX(gate[0]), toY(gate[1]), toX(sx), toY(sz), half, kind, rect);
-            }
-          }
-          if ((!ok || j === n) && from >= 0) {
-            const to = ok ? j : j - 1;
-            const [tx, tz] = at(to);
-            if (to > from) {
-              const [fx, fz] = at(from);
-              pushQuad(q, toX(fx), toY(fz), toX(tx), toY(tz), half, kind, rect);
-            }
-            // Going into a town: the run ends at its gate.
-            if (!ok) {
-              const gate = gateFor(...at(j));
-              if (gate && Math.hypot(gate[0] - tx, gate[1] - tz) < radius) pushQuad(q, toX(tx), toY(tz), toX(gate[0]), toY(gate[1]), half, kind, rect);
-            }
-            from = -1;
-          }
-        }
+    /** A line's stretches inside the ring's box, `half` texels to each side; how many. */
+    const lay = (points: [number, number][], kind: number, half: number) => {
+      const r = radius + (half + 1) * texel;
+      let n = 0;
+      for (let k = 0; k < points.length - 1; k++) {
+        const [ax, az] = points[k];
+        const [bx, bz] = points[k + 1];
+        if (Math.min(ax, bx) > cx + r || Math.max(ax, bx) < cx - r || Math.min(az, bz) > cz + r || Math.max(az, bz) < cz - r) continue;
+        pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), half, kind, rect);
+        n++;
       }
+      return n;
+    };
+    const { list, towns } = route(townsKey);
+    Object.assign(ring, { radius, texel, roads: 0, streets: 0 });
+    for (const { kind, runs } of list) {
+      const half = Math.max(0.6, ((kind === 2 ? HALF_M.track : kind === 1 ? HALF_M.paved : HALF_M.dirt) * METER) / texel);
+      for (const run of runs) ring.roads += lay(run, kind, half);
     }
     // The towns' streets (kind 3, or 4 paved: the blue channel) and the
-    // roads out of their gates (kind 0, dirt, as the exits they are), close
-    // enough that a street spans a texel or two; from farther away a town
-    // is a dot and painting its lanes would only cost quads.
-    if (texel < 3 * METER) {
-      const lay = (line: { points: [number, number][]; width: number }, kind: number, half: number) => {
-        for (let k = 0; k < line.points.length - 1; k++) {
-          const [ax, az] = line.points[k];
-          const [bx, bz] = line.points[k + 1];
-          if (Math.min(ax, bx) > cx + radius || Math.max(ax, bx) < cx - radius || Math.min(az, bz) > cz + radius || Math.max(az, bz) < cz - radius) continue;
-          pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), half, kind, rect);
-        }
-      };
-      for (const t of townPaint()) {
-        for (const s of t.streets) lay(s, t.paved ? 4 : 3, Math.max(0.6, s.width / 2 / texel));
-        for (const e of t.exits) lay(e, 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));
+    // roads out of their gates (dirt). From farther than this the shader
+    // has faded the streets out (webgpu/ground.ts `lanes`).
+    if (texel < 12 * METER)
+      for (const t of towns) {
+        for (const st of t.streets) ring.streets += lay(st.points, t.paved ? 4 : 3, Math.max(0.5, st.width / 2 / texel));
+        for (const e of t.exits) lay(exitWay(e.points, t), 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));
       }
-    }
     ringGeometry?.dispose();
     ringGeometry = quadGeometry(q);
     maskMesh.geometry = ringGeometry;
@@ -309,7 +279,6 @@ export function createRoads(
     roadUniforms.roadNearOn.value = 1;
   };
 
-  let shown = "";
   let lines: { key: string; list: [number, number][][] } = { key: "", list: [] };
   return {
     /** The roads of the year as world x, z lines, and a key that changes with them (towns join their gates to them). */
@@ -317,7 +286,7 @@ export function createRoads(
       if (lines.key !== shown) lines = { key: shown, list: current.map((r) => r.points.map(([lat, lon]) => project(lat, lon))) };
       return lines;
     },
-    /** The ring of the near mask follows the camera's target when it is close. `townsKey` grows as towns build (towns.ts version): their gates bend the roads. */
+    /** The ring of the near mask follows the camera's target when it is close. `townsKey` grows as towns build (towns.ts version): the roads go round them. */
     update(target: THREE.Vector3, distance: number, townsKey = 0) {
       if (distance > 2.5 || roadUniforms.roadOn.value < 0.5) {
         roadUniforms.roadNearOn.value = 0;
@@ -332,8 +301,40 @@ export function createRoads(
       if (key === ringKey) return false;
       ringKey = key;
       // The box centred on the cell, not the camera: panning inside it is free.
-      drawRing(Math.round(target.x / cell) * cell, Math.round(target.z / cell) * cell, radius);
+      drawRing(Math.round(target.x / cell) * cell, Math.round(target.z / cell) * cell, radius, townsKey);
       return true;
+    },
+    /**
+     * For ?depurar (the map-visual-review skill): the ring as last drawn, in
+     * numbers. `roadMetresInside`: metres of road inside each walled town
+     * (should be none); `streetTexels`, `roadTexels`: what the GPU painted.
+     */
+    async report() {
+      const roadMetresInside: Record<string, number> = {};
+      for (const t of routed.towns) {
+        if (!t.walled) continue;
+        let m = 0;
+        for (const { runs } of routed.list)
+          for (const run of runs)
+            for (let k = 0; k + 1 < run.length; k++) {
+              const [a, b] = [run[k], run[k + 1]];
+              if (Math.min(a[0], b[0]) > t.box[2] || Math.max(a[0], b[0]) < t.box[0] || Math.min(a[1], b[1]) > t.box[3] || Math.max(a[1], b[1]) < t.box[1]) continue;
+              const len = Math.hypot(b[0] - a[0], b[1] - a[1]) / METER;
+              const n = Math.max(1, Math.ceil(len / 2));
+              for (let j = 0; j < n; j++) if (wellInside(a[0] + ((b[0] - a[0]) * (j + 0.5)) / n, a[1] + ((b[1] - a[1]) * (j + 0.5)) / n, t)) m += len / n;
+            }
+        if (m > 0) roadMetresInside[t.id] = Math.round(m);
+      }
+      let streetTexels = 0;
+      let roadTexels = 0;
+      if (painter && nearTarget && roadUniforms.roadNearOn.value) {
+        const px = (await painter.renderer.readRenderTargetPixelsAsync(nearTarget, 0, 0, NEAR_WIDTH, NEAR_WIDTH)) as Uint8Array;
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i] || px[i + 1]) roadTexels++;
+          if (px[i + 2]) streetTexels++;
+        }
+      }
+      return { on: roadUniforms.roadNearOn.value > 0, ...ring, texelMetres: ring.texel / METER, streetTexels, roadTexels, walled: routed.towns.filter((t) => t.walled).length, roadMetresInside };
     },
     /** The ground changed: nothing to lay again (a mask lies on it whatever its height). */
     reground() {},

@@ -40,7 +40,7 @@ import { createEcology } from "./ecology";
 import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
 import { LAKES, LAKE_RAISE, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createFlora } from "./flora";
-import { createRoads } from "./roads";
+import { createRoads, type PaintTown } from "./roads";
 import { createTerrainBatch, terrainBatchDefault, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
 import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
 import { TERRITORIES, TERRITORY_LABELS, createTerritories, shownAt } from "./territories";
@@ -671,6 +671,9 @@ export async function createMapScene(
       minZ = Math.min(minZ, p[i + 2]);
       maxZ = Math.max(maxZ, p[i + 2]);
     }
+    // The finest level has the peaks the coarse one steps over.
+    const fine = chunk.levels[0].positions;
+    for (let i = 1; i < fine.length; i += 3) top = Math.max(top, fine[i]);
     const [cx, cy, cz] = chunk.center;
     occluded.set(lod, { minX: cx + minX, maxX: cx + maxX, minZ: cz + minZ, maxZ: cz + maxZ, top: cy + top });
     return lod;
@@ -1192,8 +1195,8 @@ export async function createMapScene(
     return { object, alpha: 0, width: 0, name: l.name, rank, from: l.from, until: l.until, at: [l.at[0], l.at[1]] as [number, number], id };
   });
 
-  // Hiding what hills cover: seen from low down, a terrain chunk whose
-  // every top corner is hidden from the eye by higher ground in between is
+  // Hiding what hills cover: seen from low down, a terrain chunk whose top
+  // is hidden from the eye, all across it, by higher ground in between is
   // not drawn. A few height samples along each line are enough; checked a
   // few times a second while the view moves.
   let lastHide = 0;
@@ -1209,6 +1212,11 @@ export async function createMapScene(
     }
     return false;
   };
+  /** How close a piece must be to be drawn whatever stands in between (5 km), and the points across it looked at. */
+  const HIDE_BEYOND = 0.5;
+  const HIDE_GRID = 4;
+  const boxReach = (b: { minX: number; maxX: number; minZ: number; maxZ: number }, p: THREE.Vector3) =>
+    Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minZ - p.z, 0, p.z - b.maxZ));
   const hideBehindHills = (distance: number) => {
     const now = performance.now();
     if (now - lastHide < 200) {
@@ -1231,15 +1239,32 @@ export async function createMapScene(
         lod.visible = true;
         continue;
       }
+      // Never the ground around the eye or under what it looks at: a tile
+      // is kilometres wide, its corners can lie behind a ridge while the
+      // camera stands on it, and the coarser maps leave a hole under it
+      // (the hill at Jerusalén gone, and the sky seen through).
+      if (boxReach(b, eyeAt) < HIDE_BEYOND || boxReach(b, controls.target) < HIDE_BEYOND) {
+        lod.visible = true;
+        continue;
+      }
       const top = b.top * relief + 0.001;
-      lod.visible = !(
-        blocked(b.minX, top, b.minZ) &&
-        blocked(b.maxX, top, b.minZ) &&
-        blocked(b.minX, top, b.maxZ) &&
-        blocked(b.maxX, top, b.maxZ) &&
-        blocked((b.minX + b.maxX) / 2, top, (b.minZ + b.maxZ) / 2)
-      );
+      let hidden = true;
+      for (let i = 0; i <= HIDE_GRID && hidden; i++)
+        for (let j = 0; j <= HIDE_GRID && hidden; j++)
+          hidden = blocked(b.minX + ((b.maxX - b.minX) * i) / HIDE_GRID, top, b.minZ + ((b.maxZ - b.minZ) * j) / HIDE_GRID);
+      lod.visible = !hidden;
     }
+  };
+  /** For ?depurar: the pieces hidden now, and how many of them lie round the eye or the target (should be none). */
+  const hiddenReport = () => {
+    let hidden = 0;
+    let near = 0;
+    for (const [lod, b] of occluded) {
+      if (!lod.parent || lod.visible) continue;
+      hidden++;
+      if (boxReach(b, camera.position) < HIDE_BEYOND || boxReach(b, controls.target) < HIDE_BEYOND) near++;
+    }
+    return { pieces: occluded.size, hidden, near };
   };
   let lastRoutes: Parameters<MapScene["setRoutes"]>[0] | null = null;
   /** `areas`: only the ground there changed (streamed tiles), at the same relief. */
@@ -1773,11 +1798,9 @@ export async function createMapScene(
   disposables.push(cities);
 
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
-  // Inside a town its own streets take over (towns, below).
-  let inTown: (x: number, z: number) => boolean = () => false;
-  let townGate: (x: number, z: number) => [number, number] | null = () => null;
-  let townStreets: () => { streets: { points: [number, number][]; width: number }[]; exits: { points: [number, number][]; width: number }[]; paved: boolean }[] = () => [];
-  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, (x, z) => inTown(x, z), work, { renderer, gpuMaterial: () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material }, (x, z) => townGate(x, z), () => townStreets());
+  // Round a walled town, and inside one its own streets (towns, below).
+  let townsToPaint: () => PaintTown[] = () => [];
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, work, { renderer, gpuMaterial: () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material }, () => townsToPaint());
   roads.setVisible(true);
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);
@@ -2519,9 +2542,7 @@ export async function createMapScene(
     }
     requestRender();
   };
-  inTown = (x, z) => towns.contains(x, z);
-  townGate = (x, z) => towns.gateNear(x, z);
-  townStreets = () => towns.paintable();
+  townsToPaint = () => towns.paintable();
   towns.onModels((list) => {
     townModels = list;
     inspect.setTown(list, towns.blocks());
@@ -3357,6 +3378,8 @@ export async function createMapScene(
         }
         return { drawn: drawnGround(x, z).at(x, z) / METER, sampled: groundY((z - z0) / perLat, (x - x0) / perLon) / METER, pieces };
       },
+      roads: () => roads.report(),
+      hidden: hiddenReport,
       camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
