@@ -1775,7 +1775,9 @@ export async function createMapScene(
   // --- Roads of each era, painted into the ground (roads.ts) --------------------
   // Inside a town its own streets take over (towns, below).
   let inTown: (x: number, z: number) => boolean = () => false;
-  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, (x, z) => inTown(x, z), work, { renderer, gpuMaterial: () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material });
+  let townGate: (x: number, z: number) => [number, number] | null = () => null;
+  let townStreets: () => { streets: { points: [number, number][]; width: number }[]; exits: { points: [number, number][]; width: number }[]; paved: boolean }[] = () => [];
+  const roads = createRoads(terrain.project, terrain.meta.regions.wide, terrain.meta.regions.detail, (x, z) => inTown(x, z), work, { renderer, gpuMaterial: () => gpu.roadMaskNodeMaterial() as unknown as THREE.Material }, (x, z) => townGate(x, z), () => townStreets());
   roads.setVisible(true);
   disposables.push(roads);
   // The territories of each era, painted the same way (territories.ts);
@@ -1995,7 +1997,6 @@ export async function createMapScene(
     gpu: {
       wall: () => gpu.wallNodeMaterial() as unknown as { material: THREE.Material; since: { value: number } },
       monument: () => gpu.masonryNodeMaterial(METER, { dressed: true }) as unknown as THREE.Material,
-      street: () => gpu.streetNodeMaterial() as unknown as THREE.Material,
     },
     shadows: !!shadows,
     crowds: gpuCrowds, // [crowds hook, #13]
@@ -2519,6 +2520,8 @@ export async function createMapScene(
     requestRender();
   };
   inTown = (x, z) => towns.contains(x, z);
+  townGate = (x, z) => towns.gateNear(x, z);
+  townStreets = () => towns.paintable();
   towns.onModels((list) => {
     townModels = list;
     inspect.setTown(list, towns.blocks());
@@ -2872,7 +2875,7 @@ export async function createMapScene(
     prof.end("vfx");
     lastVfx = vfxNow;
     prof.begin("roads");
-    if (roads.update(controls.target, distance)) requestRender();
+    if (roads.update(controls.target, distance, towns.version())) requestRender();
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.

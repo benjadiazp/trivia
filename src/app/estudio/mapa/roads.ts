@@ -84,6 +84,10 @@ export function createRoads(
   work?: FrameWork,
   /** Without it, no masks (and so no roads on the ground). */
   painter?: RoadPainter,
+  /** The nearest gate of the walled town on this point (towns.ts): a cut road bends to it instead of ending blind at the wall. */
+  gateFor: (x: number, z: number) => [number, number] | null = () => null,
+  /** The towns' streets and the roads out of their gates (towns.ts paintable): painted into the ring with the roads. */
+  townPaint: () => { streets: { points: [number, number][]; width: number }[]; exits: { points: [number, number][]; width: number }[]; paved: boolean }[] = () => [],
 ) {
   const regionOf = (r: Region, width: number, y: number) => {
     const height = Math.round((width * (r.lat[1] - r.lat[0])) / (r.lon[1] - r.lon[0]));
@@ -99,7 +103,9 @@ export function createRoads(
   const target = painter ? new THREE.RenderTarget(maskWidth, maskHeight, targetOptions) : null;
   if (target) target.texture.colorSpace = THREE.NoColorSpace;
   roadUniforms.roadMask.value = target?.texture ?? null;
-  const nearTarget = painter ? new THREE.RenderTarget(NEAR_WIDTH, NEAR_WIDTH, targetOptions) : null;
+  // The ring also carries the towns' streets in its blue channel (the far
+  // regions' texels could never hold a street, so they stay two channels).
+  const nearTarget = painter ? new THREE.RenderTarget(NEAR_WIDTH, NEAR_WIDTH, { ...targetOptions, format: THREE.RGBAFormat }) : null;
   if (nearTarget) nearTarget.texture.colorSpace = THREE.NoColorSpace;
   roadUniforms.roadNearMask.value = nearTarget?.texture ?? null;
   roadUniforms.roadWideBox.value.copy(wideRegion.box);
@@ -238,23 +244,56 @@ export function createRoads(
           pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), half, kind, rect);
           continue;
         }
-        // Through a town: keep only the runs outside it.
+        // Through a town: keep only the runs outside it. Where a run meets
+        // a walled town, its end bends to the town's nearest gate (the wall
+        // point the polyline happened to hit has no way in).
         const n = Math.max(1, Math.ceil(len / step));
         const at = (j: number): [number, number] => [ax + ((bx - ax) * j) / n, az + ((bz - az) * j) / n];
         let from = -1;
         for (let j = 0; j <= n; j++) {
           const ok = !skip(...at(j));
-          if (ok && from < 0) from = j;
+          if (ok && from < 0) {
+            from = j;
+            // Coming out of a town: the run starts at its gate.
+            if (j > 0) {
+              const gate = gateFor(...at(j - 1));
+              const [sx, sz] = at(j);
+              if (gate && Math.hypot(gate[0] - sx, gate[1] - sz) < radius) pushQuad(q, toX(gate[0]), toY(gate[1]), toX(sx), toY(sz), half, kind, rect);
+            }
+          }
           if ((!ok || j === n) && from >= 0) {
             const to = ok ? j : j - 1;
+            const [tx, tz] = at(to);
             if (to > from) {
               const [fx, fz] = at(from);
-              const [tx, tz] = at(to);
               pushQuad(q, toX(fx), toY(fz), toX(tx), toY(tz), half, kind, rect);
+            }
+            // Going into a town: the run ends at its gate.
+            if (!ok) {
+              const gate = gateFor(...at(j));
+              if (gate && Math.hypot(gate[0] - tx, gate[1] - tz) < radius) pushQuad(q, toX(tx), toY(tz), toX(gate[0]), toY(gate[1]), half, kind, rect);
             }
             from = -1;
           }
         }
+      }
+    }
+    // The towns' streets (kind 3, or 4 paved: the blue channel) and the
+    // roads out of their gates (kind 0, dirt, as the exits they are), close
+    // enough that a street spans a texel or two; from farther away a town
+    // is a dot and painting its lanes would only cost quads.
+    if (texel < 3 * METER) {
+      const lay = (line: { points: [number, number][]; width: number }, kind: number, half: number) => {
+        for (let k = 0; k < line.points.length - 1; k++) {
+          const [ax, az] = line.points[k];
+          const [bx, bz] = line.points[k + 1];
+          if (Math.min(ax, bx) > cx + radius || Math.max(ax, bx) < cx - radius || Math.min(az, bz) > cz + radius || Math.max(az, bz) < cz - radius) continue;
+          pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), half, kind, rect);
+        }
+      };
+      for (const t of townPaint()) {
+        for (const s of t.streets) lay(s, t.paved ? 4 : 3, Math.max(0.6, s.width / 2 / texel));
+        for (const e of t.exits) lay(e, 0, Math.max(0.6, Math.max(e.width / 2, HALF_M.dirt * METER) / texel));
       }
     }
     ringGeometry?.dispose();
@@ -278,8 +317,8 @@ export function createRoads(
       if (lines.key !== shown) lines = { key: shown, list: current.map((r) => r.points.map(([lat, lon]) => project(lat, lon))) };
       return lines;
     },
-    /** The ring of the near mask follows the camera's target when it is close. */
-    update(target: THREE.Vector3, distance: number) {
+    /** The ring of the near mask follows the camera's target when it is close. `townsKey` grows as towns build (towns.ts version): their gates bend the roads. */
+    update(target: THREE.Vector3, distance: number, townsKey = 0) {
       if (distance > 2.5 || roadUniforms.roadOn.value < 0.5) {
         roadUniforms.roadNearOn.value = 0;
         ringKey = "";
@@ -289,7 +328,7 @@ export function createRoads(
       const level = Math.pow(1.5, Math.round(Math.log(Math.max(distance, 0.01)) / Math.log(1.5)));
       const radius = Math.max(0.12, level * 3);
       const cell = radius / 3;
-      const key = `${shown}|${Math.round(target.x / cell)},${Math.round(target.z / cell)},${radius.toFixed(3)}`;
+      const key = `${shown}|${townsKey}|${Math.round(target.x / cell)},${Math.round(target.z / cell)},${radius.toFixed(3)}`;
       if (key === ringKey) return false;
       ringKey = key;
       // The box centred on the cell, not the camera: panning inside it is free.

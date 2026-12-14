@@ -103,6 +103,14 @@ const roadTexel = (c: N): N => unpackRoad((textureLoad(noRoads, c) as N).onRende
 const noNearRoads = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat);
 noNearRoads.needsUpdate = true;
 const roadNearTexel = (c: N): N => unpackRoad((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
+/** The streets in the ring's blue channel: coverage and its paved share. */
+const unpackStreet = (t: N): N => {
+  const b = t.b.mul(255).add(0.5).floor();
+  const paved = step(127.5, b);
+  const cov = b.sub(paved.mul(128)).div(127);
+  return vec2(cov, cov.mul(paved));
+};
+const streetNearTexel = (c: N): N => unpackStreet((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
 /** A mask at `dU` (0-1) of a region whose texels are `rect` (x, y, w, h), blended by hand (it is packed). */
 const roadAt = (dU: N, rect: N, texel: (c: N) => N = roadTexel): N => {
   const q = rect.xy.add(dU.mul(rect.zw)).sub(0.5);
@@ -115,6 +123,8 @@ const roadAt = (dU: N, rect: N, texel: (c: N) => N = roadTexel): N => {
   const at = (x: N, y: N) => texel(ivec2(vec2(x, y)));
   return mix(mix(at(a.x, a.y), at(b.x, a.y), f.x), mix(at(a.x, b.y), at(b.x, b.y), f.x), f.y);
 };
+/** The streets of the ring at `dU`, blended like the roads. */
+const streetAt = (dU: N, rect: N): N => roadAt(dU, rect, streetNearTexel);
 
 /**
  * Draws the roads' mask (roads.ts): each
@@ -138,9 +148,15 @@ export function roadMaskNodeMaterial() {
   const cov = clamp(info.x.add(0.5).sub(d), 0, 1);
   const inside: N = p.x.greaterThanEqual(clip.x).and(p.y.greaterThanEqual(clip.y)).and(p.x.lessThanEqual(clip.z)).and(p.y.lessThanEqual(clip.w));
   m.maskNode = inside.and(cov.greaterThanEqual(0.5 / 127));
+  // Kinds: 0 dirt road, 1 paved road (red, with its bit), 2 track (green),
+  // 3 earth street, 4 paved street (blue, with its bit; only the ring's
+  // target has the channel).
   const kind = info.y;
-  const r = select(kind.lessThan(1.5), cov.mul(127).add(0.5).floor().add(select(kind.greaterThan(0.5), float(128), float(0))).div(255), float(0));
-  m.colorNode = vec4(r, select(kind.greaterThan(1.5), cov, float(0)), 0, 1);
+  const packed = (pavedPast: number) => cov.mul(127).add(0.5).floor().add(select(kind.greaterThan(pavedPast), float(128), float(0))).div(255);
+  const r = select(kind.lessThan(1.5), packed(0.5), float(0));
+  const g = select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), cov, float(0));
+  const b = select(kind.greaterThan(2.5), packed(3.5), float(0));
+  m.colorNode = vec4(r, g, b, 1);
   return m;
 }
 const field = {
@@ -633,6 +649,15 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const earth = vec3(0.55, 0.45, 0.32).mul(noise(ground.mul(3000)).mul(0.16).add(0.92));
       const stone = vec3(0.56, 0.54, 0.5).mul(noise(ground.mul(9000)).mul(0.3).add(0.85));
       const roadC = mix(earth, stone, smoothstep(0.5, 0.9, rm.b));
+      // The towns' streets, painted first (a road bending into a gate lies
+      // over the street it meets): packed, trodden earth a shade darker
+      // than the open road, or slabs of the town's stone where it paves.
+      const sm: N = streetAt(clamp(nU, 0, 1), road.nearRect).mul(nearness);
+      const sCov = smoothstep(0.15, 0.6, sm.x);
+      const trodden = vec3(0.47, 0.39, 0.285).mul(noise(ground.mul(5200)).mul(0.14).add(0.93));
+      const slabs = vec3(0.54, 0.52, 0.47).mul(noise(ground.mul(11000)).mul(0.24).add(0.86));
+      const streetC = mix(trodden, slabs, smoothstep(0.5, 0.9, sm.y.div(max(sm.x, 0.004))));
+      color.assign(mix(color, streetC, sCov.mul(0.7)));
       // The regions' fat line fades out near the camera (the ring shows there).
       const handOff = mix(smoothstep(0.0025, 0.0035, px), float(1), nearness);
       color.assign(mix(color, roadC, max(main, track).mul(0.75).mul(handOff)));

@@ -23,7 +23,7 @@ import { guardOf, planKey } from "./townPlan";
 import { BUDGET } from "./memory";
 import { houseTint } from "./cityProfiles";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
-import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, monumentKey, streetRibbon, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type Ribbon, type TownPlace } from "./townBuild";
+import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, monumentKey, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type TownPlace } from "./townBuild";
 import { townGround, type TileData, type TileLevel } from "./townGround";
 import { groundPatchSteps, patchAt, type GroundPatch } from "./crowdGround";
 import type { GpuCrowds, GpuTownCrowd } from "./webgpu/crowd";
@@ -92,7 +92,6 @@ export type TownContext = Omit<BuildContext, "crowdCap"> & {
   gpu: {
     wall: () => { material: THREE.Material; since: { value: number } };
     monument: () => THREE.Material;
-    street: () => THREE.Material;
   };
   /** Shadow maps are drawn: the towns cast and receive. */
   shadows?: boolean;
@@ -142,6 +141,8 @@ export function createTowns(ctx: TownContext) {
   let year = NaN;
   let near = false;
   let built: Built[] = [];
+  // Grows when `built` is swapped: the painted roads' ring keys on it.
+  let builtVersion = 0;
   let onChange: (models: ModelInstance[]) => void = () => {};
   // Walls brought down by a story (Jericó): seconds since they gave way.
   // Kept here so a rebuild (new ground, new relief) keeps them down.
@@ -213,9 +214,6 @@ export function createTowns(ctx: TownContext) {
       for (const w of b.wallModels) w.inst.visible = since == null || since < w.delay + 0.05;
     }
   };
-  // The streets: ribbons of packed earth laid on the ground.
-  const streetMaterial: THREE.Material = ctx.gpu.street();
-  let streetMesh: THREE.Mesh | null = null;
   // The great buildings, each made by monuments.ts, merged into one mesh.
   const monumentMaterial = ctx.gpu.monument();
   const monumentCache = new Map<string, THREE.BufferGeometry>();
@@ -286,89 +284,6 @@ export function createTowns(ctx: TownContext) {
   let crossings: Map<string, [number, number][]>[] = [];
   const CELL = 5 * METER;
   const cellOf = (x: number, z: number) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
-
-  // Each town's ribbon, kept with the ground it was laid on (groundGen):
-  // made in the worker for a town built there, here for one built here or
-  // whose ground has changed since. A finish only joins them.
-  const ribbons = new WeakMap<Built, { ribbon: Ribbon; gen: number }>();
-  const groundGen = new WeakMap<Built, number>();
-  const genOf = (b: Built) => groundGen.get(b) ?? 0;
-  // The roads out of the gates in the colour of the highways (roads.ts);
-  // the streets in the town's own (row 2, townBuild.ts paving).
-  const EXIT_TONE = new THREE.Color("#9b8260");
-  const tones = new Map<string, THREE.Color>();
-  const toneOf = (hex: string) => {
-    let t = tones.get(hex);
-    if (!t) tones.set(hex, (t = new THREE.Color(hex)));
-    return t;
-  };
-  /** The streets' ribbons of these towns as one geometry, in steps (a town each), not yet shown. */
-  function* streetSteps(towns: Built[], pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
-    const list: Ribbon[] = [];
-    const looks: { tone: THREE.Color; paved: boolean; exitPaved: boolean }[] = [];
-    let vertices = 0;
-    let indices = 0;
-    for (const b of towns) {
-      let r = ribbons.get(b);
-      if (!r || r.gen !== genOf(b)) {
-        pause();
-        yield "streets";
-        r = { ribbon: streetRibbon(b, ctx.groundAt), gen: genOf(b) };
-        ribbons.set(b, r);
-      }
-      list.push(r.ribbon);
-      // (An exit in the street's own colour, were they ever the same, counts as paved: as before.)
-      looks.push({ tone: toneOf(b.paving), paved: b.paved, exitPaved: b.paved && b.paving === "#9b8260" });
-      vertices += r.ribbon.pos.length / 3;
-      indices += r.ribbon.idx.length;
-    }
-    pause();
-    yield "streets";
-    if (!vertices) return null;
-    const pos = new Float32Array(vertices * 3);
-    const nor = new Float32Array(vertices * 3);
-    const col = new Float32Array(vertices * 3);
-    const idx = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-    const c = new THREE.Color();
-    let seed = 1;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    let v = 0;
-    let t = 0;
-    for (const [k, r] of list.entries()) {
-      const look = looks[k];
-      pos.set(r.pos, v * 3);
-      nor.set(r.nor, v * 3);
-      for (let i = 0; i < r.idx.length; i++) idx[t + i] = r.idx[i] + v;
-      t += r.idx.length;
-      const n = r.pos.length / 3;
-      for (let i = 0; i < n; i++) {
-        // Packed earth, a little uneven, worn lighter in the middle; slabs more even.
-        const slab = r.exit[i] ? look.exitPaved : look.paved;
-        c.copy(r.exit[i] ? EXIT_TONE : look.tone).multiplyScalar(slab ? 0.97 + rnd() * 0.05 : 0.92 + rnd() * 0.12);
-        col[(v + i) * 3] = c.r;
-        col[(v + i) * 3 + 1] = c.g;
-        col[(v + i) * 3 + 2] = c.b;
-      }
-      v += n;
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    geometry.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-    geometry.setIndex(new THREE.BufferAttribute(idx, 1));
-    return geometry;
-  }
-  const attachStreets = (geometry: THREE.BufferGeometry | null) => {
-    if (streetMesh) {
-      group.remove(streetMesh);
-      streetMesh.geometry.dispose();
-      streetMesh = null;
-    }
-    if (!geometry) return;
-    streetMesh = new THREE.Mesh(geometry, streetMaterial);
-    streetMesh.receiveShadow = !!ctx.shadows;
-    group.add(streetMesh);
-  };
 
   // Every town on the map: the researched ones, and one for each other place.
   const generated = new Map<string, ReturnType<typeof generatedEra>>();
@@ -689,7 +604,6 @@ export function createTowns(ctx: TownContext) {
     const b = yield* unpackBuiltSteps(a.data, ctx.groundAt, f.todo.id);
     b.key = f.todo.key;
     b.epoch = f.epoch;
-    ribbons.set(b, { ribbon: a.ribbon, gen: 0 });
     work.worker++;
     work.workerMs += a.ms;
     const j = job;
@@ -1035,7 +949,6 @@ export function createTowns(ctx: TownContext) {
     }
     const allBlocks = next.flatMap((b) => b.blocks);
     const monuments = yield* monumentSteps(allBlocks.filter((k) => k.monument), pause);
-    const streetGeometry = yield* streetSteps(next, pause);
     // The blocks worked out before the swap, put on screen in it.
     const showBlocks = yield* blockLayer.prepareSteps(allBlocks.filter((k) => !k.monument));
     // The swap, at once.
@@ -1050,6 +963,7 @@ export function createTowns(ctx: TownContext) {
       cache.set(x.id, fresh);
     }
     built = next;
+    builtVersion++;
     // On phones (memory.ts) only the towns standing now are kept: going back
     // to a year builds its towns again rather than holding every town seen.
     if (BUDGET.tier === "low") {
@@ -1066,7 +980,6 @@ export function createTowns(ctx: TownContext) {
     attachMonuments(monuments);
     drawWalls();
     applyFall();
-    attachStreets(streetGeometry);
     syncCrowds(next);
     const tChange = performance.now();
     onChange(built.flatMap((b) => b.models));
@@ -1109,6 +1022,34 @@ export function createTowns(ctx: TownContext) {
         return x > box[0] && z > box[1] && x < box[2] && z < box[3] && inside(x, z, b.poly);
       });
     },
+    /**
+     * The nearest gate of the walled town standing on this point, or null
+     * (no town here, or it has no wall): where a painted road should bend
+     * to enter (roads.ts drawRing).
+     */
+    gateNear(x: number, z: number): [number, number] | null {
+      for (const b of built) {
+        if (!b.poly || !b.wall?.gates.length) continue;
+        let box = boxes.get(b.poly);
+        if (!box) boxes.set(b.poly, (box = b.poly.reduce((m, [px, pz]) => [Math.min(m[0], px), Math.min(m[1], pz), Math.max(m[2], px), Math.max(m[3], pz)], [Infinity, Infinity, -Infinity, -Infinity])));
+        if (!(x > box[0] && z > box[1] && x < box[2] && z < box[3] && inside(x, z, b.poly))) continue;
+        let best: [number, number] | null = null;
+        let near = Infinity;
+        for (const g of b.wall.gates) {
+          const d = Math.hypot(g.x - x, g.z - z);
+          if (d < near) {
+            near = d;
+            best = [g.x, g.z];
+          }
+        }
+        return best;
+      }
+      return null;
+    },
+    /** Grows when the towns standing change (a build finishing): the painted roads redraw their ring against it. */
+    version: () => builtVersion,
+    /** Every standing town's streets and gate roads, for the ring that paints them on the ground (roads.ts). */
+    paintable: () => built.filter((b) => !b.razed).map((b) => ({ streets: b.streets, exits: b.exits, paved: b.paved })),
     /** Brings a town's walls down: seconds since they gave way, or null standing. */
     fall(id: string, since: number | null) {
       flushWalls(id);
@@ -1414,7 +1355,7 @@ export function createTowns(ctx: TownContext) {
         for (let i = 0; i < pos.length; i++) sum += Math.round(pos[i] * 1e5) * ((i % 7) + 1);
         return `${pos.length}:${sum}`;
       };
-      return { all: hash(all.join("\n")), towns, streets: meshSum(streetMesh), monuments: meshSum(monumentMesh), building: !!job };
+      return { all: hash(all.join("\n")), towns, monuments: meshSum(monumentMesh), building: !!job };
     },
     /** For ?depurar: the last rebuild's time and the towns built in it, slowest first (ms). */
     rebuildStats: () => (flush(), lastRebuild),
@@ -1534,12 +1475,6 @@ export function createTowns(ctx: TownContext) {
      */
     reground(areas?: { min: { x: number; z: number }; max: { x: number; z: number } }[]) {
       epoch++;
-      // The streets' ribbons of towns on changed ground are laid again at the next finish.
-      const touchedTown = (b: Built) => {
-        const r = extentOf(b);
-        return !areas || areas.some((a) => Math.hypot(b.center[0] - Math.min(Math.max(b.center[0], a.min.x), a.max.x), b.center[1] - Math.min(Math.max(b.center[1], a.min.z), a.max.z)) <= r);
-      };
-      for (const b of new Set([...cache.values(), ...(job?.done.values() ?? [])])) if (touchedTown(b)) groundGen.set(b, genOf(b) + 1);
       if (areas) {
         const touched = (b: Built) => {
           const r = extentOf(b);
@@ -1573,8 +1508,6 @@ export function createTowns(ctx: TownContext) {
       for (const h of unpacking) h.cancel();
       clearTimeout(settleTimer);
       blockLayer.dispose();
-      streetMesh?.geometry.dispose();
-      streetMaterial.dispose();
       monumentMesh?.geometry.dispose();
       monumentMaterial.dispose();
       for (const g of monumentCache.values()) g.dispose();

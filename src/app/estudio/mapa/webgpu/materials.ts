@@ -46,7 +46,7 @@ import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonr
 import { GROUND_TILE, groundDetailUniforms } from "../groundDetail";
 import { detailPbr } from "./ground";
 import { shared, type N } from "./common";
-import { weatherOnSurface, weatherStreet } from "./weather";
+import { weatherOnSurface } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
 
 /** A glTF model's material as a node material (same look, no onBeforeCompile). */
@@ -199,38 +199,6 @@ export function wallNodeMaterial() {
   return { material, since };
 }
 
-/**
- * The towns' streets (towns.ts): packed earth in vertex colours with the
- * soil picture of the ground laid over it at two sizes (groundDetail.ts
- * withGroundDetail, `soil`, strength 0.8), drawn just over the ground.
- */
-export function streetNodeMaterial() {
-  const m = new THREE.MeshLambertNodeMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  // The ribbons are laid on the sampled ground itself (townBuild.ts
-  // streetRibbon). Near the camera that IS the drawn ground (the finest
-  // terrain level follows the camera), so a whisker of lift and the depth
-  // offset keep them flush, never floating; far away a coarser level can
-  // drift from the sampled ground by a metre or two, so the lift grows
-  // with distance to keep the streets above it (unseen from that far).
-  const away: N = length(positionLocal.sub(cameraPosition));
-  m.positionNode = positionLocal.add(vec3(0, float(0.000002).add(smoothstep(0.12, 0.6, away).mul(0.00015)), 0));
-  const map = detailPbr();
-  const origin = shared(groundDetailUniforms.groundDetailOrigin, new THREE.Vector2());
-  const uv: N = varying(positionWorld.xz.sub(origin).div(GROUND_TILE));
-  const gA = fract(uv).mul(0.49).add(0.005);
-  const gB = fract((mat2(0.8, 0.6, -0.6, 0.8) as N).mul(uv).mul(0.37).add(0.31)).mul(0.49).add(0.005);
-  const dA: N = fwidth(uv).mul(0.49);
-  const dB: N = fwidth(uv.mul(0.37)).mul(0.49);
-  const t: N = (texture(map, gA) as N).grad(dA, dA).r.add((texture(map, gB) as N).grad(dB, dB).r).mul(0.5);
-  // Faded out where a picture would be under a pixel (from high up).
-  const fd = float(1).sub(smoothstep(0.03, 0.15, length(dA)));
-  // The node material multiplies in the vertex colour itself.
-  // Wet and darker in the rain, puddles mirroring the sky (webgpu/weather.ts).
-  const wx = weatherStreet();
-  m.colorNode = vec4(vec3(mix(float(1), pow(t.mul(2), 1.6), fd.mul(0.8))).mul(wx.dark), 1);
-  m.emissiveNode = wx.mirror;
-  return withGi(m); // [gi hook, row 48]
-}
 
 // One node material for each PointsMaterial drawn as sprites (pointSprites).
 const spriteMaterials = new WeakMap<THREE.PointsMaterial, THREE.PointsNodeMaterial>();

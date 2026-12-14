@@ -3319,3 +3319,44 @@ same 40-90 km band (farSky), and their ground and water shadows with
 them (life.ts cloudUniforms.cloudShade, read by webgpu/ground.ts and
 water.ts). Street, town and storm views are untouched: both fades
 begin far above them.
+
+### The towns' ground presentation (owner, 2026-12-14)
+
+Three reports, one root: how a town sits on the ground.
+
+- **"Zooming to a hill, the terrain disappears"** was snow. A December
+  snow front drops the snow line below Jerusalén's height and the
+  terrain whitens — but the streets stayed dark mud ribbons and the
+  roofs half bare (their snow test lacked the ground's ragged edge), so
+  it read as a missing texture, not weather. Now the ground's ragged
+  snow edge is shared (webgpu/weather.ts snowRagged) by the buildings'
+  weatherOnSurface, and the streets are painted into the ground (below),
+  so weatherGround blankets them too. A snowy town now reads as one.
+- **Painted roads hit the walls instead of the gates.** The highway
+  polylines cross the town wherever they cross it; the ring cut them at
+  the town outline, leaving a blind stub at the wall. Now the run bends
+  to the walled town's nearest gate (towns.ts gateNear, roads.ts
+  drawRing), and the ring redraws when a build finishes
+  (towns.version() in the ring key), so the approach road turns and
+  enters through the gate's passage.
+- **Streets looked disorganized**, and the owner asked for them painted.
+  The street ribbons are gone end to end (towns.ts streetSteps and the
+  mesh, townBuild.ts streetRibbon, the worker's ribbon packing,
+  streetNodeMaterial, weatherStreet): the ring's mask gained a blue
+  channel (RGBA near target; the far regions stay RG) carrying street
+  coverage with a paved bit (kinds 3 and 4), and the ground shader
+  paints trodden earth or stone slabs under the roads' layer. The gate
+  exits are painted as the dirt roads they are (kind 0). Streets are
+  flush with any terrain level by construction, get terrain shadows,
+  snow and GI, and the per-town paving hex collapses to earth/stone
+  (the data keeps the hex if we ever want it back). Street data
+  (walkers, doors, crossings) is untouched.
+
+Polish left from this round: scrub and stones still grow on painted
+roads outside the gates (the old ribbons merely covered them) — carve
+the ring's roads out of the ground cover; the bend into a gate meets
+the road at a right angle, which could ease into a diagonal; a plaza
+by the market could be painted like the streets; and the owner's idea
+of a layout system that places houses and props along the painted
+streets (the generator already lays houses in rows along the lanes,
+but pads and props ignore them).

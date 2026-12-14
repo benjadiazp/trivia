@@ -356,8 +356,7 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
   const meters = world.y.div(W.yPerMeter);
   const snow: N = float(0).toVar();
   If(meters.greaterThan(W.snowLine.sub(400)), () => {
-    const ragged = noise(ground.div(METER * 180)).sub(0.5).mul(260).add(noise(ground.div(METER * 25)).sub(0.5).mul(60));
-    snow.assign(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), meters.add(ragged)).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
+    snow.assign(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), meters.add(snowRagged(ground))).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
     const lit = max(dot(nrm, u.sunDirection), 0).mul(0.5).add(0.62);
     color.assign(mix(color, vec3(0.86, 0.89, 0.94).mul(lit), snow.mul(0.95)));
   });
@@ -399,47 +398,19 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
   });
 }
 
-/**
- * A street under the weather (streetNodeMaterial, lit): how much darker it
- * is, and the light its puddles mirror (an emissive term), with rain rings.
- */
-export function weatherStreet() {
-  const world: N = positionWorld;
-  const ground: N = world.xz;
-  const px = length(fwidth(ground));
-  // One node (mirror in rgb, darkening in a), so the work is done once.
-  const both: N = Fn(() => {
-    const out: N = vec4(0, 0, 0, 1).toVar();
-    If(W.wet.greaterThan(0.001), () => {
-      const r = wetStreet(world, ground, px);
-      out.assign(vec4(r.mirror, r.dark));
-    });
-    return out;
-  })();
-  return { dark: both.w, mirror: both.xyz };
-}
 
-function wetStreet(world: N, ground: N, px: N) {
-  const dark = float(1).sub(W.wet.mul(0.35));
-  const close = float(1).sub(smoothstep(0.00004, 0.0003, px));
-  const patch = smoothstep(0.58, 0.66, noise(ground.div(METER * 2.2)).mul(0.7).add(noise(ground.div(METER * 0.6)).mul(0.3)));
-  const puddle = patch.mul(close).mul(smoothstep(0.45, 0.8, W.wet));
-  const q = ground.div(METER * 0.3);
-  const f = fract(q).sub(0.5);
-  const ph = fract(u.time.mul(1.2).add(hash(floor(q))));
-  const ring = smoothstep(0.05, 0, abs(length(f).sub(ph.mul(0.45)))).mul(float(1).sub(ph)).mul(W.rain);
-  const n = normalize(vec3(f.x.mul(ring).mul(0.6), 1, f.y.mul(ring).mul(0.6)));
-  const view = normalize(cameraPosition.sub(world));
-  const fres = pow(float(1).sub(clamp(dot(n, view), 0, 1)), 5).mul(0.7).add(0.25);
-  const mirror = skyAt(reflect(view.negate(), n), float(0.5)).mul(fres).mul(puddle).mul(u.tint);
-  return { dark: mix(dark, dark.mul(0.55), puddle), mirror };
-}
+/** The snow's ragged edge (weatherGround uses the very same): metres added to a point's height before it meets the snow line. */
+const snowRagged = (ground: N): N => noise(ground.div(METER * 180)).sub(0.5).mul(260).add(noise(ground.div(METER * 25)).sub(0.5).mul(60));
+
 
 /** For a building's material: how wet a face is (tops more) and how much snow lies on it, from its world point. */
 export const weatherOnSurface = (up: N) => {
   const top = smoothstep(0.6, 0.9, up);
   const wet = W.wet.mul(mix(0.55, 1, top));
-  const snow = top.mul(smoothstep(W.snowLine.sub(40), W.snowLine.add(60), positionWorld.y.div(W.yPerMeter)));
+  // The same ragged edge as the ground's, so a roof whitens with the
+  // hillside around it: without it, at a snow line near the town's own
+  // height the ground went full white while the roofs stayed half bare.
+  const snow = top.mul(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), positionWorld.y.div(W.yPerMeter).add(snowRagged(positionWorld.xz))));
   return { wet, snow };
 };
 
