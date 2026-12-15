@@ -265,4 +265,13 @@ export function pavingCanvas() {
 export const groundDetailUniforms = {
   groundDetailMap: { value: null as THREE.Texture | null },
   groundDetailOrigin: { value: new THREE.Vector2() },
+  /**
+   * Where the ground's noise is measured from: the camera's target on a
+   * 100 km grid. Far from the map's origin (Nínive lies ~750 km out) a
+   * world position has only ~8 cm of precision in 32 bits, and noise of a
+   * metre or less read from it broke into pixel-sized blocks. Every noise
+   * frequency the ground uses is a whole number of cells per 100 km, so the
+   * pattern only changes when the target crosses that grid.
+   */
+  groundNoiseOrigin: { value: new THREE.Vector2() },
 };

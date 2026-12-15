@@ -46,6 +46,14 @@ d.terrainAt(x, z); // the pieces over a point, and drawn vs sampled height
 - `hidden().near` must be 0, from at least 16 low cameras round a town on a
   hill (Jerusalen): a hidden tile under the eye or the target is a hole.
 - `network()`: `parts` 1, `gatesToMarket` equal to `gates`.
+- Far from the map's origin (Israel is near it) precision bites: check a
+  town ~700 km out (ninive, babilonia) at street level, not only
+  Jerusalén. Speckle or blocks there that Jerusalén doesn't have are a
+  32-bit precision bug, not art.
+- `debug().groundView(n)` turns one part of the close-up ground off (1 the
+  pictures, 2 the fine noise, 3 the whole close-up layer, 4 rivers and
+  lakes; 0 back): screenshot each to find where a look comes from before
+  changing anything.
 
 ## Spawning inspectors
 

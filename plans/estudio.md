@@ -3409,3 +3409,28 @@ longer paint over a way.
   the orbit camera stops ~20 m up, where the soil's grain has mostly
   faded, so the textures show best walking (Caminar aquí).
 
+### Nínive's noisy ground (owner, 2026-12-15)
+
+Not a regression of the road work: it showed with the roads hidden, and
+in the "Hoy" view with no town at all. Three causes, found by switching
+parts of the close-up ground off (`debug().groundView(1-4)`):
+- **Precision far from the map's origin** (the real speckle). Nínive lies
+  ~750 km out, where a 32-bit world position keeps only ~8 cm. The slope
+  and pixel size the ground works out per pixel from it came out random
+  where a pixel is 2-3 cm, which strewed steep-rock and scree specks over
+  flat ground; its fine noise broke into blocks. Now the ground measures
+  from a camera-relative position taken in the vertex stage
+  (groundDetail.ts groundNoiseOrigin, on a 100 km grid so no pattern
+  slides). The shadow offset had the same flaw (on a Mac with shadows it
+  would have shown as acne far from Israel).
+- **The photo is today's city.** Ancient Nínive lies under Mosul: the
+  satellite photo is grey concrete there, and the land classes read from
+  it call it sand. In and round the standing towns (townZones, the 32
+  nearest) the close-up ground now takes natural soil's hue and no sand.
+  From far off (the close-up faded) the photo's grey still shows.
+- Water was ruled out (groundView 4).
+
+Still open: one house model, house-mes-m1, has a hole in its roof (a
+dark triangle seen from above, in the owner's screenshot too): most of
+its top faces point down. A model fix (map-models), not yet made.
+

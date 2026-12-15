@@ -12,7 +12,7 @@ import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 export { createGpuModels } from "./models";
 export { createGpuCrowds } from "./crowd";
 export { masonryNodeMaterial, pointSprites, wallNodeMaterial } from "./materials";
-export { groundNodeMaterial, roadMaskNodeMaterial, type HoleMask } from "./ground";
+export { groundNodeMaterial, roadMaskNodeMaterial, townZones, TOWN_ZONES, groundView, type HoleMask } from "./ground";
 export { skyDomeMaterial } from "./sky";
 export { coverNodeMaterial, floraNodeMaterial, grassNodeMaterial } from "./cover";
 export { birdsNodeMaterial, cloudLayerNodeMaterial, cloudsNodeMaterial } from "./clouds";

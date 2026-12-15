@@ -343,7 +343,8 @@ export function createWeatherView(opts: {
  * The ground under the weather (webgpu/ground.ts, before the tint): snow
  * above the snow line on gentle slopes, wet and darker in the rain, puddles
  * on the flat close in that mirror the sky with rain rings in them, dew
- * glinting at dawn, the flash. `ground`: world x/z; `world`: the point;
+ * glinting at dawn, the flash. `ground`: x/z measured from near the camera
+ * (precise for fine noise); `world`: the point;
  * `nrm`: its normal; `px`: world units a pixel spans; `water`: rivers and
  * lakes (left alone). No derivative or implicit-level texture inside the branches
  * (some test per pixel): in fair weather a pixel below the snow line pays two tests.
@@ -356,7 +357,9 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
   const meters = world.y.div(W.yPerMeter);
   const snow: N = float(0).toVar();
   If(meters.greaterThan(W.snowLine.sub(400)), () => {
-    snow.assign(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), meters.add(snowRagged(ground))).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
+    // Ragged by the absolute place (coarse enough to be precise anywhere),
+    // as the roofs are (weatherOnSurface): their snow and the ground's meet.
+    snow.assign(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), meters.add(snowRagged(world.xz))).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
     const lit = max(dot(nrm, u.sunDirection), 0).mul(0.5).add(0.62);
     color.assign(mix(color, vec3(0.86, 0.89, 0.94).mul(lit), snow.mul(0.95)));
   });

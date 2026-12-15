@@ -11,7 +11,7 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, attribute, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 
 /**
@@ -70,6 +70,19 @@ import { BUDGET } from "../memory";
 import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 import { giGround, giGroundFactor } from "./gi"; // [gi hook, row 48]
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
+
+/**
+ * The ancient towns standing near the camera (scene.ts): x, z, reach and the
+ * width of its fade, in world units; a negative reach is an empty slot. The
+ * satellite photo shows the land as it is now, and a town of the Bible often
+ * lies under a modern city (Nínive under Mosul, Damasco, Jope): there the
+ * close-up ground takes its tint from natural soil instead of the photo's
+ * grey of concrete and roofs.
+ */
+/** ?depurar: one part of the close-up ground off (1 the pictures, 2 the fine noise, 3 the whole close-up layer, 4 the rivers and lakes), to find where a look comes from. */
+export const groundView = uniform(0);
+export const TOWN_ZONES = 32;
+export const townZones = uniformArray(Array.from({ length: TOWN_ZONES }, () => new THREE.Vector4(0, 0, -1, 1)), "vec4");
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
 export type HoleMask = {
@@ -228,6 +241,16 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
   const world: N = positionWorld;
   const ground = world.xz;
 
+  // The ground's place measured from near the camera, taken in the vertex
+  // stage (groundDetail.ts groundNoiseOrigin). Far from the map's origin
+  // (Nínive, ~750 km out) a world position keeps only ~8 cm in 32 bits,
+  // less than a pixel up close: its noise broke into blocks, and the slope
+  // and pixel size worked out from it per pixel came out random, which
+  // strewed steep-rock speckle over flat ground. Precise anywhere.
+  const noiseOrigin = shared(groundDetailUniforms.groundNoiseOrigin, new THREE.Vector2());
+  const local: N = varying(positionWorld.sub(vec3(noiseOrigin.x, 0, noiseOrigin.y)));
+  const groundN: N = local.xz;
+
   // Where this map leaves the ground to another.
   const keep = Fn(() => {
     const k: N = float(1).toVar();
@@ -286,7 +309,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // with the distance from the camera (a cascade's texel is about 2.2 /
     // 1024 of its far end). No more: a house 4 m tall must still shade the
     // point under it.
-    const face: N = normalize(cross(dFdx(positionWorld) as N, dFdy(positionWorld) as N));
+    const face: N = normalize(cross(dFdx(local) as N, dFdy(local) as N));
     const up: N = select(face.y.lessThan(0), face.negate(), face);
     const off = max(0.1 * METER, length(positionWorld.sub(cameraPosition)).mul(0.0025));
     (m as unknown as { receivedShadowPositionNode: N }).receivedShadowPositionNode = positionWorld.add(up.mul(off));
@@ -302,8 +325,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const kind: N = tileTexture(opts.kind, "kind");
     const color: N = photo.toVar();
     // Everything with derivatives first: WGSL takes them only outside branches.
-    const px = max(length(fwidth(ground)), 1e-5);
-    const nrm0: N = normalize(cross(dFdx(world) as N, dFdy(world) as N));
+    const px = max(length(fwidth(groundN)), 1e-5);
+    const nrm0: N = normalize(cross(dFdx(local) as N, dFdy(local) as N));
     const nrm: N = select(nrm0.y.lessThan(0), nrm0.negate(), nrm0);
     const dA = fwidth(groundUV).mul(0.49);
     const dB = fwidth(groundUV.mul(0.37)).mul(0.49);
@@ -318,7 +341,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const cloud = smoothstep(0.55, 0.75, cloudDensity(ground.add(vec2(0.6, 0.4))));
     color.mulAssign(float(1).sub(cloud.mul(0.16).mul(u.cloudShade)));
     const sea = smoothstep(0.07, 0.1, kind.r);
-    const water = smoothstep(0.4, 0.6, kind.g);
+    const water = smoothstep(0.4, 0.6, kind.g).mul(select(groundView.equal(4), float(0), float(1)));
 
     // Lit by the hour: the relief shading painted into the photo (from a
     // fixed light in the north-west) is taken out again, and the hills are
@@ -368,7 +391,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     If(u.partAmount.greaterThan(0.001).and(sea.greaterThan(0.01)), () => {
       const { d, half } = parting(ground);
       const floor_ = float(1).sub(smoothstep(half.mul(0.85), half, d));
-      const seabed = vec3(0.3, 0.24, 0.15).mul(noise(ground.mul(40)).mul(0.15).add(0.85));
+      const seabed = vec3(0.3, 0.24, 0.15).mul(noise(groundN.mul(40)).mul(0.15).add(0.85));
       color.assign(mix(color, seabed, floor_.mul(sea)));
       const foam = smoothstep(half.mul(0.7), half, d).mul(float(1).sub(smoothstep(half, half.mul(1.25), d)));
       color.assign(mix(color, vec3(0.85, 0.92, 0.95), foam.mul(sea).mul(u.partAmount)));
@@ -381,18 +404,18 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       If(sand.greaterThan(0.02), () => {
         // Dunes across the wind (from the north-west), and fine ripples on them.
         const d = vec2(0.8, 0.6);
-        const warp = noise(ground.mul(0.8)).mul(3);
+        const warp = noise(groundN.mul(0.8)).mul(3);
         const dune = sin(dot(ground, d).mul(5).add(warp)).mul(0.5).add(0.5);
         const dunes = float(1).sub(smoothstep(0.08, 0.3, px));
-        const rip = sin(dot(ground, d).mul(60).add(warp.mul(8)).add(noise(ground.mul(12)).mul(4))).mul(0.5).add(0.5);
+        const rip = sin(dot(ground, d).mul(60).add(warp.mul(8)).add(noise(groundN.mul(12)).mul(4))).mul(0.5).add(0.5);
         const ripples = float(1).sub(smoothstep(0.006, 0.025, px));
         // Heat: a faint brightness that wavers over the hot sand.
-        const heat = noise(ground.mul(3).add(vec2(0, t.mul(0.3))));
+        const heat = noise(groundN.mul(3).add(vec2(0, t.mul(0.3))));
         color.mulAssign(sand.mul(dune.sub(0.5).mul(0.16).mul(dunes).add(rip.sub(0.5).mul(0.12).mul(ripples)).add(heat.sub(0.5).mul(0.05))).add(1));
       });
       If(green.greaterThan(0.2), () => {
         // Grass swaying: waves of light moving with the wind.
-        const sway = noise(ground.mul(5).add(vec2(t.mul(0.35), t.mul(0.15))));
+        const sway = noise(groundN.mul(5).add(vec2(t.mul(0.35), t.mul(0.15))));
         color.mulAssign(sway.sub(0.5).mul(0.08).mul(green).add(1));
       });
     });
@@ -440,7 +463,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // Up close the photo is a blur: the ground is painted from materials
     // made in code, each chosen by the slope, by what the land is and by
     // noise, lit by the sun (or moon) of the hour.
-    const close = float(1).sub(smoothstep(0.0008, 0.005, px));
+    const close = float(1).sub(smoothstep(0.0008, 0.005, px)).mul(select(groundView.equal(3), float(0), float(1)));
     If(close.greaterThan(0).and(max(water, sea).lessThan(0.5)), () => {
       const steep = nrm.y.oneMinus();
       const sv = kind.b.mul(2).sub(1);
@@ -448,10 +471,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const greenK = clamp(sv.mul(1.4), 0, 1);
       const f1 = float(1).sub(smoothstep(0.0006, 0.002, px));
       const f2 = float(1).sub(smoothstep(0.00015, 0.0006, px));
-      const n30 = noise(ground.mul(330));
-      const n10 = noise(ground.mul(1000).add(3.1));
-      const n3 = noise(ground.mul(3300).add(7.7)).mul(f1);
-      const n1 = noise(ground.mul(11000).add(1.3)).mul(f2);
+      const n30 = noise(groundN.mul(330));
+      const n10 = noise(groundN.mul(1000).add(3.1));
+      const fine = select(groundView.equal(2), float(0), float(1));
+      const n3 = noise(groundN.mul(3300).add(7.7)).mul(f1).mul(fine);
+      const n1 = noise(groundN.mul(11000).add(1.3)).mul(f2).mul(fine);
       const patchN = n30.mul(0.6).add(n10.mul(0.4));
       const soil0 = mix(vec3(0.24, 0.15, 0.09), vec3(0.33, 0.23, 0.15), n10).mul(n3.mul(0.3).add(0.85));
       const strata = sin(world.y.mul(9000).add(n10.mul(3))).mul(0.5).add(0.5);
@@ -464,10 +488,18 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const gravel0 = mix(vec3(0.3, 0.26, 0.19), vec3(0.46, 0.41, 0.33), n1.mul(0.6).add(n3.mul(0.4)));
       const rock = max(smoothstep(0.28, 0.5, steep.add(patchN.sub(0.5).mul(0.35))), smoothstep(0.74, 0.9, patchN).mul(0.6));
       const scree = smoothstep(0.12, 0.25, steep).mul(rock.oneMinus()).mul(smoothstep(0.45, 0.6, n10));
-      const sandW = sandK.mul(rock.mul(0.7).oneMinus());
+      // In and round an ancient town (townZones): the photo and the classes
+      // read from it may show a modern city, whose pale concrete reads as
+      // sand; the town stands on soil.
+      const inTown: N = float(0).toVar();
+      for (let i = 0; i < TOWN_ZONES; i++) {
+        const z: N = townZones.element(i);
+        inTown.assign(max(inTown, smoothstep(z.z.add(z.w), z.z, length(ground.sub(z.xy))).mul(step(0, z.z))));
+      }
+      const sandW = sandK.mul(rock.mul(0.7).oneMinus()).mul(inTown.oneMinus());
       const greenW = greenK.mul(rock.oneMinus()).mul(sandW.oneMinus());
       // The ground detail pictures (groundDetail.ts), at two sizes.
-      const fd = float(1).sub(smoothstep(0.00008, 0.0004, px));
+      const fd = float(1).sub(smoothstep(0.00008, 0.0004, px)).mul(select(groundView.equal(1), float(0), float(1)));
       const gA = fract(groundUV).mul(0.49).add(0.005);
       const gB = fract((mat2(0.8, 0.6, -0.6, 0.8) as N).mul(groundUV).mul(0.37).add(0.31)).mul(0.49).add(0.005);
       // Each picture's PBR set (detailPbr): albedo grain, height and normal;
@@ -541,10 +573,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const trodden = mix(vec3(0.34, 0.27, 0.19), vec3(0.42, 0.34, 0.24), n10).mul(mix(1, tLitter.x.mul(1.4).add(0.3), fd));
         layer(lane.x, trodden, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(0.25) }, 0.9);
       });
-      // A little of the photo's own hue, so regions keep their colour.
+      // A little of the photo's own hue, so regions keep their colour; in
+      // and round an ancient town, the warm hue of natural soil instead
+      // (the photo there may be a modern city: townZones).
+      const natural = vec3(1.16, 0.98, 0.86);
       const pl = max(dot(color, vec3(0.33)), 1e-3);
       // (Not on the flags: stone keeps its own grey.)
-      g.assign(mix(g, g.mul(clamp(color.div(pl), 0.6, 1.5)), float(0.45).mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
+      const hue = mix(clamp(color.div(pl), 0.6, 1.5), natural, inTown);
+      g.assign(mix(g, g.mul(hue), float(0.45).mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
       // Lit through its own normal: the ground's, bent by the pictures'
       // stones and grain; shadowed in its hollows (AO from the height); a
       // little sheen on the smoother rock.
@@ -554,7 +590,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const view = normalize(cameraPosition.sub(world));
       const half = normalize(view.add(u.sunDirection));
       const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
-      color.assign(mix(color, g.mul(vec3(lit.mul(0.9)).add(giK.mul(0.45))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(0.9)));
+      color.assign(mix(color, g.mul(vec3(lit.mul(0.9)).add(giK.mul(0.45))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
     });
 
     // The fields round the towns (farmland.ts's mask): parcels of
@@ -564,10 +600,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const fU = ground.sub(field.box.xy).div(fieldSize);
     If(field.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)).and(inside01(fU)), () => {
       const map = fieldUniforms.fieldMap;
-      const wob = vec2(noise(ground.mul(300)), noise(ground.mul(300).add(4.3)))
+      const wob = vec2(noise(groundN.mul(300)), noise(groundN.mul(300).add(4.3)))
         .sub(0.5)
         .mul(2)
-        .add(vec2(noise(ground.mul(1400)), noise(ground.mul(1400).add(9.1))).sub(0.5).mul(0.8))
+        .add(vec2(noise(groundN.mul(1400)), noise(groundN.mul(1400).add(9.1))).sub(0.5).mul(0.8))
         .mul(field.texel)
         .div(fieldSize);
       const lod = max(0, log2(px.div(field.texel)));
@@ -583,8 +619,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const vM = dot(ground.sub(field.box.xy), dirV).div(METER);
         const uM = dot(ground.sub(field.box.xy), vec2(dirV.y, dirV.x.negate())).div(METER);
         const pxM = px.div(METER);
-        const n1 = noise(ground.mul(600).add(rnd.mul(31)));
-        const n2 = noise(ground.mul(4000).add(2.7));
+        const n1 = noise(groundN.mul(600).add(rnd.mul(31)));
+        const n2 = noise(groundN.mul(4000).add(2.7));
         const season = field.season.add(rnd.sub(0.5).mul(0.06));
         const soil = mix(vec3(0.19, 0.12, 0.07), vec3(0.29, 0.2, 0.12), n1);
         const col: N = soil.toVar();
@@ -638,7 +674,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
             col.assign(mix(soil, vec3(0.16, 0.24, 0.07), 0.55));
             rowK.assign(0);
           });
-        const nP = noise(ground.mul(170).add(rnd.mul(13)));
+        const nP = noise(groundN.mul(170).add(rnd.mul(13)));
         col.assign(mix(col, soil.mul(1.05), smoothstep(0.55, 0.85, nP).mul(0.35)));
         col.mulAssign(rnd.mul(0.28).add(0.86).mul(n1.mul(0.3).add(0.85)));
         // Olive and palm crowns painted in their rows.
@@ -718,8 +754,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // The ways from afar, where the close-up ground (above) has faded:
     // their colour lit as the relief is.
     If(wayAll.greaterThan(0.004).and(close.lessThan(0.999)), () => {
-      const earth = vec3(0.48, 0.39, 0.28).mul(noise(ground.mul(3000)).mul(0.16).add(0.92));
-      const stoneC = vec3(0.49, 0.47, 0.43).mul(noise(ground.mul(9000)).mul(0.3).add(0.85));
+      const earth = vec3(0.48, 0.39, 0.28).mul(noise(groundN.mul(3000)).mul(0.16).add(0.92));
+      const stoneC = vec3(0.49, 0.47, 0.43).mul(noise(groundN.mul(9000)).mul(0.3).add(0.85));
       const c: N = earth.toVar();
       c.assign(mix(c, stoneC, way.y.add(lane.y).div(max(wayAll, 1e-3))));
       const lit = c.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun)).add(giK.mul(0.5)));
@@ -727,7 +763,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     });
 
     // The weather (webgpu/weather.ts): snow by altitude, wet ground, puddles, dew, the flash.
-    weatherGround(color, ground, world, demN, px, max(water, sea));
+    weatherGround(color, groundN, world, demN, px, max(water, sea));
 
     // Bare rock before the plants (creation.ts, life.ts `barren`): no green.
     const lum = color.dot(vec3(0.3, 0.59, 0.11));

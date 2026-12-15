@@ -2567,6 +2567,7 @@ export async function createMapScene(
   });
   disposables.push(models, towns);
   let currentYear = NaN;
+  let lastZones = "";
   let lastTick = performance.now() / 1000;
   let lastCreation = lastTick;
   // Building a town again on new ground, at most every so often while zooming.
@@ -2863,6 +2864,7 @@ export async function createMapScene(
     {
       const step = 500 * GROUND_TILE;
       groundDetailUniforms.groundDetailOrigin.value.set(Math.floor(controls.target.x / step) * step, Math.floor(controls.target.z / step) * step);
+      groundDetailUniforms.groundNoiseOrigin.value.set(Math.round(controls.target.x / 10) * 10, Math.round(controls.target.z / 10) * 10);
     }
     if (plants && grass.update(controls.target, distance)) requestRender();
     if (plants && cover.update(controls.target, distance)) requestRender();
@@ -2907,6 +2909,27 @@ export async function createMapScene(
     lastVfx = vfxNow;
     prof.begin("roads");
     if (roads.update(controls.target, distance, towns.version())) requestRender();
+    // The ancient towns nearest the view, for the ground's natural soil
+    // where the photo shows a modern city (webgpu/ground.ts townZones).
+    const zonesKey = `${towns.version()}|${Math.round(controls.target.x / 0.5)},${Math.round(controls.target.z / 0.5)}`;
+    if (zonesKey !== lastZones) {
+      lastZones = zonesKey;
+      const near = towns
+        .paintable()
+        .map((t) => {
+          const cx = (t.box[0] + t.box[2]) / 2;
+          const cz = (t.box[1] + t.box[3]) / 2;
+          return { cx, cz, r: Math.hypot(t.box[2] - t.box[0], t.box[3] - t.box[1]) / 2, d: Math.hypot(cx - controls.target.x, cz - controls.target.z) };
+        })
+        .sort((a, b) => a.d - b.d);
+      const slots = gpu.townZones.array as THREE.Vector4[];
+      for (let i = 0; i < gpu.TOWN_ZONES; i++) {
+        const t = near[i];
+        if (t) slots[i].set(t.cx, t.cz, t.r + 150 * METER, 300 * METER);
+        else slots[i].set(0, 0, -1, 1);
+      }
+      requestRender();
+    }
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
@@ -3389,6 +3412,11 @@ export async function createMapScene(
         return { drawn: drawnGround(x, z).at(x, z) / METER, sampled: groundY((z - z0) / perLat, (x - x0) / perLon) / METER, pieces };
       },
       roads: () => roads.report(),
+      /** ?depurar: the close-up ground with one part off (webgpu/ground.ts groundView). */
+      groundView: (v: number) => {
+        gpu.groundView.value = v;
+        requestRender();
+      },
       hidden: hiddenReport,
       camp, score: score.log(), pads: allPads, baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
