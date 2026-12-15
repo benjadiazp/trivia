@@ -3377,3 +3377,29 @@ but pads and props ignore them).
   Worked out when the year or the towns change, not at every redraw.
 - **Review by numbers**: `debug().roads()` and `debug().hidden()`, used by
   the new skill `.claude/skills/map-visual-review`.
+
+### Roads and streets as materials (owner, 2026-12-15)
+
+The ways were a flat colour painted over the lit ground: no sun, no
+shadows, no relief, which is most of why they looked pasted on. Now
+they are layers of the close-up ground (webgpu/ground.ts), lit, shaded,
+height-blended and weathered with it:
+- dirt roads: the soil pressed flat and paler, two wheel ruts, a crown
+  with litter between them, loose stones at the edges;
+- paved roads and the classical towns' streets: polygonal flags with
+  joints (groundDetail.ts pavingCanvas, a code-drawn PBR set) and a kerb;
+- earth streets: trodden, darker, with the town's litter.
+The ring's alpha now holds where across the way a point is (1 on the
+middle line), which places ruts, crown and kerbs. From afar, where the
+close-up fades, the old colours remain, lit by the relief. Fields no
+longer paint over a way.
+- The plants (grass, shrubs, stones, flowers, trees) keep off the ways as
+  painted (roads.ts paths: round the towns, the ways out of the gates);
+  before, they grew on the ways round the walls.
+- Cost on the Windows PC (bench, 2 runs, uncapped): +0.1-0.2 ms a frame
+  on average, p95 +0.5 ms (jerusalen-1km 3.05 -> 3.25, wadi-qelt 3.05 ->
+  3.15; jerusalen-calle within its noise).
+- Still to do: ruts run perfectly parallel (a little wander would help);
+  the orbit camera stops ~20 m up, where the soil's grain has mostly
+  faded, so the textures show best walking (Caminar aquí).
+

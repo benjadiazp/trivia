@@ -197,6 +197,67 @@ export function groundDetailTexture() {
 }
 
 /**
+ * Paving for the roads and streets that are paved (roads.ts, kinds 1 and
+ * 4), drawn in code like the pictures above: polygonal flags, as the Roman
+ * roads were laid (basalt in Galilee and the Golan, limestone in Judea), a
+ * stone across 40-60 cm, with joints between. Grey around 0.5 in red, each
+ * stone its own tone; the height in green, high in a stone's middle, worn
+ * down at its edges, lowest in the joints. One picture covers GROUND_TILE
+ * and wraps.
+ */
+let paving: HTMLCanvasElement | null = null;
+export function pavingCanvas() {
+  if (paving) return paving;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  const img = g.createImageData(S, S);
+  let seed = 55;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // A stone's middle in each cell of a 6 x 6 grid, nudged: about 50 cm apart.
+  const N = 6;
+  const centres: [number, number, number][] = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) centres.push([(i + 0.15 + rnd() * 0.7) / N, (j + 0.15 + rnd() * 0.7) / N, rnd()]);
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      const v = y / S;
+      const ci = Math.floor(u * N);
+      const cj = Math.floor(v * N);
+      let d1 = 9;
+      let d2 = 9;
+      let tone = 0.5;
+      for (let b = -2; b <= 2; b++)
+        for (let a = -2; a <= 2; a++) {
+          const ii = (ci + a + N) % N;
+          const jj = (cj + b + N) % N;
+          const [px, pz, t] = centres[jj * N + ii];
+          // The neighbour's middle, unwrapped next to this cell.
+          const dx = px + Math.floor((ci + a) / N) - u;
+          const dz = pz + Math.floor((cj + b) / N) - v;
+          const d = Math.hypot(dx, dz);
+          if (d < d1) {
+            d2 = d1;
+            d1 = d;
+            tone = t;
+          } else if (d < d2) d2 = d;
+        }
+      // How far inside its stone: 0 on the joint, ~0.08 in the middle.
+      const edge = (d2 - d1) * N;
+      const joint = Math.min(1, edge / 0.06);
+      const dome = Math.min(1, edge / 0.35);
+      const grainN = (rnd() - 0.5) * 18;
+      const o = (y * S + x) * 4;
+      img.data[o] = Math.max(0, Math.min(255, 128 + (tone - 0.5) * 60 + grainN - (1 - joint) * 70));
+      img.data[o + 1] = Math.round(255 * (0.15 + 0.55 * joint + 0.3 * dome));
+      img.data[o + 2] = 128;
+      img.data[o + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  return (paving = c);
+}
+
+/**
  * Where the detail pictures start: a point near the camera, moved only in
  * whole tiles so the pictures never slide. Kept small so the shader's sums
  * stay precise (the world is in units of 10 km).

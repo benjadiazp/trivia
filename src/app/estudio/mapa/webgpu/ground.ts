@@ -11,21 +11,18 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, attribute, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
-import { GROUND_TILE, groundDetailTexture, groundDetailUniforms } from "../groundDetail";
+import { Fn, If, abs, attribute, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { GROUND_TILE, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 
 /**
- * The ground pictures (groundDetail.ts) as a PBR set, for this path: grain
- * (albedo) in R and height in G as drawn, and in B, A the normal each
- * picture's height gives (x, z), worked out once here. Each of the four
- * pictures wraps on itself, so its normals do too.
+ * A drawn picture as a PBR set, for this path: grain (albedo) in R and height
+ * in G as drawn, and in B, A the normal its height gives (x, z), worked out
+ * once here. `cells` pictures a side, each wrapping on itself, so its
+ * normals do too.
  */
-let pbr: THREE.DataTexture | null = null;
-export function detailPbr() {
-  if (pbr) return pbr;
-  const source = (groundDetailUniforms.groundDetailMap.value ??= groundDetailTexture()).image as HTMLCanvasElement;
+function toPbr(source: HTMLCanvasElement, cells: number) {
   const W = source.width;
-  const S = W / 2;
+  const S = W / cells;
   const px = source.getContext("2d")!.getImageData(0, 0, W, W).data;
   const out = new Uint8Array(W * W * 4);
   // How steep a step of the height makes the normal (pictures are 3 m wide).
@@ -44,16 +41,24 @@ export function detailPbr() {
       out[o + 2] = Math.round((-hx / len / 2 + 0.5) * 255);
       out[o + 3] = Math.round((-hz / len / 2 + 0.5) * 255);
     }
-  pbr = new THREE.DataTexture(out, W, W);
-  pbr.wrapS = pbr.wrapT = THREE.RepeatWrapping;
-  pbr.colorSpace = THREE.NoColorSpace;
-  pbr.minFilter = THREE.LinearMipmapLinearFilter;
-  pbr.magFilter = THREE.LinearFilter;
-  pbr.generateMipmaps = true;
-  pbr.anisotropy = 8;
-  pbr.needsUpdate = true;
-  return pbr;
+  const t = new THREE.DataTexture(out, W, W);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.NoColorSpace;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
 }
+/** The four ground pictures (groundDetail.ts), two by two, as a PBR set. */
+let pbr: THREE.DataTexture | null = null;
+export function detailPbr() {
+  return (pbr ??= toPbr((groundDetailUniforms.groundDetailMap.value ??= groundDetailTexture()).image as HTMLCanvasElement, 2));
+}
+/** The paving of the paved roads and streets (groundDetail.ts pavingCanvas), as a PBR set. */
+let pavingPbr: THREE.DataTexture | null = null;
+const paving = () => (pavingPbr ??= toPbr(pavingCanvas(), 1));
 import { roadUniforms } from "../roads";
 import { territoryTextures, territoryUniforms } from "../territories";
 import { TERRACE_STEP, fieldUniforms } from "../farmland";
@@ -112,6 +117,8 @@ const unpackStreet = (t: N): N => {
   const cov = b.sub(paved.mul(128)).div(127);
   return vec2(cov, cov.mul(paved));
 };
+/** The ring's alpha: where across the nearest way (1 on its middle line). */
+const acrossNearTexel = (c: N): N => vec3((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads).a);
 const streetNearTexel = (c: N): N => unpackStreet((textureLoad(noNearRoads, c) as N).onRenderUpdate(() => roadUniforms.roadNearMask.value ?? noNearRoads));
 /** A mask at `dU` (0-1) of a region whose texels are `rect` (x, y, w, h), blended by hand (it is packed). */
 const roadAt = (dU: N, rect: N, texel: (c: N) => N = roadTexel): N => {
@@ -158,7 +165,11 @@ export function roadMaskNodeMaterial() {
   const r = select(kind.lessThan(1.5), packed(0.5), float(0));
   const g = select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), cov, float(0));
   const b = select(kind.greaterThan(2.5), packed(3.5), float(0));
-  m.colorNode = vec4(r, g, b, 1);
+  // Alpha (the ring only): where across the way, 1 on its middle line, 0 at
+  // its edges. Max blending keeps the nearest middle where ways meet. The
+  // ground paints wheel ruts, a crown and kerbs by it.
+  const across = clamp(float(1).sub(d.div(max(info.x, 0.5))), 0, 1);
+  m.colorNode = vec4(r, g, b, across);
   return m;
 }
 const field = {
@@ -386,6 +397,46 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       });
     });
 
+    // The roads and streets of the year (roads.ts), read before the close-up
+    // ground so they are laid in it as materials of their own, lit as the
+    // ground is. Far off, a thin line of the regions' masks (~130 m a
+    // texel); close in, the ring that follows the camera, blended in inside
+    // its box. In x, y, z: a dirt road, a paved road, a track; w: where
+    // across it (1 on the middle line). Streets: earth, paved.
+    const way: N = vec4(0).toVar();
+    const lane: N = vec2(0).toVar();
+    const nearness: N = float(0).toVar();
+    // Paving pictures: their place and size outside the branches (WGSL).
+    const pUV = fract(groundUV.mul(1.0)).mul(0.98).add(0.01);
+    const dP = fwidth(groundUV);
+    If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
+      const dU = inBox(ground, road.detailBox);
+      const inDetail = inside01(dU);
+      const rmFar: N = roadAt(select(inDetail, dU, clamp(inBox(ground, road.wideBox), 0, 1)), select(inDetail, road.detailRect, road.wideRect));
+      const nU = inBox(ground, road.nearBox);
+      const border = min(min(nU.x, float(1).sub(nU.x)), min(nU.y, float(1).sub(nU.y)));
+      nearness.assign(road.nearOn.mul(smoothstep(0.0, 0.05, border)));
+      const rmNear: N = roadAt(clamp(nU, 0, 1), road.nearRect, roadNearTexel);
+      const rm: N = mix(rmFar, rmNear, nearness);
+      const far = smoothstep(0.02, 0.2, px);
+      // The regions' fat line fades out near the camera (the ring shows there).
+      const handOff = mix(smoothstep(0.0025, 0.0035, px), float(1), nearness);
+      const main = smoothstep(0.15, 0.6, rm.r).mul(far.mul(0.5).oneMinus()).mul(handOff);
+      const pavedK = smoothstep(0.5, 0.9, rm.b.div(max(rm.r, 0.004)));
+      const track = smoothstep(0.15, 0.6, rm.g).mul(0.7).mul(far.oneMinus()).mul(handOff);
+      const across = roadAt(clamp(nU, 0, 1), road.nearRect, acrossNearTexel).x;
+      way.assign(vec4(main.mul(pavedK.oneMinus()), main.mul(pavedK), track.mul(main.oneMinus()), mix(float(0.5), across, nearness)));
+      // The towns' streets: gone once a lane is thinner than a pixel (the
+      // town would be one smear).
+      const sm: N = streetAt(clamp(nU, 0, 1), road.nearRect).mul(nearness);
+      const lanes = smoothstep(0.00018, 0.0004, px).oneMinus();
+      const sCov = smoothstep(0.15, 0.6, sm.x).mul(lanes);
+      const sPaved = smoothstep(0.5, 0.9, sm.y.div(max(sm.x, 0.004)));
+      lane.assign(vec2(sCov.mul(sPaved.oneMinus()), sCov.mul(sPaved)));
+    });
+    // All the ways here, for what is painted over the ground later (fields).
+    const wayAll = clamp(way.x.add(way.y).add(way.z).add(lane.x).add(lane.y), 0, 1);
+
     // Up close the photo is a blur: the ground is painted from materials
     // made in code, each chosen by the slope, by what the land is and by
     // noise, lit by the sun (or moon) of the hour.
@@ -459,6 +510,37 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       layer(scree, gravel, tSoil, 0.85);
       layer(sandW, sandC, tSand, 0.88);
       layer(rock, stone, tRock, 0.7);
+      // The ways, over what they cross. Wheel ruts a little off each side of
+      // a road's middle (two bands of the across profile), a crown between
+      // them, loose stones at its edges; paved ways of flags, with a kerb.
+      If(wayAll.greaterThan(0.004), () => {
+        const a = way.w;
+        const rut = smoothstep(0.2, 0.06, abs(a.sub(0.5))).mul(nearness);
+        const crown = smoothstep(0.72, 0.9, a).mul(nearness);
+        const edge = smoothstep(0.3, 0.08, a).mul(nearness);
+        // Packed earth: the soil's own stones, pressed flat and paler.
+        const packed = mix(vec3(0.33, 0.26, 0.18), vec3(0.4, 0.32, 0.23), n10).mul(n3.mul(0.12).add(0.94)).mul(mix(1, tSoil.x.mul(1.3).add(0.35), fd));
+        const flatSoil = { y: tSoil.y.mul(0.35).add(0.3), n: tSoil.n.mul(0.3) };
+        const dirt: N = packed.mul(rut.mul(0.3).oneMinus()).toVar();
+        // The crown: what wheels miss, with litter and a few tufts.
+        dirt.assign(mix(dirt, grass.mul(1.1), crown.mul(0.45)));
+        // Loose stones thrown to the edges.
+        dirt.assign(mix(dirt, gravel, edge.mul(0.45)));
+        const dirtT = { y: flatSoil.y.sub(rut.mul(0.25)).add(edge.mul(tSoil.y.mul(0.3))), n: flatSoil.n.add(vec2(0, 0)) };
+        layer(way.x.add(way.z.mul(0.8)), dirt, dirtT, 0.86);
+        // Flags, laid in the soil's colour of the place, grey and worn smooth.
+        const pv: N = (texture(paving(), pUV) as N).grad(dP, dP);
+        const flagN = pv.zw.mul(2).sub(1);
+        const flag = mix(vec3(0.44, 0.42, 0.38), vec3(0.56, 0.53, 0.47), n10.mul(0.6).add(n3.mul(0.4))).mul(mix(1, pv.x.mul(2), fd));
+        // A kerb along a paved road's edges: a row of larger stones, raised.
+        const kerb = smoothstep(0.14, 0.06, a).mul(nearness);
+        const flags = mix(flag, flag.mul(1.12), kerb);
+        const flagT = { y: mix(pv.y, float(0.9), kerb.mul(0.6)), n: flagN };
+        layer(way.y.add(lane.y), flags, flagT, 0.62);
+        // Earth streets: trodden darker than the roads, with the town's litter.
+        const trodden = mix(vec3(0.34, 0.27, 0.19), vec3(0.42, 0.34, 0.24), n10).mul(mix(1, tLitter.x.mul(1.4).add(0.3), fd));
+        layer(lane.x, trodden, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(0.25) }, 0.9);
+      });
       // A little of the photo's own hue, so regions keep their colour.
       const pl = max(dot(color, vec3(0.33)), 1e-3);
       g.assign(mix(g, g.mul(clamp(color.div(pl), 0.6, 1.5)), 0.45));
@@ -583,7 +665,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         col.assign(mix(col, vec3(0.3, 0.28, 0.22).mul(n2.mul(0.4).add(0.8)), edge.mul(0.6)));
         // Lit like the ground round it, by the sun of the hour.
         const lit = col.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877)).add(giK.mul(0.5)));
-        color.assign(mix(color, lit, smoothstep(0, 0.6, cov).mul(0.9)));
+        color.assign(mix(color, lit, smoothstep(0, 0.6, cov).mul(0.9).mul(wayAll.oneMinus())));
       });
     });
 
@@ -632,39 +714,15 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       color.assign(mix(color, mix(pal.rgb.mul(0.55), vec3(1), emph.mul(0.5).add(0.15)), edge.mul(0.85)));
     });
 
-    // The roads of the year (roads.ts): a thin line one texel of the mask
-    // wide. Close in, the regions' texels (~130 m) are far too coarse: the
-    // ring that follows the camera takes over inside its box, blended out
-    // at its border, so the roads are painted on the ground at any zoom.
-    If(road.on.greaterThan(0.5).and(max(water, sea).lessThan(0.5)), () => {
-      const dU = inBox(ground, road.detailBox);
-      const inDetail = inside01(dU);
-      const rmFar: N = roadAt(select(inDetail, dU, clamp(inBox(ground, road.wideBox), 0, 1)), select(inDetail, road.detailRect, road.wideRect));
-      const nU = inBox(ground, road.nearBox);
-      const border = min(min(nU.x, float(1).sub(nU.x)), min(nU.y, float(1).sub(nU.y)));
-      const nearness = road.nearOn.mul(smoothstep(0.0, 0.05, border));
-      const rmNear: N = roadAt(clamp(nU, 0, 1), road.nearRect, roadNearTexel);
-      const rm: N = mix(rmFar, rmNear, nearness);
-      const far = smoothstep(0.02, 0.2, px);
-      const main = smoothstep(0.15, 0.6, rm.r).mul(far.mul(0.5).oneMinus());
-      const track = smoothstep(0.15, 0.6, rm.g).mul(0.7).mul(far.oneMinus());
-      const earth = vec3(0.55, 0.45, 0.32).mul(noise(ground.mul(3000)).mul(0.16).add(0.92));
-      const stone = vec3(0.56, 0.54, 0.5).mul(noise(ground.mul(9000)).mul(0.3).add(0.85));
-      const roadC = mix(earth, stone, smoothstep(0.5, 0.9, rm.b));
-      // The towns' streets, painted first (a road bending into a gate lies
-      // over the street it meets): packed, trodden earth a shade darker
-      // than the open road, or slabs of the town's stone where it paves.
-      const sm: N = streetAt(clamp(nU, 0, 1), road.nearRect).mul(nearness);
-      const sCov = smoothstep(0.15, 0.6, sm.x);
-      const trodden = vec3(0.47, 0.39, 0.285).mul(noise(ground.mul(5200)).mul(0.14).add(0.93));
-      const slabs = vec3(0.54, 0.52, 0.47).mul(noise(ground.mul(11000)).mul(0.24).add(0.86));
-      const streetC = mix(trodden, slabs, smoothstep(0.5, 0.9, sm.y.div(max(sm.x, 0.004))));
-      // Gone once a lane is thinner than a pixel: the town would be one smear.
-      const lanes = smoothstep(0.00018, 0.0004, px).oneMinus();
-      color.assign(mix(color, streetC, sCov.mul(0.7).mul(lanes)));
-      // The regions' fat line fades out near the camera (the ring shows there).
-      const handOff = mix(smoothstep(0.0025, 0.0035, px), float(1), nearness);
-      color.assign(mix(color, roadC, max(main, track).mul(0.75).mul(handOff)));
+    // The ways from afar, where the close-up ground (above) has faded:
+    // their colour lit as the relief is.
+    If(wayAll.greaterThan(0.004).and(close.lessThan(0.999)), () => {
+      const earth = vec3(0.48, 0.39, 0.28).mul(noise(ground.mul(3000)).mul(0.16).add(0.92));
+      const stoneC = vec3(0.49, 0.47, 0.43).mul(noise(ground.mul(9000)).mul(0.3).add(0.85));
+      const c: N = earth.toVar();
+      c.assign(mix(c, stoneC, way.y.add(lane.y).div(max(wayAll, 1e-3))));
+      const lit = c.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun)).add(giK.mul(0.5)));
+      color.assign(mix(color, lit, wayAll.mul(0.8).mul(float(1).sub(close.mul(0.9)))));
     });
 
     // The weather (webgpu/weather.ts): snow by altitude, wet ground, puddles, dew, the flash.

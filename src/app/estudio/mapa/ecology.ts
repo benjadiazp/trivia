@@ -369,13 +369,15 @@ export function createEcology(ctx: EcologyContext) {
       }
     },
     /** The roads of the year, world x, z lines. */
+    /** The ways the plants keep off; true when they changed. */
     setRoads(key: string, lines: [number, number][][]) {
-      if (key === roadKey) return;
+      if (key === roadKey) return false;
       const t0 = performance.now();
       roadKey = key;
       roads = roadIndex(lines);
       // For the bench (towns.mjs --mode year): what the year change's frame spends here.
       performance.measure?.("swap:ecology.setRoads", { start: t0 });
+      return true;
     },
     /** Distance to the nearest road of the year (world units), up to ~100 m; Infinity beyond. */
     roadDistance: (x: number, z: number) => roads.distance(x, z),

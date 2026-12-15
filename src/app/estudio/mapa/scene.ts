@@ -2202,6 +2202,8 @@ export async function createMapScene(
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
   const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z);
+  // Nothing grows on a way (roads.ts paths: as painted, round the towns).
+  const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 3.5 * METER;
   // Grass: thicker where moist (hollows, north slopes, near water), thin on
   // sand and steep rock, little under the Lebanon's cedars; in fields the
   // crops stand instead, weeds under olives and vines, a green fallow.
@@ -2218,7 +2220,7 @@ export async function createMapScene(
       d += (want - d) * smoothstep(0.2, 0.7, c.cover);
     }
     // Trodden bare along the roads.
-    if (ecology.roadDistance(x, z) < 3 * METER) d *= 0.2;
+    if (ecology.roadDistance(x, z) < 3.5 * METER) d *= 0.05;
     return d;
   };
   // Wildflowers and grass on the ground right around the camera (flora.ts):
@@ -2231,7 +2233,7 @@ export async function createMapScene(
       return { green: Math.min(1, f.moist * 1.2 - f.sand) * open, water: f.water > 0.5 };
     },
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: noPlants,
+    inTown: noCover,
     gpu: gpu.floraNodeMaterial,
   });
   scene.add(flora.mesh);
@@ -2260,7 +2262,7 @@ export async function createMapScene(
       const c = farmland.cropAt(x, z);
       return { green: Math.min(1, f.moist * 1.1), sand: f.sand, water: f.water > 0.5, open: 1 - smoothstep(0.15, 0.6, c.cover) };
     },
-    inTown: noPlants,
+    inTown: noCover,
     gpu: gpu.coverNodeMaterial,
   });
   scene.add(cover.group);
@@ -2549,9 +2551,9 @@ export async function createMapScene(
     // The highways stop at the gates of the towns built now.
     roads.reground();
     // Their farmland, and no trees in the streets of a town just built.
-    const r = roads.lines();
-    ecology.setRoads(r.key, r.list);
-    if (farmland.setTowns(towns.countryside(), currentYear)) vegetation.reset();
+    const r = roads.paths();
+    const newWays = ecology.setRoads(r.key, r.list);
+    if (farmland.setTowns(towns.countryside(), currentYear) || newWays) vegetation.reset();
     requestRender();
     pushModels();
   });

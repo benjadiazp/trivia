@@ -110,6 +110,18 @@ Walled towns (at least THREE of: jerusalen at -1070, -700 or 30, jerico at
   the ground (no floating, no z-stripes); people stand ON streets and
   ground; no buried or floating props.
 
+Ways up close (street level, distance ~0.01, by a road out of a gate and
+inside a town; one paved road too, e.g. a Roman road after its `pavedFrom`
+in roads.json):
+- a road's shadow side: where a house, tree or wall shades it, the road
+  darkens exactly as the ground beside it does (an unlit road stays bright:
+  FAIL); at dusk it dims with the land;
+- dirt roads show two wheel ruts and loose stones at the edges, paved ones
+  flags with joints and a kerb; earth streets trodden, paved streets
+  flagged;
+- no seam where the close-up ground fades out (zoom from 0.01 to 0.1
+  slowly): the way keeps its colour and width.
+
 Roads (around jerico or jerusalen, distance ~0.3-0.8): painted on the
 terrain at every zoom step while zooming in (no popping to floating
 geometry), reaching gates, not ending blind, not crossing water.

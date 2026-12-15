@@ -29,7 +29,8 @@
 // high up). Channels: red = highways and Roman roads, as their coverage
 // 0-127 with 128 added where paved; green = tracks' coverage. Where lines
 // overlap the larger value stays (max blending), so a paved road crossing
-// another stays paved. Being packed, the mask is read texel by texel (four
+// another stays paved. The ring's alpha holds where across the nearest
+// way a point is (1 on its middle line): ruts, crowns and kerbs. Being packed, the mask is read texel by texel (four
 // reads) and blended in the shader.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
@@ -223,10 +224,13 @@ export function createRoads(
   // The year's roads led round the towns standing now: worked out when
   // either changes, not at every redraw of the ring.
   let routed: { key: string; towns: PaintTown[]; list: { kind: number; runs: [number, number][][] }[] } = { key: "", towns: [], list: [] };
-  const route = (townsKey: number) => {
-    const key = `${shown}|${currentYear}|${townsKey}`;
+  // Keyed by the towns' outlines, not by every rebuild of them (a rebuild
+  // on new ground keeps its outline): the plants keep off these ways, and
+  // are placed again when they change.
+  const route = () => {
+    const towns = townsNow();
+    const key = `${shown}|${currentYear}|${towns.map((t) => `${t.id}:${t.poly.length}:${t.poly[0][0].toFixed(5)}:${t.walled ? 1 : 0}`).join(",")}`;
     if (routed.key !== key) {
-      const towns = townsNow();
       routed = { key, towns, list: current.map((road) => ({ kind: kindOf(road, currentYear), runs: routeRoad(road.points.map(([lat, lon]) => project(lat, lon)), towns) })) };
     }
     return routed;
@@ -252,7 +256,7 @@ export function createRoads(
       }
       return n;
     };
-    const { list, towns } = route(townsKey);
+    const { list, towns } = route();
     Object.assign(ring, { radius, texel, roads: 0, streets: 0 });
     for (const { kind, runs } of list) {
       const half = Math.max(0.6, ((kind === 2 ? HALF_M.track : kind === 1 ? HALF_M.paved : HALF_M.dirt) * METER) / texel);
@@ -285,6 +289,11 @@ export function createRoads(
     lines() {
       if (lines.key !== shown) lines = { key: shown, list: current.map((r) => r.points.map(([lat, lon]) => project(lat, lon))) };
       return lines;
+    },
+    /** The ways as painted (the roads led round the towns, the ways out of the gates), and a key that changes with them: the plants keep off them. */
+    paths() {
+      const { key, list, towns } = route();
+      return { key, list: [...list.flatMap((r) => r.runs), ...towns.flatMap((t) => t.exits.map((e) => exitWay(e.points, t)))] };
     },
     /** The ring of the near mask follows the camera's target when it is close. `townsKey` grows as towns build (towns.ts version): the roads go round them. */
     update(target: THREE.Vector3, distance: number, townsKey = 0) {
