@@ -531,7 +531,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         // Flags, laid in the soil's colour of the place, grey and worn smooth.
         const pv: N = (texture(paving(), pUV) as N).grad(dP, dP);
         const flagN = pv.zw.mul(2).sub(1);
-        const flag = mix(vec3(0.44, 0.42, 0.38), vec3(0.56, 0.53, 0.47), n10.mul(0.6).add(n3.mul(0.4))).mul(mix(1, pv.x.mul(2), fd));
+        const flag = mix(vec3(0.33, 0.31, 0.27), vec3(0.42, 0.39, 0.33), n10.mul(0.6).add(n3.mul(0.4))).mul(mix(1, pv.x.mul(2), fd));
         // A kerb along a paved road's edges: a row of larger stones, raised.
         const kerb = smoothstep(0.14, 0.06, a).mul(nearness);
         const flags = mix(flag, flag.mul(1.12), kerb);
@@ -543,7 +543,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       });
       // A little of the photo's own hue, so regions keep their colour.
       const pl = max(dot(color, vec3(0.33)), 1e-3);
-      g.assign(mix(g, g.mul(clamp(color.div(pl), 0.6, 1.5)), 0.45));
+      // (Not on the flags: stone keeps its own grey.)
+      g.assign(mix(g, g.mul(clamp(color.div(pl), 0.6, 1.5)), float(0.45).mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
       // Lit through its own normal: the ground's, bent by the pictures'
       // stones and grain; shadowed in its hollows (AO from the height); a
       // little sheen on the smoother rock.

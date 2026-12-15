@@ -2203,7 +2203,7 @@ export async function createMapScene(
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
   const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
-  const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 3.5 * METER;
+  const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER;
   // Grass: thicker where moist (hollows, north slopes, near water), thin on
   // sand and steep rock, little under the Lebanon's cedars; in fields the
   // crops stand instead, weeds under olives and vines, a green fallow.
@@ -2220,7 +2220,9 @@ export async function createMapScene(
       d += (want - d) * smoothstep(0.2, 0.7, c.cover);
     }
     // Trodden bare along the roads.
-    if (ecology.roadDistance(x, z) < 3.5 * METER) d *= 0.05;
+    // None on the ways: they are painted some 4.5 m to each side of their
+    // middle (roads.ts), thinning in over the next two metres.
+    d *= smoothstep(4.5 * METER, 6.5 * METER, ecology.roadDistance(x, z));
     return d;
   };
   // Wildflowers and grass on the ground right around the camera (flora.ts):
@@ -2244,7 +2246,7 @@ export async function createMapScene(
     densityAt: grassAt,
     cropAt: (x, z) => {
       const c = farmland.cropAt(x, z);
-      if (c.cover <= 0.01 || noPlants(x, z) || ecology.roadDistance(x, z) < 3 * METER) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
+      if (c.cover <= 0.01 || noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
       const look = cropLook(c.kind, fieldUniforms.fieldSeason.value, c.seed);
       if (!look) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
       return { ...look, density: look.density * smoothstep(0.25, 0.7, c.cover) };
@@ -2554,6 +2556,12 @@ export async function createMapScene(
     const r = roads.paths();
     const newWays = ecology.setRoads(r.key, r.list);
     if (farmland.setTowns(towns.countryside(), currentYear) || newWays) vegetation.reset();
+    // The grass, shrubs and flowers round the camera laid again off the new ways.
+    if (newWays) {
+      grass.reground();
+      cover.reground();
+      flora.reground();
+    }
     requestRender();
     pushModels();
   });

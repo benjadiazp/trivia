@@ -3399,6 +3399,12 @@ longer paint over a way.
 - Cost on the Windows PC (bench, 2 runs, uncapped): +0.1-0.2 ms a frame
   on average, p95 +0.5 ms (jerusalen-1km 3.05 -> 3.25, wadi-qelt 3.05 ->
   3.15; jerusalen-calle within its noise).
+- Checked on screen: the Via Egnatia at Filipos (50 E.C.) paved in flags,
+  Cesarea's paved streets, Siquem's dirt roads with ruts, a road in a
+  wall's shadow at 16:30 darkening with the ground beside it.
+- The road index for the plants is keyed by the roads and the towns'
+  outlines, never the year alone: moving along the timeline places
+  nothing again (0 rebuilds over three years).
 - Still to do: ruts run perfectly parallel (a little wander would help);
   the orbit camera stops ~20 m up, where the soil's grain has mostly
   faded, so the textures show best walking (Caminar aquí).

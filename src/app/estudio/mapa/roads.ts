@@ -229,7 +229,9 @@ export function createRoads(
   // are placed again when they change.
   const route = () => {
     const towns = townsNow();
-    const key = `${shown}|${currentYear}|${towns.map((t) => `${t.id}:${t.poly.length}:${t.poly[0][0].toFixed(5)}:${t.walled ? 1 : 0}`).join(",")}`;
+    // `shown` already changes with the paving (setYear), so not the year itself:
+    // moving along the timeline must not place every plant again.
+    const key = `${shown}|${towns.map((t) => `${t.id}:${t.poly.length}:${t.poly[0][0].toFixed(5)}:${t.walled ? 1 : 0}`).join(",")}`;
     if (routed.key !== key) {
       routed = { key, towns, list: current.map((road) => ({ kind: kindOf(road, currentYear), runs: routeRoad(road.points.map(([lat, lon]) => project(lat, lon)), towns) })) };
     }
