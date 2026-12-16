@@ -63,6 +63,8 @@ export const u = {
   cloudOffset: shared(cloudUniforms.cloudOffset, new THREE.Vector2()),
   cloudBias: shared(cloudUniforms.cloudBias, 0),
   cloudShade: shared(cloudUniforms.cloudShade, 1),
+  /** The sky light's share now (sky.ts LIGHT_BALANCE). */
+  skyK: shared(skyUniforms.skyK, 1),
 };
 
 // --- Noise (life.ts lifeHash, lifeNoise) ---------------------------------------------

@@ -37,7 +37,21 @@ import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 
 /** Shared by the water, the ground's rivers and the clouds. */
+/**
+ * The balance of the daylight: the sun's share against the sky's. The sky's
+ * light was nearly as strong as the sun's (1.4 against 1.6), so every face
+ * got half its light from a dome that is the same in every direction, and
+ * the relief of walls, ground and normal maps hardly showed. Sunlit faces
+ * now carry more and shaded ones less; night, dusk and an overcast story
+ * keep their soft light (the sky's share only drops while the sun is up).
+ * The ground (webgpu/ground.ts) and the light probes (webgpu/gi.ts) follow
+ * the same two numbers.
+ */
+export const LIGHT_BALANCE = { sun: 1.45, sky: 0.7 };
+
 export const skyUniforms = {
+  /** The sky light's share now (LIGHT_BALANCE.sky by day, 1 at night and under cover). */
+  skyK: { value: 1 },
   /** Where the glints come from: the sun by day, the moon by night. */
   sunDirection: { value: new THREE.Vector3(-0.5, 0.8, 0.4).normalize() },
   sunColor: { value: new THREE.Color(1, 0.95, 0.85) },
@@ -501,11 +515,12 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     const sunUp = smooth(-0.04, 0.12, e) * day * (1 - 0.75 * storyOvercast);
     hemi.color.copy(zenithC).lerp(new THREE.Color("#fff6e6"), 0.6 * (1 - dark));
     hemi.groundColor.set("#6b5a44").multiplyScalar(0.3 + 0.7 * (1 - dark));
-    hemi.intensity = 0.35 + 1.05 * (1 - dark);
+    skyUniforms.skyK.value = 1 - (1 - LIGHT_BALANCE.sky) * sunUp;
+    hemi.intensity = (0.35 + 1.05 * (1 - dark)) * skyUniforms.skyK.value;
     hemiBase = hemi.intensity;
     sun.position.copy(sunDir).multiplyScalar(10);
     sun.color.copy(sunLight);
-    sun.intensity = 1.6 * sunUp;
+    sun.intensity = 1.6 * LIGHT_BALANCE.sun * sunUp;
     moon.position.copy(moonDir).multiplyScalar(10);
     moon.color.set("#9fb4e0");
     moon.intensity = (1 - storyOvercast) * 0.45 * phase * smooth(-0.02, 0.1, moonDir.y) * Math.max(dark, 0.15 * (1 - sunUp));

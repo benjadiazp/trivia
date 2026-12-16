@@ -60,6 +60,7 @@ export function detailPbr() {
 let pavingPbr: THREE.DataTexture | null = null;
 const paving = () => (pavingPbr ??= toPbr(pavingCanvas(), 1));
 import { roadUniforms } from "../roads";
+import { LIGHT_BALANCE } from "../sky";
 import { territoryTextures, territoryUniforms } from "../territories";
 import { TERRACE_STEP, fieldUniforms } from "../farmland";
 import { METER } from "../units";
@@ -369,7 +370,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       giK = land.factor;
       const skyLight: N = skyAt(land.skyNormal, float(6));
       const hue = skyLight.div(max(dot(skyLight, vec3(0.33)), 1e-3)).clamp(0.5, 1.6);
-      const light = mix(vec3(1), hue, 0.3).mul(0.5).mul(giK).add(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun));
+      const light = mix(vec3(1), hue, 0.3).mul(0.5).mul(giK).mul(u.skyK).add(max(dot(demN, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun).mul(sun));
       color.assign(mix(color, color.div(baked).mul(light), float(1).sub(max(water, sea))));
     } else giK = giGroundFactor(nrm, ground);
 
@@ -590,7 +591,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const view = normalize(cameraPosition.sub(world));
       const half = normalize(view.add(u.sunDirection));
       const sheen = pow(clamp(dot(n, half), 0, 1), mix(60, 6, rough)).mul(rough.oneMinus()).mul(0.25).mul(lit);
-      color.assign(mix(color, g.mul(vec3(lit.mul(0.9)).add(giK.mul(0.45))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
+      color.assign(mix(color, g.mul(vec3(lit.mul(0.9 * LIGHT_BALANCE.sun)).add(giK.mul(u.skyK).mul(0.45))).mul(ao).add(u.sunColor.mul(sheen)), close.mul(mix(0.9, 1, inTown))));
     });
 
     // The fields round the towns (farmland.ts's mask): parcels of
@@ -701,7 +702,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const edge = smoothstep(0.1, 0.4, cov).mul(smoothstep(0.4, 0.75, cov).oneMinus()).mul(step(0.45, rnd));
         col.assign(mix(col, vec3(0.3, 0.28, 0.22).mul(n2.mul(0.4).add(0.8)), edge.mul(0.6)));
         // Lit like the ground round it, by the sun of the hour.
-        const lit = col.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877)).add(giK.mul(0.5)));
+        const lit = col.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun)).add(giK.mul(u.skyK).mul(0.5)));
         color.assign(mix(color, lit, smoothstep(0, 0.6, cov).mul(0.9).mul(wayAll.oneMinus())));
       });
     });
@@ -758,7 +759,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const stoneC = vec3(0.49, 0.47, 0.43).mul(noise(groundN.mul(9000)).mul(0.3).add(0.85));
       const c: N = earth.toVar();
       c.assign(mix(c, stoneC, way.y.add(lane.y).div(max(wayAll, 1e-3))));
-      const lit = c.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877).mul(sun)).add(giK.mul(0.5)));
+      const lit = c.mul(vec3(max(dot(demN, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun).mul(sun)).add(giK.mul(u.skyK).mul(0.5)));
       color.assign(mix(color, lit, wayAll.mul(0.8).mul(float(1).sub(close.mul(0.9)))));
     });
 

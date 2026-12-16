@@ -36,7 +36,7 @@ import { currentGraphics } from "../graphics";
 import { skyColor, skyHemi, skyMood, skyUniforms } from "../sky";
 import type { FrameWork } from "../frameWork";
 import { METER } from "../units";
-import type { N } from "./common";
+import { u, type N } from "./common";
 
 // Mirrors of giWorker.ts's constants (inside its program).
 const GI_PROBE_EVERY = 4;
@@ -129,7 +129,9 @@ export function giProbe(n: N, p: N) {
   const near = read(giUniforms.probeNear, 0);
   const far = read(giUniforms.probeFar, 4);
   // Past both windows: the hemisphere itself.
-  const e = mix(mix(hemiAt(n), far.e.mul(giUniforms.flash), far.k), near.e.mul(giUniforms.flash), near.k);
+  // The probes as baked, by the sky light's share now (sky.ts LIGHT_BALANCE);
+  // the hemisphere's part is scaled already, through its intensity.
+  const e = mix(mix(hemiAt(n), far.e.mul(giUniforms.flash).mul(u.skyK), far.k), near.e.mul(giUniforms.flash).mul(u.skyK), near.k);
   const vc = mix(mix(float(1), far.vc, far.k), near.vc, near.k);
   return { e, vc };
 }
