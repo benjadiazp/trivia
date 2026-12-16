@@ -86,6 +86,8 @@ export type TownContext = Omit<BuildContext, "crowdCap"> & {
   scene: THREE.Scene;
   /** The pads of the towns built now (as setPads gave them back); others' are let go. */
   keepPads: (pads: Map<string, Pad[]>) => void;
+  /** Pads as setPads would keep them (full relief, `limit` from metres), without levelling anything. */
+  padsKept: (pads: Pad[]) => Pad[];
   /** Every other place on the map, to be given a town of its own. */
   places: TownPlace[];
   /** The node materials (webgpu/materials.ts) for the walls, the great buildings and the streets. */
@@ -640,9 +642,14 @@ export function createTowns(ctx: TownContext) {
         work.missed++;
         if (j && wanted(j, f.todo)) j.inline.push(f.todo);
       } else if (j && wanted(j, f.todo)) {
-        // Its pads, as building it here would have set them (and the next
-        // town is asked with them standing).
-        buildCtx.setPads(f.todo.id, a.data.padsIn);
+        // Its pads, for the next town to be asked with them standing. Not
+        // in the scene's ground yet: the town now shown still stands on the
+        // old one until the swap (keepPads), a second or two later. Levelled
+        // now, a year change left the old houses above a lowered slope, up
+        // to 13 m in the air on the Kidron at Jerusalén.
+        const kept = ctx.padsKept(a.data.padsIn);
+        if (kept.length) padMirror.set(f.todo.id, kept);
+        else padMirror.delete(f.todo.id);
         for (const [key, g] of a.monuments) if (!monumentCache.has(key)) monumentCache.set(key, geometryFrom(g));
         const name = `towns unpack ${f.todo.id}`;
         const h = ctx.work!.add(name, timed(name, unpackSteps(f, a)), {

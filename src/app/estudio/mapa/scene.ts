@@ -2027,6 +2027,7 @@ export async function createMapScene(
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
+    padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
     setPads: (id, pads) => {
       const kept = pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) }));
       if (kept.length) padsByTown.set(id, kept);
