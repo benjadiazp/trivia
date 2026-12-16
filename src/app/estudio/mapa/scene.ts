@@ -3417,6 +3417,11 @@ export async function createMapScene(
         gpu.reliefOff.value = bits;
         requestRender();
       },
+      /** ?depurar: the close-up ground's relief by hand (bump, hollows, contrast; 1 = as drawn). */
+      soilTune: (bump: number, hollows: number, contrast: number) => {
+        gpu.soilTune.value.set(bump, hollows, contrast, 1);
+        requestRender();
+      },
       reliefGain: (k: number) => {
         gpu.reliefGain.value = k;
         requestRender();

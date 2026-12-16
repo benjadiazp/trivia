@@ -64,40 +64,90 @@ function blotches(g: CanvasRenderingContext2D, rnd: () => number, count: number,
   }
 }
 
-/** Stones lying on the ground: lit tops, a shadow below; height in green. */
-function stones(g: CanvasRenderingContext2D, rnd: () => number, count: number, size: [number, number], tone: [number, number]) {
+/**
+ * Stones lying on the ground, set into its height (green) as domes: high in
+ * the middle, steep at the foot, so the shader's light falls on one side and
+ * leaves the other. Each is its own tone (red), a little darker toward its
+ * foot, and darkens the soil just round it (where light can't reach, from
+ * any side: no painted shadow, since the sun moves). Sizes are in pixels of
+ * the picture (S of them cover 3 m); `lift` is how high a stone of size r
+ * stands, as a share of r.
+ */
+function stones(g: CanvasRenderingContext2D, rnd: () => number, count: number, size: [number, number], tone: [number, number], lift = 0.6) {
+  const img = g.getImageData(0, 0, S, S);
+  const d = img.data;
+  // Sizes were chosen for a 512 picture; the phones' 256 one keeps the same stones.
+  const k = S / 512;
   for (let i = 0; i < count; i++) {
     const x = rnd() * S;
     const y = rnd() * S;
-    const r = size[0] + rnd() * (size[1] - size[0]);
+    const r = (size[0] + rnd() * (size[1] - size[0])) * k;
     const a = rnd() * Math.PI;
     const ry = r * (0.55 + rnd() * 0.4);
-    const v = Math.round(tone[0] + rnd() * (tone[1] - tone[0]));
-    wrapped(x, y, r * 1.4, (px, py) => {
-      // Shadow toward the lower right (the light's side is fixed: the
-      // shader only tints it).
-      g.fillStyle = "rgba(40,40,40,0.5)";
-      g.beginPath();
-      g.ellipse(px + r * 0.25, py + r * 0.3, r, ry, a, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = `rgb(${v},${Math.min(255, 150 + r * 3)},${v})`;
-      g.beginPath();
-      g.ellipse(px, py, r, ry, a, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = `rgba(255,255,255,0.18)`;
-      g.beginPath();
-      g.ellipse(px - r * 0.2, py - r * 0.25, r * 0.55, ry * 0.45, a, 0, Math.PI * 2);
-      g.fill();
-    });
+    const v = tone[0] + rnd() * (tone[1] - tone[0]);
+    const top = r * lift * (0.7 + rnd() * 0.6) * (255 / (24 * k));
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const reach = Math.ceil(r * 1.5) + 1;
+    for (let py = -reach; py <= reach; py++)
+      for (let px = -reach; px <= reach; px++) {
+        const u = (px * ca + py * sa) / r;
+        const w = (-px * sa + py * ca) / ry;
+        const e = Math.hypot(u, w);
+        if (e >= 1.45) continue;
+        const X = (((Math.floor(x) + px) % S) + S) % S;
+        const Y = (((Math.floor(y) + py) % S) + S) % S;
+        const o = (Y * S + X) * 4;
+        if (e < 1) {
+          const dome = Math.sqrt(1 - e * e);
+          const base = d[o + 1];
+          d[o + 1] = Math.min(255, Math.max(base, base * 0.3 + 128 * 0.7 + top * dome));
+          d[o] = Math.max(0, Math.min(255, v * (0.82 + 0.18 * dome) + (rnd() - 0.5) * 10));
+        } else {
+          // The soil round its foot, in its shade from every side.
+          d[o] = d[o] * (1 - 0.3 * (1.45 - e) / 0.45);
+        }
+      }
   }
+  g.putImageData(img, 0, 0);
+}
+
+/** Gentle swells and hollows of the soil itself, in its height only (green). */
+function swells(g: CanvasRenderingContext2D, rnd: () => number, count: number, amount: number) {
+  const img = g.getImageData(0, 0, S, S);
+  const d = img.data;
+  const k = S / 512;
+  for (let i = 0; i < count; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = (12 + rnd() * 50) * k;
+    const h = (rnd() - 0.5) * 2 * amount;
+    const reach = Math.ceil(r);
+    for (let py = -reach; py <= reach; py++)
+      for (let px = -reach; px <= reach; px++) {
+        const e = Math.hypot(px, py) / r;
+        if (e >= 1) continue;
+        const X = (((Math.floor(x) + px) % S) + S) % S;
+        const Y = (((Math.floor(y) + py) % S) + S) % S;
+        const o = (Y * S + X) * 4;
+        const f = (1 - e * e) * (1 - e * e);
+        d[o + 1] = Math.max(0, Math.min(255, d[o + 1] + h * f));
+        // Hollows a little darker (damper, finer soil), swells paler.
+        d[o] = Math.max(0, Math.min(255, d[o] + h * f * 0.25));
+      }
+  }
+  g.putImageData(img, 0, 0);
 }
 
 const soil = () =>
   tile((g, rnd) => {
     blotches(g, rnd, 40, 0.12);
+    swells(g, rnd, 120, 22);
     grain(g, rnd, 40);
-    stones(g, rnd, 260, [1.5, 4], [95, 175]);
-    stones(g, rnd, 45, [5, 11], [110, 190]);
+    // Grit, pebbles, stones and a few cobbles (0.6 cm a pixel).
+    stones(g, rnd, 420, [1.5, 4], [95, 175]);
+    stones(g, rnd, 90, [5, 11], [110, 190]);
+    stones(g, rnd, 10, [14, 24], [115, 185], 0.45);
   }, 11);
 
 const rock = () =>

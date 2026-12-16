@@ -1022,6 +1022,25 @@ on from one camera and kept only if it showed:
 - **Dropped: ground parallax** (two more reads a pixel, 10–20 m): 0.1 %.
   Stronger soil bumps (0.6 → 0.95): 0.0 %. Fading the soil pictures by the
   pixel's short side: 0.0 % (they fade from 0.8 to 4 m a pixel, far off).
+  Those near-zero results had one cause, found after the owner's next
+  screenshot (1943 a.E.C., a street at eye level, "the ground still looks
+  flat"):
+- **The ground pictures were read blurred.** Their texture reads took
+  `fwidth` as both screen derivatives, so the sampler took a slanting
+  view's long side for every side: a few metres off at eye level it read a
+  blurred level, and anisotropic filtering never came in. Now `dFdx` and
+  `dFdy` each (the paving too). And the pictures' stones were flat: a disc
+  of one height, so only their 1-pixel rims had a slope (the faint rings),
+  with a painted shadow that dug a moat in the height. Now domes (height in
+  green, steep at the foot), the soil round each foot darker from every
+  side, gentle swells in the soil, a few cobbles; normals from the height
+  ×14 (the paving keeps 6), and the close-up ground's bump ×2.5 (0.6 →
+  1.5: the two sizes are averaged, and below that the stones read as pale
+  discs). Earth streets take the soil's pebbles in their colour. Same walk
+  view, live against this: 16 % of pixels, almost all the ground.
+  `scene.debug().soilTune(bump, hollows, contrast)` tunes it live (1 = as
+  drawn). The white sparkles on some red soil were already on the live
+  site (not from these pictures: they stay with the pictures off).
 
 ### Quiet-machine measurements (2026-12-09)
 
