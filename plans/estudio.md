@@ -3430,7 +3430,18 @@ parts of the close-up ground off (`debug().groundView(1-4)`):
   From far off (the close-up faded) the photo's grey still shows.
 - Water was ruled out (groundView 4).
 
-Still open: one house model, house-mes-m1, has a hole in its roof (a
-dark triangle seen from above, in the owner's screenshot too): most of
-its top faces point down. A model fix (map-models), not yet made.
+House-mes-m1's roof (the dark triangle seen from above): rendered top
+down in Blender, a tilted slab, its stair's cover, crosses the flat roof,
+above it on one side and under it on the other. Out of the towns for now
+(buildings.ts FLAWED); m0, m2 and m3 render sound. To bring it back:
+make it again with map-models (a new picture and image_to_3d, ~21
+credits), or cut the slab in Blender on the Mac's work folder.
+
+The houses' other glitch was the same precision far out: each model
+copy's vertices were placed at their absolute place on the GPU (~8 cm of
+precision at Nínive), so a house's pieces snapped apart and into each
+other: dark slashes and slits that flickered as the camera moved. The
+copies (models, cards and stand-ins, webgpu/models.ts originNode) are now
+placed relative to a point by the camera, and their group stands there,
+its matrix worked out on the CPU in doubles. Jerusalén unchanged.
 

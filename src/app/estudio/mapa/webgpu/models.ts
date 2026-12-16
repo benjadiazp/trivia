@@ -115,6 +115,8 @@ type N = any;
 
 export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer, requestRender: () => void, work?: FrameWork) {
   const group = new THREE.Group();
+  /** The copies' origin (originNode): the group stands here. */
+  const originAt = new THREE.Vector3();
   scene.add(group);
   const levels = new Map<string, (Level | "loading" | "failed")[]>();
   const modelIndex = new Map<string, number>();
@@ -691,7 +693,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         const tl: N = mat3(local).mul(tg).mul(ss.yzw);
         tangentLocal.assign(turn(tilt(tl)).normalize());
       }
-      return world;
+      return world.sub(originNode);
     })();
   };
   // In the shadow maps (shadows.ts): every draw is the view's list, so each
@@ -723,6 +725,14 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       return out;
     })();
   };
+  // Where the copies are measured from: a point near the camera, the group
+  // standing there (update). A copy placed at its absolute place on the GPU
+  // kept only ~8 cm of precision ~750 km out (Nínive, Babilonia): the
+  // pieces of a house snapped apart and into each other there, dark
+  // slashes and slits that flickered as the camera moved. Placed relative
+  // to it, the group's matrix (worked out on the CPU in doubles) adds the
+  // rest.
+  const originNode: N = uniform(new THREE.Vector3()).setGroup(renderGroup).onRenderUpdate(() => originAt);
   // In the render's shared group, not copied into each draw's own buffer.
   const animTimeNode: N = uniform(0).setGroup(renderGroup).onRenderUpdate(() => animTime.value);
   const clipClockNode: N = uniform(0).setGroup(renderGroup).onRenderUpdate(() => clipClock.value);
@@ -936,6 +946,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const scale: N = vertex.scale.element(idx).x;
     const middle: N = py.xyz.add(vec3(0, scale.mul(lift), 0));
     const dir: N = cameraPosition.sub(middle).normalize();
+    const near: N = middle.sub(originNode);
     // The view nearest to where the camera stands, around and above.
     const around: N = atan(dir.x, dir.z).sub(py.w).div((Math.PI * 2) / COLS).add(0.5).floor();
     const col = around.sub(floor(around.div(COLS)).mul(COLS));
@@ -944,7 +955,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const row = select(elev.lessThan(((ELEVATIONS[0] + ELEVATIONS[1]) / 2) * deg), float(0), select(elev.lessThan(((ELEVATIONS[1] + ELEVATIONS[2]) / 2) * deg), float(1), float(2)));
     const right: N = cross(vec3(0, 1, 0), dir).normalize();
     const up: N = cross(dir, right);
-    m.positionNode = middle.add(right.mul(positionLocal.x).add(up.mul(positionLocal.y)).mul(scale.mul(size)));
+    m.positionNode = near.add(right.mul(positionLocal.x).add(up.mul(positionLocal.y)).mul(scale.mul(size)));
     const atlas: N = (texture(page.texture, varying(vec2(col, row).add(uv()).div(vec2(COLS, ROWS)))) as N).depth(layer);
     // A house's tint, as its model has it: the card shows the roof more the
     // higher the view it was baked from (the roof's share of the picture).
@@ -971,7 +982,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     m.positionNode = Fn(() => {
       const turn = turnBy(py.w);
       normalLocal.assign(turn(normalLocal));
-      return turn(positionLocal.mul(size)).add(py.xyz);
+      return turn(positionLocal.mul(size)).add(py.xyz.sub(originNode));
     })();
     // Its plaster's tint on the block (a stand-in shows no roof).
     const tint = copyTint(listBase);
@@ -1414,6 +1425,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   const update = () => {
     const now = performance.now() / 1000;
     animTime.value = now;
+    // The copies' origin by the camera (originNode), in step with the group.
+    originAt.set(Math.round(camera.position.x * 100) / 100, 0, Math.round(camera.position.z * 100) / 100);
+    if (!group.position.equals(originAt)) {
+      group.position.copy(originAt);
+      group.updateMatrixWorld();
+    }
     if (!capacity) return;
     // The moving copies: their stretch of the buffers.
     let resized = false;

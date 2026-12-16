@@ -794,8 +794,13 @@ const PREFIX: Record<HouseStyle, string> = { israelite: "house-isr", basalt: "ho
  * looked like two different games. The houses made in code stay for the
  * styles not modelled yet.
  */
+// Models kept out of the towns until they are made again: house-mes-m1's
+// roof is crossed by a tilted slab (its stair's cover) that stands above
+// the roof on one side and dips under it on the other, a dark gash seen
+// from above (plans/estudio.md).
+const FLAWED = new Set(["house-mes-m1"]);
 export function housesOf(style: HouseStyle): string[] {
-  const modelled = Object.keys(modelList).filter((id) => id.startsWith(`${PREFIX[style]}-m`));
+  const modelled = Object.keys(modelList).filter((id) => id.startsWith(`${PREFIX[style]}-m`) && !FLAWED.has(id));
   if (modelled.length) return modelled;
   const own = Array.from({ length: VARIANTS }, (_, v) => `${PREFIX[style]}-${v}`);
   // The imported model only where its look fits (not among basalt houses).
