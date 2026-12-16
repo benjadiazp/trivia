@@ -50,6 +50,18 @@ export const skyAt = (dir: N, level: N): N => {
 
 // --- Uniforms every effect reads ---------------------------------------------------
 // Made once: every material reads the same nodes.
+/**
+ * ?depurar: the relief added in 2026-12 turned off part by part, to measure
+ * it from one camera (bits: 1 the masonry's bump and joints, 2 the ruts'
+ * slope and the ways' bumps).
+ */
+export const reliefOff = uniform(0);
+/** ?depurar: every part of that relief multiplied (10 shows at once whether a part is wired). */
+export const reliefGain = uniform(1);
+const reliefBit = (b: number): N => float(1).sub(reliefOff.div(b).floor().mod(2)).mul(reliefGain);
+/** 1 when this part of the relief is on, 0 when ?depurar turned it off. */
+export const reliefOn = { masonry: reliefBit(1), ruts: reliefBit(2) };
+
 export const u = {
   time: shared(lifeTime, 0),
   sunDirection: shared(skyUniforms.sunDirection, new THREE.Vector3()),

@@ -993,6 +993,36 @@ another agent's (TSL, WebGPU). Done here:
   the workbench and in place in Jerusalén in 30 E.C. and 1000 a.E.C., no
   errors. 70 credits in all (517 → 447).
 
+### Relief, measured (2026-12-16)
+
+The owner: "most textures are still flat… Are normal and height maps being
+used?" They were, but weakly. Five steps were tried, each switched off and
+on from one camera and kept only if it showed:
+
+- **How to measure**: `?medir&sombras=2&suavizado=no` (temporal AA blends a
+  frame drawn after a switch with the old ones), life and people frozen,
+  the year set, the window size checked on every shot (Chrome's viewport
+  flips between two sizes here). Same settings twice give 0.0 % changed
+  pixels; `scene.debug().reliefOff(bits)` turns parts off (1 masonry, 2
+  ruts and the ways' bumps), `reliefGain(10)` proves a part is wired.
+- **Kept: light** (15dcfb6): the sun ×1.45, the sky ×0.7 by day
+  (`LIGHT_BALANCE`, sky.ts). Faces turned from the sun are what show relief.
+- **Kept: masonry relief at any distance** (webgpu/materials.ts): the
+  picture's brightness as a height (~4 cm), bumped through its screen
+  derivatives (surface gradient), so the courses stay after the fine normals
+  fade; joints darker (occlusion ^1.8), which is what shows on a face in
+  shade. Jerusalén 1000 a.E.C., a street 40 m up: 4.4 % of pixels, detail
+  6.30 → 6.77; at eye level 5.6 %, almost all on the walls.
+- **Kept: ruts as dips** (webgpu/ground.ts): the across profile's slope by a
+  wide difference times the rut's exact derivative; one wall of each rut
+  catches the light. Earth roads' and streets' bumps doubled. Outside a
+  gate, 3 m up: 1.1 % of pixels, all along the ruts.
+- **Dropped: models' normal maps ×1.8** for buildings: 0.0 % at 40 m (their
+  maps are gentle, ~6° on average; ×3 changed 0.8 % even close up).
+- **Dropped: ground parallax** (two more reads a pixel, 10–20 m): 0.1 %.
+  Stronger soil bumps (0.6 → 0.95): 0.0 %. Fading the soil pictures by the
+  pixel's short side: 0.0 % (they fade from 0.8 to 4 m a pixel, far off).
+
 ### Quiet-machine measurements (2026-12-09)
 
 Production build, 1470×692 at 1× (`?nitidez=1`), one tab, no other map

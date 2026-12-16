@@ -3412,6 +3412,15 @@ export async function createMapScene(
         return { drawn: drawnGround(x, z).at(x, z) / METER, sampled: groundY((z - z0) / perLat, (x - x0) / perLon) / METER, pieces };
       },
       roads: () => roads.report(),
+      /** ?depurar: the 2026-12 relief off part by part (webgpu/common.ts reliefOff). */
+      reliefOff: (bits: number) => {
+        gpu.reliefOff.value = bits;
+        requestRender();
+      },
+      reliefGain: (k: number) => {
+        gpu.reliefGain.value = k;
+        requestRender();
+      },
       /** ?depurar: the close-up ground with one part off (webgpu/ground.ts groundView). */
       groundView: (v: number) => {
         gpu.groundView.value = v;

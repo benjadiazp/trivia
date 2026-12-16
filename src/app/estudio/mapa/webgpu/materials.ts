@@ -45,9 +45,12 @@ import {
 import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { GROUND_TILE, groundDetailUniforms } from "../groundDetail";
 import { detailPbr } from "./ground";
-import { shared, type N } from "./common";
+import { reliefOn, shared, type N } from "./common";
 import { weatherOnSurface } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
+
+/** How deep the masonry's stones stand out, read from its picture (metres per unit of brightness). */
+const MASONRY_COURSE_DEPTH = 0.08;
 
 /** A glTF model's material as a node material (same look, no onBeforeCompile). */
 /**
@@ -155,7 +158,9 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   m.roughnessNode = mix(mix(texA.g, 0.3, weatherOnSurface(n.y).wet.mul(0.8)), 0.92, opening);
   // The hollows (mortar joints, pits) see less of the sky.
   // The rest of the occlusion per vertex on the sky's light.
-  m.aoNode = mix(texA.b, 1, opening).mul(float(1).sub(occ).div(max(float(1).sub(occ.mul(MASONRY_AO_ALBEDO)), 1e-3)));
+  // The joints and hollows darker than the picture alone makes them: on a
+  // face out of the sun the occlusion is all that shows its relief.
+  m.aoNode = mix(pow(texA.b, mix(float(1), float(1.8), reliefOn.masonry.min(1))), 1, opening).mul(float(1).sub(occ).div(max(float(1).sub(occ.mul(MASONRY_AO_ALBEDO)), 1e-3)));
   m.normalNode = Fn(() => {
     const N0: N = normalViewGeometry;
     // Texels per pixel: the relief is gone by the time 8 texels share one.
@@ -172,7 +177,20 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const det = max(dot(T, T), dot(B, B));
     const s = select(det.equal(0), float(0), det.inverseSqrt());
     const nz = max(0.2, nxy.dot(nxy).oneMinus().max(0).sqrt());
-    return normalize(N0.add(T.mul(s).mul(nxy.x).add(B.mul(s).mul(nxy.y)).mul(strength).div(nz)));
+    const fine: N = normalize(N0.add(T.mul(s).mul(nxy.x).add(B.mul(s).mul(nxy.y)).mul(strength).div(nz)));
+    // The stones' own relief at any distance: the picture's brightness as a
+    // height (joints dark, faces light), bumped through its screen
+    // derivatives (Mikkelsen's surface gradient). The fine normals above fade
+    // out a few metres off; this reads the mip-filtered picture, so it
+    // stays steady (no shimmer) and fades only as the stones themselves blur.
+    // Its depth is ~4 cm, in view units: the view's size of a metre here.
+    const perMeter = length(q0).div(max(length(dFdx(P)), 1e-9));
+    const h = texA.r.mul(perMeter).mul(MASONRY_COURSE_DEPTH).mul(opening.oneMinus()).mul(reliefOn.masonry);
+    const r1 = cross(q1, fine);
+    const r2 = cross(fine, q0);
+    const det2 = dot(q0, r1);
+    const grad = r1.mul(dFdx(h)).add(r2.mul(dFdy(h))).mul(det2.sign());
+    return normalize(fine.mul(det2.abs()).sub(grad));
   })();
   // [reflections hook, row 48] Drawn in the water's mirror (webgpu/reflections.ts).
   m.userData.reflect = true;

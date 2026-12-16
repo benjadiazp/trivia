@@ -68,7 +68,7 @@ import { storyUniforms } from "../life";
 import { weatherGround } from "./weather";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
-import { cloudDensity, noise, parting, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
+import { cloudDensity, noise, parting, reliefOn, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 import { giGround, giGroundFactor } from "./gi"; // [gi hook, row 48]
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
@@ -428,6 +428,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // its box. In x, y, z: a dirt road, a paved road, a track; w: where
     // across it (1 on the middle line). Streets: earth, paved.
     const way: N = vec4(0).toVar();
+    // The ruts' slope (x, z): a dip one side of which the light falls on and
+    // the other turns from, not only a darker stripe.
+    const rutTilt: N = vec2(0).toVar();
     const lane: N = vec2(0).toVar();
     const nearness: N = float(0).toVar();
     // Paving pictures: their place and size outside the branches (WGSL).
@@ -450,6 +453,19 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const track = smoothstep(0.15, 0.6, rm.g).mul(0.7).mul(far.oneMinus()).mul(handOff);
       const across = roadAt(clamp(nU, 0, 1), road.nearRect, acrossNearTexel).x;
       way.assign(vec4(main.mul(pavedK.oneMinus()), main.mul(pavedK), track.mul(main.oneMinus()), mix(float(0.5), across, nearness)));
+      If(main.greaterThan(0.01).and(nearness.greaterThan(0.01)), () => {
+        const e = 0.5 * METER;
+        const at = (dx: number, dz: number): N => roadAt(clamp(inBox(ground.add(vec2(dx, dz)), road.nearBox), 0, 1), road.nearRect, acrossNearTexel).x;
+        // The profile is a ramp: its slope by a wide difference (a metre),
+        // the rut's shape by its exact derivative (8 cm deep, ~40 cm wide).
+        const gx = at(e, 0).sub(at(-e, 0)).div(2 * 0.5);
+        const gz = at(0, e).sub(at(0, -e)).div(2 * 0.5);
+        const a = way.w;
+        const d0 = abs(a.sub(0.5));
+        const t = clamp(d0.sub(0.2).div(0.06 - 0.2), 0, 1);
+        const dH = t.mul(t.oneMinus()).mul(6 / (0.06 - 0.2)).mul(-0.08).mul(a.sub(0.5).sign());
+        rutTilt.assign(vec2(gx, gz).mul(dH).mul(nearness).mul(main.mul(pavedK.oneMinus())).mul(reliefOn.ruts));
+      });
       // The towns' streets: gone once a lane is thinner than a pixel (the
       // town would be one smear).
       const sm: N = streetAt(clamp(nU, 0, 1), road.nearRect).mul(nearness);
@@ -553,7 +569,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const edge = smoothstep(0.3, 0.08, a).mul(nearness);
         // Packed earth: the soil's own stones, pressed flat and paler.
         const packed = mix(vec3(0.33, 0.26, 0.18), vec3(0.4, 0.32, 0.23), n10).mul(n3.mul(0.12).add(0.94)).mul(mix(1, tSoil.x.mul(1.3).add(0.35), fd));
-        const flatSoil = { y: tSoil.y.mul(0.35).add(0.3), n: tSoil.n.mul(0.3) };
+        const flatSoil = { y: tSoil.y.mul(0.35).add(0.3), n: tSoil.n.mul(mix(0.3, 0.6, reliefOn.ruts.min(1))) };
         const dirt: N = packed.mul(rut.mul(0.3).oneMinus()).toVar();
         // The crown: what wheels miss, with litter and a few tufts.
         dirt.assign(mix(dirt, grass.mul(1.1), crown.mul(0.45)));
@@ -572,7 +588,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         layer(way.y.add(lane.y), flags, flagT, 0.62);
         // Earth streets: trodden darker than the roads, with the town's litter.
         const trodden = mix(vec3(0.34, 0.27, 0.19), vec3(0.42, 0.34, 0.24), n10).mul(mix(1, tLitter.x.mul(1.4).add(0.3), fd));
-        layer(lane.x, trodden, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(0.25) }, 0.9);
+        layer(lane.x, trodden, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(mix(0.25, 0.55, reliefOn.ruts.min(1))) }, 0.9);
       });
       // A little of the photo's own hue, so regions keep their colour; in
       // and round an ancient town, the warm hue of natural soil instead
@@ -585,7 +601,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // Lit through its own normal: the ground's, bent by the pictures'
       // stones and grain; shadowed in its hollows (AO from the height); a
       // little sheen on the smoother rock.
-      const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(0.6))));
+      // The pictures' relief, and the ruts' slope, large enough to show at
+      // any distance the close-up reaches.
+      const n: N = normalize(demN.add(vec3(bump.x, 0, bump.y).mul(fd.mul(0.6))).sub(vec3(rutTilt.x, 0, rutTilt.y)));
       const lit = clamp(dot(n, u.sunDirection), 0, 1).mul(sun);
       const ao = mix(1, mix(0.7, 1.05, h), fd);
       const view = normalize(cameraPosition.sub(world));
