@@ -3495,24 +3495,38 @@ placed relative to a point by the camera, and their group stands there,
 its matrix worked out on the CPU in doubles. Jerusalén unchanged.
 
 
-### The sea from afar (owner, 2026-12-16)
+### The sea from afar (owner, 2026-12-16 and 12-17)
 
 "From the distance the water still looks flat and quiet." From some
 kilometres up every wave is far below a pixel, and their average (with
 the Fresnel eased away at atlas heights, so overcast skies don't whiten
-the sea) left one even dark blue. A far layer in webgpu/water.ts now
-shows how the sea's roughness varies, as a sea does from a plane:
-streaks laid along the wind, glassy slicks between them (smoother, and
-giving back up to 30 % of the sky the atlas fade took away), gusty
-patches a little brighter, a pale haze of whitecaps on windy days, the
-shelf's silty water paler and greener near the coast, and the sun's
-glint with the full Fresnel. It drifts with the wind about six times
-faster than real, so it reads from up there. It fades in with a pixel's
-size (10-60 m) and the camera's height (2-15 km), so street and town
-views are untouched. Checked from 80 km under fair and overcast skies
-(no whitening) and from 12 km (barely changed).
-`?depurar`: `scene.debug().water.far = 0` turns it off, `water.view = 9`
-shows it (slicks red, gusts green, shelf blue).
+the sea) left one even dark blue. A far layer in webgpu/water.ts shows
+how the sea's roughness varies, as a sea does from a plane. It fades in
+with a pixel's size (10-60 m) and the camera's height (2-15 km), so
+street and town views are untouched.
+
+The first round (blotchy "gust" patches multiplying the blue, a fine
+hatched octave of streaks, a drift in real metres) read as paint and
+moved under a pixel a minute: 0.1 % of the sea's pixels changed in 20 s
+seen from 350 km. Second round ("still unrealistic and no visible
+animation"):
+- Texture lives where a real far sea shows it: in the sun's glint (far
+  glint gain 0.25 -> 0.9, full Fresnel), where slicks (smoother) and
+  the gusty lanes between them (rougher) make bright and dark lanes.
+  Away from the glint the streaks are only +-4 % of the blue, the slicks
+  give back up to 15 % of the sky, and the shelf's silty water is paler.
+- Streaks: two layers of value noise stretched ~3:1 along the wind,
+  both bent by a slow warp (hides the noise grid). No blotches, no hatch.
+- Motion: `farDrift`, added up on the CPU each frame at ~4 pixels a
+  second of the sea straight below (metres a pixel from the camera's
+  height and field of view), the second layer slower and at an angle so
+  the pattern changes rather than slides. Worked out per pixel in the
+  shader it would shear the pattern over time. Measured: 23 % of the
+  sea's pixels change in ~5 s from 350 km.
+- Overcast: no whitening. The glint keeps its strength under clouds, as
+  the near sea's always has: no cloud-cover value reaches the water.
+`?depurar`: `scene.debug().water.far = 0` turns the layer off,
+`water.view = 9` shows it (slicks red, gusts green, shelf blue).
 
 A server left on a test port keeps its service worker: a page on the same
 port after a new build can run the old chunks. Unregister it (and clear
