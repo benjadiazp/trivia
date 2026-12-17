@@ -3640,3 +3640,37 @@ levelled under them):
 - Next, if wanted: people's outfits (a garment mask per person model and
   colours per copy), then more kinds of houses where the same model still
   shows (the stairs of house-jud-m2).
+
+### People that don't repeat: each dressed their own way (owner, 2026-12-17)
+
+The owner asked for crowds where outfits, hair and faces don't repeat. The
+generic people (14 Meshy kinds: Israelite man, woman, child, elder,
+shepherd, farmer, fisherman, water carrier, merchant, Roman citizen and
+woman, Greek, Egyptian man and woman) now each wear their own colours:
+
+- `scripts/models/dress-zones.mjs` samples each kind's lod0 picture over
+  its surface, groups the colours (k-means, 10 groups) and gives each a
+  role from where it is painted: skin (the centre of the face and the
+  hands, plus groups that paint much of them or sit very near the face's
+  colour, a bare torso), hair (a dark group on the crown and back of the
+  head, at most 15%), kept (very dark or rare: belts, sandals), else
+  undyed cloth (greyish) or dyed. Written to `src/data/dress-zones.json`.
+  A rule on colour alone failed: a cream headcloth, white linen and a face
+  share hue and saturation on these pictures. Rerun it when a generic
+  person is imported again.
+- Each copy gets a code from where it was first seen (`webgpu/dress.ts`,
+  in its second tint, negative; houses' are positive): the shader moves
+  each texel's group to the copy's colours, keeping its folds (the texel's
+  brightness against its group's). Undyed cloth takes a natural shade
+  (bleached linen to goat hair), dyed cloth a dye of the time faded by the
+  sun (madder, indigo, woad, saffron, weld, walnut...; purple one in a
+  hundred), each garment its own; skin a little lighter or darker; hair
+  black to brown, one in eight going grey. One person in four keeps the
+  clothes as modelled. Skin wins a close call between groups.
+- Heights: each generic person 0.94-1.06 of the model's
+  (`townBuild.ts`, from the hash of their place).
+- Named characters, soldiers and priests are left as modelled.
+- `?vestir=0` turns it off; `?vestirmascaras` paints the roles (green
+  skin, blue hair, white undyed, red dyed, grey kept).
+- Not yet: the far cards keep the model's colours; accessories (bags,
+  staffs, jars carried) and builds (stouter, thinner) are next.

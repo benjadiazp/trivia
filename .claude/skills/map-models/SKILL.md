@@ -75,7 +75,12 @@ spent. Check the balance with `get_balance` first.
    Before `import`, bake the maps (free, see "PBR maps and the bake" below):
    `python3 scripts/models/batch.py <batch.json> pbr` (or `-` for every
    model in `src/data/models.json`).
-5. **Use it.** Characters are picked by the people a story step names
+5. **Use it.** A generic person (not a named character) is dressed per
+   copy in the crowds: add its id to `PEOPLE` in
+   `scripts/models/dress-zones.mjs` and run it (`node
+   scripts/models/dress-zones.mjs`; rerun after importing one again),
+   then look with `?vestirmascaras` that its skin is green.
+   Characters are picked by the people a story step names
    (`charactersOf` in `story.ts`); kinds of people by land and role
    (`dressOf` in `cityProfiles.ts`); a researched building uses a model with
    `model` and `fit` in `towns.json` (stretched to its real size). A great

@@ -73,6 +73,7 @@ import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardSh
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
+import { dressAlbedo, dressCode, dressable } from "./dress";
 import { u } from "./common";
 import { PROCEDURAL } from "../buildings";
 import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } from "../animation";
@@ -847,7 +848,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     pageMaterials.clear();
     for (const d of draws) {
       (d.mesh.material as THREE.Material).dispose();
-      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted);
+      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed);
     }
   };
 
@@ -1070,16 +1071,23 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const light: N = smoothstep(0.1, 0.32, rgb.dot(vec3(0.2126, 0.7152, 0.0722)));
     return rgb.mul(mix(vec3(1), mix(plaster, roof, roofness), light));
   };
-  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false) => {
+  /** The copy's second tint as it is (a person's dress code when negative: webgpu/dress.ts). */
+  const copyDress = () => {
+    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
+    const listBase: N = uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x);
+    return varying(vertex.tilt.element(vertex.list.element(listBase.add(instanceIndex))).w);
+  };
+  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));
-    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}`;
+    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}`;
     let m = nodeMaterials.get(key);
     if (!m) {
       const masonry = source.userData.masonry as number | undefined;
       // Only the houses carry a tint: people's and trees' pipelines stay as they were.
       const tint = tinted ? copyTint() : null;
-      const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : undefined;
+      const dress = dressed ? copyDress() : null;
+      const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress) : undefined;
       const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo);
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
@@ -1120,7 +1128,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       drawCounter.array[d] = m * S + level;
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
       const tinted = tintable(model);
-      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted));
+      const dressed = !tinted && dressable(model) ? model : undefined;
+      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed));
       mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true;
       // The instance count comes from the arguments; this marks it
@@ -1130,6 +1139,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         source: p.material,
         anim,
         tinted,
+        dressed,
         listBase: level * capacity + offsets.array[m],
         level,
         model: m,
@@ -1480,7 +1490,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     t[o] = inst.tilt ? inst.tilt[0] : 0;
     t[o + 1] = inst.tilt ? inst.tilt[1] : 0;
     t[o + 2] = inst.tint ? inst.tint[0] : 0;
-    t[o + 3] = inst.tint ? inst.tint[1] : 0;
+    t[o + 3] = inst.tint ? inst.tint[1] : dressCode(inst.model, inst);
   };
   // What a copy's info needs of its model, looked up once a model (the
   // spread Math.max over its metres ran for every copy of every placement).

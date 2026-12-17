@@ -9,6 +9,7 @@ import * as THREE from "three";
 import townData from "@/data/towns.json";
 import siteData from "@/data/sites.json";
 import HOUSE_SPOTS from "@/data/house-spots.json";
+import DRESS_ZONES from "@/data/dress-zones.json";
 import { KIND, type Instance, type Style } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { PROCEDURAL, housesOf, type HouseStyle } from "./buildings";
@@ -450,6 +451,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w, h: top - bottom + 0.3 * METER, d, yaw: inst.yaw, color: footingColor(inst.model, land), kind: KIND.footing });
   };
   const model = (id: string, x: number, z: number, yaw: number, scale = 1, stretch?: [number, number, number]) => {
+    // A generic person (one of a handful of models, in every crowd) of
+    // their own height: within 6% either way, about the spread of a
+    // people's heights; their clothes vary in the shader (webgpu/dress.ts).
+    if (VARY && id in DRESS_ZONES && scale === 1) scale = 0.94 + 0.12 * hashOf(x, z, 7);
     const own = stretch ? undefined : houseShape(id, x, z);
     if (own) stretch = own;
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
