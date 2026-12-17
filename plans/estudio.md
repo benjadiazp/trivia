@@ -3494,3 +3494,26 @@ copies (models, cards and stand-ins, webgpu/models.ts originNode) are now
 placed relative to a point by the camera, and their group stands there,
 its matrix worked out on the CPU in doubles. Jerusalén unchanged.
 
+
+### The sea from afar (owner, 2026-12-16)
+
+"From the distance the water still looks flat and quiet." From some
+kilometres up every wave is far below a pixel, and their average (with
+the Fresnel eased away at atlas heights, so overcast skies don't whiten
+the sea) left one even dark blue. A far layer in webgpu/water.ts now
+shows how the sea's roughness varies, as a sea does from a plane:
+streaks laid along the wind, glassy slicks between them (smoother, and
+giving back up to 30 % of the sky the atlas fade took away), gusty
+patches a little brighter, a pale haze of whitecaps on windy days, the
+shelf's silty water paler and greener near the coast, and the sun's
+glint with the full Fresnel. It drifts with the wind about six times
+faster than real, so it reads from up there. It fades in with a pixel's
+size (10-60 m) and the camera's height (2-15 km), so street and town
+views are untouched. Checked from 80 km under fair and overcast skies
+(no whitening) and from 12 km (barely changed).
+`?depurar`: `scene.debug().water.far = 0` turns it off, `water.view = 9`
+shows it (slicks red, gusts green, shelf blue).
+
+A server left on a test port keeps its service worker: a page on the same
+port after a new build can run the old chunks. Unregister it (and clear
+its caches) in the test tab before comparing.

@@ -210,6 +210,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const cloudOffset = shared(cloudUniforms.cloudOffset, new THREE.Vector2());
   const cloudShade = shared(cloudUniforms.cloudShade, 1);
   const storm = uniform(0);
+  // The wind where the camera looks: direction (x, z) and speed (m/s), for the far sea's streaks.
+  const farWind = uniform(new THREE.Vector3(1, 0, 6));
+  const farOn = uniform(1);
   const view_: N = uniform(0);
 
   // --- The shallows: depth and distance to the shore around the camera ---------
@@ -477,6 +480,24 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const px = max(length(fwidth(p)), 1e-9).div(METER);
       const deep: N = here.colour;
       const surf = waves.surface(pm, px);
+      // The sea from afar (a pixel tens of metres and more, the camera some
+      // kilometres up): the waves are far below a pixel, and their average
+      // alone left one even blue. What a sea shows from a plane is how its
+      // roughness varies: streaks laid along the wind, glassy slicks between
+      // them (mirroring more sky, and the sun more sharply), gusty patches,
+      // whitecaps by the thousand on a windy day. Drifting with the wind,
+      // faster than real so the eye catches it from up there.
+      const farK = smoothstep(10, 60, px).mul(smoothstep(0.2, 1.5, u.camera.y)).mul(farOn);
+      const wd: N = farWind.xy;
+      const km: N = w.div(METER * 1000);
+      const drift = t.mul(farWind.z).mul(0.006);
+      const q: N = vec2(dot(km, wd).sub(drift), dot(km, vec2(wd.y.negate(), wd.x)));
+      const streaks = noise(q.mul(vec2(0.08, 0.5)))
+        .mul(0.55)
+        .add(noise(q.mul(vec2(0.25, 1.4)).add(5.2)).mul(0.3))
+        .add(noise(q.mul(vec2(0.9, 2.6)).add(9.1)).mul(0.15));
+      const slick = smoothstep(0.52, 0.72, streaks).mul(farK);
+      const gust = noise(km.mul(0.04).sub(wd.mul(drift.mul(0.04))).add(3.7)).mul(0.7).add(noise(km.mul(0.15).add(1.3)).mul(0.3));
       const calmShore = shoal(deep).mul(0.75).add(0.25);
       const slope: N = surf.slope.mul(calmShore);
       const nrm = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
@@ -488,9 +509,14 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // (the scatter below), which every weather lights but none whitens.
       const atlas = smoothstep(1, 4, u.camera.y);
       const cosV = clamp(dot(nrm, view), 0, 1);
-      const fres = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5))).mul(float(1).sub(atlas.mul(0.85)));
-      // The sky reflected, blurred by the waves too small to see.
-      const rough = clamp(surf.variance.mul(3).add(0.03).add(storm.mul(0.1)), 0.03, 0.6);
+      const fresRaw = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5)));
+      // The slicks give back some of the sky the atlas fade took away: pale
+      // lines on the blue, never a white sheet.
+      const fres = fresRaw.mul(float(1).sub(atlas.mul(0.85))).add(fresRaw.mul(atlas).mul(slick).mul(0.3));
+      // The sky reflected, blurred by the waves too small to see; from afar
+      // smoother in the slicks, rougher in the gusts.
+      const roughFar = mix(float(1), mix(float(1.3), float(0.45), slick).mul(gust.mul(0.5).add(0.75)), farK);
+      const rough = clamp(surf.variance.mul(3).add(0.03).add(storm.mul(0.1)).mul(roughFar), 0.03, 0.6);
       const R = reflect(view.negate(), nrm);
       let sky: N = skyReflection(env, vec3(R.x, abs(R.y), R.z), rough);
       // [reflections hook, row 48] The land and the buildings mirrored in this
@@ -505,7 +531,12 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // away with the depth (red first, then green), and the water's own
       // blue scattered back in.
       const lightK = clamp(sunDirection.y.mul(1.5).add(0.25), 0.05, 1);
-      const scatter = mix(vec3(0.01, 0.06, 0.13), vec3(0.06, 0.2, 0.22), mineral).mul(sunColor).mul(lightK).mul(storm.mul(-0.4).add(1)).mul(tint);
+      // From afar: the shelf's water paler and greener (silt stirred off the
+      // bottom, not the bottom itself: it lies too deep to show), and the
+      // gusts' rougher water a little brighter than the calm.
+      const shelf = float(1).sub(smoothstep(10, 260, here.colour)).mul(farK);
+      const scatterBase = mix(mix(vec3(0.01, 0.06, 0.13), vec3(0.03, 0.13, 0.16), shelf.mul(0.55)), vec3(0.06, 0.2, 0.22), mineral);
+      const scatter = scatterBase.mul(mix(float(1), gust.mul(0.35).add(0.85), farK)).mul(sunColor).mul(lightK).mul(storm.mul(-0.4).add(1)).mul(tint);
       const path = here.colour.div(max(cosV, 0.2));
       // Pure water takes red away first; a little silt takes some of everything.
       const absorb = mix(vec3(0.42, 0.1, 0.07), vec3(0.12, 0.05, 0.05), mineral).add(0.02).mul(storm.add(1));
@@ -545,7 +576,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const m2 = rough.mul(rough).add(0.0015);
       const tan2 = float(1).sub(nh.mul(nh)).div(nh.mul(nh));
       const beck = exp(tan2.negate().div(m2)).div(m2.mul(3.14159).mul(pow(nh, 4)));
-      col.addAssign(sunColor.mul(beck).mul(fres).mul(0.25).mul(clamp(dot(nrm, sunDirection), 0, 1)).mul(smoothstep(-0.02, 0.05, sunDirection.y)).mul(storm.oneMinus()));
+      // (With the Fresnel before the atlas fade: the sun's glint is what a
+      // far sea shows most, and it is never the overcast's white.)
+      col.addAssign(sunColor.mul(beck).mul(mix(fres, fresRaw, atlas)).mul(0.25).mul(clamp(dot(nrm, sunDirection), 0, 1)).mul(smoothstep(-0.02, 0.05, sunDirection.y)).mul(storm.oneMinus()));
       // Foam: whitecaps from the waves, breakers rolling in over the
       // shallows, and the wash at the waterline, coming and going. Its
       // texture: blotches and streaks, finer close in.
@@ -567,6 +600,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const foamK = mix(foam, amount.mul(0.6), smoothstep(0.3, 3, px));
       const foamC = mix(vec3(0.9, 0.94, 0.95), vec3(0.95, 0.94, 0.88), mineral).mul(sunColor.mul(lightK).mul(0.8).add(0.2)).mul(tint);
       col.assign(mix(col, foamC, clamp(foamK, 0, 1).mul(0.9)));
+      // From afar on a windy day: whitecaps too small to see one by one, a
+      // pale haze thicker in the gusts, none in the slicks.
+      const caps = clamp(farWind.z.sub(5).div(12), 0, 1).mul(gust.mul(gust)).mul(slick.oneMinus()).mul(farK).mul(0.12);
+      col.assign(mix(col, foamC.mul(0.85), caps));
       // Cloud shadows, as on the land.
       if (cloudMap) {
         const a = w.add(vec2(0.6, 0.4)).sub(cloudOffset).div(41);
@@ -578,8 +615,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const e = w.sub(vec2(wideBox.x, wideBox.y)).div(vec2(wideBox.z - wideBox.x, wideBox.w - wideBox.y));
       const edge = smoothstep(0, 0.06, min(min(e.x, e.x.oneMinus()), min(e.y, e.y.oneMinus()).mul(1.4)));
       // ?depurar: one part of the shading alone (water.view = 1 under, 2 sky, 3 foam,
-      // 4 whitecaps, 5 breakers, 6 wash, 7 shore distance, 8 shallows picture).
-      const shown: N = select(view_.equal(1), under, select(view_.equal(2), sky, select(view_.equal(3), vec3(foamK), select(view_.equal(4), vec3(surf.foam), select(view_.equal(5), vec3(breaker), select(view_.equal(6), vec3(wash), select(view_.equal(7), vec3(shore.div(500)), select(view_.equal(8), here.debug, col))))))));
+      // 4 whitecaps, 5 breakers, 6 wash, 7 shore distance, 8 shallows picture,
+      // 9 the far sea: slicks red, gusts green, shelf blue).
+      const shown: N = select(view_.equal(1), under, select(view_.equal(2), sky, select(view_.equal(3), vec3(foamK), select(view_.equal(4), vec3(surf.foam), select(view_.equal(5), vec3(breaker), select(view_.equal(6), vec3(wash), select(view_.equal(7), vec3(shore.div(500)), select(view_.equal(8), here.debug, select(view_.equal(9), vec3(slick, gust.mul(farK), shelf), col)))))))));
       return vec4(shown, edge);
     })();
     const mesh = new THREE.Mesh(geometry, m);
@@ -628,6 +666,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
     set view(v: number) {
       view_.value = v;
     },
+    /** For ?depurar: the far sea's streaks, slicks and glint (0 off, 1 on), to compare. */
+    set far(k: number) {
+      farOn.value = k;
+    },
     /** For ?depurar: the shallows picture (depth, distance to the shore) at its texel i, j. */
     shallows: (i: number, j: number) => ({ box: (nearBox.value as THREE.Vector4).toArray(), body: nearBody, depth: THREE.DataUtils.fromHalfFloat(nearData[(j * NEAR + i) * 4]), shore: THREE.DataUtils.fromHalfFloat(nearData[(j * NEAR + i) * 4 + 1]) }),
     setRelief(k: number) {
@@ -660,6 +702,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
         weather = { wind: near(weather.wind, goal.wind), fetch: near(weather.fetch, goal.fetch), swell: near(weather.swell, goal.swell), storm: near(weather.storm, goal.storm), direction: Math.abs(dd) < 1e-3 ? goal.direction : weather.direction + dd * k };
       }
       storm.value = weather.storm;
+      (farWind.value as THREE.Vector3).set(Math.cos(weather.direction), Math.sin(weather.direction), weather.wind);
 
       // The shallows picture: around where the camera looks, about as wide
       // as the view close in, made again (over a few frames) when the
