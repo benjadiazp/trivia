@@ -3666,11 +3666,19 @@ woman, Greek, Egyptian man and woman) now each wear their own colours:
   sun (madder, indigo, woad, saffron, weld, walnut...; purple one in a
   hundred), each garment its own; skin a little lighter or darker; hair
   black to brown, one in eight going grey. One person in four keeps the
-  clothes as modelled. Skin wins a close call between groups.
+  clothes as modelled. Skin wins a close call between groups, and the
+  face (a box the script measures: above the chin, the front of the head)
+  takes no dye at all: a lit cheek can lie nearer a garment's colour than
+  the skin's.
+- The code comes from where a copy is first seen, so a town built again
+  dresses the same people the same. A crowd group's members start a step
+  apart (crowd.ts), or a household made on its head's spot would share one
+  set of clothes and one height.
 - Heights: each generic person 0.94-1.06 of the model's
-  (`townBuild.ts`, from the hash of their place).
+  (`townBuild.ts`, from the hash of their place; off with `?variar=0`,
+  as the houses).
 - Named characters, soldiers and priests are left as modelled.
-- `?vestir=0` turns it off; `?vestirmascaras` paints the roles (green
+- `?vestir=0` turns the clothes off; `?vestirmascaras` paints the roles (green
   skin, blue hair, white undyed, red dyed, grey kept).
 - Not yet: the far cards keep the model's colours; accessories (bags,
   staffs, jars carried) and builds (stouter, thinner) are next.

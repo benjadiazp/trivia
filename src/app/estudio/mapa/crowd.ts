@@ -252,8 +252,13 @@ export function* createCrowdSteps(o: CrowdOptions): Generator<unknown, Crowd, un
   };
   type Member = { inst: ModelInstance; behind: number; side: number };
   const groupOf = (role: Role, x: number, z: number): Member[] => {
+    // Each member made a step (0.2 m) from the last, not on its head's
+    // spot: what varies by place (height, clothes: townBuild.ts,
+    // webgpu/dress.ts) would make a household all alike. Walking, they
+    // keep their place behind the head anyway.
+    let made = 0;
     const m = (kind: string, behind: number, side: number) => {
-      const inst = o.model(kind, x, z, 0);
+      const inst = o.model(kind, x + 2e-5 * made++, z, 0);
       inst.dynamic = true;
       return { inst, behind, side };
     };

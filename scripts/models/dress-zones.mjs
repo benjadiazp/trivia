@@ -9,7 +9,8 @@
 // - hair: a dark group the top and back of the head are mostly painted in;
 // - keep: very dark (belts, sandals, shadow) or rare groups;
 // - cloth: the rest, undyed (greyish: linen, wool) or dyed.
-// Writes src/data/dress-zones.json: model -> [[r, g, b, role, slot], ...]
+// Writes src/data/dress-zones.json: model -> { face: [y, z] (metres: the
+// face is above y and in front of z), groups: [[r, g, b, role, slot], ...] }
 // (sRGB 0-1; role 0 keep, 1 skin, 2 hair, 3 undyed, 4 dyed; slot: which of
 // the copy's colours a cloth group takes, so two garments differ).
 //   node scripts/models/dress-zones.mjs
@@ -179,11 +180,16 @@ for (const id of PEOPLE) {
     if (skinLike(c) > 0.5 && dist2(c, centres[skin]) < 0.075 ** 2) skins.add(k);
   });
   let slot = 0;
-  out[id] = centres.map((c, k) => {
+  const groupsOf = centres.map((c, k) => {
     const role = skins.has(k) ? 1 : k === hairK && crown[hairK] > 0 ? 2 : luma(c) < 0.09 || share[k] / total < 0.03 ? 0 : sat(c) < 0.25 ? 3 : 4;
     return [...c.map((v) => Math.round(v * 1000) / 1000), role, role >= 3 ? slot++ : 0];
   });
+  // The face, in the model's metres: above the chin, the front few
+  // centimetres of the head. No dye there: a lit cheek can lie nearer a
+  // garment's colour than the skin's, and a dyed face is the worst miss.
+  const round = (v) => Math.round(v * 1000) / 1000;
+  out[id] = { face: [round(bottom + 0.845 * height), round(front - 0.07)], groups: groupsOf };
   const name = ["keep", "skin", "hair", "undyed", "dyed"];
-  console.log(id.padEnd(20), out[id].map(([r, g, b, role, sl], k) => `${name[role]}${role >= 3 ? sl : ""} #${[r, g, b].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")} ${Math.round((100 * share[k]) / total)}%`).join("  "));
+  console.log(id.padEnd(20), out[id].groups.map(([r, g, b, role, sl], k) => `${name[role]}${role >= 3 ? sl : ""} #${[r, g, b].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")} ${Math.round((100 * share[k]) / total)}%`).join("  "));
 }
 fs.writeFileSync("src/data/dress-zones.json", JSON.stringify(out) + "\n");

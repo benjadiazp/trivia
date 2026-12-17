@@ -16,7 +16,7 @@
 // - one person in four keeps the clothes the model was made with.
 // Named characters keep their look (Jesús as the JW illustrations show
 // him), soldiers and priests their uniform.
-import { float, max, min, mix, uint, vec3 } from "three/tsl";
+import { float, max, min, mix, smoothstep, uint, vec3 } from "three/tsl";
 import ZONES from "@/data/dress-zones.json";
 
 // Typed loosely: TSL's node types don't follow chained calls well.
@@ -30,7 +30,7 @@ const DYES = ["#8e3b2e", "#a8574a", "#3e4f72", "#6d7f9a", "#c49a3a", "#b07c3a", 
 const PURPLE = DYES.length - 2;
 
 type Zone = [number, number, number, number, number];
-const zones = ZONES as unknown as Record<string, Zone[]>;
+const zones = ZONES as unknown as Record<string, { face: [number, number]; groups: Zone[] }>;
 // ?vestir=0: everyone as modelled, to compare; ?vestirmascaras: what each
 // texel was taken for (green skin, blue hair, white undyed, red dyed, grey kept).
 const query = typeof window === "undefined" ? null : new URLSearchParams(location.search);
@@ -48,13 +48,17 @@ const rand = (seed: number, salt: number) => {
 /**
  * A number per copy, from where it was first seen: a walker never changes
  * clothes as it moves, and a town built again (the same people in the same
- * places) dresses them the same.
+ * places) dresses them the same. A copy not placed yet (at the origin, as
+ * the countryside's pooled workers start) takes a running count instead,
+ * or all of them would dress alike.
  */
 const seeds = new WeakMap<object, number>();
+let next = 1;
 const seedOf = (copy: { position: { x: number; z: number } }) => {
   let seed = seeds.get(copy);
   if (seed === undefined) {
-    seed = (Math.imul(Math.round(copy.position.x * 1e5), 73856093) ^ Math.imul(Math.round(copy.position.z * 1e5), 19349663)) >>> 0;
+    const { x, z } = copy.position;
+    seed = x === 0 && z === 0 ? Math.imul(next++, 0x9e3779b1) >>> 0 : (Math.imul(Math.round(x * 1e5), 73856093) ^ Math.imul(Math.round(z * 1e5), 19349663)) >>> 0;
     seeds.set(copy, seed);
   }
   return seed;
@@ -87,11 +91,15 @@ const pickOf = (list: number[][], i: N): N => {
 
 /**
  * The colour of a texel of a dressed person of this model (linear `rgb`);
- * `t` is the copy's second tint, its code when negative.
+ * `t` is the copy's second tint, its code when negative; `at` where the
+ * texel is on the body (the model's metres, its own pose).
  */
-export function dressAlbedo(model: string, rgb: N, t: N): N {
-  const groups = zones[model];
-  if (!groups) return rgb;
+export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
+  const zone = zones[model];
+  if (!zone) return rgb;
+  const groups = zone.groups;
+  // The face: no dye there, whatever colour a lit cheek comes nearest.
+  const face: N = smoothstep(zone.face[0] - 0.015, zone.face[0] + 0.015, at.y).mul(smoothstep(zone.face[1] - 0.015, zone.face[1] + 0.015, at.z));
   const code: N = uint(max(t.negate().sub(1), 0));
   const on: N = t.lessThan(-0.5);
   const nat: N = field(code, 0, 3);
@@ -117,7 +125,8 @@ export function dressAlbedo(model: string, rgb: N, t: N): N {
   let sum: N = float(0);
   let out: N = vec3(0);
   groups.forEach(([r, g, b, role, slot], k) => {
-    const w: N = d2[k].sub(near).div(-0.004).exp();
+    let w: N = d2[k].sub(near).div(-0.004).exp();
+    if (role === 4) w = w.mul(float(1).sub(face));
     const ref = vec3(r, g, b);
     let to: N;
     if (MASKS) to = vec3(...[[0.5, 0.5, 0.5], [0, 1, 0], [0, 0, 1], [1, 1, 1], [1, 0, 0]][role]);
@@ -147,6 +156,7 @@ export function dressAlbedo(model: string, rgb: N, t: N): N {
     sum = sum.add(w);
     out = out.add(to.mul(w));
   });
-  const linear: N = out.div(sum).pow(vec3(2.2));
+  // (A face texel nearest a dye alone keeps its own colour.)
+  const linear: N = out.add(c.mul(1e-6)).div(sum.add(1e-6)).pow(vec3(2.2));
   return on.select(linear, rgb);
 }

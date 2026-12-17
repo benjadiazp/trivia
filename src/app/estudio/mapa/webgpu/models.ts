@@ -1074,8 +1074,13 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   /** The copy's second tint as it is (a person's dress code when negative: webgpu/dress.ts). */
   const copyDress = () => {
     const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
-    const listBase: N = uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x);
-    return varying(vertex.tilt.element(vertex.list.element(listBase.add(instanceIndex))).w);
+    const row = (k: number): N => drawStore.element(at.mul(DRAW_ROWS).add(k));
+    const local: N = mat4(row(0), row(1), row(2), row(3));
+    return {
+      code: varying(vertex.tilt.element(vertex.list.element(uint(row(12).x).add(instanceIndex))).w),
+      // Where on the body, in the model's metres and its own pose (the face is not dyed).
+      at: varying(local.mul(vec4(positionGeometry, 1)).xyz),
+    };
   };
   const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string) => {
     let id = sourceIds.get(source);
@@ -1087,7 +1092,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       // Only the houses carry a tint: people's and trees' pipelines stay as they were.
       const tint = tinted ? copyTint() : null;
       const dress = dressed ? copyDress() : null;
-      const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress) : undefined;
+      const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : undefined;
       const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo);
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
