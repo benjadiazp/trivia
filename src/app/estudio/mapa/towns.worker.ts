@@ -4,7 +4,7 @@
 // back as typed arrays without a copy. The main thread asks for one town at
 // a time (towns.ts), each with the pads standing then, so the towns come
 // out as they would have built there.
-import { buildEraSteps, monumentKey, packBuilt, packGeometry, type BuildContext, type Era } from "./townBuild";
+import { buildEraSteps, monumentKey, packBuilt, packGeometry, setHouseVariety, type BuildContext, type Era } from "./townBuild";
 import { townGround, type TileData, type TownGround } from "./townGround";
 import { monument } from "./monuments";
 import type { Pad } from "./pads";
@@ -12,7 +12,7 @@ import type { TerrainMeta } from "./terrain";
 import { METER } from "./units";
 
 export type TownsAsk =
-  | { type: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; centers: Record<string, [number, number]>; crowdCap: number }
+  | { type: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; centers: Record<string, [number, number]>; crowdCap: number; vary: boolean }
   | { type: "roads"; key: string; list: [number, number][][] }
   | { type: "drop"; ids: string[] }
   | { type: "build"; seq: number; id: string; era: Era; year: number; skipWall: boolean; tiles: string[]; add: TileData[]; pads: [string, Pad[]][]; relief: number; monuments: string[] };
@@ -33,6 +33,7 @@ scope.onmessage = (e) => {
     ground = townGround(ask.meta, ask.wide, ask.detail);
     centers = ask.centers;
     crowdCap = ask.crowdCap;
+    setHouseVariety(ask.vary);
     scope.postMessage({ type: "ready" });
     return;
   }

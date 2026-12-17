@@ -605,6 +605,99 @@ function woodpile(level: number) {
   return part(b);
 }
 
+// --- What a household leaves on its roof and in its yard (townBuild.ts houseExtras) ---
+
+// Undyed wool and linen most, then a dye faded by washing and sun, one to
+// a line: madder, indigo, saffron (several side by side looked like flags).
+const CLOTHS = [
+  ["#cfc4aa", "#8e4a3c", "#b9a57f", "#d8d0bc"],
+  ["#c4b896", "#d8d0bc", "#5b6a7a", "#a89060"],
+  ["#d8d0bc", "#8a7656", "#cfc4aa", "#b8913e"],
+];
+
+/** A line between two poles with clothes hung to dry, `v` picks the colours. */
+function laundry(v: number, level: number) {
+  const b = new Builder(7320 + v);
+  b.box(-1.25, 0, -0.04, -1.17, 1.8, 0.04, "#6b5236", 0.1);
+  b.box(1.17, 0, -0.04, 1.25, 1.8, 0.04, "#6b5236", 0.1);
+  b.box(-1.2, 1.72, -0.012, 1.2, 1.745, 0.012, "#8a7a5a", 0);
+  const n = level === 2 ? 2 : 4;
+  for (let i = 0; i < n; i++) {
+    const x0 = -1.05 + i * (2.1 / n) + 0.04;
+    const w = 2.1 / n - 0.12;
+    const drop = 0.55 + ((v * 7 + i * 3) % 4) * 0.12;
+    b.box(x0, 1.72 - drop, -0.02, x0 + w, 1.73, 0.02, CLOTHS[v % CLOTHS.length][(i * (level === 2 ? 2 : 1)) % 4], 0.04);
+  }
+  return part(b);
+}
+
+/** A shelter of poles and dried branches on a roof, for the shade (and the festival's booths, Nehemías 8:16). */
+function roofShade(level: number) {
+  const b = new Builder(7370);
+  for (const [x, z] of [
+    [-1.2, -1],
+    [1.1, -1],
+    [-1.2, 1],
+    [1.1, 1],
+  ])
+    b.box(x, 0, z, x + 0.09, 2.0, z + 0.09, "#6b5236");
+  b.box(-1.35, 2.0, -1.15, 1.35, 2.12, 1.25, "#8a7f58", 0.2);
+  if (level === 0) {
+    for (let i = 0; i < 5; i++) b.box(-1.4, 2.12, -1.1 + i * 0.52, 1.4, 2.18, -0.95 + i * 0.52, i % 2 ? "#7d7a4e" : "#948a5e", 0.25);
+    b.box(-1.25, 0.9, 1.05, 1.15, 2.0, 1.1, "#8a7f58", 0.25);
+  }
+  return part(b);
+}
+
+/** Stalks of flax laid out in rows to dry on a roof (Josué 2:6). */
+function flax(level: number) {
+  const b = new Builder(7330);
+  const rows = level ? 3 : 6;
+  for (let i = 0; i < rows; i++) {
+    const z = -0.6 + (i * 1.2) / (rows - 1);
+    b.box(-0.8, 0, z - 0.09, 0.8, 0.07 + (i % 2) * 0.03, z + 0.09, i % 2 ? "#b8a86a" : "#a8985a", 0.12);
+  }
+  if (level === 0) b.box(0.85, 0, -0.3, 1.05, 0.35, 0.3, "#9a8a52", 0.15);
+  return part(b);
+}
+
+/** A reed mat with figs, raisins or grain spread on it to dry, `v` picks which. */
+function mats(v: number, level: number) {
+  const b = new Builder(7340 + v);
+  b.box(-0.75, 0, -0.55, 0.75, 0.025, 0.55, "#b59a62", 0.08);
+  // Figs, raisins, grain.
+  const crop = ["#7a5a3e", "#4a3a2a", "#c8a85a"][v % 3];
+  if (level < 2)
+    for (let i = 0; i < (level ? 6 : 14); i++) {
+      const x = -0.6 + ((i * 37) % 12) * 0.1;
+      const z = -0.42 + ((i * 53) % 9) * 0.1;
+      b.box(x, 0.025, z, x + 0.14, 0.06, z + 0.12, crop, 0.15);
+    }
+  else b.box(-0.6, 0.025, -0.42, 0.6, 0.05, 0.42, crop, 0.1);
+  return part(b);
+}
+
+/** The clay oven (tannur) in the yard, where the household's bread was baked. */
+function oven(level: number) {
+  const b = new Builder(7350);
+  b.round(0, 0, 0.45, 0, 0.45, "#a2724c", level ? 8 : 14);
+  b.round(0, 0, 0.36, 0.45, 0.78, "#9a6a46", level ? 8 : 14);
+  if (level === 0) {
+    b.round(0, 0, 0.22, 0.78, 0.8, "#3a2a20", 12);
+    b.round(0.75, 0.3, 0.3, 0, 0.18, "#8a7a62", 8);
+  }
+  return part(b);
+}
+
+/** A hand mill: the lower stone and the upper one worked to and fro on it. */
+function handMill(level: number) {
+  const b = new Builder(7360);
+  b.box(-0.35, 0, -0.22, 0.35, 0.16, 0.22, "#8a8274", 0.1);
+  b.box(-0.12, 0.16, -0.2, 0.12, 0.26, 0.2, "#7a7264", 0.1);
+  if (level === 0) b.round(0.55, 0.2, 0.22, 0, 0.2, "#b59a62", 8);
+  return part(b);
+}
+
 // --- The countryside at work (countryside.ts) ---------------------------------
 
 /**
@@ -771,6 +864,14 @@ add("wine-press", "prop", [4, 0.6, 5.4], winePress);
 add("loom", "prop", [1.8, 2, 0.2], loom);
 add("booth", "prop", [2.8, 2.6, 2.6], booth);
 add("woodpile", "prop", [3, 1, 1], woodpile);
+for (let v = 0; v < 3; v++) {
+  add(`laundry-${v}`, "prop", [2.5, 1.8, 0.1], (l) => laundry(v, l));
+  add(`drying-mat-${v}`, "prop", [1.5, 0.06, 1.1], (l) => mats(v, l));
+}
+add("drying-flax", "prop", [2.1, 0.35, 1.4], flax);
+add("roof-shade", "prop", [2.8, 2.2, 2.4], roofShade);
+add("bread-oven", "prop", [1.4, 0.8, 1], oven);
+add("hand-mill", "prop", [1.1, 0.3, 0.6], handMill);
 add("sheaves", "prop", [0.9, 1.1, 0.9], sheaves);
 add("lime-kiln", "prop", [9, 2.8, 6], limeKiln);
 add("potter-yard", "prop", [10, 2.4, 4], potterYard);

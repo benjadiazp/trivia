@@ -64,6 +64,12 @@ export type ModelInstance = {
   scale: number;
   /** Stretch along the model's own axes (a wall piece fitted to its stretch of wall). */
   stretch?: [number, number, number];
+  /**
+   * Its stretch is a house's own proportions (townBuild.ts houseShape), a
+   * little off its model's: still drawn as a card from afar, the card
+   * stretched with it. Without it a stretched copy gets no card.
+   */
+  varied?: boolean;
   visible?: boolean;
   /** It moves (people, animals, boats): its place is written again every frame. */
   dynamic?: boolean;

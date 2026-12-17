@@ -155,6 +155,7 @@ function paletteOf(model: string, townId: string) {
  * every time for a house at the same place: picked by a hash of its place,
  * never by the town's seeded draws (which would change its layout).
  */
+const PLAIN_HOUSES = typeof window !== "undefined" && new URLSearchParams(location.search).get("variar") === "0";
 export function houseTint(model: string, townId: string, x: number, z: number): [number, number] | undefined {
   if (!model.startsWith("house-") || model.startsWith("house-shell")) return undefined;
   const p = paletteOf(model, townId);
@@ -163,7 +164,15 @@ export function houseTint(model: string, townId: string, x: number, z: number): 
   h ^= h >>> 12;
   const a = p.plaster[(h >>> 0) % p.plaster.length];
   const b = p.roof[(h >>> 8) % p.roof.length];
-  return [packTint(...a), packTint(...b)];
+  // Its own age on top of the land's colours: fresh whitewash, or years of
+  // dust and smoke (darker, yellower); a roof's clay newer or older.
+  // (?variar=0: the palette alone, to compare.)
+  const age = PLAIN_HOUSES ? 0.3 : ((h >>> 16) & 255) / 255;
+  const tone = PLAIN_HOUSES ? 0 : (((h >>> 24) & 255) / 255 - 0.5) * 0.06;
+  const wear = 1.05 - age * 0.17;
+  const plaster: [number, number, number] = [a[0] * (wear + tone), a[1] * (wear - age * 0.02), a[2] * (wear - age * 0.07 - tone)];
+  const r = PLAIN_HOUSES ? 1 : 0.92 + (((h >>> 4) & 255) / 255) * 0.14;
+  return [packTint(...plaster), packTint(b[0] * r, b[1] * r, b[2] * r)];
 }
 
 /** A model if the map has it, else the stand-in (models still being made). */

@@ -109,7 +109,7 @@ const PLAIN = 2;
 const CLIP = 4;
 const RIDE = 8;
 const flagsOf = (inst: ModelInstance) =>
-  (inst.visible === false ? 0 : SHOWN) | (inst.stretch ? 0 : PLAIN) | (inst.clip && MODELS[inst.model].anim ? CLIP : 0) | (inst.ride ? RIDE : 0);
+  (inst.visible === false ? 0 : SHOWN) | (inst.stretch && !inst.varied ? 0 : PLAIN) | (inst.clip && MODELS[inst.model].anim ? CLIP : 0) | (inst.ride ? RIDE : 0);
 
 
 // Typed loosely: TSL's node types don't follow chained calls well.
@@ -1253,9 +1253,15 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const shade: N = uniform(new THREE.Vector3(1, 1, 1)).onObjectUpdate(({ object }: N) => object.userData.cardShade);
     const idx = vertex.list.element(listBase.add(instanceIndex));
     const py: N = vertex.pos.element(idx);
-    const scale: N = vertex.scale.element(idx).x;
-    const middle: N = py.xyz.add(vec3(0, scale.mul(lift), 0));
+    const ss: N = vertex.scale.element(idx);
+    const scale: N = ss.x;
+    const middle: N = py.xyz.add(vec3(0, scale.mul(lift).mul(ss.z), 0));
     const dir: N = cameraPosition.sub(middle).normalize();
+    // A house with its own proportions (townBuild.ts houseShape): the card
+    // as tall as it is, and as wide as the sides the camera sees of it.
+    const lx: N = dir.x.mul(py.w.cos()).sub(dir.z.mul(py.w.sin())).abs();
+    const lz: N = dir.x.mul(py.w.sin()).add(dir.z.mul(py.w.cos())).abs();
+    const across: N = lz.mul(ss.y).add(lx.mul(ss.w)).div(lx.add(lz).add(1e-4));
     const near: N = middle.sub(originNode);
     // The view nearest to where the camera stands, around and above.
     const around: N = atan(dir.x, dir.z).sub(py.w).div((Math.PI * 2) / COLS).add(0.5).floor();
@@ -1265,7 +1271,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const row = select(elev.lessThan(((ELEVATIONS[0] + ELEVATIONS[1]) / 2) * deg), float(0), select(elev.lessThan(((ELEVATIONS[1] + ELEVATIONS[2]) / 2) * deg), float(1), float(2)));
     const right: N = cross(vec3(0, 1, 0), dir).normalize();
     const up: N = cross(dir, right);
-    m.positionNode = near.add(right.mul(positionLocal.x).add(up.mul(positionLocal.y)).mul(scale.mul(size)));
+    m.positionNode = near.add(right.mul(positionLocal.x.mul(across)).add(up.mul(positionLocal.y.mul(ss.z))).mul(scale.mul(size)));
     const atlas: N = (texture(page.texture, varying(vec2(col, row).add(uv()).div(vec2(COLS, ROWS)))) as N).depth(layer);
     // A house's tint, as its model has it: the card shows the roof more the
     // higher the view it was baked from (the roof's share of the picture).
@@ -1288,7 +1294,8 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const kind: N = uniform(0).onObjectUpdate(({ object }: N) => object.userData.kind);
     const idx = vertex.list.element(listBase.add(instanceIndex));
     const py: N = vertex.pos.element(idx);
-    const size: N = meters.mul(vertex.scale.element(idx).x).mul(vec3(0.92, 0.85, 0.92));
+    const ss: N = vertex.scale.element(idx);
+    const size: N = meters.mul(ss.x).mul(ss.yzw).mul(vec3(0.92, 0.85, 0.92));
     m.positionNode = Fn(() => {
       const turn = turnBy(py.w);
       normalLocal.assign(turn(normalLocal));

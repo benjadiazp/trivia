@@ -528,7 +528,7 @@ export function createTowns(ctx: TownContext) {
       const c = ctx.centerOf(id);
       if (c) centers[id] = c;
     }
-    post({ type: "init", meta: g.meta, wide: g.wide, detail: g.detail, centers, crowdCap: BUDGET.crowd });
+    post({ type: "init", meta: g.meta, wide: g.wide, detail: g.detail, centers, crowdCap: BUDGET.crowd, vary: new URLSearchParams(location.search).get("variar") !== "0" });
     // A worker that never answers (its script never loaded): here instead.
     readyTimer = window.setTimeout(() => {
       if (workerState !== "starting") return;

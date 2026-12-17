@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import townData from "@/data/towns.json";
 import siteData from "@/data/sites.json";
+import HOUSE_SPOTS from "@/data/house-spots.json";
 import { KIND, type Instance, type Style } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { PROCEDURAL, housesOf, type HouseStyle } from "./buildings";
@@ -211,6 +212,93 @@ const PROPS = new Set([...Object.keys(PROCEDURAL), "tent", "temple-altar", "temp
 const BURY = 0.7;
 // No footing under a drop smaller than this (m): it wouldn't show.
 const FOOTING_MIN = 0.35;
+
+// Each modelled house its own proportions, so a street of the same few
+// Meshy houses doesn't repeat them exactly: a little narrower or deeper,
+// lower or a storey's parapet taller. Picked by a hash of the house's
+// place, never by the town's seeded draws (those would move every house
+// after it, and the ground levelled under them). It never grows past the
+// circle the packing kept for it (townPlan.ts packHouses), nor deeper
+// toward its street. ?variar=0: the houses as modelled, to compare.
+// (The towns' worker is told by towns.ts: it can't see the page's address.)
+let VARY = typeof window === "undefined" || new URLSearchParams(location.search).get("variar") !== "0";
+export const setHouseVariety = (on: boolean) => (VARY = on);
+const MODELLED_HOUSE = /^house-[a-z]+-m\d+$/;
+export function hashOf(x: number, z: number, salt = 0) {
+  let h = Math.imul(Math.round(x * 1e5) + salt * 7919, 73856093) ^ Math.imul(Math.round(z * 1e5), 19349663);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+// What a household leaves on its roof and in its yard, on the flat open
+// spots measured on each house model (scripts/models/house-roofs.mjs):
+// clothes drying, flax laid out (Josué 2:6), figs on a mat, a shelter of
+// branches (Nehemías 8:16), jars; the oven, the hand mill, firewood, a
+// loom below. Picked by the house's place, as its shape.
+type Extra = { model: string | string[]; r: number; roof?: boolean; yard?: boolean; weight: number; size?: number };
+const EXTRAS: Extra[] = [
+  // (A line is thin: it may reach past its spot's level ground.)
+  { model: ["laundry-0", "laundry-1", "laundry-2"], r: 0.9, roof: true, yard: true, weight: 3 },
+  { model: "roof-shade", r: 1.2, roof: true, weight: 2 },
+  { model: "drying-flax", r: 0.85, roof: true, weight: 1.5 },
+  { model: ["drying-mat-0", "drying-mat-1", "drying-mat-2"], r: 0.7, roof: true, weight: 2 },
+  // (Smaller than the market's: a household's few.)
+  { model: "jars", r: 0.65, roof: true, yard: true, weight: 0.5, size: 0.65 },
+  { model: "bread-oven", r: 0.65, yard: true, weight: 3 },
+  { model: "hand-mill", r: 0.6, yard: true, weight: 2 },
+  { model: "woodpile", r: 0.9, yard: true, weight: 1.5 },
+  { model: "loom", r: 0.9, yard: true, weight: 1 },
+];
+export function houseExtras(house: ModelInstance): ModelInstance[] {
+  const spots = (HOUSE_SPOTS as Record<string, number[][]>)[house.model];
+  if (!VARY || !spots || !house.varied) return [];
+  const [sx, sy, sz] = house.stretch ?? [1, 1, 1];
+  const { x: hx, z: hz } = house.position;
+  const k = house.scale * METER;
+  const c = Math.cos(house.yaw);
+  const s = Math.sin(house.yaw);
+  const out: ModelInstance[] = [];
+  const used = new Set<Extra>();
+  // The spots in an order of the house's own, at most three things.
+  const order = spots.map((sp, i) => ({ sp, key: hashOf(hx, hz, 10 + i) })).sort((a, b) => a.key - b.key);
+  for (const [n, { sp }] of order.entries()) {
+    if (out.length >= 3) break;
+    const [x, z, y, r] = sp;
+    const roof = y > 1;
+    const room = r * house.scale * Math.min(sx, sz);
+    const fits = EXTRAS.filter((e) => !used.has(e) && (roof ? e.roof : e.yard) && e.r <= room);
+    if (!fits.length) continue;
+    // Half the spots are left bare; the rest get one of what fits, the
+    // commoner things more often.
+    if (hashOf(hx, hz, 50 + n) > 0.5) continue;
+    let pick = hashOf(hx, hz, 30 + n) * fits.reduce((a, f) => a + f.weight, 0);
+    const e = fits.find((f) => (pick -= f.weight) < 0) ?? fits[fits.length - 1];
+    used.add(e);
+    const id = Array.isArray(e.model) ? e.model[Math.floor(hashOf(hx, hz, 70 + n) * e.model.length)] : e.model;
+    const lx = x * k * sx;
+    const lz = z * k * sz;
+    out.push({
+      model: id,
+      position: new THREE.Vector3(hx + c * lx + s * lz, house.position.y + y * k * sy, hz - s * lx + c * lz),
+      // Square with the house, any of its four ways, a little off.
+      yaw: house.yaw + Math.floor(hashOf(hx, hz, 90 + n) * 4) * (Math.PI / 2) + (hashOf(hx, hz, 110 + n) - 0.5) * 0.3,
+      scale: (e.size ?? 1) * (0.9 + hashOf(hx, hz, 130 + n) * 0.2),
+    });
+  }
+  return out;
+}
+
+export function houseShape(kind: string, x: number, z: number): [number, number, number] | undefined {
+  if (!VARY || !MODELLED_HOUSE.test(kind)) return undefined;
+  const m = MODELS[kind]?.meters;
+  if (!m) return undefined;
+  // Across up to the house's longer side (still in its circle), depth only less.
+  const wide = Math.min(1.18, Math.max(m[0], m[2]) / m[0]);
+  const sx = 0.86 + hashOf(x, z, 1) * (wide - 0.86);
+  const sz = 0.86 + hashOf(x, z, 2) * 0.14;
+  const sy = 0.88 + hashOf(x, z, 3) * 0.3;
+  return [sx, sy, sz];
+}
 /** The stone a footing is built of, by what stands on it. */
 // The footings in the town's own stone where its land has one (cityProfiles.ts
 // townStone, as its walls), else by the house's style (row 2).
@@ -351,7 +439,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w, h: top - bottom + 0.3 * METER, d, yaw: inst.yaw, color: footingColor(inst.model, land), kind: KIND.footing });
   };
   const model = (id: string, x: number, z: number, yaw: number, scale = 1, stretch?: [number, number, number]) => {
+    const own = stretch ? undefined : houseShape(id, x, z);
+    if (own) stretch = own;
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
+    if (own) inst.varied = true;
     const m = MODELS[id]?.meters;
     const built = m && BUILT.test(id);
     if (!m || (!built && !PROPS.has(id))) {
@@ -382,6 +473,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       }
     }
     models.push(inst);
+    if (own) models.push(...houseExtras(inst));
     return inst;
   };
   // The ground levelled under the great buildings (pads.ts), before anything
@@ -1108,7 +1200,7 @@ export type BuiltData = {
   exits: Street[];
   network: Built["network"];
   strings: string[];
-  /** Model copies: kind (into strings), x y z, yaw, scale, stretch (NaN: none), tilt (NaN: none), 1 = dynamic. */
+  /** Model copies: kind (into strings), x y z, yaw, scale, stretch (NaN: none), tilt (NaN: none), flags (1 dynamic, 2 varied). */
   model: Int32Array;
   pos: Float64Array;
   yaw: Float64Array;
@@ -1181,7 +1273,7 @@ export function packBuilt(b: Built): { data: BuiltData; transfer: ArrayBuffer[] 
     scale[i] = m.scale;
     if (m.stretch) stretch.set(m.stretch, i * 3);
     if (m.tilt) tilt.set(m.tilt, i * 2);
-    flags[i] = m.dynamic ? 1 : 0;
+    flags[i] = (m.dynamic ? 1 : 0) | (m.varied ? 2 : 0);
   });
   const k = b.blocks.length;
   const blk = new Float64Array(k * 10);
@@ -1262,6 +1354,7 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     if (!Number.isNaN(d.stretch[i * 3])) m.stretch = [d.stretch[i * 3], d.stretch[i * 3 + 1], d.stretch[i * 3 + 2]];
     if (!Number.isNaN(d.tilt[i * 2])) m.tilt = [d.tilt[i * 2], d.tilt[i * 2 + 1]];
     if (d.flags[i] & 1) m.dynamic = true;
+    if (d.flags[i] & 2) m.varied = true;
     models[i] = m;
   }
   const k = d.blkStr.length / 3;

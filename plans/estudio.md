@@ -3596,3 +3596,45 @@ the hand; no finger bones, so whole-hand). Steps 1 and 2 are done.
   foot's ground, to see the legs follow), `.whereAre([models])` (live
   places: the crowds walk on the GPU). The orbit controls keep 60 m away:
   set `controls.minDistance` in a test tab to look closer.
+
+### Houses that don't repeat: the hybrid (owner, 2026-12-17)
+
+The owner asked for cities made procedurally so every house differs, and
+chose the hybrid: the Meshy houses kept, varied in code. Each modelled
+house (`house-<style>-mN`) now gets, from a hash of its place (never the
+town's seeded draws, which would move every later house and the ground
+levelled under them):
+
+- **Its own proportions** (townBuild.ts `houseShape`): across 0.86 up to
+  the house's longer side (at most 1.18), depth 0.86-1, height 0.88-1.18.
+  It stays inside the circle the packing kept for it, and never grows
+  deeper toward its street. The copy is marked `varied`, so it keeps its
+  card from afar: the card is stretched with it (as tall as the house, as
+  wide as the sides the camera sees), and so is the stand-in block.
+  Mirroring was left out (it turns the faces inside out).
+- **Its own age** (cityProfiles.ts `houseTint`): fresh whitewash to years
+  of dust and smoke (darker, yellower) on top of the land's palette, and a
+  roof's clay a little newer or older. Through the tint the houses already
+  had, so the cards follow too.
+- **What its household left out** (townBuild.ts `houseExtras`), up to three
+  things on the flat open spots measured on each model: laundry (a dye at
+  most per line: several side by side read as flags), a shelter of dried
+  branches, flax drying (Josué 2:6), figs, raisins or grain on a mat, a few
+  jars on the roofs; the bread oven, a hand mill, firewood, a loom below.
+  About two a house, one house in ten bare. Code-made (buildings.ts), in
+  the Meshy houses' muted colours.
+- **The spots**: `scripts/models/house-roofs.mjs` casts rays down on each
+  house's finest level every 25 cm and keeps the flat, open places (level
+  within 12 cm round them, at least 60 cm across), roofs above 1.8 m, the
+  yard's floor below 0.9 m; written to `src/data/house-spots.json`. Run it
+  again when a house model changes. `house-cla-m1` has none (its roofs are
+  pitched).
+- **?variar=0** draws the houses as modelled, to compare (the towns'
+  worker is told in its init message).
+- Measured in my tab on the Windows PC (Jerusalén 30 E.C., over the roofs
+  and from 1.5 km): 60 fps before and after, GPU about 0.8 ms either way,
+  the models' CPU part 1.4 ms either way; 7-14 more draws (the new kinds).
+  The bench wasn't run: this PC has no Chrome for Testing.
+- Next, if wanted: people's outfits (a garment mask per person model and
+  colours per copy), then more kinds of houses where the same model still
+  shows (the stairs of house-jud-m2).

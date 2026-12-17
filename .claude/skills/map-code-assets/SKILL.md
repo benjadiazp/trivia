@@ -17,6 +17,11 @@ animals, houses, landmarks).
   (wells, threshing floors, folds, stalls, presses, carts, ruins...). Each is
   built at three levels of detail; `models.ts` draws them like the imported
   models, cards from afar included.
+- Houses: the Meshy houses are varied per place in `townBuild.ts`
+  (`houseShape`: proportions, `houseExtras`: household things on the flat
+  spots of `src/data/house-spots.json`, made by
+  `scripts/models/house-roofs.mjs`; run it again after changing a house
+  model). New household things go in buildings.ts and `EXTRAS`.
 - `monuments.ts`: the great buildings from `towns.json` sizes (courts, halls
   of pillars, palaces, fortresses, the temple mount, stoas), merged into one
   mesh in `towns.ts`.
