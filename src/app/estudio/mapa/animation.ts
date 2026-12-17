@@ -88,7 +88,11 @@ export function animTexture(anim: AnimData, rig?: unknown, key?: string) {
       ? rig
         ? mixamoClips(anim.file).then(async (set) => {
             const all = Object.values(set.layout).reduce((n, c) => Math.max(n, c.start + c.frames), 0);
-            return halfTexture(await bakeClipsGently(rig as Skeleton, set), (rig as Skeleton).names.length, all);
+            const { data, legs } = await bakeClipsGently(rig as Skeleton, set);
+            const texture = halfTexture(data, (rig as Skeleton).names.length, all);
+            // Where the legs are at every row, for the feet on hills (webgpu/models.ts).
+            texture.userData.legs = legs;
+            return texture;
           })
         : Promise.reject(new Error("no skeleton"))
       : fetch(anim.file)

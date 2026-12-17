@@ -56,6 +56,7 @@ import { masonryStatus, onMasonryMaps } from "./masonry";
 import { buildFineTileOff, buildTerrainOff, disposeTerrainPaint, paintStatus, startTerrainPaint } from "./terrainPaint";
 import { BUDGET } from "./memory";
 import { createFrameWork, type WorkHandle } from "./frameWork";
+import { groundPatchSteps } from "./crowdGround";
 import { TERRAIN_JSON, preloaded } from "./preload";
 import type { Creation } from "./creation";
 import { creationStage } from "../years.mjs";
@@ -228,6 +229,8 @@ export async function createMapScene(
   // cliff, so the height eases down to the real one as the camera comes
   // down: everything placed on the ground uses this factor.
   let relief = 1;
+  // Bumped whenever the drawn ground changes (relief, tiles, pads): the feet on hills' ground is made again.
+  let groundEpoch = 0;
   // The ground as drawn: a loaded fine tile's own heights where there is one.
   const fineGrounds = new GroundMap();
   const ultraGrounds = new GroundMap();
@@ -825,6 +828,7 @@ export async function createMapScene(
   };
   let othersTimer = 0;
   const updatePads = () => {
+    groundEpoch++;
     allPads = [...padsByTown.values()].flat();
     const key = allPads.map((p) => `${p.x.toFixed(6)},${p.z.toFixed(6)},${p.y.toFixed(6)},${p.hw.toFixed(6)},${p.hd.toFixed(6)},${p.limit.toFixed(6)}`).join(";");
     if (key === padKey) return;
@@ -1285,6 +1289,7 @@ export async function createMapScene(
       flight.fromTarget.y += dy;
     }
     relief = k;
+    groundEpoch++;
     terrainGroup.scale.y = k;
     // The fields' terraces are drawn at heights in metres (farmland.ts).
     fieldUniforms.fieldMeters.value = 10000 / 7 / k;
@@ -1893,6 +1898,50 @@ export async function createMapScene(
   const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work);
   const models = gpuModels;
   // [crowds hook, #13] The towns' crowds stepped on the GPU (webgpu/crowd.ts); `?gente=cpu` on the CPU as before.
+  // --- Feet on hills: the ground round the camera (webgpu/models.ts) --------------
+  // People near the camera set their feet on the ground as drawn: a grid of
+  // it 120 m across round the camera (crowdGround.ts, the drawn terrain's
+  // own vertices), made again when the camera has gone 25 m or the ground
+  // changed (tiles, pads, the relief).
+  let footAt: { x: number; z: number; epoch: number } | null = null;
+  let footMaking: WorkHandle | null = null;
+  const footGround = () => {
+    const cam = camera.position;
+    const lat = (cam.z - z0) / perLat;
+    const lon = (cam.x - x0) / perLon;
+    if (cam.y - groundY(lat, lon) > 400 * METER) {
+      footMaking?.cancel();
+      footMaking = null;
+      if (footAt) gpuModels.setFootGround(null);
+      footAt = null;
+      return;
+    }
+    if (footMaking || (footAt && footAt.epoch === groundEpoch && Math.hypot(cam.x - footAt.x, cam.z - footAt.z) < 25 * METER)) return;
+    const at = { x: cam.x, z: cam.z, epoch: groundEpoch };
+    const half = 60 * METER;
+    const k = relief;
+    footMaking = work.add(
+      "foot ground",
+      (function* () {
+        const g = yield* groundPatchSteps({
+          meta: terrain.meta,
+          project: terrain.project,
+          groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+          relief: k,
+          center: [at.x, at.z],
+          box: { minX: at.x - half, minZ: at.z - half, maxX: at.x + half, maxZ: at.z + half },
+          seed: 7,
+        });
+        footMaking = null;
+        // The relief moved on meanwhile: made again next frame.
+        if (k !== relief) return;
+        const heights = g.heights.map((h) => h * k);
+        gpuModels.setFootGround({ x0: at.x + g.x0, z0: at.z + g.z0, dx: g.dx, dz: g.dz, cols: g.cols, rows: g.rows, heights });
+        footAt = at;
+      })(),
+      { priority: 1 }
+    );
+  };
   const gpuCrowds = params.get("gente") === "cpu" ? undefined : gpu.createGpuCrowds(gpuModels.driven, { requestRender: () => requestRender(), contact: () => contact?.driven ?? null });
   if (gpuCrowds) disposables.push(gpuCrowds);
   // New draws (a model kind's when its file arrives; a year's town walls,
@@ -2935,6 +2984,7 @@ export async function createMapScene(
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
     if (shadows) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.size);
+    footGround();
     models.update();
     warmNewDraws(now);
     prof.end("models");

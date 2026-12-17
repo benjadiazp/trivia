@@ -217,13 +217,27 @@ export function retargeter(person: Skeleton, clips: ClipSet) {
       }
       return out;
     },
-    /** Each bone's skinning matrix: from its rest place to its place at t. */
-    skin(clip: string, t: number) {
+    /**
+     * Each bone's skinning matrix: from its rest place to its place at t.
+     * `joints`: where the leg joints are then (LEG_JOINTS, model metres) are
+     * written there at `at` (4 floats each), for the feet on hills.
+     */
+    skin(clip: string, t: number, joints?: { idx: number[]; out: Float32Array; at: number }) {
       const w = this.pose(clip, t);
+      if (joints)
+        joints.idx.forEach((b, j) => {
+          const e = b >= 0 ? w[b].elements : null;
+          const o = joints.at + j * 4;
+          joints.out[o] = e ? e[12] : 0;
+          joints.out[o + 1] = e ? e[13] : 0;
+          joints.out[o + 2] = e ? e[14] : 0;
+        });
       for (let i = 0; i < n; i++) w[i].multiply(inverse(P.world, i));
       return w;
     },
     keys: P.keys,
+    /** The rest pose's bone world matrices. */
+    rest: P.world,
   };
 }
 
@@ -241,6 +255,22 @@ function inverse(world: Matrix4[], i: number) {
 export const framesOf = (seconds: number, fps: number, once?: boolean) => Math.max(2, Math.round(seconds * fps)) + (once ? 1 : 0);
 
 /**
+ * The leg joints the feet on hills follow (webgpu/models.ts), in this order:
+ * where each is at every row of the texture comes with the bake.
+ */
+export const LEG_JOINTS = ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"] as const;
+
+/**
+ * Which part of the body each bone moves with when the feet are set on the
+ * ground: 0 the hips (lowered), 1-3 the left thigh, shin and foot, 4-6 the
+ * right ones, 7 the rest above the hips (leaned).
+ */
+const LEG_GROUP: Record<string, number> = { Hips: 0, LeftUpLeg: 1, LeftLeg: 2, LeftFoot: 3, LeftToeBase: 3, RightUpLeg: 4, RightLeg: 5, RightFoot: 6, RightToeBase: 6 };
+
+/** A person's legs for the feet on hills: joints per row (LEG_JOINTS, 4 floats each), each bone's group, the ankles' rest height. */
+export type Legs = { joints: Float32Array; groups: number[]; restAnkle: number };
+
+/**
  * Every clip of the set retargeted to a person, as animation.ts's texture
  * holds them: a row per frame, three texels (the matrix's rows) per bone,
  * half floats.
@@ -252,6 +282,21 @@ export function bakeClips(person: Skeleton, clips: ClipSet) {
   return data;
 }
 
+/** The legs' part of a bake, its joints to be filled row by row. */
+function legsFor(r: ReturnType<typeof retargeter>, rows: number): Legs & { idx: number[] } {
+  const idx = LEG_JOINTS.map((k) => r.keys.indexOf(k));
+  const ankle = (k: string) => {
+    const i = r.keys.indexOf(k);
+    return i >= 0 ? r.rest[i].elements[13] : 0;
+  };
+  return {
+    idx,
+    joints: new Float32Array(rows * LEG_JOINTS.length * 4),
+    groups: r.keys.map((k) => LEG_GROUP[k] ?? 7),
+    restAnkle: Math.min(ankle("LeftFoot"), ankle("RightFoot")),
+  };
+}
+
 const rowsOf = (clips: ClipSet) => Object.values(clips.layout).reduce((m, c) => Math.max(m, c.start + c.frames), 0);
 
 /**
@@ -260,21 +305,23 @@ const rowsOf = (clips: ClipSet) => Object.values(clips.layout).reduce((m, c) => 
  * two, when it comes into view.
  */
 export async function bakeClipsGently(person: Skeleton, clips: ClipSet) {
-  const data = new Uint16Array(rowsOf(clips) * person.names.length * 12);
+  const rows = rowsOf(clips);
+  const data = new Uint16Array(rows * person.names.length * 12);
   const r = retargeter(person, clips);
+  const legs = legsFor(r, rows);
   for (const name of Object.keys(clips.layout)) {
-    bakeClip(r, person, clips, name, data);
+    bakeClip(r, person, clips, name, data, legs);
     await new Promise((done) => setTimeout(done, 0));
   }
-  return data;
+  return { data, legs: { joints: legs.joints, groups: legs.groups, restAnkle: legs.restAnkle } as Legs };
 }
 
-function bakeClip(r: ReturnType<typeof retargeter>, person: Skeleton, clips: ClipSet, name: string, data: Uint16Array) {
+function bakeClip(r: ReturnType<typeof retargeter>, person: Skeleton, clips: ClipSet, name: string, data: Uint16Array, legs?: Legs & { idx: number[] }) {
   const bones = person.names.length;
   const c = clips.layout[name];
   const loops = c.once ? c.frames - 1 : c.frames;
   for (let k = 0; k < c.frames; k++) {
-    const mats = r.skin(name, (k * c.seconds) / loops);
+    const mats = r.skin(name, (k * c.seconds) / loops, legs && { idx: legs.idx, out: legs.joints, at: (c.start + k) * LEG_JOINTS.length * 4 });
     let o = (c.start + k) * bones * 12;
     for (let b = 0; b < bones; b++) {
       const e = mats[b].elements;

@@ -160,7 +160,11 @@ bones and weights per vertex, and the instancing shader moves the vertices
 The walk advances with the distance a copy covers (no sliding feet), the idle
 with the clock; standing and walking blend. A model without `anim` in
 `models.json` is drawn as before. The workbench (`/estudio/mapa/modelos`)
-plays the baked clips. About 6 credits a person:
+plays the baked clips. The Mixamo family's feet are also set on the
+ground near the camera each frame (webgpu/models.ts `makeIk`,
+plans/estudio.md "Feet on hills"): it needs the leg joints the Mixamo
+bake keeps (mixamo.ts `LEG_JOINTS`), so a Meshy-rigged person doesn't get
+it. About 6 credits a person:
 
 1. `check_rigging` (1) on the model's Meshy task (`m3d_task` in the batch
    files of `~/trivia-research-cache/scratchpad/pipeline/`, or `list_tasks`),
