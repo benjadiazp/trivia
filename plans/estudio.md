@@ -3680,5 +3680,17 @@ woman, Greek, Egyptian man and woman) now each wear their own colours:
 - Named characters, soldiers and priests are left as modelled.
 - `?vestir=0` turns the clothes off; `?vestirmascaras` paints the roles (green
   skin, blue hair, white undyed, red dyed, grey kept).
-- Not yet: the far cards keep the model's colours; accessories (bags,
-  staffs, jars carried) and builds (stouter, thinner) are next.
+- Things carried (`webgpu/kit.ts`): a shoulder bag with its strap across
+  the chest, a waterskin, a bundle tied on the back and a purse at the
+  belt. They are built in code when a generic person's first two levels
+  load, fitted to that model's torso (the vertices led by the bones of the
+  body's middle, so hanging arms don't count), and ride the bone of the
+  body vertex nearest each one. One more draw per kind shown, no new
+  texture. Each copy picks a set from the same seed as its clothes (about
+  half carry nothing; the water carrier never a bundle); the shader folds
+  away the pieces it doesn't carry. `?llevar=N` gives everyone set N
+  (`SETS` in kit.ts), to look at them.
+- Not yet: the far cards keep the model's colours and carry nothing; the
+  bundle's cloth is one of five fixed colours per kind, not per person;
+  staffs (many models already hold one) and builds (stouter, thinner) are
+  not done.

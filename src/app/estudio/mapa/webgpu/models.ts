@@ -73,7 +73,8 @@ import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardSh
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
-import { dressAlbedo, dressCode, dressable } from "./dress";
+import { dressAlbedo, dressCode, dressable, kitOf } from "./dress";
+import { kitPart, kitShown } from "./kit";
 import { u } from "./common";
 import { PROCEDURAL } from "../buildings";
 import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } from "../animation";
@@ -878,6 +879,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       const py = vertex.pos.element(idx);
       const ss = vertex.scale.element(idx);
       const p = vec4(positionLocal, 1).toVar();
+      // What a person carries (webgpu/kit.ts): the pieces this copy doesn't
+      // fold to nothing.
+      if (builder.hasGeometryAttribute("kit")) {
+        const shown: N = kitShown(kitOf(vertex.tilt.element(idx).w), uint(attribute("kit", "float")));
+        p.assign(select(shown, p, vec4(0, 0, 0, 1)));
+      }
       const n = vec3(normalLocal).toVar();
       const tg: N = tangents ? vec3(tangentLocal).toVar() : null;
       if (anim) {
@@ -1133,7 +1140,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       drawCounter.array[d] = m * S + level;
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
       const tinted = tintable(model);
-      const dressed = !tinted && dressable(model) ? model : undefined;
+      const dressed = !tinted && !p.material.userData.kit && dressable(model) ? model : undefined;
       const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed));
       mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true;
@@ -1461,6 +1468,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
           if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
           parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
         });
+        // What a generic person may carry, on the near levels (webgpu/kit.ts).
+        if (texture && level < L - 1 && dressable(model)) {
+          const kit = kitPart(MODELS[model].meters[1], parts);
+          if (kit) parts.push(kit);
+        }
         const lvl: Level = { parts, draws: [], anim: texture ? anim : undefined, texture: texture ?? undefined };
         list[level] = lvl;
         addDraws(model, level, lvl);

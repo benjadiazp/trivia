@@ -18,6 +18,7 @@
 // him), soldiers and priests their uniform.
 import { float, max, min, mix, smoothstep, uint, vec3 } from "three/tsl";
 import ZONES from "@/data/dress-zones.json";
+import { kitPick } from "./kit";
 
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
@@ -36,6 +37,8 @@ const zones = ZONES as unknown as Record<string, { face: [number, number]; group
 const query = typeof window === "undefined" ? null : new URLSearchParams(location.search);
 const ON = query?.get("vestir") !== "0";
 const MASKS = query?.has("vestirmascaras") ?? false;
+// ?llevar=N: everyone carries pick N (webgpu/kit.ts), to look at them.
+const CARRY = query?.get("llevar") ? Number(query.get("llevar")) : null;
 
 /** Whether a model's copies are dressed each their own way. */
 export const dressable = (model: string) => ON && model in zones;
@@ -67,8 +70,8 @@ const seedOf = (copy: { position: { x: number; z: number } }) => {
 /**
  * The copy's code, written negative in its second tint (a house's roof tint
  * is positive; 0 none): natural shade (3 bits), dye (4), kept as modelled
- * (2: 0 kept), skin (3), hair (3: 7 grey), how light the clothes (3). 18 bits, exact
- * in a float.
+ * (2: 0 kept), skin (3), hair (3: 7 grey), how light the clothes (3), what
+ * they carry (3: webgpu/kit.ts). 21 bits, exact in a float.
  */
 export function dressCode(model: string, copy: { position: { x: number; z: number } }): number {
   if (!dressable(model)) return 0;
@@ -76,10 +79,12 @@ export function dressCode(model: string, copy: { position: { x: number; z: numbe
   const pick = (salt: number, n: number) => Math.min(n - 1, Math.floor(rand(seed, salt) * n));
   const common = DYES.map((_, i) => i).filter((i) => i !== PURPLE);
   const dye = rand(seed, 9) < 0.01 ? PURPLE : common[pick(3, common.length)];
-  const code = pick(2, 8) | (dye << 3) | (pick(4, 4) << 7) | (pick(5, 8) << 9) | (pick(6, 8) << 12) | (pick(7, 8) << 15);
+  const code = pick(2, 8) | (dye << 3) | (pick(4, 4) << 7) | (pick(5, 8) << 9) | (pick(6, 8) << 12) | (pick(7, 8) << 15) | ((CARRY ?? kitPick(model, rand(seed, 11))) << 18);
   return -(code + 1);
 }
 
+/** What a copy carries (its 3-bit pick, webgpu/kit.ts), from its second tint. */
+export const kitOf = (t: N): N => field(uint(max(t.negate().sub(1), 0)), 18, 3);
 const field = (code: N, shift: number, bits: number): N => code.shiftRight(uint(shift)).bitAnd(uint((1 << bits) - 1));
 const luma = (c: N): N => c.dot(vec3(0.2126, 0.7152, 0.0722));
 /** A pick from a constant list by a node index: a chain of selects, the lists are short. */
