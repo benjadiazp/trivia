@@ -684,7 +684,7 @@ function oven(level: number) {
   b.round(0, 0, 0.36, 0.45, 0.78, "#9a6a46", level ? 8 : 14);
   if (level === 0) {
     b.round(0, 0, 0.22, 0.78, 0.8, "#3a2a20", 12);
-    b.round(0.75, 0.3, 0.3, 0, 0.18, "#8a7a62", 8);
+    b.round(0.62, 0.15, 0.2, 0, 0.16, "#8a7a62", 8);
   }
   return part(b);
 }
@@ -870,7 +870,7 @@ for (let v = 0; v < 3; v++) {
 }
 add("drying-flax", "prop", [2.1, 0.35, 1.4], flax);
 add("roof-shade", "prop", [2.8, 2.2, 2.4], roofShade);
-add("bread-oven", "prop", [1.4, 0.8, 1], oven);
+add("bread-oven", "prop", [1.3, 0.8, 0.95], oven);
 add("hand-mill", "prop", [1.1, 0.3, 0.6], handMill);
 add("sheaves", "prop", [0.9, 1.1, 0.9], sheaves);
 add("lime-kiln", "prop", [9, 2.8, 6], limeKiln);

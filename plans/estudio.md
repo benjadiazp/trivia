@@ -3621,8 +3621,10 @@ levelled under them):
   most per line: several side by side read as flags), a shelter of dried
   branches, flax drying (Josué 2:6), figs, raisins or grain on a mat, a few
   jars on the roofs; the bread oven, a hand mill, firewood, a loom below.
-  About two a house, one house in ten bare. Code-made (buildings.ts), in
-  the Meshy houses' muted colours.
+  About two a house, one house in seven bare. Code-made (buildings.ts), in
+  the Meshy houses' muted colours. A thing goes only where its corners
+  stay on the spot's level ground, turned any of its four ways (townBuild.ts
+  `roomFor`, from its model's metres), so the big shelter is rare.
 - **The spots**: `scripts/models/house-roofs.mjs` casts rays down on each
   house's finest level every 25 cm and keeps the flat, open places (level
   within 12 cm round them, at least 60 cm across), roofs above 1.8 m, the

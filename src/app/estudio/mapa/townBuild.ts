@@ -235,20 +235,30 @@ export function hashOf(x: number, z: number, salt = 0) {
 // clothes drying, flax laid out (Josué 2:6), figs on a mat, a shelter of
 // branches (Nehemías 8:16), jars; the oven, the hand mill, firewood, a
 // loom below. Picked by the house's place, as its shape.
-type Extra = { model: string | string[]; r: number; roof?: boolean; yard?: boolean; weight: number; size?: number };
+type Extra = { model: string | string[]; roof?: boolean; yard?: boolean; weight: number; size?: number; thin?: boolean };
 const EXTRAS: Extra[] = [
-  // (A line is thin: it may reach past its spot's level ground.)
-  { model: ["laundry-0", "laundry-1", "laundry-2"], r: 0.9, roof: true, yard: true, weight: 3 },
-  { model: "roof-shade", r: 1.2, roof: true, weight: 2 },
-  { model: "drying-flax", r: 0.85, roof: true, weight: 1.5 },
-  { model: ["drying-mat-0", "drying-mat-1", "drying-mat-2"], r: 0.7, roof: true, weight: 2 },
+  { model: ["laundry-0", "laundry-1", "laundry-2"], roof: true, yard: true, weight: 3, size: 0.8, thin: true },
+  { model: "roof-shade", roof: true, weight: 2, size: 0.75 },
+  { model: "drying-flax", roof: true, weight: 1.5, size: 0.75 },
+  { model: ["drying-mat-0", "drying-mat-1", "drying-mat-2"], roof: true, weight: 1.3, size: 0.8 },
   // (Smaller than the market's: a household's few.)
-  { model: "jars", r: 0.65, roof: true, yard: true, weight: 0.5, size: 0.65 },
-  { model: "bread-oven", r: 0.65, yard: true, weight: 3 },
-  { model: "hand-mill", r: 0.6, yard: true, weight: 2 },
-  { model: "woodpile", r: 0.9, yard: true, weight: 1.5 },
-  { model: "loom", r: 0.9, yard: true, weight: 1 },
+  { model: "jars", roof: true, yard: true, weight: 0.3, size: 0.65 },
+  { model: "bread-oven", yard: true, weight: 3, size: 0.85 },
+  { model: "hand-mill", yard: true, weight: 2 },
+  { model: "woodpile", yard: true, weight: 1.5, size: 0.6 },
+  { model: "loom", yard: true, weight: 1 },
 ];
+// The level ground a thing needs round its middle (metres): turned any of
+// four ways at up to 1.1 its size, its corners must stay on it (a line
+// only its length: it is thin).
+const roomFor = (e: Extra) => {
+  const ids = Array.isArray(e.model) ? e.model : [e.model];
+  return Math.max(...ids.map((id) => {
+    const [w, , d] = MODELS[id]?.meters ?? [1, 1, 1];
+    return ((e.thin ? Math.max(w, d) : Math.hypot(w, d)) / 2) * (e.size ?? 1) * 1.1;
+  }));
+};
+let rooms: Map<Extra, number> | undefined;
 export function houseExtras(house: ModelInstance): ModelInstance[] {
   const spots = (HOUSE_SPOTS as Record<string, number[][]>)[house.model];
   if (!VARY || !spots || !house.varied) return [];
@@ -266,7 +276,8 @@ export function houseExtras(house: ModelInstance): ModelInstance[] {
     const [x, z, y, r] = sp;
     const roof = y > 1;
     const room = r * house.scale * Math.min(sx, sz);
-    const fits = EXTRAS.filter((e) => !used.has(e) && (roof ? e.roof : e.yard) && e.r <= room);
+    rooms ??= new Map(EXTRAS.map((e) => [e, roomFor(e)]));
+    const fits = EXTRAS.filter((e) => !used.has(e) && (roof ? e.roof : e.yard) && rooms!.get(e)! <= room);
     if (!fits.length) continue;
     // Half the spots are left bare; the rest get one of what fits, the
     // commoner things more often.
