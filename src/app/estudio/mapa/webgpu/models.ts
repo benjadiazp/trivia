@@ -87,7 +87,8 @@ import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 // One draw: a part of a model at a level, drawn from that level's list.
 // `seen`: when the GPU last drew copies with it (read back), in seconds.
-type Draw = { mesh: THREE.Mesh; counter: number; tris: number; seen: number };
+/** `ready`: its shader is built (drawn before that, it was built inside the frame). */
+type Draw = { mesh: THREE.Mesh; counter: number; tris: number; seen: number; ready: boolean };
 type Level = { parts: Part[]; draws: Draw[]; anim?: AnimData; texture?: THREE.DataTexture };
 
 const MAX_MODELS = 1024;
@@ -1254,6 +1255,7 @@ export function createGpuModels(
 
   // --- Loading levels (as models.ts) -----------------------------------------------
   let loadedDirty = false;
+  let disposed = false;
   const markLoaded = (model: string, level: number) => {
     loadedMask.array[indexOf(model)] |= 1 << level;
     loadedDirty = true;
@@ -1264,9 +1266,40 @@ export function createGpuModels(
     const b = p.geometry.boundingSphere!.clone().applyMatrix4(p.local);
     return b.center.length() + b.radius;
   };
+  // Builds the draws' shaders off the frame, then lets them be drawn. The
+  // warm compiles stand-ins (the same geometry, material and per-draw data,
+  // always visible, under a parent of their own that compileAsync walks):
+  // the draws themselves are hidden until then, and compileAsync skips
+  // what is hidden. They share the draws' cache key (shareShaders,
+  // webgpu/index.ts), so the frame finds the shaders made.
+  const warmDraws = (meshes: THREE.Mesh[]): Promise<unknown> => {
+    const holder = new THREE.Group();
+    holder.matrixWorldAutoUpdate = false;
+    holder.children = meshes.map((mesh) => {
+      const c = new THREE.Mesh(mesh.geometry, mesh.material);
+      c.count = mesh.count;
+      c.userData = mesh.userData;
+      c.castShadow = mesh.castShadow;
+      c.receiveShadow = mesh.receiveShadow;
+      c.frustumCulled = false;
+      c.matrixWorldAutoUpdate = false;
+      return c;
+    });
+    const ready = () => {
+      for (const mesh of meshes) {
+        const d = draws[mesh.userData.draw as number];
+        if (d?.mesh === mesh) d.ready = true;
+      }
+    };
+    // A warm that never settles must not keep them hidden for good: past
+    // 10 s they are drawn anyway (built in the frame, as before).
+    const late = new Promise((resolve) => setTimeout(resolve, 10000));
+    return Promise.race([Promise.all([warm!(holder)]), late]).catch(() => {}).finally(ready);
+  };
   const addDraws = (model: string, level: number, lvl: Level) => {
     const m = indexOf(model);
     const fades: THREE.Mesh[] = [];
+    const mains: THREE.Mesh[] = [];
     for (const fade of FADES ? [false, true] : [false])
     lvl.parts.forEach((p) => {
       const d = draws.length;
@@ -1291,6 +1324,8 @@ export function createGpuModels(
       // instanced, as in the test it was proven with.
       mesh.count = capacity;
       mesh.userData = {
+        // One shader for every draw of this material (webgpu/index.ts shareShaders).
+        sharedShader: true,
         source: p.material,
         anim,
         tinted,
@@ -1309,13 +1344,27 @@ export function createGpuModels(
       };
       writeDraw(d, mesh);
       group.add(mesh);
-      draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000 });
+      draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000, ready: !warm });
       lvl.draws.push(draws[d]);
-      if (fade) fades.push(mesh);
+      (fade ? fades : mains).push(mesh);
     });
     args.needsUpdate = true;
     drawCounter.needsUpdate = true;
-    markLoaded(model, level);
+    // The level is drawn only once its shaders are built, off the frame: the
+    // cull keeps the copies on the level, card or stand-in already in until
+    // then. Built in the frame that first drew them, the people's and
+    // houses' shaders (30-80 ms each on the phone proxy, TSL to WGSL on the
+    // CPU) stopped the picture for seconds after the map loaded (owner,
+    // 2026-12-18, the iPhone).
+    // Its draws stay hidden until then too: three builds the shader of any
+    // mesh it is asked to draw, even with no copies in its list.
+    if (warm && mains.length) {
+      void warmDraws(mains).finally(() => {
+        if (disposed) return;
+        markLoaded(model, level);
+        requestRender();
+      });
+    } else markLoaded(model, level);
     // Its copies fade only once the fade draws' pipelines are made, off the
     // frame: made in it, they stopped the frame; skipped until made (the
     // scene's draws, scene.ts drawAsync), a copy in the band blinked out.
@@ -1325,15 +1374,8 @@ export function createGpuModels(
     };
     if (!FADES) {
       // No fade draws: the cull never finds this level's fade bit.
-    } else if (warm && fades.length) {
-      // A stand-in parent that only lists them (compileAsync walks what it
-      // is given), with its matrices left alone: updated from it, theirs
-      // would lose the group's place.
-      const holder = new THREE.Group();
-      holder.matrixWorldAutoUpdate = false;
-      holder.children = fades;
-      void Promise.all([warm(holder)]).catch(() => {}).finally(fadeReady);
-    } else fadeReady();
+    } else if (warm && fades.length) void warmDraws(fades).finally(fadeReady);
+    else fadeReady();
     if (level === L - 1 && cardWanted.has(model)) cardFor(model, lvl.parts);
     requestRender();
   };
@@ -1351,10 +1393,10 @@ export function createGpuModels(
     mesh.frustumCulled = false;
     mesh.receiveShadow = slot === STAND;
     mesh.count = capacity;
-    mesh.userData = { ...data, remake, listBase: slot * capacity + offsets.array[m], level: slot, model: m, draw: d, reflect: reflects(model) /* [reflections hook, row 48] */ };
+    mesh.userData = { ...data, remake, sharedShader: true, listBase: slot * capacity + offsets.array[m], level: slot, model: m, draw: d, reflect: reflects(model) /* [reflections hook, row 48] */ };
     writeDraw(d, mesh);
     group.add(mesh);
-    draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000 });
+    draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000, ready: true });
     args.needsUpdate = true;
     drawCounter.needsUpdate = true;
     loadedMask.array[m] |= 1 << slot;
@@ -2091,7 +2133,7 @@ export function createGpuModels(
     const step = jump;
     if (step > Math.max(0.0005, 0.25 * Math.max(eye.value.y, 1e-4))) for (const d of draws) d.seen = now;
     lastEye.copy(eye.value);
-    for (const d of draws) d.mesh.visible = now - d.seen < 2 && !hidden?.has(modelNames[d.mesh.userData.model]);
+    for (const d of draws) d.mesh.visible = d.ready && now - d.seen < 2 && !hidden?.has(modelNames[d.mesh.userData.model]);
     // The fade draws and cards shown now, for the next cull (FADE).
     shownBits.fill(0);
     for (const d of draws) {
@@ -2407,6 +2449,7 @@ export function createGpuModels(
       return draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], level: d.mesh.userData.level, copies: a[i * 5 + 1], tris: d.tris }));
     },
     dispose() {
+      disposed = true;
       for (const d of draws) {
         d.mesh.geometry.dispose();
       }

@@ -83,6 +83,7 @@ export async function createRenderer(timing: boolean) {
   }
   releaseWithGeometry(renderer);
   keepPipelines(renderer);
+  shareShaders(renderer);
   return renderer;
 }
 
@@ -162,6 +163,43 @@ function keepPipelines(renderer: THREE.WebGPURenderer) {
         if (pipelines.caches.get((p as Pipeline).cacheKey) === p) releasePipeline(p as Pipeline);
       } else releaseProgram(p);
     }
+  };
+}
+
+/**
+ * three r187 builds a material's shader (TSL to WGSL, on the CPU) once per
+ * cache key, but a plain Mesh with `count > 1` puts its own id in the key
+ * (RenderObject.getMaterialCacheKey). The models' draws are such meshes
+ * (webgpu/models.ts: drawn indirect, `count` the capacity), so the 35
+ * draws of one shared material built 35 identical shaders, each 30-75 ms on
+ * the phone proxy, back to back in the frame where they first showed: frames
+ * of 2-4 s after loading (owner, 2026-12-18: the iPhone "keeps frozen").
+ * Their per-draw values are object uniforms (`onObjectUpdate`), so one
+ * shader serves them all: for a mesh marked `userData.sharedShader`, the
+ * key is three's own with the count taken as 1, which leaves the id out.
+ */
+function shareShaders(renderer: THREE.WebGPURenderer) {
+  type RO = { object: THREE.Mesh; initialCacheKey: number; getCacheKey(): number };
+  type Nodes = { getForRenderCacheKey(ro: RO): number };
+  const nodes = (renderer as unknown as { _nodes?: Nodes })._nodes;
+  if (!nodes?.getForRenderCacheKey) return;
+  const base = nodes.getForRenderCacheKey.bind(nodes);
+  const keys = new WeakMap<RO, number>();
+  nodes.getForRenderCacheKey = (ro) => {
+    const o = ro.object;
+    if (!o.userData?.sharedShader || o.count <= 1) return base(ro);
+    let key = keys.get(ro);
+    if (key === undefined) {
+      const count = o.count;
+      o.count = 1;
+      try {
+        key = ro.getCacheKey();
+      } finally {
+        o.count = count;
+      }
+      keys.set(ro, key);
+    }
+    return key;
   };
 }
 

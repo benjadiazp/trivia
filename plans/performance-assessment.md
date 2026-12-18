@@ -1929,4 +1929,31 @@ The bench now runs on Windows too (Chrome for Testing's win64 build,
   phone proxy; none compiled in a frame.
   - Left: growing past 262,144 still compiles in the frame. It should build
     the new passes off the frame and swap them in.
+- The iPhone "keeps frozen" (owner, 2026-12-18; already before today: the
+  picture stops). `--first-minute --phone`: two frames of 1.0-1.3 s some
+  10 s after the first picture (2-4 s in a traced tab), with no pipeline
+  made. A trace named them: three building shaders (TSL to WGSL, on the
+  CPU) for the models' draws, synchronously, in the frame.
+  - The models' draws are plain meshes with `count` > 1, and three puts the
+    object's id in the shader cache key of such a mesh. So the 35 draws of
+    one shared material (the code-made houses) built 35 identical shaders,
+    ~33 ms each on the proxy. `shareShaders` (webgpu/index.ts) keys a mesh
+    marked `userData.sharedShader` with the count taken as 1. Their
+    per-draw values are object uniforms, so one shader serves all.
+  - A new draw was visible from its creation (its "seen" time), and three
+    builds the shader of every visible mesh, even with no copies to draw.
+    Now a draw is hidden until its shader is built (`Draw.ready`), and a
+    level counts as loaded only then. The warm compiles stand-in meshes
+    (same geometry, material and data, visible), since compileAsync skips
+    hidden ones. Past 10 s a draw shows anyway, so a stuck warm can't hide
+    a model for good.
+  - Shader builds over 20 ms inside frames in the first 20 s, proxy tab:
+    96 → 4. First minute (phone, cold): longest frame after the first
+    picture 1,467 → 211 ms, frozen 3,267 → 1,165 ms.
+  - The era switch on the proxy is unchanged: 85-98 frames over 50 ms with
+    and without (the 48 above was one lucky run), longest 140-211 ms.
+    Most of those are 53 or 70 ms, whole frame intervals: drawing speed,
+    not stalls.
+  - Left: a 2.4 s frame at 2.5 s in terrainPaint.ts, behind «Cargando»
+    (before the first picture).
 
