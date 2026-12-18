@@ -1903,3 +1903,30 @@ The bench now runs on Windows too (Chrome for Testing's win64 build,
   instead of at once.
 - `?fundido=0`: levels switch at their limits as before.
 
+**After the deploy (owner, 2026-12-18): big screens and era switches.**
+- The owner asked whether a 4K or Retina screen draws at full resolution:
+  yes. Up to 2 pixels per point (this PC's 4K panel at 150 %: all
+  3840×2160), and dynamic resolution only came down to 1 pixel per point.
+  The bench's desktop runs were 1470×745 at 1× with the sharpness held, so
+  they never saw it. `--display 2560x1440@1.5` (or `1512x982@2`, a 14"
+  MacBook Pro) now measures as a real screen, dynamic resolution on.
+  - «Reescalado» automático is now the default on Macs and iPads
+    (graphics.ts; phones keep it off with their SMAA). When frames come
+    slow, the scene pass goes down to half the canvas, rebuilt by TAAU. The
+    canvas and the names stay sharp. Steps of 0.5 when frames are under ~30
+    a second.
+  - On the PC's GTX 1080 Ti it changes nothing measurable: the zoom at 4K
+    had no frame over 50 ms, upscaling on or off. It's for the iPad's and
+    Mac's GPUs.
+- "Specially noticeable when changing eras, specially Jesus time": new
+  `--hitch era-move` (Jerusalén, -1000 → 30, then circling and zooming at
+  once). A 1,850 ms frame. Jerusalén 30 E.C. is ~175,000 copies with its
+  trees, fields and crowds (the comment said 55,000), past the copies'
+  starting room of 131,072. Every first visit to that era rebuilt the
+  buffers and compiled the six compute passes inside the frame. They now
+  start at 262,144 (what it grew to anyway; ~25 MB more GPU memory from the
+  start). Longest frame 83 ms at 4K, 100 ms as a Retina Mac, 133 ms on the
+  phone proxy; none compiled in a frame.
+  - Left: growing past 262,144 still compiles in the frame. It should build
+    the new passes off the frame and swap them in.
+

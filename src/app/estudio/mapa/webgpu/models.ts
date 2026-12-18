@@ -92,13 +92,15 @@ type Level = { parts: Part[]; draws: Draw[]; anim?: AnimData; texture?: THREE.Da
 
 const MAX_MODELS = 1024;
 const MAX_DRAWS = 8192;
-// Room for copies made at once: Jerusalén 30 E.C. needs 131,072 (some
-// 55,000 copies). Growing makes every pass and every draw's material anew,
-// so their pipelines are made inside a frame (a year change -1000 -> 30:
-// 6 compute and 13 draw pipelines, part of a 1.1-1.8 s frame on the phone
-// proxy); the map opens on -1943 and grew three times on the way there.
-// ~176 bytes a copy: ~23 MB of GPU buffers from the start.
-const MIN_CAPACITY = 131072;
+// Room for copies made at once. Growing makes every pass and every draw's
+// material anew, so their pipelines are made inside a frame: the compute
+// passes (the cull the largest) compiled there, a 1.8 s frame on a fast PC
+// switching -1000 -> 30 at Jerusalén (owner, 2026-12-18: "specially Jesus
+// time"). Jerusalén 30 E.C. with its trees, fields and crowds is ~175,000
+// copies (phones' budget too), past 131,072, so every visit to that era
+// grew it: the buffers start at the size it grows to. ~200 bytes a copy:
+// ~50 MB of GPU buffers from the start (it was ~25, and grew to this).
+const MIN_CAPACITY = 262144;
 const L = LEVELS.length;
 // The lists per model: the levels, then the cards (CARD), then the stand-ins (STAND).
 const CARD = L;

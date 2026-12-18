@@ -323,7 +323,12 @@ export async function createMapScene(
     const gpu = prof.gpuTime();
     const room = gpu !== null ? gpu < 9 : mean < 12 || (mean < 18 && now - lastProbe > 6000);
     if (room && gpu === null && mean >= 12) lastProbe = now;
-    const next = mean > 20 ? Math.max(1, bestRatio - 0.25) : room ? Math.min(FULL_RATIO, bestRatio + 0.25) : bestRatio;
+    // Down to one pixel per point; with the upsampling on («Reescalado»
+    // automático, the default on screens over 1×), to half the canvas
+    // (webgpu/post.ts MIN_RENDER_SCALE), the canvas itself staying sharp.
+    // Twice the step when frames are far too slow (under ~30 a second).
+    const floor = post?.upscaling && !pinnedRatio ? FULL_RATIO * 0.5 : 1;
+    const next = mean > 20 ? Math.max(floor, bestRatio - (mean > 33 ? 0.5 : 0.25)) : room ? Math.min(FULL_RATIO, bestRatio + 0.25) : bestRatio;
     if (next !== bestRatio) {
       bestRatio = next;
       setRatio(bestRatio);

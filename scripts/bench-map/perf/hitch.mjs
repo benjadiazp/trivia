@@ -65,6 +65,14 @@ export const ACTIONS = {
   // The owner's freezes "at different distances": from 20 km over Jerusalén
   // down to the street in 8 s at an even rate in the log of the distance,
   // then back out in 6 s, the camera's angle kept (run with --secs 16).
+  // The owner (2026-12-18): the frame rate drops most when changing eras,
+  // above all to Jesús, moving right after the switch. From the kings'
+  // Jerusalén (-1000) to 30 E.C., then at once round the city and in and
+  // out (1 km to 200 m) for 12 s (run with --secs 14).
+  "era-move": {
+    setup: `await B.go(-1000, "jerusalen", 0.1);`,
+    act: `(() => { mapa.setYear(30); const D = mapa.scene.debug(); const t = D.controls.target.clone(); const off = D.camera.position.clone().sub(t); const r0 = off.length(); const t0 = performance.now(); const step = () => { const s = (performance.now() - t0) / 1000; const a = s * 0.5; const r = r0 * (0.6 + 0.4 * Math.cos(s * 0.9)) ; const o = off.clone().applyAxisAngle({ x: 0, y: 1, z: 0, isVector3: true }, a).setLength(r); D.camera.position.copy(t).add(o); D.controls.update(); if (s < 12) requestAnimationFrame(step); }; requestAnimationFrame(step); })()`,
+  },
   zoom: {
     setup: JERUSALEN,
     act: `(() => { const D = mapa.scene.debug(); const t = D.controls.target.clone(); const dir = D.camera.position.clone().sub(t).normalize(); const far = 2, near = 0.004; const t0 = performance.now(); const step = () => { const s = (performance.now() - t0) / 1000; const k = s < 8 ? s / 8 : Math.max(0, 1 - (s - 8) / 6); D.camera.position.copy(t).addScaledVector(dir, far * Math.pow(near / far, k)); D.controls.update(); if (s < 14) requestAnimationFrame(step); }; requestAnimationFrame(step); })()`,

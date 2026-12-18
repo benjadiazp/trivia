@@ -56,7 +56,13 @@ export type Antialias = "traa" | "smaa" | "fxaa" | "off";
 const AA: Record<string, Antialias> = { traa: "traa", smaa: "smaa", fxaa: "fxaa", no: "off", off: "off", "0": "off" };
 
 export const GRAPHICS_KEY = "mapa-graficos";
-const BASE_DEFAULTS: Graphics = { shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 1, skyLight: true, bounce: true, reflections: true };
+// «Reescalado» automático by default (owner, 2026-12-18): on a Retina or 4K
+// screen the map drew every device pixel, and dynamic resolution could only
+// come down to one pixel per point; now, when frames come slow, the scene
+// pass goes down to half the canvas and TAAU rebuilds it (names and edges
+// stay sharp). At rest on a GPU with room it stays at full size. Screens
+// at 1× don't upscale (webgpu/post.ts upscaleWanted).
+const BASE_DEFAULTS: Graphics = { shadows: 0, ao: true, sharpness: 0, stats: false, weather: true, precip: 2, bloom: true, aa: "traa", grade: true, cineFx: true, rays: true, shimmer: true, renderScale: 0, skyLight: true, bounce: true, reflections: true };
 /**
  * Phones (memory.ts's low budget, the iPhone the owner saw freeze on) start
  * lighter, where they differ: SMAA instead of TRAA (no history pictures or
@@ -69,7 +75,7 @@ const BASE_DEFAULTS: Graphics = { shadows: 0, ao: true, sharpness: 0, stats: fal
  * can turn them on. The cost of each effect on the phone proxy: plans/estudio.md,
  * "Post-processing".
  */
-export const LOW_TIER_DEFAULTS: Partial<Graphics> = { aa: "smaa", shimmer: false, skyLight: false, bounce: false, reflections: false };
+export const LOW_TIER_DEFAULTS: Partial<Graphics> = { aa: "smaa", shimmer: false, skyLight: false, bounce: false, reflections: false, renderScale: 1 };
 export const GRAPHICS_DEFAULTS: Graphics = MEMORY_TIER === "low" ? { ...BASE_DEFAULTS, ...LOW_TIER_DEFAULTS } : BASE_DEFAULTS;
 
 /** Every post-processing switch off (?post=0). */
