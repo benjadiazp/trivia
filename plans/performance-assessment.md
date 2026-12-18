@@ -1859,10 +1859,47 @@ The bench now runs on Windows too (Chrome for Testing's win64 build,
   | `--phone`, after | 317 ms | 54 | 11 | 0 |
 
   The phone proxy's longest frame is the first of the zoom in every run,
-  the old way too, with no script sampled in it: the headless phone
-  emulation waking, not the map (my tab at 4× CPU never went over 153 ms).
+  the old way too, with no script sampled in it. Not reproduced in a
+  headed tab at the phone's size and pixel ratio with 4× CPU (dynamic
+  resolution on): the first moving frames there were under 40 ms, and no
+  call over 17 ms. Most likely the headless emulation, but unproven.
   What remains on the phone proxy is the towns' swap (~170 ms at 4×: the
   hand-over to roads, farmland and the models) and frames of 80–130 ms of
   ordinary work at 4× CPU.
 - Seen once in six async runs: a route line's (Line2) pipeline refused by
-  WebGPU for a colour output it lacked; not reproduced since.
+  WebGPU for a colour output it lacked; not in three more runs. Worth
+  knowing: three never retries a pipeline whose async creation failed, so
+  that line would stay undrawn until the page is reloaded.
+
+**Done (step 3, smooth levels, 2026-12-18):**
+- A copy within 10% below a level's limit (by its size on screen) is drawn
+  by that level and by the next, or by its card past the last level. Both
+  use the same screen dither, complementary, so the copy dissolves from
+  one into the other across the band (webgpu/models.ts `FADE`).
+  - The fade rides in the list entry's top bits (7 bits how far through the
+    band, 1 bit nearer or farther), so the cull and the shader can't disagree
+    and nothing is remembered per copy. A seek or a jump can't leave copies
+    half faded.
+  - Only the fade draws (a second draw of each part, its material with a
+    `maskNode`) and the cards (which already alpha-test) discard pixels. The
+    plain draws keep no discard, which matters on Apple GPUs (hidden-surface
+    removal).
+  - A level fades only once its fade draws are compiled, off the frame (the
+    warm chain). A fade draw or card is shown only when the cull asks for it
+    (bits in the loaded mask). Until then the copy switches at the limit as
+    before, at most a fifth of a second.
+- The level scale (screen size × the triangle budget's bias) is eased over
+  ~0.4 s. The budget's ×0.85 steps and dynamic resolution had moved every
+  limit at once.
+- The next nearer level is asked for at 1.5× its distance (1.25× on
+  phones), and the card through the last band.
+- Cost: a band of 20% doubled a third of the copies and cost +1.5 ms GPU at
+  Jerusalén 1 km uncapped on the PC. At 10% it costs +0.1 ms there and
+  nothing in the storm (`--ablate fundido=0`, 3 runs each). The zoom: PC
+  longest 50 ms, no frame over 100 ms, no pipeline made in a frame.
+- Not done: the far cards tinted by each person's clothes (a card has no
+  body to say where the dye goes; the cards are baked in the model's own
+  colours). With the dissolve, a person changes colour across its band
+  instead of at once.
+- `?fundido=0`: levels switch at their limits as before.
+

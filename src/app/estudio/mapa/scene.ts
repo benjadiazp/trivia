@@ -1897,8 +1897,9 @@ export async function createMapScene(
 
   // --- Real-size towns and the 3D models ----------------------------------------
   const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work, (object, into) => {
-    // In the chain of warms, one at a time; frames go on meanwhile.
-    const run = () => (disposed || !post ? undefined : post.warm(object as never, undefined, false, into as never));
+    // In the chain of warms, one at a time; frames go on meanwhile. A
+    // level's fade draws (the view's), or a card bake (`into` its target).
+    const run = () => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never));
     warmChain = warmChain.then(run, run);
     return warmChain;
   });

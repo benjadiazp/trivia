@@ -50,6 +50,7 @@ import {
   positionGeometry,
   positionLocal,
   renderGroup,
+  screenCoordinate,
   storage,
   texture,
   textureLoad,
@@ -102,9 +103,29 @@ const L = LEVELS.length;
 // The lists per model: the levels, then the cards (CARD), then the stand-ins (STAND).
 const CARD = L;
 const STAND = L + 1;
-const S = L + 2;
-// What the GPU asks for, per model: each level, then its card (slot L).
-const W = L + 1;
+// Smooth levels (package 6): a copy within BAND of the way below a level's
+// limit is drawn by that level and by the next (or its card) at once, each
+// on a dithered share of the pixels, the same pattern for both and
+// complementary, so one dissolves into the other as the copy goes through
+// the band instead of popping at the limit. Those copies go into the fade
+// draws (slot FADE + level), a second draw of each part whose material
+// discards the pixels not its own: the plain draws keep no discard (it
+// costs Apple's GPUs their hidden-surface removal). A list entry carries,
+// above the copy's index, how far through the band it is (7 bits, 0: not
+// fading) and whether this draw is the nearer level or the farther one.
+const FADE = L + 2;
+const S = FADE + L;
+const BAND = 0.1;
+// How far ahead of a level's limit it is asked for (its distance times this).
+const PREFETCH = BUDGET.tier === "low" ? 1.25 : 1.5;
+const ENTRY = 0xffffff;
+// ?fundido=0: the levels switch at their limits as before (to compare).
+const FADES = typeof location === "undefined" || new URLSearchParams(location.search).get("fundido") !== "0";
+// What the GPU asks for, per model: each level, then its card (slot L),
+// then each level's fade draw shown (L + 1 + level; FADE).
+const W = 2 * L + 1;
+// In the loaded mask: the model's card draw is shown (a copy fades into it only then).
+const CARD_SHOWN = S;
 // A copy's flags (info.w).
 const SHOWN = 1;
 const PLAIN = 2;
@@ -123,8 +144,8 @@ export function createGpuModels(
   renderer: THREE.WebGPURenderer,
   requestRender: () => void,
   work?: FrameWork,
-  /** Compiles a card bake's pipelines off the frame (scene.ts: post.warm into the bake's target). */
-  warmBake?: (object: THREE.Object3D, into: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }) => Promise<unknown>
+  /** Compiles pipelines off the frame (scene.ts post.warm): the view's, or into a card bake's target. */
+  warm?: (object: THREE.Object3D, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }) => Promise<unknown>
 ) {
   const group = new THREE.Group();
   /** The copies' origin (originNode): the group stands here. */
@@ -251,6 +272,7 @@ export function createGpuModels(
   // Eased down while the frame draws more than TRIANGLE_BUDGET (read back),
   // back up when well under it.
   let budgetBias = 1;
+  let lodNow = 0;
   const dt = uniform(0);
   // Shadows (shadows.ts): where they fall (away from the key light), how far
   // a copy's shadow reaches per metre of its size, and out to what distance
@@ -777,10 +799,17 @@ export function createGpuModels(
       If(flags.bitAnd(SHOWN).notEqual(0).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L)).and(far0.lessThan(IMPOSTOR_RANGE)), () => {
         atomicStore(cWanted.element(uint(data.z).mul(W).add(L)), uint(1));
       });
-      const append = (m: N, slot: number | N) => {
+      const append = (m: N, slot: number | N, entry: N = i) => {
         const at: N = atomicAdd(cCounts.element(m.mul(S).add(slot)), uint(1));
-        cList.element(uint(slot).mul(cap).add(cOffsets.element(m)).add(at)).assign(i);
+        cList.element(uint(slot).mul(cap).add(cOffsets.element(m)).add(at)).assign(entry);
       };
+      // The next nearer level asked for a little before it is needed: loaded
+      // by the time the copy reaches it, instead of a lighter one shown
+      // meanwhile and swapped as it comes in.
+      for (let l = 0; l < L; l++)
+        If(ok.and(level.equal(l + 1)).and(d.lessThan(LEVELS[l].until * PREFETCH)), () => {
+          atomicStore(cWanted.element(uint(data.z).mul(W).add(l)), uint(1));
+        });
       If(ok.and(level.greaterThanEqual(L)), () => {
         // Past the last level: a card if its model has one and it isn't
         // stretched to fit, else a house's stand-in, near enough.
@@ -802,7 +831,47 @@ export function createGpuModels(
         for (let l = L - 1; l >= 0; l--) If(level.lessThanEqual(l).and(mask.bitAnd(1 << l).notEqual(0)), () => {
             shown.assign(l);
           });
-        If(shown.lessThan(L), () => {
+        // Within the band below its level's limit, and both this level and
+        // the next (or the card) loaded as they are, with their fade draws
+        // ready: drawn by both, dissolving (FADE). Otherwise as it is.
+        const lim: N = until.element(level);
+        const through: N = d.sub(lim.mul(1 - BAND)).div(lim.mul(BAND));
+        const bits: N = uint(through.clamp(0, 1).mul(126).add(1)).shiftLeft(uint(24));
+        const nextLevel: N = level.add(1);
+        const isLast: N = level.equal(L - 1);
+        // A fade draw (or the card) is drawn only while the CPU shows it,
+        // and it is hidden while its list stays empty: a copy fades only
+        // into draws shown now (their bits in the mask), else it switches
+        // at the limit as before and asks for them, shown from the next
+        // read-back on (a fifth of a second).
+        const has = (bit: N | number) => mask.bitAnd(uint(1).shiftLeft(uint(bit))).notEqual(0);
+        const cardCan: N = isLast.and(far0.lessThan(IMPOSTOR_RANGE)).and(flags.bitAnd(PLAIN).notEqual(0)).and(flags.bitAnd(CLIP).equal(0)).and(has(CARD));
+        const levelCan: N = isLast.not().and(has(nextLevel));
+        const cardNext: N = cardCan.and(has(CARD_SHOWN));
+        const levelNext: N = levelCan.and(has(nextLevel.add(FADE)));
+        const could: N = through.greaterThan(0).and(shown.equal(level)).and(cardCan.or(levelCan));
+        const fading: N = could.and(has(level.add(FADE))).and(cardNext.or(levelNext));
+        If(could.and(fading.not()), () => {
+          atomicStore(cWanted.element(m.mul(W).add(level.add(L + 1))), uint(1));
+          If(cardCan, () => {
+            atomicStore(cWanted.element(m.mul(W).add(L)), uint(1));
+          }).Else(() => {
+            atomicStore(cWanted.element(m.mul(W).add(nextLevel.add(L + 1))), uint(1));
+          });
+        });
+        // Its card asked for before the band's end, to fade into.
+        If(isLast.and(through.greaterThan(0)).and(far0.lessThan(IMPOSTOR_RANGE)).and(flags.bitAnd(PLAIN).notEqual(0)), () => {
+          atomicStore(cWanted.element(m.mul(W).add(L)), uint(1));
+        });
+        If(fading, () => {
+          append(m, level.add(FADE), i.bitOr(bits));
+          const farther: N = i.bitOr(bits).bitOr(uint(0x80000000));
+          If(cardNext, () => {
+            append(m, CARD, farther);
+          }).Else(() => {
+            append(m, nextLevel.add(FADE), farther);
+          });
+        }).ElseIf(shown.lessThan(L), () => {
           append(m, shown);
         });
       });
@@ -892,8 +961,30 @@ export function createGpuModels(
     pageMaterials.clear();
     for (const d of draws) {
       (d.mesh.material as THREE.Material).dispose();
-      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed);
+      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed, d.mesh.userData.level >= FADE);
     }
+  };
+
+  // --- List entries: the copy's index, and its fade (FADE) ---------------------------
+  /** This instance's copy in the list starting at `listBase` (the fade bits taken off). */
+  const copyAt = (listBase: N): N => vertex.list.element(listBase.add(instanceIndex)).bitAnd(uint(ENTRY));
+  /**
+   * Whether this pixel is the draw's own, for a copy fading between two
+   * levels (true for one that isn't): the farther level takes the pixels
+   * whose dither is under how far the copy is through the band, the nearer
+   * one the rest. Interleaved gradient noise on the pixel (of the view, or
+   * of the shadow map in its pass): both draws see the same value.
+   */
+  const fadeKeep = (listBase: N): N => {
+    const e: N = vertex.list.element(listBase.add(instanceIndex));
+    const q: N = varying(float(e.shiftRight(uint(24)).bitAnd(uint(127))));
+    const farther: N = varying(float(e.shiftRight(uint(31))));
+    return Fn(() => {
+      const px: N = screenCoordinate.xy.floor();
+      const noise: N = fract(fract(px.x.mul(0.06711056).add(px.y.mul(0.00583715))).mul(52.9829189));
+      const t: N = q.sub(1).div(126);
+      return q.lessThan(0.5).or(select(farther.greaterThan(0.5), noise.lessThan(t), noise.greaterThanEqual(t)));
+    })();
   };
 
   // --- Materials: one node material per source material and animation -----------------
@@ -918,7 +1009,7 @@ export function createGpuModels(
       const localNormal: N = mat3(row(8).xyz, row(9).xyz, row(10).xyz);
       // A level with a baked normal map carries tangents: they turn with the copy too.
       const tangents = builder.hasGeometryAttribute("tangent") as boolean;
-      const idx = vertex.list.element(listBase.add(instanceIndex));
+      const idx = copyAt(listBase);
       const py = vertex.pos.element(idx);
       const ss = vertex.scale.element(idx);
       const p = vec4(positionLocal, 1).toVar();
@@ -1070,7 +1161,7 @@ export function createGpuModels(
       const extra: N = drawStore.element(at.mul(DRAW_ROWS).add(12));
       const listBase: N = uint(extra.x);
       const radius: N = extra.y;
-      const idx = vertex.list.element(listBase.add(instanceIndex));
+      const idx = copyAt(listBase);
       const py = vertex.pos.element(idx);
       const ss = vertex.scale.element(idx);
       const r = radius.mul(ss.x).mul(ss.y.max(ss.z).max(ss.w));
@@ -1108,7 +1199,7 @@ export function createGpuModels(
   const copyTint = (listBaseOf?: N) => {
     const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
     const listBase: N = listBaseOf ?? uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x);
-    const t: N = vertex.tilt.element(vertex.list.element(listBase.add(instanceIndex)));
+    const t: N = vertex.tilt.element(copyAt(listBase));
     return { plaster: varying(decodeTint(t.z)), roof: varying(decodeTint(t.w)) };
   };
   /**
@@ -1127,15 +1218,15 @@ export function createGpuModels(
     const row = (k: number): N => drawStore.element(at.mul(DRAW_ROWS).add(k));
     const local: N = mat4(row(0), row(1), row(2), row(3));
     return {
-      code: varying(vertex.tilt.element(vertex.list.element(uint(row(12).x).add(instanceIndex))).w),
+      code: varying(vertex.tilt.element(copyAt(uint(row(12).x))).w),
       // Where on the body, in the model's metres and its own pose (the face is not dyed).
       at: varying(local.mul(vec4(positionGeometry, 1)).xyz),
     };
   };
-  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string) => {
+  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string, fade = false) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));
-    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}`;
+    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}${fade ? "-f" : ""}`;
     let m = nodeMaterials.get(key);
     if (!m) {
       const masonry = source.userData.masonry as number | undefined;
@@ -1150,6 +1241,10 @@ export function createGpuModels(
       }
       node.positionNode = placeCopy(anim);
       node.castShadowPositionNode = castCopy(node.positionNode);
+      if (fade) {
+        const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
+        node.maskNode = fadeKeep(uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x));
+      }
       nodeMaterials.set(key, (m = node));
     }
     return m;
@@ -1169,9 +1264,12 @@ export function createGpuModels(
   };
   const addDraws = (model: string, level: number, lvl: Level) => {
     const m = indexOf(model);
+    const fades: THREE.Mesh[] = [];
+    for (const fade of FADES ? [false, true] : [false])
     lvl.parts.forEach((p) => {
       const d = draws.length;
       if (d >= MAX_DRAWS) return;
+      const slot = fade ? FADE + level : level;
       // Its own geometry object (the indirect arguments hang on it), the
       // same buffers on the GPU.
       const g = new THREE.BufferGeometry();
@@ -1180,11 +1278,11 @@ export function createGpuModels(
       const count = p.geometry.index ? p.geometry.index.count : p.geometry.getAttribute("position").count;
       args.array.set([count, 0, 0, 0, 0], d * 5);
       g.setIndirect(args, d * 20);
-      drawCounter.array[d] = m * S + level;
+      drawCounter.array[d] = m * S + slot;
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
       const tinted = tintable(model);
       const dressed = !tinted && !p.material.userData.kit && dressable(model) ? model : undefined;
-      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed));
+      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed, fade));
       mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true;
       // The instance count comes from the arguments; this marks it
@@ -1195,8 +1293,9 @@ export function createGpuModels(
         anim,
         tinted,
         dressed,
-        listBase: level * capacity + offsets.array[m],
-        level,
+        listBase: slot * capacity + offsets.array[m],
+        // The list it draws (FADE + level for a fade draw).
+        level: slot,
         model: m,
         local: p.local.clone(),
         localInverse: p.local.clone().invert(),
@@ -1208,12 +1307,31 @@ export function createGpuModels(
       };
       writeDraw(d, mesh);
       group.add(mesh);
-      draws.push({ mesh, counter: m * S + level, tris: count / 3, seen: performance.now() / 1000 });
+      draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000 });
       lvl.draws.push(draws[d]);
+      if (fade) fades.push(mesh);
     });
     args.needsUpdate = true;
     drawCounter.needsUpdate = true;
     markLoaded(model, level);
+    // Its copies fade only once the fade draws' pipelines are made, off the
+    // frame: made in it, they stopped the frame; skipped until made (the
+    // scene's draws, scene.ts drawAsync), a copy in the band blinked out.
+    const fadeReady = () => {
+      fadesReady.add(m * L + level);
+      requestRender();
+    };
+    if (!FADES) {
+      // No fade draws: the cull never finds this level's fade bit.
+    } else if (warm && fades.length) {
+      // A stand-in parent that only lists them (compileAsync walks what it
+      // is given), with its matrices left alone: updated from it, theirs
+      // would lose the group's place.
+      const holder = new THREE.Group();
+      holder.matrixWorldAutoUpdate = false;
+      holder.children = fades;
+      void Promise.all([warm(holder)]).catch(() => {}).finally(fadeReady);
+    } else fadeReady();
     if (level === L - 1 && cardWanted.has(model)) cardFor(model, lvl.parts);
     requestRender();
   };
@@ -1316,7 +1434,7 @@ export function createGpuModels(
     const layer: N = uniform(0, "int").onObjectUpdate(({ object }: N) => object.userData.cardLayer);
     // A kind drawn darker than baked (impostors.ts cardShade: the houses in their towns).
     const shade: N = uniform(new THREE.Vector3(1, 1, 1)).onObjectUpdate(({ object }: N) => object.userData.cardShade);
-    const idx = vertex.list.element(listBase.add(instanceIndex));
+    const idx = copyAt(listBase);
     const py: N = vertex.pos.element(idx);
     const ss: N = vertex.scale.element(idx);
     const scale: N = ss.x;
@@ -1347,6 +1465,9 @@ export function createGpuModels(
     // models round it get it: no step at the hand-off in a valley.
     const land: N = giCardFactor(py.xz);
     m.colorNode = vec4(land ? rgb.mul(u.tint).mul(shade).mul(land) : rgb.mul(u.tint).mul(shade), atlas.a);
+    // A card coming in as its model's last level goes (FADE): it already
+    // discards (alphaTest), so it takes its fade in its own draw.
+    m.maskNode = fadeKeep(listBase);
     pageMaterials.set(page, m);
     return m;
   };
@@ -1357,7 +1478,7 @@ export function createGpuModels(
     const meters: N = uniform(new THREE.Vector3()).onObjectUpdate(({ object }: N) => object.userData.meters);
     const colour: N = uniform(new THREE.Color()).onObjectUpdate(({ object }: N) => object.userData.colour);
     const kind: N = uniform(0).onObjectUpdate(({ object }: N) => object.userData.kind);
-    const idx = vertex.list.element(listBase.add(instanceIndex));
+    const idx = copyAt(listBase);
     const py: N = vertex.pos.element(idx);
     const ss: N = vertex.scale.element(idx);
     const size: N = meters.mul(ss.x).mul(ss.yzw).mul(vec3(0.92, 0.85, 0.92));
@@ -1403,7 +1524,7 @@ export function createGpuModels(
       tile,
       into: { target: page.target!, layer },
       light: bakeLight(scene),
-      warm: warmBake ? (into) => warmBake(object, into as never) : undefined,
+      warm: warm ? (into) => warm(object, into as never) : undefined,
     });
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
@@ -1778,6 +1899,7 @@ export function createGpuModels(
           any = true;
           wantCard(modelNames[m]);
         }
+        for (let l = 0; l < L; l++) if (want[m * W + L + 1 + l]) any = true;
       }
       if (any) {
         wanted.array.fill(0);
@@ -1790,6 +1912,12 @@ export function createGpuModels(
       let copies = 0;
       counted.fill(0);
       const at = performance.now() / 1000;
+      // Fade draws and cards asked to be shown (the cull's FADE bits).
+      for (const d of draws) {
+        const ud = d.mesh.userData;
+        const slot = ud.level as number;
+        if (slot >= FADE ? want[ud.model * W + L + 1 + slot - FADE] : slot === CARD && want[ud.model * W + L]) d.seen = at;
+      }
       for (const d of draws) {
         const n = d.counter < drawn.length ? drawn[d.counter] : 0;
         if (!n) continue;
@@ -1907,7 +2035,17 @@ export function createGpuModels(
     }
     far.value = camera.far;
     pixels.value = renderer.domElement.clientHeight / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    lod.value = lodByHand ?? lodScale(renderer as unknown as Parameters<typeof lodScale>[0], camera.fov) * budgetBias;
+    // Eased toward the scale wanted (~0.4 s): the triangle budget's steps
+    // and dynamic resolution's moved every limit at once, and everything
+    // near one popped together; eased, copies go through their fade bands.
+    const lodWanted = lodByHand ?? lodScale(renderer as unknown as Parameters<typeof lodScale>[0], camera.fov) * budgetBias;
+    if (lodByHand !== null || !lodNow) lodNow = lodWanted;
+    else {
+      lodNow += (lodWanted - lodNow) * (1 - Math.exp(-Math.min(dt.value, 0.25) / 0.4));
+      if (Math.abs(lodWanted - lodNow) > lodWanted * 0.002) requestRender();
+      else lodNow = lodWanted;
+    }
+    lod.value = lodNow;
     passes.cull.count = Math.max(1, instances.length);
     passes.reset.count = Math.max(1, modelNames.length * S);
     passes.args.count = Math.max(1, draws.length);
@@ -1952,6 +2090,24 @@ export function createGpuModels(
     if (step > Math.max(0.0005, 0.25 * Math.max(eye.value.y, 1e-4))) for (const d of draws) d.seen = now;
     lastEye.copy(eye.value);
     for (const d of draws) d.mesh.visible = now - d.seen < 2 && !hidden?.has(modelNames[d.mesh.userData.model]);
+    // The fade draws and cards shown now, for the next cull (FADE).
+    shownBits.fill(0);
+    for (const d of draws) {
+      if (!d.mesh.visible) continue;
+      const ud = d.mesh.userData;
+      const slot = ud.level as number;
+      if (slot >= FADE && fadesReady.has(ud.model * L + slot - FADE)) shownBits[ud.model] |= 1 << slot;
+      else if (slot === CARD) shownBits[ud.model] |= 1 << CARD_SHOWN;
+    }
+    const keep = ~(((1 << L) - 1) << FADE) & ~(1 << CARD_SHOWN);
+    const lm = loadedMask.array as Uint32Array;
+    for (let m = 0; m < modelNames.length; m++) {
+      const next = (lm[m] & keep) | shownBits[m];
+      if (next !== lm[m]) {
+        lm[m] = next;
+        loadedDirty = true;
+      }
+    }
     if (!reading && now - lastRead > 0.2) {
       lastRead = now;
       readBack();
@@ -1965,6 +2121,8 @@ export function createGpuModels(
     }
   };
   let trailing = 0;
+  const fadesReady = new Set<number>();
+  const shownBits = new Uint32Array(MAX_MODELS);
   const lastEye = new THREE.Vector3(Infinity, 0, 0);
 
   // [reflections hook, row 48] The water's mirror (webgpu/reflections.ts)
