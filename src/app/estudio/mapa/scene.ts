@@ -363,6 +363,7 @@ export async function createMapScene(
       dome: gpu.skyDomeMaterial,
       pmrem: () => gpu.pmremFor(renderer) as unknown as ReturnType<Parameters<typeof createSky>[4]["pmrem"]>,
       cubeTarget: gpu.skyCubeTarget as unknown as Parameters<typeof createSky>[4]["cubeTarget"],
+      draws: gpu.asyncDraws(renderer, () => true, () => requestRender(), params.get("pipelines") === "frame"),
     }
   );
   let timeFlowing = false;
@@ -1895,7 +1896,12 @@ export async function createMapScene(
   disposables.push(reflections);
 
   // --- Real-size towns and the 3D models ----------------------------------------
-  const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work);
+  const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work, (object, into) => {
+    // In the chain of warms, one at a time; frames go on meanwhile.
+    const run = () => (disposed || !post ? undefined : post.warm(object as never, undefined, false, into as never));
+    warmChain = warmChain.then(run, run);
+    return warmChain;
+  });
   const models = gpuModels;
   // [crowds hook, #13] The towns' crowds stepped on the GPU (webgpu/crowd.ts); `?gente=cpu` on the CPU as before.
   // --- Feet on hills: the ground round the camera (webgpu/models.ts) --------------
@@ -2577,14 +2583,42 @@ export async function createMapScene(
   const peopleFilter = (m: import("./models").ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
   const wakes = createWakes(scene); // [wakes hook, row 32]
   disposables.push(wakes);
+  // The contact shadows' and the wakes' share of a new list (their sorting
+  // of ~175,000 copies: 40-55 ms a list on a slow device), on the frame
+  // budget; the shadows and foam of the list before stay meanwhile.
+  let asideHandle: import("./frameWork").WorkHandle | null = null;
+  const ASIDE_AT_ONCE = 20000;
+  const setAside = (list: import("./models").ModelInstance[]) => {
+    asideHandle?.cancel();
+    asideHandle = null;
+    if (list.length < ASIDE_AT_ONCE) {
+      contact?.set(list);
+      wakes.setCopies(list);
+      return;
+    }
+    const steps = function* () {
+      if (contact) yield* contact.setSteps(list);
+      yield* wakes.setCopiesSteps(list);
+    };
+    const handle: import("./frameWork").WorkHandle = work.add("copies aside", steps(), {
+      onDone: () => {
+        if (asideHandle === handle) asideHandle = null;
+        requestRender();
+      },
+    });
+    asideHandle = handle;
+  };
   const pushModels = () => {
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
       : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
-    contact?.set(list);
     models.set(list);
-    wakes.setCopies(list); // [wakes hook, row 32]
+    setAside(list); // [wakes hook, row 32]
   };
+  // Changes found in one frame (the trees, travellers, field workers and
+  // creation's animals each move their copies as the camera goes) make one
+  // new list, not one each: each list is ~175,000 copies to hand over.
+  let modelsChanged = false;
   campChanged = (ground) => {
     pushModels();
     // No trees or grass among the tents of a camp that has just come.
@@ -2808,6 +2842,12 @@ export async function createMapScene(
     renderer.setSize(container.clientWidth, container.clientHeight, false);
   };
   const shadowDir = new THREE.Vector3();
+  // The scene's own draws (its objects and their shadows) make a pipeline
+  // they lack asynchronously (webgpu/asyncPipelines.ts): an object is left
+  // out for a frame or a few instead of stopping the frame while the driver
+  // compiles it. The startup and idle warms still make most of them ahead.
+  // ?pipelines=frame: made in the frame, as three does, to compare.
+  const drawAsync = gpu.asyncDraws(renderer, (ro) => ro.scene === scene, () => requestRender(), params.get("pipelines") === "frame");
   const render = () => {
     frame = 0;
     // Pipelines being made (post.warm): nothing is drawn until they are.
@@ -2895,7 +2935,7 @@ export async function createMapScene(
     prof.begin("vegetation");
     // The farmland first (its parcels keep the wild trees out).
     if (farmland.update(controls.target, !pv && !today && distance < 3)) vegetation.reset();
-    if (!pv && vegetation.update(controls.target, distance < 0.8)) pushModels();
+    if (!pv && vegetation.update(controls.target, distance < 0.8)) modelsChanged = true;
     if (terraceWalls(controls.target, pv ? Infinity : distance)) requestRender();
     // Planting and laying out go on a little each frame until done.
     if (farmland.busy() || vegetation.busy()) requestRender();
@@ -2924,21 +2964,25 @@ export async function createMapScene(
     if (wakes.update(camera.position, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance);
     prof.begin("travel");
-    if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) pushModels();
+    if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) modelsChanged = true;
     prof.end("travel");
     // [countryside hook, row 29] The fields' workers (countryside.ts): chosen near the camera, moved by the clock.
     prof.begin("countryside");
-    if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) pushModels();
+    if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) modelsChanged = true;
     if (lifeOn && countryside.instances().length) requestRender();
     prof.end("countryside");
     prof.begin("creation");
     if (creation) {
       const done = creation.update(Math.min(0.1, seconds - lastCreation), distance, lifeOn);
-      if (done.models) pushModels();
+      if (done.models) modelsChanged = true;
       if (done.render || done.models) requestRender();
     }
     lastCreation = seconds;
     prof.end("creation");
+    if (modelsChanged) {
+      modelsChanged = false;
+      pushModels();
+    }
     prof.begin("camp");
     const campNow = performance.now() / 1000;
     if (camp.update(controls.target, sky.hour, lifeOn && !today, campNow - lastCamp)) requestRender();
@@ -3112,7 +3156,9 @@ export async function createMapScene(
       return;
     }
     reflections?.render(performance.now() - movedAt < 100); // [reflections hook, row 48]
-    if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+    drawAsync(() => {
+      if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
+    });
     // (Perf package 1 hook.) The depth just drawn, for the models' occlusion test next frame.
     gpuModels.afterRender(post.depth());
     // For the benchmarks' first minute (scripts/bench-map/perf): when the map was first drawn.
@@ -3433,7 +3479,7 @@ export async function createMapScene(
       reflections: reflections?.debug(), // [reflections hook, row 48]
       babylonRiver, // [reflections hook, row 48]
       waterSurfaceAt: (x: number, z: number) => mirrorPlane(x, z), // [reflections hook, row 48]
-      work: { pending: work.pending, report: work.report },
+      work: { pending: work.pending, report: work.report, resetStats: work.resetStats },
       masonry: masonryStatus,
       paint: paintStatus,
       drawWarm,

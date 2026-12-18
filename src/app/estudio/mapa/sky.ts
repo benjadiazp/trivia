@@ -341,6 +341,8 @@ export type SkyGpu = {
   dome: (u: SkyDomeUniforms, clouds: boolean) => THREE.Material;
   pmrem: () => Pmrem;
   cubeTarget: (size: number) => CubeTarget;
+  /** Wraps the cube map's draw: a cloud layer first lent to it gets its pipelines asynchronously (webgpu/asyncPipelines.ts). */
+  draws?: (draw: () => void) => void;
 };
 
 // The cube map's size: enough for reflections on moving water (the dome
@@ -555,7 +557,12 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     skyDome.scale.setScalar(1000);
     const lent = reflected.filter((o) => o.visible && o.parent).map((o) => [o, o.parent!] as const);
     for (const [o] of lent) skyScene.add(o);
-    cubeCamera.update(renderer, skyScene);
+    // A cloud layer lent here for the first time (as the camera comes under
+    // it) had its pipelines made inside this frame; now it is left out of
+    // the cube map until they are ready, a moment (redrawn every
+    // CLOUD_REFRESH while clouds show).
+    if (gpu.draws) gpu.draws(() => cubeCamera.update(renderer, skyScene));
+    else cubeCamera.update(renderer, skyScene);
     for (const [o, parent] of lent) parent.add(o);
     const t1 = performance.now();
     cubeMs = t1 - t0;

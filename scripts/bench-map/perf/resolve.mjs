@@ -2,7 +2,9 @@
 // node resolve.mjs probe-calle.json
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
-const ROOT = new URL("../../../", import.meta.url).pathname.replace(/\/$/, "");
+import { fileURLToPath } from "node:url";
+// fileURLToPath, not .pathname: on Windows that gives "/C:/...", which no file call finds.
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url)).replace(/[\\/]$/, "");
 const require = createRequire(ROOT + "/package.json");
 const { SourceMapConsumer } = require("source-map-js");
 // The build named: this checkout's, or another one served with --url (BENCH_BUILD=<project dir>).

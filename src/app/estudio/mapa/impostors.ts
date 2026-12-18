@@ -108,7 +108,7 @@ export const cardShade = (model: string): [number, number, number] => (/^(house-
 export function* bakeImpostorSteps(
   renderer: WebGPURenderer,
   object: THREE.Object3D,
-  opts: { tile: number; into?: { target: THREE.RenderTarget; layer: number }; light?: BakeLight }
+  opts: { tile: number; into?: { target: THREE.RenderTarget; layer: number }; light?: BakeLight; warm?: (into: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }) => Promise<unknown> }
 ): Generator<unknown, Impostor, undefined> {
   // Into a target of its own, or a layer of one shared by many cards (`into`, webgpu/models.ts).
   const TILE = opts.tile;
@@ -145,6 +145,19 @@ export function* bakeImpostorSteps(
   const distance = size / 2 / Math.tan(((fov / 2) * Math.PI) / 180);
   const camera = new THREE.PerspectiveCamera(fov, 1, distance - size, distance + size);
 
+  // Its pipelines compiled first, off the frame (`warm`: post.warm into this
+  // target, with this scene's lights): made by the first view's render, they
+  // stopped that frame while the driver compiled them (a card baked here
+  // while zooming in on a village; package 6). The camera at the first view,
+  // since the compile skips what it can't see.
+  if (opts.warm) {
+    camera.position.copy(center).addScaledVector(new THREE.Vector3(0, Math.sin((ELEVATIONS[0] * Math.PI) / 180), Math.cos((ELEVATIONS[0] * Math.PI) / 180)), distance);
+    camera.lookAt(center);
+    camera.updateMatrixWorld();
+    let done = false;
+    void opts.warm({ target, camera, scene }).finally(() => (done = true));
+    while (!done) yield;
+  }
   const previousClear = new THREE.Color();
   const previousViewport = new THREE.Vector4();
   const previousScissorBox = new THREE.Vector4();

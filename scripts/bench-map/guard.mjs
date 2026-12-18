@@ -28,6 +28,13 @@ export function track(proc) {
 }
 /** Kills a process and everything it started (Chrome's helpers). */
 export function killTree(pid, signal = "SIGTERM") {
+  // Windows has no pgrep: taskkill ends the whole tree itself.
+  if (process.platform === "win32") {
+    try {
+      execSync(`taskkill /pid ${pid} /T /F`, { stdio: "ignore" });
+    } catch {}
+    return;
+  }
   try {
     const kids = execSync(`pgrep -P ${pid}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
       .split("\n")

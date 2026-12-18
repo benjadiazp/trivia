@@ -29,6 +29,8 @@ const NATURAL = ["#ece6d8", "#e3dac6", "#cdbf9f", "#b9b3a6", "#c8b28a", "#a88b66
 /** The dyes, faded as clothes worn in the sun are; the last but one is purple. */
 const DYES = ["#8e3b2e", "#a8574a", "#3e4f72", "#6d7f9a", "#c49a3a", "#b07c3a", "#6b6f3e", "#5e4532", "#3a302a", "#9a5a3c", "#4f6660", "#7d6248", "#9c6b5a", "#8a9bb0", "#5c3a55", "#ddd2b8"].map(rgbOf);
 const PURPLE = DYES.length - 2;
+// The dyes anyone may wear (purple is picked apart, rarely): made once, not per copy placed.
+const COMMON = DYES.map((_, i) => i).filter((i) => i !== PURPLE);
 
 type Zone = [number, number, number, number, number];
 const zones = ZONES as unknown as Record<string, { face: [number, number]; groups: Zone[] }>;
@@ -77,8 +79,7 @@ export function dressCode(model: string, copy: { position: { x: number; z: numbe
   if (!dressable(model)) return 0;
   const seed = seedOf(copy);
   const pick = (salt: number, n: number) => Math.min(n - 1, Math.floor(rand(seed, salt) * n));
-  const common = DYES.map((_, i) => i).filter((i) => i !== PURPLE);
-  const dye = rand(seed, 9) < 0.01 ? PURPLE : common[pick(3, common.length)];
+  const dye = rand(seed, 9) < 0.01 ? PURPLE : COMMON[pick(3, COMMON.length)];
   const code = pick(2, 8) | (dye << 3) | (pick(4, 4) << 7) | (pick(5, 8) << 9) | (pick(6, 8) << 12) | (pick(7, 8) << 15) | ((CARRY ?? kitPick(model, rand(seed, 11))) << 18);
   return -(code + 1);
 }

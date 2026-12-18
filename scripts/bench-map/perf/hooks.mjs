@@ -2,6 +2,8 @@
 // Installed before the page: GPU object inventory, pipeline compiles, React commits.
 export const PRE = `
 (() => {
+  // Deep enough to get past three's own frames to the map's code that drew.
+  Error.stackTraceLimit = 40;
   window.__gpu = { tex: new Map(), buf: new Map(), pipes: [], shaders: 0, shaderMs: 0, pipeMs: 0 };
   const bpp = (f) => /^(rgba32|rg32float.*)/.test(f) ? 16 : /rgba16|rg32/.test(f) ? 8 : /^(rgba8|bgra8|rg16|r32|depth32|depth24|rgb10|rg11|rgb9)/.test(f) ? 4 : /^(rg8|r16|depth16)/.test(f) ? 2 : /^r8/.test(f) ? 1 : /bc1|etc2-rgb8|eac-r11/.test(f) ? 0.5 : /bc|astc-4x4|etc2-rgba|eac-rg/.test(f) ? 1 : 4;
   let tid = 0;
@@ -35,7 +37,7 @@ export const PRE = `
   P.createShaderModule = function (d) { const t0 = performance.now(); const r = cs.call(this, d); window.__gpu.shaders++; window.__gpu.shaderMs += performance.now() - t0; return r; };
   for (const name of ["createRenderPipeline", "createComputePipeline"]) {
     const f = P[name];
-    P[name] = function (d) { const t0 = performance.now(); const r = f.call(this, d); const ms = performance.now() - t0; window.__gpu.pipeMs += ms; window.__gpu.pipes.push({ t: t0, ms, kind: name, label: d.label || "", async: false, fmt: (d.fragment?.targets ?? []).map((t) => t?.format ?? "-").join("+") + "|" + (d.depthStencil?.format ?? "") + "|" + (d.multisample?.count ?? 1) + "|" + (d.primitive?.cullMode ?? ""), stack: name === "createComputePipeline" ? (new Error().stack || "").split("\\n").slice(2, 14).map((x) => x.trim().replace(/^at /, "").replace(/https?:\\/\\/[^/]+\\/_next\\/static\\/chunks\\//, "")).join(" < ") : undefined }); return r; };
+    P[name] = function (d) { const t0 = performance.now(); const r = f.call(this, d); const ms = performance.now() - t0; window.__gpu.pipeMs += ms; window.__gpu.pipes.push({ t: t0, ms, kind: name, label: d.label || "", async: false, fmt: (d.fragment?.targets ?? []).map((t) => t?.format ?? "-").join("+") + "|" + (d.depthStencil?.format ?? "") + "|" + (d.multisample?.count ?? 1) + "|" + (d.primitive?.cullMode ?? ""), stack: (new Error().stack || "").split("\\n").slice(2, 40).map((x) => x.trim().replace(/^at /, "").replace(/https?:\\/\\/[^/]+\\/_next\\/static\\/chunks\\//, "")).join(" < ") }); return r; };
   }
   for (const name of ["createRenderPipelineAsync", "createComputePipelineAsync"]) {
     const f = P[name];

@@ -54,6 +54,7 @@ class RouteLineMaterial extends THREE.Line2NodeMaterial {
 export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>
   new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], new RouteLineMaterial(look)) as unknown as import("three").Object3D;
 export { createGpuWater } from "./water";
+export { asyncDraws } from "./asyncPipelines";
 
 /**
  * A WebGPURenderer on the WebGPU backend (three would silently fall back to
@@ -81,6 +82,7 @@ export async function createRenderer(timing: boolean) {
     return null;
   }
   releaseWithGeometry(renderer);
+  keepPipelines(renderer);
   return renderer;
 }
 
@@ -94,7 +96,7 @@ export async function createRenderer(timing: boolean) {
  * after a forced collection, grew 40-90 MB every round of five years
  * (bench:mapa's year switch) while the GPU memory stayed flat. Here a geometry's dispose also lets go of the render
  * objects drawing it; a mesh drawn again gets a new one (its pipeline is
- * cached), as three did before.
+ * cached, keepPipelines), as three did before.
  */
 function releaseWithGeometry(renderer: THREE.WebGPURenderer) {
   type RO = { geometry: THREE.EventDispatcher<{ dispose: object }>; onGeometryDispose: () => void; dispose: () => void };
@@ -112,6 +114,54 @@ function releaseWithGeometry(renderer: THREE.WebGPURenderer) {
     };
     ro.geometry.addEventListener("dispose", ro.onGeometryDispose);
     return ro;
+  };
+}
+
+/**
+ * three frees a pipeline, and its shader programs, as soon as nothing draws
+ * with it. The map often throws a geometry away just before it draws the
+ * next one with the same material: the roads' near mask while zooming (it
+ * is redrawn at every ×1.5 of the distance), a town's swap, a line. So each
+ * time, the shader was compiled again inside a frame, which on an iPad's
+ * Safari is a pause of tens to hundreds of milliseconds: 27 of them in one
+ * zoom from 20 km to the street (package 6, plans/performance-assessment.md).
+ * Here a pipeline or program with no users is kept, ready for the next
+ * user. Only past RETIRED_CAP of them are the oldest still unused let go,
+ * so shaders made once and never again don't pile up for good.
+ */
+const RETIRED_CAP = 400;
+function keepPipelines(renderer: THREE.WebGPURenderer) {
+  type Program = { usedTimes: number };
+  type Pipeline = { usedTimes: number; cacheKey: string };
+  type Pipelines = { _releasePipeline(p: Pipeline): void; _releaseProgram(p: Program): void; caches: Map<string, Pipeline> };
+  const pipelines = (renderer as unknown as { _pipelines?: Pipelines })._pipelines;
+  if (!pipelines?._releasePipeline || !pipelines._releaseProgram) return;
+  const releasePipeline = pipelines._releasePipeline.bind(pipelines);
+  const releaseProgram = pipelines._releaseProgram.bind(pipelines);
+  // In the order they were last let go; one used again is skipped when its turn comes.
+  const retired = new Map<Pipeline | Program, "pipeline" | "program">();
+  pipelines._releasePipeline = (p) => {
+    retired.delete(p);
+    retired.set(p, "pipeline");
+    trim();
+  };
+  pipelines._releaseProgram = (p) => {
+    retired.delete(p);
+    retired.set(p, "program");
+    trim();
+  };
+  const trim = () => {
+    if (retired.size <= RETIRED_CAP) return;
+    for (const [p, kind] of retired) {
+      if (retired.size <= RETIRED_CAP * 0.75) break;
+      retired.delete(p);
+      if (p.usedTimes > 0) continue;
+      // A pipeline still cached under its key is the one let go; a program
+      // goes only once no kept pipeline holds it (they go first, in order).
+      if (kind === "pipeline") {
+        if (pipelines.caches.get((p as Pipeline).cacheKey) === p) releasePipeline(p as Pipeline);
+      } else releaseProgram(p);
+    }
   };
 }
 

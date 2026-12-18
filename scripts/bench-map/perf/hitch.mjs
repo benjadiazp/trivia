@@ -62,6 +62,13 @@ export const ACTIONS = {
   fly: { setup: JERUSALEN, act: `mapa.scene.flyTo(["capernaum"], { distance: 0.1 })` },
   // Row 48: flying to the Mar de Galilea and 1.2 km out over the water toward its middle once the flight is over, looking back across it (the water's mirror's first frames: its own pipelines).
   lago: { setup: JERUSALEN, act: `(async () => { mapa.scene.flyTo(["capernaum"], { distance: 0.05 }); const D = mapa.scene.debug(); const at = D.camera.position.clone(); await B.sleep(1500); for (let i = 0, still = 0; i < 60 && still < 3; i++) { await B.sleep(150); still = D.camera.position.distanceTo(at) < 1e-7 ? still + 1 : 0; at.copy(D.camera.position); } const t = D.controls.target; const [lx, lz] = D.project(32.83, 35.59); const k = 0.12 / Math.hypot(lx - t.x, lz - t.z); D.camera.position.set(t.x + (lx - t.x) * k, t.y + 0.03, t.z + (lz - t.z) * k); D.controls.update(); window.__lagoPosed = performance.now(); })()` },
+  // The owner's freezes "at different distances": from 20 km over Jerusalén
+  // down to the street in 8 s at an even rate in the log of the distance,
+  // then back out in 6 s, the camera's angle kept (run with --secs 16).
+  zoom: {
+    setup: JERUSALEN,
+    act: `(() => { const D = mapa.scene.debug(); const t = D.controls.target.clone(); const dir = D.camera.position.clone().sub(t).normalize(); const far = 2, near = 0.004; const t0 = performance.now(); const step = () => { const s = (performance.now() - t0) / 1000; const k = s < 8 ? s / 8 : Math.max(0, 1 - (s - 8) / 6); D.camera.position.copy(t).addScaledVector(dir, far * Math.pow(near / far, k)); D.controls.update(); if (s < 14) requestAnimationFrame(step); }; requestAnimationFrame(step); })()`,
+  },
 };
 
 const A = ACTIONS[VIEW];
@@ -108,6 +115,7 @@ try {
     // Frames in which the camera moved (a moving view shows new model draws at once, unwarmed).
     const cam = mapa.scene.debug().camera; let camMoved = 0; const lastCam = cam.position.clone(); let watching = true;
     const watch = () => { if (!watching) return; if (!cam.position.equals(lastCam)) { camMoved++; lastCam.copy(cam.position); } requestAnimationFrame(watch); }; requestAnimationFrame(watch);
+    mapa.scene.debug().work?.resetStats?.();
     const t0 = performance.now();
     window.__t0 = t0;
     ${A.act};
@@ -124,7 +132,9 @@ try {
       // scene's objects uses each sync one's material (the label ends in the material's id).
       pipelinesSync: window.__gpu.pipes.slice(g0).filter((p) => !p.async).length,
       pipelinesAsync: window.__gpu.pipes.slice(g0).filter((p) => p.async).length,
-      computeStacks: window.__gpu.pipes.slice(g0).filter((p) => p.stack).map((p) => p.stack),
+      computeStacks: window.__gpu.pipes.slice(g0).filter((p) => p.stack && p.kind === "createComputePipeline").map((p) => p.stack),
+      // Every render pipeline made in a frame, with who asked for it (by stack).
+      renderStacks: window.__gpu.pipes.slice(g0).filter((p) => p.stack && p.kind !== "createComputePipeline").map((p) => p.label + " " + p.fmt + " :: " + p.stack),
       syncWho: (() => {
         const users = new Map();
         // Unnamed groups named by the scene.debug() part that holds them (models, towns...).
@@ -182,6 +192,7 @@ else {
   if (res.pipelinesBy?.length) console.log(`  made in a frame ${res.pipelinesSync}, by a warm ${res.pipelinesAsync}; draw warm in the action ${JSON.stringify(res.drawWarm)}, camera moved in ${res.camMoved} frames`);
   if (res.errors?.length) console.log(`  page errors and warnings: ${res.errors.length}: ${res.errors.slice(0, 3).join(" | ")}`);
   if (res.warms?.length) console.log(`  warms: ${res.warms.map((w) => `${w.at} ms ${w.target}: ${w.visible} meshes shown, ${w.walked} walked`).join("; ")}`);
+  for (const s of res.renderStacks ?? []) console.log(`  render pipeline made in a frame: ${s.split(" :: ")[0]} :: ${s.split(" :: ")[1].split(" < ").map((f) => srcName(f.replace(/^(.*?) \((.*)\)$/, "$1 $2"))).filter((f) => !/three\//.test(f)).slice(0, 5).join(" < ")}`);
   for (const s of res.computeStacks ?? []) console.log(`  compute pipeline made in a frame: ${s.split(" < ").map((f) => srcName(f.replace(/^(.*?) \((.*)\)$/, "$1 $2"))).filter((f) => !/three\//.test(f)).slice(0, 4).join(" < ")}`);
   if (res.syncWho?.length) console.log(`  made in a frame, by user: ${res.syncWho.slice(0, 30).map(([k, n]) => `${n} ${k}`).join(" | ")}`);
   if (res.towns) console.log(`  towns: ${JSON.stringify(res.towns).slice(0, 400)}`);

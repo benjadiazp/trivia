@@ -118,6 +118,15 @@ export function createWakes(scene: THREE.Scene) {
     setCopies(list: ModelInstance[]) {
       boats = list.filter((i) => BEAM[i.model] != null);
     },
+    /** As setCopies, a stretch of the list a step (frameWork.ts; the boats tracked stay until the last). */
+    *setCopiesSteps(list: ModelInstance[], chunk = 40000): Generator<unknown, void, undefined> {
+      const next: ModelInstance[] = [];
+      for (let j = 0; j < list.length; j++) {
+        if (BEAM[list[j].model] != null) next.push(list[j]);
+        if (j % chunk === chunk - 1) yield "wakes list";
+      }
+      boats = next;
+    },
     /** Each frame: tracks the boats and lays the foam along their tracks (seconds below 0: none). True when there is foam to draw. */
     update(eye: THREE.Vector3, seconds: number) {
       // Life off, or far out: no foam.

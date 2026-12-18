@@ -759,7 +759,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
      * hidden meanwhile, the caller's part): each frame then starts from the
      * renderer's own target and outputs (render), and `compiling` is set.
      */
-    async warm(target: THREE.Object3D = scene, reveal?: () => () => void, hold = true, into?: { target: THREE.RenderTarget; camera: THREE.Camera } | null) {
+    async warm(target: THREE.Object3D = scene, reveal?: () => () => void, hold = true, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene?: THREE.Scene } | null) {
       if (!built) built = build();
       const r = renderer as unknown as { _initialized: boolean; init(): Promise<unknown> };
       if (!r._initialized) await r.init();
@@ -812,7 +812,9 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
           renderer.setMRT(scenePass.getMRT());
         }
         const eye = into?.camera ?? camera;
-        pending = target === scene ? renderer.compileAsync(scene, eye, null, onProgress) : renderer.compileAsync(target, eye, scene, onProgress);
+        // `into.scene`: compiled with that scene's lights and environment
+        // (a card bake's own), which are part of the pipelines' keys.
+        pending = target === scene ? renderer.compileAsync(scene, eye, null, onProgress) : renderer.compileAsync(target, eye, into?.scene ?? scene, onProgress);
       } finally {
         renderer.setRenderTarget(currentTarget);
         renderer.setMRT(currentMRT);

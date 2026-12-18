@@ -588,13 +588,36 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       dirty = true;
     };
     placed(driven.slotOf);
+    // Its passes' pipelines, compiled off the frame (renderer.compileComputeAsync):
+    // made in the frame that first ran them, they stopped it while the
+    // driver compiled (tens to hundreds of ms in Safari), as each town's
+    // crowd arrived while zooming in (package 6). The walkers stand still
+    // until then, a moment.
+    let compiled = false;
+    let compiling = 0;
+    const compile = () => {
+      compiled = false;
+      const ticket = ++compiling;
+      driven.renderer
+        .compileComputeAsync(passes)
+        .catch(() => {})
+        .finally(() => {
+          if (disposed || ticket !== compiling) return;
+          compiled = true;
+          dirty = true;
+          o.requestRender();
+        });
+    };
     return {
       /** This frame's passes (none when there is nothing to step or write). */
       passes(f: number) {
-        if (disposed || (!dirty && pending <= 0)) return null;
+        if (disposed || !compiled || (!dirty && pending <= 0)) return null;
         if (madeFor !== driven.positions().generation) {
           make();
           placed(driven.slotOf);
+          // New nodes: compiled off the frame again before they run.
+          compile();
+          return null;
         }
         dtU.value = Math.min(0.25, pending);
         frameU.value = f;
@@ -640,12 +663,12 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       shader: () => (driven.renderer as unknown as { _nodes: { getForCompute: (n: N) => { computeShader: string } } })._nodes.getForCompute(passes[1]).computeShader,
       /** For ?depurar: the patch, the arrivals read back. */
       report: () => ({ people: N, members: M, ground: patch.kind, groundError: patch.error / METER, arrivals, pool: poolHead, poolCap }),
-      /** The first passes now (their pipelines made here, on the frame budget, not in a frame). */
+      /** Its passes made and compiled (off the frame); they run once that is done. */
       warm() {
         make();
         placed(driven.slotOf);
         dtU.value = 0;
-        driven.renderer.compute(passes);
+        compile();
       },
       dispose() {
         disposed = true;
@@ -665,7 +688,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
   }
 
   return {
-    /** A town's crowd on the GPU (warmed at once: call from a frame-budget step). */
+    /** A town's crowd on the GPU (its passes compiled off the frame, then run). */
     add(input: TownCrowdInput) {
       off ??= register();
       const t = makeTown(input);

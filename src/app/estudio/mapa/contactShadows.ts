@@ -120,37 +120,58 @@ export function createContactShadows(scene: THREE.Scene) {
     driven: { texture, scene },
     /** The copies on the map (those that cast are kept). */
     set(all: ModelInstance[]) {
-      still = [];
-      moving = [];
+      const g = this.setSteps(all);
+      while (!g.next().done);
+    },
+    /**
+     * As set, a stretch of copies a step (frameWork.ts): the whole list
+     * (~175,000 copies with the trees) took ~10 ms on the Mac and 40+ on a
+     * slow device, and it came at every change of the copies (package 6).
+     * The cards drawn stay the old ones until the last step.
+     */
+    *setSteps(all: ModelInstance[], chunk = 20000): Generator<unknown, void, undefined> {
+      const nextStill: ModelInstance[] = [];
+      const nextMoving: ModelInstance[] = [];
       // [crowds hook, #13] A crowd stepped on the GPU draws its own cards
       // (webgpu/crowd.ts), from the places the GPU wrote this frame: from
       // here they would trail its walkers by the read-back's 0.2 s.
-      for (const i of all) if (casts(i.model) && !i.driven) (i.dynamic ? moving : still).push(i);
+      for (let j = 0; j < all.length; j++) {
+        const i = all[j];
+        if (casts(i.model) && !i.driven) (i.dynamic ? nextMoving : nextStill).push(i);
+        if (j % chunk === chunk - 1) yield "contact list";
+      }
       // Sorted by cell: a count per cell, then each copy into its cell's stretch.
-      const keys = new Float64Array(still.length);
-      cells.clear();
+      const keys = new Float64Array(nextStill.length);
+      const nextCells = new Map<number, number>();
       const counts: number[] = [];
-      for (let i = 0; i < still.length; i++) {
-        const k = cellOf(still[i].position.x, still[i].position.z);
+      for (let i = 0; i < nextStill.length; i++) {
+        const k = cellOf(nextStill[i].position.x, nextStill[i].position.z);
         keys[i] = k;
-        let c = cells.get(k);
+        let c = nextCells.get(k);
         if (c === undefined) {
           c = counts.length;
-          cells.set(k, c);
+          nextCells.set(k, c);
           counts.push(0);
         }
         counts[c]++;
+        if (i % chunk === chunk - 1) yield "contact cells";
       }
-      cellEnd = new Int32Array(counts.length);
+      const nextEnd = new Int32Array(counts.length);
       const fill = new Int32Array(counts.length);
       let at = 0;
       for (let c = 0; c < counts.length; c++) {
         fill[c] = at;
         at += counts[c];
-        cellEnd[c] = at;
+        nextEnd[c] = at;
       }
-      order = new Int32Array(still.length);
-      for (let i = 0; i < still.length; i++) order[fill[cells.get(keys[i])!]++] = i;
+      const nextOrder = new Int32Array(nextStill.length);
+      for (let i = 0; i < nextStill.length; i++) nextOrder[fill[nextCells.get(keys[i])!]++] = i;
+      still = nextStill;
+      moving = nextMoving;
+      cells.clear();
+      for (const [k, c] of nextCells) cells.set(k, c);
+      cellEnd = nextEnd;
+      order = nextOrder;
       // Written again next frame.
       from.set(Infinity, 0, 0);
     },

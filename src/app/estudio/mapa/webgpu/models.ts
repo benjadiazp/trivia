@@ -117,7 +117,15 @@ const flagsOf = (inst: ModelInstance) =>
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
 
-export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer, requestRender: () => void, work?: FrameWork) {
+export function createGpuModels(
+  scene: THREE.Scene,
+  camera: THREE.PerspectiveCamera,
+  renderer: THREE.WebGPURenderer,
+  requestRender: () => void,
+  work?: FrameWork,
+  /** Compiles a card bake's pipelines off the frame (scene.ts: post.warm into the bake's target). */
+  warmBake?: (object: THREE.Object3D, into: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }) => Promise<unknown>
+) {
   const group = new THREE.Group();
   /** The copies' origin (originNode): the group stands here. */
   const originAt = new THREE.Vector3();
@@ -216,6 +224,22 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
   let generation = 0;
   const placedListeners = new Set<(slotOf: (inst: ModelInstance) => number) => void>();
   let remakeCull = () => {};
+  // Passes that start later than the first frame (the feet on hills, the
+  // occlusion pyramid, a cull remade for a bigger pyramid) are compiled off
+  // the frame first (renderer.compileComputeAsync) and run once that is
+  // done: compiled in the frame that first ran them, they stopped it while
+  // the driver compiled, at whatever distance people or the pyramid first
+  // came in (package 6, plans/performance-assessment.md).
+  let ikCompiled = false;
+  let hizCompiled = false;
+  // A remade cull not in yet: the one running reads the old pyramid, so no occlusion test.
+  let cullPending = 0;
+  const compileOff = (nodes: N[], done: () => void) => {
+    void renderer
+      .compileComputeAsync(nodes)
+      .catch(() => {})
+      .finally(done);
+  };
   const strides = new THREE.StorageBufferAttribute(new Float32Array(MAX_MODELS).fill(1.4), 1);
 
   const eye = uniform(new THREE.Vector3());
@@ -347,6 +371,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       hizSize.value.set(width, height);
       if (madeFor !== pyramid) {
         madeFor = pyramid;
+        hizCompiled = false;
         const out: N = storage(pyramid, "float", pyramid.count);
         src = texture(tex);
         built = levels.map((_, l) =>
@@ -374,6 +399,10 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
             });
           })().compute(1)
         );
+        const these = pyramid;
+        compileOff(built, () => {
+          if (madeFor === these) hizCompiled = true;
+        });
       }
       src.value = tex;
       levels.forEach((lv, l) => (built[l].count = lv.w * lv.h));
@@ -399,6 +428,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
           key = k;
           make(tex, img.width, img.height);
         }
+        if (!hizCompiled || cullPending) return false;
         lastViewProj.value.copy(viewProj);
         return true;
       },
@@ -779,8 +809,16 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
       })().compute(cap);
     };
     const cull = makeCull();
+    // The old cull goes on meanwhile, without the occlusion test (its
+    // pyramid is the old, smaller one).
     remakeCull = () => {
-      passes.cull = makeCull();
+      const these = passes;
+      const next = makeCull();
+      cullPending++;
+      compileOff([next], () => {
+        cullPending--;
+        if (passes === these) passes.cull = next;
+      });
     };
 
     const argsPass = Fn(() => {
@@ -836,6 +874,11 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
 
     const ik = makeIk(cap, cPos, cAnim, cInfo);
     passes = { reset, cull, args: argsPass, gait, carry, settle, ...ik };
+    ikCompiled = false;
+    const these = passes;
+    compileOff([gait, carry, settle, ik.ikReset, ik.ikPick, ik.ikSolve], () => {
+      if (passes === these) ikCompiled = true;
+    });
     vertex = {
       pos: storage(posYaw, "vec4", cap).toReadOnly(),
       scale: storage(scaleStretch, "vec4", cap).toReadOnly(),
@@ -1356,7 +1399,12 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const tile = cardTile(MODELS[model].meters);
     const page = pageFor(tile);
     const layer = page.used++;
-    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, { tile, into: { target: page.target!, layer }, light: bakeLight(scene) });
+    const imp = yield* bakeImpostorSteps(renderer as unknown as Parameters<typeof bakeImpostorSteps>[0], object as never, {
+      tile,
+      into: { target: page.target!, layer },
+      light: bakeLight(scene),
+      warm: warmBake ? (into) => warmBake(object, into as never) : undefined,
+    });
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
     addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)) });
@@ -1594,8 +1642,15 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
     const moving: ModelInstance[] = [];
     // Driven from outside: last, so the moving copies' upload stops short of them.
     const driven: ModelInstance[] = [];
-    for (const i of list) if (MODELS[i.model]) (i.driven ? driven : i.dynamic ? moving : statics).push(i);
+    // Sorted a stretch a step too: the whole list at once was the step's
+    // 40 ms on a slow device (package 6). The old list is drawn meanwhile.
+    for (let k = 0; k < list.length; k++) {
+      const i = list[k];
+      if (MODELS[i.model]) (i.driven ? driven : i.dynamic ? moving : statics).push(i);
+      if (staged && k % (PLACE_CHUNK * 8) === PLACE_CHUNK * 8 - 1) yield "sort";
+    }
     const next = statics.concat(moving, driven);
+    if (staged && next.length > PLACE_CHUNK * 8) yield "sort";
     const n = next.length;
     if (n > capacity) {
       // New buffers: nothing to carry over, and the old list can't be drawn
@@ -1870,7 +1925,7 @@ export function createGpuModels(scene: THREE.Scene, camera: THREE.PerspectiveCam
         }
       }
     if (instances.length > firstDynamic) frameList.push(passes.gait);
-    if (legsReady.size) {
+    if (legsReady.size && ikCompiled) {
       animTimeC.value = animTime.value;
       passes.ikPick.count = Math.max(1, instances.length);
       frameList.push(passes.ikReset, passes.ikPick, passes.ikSolve);

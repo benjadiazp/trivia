@@ -1774,3 +1774,95 @@ is the matrix to run on a quiet machine (package 0, step 2):
 **The baseline** (`bench/baseline.json`, 49cd28c) predates post-processing
 and the profiler fix. Its `gpu` values are the old quarter figures, so
 `--compare` will flag GPU ×4 until package 0 re-saves it.
+
+## Package 6: freezes while zooming, and smooth levels of detail (owner, 2026-12-18)
+
+The owner: "hiccups and even total freezes at different distances", worst
+on the M4 iPad Air, even in views with little in them; and levels of
+detail that pop. They asked for sturdier optimizations and smoother
+transitions.
+
+**Measured first** (`--hitch zoom`, new: 20 km over Jerusalén down to the
+street in 8 s and back out in 6 s; Windows PC with Chrome for Testing,
+whose CPU is faster than the iPad's):
+- 42–48 pipelines were made inside frames during the zoom, none warmed:
+  - 22–27 for the painted roads' near mask (roads.ts): each new ring
+    geometry disposed the old one first, three released the pipeline with
+    it, and the next draw compiled it again (first taken for card bakes:
+    every model has its offline card);
+  - compute passes started for the first time at some distance: models'
+    passes from `update`, a town's crowd from `add` (`warm()` dispatches
+    them, so the compile is still synchronous, only moved);
+  - a few scene materials (three `MeshBasicNodeMaterial`s on a plain
+    `Mesh`, lines), each made twice (with and without the glow output).
+  - Safari compiles a pipeline far slower than Chrome on Windows: each of
+    these is a likely iPad freeze, and they happen at the distances where
+    something first appears. That fits the report.
+- With `--phone` (CPU ÷4): 15 frames over 100 ms; a 0.5 s one as the zoom
+  starts; budgeted steps far over their budget (placing ~100k copies:
+  the first step 93 ms even on the PC; `dressCode` allocated two arrays
+  per copy).
+- Not the cause: the models' GPU culling (frustum, occlusion pyramid) works,
+  and empty draws are dropped after 2 s. The CPU work that doesn't follow
+  the view (placing copies, building towns, roads) is what overruns.
+
+**Plan:**
+1. No pipeline made inside a frame while the camera moves:
+   - card bakes compile their bake pipelines with `compileAsync` and wait
+     for it (yielding) before drawing;
+   - compute passes compiled with `renderer.compileComputeAsync` before
+     their first dispatch (the models' passes at start, a crowd's before
+     it is added);
+   - the remaining scene materials warmed when they are made.
+2. Budgeted steps kept within the budget: placing copies cut finer (the
+   first step too), no allocation per copy.
+3. Smooth levels:
+   - a copy within a band at each level's limit is drawn by both levels,
+     each dithered (the same pattern, complementary), so one dissolves
+     into the other; the cards the same at the last limit. Only copies in
+     a band pay; their draws use a dithered variant of the material;
+   - the level scale (screen size, triangle budget) eased over about a
+     second instead of jumping;
+   - the next nearer level asked for a little before it is needed;
+   - the far cards tinted by each person's clothes.
+4. Measure again: `--hitch zoom`, with and without `--phone`, and the
+   frame scenarios.
+
+The bench now runs on Windows too (Chrome for Testing's win64 build,
+`taskkill` for its process tree, file paths through `fileURLToPath`).
+
+**Done (steps 1–2, 2026-12-18):**
+- `keepPipelines` (webgpu/index.ts): a pipeline or program let go is kept
+  (up to 400, the oldest dropped first), so a geometry disposed and made
+  again finds its pipeline still there. This was the roads' 25 recompiles.
+- The scene's own draws and the sky's cube map make a missing pipeline
+  asynchronously (webgpu/asyncPipelines.ts, as the water's mirror did): the
+  object is left out for a frame or a few instead of the frame waiting for
+  the compile (the clouds first seen from under them, a crowd, a new
+  material). `?pipelines=frame` restores three's way, to compare.
+- Compute passes compiled with `compileComputeAsync` before their first
+  dispatch: the models' cull, occlusion pyramid and feet, a crowd's steps.
+  Until then the old cull runs, without the occlusion test.
+- Card bakes in the browser compile their pipelines into the bake's target
+  first (post.warm with the bake's scene), then draw.
+- Budgets: copies handed over once a frame at most (trees, travellers,
+  field workers and creation each pushed their own list of ~175,000);
+  the contact shadows' and wakes' sorting of that list and the placement's
+  first pass in steps; `dressCode` no longer allocates.
+- Measured, `--hitch zoom`:
+
+  | | longest | frames > 50 ms | > 100 ms | pipelines made in a frame |
+  |---|---|---|---|---|
+  | PC, before | 133 ms | – | 1 | 48 |
+  | PC, after | 33 ms | 0 | 0 | 0 |
+  | `--phone`, before | 517 ms | 59 | 15 | 13+ |
+  | `--phone`, after | 317 ms | 54 | 11 | 0 |
+
+  The phone proxy's longest frame is the first of the zoom in every run,
+  the old way too, with no script sampled in it: the headless phone
+  emulation waking, not the map (my tab at 4× CPU never went over 153 ms).
+  What remains on the phone proxy is the towns' swap (~170 ms at 4×: the
+  hand-over to roads, farmland and the models) and frames of 80–130 ms of
+  ordinary work at 4× CPU.
+- Seen once in six async runs: a route line's (Line2) pipeline refused by
+  WebGPU for a colour output it lacked; not reproduced since.

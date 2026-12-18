@@ -15,10 +15,12 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // headless copy of it ran, macOS took Chrome for already open and the owner's
 // own Chrome would not start until the bench ended.
 export const CFT_DIR = join(homedir(), ".cache", "chrome-for-testing");
-const CFT_BINARY = "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+// The binary inside a build's folder: the Mac's app bundle, or Windows' exe.
+const CFT_BINARY = process.platform === "win32" ? "chrome.exe" : "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+const CFT_BUILD = process.platform === "win32" ? /^win.*-\d+\.\d+\.\d+\.\d+$/ : /^mac.*-\d+\.\d+\.\d+\.\d+$/;
 const OWNERS_CHROME = "/Applications/Google Chrome.app/";
 
-// Newest build first (folders are named like mac_arm-159.0.8154.59).
+// Newest build first (folders are named like mac_arm-159.0.8154.59 or win64-159.0.8154.59).
 const versionOf = (name) => (name.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/) ?? []).slice(1).map(Number);
 const newestFirst = (a, b) => {
   const [x, y] = [versionOf(a), versionOf(b)];
@@ -40,7 +42,7 @@ export function chromePath() {
     return env;
   }
   const root = join(CFT_DIR, "chrome");
-  const builds = existsSync(root) ? readdirSync(root).filter((d) => /^mac.*-\d+\.\d+\.\d+\.\d+$/.test(d)).sort(newestFirst) : [];
+  const builds = existsSync(root) ? readdirSync(root).filter((d) => CFT_BUILD.test(d)).sort(newestFirst) : [];
   for (const b of builds)
     for (const sub of readdirSync(join(root, b))) {
       const bin = join(root, b, sub, CFT_BINARY);

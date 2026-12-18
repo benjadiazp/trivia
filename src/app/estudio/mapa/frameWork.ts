@@ -152,6 +152,10 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
     fail,
     /** Tasks still queued (the benchmarks wait for none). */
     pending: () => queue.length,
+    /** For the benchmarks: the slowest steps counted from now (an action's own, not the load's). */
+    resetStats() {
+      Object.assign(stats, { longestStep: 0, longestName: "", steps: 0, slow: [] });
+    },
     /** For ?depurar: what is queued and the longest step so far. */
     report: () => ({ queued: queue.map((e) => `${e.name} (${e.steps} steps, ${Math.round(e.ms)} ms)`), ...stats, failed: [...stats.failed], longestStep: Math.round(stats.longestStep * 10) / 10 }),
     dispose() {
