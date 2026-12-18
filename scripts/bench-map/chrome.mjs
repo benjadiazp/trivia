@@ -214,6 +214,16 @@ export function deviceFrom(args) {
   const phone = args.includes("--phone");
   const i = args.indexOf("--throttle");
   const throttle = i >= 0 ? Number(args[i + 1]) : phone ? PHONE.throttle : 1;
+  // --display 2560x1440@1.5: a real screen (CSS size at its pixel ratio:
+  // a 4K panel at 150 %; 1512x982@2 a 14" MacBook Pro), with the map's own
+  // dynamic resolution, as the owner sees it (the default measures a small
+  // window at 1× with the sharpness held).
+  const k = args.indexOf("--display");
+  if (k >= 0) {
+    const m = /^(\d+)x(\d+)(?:@([\d.]+))?$/.exec(args[k + 1] ?? "");
+    if (!m) throw new Error("--display WIDTHxHEIGHT[@ratio]");
+    return { width: +m[1], height: +m[2], dpr: +(m[3] ?? 1), mobile: false, throttle, phone: false, query: "" };
+  }
   return phone
     ? { ...PHONE, throttle, phone: true, query: "&memoria=baja" }
     : { width: 1470, height: 745, dpr: 1, mobile: false, throttle, phone: false, query: "&nitidez=1" };

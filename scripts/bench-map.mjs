@@ -681,7 +681,7 @@ async function runTool(commit) {
   mkdirSync("bench/results", { recursive: true });
   const env = { ...process.env, BENCH_BUILD: opt("build-dir", process.env.BENCH_BUILD ?? process.cwd()) };
   const params = `${MEMORIA && !DEVICE.phone ? `&memoria=${MEMORIA}` : ""}${PARAMS ? `&${PARAMS}` : ""}`;
-  const device = [...(DEVICE.phone ? ["--phone"] : []), ...(opt("throttle", null) ? ["--throttle", opt("throttle")] : [])];
+  const device = [...(DEVICE.phone ? ["--phone"] : []), ...(opt("throttle", null) ? ["--throttle", opt("throttle")] : []), ...(opt("display", null) ? ["--display", opt("display")] : [])];
   const renderer = opt("renderers", "webgpu").split(",")[0];
   const run = (script, extra) => {
     // Under this run's lock (BENCH_LOCK_PID, in env), killed past --scenario-minutes.
