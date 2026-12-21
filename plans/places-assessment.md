@@ -1,0 +1,236 @@
+# Places of the Bible map: assessment (2026-12-21)
+
+The owner asked for a full assessment of the map's cities and important
+places: what to add and what to fix. This is the result. Nothing in it is
+applied yet except Siló's description (fe5160d).
+
+How it was made: an inventory of `src/data/places.json` (79 places: 58
+cities, 16 natural places, 5 regions) against the events, the journeys, the
+town tables and the borders gazetteer; then three research passes on
+wol.jw.org: the Old Testament places, the New Testament places, and the
+places missing. Sources: Perspicacia (article ids below, at
+`https://wol.jw.org/es/wol/d/r4/lp-s/<id>`), the TNM text and its study
+notes and maps (B3, B10). Coordinates marked **est.** are the researchers'
+estimates of the site Perspicacia names: check each one before it goes into
+places.json. "Derived" years come from the JW chronology of the event, not
+from a date given for the place: they go in as `fromApprox` with a note.
+
+## 1. Fixes to places already on the map
+
+### Wrong coordinates (fix first)
+
+| Place | Problem | Fix | Source |
+|---|---|---|---|
+| Betania del otro lado del Jordán | At the traditional site across from Jericó. Perspicacia and the TNM note on Juan 1:28 say it was more likely a little south of the Sea of Galilee; map B10 puts it east of the Jordan, north of Pela. ~76 km off. | ~32.52, 35.58 (read off B10, est.), keep `certain: false`, about: "probablemente algo al sur del mar de Galilea" | 1200000670; nwtsty Jn 1:28 |
+| Listra | ~10 km off. Perspicacia: a mound north of Hatunsaray, ~32 km SSW of Konya | 37.602, 32.338 | 1200002802 |
+| Monte Nebo | The point is Ras es-Siyagha, which Perspicacia takes as probably Pisgá; Nebo itself is usually Jebel en-Neba | B3's 31.782, 35.748, or keep it and say it is the Pisgá summit (Deuteronomio 34:1) | 1200003199 |
+| Monte Sinaí (minor) | On Jebel Musa; Perspicacia says the site isn't known for sure, many favour Ras Safsafa over the plain of er-Raha (where the camp already is) | Optional: B3's 28.563, 33.97, or mention Ras Safsafa in the about | 1200004135 |
+| Puteoli (minor) | 2.7 km east of the old town | Optional: 40.823, 14.122 | 1200003592 |
+
+Cadés was checked: the map's point is ʽAin Qedeis, which Perspicacia
+favours and B3 shows; keep it.
+
+### Wrong or overstated text
+
+- **Siló** (done, fe5160d): it was not abandoned after the Ark was taken;
+  Jehová stopped using it as his sanctuary, and the prophet Ahíya lived
+  there later (1 Reyes 14:2, 4; Jeremías 41:5).
+- **Belén**: "cerca murió Raquel". The Bible says she died on the road, with
+  some distance still to Efrat (Génesis 35:16, 19); Perspicacia places the
+  tomb near Zelzah in Benjamín (1 Samuel 10:2). Follow the verse.
+- **Egipto**: "José llegó a ser primer ministro". Perspicacia says virrey;
+  Génesis 41:40: only Faraón above him.
+- **Edén**: "El Diluvio borró el jardín" is stated as fact; Perspicacia
+  says probably.
+- **Guilgal**: "al este de Jericó"; the TNM says "en la frontera este de
+  Jericó" (Josué 4:19).
+- **Hai**: `until: -1473` ends it for good, but Hai (or a town near it) was
+  lived in again (Isaías 10:28; Esdras 2:28; Nehemías 11:31). No source
+  dates the resettlement: drop `until`, or keep the burning and say so in
+  the about.
+
+### Years (`from`, `whenSource`)
+
+Several `from` years are the first Bible mention, not when the town stood,
+so the town is missing in years it existed:
+
+| Place | Now | What the sources support |
+|---|---|---|
+| Capernaúm | 29 | Existed well before; no date in Perspicacia (Hellenistic town: general knowledge) → ~-150, marked an estimate |
+| Nazaret | -3 | Same → ~-150, estimate |
+| Caná | 29 | Same → ~-150, estimate |
+| Betania | 32 | Generally taken as Ananías of Nehemías 11:32 → ~-455, approximate (Perspicacia «Betania») |
+| Listra, Derbe | -6, -50 | -6 is when Listra became a Roman colony; both much older → ~-300, estimates |
+| Guerar | -1919 | Named in Génesis 10:19 like Sodoma (drawn from -2200) → same estimate |
+| Ramesés | -1600 | The land of Ramesés is named when Jacob settled, 1728 (Génesis 47:11) → -1728, or note it |
+| Jezreel, Jope | -1473 | Their verses belong to the division at Siló (~1467): note it, or -1467 |
+
+Sources cited wrongly: Sodoma's `whenSource` cites Perspicacia for
+Abrahán's age (the article has none: cite Génesis 17:1, 24; 19:24);
+Siracusa's 734 is from the TNM note on Hechos 28:12, not Perspicacia;
+Tarso's -850 and Antioquía de Pisidia's -290 are estimates Perspicacia
+doesn't give. Corinto was razed in 146 a.E.C. and refounded in 44 a.E.C.:
+optionally a gap, at least a line in the about.
+
+### `certain` is applied unevenly
+
+Dotán, Gabaón, Ur and Nebo are `true` with hedged Perspicacia wording; Siló,
+Penuel and Mará are `false` with the same kind of wording. Proposed rule:
+`true` when Perspicacia identifies one named site ("se identifica", "por lo
+general", "se la relaciona"); `false` when it says "se cree", "posiblemente",
+"tentativamente" or "se desconoce". Under it Siló, Penuel, Mará, Bellos
+Puertos and Derbe become `true`; the others stay.
+
+### Thin descriptions and refs
+
+Many abouts are one short line (Seleucia, Perga, Iconio, Derbe, Atalia,
+Siracusa, Tesalónica and Neápolis are under 21 characters) and 40 places
+have one ref. Additions found worth making:
+
+- Caná: the second miracle, the son of the king's servant (Juan 4:46-54);
+  Natanael's town (Juan 21:2).
+- Cesarea: Cornelio, the first uncircumcised Gentiles (Hechos 10).
+- Tiro: Jesús in its region (Mateo 15:21; Marcos 7:24).
+- Hebrón: David reigned there 7½ years (2 Samuel 5:5).
+- Basán: Og, and the half tribe of Manasés (Deuteronomio 3:1-11; Josué 13:29-31).
+- Dotán: Eliseo and the Syrian army (2 Reyes 6:13-18).
+- Penuel: Gedeón tears down its tower; Jeroboán builds it (Jueces 8:17; 1 Reyes 12:25).
+- Gabaón: the tabernacle there (1 Crónicas 16:39; 21:29).
+- Cadés: Míriam died there; the water from the rock (Números 20:1-13).
+- Babilonia: Babel (Génesis 10:10; 11:9), the fall in 539.
+- Listra: probably Timoteo's town (Hechos 16:1, 2); Derbe: Gayo (Hechos 20:4).
+- Antioquía de Pisidia: the return visit (Hechos 14:19-23); Capernaúm:
+  "su propia ciudad" (Mateo 9:1); Betania: Juan 12:1, Lucas 24:50.
+
+### How the towns are drawn
+
+- Only Jerusalén, Jericó and Babilonia are researched in full; the rest are
+  generated from `townSpec.mjs` (hectares per age) and the outlines fitted
+  to the ground in `towns.json` `sites` (`scripts/build-towns.mjs`).
+- Six cities have neither a size nor a fitted outline: Gabaón, Siló, Azecá,
+  Maquedá, Jezreel and Jope. They are drawn at the default 3 ha as a circle
+  on the place's point. Each new place needs both: a row in `HA` and a rerun
+  of build-towns.
+- Great buildings of other lands (`sites.json`) exist for Éfeso, Atenas,
+  Babilonia, Cesarea and Alejandría only.
+
+## 2. Places missing
+
+`features.json` already has the Mar de Galilea, the Jordán and the region
+of Samaria; the city of Samaria is missing.
+
+### Tier 1: places people will look for
+
+Old Testament:
+
+| Place (TNM) | Why | Coordinates; how sure | from | P: |
+|---|---|---|---|---|
+| Samaria | Omrí's capital; sieges and fall (2 Reyes 17:5, 6); Felipe preaches (Hechos 8:5) | 32.276, 35.190 (gazetteer); identified | mid-10th c. (Perspicacia, no exact year); fall 740 | 1200003816 |
+| Hazor | Josué burns it; Jabín; Salomón builds it | 33.017, 35.568; identified | conquest, derived | 1200001937 |
+| Meguidó | Débora's song; Salomón; Josías dies; Armagedón (Revelación 16:16) | 32.585, 35.185; identified | conquest, derived | 1200002960 |
+| Dan | Jueces 18; Jeroboán's calf; "de Dan a Beer-Seba" | 33.249, 35.652; identified | derived | 1200001115 |
+| Lakís | Josué takes it; Senaquerib's base | 31.565, 34.849; identified | 1473 derived; 732 | 1200002659 |
+| Monte Ebal and monte Guerizim | The Law read, blessings and curses (Josué 8:30-35); Juan 4:20 | 32.233, 35.273 / 32.199, 35.273 est. | 1473 derived | 1200001245, 1200001661 |
+| Mizpá (Benjamín) | Samuel; Saúl presented; Guedalías | 31.886, 35.217 est.; doubtful | 1117; 607 | 1200003093 |
+| Ramá (Ramataim-Zofim) | Samuel's home and grave; Israel asks for a king | 32.05, 35.02 est.; tentative | none | 1200003630 |
+| Guibeá (de Saúl) | Jueces 19-20; Saúl's home | 31.823, 35.231 est.; probable | 1117 derived | 1200001679 |
+| Quiryat-Jearim | The Ark 20 years | 31.806, 35.103 est.; probable | 1473 derived | 1200002627 |
+| Bet-Semes | The Ark comes back on the cart | 31.751, 34.977 est.; identified | derived | 1200000710 |
+| Afec (later Antípatris) | The Ark taken (1 Samuel 4); Pablo by night (Hechos 23:31) | 32.105, 34.930; identified | derived | 1200000300 |
+| Monte Tabor | Barac against Sísara | 32.687, 35.390 est.; identified | none | 1200004298 |
+| Monte Guilboa, manantial de Harod | Gedeón's camp; Saúl dies | 32.47, 35.42 / 32.551, 35.357 est.; traditional | 1078 derived | 1200001693 |
+| En-Dor | Saúl and the spirit medium | 32.64, 35.39 est.; probable | 1078 derived | 1200001359 |
+| Gaza, Asdod, Gat | Sansón; the Ark before Dagón; Goliat; Felipe (Hechos 8:26, 40) | gazetteer; Gat uncertain | derived | 1200001622, 1200000412, 1200001619 |
+| Valle de Elá (Socó) | David and Goliat | Socó 31.68, 34.97 est.; next to Azecá | none | 1200004174 |
+| Adulam, En-Guedí, Ziclag | David the fugitive; Saúl spared; Ziclag burned | En-Guedí gazetteer; others est. | none / 1078 | 1200000122, 1200001365, 1200004731 |
+| Mahanaim | Jacob's angels; Is-bóset; David flees Absalón | 32.188, 35.682; uncertain | -1761 derived | 1200002842 |
+| Sarepta, Sunem | The widow's flour and oil; the sunamita's son | gazetteer / est. | none | 1200004663, 1200004097 |
+| Refidim, Ezión-Guéber | Water from the rock, Amalec; the camp and Salomón's fleet | est. / gazetteer | 1513, 1474 derived | 1200003698, 1200001473 |
+| Carquemis, Riblá, Susa | Nabucodonosor beats Nekó (625); Sedequías blinded (607); Daniel, Ester, Nehemías | gazetteer | 625; 607; 455 | 1200000889, 1200003729, 1200004102 |
+
+Gospels and Acts:
+
+| Place (TNM) | Why | Coordinates; how sure | P: |
+|---|---|---|---|
+| Betsaida | Pedro, Andrés, Felipe; the blind man; the 5,000 fed near it | ~32.91, 35.63; disputed | 1200000708 |
+| Corazín | Denounced by Jesús | 32.911, 35.564 est.; probable | 1200000965 |
+| Magadán (Magdala) | María Magdalena's town | 32.825, 35.515 est. | 1200002829 |
+| Naín | The widow's son (31 E.C.) | 32.632, 35.348; identified | 1200003175 |
+| Sicar, pozo de Jacob | The Samaritan woman | 32.218, 35.293 est.; tentative | 1200004279 |
+| Cesarea de Filipo | "Tú eres el Cristo" | 33.248, 35.694; identified | 1200000854 |
+| Region of the gerasenos | Demons into the pigs | ~32.826, 35.650 (Kursi); uncertain, not Jerash | 1200001660 |
+| Monte de los Olivos, Getsemaní, Gólgota | The sign, the arrest, the execution, the ascension | Olivos certain; the others not settled by Perspicacia: draw as approximate inside the Jerusalén plan | 1200003318, 1200001671, 1200001738 |
+| Emaús | The two disciples | Unknown; ~11 km from Jerusalén: show as approximate | 1200001353 |
+| Lida | Pedro heals Eneas | 31.951, 34.888; identified | 1200002797 |
+| Cencreas, Samotracia, Anfípolis, Apolonia | Stops of the second journey | est.; the gazetteer's Apolonia is the Albanian one | 1200000909, 1200003822, 1200000249, 1200000306 |
+| Hechos 20-21 stops: Asón, Mitilene, Quíos, Samos, Cos, Rodas, Pátara, Tolemaida | Pablo's return | gazetteer / est. | see report |
+| Hechos 27-28: Cnido, Salmone, Cauda, Mercado de Apio, Tres Tabernas | The voyage to Rome | `plans/research/stories.md` / est. | see report |
+| Patmos and the seven congregations (Éfeso is on the map; Esmirna, Pérgamo, Tiatira, Sardis, Filadelfia, Laodicea), Colosas | Revelación 1-3; the letters | gazetteer; identified | per place |
+
+### Tier 2: good to have
+
+Pitom, Hazerot and Quibrot-Hataavá, Arad, Hesbón, Guézer, Ofrá, Zorá,
+Ecrón, Micmash, Nob, Jabés-Galaad, Bet-San, Rabá, Tirzá, torrente de
+Kerit, torrente de Cisón, Abel-Meholá, Ramot-Galaad, Ramá (Benjamín),
+Tecoa, Anatot, Mamré, Zóar, monte Hermón, Tiberíades, Genesaret,
+Betfagué, Tahpanhés, On, Menfis, río Kebar, Ecbátana, Tarsis, Hierápolis,
+Cirene, Fenice and the Sirte.
+
+### Tier 3: minor
+
+Ezam, Punón, Edréi; Peor; Timná; Queilá, Zif, Maón; Libná; Moréset;
+Cálah, Hamat, Tadmor; Zoan, Tebas, Migdol; Arimatea; Efraín; Nicópolis;
+the regions of Acts (Galacia, Frigia, Misia, Bitinia, Ponto, Ilírico).
+Ofir, Sabá and Asur: no known site, or not named as a city.
+
+### TNM spellings to watch
+
+Meguidó (Perspicacia: Megidó), Guibeá, Quiryat-Jearim, Lakís, Guézer,
+Ziclag, Tecoa, Micmash, Bet-San (1 Samuel 31:10), En-Dor, En-Guedí,
+Ramot-Galaad, Magadán (Mateo 15:39), Asdod (not Azoto), Mercado de Apio,
+Tres Tabernas, Afec, Gólgota. Recheck Guerizim and Bet-San/Bet-Seán in the
+verse text before adding them.
+
+## 3. Journeys that skip stops
+
+- **pablo-3: the order is wrong.** Hechos runs Éfeso → Macedonia → Grecia
+  (3 months) → back through Macedonia → Filipos → Troas → Asón, Mitilene,
+  Quíos, Samos, Mileto, Cos, Rodas, Pátara, Tiro, Tolemaida, Cesarea,
+  Jerusalén (Hechos 20:1-21:17). Fix this first.
+- **pablo-2**: Samotracia (16:11), Anfípolis and Apolonia (17:1),
+  Cencreas (18:18), Jerusalén (18:22, "subió": the TNM's note says
+  apparently Jerusalén).
+- **pablo-1**: the way back through Listra, Iconio and Antioquía de
+  Pisidia (14:21), preaching in Perga (14:25). All these places exist.
+- **pablo-roma**: Cnido, Salmone (27:7), Cauda (27:16), Mercado de Apio and
+  Tres Tabernas (28:15).
+- **jesus**: Jerusalén at 12, Sicar, the rejection at Nazaret, Naín,
+  the gerasenos, Betsaida, Cesarea de Filipo, the transfiguration (perhaps
+  Hermón), Jericó (Zaqueo), Betfagué and the Olivos, Getsemaní and
+  Gólgota, Emaús, the ascension.
+- **exodo**: Ezam, Refidim, Quibrot-Hataavá and Hazerot, Ezión-Guéber,
+  Hesbón and Edréi, Sitim and Guilgal (both already places).
+- **abrahan**: Hai (Génesis 12:8), Mamré, the pursuit to Dan and Hobá,
+  Melquisedec at Salem. **jacob**: Mahanaim, Sucot east of the Jordán (not
+  `sucot-egipto`), Galaad. **jose**: Siquem (Génesis 37:12-14).
+- **gabaon**: the night march from Guilgal (Josué 10:7-9).
+- **elias**: Kerit and Sarepta (1 Reyes 17), the Cisón (18:40).
+  **jonas**: Tarsis.
+
+## 4. Suggested order
+
+1. The wrong coordinates (Betania del otro lado del Jordán, Listra, Nebo)
+   and the text fixes: small, data only.
+2. Sizes and fitted outlines for the six unsized cities.
+3. pablo-3's order and the Acts stops (the places plus the journeys).
+4. Tier 1 of the Old Testament, by period, each with its events: the
+   judges and Samuel (Siló's neighbours), David, the kings (Samaria, Dan,
+   Lakís, Meguidó), then Assyria, Babylon and Persia.
+5. Tier 1 of the Gospels, with the Jesús journey's missing steps.
+6. The `from` years and the `certain` rule across all places; the thin
+   abouts.
+7. Tier 2 as time allows.
+
+Every new place needs its Perspicacia article read again when it is added
+(the researchers read them, but the "est." coordinates and some "derived"
+years must be settled then), `npm run check:mapa`, and a look on the map.
