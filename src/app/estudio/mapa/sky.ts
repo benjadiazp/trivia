@@ -74,6 +74,20 @@ export const skyEnvironment = () => skyUniforms.skyEnv.value;
  * story's or the weather's), dust haze; the hour the sun shows.
  */
 export const skyMood = { dark: 0, gold: 0, cover: 0, haze: 0, hour: 12 };
+
+/**
+ * A look a story step gives the picture on top of the hour's and the
+ * weather's (webgpu/post.ts, «Color»): one of the grade's moods, or a look
+ * of its own (`tint` a white balance per channel, `saturation` and
+ * `contrast` 1 = as it is).
+ */
+export type StoryGrade = { mood?: "warm" | "golden" | "night" | "storm" | "dust"; tint?: [number, number, number]; saturation?: number; contrast?: number };
+/** The look asked for now and how much of it (0-1). */
+export const storyGrade: { look: StoryGrade | null; amount: number } = { look: null, amount: 0 };
+export function setStoryGrade(look: StoryGrade | null, amount = 1) {
+  storyGrade.look = look;
+  storyGrade.amount = look ? amount : 0;
+}
 /**
  * [gi hook, row 48] The hemisphere light as the models get it (colour ×
  * intensity, with a lightning flash) and the flash's share: webgpu/gi.ts

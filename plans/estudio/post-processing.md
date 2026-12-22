@@ -278,3 +278,13 @@ straight to the screen as before (`post.render()` returns false).
   was not reproduced, so its cause is still unknown and the 3 s cap stays;
   `scene.debug().warmStalls` now says how long each stalled warm `took` (0:
   never ended), which tells the two apart if it comes back.
+- **A story step can have a grade of its own**: the effect `{ "type":
+  "grade" }` in `journeys.json`, with either a `mood` (warm, golden, night,
+  storm, dust) or a `tint` per channel, `saturation` and `contrast`, and an
+  `amount` (0-1). It is laid over the hour's and the weather's grade in the
+  same LUT, so it adds no pass: the LUT is baked again (32³, on the CPU) at
+  most every 80 ms while it eases in (3 s) and out (the last 2 s). It needs
+  «Color» on. Used in one step, «Escrito en la pared» (babilonia-539): the
+  warm feast hall goes cold as the writing appears. Tried on Gólgota and
+  taken off: that step has no shots, so it only dulled the wide map.
+  `check:mapa` checks the values.
