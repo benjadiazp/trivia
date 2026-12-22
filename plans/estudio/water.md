@@ -152,3 +152,14 @@ its caches) in the test tab before comparing.
   the sea, GTX 1080 Ti at 1470×745); hidden otherwise. A tighter threshold
   than the first try: spray over every high crest lay on the sea as a haze
   and cost 1.7 ms.
+**The Mar de Galilea's bed (2026-12-23).** The elevation data has the
+lake's surface, so the ground lay ~1 m under it and storm troughs were
+cut flat there (smooth green patches between the crests). The ground's meshes
+now go down to a made-up bed (`galileaDepth` in `lakes.ts`: ~1 m at 200 m from
+the shore, 19 m at 1 km, 43 m at most; `bedDrop` in `terrain.ts`), and the
+water's depth picture reads the same bed. Only the mesh and the water know of
+it: `groundY`, which boats, names and stories stand on, the paint and the
+shoreline are as before. 300–400 m off Capernaúm the depth went from 1 m
+everywhere to 3–18 m. Frame time the same within noise (0.673 → 0.675 ms in the storm
+view). The Mar Muerto still has its bed just under the surface: it has no
+story in a storm.

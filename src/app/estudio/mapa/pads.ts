@@ -76,7 +76,7 @@ type Rect = { x0: number; x1: number; y0: number; y1: number };
  * where each of its samples lies in the world.
  */
 export function padTile(ground: FineGround, chunk: Chunk, project: (lat: number, lon: number) => [number, number]) {
-  const { grid, base, y } = ground;
+  const { grid, base, drop, y } = ground;
   const W = grid.width;
   const wx = new Float64Array(W);
   const wz = new Float64Array(grid.height);
@@ -127,7 +127,7 @@ export function padTile(ground: FineGround, chunk: Chunk, project: (lat: number,
           if (!all.some((r) => py >= r.y0 && py <= r.y1)) continue;
           for (let i = 0; i < cols; i++) {
             const px = level.xs[i];
-            if (inRects(all, px, py)) pos[(j * cols + i) * 3 + 1] = y[py * W + px];
+            if (inRects(all, px, py)) pos[(j * cols + i) * 3 + 1] = y[py * W + px] - drop[py * W + px];
           }
         }
         const top = cols * rows;

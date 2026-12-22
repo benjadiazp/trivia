@@ -42,7 +42,6 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Water
 
-- The lakes' real beds (Galilea's bed ~1 m under its surface; storm troughs clamped there). water ("Not done"). M. `lakes.ts`, `webgpu/water.ts`, terrain.
 - The seabed reads `viewportSharedTexture`, a full-frame copy (35 MB at 2×) each frame the shallows show. post-processing (package 5). M. `webgpu/water.ts`.
 - The sea's FFT mipmaps (`generateMipmaps`) cost ~165 µs a draw; now every other frame by turns (check first). performance ("WebGPU per-draw CPU"). S. `webgpu/waterWaves.ts`.
 

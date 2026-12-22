@@ -575,7 +575,14 @@ export async function createMapScene(
     lakeY: (meters) => terrain.yRift(meters),
     rift: RIFT,
   };
-  const water = gpu.createGpuWater({ ...waterContext, renderer, camera, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour });
+  // The bed under the water, as the ground's meshes draw it (terrain.ts bedDrop).
+  const bedAt = (x: number, z: number) => {
+    const lat = (z - z0) / perLat;
+    const lon = (x - x0) / perLon;
+    const y = groundFull(lat, lon);
+    return y - terrain.bedDrop(lat, lon, y);
+  };
+  const water = gpu.createGpuWater({ ...waterContext, renderer, camera, groundAt: bedAt, environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour });
   scene.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
