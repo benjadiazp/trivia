@@ -729,7 +729,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // water paled by the air stirred into it.
       If(wake.greaterThan(0.004), () => {
         const lace = noise(pm.mul(1.3)).mul(0.45).add(noise((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(pm).mul(3.7)).mul(0.33)).add(noise(pm.mul(9.1)).mul(0.22));
-        const bubbles = mix(smoothstep(float(0.86).sub(wake.mul(0.62)), float(1.2).sub(wake.mul(0.62)), lace), wake.mul(0.45), smoothstep(0.15, 0.9, px));
+        const bubbles = mix(smoothstep(float(0.86).sub(wake.mul(0.5)), float(1.2).sub(wake.mul(0.5)), lace), wake.mul(0.45), smoothstep(0.15, 0.9, px));
         col.assign(mix(col, foamC.mul(vec3(0.42, 0.62, 0.66)), wake.mul(0.3)));
         col.assign(mix(col, foamC, bubbles.mul(0.85)));
       });

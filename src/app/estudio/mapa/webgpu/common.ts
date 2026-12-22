@@ -25,10 +25,6 @@ export const shared = <T>(u: { value: T }, initial: T): N => uniform(initial as 
 // A texture not made yet (the roads' masks, the clouds) is read as this
 // until it is: one transparent black texel.
 const placeholder = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-// Filtered, as the ones it stands for: a shader made while a nearest-filtered
-// one is in place reads every later picture texel by texel (the wakes' foam
-// was squares).
-placeholder.magFilter = placeholder.minFilter = THREE.LinearFilter;
 placeholder.needsUpdate = true;
 
 /**
