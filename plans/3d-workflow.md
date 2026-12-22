@@ -7,7 +7,7 @@ in code, is in the map (`trees.ts`).*
 
 ## What is waiting
 
-All of these were waiting for Meshy (`plans/estudio.md` rows 16, 23, 29, 42):
+All of these were waiting for Meshy (`plans/estudio/roadmap-full.md` rows 16, 23, 29, 42; `plans/estudio/open-map-work.md`):
 
 - **Trees:** oak, terebinth, juniper, poplar and reed. They are drawn by
   stand-ins today: the sycamore fig, a small cedar, a tall tamarisk and
