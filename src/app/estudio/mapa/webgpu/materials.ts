@@ -24,9 +24,9 @@ import {
   min,
   mix,
   normalGeometry,
+  normalLocal,
   normalViewGeometry,
   normalWorld,
-  normalWorldGeometry,
   normalize,
   positionGeometry,
   positionLocal,
@@ -74,10 +74,16 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (
   m.setValues(values as THREE.MeshStandardNodeMaterialParameters);
   // The weather: wet surfaces darker and glossier, snow on what faces up
   // (webgpu/weather.ts). The map's own colour and alpha are kept.
-  const w = roofs ? weatherOnSurface(max(normalWorld.y, normalWorldGeometry.y), true) : weatherOnSurface(normalWorld.y);
+  // How far the face itself looks up, without its normal picture. The
+  // models' copies leave their placed normal in normalLocal, and their group
+  // only moves, so that is the world's. Not three's normalWorldGeometry: with
+  // it in a house's material, every house left the picture whenever the glow
+  // on what is picked (webgpu/pickGlow.ts) drew its mask in the same frame.
+  const faceUp: N = roofs || plant ? varying(normalLocal.y) : null;
+  const w = roofs ? weatherOnSurface(max(normalWorld.y, faceUp), true) : weatherOnSurface(normalWorld.y);
   const base: N = vec4(materialColor as N);
   const rgb: N = albedo ? albedo(base.rgb) : base.rgb;
-  const damp: N = roofs || plant ? smoothstep(plant ? 0 : 0.5, 0.9, normalWorldGeometry.y) : null;
+  const damp: N = faceUp ? smoothstep(plant ? 0 : 0.5, 0.9, faceUp) : null;
   m.colorNode = vec4(mix((damp ? dewed(rgb, damp) : rgb).mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), w.snow.mul(roofs ? 0.95 : 0.85)), base.a);
   m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.max(damp ? damp.mul(weatherNodes.dew).mul(0.6) : 0).mul(0.5)));
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and the probes.

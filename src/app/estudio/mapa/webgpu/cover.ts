@@ -6,7 +6,7 @@
 // copies that grow, drawn indirectly, is left for later: the patches are
 // small, and most copies that don't grow cost only their vertex stage.)
 import * as THREE from "three/webgpu";
-import { Fn, attribute, cos, float, floor, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, normalWorldGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, attribute, cos, float, floor, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varying, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { METER } from "../units";
 import { shared, u, type N } from "./common";
 import { dewed, weatherNodes } from "./weather";
@@ -145,7 +145,11 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
   if (map) {
     const picture: N = texture(map, vec2(uv().x.mul(0.5).add(half), uv().y));
     m.colorNode = vec4(dewed(picture.rgb.mul(tint), uv().y), picture.a);
-  } else m.colorNode = vec4(dewed(tint, normalWorldGeometry.y.max(0)), 1);
+  } else {
+    // A stone's top (its turned normal: the cover stands unturned in the
+    // world). Not three's normalWorldGeometry: see standardNodeMaterial.
+    m.colorNode = vec4(dewed(tint, (varying(normalLocal.y) as N).max(0)), 1);
+  }
   return withSkyVisibility(m); // [gi hook, row 48]
 }
 
