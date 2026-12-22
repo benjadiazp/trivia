@@ -257,7 +257,7 @@ export function createTowns(ctx: TownContext) {
       for (const list of [b.models.map((m) => m.position), b.blocks])
         for (const p of list) {
           full.y[n] = ctx.groundAt(p.x, p.z) / (ctx.ground?.().relief || 1);
-          if (++n % 256 === 0) yield "reground";
+          if (++n % 64 === 0) yield "reground";
         }
       // Kept only if the ground stayed as it was meanwhile.
       if (epoch === at && full.pads === padsNow()) footings.set(b, full);

@@ -1168,7 +1168,10 @@ export async function createMapScene(
       // newer change starts again from the top.
       regrounding?.cancel();
       regrounding = work.add("reground", regroundSteps(), { priority: -1 });
-    }, 150);
+      // The relief steps every ~170 ms while zooming: once it rests. (At 150
+      // ms each step stood every town, and laid the plants round them, again
+      // in the middle of the zoom.)
+    }, reliefMoved ? 220 : 150);
   };
   let regrounding: WorkHandle | null = null;
   function* regroundSteps(): Generator<unknown, void, undefined> {
