@@ -783,7 +783,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const { lead, L, column, spacing, shoreA, shoreB, travelEnd } = motion(b, t, s);
 
     actors.begin();
-    const walking = t > 0.3 && t < travelEnd - 0.6;
+    const walking = L > 0 && t > 0.3 && t < travelEnd - 0.6;
     if (b.ship) {
       // By ship.
       const { pos, yaw } = b.path.at(smooth(0.3, T - 0.6, t) * L, tmp);
@@ -1025,6 +1025,16 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       at(step, b, t, false);
       if (t >= b.duration) rest(step, b, b.duration);
       ctx.requestRender();
+      // The shot has just moved the camera: the relief and the ground drawn
+      // there follow in the next frames, and the people and the camera stand
+      // on them again (a still taken at once could be under the ground).
+      let again = 3;
+      const settled = () => {
+        at(step, b, t, false, t >= b.duration);
+        ctx.requestRender();
+        if (--again) frame = requestAnimationFrame(settled);
+      };
+      frame = requestAnimationFrame(settled);
     },
     stop,
     settle,
