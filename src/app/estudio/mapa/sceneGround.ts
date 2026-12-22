@@ -413,12 +413,16 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
    * go beyond `unload`, at most `max`; `grounds` gets each loaded tile's
    * heights; `under`: a finer level its tiles leave a hole for.
    */
+  const RETRIES = 6;
   // --- Pads: the ground levelled under the great buildings (pads.ts) ------------
   // Set by the towns (in full relief); every loaded tile follows them.
   const padsByTown = new Map<string, Pad[]>();
   let allPads: Pad[] = [];
   let padKey = "";
   type Padded = { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[]; piece?: TerrainPiece };
+    /** Failed loads in a row, and when it may be asked for again (loadTile). */
+    failed?: number;
+    retryAt?: number;
   const padTiles = new Map<string, Padded>();
   const padOne = (t: Padded) => {
     if (!t.tile.apply(allPads)) return;
@@ -594,12 +598,17 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
           for (const g of geometries) g.dispose();
           map.dispose();
           kindMap.dispose();
+          state.failed = 0;
           normalMap?.dispose();
         };
         state.status = "ready";
         setMask(key, true);
-      } catch {
-        // Offline and never saved, or a network hiccup: the coarser map stays.
+        state.failed = 0;
+      } catch (e) {
+        // Offline and never saved, or a network hiccup: the coarser map
+        // stays, and the tile is asked for again later and later (2 s to
+        // 1 min), at most RETRIES times; one that isn't there, never again.
+        // It was asked for again at once, without end.
         state.status = "idle";
       } finally {
         loading--;
@@ -640,10 +649,14 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
               unloadTile(key, st);
             });
           requestRender();
+        state.failed = /: 40[34]$/.test(String(e)) ? Infinity : (state.failed ?? 0) + 1;
+        const wait = Math.min(60000, 1000 * 2 ** state.failed);
+        state.retryAt = state.failed > RETRIES ? Infinity : performance.now() + wait;
+        if (state.retryAt < Infinity) setTimeout(requestStream, wait + 50);
         }
         for (const [key, state] of near.slice(0, opts.max)) {
           if (loading >= PARALLEL) break;
-          if (state.status === "idle") loadTile(key, state);
+          if (state.status === "idle" && !(state.retryAt && performance.now() < state.retryAt)) loadTile(key, state);
         }
       },
       /** For checking: how many tiles, wanted, loading, ready, and the nearest. */
@@ -685,6 +698,11 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     }
     viewProjection.multiplyMatrices(streamCamera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
+      /** The network is back: what failed for lack of it is asked for again. */
+      retry() {
+        for (const state of tiles.values())
+          if (state.failed && state.failed < Infinity) state.failed = state.retryAt = 0;
+      },
     // The finest first: close in, it is what the eye sees.
     ultraStream?.stream(frustum);
     fineStream.stream(frustum);
@@ -733,6 +751,13 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     eyeAt.copy(camera.position);
     // Only worth it when looking across the land, not down on it.
     const across = (camera.position.y - controls.target.y) / distance < 0.5;
+  const backOnline = () => {
+    fineStream.retry();
+    ultraStream?.retry();
+    requestStream();
+  };
+  window.addEventListener("online", backOnline);
+
     for (const [lod, b] of occluded) {
       if (!across) {
         lod.visible = true;
@@ -795,3 +820,4 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   };
 }
     padsVersion: () => padVersion,
+      window.removeEventListener("online", backOnline);

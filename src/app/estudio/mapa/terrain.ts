@@ -29,6 +29,20 @@ function undelta(delta: Int16Array, width: number) {
   return h;
 }
 
+/**
+ * A file whose name carries its hash, asked again past the browser's cache if
+ * it isn't there: a 404 comes with the folder's cache rule (public/_headers
+ * can't tell it apart), so a browser that once asked for a file in the middle
+ * of a deploy kept "not found" for a year. (Self-contained: the worker below
+ * is made from its text.)
+ */
+async function fetchHashed(url: string) {
+  let response = await fetch(url);
+  if (!response.ok) response = await fetch(url, { cache: "reload" });
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response;
+}
+
 // The ground's files read off the main thread (plans/performance-assessment.md,
 // package 0). Drawing a photo of up to ~25 megapixels into a canvas and
 // reading it back with getImageData took the main thread 80–600 ms each as
@@ -39,13 +53,12 @@ function undelta(delta: Int16Array, width: number) {
 // from a Blob: the bundler's worker loader never started it here, and a
 // file of its own was what the offline cache once kept stale. Where there
 // is no OffscreenCanvas, or it fails, the files are read here as before.
-function terrainWorker(unpackRows: typeof undelta) {
+function terrainWorker(unpackRows: typeof undelta, fetchFile: typeof fetchHashed) {
   const scope = self as unknown as { onmessage: (e: MessageEvent) => void; postMessage(m: unknown, transfer?: Transferable[]): void };
   scope.onmessage = async (e) => {
     const ask = e.data as { id: number; kind: "photo" | "heights"; url: string; width: number };
     try {
-      const response = await fetch(ask.url);
-      if (!response.ok) throw new Error(`${ask.url}: ${response.status}`);
+      const response = await fetchFile(ask.url);
       if (ask.kind === "heights") {
         const stream = response.body!.pipeThrough(new DecompressionStream("gzip"));
         const heights = unpackRows(new Int16Array(await new Response(stream).arrayBuffer()), ask.width);
@@ -73,7 +86,7 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
     fileWorker = null;
     if (typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof DecompressionStream !== "undefined")
       try {
-        const program = URL.createObjectURL(new Blob([`(${terrainWorker.toString()})(${undelta.toString()});`], { type: "text/javascript" }));
+        const program = URL.createObjectURL(new Blob([`(${terrainWorker.toString()})(${undelta.toString()}, ${fetchHashed.toString()});`], { type: "text/javascript" }));
         fileWorker = new Worker(program);
         fileWorker.onmessage = (e) => {
           const w = asked.get(e.data.id);
@@ -104,12 +117,15 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
 export async function fetchHeights(url: string, width: number) {
   const off = inWorker({ kind: "heights", url, width });
   if (off) {
-    const got = await off.catch((e) => (console.warn("terrain worker:", String(e)), null));
+    // Not there (or no network): asking again here would say the same.
+    const got = await off.catch((e) => {
+      if (/: \d{3}$|Failed to fetch|Load failed|NetworkError/.test(String(e))) throw e;
+      console.warn("terrain worker:", String(e));
+      return null;
+    });
     if (got) return got.heights;
   }
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  return unpack(response, width);
+  return unpack(await fetchHashed(url), width);
 }
 
 /** Loads a region's photo into pixels. */
@@ -120,8 +136,7 @@ export async function loadColors(region: Grid & { color?: ColorFile }): Promise<
     const got = await off.catch((e) => (console.warn("terrain worker:", String(e)), null));
     if (got) return { lon: region.lon, lat: region.lat, width: got.width, height: got.height, rgba: got.rgba };
   }
-  const response = await fetch(region.color.file);
-  if (!response.ok) throw new Error(`${region.color.file}: ${response.status}`);
+  const response = await fetchHashed(region.color.file);
   const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none" });
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
