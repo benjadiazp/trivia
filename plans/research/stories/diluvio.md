@@ -7,6 +7,9 @@ Full research, sources and sounds: `../flood.md`. Checked against it on
 
 Noé's months had 30 days and his year began in autumn. The 40 days of rain
 are inside the 150 days. "Derived" dates are counted from the stated ones.
+All 16 stages of `../flood.md` are here: row 9 joins the raven and the three
+flights of the dove (its 8 to 11), row 11 the order to leave and the leaving
+(13 and 14), and row 6 is split off its stage 5.
 
 | Stage | When | What is seen | References |
 |---|---|---|---|

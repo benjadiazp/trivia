@@ -182,3 +182,5 @@ levelled under them):
   benchmarked.
 - **Left:** a town has one style for all ages, so Bet-San and Rabá look
   Israelite or Canaanite in Roman times too.
+  From close up, the label «Egipto» (a region's point 500 m from Menfis) hides
+  «Menfis».
