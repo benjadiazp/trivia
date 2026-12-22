@@ -37,7 +37,7 @@ import siteData from "@/data/camp-sites.json";
 import { METER } from "./units";
 import { setCelestialOverride } from "./sky";
 import { LAKE_RAISE, rideHeight, seaWeatherAt, setSeaWeather, waterCuts, type FootCut, type HullCut } from "./water";
-import { MARCH_ORDER } from "./camp";
+import { MARCH_ORDER, type Struck } from "./camp";
 import { MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
@@ -63,6 +63,8 @@ export type TaleContext = {
   sound: (name: StorySound, volume?: number) => void;
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
   note?: (text: string | null) => void;
+  /** Strikes Israel's camp (camp.ts), or lets it stand again (null). */
+  strikeCamp?: (k: Struck | null) => void;
 };
 
 type TaleWeather = { mode?: WeatherMode; temp?: number; snowLine?: number; cover?: number; overcast?: number; rain?: number; storm?: number; hail?: number; wind?: number; windDir?: number; haze?: number; dust?: number; fog?: number; cell?: { x: number; z: number; r: number; y: number } };
@@ -263,6 +265,16 @@ export function createTales(g: TaleContext) {
   const [campX, campZ] = at(CAMP);
   const bearing = (MARCH_BEARING * Math.PI) / 180;
   const marchDir = { x: Math.sin(bearing), z: -Math.cos(bearing) };
+
+  /**
+   * The camp coming down in the order they leave (10:14-27): Judá's side to
+   * the east, the tabernacle ("cuando se desmontó", 10:17) and the Levites,
+   * Rubén's to the south, Efraín's to the west, Dan's to the north.
+   */
+  const struckAt = (t: number): Struck => {
+    const k = (a: number, b: number) => clamp01((t - a) / (b - a));
+    return { sides: [k(-0.5, 5), k(5, 10), k(8.5, 13.5), k(12, 18)], levites: k(5, 9), tabernacle: k(4.5, 6) };
+  };
 
   // --- Where everyone is at t ----------------------------------------------------
   const place = (scene: TaleScene, t: number, unit: number, scratch = false) => {
@@ -845,6 +857,7 @@ export function createTales(g: TaleContext) {
       if (playing) live(scene, t, unit, list);
       else lastT = t;
       setSky(scene, t);
+      g.strikeCamp?.(scene === "march" ? struckAt(t) : null);
       note(noteOf(scene, t));
       // The waves on the water follow the storm (water.ts).
       const k = storm(scene, t);
@@ -911,6 +924,7 @@ export function createTales(g: TaleContext) {
       waterCuts.feet = [];
       group.visible = false;
       setSky(null);
+      g.strikeCamp?.(null);
       note(null);
     },
     dispose() {

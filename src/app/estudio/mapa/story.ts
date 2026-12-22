@@ -17,6 +17,7 @@ import type { StorySound } from "./ambience";
 import type { Cinema, Shot, ShotEnv, Subject, SubjectRef } from "./cinema";
 import type { MusicPlan } from "./score";
 import type { VfxKind } from "./vfx";
+import type { Struck } from "./camp";
 import { createGabaon, GABAON_LENGTH, type GabaonPhase } from "./gabaon";
 import { createBabylon, BABYLON_LENGTH, type BabylonStage } from "./babylon";
 import { createTales, TALE_LENGTH, type TaleScene } from "./tales";
@@ -105,6 +106,8 @@ export type StoryContext = {
   /** Directs the camera through a step's shots, if the map has a cinema. */
   cinema?: Cinema;
   /** What the shots need from the map (ground, water, buildings, screen). */
+  /** Strikes Israel's camp (camp.ts) as the march leaves, or lets it stand again (null). */
+  strikeCamp?: (k: Struck | null) => void;
   shotEnv?: () => Omit<ShotEnv, "subject" | "unit" | "end">;
   /** A place's position in the world, by id. */
   place?: (id: string) => THREE.Vector3 | null;

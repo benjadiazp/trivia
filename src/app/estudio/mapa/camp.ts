@@ -31,7 +31,7 @@ import { createCrowd, type Poi } from "./crowd";
 import { dressOf } from "./cityProfiles";
 import { sunAt } from "./sky";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
-import { BIG_CHUNK, BLOCK, CELL, COURT, LANE, PITCH, SIDES, SITES, STAYS, keyOf, layoutSteps, rng, slotPos, unpackLayout, type LatLon, type Layout, type Stay } from "./campLayout";
+import { BIG_CHUNK, BLOCK, CELL, COURT, LANE, PITCH, SIDES, SITES, STAYS, TRIBES, keyOf, layoutSteps, rng, slotPos, unpackLayout, type LatLon, type Layout, type Stay } from "./campLayout";
 import { bannerGeometry, midTent, miniTent, rowRidge, softSprite } from "./campShapes";
 import { campMatrix, createBlockMeshes, type CampBlock } from "./campBlocks";
 import { createPillar } from "./campPillar";
@@ -56,6 +56,12 @@ const NEAR_MAX = 40;
 const PATCH = 220;
 
 type Block = CampBlock;
+
+/**
+ * How much of the camp is struck, each 0-1: the tribes to the east, south,
+ * west and north, the Levites, and the tabernacle (Números 10:14-28).
+ */
+export type Struck = { sides: [number, number, number, number]; levites: number; tabernacle: number };
 
 export type CampOptions = {
   scene: THREE.Scene;
@@ -116,6 +122,9 @@ export function createCamp(o: CampOptions) {
   let year = NaN;
   let story: { to: LatLon; year: number } | null = null;
   let shown = true;
+  // The camp being struck by a story (tales.ts march), and whether the blocks still show it.
+  let struck: Struck | null = null;
+  let strikeDrawn = false;
   let layout: Layout | null = null;
   const cache = new Map<string, Layout>();
   let blocks: Block[] = [];
@@ -270,7 +279,13 @@ export function createCamp(o: CampOptions) {
   };
   const askWorker = (job: Job) => {
     if (!worker) {
-      worker = bundledWorker(() => new Worker(new URL("./camp.worker.ts", import.meta.url), { type: "module" }));
+      try {
+        worker = bundledWorker(() => new Worker(new URL("./camp.worker.ts", import.meta.url), { type: "module" }));
+      } catch {
+        workerOff = true;
+        schedule(job, job === preparing);
+        return;
+      }
       worker.onmessage = ({ data }: MessageEvent<CampAnswer>) => {
         const done = asked.get(data.seq);
         if (!done) return;
@@ -407,7 +422,7 @@ export function createCamp(o: CampOptions) {
   // --- Building the blocks' meshes ---
   const matrix = campMatrix;
   // The blocks' meshes (campBlocks.ts).
-  const { tentMesh, rowsMesh, glowPoints } = createBlockMeshes({
+  const { tentMesh, rowsMesh, glowPoints, strike } = createBlockMeshes({
     layout: () => layout!,
     world,
     groundFor,
@@ -453,7 +468,7 @@ export function createCamp(o: CampOptions) {
   const lastNear = new THREE.Vector3(Infinity, 0, 0);
   const updateNear = () => {
     const l = layout!;
-    const cand = eye.y - o.groundAt(eye.x, eye.z) < NEAR_RANGE * METER ? nearestTents(eye.x, eye.z, NEAR_RANGE).slice(0, NEAR_MAX) : [];
+    const cand = !struck && eye.y - o.groundAt(eye.x, eye.z) < NEAR_RANGE * METER ? nearestTents(eye.x, eye.z, NEAR_RANGE).slice(0, NEAR_MAX) : [];
     const next = new Set(cand.map((c) => c.t));
     if (next.size === nearSet.size && [...next].every((t) => nearSet.has(t))) return false;
     const before = nearSet;
@@ -595,6 +610,34 @@ export function createCamp(o: CampOptions) {
     pillar.write(now, night, px, pz, o.groundAt(px, pz));
   };
 
+  /** How much of a block is struck: its side's share, some blocks a little before others. */
+  const struckOf = (b: Block) => {
+    if (!struck) return 0;
+    const tribe = layout!.tribe[b.tents[b.tents.length >> 1]];
+    const k = tribe < 0 ? struck.levites : struck.sides[TRIBES[tribe].side];
+    const late = Math.abs(Math.sin(b.e0 * 0.013 + b.s0 * 0.029)) * 0.4;
+    return Math.min(1, Math.max(0, k * 1.4 - late));
+  };
+  const drawStruck = () => {
+    if (!struck && !strikeDrawn) return;
+    strikeDrawn = !!struck;
+    for (const b of [...blocks, ...cellBlocks.values()]) {
+      if (!b.mini && !b.rows && !b.mid) continue;
+      const k = struckOf(b);
+      if (b.mini) strike(b, b.mini, k, false);
+      if (b.rows) strike(b, b.rows, k, false);
+      if (b.mid) strike(b, b.mid, k, true);
+      if (b.glow && k > 0.5) b.glow.visible = false;
+    }
+    // A tribe's banner goes ahead of it (the march carries its own): they
+    // were built side by side in the order the sides leave.
+    if (banners && layout) {
+      const each = banners.geometry.getAttribute("position").count / Math.max(1, layout.banners.length);
+      const gone = struck ? layout.banners.filter((b) => struck!.sides[TRIBES[b.tribe].side] > 0.15).length : 0;
+      banners.geometry.setDrawRange(gone * each, Infinity);
+    }
+  };
+
   let eyeHeight = 0;
   let check = 0;
   const tierOf = (b: Block, current: number) => {
@@ -644,6 +687,16 @@ export function createCamp(o: CampOptions) {
       if (!on) stopFires();
       o.changed(true);
     },
+    /**
+     * A story strikes the camp (null: it stands again). Its near tents, its
+     * people and flocks are the march's now, so the camp draws none.
+     */
+    strike(k: Struck | null) {
+      const before = struck;
+      struck = k;
+      if (!!before !== !!k) lastNear.set(Infinity, 0, 0);
+      if ((before?.tabernacle ?? 0) >= 1 !== (k?.tabernacle ?? 0) >= 1) o.changed(false);
+    },
     /** The ground changed (a fine tile came, the relief changed): stand everything on it again. */
     reground() {
       if (!layout) return;
@@ -666,7 +719,8 @@ export function createCamp(o: CampOptions) {
     /** The copies for the model layer: the tabernacle, the nearest tents, the people and the flocks. */
     instances(): ModelInstance[] {
       if (!layout || !shown) return [];
-      return [...fixed, ...near, ...patchModels];
+      // The tabernacle taken down, and its carts gone with it (Números 10:17).
+      return [...((struck?.tabernacle ?? 0) >= 1 ? [] : fixed), ...near, ...patchModels];
     },
     /** Whether a world point is inside the camp (no trees or grass there). */
     contains(x: number, z: number) {
@@ -770,6 +824,7 @@ export function createCamp(o: CampOptions) {
         if (b.mid) b.mid.visible = b.tier === 1;
         if (b.tier === 0 && b.mid) disposeBlock(b);
       }
+      drawStruck();
       glowMaterial.opacity = night * 0.9;
       // The nearest tents, as the Meshy model.
       if (eye.distanceTo(lastNear) > 6 * METER) {
@@ -780,7 +835,7 @@ export function createCamp(o: CampOptions) {
         }
       }
       // People, flocks and manna around the point looked at, when it is low and inside the camp.
-      const close = eye.distanceTo(focus) < 700 * METER && api.contains(focus.x, focus.z);
+      const close = !struck && eye.distanceTo(focus) < 700 * METER && api.contains(focus.x, focus.z);
       if (close && (!patch || Math.hypot(focus.x - patch.x, focus.z - patch.z) > 110 * METER)) {
         buildPatch(focus.x, focus.z);
         o.changed(false);
@@ -804,7 +859,7 @@ export function createCamp(o: CampOptions) {
         if (!fireAt || Math.hypot(focus.x - fireAt.x, focus.z - fireAt.z) > 60 * METER) lightFires(focus.x, focus.z);
       } else if (fires.length) stopFires();
       // Smoke from the altar of burnt offering, inside the gate (Éxodo 29:38-42).
-      const altarNear = alive && l.ordered && eye.distanceTo(new THREE.Vector3(l.cx, eye.y, l.cz)) < 3000 * METER;
+      const altarNear = alive && l.ordered && !struck && eye.distanceTo(new THREE.Vector3(l.cx, eye.y, l.cz)) < 3000 * METER;
       if (altarNear && !altarSmoke) {
         const [ax, az] = world(COURT[0] / 2 - 9, 0);
         altarSmoke = o.vfx.source("smoke", new THREE.Vector3(ax, o.groundAt(ax, az) + 1.5 * METER, az), 2.5, 1, 2);

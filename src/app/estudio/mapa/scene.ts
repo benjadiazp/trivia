@@ -1880,6 +1880,7 @@ export async function createMapScene(
       if (!at) standCache.set(k, (at = drawnGround(x, z).at));
       return Math.max(groundXZ(x, z), at(x, z));
     },
+    strikeCamp: (k) => camp.strike(k),
     note: (text) => {
       storyNote.textContent = text ?? "";
       storyNote.style.opacity = text ? "1" : "0";
