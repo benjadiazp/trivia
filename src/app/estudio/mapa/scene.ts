@@ -683,9 +683,9 @@ export async function createMapScene(
   // bought José (Génesis 37:28, about 1750 a.E.C.) to the days of the Judges,
   // after Gedeón (Jueces 8:28).
   const CAMP_YEARS: Record<string, [number, number]> = { madian: [-1750, -1117] };
-  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan", "cades", "nain", "sicar", "emaus", "corazin", "magadan", "betsaida"]);
+  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan", "cades", "nain", "sicar", "emaus", "corazin", "magadan", "betsaida", "sucot"]);
   // Israel's own towns: Israelite houses after the conquest (Canaanite before).
-  const ISRAEL = new Set(["siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania", "samaria", "dan", "hazor", "meguido", "lakis", "mizpa", "rama-samuel", "guibea", "quiryat-jearim", "bet-semes", "en-dor", "adulam", "en-guedi", "ziclag", "mahanaim", "sunem"]);
+  const ISRAEL = new Set(["siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania", "samaria", "dan", "hazor", "meguido", "lakis", "mizpa", "rama-samuel", "guibea", "quiryat-jearim", "bet-semes", "en-dor", "adulam", "en-guedi", "ziclag", "mahanaim", "sunem", "sucot", "hesbon"]);
   // Inside Israel's camp (camp.ts, made below): no trees, grass or stones among the tents.
   let campContains = (x: number, z: number) => (void x, void z, false);
   const towns = createTowns({

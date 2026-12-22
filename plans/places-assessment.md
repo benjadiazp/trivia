@@ -331,6 +331,24 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   «Jerusalén» says "probablemente hacia el N.". `certain: false` stays, and
   the about says so. Getsemaní was right (across the Cedrón, at the foot of
   the Olivos; not known exactly).
+- **Journey gaps (2026-12-23).** 15 new steps, 9 new places; the four events
+  of the same trips moved into their journeys word for word (Refidim ×2,
+  Mahanaim, Sarepta), so their narration stays as it was.
+  - exodo: Ezam, Quibrot-Hataavá, Hazerot, Cadés again (Meribá), Hesbón,
+    Edréi, Sitim, Guilgal. Israel's camp now also shows at Cadés in 1474, at
+    Sitim and at Guilgal (`campLayout.ts`).
+  - abrahan: Dan (Lot's rescue) and Salem (Melquisedec). Hobá and the valle
+    de Savé stay out: no sure site. Mamré and Hai were already in the texts.
+  - jacob: Galaad (Labán) and Sucot. jose: Siquem. elias: Kerit, Cisón.
+  - gabaon: nothing added, its first step already tells the night march from
+    Guilgal. jonas: nothing added, Tarsis was probably in Spain, off the map
+    (Perspicacia «Tarsis»), and the first step names it.
+  - Not added: the copper snake (Números 21:4-9). It was on the way round
+    Edom, at no named stop.
+  - For the owner to review: Kerit's point only marks the area (Perspicacia:
+    exact place unknown). Edréi, Hesbón and Sucot's sizes are guesses.
+    1933 for Lot's rescue, 938 and 937 for Kerit and Sarepta, are estimates
+    ordered from the account; the notes say the Bible gives no year.
 - **Step 7 (Tier 2): not done yet.**
 - **Open, needs code (scene.ts, left alone while it is being split).**
   The towns are chosen by the `NOT_TOWNS` id list, not by `kind`, so every

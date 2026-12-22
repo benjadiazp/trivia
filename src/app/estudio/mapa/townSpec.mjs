@@ -97,6 +97,9 @@ const HA = {
   "en-guedi": [1.5, 1.5, 1.5],
   ziclag: [2, 2, 2],
   mahanaim: [3, 3, 3],
+  sucot: [2, 2, 2],
+  hesbon: [3, 5, 8], // Sehón's capital; the early size is a guess (nothing Canaanite found, Perspicacia)
+  edrei: [8, 8, 8], // Og's city
   sarepta: [3, 4, 4],
   sunem: [2, 2, 2],
   "ezion-guber": [2, 2, 2],
