@@ -264,3 +264,37 @@ export const bundleTint = (t: N, piece: N): N => {
   const code: N = uint(max(t.negate().sub(1), 0));
   return piece.equal(uint(Piece.Bundle)).select(pickOf(BUNDLES, field(code, 9, 6).mod(uint(BUNDLES.length))), vec3(1));
 };
+
+const linear = (list: number[][]) => list.map((c) => c.map((v) => (v * 0.9) ** 2.2));
+const NATURAL_LINEAR = linear(NATURAL);
+const DYES_LINEAR = linear(DYES.map((c) => c.map((v) => v * 0.75 + luminance(c) * 0.25)));
+/**
+ * A person's far card in the colours the copy wears near by: its undyed
+ * wool and its dye for the copy's code `t`, in the two numbers a house's
+ * card has its tints in (`plaster`, `roof`; a card's shader has no room for
+ * more between its stages), the first negative to tell them apart. An
+ * alias's card is already in its own clothes, and one in four wears them as
+ * made: theirs stay as given.
+ */
+export function cardColours(t: N, plaster: N, roof: N) {
+  const code: N = uint(max(t.negate().sub(1), 0));
+  const on: N = t.lessThan(-0.5).and(field(code, 21, 1).equal(uint(0))).and(field(code, 7, 2).notEqual(uint(0)));
+  return {
+    plaster: on.select(pickOf(NATURAL_LINEAR, field(code, 0, 3)).negate(), plaster),
+    roof: on.select(pickOf(DYES_LINEAR, field(code, 3, 4)), roof),
+  };
+}
+/**
+ * The card's picture `rgb` in those colours, else `tinted`. One picture
+ * serves the kind and a person is a few pixels high there, so it is enough
+ * to tell its coloured cloth from its pale, each at the picture's own light.
+ */
+export function cardDress(rgb: N, plaster: N, roof: N, tinted: N): N {
+  const l: N = luma(rgb);
+  const high: N = max(rgb.r, max(rgb.g, rgb.b));
+  const spread: N = high.sub(min(rgb.r, min(rgb.g, rgb.b))).div(high.max(0.01));
+  // The picture's light over a middling cloth's: folds and the shaded side stay.
+  const worn: N = mix(plaster.negate().mul(l.div(0.3).clamp(0.35, 1.5)), roof.mul(l.div(0.12).clamp(0.45, 1.8)), smoothstep(0.45, 0.65, spread));
+  // Hair, beards and shadows stay dark.
+  return plaster.x.lessThan(0).select(mix(rgb, worn, smoothstep(0.02, 0.06, l).mul(0.8)), tinted);
+}

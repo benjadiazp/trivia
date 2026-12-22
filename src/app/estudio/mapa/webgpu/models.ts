@@ -74,7 +74,7 @@ import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardSh
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
-import { bundleTint, cardCode, dressAlbedo, dressCode, dressable, kitOf, lookOfCode } from "./dress";
+import { bundleTint, cardCode, cardColours, cardDress, dressAlbedo, dressCode, dressable, kitOf, lookOfCode } from "./dress";
 import { kitPart, kitShown } from "./kit";
 import { wornPart } from "./garments";
 import { baseOf } from "../aliases";
@@ -1219,11 +1219,13 @@ export function createGpuModels(
     return select(p.lessThan(0.5), vec3(1), c);
   };
   /** The copy's plaster and roof tints, worked out in the vertex stage (from the draw's list, as placeCopy). */
-  const copyTint = (listBaseOf?: N) => {
+  const copyTint = (listBaseOf?: N, dress = false) => {
     const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
     const listBase: N = listBaseOf ?? uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x);
     const t: N = vertex.tilt.element(copyAt(listBase));
-    return { plaster: varying(decodeTint(t.z)), roof: varying(decodeTint(t.w)) };
+    const own = { plaster: decodeTint(t.z), roof: decodeTint(t.w) };
+    const { plaster, roof } = dress ? cardColours(t.w, own.plaster, own.roof) : own;
+    return { plaster: varying(plaster), roof: varying(roof) };
   };
   /**
    * The tint on a colour: the roof's where `roofness` (what faces up), the
@@ -1534,8 +1536,9 @@ export function createGpuModels(
     const atlas: N = (texture(page.texture, varying(page.target ? vec2(cell.x, cell.y.oneMinus()) : cell)) as N).depth(layer);
     // A house's tint, as its model has it: the card shows the roof more the
     // higher the view it was baked from (the roof's share of the picture).
-    const tint = copyTint(listBase);
-    const rgb: N = tintAlbedo(atlas.rgb, tint.plaster, tint.roof, varying(row.mul(0.25).add(0.2)));
+    const tint = copyTint(listBase, true);
+    // A person of the crowd in the colours they wear near by (webgpu/dress.ts).
+    const rgb: N = cardDress(atlas.rgb, tint.plaster, tint.roof, tintAlbedo(atlas.rgb, tint.plaster, tint.roof, varying(row.mul(0.25).add(0.2))));
     // Baked in daylight: the light of the hour tints them (dusk, night).
     // [gi hook, row 48] And the light of the land at the copy's foot, as the
     // models round it get it: no step at the hand-off in a valley.
