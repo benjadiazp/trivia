@@ -62,6 +62,8 @@ export type InscriptionEffect = {
   note: string;
 };
 
+const STONE = "#cfc6b2";
+
 /** An altar of plain dressed stone, as tall as a man's chest, with its inscription. */
 export function createInscribedAltar(ctx: { scene: THREE.Scene; project: (lat: number, lon: number) => [number, number]; groundAt: (x: number, z: number) => number }) {
   const group = new THREE.Group();
@@ -69,15 +71,22 @@ export function createInscribedAltar(ctx: { scene: THREE.Scene; project: (lat: n
   group.scale.setScalar(METER);
   ctx.scene.add(group);
   const box = (w: number, h: number, d: number, y: number) => new THREE.BoxGeometry(w, h, d).translate(0, y + h / 2, 0);
+  // The block has no front of its own: the written face is its front. Letters
+  // laid over a face flickered or vanished from a few metres away, where the
+  // depth buffer can't tell the two apart.
+  const block = box(1.2, 0.95, 0.9, 0.38);
+  const faces = Array.from(block.index!.array);
+  faces.splice(4 * 6, 6); // the +z side
+  block.setIndex(faces);
   // Two steps sunk a little in the ground, the block, and its moulded top.
-  const stone = new THREE.MeshStandardMaterial({ color: "#cfc6b2", roughness: 0.9 });
+  const stone = new THREE.MeshStandardMaterial({ color: STONE, roughness: 0.9 });
   const body = new THREE.Mesh(
-    mergeGeometries([box(1.9, 0.55, 1.6, -0.35), box(1.55, 0.18, 1.25, 0.2), box(1.2, 0.95, 0.9, 0.38), box(1.32, 0.08, 1.02, 1.33), box(1.42, 0.12, 1.12, 1.41), box(0.18, 0.1, 1.12, 1.53).translate(-0.62, 0, 0), box(0.18, 0.1, 1.12, 1.53).translate(0.62, 0, 0)]),
+    mergeGeometries([box(1.9, 0.55, 1.6, -0.35), box(1.55, 0.18, 1.25, 0.2), block, box(1.32, 0.08, 1.02, 1.33), box(1.42, 0.12, 1.12, 1.41), box(0.18, 0.1, 1.12, 1.53).translate(-0.62, 0, 0), box(0.18, 0.1, 1.12, 1.53).translate(0.62, 0, 0)]),
     stone
   );
   body.castShadow = body.receiveShadow = true;
-  const words = createWriting(1.1, 0.7, 768, (map) => new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  words.mesh.position.set(0, 0.87, 0.455);
+  const words = createWriting(1.2, 0.95, 768, (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.9 }));
+  words.mesh.position.set(0, 0.855, 0.45);
   words.mesh.receiveShadow = true;
   group.add(body, words.mesh);
   return {
@@ -87,7 +96,14 @@ export function createInscribedAltar(ctx: { scene: THREE.Scene; project: (lat: n
       group.position.set(x, ctx.groundAt(x, z), z);
       // Its front looks along +z (south) unturned.
       group.rotation.y = Math.PI - THREE.MathUtils.degToRad(e.facing);
-      words.paint(e.carved.join("\n"), (c, w, h) => carve(c, w, h, e.carved));
+      words.paint(e.carved.join("\n"), (c, w, h) => {
+        c.fillStyle = STONE;
+        c.fillRect(0, 0, w, h);
+        // The lines keep clear of the block's edges.
+        c.translate(w * 0.04, h * 0.13);
+        carve(c, w * 0.92, h * 0.74, e.carved);
+        c.resetTransform();
+      });
       group.visible = true;
     },
     clear() {

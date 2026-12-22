@@ -330,20 +330,23 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
 - **The march strikes the camp** side by side in the order of Números 10
   (`camp.strike`, pure in t).
 - **Babilonia:** the bridge's street runs on the deck, with steps at both
-  ends; no plants through the feast hall's floor.
+  ends (checked by the street's heights; nobody was caught walking there);
+  no plants through the feast hall's floor.
 - **Camp wait:** laid out in a worker (`camp.worker.ts`). Opened directly,
-  phone proxy: layout 9.7-10.0 s to 0.9-1.8 s, blocks drawn 11.7-12.7 s to
-  4.8-6.0 s. PC: the largest camp 6.1 s to 4.0 s, others hardly change.
+  phone proxy, Mará's step: layout 9.7 s to 1.1-1.8 s, blocks drawn 11.7 s
+  to 4.8 s. PC: the largest camp 6.1 s to 4.0 s, others hardly change.
 - **Compiling ahead:** already covered. `hitch.mjs` story and cine: 0
   pipelines made in a frame, longest frame 83 and 100 ms.
-- **Lava** ribbons on Creation's volcanoes; `ash`, `lava` and `cinder` draw
-  on WebGPU.
+- **Lava** ribbons on Creation's volcanoes; `ash` and `lava` seen
+  drawing on WebGPU; `cinder` was not told apart in the pictures.
 - **Shots** for Belén, Nazaret, the entry into Jerusalén, the ascension,
   Nínive, the twelve spies and Nebo. A step's default subject is its place's
-  point, often not the town's middle: give `subject`. A blend between far
-  subjects can fly through a hill: use `blend: 0`.
+  point, often not the town's middle: give `subject`. After `seek` a
+  shot's picture can be under the ground (one frame is drawn, then the
+  ground settles): seek twice, or judge the step playing.
 - **Writing** (`inscription.ts`): the altar of Hechos 17:23. Where it stood is
   not known; it is put outside the wall.
-- **Camp crowd on the GPU: not done.** The whole camp part costs 0.05-0.09 ms
-  a frame on the PC and 0.23 ms on the phone proxy, so there is nothing to win.
+- **Camp crowd on the GPU: not done.** With its 180 people walking the camp
+  costs 0.16-0.18 ms a frame on the PC and 0.6-0.9 ms on the phone proxy
+  (0.05-0.09 and 0.2-0.4 without them): too little to win.
 - **Left:** see "Camp" and "Stories" in open-map-work.md.
