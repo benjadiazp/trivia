@@ -75,6 +75,7 @@ export const STORY_SUBJECTS = [
   "@people", // Israel at the foot of the mountain
   "@ark", // the Ark at the head of the march
   "@column", // the head of the marching column
+  "@bush", // the thorn bush at the foot of Horeb
 ];
 
 const NUMBERS = ["distance", "height", "angle", "tilt", "fov", "roll"];
