@@ -56,7 +56,7 @@ short: details go in the topic files.
 | 38 | Creation | done; to do: narration (credits), animated dinosaurs, lava flow | [stories](estudio/stories.md) |
 | 39 | Israel's camp | done; next: Elim's palms and springs, tents struck on the march, slow direct jump to a step | [full row](estudio/roadmap-full.md) |
 | 40 | PBR textures | done | [light](estudio/rendering-light.md) |
-| 41 | Towns without a plan | done; to do: courtyard compounds | [towns](estudio/towns-and-buildings.md) |
+| 41 | Towns without a plan | done | [towns](estudio/towns-and-buildings.md) |
 | 42 | Trees and crops | done; next: oak, terebinth, juniper, poplar, reed models (Meshy); quiet-machine measure | [plants](estudio/countryside-and-plants.md) |
 | 43 | Bakes, shadows and AO | bakes and AO done; shadows off by default (as row 5) | [light](estudio/rendering-light.md), [triage E](estudio/open-map-work.md) |
 | 44 | Fall of Babilonia | first version; left: narration, sounds, people models, cards | [stories](estudio/stories.md) |

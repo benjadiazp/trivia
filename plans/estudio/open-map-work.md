@@ -89,18 +89,10 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Towns and buildings
 
-- Compounds round shared courtyards. R41, towns-and-buildings. M. `townPlan.ts`, `townBuild.ts`.
-- Fewer houses for the capitals far from the camera; #21 far towns past ~3 km as cards or one merged low mesh. towns-and-buildings, PA #21. M. `towns.ts`, `impostors.ts`.
-- The temple mount gates' ground heights (`G`) are still those measured 12 m out from the old box walls (the walls moved 2-22 m). R2. S. `plans/research/jerusalem/build.mjs`, `monuments.ts`.
-- The white wedge west of the temple platform at 3 km (west gates, Wilson's bridge, Robinson's stair merge into one pale mass) (then D: the owner judges). PA package 1 follow-ups. S. `monuments.ts`.
-- Houses on footing slabs read as pedestals from the street; Jerusalén's temple court and Babilonia's blocks bare next to their walls. open finding 9. M. `townBuild.ts`, `buildings.ts`, `monuments.ts`.
-- `monument()`'s geometry step takes over 100 ms on frameWork. PA package 0. S. `monuments.ts`, `towns.ts`.
-- Babilonia's wall AO is one 300 ms step on the main-thread fallback. PA package 3. S. `cityWalls.ts`.
-- Wall geometry of towns no longer standing stays on the GPU on the normal tier: dispose in `drawWalls`. open finding 6. S. `towns.ts`, `cityWalls.ts`.
-- `towns.hearths()` scans a town's whole model list per frame at street level. open finding 4. S. `towns.ts`.
-- The towns' finishing step (blocks, monuments meshes) spread or moved off the main thread; the towns' swap still ~170 ms on the phone proxy. R45, PA package 6. M. `towns.ts`, `scene.ts` (`onModels`), `farmland.ts`.
+- The steps between Jerusalén's temple courts (14 and 15) aren't drawn: courts and temple model all stand at one level. towns-and-buildings. M. `monuments.ts`, `townBuild.ts`.
+- The two longest parts after the towns' swap, 40-107 ms each on the phone proxy: the name tags' index and `ecology.setRoads`. towns-and-buildings. S. `inspect.ts`, `ecology.ts`.
 - Babilonia: the town's walkers cross the bridge's street at ground level, under the deck. stories ("The fall of Babilonia"). S. `babylon.ts`, `crowd.ts`.
-- A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`.
+- A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
 
 ### People and crowds
 
