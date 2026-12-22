@@ -8,7 +8,7 @@
 // all behind `Actors`, so finer 3D models can take their place later.
 import * as THREE from "three";
 import { storyUniforms } from "./life";
-import { setStoryNight } from "./sky";
+import { setStoryGrade, setStoryNight, type StoryGrade } from "./sky";
 import { SHIP_DRAFT, setSeaWeather } from "./water";
 import { FAIR_WEATHER, setWeatherStory, type WeatherMode } from "./weather";
 import { METER, MODELS, type ModelInstance } from "./models";
@@ -53,6 +53,9 @@ export type Effect =
   // A story told with the weather (tales.ts): Elías on the Carmelo, Jonás's
   // storm, the Mar de Galilea, Sinaí's thunder, the march from Sinaí.
   | { type: "tale"; scene: TaleScene }
+  // The picture's colours while the step plays (webgpu/post.ts, «Color»): a
+  // mood of the grade or a look of its own, `amount` 0-1 of it.
+  | ({ type: "grade"; amount?: number } & StoryGrade)
   // Words on a stone an account mentions (inscription.ts): the altar in Atenas.
   | InscriptionEffect
   // The weather of the step (weather.ts): a preset (`mode`: clear, cloudy,
@@ -923,6 +926,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       setWeatherStory({ mode: "storm", rain: 0.4 + 0.5 * k, storm: k, wind: 6 + ((storm.wind ?? 20) - 6) * k, ...(storm.direction !== undefined ? { windDir: storm.direction } : {}) });
     } else if (crossing) setWeatherStory({ mode: "clear", cover: 0.1, wind: 5 + 11 * open, windDir: Math.PI, dust: 0, haze: 0.1 });
     else setWeatherStory(FAIR_WEATHER);
+    // Its colours come and go with the step, never at once.
+    const grade = step.effects.find((e): e is Extract<Effect, { type: "grade" }> => e.type === "grade");
+    if (grade) setStoryGrade(grade, (grade.amount ?? 1) * smooth(0, 3, t) * (1 - smooth(T - 2, T, t)));
+    else setStoryGrade(null);
     const written = step.effects.find((e): e is InscriptionEffect => e.type === "inscription");
     if (written) {
       altar.show(written);
@@ -948,6 +955,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     }
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);
+    setStoryGrade(null);
     setSeaWeather(null);
     setWeatherStory(null);
   };

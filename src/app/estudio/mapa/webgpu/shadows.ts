@@ -40,6 +40,14 @@ export const shadowQuality = (params: URLSearchParams): ShadowQuality => {
 };
 
 const CASCADES = 3;
+/**
+ * The layer of cascade 0's casters, one more for each farther cascade: the
+ * models draw into each map only the copies that fall in it, by draws of
+ * its own (webgpu/models.ts addCasters).
+ */
+export const CAST_LAYER = 6;
+/** Where each cascade's map lies: its middle and half its side (world units), the light's right and up, its texels a side. */
+export type CastBoxes = { at: THREE.Vector4[]; right: THREE.Vector3; up: THREE.Vector3; size: number[] };
 // Past this distance from the camera to the ground it looks at (world units),
 // shadows are too small to see: the maps stop being drawn.
 const OFF_ABOVE = 0.6;
@@ -55,6 +63,9 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const size = Math.min(BUDGET.shadowMap, quality === 2 ? 2048 : 1024);
+  // ?sombraslejos=512: the farthest cascade's map at another size (to measure).
+  const farSize = Number(new URLSearchParams(location.search).get("sombraslejos")) || size;
+  const sizes = Array.from({ length: CASCADES }, (_, c) => (c === CASCADES - 1 ? Math.min(size, farSize) : size));
   light.castShadow = true;
   light.shadow.mapSize.set(size, size);
   // Soft edges: the filter's five taps spread over a few texels.
@@ -92,7 +103,8 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   const reversed = renderer.reversedDepthBuffer;
   const taps = quality === 2 ? 8 : 5;
   const filter = Fn(({ depthTexture, shadowCoord, shadow }: N) => {
-    const mapSize = vec2(size, size);
+    const side = (shadow as THREE.LightShadow).mapSize.x;
+    const mapSize = vec2(side, side);
     const radius = float((shadow as THREE.LightShadow).radius);
     const phi: N = interleavedGradientNoise(screenCoordinate.xy).mul(6.28318530718);
     const sum: N = float(0).toVar();
@@ -111,7 +123,12 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
   const init = inner._init.bind(csm);
   inner._init = (builder: unknown) => {
     init(builder);
-    for (const l of csm.lights) (l.shadow as unknown as { filterNode: unknown }).filterNode = filter;
+    csm.lights.forEach((l, i) => {
+      const shadow = l.shadow!;
+      (shadow as unknown as { filterNode: unknown }).filterNode = filter;
+      shadow.mapSize.set(sizes[i], sizes[i]);
+      shadow.camera.layers.enable(CAST_LAYER + i);
+    });
   };
 
   let step = NaN;
@@ -141,14 +158,16 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
     if (csm.camera) {
       csm.updateFrustums();
       // The normal offset follows each cascade's texel: about one and a half.
-      csm.lights.forEach((l) => {
+      csm.lights.forEach((l, i) => {
         const c = l.shadow!.camera as THREE.OrthographicCamera;
-        l.shadow!.normalBias = ((c.right - c.left) / size) * 1.5;
+        l.shadow!.normalBias = ((c.right - c.left) / sizes[i]) * 1.5;
       });
     }
     return true;
   };
 
+  const boxes: CastBoxes = { at: Array.from({ length: CASCADES }, () => new THREE.Vector4(0, 0, 0, 0)), right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 0, 1), size: sizes };
+  const basis = new THREE.Matrix4();
   return {
     /** For ?depurar: off without a reload (the maps stop being drawn). */
     enabled: true,
@@ -203,20 +222,35 @@ export function createShadows(o: { renderer: THREE.WebGPURenderer; camera: THREE
     get active() {
       return on;
     },
+    /**
+     * Where this frame's cascades lie, for the models' cull, which runs
+     * before the frame is drawn: they are placed now (CSMShadowNode does it
+     * again, to the same place, as the frame begins).
+     */
+    boxes(): CastBoxes {
+      if (!csm.camera) return boxes;
+      camera.updateMatrixWorld();
+      (csm as unknown as { updateBefore(): void }).updateBefore();
+      basis.lookAt(light.position, light.target.position, THREE.Object3D.DEFAULT_UP);
+      basis.extractBasis(boxes.right, boxes.up, new THREE.Vector3());
+      csm.lights.forEach((l, i) => {
+        const c = l.shadow!.camera as THREE.OrthographicCamera;
+        boxes.at[i].set(l.position.x, l.position.y, l.position.z, on ? (c.right - c.left) / 2 : 0);
+      });
+      return boxes;
+    },
     /** How far from the camera the shadow maps reach (world units). */
     get reach() {
       return ends[2];
     },
-    /** Each cascade's map, in texels a side. */
-    size,
     /** For ?depurar: the cascades' ends and texel sizes, in metres. */
     report: () => ({
       ends: ends.map((e) => Math.round(e / METER)),
       texels: csm.lights.map((l) => {
         const c = l.shadow!.camera as THREE.OrthographicCamera;
-        return +((c.right - c.left) / size / METER).toFixed(3);
+        return +((c.right - c.left) / l.shadow!.mapSize.x / METER).toFixed(3);
       }),
-      size,
+      size: sizes,
       on,
       /** Far-map draws saved by the cache since the start. */
       skipped,

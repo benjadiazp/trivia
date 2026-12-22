@@ -106,7 +106,7 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "inscription"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "inscription", "grade"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -143,6 +143,14 @@ for (const j of journeys) {
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
       if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);
+      // The step's own colours (webgpu/post.ts): one of the grade's moods, or numbers for a look of its own.
+      if (e.type === "grade") {
+        const inRange = (v, lo, hi) => v == null || (typeof v === "number" && v >= lo && v <= hi);
+        const own = e.tint != null || e.saturation != null || e.contrast != null;
+        const tint = e.tint == null || (Array.isArray(e.tint) && e.tint.length === 3 && e.tint.every((v) => v != null && inRange(v, 0.5, 1.5)));
+        if ((e.mood == null) === !own || !tint || !inRange(e.saturation, 0, 2) || !inRange(e.contrast, 0.5, 1.5) || !inRange(e.amount, 0, 1) || (e.mood != null && !["warm", "golden", "night", "storm", "dust"].includes(e.mood)))
+          problems.push(`${j.id} step ${i}: grade needs a mood, or tint (three 0.5-1.5), saturation (0-2) or contrast (0.5-1.5)`);
+      }
       // Words on an altar (inscription.ts): only with what they say and the text that gives them.
       if (e.type === "inscription" && !(Array.isArray(e.at) && typeof e.facing === "number" && e.carved?.length && /\(.+ \d+:\d+\)/.test(e.note ?? ""))) problems.push(`${j.id} step ${i}: inscription needs at, facing, carved, and a note with its text`);
       // The walls that fall must be a real-size town standing in that year.

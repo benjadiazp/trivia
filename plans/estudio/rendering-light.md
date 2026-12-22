@@ -647,3 +647,67 @@ why each part is computed where it is:
   `wadi-qelt` (Jericó at 1 km, 10:00: the gorge's mouth, not the gorge),
   `hora` (the street with time flowing: the probes recomputed as the sun
   moves; not measured yet).
+### Shadows: less to draw (2026-12-22, wave 2)
+
+Still off by default (the owner decides). With `?sombras=1`, each of the
+three maps drew every copy in view and the whole of the town's walls and
+great buildings, one of the maps being only 80 m wide. Now:
+
+- **Models**: the GPU cull (`webgpu/models.ts`) also makes a list per
+  cascade: a copy goes in where its shadow falls in that map's square and
+  is at least three texels across, at the shown level or, in the far maps,
+  a lighter one. Twin draws on a layer per cascade read them. There is no
+  per-cell index on the CPU, as the plan had supposed; the lists on the GPU
+  also cover the crowds stepped there. Copies out of view that only cast
+  into it no longer go to the view's own draws.
+- **Great buildings and walls** (`castPieces.ts`): the merged meshes cast in
+  stretches of 12,000 triangles with their own bounds, sharing the
+  buffers, so three leaves out those outside the map.
+- **Counted, not timed** (triangles sent to each map and draw calls, read
+  back from the GPU's own arguments; mean of 12 angles round each view;
+  Jerusalén 30 E.C., 15:00, 1470×745; load on the PC does not change these):
+
+  | View | Map | Before | After |
+  | --- | --- | --- | --- |
+  | 1 km | near | 3.02 M, 189 draws | 2.86 M, 117 |
+  | 1 km | middle | 3.15 M, 191 | 1.68 M, 115 |
+  | 1 km | far | 3.42 M, 193 | 1.87 M, 121 |
+  | On the Temple's court | near | 3.22 M, 169 | 2.21 M, 93 |
+  | On the Temple's court | middle | 3.22 M, 185 | 2.56 M, 110 |
+  | On the Temple's court | far | 3.30 M, 191 | 2.53 M, 98 |
+  | A street of houses | near | 3.77 M, 231 | 2.62 M, 141 |
+  | A street of houses | middle | 3.77 M, 235 | 2.96 M, 131 |
+  | A street of houses | far | 3.82 M, 225 | 2.58 M, 98 |
+
+  Of what is left, ~1.65 M in the near map (one frame, on the court) are
+  three batches of the ground, drawn whole; the ground's casters alone took
+  0.12-0.21 ms there, so they were left.
+- **Times are not settled.** This PC (GTX 1080 Ti) was shared by five
+  agents, at 60-98 % GPU. The least disturbed runs, at 1 km, before
+  the buildings were cut in pieces: near map 1.94-2.23 ms before, 1.34-1.51
+  after; middle 1.06-1.29 before, 0.41-0.74 after; far 1.05-1.18 before,
+  0.45-0.72 after. At the street several
+  earlier runs read the new build as slower (in one, 51 ms a frame against
+  33). The last build, old and new opened by turns twice, two laps each, in
+  the street of houses: 31.4, 43.5, 32.3, 40.4 ms a frame before and 27.5,
+  27.4, 23.9, 25.4 after; CPU in the frame 23.8, 36.3, 26.5, 31.8 before and
+  21.1, 21.4, 19.0, 20.6 after. All four laps faster, but to be repeated on
+  a quiet machine.
+- **Same picture**: the 1 km view, the court and the street compared by eye
+  with the build before (bench/results/post-shadows/ `s1-*`, `st-*`). A
+  house tapped with the shadows on glows and the rest stay (`new-tap.png`).
+- **`?sombraslejos=512`** draws the far map at 512 (its texels go from 1 m to
+  2 m). It draws without errors and the 1 km view looks right
+  (`far512-1km.png`); not measured, so 1024 stays.
+- **Looked at with shadows on**: people, an ox, a sheep and the three
+  terebinths near Belén cast from their feet and trunks, the same as in the
+  build before; the houses' shadows cross the streets as they should. In
+  Gabaón's «El sol se queda quieto», opened as a story and looked at 2, 7
+  and 12 s in, the sun stays over the hills while the caption counts the
+  hours; the soldiers' own shadows are too small to judge from that shot.
+  The terraces' low walls and the crops show almost no shadow at ~100 m.
+  One fault, there before too and left: things drawn as cards cast nothing.
+- **Courts with the sky's light** (`?cielo=1&sondas=1` against `0`, at noon,
+  houses with open courts of 1000 a.E.C., `p-court-a/b/c.png`): the courts
+  are barely darker and everything in them reads. Not too dark; nothing
+  tuned.

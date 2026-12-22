@@ -13,7 +13,18 @@
 // pictures drawn once (road masks, card bakes: their hole would stay).
 import type * as THREE from "three/webgpu";
 
-type Pipelines = { updateForRender(ro: unknown): void; getForRender(ro: unknown, promises: Promise<unknown>[] | null): unknown };
+type Pipelines = { updateForRender(ro: unknown): void; getForRender(ro: unknown, promises: Promise<unknown>[] | null): object };
+type Backend = {
+  get(pipeline: object): { pipeline?: GPURenderPipeline | null; error?: boolean };
+  createRenderPipeline(ro: unknown, promises: Promise<unknown>[]): void;
+};
+
+// A pipeline whose creation failed (a busy driver, a lost moment while the
+// tab was hidden) stays in three's cache with nothing in it, and three never
+// asks for it again: what it draws was missing until the page was reloaded.
+// Asked again a few times, further and further apart; one that is truly
+// wrong stops there.
+const RETRY_AFTER = [500, 2000, 8000];
 
 /**
  * A wrapper for draws on `renderer`: within it, the render objects `accept`
@@ -24,10 +35,33 @@ export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?
   const pipelines = (renderer as unknown as { _pipelines?: Pipelines })._pipelines;
   if (off || !pipelines?.updateForRender || !pipelines.getForRender) return (draw: () => void) => draw();
   const own = pipelines.updateForRender;
+  const backend = renderer.backend as unknown as Backend;
+  const failed = new WeakMap<object, { tries: number; at: number }>();
+  const retry = (ro: unknown, pipeline: object) => {
+    const data = backend.get(pipeline);
+    if (!data.error || data.pipeline) return;
+    const now = performance.now();
+    let f = failed.get(pipeline);
+    if (!f) failed.set(pipeline, (f = { tries: 0, at: now }));
+    if (f.tries >= RETRY_AFTER.length) return;
+    const wait = f.at + RETRY_AFTER[f.tries] - now;
+    if (wait > 0) {
+      // The map may be still: draw again when it is time.
+      if (!waiting) waiting = window.setTimeout(() => ((waiting = 0), ready()), wait + 20);
+      return;
+    }
+    f.tries++;
+    data.error = false;
+    // Into the same pipeline, so everything that shares it is drawn too.
+    backend.createRenderPipeline(ro, pending);
+    void pending[pending.length - 1]?.then(() => (f.at = performance.now()));
+  };
+  let waiting = 0;
   const pending: Promise<unknown>[] = [];
   const patched = function (this: Pipelines, ro: unknown) {
     if (!accept(ro as { scene?: THREE.Object3D })) return own.call(this, ro);
-    pipelines.getForRender(ro, pending);
+    const pipeline = pipelines.getForRender(ro, pending);
+    if (!pending.length) retry(ro, pipeline);
     for (const p of pending) void p.finally(ready);
     pending.length = 0;
   };
