@@ -82,6 +82,7 @@ import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } fr
 import { LEG_JOINTS, type Legs } from "../mixamo";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
+import { snowLies } from "./weather";
 import { fillSails, plantSway, windMove, type WindMove } from "./sway";
 import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
 
@@ -1245,7 +1246,7 @@ export function createGpuModels(
       const tint = tinted ? copyTint() : null;
       const dress = dressed ? copyDress() : null;
       const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : undefined;
-      const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo);
+      const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted);
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
         node.colorNode = vec4(albedo(c.rgb), c.a);
@@ -1518,12 +1519,43 @@ export function createGpuModels(
     // [gi hook, row 48] And the light of the land at the copy's foot, as the
     // models round it get it: no step at the hand-off in a valley.
     const land: N = giCardFactor(py.xz);
-    m.colorNode = vec4(land ? rgb.mul(u.tint).mul(shade).mul(land) : rgb.mul(u.tint).mul(shade), atlas.a);
+    // Snow on it (weather.ts), lit as the ground's is. The picture has no
+    // depth to say what faces up, so a house's roof is worked out as a box's,
+    // seen from the same side and height: all that shows above the top of its near walls.
+    // A plant is white on its crown. The rest keep their picture.
+    const body: N = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: N) => object.userData.cardBody);
+    const at: N = varying(positionGeometry.xy.mul(size));
+    const side: N = varying(col.mul((Math.PI * 2) / COLS));
+    const eye: N = varying(select(row.lessThan(0.5), float(ELEVATIONS[0]), select(row.lessThan(1.5), float(ELEVATIONS[1]), float(ELEVATIONS[2]))).mul(deg));
+    const lies: N = varying(snowLies(py.y, py.xz));
+    const snow: N = Fn(() => {
+      const k: N = float(0).toVar();
+      If(lies.greaterThan(0.01).and(body.w.greaterThan(0.5)), () => {
+        const fx: N = side.sin();
+        const fz: N = side.cos();
+        // How far the box reaches toward the camera along this column of the picture.
+        const front: N = body.x.sub(fx.sign().mul(at.x).mul(fz)).div(fx.abs().max(1e-3)).min(body.z.add(fz.sign().mul(at.x).mul(fx)).div(fz.abs().max(1e-3)));
+        const eave: N = body.y.mul(eye.cos()).sub(front.mul(eye.sin()));
+        const roof: N = smoothstep(eave.sub(0.25), eave.add(0.25), at.y);
+        const crown: N = smoothstep(-0.35, 0.5, at.y.div(body.y).add(eye.sin().mul(0.4))).mul(0.6);
+        k.assign(select(body.w.lessThan(1.5), roof, crown).mul(lies));
+      });
+      return k;
+    })();
+    const white: N = vec3(0.86, 0.89, 0.94).mul(u.sunDirection.y.max(0).mul(0.5).add(0.62));
+    const lit: N = mix(rgb.mul(shade), white, snow.mul(0.92)).mul(u.tint);
+    m.colorNode = vec4(land ? lit.mul(land) : lit, atlas.a);
     // A card coming in as its model's last level goes (FADE): it already
     // discards (alphaTest), so it takes its fade in its own draw.
     m.maskNode = fadeKeep(listBase);
     pageMaterials.set(page, m);
     return m;
+  };
+  /** For the snow on a card: half its model's width, height and depth in metres (a house's height to its roof, under the parapet), and what it is (1 a house, 2 a plant, 0 neither). */
+  const cardBody = (model: string) => {
+    const [x, y, z] = MODELS[model].meters;
+    const house = /^(house-(?!shell)|rahab-house)/.test(model);
+    return new THREE.Vector4(x / 2, (y / 2) * (house ? 0.8 : 1), z / 2, house ? 1 : windMove(model)?.kind === "plant" ? 2 : 0);
   };
   /** A house's plain block (models.ts STAND_IN) with the facade (blocks.ts). */
   const standMaterial = () => {
@@ -1544,6 +1576,10 @@ export function createGpuModels(
     // Its plaster's tint on the block (a stand-in shows no roof).
     const tint = copyTint(listBase);
     m.colorNode = vec4(facade(colour, varying(positionGeometry.mul(size)), varying(normalGeometry), varying(size), kind).mul(tint.plaster), 1);
+    // Snow on its flat top (weather.ts).
+    const onTop: N = varying(normalGeometry.y.max(0).mul(snowLies(py.y, py.xz)));
+    const block: N = m.colorNode;
+    m.colorNode = vec4(mix(block.rgb, vec3(0.9, 0.92, 0.96), onTop.mul(0.95)), 1);
     return withGi(m); // [gi hook, row 48]
   };
   const addStandIn = (model: string) => {
@@ -1582,7 +1618,7 @@ export function createGpuModels(
     });
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
-    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)) });
+    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
   }
   const cards = new Map<string, Impostor>();
   // Models whose card the GPU asked for (before their lightest level was in, for those baked here).
@@ -1610,7 +1646,7 @@ export function createGpuModels(
           tex.dispose();
           const imp: Impostor = { texture: page.texture, layer, size: baked.size, middle: baked.middle, dispose: () => {} };
           cards.set(model, imp);
-          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)) });
+          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
         })
         .catch(() => {
           // Not there (an older file): baked here instead.

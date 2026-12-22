@@ -409,14 +409,23 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
 const snowRagged = (ground: N): N => noise(ground.div(METER * 180)).sub(0.5).mul(260).add(noise(ground.div(METER * 25)).sub(0.5).mul(60));
 
 
-/** For a building's material: how wet a face is (tops more) and how much snow lies on it, from its world point. */
-export const weatherOnSurface = (up: N) => {
+/** How much snow lies on what is open to the sky at a height (world y) and a place: the ground's own line and ragged edge. */
+export const snowLies = (y: N, place: N): N => smoothstep(W.snowLine.sub(60), W.snowLine.add(120), y.div(W.yPerMeter).add(snowRagged(place)));
+
+/**
+ * For a building's material: how wet a face is (tops more) and how much snow
+ * lies on it, from its world point. `roofs`: a house made by Meshy, whose
+ * roof is a rough skin of small faces turned every way: snow fills it, so
+ * all but its walls whiten (by the flat tops alone it came out in rags).
+ */
+export const weatherOnSurface = (up: N, roofs = false) => {
   const top = smoothstep(0.6, 0.9, up);
+  const lies = roofs ? smoothstep(0.3, 0.6, up) : top;
   const wet = W.wet.mul(mix(0.55, 1, top));
   // The same ragged edge as the ground's, so a roof whitens with the
   // hillside around it: without it, at a snow line near the town's own
   // height the ground went full white while the roofs stayed half bare.
-  const snow = top.mul(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), positionWorld.y.div(W.yPerMeter).add(snowRagged(positionWorld.xz))));
+  const snow = lies.mul(snowLies(positionWorld.y, positionWorld.xz));
   return { wet, snow };
 };
 

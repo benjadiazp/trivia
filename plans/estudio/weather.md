@@ -187,3 +187,14 @@ appendix B15 was not found by the search.
   where it is. The fishing boat's sail is modelled rolled on its yard:
   nothing to fill. Only those models' shaders changed. Cost: none measured (0.69 ms of
   GPU before and after among the olives by Getsemaní).
+- **Snow on roofs, near and far** (`webgpu/weather.ts` snowLies,
+  `webgpu/materials.ts`, the cards in `webgpu/models.ts`). Three causes. The
+  cards had no snow at all: a card's picture says nothing of what faces up,
+  so a house's roof is worked out as a box's from the side and height the
+  view was baked from (all above the top of its near walls whitens), and a
+  tree's crown whitens. The masonry's snow was multiplied by the face's own
+  colour (a tan "white": the temple's court, the markets, the walls, earth
+  roofs). The Meshy roofs took snow only on their flattest faces; now by the
+  lie of the face or its normal picture, from ~35° off the vertical. The
+  stand-in blocks' tops too. Seen at Jerusalén in «Nieve» from 120 m, 1 km
+  and 2.9 km. No cost measured (1 km: 0.683 ms of GPU before, 0.682 after).
