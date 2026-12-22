@@ -155,6 +155,36 @@ const pickOf = (list: number[][], i: N): N => {
 };
 
 /**
+ * The groups as garments: shades of one cloth (its folds, worn places) come
+ * as several groups, and each took a colour of its own: a plain tunic came
+ * out blotched like a cow's hide. Those of about the same colour, however
+ * light, are dyed together: one role, one slot, one brightness to be
+ * lighter or darker than.
+ */
+function garmentsOf(groups: number[][]): { role: number; slot: number; light: number }[] {
+  const tone = (g: number[]) => g.slice(0, 3).map((v) => v / Math.max(g[0] + g[1] + g[2], 0.01));
+  const alike = (a: number[], b: number[]) => {
+    const [p, q] = [tone(a), tone(b)];
+    // Blues are few on these models and always one garment's, dark or pale.
+    const blue = (g: number[]) => g[2] > g[0] * 1.15 && g[2] > g[1];
+    return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.035 || (blue(a) && blue(b));
+  };
+  const one = groups.map((_, i) => i);
+  groups.forEach((a, i) => {
+    if (a[3] >= 3) groups.forEach((b, j) => {
+      if (j < i && b[3] >= 3 && one[j] !== one[i] && alike(a, b)) {
+        const [from, to] = [one[i], one[j]];
+        one.forEach((o, k) => o === from && (one[k] = to));
+      }
+    });
+  });
+  return groups.map((g, i) => {
+    const same = groups.filter((_, k) => one[k] === one[i]);
+    return { role: Math.min(...same.map((x) => x[3])), slot: Math.min(...same.map((x) => x[4])), light: same.reduce((t, x) => t + luminance(x), 0) / same.length };
+  });
+}
+
+/**
  * The colour of a texel of a dressed person of this model (linear `rgb`);
  * `t` is the copy's second tint, its code when negative; `at` where the
  * texel is on the body (the model's metres, its own pose).
@@ -163,6 +193,7 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
   const zone = zones[baseOf(model)];
   if (!zone) return rgb;
   const groups = zone.groups;
+  const garments = garmentsOf(groups);
   // The face: no dye there, whatever colour a lit cheek comes nearest.
   const face: N = smoothstep(zone.face[0] - 0.015, zone.face[0] + 0.015, at.y).mul(smoothstep(zone.face[1] - 0.015, zone.face[1] + 0.015, at.z));
   // The features alone, for a fixed look: not the cloth or hair beside them.
@@ -195,7 +226,7 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
   let sum: N = float(0);
   let out: N = vec3(0);
   let cloth: N = float(0);
-  groups.forEach(([r, g, b, role, slot], k) => {
+  groups.forEach(([r, g, b, role], k) => {
     let w: N = d2[k].sub(near).div(-0.004).exp();
     const row: N = lookTable ? lookTable.element(look.add(uint(k))) : null;
     // Cloth isn't painted down at the feet, nor shoes above the shins: a
@@ -215,8 +246,9 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
     }
     else if (role >= 3) {
       // Each garment its own colour: the copy's pick moved along by the slot.
+      const { role: own, slot, light } = garments[k];
       let pal: N;
-      if (role === 3) pal = pickOf(NATURAL, nat.add(uint(slot * 3)).mod(uint(NATURAL.length)));
+      if (own === 3) pal = pickOf(NATURAL, nat.add(uint(slot * 3)).mod(uint(NATURAL.length)));
       else if (slot === 0) pal = pickOf(DYES, dye);
       else {
         const i: N = dye.add(uint(slot * 5)).mod(uint(DYES.length));
@@ -224,9 +256,9 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
       }
       // The new colour at the group's brightness, each texel lighter or
       // darker as it was against its group (folds, weave, wear).
-      const fold: N = luma(c).div(max(luma(ref), 0.02));
+      const fold: N = luma(c).div(Math.max(light, 0.02));
       // Sun and washing faded every dye a little toward grey.
-      const faded: N = role === 4 ? mix(pal, vec3(luma(pal)), 0.25) : pal;
+      const faded: N = own === 4 ? mix(pal, vec3(luma(pal)), 0.25) : pal;
       const dyed: N = faded.mul(fold).mul(lightness).min(vec3(1));
       to = mix(dyed, c, asMade);
     } else to = c;
