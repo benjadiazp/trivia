@@ -1286,6 +1286,18 @@
         "Mateo 3:12"
       ]
     },
+    "lime-kiln": {
+      "name": "Horno de cal",
+      "group": "work",
+      "about": "Horno de piedra donde la caliza ardía hasta volverse cal, con la que se hacían argamasa y enlucidos.",
+      "refs": ["Isaías 33:12", "Amós 2:1"]
+    },
+    "potter-yard": {
+      "name": "Taller de alfarero",
+      "group": "work",
+      "about": "Aquí el alfarero daba forma al barro en el torno y dejaba secar las vasijas al sol. Jeremías bajó a la casa de uno.",
+      "refs": ["Jeremías 18:2-4"]
+    },
     "sheepfold": {
       "name": "Redil",
       "group": "work",

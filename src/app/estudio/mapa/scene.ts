@@ -447,6 +447,7 @@ export async function createMapScene(
     requestRender: () => requestRender(),
     pick: (id) => pick(id),
     selectTerritory: (id) => inspect.select({ type: "territory", id }),
+    territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
   });
   const { placePosition, markers, featureLabels, modernLabels, borderLabels, placeLabels } = names;
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
@@ -968,26 +969,46 @@ export async function createMapScene(
     }
     return borders.pick(lat, lon);
   };
+  const pickGlow = gpu.createPickGlow({
+    scene: scene as never,
+    camera: camera as never,
+    renderer,
+    copies: gpuModels.picked as never,
+    requestRender: () => requestRender(),
+    // Off the frame, in the chain of warms, as the models' own.
+    warm: (object, into) => warmer.enqueue(() => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never))),
+  });
+  disposables.push(pickGlow);
+  let helperOn = false;
+  // Not in Hoy: the territories aren't drawn there.
+  const groundPicks = () => (names.territoriesOn || helperOn) && !today;
   // Name tags, highlight and picking of buildings and people (inspect.ts).
   const inspect = createInspect({
     container,
     canvas: renderer.domElement,
     tapTaken: (e) => e === names.nameTap,
-    scene,
     camera,
     requestRender: () => requestRender(),
     project: terrain.project,
     extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances()],
     viewDistance: () => camera.position.distanceTo(controls.target),
-    // With "Territorios" on, the territory under the pointer where no
-    // building or person is: its id read at the ground point (territories.ts).
+    glow: pickGlow.set,
+    shapeOf: towns.shapeOf,
+    workplaces: () => [...countryside.workplaces(), ...boats.map((b) => b.inst)],
+    // With "Territorios" or «¿Qué es esto?» on, the territory under the pointer
+    // where nothing stands: its id read at the ground point (territories.ts).
+    onHelper: (on) => {
+      helperOn = on;
+      borders.setPicking(on || names.territoriesOn);
+      if (!groundPicks() && borders.hover(null)) requestRender();
+    },
     ground: {
       pick: (ray) => {
-        const t = names.territoriesOn ? territoryUnder(ray) : null;
+        const t = groundPicks() ? territoryUnder(ray) : null;
         return t ? { type: "territory", id: t.id } : null;
       },
       hover: (ray) => {
-        const t = ray && names.territoriesOn ? territoryUnder(ray) : null;
+        const t = ray && groundPicks() ? territoryUnder(ray) : null;
         if (borders.hover(t?.id ?? null)) requestRender();
         return !!t;
       },
@@ -1049,9 +1070,15 @@ export async function createMapScene(
   // Changes found in one frame (the trees, travellers, field workers and
   // creation's animals each move their copies as the camera goes) make one
   // new list, not one each: each list is ~175,000 copies to hand over.
+  // The page's changes too (a story opened sets the year, its camp and its
+  // people, one after another): each made its own list inside React's work.
   let modelsChanged = false;
+  const changeModels = () => {
+    modelsChanged = true;
+    requestRender();
+  };
   campChanged = (ground) => {
-    pushModels();
+    changeModels();
     // No trees or grass among the tents of a camp that has just come.
     if (ground) {
       vegetation.reset();
@@ -1078,7 +1105,7 @@ export async function createMapScene(
       flora.reground();
     }
     requestRender();
-    pushModels();
+    changeModels();
   });
   disposables.push(models, towns);
   let currentYear = NaN;
@@ -1587,6 +1614,7 @@ export async function createMapScene(
       return;
     }
     reflections?.render(performance.now() - movedAt < 100); // [reflections hook, row 48]
+    pickGlow.render();
     drawAsync(() => {
       if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
     });
@@ -1858,7 +1886,7 @@ export async function createMapScene(
       storyModels = list;
       if (!peopleShown) storySet = new Set(list); // [people hook]
       inspect.setStory(list);
-      pushModels();
+      changeModels();
     },
     sound: (name, volume) => void ambience.play(name, volume),
     cue: (name, options) => score.cue(name, options),
@@ -1924,7 +1952,7 @@ export async function createMapScene(
       // Copies shown as a story's (to try per-copy clips: a soldier's fall on clipClock).
       showModels: (list: import("./models").ModelInstance[]) => {
         storyModels = list;
-        pushModels();
+        changeModels();
       },
       creation,
       storyModels,
@@ -1960,7 +1988,7 @@ export async function createMapScene(
         requestRender();
       },
       hidden: hiddenReport,
-      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -2053,7 +2081,7 @@ export async function createMapScene(
       peopleShown = on;
       storySet = new Set(storyModels);
       countryside.setShown(on);
-      pushModels();
+      changeModels();
       requestRender();
     },
     setRoutes(routes) {
@@ -2195,7 +2223,8 @@ export async function createMapScene(
       names.territoriesOn = on;
       names.dirty = true;
       borders.setActive(on);
-      if (!on) borders.hover(null);
+      borders.setPicking(on || helperOn);
+      if (!on && !helperOn) borders.hover(null);
       for (const b of borderLabels) if (b.id) b.object.element.dataset.active = on ? "1" : "0";
       requestRender();
     },

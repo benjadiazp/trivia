@@ -139,7 +139,6 @@ in budgeted steps, the WebGL path's leftovers).
 ### Stories
 
 - Compile a story's models and effects ahead (title-card warm; package 6's async pipelines may cover it: verify with `--hitch story` and `cine`). PA #5. M. `story.ts`, `scene.ts`.
-- Cine's React work (`performWorkUntilDeadline` up to 400 ms; the Cine hitch 333 ms Mac, 1.3 s phone proxy). PA package 0, 4. M. `BibleMap.tsx`, `StoryPlayer.tsx`.
 - Shots for more steps. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
 - The journeys' red arcs and the names stay up inside filmed story shots (all stories). weather ("Left"), open finding 9. S. `scene.ts`, `cinema.ts`.
 - The plain white smoke pillar near Guilgal reads as a placeholder. open finding 9. S. `story.ts`, `vfx.ts`.
@@ -150,12 +149,6 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### UI
 
-- A rim glow in TSL on the picked model; tags for the countryside's workplaces. R36. S. `inspect.ts`, `webgpu/materials.ts`, `countryside.ts`.
-- The territories' id-texture trick for picking in «¿Qué es esto?»; territories on in the stories where they help. R47. M. `territories.ts`, `inspect.ts`.
-- Real durations per story once the scenes report them. R51. S. `stories.ts`, `StoriesPanel.tsx`.
-- `content-visibility: auto` on closed panels and the Historias list. PA #29. S. `map.module.css`.
-- The model workbench (`/estudio/mapa/modelos`, `viewer.ts`) still on WebGL. rendering-webgpu ("WebGPU only"). M. `viewer.ts`, `viewerAnimation.ts`.
-- Offline save tested end to end (save, go offline, reload on the port-3001 build). PA package 4. S. `public/sw.js`, `src/app/offlineFiles.ts`.
 
 ## B: data and content (JW-library research)
 

@@ -40,14 +40,13 @@ import type { ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
+import { BABYLON_LENGTH } from "./storyTimes";
 
 type LatLon = [number, number];
 type XZ = [number, number];
 
 export type BabylonStage = "secure" | "siege" | "feast" | "writing" | "wade" | "taken" | "dawn";
 export const BABYLON_STAGES: BabylonStage[] = ["secure", "siege", "feast", "writing", "wade", "taken", "dawn"];
-/** How long each step's scene lasts, in seconds. */
-export const BABYLON_LENGTH: Record<BabylonStage, number> = { secure: 14, siege: 20, feast: 16, writing: 24, wade: 20, taken: 16, dawn: 14 };
 /** The subjects its shots can name (shots.mjs STORY_SUBJECTS). */
 export const BABYLON_SUBJECTS = ["@babylon", "@palace", "@hall", "@writing", "@troops", "@riverbed", "@diversion", "@camp"] as const;
 

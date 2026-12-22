@@ -59,6 +59,7 @@ export default function ModelViewer() {
   const [json, setJson] = useState("");
   const [saved, setSaved] = useState<Record<string, SavedScene>>({});
   const [name, setName] = useState("");
+  const [noGpu, setNoGpu] = useState(false);
   // Camera keyframes for a story's shot: a path through them (cinema.ts).
   const [keys, setKeys] = useState<PathKey[]>([]);
   const [filmOn, setFilmOn] = useState(false);
@@ -71,9 +72,12 @@ export default function ModelViewer() {
     let disposed = false;
     let made: Viewer | null = null;
     // three.js only in the browser.
-    import("../viewer").then(({ createViewer, CATALOGUE, TEST_WALL }) => {
+    import("../viewer").then(async ({ createViewer, CATALOGUE, TEST_WALL }) => {
       if (disposed || !holder.current) return;
-      const v = (made = createViewer(holder.current, setState));
+      const v = await createViewer(holder.current, setState);
+      if (disposed) return v?.dispose();
+      if (!v) return setNoGpu(true);
+      made = v;
       setViewer(v);
       (window as unknown as { visor: Viewer }).visor = v;
       setCatalogue([{ id: TEST_WALL, kind: "prueba", source: "code", meters: [20, 6, 2] }, ...CATALOGUE]);
@@ -197,6 +201,7 @@ export default function ModelViewer() {
 
       <main className="relative flex-1">
         <div ref={holder} className="absolute inset-0" />
+        {noGpu && <p className="absolute inset-0 grid place-items-center text-lg text-ink">Este navegador no tiene WebGPU: los modelos se ven solo con él, como el mapa.</p>}
         <div className="pointer-events-none absolute right-3 top-3 rounded-lg bg-black/60 px-2 py-1 font-mono text-xs text-white">
           {state ? `${state.fps} fps · ${state.draws} draws · ${(state.triangles / 1000).toFixed(1)}k tris${state.loading ? " · cargando…" : ""}` : "cargando…"}
           {state?.error && <div className="text-red-300">{state.error}</div>}

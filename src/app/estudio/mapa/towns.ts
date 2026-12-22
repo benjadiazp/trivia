@@ -13,7 +13,7 @@
 // of the year, shows them all together when a rebuild is done, moves their
 // people and answers the map's questions about them.
 import * as THREE from "three";
-import { createBlockLayer } from "./cities";
+import { createBlockLayer, type Instance } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
 import type { Breakable } from "./debris";
 import type { Pad } from "./pads";
@@ -22,7 +22,7 @@ import { guardOf, planKey } from "./townPlan";
 import { BUDGET } from "./memory";
 import { houseTint } from "./cityProfiles";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
-import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type TownPlace } from "./townBuild";
+import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, monumentKey, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type TownPlace } from "./townBuild";
 import { townGround, type TileData, type TileLevel } from "./townGround";
 import { patchAt } from "./crowdGround";
 import type { GpuCrowds } from "./webgpu/crowd";
@@ -856,6 +856,8 @@ export function createTowns(ctx: TownContext) {
     },
     /** The blocks built now (great buildings drawn in code, pools): the name tags find them here (inspect.ts). */
     blocks: () => built.flatMap((b) => b.blocks),
+    /** A great building's own shape, in metres (the glow on a picked one). */
+    shapeOf: (block: Instance) => (block.monument ? monumentCache.get(monumentKey(block)) : undefined),
     /** Where a person stands here: the ground, or a town's platform, court or step under them. */
     surfaceAt(x: number, z: number) {
       let y = -Infinity;

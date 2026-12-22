@@ -1,0 +1,34 @@
+// How long the stories' scenes last, in seconds, kept apart from the scenes
+// (which need three.js) so that «Historias» can add up a story's real
+// duration without loading them (stories.ts).
+import type { StoryStep } from "./story";
+import type { GabaonPhase } from "./gabaon";
+import type { BabylonStage } from "./babylon";
+import type { TaleScene } from "./tales";
+
+export const GABAON_LENGTH: Record<GabaonPhase, number> = { siege: 12, march: 14, rout: 16, hail: 14, sun: 18, cave: 11, kings: 17 };
+export const BABYLON_LENGTH: Record<BabylonStage, number> = { secure: 14, siege: 20, feast: 16, writing: 24, wade: 20, taken: 16, dawn: 14 };
+export const TALE_LENGTH: Record<TaleScene, number> = { carmel: 20, cloud: 19, run: 16, jonahStorm: 20, calm: 18, walkWater: 21, sinai: 16, march: 20 };
+
+// Jericó (Josué 6), in seconds: the people come over the Jordan, the view
+// comes down to the town, they march around it with the horns (the seven
+// days and the seven times of the last day told in a lap and a half), the
+// long blast and the shout, the walls fall, and every man goes straight in.
+export const JERICHO = { arrive: 6, march: 6.5, blast: 15, shout: 15.6, fall: 16, fallen: 19.5, end: 23.5 };
+
+/** A creative day: the world goes from one stage to the next (creation.ts play). */
+export const CREATION_SECONDS = 10;
+
+/** How long a step's scene lasts, in seconds. `length`: the way travelled, in world units (1 = 10 km). */
+export function sceneSeconds(step: Pick<StoryStep, "effects" | "travel" | "from">, length: number) {
+  const gabaon = step.effects.find((e) => e.type === "gabaon");
+  if (gabaon) return GABAON_LENGTH[gabaon.phase];
+  const babylon = step.effects.find((e) => e.type === "babylon");
+  if (babylon) return BABYLON_LENGTH[babylon.stage];
+  const tale = step.effects.find((e) => e.type === "tale");
+  if (tale) return TALE_LENGTH[tale.scene];
+  if (step.effects.some((e) => e.type === "wallsFall")) return JERICHO.end;
+  if (step.effects.some((e) => e.type === "partSea")) return 16;
+  if (step.travel === "none" || !step.from) return 3;
+  return Math.min(9, Math.max(3.5, 2.5 + length * 0.06));
+}

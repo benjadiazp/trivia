@@ -24,8 +24,8 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   Exilio y regreso, Jesús, Apóstoles) from the first step's year, with a
   search over titles, people, steps and places. journeys.json has no period
   or summary: both come from the steps, so new stories file themselves. An
-  empty period (Reyes, for now) isn't listed. The duration is an estimate
-  (each step's reading time, at least 9 s, plus the pause; Abrahán measured at about 10 s a step). A drawer on the
+  empty period (Reyes, for now) isn't listed. The duration was an
+  estimate until 2026-12-23 (now what it plays: see "The UI's open items"). A drawer on the
   left on wide screens, a bottom sheet under 900 px (an iPad held upright).
   Opened from a place («Historias de este lugar», a place card's «N historias
   pasan por aquí») it lists only the stories through there.
@@ -81,3 +81,84 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
 - **iPad**: every control 44 px, the bar and toolbar fit 820 px upright;
   Historias is a sheet there; a long press opens the menu; the stage turns
   off the iOS callout and text selection.
+
+## The UI's open items (2026-12-23)
+
+- **`content-visibility: auto`** on the rows of «Historias» and of a place
+  card's events (`.row` in map.module.css). The closed panels needed nothing:
+  React takes them out of the page. Looks the same. The gain is small with
+  14 stories (the open list's style and layout: 0.2 ms before, 0.1 ms after)
+  and grows with the list. Only where `overflow-clip-margin` exists, or the
+  containment would cut the focus ring.
+- **Real durations in «Historias»** («10 pasos · 2:30 min»). A step lasts as
+  long as the longer of its scene and the narrator's reading, as BibleMap
+  plays it. The scenes' lengths are in storyTimes.ts (no three.js), read by
+  the scenes themselves and by stories.ts, so they cannot drift apart. The
+  recordings' lengths are in `src/data/narration-seconds.json`, made by
+  `node scripts/narration-seconds.mjs` after recording map lines (it counts
+  the MP3 frames; `check:mapa` says when it is out of date). With the
+  narrator off, the reading time counts instead, so the durations change
+  with that switch.
+  A line not recorded yet is read by the browser's voice: its length is
+  estimated (1.5 s + 1 s for every 12 letters) and the duration shows "≈".
+  Played against shown on this PC: the nine recorded stories within 4 s
+  (Creación 148/150 s, Gabaón 106/105, Babilonia 141/140); the five with
+  lines to record within 5 s (Jesús 296/300, Pablo 1 80/85).
+- **A glow on what is picked** (webgpu/pickGlow.ts), instead of the box. The
+  picked copy alone is drawn into a small mask with its own model and pose
+  (or a great building's own shape, or a pool's box), and a card in the scene
+  paints from it an amber line round the silhouette, fading outward, with a
+  rim light inside. Faint (25%) through what stands in front. Its shaders
+  are compiled off the frame. Cost at Jerusalén: 0.1-0.2 ms of CPU, GPU 0.7
+  ms a frame against 0.65, no frame over 24 ms on picking; the first card of
+  a person still takes ~90 ms, as it did before (the page's own work).
+- **Tags on the places of work** (inspect.ts `workTargets`): the threshing
+  floor (Era), lime kiln (Horno de cal), potter's yard (Taller de alfarero)
+  and fishing boats, always on and tappable, the nearest two of each within
+  400 m. landmarks.json gained the kiln and the potter's yard.
+- **The ground answers in «¿Qué es esto?»**: a tap or the pointer where
+  nothing stands reads the territory there from the id textures, with
+  "Territorios" off too. With the names on, every copy with a name can be
+  tapped, not only the labelled few, so a house is never taken for its land
+  (1.2 ms a pick at Jerusalén).
+- **Territories on in the stories told across borders**: Jesús and Pablo's
+  four (stories.ts `TERRITORY_STORIES`), not in Cine. T or Capas still
+  decide. The others play in one land or before any borders.
+- **Cine's React work**: it was not React's own. Opening a story ran the
+  scene's setYear, camp and people inside one React task, and each handed the
+  ~175,000 copies over to the models by itself. Now a change only asks for a
+  new list and the next frame makes one (scene.ts `changeModels`). Longest
+  React task on the GTX 1080 Ti: opening a story 37 ms -> 22, going to a step
+  54 -> 21; turning Cine on or off 1-3 ms. The long frames left there (60 ms
+  on, none to 80 off) are the frame's own drawing. `--hitch cine`: 117 ms
+  before; the longest is a drawn frame, so it stays about that.
+- **Offline save, tested end to end** on the production build in an isolated
+  Chrome (wrangler on the build, «Guardar el estudio» pressed, the server then
+  stopped): 1,819 files in 12 s from this PC, none failed. Without a server
+  /estudio/mapa loads whole (Jerusalén with its towns' worker, a Gabaón step,
+  Creación, a storm: no missing file), the narrator's files come from the
+  saved copy, and /estudio/genealogia and the home page's links work (Next
+  logs one failed RSC fetch and opens the page the plain way). Every chunk
+  the map or the genealogy names was saved, the code split's and trees.ts's
+  among them; the 12 not saved are the games' and the model workbench's.
+  Nothing to fix. Not tested on Safari.
+- **The model workbench draws with WebGPU**: `viewer.ts` uses the map's
+  renderer (`createRenderer`) and materials (`standardNodeMaterial`,
+  `masonryNodeMaterial`), so houses show their stone and plaster there, and
+  `viewerAnimation.ts` poses a person in TSL from the same bone texture as
+  the map, from a frame worked out on the CPU (any clip, paused or sought).
+  Every one of the 266 entries drew (62 with clips) with no error; looked at:
+  a walk, a fall held at its end, a Mixamo person, terebinth-0, a coded and a
+  Meshy house, the test wall broken, the handles, the box, wireframe and the
+  three levels. Its light is still the workbench's own (one sun and a room's
+  reflections), not the map's sky. Without WebGPU it shows a message.
+- **The territories' names with "Territorios" on** (sceneLabels.ts), after a
+  fresh eye couldn't read them in Jesús's story: 1.4x larger, not faded near
+  the ground, placed before the towns that aren't in the story (a little up
+  or down to clear those that are), and only whole. When a territory's own
+  spot is out of view, its name stands by the middle of the view, unless
+  another territory is within 30 km. That last rule is for a fault in the
+  data, not fixed here: the traced border puts Antioquía de Pisidia 15 km
+  inside Asia (and Derbe in Antíoco's kingdom), while the study note on
+  Hechos 13:14 and our own card for Galacia say Galacia. The colours there
+  are still wrong. Turning the view: p95 17.4 ms a frame, as before.

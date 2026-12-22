@@ -998,8 +998,9 @@ export function createGpuModels(
    * The copy's place in the vertex stage: its index from the level's list,
    * then the part's own transform, the animation, its size, facing and place.
    * The per-part values come from the mesh (one material serves many parts).
+   * `picked`: that one copy instead of the list's (pickGlow.ts).
    */
-  const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
+  const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, picked?: N) => {
     // The part's values come from the draws' storage buffer (drawData), by
     // one per-object number: three updated four uniforms (three of them
     // matrices) per draw per render, each compared and written on its own.
@@ -1012,7 +1013,7 @@ export function createGpuModels(
       const localNormal: N = mat3(row(8).xyz, row(9).xyz, row(10).xyz);
       // A level with a baked normal map carries tangents: they turn with the copy too.
       const tangents = builder.hasGeometryAttribute("tangent") as boolean;
-      const idx = copyAt(listBase);
+      const idx = picked ?? copyAt(listBase);
       const py = vertex.pos.element(idx);
       const ss = vertex.scale.element(idx);
       const p = vec4(positionLocal, 1).toVar();
@@ -2377,6 +2378,21 @@ export function createGpuModels(
         };
       },
       renderer,
+    },
+    /** One copy by itself, for the glow on what is picked (pickGlow.ts). */
+    picked: {
+      group,
+      generation: () => generation,
+      slotOf: (inst: ModelInstance) => slotOf.get(inst) ?? -1,
+      place: placeCopy,
+      /** The parts of the loaded level nearest `level`, the finer first. */
+      parts(inst: ModelInstance, level: number) {
+        const loaded = (levels.get(inst.model) ?? []).map((lvl, i) => ({ lvl, i })).filter((e): e is { lvl: Level; i: number } => typeof e.lvl === "object" && e.lvl.draws.length > 0);
+        loaded.sort((a, b) => Math.abs(a.i - level) - Math.abs(b.i - level) || a.i - b.i);
+        const lvl = loaded[0]?.lvl;
+        // A level's first draws are its parts in order; its fade draws follow.
+        return lvl ? lvl.parts.slice(0, lvl.draws.length).map((p, k) => ({ geometry: p.geometry, source: p.material, anim: lvl.draws[k].mesh.userData.anim, draw: lvl.draws[k].mesh.userData.draw as number })) : null;
+      },
     },
     /**
      * ?depurar: the driven copies' path checked on the live list: up to

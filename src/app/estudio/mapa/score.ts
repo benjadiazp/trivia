@@ -18,7 +18,8 @@
 //   and the land's ambience steps back under it.
 import music from "@/data/music.json";
 import { audioContext, musicEnabled, subscribeMusic } from "../../sfx";
-import { JERICHO, type StoryStep } from "./story";
+import type { StoryStep } from "./story";
+import { JERICHO } from "./storyTimes";
 
 type Recorded = { file: string; kind: "bed" | "hit"; duration: number; hitAt?: number };
 const RECORDED = music as Record<string, Recorded>;

@@ -7,6 +7,7 @@ import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealo
 import { shotProblems } from "../src/app/estudio/mapa/shots.mjs";
 import { landmarkProblems } from "./check-landmarks.mjs";
 import { territoryProblems } from "./check-territories.mjs";
+import { NARRATION_FILE, narrationSeconds } from "./narration-seconds.mjs";
 const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
@@ -215,6 +216,11 @@ for (let pos = 0; pos <= TIMELINE_STEPS; pos++) {
 }
 for (const k of TIMELINE) if (k.from < ADAN_YEAR && DIGIT.test(formatYear(k.from))) problems.push(`timeline: knot "${formatYear(k.from)}" shows a date`);
 for (const p of [...places, ...features]) for (const key of ["from", "until"]) if (p[key] != null && p[key] < ADAN_YEAR) problems.push(`${p.id}: "${key}" before Adán`);
+
+// The narrator's lengths, for the stories' durations. Said, not failed: a
+// story without them only shows an estimate.
+if (JSON.stringify(JSON.parse(readFileSync(NARRATION_FILE, "utf8"))) !== JSON.stringify(narrationSeconds()))
+  console.warn("Note: the recordings changed: run node scripts/narration-seconds.mjs (the durations in «Historias»)");
 
 if (problems.length) {
   console.error(`\n${problems.length} problems:\n- ${problems.join("\n- ")}`);

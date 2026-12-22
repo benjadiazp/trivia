@@ -55,6 +55,7 @@ export const routeLine = (geometry: LineGeometry, look: { color: string; linewid
   new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], new RouteLineMaterial(look)) as unknown as import("three").Object3D;
 export { createGpuWater } from "./water";
 export { asyncDraws } from "./asyncPipelines";
+export { createPickGlow } from "./pickGlow";
 
 /**
  * A WebGPURenderer on the WebGPU backend (three would silently fall back to

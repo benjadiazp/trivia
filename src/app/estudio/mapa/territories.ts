@@ -210,10 +210,13 @@ export function createTerritories(project: (lat: number, lon: number) => [number
     setVisible(on: boolean) {
       territoryUniforms.territoryOn.value = on ? 1 : 0;
     },
-    /** "Territorios": the stronger look, with hover and click. */
+    /** "Territorios": the stronger look. */
     setActive(on: boolean) {
-      active = on;
       territoryUniforms.territoryMode.value = on ? 1 : 0;
+    },
+    /** Hover and click light a territory (with "Territorios", and with «¿Qué es esto?» over the faint look). */
+    setPicking(on: boolean) {
+      active = on;
       setState(hovered);
       setState(chosen);
     },
