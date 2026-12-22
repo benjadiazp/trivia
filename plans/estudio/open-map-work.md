@@ -64,6 +64,7 @@ in budgeted steps, the WebGL path's leftovers).
 - «lotes» terrain batches: grow the texture arrays in place, 16-bit indices per level, grow in small steps (`mapas` is the default; `lotes` opt-in). R30, PA #12b. M. `terrainBatch.ts`.
 - The Pharos stands on a wide sand cape: the terrain has no Pharos island, and Alejandría lies outside the fine, ultra and detail maps, so a pad can't make one; the sea would have to be cut into the wide map. R21. M. `scripts/build-terrain.mjs` (rerun by hand).
 - The Sea of Galilee's shore by Capernaúm: flat, almost white beaches with hard sawtooth edges, and small ponds inland. Seen 2026-12-22, there before. M. `terrain.ts` (paint), `water.ts`.
+- At some openings the console shows "Async render pipeline creation failed (MeshStandardNodeMaterial_136): Binding doesn't exist". On main in 1 opening of 5, with the ground's new looks in 6 of 9; without them 0 of 4. No object in the scene had that material afterwards and nothing was seen missing, but which material it is was not found. S-M. `webgpu/ground.ts`, `webgpu/index.ts`.
 - Where one road meets another, the ruts turn a sharp corner. S. `roads.ts` (mask), `webgpu/ground.ts`.
 
 ### Towns and buildings
