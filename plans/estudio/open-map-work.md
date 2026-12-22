@@ -53,14 +53,11 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Post-processing and shadows
 
-- Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. `webgpu/post.ts`, `webgpu/weather.ts`.
-- Motion vectors for things that move on their own (walkers, waves): a previous-position node in each `positionNode` material. R46, post-processing. M. `webgpu/post.ts`, `webgpu/models.ts`, `webgpu/water.ts`.
-- A story effect for a colour grade of its own. post-processing. S. `webgpu/post.ts`, `story.ts`.
-- The stuck compile behind `post.warm`'s storm freeze (the 3 s `WARM_HOLD_MS` cap is only a guard). PA package 5, package 4. M. `webgpu/post.ts`.
-- Three never retries a pipeline whose async creation failed (a Line2 route stays undrawn until reload). PA package 6. S. `webgpu/asyncPipelines.ts`, `webgpu/index.ts`.
-- Shadows over the 3 ms budget: skip casters' draws per cascade on the CPU from the models' per-cell index; far cascades at 512. R43, rendering-light ("Bakes, shadows and AO"). M. `webgpu/shadows.ts`, `webgpu/models.ts`.
-- Look at people, trees, crops and terraces casting shadows, and Gabaón's held sun through the story itself (never seen). rendering-light. S. none (look, then fix).
-- A shot of a court (Jerusalén 1000 a.E.C.'s patios) with sky visibility on top of the baked AO; if too dark, see D (court bounce bake). rendering-light ("Light of the land"). S. `webgpu/gi.ts`.
+- Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. Not started in wave 2 (2026-12-22): no time left, and no way to hold it to the budget on a busy GPU. `webgpu/post.ts`, `webgpu/weather.ts`.
+- The writing on the wall (babilonia-539, «Escrito en la pared») is hardly brighter than the lit wall behind it, so it does not glow: darken the wall or its lamps as the writing appears; a colour grade can't do it. Found in wave 2 (2026-12-22). S. `babylon.ts`.
+- No story step uses the `grade` effect yet: pick steps with the owner. S. `journeys.json`.
+- Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide).
+- With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
 
 ### Terrain, ground and roads
 
@@ -196,9 +193,10 @@ Checked on 2026-12-22 against `src/app/estudio/mapa` and `git log`.
   device**, since they cost +3.5-4.9 ms (package 5), over the 3 ms budget.
   The row's "contact shadows on WebGL" is out of date: the WebGL path is
   gone; `contactShadows.ts` is what WebGPU draws while shadow maps are off
-  (the default). Open: the per-cascade CPU skip of casters' draws and far
-  cascades at 512 (bucket A, "Post-processing and shadows"), then the
-  owner's call to turn them on for Macs and iPads.
+  (the default). The per-cascade skip of casters is done (2026-12-22, on the
+  GPU); far cascades at 512 are a switch to try (`?sombraslejos=512`).
+  Open: a clean measurement on the M5, then the owner's call to turn them
+  on for Macs and iPads.
 - **Row 43, bakes, shadows and AO: still open for the same one reason.**
   Bake pipeline done and all models re-imported with it (882040c; 151
   models in `models.json` then and now; the bake outputs live on the Mac,
@@ -206,8 +204,8 @@ Checked on 2026-12-22 against `src/app/estudio/mapa` and `git log`.
   people re-rigged for Mixamo in e5018f8 kept their baked textures).
   Vertex AO now covers the city walls too (`cityWalls.ts`
   `prismOcclusionSteps`, row 2), so "Walls not yet" in "Bakes, shadows and
-  AO" is out of date. Open: the shadows' cost and default (as row 5), and
-  looking at people, trees, crops and terraces casting.
+  AO" is out of date. People, trees, crops and terraces casting were looked at
+  (2026-12-22). Open: the shadows' cost and default (as row 5).
 - **Row 45, cleanup and performance: mostly done; its three "Still to
   do" items are open.** Leaks, the towns' worker, GPU labels, the plants'
   worker, GPU crowds and packages 1, 4, 5, 6 are done. Open: (1) the

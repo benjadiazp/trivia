@@ -49,7 +49,7 @@ import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { smaa } from "three/examples/jsm/tsl/display/SMAANode.js";
 import { lut3D } from "three/examples/jsm/tsl/display/Lut3DNode.js";
 import { METER } from "../units";
-import { skyMood, skyUniforms } from "../sky";
+import { skyMood, skyUniforms, storyGrade, type StoryGrade } from "../sky";
 import { currentWeather, weatherUniforms } from "../weather";
 import { lifeTime } from "../life";
 import type { Graphics } from "../graphics";
@@ -131,7 +131,16 @@ const GRADES: Record<Mood, (c: RGB) => RGB> = {
 };
 const LUT = 32;
 
-function bakeLut(data: Uint8Array, weights: Record<Mood, number>) {
+/** A story's own look (sky.ts setStoryGrade) as a grade. */
+const storyLook = (g: StoryGrade) => {
+  if (g.mood) return GRADES[g.mood];
+  const tint = g.tint ?? [1, 1, 1];
+  return (c: RGB) => contrast(sat(scale(c, tint), g.saturation ?? 1), g.contrast ?? 1);
+};
+
+/** `story`: a step's own look laid over the moods' mix, and how much of it. */
+function bakeLut(data: Uint8Array, weights: Record<Mood, number>, story: StoryGrade | null, amount: number) {
+  const told = story && amount > 0.005 ? storyLook(story) : null;
   const active = MOODS.filter((m) => weights[m] > 0.005);
   const rest = Math.max(0, 1 - active.reduce((s, m) => s + weights[m], 0));
   let i = 0;
@@ -151,6 +160,12 @@ function bakeLut(data: Uint8Array, weights: Record<Mood, number>) {
           o0 += o[0] * w;
           o1 += o[1] * w;
           o2 += o[2] * w;
+        }
+        if (told) {
+          const o = told([o0, o1, o2]);
+          o0 += (o[0] - o0) * amount;
+          o1 += (o[1] - o1) * amount;
+          o2 += (o[2] - o2) * amount;
         }
         data[i++] = Math.round(255 * Math.min(1, Math.max(0, o0)));
         data[i++] = Math.round(255 * Math.min(1, Math.max(0, o1)));
@@ -334,7 +349,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   // (scene.debug().warmStalls): the GPU pipelines asked for and not yet
   // made (createRenderPipelineAsync, by label), and the warm's progress.
   const pipelinesPending = new Map<object, { label: string; at: number }>();
-  const warmStalls: { target: string; loaded: number; total: number; pending: string[]; at: number }[] = [];
+  const warmStalls: { target: string; loaded: number; total: number; pending: string[]; at: number; took: number }[] = [];
   let tracking = false;
   const trackPipelines = () => {
     if (tracking) return;
@@ -381,6 +396,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   lutTexture.unpackAlignment = 1;
   let lastWeights: Record<Mood, number> | null = null;
   let lastBake = -Infinity;
+  const lastStory: typeof storyGrade = { look: null, amount: 0 };
   const gradeStrength: N = uniform(1);
 
   /** Built from the settings: what runs, and the pipeline's output. */
@@ -677,10 +693,13 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
       shimmer.value = hot * midday * low * (1 - w.rain) * (1 - w.wet) * (1 - skyMood.cover);
     }
     // The grade: baked again when the moods' weights move.
-    if (s.grade && now - lastBake > 250) {
+    if (s.grade && now - lastBake > (storyGrade.look ? 80 : 250)) {
       const weights = moodWeights();
-      if (!lastWeights || MOODS.some((m) => Math.abs(weights[m] - lastWeights![m]) > 0.01)) {
-        bakeLut(lutData, weights);
+      const story = storyGrade.look !== lastStory.look || Math.abs(storyGrade.amount - lastStory.amount) > 0.01;
+      if (story || !lastWeights || MOODS.some((m) => Math.abs(weights[m] - lastWeights![m]) > 0.01)) {
+        bakeLut(lutData, weights, storyGrade.look, storyGrade.amount);
+        lastStory.look = storyGrade.look;
+        lastStory.amount = storyGrade.amount;
         lutTexture.needsUpdate = true;
         lastWeights = weights;
       }
@@ -820,11 +839,13 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         renderer.setMRT(currentMRT);
         hide?.();
       }
-      // A cap on the hold (package 5): in the storm scene a warm was seen to
-      // keep `warming` set for the whole benchmark (the map drew nothing for
-      // 20 s and more). A frozen map is worse than a frame drawn while a
+      // A cap on the hold: in the storm scene a warm was seen to keep
+      // `warming` set for 20 s and more. That has not been seen again; the one
+      // stall caught since (2026-12-22, a busy machine) had 107 of 109 done
+      // and its last pipelines ~0.1 s old: a long list, not a stuck one. A
+      // frozen map is worse than a frame drawn while a
       // compile still runs, so frames go on after WARM_HOLD_MS (the compile
-      // itself goes on). Package 0: find which compile never ends.
+      // itself goes on, and `took` says when it ended).
       let held = hold;
       const release = () => {
         if (!held) return;
@@ -832,14 +853,17 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         warming--;
         goOn();
       };
+      const started = performance.now();
+      let stall: (typeof warmStalls)[number] | null = null;
       const cap = setTimeout(() => {
         const now = performance.now();
-        const stall = {
+        stall = {
           target: target.name || target.type,
           loaded: progress.loaded,
           total: progress.total,
           pending: [...pipelinesPending.values()].map((q) => `${q.label} (${Math.round(now - q.at)} ms)`),
           at: Math.round(now),
+          took: 0,
         };
         if (warmStalls.length < 10) warmStalls.push(stall);
         console.warn(`post.warm: still compiling after ${WARM_HOLD_MS} ms; frames go on`, JSON.stringify(stall));
@@ -851,6 +875,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         await pending;
       } finally {
         clearTimeout(cap);
+        if (stall) (stall as (typeof warmStalls)[number]).took = Math.round(performance.now() - started);
         // three put the pass's outputs back after each step it compiled:
         // undone here too when frames went on (what runs next, a bake or the
         // road mask in a budgeted step, would draw to them).
