@@ -161,4 +161,5 @@ appendix B15 was not found by the search.
   reflection of the flash. Story ideas for later (the first five
   are done, above): the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
   wheat harvest (1 Sa 12:17, 18), the east wind that dried Jonás's plant
-  (Jon 4:8).
+  (Jon 4:8). The hail and the thunder are researched in
+  `plans/research/stories/`.
