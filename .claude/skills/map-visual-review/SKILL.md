@@ -15,8 +15,8 @@ with subagents inspecting scenes in parallel.
 
 1. `npx tsc --noEmit && npx eslint src/app/estudio/mapa` must already pass.
 2. `npm run build`, then serve `out/` in the background:
-   `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false node node_modules/wrangler/bin/wrangler.js dev --port 3002`
-   (run via Git Bash on Windows; cmd rejects the env prefix). If the port
+   `npm run serve -- --port 3002`
+   If the port
    answers 000 or hangs, use another port and `--inspector-port`: an
    earlier server may still hold it.
 3. Probe `http://127.0.0.1:3002/estudio/mapa` until it answers 200.

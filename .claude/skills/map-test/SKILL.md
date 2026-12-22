@@ -111,7 +111,8 @@ Use the steps below (a tab of your own) to look at things, not to time them.
 2. `npm run build`, then `npm run serve -- --port 3001` in the background: wrangler dev
    on the static export (out/) at port 3001, with Cloudflare's headers and
    the voice Worker (`next start` refuses a static export). Stop any earlier
-   one: `pkill -f "wrangler dev --port 3001"`.
+   one: `pkill -f "wrangler.* dev --port 3001"` (on Windows, stop the task you
+   started). Another agent may hold 3001: take a port of your own.
 3. Open your own tab at `http://localhost:3001/estudio/mapa?depurar`.
    First mute media in the page:
    `HTMLMediaElement.prototype.play` wrapped to set `muted = true`.

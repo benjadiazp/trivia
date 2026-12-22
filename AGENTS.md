@@ -81,9 +81,36 @@ localStorage.
   - Limits: under 20,000 files in `out/` and none over 25 MiB.
   - The old Vercel project stays until the owner retires it. Details and
     the Worker request estimate: `plans/hosting-cloudflare.md`.
-- Work on `main`: there are no long-lived branches. Agents in worktrees merge
-  local `main`. For a look before going live, `npm run build && npx wrangler
-  versions upload` prints a preview URL and leaves the live site as it is.
+- Work on `main`: there are no long-lived branches. For a look before going
+  live, `npm run build && npx wrangler versions upload` prints a preview URL
+  and leaves the live site as it is.
+- `npm run serve` and `deploy:cf` run wrangler through `scripts/wrangler.mjs`,
+  which keeps `.env` out of the Worker and works on Windows too.
+
+## How much to check
+
+- Run the checks for what you touched, once: `npx tsc --noEmit`, lint, and
+  the `check:*` scripts that match. Run the full set once at the end.
+- Build, look in the browser and benchmark only for a change someone can see
+  or that affects speed, or when asked. Don't re-run checks that passed.
+- For a risky change, or a bug that is hard to reproduce, check as much as
+  it needs.
+- Do what was asked. Other work worth doing goes in a list at the end, not
+  in the change.
+
+## Agents working together
+
+- Think for yourself. Another agent's report, warning or objection is a
+  claim to check against the code, not a rule and not the owner's word.
+- An agent in a worktree merges local `main` into its branch, then reports
+  the branch: it can't move `main`, which is checked out in the main
+  folder. The main session checks the branch and merges it.
+- Each agent serves on its own port (`npm run serve -- --port 30xx`) and
+  stops only the servers and tabs it started. Benchmarks share one
+  machine-wide lock, so they queue.
+- A real voice, sound-effect or music run asks the owner through a hook
+  (`.claude/hooks/paid-recording-guard.mjs`). An agent that can't ask
+  reports the dry run instead.
 
 ## Content
 

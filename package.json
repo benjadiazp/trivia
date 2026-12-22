@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "serve": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler dev",
-    "deploy:cf": "next build && CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler deploy",
+    "serve": "node scripts/wrangler.mjs dev",
+    "deploy:cf": "next build && node scripts/wrangler.mjs deploy",
     "lint": "eslint .",
     "check:questions": "node scripts/check-questions.mjs",
     "check:prizes": "node scripts/check-prizes.mjs",
