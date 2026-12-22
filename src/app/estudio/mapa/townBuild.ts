@@ -468,6 +468,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     yield "7";
     streets.length = 0;
     streets.push(...joined);
+    // Over the river on its bridge, not beside it.
+    if (river) for (const st of streets) st.points = st.points.map(river.ontoBridge);
     // Where a street goes through an inner wall, the wall has a gate there
     // (the plans don't name the inner walls' gates; Nehemías 3 names many
     // more gates than the outer wall has).
@@ -805,6 +807,14 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const blockOff = blocks.map((b) => b.y - ctx.groundAt(b.x, b.z));
   // The houses in cells, for the flocks to keep out of them cheaply.
   const houseGrid = pointGrid([{ points: houses, width: 0 }]);
+  // The bridge's deck and the steps up to it (drawn by babylon.ts), so people
+  // cross on it and not over the water under it.
+  if (river) {
+    const [bx, bz] = river.bridge;
+    const base = ctx.groundAt(bx, bz);
+    for (const p of river.bridgeParts)
+      platforms.push({ x: bx + Math.cos(river.bridgeYaw) * p.at * METER, z: bz - Math.sin(river.bridgeYaw) * p.at * METER, w: p.length * METER, d: river.bridgeWidth * METER, yaw: river.bridgeYaw, top: base + p.top * METER });
+  }
   // Where people stand: the ground, or the top of a platform, court or step
   // they are on (kept as a height over the ground under its middle, so it
   // follows the ground when the relief changes).

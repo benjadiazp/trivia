@@ -20,6 +20,11 @@ export type CityRiverPlan = {
   bridge: { at: LatLon; length: number; width: number };
 };
 
+/** The bridge's deck over the ground (metres), the length of the way up to it at each end, and its steps. */
+const DECK_TOP = 4.3;
+const RAMP = 24;
+const RAMP_STEPS = 12;
+
 /** Distance from a point to a polyline, and where along it (world units). */
 export function nearestOnLine(line: XZ[], x: number, z: number) {
   let best = Infinity;
@@ -73,6 +78,43 @@ export function cityRiver(plan: CityRiverPlan, walls: LatLon[], project: (lat: n
   });
   const riverBox = box(path, half + 30 * METER);
   const moatBox = box(moat.length ? moat : [[cx, cz]], plan.moat.width * METER);
+  // The bridge lies across the stretch of the river nearest to it.
+  let i0 = 1;
+  for (let i = 1, best = Infinity; i < path.length; i++) {
+    const d = nearestOnLine([path[i - 1], path[i]], bridge[0], bridge[1]).d;
+    if (d < best) [best, i0] = [d, i];
+  }
+  const bridgeYaw = Math.atan2(path[i0][0] - path[i0 - 1][0], path[i0][1] - path[i0 - 1][1]);
+  const acrossX = Math.cos(bridgeYaw);
+  const acrossZ = -Math.sin(bridgeYaw);
+  // Its surfaces along it, in metres from its middle: the deck, and broad
+  // steps down to the streets at each end (half over the bank, half beyond).
+  const flat = plan.bridge.length / 2 - RAMP / 2;
+  const bridgeParts = [{ at: 0, length: flat * 2, top: DECK_TOP }];
+  for (const side of [-1, 1])
+    for (let k = 0; k < RAMP_STEPS; k++) {
+      const length = RAMP / RAMP_STEPS;
+      bridgeParts.push({ at: side * (flat + (k + 0.5) * length), length, top: DECK_TOP * (1 - (k + 1) / (RAMP_STEPS + 1)) });
+    }
+  /**
+   * A street's point drawn in onto the bridge: the streets' planner works in
+   * cells of some 25 m, so they crossed the water beside the deck. Everything
+   * within 24 m of its line comes to within 1.5 m of it, what is farther
+   * makes room, and beyond its ends the streets open out again.
+   */
+  const ontoBridge = ([x, z]: XZ): XZ => {
+    const dx = (x - bridge[0]) / METER;
+    const dz = (z - bridge[1]) / METER;
+    const along = Math.abs(dx * acrossX + dz * acrossZ);
+    const side = -dx * acrossZ + dz * acrossX;
+    const off = Math.abs(side);
+    const end = flat + RAMP;
+    if (off >= 45 || along >= end + 25) return [x, z];
+    const drawn = off < 24 ? (off * 1.5) / 24 : 1.5 + ((off - 24) * 43.5) / 21;
+    const k = Math.min(1, (end + 25 - along) / 25);
+    const move = Math.sign(side) * (drawn - off) * k * METER;
+    return [x - acrossZ * move, z + acrossX * move];
+  };
   const bridgeHalf = (plan.bridge.width * METER) / 2 + 3 * METER;
   /** In the river (with its quays, `margin` metres more); on the bridge only if `bridge` is false. */
   const inRiver = (x: number, z: number, margin = 0, onBridge = true) => {
@@ -91,6 +133,10 @@ export function cityRiver(plan: CityRiverPlan, walls: LatLon[], project: (lat: n
     marsh,
     moat,
     bridge,
+    bridgeYaw,
+    bridgeWidth: plan.bridge.width,
+    bridgeParts,
+    ontoBridge,
     half,
     inRiver,
     inMoat,

@@ -327,23 +327,17 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     // The bridge (Heródoto in ¡Despertad! 1998 «Puentes»: timber, fired
     // brick and stone blocks): piers in the river, a timber deck over them.
     const [bx, bz] = plan.bridge;
-    // The stretch of the course the bridge crosses, and which way it flows.
-    let i0 = 1;
-    for (let i = 1, best = Infinity; i < plan.path.length; i++) {
-      const d = nearestOnLine([plan.path[i - 1], plan.path[i]], bx, bz).d;
-      if (d < best) [best, i0] = [d, i];
-    }
-    const [ax, az] = plan.path[i0 - 1];
-    const [cx, cz] = plan.path[i0];
-    const flowYaw = Math.atan2(cx - ax, cz - az);
     const by = g(bx, bz);
     const pieces: THREE.BufferGeometry[] = [];
-    const L = PLAN.bridge.length;
+    // The deck (the townspeople walk on it: townBuild.ts), then the steps down at its ends.
+    const [deck, ...steps] = plan.bridgeParts;
+    const L = deck.length;
     for (let k = 0; k <= 9; k++) {
       const s = -L / 2 + 8 + ((L - 16) * k) / 9;
       pieces.push(colorBox(4.5, 3.7, 10, new THREE.Vector3(s, 0, 0), k % 2 ? "#9a8d76" : "#8c5f3e"));
     }
-    pieces.push(colorBox(L, 0.7, PLAN.bridge.width, new THREE.Vector3(0, 3.6, 0), "#6b4a2c"));
+    pieces.push(colorBox(L, 0.7, PLAN.bridge.width, new THREE.Vector3(0, deck.top - 0.7, 0), "#6b4a2c"));
+    for (const s of steps) pieces.push(colorBox(s.length, s.top + 1, PLAN.bridge.width, new THREE.Vector3(s.at, -1, 0), "#8c5f3e"));
     for (const side of [-1, 1]) pieces.push(colorBox(L, 1.1, 0.35, new THREE.Vector3(0, 4.3, (side * PLAN.bridge.width) / 2), "#5a3d24"));
     const bridgeGeo = mergeGeometries(pieces);
     bridgeGeo.computeVertexNormals();
@@ -351,7 +345,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     bridge.scale.setScalar(METER);
     bridge.position.set(bx, by, bz);
     // The deck runs across the flow: its local x along the normal.
-    bridge.rotation.y = flowYaw;
+    bridge.rotation.y = plan.bridgeYaw;
     meshes = {
       banks: new THREE.Mesh(banks, earthMat),
       upstream: new THREE.Mesh(upstream, waterMat),
