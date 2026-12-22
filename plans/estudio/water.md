@@ -204,7 +204,9 @@ about 0.2 ms a frame is saved. Nothing left to do.
   shared stand-in in `webgpu/common.ts` is still nearest: worth a look for
   the clouds and the roads' masks.
 - **The cut round a hull** is taken where the waves carry each point to; it
-  was taken where they started, and high waves covered the hull.
+  was taken where they started, and high waves covered the hull. The waves
+  are kept low out to nearly three times the hull's size, or a crest hides
+  those aboard from a camera at its side.
 - **Cost** (PC, GPU shared with other agents, ±1-3 ms): whole pass, Mar
   Muerto in a storm 7.8 and 6.2 ms before, 6.2 and 6.3 after (medians of 8,
   two rounds back to back); two earlier rounds under load read about double

@@ -483,8 +483,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const across: N = rel.x.mul(a.z).sub(rel.y.mul(a.w)).div(max(h.y, 1e-9));
       const q: N = along.mul(along).add(across.mul(across));
       const on: N = select(h.x.greaterThan(0), 1, 0);
-      // Round the hull, under its gunwale (out to about twice its size), then inside it under its floor.
-      const near: N = smoothstep(1.2, 2.2, q).oneMinus().mul(on);
+      // Round the hull, under its gunwale (out to nearly three times its
+      // size: nearer, a crest just outside hid those aboard from a camera at
+      // its side), then inside it under its floor.
+      const near: N = smoothstep(2, 7, q).oneMinus().mul(on);
       dy = mix(dy, min(dy, h.w.sub(meshOrigin.y).div(METER)), near);
       const inside: N = smoothstep(0.7, 1, q).oneMinus().mul(on);
       dy = mix(dy, min(dy, h.z.sub(meshOrigin.y).div(METER)), inside);
