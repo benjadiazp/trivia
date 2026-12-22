@@ -2102,8 +2102,7 @@ export async function createMapScene(
       return done;
     },
     seekStory(step, t) {
-      story.seek(step, t);
-      score.seek(step, t);
+      score.seek(step, t, () => story.seek(step, t));
     },
     playCreation(from, to) {
       creationRunning = true;

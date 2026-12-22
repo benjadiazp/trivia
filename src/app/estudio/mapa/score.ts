@@ -90,6 +90,21 @@ export function planFor(step: StoryStep & { music?: MusicPlan }): MusicCue[] {
   return plan;
 }
 
+/**
+ * The bed heard at second t of a step's cues, and the second it began: the
+ * same bed asked for again goes on, a silence ends it. Hits play once and pass.
+ */
+export function bedAt(cues: MusicCue[], t: number): { cue: string; from: number } | null {
+  let bed = null as { cue: string; from: number } | null;
+  for (const p of [...cues].sort((a, b) => (a.at ?? 0) - (b.at ?? 0))) {
+    const at = p.at ?? 0;
+    if (at > t) break;
+    if (p.cue === "silence") bed = null;
+    else if (RECORDED[p.cue]?.kind === "bed" && bed?.cue !== p.cue) bed = { cue: p.cue, from: at };
+  }
+  return bed;
+}
+
 type Bed = {
   name: string;
   gain: GainNode;
@@ -117,6 +132,8 @@ export function createScore(ambienceUnder: (level: number) => void) {
   let pending: (MusicCue & { key: string })[] = [];
   let fired = new Set<string>();
   let live = false;
+  // The cues the story's code asked for while a step is shown still (null: not seeking).
+  let told: MusicCue[] | null = null;
   // Bumped by every new step, seek or stop: a cue still loading from before is dropped.
   let gen = 0;
   let lingerTimer: ReturnType<typeof setTimeout> | null = null;
@@ -396,6 +413,22 @@ export function createScore(ambienceUnder: (level: number) => void) {
     }, LINGER * 1000);
   };
 
+  const seekTo = (step: Step, t: number, cues: MusicCue[]) => {
+    current = () => seekTo(step, t, cues);
+    shown = null;
+    clearPending();
+    live = false;
+    const c = ctx();
+    if (!c || !musicEnabled()) return;
+    const bed = bedAt(cues, t);
+    const keep = bed ? beds.find((b) => b.name === bed.cue && !b.ending) : undefined;
+    for (const b of beds) if (b !== keep) endBed(b, c.currentTime, 0.4);
+    stopHits(0.4);
+    if (bed && !keep) void startBed(bed.cue, c.currentTime + 0.05, 0.4, t - bed.from);
+    log.push({ cue: `seek:${bed?.cue ?? "silence"}`, at: t, audioAt: c.currentTime, storyAt: t, perfStart });
+    ensureTimer();
+  };
+
   return {
     play(step: Step, start = performance.now()) {
       shown = { step, start };
@@ -409,9 +442,15 @@ export function createScore(ambienceUnder: (level: number) => void) {
     },
     /**
      * A story's own cue, at second `at` of the step playing (now if left out).
-     * Safe to call every frame: each (name, at) plays once per step.
+     * Safe to call every frame: each (name, at) plays once per step. Called
+     * so (not once, when its moment comes) and with its `at`, seeking past it
+     * finds it again; one without `at` belongs to the moment and doesn't come back.
      */
     cue(name: string, options: { at?: number; fade?: number } = {}) {
+      if (told) {
+        if (options.at != null) told.push({ cue: name, at: options.at, fade: options.fade });
+        return;
+      }
       const c = ctx();
       if (!c || !live) return;
       const at = options.at ?? c.currentTime - anchor;
@@ -420,21 +459,19 @@ export function createScore(ambienceUnder: (level: number) => void) {
       pending.push({ cue: name, at, fade: options.fade, key });
       tick();
     },
-    /** A step shown still at second t (scrubbing): its bed at the right place, no hits. */
-    seek(step: Step, t: number) {
-      current = () => this.seek(step, t);
-      shown = null;
-      clearPending();
-      live = false;
-      const c = ctx();
-      if (!c || !musicEnabled()) return;
-      const plan = planFor(step).filter((p) => (p.at ?? 0) <= t && (p.cue === "silence" || RECORDED[p.cue]?.kind === "bed"));
-      const last = plan[plan.length - 1];
-      const keep = last && last.cue !== "silence" ? beds.find((b) => b.name === last.cue && !b.ending) : undefined;
-      for (const b of beds) if (b !== keep) endBed(b, c.currentTime, 0.4);
-      if (last && last.cue !== "silence" && !keep) void startBed(last.cue, c.currentTime + 0.05, 0.4, t - (last.at ?? 0));
-      log.push({ cue: `seek:${last?.cue ?? "silence"}`, at: t, audioAt: c.currentTime, storyAt: t, perfStart });
-      ensureTimer();
+    /**
+     * A step shown still at second t (scrubbing): the bed that would be
+     * playing then, at the right place, and no hits. `show` draws the step at
+     * t: the cues its code asks for meanwhile count as if it had played to t.
+     */
+    seek(step: Step, t: number, show?: () => void) {
+      const own: MusicCue[] = (told = []);
+      try {
+        show?.();
+      } finally {
+        told = null;
+      }
+      seekTo(step, t, [...planFor(step), ...own]);
     },
     /** No story: the music fades (or the exploring bed, when it is turned on). */
     stop(fade = 2) {
