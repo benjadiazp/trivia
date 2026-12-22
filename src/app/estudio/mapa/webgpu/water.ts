@@ -74,6 +74,7 @@ import { weatherUniforms } from "../weather";
 import { shared, sharedTexture, skyAt } from "./common";
 import { wakeUniforms } from "../wakes"; // [wakes hook, row 32]
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
+import { createSpray } from "./spray";
 import { REFLECT_BUILT, mirrorAt, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
 type N = any;
@@ -688,6 +689,11 @@ export function createGpuWater(ctx: GpuWaterContext) {
     bodies.push(makeBody(env, "mar", null, wideBox, 0), ...LAKES.map((l) => makeBody(env, l.id, l.level, box(l.lat, l.lon), l.mineral)));
   };
 
+  // The storm's spray, off the crests of the water the camera looks at.
+  const nearOf = uniform(0);
+  const spray = createSpray(waves, (w) => waterAt(w, nearOf).depth);
+  group.add(spray.mesh);
+
   let relief = 1;
   const yOf = (b: Body) => (b.level === null ? 0 : ctx.lakeY(b.level) * relief + LAKE_RAISE);
 
@@ -838,6 +844,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
         drawnSea.hs = waves.height.value;
         drawnSea.peak = jonswap(weather).peak;
       }
+      nearOf.value = nearBody === here.id ? 1 : 0;
+      if (anyShown) spray.update(cam, target, { x: ox, y: yOf(here), z: oz }, { ...weather, peak: jonswap(weather).peak });
+      else spray.mesh.visible = false;
     },
     dispose() {
       drawnSea.hs = NaN;
@@ -847,6 +856,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       depthDetail.dispose();
       nearTex.dispose();
       waves.dispose();
+      spray.dispose();
     },
   };
 }

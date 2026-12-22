@@ -140,3 +140,15 @@ its caches) in the test tab before comparing.
   for a bolt). It follows `wFlash`, so it lasts as long as the flash. Seen on
   the Mar de Galilea by day and on the open sea at night. In a branch: no
   cost without a flash.
+- **Spray in storms** (`webgpu/spray.ts`, made by `webgpu/water.ts`). Tufts
+  worked out in the vertex stage like the rain: each travels at the waves'
+  own speed, so one that starts on a crest stays on it, shows only where the
+  waves' textures say it breaks (or, on a lake's short squall waves, stands
+  steep), and is blown on ahead of it. Within 110-440 m of the view, none
+  from over 260 m up or under a stormy-water level of 0.08. Seen in
+  «Tormenta» on the Mar de Galilea and the open sea, and in 'Calma una
+  tormenta' (there at 9 s; gone at 14 s, after the calm). Cost while it
+  shows: +0.07-0.13 ms of GPU (0.68 / 0.60 ms on the lake, 1.3 / 1.2 ms on
+  the sea, GTX 1080 Ti at 1470×745); hidden otherwise. A tighter threshold
+  than the first try: spray over every high crest lay on the sea as a haze
+  and cost 1.7 ms.

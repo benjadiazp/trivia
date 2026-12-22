@@ -29,6 +29,8 @@ export type WaveField = {
   kind: "fft" | "gerstner";
   /** Vertex stage: displacement (x, y, z) in metres at `p` (metres from the mesh origin); `far`: metres to the camera. */
   displacement: (p: N, far: N) => N;
+  /** Vertex stage: the displacement close in (all of it) and how much it breaks there (0-1), at `p`: for the spray (webgpu/spray.ts). */
+  crest: (p: N) => N;
   /**
    * Fragment stage: the slopes (dh/dx, dh/dz), whitecap foam (0–1) and the
    * slope variance of the waves too small to show at this distance (for the
@@ -56,10 +58,7 @@ export function gerstnerWaves(): WaveField {
   // Spread of the waves around the wind, and their sizes around the peak.
   const spread = Array.from({ length: GERSTNER }, (_, i) => ((i * 0.618034) % 1) * 2 - 1);
   const sizes = Array.from({ length: GERSTNER }, (_, i) => 1.6 * Math.pow(0.68, i));
-  return {
-    kind: "gerstner",
-    height: hs,
-    displacement: (p, far) =>
+  const displacement = (p: N, far: N): N =>
       Fn(() => {
         const d: N = vec3(0).toVar();
         Loop(GERSTNER, ({ i }: { i: N }) => {
@@ -73,7 +72,15 @@ export function gerstnerWaves(): WaveField {
           d.addAssign((vec3 as N)(A.x.mul(cos(th)).mul(amp).mul(B.y), sin(th).mul(amp), A.y.mul(cos(th)).mul(amp).mul(B.y)));
         });
         return d;
-      })(),
+      })();
+  return {
+    kind: "gerstner",
+    height: hs,
+    displacement,
+    crest: (p) => {
+      const d: N = displacement(p, float(0));
+      return vec4(d, clamp(d.y.div(max(hs, 0.1)).mul(2), 0, 1));
+    },
     surface: (p, px) => {
       const out: N = Fn(() => {
         const s: N = vec2(0).toVar();
@@ -375,6 +382,11 @@ export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
         d = d.add(s.xyz.mul(fade));
       });
       return d;
+    },
+    crest: (p) => {
+      let d: N = vec4(0);
+      CASCADES.forEach((L, c) => (d = d.add((texture(disp[c], wrap[c].add(p).div(L)) as N).level(0))));
+      return vec4(d.xyz, clamp(d.w, 0, 1));
     },
     surface: (p, px) => {
       let slope: N = vec2(0);
