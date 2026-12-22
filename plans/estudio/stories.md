@@ -333,7 +333,7 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   ends (checked by the street's heights; nobody was caught walking there);
   no plants through the feast hall's floor.
 - **Camp wait:** laid out in a worker (`camp.worker.ts`). Opened directly,
-  phone proxy, Mará's step: layout 9.7 s to 1.1-1.8 s, blocks drawn 11.7 s
+  phone proxy, the Law at Sinaí: layout 9.7 s to 1.1-1.8 s, blocks drawn 11.7 s
   to 4.8 s. PC: the largest camp 6.1 s to 4.0 s, others hardly change.
 - **Compiling ahead:** already covered. `hitch.mjs` story and cine: 0
   pipelines made in a frame, longest frame 83 and 100 ms.
