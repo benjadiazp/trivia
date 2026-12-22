@@ -89,6 +89,14 @@ export const groundView = uniform(0);
 export const soilTune = uniform(new THREE.Vector4(1, 1, 1, 1));
 export const TOWN_ZONES = 32;
 export const townZones = uniformArray(Array.from({ length: TOWN_ZONES }, () => new THREE.Vector4(0, 0, -1, 1)), "vec4");
+/** Each zone's land as the country round it is (scene.ts): x how moist (0-1), y how sandy. */
+export const townLand = uniformArray(Array.from({ length: TOWN_ZONES }, () => new THREE.Vector4(0.3, 0, 0, 0)), "vec4");
+/** How far past a zone's reach the photo's city grey is still taken out from afar (a modern city is larger than the town under it), and the width of its fade. */
+const MODERN = { reach: 2500 * METER, fade: 6500 * METER };
+/** Natural soil's hue: dry, and where the country round is green. */
+const soilHue = (moist: N): N => mix(vec3(1.16, 0.98, 0.86), vec3(1.05, 1.04, 0.72), moist) as N;
+/** How strongly wheels have worn a road's ruts here, and how far its two wheels run from its middle: a cart never keeps its line (x: the profile's shift, y: the depth). */
+const wander = (groundN: N): N => vec2(noise(groundN.mul(800)).sub(0.5).mul(0.3).add(noise(groundN.mul(2600).add(5.7)).sub(0.5).mul(0.14)), smoothstep(0.15, 0.55, noise(groundN.mul(260).add(2.9))).mul(0.65).add(0.35)) as N;
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
 export type HoleMask = {
@@ -388,6 +396,26 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       color.assign(mix(color, color.div(baked).mul(light), float(1).sub(max(water, sea))));
     } else giK = giGroundFactor(nrm, ground);
 
+    // Far off, the photo's modern city: its grey takes the soil's colour of
+    // the country round (close up the ground does it by itself, below).
+    const most = max(color.r, max(color.g, color.b));
+    const least = min(color.r, min(color.g, color.b));
+    const grey = max(smoothstep(0.5, 0.3, most.sub(least).div(max(most, 1e-3))), smoothstep(-0.02, 0.06, color.b.sub(color.r).div(max(most, 1e-3)))).mul(max(water, sea).oneMinus());
+    If(grey.greaterThan(0.02), () => {
+      const near: N = float(0).toVar();
+      const moist: N = float(0).toVar();
+      for (let i = 0; i < TOWN_ZONES; i++) {
+        const z: N = townZones.element(i);
+        const k = smoothstep(z.z.add(MODERN.reach + MODERN.fade), z.z.add(MODERN.reach), length(ground.sub(z.xy))).mul(step(0, z.z)).toVar();
+        moist.assign(mix(moist, (townLand.element(i) as N).x, step(near, k).mul(step(1e-4, k))));
+        near.assign(max(near, k));
+      }
+      const lum = dot(color, vec3(0.3, 0.59, 0.11));
+      const patches = noise(groundN.mul(14)).mul(0.6).add(noise(groundN.mul(45)).mul(0.4));
+      const soil = mix(vec3(1.5, 0.89, 0.48), vec3(1.05, 1.06, 0.5), clamp(moist.add(patches.sub(0.5).mul(0.6)), 0, 1)).mul(lum).mul(patches.mul(0.3).add(0.85));
+      color.assign(mix(color, soil, grey.mul(near).mul(0.92)));
+    });
+
     // Rivers and lakes: the waves' light moving on them.
     If(water.greaterThan(0.01), () => {
       const { normal } = waves(ground, px);
@@ -475,10 +503,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         // the rut's shape by its exact derivative (8 cm deep, ~40 cm wide).
         const gx = at(e, 0).sub(at(-e, 0)).div(2 * 0.5);
         const gz = at(0, e).sub(at(0, -e)).div(2 * 0.5);
-        const a = way.w;
+        const w = wander(groundN).toVar();
+        const a = way.w.add(w.x);
         const d0 = abs(a.sub(0.5));
         const t = clamp(d0.sub(0.2).div(0.06 - 0.2), 0, 1);
-        const dH = t.mul(t.oneMinus()).mul(6 / (0.06 - 0.2)).mul(-0.08).mul(a.sub(0.5).sign());
+        const dH = t.mul(t.oneMinus()).mul(6 / (0.06 - 0.2)).mul(-0.08).mul(w.y).mul(a.sub(0.5).sign());
         rutTilt.assign(vec2(gx, gz).mul(dH).mul(nearness).mul(main.mul(pavedK.oneMinus())).mul(reliefOn.ruts));
       });
       // The towns' streets: gone once a lane is thinner than a pixel (the
@@ -524,12 +553,26 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // read from it may show a modern city, whose pale concrete reads as
       // sand; the town stands on soil.
       const inTown: N = float(0).toVar();
+      // Its land is the country's round it, in patches, and its edge is
+      // ragged: one flat tint made a disc of it.
+      const townMoist: N = float(0).toVar();
+      // The ground between its houses: trodden, paler than the fields'.
+      const trampled: N = float(0).toVar();
+      const ragged = n30.mul(0.5).add(noise(groundN.mul(70)).mul(0.5)).sub(0.5).toVar();
       for (let i = 0; i < TOWN_ZONES; i++) {
         const z: N = townZones.element(i);
-        inTown.assign(max(inTown, smoothstep(z.z.add(z.w), z.z, length(ground.sub(z.xy))).mul(step(0, z.z))));
+        const k = smoothstep(z.z.add(z.w), z.z, length(ground.sub(z.xy)).add(ragged.mul(z.w).mul(0.9))).mul(step(0, z.z)).toVar();
+        townMoist.assign(mix(townMoist, (townLand.element(i) as N).x, step(inTown, k).mul(step(1e-4, k))));
+        inTown.assign(max(inTown, k));
+        const r = z.z.sub(150 * METER).toVar();
+        trampled.assign(max(trampled, smoothstep(r.mul(0.85), r.mul(0.45), length(ground.sub(z.xy)).add(ragged.mul(r).mul(0.5))).mul(step(0, z.z))));
       }
+      townMoist.assign(clamp(townMoist.add(ragged.mul(0.7)), 0, 1));
       const sandW = sandK.mul(rock.mul(0.7).oneMinus()).mul(inTown.oneMinus());
-      const greenW = greenK.mul(rock.oneMinus()).mul(sandW.oneMinus());
+      const greenW = max(greenK, townMoist.mul(0.6).mul(inTown)).mul(rock.oneMinus()).mul(sandW.oneMinus());
+      // Dry land is not bare: thin dry grass in patches, as the blades close
+      // by grow on it (grass.ts), so their patch has no edge to see.
+      const dryW = greenK.oneMinus().mul(sandK.oneMinus()).mul(inTown.oneMinus()).mul(rock.oneMinus()).mul(smoothstep(0.3, 0.62, patchN));
       // The ground detail pictures (groundDetail.ts), at two sizes.
       const fd = float(1).sub(smoothstep(0.00008, 0.0004, px)).mul(select(groundView.equal(1), float(0), float(1)));
       const gA = fract(groundUV).mul(0.49).add(0.005);
@@ -571,15 +614,19 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       };
       layer(greenW.mul(smoothstep(0.3, 0.6, n30.add(0.25))), grass, tLitter, 0.9);
       layer(greenW.mul(smoothstep(0.62, 0.8, n10.mul(0.6).add(n3.mul(0.4)))).mul(0.85), scrub, tLitter, 0.92);
+      layer(dryW.mul(0.42), grass, tLitter, 0.92);
       layer(scree, gravel, tSoil, 0.85);
       layer(sandW, sandC, tSand, 0.88);
       layer(rock, stone, tRock, 0.7);
+      const troddenC = mix(vec3(0.34, 0.27, 0.19), vec3(0.42, 0.34, 0.24), n10).mul(mix(1, tSoil.x.mul(1.2).add(tLitter.x.mul(0.6)).add(0.1), fd)).toVar();
+      layer(trampled.mul(patchN.mul(0.45).add(0.08)).mul(rock.oneMinus()), troddenC, tSoil, 0.92);
       // The ways, over what they cross. Wheel ruts a little off each side of
       // a road's middle (two bands of the across profile), a crown between
       // them, loose stones at its edges; paved ways of flags, with a kerb.
       If(wayAll.greaterThan(0.004), () => {
         const a = way.w;
-        const rut = smoothstep(0.2, 0.06, abs(a.sub(0.5))).mul(nearness);
+        const w = wander(groundN).toVar();
+        const rut = smoothstep(0.2, 0.06, abs(a.add(w.x).sub(0.5))).mul(w.y).mul(nearness);
         const crown = smoothstep(0.72, 0.9, a).mul(nearness);
         const edge = smoothstep(0.3, 0.08, a).mul(nearness);
         // Packed earth: the soil's own stones, pressed flat and paler.
@@ -591,7 +638,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         // Loose stones thrown to the edges.
         dirt.assign(mix(dirt, gravel, edge.mul(0.45)));
         const dirtT = { y: flatSoil.y.sub(rut.mul(0.25)).add(edge.mul(tSoil.y.mul(0.3))), n: flatSoil.n.add(vec2(0, 0)) };
-        layer(way.x.add(way.z.mul(0.8)), dirt, dirtT, 0.86);
+        // Its verge breaks up into the soil beside it, no clean band.
+        const verge = smoothstep(0.02, 0.2, a.add(n3.mul(0.5).add(n10.mul(0.5)).sub(0.5).mul(0.34)).add(nearness.oneMinus()));
+        layer(way.x.add(way.z.mul(0.8)).mul(verge), dirt, dirtT, 0.86);
         // Flags, laid in the soil's colour of the place, grey and worn smooth.
         const pv: N = (texture(paving(), pUV) as N).grad(pavX, pavY);
         const flagN = pv.zw.mul(2).sub(1);
@@ -603,13 +652,12 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         layer(way.y.add(lane.y), flags, flagT, 0.62);
         // Earth streets: trodden darker than the roads, with the town's litter.
         // Its grain: the soil's pebbles pressed into it, and some litter.
-        const trodden = mix(vec3(0.34, 0.27, 0.19), vec3(0.42, 0.34, 0.24), n10).mul(mix(1, tSoil.x.mul(1.2).add(tLitter.x.mul(0.6)).add(0.1), fd));
-        layer(lane.x, trodden, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(mix(0.25, 0.55, reliefOn.ruts.min(1))) }, 0.9);
+        layer(lane.x, troddenC, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(mix(0.25, 0.55, reliefOn.ruts.min(1))) }, 0.9);
       });
       // A little of the photo's own hue, so regions keep their colour; in
       // and round an ancient town, the warm hue of natural soil instead
       // (the photo there may be a modern city: townZones).
-      const natural = vec3(1.16, 0.98, 0.86);
+      const natural = soilHue(max(townMoist, greenK));
       const pl = max(dot(color, vec3(0.33)), 1e-3);
       // (Not on the flags: stone keeps its own grey.)
       const hue = mix(clamp(color.div(pl), 0.6, 1.5), natural, inTown);

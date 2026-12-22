@@ -1559,7 +1559,17 @@ export async function createMapScene(
       const slots = gpu.townZones.array as THREE.Vector4[];
       for (let i = 0; i < gpu.TOWN_ZONES; i++) {
         const t = near[i];
-        if (t) slots[i].set(t.cx, t.cz, t.r + 150 * METER, 300 * METER);
+        if (t) {
+          slots[i].set(t.cx, t.cz, t.r + 150 * METER, 300 * METER);
+          // The country round it: the middle of eight looks past its edge.
+          const moist: number[] = [];
+          for (let k = 0; k < 8; k++) {
+            const f = ecology.sample(t.cx + Math.cos((k * Math.PI) / 4) * (t.r + 1200 * METER), t.cz + Math.sin((k * Math.PI) / 4) * (t.r + 1200 * METER));
+            if (f.water < 0.5) moist.push(f.moist);
+          }
+          moist.sort((a, b) => a - b);
+          (gpu.townLand.array as THREE.Vector4[])[i].set(moist[moist.length >> 1] ?? 0.3, 0, 0, 0);
+        }
         else slots[i].set(0, 0, -1, 1);
       }
       requestRender();
