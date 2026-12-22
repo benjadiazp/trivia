@@ -59,6 +59,8 @@ export type InspectContext = {
    * building or person is: `hover` lights it and says whether there is one,
    * `choose` marks the one whose card is open.
    */
+  /** The helper was turned on or off. */
+  onHelper?: (on: boolean) => void;
   ground?: {
     pick: (ray: THREE.Ray) => Picked | null;
     hover: (ray: THREE.Ray | null) => boolean;
@@ -355,14 +357,10 @@ export function createInspect(ctx: InspectContext) {
     }
     return k;
   };
-  const gather = (reach: number) => {
-    camera.updateMatrixWorld();
-    projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    frustum.setFromProjectionMatrix(projScreen);
-    const reach2 = reach * reach;
-    const best = new Map<string, { inst: ModelInstance; d: number }[]>();
-    const counts = new Map<string, number>();
-    // The town cells within reach (one more, for walkers that left their cell).
+  // How far from the camera things are named.
+  let helperReach = 0;
+  /** The copies that may be within reach: the story's, the country's, and the town cells around (one more, for walkers that left theirs). */
+  const helperLists = (reach: number) => {
     const lists: ModelInstance[][] = [storyModels, ...ctx.extra()];
     const n = Math.ceil(reach / CELL) + 1;
     const ci = Math.floor(eye.x / CELL);
@@ -372,6 +370,18 @@ export function createInspect(ctx: InspectContext) {
         const l = townGrid.get(cellKey(i, j));
         if (l) lists.push(l);
       }
+    return lists;
+  };
+  const kindTarget = (inst: ModelInstance, range: number): Target => ({ key: `kind:${copyId(inst)}`, picked: { type: "kind", model: inst.model }, label: kindFor(inst.model)!.name, priority: 0, kind: "kind", box: () => boxOfInstance(inst), inst, range });
+  const gather = (reach: number) => {
+    helperReach = reach;
+    camera.updateMatrixWorld();
+    projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(projScreen);
+    const reach2 = reach * reach;
+    const best = new Map<string, { inst: ModelInstance; d: number }[]>();
+    const counts = new Map<string, number>();
+    const lists = helperLists(reach);
     for (const list of lists)
       for (const inst of list) {
         if (inst.visible === false) continue;
@@ -398,7 +408,7 @@ export function createInspect(ctx: InspectContext) {
         }
       }
     const list: Target[] = [];
-    for (const [name, l] of best) {
+    for (const l of best.values()) {
       // Named already, helper or not (workTargets).
       if (WORK.has(l[0].inst.model)) continue;
       l.sort((a, b) => a.d - b.d);
@@ -409,7 +419,7 @@ export function createInspect(ctx: InspectContext) {
         kept.push(inst);
       }
       for (const inst of kept)
-        list.push({ key: `kind:${copyId(inst)}`, picked: { type: "kind", model: inst.model }, label: name, priority: 0, kind: "kind", box: () => boxOfInstance(inst), inst, range: reach });
+        list.push(kindTarget(inst, reach));
     }
     helperTargets = list;
     // The legend: the kinds in view, by group.
@@ -489,6 +499,28 @@ export function createInspect(ctx: InspectContext) {
     raycaster.setFromCamera(ndc, camera);
     return raycaster.ray;
   };
+  const copyUnder = (ray: THREE.Ray): Target | null => {
+    let best: ModelInstance | null = null;
+    let bestT = helperReach;
+    for (const list of helperLists(helperReach))
+      for (const inst of list) {
+        if (inst.visible === false || !MODELS[inst.model]) continue;
+        // Near the ray first: the boxes only of those it may cross.
+        const m = MODELS[inst.model].meters;
+        const st = inst.stretch;
+        const r = Math.max(m[0], m[1], m[2]) * inst.scale * METER * (st ? Math.max(st[0], st[1], st[2]) : 1);
+        local.copy(inst.position).sub(ray.origin);
+        const along = local.dot(ray.direction);
+        if (along < -r || along - r > bestT || local.lengthSq() - along * along > r * r) continue;
+        if (!kindFor(inst.model)) continue;
+        const t = hitBox(ray, boxOfInstance(inst), 1);
+        if (t < bestT) {
+          bestT = t;
+          best = inst;
+        }
+      }
+    return best && kindTarget(best, helperReach);
+  };
   const pickAt = (clientX: number, clientY: number): Target | null => {
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left;
@@ -516,7 +548,9 @@ export function createInspect(ctx: InspectContext) {
         bestFlat = flat;
       }
     }
-    return best;
+    // «¿Qué es esto?»: any copy with a name of its kind, not only the few
+    // labelled, so a tap on a house is never taken for the land it stands on.
+    return best ?? (helper ? copyUnder(ray) : null);
   };
   let pendingHover: [number, number] | null = null;
   const onMove = (e: PointerEvent) => {
@@ -625,6 +659,8 @@ export function createInspect(ctx: InspectContext) {
       canvas.style.cursor = target || onGround ? "pointer" : "";
     }
     current = [...townTargets, ...story, ...workTargets(), ...(helper ? helperTargets : [])];
+    // A copy picked that isn't among the labelled few keeps its tag and glow.
+    for (const t of [chosen, hovered]) if (helper && t?.kind === "kind" && !current.some((c) => c.key === t.key)) current.push(t);
     // Which tags: the chosen and hovered ones first, then people, then by
     // importance and nearness; none overlapping, at most a handful.
     const scored: { t: Target; x: number; y: number; d: number; fade: number; score: number }[] = [];
@@ -726,6 +762,7 @@ export function createInspect(ctx: InspectContext) {
     },
     setHelper(on: boolean) {
       helper = on;
+      ctx.onHelper?.(on);
       gatherAt = 0;
       if (!on) {
         helperTargets = [];

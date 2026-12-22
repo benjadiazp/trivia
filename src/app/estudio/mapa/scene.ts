@@ -978,6 +978,9 @@ export async function createMapScene(
     warm: (object, into) => warmer.enqueue(() => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never))),
   });
   disposables.push(pickGlow);
+  let helperOn = false;
+  // Not in Hoy: the territories aren't drawn there.
+  const groundPicks = () => (names.territoriesOn || helperOn) && !today;
   // Name tags, highlight and picking of buildings and people (inspect.ts).
   const inspect = createInspect({
     container,
@@ -991,15 +994,20 @@ export async function createMapScene(
     glow: pickGlow.set,
     shapeOf: towns.shapeOf,
     workplaces: () => [...countryside.workplaces(), ...boats.map((b) => b.inst)],
-    // With "Territorios" on, the territory under the pointer where no
-    // building or person is: its id read at the ground point (territories.ts).
+    // With "Territorios" or «¿Qué es esto?» on, the territory under the pointer
+    // where nothing stands: its id read at the ground point (territories.ts).
+    onHelper: (on) => {
+      helperOn = on;
+      borders.setPicking(on || names.territoriesOn);
+      if (!groundPicks() && borders.hover(null)) requestRender();
+    },
     ground: {
       pick: (ray) => {
-        const t = names.territoriesOn ? territoryUnder(ray) : null;
+        const t = groundPicks() ? territoryUnder(ray) : null;
         return t ? { type: "territory", id: t.id } : null;
       },
       hover: (ray) => {
-        const t = ray && names.territoriesOn ? territoryUnder(ray) : null;
+        const t = ray && groundPicks() ? territoryUnder(ray) : null;
         if (borders.hover(t?.id ?? null)) requestRender();
         return !!t;
       },
@@ -2208,7 +2216,8 @@ export async function createMapScene(
       names.territoriesOn = on;
       names.dirty = true;
       borders.setActive(on);
-      if (!on) borders.hover(null);
+      borders.setPicking(on || helperOn);
+      if (!on && !helperOn) borders.hover(null);
       for (const b of borderLabels) if (b.id) b.object.element.dataset.active = on ? "1" : "0";
       requestRender();
     },

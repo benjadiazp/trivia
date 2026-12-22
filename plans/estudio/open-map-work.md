@@ -150,7 +150,6 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### UI
 
-- The territories' id-texture trick for picking in «¿Qué es esto?»; territories on in the stories where they help. R47. M. `territories.ts`, `inspect.ts`.
 - The model workbench (`/estudio/mapa/modelos`, `viewer.ts`) still on WebGL. rendering-webgpu ("WebGPU only"). M. `viewer.ts`, `viewerAnimation.ts`.
 - Offline save tested end to end (save, go offline, reload on the port-3001 build). PA package 4. S. `public/sw.js`, `src/app/offlineFiles.ts`.
 

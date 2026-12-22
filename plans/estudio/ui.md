@@ -111,3 +111,11 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   floor (Era), lime kiln (Horno de cal), potter's yard (Taller de alfarero)
   and fishing boats, always on and tappable, the nearest two of each within
   400 m. landmarks.json gained the kiln and the potter's yard.
+- **The ground answers in «¿Qué es esto?»**: a tap or the pointer where
+  nothing stands reads the territory there from the id textures, with
+  "Territorios" off too. With the names on, every copy with a name can be
+  tapped, not only the labelled few, so a house is never taken for its land
+  (1.2 ms a pick at Jerusalén).
+- **Territories on in the stories told across borders**: Jesús and Pablo's
+  four (stories.ts `TERRITORY_STORIES`), not in Cine. T or Capas still
+  decide. The others play in one land or before any borders.

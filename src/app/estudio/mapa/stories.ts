@@ -27,6 +27,13 @@ export const PERIODS = [
 /** Time to read a step's text calmly on a TV, in milliseconds: about 14 letters a second, never under 3 seconds. */
 export const readingTime = (text: string) => Math.max(3000, 1200 + (text.length / 14) * 1000);
 
+/**
+ * The stories told across borders the text names (Judea, Samaria and Galilea;
+ * the Roman provinces of Pablo's journeys): "Territorios" comes on with them.
+ * The others play in one land, or before any borders.
+ */
+export const TERRITORY_STORIES = new Set(["jesus", "pablo-1", "pablo-2", "pablo-3", "pablo-roma"]);
+
 /** The pause a step always has, in milliseconds: with the narrator on, a short one is not cut to the next at once. */
 export const MIN_STEP = 1200;
 

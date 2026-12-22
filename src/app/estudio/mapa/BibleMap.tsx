@@ -47,7 +47,7 @@ import Timeline from "./Timeline";
 import StoryPlayer from "./StoryPlayer";
 import StoriesPanel from "./StoriesPanel";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
-import { MIN_STEP, STORIES, readingTime, storiesAt } from "./stories";
+import { MIN_STEP, STORIES, TERRITORY_STORIES, readingTime, storiesAt } from "./stories";
 import { ActionRow, ToggleRow, WalkIcon, glass } from "./mapUi";
 // The weather controls load with weather.ts, which needs three.js: kept off the page's first load.
 const ConnectedWeatherControls = lazy(() => import("./WeatherControls").then((m) => ({ default: m.ConnectedWeatherControls })));
@@ -145,8 +145,13 @@ export default function BibleMap() {
   // while shots direct the camera.
   const [cine, setCine] = useState(false);
   // "Territorios": the year's territories stronger, with hover and a card on
-  // tap (territories.ts). Off by default: the faint borders show anyway.
-  const [territories, setTerritories] = useState(false);
+  // tap (territories.ts). Off by default (the faint borders show anyway), on
+  // in the stories told across them (not in Cine: a film has no map colours);
+  // null: as the story asks, else the host's choice.
+  const [territoriesChoice, setTerritoriesChoice] = useState<boolean | null>(null);
+  const storyTerritories = !!journeyId && TERRITORY_STORIES.has(journeyId) && !cine;
+  const territories = territoriesChoice ?? storyTerritories;
+  const setTerritories = (on: boolean) => setTerritoriesChoice(on === storyTerritories ? null : on);
   const [filming, setFilming] = useState(false);
   // Leaving today is moving in time.
   const today = todayYear === year && !journeyId;
@@ -753,7 +758,7 @@ export default function BibleMap() {
         setCine((on) => !on);
         return true;
       case "t":
-        setTerritories((on) => !on);
+        setTerritories(!territories);
         return true;
       case "q":
         if (today || (cine && filming)) return false;
