@@ -2,8 +2,9 @@
 // model at each level of detail, play its animations, or put several
 // together into a scene, move them about and save it. In metres (1 unit =
 // 1 m), on a flat ground with a grid, under one sun. Used for development
-// (/estudio/mapa/modelos), not by the map itself.
-import * as THREE from "three";
+// (/estudio/mapa/modelos), not by the map itself. Drawn with the map's own
+// WebGPU renderer and materials, so a model looks here as it does there.
+import * as THREE from "three/webgpu";
 import { modelLoader } from "./gltf";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
@@ -13,8 +14,11 @@ import modelData from "@/data/models.json";
 import { METER } from "./units";
 import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
-import { animTexture, clipState, type AnimData } from "./animation";
-import { animateMaterial } from "./viewerAnimation";
+import { animTexture, type AnimData } from "./animation";
+import { animateMaterial, poseAt, type Pose } from "./viewerAnimation";
+import { onMasonryMaps } from "./masonry";
+import { createRenderer } from "./webgpu";
+import { masonryNodeMaterial, standardNodeMaterial } from "./webgpu/materials";
 import { applyPose, evaluateShots, makePose, prepareShots, type PathKey, type Shot } from "./cinema";
 
 type Entry = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData; referenceFrom?: string };
@@ -32,17 +36,10 @@ export const TEST_WALL = "prueba:muro";
 type Loaded = { template: THREE.Object3D; clips: THREE.AnimationClip[]; tris: number; bytes: number | null; baked?: { anim: AnimData; texture: THREE.DataTexture } };
 
 /**
- * A person whose clips are baked into a texture (animation.ts), played here
- * as on the map: one instanced copy per part, its own clock, any clip.
+ * A person whose clips are baked into a texture (animation.ts), as on the
+ * map: one mesh per part, any clip, its own clock.
  */
-type Baked = {
-  anim: AnimData;
-  parts: { uniforms: ReturnType<typeof animateMaterial>; state: THREE.InstancedBufferAttribute; play: THREE.InstancedBufferAttribute }[];
-  time: { value: number };
-  /** The clock a clip played once (a fall) runs on, as the story's on the map. */
-  clock: { value: number };
-  t: number;
-};
+type Baked = { anim: AnimData; poses: Pose[]; t: number };
 
 export type SceneObject = {
   uid: number;
@@ -71,12 +68,25 @@ export type ViewerState = {
   error: string | null;
 };
 
+/** The map's material for a model's part (webgpu/models.ts materialFor), without a copy's own tint. */
+const nodeMaterials = new WeakMap<THREE.Material, THREE.NodeMaterial>();
+const makeNode = (source: THREE.Material) => {
+  const masonry = source.userData.masonry as number | undefined;
+  return masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial);
+};
+const nodeFor = (source: THREE.Material) => {
+  const made = nodeMaterials.get(source) ?? makeNode(source);
+  nodeMaterials.set(source, made);
+  return made;
+};
 
-export function createViewer(container: HTMLElement, onChange: (state: ViewerState) => void) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+/** Null where the browser has no WebGPU. */
+export async function createViewer(container: HTMLElement, onChange: (state: ViewerState) => void) {
+  const renderer = await createRenderer(false);
+  if (!renderer) return null;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = "block";
@@ -130,9 +140,7 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
   const debrisRoot = new THREE.Group();
   debrisRoot.scale.setScalar(1 / METER);
   scene.add(debrisRoot);
-  // The workbench draws with WebGL (the map's masonry is a WebGPU node
-  // material): its blocks in plain vertex colours.
-  const debris = createDebris(debrisRoot as unknown as THREE.Scene, (() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true })) as unknown as Parameters<typeof createDebris>[1]);
+  const debris = createDebris(debrisRoot as unknown as THREE.Scene, masonryNodeMaterial);
 
   const box = new THREE.Box3Helper(new THREE.Box3(), "#ff3d7f");
   box.visible = false;
@@ -190,7 +198,7 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
     } else if (PROCEDURAL[model]) {
       const group = new THREE.Group();
       for (const part of PROCEDURAL[model].build(level)) {
-        const m = new THREE.Mesh(part.geometry, part.material);
+        const m = new THREE.Mesh(part.geometry, nodeFor(part.material));
         m.applyMatrix4(part.local);
         group.add(m);
       }
@@ -217,17 +225,17 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
           const material = mesh.material as THREE.MeshStandardMaterial;
           material.envMapIntensity = 0.6;
           if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
+          if (!(entry.anim && texture)) mesh.material = nodeFor(material);
         });
         if (entry.anim && texture) {
-          // Its parts as instanced meshes of one copy, as the map draws them.
+          // Its parts one by one: each gets a material of its own to be posed (bake).
           gltf.scene.updateMatrixWorld(true);
           const group = new THREE.Group();
           gltf.scene.traverse((o) => {
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
-            const part = new THREE.InstancedMesh(mesh.geometry, mesh.material, 1);
-            part.setMatrixAt(0, mesh.matrixWorld);
-            part.frustumCulled = false;
+            const part = new THREE.Mesh(mesh.geometry, mesh.material);
+            part.applyMatrix4(mesh.matrixWorld);
             group.add(part);
           });
           const clips = Object.entries(entry.anim.clips).map(([name, c]) => new THREE.AnimationClip(name, c.seconds, []));
@@ -286,7 +294,7 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
       objects: objects.map((o) => ({ uid: o.uid, model: o.model, level: o.level, tris: o.tris, bytes: o.bytes, clips: o.clips.map((c) => c.name), clip: o.clip })),
       selected,
       size,
-      draws: renderer.info.render.calls,
+      draws: renderer.info.render.drawCalls,
       triangles: renderer.info.render.triangles,
       fps,
       loading,
@@ -314,63 +322,26 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
     emit();
   };
 
-  /** A baked copy: its own material, state and clock. */
+  /** A baked copy: its own materials, so its own pose. */
   const bake = (template: THREE.Object3D, baked: NonNullable<Loaded["baked"]>): { object: THREE.Object3D; baked: Baked } => {
     const object = new THREE.Group();
-    const time = { value: 0 };
-    const clock = { value: 0 };
-    const parts: Baked["parts"] = [];
-    const local = new THREE.Matrix4();
+    const poses: Pose[] = [];
     for (const child of template.children) {
-      const src = child as THREE.InstancedMesh;
-      src.getMatrixAt(0, local);
-      const geometry = src.geometry.clone();
-      const state = new THREE.InstancedBufferAttribute(new Float32Array(4), 4).setUsage(THREE.DynamicDrawUsage);
-      geometry.setAttribute("animState", state);
-      const play = new THREE.InstancedBufferAttribute(new Float32Array(4), 4).setUsage(THREE.DynamicDrawUsage);
-      geometry.setAttribute("animPlay", play);
-      const material = (src.material as THREE.Material).clone();
-      const uniforms = animateMaterial(material, baked.texture, baked.anim, local, true, time, clock);
-      const part = new THREE.InstancedMesh(geometry, material, 1);
-      part.setMatrixAt(0, local);
+      const src = child as THREE.Mesh;
+      const material = makeNode(src.material as THREE.Material);
+      if (src.geometry.getAttribute("skinIndex")) poses.push(animateMaterial(material, baked.texture, src.matrix));
+      const part = new THREE.Mesh(src.geometry, material);
+      part.applyMatrix4(src.matrix);
+      // A pose can reach past the box of the model at rest (a fall).
       part.frustumCulled = false;
-      // Its shadow moves with it.
-      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-      animateMaterial(depth, baked.texture, baked.anim, local, true, time, clock);
-      part.customDepthMaterial = depth;
       object.add(part);
-      parts.push({ uniforms, state, play });
     }
-    return { object, baked: { anim: baked.anim, parts, time, clock, t: 0 } };
+    return { object, baked: { anim: baked.anim, poses, t: 0 } };
   };
 
-  /**
-   * Where a baked copy is in its clip: the walk by phase, the idle by its
-   * clock, a clip played once (a fall) as the map plays it: started at 0 on
-   * the copy's own clock, held at its end.
-   */
   const poseBaked = (o: SceneObject) => {
     const b = o.baked!;
-    const clip = b.anim.clips[o.clip ?? ""];
-    for (const { uniforms, state, play } of b.parts) {
-      play.setXYZW(0, ...clipState(b.anim, clip?.once ? { name: o.clip!, start: 0 } : undefined));
-      play.needsUpdate = true;
-      if (!clip) {
-        state.setXYZW(0, 0, 0, 0, 0);
-      } else if (clip.once) {
-        b.clock.value = b.t;
-        state.setXYZW(0, 1, 0, 0, 0);
-      } else if (o.clip === "idle") {
-        b.time.value = 0;
-        state.setXYZW(0, 1, 0, b.t / clip.seconds, 0);
-      } else {
-        uniforms.animWalk.value.set(clip.start, clip.frames);
-        // A clip loops (walking, talking, at work); a fall holds its last frame.
-        const phase = !clip.once ? (b.t / clip.seconds) % 1 : Math.min(b.t / clip.seconds, (clip.frames - 1) / clip.frames);
-        state.setXYZW(0, 1, phase, 0, 1);
-      }
-      state.needsUpdate = true;
-    }
+    for (const pose of b.poses) poseAt(pose, b.anim.clips[o.clip ?? ""], b.t);
   };
 
   const playClip = (o: SceneObject, name: string | null) => {
@@ -422,6 +393,8 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
     if (i < 0) return;
     const [o] = objects.splice(i, 1);
     scene.remove(o.object);
+    // A posed copy's materials are its own.
+    if (o.baked) o.object.traverse((m) => ((m as THREE.Mesh).material as THREE.Material | undefined)?.dispose());
     o.mixer?.stopAllAction();
     if (o.model === TEST_WALL) {
       debris.clear("wall");
@@ -551,6 +524,8 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
       emit();
     }
   };
+  // Masonry's pictures are made in a worker: the materials take them when they come.
+  onMasonryMaps(() => emit());
   fitShadow();
   tick();
 
@@ -703,4 +678,4 @@ export function createViewer(container: HTMLElement, onChange: (state: ViewerSta
   };
 }
 
-export type Viewer = ReturnType<typeof createViewer>;
+export type Viewer = NonNullable<Awaited<ReturnType<typeof createViewer>>>;
