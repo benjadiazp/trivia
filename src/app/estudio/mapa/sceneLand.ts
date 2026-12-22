@@ -208,7 +208,8 @@ export function createSceneLand(deps: SceneLandDeps) {
       const f = ecology.sample(x, z);
       const c = farmland.cropAt(x, z);
       const open = c.kind === CROP.fallow ? 1 : 1 - smoothstep(0.1, 0.5, c.cover);
-      return { green: Math.min(1, f.moist * 1.2 - f.sand) * open, water: f.water > 0.5 };
+      // (A little on dry soil too, not on sand: Isaías 35:1.)
+      return { green: Math.max(Math.min(1, f.moist * 1.2 - f.sand), 0.16 * (1 - f.sand)) * open, water: f.water > 0.5 };
     },
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: noCover,
