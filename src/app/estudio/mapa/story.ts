@@ -15,9 +15,10 @@ import { METER, MODELS, type ModelInstance } from "./models";
 import { clipClock } from "./animation";
 import type { StorySound } from "./ambience";
 import type { Cinema, Shot, ShotEnv, Subject, SubjectRef } from "./cinema";
+import { createInscribedAltar, type InscriptionEffect } from "./inscription";
 import type { MusicPlan } from "./score";
-import type { VfxKind } from "./vfx";
 import type { Struck } from "./camp";
+import type { VfxKind } from "./vfx";
 import { createGabaon, GABAON_LENGTH, type GabaonPhase } from "./gabaon";
 import { createBabylon, BABYLON_LENGTH, type BabylonStage } from "./babylon";
 import { createTales, TALE_LENGTH, type TaleScene } from "./tales";
@@ -51,6 +52,8 @@ export type Effect =
   // A story told with the weather (tales.ts): Elías on the Carmelo, Jonás's
   // storm, the Mar de Galilea, Sinaí's thunder, the march from Sinaí.
   | { type: "tale"; scene: TaleScene }
+  // Words on a stone an account mentions (inscription.ts): the altar in Atenas.
+  | InscriptionEffect
   // The weather of the step (weather.ts): a preset (`mode`: clear, cloudy,
   // rain, storm, fog, desertWind, snow) and what it overrides (0-1, wind
   // in m/s, `windDir` where it blows toward). A step without it has fair
@@ -103,11 +106,11 @@ export type StoryContext = {
   standAt?: (x: number, z: number) => number;
   /** A short line on screen over the scene (the hours passing at Gabaón), or none. */
   note?: (text: string | null) => void;
+  /** Strikes Israel's camp (camp.ts) as the march leaves, or lets it stand again (null). */
+  strikeCamp?: (k: Struck | null) => void;
   /** Directs the camera through a step's shots, if the map has a cinema. */
   cinema?: Cinema;
   /** What the shots need from the map (ground, water, buildings, screen). */
-  /** Strikes Israel's camp (camp.ts) as the march leaves, or lets it stand again (null). */
-  strikeCamp?: (k: Struck | null) => void;
   shotEnv?: () => Omit<ShotEnv, "subject" | "unit" | "end">;
   /** A place's position in the world, by id. */
   place?: (id: string) => THREE.Vector3 | null;
@@ -445,6 +448,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   const babylon = createBabylon(ctx);
   // The stories told with the weather (tales.ts).
   const tales = createTales(ctx);
+  const altar = createInscribedAltar(ctx);
 
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
   let frame = 0;
@@ -647,6 +651,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylon.subject(ref, b.babylon)) || (b.tale && tales.subject(ref, b.tale, s / 1.8));
       if (own) return own;
       switch (ref) {
+        case "@inscription": {
+          const e = step.effects.find((x): x is InscriptionEffect => x.type === "inscription");
+          return placeAt(e?.at ?? step.to);
+        }
         case "@from":
           return placeAt(step.from ?? step.to);
         case "@to":
@@ -929,6 +937,12 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       setWeatherStory({ mode: "storm", rain: 0.4 + 0.5 * k, storm: k, wind: 6 + ((storm.wind ?? 20) - 6) * k, ...(storm.direction !== undefined ? { windDir: storm.direction } : {}) });
     } else if (crossing) setWeatherStory({ mode: "clear", cover: 0.1, wind: 5 + 11 * open, windDir: Math.PI, dust: 0, haze: 0.1 });
     else setWeatherStory(FAIR_WEATHER);
+    const written = step.effects.find((e): e is InscriptionEffect => e.type === "inscription");
+    if (written) {
+      altar.show(written);
+      // What it says, once there has been time to look at it.
+      ctx.note?.(t > 7 && t < T ? written.note : null);
+    }
     publish(battle ? battle.list : b.walls?.shown ? b.walls.marchers : null);
     if (directed()) ctx.cinema!.at(t);
   };
@@ -942,6 +956,10 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     gabaon.clear();
     babylon.clear();
     tales.clear();
+    if (altar.group.visible) {
+      altar.clear();
+      ctx.note?.(null);
+    }
     storyUniforms.partAmount.value = 0;
     setStoryNight(0);
     setSeaWeather(null);
@@ -1028,12 +1046,13 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     stop,
     settle,
     startedAt: () => running?.start ?? performance.now(),
-    kit: () => [group, gabaon.group, babylon.group, tales.group],
+    kit: () => [group, gabaon.group, babylon.group, tales.group, altar.group],
     dispose() {
       stop();
       gabaon.dispose();
       babylon.dispose();
       tales.dispose();
+      altar.dispose();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
       for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();
       ctx.scene.remove(group);
