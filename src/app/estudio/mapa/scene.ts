@@ -1774,6 +1774,7 @@ export async function createMapScene(
     labels.mesh.visible = !(clean || walking);
     names.dirty = true;
     routeGroup.visible = !clean && !walking;
+    inspect.setFilmed(clean);
     requestRender();
   };
   const cinema = createCinema({

@@ -188,6 +188,7 @@ export function createInspect(ctx: InspectContext) {
   let nameOf: (id: string) => string | undefined = () => undefined;
   const isPerson = (id: string) => nameOf(id) !== undefined;
   let hidden = false;
+  let filmed = false;
   let today = false;
 
   const personTarget = (inst: ModelInstance, id: string): Target => ({
@@ -626,7 +627,8 @@ export function createInspect(ctx: InspectContext) {
       if (target?.key !== hovered?.key) hovered = target;
       canvas.style.cursor = target || onGround ? "pointer" : "";
     }
-    current = [...townTargets, ...story, ...(helper ? helperTargets : [])];
+    // In a filmed shot only the story's own people are named, not the buildings behind them.
+    current = [...(filmed ? [] : townTargets), ...story, ...(helper ? helperTargets : [])];
     // Which tags: the chosen and hovered ones first, then people, then by
     // importance and nearness; none overlapping, at most a handful.
     const scored: { t: Target; x: number; y: number; d: number; fade: number; score: number }[] = [];
@@ -726,6 +728,10 @@ export function createInspect(ctx: InspectContext) {
       hidden = on;
       layer.style.display = on ? "none" : "";
       ctx.requestRender();
+    },
+    /** A story's shots direct the camera: the buildings' names leave the frame until it is given back. */
+    setFilmed(on: boolean) {
+      filmed = on;
     },
     setHelper(on: boolean) {
       helper = on;
