@@ -141,6 +141,8 @@ in budgeted steps, the WebGL path's leftovers).
 - Tags: a story person's tag covers the place name ("Pablo" over "Antioquía de Pisidia"); the potter's-yard and "Era" tags cover part of what they name; close up, «Egipto» (a region's point 500 m away) hides «Menfis»; «Samaria» can show twice at 33 E.C. (region and territory); the Decápolis label shows in one view at 33 E.C. and not in another; a territory card in the helper doesn't show its extent. Found in wave 1 (2026-12-23). S each. `inspect.ts`, `sceneLabels.ts`, `territories.ts`.
 - The workbench's lighting is its own, not the map's sky. Found in wave 1 (2026-12-23). S. `viewer.ts`.
 - `npm run serve` answers 404 after `out/` is rebuilt until it is restarted. Found in wave 1 (2026-12-23). S. note in AGENTS.md or fix.
+- (check first) A card stayed open on «Casa de Judea» after the year changed to 539 a.E.C. and the view flew to Babilonia (seen by script, with `inspect.clear()` called; not tried by hand): a card should close when what it shows leaves the map. Main session, 2026-12-22. S. `BibleMap.tsx`, `inspect.ts`.
+- Measure on a quiet machine: the people's new kinds read about +0.45 ms of CPU in `models` at Jerusalén street level (people agent, busy GPU, before its last two commits). S. bench.
 
 ## B: data and content (JW-library research)
 
