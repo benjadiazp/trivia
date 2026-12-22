@@ -58,6 +58,16 @@ const HA = {
   capernaum: [5, 5, 5],
   betania: [1.5, 1.5, 1.5],
   madian: [1, 1, 1], // herders' tents
+  // Gabaón, "a great city, like one of the royal cities" (Josué 10:2): the
+  // mound of el-Jib. Siló, a small hill town, smaller after the Ark was taken
+  // (1 Samuel 4; Jeremías 7:12). Jezreel: a village, then Acab's royal town
+  // (1 Reyes 21:1). Jope: a harbour, larger in Roman times.
+  gabaon: [6, 6, 4],
+  silo: [3, 2, 1.5],
+  azeca: [5, 5, 3],
+  maqueda: [3, 3, 2],
+  jezreel: [1.5, 4.5, 1.5],
+  jope: [4, 4, 10],
   // Phoenicia and Syria.
   damasco: [10, 15, 40],
   tiro: [16, 20, 40],

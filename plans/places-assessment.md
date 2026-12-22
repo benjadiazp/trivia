@@ -249,3 +249,9 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   (keeps its burning; the about says it was lived in again, date unknown).
   **Edén not changed**: Perspicacia «Edén» states that the waters of the
   Flood made the garden disappear; it does not say "probably".
+- **Step 2 (2026-12-22).** Sizes in `townSpec.mjs` and fitted outlines
+  (`build-towns.mjs`) for Gabaón [6, 6, 4] ha, Siló [3, 2, 1.5], Azecá
+  [5, 5, 3], Maquedá [3, 3, 2], Jezreel [1.5, 4.5, 1.5] and Jope [4, 4, 10]
+  (early, kingdom, classical). Modelling choices like the rest of the
+  table. Alejandría is still unsized (its great buildings in `sites.json`
+  were placed against the default town; left as is).
