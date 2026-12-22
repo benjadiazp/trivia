@@ -1764,11 +1764,12 @@ export async function createMapScene(
     camera.position.add(delta);
   };
   // Cinematic shots for the stories (cinema.ts). While they direct the
-  // camera, "Cine" clears the place names and journey lines from the frame.
+  // camera, in Cine or not, the place names and the journey lines leave the
+  // frame: they belong to the map, and come back with the camera.
   let cine = false;
   let cinemaListener: ((directing: boolean) => void) | null = null;
   const present = () => {
-    const clean = cine && cinema.directing && !walking;
+    const clean = cinema.directing && !walking;
     labels.mesh.visible = !(clean || walking);
     names.dirty = true;
     routeGroup.visible = !clean && !walking;
