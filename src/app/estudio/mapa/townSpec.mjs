@@ -108,6 +108,7 @@ const HA = {
   tiro: [16, 20, 40],
   sidon: [15, 20, 30],
   // The Greek and Roman world.
+  alejandria: [null, null, 100], // some 500,000 people at its height (Perspicacia «Alejandría»): drawn at most 100 ha
   roma: [null, 60, 100],
   antioquia: [null, null, 80],
   efeso: [30, 40, 60],

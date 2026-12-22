@@ -308,6 +308,29 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   also in its about). Abouts written out for the 22 places listed under
   "Thin descriptions". Caná's point (32.8, 35.3) is about 4 km west of
   Khirbet Kana as usually mapped: to check.
+- **Round of 2026-12-23, points checked against Perspicacia.** Each point
+  was measured from the towns the article names. Right as they were: Ramá
+  (34 km NW of Jerusalén; "unos 35"), En-Dor (11 km SE of Nazaret), Ziclag
+  (7 km E of Guerar, 22 km NW of Beer-Seba), Sunem (5-6 km N of Jezreel),
+  Guilboa, valle de Elá (between Azecá and Socó). Moved: Adulam to 31.65,
+  35.002 (Tell esh-Sheikh Madhkur, 26 km from Jerusalén and 19 km from
+  Belén; it was ~4 km too far west) and Caná to 32.822, 35.303 (Khirbet
+  Kana, 13 km N of Nazaret; it was 2.5 km too far **south**, not west as
+  noted above). TNM: "Cleopas" (Lucas 24:18) and "Asdod" (Hechos 8:40) are
+  right. Alejandría: Perspicacia gives some 500,000 people at its height, so
+  it has a size now (100 ha, the most a town is drawn at). Lucas is on every
+  step of Hechos' "we" passages (16:10-17; 20:5-21:18; 27:1-28:16),
+  Aristarco on the voyage to Roma (27:2) and at Troas (20:4, 5), and Timoteo
+  at Troas.
+- **Gólgota and Getsemaní (2026-12-23).** The point was wrong, not the wall:
+  31.778, 35.230 fell on the inner side of the second wall by a few metres.
+  The wall follows Perspicacia's map (it-2 p. 542). Gólgota is now at
+  31.7785, 35.2296, the traditional site (the Holy Sepulchre): Perspicacia
+  «Gólgotha» says it is believed to have been outside the walls and quotes
+  that no other site has a better claim, but that it is still conjecture;
+  «Jerusalén» says "probablemente hacia el N.". `certain: false` stays, and
+  the about says so. Getsemaní was right (across the Cedrón, at the foot of
+  the Olivos; not known exactly).
 - **Step 7 (Tier 2): not done yet.**
 - **Open, needs code (scene.ts, left alone while it is being split).**
   The towns are chosen by the `NOT_TOWNS` id list, not by `kind`, so every
