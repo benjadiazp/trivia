@@ -1069,9 +1069,15 @@ export async function createMapScene(
   // Changes found in one frame (the trees, travellers, field workers and
   // creation's animals each move their copies as the camera goes) make one
   // new list, not one each: each list is ~175,000 copies to hand over.
+  // The page's changes too (a story opened sets the year, its camp and its
+  // people, one after another): each made its own list inside React's work.
   let modelsChanged = false;
+  const changeModels = () => {
+    modelsChanged = true;
+    requestRender();
+  };
   campChanged = (ground) => {
-    pushModels();
+    changeModels();
     // No trees or grass among the tents of a camp that has just come.
     if (ground) {
       vegetation.reset();
@@ -1098,7 +1104,7 @@ export async function createMapScene(
       flora.reground();
     }
     requestRender();
-    pushModels();
+    changeModels();
   });
   disposables.push(models, towns);
   let currentYear = NaN;
@@ -1879,7 +1885,7 @@ export async function createMapScene(
       storyModels = list;
       if (!peopleShown) storySet = new Set(list); // [people hook]
       inspect.setStory(list);
-      pushModels();
+      changeModels();
     },
     sound: (name, volume) => void ambience.play(name, volume),
     cue: (name, options) => score.cue(name, options),
@@ -1945,7 +1951,7 @@ export async function createMapScene(
       // Copies shown as a story's (to try per-copy clips: a soldier's fall on clipClock).
       showModels: (list: import("./models").ModelInstance[]) => {
         storyModels = list;
-        pushModels();
+        changeModels();
       },
       creation,
       storyModels,
@@ -2074,7 +2080,7 @@ export async function createMapScene(
       peopleShown = on;
       storySet = new Set(storyModels);
       countryside.setShown(on);
-      pushModels();
+      changeModels();
       requestRender();
     },
     setRoutes(routes) {

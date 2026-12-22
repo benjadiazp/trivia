@@ -139,7 +139,6 @@ in budgeted steps, the WebGL path's leftovers).
 ### Stories
 
 - Compile a story's models and effects ahead (title-card warm; package 6's async pipelines may cover it: verify with `--hitch story` and `cine`). PA #5. M. `story.ts`, `scene.ts`.
-- Cine's React work (`performWorkUntilDeadline` up to 400 ms; the Cine hitch 333 ms Mac, 1.3 s phone proxy). PA package 0, 4. M. `BibleMap.tsx`, `StoryPlayer.tsx`.
 - Shots for more steps. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
 - The journeys' red arcs and the names stay up inside filmed story shots (all stories). weather ("Left"), open finding 9. S. `scene.ts`, `cinema.ts`.
 - The plain white smoke pillar near Guilgal reads as a placeholder. open finding 9. S. `story.ts`, `vfx.ts`.

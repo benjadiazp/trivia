@@ -119,3 +119,11 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
 - **Territories on in the stories told across borders**: Jesús and Pablo's
   four (stories.ts `TERRITORY_STORIES`), not in Cine. T or Capas still
   decide. The others play in one land or before any borders.
+- **Cine's React work**: it was not React's own. Opening a story ran the
+  scene's setYear, camp and people inside one React task, and each handed the
+  ~175,000 copies over to the models by itself. Now a change only asks for a
+  new list and the next frame makes one (scene.ts `changeModels`). Longest
+  React task on the GTX 1080 Ti: opening a story 37 ms -> 22, going to a step
+  54 -> 21; turning Cine on or off 1-3 ms. The long frames left there (60 ms
+  on, none to 80 off) are the frame's own drawing. `--hitch cine`: 117 ms
+  before; the longest is a drawn frame, so it stays about that.
