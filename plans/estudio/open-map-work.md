@@ -44,6 +44,7 @@ in budgeted steps, the WebGL path's leftovers).
 - The fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`.
 - The shore's outline is stepped at Tiro and Capernaúm: it is the terrain's mesh, not the water. Off Tiro some trees stand in the sea and a brown strip crosses it (found 2026-12-22). M. `terrain.ts`, `countryside.ts`.
 - Polish left by the review: dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
+- A pond by Capernaúm (near the «Herrería») stays bright blue under a storm while the lake goes grey. Main session, 2026-12-22. S. `lakes.ts`, `webgpu/water.ts`.
 
 ### Weather
 
@@ -85,6 +86,7 @@ in budgeted steps, the WebGL path's leftovers).
 - No street reaches Barclay's gate (the nearest is 40 m away); terraces can still cut into a close neighbour; one house stands at Esagila's entrance; Babilonia's palace has three courts of the real five; Jerusalén's temple platform seems to float from some views. Found in wave 1 (2026-12-23). S-M. `monuments.ts`, `townBuild.ts`, `streets.ts`.
 - A town has one style for all ages (Bet-San and Rabá don't look Roman in Roman times). Found in wave 1 (2026-12-23) (content agent). M. `cities.ts`, `townSpec.mjs`.
 - One 621 ms step at -1000 ("towns jerusalen 14", main-thread mode only), unexplained; a WebGPU error for `Line2NodeMaterial` on the phone proxy ("Color target has no corresponding fragment stage output"), not checked against before. Found in wave 1 (2026-12-23). S. probe first.
+- (check first) Jerusalén 30 E.C., by the wall north of the middle: a tapped «Casa de Judea» glows through a wall tower, so a house may stand inside the tower. Main session, 2026-12-22. S. `townBuild.ts`.
 
 ### People and crowds
 
@@ -107,6 +109,7 @@ in budgeted steps, the WebGL path's leftovers).
 - Owner: is it right to show no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19, 20)? `countryside.ts`.
 - From the review: undergrowth and greener ground under Galilea's woods (the lime-green tops end in a hard edge), trees on snow read as pale specks, the small plants' disc round the view's centre, a spring and green ground at Elim. countryside-and-plants (2026-12-22). M. `webgpu/ground.ts`, `grass.ts`, `groundCover.ts`.
 - `vegetation.fingerprint` says the near tiles differ from the worker's at Elim (before 2026-12-22 too). S. `plantJobs.ts`, `ecology.ts`.
+- Salmon patches on the pasture near Nazaret, low view (the shadows agent saw the same near Belén). Main session, 2026-12-22. S. `farmland.ts`.
 
 ### Occlusion and performance
 
@@ -124,6 +127,7 @@ in budgeted steps, the WebGL path's leftovers).
 - The bench on Windows: its lock's stale-owner check uses `ps -x`, which fails there, so two benches can run at once (and it prints `ps: unknown option -- x`). Found in wave 1 (2026-12-23). S. `scripts/bench-map/guard.mjs`.
 - Opening or stepping a story still draws frames of about 100-150 ms; the first card for a person takes ~89 ms. Found in wave 1 (2026-12-23) (UI agent). M.
 - Distant camps turn into flat dark slabs; drawing all of a camp's blocks after a direct jump still takes ~5 s. Found in wave 1 (2026-12-23). S-M. `campBlocks.ts`.
+- The building work held while shaders compile (frameWork.ts `hold`) leaves ground changes queued for 10-20 s on a busy GPU. The towns' lost reground is fixed (scene.ts `regroundSteps`, 2026-12-22); check the other queued tasks that are cancelled and queued again for the same fault. S.
 
 ### Stories
 
