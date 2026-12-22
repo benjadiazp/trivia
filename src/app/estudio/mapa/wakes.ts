@@ -15,9 +15,15 @@ import type { WebGPURenderer } from "three/webgpu";
 import { METER } from "./units";
 import type { ModelInstance } from "./models";
 
+// Until the first wake is drawn: no foam. Filtered as the picture is: the
+// water's shader is made while this is in place, and with a nearest-filtered
+// texture it would read every later picture texel by texel (the foam was squares).
+const none = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+none.magFilter = none.minFilter = THREE.LinearFilter;
+none.needsUpdate = true;
 /** The picture of the foam (red: how much), and where it lies: x0, z0, size (world units), on (0/1). For the water's shader. */
 export const wakeUniforms = {
-  wakeMap: { value: null as THREE.Texture | null },
+  wakeMap: { value: none as THREE.Texture | null },
   wakeBox: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
 /** Texels across the picture (one byte each). */
@@ -305,7 +311,7 @@ export function createWakes() {
     dispose() {
       geometry.dispose();
       target?.dispose();
-      wakeUniforms.wakeMap.value = null;
+      wakeUniforms.wakeMap.value = none;
       wakeUniforms.wakeBox.value.w = 0;
       material.map?.dispose();
       material.dispose();

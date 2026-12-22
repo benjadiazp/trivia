@@ -32,7 +32,7 @@ import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
 import { createCamp } from "./camp";
 import { fieldUniforms } from "./farmland";
-import { LAKES, LAKE_RAISE, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
+import { LAKES, LAKE_RAISE, floatShip, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createRoads, type PaintTown } from "./roads";
 import { createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
@@ -629,7 +629,7 @@ export async function createMapScene(
     // level's fade draws (the view's), or a card bake (`into` its target).
     const run = () => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never));
     return warmer.enqueue(run);
-  });
+  }, !!shadows);
   const models = gpuModels;
   // [crowds hook, #13] The towns' crowds stepped on the GPU (webgpu/crowd.ts); `?gente=cpu` on the CPU as before.
   // --- Feet on hills: the ground round the camera (webgpu/models.ts) --------------
@@ -816,12 +816,15 @@ export async function createMapScene(
   let hearthKey = "";
   let hearthSeen: ReturnType<typeof towns.hearths> | null = null;
   let hearthStops: (() => void)[] = [];
+  let kilnSeen: ReturnType<typeof countryside.smokes> | null = null;
   const lightHearths = () => {
     const list = towns.hearths();
     // The same list until the towns near the camera change (towns.ts).
-    if (list === hearthSeen) return;
+    const kilns = countryside.smokes();
+    if (list === hearthSeen && kilns === kilnSeen) return;
     hearthSeen = list;
-    const key = list.map((h) => `${h.x.toFixed(4)},${h.z.toFixed(4)}`).join(";");
+    kilnSeen = kilns;
+    const key = [...list.map((h) => `${h.x.toFixed(4)},${h.z.toFixed(4)}`), ...kilns.map((k) => `${k.x.toFixed(4)},${k.y.toFixed(4)},${k.z.toFixed(4)}`)].join(";");
     if (key === hearthKey) return;
     hearthKey = key;
     for (const stop of hearthStops) stop();
@@ -829,6 +832,8 @@ export async function createMapScene(
       const at = new THREE.Vector3(h.x, groundY((h.z - z0) / perLat, (h.x - x0) / perLon) + (h.camp ? 0.3 : 3.5) * 0.0001, h.z);
       return h.camp ? [vfx.source("fire", at, 14, 0.6, 1), vfx.source("smoke", at, 2, 0.5, 1.5)] : [vfx.source("smoke", at, 0.6, 0.3, 1)];
     });
+    // [countryside hook, row 29] The lime kilns and the potters'.
+    for (const k of kilns) hearthStops.push(vfx.source("smoke", new THREE.Vector3(k.x, k.y, k.z), k.rate, k.spread, k.scale));
   };
   let lastVfx = performance.now() / 1000;
   let townModels: import("./models").ModelInstance[] = [];
@@ -964,9 +969,10 @@ export async function createMapScene(
       const a = b.phase + seconds * b.speed;
       const x = b.home[0] + Math.cos(a) * b.r;
       const z = b.home[1] + Math.sin(a) * b.r * 0.6;
-      b.inst.position.set(x, (b.lake ? lakeY + LAKE_RAISE : 0) + rideHeight(seconds, b.phase) * METER, z); // [boats ride hook, row 32] over the drawn waves (water.ts)
       // Heading along the way it drifts.
       b.inst.yaw = Math.atan2(-Math.sin(a) * b.r, Math.cos(a) * b.r * 0.6);
+      // [boats ride hook, row 32] The fishing boats over the drawn waves, the ships down in them (water.ts).
+      b.inst.position.set(x, b.lake ? lakeY + LAKE_RAISE + rideHeight(seconds, b.phase) * METER : floatShip(b.inst, x, z, b.inst.yaw, seconds, b.phase), z);
     }
   };
   moveBoats(0);
@@ -1122,7 +1128,7 @@ export async function createMapScene(
     // swap's own frame it was most of a 340 ms one on a slow phone. A newer
     // swap starts it again from the top.
     afterTowns?.cancel();
-    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1 });
+    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1, drawless: true });
   });
   let afterTowns: WorkHandle | null = null;
   // Kept outside the steps: a run cancelled between the roads and the plants
@@ -1175,7 +1181,10 @@ export async function createMapScene(
   };
   let regrounding: WorkHandle | null = null;
   function* regroundSteps(): Generator<unknown, void, undefined> {
-    // Taken as it starts: a run cancelled before that must not lose them.
+    // What changed is taken here, when the step runs, not when it is queued:
+    // a newer change cancels a task still waiting, and its own few tiles
+    // then stood for a new relief too. The towns stayed at the old relief's
+    // height, kilometres over their streets.
     const renewed = townAreas;
     const whole = reliefMoved;
     townAreas = [];
@@ -1529,11 +1538,19 @@ export async function createMapScene(
     lastCamp = campNow;
     prof.end("camp");
     // Smoke and campfires only close in, and only while the map is alive.
+    // [countryside hook, row 29] Nothing grows on the workplaces' yards.
+    if (countryside.yardsChanged()) {
+      vegetation.reset();
+      grass.reground();
+      cover.reground();
+      flora.reground();
+    }
     if (lifeOn && distance < 0.3 && !today && !pv) lightHearths();
     else if (hearthKey) {
       for (const stop of hearthStops) stop();
       hearthStops = [];
       hearthKey = "";
+      hearthSeen = kilnSeen = null;
     }
     const vfxNow = performance.now() / 1000;
     prof.begin("vfx");
@@ -1577,7 +1594,7 @@ export async function createMapScene(
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
-    if (shadows) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.size);
+    if (shadows) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.boxes());
     footGround();
     models.update();
     warmNewDraws(now);
@@ -2054,6 +2071,7 @@ export async function createMapScene(
       creation,
       storyModels,
       wakes, // [wakes hook, row 32]
+      boats: () => boats.map((b) => b.inst),
       // ?depurar: the terrain pieces over a point (cell in metres, attached, shown) and the ground as drawn there against its samples (metres).
       terrainAt: (x: number, z: number) => {
         const pieces: { cell: number | null; parent: boolean; visible: boolean }[] = [];

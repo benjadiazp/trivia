@@ -362,7 +362,8 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
   If(meters.greaterThan(W.snowLine.sub(400)), () => {
     // Ragged by the absolute place (coarse enough to be precise anywhere),
     // as the roofs are (weatherOnSurface): their snow and the ground's meet.
-    snow.assign(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), meters.add(snowRagged(world.xz))).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
+    // It lies lower where the ground is gentle: steeper slopes shed it.
+    snow.assign(smoothstep(W.snowLine.sub(110), W.snowLine.add(190), meters.add(snowRagged(world.xz)).sub(float(1).sub(nrm.y).mul(500))).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
     const lit = max(dot(nrm, u.sunDirection), 0).mul(0.5).add(0.62);
     color.assign(mix(color, vec3(0.86, 0.89, 0.94).mul(lit), snow.mul(0.95)));
   });
@@ -406,7 +407,15 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
 
 
 /** The snow's ragged edge (weatherGround uses the very same): metres added to a point's height before it meets the snow line. */
-const snowRagged = (ground: N): N => noise(ground.div(METER * 180)).sub(0.5).mul(260).add(noise(ground.div(METER * 25)).sub(0.5).mul(60));
+// Drifts of every size, each turned from the one before and the large ones
+// pulled about by a wider noise: from one square-celled noise (180 m) alone,
+// a plateau near the snow line was torn foam with straight edges.
+const snowRagged = (ground: N): N => {
+  const p: N = ground.div(METER);
+  const pull: N = vec2(noise(p.div(430)), noise(p.div(430).add(71))).sub(0.5).mul(1.6);
+  const turned = (k: number, c: number, s: number): N => vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c))).div(k);
+  return noise(turned(260, 0.8, 0.6).add(pull)).sub(0.5).mul(170).add(noise(turned(83, 0.43, -0.9).add(pull)).sub(0.5).mul(95)).add(noise(turned(24, 0.95, 0.31)).sub(0.5).mul(60));
+};
 
 
 /**

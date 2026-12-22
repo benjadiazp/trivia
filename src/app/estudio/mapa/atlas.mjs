@@ -11,7 +11,7 @@ import { stageYear } from "../years.mjs";
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
  *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
  *   fromApprox?: boolean, until?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
- * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], shots?: import("./cinema").Shot[], scale?: number, seconds?: number, music?: import("./score").MusicPlan,
+ * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], party?: string[], at?: [number, number], shots?: import("./cinema").Shot[], scale?: number, seconds?: number, music?: import("./score").MusicPlan,
  *   view?: { lat: number, lon: number, distance: number } }} SceneData
  * `period`: a step before Adán, which has no year: 0 is the beginning
  * (Génesis 1:1, 2), 1 to 6.99 the creative days (years.mjs).
@@ -57,10 +57,12 @@ export const storyStep = (journey, i) => {
   const here = placeById.get(step.place);
   const before = i > 0 ? placeById.get(journey.steps[i - 1].place) : undefined;
   // A step with a view of its own (the creative days, Edén) frames itself: nobody travels to it.
-  const moved = before && before.id !== here?.id && !step.scene?.view;
+  // Nor to one filmed with its party already there.
+  const moved = before && before.id !== here?.id && !step.scene?.view && !(step.scene?.party && step.scene.travel === "none");
   return {
     from: moved ? [before.lat, before.lon] : undefined,
-    to: [here?.lat ?? 0, here?.lon ?? 0],
+    // Its place, or the very spot its party stands on.
+    to: step.scene?.at ?? [here?.lat ?? 0, here?.lon ?? 0],
     travel: moved ? (step.scene?.travel ?? journey.travel) : "none",
     effects: step.scene?.effects ?? [],
     // Its camera: a shot list (shots.mjs), and how many times life size its people are drawn.
@@ -70,7 +72,9 @@ export const storyStep = (journey, i) => {
     // The music (score.ts): the step's own, or the journey's bed.
     music: step.scene?.music ?? journey.music,
     // Who is in the scene: the people the step names, its year (a character's look can change with time).
-    people: step.people ?? journey.people ?? [],
+    // Only its `party`, when it says who: a step names (and links) people
+    // who don't walk in it, as Lot, held captive while Abrán comes for him.
+    people: step.scene?.party ?? step.people ?? journey.people ?? [],
     year: step.year ?? step.around,
   };
 };

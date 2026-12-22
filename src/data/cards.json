@@ -118,13 +118,6 @@
   "middle": 0.88469,
   "from": "/models/daniel-lod2-89298bb681a4.glb"
  },
- "date-palm": {
-  "file": "/models/date-palm-card-d3483f0cd304.ktx2",
-  "tile": 128,
-  "size": 12.66269,
-  "middle": 5.97441,
-  "from": "/models/date-palm-lod2-7a05d2bd5f3b.glb"
- },
  "david": {
   "file": "/models/david-card-4c0edfddc8e9.ktx2",
   "tile": 64,
@@ -916,13 +909,6 @@
   "middle": 0.87826,
   "from": "/models/levite-priest-lod2-1d7fea8025c8.glb"
  },
- "lime-kiln": {
-  "file": "/models/lime-kiln-card-ed9028004239.ktx2",
-  "tile": 128,
-  "size": 4.62,
-  "middle": 1.375,
-  "from": "code"
- },
  "lion": {
   "file": "/models/lion-card-4cae4dc74246.ktx2",
   "tile": 64,
@@ -1272,13 +1258,6 @@
   "size": 10.48617,
   "middle": 1.9498,
   "from": "/models/plesiosaur-lod2-46391a1bfb85.glb"
- },
- "potter-yard": {
-  "file": "/models/potter-yard-card-a92f9da7835a.ktx2",
-  "tile": 128,
-  "size": 6.195,
-  "middle": 1.175,
-  "from": "code"
  },
  "priest-with-ark": {
   "file": "/models/priest-with-ark-card-f043baea40e4.ktx2",

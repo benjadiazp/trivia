@@ -1303,6 +1303,30 @@
         "Jeremías 18:2-4"
       ]
     },
+    "smithy": {
+      "name": "Herrería",
+      "group": "work",
+      "about": "El herrero avivaba las brasas con fuelles y daba forma al hierro a golpe de martillo. También afilaba rejas de arado, picos y hachas.",
+      "refs": ["1 Samuel 13:19, 20", "Isaías 44:12", "Isaías 54:16"]
+    },
+    "tannery": {
+      "name": "Curtiduría",
+      "group": "work",
+      "about": "Aquí se curtían las pieles: primero en cal, para quitarles el pelo, y luego en tinas con zumaque o corteza de roble. Pedro se alojó en Jope con Simón, un curtidor que vivía junto al mar.",
+      "refs": ["Hechos 9:43", "Hechos 10:32"]
+    },
+    "quarry": {
+      "name": "Cantera",
+      "group": "work",
+      "about": "De aquí se sacaba y se labraba la piedra. La del templo de Salomón llegó ya labrada: en la obra no se oyó ni un martillo.",
+      "refs": ["1 Reyes 5:17", "1 Reyes 6:7"]
+    },
+    "farmstead": {
+      "name": "Casa de campo",
+      "group": "work",
+      "about": "Casa de una familia entre sus campos, sin muralla, con un patio para los animales y un horno para el pan.",
+      "refs": ["Levítico 25:31"]
+    },
     "sheepfold": {
       "name": "Redil",
       "group": "work",
@@ -1779,6 +1803,50 @@
       "about": "Árbol de tierras secas. Abrahán plantó uno en Beerseba.",
       "refs": [
         "Génesis 21:33"
+      ]
+    },
+    "terebinth": {
+      "name": "Terebinto",
+      "group": "plants",
+      "about": "Árbol de los montes, de tronco recio y copa ancha que da buena sombra. De su corteza se saca una resina olorosa. Quizás es uno de los «árboles grandes» de la Biblia.",
+      "refs": [
+        "Génesis 12:6",
+        "Génesis 14:13"
+      ]
+    },
+    "oak": {
+      "name": "Roble",
+      "group": "plants",
+      "about": "Árbol fuerte y de vida larga. Los de Basán eran famosos; con su madera se hacían remos.",
+      "refs": [
+        "Isaías 2:13",
+        "Ezequiel 27:6"
+      ]
+    },
+    "juniper": {
+      "name": "Enebro",
+      "group": "plants",
+      "about": "Árbol alto y oloroso del Líbano. Con su madera se cubrió el suelo del templo y se hicieron sus puertas.",
+      "refs": [
+        "1 Reyes 6:15",
+        "1 Reyes 6:34"
+      ]
+    },
+    "poplar": {
+      "name": "Álamo",
+      "group": "plants",
+      "about": "Crece junto a los ríos. En los álamos de Babilonia los judíos desterrados colgaron sus arpas.",
+      "refs": [
+        "Salmo 137:1, 2"
+      ]
+    },
+    "reeds": {
+      "name": "Caña",
+      "group": "plants",
+      "about": "Planta alta de las orillas, que el viento agita. Los soldados le pusieron una a Jesús en la mano para burlarse de él.",
+      "refs": [
+        "Mateo 11:7",
+        "Mateo 27:29"
       ]
     },
     "shrub": {

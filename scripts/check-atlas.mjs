@@ -106,11 +106,18 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "inscription"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "inscription", "grade"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
     if (s.scene?.travel && !TRAVELS.includes(s.scene.travel)) problems.push(`${j.id} step ${i}: travel "${s.scene.travel}" unknown`);
+    // Who of the people the step names is seen in it (none: []), and the spot they stand on.
+    if (s.scene?.party != null && !(Array.isArray(s.scene.party) && s.scene.party.every((id) => (s.people ?? j.people ?? []).includes(id)))) problems.push(`${j.id} step ${i}: party must be some of the step's people`);
+    if (s.scene?.at != null) {
+      const p = placeById.get(s.place);
+      const [lat, lon] = Array.isArray(s.scene.at) ? s.scene.at : [];
+      if (!s.scene.party || !(Math.hypot(lat - p?.lat, lon - p?.lon) < 0.1)) problems.push(`${j.id} step ${i}: "at" needs a party and to be within some 10 km of ${s.place}`);
+    }
     // The camera: a shot list (shots.mjs), and the people's size it is measured in.
     if (s.scene?.shots != null) for (const p of shotProblems(s.scene.shots, (id) => placeById.has(id))) problems.push(`${j.id} step ${i}: ${p}`);
     if (s.scene?.scale != null && !(typeof s.scene.scale === "number" && s.scene.scale >= 1)) problems.push(`${j.id} step ${i}: scale must be a number ≥ 1 (times life size)`);
@@ -131,11 +138,19 @@ for (const j of journeys) {
       }
       // A story told with the weather: one of its scenes (tales.ts TALE_SCENES), with a scale for its people.
       if (e.type === "tale") {
-        if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
+        if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march", "ascension", "bush"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
         if (s.scene?.scale == null) problems.push(`${j.id} step ${i}: a tale step needs scene.scale`);
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
       if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);
+      // The step's own colours (webgpu/post.ts): one of the grade's moods, or numbers for a look of its own.
+      if (e.type === "grade") {
+        const inRange = (v, lo, hi) => v == null || (typeof v === "number" && v >= lo && v <= hi);
+        const own = e.tint != null || e.saturation != null || e.contrast != null;
+        const tint = e.tint == null || (Array.isArray(e.tint) && e.tint.length === 3 && e.tint.every((v) => v != null && inRange(v, 0.5, 1.5)));
+        if ((e.mood == null) === !own || !tint || !inRange(e.saturation, 0, 2) || !inRange(e.contrast, 0.5, 1.5) || !inRange(e.amount, 0, 1) || (e.mood != null && !["warm", "golden", "night", "storm", "dust"].includes(e.mood)))
+          problems.push(`${j.id} step ${i}: grade needs a mood, or tint (three 0.5-1.5), saturation (0-2) or contrast (0.5-1.5)`);
+      }
       // Words on an altar (inscription.ts): only with what they say and the text that gives them.
       if (e.type === "inscription" && !(Array.isArray(e.at) && typeof e.facing === "number" && e.carved?.length && /\(.+ \d+:\d+\)/.test(e.note ?? ""))) problems.push(`${j.id} step ${i}: inscription needs at, facing, carved, and a note with its text`);
       // The walls that fall must be a real-size town standing in that year.

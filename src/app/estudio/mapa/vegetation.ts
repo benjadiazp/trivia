@@ -15,7 +15,9 @@
 //   Deuteronomio 34:3; En-guedí; Elim) and along the Nile («Palmera»).
 // - Acacias in the wadis of the deserts (Sinaí, Négueb, Arabá, the Dead
 //   Sea; not in the north: «Acacia»), tamarisks in the Négueb (Génesis 21:33).
-// - Papyrus on the Nile's banks and in marshes; shrubs on dry hills.
+// - Papyrus on the Nile's banks and in the Huleh's marsh; reeds («Caña») there
+//   and on the banks of the Jordán, the Mar de Galilea and the Éufrates, with
+//   poplars; shrubs on dry hills.
 // - Nearly nothing on bare desert.
 //
 // Placement: a jittered lattice that covers the whole world (one candidate
@@ -26,11 +28,8 @@
 // Towns, roads, fields, the camp and water are kept clear; the farmland's
 // own trees and vines (farmland.ts) join from its parcels.
 //
-// Terebinths are grown in code (trees.ts, three variants), the first tree
-// made without a generated model (plans/3d-workflow.md). Stand-ins until the
-// rest have their own: oaks are drawn as the sycamore fig (a big spreading
-// tree), junipers as small cedars, poplars as tall tamarisks, reeds as
-// papyrus.
+// Oaks, terebinths, junipers, poplars and reeds are grown in code (trees.ts,
+// two or three variants each); the rest are imported models.
 //
 // The candidates of a tile don't depend on the year, so they are worked out
 // once (plantScatter.ts), in the planting worker when it runs
@@ -94,7 +93,7 @@ export function createVegetation(ctx: VegetationContext) {
   let crowd = 1;
   // Thinned again: another frame is needed to choose again.
   let again = false;
-  const timing = { ms: 0, frames: 0, pushes: 0 };
+  const timing = { ms: 0, frames: 0, pushes: 0, farMs: 0, far: 0, farKeep: 1 };
   const f: Fields = { stamp: 0, lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
 
   /** All candidates in a tile (always the same). */
@@ -112,10 +111,23 @@ export function createVegetation(ctx: VegetationContext) {
   // Counts changes to the near tiles shown (the far woods leave their tiles to them).
   let shownEpoch = 0;
   let farKeep = 1;
+  // The far woods being chosen, a stretch a frame: all at once was one frame
+  // of ~50 ms at the Lebanon (thousands of places in fields, towns and on the ground).
+  let choosing: { x: number; z: number; version: number; nearKey: number; tiles: Candidate[][]; tile: number; at: number; out: ModelInstance[] } | null = null;
   /** The far woods round the target: tiles not yet scattered are done a few at a time (false: not finished). */
   const updateFar = (target: THREE.Vector3, version: number, until: number) => {
     const nearKey = shownEpoch;
     if (Math.hypot(target.x - farAt.x, target.z - farAt.z) < 0.05 && farAt.version === version && farAt.nearKey === nearKey) return true;
+    if (choosing && (choosing.version !== version || choosing.nearKey !== nearKey || Math.hypot(target.x - choosing.x, target.z - choosing.z) >= 0.05)) choosing = null;
+    if (!choosing) {
+      const tiles = farTilesRound(target, until);
+      if (!tiles) return false;
+      choosing = { x: target.x, z: target.z, version, nearKey, tiles, tile: 0, at: 0, out: [] };
+    }
+    return chooseFar(choosing, until);
+  };
+  /** The candidates of the far tiles round the target (null: some are still to come). */
+  const farTilesRound = (target: THREE.Vector3, until: number): Candidate[][] | null => {
     const cx = Math.floor(target.x / FAR_TILE);
     const cz = Math.floor(target.z / FAR_TILE);
     const r = Math.ceil(FAR / FAR_TILE);
@@ -131,7 +143,7 @@ export function createVegetation(ctx: VegetationContext) {
         const key = `${tx},${tz}`;
         let cands = farTiles.get(key);
         if (!cands) {
-          if (performance.now() > until) return false;
+          if (performance.now() > until) return null;
           if (planter?.on()) {
             // From the worker: asked now, taken when it comes (the far woods wait for all their tiles, as before).
             const got = planter.far(tx, tz);
@@ -146,23 +158,41 @@ export function createVegetation(ctx: VegetationContext) {
         }
         tilesNow.push(cands);
       }
-    if (waiting) return false;
-    const out: ModelInstance[] = [];
-    for (const cands of tilesNow)
-      for (const c of cands) {
-        const d = Math.hypot(c.x - target.x, c.z - target.z);
-        // A ragged edge: the woods thin out over the last third, by a noise of a few km.
-        const edge = FAR * (0.75 + 0.3 * fbm2(c.x, c.z, 0.35, 5));
-        if (d > edge) continue;
-        const fadeOut = 1 - smooth(edge * 0.65, edge, d);
-        // The near tiles' own trees stand where those are shown.
-        if (shown.has(`${Math.floor(c.x / ECO_TILE)},${Math.floor(c.z / ECO_TILE)}`)) continue;
-        const use = eco.use(c.x, c.z);
-        if (c.p > c.density * farKeep * fadeOut * (1 - 0.5 * use)) continue;
-        if (ctx.inTown(c.x, c.z) || ctx.farmland.parcelAt(c.x, c.z)) continue;
-        if (!c.inst) c.inst = { model: c.model, position: new THREE.Vector3(c.x, ctx.groundAt(c.x, c.z), c.z), yaw: c.yaw, scale: c.scale, tilt: c.tilt };
-        out.push(c.inst);
+    return waiting ? null : tilesNow;
+  };
+  /** Goes on choosing until the frame's time is up; true once the far woods are the new ones. */
+  const chooseFar = (w: NonNullable<typeof choosing>, until: number) => {
+    const t0 = performance.now();
+    const { out } = w;
+    let n = 0;
+    while (w.tile < w.tiles.length) {
+      const c = w.tiles[w.tile][w.at++];
+      if (!c) {
+        w.tile++;
+        w.at = 0;
+        continue;
       }
+      if (++n % 32 === 0 && performance.now() > until) {
+        // This one waits for the next frame with the rest.
+        w.at--;
+        timing.farMs = Math.max(timing.farMs, performance.now() - t0);
+        return false;
+      }
+      const d = Math.hypot(c.x - w.x, c.z - w.z);
+      // A ragged edge: the woods thin out over the last third, by a noise of a few km.
+      const edge = FAR * (0.75 + 0.3 * fbm2(c.x, c.z, 0.35, 5));
+      if (d > edge) continue;
+      const fadeOut = 1 - smooth(edge * 0.65, edge, d);
+      // The near tiles' own trees stand where those are shown.
+      if (shown.has(`${Math.floor(c.x / ECO_TILE)},${Math.floor(c.z / ECO_TILE)}`)) continue;
+      const use = eco.use(c.x, c.z);
+      if (c.p > c.density * farKeep * fadeOut * (1 - 0.5 * use)) continue;
+      if (ctx.inTown(c.x, c.z) || ctx.farmland.parcelAt(c.x, c.z)) continue;
+      if (!c.inst) c.inst = { model: c.model, position: new THREE.Vector3(c.x, ctx.groundAt(c.x, c.z), c.z), yaw: c.yaw, scale: c.scale, tilt: c.tilt };
+      out.push(c.inst);
+    }
+    timing.farMs = Math.max(timing.farMs, performance.now() - t0);
+    choosing = null;
     // Within their own budget: thinned all over (and back up when there is room).
     const want = out.length > FAR_BUDGET ? Math.max(0.05, (farKeep * FAR_BUDGET) / out.length) : out.length * 1.5 < FAR_BUDGET * 0.9 && farKeep < 1 ? Math.min(1, farKeep * 1.5) : farKeep;
     if (Math.abs(want - farKeep) > 0.03) {
@@ -171,7 +201,7 @@ export function createVegetation(ctx: VegetationContext) {
       return false;
     }
     far = out;
-    farAt = { x: target.x, z: target.z, version, nearKey };
+    farAt = { x: w.x, z: w.z, version: w.version, nearKey: w.nearKey };
     dirty = true;
     return true;
   };
@@ -228,6 +258,7 @@ export function createVegetation(ctx: VegetationContext) {
         list = [];
         farm = [];
         far = [];
+        choosing = null;
         farAt = { x: Infinity, z: Infinity, version: -1, nearKey: -1 };
         farmAt = { x: Infinity, z: Infinity, version: -1 };
         return had;
@@ -353,7 +384,7 @@ export function createVegetation(ctx: VegetationContext) {
     /** ?depurar: the planting worker's state and counts. */
     planter: () => planter?.stats() ?? null,
     /** ?depurar and the bench: update()'s own time (ms, summed), frames and the times it asked for the copies to be pushed. */
-    timing: () => ({ ...timing }),
+    timing: () => ({ ...timing, far: far.length, farKeep }),
     /**
      * ?depurar and the bench: a hash of the candidates of the tiles round a
      * point, as planted (worker or not) and as the main thread plants them

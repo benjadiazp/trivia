@@ -179,6 +179,36 @@ function colorBox(w: number, h: number, d: number, at: THREE.Vector3, color: str
   return g;
 }
 
+/**
+ * A shape for the hall's inside, which no light reaches (its material is a
+ * plain colour): its own colour shaded by where each face looks, brighter
+ * toward the lampstand (south), so a cup reads as round.
+ */
+function lampLit(source: THREE.BufferGeometry, at: THREE.Vector3, color: string, shine = 0) {
+  const g = source.index ? source.toNonIndexed() : source;
+  g.translate(at.x, at.y, at.z);
+  const c = new THREE.Color(color);
+  const normal = g.getAttribute("normal");
+  const col = new Float32Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i++) {
+    const toLamp = Math.max(0, normal.getY(i) * 0.55 + normal.getZ(i) * 0.75 + normal.getX(i) * 0.2);
+    // Metal: dark away from the light, a bright glint toward it.
+    const k = 0.42 + 0.62 * toLamp + shine * (toLamp ** 6 * 1.6 - 0.12);
+    col.set([c.r * k, c.g * k, c.b * k], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.deleteAttribute("uv");
+  return g;
+}
+const lathe = (points: [number, number][], sides = 12) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), sides);
+// The vessels on the tables, by their outline (radius, height; metres): a
+// footed cup, a shallow bowl, a jug. A little over life size: read from the
+// door of the hall. Their shapes are an illustration.
+const CUP: [number, number][] = [[0, 0], [0.085, 0], [0.075, 0.025], [0.022, 0.06], [0.022, 0.13], [0.06, 0.17], [0.095, 0.24], [0.1, 0.33], [0.088, 0.33], [0.07, 0.22], [0, 0.19]];
+const BOWL: [number, number][] = [[0, 0], [0.08, 0], [0.09, 0.03], [0.2, 0.09], [0.26, 0.15], [0.24, 0.15], [0.16, 0.07], [0, 0.05]];
+const JUG: [number, number][] = [[0, 0], [0.09, 0], [0.15, 0.09], [0.17, 0.2], [0.12, 0.32], [0.06, 0.38], [0.06, 0.46], [0.09, 0.5], [0.075, 0.5], [0.04, 0.44], [0, 0.42]];
+const LOAF: [number, number][] = [[0, 0], [0.15, 0], [0.17, 0.03], [0.13, 0.07], [0, 0.09]];
+
 // --- The river ---------------------------------------------------------------------
 
 export type BabylonRiverContext = {
@@ -519,18 +549,70 @@ export function createBabylon(ctx: BabylonContext) {
   inner.push(colorBox(0.05, HH - 0.3, 2 * HD, v(-HW + 0.03, 0.3, 0), "#c8ad80"));
   inner.push(colorBox(0.05, HH - 0.3, 2 * HD, v(HW - 0.03, 0.3, 0), "#c8ad80"));
   inner.push(colorBox(2 * HW, 0.05, 2 * HD, v(0, HH - 0.1, 0), "#5a4330"));
+  // A dado of blue glazed brick round the foot of the walls with a course of
+  // yellow over it, as the palace's own walls had them (excavated by
+  // Koldewey; how this hall was decorated is an illustration).
+  for (const [w, d, x, z] of [[2 * HW, 0.08, 0, -HD + 0.05], [2 * HW, 0.08, 0, HD - 0.05], [0.08, 2 * HD, -HW + 0.05, 0]] as const) {
+    const dim = z < 0 ? 1 : 0.8;
+    const c = (hex: string) => `#${new THREE.Color(hex).multiplyScalar(dim).getHexString()}`;
+    inner.push(colorBox(w, 1.5, d, v(x, 0.3, z), c("#2f5f86")));
+    inner.push(colorBox(w + 0.01, 0.16, d + 0.03, v(x, 1.8, z), c("#d9a63a")));
+    inner.push(colorBox(w + 0.01, 0.1, d + 0.03, v(x, 0.95, z), c("#e8e0c8")));
+    inner.push(colorBox(w, 0.5, d, v(x, HH - 1.3, z), c("#2f5f86")));
+    inner.push(colorBox(w + 0.01, 0.12, d + 0.03, v(x, HH - 1.42, z), c("#d9a63a")));
+  }
+  /** A long table: its board on trestles, a cloth over it hanging at the sides with a coloured hem. */
+  const table = (x: number, z: number, w: number, d: number, floor: number, linen: string, hem: string) => {
+    const box = (bw: number, bh: number, bd: number, at: THREE.Vector3, c: string) => inner.push(lampLit(new THREE.BoxGeometry(bw, bh, bd), at, c));
+    const long = w >= d;
+    box(w, 0.07, d, v(x, floor + 0.83, z), "#5d3f25");
+    for (const e of [-0.42, -0.14, 0.14, 0.42])
+      for (const s of [-0.36, 0.36]) box(0.12, 0.8, 0.12, long ? v(x + w * e, floor + 0.4, z + d * s) : v(x + w * s, floor + 0.4, z + d * e), "#3f2a18");
+    box(w - 0.1, 0.03, d + 0.06, v(x, floor + 0.88, z), linen);
+    for (const s of [-1, 1]) {
+      // The cloth's fall in folds: narrow strips, each a little in or out.
+      const n = Math.round((long ? w : d) / 0.25);
+      for (let k = 0; k < n; k++) {
+        const along = ((k + 0.5) / n - 0.5) * ((long ? w : d) - 0.1);
+        const out = (long ? d : w) / 2 + 0.035 + (k % 2 ? 0.025 : 0);
+        const strip = (h: number, y: number, c: string) => (long ? box((w - 0.1) / n, h, 0.03, v(x + along, y, z + s * out), c) : box(0.03, h, (d - 0.1) / n, v(x + s * out, y, z + along), c));
+        strip(0.3, floor + 0.74, linen);
+        strip(0.07, floor + 0.56, hem);
+      }
+    }
+  };
+  /** One of the things on a table: cups mostly, then bowls, loaves, a jug. */
+  const vessel = (k: number, x: number, y: number, z: number, size = 1) => {
+    const kind = k % 8;
+    const metal = k % 3 ? "#e0b23c" : "#cfd2d0";
+    const put = (outline: [number, number][], c: string, shine: number) => inner.push(lampLit(lathe(outline).scale(size, size, size), v(x, y, z), c, shine));
+    if (kind === 7) put(JUG, metal, 1);
+    else if (kind === 6 || kind === 3) {
+      put(BOWL, metal, 0.9);
+      // Fruit in it.
+      for (let f = 0; f < 5; f++) inner.push(lampLit(new THREE.SphereGeometry(0.055 * size, 7, 5), v(x + Math.cos(f * 1.26) * 0.09 * size * (f ? 1 : 0), y + (0.12 + (f ? 0 : 0.05)) * size, z + Math.sin(f * 1.26) * 0.09 * size * (f ? 1 : 0)), f % 2 ? "#7a2a3a" : "#a8742c"));
+    } else if (kind === 5) put(LOAF, "#b9824a", 0);
+    else put(CUP, metal, 1);
+  };
   for (const z of [-3.6, 3.6])
     for (let i = 0; i < 4; i++) {
       const x = -17 + i * 11.5;
-      inner.push(colorBox(8, 0.9, 1.4, v(x, 0.3, z), "#6b4a2c"));
-      // The gold and silver vessels from the temple (Daniel 5:2, 3).
-      for (let k = 0; k < 5; k++) inner.push(colorBox(0.22, 0.3, 0.22, v(x - 3 + k * 1.5, 1.2, z + (k % 2 ? 0.3 : -0.3)), k % 3 ? "#e2bf55" : "#d8d8d0"));
+      table(x, z, 8, 1.4, 0.3, "#d9c7a2", "#8f3f34");
+      // The gold and silver vessels from the temple (Daniel 5:2, 3), among
+      // bowls of food, loaves and jugs of wine.
+      for (let k = 0; k < 13; k++) {
+        const px = x - 3.7 + k * 0.61;
+        const jitter = Math.sin(k * 7.3 + i * 3.1 + z);
+        for (const side of [-1, 1]) vessel(k + i + (side > 0 ? 2 : 0), px + jitter * 0.12, 1.2, z + side * (0.42 + jitter * 0.08));
+        if (k % 3 === 1) vessel(k % 2 ? 7 : 6, px, 1.2, z);
+      }
     }
   // The king's table across the west end, on a dais.
-  inner.push(colorBox(4, 0.6, 9, v(-HW + 4, 0.3, 0), "#7a5a3a"));
-  inner.push(colorBox(1.6, 0.9, 6, v(-HW + 5, 0.9, 0), "#6b4a2c"));
+  inner.push(colorBox(7.6, 0.6, 9, v(-HW + 3.8, 0.3, 0), "#7a5a3a"));
+  table(-HW + 6.2, 0, 1.6, 6, 0.9, "#c9b083", "#5b2a55");
+  for (let k = 0; k < 9; k++) vessel(k, -HW + 6.2 + (k % 2 ? 0.35 : -0.3), 1.8, -2.6 + k * 0.65, 1.15);
   // The lampstand by the south wall, opposite the writing (Daniel 5:5).
-  inner.push(colorBox(0.25, 2.4, 0.25, v(2, 0.3, HD - 1.5), "#c9a548"));
+  inner.push(lampLit(lathe([[0, 0], [0.5, 0], [0.5, 0.06], [0.18, 0.16], [0.07, 0.4], [0.07, 1.2], [0.13, 1.28], [0.07, 1.36], [0.07, 2.2], [0.16, 2.36], [0, 2.4]], 14), v(2, 0.3, HD - 1.5), "#d9ac3e", 0.8));
   inner.push(colorBox(1.4, 0.12, 0.3, v(2, 2.6, HD - 1.5), "#c9a548"));
   const shellMesh = new THREE.Mesh(mergeGeometries(shell), outerMat);
   shellMesh.geometry.computeVertexNormals();

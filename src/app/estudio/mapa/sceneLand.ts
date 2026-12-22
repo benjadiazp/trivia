@@ -94,17 +94,19 @@ export function createSceneLand(deps: SceneLandDeps) {
     return { green: 0, sand: 0, water: 1 };
   };
   // The land's ecology (ecology.ts): moisture, slope, hollows, water, use.
+  /** The ground loaded at a world point: 0 coarse, 1 fine, 2 ultra. */
+  const fineAt = (x: number, z: number) => {
+    const lat = (z - z0) / perLat;
+    const lon = (x - x0) / perLon;
+    for (const g of ultraGrounds.list) if (g.at(lat, lon) != null) return 2;
+    for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return 1;
+    return 0;
+  };
   const ecology = createEcology({
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     // Metres as the mesh has them (7× over units of 10 km).
     heightAt: (x, z) => (groundFull((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7,
-    fineAt: (x, z) => {
-      const lat = (z - z0) / perLat;
-      const lon = (x - x0) / perLon;
-      for (const g of ultraGrounds.list) if (g.at(lat, lon) != null) return true;
-      for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return true;
-      return false;
-    },
+    fineAt,
     land: landSmooth,
     inRift: inRiftAt,
     landData: kinds, // [plants worker hook, #28]
@@ -122,6 +124,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   disposables.push(babylonRiver);
   const farmland = createFarmland({
     ecology,
+    fineAt,
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),
@@ -168,7 +171,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     ecology,
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z) || countryside.onYard(x, z),
     // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
     far: params.has("bosques") ? params.get("bosques") !== "0" : true,
     frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
@@ -177,7 +180,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || countryside.onYard(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
   const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER;
   // Grass: thicker where moist (hollows, north slopes, near water), thin on

@@ -21,8 +21,6 @@ import * as THREE from "three/webgpu";
 import {
   Fn,
   If,
-  cameraProjectionMatrix,
-  cameraViewMatrix,
   atomicAdd,
   atomicLoad,
   atomicStore,
@@ -73,6 +71,7 @@ import { IMPOSTOR_RANGE, MODELS, LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDG
 import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardShade, cardTile, type Impostor } from "../impostors";
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
+import { CAST_LAYER, type CastBoxes } from "./shadows";
 import { facade } from "./blocks";
 import { bundleTint, cardCode, cardColours, cardDress, dressAlbedo, dressCode, dressable, kitOf, lookOfCode } from "./dress";
 import { kitPart, kitShown } from "./kit";
@@ -85,7 +84,7 @@ import { LEG_JOINTS, type Legs } from "../mixamo";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
 import { snowLies } from "./weather";
-import { fillSails, plantSway, windMove, type WindMove } from "./sway";
+import { fillSails, frondGreen, plantSway, windMove, type WindMove } from "./sway";
 import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
@@ -121,7 +120,14 @@ const STAND = L + 1;
 // above the copy's index, how far through the band it is (7 bits, 0: not
 // fading) and whether this draw is the nearer level or the farther one.
 const FADE = L + 2;
-const S = FADE + L;
+const VIEW_LISTS = FADE + L;
+// With shadow maps (shadows.ts), more lists per model: per cascade, the
+// copies whose shadow falls in that cascade's map, by the level that casts.
+// Cascade c casts with level c or a lighter one (its texels are larger than
+// what the finer levels add), so it has the lists of levels c to L - 1.
+const CAST_CASCADES = 3;
+const CAST_FROM = Array.from({ length: CAST_CASCADES }, (_, c) => VIEW_LISTS + c * L - (c * (c - 1)) / 2);
+const CAST_LISTS = CAST_FROM[CAST_CASCADES - 1] + L - (CAST_CASCADES - 1) - VIEW_LISTS;
 const BAND = 0.1;
 // How far ahead of a level's limit it is asked for (its distance times this).
 const PREFETCH = BUDGET.tier === "low" ? 1.25 : 1.5;
@@ -129,10 +135,11 @@ const ENTRY = 0xffffff;
 // ?fundido=0: the levels switch at their limits as before (to compare).
 const FADES = typeof location === "undefined" || new URLSearchParams(location.search).get("fundido") !== "0";
 // What the GPU asks for, per model: each level, then its card (slot L),
-// then each level's fade draw shown (L + 1 + level; FADE).
-const W = 2 * L + 1;
+// then each level's fade draw shown (L + 1 + level; FADE), then (with
+// shadow maps) each cast list a copy is about to come into.
+const WANTS = 2 * L + 1;
 // In the loaded mask: the model's card draw is shown (a copy fades into it only then).
-const CARD_SHOWN = S;
+const CARD_SHOWN = VIEW_LISTS;
 // A copy's flags (info.w).
 const SHOWN = 1;
 const PLAIN = 2;
@@ -152,8 +159,13 @@ export function createGpuModels(
   requestRender: () => void,
   work?: FrameWork,
   /** Compiles pipelines off the frame (scene.ts post.warm): the view's, or into a card bake's target. */
-  warm?: (object: THREE.Object3D, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }) => Promise<unknown>
+  warm?: (object: THREE.Object3D, into?: { target: THREE.RenderTarget; camera: THREE.Camera; scene: THREE.Scene }) => Promise<unknown>,
+  /** Shadow maps are drawn (shadows.ts): lists and draws of their own per cascade. */
+  casts = false
 ) {
+  const S = VIEW_LISTS + (casts ? CAST_LISTS : 0);
+  const W = WANTS + (casts ? CAST_LISTS : 0);
+  const isFade = (slot: number) => slot >= FADE && slot < VIEW_LISTS;
   const group = new THREE.Group();
   /** The copies' origin (originNode): the group stands here. */
   const originAt = new THREE.Vector3();
@@ -186,7 +198,7 @@ export function createGpuModels(
   const drawCounter = new THREE.StorageBufferAttribute(new Uint32Array(MAX_DRAWS), 1);
   const args = new THREE.IndirectStorageBufferAttribute(new Uint32Array(MAX_DRAWS * 5), 5);
   // Per draw of a model's part: its transform (rows 0-3), inverse (4-7),
-  // normal matrix (8-10, padded), then list start and radius (row 12).
+  // normal matrix (8-10, padded), then list start (row 12).
   const DRAW_ROWS = 13;
   const drawData = new THREE.StorageBufferAttribute(new Float32Array(MAX_DRAWS * DRAW_ROWS * 4), 4);
   const drawStore: N = storage(drawData, "vec4", MAX_DRAWS * DRAW_ROWS).toReadOnly();
@@ -205,7 +217,6 @@ export function createGpuModels(
       }
     }
     a[o + 48] = ud.listBase;
-    a[o + 49] = ud.radius ?? 1;
     drawData.needsUpdate = true;
   };
   const draws: Draw[] = [];
@@ -287,6 +298,12 @@ export function createGpuModels(
   const sweepDir = uniform(new THREE.Vector3(0, -1, 0));
   const sweepPer = uniform(0);
   const sweepFar = uniform(0);
+  // The cascades' maps this frame: each one's middle and half its side, the
+  // light's right and up (shared), and each map's texels a side.
+  const castBox = uniformArray(Array.from({ length: CAST_CASCADES }, () => new THREE.Vector4(0, 0, 0, 0)), "vec4");
+  const castRight = uniform(new THREE.Vector3(1, 0, 0));
+  const castUp = uniform(new THREE.Vector3(0, 0, 1));
+  const castSize = uniformArray(new Array(CAST_CASCADES).fill(1024), "float");
   const firstMoving = uniform(0, "uint");
 
   // --- Feet on hills (the hybrid animation; plans/estudio.md) -----------------------
@@ -743,6 +760,18 @@ export function createGpuModels(
         const pl: N = planes.element(k);
         ok.assign(ok.and(pl.xyz.dot(p).add(pl.w).max(pl.xyz.dot(tip).add(pl.w)).greaterThanEqual(r.negate())));
       }
+      // In the view itself, not only by its shadow: the others go into the
+      // cascades' lists alone.
+      const inView: N = casts ? float(0).toVar() : null;
+      if (casts) {
+        let all: N = null;
+        for (let k = 0; k < 4; k++) {
+          const pl: N = planes.element(k);
+          const side: N = pl.xyz.dot(p).add(pl.w).greaterThanEqual(r.negate());
+          all = all ? all.and(side) : side;
+        }
+        inView.assign(select(all, float(1), float(0)));
+      }
       ok.assign(ok.and(dist.sub(r).lessThan(far)));
       // Smaller than about a pixel: not drawn.
       ok.assign(ok.and(r.div(dist).mul(pixels).greaterThanEqual(0.7)));
@@ -813,9 +842,13 @@ export function createGpuModels(
       If(flags.bitAnd(SHOWN).notEqual(0).and(flags.bitAnd(PLAIN).notEqual(0)).and(level.greaterThanEqual(L)).and(far0.lessThan(IMPOSTOR_RANGE)), () => {
         atomicStore(cWanted.element(uint(data.z).mul(W).add(L)), uint(1));
       });
-      const append = (m: N, slot: number | N, entry: N = i) => {
+      const put = (m: N, slot: number | N, entry: N = i) => {
         const at: N = atomicAdd(cCounts.element(m.mul(S).add(slot)), uint(1));
         cList.element(uint(slot).mul(cap).add(cOffsets.element(m)).add(at)).assign(entry);
+      };
+      const append = (m: N, slot: number | N, entry: N = i) => {
+        if (casts) If(inView.greaterThan(0.5), () => put(m, slot, entry));
+        else put(m, slot, entry);
       };
       // The next nearer level asked for a little before it is needed: loaded
       // by the time the copy reaches it, instead of a lighter one shown
@@ -888,6 +921,28 @@ export function createGpuModels(
         }).ElseIf(shown.lessThan(L), () => {
           append(m, shown);
         });
+        // Into each cascade's map its shadow falls in (the copy within the
+        // map's square as the light sees it, give or take its size) and
+        // where it is at least three texels across.
+        if (casts)
+          for (let c = 0; c < CAST_CASCADES; c++) {
+            const box: N = castBox.element(c);
+            const from: N = p.sub(box.xyz).toVar();
+            const off: N = from.dot(castRight).abs().max(from.dot(castUp).abs()).sub(r).toVar();
+            // A quarter of the map ahead: its draw is shown by the time it comes in.
+            If(box.w.greaterThan(0).and(off.lessThan(box.w.mul(1.25))).and(r.mul(castSize.element(c)).greaterThan(box.w.mul(3))), () => {
+              const by = uint(L).toVar();
+              for (let l = L - 1; l >= c; l--) If(level.lessThanEqual(l).and(mask.bitAnd(1 << l).notEqual(0)), () => {
+                  by.assign(l);
+                });
+              If(by.lessThan(L), () => {
+                atomicStore(cWanted.element(m.mul(W).add(by.add(WANTS + CAST_FROM[c] - VIEW_LISTS - c))), uint(1));
+                If(off.lessThan(box.w), () => {
+                  put(m, by.add(CAST_FROM[c] - c));
+                });
+              });
+            });
+          }
       });
       })().compute(cap);
     };
@@ -975,7 +1030,7 @@ export function createGpuModels(
     pageMaterials.clear();
     for (const d of draws) {
       (d.mesh.material as THREE.Material).dispose();
-      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed, d.mesh.userData.level >= FADE, d.mesh.userData.wind);
+      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed, isFade(d.mesh.userData.level), d.mesh.userData.wind);
     }
   };
 
@@ -1171,35 +1226,6 @@ export function createGpuModels(
       return world.sub(originNode);
     })();
   };
-  // In the shadow maps (shadows.ts): every draw is the view's list, so each
-  // cascade would place every copy in the view, kilometres of houses for a
-  // map 80 m wide. A copy is placed only if it falls in the map being drawn
-  // (its centre in the shadow camera's box, give or take its size) and is
-  // at least three texels across there; the rest collapse to a point, which draws
-  // nothing, without the bones or the placing.
-  const shadowMapSize = uniform(1024);
-  const castCopy = (place: N) => {
-    const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
-    return Fn(() => {
-      const extra: N = drawStore.element(at.mul(DRAW_ROWS).add(12));
-      const listBase: N = uint(extra.x);
-      const radius: N = extra.y;
-      const idx = copyAt(listBase);
-      const py = vertex.pos.element(idx);
-      const ss = vertex.scale.element(idx);
-      const r = radius.mul(ss.x).mul(ss.y.max(ss.z).max(ss.w));
-      const clip: N = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(py.xyz, 1));
-      const sx: N = (cameraProjectionMatrix as N).element(0).x.abs();
-      const sy: N = (cameraProjectionMatrix as N).element(1).y.abs();
-      const inside = clip.x.abs().lessThan(r.mul(sx).add(1)).and(clip.y.abs().lessThan(r.mul(sy).add(1)));
-      const seen = r.mul(sx).mul(shadowMapSize).greaterThan(3);
-      const out: N = vec3(0).toVar();
-      If(inside.and(seen), () => {
-        out.assign(place);
-      });
-      return out;
-    })();
-  };
   // Where the copies are measured from: a point near the camera, the group
   // standing there (update). A copy placed at its absolute place on the GPU
   // kept only ~8 cm of precision ~750 km out (Nínive, Babilonia): the
@@ -1265,14 +1291,13 @@ export function createGpuModels(
       const dress = dressed ? copyDress() : null;
       // Each person's own bundle cloth (its vertices are white).
       const cloth: N = source.userData.kit ? varying(bundleTint(vertex.tilt.element(copyAt(uint(drawStore.element((uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw) as N).mul(DRAW_ROWS).add(12)).x))).w, uint(attribute("kit", "float")))) : null;
-      const albedo = cloth ? (rgb: N) => rgb.mul(cloth) : tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : undefined;
+      const albedo = cloth ? (rgb: N) => rgb.mul(cloth) : tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : source.userData.fronds ? frondGreen : undefined;
       const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted, wind?.kind === "plant");
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
         node.colorNode = vec4(albedo(c.rgb), c.a);
       }
       node.positionNode = placeCopy(anim, wind);
-      node.castShadowPositionNode = castCopy(node.positionNode);
       if (fade) {
         const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
         node.maskNode = fadeKeep(uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x));
@@ -1288,12 +1313,6 @@ export function createGpuModels(
   const markLoaded = (model: string, level: number) => {
     loadedMask.array[indexOf(model)] |= 1 << level;
     loadedDirty = true;
-  };
-  // How far a part reaches from its model's origin (metres, unscaled).
-  const partRadius = (p: Part) => {
-    if (!p.geometry.boundingSphere) p.geometry.computeBoundingSphere();
-    const b = p.geometry.boundingSphere!.clone().applyMatrix4(p.local);
-    return b.center.length() + b.radius;
   };
   // Builds the draws' shaders off the frame, then lets them be drawn. The
   // warm compiles stand-ins (the same geometry, material and per-draw data,
@@ -1325,6 +1344,39 @@ export function createGpuModels(
     const late = new Promise((resolve) => setTimeout(resolve, 10000));
     return Promise.race([Promise.all([warm!(holder)]), late]).catch(() => {}).finally(ready);
   };
+  /**
+   * The draws that cast a part's shadow: one per cascade this level casts
+   * in, of that cascade's list alone. Before, every draw of the view went
+   * into all three maps, with every copy in the view placed again for each
+   * (kilometres of houses for a map 80 m wide), only to be thrown away.
+   */
+  const addCasters = (lvl: Level, level: number, main: THREE.Mesh) => {
+    const from = draws[main.userData.draw as number];
+    const m = main.userData.model as number;
+    for (let c = 0; c <= Math.min(level, CAST_CASCADES - 1); c++) {
+      const d = draws.length;
+      if (d >= MAX_DRAWS) return;
+      const slot = CAST_FROM[c] + level - c;
+      const g = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(main.geometry.attributes)) g.setAttribute(name, a);
+      if (main.geometry.index) g.setIndex(main.geometry.index);
+      args.array.set([from.tris * 3, 0, 0, 0, 0], d * 5);
+      g.setIndirect(args, d * 20);
+      drawCounter.array[d] = m * S + slot;
+      const mesh = new THREE.Mesh(g, main.material);
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      mesh.count = capacity;
+      // Seen by that cascade's camera alone (shadows.ts).
+      mesh.layers.set(CAST_LAYER + c);
+      mesh.userData = { ...main.userData, listBase: slot * capacity + offsets.array[m], level: slot, draw: d, reflect: false };
+      writeDraw(d, mesh);
+      group.add(mesh);
+      // Not drawn until the GPU says a copy is near its map.
+      draws.push({ mesh, counter: m * S + slot, tris: from.tris, seen: -Infinity, ready: true });
+      lvl.draws.push(draws[d]);
+    }
+  };
   const addDraws = (model: string, level: number, lvl: Level) => {
     const m = indexOf(model);
     const fades: THREE.Mesh[] = [];
@@ -1349,7 +1401,9 @@ export function createGpuModels(
       const wind = windMove(model);
       const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed, fade, wind));
       mesh.frustumCulled = false;
-      mesh.castShadow = mesh.receiveShadow = true;
+      // Its shadow is cast by the draws of the cascades' own lists (below).
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
       // The instance count comes from the arguments; this marks it
       // instanced, as in the test it was proven with.
       mesh.count = capacity;
@@ -1368,7 +1422,6 @@ export function createGpuModels(
         local: p.local.clone(),
         localInverse: p.local.clone().invert(),
         localNormal: new THREE.Matrix3().getNormalMatrix(p.local),
-        radius: partRadius(p),
         draw: d,
         // [reflections hook, row 48] In the water's mirror or not (whatever its material says).
         reflect: reflects(model),
@@ -1379,6 +1432,7 @@ export function createGpuModels(
       lvl.draws.push(draws[d]);
       (fade ? fades : mains).push(mesh);
     });
+    if (casts) for (const mesh of mains) addCasters(lvl, level, mesh);
     args.needsUpdate = true;
     drawCounter.needsUpdate = true;
     // The level is drawn only once its shaders are built, off the frame: the
@@ -1783,6 +1837,8 @@ export function createGpuModels(
             if (!mesh.isMesh) return;
             const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
             material.envMapIntensity = 0.6;
+            // Its fronds' grey tips, green (webgpu/sway.ts).
+            if (model === "date-palm") material.userData.fronds = true;
             if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
             parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
           });
@@ -1994,6 +2050,7 @@ export function createGpuModels(
     }
     const handle: WorkHandle = work.add("models place", placeSteps(list, true), {
       priority: -1,
+      drawless: true,
       onDone: () => {
         if (placing === handle) placing = null;
       },
@@ -2041,7 +2098,7 @@ export function createGpuModels(
           any = true;
           wantCard(modelNames[m]);
         }
-        for (let l = 0; l < L; l++) if (want[m * W + L + 1 + l]) any = true;
+        for (let l = L + 1; l < W; l++) if (want[m * W + l]) any = true;
       }
       if (any) {
         wanted.array.fill(0);
@@ -2058,7 +2115,7 @@ export function createGpuModels(
       for (const d of draws) {
         const ud = d.mesh.userData;
         const slot = ud.level as number;
-        if (slot >= FADE ? want[ud.model * W + L + 1 + slot - FADE] : slot === CARD && want[ud.model * W + L]) d.seen = at;
+        if (slot >= VIEW_LISTS ? want[ud.model * W + WANTS + slot - VIEW_LISTS] : slot >= FADE ? want[ud.model * W + L + 1 + slot - FADE] : slot === CARD && want[ud.model * W + L]) d.seen = at;
       }
       for (const d of draws) {
         const n = d.counter < drawn.length ? drawn[d.counter] : 0;
@@ -2066,6 +2123,8 @@ export function createGpuModels(
         // Hidden until now: the map may be still, so draw again to show it.
         if (!d.mesh.visible) requestRender();
         d.seen = at;
+        // The shadow maps' draws are not the view's (the triangle budget is for those).
+        if ((d.mesh.userData.level as number) >= VIEW_LISTS) continue;
         dc++;
         tris += n * d.tris;
         if (!counted[d.counter]) {
@@ -2238,7 +2297,7 @@ export function createGpuModels(
       if (!d.mesh.visible) continue;
       const ud = d.mesh.userData;
       const slot = ud.level as number;
-      if (slot >= FADE && fadesReady.has(ud.model * L + slot - FADE)) shownBits[ud.model] |= 1 << slot;
+      if (isFade(slot) && fadesReady.has(ud.model * L + slot - FADE)) shownBits[ud.model] |= 1 << slot;
       else if (slot === CARD) shownBits[ud.model] |= 1 << CARD_SHOWN;
     }
     const keep = ~(((1 << L) - 1) << FADE) & ~(1 << CARD_SHOWN);
@@ -2311,10 +2370,16 @@ export function createGpuModels(
     group,
     /**
      * Shadows: `toLight` the key light's direction (null: none), `reach` how
-     * far from the camera the shadow maps go (world units).
+     * far from the camera the shadow maps go (world units), `boxes` where
+     * each cascade's map lies (shadows.ts).
      */
-    setShadows(toLight: THREE.Vector3 | null, reach: number, mapSize = 1024) {
-      shadowMapSize.value = mapSize;
+    setShadows(toLight: THREE.Vector3 | null, reach: number, boxes: CastBoxes) {
+      castRight.value.copy(boxes.right);
+      castUp.value.copy(boxes.up);
+      boxes.at.forEach((b, c) => {
+        (castBox.array[c] as THREE.Vector4).copy(b);
+        castSize.array[c] = boxes.size[c];
+      });
       if (!toLight || toLight.y <= 0.02) {
         sweepFar.value = 0;
         return;

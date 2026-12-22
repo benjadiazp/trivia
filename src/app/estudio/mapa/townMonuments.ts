@@ -1,6 +1,7 @@
 // The towns' great buildings (towns.ts): each made by monuments.ts, turned
 // and set in place, all merged into one mesh.
 import * as THREE from "three";
+import { castInPieces } from "./castPieces";
 import type { Instance } from "./cities";
 import { METER } from "./models";
 import { monumentGeometrySteps } from "./monuments";
@@ -80,7 +81,8 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     }
     if (!geometry) return;
     monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
-    monumentMesh.castShadow = monumentMesh.receiveShadow = !!shadows;
+    monumentMesh.receiveShadow = !!shadows;
+    if (shadows) castInPieces(monumentMesh);
     group.add(monumentMesh);
   };
   return {

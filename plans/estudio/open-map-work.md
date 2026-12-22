@@ -39,28 +39,23 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Water
 
-- The Mar Muerto's bed: its water lies flat in a storm (at 31.5 N, 35.5 E the ground reads 3 m above the surface). Give it a bed as the Mar de Galilea has (`bedDrop`, terrain.ts), which now only works on that lake and only under its surface. S. `terrain.ts`, `lakes.ts`.
 - The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×; not measured on an Apple GPU, where splitting the pass may cost more). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
 - The profiler's GPU time leaves out everything drawn before that copy (it read 1.35 ms for a pass of 8.0): the copy ends the pass, and the second half writes over the first half's start time. See water.md, "The seabed's copy". S. `profiler.ts`.
-- In a storm seen from above (Capernaúm, ~400 m up), the Mar de Galilea's far water and the pools by the shore draw as flat white sheets with straight polygon edges; it was so before wave 1 too. Found in wave 1 (2026-12-23), main session's look. M. `webgpu/water.ts`, `lakes.ts`.
-- Merchant ships float with the whole hull above the water; the fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`, `water.ts` (`rideHeight`).
-- The hills' reflection on the stormy lake is a flat sheet with a sharp edge; a bright band at the horizon in Jonás's storm; the shore has hard white strips and a stepped outline (Tiro, Capernaúm). Found in wave 1 (2026-12-23). M. `webgpu/water.ts`, `webgpu/reflections.ts`.
-- Polish left by the review: spray reads as low mist or a pale band; the lightning's lit patch on the open sea has blocky edges; the wakes' arms are very straight; dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
+- The fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`.
+- The shore's outline is stepped at Tiro and Capernaúm: it is the terrain's mesh, not the water. Off Tiro some trees stand in the sea and a brown strip crosses it (found 2026-12-22). M. `terrain.ts`, `countryside.ts`.
+- Polish left by the review: dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
 
 ### Weather
 
-- Snow: Sinaí's peaks look snowy in the quail step (spring); in Asia Menor it looks like torn foam with straight edges; snowy roofs seen near look dotted. Found in wave 1 (2026-12-23). S-M. `webgpu/weather.ts`, `webgpu/ground.ts`.
+- Snow: from far off its edge still breaks into small specks over the dark forests of Asia Menor (2026-12-22). S. `webgpu/weather.ts`.
 
 ### Post-processing and shadows
 
-- Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. `webgpu/post.ts`, `webgpu/weather.ts`.
-- Motion vectors for things that move on their own (walkers, waves): a previous-position node in each `positionNode` material. R46, post-processing. M. `webgpu/post.ts`, `webgpu/models.ts`, `webgpu/water.ts`.
-- A story effect for a colour grade of its own. post-processing. S. `webgpu/post.ts`, `story.ts`.
-- The stuck compile behind `post.warm`'s storm freeze (the 3 s `WARM_HOLD_MS` cap is only a guard). PA package 5, package 4. M. `webgpu/post.ts`.
-- Three never retries a pipeline whose async creation failed (a Line2 route stays undrawn until reload). PA package 6. S. `webgpu/asyncPipelines.ts`, `webgpu/index.ts`.
-- Shadows over the 3 ms budget: skip casters' draws per cascade on the CPU from the models' per-cell index; far cascades at 512. R43, rendering-light ("Bakes, shadows and AO"). M. `webgpu/shadows.ts`, `webgpu/models.ts`.
-- Look at people, trees, crops and terraces casting shadows, and Gabaón's held sun through the story itself (never seen). rendering-light. S. none (look, then fix).
-- A shot of a court (Jerusalén 1000 a.E.C.'s patios) with sky visibility on top of the baked AO; if too dark, see D (court bounce bake). rendering-light ("Light of the land"). S. `webgpu/gi.ts`.
+- Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. Not started in wave 2 (2026-12-22): no time left, and no way to hold it to the budget on a busy GPU. `webgpu/post.ts`, `webgpu/weather.ts`.
+- The writing on the wall (babilonia-539, «Escrito en la pared») is hardly brighter than the lit wall behind it, so it does not glow: darken the wall or its lamps as the writing appears; a colour grade can't do it. Found in wave 2 (2026-12-22). S. `babylon.ts`.
+- No story step uses the `grade` effect yet: pick steps with the owner. S. `journeys.json`.
+- Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide).
+- With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
 
 ### Terrain, ground and roads
 
@@ -92,14 +87,15 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Countryside and plants
 
-- Smiths, tanners, quarries, farmsteads and hamlets. R29, countryside-and-plants. M each. `countryside.ts`, `buildings.ts`.
-- Kiln smoke. R29. S. `countryside.ts`, `vfx.ts`.
-- The props are plain copies (a new ground reaches them only with a new set); the kiln's spot found once per layout. countryside-and-plants. S. `countryside.ts`.
-- The farmland's parcels laid out in a worker (a few ms a frame near the camera; its mask raster seen at 20-35 ms in a frame). R45, rendering-webgpu ("WebGPU only"). M. `farmland.ts`, `plants.worker.ts`.
-- Fields depend on which tiles were loaded when a town was laid out; the woods round Nazaret thin. countryside-and-plants ("Known"). M. `farmland.ts`, `ecology.ts`.
-- Forests from afar: a bigger far budget (6,000 copies; the Lebanon's cedars reach it). R7. S. `vegetation.ts`, `memory.ts`.
-- Trees grown in code (plans/3d-workflow.md, `trees.ts`): oak, juniper, poplar and reeds next to the terebinth; the terebinth's crown reads grey and pale up close; its far cards never judged by eye. From bucket C. M. `trees.ts`, `plantScatter.ts`.
-- Elim's palm fronds look grey; trees by Getsemaní appear several seconds after arriving. Found in wave 1 (2026-12-23). S. `vegetation.ts`, models' tint.
+- Hamlets (a few houses together, away from the towns). R29, countryside-and-plants (2026-12-22). M. `countryside.ts`.
+- The Jordán's bank with its new reeds and poplars: measure on a quiet machine (low on the bank, best windows 8-23 ms before and 12-19 after on a busy one: undecided). countryside-and-plants (2026-12-22). S. `plantScatter.ts`.
+- The cards of the date palm, the lime kiln, the potter's yard and the four new workplaces: bake them with `bake-cards.mjs` on the Mac (baked in the browser meanwhile). countryside-and-plants (2026-12-22). S.
+- The far trees at the Jordán on a first arrival differ from what the main thread would plant (`fingerprint` `farSame: false`; true with `?plantas=principal`, one run each on 2026-12-22). S. `plantJobs.ts`, `vegetation.ts`.
+- A few plants stood in the Nilo's water before the last limits; look again close to its edge and to the lake's. S. `plantScatter.ts`.
+- The quarry reads as slabs laid on the slope, with wedge ends (the ground can't be cut). S. `buildings.ts`.
+- Owner: is it right to show no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19, 20)? `countryside.ts`.
+- From the review: undergrowth and greener ground under Galilea's woods (the lime-green tops end in a hard edge), trees on snow read as pale specks, the small plants' disc round the view's centre, a spring and green ground at Elim. countryside-and-plants (2026-12-22). M. `webgpu/ground.ts`, `grass.ts`, `groundCover.ts`.
+- `vegetation.fingerprint` says the near tiles differ from the worker's at Elim (before 2026-12-22 too). S. `plantJobs.ts`, `ecology.ts`.
 
 ### Occlusion and performance
 
@@ -121,12 +117,10 @@ in budgeted steps, the WebGL path's leftovers).
 ### Stories
 
 - Cine: React's part is done (one model list a frame); frames of 94-150 ms remain when a story opens, changes step or enters Cine, from the map's own drawing. ui (2026-12-23). M. `scene.ts`, `story.ts`.
-- Shots for more steps: seven more done 2026-12-23 (stories.md); most lesser-known steps still have none. The ascension shows nobody going up and no cloud hiding him; Nínive reads sparse close in. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
+- Shots for more steps: seven done 2026-12-23 and three more 2026-12-22 (stories.md); most lesser-known steps still have none. Tried and left out, because the place itself doesn't show the account yet: Betel by night and Getsemaní (too dark to see anyone), José in Egipto, the baptism (no river bank to stand on) Pablo's arrival in Roma and Lázaro (people alone in an empty field; no tomb). Nínive has too few houses for its walls (`towns.ts`). R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
 - Writing in the world: `inscription.ts` carves any text on a surface (Belsasar's wall, the altar of Hechos 17:23). Left: other accounts that give the words. R45. S. `inscription.ts`.
 - The Flood scene (needs B first). R "Still open from earlier rounds". L. new story module.
-- Looks left by the review: nobody is seen walking on the march; struck tents leave thin dark slivers; the volcano has no clear cone; the feast hall's tables and cups are plain boxes; dark town walls stand right behind the boat in 'Calma una tormenta'; cinder can't be told from ash. Found in wave 1 (2026-12-23). S each.
-- The people a step names walk in its party: Lot walks to Dan with Abrán though he was a captive there. A step needs a way to name someone without putting them in the party. Found in wave 1 (2026-12-23) (content agent). S. `story.ts`, `journeys.json`.
-- After `seek`, one frame is drawn before the ground settles, so a still can be under the ground (seek twice for pictures). S. `story.ts`, and a line in the map-test skill.
+- Looks left by the review: the feast's guests are dark against the lit wall; the writing on the wall is pale on pale; in 'Calma una tormenta' the wake close astern is still flat patches (2026-12-22). S each. `babylon.ts`, `webgpu/water.ts`. And the map-test skill should say that one `seek` is enough now.
 
 ### UI
 
@@ -184,9 +178,10 @@ Checked on 2026-12-22 against `src/app/estudio/mapa` and `git log`.
   device**, since they cost +3.5-4.9 ms (package 5), over the 3 ms budget.
   The row's "contact shadows on WebGL" is out of date: the WebGL path is
   gone; `contactShadows.ts` is what WebGPU draws while shadow maps are off
-  (the default). Open: the per-cascade CPU skip of casters' draws and far
-  cascades at 512 (bucket A, "Post-processing and shadows"), then the
-  owner's call to turn them on for Macs and iPads.
+  (the default). The per-cascade skip of casters is done (2026-12-22, on the
+  GPU); far cascades at 512 are a switch to try (`?sombraslejos=512`).
+  Open: a clean measurement on the M5, then the owner's call to turn them
+  on for Macs and iPads.
 - **Row 43, bakes, shadows and AO: still open for the same one reason.**
   Bake pipeline done and all models re-imported with it (882040c; 151
   models in `models.json` then and now; the bake outputs live on the Mac,
@@ -194,8 +189,8 @@ Checked on 2026-12-22 against `src/app/estudio/mapa` and `git log`.
   people re-rigged for Mixamo in e5018f8 kept their baked textures).
   Vertex AO now covers the city walls too (`cityWalls.ts`
   `prismOcclusionSteps`, row 2), so "Walls not yet" in "Bakes, shadows and
-  AO" is out of date. Open: the shadows' cost and default (as row 5), and
-  looking at people, trees, crops and terraces casting.
+  AO" is out of date. People, trees, crops and terraces casting were looked at
+  (2026-12-22). Open: the shadows' cost and default (as row 5).
 - **Row 45, cleanup and performance: mostly done; its three "Still to
   do" items are open.** Leaks, the towns' worker, GPU labels, the plants'
   worker, GPU crowds and packages 1, 4, 5, 6 are done. Open: (1) the

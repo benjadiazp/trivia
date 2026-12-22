@@ -10,7 +10,7 @@
 // chunks off screen. The texture carries the fine look (coasts, rivers,
 // shading), so a coarse mesh far away loses nothing visible.
 
-import { LAKES, galileaDepth } from "./lakes";
+import { LAKES, lakeDepth } from "./lakes";
 
 /** A grid of samples: sample (col, row) sits at the centre of its cell. */
 export type Grid = { lon: [number, number]; lat: [number, number]; width: number; height: number };
@@ -177,8 +177,10 @@ export const SKY = "#e4eef4";
 export const RIFT = { lon: [35.2, 35.8], lat: [29.5, 33.4] };
 export const inRift = (lat: number, lon: number) => lon >= RIFT.lon[0] && lon <= RIFT.lon[1] && lat >= RIFT.lat[0] && lat <= RIFT.lat[1];
 const isLake = (h: number, lat: number, lon: number) =>
-  // Mar Muerto (northern basin, surface about −415 m)
-  (lat > 31.2 && lat < 31.85 && lon > 35.3 && lon < 35.65 && h <= -405) ||
+  // Mar Muerto (northern basin): its surface reads −412 m in the data; what
+  // lies higher is its shore (painted as water up to −405 m, it showed as a
+  // blue belt round the lake).
+  (lat > 31.2 && lat < 31.85 && lon > 35.3 && lon < 35.65 && h <= -411.5) ||
   // Mar de Galilea: its surface reads −213 m in the data; the shore it
   // lies in (Capernaúm, Betsaida, Magdala) runs from about −211 m up, so
   // anything higher than the surface is land.
@@ -239,15 +241,18 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
   // showed as green fields on the finer tiles): there, sea level is water.
   const waterAt = (h: number, lat: number, lon: number) =>
     inRift(lat, lon) ? isLake(h, lat, lon) : inDelta(lat, lon) ? (lat > 31.3 ? h <= 0 : h < -1 && lat > 31.2) : h <= 0;
-  // The bed of the Mar de Galilea under its surface, which is all the data
-  // has: how far each point of its box is from the shore, on a grid of
+  // The beds of the two lakes under their surfaces, which are all the data
+  // has: how far each point of a lake's box is from the shore, on a grid of
   // ~100 m, worked out once from the detailed map (the same for every tile
   // and level of detail, so their edges meet).
-  const lake = LAKES[0];
-  const LC = 180;
-  const LR = 270;
-  let shoreOf: Float32Array | null = null;
-  const lakeShore = () => {
+  type Lake = (typeof LAKES)[number];
+  const beds = LAKES.map((lake) => ({
+    lake: lake as Lake,
+    LC: Math.round((lake.lon[1] - lake.lon[0]) * 1000),
+    LR: Math.round((lake.lat[1] - lake.lat[0]) * 1100),
+    shoreOf: null as Float32Array | null,
+  }));
+  const lakeShore = ({ lake, LC, LR }: (typeof beds)[number]) => {
     const mx = (((lake.lon[1] - lake.lon[0]) / LC) * cos * KM_PER_DEGREE) * 1000;
     const mz = (((lake.lat[1] - lake.lat[0]) / LR) * KM_PER_DEGREE) * 1000;
     const dist = new Float32Array(LC * LR);
@@ -271,13 +276,15 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
     sweep(LC * LR - 1, -1, -1);
     return dist;
   };
-  /** How far the lake's bed lies under the ground as the data has it (`y`, scene units at full relief). */
+  /** How far a lake's bed lies under the ground as the data has it (`y`, scene units at full relief). */
   const bedDrop = (lat: number, lon: number, y: number) => {
-    if (lat < lake.lat[0] || lat > lake.lat[1] || lon < lake.lon[0] || lon > lake.lon[1]) return 0;
+    const bed = beds.find(({ lake: l }) => lat >= l.lat[0] && lat <= l.lat[1] && lon >= l.lon[0] && lon <= l.lon[1]);
+    if (!bed) return 0;
+    const { lake, LC, LR } = bed;
     // Only what is under the surface: the shore stays where it is.
     const under = clamp01((yRift(lake.level) - y) / yRift(1));
     if (!under) return 0;
-    const dist = (shoreOf ??= lakeShore());
+    const dist = (bed.shoreOf ??= lakeShore(bed));
     const fx = Math.min(LC - 1.001, Math.max(0, ((lon - lake.lon[0]) / (lake.lon[1] - lake.lon[0])) * LC - 0.5));
     const fy = Math.min(LR - 1.001, Math.max(0, ((lake.lat[1] - lat) / (lake.lat[1] - lake.lat[0])) * LR - 0.5));
     const i = Math.floor(fx);
@@ -285,7 +292,7 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
     const u = fx - i;
     const v = fy - j;
     const d = (dist[j * LC + i] * (1 - u) + dist[j * LC + i + 1] * u) * (1 - v) + (dist[(j + 1) * LC + i] * (1 - u) + dist[(j + 1) * LC + i + 1] * u) * v;
-    return yRift(galileaDepth(d)) * under;
+    return yRift(lakeDepth[lake.id](d)) * under;
   };
   // How far a point of the wide map is from its edge (0 at the edge, 1 well
   // inside): the map fades into the sky and flattens toward its edges.

@@ -114,7 +114,8 @@ type Anchor = { at: [number, number]; r: number; rain: number; dust: number; jan
 // `rain` relative to the hill country (1); `dust` how much the east wind and
 // the desert raise; `jan`/`aug` sea-level temperatures (°C), lowered by
 // altitude; `squall` sudden storms (the lake); `snowShift` metres added to
-// the Levant's snow line. Places outside the Levant follow the
+// the Levant's snow line (one below 0 is a colder winter's: by spring the
+// lands to the north are as bare as the Levant at their height). Places outside the Levant follow the
 // Mediterranean pattern of wet winters and dry summers (an illustration:
 // Perspicacia says little of their weather).
 const ANCHORS: Anchor[] = [
@@ -132,7 +133,7 @@ const ANCHORS: Anchor[] = [
   { at: [31.9, 35.95], r: 0.35, rain: 0.6, dust: 0.35, jan: 14, aug: 29 }, // the plateau east of the Jordán
   { at: [30.9, 34.8], r: 0.5, rain: 0.15, dust: 0.8, jan: 16, aug: 31 }, // Négueb
   { at: [30.3, 35.2], r: 0.4, rain: 0.04, dust: 0.9, jan: 17, aug: 34 }, // Arabá
-  { at: [29.0, 33.8], r: 1, rain: 0.04, dust: 0.9, jan: 16, aug: 31, snowShift: -300 }, // Sinaí
+  { at: [29.0, 33.8], r: 1, rain: 0.04, dust: 0.9, jan: 16, aug: 31, snowShift: 450 }, // Sinaí (farther south: snow on its peaks in the winter only)
   { at: [33.9, 35.9], r: 0.4, rain: 1.3, dust: 0.05, jan: 14, aug: 28 }, // the Lebanon
   { at: [33.42, 35.86], r: 0.2, rain: 1.3, dust: 0.05, jan: 14, aug: 28 }, // Hermón
   { at: [33.5, 36.9], r: 0.7, rain: 0.25, dust: 0.7, jan: 12, aug: 31 }, // Damasco and the Syrian steppe
@@ -529,7 +530,8 @@ function draw(place: Place, hour: number): Weather {
   }
   wet = Math.max(wet, Math.min(1, s.rain * 3), s.dew * 0.25);
   run = Math.max(run, Math.min(1, s.rain * 2));
-  let snowLine = SNOW_LINE[month] + s.climate.snowShift;
+  const shift = s.climate.snowShift;
+  let snowLine = SNOW_LINE[month] + (shift < 0 ? shift * (0.15 + 0.85 * COLD[month]) : shift);
   if (fallen > 0.05) snowLine = Math.min(snowLine, place.elev - 80 * fallen + 200 * (1 - fallen));
   const base: Weather = { ...s, snowLine, wet, run };
   const chosen = story?.mode ?? (story ? "auto" : mode);
