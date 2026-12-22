@@ -32,7 +32,9 @@ export const LOOK_PIECE = 8;
  */
 const SETS = [0, 1 << Piece.Bag, 1 << Piece.Skin, 1 << Piece.Bundle, 1 << Piece.Purse, (1 << Piece.Bag) | (1 << Piece.Skin), (1 << Piece.Purse) | (1 << Piece.Bundle), 1 << Piece.Staff];
 /** Pick weights for SETS (out of their sum). */
-const ODDS = [42, 14, 10, 10, 12, 3, 5, 6];
+// Nobody has the staff yet: it rides the hand, and swings out level behind a
+// walker whose clip swings his arms (?llevar=7 to look at it).
+const ODDS = [46, 14, 10, 10, 12, 3, 5, 0];
 /** The kinds that carry nothing on the back (the water carrier's jar rides her shoulder). */
 const NO_BUNDLE = new Set(["water-carrier"]);
 /** Those who walk with a staff now and then (Génesis 32:10; Marcos 6:8): grown men whose model holds nothing. */

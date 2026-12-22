@@ -167,12 +167,14 @@ What the looks rest on (all in our own words):
 - Taré, Benjamín and Judá: no particular source for their look; period
   clothes in colours that tell them apart.
 
-### Staffs, builds, cards and feet (2026-12-22)
+### Builds, bundles, cards and feet (2026-12-22)
 
 - **Builds** (`townStanding.ts` `buildOf`): a generic person is up to 13%
   narrower or wider than the model (a child 6%), most of them near it.
-- **Staffs**: about one generic man in seventeen of the kinds whose hands
-  are free (`STAFF` in kit.ts; Génesis 32:10, Marcos 6:8).
+- **Staffs**: built (set 7 in kit.ts, `?llevar=7`) but given to nobody: it
+  rides the hand, upright on a man who stands, but level behind him as his
+  arm swings in the walk. It needs a walk that holds that arm (as the water
+  carrier's `freeze`).
 - **Bundles**: tied in one of eight cloths, by the copy's own code.
 - **Far cards of the generic people** take the copy's wool and dye
   (`dress.ts` `cardDress`), told apart by how coloured the picture is, not
