@@ -42,9 +42,14 @@ in budgeted steps, the WebGL path's leftovers).
 - The Mar Muerto's bed: its water lies flat in a storm (at 31.5 N, 35.5 E the ground reads 3 m above the surface). Give it a bed as the Mar de Galilea has (`bedDrop`, terrain.ts), which now only works on that lake and only under its surface. S. `terrain.ts`, `lakes.ts`.
 - The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×; not measured on an Apple GPU, where splitting the pass may cost more). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
 - The profiler's GPU time leaves out everything drawn before that copy (it read 1.35 ms for a pass of 8.0): the copy ends the pass, and the second half writes over the first half's start time. See water.md, "The seabed's copy". S. `profiler.ts`.
+- In a storm seen from above (Capernaúm, ~400 m up), the Mar de Galilea's far water and the pools by the shore draw as flat white sheets with straight polygon edges; it was so before wave 1 too. Found in wave 1 (2026-12-23), main session's look. M. `webgpu/water.ts`, `lakes.ts`.
+- Merchant ships float with the whole hull above the water; the fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`, `water.ts` (`rideHeight`).
+- The hills' reflection on the stormy lake is a flat sheet with a sharp edge; a bright band at the horizon in Jonás's storm; the shore has hard white strips and a stepped outline (Tiro, Capernaúm). Found in wave 1 (2026-12-23). M. `webgpu/water.ts`, `webgpu/reflections.ts`.
+- Polish left by the review: spray reads as low mist or a pale band; the lightning's lit patch on the open sea has blocky edges; the wakes' arms are very straight; dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
 
 ### Weather
 
+- Snow: Sinaí's peaks look snowy in the quail step (spring); in Asia Menor it looks like torn foam with straight edges; snowy roofs seen near look dotted. Found in wave 1 (2026-12-23). S-M. `webgpu/weather.ts`, `webgpu/ground.ts`.
 
 ### Post-processing and shadows
 
@@ -75,12 +80,16 @@ in budgeted steps, the WebGL path's leftovers).
 - Nínive from far off still shows the photo's modern grey (the close-up fix fades). terrain-and-ground ("Nínive's noisy ground"). S. `webgpu/ground.ts`.
 - Town ground discs are flat tints that ignore the local ecology (grey at Nínive, bright green at Capernaúm). open finding 9. S. `towns.ts`, `webgpu/ground.ts`.
 - The Pharos stands in the sea: the terrain has no Pharos island. R21. M. `scripts/build-terrain.mjs` (rerun by hand), `pads.ts`.
+- A terrain tile that once answered 404 is cached as immutable by the browser, and the terrain worker retries it without limit. Check `public/_headers` and the worker. Found in wave 1 (2026-12-23) (UI agent). S. `public/_headers`, `terrainStream`/tile worker.
 
 ### Towns and buildings
 
 - The steps between Jerusalén's temple courts (14 and 15) aren't drawn: courts and temple model all stand at one level. towns-and-buildings. M. `monuments.ts`, `townBuild.ts`.
 - The two longest parts after the towns' swap, 40-107 ms each on the phone proxy: the name tags' index and `ecology.setRoads`. towns-and-buildings. S. `inspect.ts`, `ecology.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
+- No street reaches Barclay's gate (the nearest is 40 m away); terraces can still cut into a close neighbour; one house stands at Esagila's entrance; Babilonia's palace has three courts of the real five; Jerusalén's temple platform seems to float from some views. Found in wave 1 (2026-12-23). S-M. `monuments.ts`, `townBuild.ts`, `streets.ts`.
+- A town has one style for all ages (Bet-San and Rabá don't look Roman in Roman times). Found in wave 1 (2026-12-23) (content agent). M. `cities.ts`, `townSpec.mjs`.
+- One 621 ms step at -1000 ("towns jerusalen 14", main-thread mode only), unexplained; a WebGPU error for `Line2NodeMaterial` on the phone proxy ("Color target has no corresponding fragment stage output"), not checked against before. Found in wave 1 (2026-12-23). S. probe first.
 
 ### People and crowds
 
@@ -90,6 +99,8 @@ in budgeted steps, the WebGL path's leftovers).
 - The bundle's cloth per person (now five colours per kind); staffs and builds (stouter, thinner). people-and-crowds. S, M. `webgpu/kit.ts`, `webgpu/dress.ts`, `townBuild.ts`.
 - GPU crowds have no automatic fallback to CPU stepping if a town's hand-over fails. PA Follow-ups 5. S. `webgpu/crowd.ts`, `crowd.ts`.
 - The towns' `walkers` (flocks) still stepped on the CPU. PA #13. L. `towns.ts`, `webgpu/crowd.ts`.
+- The crowd's models have no clip for falling face down (they are tilted); nobody was caught walking on Babilonia's bridge; the abrahan and soldier-israel models have small mesh holes. Found in wave 1 (2026-12-23). S.
+- People kinds and named characters without Meshy (plans/3d-workflow.md): an *alias* entry (a new id that reuses another kind's files with a fixed dress and kit), then the 15 kinds and 9 characters as aliases with code-built headgear, aprons and loads. From bucket C. M-L. `models.ts`, `webgpu/dress.ts`, `webgpu/kit.ts`, `src/data/models.json`.
 
 ### Countryside and plants
 
@@ -99,6 +110,8 @@ in budgeted steps, the WebGL path's leftovers).
 - The farmland's parcels laid out in a worker (a few ms a frame near the camera; its mask raster seen at 20-35 ms in a frame). R45, rendering-webgpu ("WebGPU only"). M. `farmland.ts`, `plants.worker.ts`.
 - Fields depend on which tiles were loaded when a town was laid out; the woods round Nazaret thin. countryside-and-plants ("Known"). M. `farmland.ts`, `ecology.ts`.
 - Forests from afar: a bigger far budget (6,000 copies; the Lebanon's cedars reach it). R7. S. `vegetation.ts`, `memory.ts`.
+- Trees grown in code (plans/3d-workflow.md, `trees.ts`): oak, juniper, poplar and reeds next to the terebinth; the terebinth's crown reads grey and pale up close; its far cards never judged by eye. From bucket C. M. `trees.ts`, `plantScatter.ts`.
+- Elim's palm fronds look grey; trees by Getsemaní appear several seconds after arriving. Found in wave 1 (2026-12-23). S. `vegetation.ts`, models' tint.
 
 ### Occlusion and performance
 
@@ -113,6 +126,9 @@ in budgeted steps, the WebGL path's leftovers).
 - Memory for phones: list the 439 MB of textures from three's `Textures` data, then the crowds (39 MB a town), `surfaceAt` grids, terrain geometries. performance ("The heap leak"). M. `memory.ts`.
 - Name the `render` self time and the unnamed `setTimeout` callbacks with `MAP_PROFILE=1`; confirm the batched ground's zero normal ended three's `normal not found` warning. PA. S. `scripts/bench-map/`.
 - Measure the journey lines' saved memory (~47 MB at 2×, read from three's code only). PA package 4. S. none.
+- The bench on Windows: its lock's stale-owner check uses `ps -x`, which fails there, so two benches can run at once (and it prints `ps: unknown option -- x`). Found in wave 1 (2026-12-23). S. `scripts/bench-map/guard.mjs`.
+- Opening or stepping a story still draws frames of about 100-150 ms; the first card for a person takes ~89 ms. Found in wave 1 (2026-12-23) (UI agent). M.
+- Distant camps turn into flat dark slabs; drawing all of a camp's blocks after a direct jump still takes ~5 s. Found in wave 1 (2026-12-23). S-M. `campBlocks.ts`.
 
 ### Stories
 
@@ -120,9 +136,15 @@ in budgeted steps, the WebGL path's leftovers).
 - Shots for more steps: seven more done 2026-12-23 (stories.md); most lesser-known steps still have none. The ascension shows nobody going up and no cloud hiding him; Nínive reads sparse close in. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
 - Writing in the world: `inscription.ts` carves any text on a surface (Belsasar's wall, the altar of Hechos 17:23). Left: other accounts that give the words. R45. S. `inscription.ts`.
 - The Flood scene (needs B first). R "Still open from earlier rounds". L. new story module.
+- Looks left by the review: nobody is seen walking on the march; struck tents leave thin dark slivers; the volcano has no clear cone; the feast hall's tables and cups are plain boxes; dark town walls stand right behind the boat in 'Calma una tormenta'; cinder can't be told from ash. Found in wave 1 (2026-12-23). S each.
+- The people a step names walk in its party: Lot walks to Dan with Abrán though he was a captive there. A step needs a way to name someone without putting them in the party. Found in wave 1 (2026-12-23) (content agent). S. `story.ts`, `journeys.json`.
+- After `seek`, one frame is drawn before the ground settles, so a still can be under the ground (seek twice for pictures). S. `story.ts`, and a line in the map-test skill.
 
 ### UI
 
+- Tags: a story person's tag covers the place name ("Pablo" over "Antioquía de Pisidia"); the potter's-yard and "Era" tags cover part of what they name; close up, «Egipto» (a region's point 500 m away) hides «Menfis»; «Samaria» can show twice at 33 E.C. (region and territory); the Decápolis label shows in one view at 33 E.C. and not in another; a territory card in the helper doesn't show its extent. Found in wave 1 (2026-12-23). S each. `inspect.ts`, `sceneLabels.ts`, `territories.ts`.
+- The workbench's lighting is its own, not the map's sky. Found in wave 1 (2026-12-23). S. `viewer.ts`.
+- `npm run serve` answers 404 after `out/` is rebuilt until it is restarted. Found in wave 1 (2026-12-23). S. note in AGENTS.md or fix.
 
 ## B: data and content (JW-library research)
 
@@ -136,6 +158,8 @@ What was done, and every fact the owner should review:
 - Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
 - Stories to make, researched in `plans/research/stories/`: the Flood, Babel, Sodoma, the seventh plague's hail, Samuel's thunder, Jerusalén 607, Pablo's shipwreck. Jonás's plant and the east wind (Jon 4:8): not researched.
 - The Exodus route against the TNM's appendix maps: its new stops use map B3's points; the older stops weren't compared again.
+- The traced borders put Antioquía de Pisidia about 15 km inside Asia, and Derbe in Antíoco's kingdom (the study note on Hechos 13:14 says Galacia; our Galacia card lists both). Fix in `plans/research/borders.json`. Found in wave 1 (UI agent).
+- Events without a year (Débora, Gedeón, Sansón, Rut...) can't be shown until the map allows an event with no year.
 
 ## C: Meshy credits (waits for a new 3D workflow)
 

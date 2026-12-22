@@ -18,6 +18,14 @@ For each item, in the order given:
 
 For work people will see: get it working end to end first, then treat it as a first draft. If you can start subagents, have ONE fresh subagent look at your after-screenshots like a picky expert who has not seen the code (give it the pictures and what the scene should show, not your opinion), fix the worst of what it finds, and stop after two rounds.
 
+Learned in the first round:
+- All agents share one scratchpad folder: make a subfolder of your own there (named for your area) and write nothing at its top level, or you will run another agent's script by mistake.
+- Several agents use this PC's GPU at once, so fps and millisecond readings wander by about 1 ms and more. Compare before and after back to back in one session, take several samples, and do not call a change of under ~1 ms real. Do not run `npm run bench:mapa` in this round: its lock does not work on Windows yet, and one agent will bench alone later.
+- The profiler's `gpuMs` leaves out most of the frame in any view with the sea's box in it (plans/estudio/water.md, "The seabed's copy", has a way to time the whole pass).
+- After `window.mapa.seek(t)`, seek a second time before a picture: the first frame can be drawn before the ground settles.
+- `npm run serve` answers 404 after `out/` is rebuilt: restart it after each build. Lint with `npx eslint src scripts` from your worktree.
+- Use today's date in your notes, not the one in this file's title.
+
 Rules: spend no paid credits of any service (no Meshy, no ElevenLabs: a real voice, sfx or music run is blocked by a hook; report the dry run instead). No push, no deploy. Stop only the servers and tabs you started. Never run git clean or delete untracked files. Do not edit AGENTS.md. Other agents work in parallel on other areas: keep your edits to shared files (webgpu/models.ts, scene.ts, story.ts) small and local, and leave other areas' items alone even if you see how to fix them: list them.
 
 Keep the plan current: in plans/estudio/open-map-work.md, in YOUR section only, delete each line you finish (or rewrite it to what is left), and add a short dated note (2026-12-23) of what was done and what it cost to the topic file under plans/estudio/.
