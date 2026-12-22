@@ -67,7 +67,7 @@ import {
   viewportSharedTexture,
 } from "three/tsl";
 import { METER } from "../units";
-import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
+import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, nearShips, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { weatherUniforms } from "../weather";
@@ -412,7 +412,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const hullA: N = uniformArray(hullAArr, "vec4");
   const hullB: N = uniformArray(hullBArr, "vec4");
   const feetU: N = uniformArray(feetArr, "vec4");
-  const writeCuts = () => {
+  const writeCuts = (target: THREE.Vector3) => {
+    // A story's boats first, then the ships under way near the view.
+    const cuts = waterCuts.hulls.concat(nearShips(target.x, target.z));
     for (let i = 0; i < HULLS; i++) {
       const c = waterCuts.hulls[i];
       if (c) {
@@ -897,7 +899,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const ox = Math.round(cam.position.x * 2) / 2;
       const oz = Math.round(cam.position.z * 2) / 2;
       let anyShown = false;
-      writeCuts();
+      writeCuts(target);
       for (const b of bodies) {
         const y = yOf(b);
         bounds.min.set(Math.min(b.box.x, b.box.z), y - 0.01, Math.min(b.box.y, b.box.w));

@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { storyUniforms } from "./life";
 import { setStoryNight } from "./sky";
-import { setSeaWeather } from "./water";
+import { SHIP_DRAFT, setSeaWeather } from "./water";
 import { FAIR_WEATHER, setWeatherStory, type WeatherMode } from "./weather";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { clipClock } from "./animation";
@@ -192,7 +192,9 @@ class Actors {
   ship(pos: THREE.Vector3, yaw: number, s: number, roll: number) {
     void roll;
     // About as long as the old symbol (1.6 units): readable from afar.
-    this.put("merchant-ship", pos, yaw, Math.max(1, (s * 1.6) / (30 * METER)));
+    const k = Math.max(1, (s * 1.6) / (30 * METER));
+    // Down in the water to its draft (its keel is at the model's feet).
+    this.put("merchant-ship", pos.clone().setY(pos.y - SHIP_DRAFT * k * METER), yaw, k);
   }
 }
 
