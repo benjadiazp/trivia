@@ -430,8 +430,9 @@ export function createTales(g: TaleContext) {
       };
       if (scene === "calm") {
         // Jesús in the stern (Marcos 4:38), turned to the sea when he speaks.
-        inBoat(-3.2, 0, list[n++], b.yaw + Math.PI * smooth(9.5, 10.5, t));
-        for (let i = 0; i < N.disciples; i++) inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
+        // The others well inside the hull, clear of him: their clothes came through its planks.
+        inBoat(-2.7, 0, list[n++], b.yaw + Math.PI * smooth(9.5, 10.5, t));
+        for (let i = 0; i < N.disciples; i++) inBoat(2.7 - (i % 5) * 1.05, i % 2 ? 0.5 : -0.5, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
         // The other boats' men (4:36).
         for (let i = 0; i < 8; i++) {
           const ob = boatAt(1 + (i % 2));
@@ -676,8 +677,8 @@ export function createTales(g: TaleContext) {
       case "jonahStorm":
         return 11;
       case "calm":
-        // Evening had come (Marcos 4:35).
-        return 18.75;
+        // Evening had come (Marcos 4:35), with light enough left to see the calm.
+        return 17.5;
       case "walkWater":
         // The fourth watch of the night (Mateo 14:25), near Passover: a bright moon.
         return 4.75;
