@@ -223,6 +223,62 @@ function cloudPicture() {
   return t;
 }
 
+/** A soft round glare. */
+function glowPicture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, "rgba(255, 255, 255, 1)");
+  r.addColorStop(0.15, "rgba(255, 255, 255, 0.55)");
+  r.addColorStop(0.45, "rgba(255, 255, 255, 0.14)");
+  r.addColorStop(1, "rgba(255, 255, 255, 0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+/** Lava's crust: dark plates with glowing cracks between them, repeating down the flow. */
+function lavaPicture() {
+  const W = 128;
+  const H = 256;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  const rnd = random(77);
+  const seeds = Array.from({ length: 150 }, () => [rnd() * W, rnd() * H, 0.7 + rnd() * 0.6]);
+  const image = g.createImageData(W, H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      // How near a crack is: the two nearest plates' middles equally far.
+      let a = Infinity;
+      let b = Infinity;
+      for (const [sx, sy, k] of seeds) {
+        const dy = Math.min(Math.abs(y - sy), H - Math.abs(y - sy)) * 0.7;
+        const d = Math.hypot(x - sx, dy) * k;
+        if (d < a) [a, b] = [d, a];
+        else if (d < b) b = d;
+      }
+      // The middle of the flow, faster, is the most broken.
+      const middle = 1 - Math.abs(x / W - 0.5) * 2;
+      const crack = Math.max(0, 1 - (b - a) / (1.2 + 5 * middle * middle));
+      const n = (y * W + x) * 4;
+      // Under the crust in the middle it still glows a dull red.
+      const dull = 70 * middle * middle;
+      image.data[n] = Math.min(255, 26 + dull + 221 * Math.sqrt(crack));
+      image.data[n + 1] = 18 + dull * 0.12 + 170 * crack * crack;
+      image.data[n + 2] = 20 + 60 * crack ** 4;
+      image.data[n + 3] = 255;
+    }
+  g.putImageData(image, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
 // --- The module --------------------------------------------------------------------
 
 export function createCreation(ctx: CreationContext) {
@@ -251,10 +307,98 @@ export function createCreation(ctx: CreationContext) {
   group.add(ceiling);
 
   // Volcanoes: found on first use.
-  type Vent = { at: THREE.Vector3; lat: number; lon: number; carry: Record<string, number>; glow: THREE.Mesh };
+  type Vent = { at: THREE.Vector3; lat: number; lon: number; carry: Record<string, number>; glow: THREE.Sprite };
   let vents: Vent[] | null = null;
-  const glowMaterial = new THREE.MeshBasicMaterial({ color: "#ff6a1a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
-  const glowGeometry = new THREE.SphereGeometry(1, 16, 8);
+  // The glare over a vent: soft, brightest in the middle (a plain ball of colour looked solid).
+  const glowTexture = glowPicture();
+  const glowMaterial = new THREE.SpriteMaterial({ map: glowTexture, color: "#ff6a1a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+  // The lava running down from each vent: a ribbon over the ground along the
+  // steepest way down, a dark crust broken by glowing cracks that drifts
+  // slowly downhill. It runs out as the eruption grows and dims as it ends.
+  const LAVA_STEP = 70; // metres
+  const LAVA_STEPS = 80;
+  const LAVA_ACROSS = [-1, -0.7, -0.3, 0.3, 0.7, 1];
+  const lavaTexture = lavaPicture();
+  const lavaMaterial = new THREE.MeshBasicMaterial({ map: lavaTexture, vertexColors: true, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  // Brighter than what is round it (the post-processing's glow, webgpu/post.ts).
+  lavaMaterial.userData.glow = 0.6;
+  let lava: THREE.Mesh[] | null = null;
+  const lavaGeometry = (vent: { lat: number; lon: number }, turn: number) => {
+    const [vx, vz] = ctx.project(vent.lat, vent.lon);
+    const line: [number, number][] = [[vx, vz]];
+    let x = vx;
+    let z = vz;
+    let heading = turn;
+    for (let i = 1; i < LAVA_STEPS; i++) {
+      // The lowest of the ways ahead, turning no more than some 60° a step.
+      let best = Infinity;
+      let way = heading;
+      for (let k = -4; k <= 4; k++) {
+        const a = heading + k * 0.26;
+        const h = ctx.groundAt(x + Math.cos(a) * LAVA_STEP * METER, z + Math.sin(a) * LAVA_STEP * METER) + Math.abs(k) * 0.4 * METER;
+        if (h < best) [best, way] = [h, a];
+      }
+      // It pools in a hollow: no more than a little way up out of it.
+      if (best > ctx.groundAt(x, z) + 6 * METER) break;
+      heading = way;
+      x += Math.cos(way) * LAVA_STEP * METER;
+      z += Math.sin(way) * LAVA_STEP * METER;
+      // Back upon itself: it has filled a hollow.
+      if (line.slice(0, -5).some(([px, pz]) => Math.hypot(px - x, pz - z) < 230 * METER)) break;
+      line.push([x, z]);
+    }
+    // The steps' sharp turns rounded.
+    for (let pass = 0; pass < 4; pass++)
+      for (let i = line.length - 2; i > 0; i--) line[i] = [(line[i - 1][0] + 2 * line[i][0] + line[i + 1][0]) / 4, (line[i - 1][1] + 2 * line[i][1] + line[i + 1][1]) / 4];
+    const pos: number[] = [];
+    const col: number[] = [];
+    const uvs: number[] = [];
+    const idx: number[] = [];
+    const n = LAVA_ACROSS.length;
+    line.forEach(([px, pz], i) => {
+      const [ax, az] = line[Math.max(0, i - 2)];
+      const [bx, bz] = line[Math.min(line.length - 1, i + 2)];
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      const u = i / Math.max(1, line.length - 1);
+      const half = (35 + 75 * u + 14 * Math.sin(i * 0.9 + turn * 5)) * METER * (i > line.length - 5 ? Math.sqrt((line.length - 1 - i + 0.2) / 4.2) : 1);
+      LAVA_ACROSS.forEach((o, k) => {
+        const x = px - ((bz - az) / len) * o * half;
+        const z = pz + ((bx - ax) / len) * o * half;
+        pos.push(x, ctx.groundAt(x, z) + 5 * METER, z);
+        uvs.push(o * 0.5 + 0.5, (i * LAVA_STEP) / 420);
+        // White-hot at the vent, redder and darker down the slope; its edges fade out.
+        // Hottest in the middle, where it runs; crusted over toward its sides.
+        const hot = (1.5 - 0.85 * u) * (Math.abs(o) < 0.5 ? 1 : Math.abs(o) < 0.8 ? 0.55 : 0.25);
+        col.push(hot, hot * (1 - 0.35 * u), hot * (1 - 0.5 * u), Math.abs(o) === 1 ? 0 : 1);
+        if (i && k) {
+          const q = i * n + k;
+          idx.push(q - n - 1, q - n, q - 1, q - 1, q - n, q);
+        }
+      });
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    g.setIndex(idx);
+    return g;
+  };
+  const makeLava = (from: Vent[]) =>
+    from.flatMap((vent, k) =>
+      [0.6, 3.4].map((turn, j) => {
+        const mesh = new THREE.Mesh(lavaGeometry(vent, turn + k * 1.9 + j * 0.3), lavaMaterial);
+        mesh.renderOrder = 1;
+        group.add(mesh);
+        return mesh;
+      })
+    );
+  const dropLava = () => {
+    for (const m of lava ?? []) {
+      group.remove(m);
+      m.geometry.dispose();
+    }
+    lava = null;
+  };
   const findVents = () => {
     const list: Vent[] = [];
     for (const f of FIELDS) {
@@ -276,7 +420,7 @@ export function createCreation(ctx: CreationContext) {
       const chosen: typeof peaks = [];
       for (const p of peaks) if (chosen.length < f.vents && chosen.every((c) => Math.hypot(c.lat - p.lat, c.lon - p.lon) > 0.08)) chosen.push(p);
       for (const p of chosen) {
-        const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+        const glow = new THREE.Sprite(glowMaterial);
         glow.visible = false;
         group.add(glow);
         list.push({ at: new THREE.Vector3(), lat: p.lat, lon: p.lon, carry: {}, glow });
@@ -494,12 +638,21 @@ export function createCreation(ctx: CreationContext) {
       if (active && look.volcano > 0.01) {
         vents ??= findVents();
         const v = look.volcano;
+        lava ??= makeLava(vents);
+        for (const m of lava) {
+          m.visible = true;
+          // As far down as it has come.
+          const all = m.geometry.index!.count;
+          m.geometry.setDrawRange(0, Math.ceil((all * Math.min(1, v * 1.1)) / 30) * 30);
+        }
+        lavaMaterial.opacity = Math.min(1, v * 3);
+        lavaTexture.offset.y = -(now * 0.02) % 1;
         for (const vent of vents) {
           const [x, z] = ctx.project(vent.lat, vent.lon);
           vent.at.set(x, ctx.groundAt(x, z), z);
           vent.glow.visible = true;
           vent.glow.position.copy(vent.at);
-          vent.glow.scale.setScalar(Math.max(260 * METER, distance * 0.004) * (0.8 + 0.2 * Math.sin(now * 7 + x)));
+          vent.glow.scale.setScalar(Math.max(900 * METER, distance * 0.014) * (0.8 + 0.2 * Math.sin(now * 7 + x)));
           glowMaterial.opacity = 0.85 * v;
           if (!lifeOn || dt <= 0) continue;
           // Far vents puff less: the particles there would be specks.
@@ -520,7 +673,10 @@ export function createCreation(ctx: CreationContext) {
             ctx.emit(kind, at, n, spread);
           }
         }
-      } else if (vents) for (const vent of vents) vent.glow.visible = false;
+      } else {
+        for (const vent of vents ?? []) vent.glow.visible = false;
+        for (const m of lava ?? []) m.visible = false;
+      }
       if (active && lifeOn && look.volcano > 0.3 && lastVolcano <= 0.3 && vents?.some((v) => Math.hypot(v.at.x - t.x, v.at.z - t.z) < 8)) ctx.sound("eruption", 0.8);
       lastVolcano = active ? look.volcano : 0;
       if (active && lifeOn && look.land && !lastLand && distance < 6) ctx.sound("dinoCalls", 0.6);
@@ -553,6 +709,8 @@ export function createCreation(ctx: CreationContext) {
     },
     /** The ground was drawn again (the relief changed): trees back on it. */
     reground() {
+      // Laid again on the new ground when next shown.
+      dropLava();
       if (groves) reground(groves);
       if (garden) reground(garden);
     },
@@ -567,7 +725,10 @@ export function createCreation(ctx: CreationContext) {
       ceiling.geometry.dispose();
       ceilingMaterial.dispose();
       cloudTexture.dispose();
-      glowGeometry.dispose();
+      dropLava();
+      lavaMaterial.dispose();
+      lavaTexture.dispose();
+      glowTexture.dispose();
       glowMaterial.dispose();
     },
   };
