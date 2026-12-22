@@ -153,7 +153,7 @@ the original picture (`source_image_url` of the task) as reference. Cut it
 as `<id>-pbr` with `"replaces": "<id>"` in the batch (blender-lods.py turns
 it to face like the old one and brings its colour to the old tone), check
 the pair in the workbench, then move `models/<id>` to `models-orig/<id>`,
-`models/<id>-pbr` to `models/<id>`, and import (see plans/estudio.md).
+`models/<id>-pbr` to `models/<id>`, and import (see plans/estudio/rendering-light.md, "PBR textures").
 
 ## Animation
 
@@ -167,7 +167,7 @@ with the clock; standing and walking blend. A model without `anim` in
 `models.json` is drawn as before. The workbench (`/estudio/mapa/modelos`)
 plays the baked clips. The Mixamo family's feet are also set on the
 ground near the camera each frame (webgpu/models.ts `makeIk`,
-plans/estudio.md "Feet on hills"): it needs the leg joints the Mixamo
+plans/estudio/people-and-crowds.md "Feet on hills"): it needs the leg joints the Mixamo
 bake keeps (mixamo.ts `LEG_JOINTS`), so a Meshy-rigged person doesn't get
 it. About 6 credits a person:
 

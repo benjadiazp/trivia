@@ -1,0 +1,319 @@
+# Stories, music and cinematic cameras
+
+Moved verbatim from `plans/estudio.md` on 2026-12-22 (sections in their
+original order; "below" and "above" in them may point to another file:
+see the index "Moved sections" in `plans/estudio.md`).
+
+### Music (2026-12-09)
+
+- **Cues** (`scripts/generate-music.mjs`, ElevenLabs `music_v2_5`, instrumental,
+  ancient Near Eastern colour, no imitation of any film or composer):
+  `npm run music -- --dry-run`, then `--only <name>`. Raw takes are kept in
+  `~/trivia-research-cache/music-raw/`; `--reprocess` redoes the processing
+  from them for free (leading silence trimmed, a bed's faded tail cut,
+  loudness evened out by `normalize-audio.mjs` in stereo). Files go to
+  `public/audio/musica/<name>.<hash>.mp3`, listed in `src/data/music.json`
+  with their length and, for a hit, `hitAt` (where its peak comes). They are in
+  the study tools' offline group. About 14 credits a second.
+  - Beds (loop under a step): `journey` (travel, hopeful), `pastoral`
+    (village, Galilee), `sacred` (Sinaí, the tabernacle, God speaking),
+    `creation` (calm, vast wonder), `lament` (a death, mourning), `pursuit`
+    (suspense at night), `battle` (march, battle; no horn calls, so the
+    recorded shofars carry), `storm` (danger at sea), `explore` (very soft,
+    for exploring; off: `EXPLORE_BED` in score.ts).
+  - Hits (once, on a moment): `miracle` (a swell; the sea standing open, the
+    pillar), `triumph` (walls falling, victory), `stillness` (the calm after
+    a storm).
+- **Director** (`score.ts`, created in scene.ts): a step's music comes from
+  `scene.music` in journeys.json (a bed's name, or a list
+  `[{ "cue": "battle", "at": 0, "fade": 2 }, { "cue": "silence", "at": 14.6 },
+  { "cue": "triumph", "at": 16 }]`, seconds of the step; for a hit, `at` is
+  when its peak lands), else the journey's `music`, else defaults by effect:
+  Jericó (battle, silence for the long blast and the shout, triumph exactly at
+  `JERICHO.fall`), the Red Sea (pursuit, the miracle swell as the sea stands
+  open, pursuit again as the army follows, triumph as it closes), pursuit,
+  pillar; otherwise `journey`. `npm run check:mapa` checks the names.
+  The same bed carried into the next step keeps playing; another crossfades.
+  A bed lingers 30 s after its scene ends, then fades. Seeking plays the bed
+  at the right place and no hits. The music follows the music setting
+  (button on the map's toolbar), drops under the narrator, and the land's
+  ambience drops under it. `scene.debug().score` logs what played and when.
+- **For new stories** (Creation, Gabaón, the camp at Sinaí, the storm on
+  Galilee, the shipwreck): either put `scene.music` on the step, or call
+  `ctx.cue(name, { at, fade })` from the story's code (StoryContext): `at`
+  is the step's second (now if left out), `fade` the crossfade for a bed;
+  safe to call every frame (each name and second plays once per step).
+  E.g. the storm calmed: `ctx.cue("storm", { at: 0 })`, `ctx.cue("silence",
+  { at: 9, fade: 1 })`, `ctx.cue("stillness", { at: 9.5 })`. A new mood is a new
+  entry in `CUES` (generate-music.mjs) and a volume in `VOLUME` (score.ts).
+- **Open:** the owner has not listened yet (triumph ends on a cut near
+  9.5 s, softened by a fade; lament has quiet gaps); `creation` and
+  `stillness` wait for their stories; cues added by `ctx.cue` are not
+  restored when seeking (only `scene.music` and the defaults are).
+
+### Cinematic cameras (2026-12-09)
+
+- cinema.ts directs the camera through a story step's shot list. Where the
+  camera is at second t comes from t alone (subjects at t, lag as the
+  subject at t − lag, handheld as sines of t), so `seek(t)` always shows
+  the same frame. It moves the real camera and `controls.target` (kept on
+  the ground under what is filmed), so tiles, towns, grass and every level
+  of detail follow it. While it directs, OrbitControls and keepToGround
+  are off (they would clamp low and close shots and undo the roll).
+- Shot format (shots.mjs, checked by `npm run check:mapa`), in a step's
+  `scene.shots` (journeys.json; events.json too) or in code:
+  - `kind`: establish, dolly, orbit, crane, track, ground (eye height,
+    over the shoulder), path (Catmull-Rom through `keys`), locked, lookUp.
+    Each kind is a preset of one rig: what a shot leaves out comes from it.
+  - `at`: second the shot starts; it lasts until the next one. `blend`:
+    seconds to blend in from the shot before (0 is a cut). `ease`.
+  - `subject` / `look`: a place id, [lat, lon], or a story subject
+    (`@from @to @company @leader @rear @army @pillar @sea @town @wall
+    @marchers @horns @ark`).
+  - `distance`, `height` (metres), `angle` (compass bearing to the camera,
+    or from the subject's heading with `relative`), `tilt`, `fov`, `roll`
+    (degrees): a number, or [from, to] eased over the shot. `side`, `aim`
+    (metres), `shift` [x, y] (screen share), `lag`/`lead` (seconds),
+    `handheld` (0–1).
+  - `keys` (path): `{ t, pos, look, fov?, roll? }`, metres from the
+    subject, seconds from the shot's start. The workbench (modelos,
+    "Tomas de cámara") records them: its middle is the subject.
+  - `scene.scale`: people drawn that many times life size for the whole
+    step (fixed, not from the camera), and the shots' metres with them.
+    The Red Sea is 400.
+- Showcases: Jericó in story.ts on the JERICHO clock (wide over the plain,
+  behind the Ark, among the horn priests, low at the wall for the blast,
+  wide as the walls fall, in over the rubble); the Red Sea in
+  journeys.json (wide from Egypt's side, up at the pillar from among the
+  last, behind Moisés between the walls of water, among the last of
+  them, ahead of the chariots, crane up as the sea closes).
+- "Cine" (film button, C): black bars, a vignette, the panels, names and
+  journey lines step aside while shots play. Esc, a click, a touch or the
+  wheel gives the camera back, easing to the view the user had. A step
+  with no shots eases the field of view back and frames as before.
+- Not done: depth of field and film grain (only worth it in TSL on
+  ?webgpu); the clearance lifts the camera over buildings found by
+  `towns.blocked`, which misses some wall pieces close in.
+
+### Creation (2026-12-09)
+
+Owner: "see the Earth before Adán and Eva, rewinding thousands and millions
+of years ... dinosaurs, volcanoes erupting". Research in
+`~/trivia-research-cache/research/stories/creation.md` (Perspicacia
+«Creación» and «Día», ijwbq 138 on dinosaurs, ¡Despertad! 2021 núm. 3).
+
+**No dates before Adán** (owner, 2026-12-09): the creative days aren't
+literal 24-hour days and may span millions of years, so nothing before Adán
+(4026 a.E.C.) shows or reads a year: not the axis, the ticks, the readout,
+the cards or the narration. Only the names: "En el principio", "Primer día
+creativo" ... "Sexto día creativo", and the note "La Biblia no dice cuánto
+duró cada día creativo; cada uno duró al menos miles de años."
+- `years.mjs`: `ADAN_YEAR`, `CREATION_PERIODS`, `creationStage`; the
+  timeline's knots and weights (`TIMELINE`, the era takes about a sixth of
+  the bar). Inside, the periods are stand-in numbers before Adán (1,000 a
+  period), never shown: `formatYear` turns any of them into the period's
+  name.
+- Data: a step before Adán has `period` (0 to 6.99) instead of a year
+  (`journeys.json`, journey `creacion`), and `scene.view` for its camera.
+- `check:mapa` rejects a year or `around` before Adán, a digit or "a.E.C."
+  in a period step's title, text or note, and sweeps every slider position
+  and knot label for a date before Adán.
+
+**What the sources say, and what is illustration:**
+
+| Period | Sources (own words) | On the map | Illustration |
+|---|---|---|---|
+| En el principio (Gé 1:1, 2) | heavens and earth created, undated (perhaps billions of years); earth formless, empty, dark, a watery deep; cloud as its garment (Job 38:9); waters above the mountains (Sal 104:6) | dark, a deep above every mountain (5,600 m), mist, grey cloud ceiling, storm sound | the exact look |
+| Día 1 (1:3-5) | light through the cloud cover, gradually; day and night | the light comes up, grey and diffuse, no sun disk | |
+| Día 2 (1:6-8) | the expanse: waters below parted from the vapour above | the mist lifts: clear air under the cloud ceiling | |
+| Día 3 (1:9-13; Sal 104:6-9) | dry land appears; grass, plants, trees by kinds | the deep goes down to the seas; bare rock, then green; trees | **volcanoes**: not in the sources; erupting in the Golán and Haurán (Basán) where the basalt shows real old lava, and at Ararat, Süphan and Nemrut; the step's text says it is an illustration |
+| Día 4 (1:14-19) | sun, moon and stars made visible from the earth (created "in the beginning"); the haze clears to a blue sky (g21.3) | the cloud cover clears, a night with stars and moon, then day | |
+| Día 5 (1:20-23) | sea creatures, "great sea creatures", flying creatures | plesiosaurs off Carmel and Jope, pterosaurs over the coast, birds | the kinds (fossil animals as museum reconstructions) |
+| Día 6 (1:24-25) | land animals; the Bible doesn't name dinosaurs but God made all things; they fit days 5 and 6; the Bible doesn't say when or how they disappeared | herds of sauropods, ceratopsians, stegosaurs and theropods in the valleys of Jezreel and Hula and on the Golán | the kinds, places and herds |
+| Adán, 4026 a.E.C. (2:7, 8, 21, 22) | Adán formed, then Eva; Edén's traditional site south of Lake Van (Perspicacia «Edén»), gone with the Flood | a garden of trees at Edén until 2370 a.E.C.; links to Adán and Eva in the genealogy; no people models | where exactly |
+
+The dinosaurs are gone in the Adán step: the map never shows them with
+humans (the sources say Job lived long after them; not when they ended).
+
+**Built:**
+- `creation.ts`, loaded only when the timeline goes before the Flood
+  (`import()` in `scene.ts`): `lookAt(stage)` is a pure function of the
+  stage (gloom, overcast, mist, the deep's level, volcanoes, bare rock,
+  plants, which animals); scrubbing eases to it, a story step plays from its
+  period to the next one's in 10 s. Its own deep (a wide standard-material
+  plane with code-made ripples), cloud ceiling over the camera, volcano
+  glows and particles, herds that wander loops (bigger from afar, like the
+  stories' pieces), the third day's groves and Edén's garden. Only stock
+  three.js materials, so the WebGPU renderer draws them as they are.
+- In the creative days the map hides towns, roads' travellers, boats,
+  hearths, orchards (vegetation), place and feature names, and the birds
+  until the fifth day; grass, flowers and ground cover come with the plants.
+  The camera rides on the deep's water while it covers the land.
+- Models (Meshy, nano-banana-2 picture then meshy-t2 + meshy-n1, 6,000 /
+  2,000 / 500 triangles): `sauropod` (22 m), `theropod` (12 m),
+  `ceratopsian` (8 m), `stegosaur` (8 m), `pterosaur` (7 m wingspan),
+  `plesiosaur` (10 m). Static: the ceratopsian rigged as a quadruped, but
+  Meshy's animation library refused its skeleton ("not recognized"), so no
+  clip was made; the bake (blender-anim.py) is also only proven on bipeds.
+  They drift slowly and sway.
+- Sounds: `storm` (ambience loop), `eruption`, `dinoCalls` (story sounds).
+
+**Hooks added to shared files** (for the agents porting to WebGPU and
+reworking the sky):
+- `sky.ts`: `setStoryWeather(overcast, gloom)`: overcast greys the sky and
+  hides the sun's disk, stars and moon; gloom darkens like night without
+  stars under the clouds. Changes values only, no shader change.
+- `life.ts`: `storyUniforms.barren` and 4 lines in the ground's GLSL
+  (desaturate to rock). The WebGPU ground (`webgpu/materials.ts`) still
+  needs it.
+- `vfx.ts`: kinds `ash`, `lava`, `cinder`; optional `gravity` and `out`.
+- `ambience.ts`: `storm` loop, `eruption` and `dinoCalls` sounds.
+- `scene.ts`: `frameAt(lat, lon, distance)` (with a pitch), `playCreation`,
+  the creation layer's look applied in the frame loop.
+
+**Left to do:** narration clips (`npm run voice -- --game mapa`, owner's
+call: the browser voice reads them now); animated dinosaurs (another rig
+attempt or a quadruped bake); the barren ground and new particles in the
+WebGPU materials; more creatures (fish, a small herd dinosaur); a lava
+flow on the ground.
+
+### The battle for Gabaón (2026-12-10)
+
+Research: `~/trivia-research-cache/research/stories/gabaon.md` and its
+folder (TNM Josué 10; Perspicacia «Gabaón», «Ayalón», «Bet-horón», «Azeqá»,
+«Maquedá»). The Bible gives no year: the steps say "hacia 1473 a.E.C." with
+the note that it was after Jericó and Hai.
+- **Places added:** Gabaón (el-Jib, city), Valle de Ayalón and Subida de
+  Bet-Horón (natural: no town drawn), Azecá (Tell Zakariyeh), Maquedá
+  (probable: Khirbet el-Kheishum, ~4 km NNE of Azecá).
+- **gabaon.ts**, effect `{ type: "gabaon", phase }` (siege, march, rout,
+  hail, sun, cave), each step with `scene.scale` (1, 6, 2, 3, 2, 1). Every
+  frame is a function of t; only particles and sounds need playing. Armies
+  of 250 Amorites and 200 Israelites (soldier-canaan, soldier-israel), the
+  kings' five camps of goat-hair tents, torches (fire particles) on the
+  night march, the Guilgal camp shown on the first two steps (camp.ts).
+  The fallen topple (`tilt`, no fall clip yet); no Israelite falls (Josué
+  10:21). The flight is told fast while the camera is wide and slow while
+  it is close. The figures stand on the ground as drawn (`standAt` in the
+  story context: a chunk can stand metres above the samples).
+- **Hail:** vfx kind `hail` (solid pale stones, ~3,000 alive), dust where
+  they strike, a bank of dark clouds over the fleeing army only and a
+  little gloom; Israel follows 1.4 km behind, out of it.
+- **Sun and moon:** `setCelestialOverride` holds the sun at the hour whose
+  bearing, seen from Josué's place below Bet-Horón Baja, is Gabaón's (about
+  9:40, ~44° up), the moon low over the valley of Ayalón (Perspicacia
+  «Ayalón»: Josué was probably near that plain), shown by day; the sun stays
+  there through the cave step. A line on screen counts the hours passing
+  ("Han pasado N horas y el sol sigue sobre Gabaón") while the pursuit goes on.
+- **Shots** in journeys.json (new subjects `@israel @amorites @josue @sun
+  @moon @cave @kings`); music `pursuit`, `battle`, `miracle` (hail; Josué's
+  words), `triumph` (the cave closed); sounds `battle` and `hail` (new,
+  220 credits), `warCry`, `march`.
+- **Illustration, not from the Bible:** numbers of men, tents, torches, the
+  routes between the named places, the clouds, Josué's exact place, the
+  cave's look.
+- **Falls** (2026-12-11): a man who falls plays his model's `fall-back` or
+  `fall-front` clip from the second he falls (`ModelInstance.clip`, on the
+  story clock), so seeking stands him up again; the toppling (`tilt`) is
+  kept only for models without fall clips. The camera's subjects and the
+  dust skip the fallen either way. Checked at the hail step, second 9: 80 of
+  the 250 Amorites playing a fall on ?webgpu.
+- **The kings brought out** (2026-12-11, phase `kings`, 17 s, step 7,
+  Josué 10:22-27): the stones rolled away from the cave's mouth, the five
+  kings led out to stand before Josué with his men in a half ring, Josué
+  turning to his men (10:25), the kings led aside and out of sight before
+  the evening (the executions and the stakes of 10:26 are not shown, only
+  said in the text), and the stones rolled back as the sky goes to sunset
+  (16:00 to 18:00). Shots: the knoll from the plain, the stones, the kings
+  from in front with the cave behind, Josué, a crane up into the dusk.
+  Music `stillness`, then `sacred`. Its narration line is new (recorded with
+  the weather stories' lines).
+- **Seen** (2026-12-11, free camera after `seek` with
+  `scene.debug().cinema.release("inPlace")`): a fallen Amorite close up
+  lies in his `fall-front` pose on the ground; the kings step at 7, 10 and
+  14 s (the kings out of the cave, Josué turned to his men, the crane into
+  the dusk). A rolled-away stone hung in the air beside the cave (placed on
+  the drawn chunk's height, metres above the samples by the knoll): now on
+  the ground's samples. Left: the kings come out with the Canaanite
+  soldier's sword and shield (the only rigged Canaanite model); an unarmed
+  royal model would need Meshy (~6 credits with its rig and walk).
+- **Babilonia by day** (2026-12-11): the Persian soldier (rigged with a walk
+  the pass before) seen close in Ciro's camp at the diversion step,
+  standing with his spear; his walk itself not caught in a still.
+  Caught (2026-12-11): the 96 in the riverbed at «Por el cauce del río»,
+  seeked to 6, 6.25 and 6.5 s with the camera following one soldier: arms,
+  spear and torso swing between the stills as he moves on (his legs are
+  under the water to the thighs, as the step says), so the walk plays.
+
+### The fall of Babilonia (2026-12-10)
+
+Owner: "I'd like to see the conquest of Babilonia by the Persians." Research
+in `~/trivia-research-cache/research/stories/babilonia-539.md` (Perspicacia
+«Babilonia», «Belsasar», «Ciro», «Darío», «Nabonido», «Mené»; Profecía de
+Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
+¡Despertad! on Ciro and on bridges; the TNM chapters).
+
+- **Settled.** The night of 5 to 6 October 539 a.E.C. (16 Tisri); Ciro
+  entered 17 days later. Nabonido away in Borsipa, Belsasar co-regent. The
+  river turned upstream into a canal and a marsh (Heródoto, as Perspicacia
+  quotes him); the troops in along the bed at mid-thigh, in by the open gates
+  on the quay (Isaías 45:1); "MENÉ, MENÉ, TEQUEL y PARSÍN" (TNM). Darío's
+  identity is left open, as Perspicacia leaves it (not equated with Gobrias).
+  The moon: a day or so past full (inferred from the calendar).
+- **The town** (`plans/research/babilonia/build.mjs` → `babilonia.json` →
+  `scripts/build-towns.mjs` → towns.json, era 625-520 a.E.C.): the
+  publications give the walls' measures, the moat, the eight gates, the
+  quays and river gates, the Vía Procesional, the Ishtar gate, the palace,
+  the summer palace, a ziggurat over 70 m and the bridge, but no plan; the
+  layout is the excavated one placed in metres from the Etemenanki, so every
+  position is a modelling choice. Inner city on both banks (about 470 ha),
+  the double wall (both lines drawn at 6.5 m), the moat, Nabucodonosor's
+  outer wall east of the river, Nabonido's river wall with three gates onto
+  the quay, the palace and its court (where the hall stands), the Vía
+  Procesional, the Ishtar gate (the Meshy model `ishtar-gate` where
+  sites.json puts it), the Etemenanki (the ziggurat model fitted to 91 m and
+  72 m), Esagila, the summer palace. towns.ts: a river through a town
+  (`era.river`, cityRiver.ts) is water for houses, streets and walls, except
+  on the bridge; such a town plans its streets on coarser cells and packs up
+  to 2,400 houses. Built in about 1 s.
+- **The river** (babylon.ts, `createBabylonRiver`): the ground there has a
+  sample every 2 km or so, so the river is drawn on its own, raised between
+  levees (brick quays in the city), its water at one level the story sets;
+  the moat with brick rims, the bridge (piers and a timber deck), the canal
+  and marsh of the diversion (shown only once dug). Above the canal's mouth
+  the river keeps its level. Farmland keeps off the river, moat, canal, marsh
+  and the camps (`keepOut`).
+- **The story** (journey `babilonia-539`, effect `{ type: "babylon", stage }`,
+  babylon.ts `createBabylon`): secure (dusk), siege (camps, the canal fills,
+  the water falls), feast (the hall at real size lit from inside, the
+  vessels, the Aramaic letters appearing right to left on the plaster
+  opposite the lampstand; no hand), writing (the wise men, Daniel comes in,
+  the words in the TNM's spelling appear under the letters), wade (96
+  Persian soldiers down the riverbed and in by the palace's river gate),
+  taken (into the court and the streets, the hall goes dark; no fighting
+  shown), dawn (Darío; Persians at the palace and the Vía Procesional), then
+  the return to Jerusalén in 537 (an ordinary travelling step). The sky is
+  held at each stage's hours with the moon of 16 Tisri; the river's level,
+  the sky and everyone are a function of the stage and t, so seeking any
+  step shows the same frame. Music by `scene.music` (pursuit; silence then
+  sacred as the writing comes; battle then triumph; stillness at dawn).
+  Played through on the build (port 3036): every cue on its second, step 1
+  restores the full river and the afternoon, the sky back to normal after.
+  On `?webgpu` the river, hall and letters draw (the towns themselves aren't
+  on WebGPU yet). The siege is by day into dusk, so the water is seen falling.
+- **2026-12-11:** the Persian soldier rigged and given a walk (Meshy
+  check 1 + rig 5 credits, the rig's own walk, the idle made in the bake,
+  his spear held rigid; re-baked and imported), so the 96 in the riverbed
+  and the guards walk instead of gliding; the great buildings drawn in code
+  in Mesopotamia and Egypt (palace, courts, Esagila, the summer palace) are
+  now brick (monuments.ts reads each building's era style in towns.json:
+  fired brick in Mesopotamia, mud brick in Egypt), the stone tones turned
+  to brick, wood and gold kept. The ziggurat and the Ishtar gate are Meshy
+  models and keep their own colours.
+- **Left:** sounds of the feast, wading and a gate
+  (only existing sounds are used: crowd, march, fire); Persian soldiers have
+  no fall clips; the hall's people are generic models (no Belsasar
+  or Daniel model); info cards for the new buildings; the Hanging Gardens;
+  the town's walkers cross the bridge's street at ground level, under the
+  deck; the existing event «Decreto de Ciro» (537, at Babilonia) stands
+  beside the journey's last step.

@@ -1,0 +1,173 @@
+# Towns and buildings
+
+Moved verbatim from `plans/estudio.md` on 2026-12-22 (sections in their
+original order; "below" and "above" in them may point to another file:
+see the index "Moved sections" in `plans/estudio.md`).
+
+### Early Jerusalén and the generated towns (2026-12-09)
+
+Owner: Jerusalén in 1943 a.E.C. showed a round wall about 1 km across round a
+grid of streets: the generic town, not history. Research in
+`~/trivia-research-cache/research/jerusalem-early.md` (Perspicacia «Salem»,
+«Jebús», «David, Ciudad de», «Ofel», «Guihón», «Moria», «Melquisedec»,
+«Jerusalén», «Ciudad», «Calle», «Casa», «Fortificaciones»).
+
+- **Jerusalén before David** (plans/research/jerusalem.json, built by
+  `jerusalem/build.mjs`; the later eras are byte-identical):
+  - `salem` (-1943 to -1473): the spur south of Moria, above Guihón; the
+    same ring as the City of David (3.8 ha; Perspicacia says 4-6 ha). Walls
+    are a modelling choice (no JW figure; the patriarchs' Canaanite towns had
+    gates, Gé 19:1; 23:10; 34:20), lower (7 m), no stronghold. Gates toward
+    Guihón and to the south. Moria is a bare hilltop (Gé 22:2).
+  - `jebus` (-1473 to -1070): walled (Perspicacia «Jerusalén»: a wall found
+    above the water shaft, believed Jebusite), the stronghold of Sión, gates
+    north, toward Guihón and south. Canaanite houses and soldiers.
+  - The Guihón spring is drawn in both (the shaft of 2 Sa 5:8 is in the
+    research as a path). `ciudad-de-david` (-1070 to -1027) already existed
+    and is unchanged.
+  - Both grow street by street (`layout: "organic"`).
+- **Generated towns** (townSpec.mjs, townPlan.ts, build-towns.mjs):
+  - Size by town and age (early to 1070, kingdom to 332, classical): a
+    table in hectares (modelling choices: typical tell and walled areas;
+    great capitals drawn as their core, at most 100 ha and 1,200 houses).
+  - Walls: villages none (Perspicacia «Ciudad»); Levant towns under 2.5 ha
+    none; all others walled; Belén from Rehoboam (2 Cr 11:5, 6).
+  - Outline fitted to the ground once, in build-towns.mjs, from the 30 m and
+    100 m heights (towns.json `sites`), so it doesn't change as tiles load:
+    the middle moves to the top of the nearest rise and the edge follows the
+    contour that gives the town its size; on flat land an irregular mound;
+    rivers and shores cut it in the browser.
+  - Gates: one in a small town, more in a city: the main gate toward the
+    nearest highway, then toward the water (or the valley below, where the
+    spring is), then other roads. The well outside the gate nearest the
+    water, the threshing floor on the highest ground outside.
+  - Streets: the main ways from the gates to the square inside the main
+    gate (kept open), lanes branching off every 20-35 m, wandering and
+    turning along the contours on slopes, joining the next street they meet;
+    alleys into what is left, from which lanes grow again. Greek and Roman
+    cities (and large towns in that age) keep the grid.
+  - Houses packed along both sides of every street, a back-to-back row
+    behind, the blocks filled, each house facing its nearest street.
+  - Guards by people: Canaanite, Philistine (Guerar), Egyptian, Assyrian,
+    Babylonian, Persian, Roman.
+  - `towns.layouts()` gives the vegetation work each town's outline,
+    footprints taken, houses and fields (read only); `rebuildStats()` the
+    last rebuild's time per town (`?depurar`). The fields code is unchanged.
+- **Checked** (port 3028): Jerusalén 30 E.C. streets, network, gates, exits
+  and people identical before and after; 1943 and 1300 small towns on the
+  ridge; Siquem and Hebrón follow their hills, Guerar a mound. Rebuild on a
+  busy machine (several map agents, not a quiet-machine figure): -1943 about
+  1.0-1.7 s, -1300 0.7-1.3 s, -1070 2-3 s, 30 E.C. 2.9-6.9 s (before, same
+  conditions roughly: 0.6, 0.6, 0.1 cached, 1.9 s); the great capitals cost
+  0.3-0.8 s each. To do: build towns in a worker, fewer houses for the
+  capitals far from the camera, compounds round shared courtyards, the
+  Euphrates through Babilonia drawn as such.
+
+#### Towns without a researched plan (audit)
+
+Every place that gets a generated town, by age (years clipped to the place's
+own; Jericó lies burned from 1472 to about 940, Jerusalén after 70; the
+researched eras cover Jerusalén from 1943 a.E.C. to 70 E.C. and Jericó to
+1472). Size, walls, gates and street layout as the generator now draws them
+(villages and camps have entries, not gates). Menfis is not a place on the
+map. Before this change every one of them was an oval of 110-520 m with two
+gates, walls (except the 7 villages) and the lane grid.
+
+| Place | Style | Ages |
+|---|---|---|
+| ur | mesopotamia | -2078…-1070: 50 ha, walls, 3 gates, organic; -1070…-332: 50 ha, walls, 3 gates, organic; -332…100: 50 ha, walls, 3 gates, grid |
+| haran | mesopotamia | -1950…-1070: 15 ha, walls, 2 gates, organic; -1070…-332: 15 ha, walls, 2 gates, organic; -332…100: 15 ha, walls, 2 gates, grid |
+| babilonia | mesopotamia | -2269…-1070: 100 ha, walls, 4 gates, organic; -1070…-332: 100 ha, walls, 4 gates, organic; -332…100: 100 ha, walls, 4 gates, grid |
+| siquem | levant | -1943…-1070: 6 ha, walls, 1 gate, organic; -1070…-332: 6 ha, walls, 1 gate, organic; -332…100: 4 ha, walls, 1 gate, organic |
+| betel | levant | -1943…-1070: 3 ha, walls, 1 gate, organic; -1070…-332: 3 ha, walls, 1 gate, organic; -332…100: 3 ha, walls, 1 gate, organic |
+| hebron | levant | -1940…-1070: 5 ha, walls, 1 gate, organic; -1070…-332: 5 ha, walls, 1 gate, organic; -332…100: 6 ha, walls, 1 gate, organic |
+| guerar | levant | -1919…-1070: 6 ha, walls, 1 gate, organic; -1070…-332: 5 ha, walls, 1 gate, organic; -332…100: 4 ha, walls, 1 gate, organic |
+| beer-seba | levant | -1915…-1070: 1.5 ha, no walls, 1 gate, organic; -1070…-332: 1.5 ha, walls, 1 gate, organic; -332…100: 2 ha, no walls, 1 gate, organic |
+| jerusalen | levant | 70…100: 80 ha, walls, 4 gates, grid |
+| penuel | levant | -1761…-1070: 1.5 ha, village, 0 gates, organic; -1070…-332: 1.5 ha, village, 0 gates, organic; -332…100: 1.5 ha, village, 0 gates, organic |
+| belen | levant | -1758…-1070: 1.5 ha, no walls, 1 gate, organic; -1070…-332: 2 ha, walls, 1 gate, organic; -332…100: 3 ha, walls, 1 gate, organic |
+| dotan | levant | -1750…-1070: 3 ha, village, 0 gates, organic; -1070…-332: 3 ha, village, 0 gates, organic; -332…100: 2 ha, village, 0 gates, organic |
+| madian | levant | -1750…-1117: 1 ha, camp, 0 gates, organic |
+| rameses | egypt | -1600…-1070: 60 ha, walls, 3 gates, organic; -1070…-332: 60 ha, walls, 3 gates, organic; -332…100: 60 ha, walls, 3 gates, grid |
+| cades | levant | -1943…-1070: 1.5 ha, village, 0 gates, organic; -1070…-332: 1.5 ha, village, 0 gates, organic; -332…100: 1.5 ha, village, 0 gates, organic |
+| jerico | levant | -1070…-332: 3 ha, walls, 1 gate, organic; -332…100: 6 ha, walls, 1 gate, organic |
+| nazaret | levant | -3…100: 1.5 ha, village, 0 gates, organic |
+| cana | levant | 29…100: 2 ha, village, 0 gates, organic |
+| capernaum | levant | 29…100: 5 ha, village, 0 gates, organic |
+| betania | levant | 32…100: 1.5 ha, village, 0 gates, organic |
+| damasco | levant | -1943…-1070: 10 ha, walls, 2 gates, organic; -1070…-332: 15 ha, walls, 2 gates, organic; -332…100: 40 ha, walls, 3 gates, grid |
+| tarso | classical | -850…-332: 20 ha, walls, 2 gates, grid; -332…100: 30 ha, walls, 3 gates, grid |
+| antioquia | classical | -300…100: 80 ha, walls, 4 gates, grid |
+| seleucia | classical | -300…100: 20 ha, walls, 2 gates, grid |
+| salamina | classical | -1100…-1070: 15 ha, walls, 2 gates, grid; -1070…-332: 15 ha, walls, 2 gates, grid; -332…100: 20 ha, walls, 2 gates, grid |
+| pafos | classical | -320…100: 15 ha, walls, 2 gates, grid |
+| perga | classical | -1000…-332: 10 ha, walls, 2 gates, grid; -332…100: 15 ha, walls, 2 gates, grid |
+| antioquia-pisidia | classical | -290…100: 15 ha, walls, 2 gates, grid |
+| iconio | classical | -1000…-332: 8 ha, walls, 2 gates, grid; -332…100: 10 ha, walls, 2 gates, grid |
+| listra | classical | -6…100: 5 ha, walls, 1 gate, grid |
+| derbe | classical | -50…100: 4 ha, walls, 1 gate, grid |
+| atalia | classical | -150…100: 10 ha, walls, 2 gates, grid |
+| troas | classical | -310…100: 20 ha, walls, 2 gates, grid |
+| neapolis | classical | -650…-332: 6 ha, walls, 1 gate, grid; -332…100: 8 ha, walls, 2 gates, grid |
+| filipos | classical | -356…-332: 15 ha, walls, 2 gates, grid; -332…100: 15 ha, walls, 2 gates, grid |
+| tesalonica | classical | -315…100: 30 ha, walls, 3 gates, grid |
+| berea | classical | -430…-332: 8 ha, walls, 2 gates, grid; -332…100: 10 ha, walls, 2 gates, grid |
+| atenas | classical | -700…-332: 40 ha, walls, 3 gates, grid; -332…100: 60 ha, walls, 3 gates, grid |
+| corinto | classical | -700…-332: 30 ha, walls, 3 gates, grid; -332…100: 50 ha, walls, 3 gates, grid |
+| efeso | classical | -1000…-332: 40 ha, walls, 3 gates, grid; -332…100: 60 ha, walls, 3 gates, grid |
+| mileto | classical | -700…-332: 25 ha, walls, 2 gates, grid; -332…100: 30 ha, walls, 3 gates, grid |
+| tiro | levant | -1467…-1070: 16 ha, walls, 2 gates, organic; -1070…-332: 20 ha, walls, 2 gates, organic; -332…100: 40 ha, walls, 3 gates, grid |
+| cesarea | classical | -22…100: 25 ha, walls, 2 gates, grid |
+| sidon | levant | -2200…-1070: 15 ha, walls, 2 gates, organic; -1070…-332: 20 ha, walls, 2 gates, organic; -332…100: 30 ha, walls, 3 gates, grid |
+| mira | classical | -500…-332: 8 ha, walls, 2 gates, grid; -332…100: 10 ha, walls, 2 gates, grid |
+| siracusa | classical | -734…-332: 30 ha, walls, 3 gates, grid; -332…100: 40 ha, walls, 3 gates, grid |
+| regio | classical | -720…-332: 15 ha, walls, 2 gates, grid; -332…100: 15 ha, walls, 2 gates, grid |
+| puteoli | classical | -531…-332: 15 ha, walls, 2 gates, grid; -332…100: 20 ha, walls, 2 gates, grid |
+| roma | classical | -753…-332: 60 ha, walls, 3 gates, grid; -332…100: 100 ha, walls, 4 gates, grid |
+| ninive | mesopotamia | -2200…-1070: 60 ha, walls, 3 gates, organic; -1070…-632: 100 ha, walls, 4 gates, organic |
+| hai | levant | -1943…-1473: 3 ha, walls, 1 gate, organic |
+| sodoma | levant | -2200…-1919: 6 ha, walls, 1 gate, organic |
+
+### Houses that don't repeat: the hybrid (owner, 2026-12-17)
+
+The owner asked for cities made procedurally so every house differs, and
+chose the hybrid: the Meshy houses kept, varied in code. Each modelled
+house (`house-<style>-mN`) now gets, from a hash of its place (never the
+town's seeded draws, which would move every later house and the ground
+levelled under them):
+
+- **Its own proportions** (townBuild.ts `houseShape`): across 0.86 up to
+  the house's longer side (at most 1.18), depth 0.86-1, height 0.88-1.18.
+  It stays inside the circle the packing kept for it, and never grows
+  deeper toward its street. The copy is marked `varied`, so it keeps its
+  card from afar: the card is stretched with it (as tall as the house, as
+  wide as the sides the camera sees), and so is the stand-in block.
+  Mirroring was left out (it turns the faces inside out).
+- **Its own age** (cityProfiles.ts `houseTint`): fresh whitewash to years
+  of dust and smoke (darker, yellower) on top of the land's palette, and a
+  roof's clay a little newer or older. Through the tint the houses already
+  had, so the cards follow too.
+- **What its household left out** (townBuild.ts `houseExtras`), up to three
+  things on the flat open spots measured on each model: laundry (a dye at
+  most per line: several side by side read as flags), a shelter of dried
+  branches, flax drying (Josué 2:6), figs, raisins or grain on a mat, a few
+  jars on the roofs; the bread oven, a hand mill, firewood, a loom below.
+  About two a house, one house in seven bare. Code-made (buildings.ts), in
+  the Meshy houses' muted colours. A thing goes only where its corners
+  stay on the spot's level ground, turned any of its four ways (townBuild.ts
+  `roomFor`, from its model's metres), so the big shelter is rare.
+- **The spots**: `scripts/models/house-roofs.mjs` casts rays down on each
+  house's finest level every 25 cm and keeps the flat, open places (level
+  within 12 cm round them, at least 60 cm across), roofs above 1.8 m, the
+  yard's floor below 0.9 m; written to `src/data/house-spots.json`. Run it
+  again when a house model changes. `house-cla-m1` has none (its roofs are
+  pitched).
+- **?variar=0** draws the houses as modelled, to compare (the towns'
+  worker is told in its init message).
+- Measured in my tab on the Windows PC (Jerusalén 30 E.C., over the roofs
+  and from 1.5 km): 60 fps before and after, GPU about 0.8 ms either way,
+  the models' CPU part 1.4 ms either way; 7-14 more draws (the new kinds).
+  The bench wasn't run: this PC has no Chrome for Testing.
+- Next, if wanted: people's outfits (a garment mask per person model and
+  colours per copy), then more kinds of houses where the same model still
+  shows (the stairs of house-jud-m2).

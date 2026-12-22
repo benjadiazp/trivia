@@ -1,0 +1,159 @@
+# The countryside, plants and farmland
+
+Moved verbatim from `plans/estudio.md` on 2026-12-22 (sections in their
+original order; "below" and "above" in them may point to another file:
+see the index "Moved sections" in `plans/estudio.md`).
+
+### The countryside at work (2026-12-11, row 29)
+
+`countryside.ts`, hooked into scene.ts by three marked lines (create, a
+per-frame update beside the travellers', its copies in `pushModels`).
+- **Who works where:** every parcel within ~1 km of the camera's target is
+  asked what its crop needs this season (`WORK`, the season from
+  `fieldUniforms.fieldSeason`, i.e. the weather's month); about a third of
+  those in season are being worked, a hash of the parcel deciding, so the
+  same parcels work every visit. Fallow parcels get a flock and its
+  shepherd. Nearest first, up to the budget (420 copies, 120 on the low
+  memory budget). Chosen again when the target moves ~250 m, the parcels
+  change or the season changes; a crew that stays keeps its copies.
+- **How:** every member's place is a pure function of the clock, in the
+  parcel's own frame (along and across its rows), so nothing drifts: the
+  ploughman behind his yoke walks the furrow and turns at the end, lane by
+  lane, a sower behind; reapers creep along the rows in short steps (a
+  stretch, a pause), binders follow, stooks (code, `sheaves`) appear over
+  what is reaped; gleaners wander slowly; olive pickers and grape gatherers
+  move from tree to tree and stand at each, a donkey waits; flocks drift
+  round their shepherd. The threshing floors the towns keep (their spots,
+  14 m) get two oxen treading round and a man winnowing, from the barley
+  harvest to the end of summer. Outside walled towns, a lime kiln and a
+  potter's yard (code, `lime-kiln`, `potter-yard`) with a man each, where
+  no parcel is. On the Mar de Galilea, six fishing grounds off the north
+  shore with a boat and two fishermen each; in the Lebanon, four logging
+  sites with a stack of cedar logs (`cedar-logs`) and a yoke of oxen
+  dragging a log (`cedar-log`) up and down.
+- **Checked** (production build, ?webgpu, Belén 30 E.C. from ~500 m):
+  Nisán 57 crews (reaping, gleaning, flocks, ploughing; 420 copies), Hesván
+  ploughing and sowing everywhere (382), Ab the vintage (270).
+- **Left:** only walk and idle clips, so nobody bends, swings a sickle or
+  beats a tree (a library clip per kind would cost ~3 credits each, after
+  rigging the models that lack one); the oxen and flocks glide (no animal
+  rigs); no threshing seen at Belén (its town set down no floor that year);
+  kiln smoke; smiths, tanners, quarries, farmsteads.
+- **Second check (2026-12-11, after merging package 0's bench guard):**
+  Jerusalén 30 E.C. 166-184 copies (reaping, gleaning, flocks); the
+  Lebanon logging crew seen (oxen dragging a log among the cedars, 960
+  a.E.C.). Personas off takes the model layer's CPU from 3.6 ms to 0.15 ms
+  at a field by Jerusalén (the people and animals cost ~3.4 ms of frame
+  CPU: a target for the performance agents). Not seen yet: the fishing
+  boats (none chosen at Capernaúm from ~1 km: the lake test or the
+  shore-town test is likely wrong), the potter's yard and lime kiln at
+  Jerusalén (none chosen), threshing floors anywhere. The kiln, yard and
+  log props keep the ground height they were placed on: not re-grounded
+  when finer tiles arrive.
+- **Third check (2026-12-11, seen through scripts/bench-map/perf/look.mjs):**
+  - Threshing floors: none before because the default season (Nisán,
+    0.45) fell just outside `season > 0.45`; now from 0.42. Seen at
+    Jerusalén: two oxen treading round the floor, the winnower beside it.
+  - Kiln and potter's yard: the spot 45-65 m out from the town was always in
+    a field (Jerusalén's outskirts are all parcels). Now `freeSpot` tries
+    rings round the town for open, fairly level ground off fields, roads,
+    the gates' streets, the town's own spots and water; Jerusalén's potters
+    toward the Hinnom (Jeremías 19:2). Seen: the round kiln with its man
+    by a terrace of olives, the yard's shade on a slope south of the city.
+  - Fishing boats: the fixed grounds were 1.4-2 km from Capernaúm, past the
+    800 m town test, and one was on land. Now grounds are found on the Mar
+    de Galilea (open water, 150 m from any shore) 0.5-1.5 km off each shore
+    town of the year, three a town. Seen off Capernaúm: a boat with its two
+    fishermen; lifted 0.6 m over the still level (its hull sank under the
+    drawn waves).
+  - Regrounding: the props move with the crews; `reground()` is in
+    scene.ts regroundSteps (marked) and sets every copy on the new ground.
+    A check of the ground at the view's target had regrounded everyone
+    every frame (two loaded tiles answer a point a few centimetres apart):
+    now only over half a metre.
+  - Cost: each crew is moved every frame only while its people are over
+    ~10 px tall, 15/s or 4/s smaller, once a second out of view; under
+    ~3 px a crew's copies stand still as plain copies (moving again from
+    6 px; a new set of copies at most every 1.5 s). Nothing allocated per
+    frame. Measured (A/B in one page, Jerusalén 30 E.C. from 1 km, the
+    profiler's parts averaged over 8 s): the countryside's own part is
+    0.01-0.03 ms on the Mac and was 0.07 ms on the phone proxy; with the
+    countryside alone off the model layer's part doesn't move (Mac 1.43 →
+    1.46 ms, phone 1.85 → 2.05 ms), while all people off takes it to 0.2 ms
+    (Mac) and 0.37 ms (phone). So the ~1.2 ms (Mac) / ~1.7 ms (phone) is
+    the towns' crowds and the travellers in the model layer, not the
+    countryside: the probe shows webgpu/models.ts `update` allocating ~22
+    MB/s (clipState's array per moving copy per frame) and crowd.ts `step`
+    ~11 MB/s. For package 1.
+  - Left: the props are plain copies (a new ground reaches them with a new
+    set of copies); the kiln's and yard's spot is found once per layout.
+
+### Plants and farmland (2026-12-10)
+
+The owner saw a square block of olive trees east of Jerusalén ("why are
+the trees placed in a grid?") and fields like stickers. Placement is now one
+system (research: ~/trivia-research-cache/research/vegetation.md):
+
+- `ecology.ts`: fields any layer samples at a world point, worked out per
+  500 m tile on a 50 m grid (bilinear, so no square steps): height, slope and
+  its direction in metres from the ground's own mesh (finer when the fine
+  tiles arrive: `refine()`), north-facing slopes, hollows at 150 m and 600 m
+  (wadis), nearness to water, green and sand from the photo (bilinear), one
+  moisture, and live: how near a town of the year is, the roads of the year.
+- `vegetation.ts`: wild plants on a world lattice of 17 m cells, one hashed
+  candidate each, kept by the density at its own point (blue-noise-like,
+  seamless: tiles are only a cache). Species weights rise and fall smoothly
+  with the fields and the region: cedars high on the Lebanon (junipers
+  below), oaks and terebinths in moist hills (Galilea, Carmel, Basán), wild
+  olives on the slopes, sycamore figs in the low plains, the Jordán's thicket
+  of tamarisks, poplars and reeds, palms at the oases and the Nile, acacias
+  in desert wadis, shrubs round the trees; groves and clearings by noise;
+  cleared round towns; none in towns, fields, roads, the camp or water.
+  Random turn, size by moisture, a lean on slopes. Stand-ins until models
+  exist: oak/terebinth = sycamore fig, juniper = small cedar, poplar = tall
+  tamarisk, reeds = papyrus. A tile's candidates (plantScatter.ts) are
+  worked out in the planting worker (plants.worker.ts, plantJobs.ts; the
+  main thread sends the heights from its own ground, so they are the same)
+  and only which stand in the year is chosen here, a few milliseconds a
+  frame; wild copies are held to a budget of ~6,000 (thinned further when
+  the woods are thick).
+- `farmland.ts` owns the fields (towns.ts no longer makes them; it hands
+  over its outline, its gates' streets and the spots it keeps: threshing
+  floor, presses, folds, well). Round each town standing in the year the
+  land is cut into Voronoi cells (62 m, 85 m on the plains of Egypt and
+  Mesopotamia) with paths between; nearer cells are tilled, further ones
+  thin out to pasture. On slopes a parcel runs along the contour and is
+  terraced: a stone wall every 1.5 m of height, drawn by the ground shader
+  from the height itself and, near the camera, as low dry-stone walls in
+  code (masonry). Olives and vines stand on the terraces in rows along them;
+  orchards of palms at Jericó and En-guedí; Gethsemane is a fixed olive
+  grove on the Mount of Olives, which is mostly olives. Crops: barley,
+  wheat, flax, gardens near the town, fallow, ploughed, stubble, olives,
+  vines, palms. The season (`fieldUniforms.fieldSeason`, `SEASON`) is
+  Nisán by default: barley ripe and some reaped, wheat green-gold, flax in
+  bloom. Booths in some fields and vineyards (Isaías 1:8; 5:2). Towns are
+  laid out a few seeds per frame, nearest first (those over 6 km away wait).
+- The ground of the parcels is painted by the ground's shaders (life.ts
+  `FIELD_GLSL`, webgpu/ground.ts in TSL) from a 2048² mask round the camera
+  (4 m texels: kind, row direction, terraced, a soft edge), with rows and
+  furrows along each parcel, patches, field walls, olive crowns painted in
+  rows from afar, and ragged edges.
+- grass.ts has a third layer: crop stalks with their ears (barley, wheat,
+  flax, garden plants, stubble), denser and taller than grass, from the same
+  mask; grass, ground cover and flowers read the ecology and the farmland
+  (thicker in moist hollows, weeds under olives, no shrubs in tilled fields,
+  flowers in open meadows and fallow).
+- Hooks for row 29: `farmland.parcels()` (kind, outline, rows, terraces)
+  and `WORK` (ploughing, reaping, gleaning as Rut, pruning, the vintage,
+  beating olives, by season).
+- Measured only on a busy machine (load 37-60, other map tabs open), so
+  frame rates mean little: `vegetation.update` per frame while orbiting
+  Jerusalén ~0.2 ms mean (WebGPU) / 1.4 ms mean, 7.5 ms worst (WebGL);
+  laying out Jerusalén's ~1,500 parcels takes ~160 ms in all, spread over
+  frames; an ecology tile ~1.3 ms. Plant copies near Jerusalén: ~4,400 (was
+  ~2,500). To do: measure fps and GPU on a quiet machine (the stalks' layer
+  is ~1.4 M triangles, 210² tufts of 32, drawn only when a field is in its
+  patch; the owner's 200 m spot read 3.6 M triangles before, 8.2 M after).
+- Known: fields depend on which ground tiles were loaded when a town was
+  laid out (heights from the mesh); the woods round Nazaret stay thin (the
+  photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.
