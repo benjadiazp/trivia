@@ -127,3 +127,13 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   54 -> 21; turning Cine on or off 1-3 ms. The long frames left there (60 ms
   on, none to 80 off) are the frame's own drawing. `--hitch cine`: 117 ms
   before; the longest is a drawn frame, so it stays about that.
+- **Offline save, tested end to end** on the production build in an isolated
+  Chrome (wrangler on the build, «Guardar el estudio» pressed, the server then
+  stopped): 1,819 files in 12 s from this PC, none failed. Without a server
+  /estudio/mapa loads whole (Jerusalén with its towns' worker, a Gabaón step,
+  Creación, a storm: no missing file), the narrator's files come from the
+  saved copy, and /estudio/genealogia and the home page's links work (Next
+  logs one failed RSC fetch and opens the page the plain way). Every chunk
+  the map or the genealogy names was saved, the code split's and trees.ts's
+  among them; the 12 not saved are the games' and the model workbench's.
+  Nothing to fix. Not tested on Safari.
