@@ -253,3 +253,19 @@ straight to the screen as before (`post.render()` returns false).
   - Clouds at half resolution (#25): not done, the clouds' ablation is in
     the noise (`nubes=0` saved nothing). The sea's two larger patches make
     their mip chains every other frame, by turns (waterWaves.ts).
+### Wave 2 (2026-12-22)
+
+- **Failed pipelines are asked for again** (`webgpu/asyncPipelines.ts`).
+  Three keeps a pipeline whose async creation failed in its cache with
+  nothing in it and never asks again, so what it draws stayed missing until
+  a reload. Now it is asked for again after 0.5, 2 and 8 s, into the same
+  cached pipeline; one that is truly wrong stops after the third. Checked by
+  making the routes' pipeline fail once as the page loads: before, one
+  request and no more; after, a second one that went through. It costs a
+  map lookup per draw. It covers what is drawn through `asyncDraws` (the
+  scene, the sky's cube map, the picked glow), not `compileAsync` or the
+  full-screen effects.
+- **"Color target has no corresponding fragment stage output" on the routes**
+  (reported once in headless Chrome with `?memoria=baja`): not seen again
+  in one run of the phone proxy with that switch, opening five
+  journeys. Cause not found, nothing changed for it.

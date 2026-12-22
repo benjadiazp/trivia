@@ -57,7 +57,6 @@ in budgeted steps, the WebGL path's leftovers).
 - Motion vectors for things that move on their own (walkers, waves): a previous-position node in each `positionNode` material. R46, post-processing. M. `webgpu/post.ts`, `webgpu/models.ts`, `webgpu/water.ts`.
 - A story effect for a colour grade of its own. post-processing. S. `webgpu/post.ts`, `story.ts`.
 - The stuck compile behind `post.warm`'s storm freeze (the 3 s `WARM_HOLD_MS` cap is only a guard). PA package 5, package 4. M. `webgpu/post.ts`.
-- Three never retries a pipeline whose async creation failed (a Line2 route stays undrawn until reload). PA package 6. S. `webgpu/asyncPipelines.ts`, `webgpu/index.ts`.
 - Shadows over the 3 ms budget: skip casters' draws per cascade on the CPU from the models' per-cell index; far cascades at 512. R43, rendering-light ("Bakes, shadows and AO"). M. `webgpu/shadows.ts`, `webgpu/models.ts`.
 - Look at people, trees, crops and terraces casting shadows, and Gabaón's held sun through the story itself (never seen). rendering-light. S. none (look, then fix).
 - A shot of a court (Jerusalén 1000 a.E.C.'s patios) with sky visibility on top of the baked AO; if too dark, see D (court bounce bake). rendering-light ("Light of the land"). S. `webgpu/gi.ts`.
