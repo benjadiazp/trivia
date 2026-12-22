@@ -13,7 +13,7 @@ import { METER } from "./models";
 import { storyUniforms } from "./life";
 import { BUDGET } from "./memory";
 
-export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray" | "ash" | "lava" | "cinder" | "hail";
+export type VfxKind = "dust" | "smoke" | "fire" | "spark" | "spray" | "splash" | "ash" | "lava" | "cinder" | "hail";
 
 // `gravity` (m/s²) pulls a particle down; `out` (m/s) throws it sideways.
 type Spec = { life: [number, number]; size: [number, number]; grow: number; rise: number; drag: number; color: [string, string]; alpha: number; glow: boolean; frame: number; gravity?: number; out?: number };
@@ -24,6 +24,9 @@ const SPECS: Record<VfxKind, Spec> = {
   fire: { life: [0.5, 1.1], size: [0.8, 1.6], grow: -0.4, rise: 2.2, drag: 0.2, color: ["#ffb347", "#ff6a1a"], alpha: 0.9, glow: true, frame: 1 },
   spark: { life: [0.8, 1.8], size: [0.12, 0.25], grow: -0.5, rise: 3.5, drag: 0.1, color: ["#ffd27a", "#ff9a3a"], alpha: 1, glow: true, frame: 2 },
   spray: { life: [1, 2], size: [2, 5], grow: 1.5, rise: 0.5, drag: 0.8, color: ["#e3eef2", "#ffffff"], alpha: 0.5, glow: false, frame: 0 },
+  // Water thrown up where a wave strikes a hull: small, quick, and falling
+  // back (the wide, slow spray read as mist lying on the lake).
+  splash: { life: [0.5, 1.1], size: [0.25, 0.7], grow: 1.2, rise: 4.2, drag: 0.3, color: ["#dfeaee", "#ffffff"], alpha: 0.7, glow: false, frame: 0, gravity: 9.8, out: 2.6 },
   // An eruption, seen from kilometres away (creation.ts): the ash column
   // boiling up, glowing lava thrown out of the vent, and cinders raining down.
   ash: { life: [12, 20], size: [250, 600], grow: 2.5, rise: 260, drag: 0.08, color: ["#3b3734", "#6d6661"], alpha: 0.75, glow: false, frame: 0, out: 15 },

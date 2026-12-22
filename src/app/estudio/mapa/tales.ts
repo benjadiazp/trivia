@@ -96,7 +96,9 @@ const SHIP: LatLon = [32.075, 34.56];
 // The Mar de Galilea: from near Capernaúm toward the other shore, the
 // region of the Gerasenes (Marcos 4:35; 5:1); the night crossing back toward
 // Capernaúm (Juan 6:17, 19: some five or six km out).
-const CALM_WAY: LatLon[] = [[32.872, 35.578], [32.855, 35.6], [32.838, 35.622]];
+// Told out on the open lake, some 4 km from Capernaúm: nearer, the town's
+// walls stood right behind the boat.
+const CALM_WAY: LatLon[] = [[32.852, 35.603], [32.838, 35.622]];
 const WALK_BOAT: LatLon = [32.845, 35.6];
 // A deep point of the lake, whose ground reads its surface (terrain.ts).
 const LAKE_DEEP: LatLon = [32.83, 35.59];
@@ -390,7 +392,8 @@ export function createTales(g: TaleContext) {
           const go = (t / TALE_LENGTH.walkWater) * 60 * unit;
           return { x: bx + Math.sin(head) * go, z: bz + Math.cos(head) * go, yaw: head + Math.sin(t * 0.8) * 0.1 * k };
         }
-        const p = ways.calm.at(ways.calm.length * mix(0.05, 0.62, t / TALE_LENGTH.calm) - i * 70 * unit);
+        // Rowing pace; the others some way behind.
+        const p = ways.calm.at((260 + t * 4 - i * 70) * unit);
         return { x: p.x + Math.cos(p.yaw) * i * 30 * unit * (i % 2 ? 1 : -1), z: p.z - Math.sin(p.yaw) * i * 30 * unit * (i % 2 ? 1 : -1), yaw: p.yaw + Math.sin(t * 0.7 + i) * 0.15 * k };
       };
       const boats = scene === "calm" ? N.boatsCalm : 1;
@@ -809,9 +812,16 @@ export function createTales(g: TaleContext) {
       const k = storm(scene, t);
       const y = lakeY();
       const boat = list[0];
-      for (let i = 0; i < rate(24 * k); i++) g.emit("spray", v.set(boat.position.x + (Math.random() - 0.5) * 10 * unit, y, boat.position.z + (Math.random() - 0.5) * 10 * unit), 1, 2 * scale, 0.7 * scale);
+      // Waves breaking on the hull, a burst at a time, on the side the wind comes from or at the bow.
+      const burst = Math.max(0, Math.sin(t * 2.4) + 0.4 * Math.sin(t * 5.3)) ** 2;
+      const fx = Math.sin(boat.yaw);
+      const fz = Math.cos(boat.yaw);
+      for (let i = 0; i < rate(150 * k * burst); i++) {
+        const along = (Math.random() * 1.3 - 0.35) * 4;
+        g.emit("splash", v.set(boat.position.x + (fx * along - fz * 1.4) * unit, y + 0.5 * unit, boat.position.z + (fz * along + fx * 1.4) * unit), 1, 0.7 * scale, scale);
+      }
       // Pedro going down in the waves.
-      if (scene === "walkWater" && t > 12.6 && t < 15) for (let i = 0; i < rate(20); i++) g.emit("spray", v.copy(list[2].position).setY(y), 1, 1.2 * scale, 0.6 * scale);
+      if (scene === "walkWater" && t > 12.6 && t < 15) for (let i = 0; i < rate(20); i++) g.emit("splash", v.copy(list[2].position).setY(y + 0.3 * unit), 1, 0.8 * scale, scale);
     }
     if (scene === "sinai") {
       // The mountain smoking like a kiln, Jehová come down on it in fire (19:18).
