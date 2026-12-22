@@ -13,22 +13,27 @@
 // of the year, shows them all together when a rebuild is done, moves their
 // people and answers the map's questions about them.
 import * as THREE from "three";
-import { KIND, createBlockLayer, type Instance } from "./cities";
+import { createBlockLayer } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
-import { monument } from "./monuments";
 import type { Breakable } from "./debris";
 import type { Pad } from "./pads";
-import { regroundWall, wallBlocks } from "./cityWalls";
+import { regroundWall } from "./cityWalls";
 import { guardOf, planKey } from "./townPlan";
 import { BUDGET } from "./memory";
 import { houseTint } from "./cityProfiles";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
-import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, monumentKey, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type TownPlace } from "./townBuild";
+import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type TownPlace } from "./townBuild";
 import { townGround, type TileData, type TileLevel } from "./townGround";
-import { groundPatchSteps, patchAt, type GroundPatch } from "./crowdGround";
-import type { GpuCrowds, GpuTownCrowd } from "./webgpu/crowd";
+import { patchAt } from "./crowdGround";
+import type { GpuCrowds } from "./webgpu/crowd";
 import type { TerrainMeta, FineGround } from "./terrain";
 import type { TownsAnswer, TownsAsk } from "./towns.worker";
+import { createTownWalls } from "./townWalls";
+import { blockedIn, countrysideOf, paintableOf } from "./townQueries";
+import { createTownMonuments } from "./townMonuments";
+import { createTownCrowds } from "./townCrowds";
+import { crossingsOf, stepWalkers } from "./townWalkers";
+import { fingerprintTowns, watchCrowd } from "./townsDebug";
 
 export { REAL_TOWNS, type TownPlace } from "./townBuild";
 
@@ -149,143 +154,14 @@ export function createTowns(ctx: TownContext) {
   // Walls brought down by a story (Jericó): seconds since they gave way.
   // Kept here so a rebuild (new ground, new relief) keeps them down.
   const fallen = new Map<string, number>();
-  // The walls (cityWalls.ts): one mesh for each town, built in metres around
-  // its middle and placed there.
-  const makeWall = (): { material: THREE.Material; since: { value: number } } => ctx.gpu.wall();
-  const wallMaterial = makeWall();
-  // A town whose walls are falling gets a material of its own (the same
-  // shader), with its own time since they gave way.
-  const fallMaterials = new Map<string, ReturnType<typeof makeWall>>();
-  const wallMeshes = new Map<Built, THREE.Mesh>();
-  // Merlons and doors are drawn only this close to the town's edge (world units).
-  const WALL_DETAIL = 1500 * METER;
-  const wallMesh = (b: Built) => {
-    let m = wallMeshes.get(b);
-    if (!m && b.wall) {
-      m = new THREE.Mesh(b.wall.geometry, wallMaterial.material);
-      m.position.set(...b.wall.origin);
-      m.scale.setScalar(METER);
-      m.castShadow = m.receiveShadow = !!ctx.shadows;
-      const c = b.wall.collider;
-      m.userData.reach = Math.hypot(c.maxX - c.minX, c.maxZ - c.minZ) / 2 + WALL_DETAIL;
-      m.userData.detail = true;
-      wallMeshes.set(b, m);
-    }
-    return m;
-  };
-  const dropWall = (b: Built) => {
-    const m = wallMeshes.get(b);
-    if (m) group.remove(m);
-    wallMeshes.delete(b);
-    b.wall?.geometry.dispose();
-  };
-  /** Merlons and small detail only near the camera's focus (by draw range: nothing to do per frame). */
-  const wallDetail = () => {
-    if (!focus) return;
-    for (const [b, m] of wallMeshes) {
-      const near = Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < m.userData.reach;
-      if (near === m.userData.detail) continue;
-      m.userData.detail = near;
-      m.geometry.setDrawRange(0, near ? Infinity : b.wall!.detailStart);
-    }
-  };
-  const drawWalls = () => {
-    const now = new Set(built);
-    for (const [b, m] of wallMeshes) if (!now.has(b)) group.remove(m);
-    for (const b of built) {
-      const m = wallMesh(b);
-      if (m && !m.parent) group.add(m);
-    }
-    wallDetail();
-  };
-  const applyFall = () => {
-    for (const b of built) {
-      const since = fallen.get(b.id);
-      const m = wallMeshes.get(b);
-      if (m) {
-        if (since == null) m.material = wallMaterial.material;
-        else {
-          let f = fallMaterials.get(b.id);
-          if (!f) fallMaterials.set(b.id, (f = makeWall()));
-          f.since.value = since;
-          m.material = f.material;
-        }
-      }
-      // The gate models, gone once their blocks take over (debris.ts draws
-      // them falling). Rahab's house stood (Josué 6:22, 23).
-      for (const w of b.wallModels) w.inst.visible = since == null || since < w.delay + 0.05;
-    }
-  };
-  // The great buildings, each made by monuments.ts, merged into one mesh.
+  // The walls (townWalls.ts): one mesh for each town.
+  const { wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen });
+  // The great buildings, each made by monuments.ts, merged into one mesh (townMonuments.ts).
   const monumentMaterial = ctx.gpu.monument();
-  const monumentCache = new Map<string, THREE.BufferGeometry>();
-  let monumentMesh: THREE.Mesh | null = null;
-  /** The great buildings merged into one geometry, in steps (`pause` before each), not yet shown. */
-  // Each great building turned and set in place, kept with the height it
-  // was set at: a finish only places again those whose ground moved (it
-  // used to place every one of every town each time).
-  type Placed = { y: number; pos: Float32Array; col: Float32Array; nor: Float32Array; ao: Float32Array | null };
-  const placedMonuments = new WeakMap<Instance, Placed>();
-  function* monumentSteps(list: Instance[], pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
-    const parts: Placed[] = [];
-    const m = new THREE.Matrix4();
-    for (const k of list) {
-      let placed = placedMonuments.get(k);
-      if (!placed || placed.y !== k.y) {
-        pause();
-        yield "monuments";
-        const mo = k.monument!;
-        const key = monumentKey(k);
-        let g = monumentCache.get(key);
-        if (!g) monumentCache.set(key, (g = monument(mo.id, k.w / METER, k.d / METER, mo.height, mo.slope, mo.shape)));
-        // Metres to world units, turned and set where the block stands.
-        m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(k.x, k.y, k.z)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
-        const p = g.clone().applyMatrix4(m);
-        const occ = p.getAttribute("aAO");
-        placed = { y: k.y, pos: p.getAttribute("position").array as Float32Array, col: p.getAttribute("color").array as Float32Array, nor: p.getAttribute("normal").array as Float32Array, ao: occ ? (occ.array as Float32Array) : null };
-        placedMonuments.set(k, placed);
-      }
-      parts.push(placed);
-    }
-    pause();
-    yield "monuments";
-    if (!parts.length) return null;
-    let count = 0;
-    for (const p of parts) count += p.pos.length / 3;
-    const pos = new Float32Array(count * 3);
-    const col = new Float32Array(count * 3);
-    const nor = new Float32Array(count * 3);
-    const ao = new Float32Array(count);
-    let o = 0;
-    for (const p of parts) {
-      pos.set(p.pos, o * 3);
-      col.set(p.col, o * 3);
-      nor.set(p.nor, o * 3);
-      if (p.ao) ao.set(p.ao, o);
-      o += p.pos.length / 3;
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geometry.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    geometry.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-    geometry.setAttribute("aAO", new THREE.BufferAttribute(ao, 1));
-    return geometry;
-  }
-  const attachMonuments = (geometry: THREE.BufferGeometry | null) => {
-    if (monumentMesh) {
-      group.remove(monumentMesh);
-      monumentMesh.geometry.dispose();
-      monumentMesh = null;
-    }
-    if (!geometry) return;
-    monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
-    monumentMesh.castShadow = monumentMesh.receiveShadow = !!ctx.shadows;
-    group.add(monumentMesh);
-  };
+  const monuments = createTownMonuments(group, monumentMaterial, ctx.shadows);
+  const { monumentCache, monumentSteps, attachMonuments } = monuments;
   // Where streets cross: a grid of cells listing the street points in each.
   let crossings: Map<string, [number, number][]>[] = [];
-  const CELL = 5 * METER;
-  const cellOf = (x: number, z: number) => `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
 
   // Every town on the map: the researched ones, and one for each other place.
   const generated = new Map<string, ReturnType<typeof generatedEra>>();
@@ -813,19 +689,6 @@ export function createTowns(ctx: TownContext) {
       flush();
     }
   };
-  // The new towns' streets as crossing cells (walkers turn at crossings).
-  const crossingsOf = (b: Built) => {
-    const grid = new Map<string, [number, number][]>();
-    b.streets.forEach((st, s) =>
-      st.points.forEach(([x, z], i) => {
-        const key = cellOf(x, z);
-        const list = grid.get(key);
-        if (list) list.push([s, i]);
-        else grid.set(key, [[s, i]]);
-      })
-    );
-    return grid;
-  };
   /**
    * Shows the job's towns: the heavy part (regrounding, the great buildings'
    * and the streets' meshes) in steps, out of sight; then everything swapped
@@ -835,96 +698,8 @@ export function createTowns(ctx: TownContext) {
   // ?tinte=0: the houses as modelled, without their land's palette (to compare).
   const tintOff = typeof location !== "undefined" && new URLSearchParams(location.search).get("tinte") === "0";
 
-  // --- [crowds hook, #13] The crowds on the GPU ---------------------------------
-  // A town's crowd is handed to the GPU the first time the camera comes near
-  // it (its ground worked out on the frame budget, then its passes made and
-  // run once there, so their pipelines aren't made inside a frame). Its
-  // copies are `driven` from the swap on, so the models' layer leaves their
-  // places to the passes; a town not yet handed over stands still, as one
-  // out of reach always did.
-  const gpuCrowds = ctx.crowds && ctx.ground ? ctx.crowds : null;
-  type CrowdEntry = { gpu: GpuTownCrowd | null; making: WorkHandle | null; epoch: number; patch: GroundPatch | null };
-  const crowdEntries = new Map<Built, CrowdEntry>();
-  const syncCrowds = (next: Built[]) => {
-    if (!gpuCrowds) return;
-    const keep = new Set(next);
-    for (const [b, e] of crowdEntries)
-      if (!keep.has(b)) {
-        e.making?.cancel();
-        e.gpu?.dispose();
-        crowdEntries.delete(b);
-      }
-    for (const b of next) if (b.crowd) for (const m of b.crowd.all) m.driven = true;
-  };
-  /** The box the crowd walks in (its streets, and room for the groups beside them). */
-  const crowdBox = (b: Built) => {
-    const { xs, zs } = b.crowd!.brain.net;
-    let minX = Infinity;
-    let minZ = Infinity;
-    let maxX = -Infinity;
-    let maxZ = -Infinity;
-    for (let i = 0; i < xs.length; i++) {
-      minX = Math.min(minX, xs[i]);
-      maxX = Math.max(maxX, xs[i]);
-      minZ = Math.min(minZ, zs[i]);
-      maxZ = Math.max(maxZ, zs[i]);
-    }
-    const pad = 12 * METER;
-    return { minX: minX - pad, minZ: minZ - pad, maxX: maxX + pad, maxZ: maxZ + pad };
-  };
-  let crowdSeed = 1;
-  function* crowdGroundSteps(b: Built, e: CrowdEntry): Generator<unknown, void, undefined> {
-    const g = ctx.ground!();
-    const relief = g.relief || 1;
-    const epochNow = b.epoch;
-    // A new epoch often leaves this town's ground as it was (tiles came
-    // elsewhere): the patch it has is checked first, at points along its
-    // streets and at its raised surfaces' middles.
-    if (e.gpu && e.patch) {
-      const old = e.patch;
-      const { xs, zs } = b.crowd!.brain.net;
-      const [cx, cz] = b.center;
-      let same = true;
-      for (let k = 0; k < 48 && same; k++) {
-        const i = Math.floor(((k + 0.5) / 48) * xs.length);
-        same = Math.abs(patchAt(old, xs[i] - cx, zs[i] - cz) * relief - ctx.groundAt(xs[i], zs[i])) <= 0.01 * METER;
-      }
-      if (same) {
-        e.epoch = epochNow;
-        return;
-      }
-      yield "crowd ground";
-    }
-    const patch = yield* groundPatchSteps({ meta: g.meta, project: ctx.project, groundAt: ctx.groundAt, relief, center: b.center, box: crowdBox(b), seed: crowdSeed++ });
-    const raisedGround = b.raised.map((r) => ctx.groundAt(r.x, r.z) / relief);
-    yield "crowd ground";
-    e.epoch = epochNow;
-    e.patch = patch;
-    if (e.gpu) e.gpu.setGround(patch, raisedGround);
-    else e.gpu = gpuCrowds!.add({ crowd: b.crowd!, center: b.center, patch, raised: b.raised, raisedGround });
-  }
-  /** Steps a town's crowd on the GPU (handing it over first); true while it walks. */
-  const crowdOnGpu = (b: Built, dt: number) => {
-    let e = crowdEntries.get(b);
-    if (!e) crowdEntries.set(b, (e = { gpu: null, making: null, epoch: -1, patch: null }));
-    // New ground under it since its patch was made: made again (it walks on the old one meanwhile).
-    if (!e.making && e.epoch !== b.epoch && b.crowd!.brain.people.count > 0) {
-      const entry = e;
-      if (!ctx.work) runAll(crowdGroundSteps(b, entry));
-      else {
-        const handle: WorkHandle = ctx.work.add(`crowd ${b.id}`, crowdGroundSteps(b, entry), {
-          priority: 1,
-          onDone: () => {
-            if (entry.making === handle) entry.making = null;
-          },
-        });
-        e.making = handle;
-      }
-    }
-    if (!e.gpu) return false;
-    e.gpu.step(dt, ctx.ground!().relief || 1);
-    return true;
-  };
+  // [crowds hook, #13] The crowds on the GPU (townCrowds.ts).
+  const { gpuCrowds, crowdEntries, syncCrowds, crowdOnGpu } = createTownCrowds(ctx);
   function* finishSteps(j: Job): Generator<unknown, void, undefined> {
     let cpu = 0;
     let t = performance.now();
@@ -1005,21 +780,7 @@ export function createTowns(ctx: TownContext) {
      * outline, the streets out of their gates and what they set down outside
      * (threshing floors, presses, folds, the well), which no field covers.
      */
-    countryside() {
-      const SPOTS: Record<string, number> = { "threshing-floor": 14, "olive-press": 9, "wine-press": 9, sheepfold: 12, well: 8, cart: 5 };
-      return built.map((b) => ({
-        id: b.id,
-        key: b.key,
-        x: b.center[0],
-        z: b.center[1],
-        r: b.poly ? Math.max(...b.poly.map(([x, z]) => Math.hypot(x - b.center[0], z - b.center[1]))) : 60 * METER,
-        poly: b.poly,
-        open: b.open,
-        razed: b.razed,
-        exits: b.exits.map((e) => ({ points: e.points, width: e.width })),
-        spots: b.models.filter((m) => SPOTS[m.model] != null).map((m) => [m.position.x, m.position.z, SPOTS[m.model] * METER] as [number, number, number]),
-      }));
-    },
+    countryside: () => countrysideOf(built),
     contains(x: number, z: number) {
       return built.some((b) => {
         if (!b.poly) return false;
@@ -1032,26 +793,7 @@ export function createTowns(ctx: TownContext) {
     /** Grows when the towns standing change (a build finishing): the painted roads redraw their ring against it. */
     version: () => builtVersion,
     /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */
-    paintable: () =>
-      built
-        .filter((b) => !b.razed && b.poly)
-        .map((b) => {
-          const poly = b.poly!;
-          const xs = poly.map((p) => p[0]);
-          const zs = poly.map((p) => p[1]);
-          return {
-            id: b.id,
-            poly,
-            box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] as [number, number, number, number],
-            // Also one whose walls are left out for now (phones, from afar).
-            walled: !!b.wall || b.noWall,
-            // Each way out starts at its gate, then straight out of it (streets.ts exitRoad).
-            gates: b.exits.filter((e) => e.points.length > 1).map((e) => e.points[0]),
-            streets: b.streets,
-            exits: b.exits,
-            paved: b.paved,
-          };
-        }),
+    paintable: () => paintableOf(built),
     /** Brings a town's walls down: seconds since they gave way, or null standing. */
     fall(id: string, since: number | null) {
       flushWalls(id);
@@ -1160,61 +902,7 @@ export function createTowns(ctx: TownContext) {
             if (crowdOnGpu(b, dt)) moved = true;
           } else if (b.crowd.step(dt, b.surfaceAt)) moved = true;
         }
-        for (const w of b.walkers) {
-          if (w.wait > 0) {
-            w.wait -= dt;
-            continue;
-          }
-          if (w.street != null) {
-            // Along its street; at a crossing, now and then into the other street.
-            const st = b.streets[w.street];
-            const before = Math.floor(w.at!);
-            w.at! += (w.dir! * w.speed * dt) / (4 * METER);
-            if (w.at! <= 0 || w.at! >= st.points.length - 1) {
-              w.at = Math.max(0, Math.min(st.points.length - 1.001, w.at!));
-              w.dir = -w.dir!;
-              w.wait = Math.random() < 0.5 ? 1 + Math.random() * 4 : 0;
-            } else if (Math.floor(w.at!) !== before) {
-              const [px, pz] = st.points[Math.floor(w.at!)];
-              const others = crossings[bi]?.get(cellOf(px, pz))?.filter(([s]) => s !== w.street);
-              if (others?.length && Math.random() < 0.35) {
-                const [s, i] = others[Math.floor(Math.random() * others.length)];
-                w.street = s;
-                w.at = i;
-                w.dir = Math.random() < 0.5 ? 1 : -1;
-              } else if (Math.random() < 0.01) w.wait = 3 + Math.random() * 6; // a word with a neighbour
-            }
-            const pts = b.streets[w.street].points;
-            const i0 = Math.min(pts.length - 2, Math.floor(w.at!));
-            const t = w.at! - i0;
-            const [ax, az] = pts[i0];
-            const [bx, bz] = pts[i0 + 1];
-            const len = Math.hypot(bx - ax, bz - az) || 1;
-            const x = ax + (bx - ax) * t + (-(bz - az) / len) * w.side!;
-            const z = az + (bz - az) * t + ((bx - ax) / len) * w.side!;
-            w.inst.position.set(x, ctx.groundAt(x, z), z);
-            w.inst.yaw = Math.atan2((bx - ax) * w.dir!, (bz - az) * w.dir!);
-            moved = true;
-            continue;
-          }
-          const p = w.inst.position;
-          const nx = p.x + Math.sin(w.heading) * w.speed * dt;
-          const nz = p.z + Math.cos(w.heading) * w.speed * dt;
-          const onHouse = b.houseGrid.any(nx, nz, 5 * METER);
-          const blocked = (w.poly && !inside(nx, nz, w.poly)) || Math.hypot(nx - w.home[0], nz - w.home[1]) > w.range || onHouse;
-          if (blocked) {
-            // Turn and, for an animal, graze a moment.
-            w.heading += Math.PI * (0.5 + Math.random());
-            if (w.range !== Infinity) w.wait = 1 + Math.random() * 4;
-          } else {
-            p.set(nx, ctx.groundAt(nx, nz), nz);
-            // Wandering a little as they go.
-            w.heading += (Math.random() - 0.5) * dt * 0.6;
-            if (w.range !== Infinity && Math.random() < dt * 0.15) w.wait = 2 + Math.random() * 5;
-          }
-          w.inst.yaw = w.heading;
-          moved = true;
-        }
+        if (stepWalkers(b, crossings[bi], dt, ctx.groundAt)) moved = true;
       });
       return moved;
     },
@@ -1223,39 +911,7 @@ export function createTowns(ctx: TownContext) {
      * inside a house, a great building, a wall or a tower (a gate lets
      * people through, its sides don't).
      */
-    blocked(x: number, z: number, r: number) {
-      const inBox = (cx: number, cz: number, yaw: number, hw: number, hd: number) => {
-        const dx = x - cx;
-        const dz = z - cz;
-        const lx = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-        const lz = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-        return Math.abs(lx) < hw + r && Math.abs(lz) < hd + r;
-      };
-      for (const b of built) {
-        if (Math.hypot(b.center[0] - x, b.center[1] - z) > 0.3) continue;
-        for (const [hx, hz] of b.houses) if (Math.abs(hx - x) < 5 * METER && Math.abs(hz - z) < 5 * METER && Math.hypot(hx - x, hz - z) < 3.4 * METER + r) return true;
-        // Not the footings: low, under what stands on them (and a gate's passage).
-        for (const k of b.blocks) if (k.kind !== KIND.footing && (!k.monument || k.monument.height > 1.5)) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;
-        if (b.wall && wallBlocks(b.wall.collider, x, z, r)) return true;
-        for (const m of [...b.wallModels.map((w) => w.inst), ...(b.wallHouse ? [b.wallHouse] : [])]) {
-          const p = m.position;
-          if (Math.abs(p.x - x) > 0.004 || Math.abs(p.z - z) > 0.004) continue;
-          const size = MODELS[m.model]?.meters ?? [10, 10, 8];
-          const sx = (m.stretch?.[0] ?? 1) * m.scale;
-          if (m.model === "city-gate") {
-            // The two sides of the gate, the way through between them.
-            const half = (size[0] * sx * METER) / 2;
-            const along = Math.cos(m.yaw);
-            const across = -Math.sin(m.yaw);
-            for (const side of [-1, 1])
-              if (inBox(p.x + along * side * half * 0.7, p.z + across * side * half * 0.7, m.yaw, half * 0.3, (size[2] * METER) / 2)) return true;
-            continue;
-          }
-          if (inBox(p.x, p.z, m.yaw, (size[0] * sx * METER) / 2, (size[2] * m.scale * METER) / 2)) return true;
-        }
-      }
-      return false;
-    },
+    blocked: (x: number, z: number, r: number) => blockedIn(built, x, z, r),
     /** For the walk: the street point nearest x, z in a town close by, if any. */
     streetNear(x: number, z: number) {
       flush();
@@ -1311,54 +967,7 @@ export function createTowns(ctx: TownContext) {
      * exits, houses, blocks, pads and crowd; `heights` how high each stands;
      * `wall` its wall's mesh. Equal hashes, the same towns.
      */
-    fingerprint() {
-      const hash = (text: string) => {
-        let x = 2166136261;
-        for (let i = 0; i < text.length; i++) x = Math.imul(x ^ text.charCodeAt(i), 16777619);
-        return (x >>> 0).toString(36);
-      };
-      const f = (n: number | undefined) => (n == null ? "-" : String(n));
-      const towns: Record<string, { models: number; layout: string; heights: string; wall: string; crowd: number }> = {};
-      const all: string[] = [];
-      for (const b of built) {
-        const layout: string[] = [];
-        const heights: string[] = [];
-        for (const m of b.models) {
-          if (m.dynamic) {
-            layout.push(m.model);
-            continue;
-          }
-          layout.push(`${m.model} ${f(m.position.x)} ${f(m.position.z)} ${f(m.yaw)} ${f(m.scale)} ${m.stretch?.map(f).join(",") ?? ""} ${m.tilt?.map(f).join(",") ?? ""}`);
-          heights.push(f(Math.round(m.position.y * 1e7)));
-        }
-        for (const st of [...b.streets, ...b.exits]) layout.push(`st ${f(st.width)} ${st.points.map(([x, z]) => `${f(x)},${f(z)}`).join(" ")}`);
-        layout.push(`houses ${b.houses.map(([x, z]) => `${f(x)},${f(z)}`).join(" ")}`);
-        for (const k of b.blocks) {
-          layout.push(`bl ${k.part} ${f(k.x)} ${f(k.z)} ${f(k.w)} ${f(k.d)} ${f(k.yaw)} ${k.color} ${f(k.kind)} ${k.monument ? `${k.monument.id} ${k.monument.height} ${k.monument.slope}` : ""}`);
-          heights.push(`${f(Math.round(k.y * 1e7))} ${f(Math.round(k.h * 1e7))}`);
-        }
-        for (const p of b.pads) layout.push(`pad ${f(p.x)} ${f(p.z)} ${f(p.hw)} ${f(p.hd)} ${f(p.yaw)} ${f(p.y)} ${f(p.limit)}`);
-        for (const a of b.crowd?.agents ?? []) layout.push(`ag ${a.role} ${a.home} ${f(a.speed)} ${f(a.lane)} ${a.members.map((m) => `${m.inst.model}/${m.behind}/${m.side}`).join(" ")}`);
-        const wall: string[] = [];
-        if (b.wall) {
-          const pos = b.wall.geometry.getAttribute("position").array as Float32Array;
-          let sum = 0;
-          for (let i = 0; i < pos.length; i++) sum += pos[i] * ((i % 7) + 1);
-          wall.push(`${pos.length} ${b.wall.detailStart} ${b.wall.pieces.length} ${b.wall.gates.map((g) => `${f(g.x)},${f(g.z)}`).join(" ")} ${Math.round(sum)}`);
-        }
-        const t = { models: b.models.length, layout: hash(layout.join("\n")), heights: hash(heights.join("\n")), wall: hash(wall.join("\n")), crowd: b.crowd?.agents.length ?? 0 };
-        towns[b.id] = t;
-        all.push(`${b.id} ${t.layout}`);
-      }
-      const meshSum = (m: THREE.Mesh | null) => {
-        if (!m) return "none";
-        const pos = m.geometry.getAttribute("position").array as Float32Array;
-        let sum = 0;
-        for (let i = 0; i < pos.length; i++) sum += Math.round(pos[i] * 1e5) * ((i % 7) + 1);
-        return `${pos.length}:${sum}`;
-      };
-      return { all: hash(all.join("\n")), towns, monuments: meshSum(monumentMesh), building: !!job };
-    },
+    fingerprint: () => fingerprintTowns(built, monuments.mesh(), !!job),
     /** For ?depurar: the last rebuild's time and the towns built in it, slowest first (ms). */
     rebuildStats: () => (flush(), lastRebuild),
     /** For the benchmarks: the last rebuild's numbers, finishing nothing. */
@@ -1392,58 +1001,7 @@ export function createTowns(ctx: TownContext) {
       flush();
       const b = built.find((t) => t.id === id);
       if (!b?.crowd) return null;
-      const brain = b.crowd.brain;
-      const p = brain.people;
-      const leaders = p.inst;
-      const N = leaders.length;
-      const trips0 = brain.trips();
-      let last = leaders.map((i) => [i.position.x, i.position.z]);
-      const speeds: number[] = [];
-      const nearest: number[] = [];
-      const feet: number[] = [];
-      const groups: number[] = [];
-      let walking = 0;
-      let samples = 0;
-      let close = 0;
-      const t0 = performance.now();
-      while (performance.now() - t0 < seconds * 1000) {
-        await new Promise((r) => setTimeout(r, 500));
-        samples++;
-        const now = leaders.map((i) => [i.position.x, i.position.z]);
-        for (let k = 0; k < N; k++) {
-          const d = Math.hypot(now[k][0] - last[k][0], now[k][1] - last[k][1]) / METER;
-          if (d > 0.05) {
-            walking++;
-            speeds.push(d / 0.5);
-          }
-          let best = Infinity;
-          for (let j = 0; j < N; j++) if (j !== k) best = Math.min(best, Math.hypot(now[k][0] - now[j][0], now[k][1] - now[j][1]));
-          nearest.push(best / METER);
-          if (best < 0.4 * METER) close++;
-          for (let m = p.memberStart[k]; m < p.memberStart[k + 1]; m++) groups.push(Math.hypot(p.memberInst[m].position.x - now[k][0], p.memberInst[m].position.z - now[k][1]) / METER);
-        }
-        for (const inst of b.crowd.all) feet.push(Math.abs(inst.position.y - b.surfaceAt(inst.position.x, inst.position.z)) / METER);
-        last = now;
-      }
-      const q = (a: number[], f: number) => {
-        if (!a.length) return null;
-        const s = a.slice().sort((x, y) => x - y);
-        return Math.round(s[Math.min(s.length - 1, Math.floor(f * s.length))] * 1000) / 1000;
-      };
-      const mean = (a: number[]) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 1000) / 1000 : null);
-      return {
-        mode: gpuCrowds ? "gpu" : "cpu",
-        people: N,
-        members: p.memberStart[N],
-        seconds,
-        tripsPerMinute: Math.round(((brain.trips() - trips0) / seconds) * 60 * 10) / 10,
-        walkingShare: Math.round((walking / Math.max(1, samples * N)) * 1000) / 1000,
-        speed: { mean: mean(speeds), p10: q(speeds, 0.1), p50: q(speeds, 0.5), p90: q(speeds, 0.9) },
-        nearest: { p10: q(nearest, 0.1), p50: q(nearest, 0.5) },
-        closerThan40cm: Math.round((close / Math.max(1, samples)) * 10) / 10,
-        feet: { mean: mean(feet), p99: q(feet, 0.99), max: q(feet, 1) },
-        groupFromLeader: { mean: mean(groups), p90: q(groups, 0.9) },
-      };
+      return watchCrowd(b as Built & { crowd: NonNullable<Built["crowd"]> }, gpuCrowds ? "gpu" : "cpu", seconds);
     },
     /** For ?depurar: the WGSL of a town's crowd pass. */
     crowdShader: (id: string) => [...crowdEntries].find(([b]) => b.id === id)?.[1].gpu?.shader() ?? null,
@@ -1510,7 +1068,7 @@ export function createTowns(ctx: TownContext) {
       for (const h of unpacking) h.cancel();
       clearTimeout(settleTimer);
       blockLayer.dispose();
-      monumentMesh?.geometry.dispose();
+      monuments.mesh()?.geometry.dispose();
       monumentMaterial.dispose();
       for (const g of monumentCache.values()) g.dispose();
       for (const b of cache.values()) dropWall(b);
