@@ -369,15 +369,23 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     (Lutro). Kebar's point only marks the area. `from` years of Menfis
     (1737), Hierápolis (190) and Cirene (630) are estimates, as is 1467
     for the towns first named in the judges' days. All sizes are guesses.
-- **Open, needs code (scene.ts, left alone while it is being split).**
-  The towns are chosen by the `NOT_TOWNS` id list, not by `kind`, so every
-  new natural place gets a generated village in every year (seen at
-  Gólgota and Getsemaní beside Jerusalén). Add to `NOT_TOWNS`, or filter
-  by `p.kind === "city" || CAMPS.has(p.id)`: samotracia, quios, samos,
-  salmone, cauda, monte-ebal, monte-guerizim, monte-tabor, monte-guilboa,
-  manantial-de-harod, valle-de-ela, refidim, gerasenos, monte-olivos,
-  getsemani, golgota, monte-hermon, patmos. Also `ISRAEL` (Israelite
-  houses after the conquest) lacks the new Israelite towns: samaria, dan,
-  hazor, meguido, lakis, mizpa, rama-samuel, guibea, quiryat-jearim,
-  bet-semes, en-dor, adulam, en-guedi, ziclag, mahanaim, sunem; and
-  `VILLAGES` could take nain, sicar, emaus, corazin, magadan, betsaida.
+- **More events per era (2026-12-23).** 32 events, from Jefté to Nehemías'
+  wall. Exact years only from "Toda Escritura" (Estudio 3, the chart) and
+  Perspicacia: 997, 993, 732, 647, 642, 624, 617, 613, 607, 581, 536, 520,
+  515, 468, 455. The rest are `around`, each with a note saying what the
+  year rests on.
+  - Estimates of mine for the owner to review: Micmash 1115, Nob 1083, the
+    Ark in Jerusalén 1069, Eliseo's call 923, Naamán 912, Daniel's lions
+    538, the scroll in Ecbátana 519.
+  - Ramá 962 follows Perspicacia «Asá» (the 36th year counted from the
+    division). Evil-Merodac 581 follows Perspicacia; the chart gives 580
+    for the end of 2 Reyes.
+  - Left out, no year in any source: Débora, Gedeón, Sansón, Rut, Samuel's
+    thunder, Urías and Rabá, the statue of Dura, Jehosafat at Beracá.
+- **Babilonia (2026-12-23).** Seven info cards in `landmarks.json` for the
+  buildings named only by the research. Perspicacia names Etemenanki
+  («Arqueología») and Esagila («Merodac»); the walled court rests on
+  ¡Despertad! 1961 alone. «Decreto de Ciro» moved into the journey before
+  its last step, word for word: it stood beside it as a loose event.
+- **Towns by kind: done in 5233339.** Only cities get a town, and the
+  Israelite and village lists are filled in.

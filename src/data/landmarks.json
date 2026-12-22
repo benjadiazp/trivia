@@ -10,7 +10,8 @@
     "jerusalen/destruida": "la Jerusalén destruida por Babilonia",
     "jerusalen/nehemias": "la Jerusalén de Nehemías",
     "jerusalen/siglo-primero": "la Jerusalén del siglo primero",
-    "jerico/jerico-josue": "la Jericó de Josué"
+    "jerico/jerico-josue": "la Jericó de Josué",
+    "babilonia/babilonia-nabucodonosor": "la Babilonia de Nabucodonosor"
   },
   "landmarks": {
     "fortaleza-sion": {
@@ -790,6 +791,113 @@
       "stood": "Reinado de Nabucodonosor (hacia 575 a.E.C., fecha estimada)",
       "stoodSource": "La Atalaya 1/11/2011 pág. 12 (obra de Nabucodonosor)",
       "priority": 7
+    },
+    "via-procesional": {
+      "tag": "Vía Procesional",
+      "what": "Avenida",
+      "summary": "La avenida principal de Babilonia, pavimentada con losas. Pasaba por la Puerta de Istar y llegaba hasta el recinto del zigurat. Los muros que la bordeaban tenían leones en relieve. Por aquí llevaban las imágenes de los dioses en las procesiones.",
+      "refs": [
+        "Isaías 46:1, 2",
+        "Daniel 4:30"
+      ],
+      "sources": [
+        "Perspicacia «Babilonia»",
+        "La Atalaya 1/11/2011 pág. 12",
+        "¡Despertad! 1961 «El Vaticano de Babilonia»"
+      ],
+      "stood": "Obra de Nabucodonosor (624-582 a.E.C.)",
+      "stoodSource": "La Atalaya 1/11/2011 pág. 12 (obra de Nabucodonosor); Perspicacia «Babilonia» (murió en 582)",
+      "priority": 6
+    },
+    "palacio-babilonia": {
+      "tag": "Palacio real",
+      "what": "Palacio",
+      "summary": "El antiguo palacio de Babilonia, que Nabucodonosor reparó y amplió. Aquí se muestra el banquete de Belsasar, aunque la Biblia no dice en qué palacio fue. También se le atribuyen a Nabucodonosor los famosos Jardines Colgantes, en terrazas sobre bóvedas; no se sabe con certeza dónde estaban.",
+      "refs": [
+        "Daniel 4:29, 30",
+        "Daniel 5:1-5"
+      ],
+      "sources": [
+        "Perspicacia «Babilonia»",
+        "Perspicacia «Belsasar»"
+      ],
+      "events": [
+        "El banquete de Belsasar"
+      ],
+      "priority": 8
+    },
+    "patio-palacio": {
+      "tag": "Salón del banquete",
+      "what": "Patio y salón del trono",
+      "summary": "Belsasar dio un banquete para mil de sus nobles y bebió en las copas del templo de Jehová. Entonces unos dedos escribieron en la pared, frente al candelabro. Daniel leyó el mensaje: esa misma noche cayó Babilonia. El lugar exacto no se conoce.",
+      "refs": [
+        "Daniel 5:1-5",
+        "Daniel 5:24-30"
+      ],
+      "sources": [
+        "Perspicacia «Babilonia»",
+        "Perspicacia «Belsasar»"
+      ],
+      "events": [
+        "El banquete de Belsasar",
+        "Escrito en la pared"
+      ],
+      "priority": 7
+    },
+    "recinto-etemenanki": {
+      "tag": "Recinto del zigurat",
+      "what": "Patio amurallado",
+      "summary": "Un gran patio en el centro de la ciudad, rodeado de edificios, con la torre escalonada en medio. Algunos quizás alojaban a los peregrinos, y otros eran casas de los sacerdotes.",
+      "refs": [
+        "Jeremías 50:2"
+      ],
+      "sources": [
+        "¡Despertad! 1961 «El Vaticano de Babilonia»",
+        "Perspicacia «Arqueología»"
+      ],
+      "priority": 3
+    },
+    "etemenanki": {
+      "tag": "Zigurat de Babilonia",
+      "what": "Torre escalonada",
+      "summary": "Una torre en forma de pirámide escalonada, de más de 70 metros de alto. Nabucodonosor se jactó de que su cumbre competía con los cielos. Recuerda a la torre de Babel, que se había empezado a construir muchos siglos antes en esta misma ciudad.",
+      "refs": [
+        "Génesis 11:1-9",
+        "Daniel 4:30"
+      ],
+      "sources": [
+        "Perspicacia «Arqueología»",
+        "La Atalaya 1/11/2011 pág. 12"
+      ],
+      "priority": 8
+    },
+    "esagila": {
+      "tag": "Templo de Marduk (Esagila)",
+      "what": "Templo pagano",
+      "summary": "El templo de Marduk, el dios principal de Babilonia, al que la Biblia llama Merodac. Nabucodonosor puso en la casa de su dios los utensilios del templo de Jehová. En el lugar de este templo se encontró el Cilindro de Ciro, que cuenta la caída de la ciudad.",
+      "refs": [
+        "Jeremías 50:2",
+        "Daniel 1:1, 2"
+      ],
+      "sources": [
+        "Perspicacia «Merodac»",
+        "Perspicacia «Arqueología»"
+      ],
+      "priority": 7
+    },
+    "palacio-verano": {
+      "tag": "Palacio de verano",
+      "what": "Palacio",
+      "summary": "Otro palacio que Nabucodonosor construyó unos dos kilómetros al norte de la ciudad.",
+      "refs": [
+        "Daniel 4:30"
+      ],
+      "sources": [
+        "Perspicacia «Babilonia»"
+      ],
+      "stood": "Obra de Nabucodonosor (624-582 a.E.C.)",
+      "stoodSource": "Perspicacia «Babilonia»",
+      "priority": 5
     },
     "teatro-cesarea": {
       "tag": "Teatro de Cesarea",
