@@ -67,6 +67,8 @@ export type StoryStep = {
   shots?: Shot[];
   /** Directed scenes: how many times life size its people are drawn (and its shots' metres with them). */
   scale?: number;
+  /** How long a filmed step lasts, in seconds, when the way there doesn't say. */
+  seconds?: number;
   /** Its music (score.ts). */
   music?: MusicPlan;
 };
@@ -323,6 +325,7 @@ function durationOf(step: StoryStep, length: number) {
   if (tale) return TALE_LENGTH[tale.scene];
   if (step.effects.some((e) => e.type === "wallsFall")) return JERICHO.end;
   if (step.effects.some((e) => e.type === "partSea")) return 16;
+  if (step.seconds) return step.seconds;
   if (step.travel === "none" || !step.from) return 3;
   return Math.min(9, Math.max(3.5, 2.5 + length * 0.06));
 }

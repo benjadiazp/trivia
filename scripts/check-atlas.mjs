@@ -113,6 +113,8 @@ for (const j of journeys) {
     // The camera: a shot list (shots.mjs), and the people's size it is measured in.
     if (s.scene?.shots != null) for (const p of shotProblems(s.scene.shots, (id) => placeById.has(id))) problems.push(`${j.id} step ${i}: ${p}`);
     if (s.scene?.scale != null && !(typeof s.scene.scale === "number" && s.scene.scale >= 1)) problems.push(`${j.id} step ${i}: scale must be a number ≥ 1 (times life size)`);
+    // A filmed step's own length: every shot must start before it ends.
+    if (s.scene?.seconds != null && !(typeof s.scene.seconds === "number" && s.scene.seconds > Math.max(3, ...(s.scene.shots ?? []).map((h) => h.at)) && s.scene.shots)) problems.push(`${j.id} step ${i}: seconds needs shots, and to outlast the last one's start`);
     for (const e of s.scene?.effects ?? []) {
       if (!EFFECTS.includes(e.type)) problems.push(`${j.id} step ${i}: effect "${e.type}" unknown`);
       // The sea opens between two shores: both on land, water between them.

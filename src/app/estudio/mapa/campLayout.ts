@@ -95,12 +95,14 @@ export type Stay = {
    * 31:15; Perspicacia «Columna»).
    */
   noPillar?: boolean;
+  /** Its middle left to palms and springs, this far out in metres (campOasis.ts). */
+  oasis?: number;
 };
 export const STAYS: Stay[] = [
   // The first stops (Éxodo 12:37; 15:23, 27): before the manna (Éxodo 16:1, 4).
   { id: "sucot", site: "sucot-egipto", years: [], story: [{ place: "sucot-egipto", year: -1513 }], orderFrom: Infinity, censusFrom: Infinity, manna: false },
   { id: "mara", site: "mara", years: [], story: [{ place: "mara", year: -1513 }], orderFrom: Infinity, censusFrom: Infinity, manna: false },
-  { id: "elim", site: "elim", years: [], story: [{ place: "elim", year: -1513 }], orderFrom: Infinity, censusFrom: Infinity, manna: false },
+  { id: "elim", site: "elim", years: [], story: [{ place: "elim", year: -1513 }], orderFrom: Infinity, censusFrom: Infinity, manna: false, oasis: 82 },
   // Before the mountain from the third month of 1513 to the 20th of the
   // second month of 1512 (Éxodo 19:1, 2; Números 10:11); the tabernacle set up
   // on the first day of 1512 (Éxodo 40:17). Moisés' tent of meeting outside
@@ -431,6 +433,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
         const e = slotPos(i);
         const s = slotPos(j);
         if (random() < 0.1 || !flat(e, s)) continue;
+        if (stay.oasis && Math.hypot(e, s) < stay.oasis) continue;
         if (meeting && Math.hypot(e - meeting[0], s - meeting[1]) < 250) continue;
         const a = (((Math.atan2(s, e) + turn) / (Math.PI * 2)) % 1 + 1) % 1;
         const son = edges.findIndex((x) => a < x);
@@ -446,7 +449,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
   const s = new Float32Array(list.s);
   // The pillar: over the Most Holy, at the west end of the tent (Perspicacia
   // «Nube»), or before the tent of meeting, or over the camp on the move.
-  const pillar: [number, number] = ordered ? [-COURT[0] / 2 + 6.5, 0] : meeting ? [meeting[0] + 12, meeting[1]] : [0, -40];
+  const pillar: [number, number] = ordered ? [-COURT[0] / 2 + 6.5, 0] : meeting ? [meeting[0] + 12, meeting[1]] : [0, stay.oasis ? -stay.oasis - 30 : -40];
   const chunks = new Map<string, number[]>();
   const cells = new Map<string, number[]>();
   let e0 = Infinity;
@@ -491,6 +494,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
     mark(e[k], s[k], 6);
   }
   if (ordered) mark(0, 0, 40);
+  if (stay.oasis) mark(0, 0, stay.oasis);
   if (meeting) mark(meeting[0], meeting[1], 20);
   return {
     key: `${stay.id}:${ordered ? 1 : 0}:${census}`,

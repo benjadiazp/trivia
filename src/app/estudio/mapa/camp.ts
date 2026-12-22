@@ -36,6 +36,8 @@ import { bannerGeometry, midTent, miniTent, rowRidge, softSprite } from "./campS
 import { campMatrix, createBlockMeshes, type CampBlock } from "./campBlocks";
 import { createPillar } from "./campPillar";
 
+import { inSpring, oasisPalms, springMeshes, springs } from "./campOasis";
+
 export { MARCH_ORDER } from "./campLayout";
 
 // --- The camp on the map -------------------------------------------------------
@@ -91,6 +93,20 @@ export function createCamp(o: CampOptions) {
   const glowMaterial = new THREE.PointsMaterial({ size: 8 * METER, map: softSprite(1), color: "#ffb35c", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const bannerMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   const mannaMaterial = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: "#f6f3ea", transparent: true, opacity: 0, depthWrite: false });
+
+  // Elim's pools (campOasis.ts).
+  const poolMaterial = new THREE.MeshStandardMaterial({ color: "#35605c", roughness: 0.12, metalness: 0.1 });
+  const bankMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  let pools: THREE.Mesh[] = [];
+  // The ground they were set on, as the terrain was drawn then.
+  let poolsOn: object | null = null;
+  const dropPools = () => {
+    for (const m of pools) {
+      group.remove(m);
+      m.geometry.dispose();
+    }
+    pools = [];
+  };
 
   // The pillar of cloud and fire (campPillar.ts).
   const pillar = createPillar(group, o.camera);
@@ -171,6 +187,7 @@ export function createCamp(o: CampOptions) {
       manna.geometry.dispose();
       manna = null;
     }
+    dropPools();
     stopFires();
     altarSmoke?.();
     altarSmoke = null;
@@ -328,6 +345,20 @@ export function createCamp(o: CampOptions) {
       // "The tent of meeting", larger, facing the camp.
       fixed.push(at(l.meeting[0], l.meeting[1], "tent", Math.atan2(-l.meeting[0], -l.meeting[1]), 1.5));
     }
+    if (l.stay.oasis) {
+      const drawn = o.drawnGround?.(l.cx, l.cz);
+      const ground = drawn?.at ?? o.groundAt;
+      poolsOn = drawn?.key ?? null;
+      fixed.push(...oasisPalms(world, ground));
+      dropPools();
+      const g = springMeshes((e, s) => ground(...world(e, s)) / METER);
+      pools = [new THREE.Mesh(g.bank, bankMaterial), new THREE.Mesh(g.water, poolMaterial)];
+      for (const m of pools) {
+        m.position.set(l.cx, 0, l.cz);
+        m.scale.setScalar(METER);
+        group.add(m);
+      }
+    }
   };
 
   // --- Building the blocks' meshes ---
@@ -410,7 +441,7 @@ export function createCamp(o: CampOptions) {
       }
       return out;
     };
-    const open = (e: number, s: number) => Math.max(Math.abs(e), Math.abs(s)) > 40 && occupiedAt(e, s);
+    const open = (e: number, s: number) => (l.stay.oasis ? !inSpring(e, s) : Math.max(Math.abs(e), Math.abs(s)) > 40) && occupiedAt(e, s);
     for (const [axis, lines] of [
       [0, ks(cs)],
       [1, ks(ce)],
@@ -437,6 +468,8 @@ export function createCamp(o: CampOptions) {
       if (t % 97 === 0) pois.push({ kind: "well", ...xz(world(l.e[t] + Math.sin(l.yaw[t]) * 6, l.s[t] + Math.cos(l.yaw[t]) * 6)) });
     }
     for (const b of l.banners) if (Math.hypot(b.e - ce, b.s - cs) < PATCH) pois.push({ kind: "market", ...xz(world(b.e, b.s)) });
+    // Drawing water at the springs.
+    if (l.stay.oasis) for (const q of springs()) if (Math.hypot(q.e - ce, q.s - cs) < PATCH) pois.push({ kind: "well", ...xz(world(q.e, q.s + q.r + 2)) });
     if (l.ordered && Math.hypot(ce, cs) < PATCH + 60) pois.push({ kind: "temple", ...xz(world(COURT[0] / 2 + 6, 0)) });
     const dress = dressOf("hill", -1500, false);
     crowd = streets.length
@@ -633,6 +666,12 @@ export function createCamp(o: CampOptions) {
           if (o.drawnGround(x, z).key !== b.drawnKey) b.epoch = -1;
         }
       }
+      // The pools and palms too, when the ground under them is drawn at another level.
+      if (pools.length && o.drawnGround && o.drawnGround(l.cx, l.cz).key !== poolsOn) {
+        placeFixed();
+        o.changed(false);
+        changed = true;
+      }
       const want: { b: Block; tier: number; d: number }[] = [];
       for (const b of [...blocks, ...cellBlocks.values()]) {
         const tier = tierOf(b, b.tier);
@@ -783,7 +822,7 @@ export function createCamp(o: CampOptions) {
       stopLaying();
       stop(preparing);
       for (const g of Object.values(geometries)) g.dispose();
-      for (const m of [material, glowMaterial, bannerMaterial, mannaMaterial, pillar.cloudMaterial, pillar.fireMaterial]) m.dispose();
+      for (const m of [material, glowMaterial, bannerMaterial, mannaMaterial, poolMaterial, bankMaterial, pillar.cloudMaterial, pillar.fireMaterial]) m.dispose();
       glowMaterial.map?.dispose();
       pillar.puff.dispose();
       pillar.geometry.dispose();
