@@ -48,6 +48,26 @@ export function oasisPalms(world: (e: number, s: number) => [number, number], gr
   });
 }
 
+const AT_THE_WATER = ["water-carrier", "israelite-woman", "israelite-child", "water-carrier", "israelite-man", "israelite-elder", "israelite-woman"];
+/** Those who have come to the springs: two to four at each, facing the water. */
+export function oasisPeople(world: (e: number, s: number) => [number, number], ground: (x: number, z: number) => number): ModelInstance[] {
+  const random = rng(152);
+  const list: ModelInstance[] = [];
+  for (const q of oasis().springs) {
+    let a = random() * Math.PI * 2;
+    for (let k = 2 + Math.floor(random() * 3); k > 0; k--) {
+      a += 0.7 + random() * 1.1;
+      const d = q.r * 1.2 + 0.9 + random() * 0.8;
+      const e = q.e + Math.cos(a) * d;
+      const s = q.s + Math.sin(a) * d;
+      if (oasis().palms.some((p) => Math.hypot(p.e - e, p.s - s) < 0.9)) continue;
+      const [x, z] = world(e, s);
+      list.push({ model: AT_THE_WATER[list.length % AT_THE_WATER.length], position: new THREE.Vector3(x, ground(x, z), z), yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) + (random() - 0.5) * 0.9, scale: 0.95 + random() * 0.1 });
+    }
+  }
+  return list;
+}
+
 const AROUND = 28;
 /**
  * The 12 pools: level water a hand under the highest ground round it, held by

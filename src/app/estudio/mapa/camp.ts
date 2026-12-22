@@ -38,7 +38,7 @@ import { createPillar } from "./campPillar";
 
 import { bundledWorker } from "./bundledWorker";
 import type { CampAnswer, CampAsk } from "./camp.worker";
-import { inSpring, oasisPalms, springMeshes, springs } from "./campOasis";
+import { inSpring, oasisPalms, oasisPeople, springMeshes, springs } from "./campOasis";
 
 export { MARCH_ORDER } from "./campLayout";
 
@@ -407,7 +407,7 @@ export function createCamp(o: CampOptions) {
       const drawn = o.drawnGround?.(l.cx, l.cz);
       const ground = drawn?.at ?? o.groundAt;
       poolsOn = drawn?.key ?? null;
-      fixed.push(...oasisPalms(world, ground));
+      fixed.push(...oasisPalms(world, ground), ...oasisPeople(world, ground));
       dropPools();
       const g = springMeshes((e, s) => ground(...world(e, s)) / METER);
       pools = [new THREE.Mesh(g.bank, bankMaterial), new THREE.Mesh(g.water, poolMaterial)];
