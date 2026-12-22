@@ -90,3 +90,12 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   14 stories (the open list's style and layout: 0.2 ms before, 0.1 ms after)
   and grows with the list. Only where `overflow-clip-margin` exists, or the
   containment would cut the focus ring.
+- **Real durations in «Historias»** («10 pasos · 2:30 min»). A step lasts as
+  long as the longer of its scene and the narrator's reading, as BibleMap
+  plays it. The scenes' lengths are in storyTimes.ts (no three.js), read by
+  the scenes themselves and by stories.ts, so they cannot drift apart. The
+  recordings' lengths are in `src/data/narration-seconds.json`, made by
+  `node scripts/narration-seconds.mjs` after recording map lines (it counts
+  the MP3 frames; `check:mapa` says when it is out of date). With the
+  narrator off, the reading time counts instead, so the durations change
+  with that switch.

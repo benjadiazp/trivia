@@ -17,9 +17,10 @@ import type { StorySound } from "./ambience";
 import type { Cinema, Shot, ShotEnv, Subject, SubjectRef } from "./cinema";
 import type { MusicPlan } from "./score";
 import type { VfxKind } from "./vfx";
-import { createGabaon, GABAON_LENGTH, type GabaonPhase } from "./gabaon";
-import { createBabylon, BABYLON_LENGTH, type BabylonStage } from "./babylon";
-import { createTales, TALE_LENGTH, type TaleScene } from "./tales";
+import { createGabaon, type GabaonPhase } from "./gabaon";
+import { createBabylon, type BabylonStage } from "./babylon";
+import { createTales, type TaleScene } from "./tales";
+import { JERICHO, sceneSeconds } from "./storyTimes";
 
 type LatLon = [number, number];
 
@@ -313,25 +314,6 @@ function company(travel: Travel): Member[] {
   return m;
 }
 
-/** How long a step's scene lasts, in seconds. */
-function durationOf(step: StoryStep, length: number) {
-  const gabaon = step.effects.find((e) => e.type === "gabaon");
-  if (gabaon) return GABAON_LENGTH[gabaon.phase];
-  const babylon = step.effects.find((e) => e.type === "babylon");
-  if (babylon) return BABYLON_LENGTH[babylon.stage];
-  const tale = step.effects.find((e) => e.type === "tale");
-  if (tale) return TALE_LENGTH[tale.scene];
-  if (step.effects.some((e) => e.type === "wallsFall")) return JERICHO.end;
-  if (step.effects.some((e) => e.type === "partSea")) return 16;
-  if (step.travel === "none" || !step.from) return 3;
-  return Math.min(9, Math.max(3.5, 2.5 + length * 0.06));
-}
-
-// Jericó (Josué 6), in seconds: the people come over the Jordan, the view
-// comes down to the town, they march around it with the horns (the seven
-// days and the seven times of the last day told in a lap and a half), the
-// long blast and the shout, the walls fall, and every man goes straight in.
-export const JERICHO = { arrive: 6, march: 6.5, blast: 15, shout: 15.6, fall: 16, fallen: 19.5, end: 23.5 };
 // Who marches (Josué 6:8, 9, 13): armed men ahead, seven priests with
 // horns, the Ark, and the rear guard.
 const MARCHERS: string[] = [
@@ -500,7 +482,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       path,
       members,
       part: part ? { a: new THREE.Vector2(...ctx.project(...part.a)), b: new THREE.Vector2(...ctx.project(...part.b)), ll: [part.a, part.b] } : undefined,
-      duration: durationOf({ ...step, travel }, path.length),
+      duration: sceneSeconds({ ...step, travel }, path.length),
       ship: travel === "ship",
       lastT: 0,
       shots: step.shots ?? (step.effects.some((e) => e.type === "wallsFall") ? JERICHO_SHOTS : undefined),

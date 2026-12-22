@@ -47,7 +47,7 @@ import Timeline from "./Timeline";
 import StoryPlayer from "./StoryPlayer";
 import StoriesPanel from "./StoriesPanel";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
-import { STORIES, readingTime, storiesAt } from "./stories";
+import { MIN_STEP, STORIES, readingTime, storiesAt } from "./stories";
 import { ActionRow, ToggleRow, WalkIcon, glass } from "./mapUi";
 // The weather controls load with weather.ts, which needs three.js: kept off the page's first load.
 const ConnectedWeatherControls = lazy(() => import("./WeatherControls").then((m) => ({ default: m.ConnectedWeatherControls })));
@@ -481,7 +481,7 @@ export default function BibleMap() {
         done();
       });
     });
-    Promise.all([journey ? storyDone.current : Promise.resolve(), narrated, wait(speech.enabled ? 1200 : readingTime(text))]).then(() => {
+    Promise.all([journey ? storyDone.current : Promise.resolve(), narrated, wait(speech.enabled ? MIN_STEP : readingTime(text))]).then(() => {
       if (!cancelled && !moveEvent(1)) setPlaying(false);
     });
     return () => {
@@ -1165,6 +1165,7 @@ export default function BibleMap() {
             current={journeyId}
             place={storiesPlace}
             clearPlace={() => setStoriesPlace(null)}
+            narrated={speech.enabled}
           />
         )}
       </AnimatePresence>

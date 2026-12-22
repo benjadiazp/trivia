@@ -36,14 +36,13 @@ import { MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
+import { GABAON_LENGTH } from "./storyTimes";
 
 type LatLon = [number, number];
 
 export type GabaonPhase = "siege" | "march" | "rout" | "hail" | "sun" | "cave" | "kings";
 export const GABAON_PHASES: GabaonPhase[] = ["siege", "march", "rout", "hail", "sun", "cave", "kings"];
 
-/** How long each step's scene lasts, in seconds. */
-export const GABAON_LENGTH: Record<GabaonPhase, number> = { siege: 12, march: 14, rout: 16, hail: 14, sun: 18, cave: 11, kings: 17 };
 
 /** The subjects its shots can name (shots.mjs STORY_SUBJECTS). */
 export const GABAON_SUBJECTS = ["@israel", "@amorites", "@josue", "@sun", "@moon", "@cave", "@kings"] as const;

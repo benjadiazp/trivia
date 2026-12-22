@@ -43,14 +43,13 @@ import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
 import type { WeatherMode } from "./weather";
+import { TALE_LENGTH } from "./storyTimes";
 
 type LatLon = [number, number];
 
 export type TaleScene = "carmel" | "cloud" | "run" | "jonahStorm" | "calm" | "walkWater" | "sinai" | "march";
 export const TALE_SCENES: TaleScene[] = ["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march"];
 
-/** How long each scene lasts, in seconds. */
-export const TALE_LENGTH: Record<TaleScene, number> = { carmel: 20, cloud: 19, run: 16, jonahStorm: 20, calm: 18, walkWater: 21, sinai: 16, march: 20 };
 
 /** The subjects their shots can name (shots.mjs STORY_SUBJECTS). */
 export const TALE_SUBJECTS = ["@elias", "@altar", "@baal", "@crowd", "@servant", "@raincloud", "@chariot", "@ship", "@jonas", "@boat", "@jesus", "@pedro", "@mountain", "@people", "@ark", "@column"] as const;

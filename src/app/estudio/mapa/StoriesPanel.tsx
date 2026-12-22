@@ -1,6 +1,6 @@
 "use client";
 // «Historias»: every story of the map in one place, grouped by period, as
-// cards (colour, title, steps, about how long, a short line), with a search.
+// cards (colour, title, steps, how long they play, a short line), with a search.
 // A drawer on the left on wide screens; a sheet from the bottom on narrow
 // ones (an iPad held upright, a phone). Opened from a place, it shows only the
 // stories that pass through there.
@@ -18,9 +18,17 @@ type Props = {
   /** Only the stories through this place («Historias de este lugar»). */
   place: { id: string; name: string } | null;
   clearPlace: () => void;
+  /** The narrator is on: a story lasts as long as its reading. */
+  narrated: boolean;
 };
 
-export default function StoriesPanel({ onClose, onChoose, current, place, clearPlace }: Props) {
+/** "3:25 min"; under a minute, "45 s". To the nearest 5 seconds. */
+const lasts = (seconds: number) => {
+  const s = Math.round(seconds / 5) * 5;
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`;
+};
+
+export default function StoriesPanel({ onClose, onChoose, current, place, clearPlace, narrated }: Props) {
   const [query, setQuery] = useState("");
   const shown = useMemo(() => {
     const q = fold(query.trim());
@@ -98,7 +106,7 @@ export default function StoriesPanel({ onClose, onChoose, current, place, clearP
                         <span className="flex items-baseline gap-2">
                           <span className="flex-1 min-w-0 truncate font-display font-bold text-lg text-ink leading-tight">{s.title}</span>
                           <span className="shrink-0 text-xs font-bold text-violet-600 tabular-nums">
-                            {s.steps.length} pasos · ≈{s.minutes} min
+                            {s.steps.length} pasos · {lasts(narrated ? s.seconds.narrated : s.seconds.silent)}
                           </span>
                         </span>
                         <span className="block truncate text-sm text-ink-soft">{s.line}</span>
