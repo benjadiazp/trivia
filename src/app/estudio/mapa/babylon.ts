@@ -74,6 +74,8 @@ const riverX = (y: number) => {
 // Places of the story, in metres from the Etemenanki (east, north).
 const HALL: XZ = [-105, 645]; // the throne hall, on the palace's court
 const PALACE_GATE: XZ = [riverX(620) + PLAN.width / 2 + 10, 620]; // the gate onto the quay by the palace
+/** Half its inside, east-west and north-south (metres). */
+const HALL_HALF: XZ = [26, 8.5];
 const CANAL_MOUTH: XZ = [380, 6000];
 // The camps round the city (Daniel 5:30; Perspicacia «Babilonia»: "levantado
 // alrededor de los inexpugnables muros"): west of the new city, north of the
@@ -199,6 +201,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
   ctx.scene.add(group);
   const plan = cityRiver(PLAN, ERA.walls, ctx.project);
   const ring = ERA.walls.map(([a, b]) => ctx.project(a, b));
+  const hallAt = ctx.project(...llOf(...HALL));
   const inRing = (x: number, z: number) => {
     let c = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -401,6 +404,10 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
       if (n.d > plan.half + 400 * METER) return null;
       return ctx.groundAt(n.x, n.z) + (0.15 + riverState.level) * METER;
     },
+    /** On the feast hall's floor (or within 4 m of its walls): no shrubs, stones or grass, which came up through it. */
+    inHall(x: number, z: number) {
+      return inEra() && Math.abs(x - hallAt[0]) < (HALL_HALF[0] + 4) * METER && Math.abs(z - hallAt[1]) < (HALL_HALF[1] + 4) * METER;
+    },
     /** The ground changed (relief): built again when next shown. */
     reground() {
       if (!meshes) return;
@@ -494,8 +501,7 @@ export function createBabylon(ctx: BabylonContext) {
   const hall = new THREE.Group();
   hall.scale.setScalar(METER);
   group.add(hall);
-  const HW = 26;
-  const HD = 8.5;
+  const [HW, HD] = HALL_HALF;
   const HH = 13;
   const outerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const innerMat = new THREE.MeshBasicMaterial({ vertexColors: true });

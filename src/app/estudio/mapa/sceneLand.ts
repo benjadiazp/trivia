@@ -177,7 +177,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
   const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER;
   // Grass: thicker where moist (hollows, north slopes, near water), thin on
