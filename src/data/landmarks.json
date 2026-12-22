@@ -1290,13 +1290,18 @@
       "name": "Horno de cal",
       "group": "work",
       "about": "Horno de piedra donde la caliza ardía hasta volverse cal, con la que se hacían argamasa y enlucidos.",
-      "refs": ["Isaías 33:12", "Amós 2:1"]
+      "refs": [
+        "Isaías 33:12",
+        "Amós 2:1"
+      ]
     },
     "potter-yard": {
       "name": "Taller de alfarero",
       "group": "work",
       "about": "Aquí el alfarero daba forma al barro en el torno y dejaba secar las vasijas al sol. Jeremías bajó a la casa de uno.",
-      "refs": ["Jeremías 18:2-4"]
+      "refs": [
+        "Jeremías 18:2-4"
+      ]
     },
     "sheepfold": {
       "name": "Redil",
@@ -1821,6 +1826,155 @@
       "about": "Torre escalonada de ladrillo, como las que se hacían en Mesopotamia.",
       "refs": [
         "Génesis 11:3, 4"
+      ]
+    },
+    "babylonian": {
+      "name": "Babilonio",
+      "group": "people",
+      "about": "Un hombre de Babilonia, la gran ciudad del Éufrates: cabello largo, gorro alto y ropa con flecos.",
+      "refs": [
+        "Ezequiel 23:14, 15",
+        "Daniel 3:21"
+      ]
+    },
+    "assyrian": {
+      "name": "Asirio",
+      "group": "people",
+      "about": "Un hombre de Asiria, con el cabello largo y la barba rizada y cuadrada de sus relieves.",
+      "refs": [
+        "2 Reyes 18:13",
+        "Jonás 3:5"
+      ]
+    },
+    "persian": {
+      "name": "Persa",
+      "group": "people",
+      "about": "Un hombre de Persia, el imperio que conquistó Babilonia y dejó volver a los judíos.",
+      "refs": [
+        "Daniel 5:28",
+        "Esdras 1:1-3"
+      ]
+    },
+    "canaanite": {
+      "name": "Cananeo",
+      "group": "people",
+      "about": "Uno de los pueblos que vivían en la Tierra Prometida antes de Israel.",
+      "refs": [
+        "Génesis 12:6",
+        "Éxodo 3:8"
+      ]
+    },
+    "philistine": {
+      "name": "Filisteo",
+      "group": "people",
+      "about": "De las cinco ciudades filisteas de la costa: Gaza, Asquelón, Asdod, Gat y Ecrón.",
+      "refs": [
+        "Josué 13:3",
+        "1 Samuel 6:17"
+      ]
+    },
+    "midianite": {
+      "name": "Madianita",
+      "group": "people",
+      "about": "Comerciante del desierto que viajaba en caravanas de camellos. A unos así vendieron a José.",
+      "refs": [
+        "Génesis 37:28",
+        "Jueces 8:24"
+      ]
+    },
+    "egyptian-priest": {
+      "name": "Sacerdote egipcio",
+      "group": "people",
+      "about": "Servía en los templos de Egipto. Se afeitaba la cabeza y vestía de lino.",
+      "refs": [
+        "Génesis 47:22"
+      ]
+    },
+    "egyptian-noble": {
+      "name": "Noble egipcio",
+      "group": "people",
+      "about": "Un hombre importante de la corte de Egipto, con peluca y ropa de lino fino.",
+      "refs": [
+        "Génesis 50:7",
+        "Éxodo 10:7"
+      ]
+    },
+    "girl": {
+      "name": "Niña",
+      "group": "people",
+      "about": "Ayudaba en casa, traía agua y jugaba en las plazas.",
+      "refs": [
+        "Zacarías 8:5"
+      ]
+    },
+    "carpenter": {
+      "name": "Carpintero",
+      "group": "people",
+      "about": "Hacía puertas, yugos, arados y muebles. Jesús aprendió este oficio de José.",
+      "refs": [
+        "Marcos 6:3",
+        "Isaías 44:13"
+      ]
+    },
+    "potter": {
+      "name": "Alfarero",
+      "group": "people",
+      "about": "Daba forma al barro en el torno y lo cocía en el horno.",
+      "refs": [
+        "Jeremías 18:2-4"
+      ]
+    },
+    "porter": {
+      "name": "Cargador",
+      "group": "people",
+      "about": "Llevaba cargas a la espalda por las calles y las obras.",
+      "refs": [
+        "Nehemías 4:10",
+        "2 Crónicas 2:18"
+      ]
+    },
+    "beggar": {
+      "name": "Mendigo",
+      "group": "people",
+      "about": "Pedía dádivas a la puerta de la ciudad o del templo.",
+      "refs": [
+        "Lucas 16:20, 21",
+        "Hechos 3:2"
+      ]
+    },
+    "levite-singer": {
+      "name": "Cantor levita",
+      "group": "people",
+      "about": "Los levitas cantaban y tocaban arpas, liras y címbalos en el templo, vestidos de lino.",
+      "refs": [
+        "2 Crónicas 5:12",
+        "1 Crónicas 15:16"
+      ]
+    },
+    "sailor": {
+      "name": "Marinero",
+      "group": "people",
+      "about": "Manejaba las velas y los remos de los barcos mercantes.",
+      "refs": [
+        "Jonás 1:5",
+        "Hechos 27:30"
+      ]
+    },
+    "greek-woman": {
+      "name": "Griega",
+      "group": "people",
+      "about": "Una mujer de las ciudades griegas donde predicó Pablo.",
+      "refs": [
+        "Hechos 17:4, 12"
+      ]
+    },
+    "tax-collector": {
+      "name": "Recaudador de impuestos",
+      "group": "people",
+      "about": "Cobraba impuestos para Roma, y mucha gente lo despreciaba. Mateo y Zaqueo eran recaudadores.",
+      "refs": [
+        "Mateo 9:9",
+        "Lucas 19:2"
       ]
     }
   }

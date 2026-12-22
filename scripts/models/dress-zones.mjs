@@ -24,6 +24,14 @@ const PEOPLE = [
   "israelite-man", "israelite-woman", "israelite-child", "israelite-elder", "israelite-shepherd", "israelite-farmer", "israelite-fisherman",
   "water-carrier", "merchant", "roman-citizen", "roman-woman", "greek-man", "egyptian-man", "egyptian-woman",
 ];
+// Named characters whose picture is grouped only for the kinds made from them
+// (src/data/aliases.json: another person's model in fixed clothes): marked
+// `fixed`, they are never dressed at random themselves. Last, so the groups
+// of the people above come out as before.
+const BASES = [
+  "maria", "rebeca", "sara", "isaac", "elias", "noe", "lot", "juan-apostol", "lucas", "nehemias", "jose", "jose-carpintero",
+  "levite-priest",
+];
 const K = 10;
 
 await MeshoptDecoder.ready;
@@ -128,7 +136,7 @@ function groups(s) {
 }
 
 const out = {};
-for (const id of PEOPLE) {
+for (const id of [...PEOPLE, ...BASES]) {
   const entry = models[id];
   if (!entry) continue;
   const s = await samples(entry.files[0]);
@@ -188,7 +196,7 @@ for (const id of PEOPLE) {
   // centimetres of the head. No dye there: a lit cheek can lie nearer a
   // garment's colour than the skin's, and a dyed face is the worst miss.
   const round = (v) => Math.round(v * 1000) / 1000;
-  out[id] = { face: [round(bottom + 0.845 * height), round(front - 0.07)], groups: groupsOf };
+  out[id] = { face: [round(bottom + 0.845 * height), round(front - 0.07)], groups: groupsOf, ...(BASES.includes(id) ? { fixed: true } : {}) };
   const name = ["keep", "skin", "hair", "undyed", "dyed"];
   console.log(id.padEnd(20), out[id].groups.map(([r, g, b, role, sl], k) => `${name[role]}${role >= 3 ? sl : ""} #${[r, g, b].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")} ${Math.round((100 * share[k]) / total)}%`).join("  "));
 }

@@ -208,3 +208,52 @@ export function dressOf(style: string, year: number, port: boolean): Dress {
     };
   return israelite;
 }
+
+export const PHILISTIA = new Set(["guerar", "gaza", "ascalon", "asdod", "ecron", "gat"]);
+const PERSIA = new Set(["susa", "ecbatana"]);
+const CARAVANS = new Set(["madian", "ezion-guber", "beer-seba", "cades", "galaad", "ramot-galaad", "edrei", "raba"]);
+// Where the publicans of the Gospels sat, or a Roman road or port was taxed (Mateo 9:9; Lucas 19:1, 2).
+const TAXED = new Set(["capernaum", "jerico", "jerusalen", "cesarea", "magadan", "tiberiades"]);
+/**
+ * Who a copy of the crowd is, of the people `dressOf` gives: some of a
+ * land's men are its own kind (aliases.ts: a Philistine in Gaza, a Persian in
+ * Susa), and in any town a few have a trade that shows (a porter under his
+ * sack, a beggar, a carpenter with his planks). By a hash of where they
+ * start, never the town's seeded draws (which would change who walks where).
+ * Few of each, and only the trades a town had: every kind seen is draws of
+ * its own.
+ */
+export function castOf(model: string, at: { id: string; year: number; style: string; israel: boolean; port: boolean }, x: number, z: number): string {
+  let h = Math.imul(Math.round(x * 1e5), 0x2c1b3c6d) ^ Math.imul(Math.round(z * 1e5), 0x297a2d39);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  const r = ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+  const { id, year, style } = at;
+  // The first of [kind, share] the draw falls in.
+  const among = (...shares: [string, number][]) => {
+    let t = r;
+    for (const [kind, share] of shares) if ((t -= share) < 0) return pick(kind, model);
+    return model;
+  };
+  if (model === "israelite-child") return among(["girl", 0.45]);
+  if (model === "roman-woman") return among(["greek-woman", id === "roma" || id === "puteoli" ? 0.2 : 0.6]);
+  if (model === "levite-priest") return id === "jerusalen" ? among(["levite-singer", 0.25]) : model;
+  if (model === "egyptian-man") return among(["egyptian-noble", 0.07], ["egyptian-priest", 0.05], ["porter", 0.04]);
+  const man = /^(israelite-(man|farmer|elder|shepherd)|greek-man|merchant)$/.test(model);
+  if (!man) return model;
+  const trades: [string, number][] = [["porter", 0.05], ["beggar", 0.03], ["carpenter", 0.035], ["potter", 0.025]];
+  if (at.port) trades.unshift(["sailor", 0.1]);
+  if (style === "classical") return among(...trades);
+  if (style === "mesopotamia") {
+    if (PERSIA.has(id)) return among(["persian", 0.8], ["porter", 0.05]);
+    if (id === "ninive" || (id === "carquemis" && year < -625)) return among(["assyrian", 0.8], ["porter", 0.05]);
+    return among(["babylonian", 0.7], ...(year >= -539 ? ([["persian", 0.12]] as [string, number][]) : []), ["porter", 0.05]);
+  }
+  if (style === "levant" && !at.israel && year < -330) {
+    if (PHILISTIA.has(id)) return among(["philistine", 0.6], ["canaanite", 0.12], ...trades);
+    return among(["canaanite", 0.55], ...(CARAVANS.has(id) && year < -1000 ? ([["midianite", 0.2]] as [string, number][]) : []), ...trades);
+  }
+  if (year < -1473) return among(["canaanite", 0.55], ["porter", 0.04]);
+  if (CARAVANS.has(id) && year < -1000) trades.push(["midianite", 0.08]);
+  if (TAXED.has(id) && year >= 6 && year < 70) trades.push(["tax-collector", 0.015]);
+  return among(...trades);
+}

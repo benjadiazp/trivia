@@ -234,11 +234,14 @@ type Member = { kind: "person" | "camel" | "donkey" | "sheep"; behind: number; a
 
 // The characters with a model of their own (their ids are those of
 // people.json), and from when that look is theirs: José in Egyptian dress
-// once he rules under Pharaoh at 30 (Génesis 41:46).
-const LOOK_FROM: Record<string, number> = { jose: -1737 };
+// once he rules under Pharaoh at 30 (Génesis 41:46); Benjamín a grown man on
+// the way to Egypt, not at his birth (Génesis 35:16-18; 46:21). Taré until he
+// died in Harán, before Abrahán left it (Génesis 11:32; Hechos 7:4).
+const LOOK_FROM: Record<string, number> = { jose: -1737, benjamin: -1740 };
+const LOOK_UNTIL: Record<string, number> = { tare: -1944 };
 /** The models of the people a step names, in order, that exist and fit the year. */
 export function charactersOf(people: string[] = [], year?: number) {
-  return people.filter((id) => MODELS[id] && (LOOK_FROM[id] == null || year == null || year >= LOOK_FROM[id]));
+  return people.filter((id) => MODELS[id] && (LOOK_FROM[id] == null || year == null || year >= LOOK_FROM[id]) && (LOOK_UNTIL[id] == null || year == null || year <= LOOK_UNTIL[id]));
 }
 
 // How much road each kind takes up, in formation units (1 ≈ 1.35 m): a

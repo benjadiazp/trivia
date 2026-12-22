@@ -6,10 +6,10 @@
 // (packBuilt, unpackBuiltSteps): the main thread only makes the copies and
 // uploads (plans/performance-assessment.md, package 3).
 import * as THREE from "three";
-import DRESS_ZONES from "@/data/dress-zones.json";
+import { isGeneric } from "./aliases";
 import { KIND, type Instance, type Style } from "./cities";
 import { METER, MODELS, type ModelInstance } from "./models";
-import { cityProfile, dressOf, townStone } from "./cityProfiles";
+import { castOf, cityProfile, dressOf, townStone } from "./cityProfiles";
 import { createCrowdSteps, type Crowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
@@ -18,7 +18,7 @@ import { growLanesSteps, guardOf, packHousesSteps, type Court } from "./townPlan
 import { cityRiver } from "./cityRiver";
 import { mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
-import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, footingColor, hashOf, houseExtras, houseShape, houseVariety, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
+import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
 export { RUINED, REAL_TOWNS, TOWNS, fallDelay, generatedEra, inShape, inside, seeded, surfaceOf, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker };
@@ -125,8 +125,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // A generic person (one of a handful of models, in every crowd) of
     // their own height: within 6% either way, about the spread of a
     // people's heights; their clothes vary in the shader (webgpu/dress.ts).
-    if (houseVariety() && id in DRESS_ZONES && scale === 1) scale = 0.94 + 0.12 * hashOf(x, z, 7);
-    const own = stretch ? undefined : houseShape(id, x, z);
+    if (houseVariety() && isGeneric(id) && scale === 1) scale = 0.94 + 0.12 * hashOf(x, z, 7);
+    // And of their own build, thinner or stouter (a child less so).
+    const person = houseVariety() && isGeneric(id) && !stretch;
+    const own = person ? buildOf(id, x, z) : stretch ? undefined : houseShape(id, x, z);
     if (own) stretch = own;
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
     if (own) inst.varied = true;
@@ -879,7 +881,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       }
     if (profile.market === "center") model("market-awning", mx, mz, random() * Math.PI);
     const count = Math.min(ctx.crowdCap, Math.max(14, Math.round(houses.length * profile.crowd)));
-    crowd = yield* createCrowdSteps({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(k, x, z, yaw), guard: guardOf(year, era.look, townId), houses, dress: dressOf(look.style, year, profile.port) });
+    const folk = { id: townId, year, style: look.style, israel: look.israel, port: profile.port };
+    crowd = yield* createCrowdSteps({ streets, pois, roles: profile.roles, count, random, model: (k, x, z, yaw) => model(castOf(k, folk, x, z), x, z, yaw), guard: guardOf(year, era.look, townId), houses, dress: dressOf(look.style, year, profile.port) });
   }
   yield "16";
   // How high each thing stands over the ground, so a new relief only moves

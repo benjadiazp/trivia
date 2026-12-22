@@ -14,7 +14,12 @@ import modelData from "@/data/models.json";
 import { METER } from "./units";
 import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
+import { attribute, float, positionGeometry, select as either, uint, uniform, varying, vec3, vec4 } from "three/tsl";
 import { animTexture, type AnimData } from "./animation";
+import { ALIASES, baseOf } from "./aliases";
+import { bundleTint, dressAlbedo, dressCode, kitOf, lookOfCode } from "./webgpu/dress";
+import { kitShown } from "./webgpu/kit";
+import { wornPart } from "./webgpu/garments";
 import { animateMaterial, poseAt, type Pose } from "./viewerAnimation";
 import { onMasonryMaps } from "./masonry";
 import { createRenderer } from "./webgpu";
@@ -22,7 +27,11 @@ import { masonryNodeMaterial, standardNodeMaterial } from "./webgpu/materials";
 import { applyPose, evaluateShots, makePose, prepareShots, type PathKey, type Shot } from "./cinema";
 
 type Entry = { kind: string; meters: number[]; tris: number[]; files: string[]; anim?: AnimData; referenceFrom?: string };
-const IMPORTED = modelData as Record<string, Entry>;
+const FILES = modelData as Record<string, Entry>;
+// With the people made from another's model (aliases.ts): its files and clips.
+const IMPORTED: Record<string, Entry> = { ...FILES, ...Object.fromEntries(Object.entries(ALIASES).map(([id, a]) => [id, FILES[a.base]])) };
+// Typed loosely: TSL's node types don't follow chained calls well.
+type N = any;
 
 /** Every model the viewer can show: imported (Meshy) and made in code. */
 export const CATALOGUE: { id: string; kind: string; source: "meshy" | "code"; meters: number[] }[] = [
@@ -70,9 +79,9 @@ export type ViewerState = {
 
 /** The map's material for a model's part (webgpu/models.ts materialFor), without a copy's own tint. */
 const nodeMaterials = new WeakMap<THREE.Material, THREE.NodeMaterial>();
-const makeNode = (source: THREE.Material) => {
+const makeNode = (source: THREE.Material, albedo?: (rgb: N) => N) => {
   const masonry = source.userData.masonry as number | undefined;
-  return masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial);
+  return masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo);
 };
 const nodeFor = (source: THREE.Material) => {
   const made = nodeMaterials.get(source) ?? makeNode(source);
@@ -217,7 +226,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
           .catch(() => null),
       ]).then(async ([gltf, baked, bytes]) => {
         // A Mixamo person's texture is made from its level's skeleton (animation.ts).
-        const texture = entry.anim?.family === "mixamo" ? await animTexture(entry.anim, gltf.scene.userData.mixamoRig, model) : baked;
+        const texture = entry.anim?.family === "mixamo" ? await animTexture(entry.anim, gltf.scene.userData.mixamoRig, baseOf(model)) : baked;
         gltf.scene.traverse((o) => {
           const mesh = o as THREE.Mesh;
           if (!mesh.isMesh) return;
@@ -238,6 +247,12 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
             part.applyMatrix4(mesh.matrixWorld);
             group.add(part);
           });
+          // An alias's own headgear, apron or load (webgpu/garments.ts).
+          if (ALIASES[model]) {
+            const body = group.children.map((c) => ({ geometry: (c as THREE.Mesh).geometry, material: (c as THREE.Mesh).material as THREE.Material, local: c.matrix.clone() }));
+            const worn = wornPart(model, entry.meters[1], body, level);
+            if (worn) group.add(new THREE.Mesh(worn.geometry, worn.material));
+          }
           const clips = Object.entries(entry.anim.clips).map(([name, c]) => new THREE.AnimationClip(name, c.seconds, []));
           return { template: group, clips, tris: countTris(group), bytes, baked: { anim: entry.anim, texture } };
         }
@@ -322,14 +337,24 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     emit();
   };
 
+  let dressed = 0;
   /** A baked copy: its own materials, so its own pose. */
-  const bake = (template: THREE.Object3D, baked: NonNullable<Loaded["baked"]>): { object: THREE.Object3D; baked: Baked } => {
+  const bake = (template: THREE.Object3D, baked: NonNullable<Loaded["baked"]>, model: string): { object: THREE.Object3D; baked: Baked } => {
     const object = new THREE.Group();
     const poses: Pose[] = [];
+    // An alias in its clothes, as on the map: each copy put here takes one of its looks.
+    const code = ALIASES[model] ? dressCode(model, { position: { x: ++dressed * 0.37, z: 0.5 } }) : 0;
     for (const child of template.children) {
       const src = child as THREE.Mesh;
-      const material = makeNode(src.material as THREE.Material);
+      const worn = !!(src.material as THREE.Material).userData.kit;
+      const at: N = varying((uniform(src.matrix.clone()) as N).mul(vec4(positionGeometry, 1)).xyz);
+      const material = makeNode(src.material as THREE.Material, worn ? (rgb) => rgb.mul(varying(bundleTint(float(code), uint(attribute("kit", "float") as N)))) : code ? (rgb) => dressAlbedo(model, rgb, float(code), at) : undefined);
       if (src.geometry.getAttribute("skinIndex")) poses.push(animateMaterial(material, baked.texture, src.matrix));
+      // The pieces of the other looks, and those this copy doesn't carry, fold to nothing.
+      if (worn) {
+        const shown: N = kitShown(kitOf(float(code)), uint(attribute("kit", "float") as N), lookOfCode(float(code)));
+        material.positionNode = either(shown, material.positionNode as N, vec3(0)) as N;
+      }
       const part = new THREE.Mesh(src.geometry, material);
       part.applyMatrix4(src.matrix);
       // A pose can reach past the box of the model at rest (a fall).
@@ -364,7 +389,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     emit();
     try {
       const loaded = await load(model, level);
-      const made = loaded.baked ? bake(loaded.template, loaded.baked) : null;
+      const made = loaded.baked ? bake(loaded.template, loaded.baked, model) : null;
       const object = made ? made.object : loaded.clips.length ? SkeletonUtils.clone(loaded.template) : loaded.template.clone();
       prepare(object);
       object.position.copy(opts.position ?? new THREE.Vector3());

@@ -91,14 +91,13 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### People and crowds
 
-- Feet on hills for the Meshy-rigged people too (each model's rest joints and leg bones). people-and-crowds. M. `webgpu/models.ts`, `animation.ts`.
 - Look-at (spine, neck, head), then grabbing (arm IK; rows in `ikOut`, not new buffers). people-and-crowds. M then L. `webgpu/models.ts`, `mixamo.ts`.
-- Far cards tinted by each person's clothes (per-part masks in the bake), and carrying their kit. people-and-crowds, PA package 6. M-L. `impostors.ts`, `webgpu/dress.ts`, `webgpu/kit.ts`, `scripts/bake-cards.mjs`.
-- The bundle's cloth per person (now five colours per kind); staffs and builds (stouter, thinner). people-and-crowds. S, M. `webgpu/kit.ts`, `webgpu/dress.ts`, `townBuild.ts`.
-- GPU crowds have no automatic fallback to CPU stepping if a town's hand-over fails. PA Follow-ups 5. S. `webgpu/crowd.ts`, `crowd.ts`.
+- Far cards carrying each person's own bag, bundle or staff (their clothes' colours are done; an alias's card shows its first look only). people-and-crowds. M. `impostors.ts`, `webgpu/kit.ts`, `scripts/bake-cards.mjs`.
+- Staffs in the crowds: the piece is built (`?llevar=7`) but swings level behind a walker; it needs a walk with that arm held. people-and-crowds. S-M. `webgpu/kit.ts`, `mixamo.ts`.
+- Looks to improve: an alias's far card per look (now the first only); the generic men's headcloth with its modern black cord (in the model); knots on bundles, sacks and beams held by a hand; a clearer Persian, Canaanite, Midianite and Egyptian priest; the elder's model 41 cm off its own middle. people-and-crowds. M. `webgpu/garments.ts`, `webgpu/kit.ts`, `impostors.ts`, `aliases.json`.
 - The towns' `walkers` (flocks) still stepped on the CPU. PA #13. L. `towns.ts`, `webgpu/crowd.ts`.
 - The crowd's models have no clip for falling face down (they are tilted); nobody was caught walking on Babilonia's bridge; the abrahan and soldier-israel models have small mesh holes. Found in wave 1 (2026-12-23). S.
-- People kinds and named characters without Meshy (plans/3d-workflow.md): an *alias* entry (a new id that reuses another kind's files with a fixed dress and kit), then the 15 kinds and 9 characters as aliases with code-built headgear, aprons and loads. From bucket C. M-L. `models.ts`, `webgpu/dress.ts`, `webgpu/kit.ts`, `src/data/models.json`.
+- Events for Débora, Rut, Noemí, Booz and Ana: their people are ready (aliases) but no event names them, so only the workbench shows them. people-and-crowds. S each. `events.json`.
 
 ### Countryside and plants
 
@@ -141,6 +140,8 @@ in budgeted steps, the WebGL path's leftovers).
 - Tags: a story person's tag covers the place name ("Pablo" over "Antioquía de Pisidia"); the potter's-yard and "Era" tags cover part of what they name; close up, «Egipto» (a region's point 500 m away) hides «Menfis»; «Samaria» can show twice at 33 E.C. (region and territory); the Decápolis label shows in one view at 33 E.C. and not in another; a territory card in the helper doesn't show its extent. Found in wave 1 (2026-12-23). S each. `inspect.ts`, `sceneLabels.ts`, `territories.ts`.
 - The workbench's lighting is its own, not the map's sky. Found in wave 1 (2026-12-23). S. `viewer.ts`.
 - `npm run serve` answers 404 after `out/` is rebuilt until it is restarted. Found in wave 1 (2026-12-23). S. note in AGENTS.md or fix.
+- (check first) A card stayed open on «Casa de Judea» after the year changed to 539 a.E.C. and the view flew to Babilonia (seen by script, with `inspect.clear()` called; not tried by hand): a card should close when what it shows leaves the map. Main session, 2026-12-22. S. `BibleMap.tsx`, `inspect.ts`.
+- Measure on a quiet machine: the people's new kinds read about +0.45 ms of CPU in `models` at Jerusalén street level (people agent, busy GPU, before its last two commits). S. bench.
 
 ## B: data and content (JW-library research)
 

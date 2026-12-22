@@ -26,7 +26,8 @@
 // A copy's own clip loops unless it is `once` (talking, praying, at work).
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { bakeClipsGently, type ClipSet, type Skeleton, type Track } from "./mixamo";
+import MESHY_LEGS from "@/data/meshy-legs.json";
+import { bakeClipsGently, type ClipSet, type Legs, type Skeleton, type Track } from "./mixamo";
 
 /** `once`: baked with its last frame, played a single time and held (a fall). */
 export type Clip = { start: number; frames: number; seconds: number; stride: number; once?: boolean };
@@ -63,6 +64,23 @@ export function clipState(anim: AnimData | undefined, clip: { name: string; star
   return o;
 }
 
+// A Meshy rig's bones that lead each leg joint (mixamo.ts LEG_JOINTS) and
+// the part of the body each bone moves with (its LEG_GROUP): always the same
+// 28 in the same order (scripts/models/meshy-legs.mjs checks it).
+const MESHY_JOINT_BONES = [0, 18, 19, 20, 23, 24, 25];
+const MESHY_GROUPS = Array.from({ length: 28 }, (_, b) => (b === 0 ? 0 : b < 18 ? 7 : b < 23 ? Math.min(b - 17, 3) : Math.min(b - 19, 6)));
+/** Where a Meshy-rigged person's leg joints are at every row: each joint's place at rest, moved by its bone's baked matrix. */
+function legsOfBones(data: Uint16Array, bones: number, rows: number, rest: number[][]): Legs {
+  const joints = new Float32Array(rows * rest.length * 4);
+  const at = (i: number) => THREE.DataUtils.fromHalfFloat(data[i]);
+  for (let row = 0; row < rows; row++)
+    rest.forEach(([x, y, z], j) => {
+      const m = (row * bones + MESHY_JOINT_BONES[j]) * 12;
+      for (let r = 0; r < 3; r++) joints[(row * rest.length + j) * 4 + r] = at(m + r * 4) * x + at(m + r * 4 + 1) * y + at(m + r * 4 + 2) * z + at(m + r * 4 + 3);
+    });
+  return { joints, groups: MESHY_GROUPS, restAnkle: Math.min(rest[3][1], rest[6][1]) };
+}
+
 const textures = new Map<string, Promise<THREE.DataTexture | null>>();
 
 const halfTexture = (data: Uint16Array, bones: number, rows: number) => {
@@ -97,7 +115,13 @@ export function animTexture(anim: AnimData, rig?: unknown, key?: string) {
         : Promise.reject(new Error("no skeleton"))
       : fetch(anim.file)
           .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
-          .then((buffer) => halfTexture(new Uint16Array(buffer), anim.bones, rows));
+          .then((buffer) => {
+            const data = new Uint16Array(buffer);
+            const texture = halfTexture(data, anim.bones, rows);
+            const rest = key ? (MESHY_LEGS as Record<string, { rest: number[][] }>)[key]?.rest : undefined;
+            if (rest) texture.userData.legs = legsOfBones(data, anim.bones, rows, rest);
+            return texture;
+          });
     // Without its clips the model still stands, as before.
     p = made.catch(() => null);
     textures.set(id, p);

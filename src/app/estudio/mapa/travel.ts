@@ -49,10 +49,12 @@ function party(kind: string, year: number, random: () => number): Party {
   if (roman && r < 0.3) return { members: [{ model: "horse", behind: 0, side: 0 }, { model: "soldier-rome", behind: -1.2, side: 0.9 }], pace: 2.2 };
   if ((kind === "highway" || kind === "roman-main") && r < 0.42) {
     // A caravan of camels with their drivers.
-    const members = [{ model: "israelite-man", behind: 0, side: 0 }];
+    // In the days of José and the Judges, Midianites (Génesis 37:28, 36; Jueces 8:24-26).
+    const driver = year < -1100 ? "midianite" : "israelite-man";
+    const members = [{ model: driver, behind: 0, side: 0 }];
     const n = 4 + Math.floor(random() * 6);
     for (let i = 0; i < n; i++) members.push({ model: "camel", behind: 2.5 + i * 3.2, side: 0 });
-    members.push({ model: "israelite-man", behind: 2.5 + n * 3.2 + 1.5, side: 0.5 });
+    members.push({ model: driver, behind: 2.5 + n * 3.2 + 1.5, side: 0.5 });
     return { members, pace: 1.3 };
   }
   if (r < 0.55) {
