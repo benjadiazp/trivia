@@ -74,7 +74,7 @@ import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardSh
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
-import { cardCode, dressAlbedo, dressCode, dressable, kitOf, lookOfCode } from "./dress";
+import { bundleTint, cardCode, dressAlbedo, dressCode, dressable, kitOf, lookOfCode } from "./dress";
 import { kitPart, kitShown } from "./kit";
 import { wornPart } from "./garments";
 import { baseOf } from "../aliases";
@@ -1261,7 +1261,9 @@ export function createGpuModels(
       // Only the houses carry a tint: people's and trees' pipelines stay as they were.
       const tint = tinted ? copyTint() : null;
       const dress = dressed ? copyDress() : null;
-      const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : undefined;
+      // Each person's own bundle cloth (its vertices are white).
+      const cloth: N = source.userData.kit ? varying(bundleTint(vertex.tilt.element(copyAt(uint(drawStore.element((uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw) as N).mul(DRAW_ROWS).add(12)).x))).w, uint(attribute("kit", "float")))) : null;
+      const albedo = cloth ? (rgb: N) => rgb.mul(cloth) : tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : undefined;
       const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted, wind?.kind === "plant");
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;

@@ -25,7 +25,7 @@ import * as THREE from "three/webgpu";
 import { float, fract, max, min, mix, smoothstep, uint, uniformArray, vec3 } from "three/tsl";
 import ZONES from "@/data/dress-zones.json";
 import { ALIASES, GARMENTS, LOOKS, baseOf, isGeneric, lookOf } from "../aliases";
-import { kitPick } from "./kit";
+import { kitPick, Piece } from "./kit";
 
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
@@ -256,3 +256,11 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
   const linear: N = mixed.pow(vec3(2.2));
   return on.select(linear, rgb);
 }
+
+/** The cloths a bundle is tied in. */
+const BUNDLES = ["#a08a68", "#7a5a3e", "#7e4a3a", "#5d6a78", "#9a8f74", "#8c6f3c", "#5f6b4a", "#c0b496"].map((h) => new THREE.Color(h).toArray() as number[]);
+/** What a kit vertex's colour is multiplied by: the bundle's cloth by the copy's code (its skin and hair bits, which an alias has too), 1 on the other pieces. */
+export const bundleTint = (t: N, piece: N): N => {
+  const code: N = uint(max(t.negate().sub(1), 0));
+  return piece.equal(uint(Piece.Bundle)).select(pickOf(BUNDLES, field(code, 9, 6).mod(uint(BUNDLES.length))), vec3(1));
+};

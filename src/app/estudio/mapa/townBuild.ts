@@ -18,7 +18,7 @@ import { growLanesSteps, guardOf, packHousesSteps, type Court } from "./townPlan
 import { cityRiver } from "./cityRiver";
 import { mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
-import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, footingColor, hashOf, houseExtras, houseShape, houseVariety, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
+import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
 export { RUINED, REAL_TOWNS, TOWNS, fallDelay, generatedEra, inShape, inside, seeded, surfaceOf, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker };
@@ -126,7 +126,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // their own height: within 6% either way, about the spread of a
     // people's heights; their clothes vary in the shader (webgpu/dress.ts).
     if (houseVariety() && isGeneric(id) && scale === 1) scale = 0.94 + 0.12 * hashOf(x, z, 7);
-    const own = stretch ? undefined : houseShape(id, x, z);
+    // And of their own build, thinner or stouter (a child less so).
+    const person = houseVariety() && isGeneric(id) && !stretch;
+    const own = person ? buildOf(id, x, z) : stretch ? undefined : houseShape(id, x, z);
     if (own) stretch = own;
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
     if (own) inst.varied = true;

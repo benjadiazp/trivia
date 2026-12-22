@@ -22,6 +22,7 @@ export const enum Piece {
   Skin = 2,
   Bundle = 3,
   Purse = 4,
+  Staff = 5,
 }
 /** The first piece number that belongs to a look (aliases.ts), past those above. */
 export const LOOK_PIECE = 8;
@@ -29,15 +30,17 @@ export const LOOK_PIECE = 8;
  * What a copy carries, by its 3-bit pick: a mask of pieces. Half carry
  * nothing; the picks' odds are in `kitPick`.
  */
-const SETS = [0, 1 << Piece.Bag, 1 << Piece.Skin, 1 << Piece.Bundle, 1 << Piece.Purse, (1 << Piece.Bag) | (1 << Piece.Skin), (1 << Piece.Purse) | (1 << Piece.Bundle), 0];
+const SETS = [0, 1 << Piece.Bag, 1 << Piece.Skin, 1 << Piece.Bundle, 1 << Piece.Purse, (1 << Piece.Bag) | (1 << Piece.Skin), (1 << Piece.Purse) | (1 << Piece.Bundle), 1 << Piece.Staff];
 /** Pick weights for SETS (out of their sum). */
-const ODDS = [46, 14, 10, 10, 12, 3, 5, 0];
+const ODDS = [42, 14, 10, 10, 12, 3, 5, 6];
 /** The kinds that carry nothing on the back (the water carrier's jar rides her shoulder). */
 const NO_BUNDLE = new Set(["water-carrier"]);
+/** Those who walk with a staff now and then (Génesis 32:10; Marcos 6:8): grown men whose model holds nothing. */
+const STAFF = new Set(["israelite-man", "israelite-farmer", "israelite-fisherman"]);
 
 /** The 3-bit pick from a random number in [0, 1), for this kind. */
 export function kitPick(model: string, r: number): number {
-  const odds = ODDS.map((o, i) => (NO_BUNDLE.has(model) && SETS[i] & (1 << Piece.Bundle) ? 0 : o));
+  const odds = ODDS.map((o, i) => ((NO_BUNDLE.has(model) && SETS[i] & (1 << Piece.Bundle)) || (SETS[i] & (1 << Piece.Staff) && !STAFF.has(model)) ? 0 : o));
   let t = r * odds.reduce((a, b) => a + b, 0);
   for (let i = 0; i < odds.length; i++) if ((t -= odds[i]) < 0) return i;
   return 0;
@@ -58,7 +61,9 @@ export function kitShown(pick: N, piece: N, look: N): N {
 const LEATHER = new THREE.Color("#5e4129");
 const DARK_LEATHER = new THREE.Color("#3f2b1b");
 const GOATSKIN = new THREE.Color("#6a4a30");
-const CLOTHS = ["#8f7c5c", "#7a5a3e", "#6e4a3a", "#5d6470", "#857a62"].map((c) => new THREE.Color(c));
+// The bundle's cloth is each person's own (webgpu/dress.ts bundleTint).
+const WHITE = new THREE.Color("#ffffff");
+const WOOD = new THREE.Color("#6e5236");
 
 // One material for every kind's pieces (their colours are the vertices'):
 // one pipeline per level kind, not one per person model.
@@ -262,13 +267,13 @@ export function kitPart(height: number, parts: Part[], bagOnly = false): Part | 
     const bundle = new THREE.SphereGeometry(1, 10, 8);
     bundle.scale(0.15 * k, 0.12 * k, 0.065 * k);
     bundle.translate(0, y, back - 0.05 * k);
-    out.push(piece(bundle, CLOTHS[Math.floor(H * 1000) % CLOTHS.length], body, V(0, y, back), Piece.Bundle));
+    out.push(piece(bundle, WHITE, body, V(0, y, back), Piece.Bundle));
     // The knot's ends over the shoulders.
     for (const s of [1, -1]) {
       const sx = s * 0.09 * k;
       const a = V(sx, y + 0.08 * k, back - 0.04 * k);
       const b = V(sx, topAt(sx) + 0.008 * k, 0);
-      out.push(piece(band(a, b, 0.03 * k, 0.01 * k), CLOTHS[0], body, V(0, y, back), Piece.Bundle));
+      out.push(piece(band(a, b, 0.03 * k, 0.01 * k), WHITE, body, V(0, y, back), Piece.Bundle));
     }
   }
   // The purse: at the belt, in front, a little to the right.
@@ -279,6 +284,29 @@ export function kitPart(height: number, parts: Part[], bagOnly = false): Part | 
     purse.scale(0.045 * k, 0.055 * k, 0.03 * k);
     purse.translate(0.08 * k, y - 0.03 * k, front + 0.02 * k);
     out.push(piece(purse, LEATHER, body, V(0.08 * k, y, front), Piece.Purse));
+  }
+  // The staff: upright in the hand that hangs farther out, to the shoulder.
+  {
+    let [s, reach] = [1, 0];
+    const arm = (v: number) => !torso[v] && pos[v * 3 + 1] > 0.38 * H && pos[v * 3 + 1] < 0.52 * H;
+    for (let v = 0; v < count; v++) if (arm(v) && Math.abs(pos[v * 3]) > reach) [s, reach] = [Math.sign(pos[v * 3]), Math.abs(pos[v * 3])];
+    const hand = V(0, 0, 0);
+    let n = 0;
+    for (let v = 0; v < count; v++)
+      if (arm(v) && pos[v * 3] * s > reach - 0.09 * k) {
+        hand.add(V(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]));
+        n++;
+      }
+    if (n) {
+      hand.multiplyScalar(1 / n);
+      const long = 1.45 * k;
+      const staff = new THREE.CylinderGeometry(0.013 * k, 0.016 * k, long, 6, 4);
+      const at = staff.getAttribute("position");
+      // Not quite straight: cut from a branch.
+      for (let v = 0; v < at.count; v++) at.setX(v, at.getX(v) + 0.01 * k * Math.sin((at.getY(v) / long) * 7));
+      staff.translate(hand.x + s * 0.02 * k, long / 2, hand.z + 0.045 * k);
+      out.push(piece(staff, WOOD, body, hand, Piece.Staff));
+    }
   }
   const geometry = mergeGeometries(out);
   if (!geometry) return null;
