@@ -28,10 +28,12 @@ const SPECS: Record<VfxKind, Spec> = {
   // back (the wide, slow spray read as mist lying on the lake).
   splash: { life: [0.5, 1.1], size: [0.25, 0.7], grow: 1.2, rise: 4.2, drag: 0.3, color: ["#dfeaee", "#ffffff"], alpha: 0.7, glow: false, frame: 0, gravity: 9.8, out: 2.6 },
   // An eruption, seen from kilometres away (creation.ts): the ash column
-  // boiling up, glowing lava thrown out of the vent, and cinders raining down.
+  // boiling up, glowing lava thrown out of the vent, and black cinders thrown
+  // out with it, hard-edged and falling back in arcs (as soft grey puffs
+  // they could not be told from the ash).
   ash: { life: [12, 20], size: [250, 600], grow: 2.5, rise: 260, drag: 0.08, color: ["#3b3734", "#6d6661"], alpha: 0.75, glow: false, frame: 0, out: 15 },
   lava: { life: [2, 4], size: [50, 110], grow: -0.5, rise: 120, drag: 0.05, color: ["#ffb04a", "#ff4a12"], alpha: 1, glow: true, frame: 2, gravity: 60, out: 50 },
-  cinder: { life: [6, 10], size: [60, 140], grow: 0.8, rise: -12, drag: 0.3, color: ["#2c2a29", "#57514c"], alpha: 0.45, glow: false, frame: 0, out: 6 },
+  cinder: { life: [5, 8], size: [45, 100], grow: -0.3, rise: 170, drag: 0.03, color: ["#0f0d0c", "#3d1a10"], alpha: 1, glow: false, frame: 2, gravity: 48, out: 130 },
   // Great hailstones (Josué 10:11), thrown down fast: hard pale dots that
   // fall through the ground before they fade (gabaon.ts puts the dust
   // where they strike).
