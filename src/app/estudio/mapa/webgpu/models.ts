@@ -74,8 +74,10 @@ import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardSh
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
 import { facade } from "./blocks";
-import { dressAlbedo, dressCode, dressable, kitOf } from "./dress";
+import { bundleTint, cardCode, cardColours, cardDress, dressAlbedo, dressCode, dressable, kitOf, lookOfCode } from "./dress";
 import { kitPart, kitShown } from "./kit";
+import { wornPart } from "./garments";
+import { baseOf } from "../aliases";
 import { u } from "./common";
 import { PROCEDURAL } from "../buildings";
 import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } from "../animation";
@@ -297,8 +299,9 @@ export function createGpuModels(
   // correction per part of the body (8 groups: hips, both legs' thigh, shin
   // and foot, the rest above the hips), which the vertex stage puts in
   // front of the baked bone matrices: with no correction a person is drawn
-  // exactly as before. Only the Mixamo family (one skeleton, its joints
-  // known from the retarget; mixamo.ts LEG_JOINTS), not on the phones.
+  // exactly as before. The Mixamo family's joints are known from the retarget
+  // (mixamo.ts LEG_JOINTS), the Meshy people's from their bones
+  // (animation.ts legsOfBones); not on the phones.
   const IK_SLOTS = 96;
   // Per slot: 8 groups × 3 rows, then two rows of measures (?depurar).
   const IK_ROWS = 26;
@@ -332,6 +335,7 @@ export function createGpuModels(
   // stage's node follows the render).
   const animTimeC = uniform(0);
   /** A person's leg joints at its walk and idle rows, into `legs` (once per model). */
+  const legsAt = new WeakMap<THREE.DataTexture, number>();
   const addLegs = (m: number, data: AnimData, tex: THREE.DataTexture) => {
     const L = tex.userData.legs as Legs | undefined;
     const walk = data.clips.walk;
@@ -339,17 +343,22 @@ export function createGpuModels(
     // Not on the phones: no person has legs, so none of the passes run.
     if (!L || !walk || legsReady.has(m) || BUDGET.tier === "low") return;
     const rows = walk.frames + idle.frames;
-    if (legsUsed + rows * LEG_J > LEG_CAP) return;
+    // An alias walks on its base's legs: the same rows.
+    const shared = legsAt.get(tex);
+    if (shared === undefined && legsUsed + rows * LEG_J > LEG_CAP) return;
     const a = legs.array as Float32Array;
-    const base = MAX_MODELS * LEG_HEAD + legsUsed;
+    const base = shared ?? MAX_MODELS * LEG_HEAD + legsUsed;
     const copy = (start: number, frames: number, to: number) => a.set(L.joints.subarray(start * LEG_J * 4, (start + frames) * LEG_J * 4), (base + to * LEG_J) * 4);
-    copy(walk.start, walk.frames, 0);
-    copy(idle.start, idle.frames, walk.frames);
+    if (shared === undefined) {
+      copy(walk.start, walk.frames, 0);
+      copy(idle.start, idle.frames, walk.frames);
+      legs.addUpdateRange(base * 4, rows * LEG_J * 4);
+      legsUsed += rows * LEG_J;
+      legsAt.set(tex, base);
+    }
     a.set([base, walk.frames, idle.frames, idle.seconds, L.restAnkle, 1, 0, 0], m * LEG_HEAD * 4);
     legs.addUpdateRange(m * LEG_HEAD * 4, LEG_HEAD * 4);
-    legs.addUpdateRange(base * 4, rows * LEG_J * 4);
     legs.needsUpdate = true;
-    legsUsed += rows * LEG_J;
     legsReady.add(m);
   };
 
@@ -1022,7 +1031,8 @@ export function createGpuModels(
       // What a person carries (webgpu/kit.ts): the pieces this copy doesn't
       // fold to nothing.
       if (builder.hasGeometryAttribute("kit")) {
-        const shown: N = kitShown(kitOf(vertex.tilt.element(idx).w), uint(attribute("kit", "float")));
+        const code: N = vertex.tilt.element(idx).w;
+        const shown: N = kitShown(kitOf(code), uint(attribute("kit", "float")), lookOfCode(code));
         p.assign(select(shown, p, vec4(0, 0, 0, 1)));
       }
       const n = vec3(normalLocal).toVar();
@@ -1209,11 +1219,13 @@ export function createGpuModels(
     return select(p.lessThan(0.5), vec3(1), c);
   };
   /** The copy's plaster and roof tints, worked out in the vertex stage (from the draw's list, as placeCopy). */
-  const copyTint = (listBaseOf?: N) => {
+  const copyTint = (listBaseOf?: N, dress = false) => {
     const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
     const listBase: N = listBaseOf ?? uint(drawStore.element(at.mul(DRAW_ROWS).add(12)).x);
     const t: N = vertex.tilt.element(copyAt(listBase));
-    return { plaster: varying(decodeTint(t.z)), roof: varying(decodeTint(t.w)) };
+    const own = { plaster: decodeTint(t.z), roof: decodeTint(t.w) };
+    const { plaster, roof } = dress ? cardColours(t.w, own.plaster, own.roof) : own;
+    return { plaster: varying(plaster), roof: varying(roof) };
   };
   /**
    * The tint on a colour: the roof's where `roofness` (what faces up), the
@@ -1231,7 +1243,9 @@ export function createGpuModels(
     const row = (k: number): N => drawStore.element(at.mul(DRAW_ROWS).add(k));
     const local: N = mat4(row(0), row(1), row(2), row(3));
     return {
-      code: varying(vertex.tilt.element(copyAt(uint(row(12).x))).w),
+      // Flat: blended across a face, a number this long loses its last bits,
+      // and the cloth came out speckled with other people's colours.
+      code: (varying(vertex.tilt.element(copyAt(uint(row(12).x))).w) as N).setInterpolation(THREE.InterpolationSamplingType.FLAT),
       // Where on the body, in the model's metres and its own pose (the face is not dyed).
       at: varying(local.mul(vec4(positionGeometry, 1)).xyz),
     };
@@ -1239,14 +1253,19 @@ export function createGpuModels(
   const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string, fade = false, wind: WindMove | null = null) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));
-    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}${fade ? "-f" : ""}${wind ? `-w${wind.kind === "plant" ? wind.height : ""}` : ""}`;
+    // What people carry has one material for every kind, but a kind's pose is
+    // read from its own bones' texture: a material a texture (the same shader).
+    const bones = source.userData.kit && anim ? `-b${anim.texture.id}` : "";
+    const key = `${id}${bones}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}${fade ? "-f" : ""}${wind ? `-w${wind.kind === "plant" ? wind.height : ""}` : ""}`;
     let m = nodeMaterials.get(key);
     if (!m) {
       const masonry = source.userData.masonry as number | undefined;
       // Only the houses carry a tint: people's and trees' pipelines stay as they were.
       const tint = tinted ? copyTint() : null;
       const dress = dressed ? copyDress() : null;
-      const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : source.userData.fronds ? frondGreen : undefined;
+      // Each person's own bundle cloth (its vertices are white).
+      const cloth: N = source.userData.kit ? varying(bundleTint(vertex.tilt.element(copyAt(uint(drawStore.element((uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw) as N).mul(DRAW_ROWS).add(12)).x))).w, uint(attribute("kit", "float")))) : null;
+      const albedo = cloth ? (rgb: N) => rgb.mul(cloth) : tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : source.userData.fronds ? frondGreen : undefined;
       const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted, wind?.kind === "plant");
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
@@ -1326,7 +1345,7 @@ export function createGpuModels(
       drawCounter.array[d] = m * S + slot;
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
       const tinted = tintable(model);
-      const dressed = !tinted && !p.material.userData.kit && dressable(model) ? model : undefined;
+      const dressed = !tinted && !p.material.userData.kit && dressable(model) ? baseOf(model) : undefined;
       const wind = windMove(model);
       const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed, fade, wind));
       mesh.frustumCulled = false;
@@ -1511,11 +1530,15 @@ export function createGpuModels(
     const right: N = cross(vec3(0, 1, 0), dir).normalize();
     const up: N = cross(dir, right);
     m.positionNode = near.add(right.mul(positionLocal.x.mul(across)).add(up.mul(positionLocal.y.mul(ss.z))).mul(scale.mul(size)));
-    const atlas: N = (texture(page.texture, varying(vec2(col, row).add(uv()).div(vec2(COLS, ROWS)))) as N).depth(layer);
+    // A page baked here holds its rows top first (impostors.ts), a loaded one
+    // bottom first: read unflipped, the cards baked here stood on their heads.
+    const cell: N = vec2(col, row).add(uv()).div(vec2(COLS, ROWS));
+    const atlas: N = (texture(page.texture, varying(page.target ? vec2(cell.x, cell.y.oneMinus()) : cell)) as N).depth(layer);
     // A house's tint, as its model has it: the card shows the roof more the
     // higher the view it was baked from (the roof's share of the picture).
-    const tint = copyTint(listBase);
-    const rgb: N = tintAlbedo(atlas.rgb, tint.plaster, tint.roof, varying(row.mul(0.25).add(0.2)));
+    const tint = copyTint(listBase, true);
+    // A person of the crowd in the colours they wear near by (webgpu/dress.ts).
+    const rgb: N = cardDress(atlas.rgb, tint.plaster, tint.roof, tintAlbedo(atlas.rgb, tint.plaster, tint.roof, varying(row.mul(0.25).add(0.2))));
     // Baked in daylight: the light of the hour tints them (dusk, night).
     // [gi hook, row 48] And the light of the land at the copy's foot, as the
     // models round it get it: no step at the hand-off in a valley.
@@ -1596,9 +1619,15 @@ export function createGpuModels(
   // finished before the next starts (they share one depth texture).
   function* bakeCardSteps(model: string, parts: Part[]): Generator<unknown, void, undefined> {
     const object = new THREE.Group();
+    // An alias's card in its own clothes (its first look), not its base's.
+    const code = dressable(model) ? cardCode(model) : 0;
+    const own: THREE.Material[] = [];
     for (const p of parts) {
       let mat = bakeMaterials.get(p.material);
-      if (!mat) {
+      if (code && !p.material.userData.kit) {
+        const at: N = varying((uniform(p.local.clone()) as N).mul(vec4(positionGeometry, 1)).xyz);
+        own.push((mat = standardNodeMaterial(p.material as THREE.MeshStandardMaterial, (rgb: N) => dressAlbedo(model, rgb, float(code), at))));
+      } else if (!mat) {
         const masonry = p.material.userData.masonry as number | undefined;
         mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material;
         bakeMaterials.set(p.material, mat);
@@ -1617,6 +1646,7 @@ export function createGpuModels(
       light: bakeLight(scene),
       warm: warm ? (into) => warm(object, into as never) : undefined,
     });
+    for (const m of own) m.dispose();
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
     addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
@@ -1709,39 +1739,60 @@ export function createGpuModels(
       addDraws(model, level, lvl);
       return;
     }
-    const anim = MODELS[model].anim;
-    // A Mixamo person's texture is made from its level's skeleton (animation.ts).
-    const mixamo = anim?.family === "mixamo";
-    const clips = anim && !mixamo ? animTexture(anim) : Promise.resolve(null);
-    modelLoader(renderer).load(
-      MODELS[model].files[level],
-      async (gltf) => {
-        const texture = mixamo ? await animTexture(anim, gltf.scene.userData.mixamoRig, model) : await clips;
-        if (mixamo && texture) addLegs(indexOf(model), anim, texture);
-        const parts: Part[] = [];
-        gltf.scene.updateMatrixWorld(true);
-        gltf.scene.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-          material.envMapIntensity = 0.6;
-          // Its fronds' grey tips, green (webgpu/sway.ts).
-          if (model === "date-palm") material.userData.fronds = true;
-          if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
-          parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
-        });
-        // What a generic person may carry, on the near levels (webgpu/kit.ts).
-        if (texture && level < L - 1 && dressable(model)) {
-          const kit = kitPart(MODELS[model].meters[1], parts);
+    const { anim } = MODELS[model];
+    void loadedParts(baseOf(model), level).then(
+      ({ parts: body, texture }) => {
+        if (disposed) return;
+        if (texture && anim) addLegs(indexOf(model), anim, texture);
+        const parts = [...body];
+        // What a generic person may carry, on the near levels (webgpu/kit.ts), or an alias wears on all of them.
+        if (texture && dressable(model)) {
+          const height = MODELS[model].meters[1];
+          const kit = baseOf(model) !== model ? wornPart(model, height, body, level) : level < L - 1 ? kitPart(height, body) : null;
           if (kit) parts.push(kit);
         }
         const lvl: Level = { parts, draws: [], anim: texture ? anim : undefined, texture: texture ?? undefined };
         list[level] = lvl;
         addDraws(model, level, lvl);
       },
-      undefined,
       () => (list[level] = "failed")
     );
+  };
+  /**
+   * A level's file, read once: an alias (aliases.ts) draws its base's own
+   * geometry, pictures and bones, so a Philistine costs no memory beside the
+   * Greek man he is made from.
+   */
+  const files = new Map<string, Promise<{ parts: Part[]; texture: THREE.DataTexture | null }>>();
+  const loadedParts = (model: string, level: number) => {
+    const key = `${model}#${level}`;
+    let p = files.get(key);
+    if (!p) {
+      const { anim, files: levelFiles } = MODELS[model];
+      // A Mixamo person's texture is made from its level's skeleton (animation.ts).
+      const mixamo = anim?.family === "mixamo";
+      const clips = anim && !mixamo ? animTexture(anim, undefined, model) : Promise.resolve(null);
+      p = modelLoader(renderer)
+        .loadAsync(levelFiles[level])
+        .then(async (gltf) => {
+          const texture = mixamo ? await animTexture(anim!, gltf.scene.userData.mixamoRig, model) : await clips;
+          const parts: Part[] = [];
+          gltf.scene.updateMatrixWorld(true);
+          gltf.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
+            material.envMapIntensity = 0.6;
+            // Its fronds' grey tips, green (webgpu/sway.ts).
+            if (model === "date-palm") material.userData.fronds = true;
+            if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
+            parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
+          });
+          return { parts, texture };
+        });
+      files.set(key, p);
+    }
+    return p;
   };
 
   // --- The copies ----------------------------------------------------------------

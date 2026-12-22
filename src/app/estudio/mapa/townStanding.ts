@@ -163,5 +163,13 @@ export function sampleFootprint(ground: (x: number, z: number) => number, x: num
 }
 /** Points across a footprint: 3×3 for a house, a point every ~15 m for a great building. */
 export const samplesFor = (hw: number, hd: number) => Math.min(12, Math.max(3, Math.ceil((2 * Math.max(hw, hd)) / (15 * METER)) + 1));
+/** A person's build: how much wider and deeper than their model (webgpu/dress.ts gives them their clothes). */
+export function buildOf(id: string, x: number, z: number): [number, number, number] {
+  // Most about as modelled, a few clearly thin or stout (squared: more in the middle).
+  const h = hashOf(x, z, 8) * 2 - 1;
+  const b = h * Math.abs(h) * (id === "israelite-child" || id === "girl" ? 0.06 : 0.13);
+  return [1 + b, 1, 1 + b * 1.25];
+}
+
 /** Whether the houses are varied (?variar=0 or the worker's setHouseVariety: as modelled). */
 export const houseVariety = () => VARY;

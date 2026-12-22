@@ -531,6 +531,10 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       inst.position.set(x, y, z);
       inst.yaw = yaw;
     };
+    // Its passes didn't compile, or its places can't be read back: the town
+    // takes its crowd back to the CPU (townCrowds.ts).
+    let failed = false;
+    let missed = 0;
     const readBack = async () => {
       reading = true;
       const asked = performance.now() / 1000;
@@ -564,8 +568,14 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
           for (let m = 0; m < M; m++) settle(N + m, q[m * 4] + cx, q[m * 4 + 1], q[m * 4 + 2] + cz, q[m * 4 + 3], since);
         }
         lastReadAt = asked;
-      } catch {
-        // The renderer went away meanwhile (the page closed).
+        missed = 0;
+      } catch (e) {
+        // The renderer went away meanwhile (the page closed), or, time after
+        // time with the page still here, the reading itself fails.
+        if (!disposed && ++missed >= 5) {
+          failed = true;
+          console.warn("a town's crowd can't be read back from the GPU: stepped on the CPU", e);
+        }
       } finally {
         stateBack.release();
         membersBack?.release();
@@ -600,13 +610,19 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       const ticket = ++compiling;
       driven.renderer
         .compileComputeAsync(passes)
-        .catch(() => {})
-        .finally(() => {
-          if (disposed || ticket !== compiling) return;
-          compiled = true;
-          dirty = true;
-          o.requestRender();
-        });
+        .then(
+          () => {
+            if (disposed || ticket !== compiling) return;
+            compiled = true;
+            dirty = true;
+          },
+          (e) => {
+            if (disposed || ticket !== compiling) return;
+            failed = true;
+            console.warn("a town's crowd didn't compile for the GPU: stepped on the CPU", e);
+          }
+        )
+        .finally(() => o.requestRender());
     };
     return {
       /** This frame's passes (none when there is nothing to step or write). */
@@ -628,6 +644,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         return passes;
       },
       placed,
+      failed: () => failed,
       /** Each frame for a town near the camera: the waits and new trips here, the walking on the GPU. */
       step(dt: number, relief: number) {
         reliefU.value = relief;
@@ -697,6 +714,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       o.requestRender();
       return {
         step: t.step,
+        failed: t.failed,
         setGround: t.setGround,
         report: t.report,
         shader: t.shader,

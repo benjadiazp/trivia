@@ -118,7 +118,96 @@ woman, Greek, Egyptian man and woman) now each wear their own colours:
   half carry nothing; the water carrier never a bundle); the shader folds
   away the pieces it doesn't carry. `?llevar=N` gives everyone set N
   (`SETS` in kit.ts), to look at them.
-- Not yet: the far cards keep the model's colours and carry nothing; the
-  bundle's cloth is one of five fixed colours per kind, not per person;
-  staffs (many models already hold one) and builds (stouter, thinner) are
-  not done.
+
+### People made from other people: aliases (2026-12-22)
+
+No Meshy credits, so new people reuse a model that is already rigged.
+
+- **What an alias is** (`src/data/aliases.json`, `aliases.ts`): a new id
+  with a `base` (its files, bones, clips and size), one or more `looks`
+  (a fixed colour for each named part of the base, and `bands` painted by
+  height) and what it `wears` (pieces built in code). It works wherever a
+  model id does: crowds, stories, the workbench, name tags and cards, far
+  cards. `npm run check:mapa` checks bases, parts, colours and pieces.
+- **Parts**: `scripts/models/dress-zones.mjs` splits a base's colours into
+  clusters; `bases` in aliases.json names them (tunic, mantle, belt...). A
+  new base goes in `BASES` there and in `bases`.
+- **Pieces** (`webgpu/garments.ts`): caps, crowns, turbans, wigs, beards,
+  aprons, loads, a lyre, a staff. Each is fitted to its base's mesh when it
+  loads and rides the bones under it, on all three levels.
+- **Far cards**: baked with the alias's first look and what it wears.
+- **Where they walk** (`cityProfiles.ts` `castOf`): Philistines in Filistea,
+  Babylonians, Assyrians and Persians in their cities, Canaanites before
+  Israel, Egyptian priests and nobles in Egypt; carpenters, potters, porters,
+  beggars, girls, sailors, singers and tax collectors by town and age;
+  Midianite caravans before 1100 a.E.C. (`travel.ts`).
+- **Characters**: Eliseo, Taré (until he dies in Harán), Benjamín (from the
+  way to Egypt) and Judá appear in the stories that name them. Débora, Rut,
+  Noemí, Booz and Ana are ready but have no event on the map: only the
+  workbench shows them.
+- **Found on the way and fixed**: the dress code was blended across each
+  face and lost its last bits (cloth speckled with other colours), and every
+  card baked in the browser was upside down.
+
+What the looks rest on (all in our own words):
+
+- Clothes in general, beards, hair, headgear: Perspicacia «Indumentaria»,
+  «Barba», «Cabello», «Prenda para la cabeza», «Vestido oficial». Common
+  people mostly went bareheaded or under the mantle; a cap marks rank or
+  another nation (Daniel 3:21; Ezequiel 23:14, 15).
+- Assyrians, Philistines, Persians, Canaanites, Egyptians: the soldiers'
+  colours in `plans/research/references-ot.md` and `references-nt.md`, on
+  people without weapons.
+- Trades: Perspicacia «Alfarero», «Recaudador de impuestos»; the Levite
+  singers' white linen, 2 Crónicas 5:12.
+- Débora, Rut, Noemí, Booz, Ana, Eliseo, the Midianites, José's brothers and
+  the courts of Egypt and Babylon: how the recent illustrations of «Lecciones
+  que aprendo de la Biblia» show them. Sailors and Greek women: «Testimonio
+  cabal», pages 198 and 204.
+- Taré, Benjamín and Judá: no particular source for their look; period
+  clothes in colours that tell them apart.
+
+### Builds, bundles, cards and feet (2026-12-22)
+
+- **Builds** (`townStanding.ts` `buildOf`): a generic person is up to 13%
+  narrower or wider than the model (a child 6%), most of them near it.
+- **Staffs**: built (set 7 in kit.ts, `?llevar=7`) but given to nobody: it
+  rides the hand, upright on a man who stands, but level behind him as his
+  arm swings in the walk. It needs a walk that holds that arm (as the water
+  carrier's `freeze`).
+- **Bundles**: tied in one of eight cloths, by the copy's own code.
+- **Far cards of the generic people** take the copy's wool and dye
+  (`dress.ts` `cardDress`), told apart by how coloured the picture is, not
+  by a mask; they still don't show what the copy carries. A card's shader
+  has no room for another number between its stages (16): the colours travel
+  in the two a house's tints use.
+- **Feet on hills for the Meshy-rigged people**: their files have the baked
+  bone matrices but no skeleton, so `scripts/models/meshy-legs.mjs` works
+  out each leg joint as the spot two bones move alike (0.8 to 4.2 mm off at
+  worst) into `src/data/meshy-legs.json`. **Run it again after importing one
+  of the 12.** Read back in Jerusalén, year 30: the water carriers' planted
+  feet from 1.3 cm off the ground to 0.2 (worst 3.3 to 0.8), as the Mixamo
+  people. On a 31° slope everyone keeps 5 to 9 cm: the limit on how far a
+  robe's leg may bend. The elder's model stands 41 cm beside its own middle
+  (the staff counts in its box), so on that slope he is still in the ground.
+- **The GPU crowds' way back**: if a town's passes don't compile, the
+  hand-over throws or five read-backs in a row fail, its people are stepped
+  on the CPU for good, with a warning in the console. Tried by making the
+  compile fail: 58 of 60 people walked on.
+- **Not done**: look-at, grabbing, and the flocks on the GPU.
+- **What it costs** (Jerusalén, year 30, street level, 1600×900, three runs
+  each back to back on a busy machine, against the build before all of
+  this): a frame 18.5-22.9 ms before and 17.9-26.4 after, so no difference
+  outside the noise; the models' share of the CPU about 0.45 ms more in
+  every run (3.0 to 3.5: more kinds drawn). To be measured again on a
+  quiet machine.
+- **Blotched tunics fixed**: shades of one cloth came as several colour
+  groups and each was dyed apart. `dress.ts` `garmentsOf` dyes those of
+  about the same colour together.
+- **What a fresh pair of eyes still found weak**: the headcloth with a black
+  cord on the generic men looks like today's (it is in the model); an
+  alias's far card can differ from its near clothes when the copy wears its
+  second or third look; bundles are plain balls without a knot; the
+  porter's sack and the carpenter's beam are not held; the Persian, the
+  Canaanite, the Midianite and the Egyptian priest are the least
+  recognizable; a red dress dyed white keeps pinkish folds.
