@@ -1112,7 +1112,7 @@ export async function createMapScene(
     // swap's own frame it was most of a 340 ms one on a slow phone. A newer
     // swap starts it again from the top.
     afterTowns?.cancel();
-    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1 });
+    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1, drawless: true });
   });
   let afterTowns: WorkHandle | null = null;
   // Kept outside the steps: a run cancelled between the roads and the plants

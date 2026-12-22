@@ -207,3 +207,22 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   GPU was busy: **the bank wants a quiet measurement**. Galilea's view idles
   when still, so its frame time says nothing.
 - Each has its tag in `landmarks.json`; `kindOf` takes a variant's number off.
+
+### Green palms, and trees that no longer wait (2026-12-22)
+
+- **The date palm's grey** was in its picture: the outer half of most fronds
+  is a flat light grey. The trunk's grey is darker, so the shader tells them
+  apart and gives the fronds their green (`webgpu/sway.ts` `frondGreen`),
+  for both picture sets. Its offline card had the grey baked in, so it was
+  removed: the card is baked in the browser until `bake-cards.mjs` runs
+  again (it needs the `ktx` tool, which this PC doesn't have).
+- **Why Getsemaní's trees came late**: they were chosen in time but not
+  handed to the GPU. The frame's work queue stops while any shader compiles,
+  since some of its tasks draw, and arriving at Jerusalén starts dozens of
+  compiles. Two tasks that never draw waited with the rest: "after towns" (the
+  fields' layout) and "models place" (the list of copies). They are now marked
+  `drawless` (`frameWork.ts`) and go on. It helps every arrival at a town.
+- From a jump to Getsemaní to its olives drawn, one run each, a busy GPU: over
+  40 s and 31 s before, 11 s after. ~5 s of that is Jerusalén being built,
+  which the fields need first; ~3 s the layout. No console errors, though the
+  first Jerusalén grows the copies' buffers during the compiles.

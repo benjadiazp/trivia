@@ -22,7 +22,7 @@ export type WorkHandle = {
   cancel(): void;
   readonly done: boolean;
 };
-type Entry = { name: string; task: WorkTask; priority: number; idle: boolean; done: boolean; ms: number; steps: number; onDone?: () => void };
+type Entry = { name: string; task: WorkTask; priority: number; idle: boolean; drawless: boolean; done: boolean; ms: number; steps: number; onDone?: () => void };
 
 export type FrameWork = ReturnType<typeof createFrameWork>;
 
@@ -77,20 +77,23 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
     e.onDone?.();
     o.requestRender();
   };
-  const next = (idleToo: boolean) => queue.find((e) => !e.idle) ?? (idleToo ? queue[0] : undefined);
-  /** Runs steps until `ms` are used (or nothing is left). */
-  const run = (ms: number, idleToo: boolean) => {
+  const next = (idleToo: boolean, held: boolean) => (held ? queue.find((e) => e.drawless) : queue.find((e) => !e.idle) ?? (idleToo ? queue[0] : undefined));
+  /** Runs steps until `ms` are used (or nothing is left). `held`: only those that never draw. */
+  const run = (ms: number, idleToo: boolean, held = false) => {
     const until = performance.now() + ms;
-    let e = next(idleToo);
+    let e = next(idleToo, held);
     while (e && performance.now() < until) {
       step(e);
-      e = next(idleToo);
+      e = next(idleToo, held);
     }
   };
   const afterFrame = () => {
     if (disposed) return;
     // Nothing that draws may run while pipelines are compiled (post.warm).
-    if (!o.hold?.()) run(budget(), true);
+    // What only computes goes on: arriving at Jerusalén, dozens of shaders
+    // follow one another for 10-20 s on a busy GPU, and the trees and houses
+    // already chosen waited for the last of them to be placed.
+    run(budget(), true, !!o.hold?.());
     schedule();
   };
   // After the frame is drawn: a message posted from requestAnimationFrame
@@ -124,10 +127,11 @@ export function createFrameWork(o: { moving: () => boolean; requestRender: () =>
   return {
     /**
      * Queues a task (a generator: each `yield` ends a step). `priority`:
-     * lower first (0 the default). Returns a handle to drain or cancel it.
+     * lower first (0 the default). `drawless`: no step of it draws (bakes,
+     * render targets), so it also runs while pipelines compile. Returns a handle to drain or cancel it.
      */
-    add(name: string, task: WorkTask, opts: { priority?: number; idle?: boolean; onDone?: () => void } = {}): WorkHandle {
-      const e: Entry = { name, task, priority: opts.priority ?? 0, idle: !!opts.idle, done: false, ms: 0, steps: 0, onDone: opts.onDone };
+    add(name: string, task: WorkTask, opts: { priority?: number; idle?: boolean; drawless?: boolean; onDone?: () => void } = {}): WorkHandle {
+      const e: Entry = { name, task, priority: opts.priority ?? 0, idle: !!opts.idle, drawless: !!opts.drawless, done: false, ms: 0, steps: 0, onDone: opts.onDone };
       // Stable by priority: after every queued task of the same or a lower number.
       let i = queue.length;
       while (i > 0 && queue[i - 1].priority > e.priority) i--;

@@ -118,13 +118,6 @@
   "middle": 0.88469,
   "from": "/models/daniel-lod2-89298bb681a4.glb"
  },
- "date-palm": {
-  "file": "/models/date-palm-card-d3483f0cd304.ktx2",
-  "tile": 128,
-  "size": 12.66269,
-  "middle": 5.97441,
-  "from": "/models/date-palm-lod2-7a05d2bd5f3b.glb"
- },
  "david": {
   "file": "/models/david-card-4c0edfddc8e9.ktx2",
   "tile": 64,
