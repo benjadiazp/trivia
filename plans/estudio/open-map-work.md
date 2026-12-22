@@ -35,10 +35,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Camp
 
-- Elim's 70 palms and 12 springs (Éxodo 15:27) at its step. R39, stories/camp. S. `camp.ts`, `creation.ts`-style grove or vegetation hook.
-- The tents struck as the march of Números 10 leaves Sinaí. R39. M. `camp.ts`, `tales.ts` (`march`).
-- A story step jumped to directly waits ~2 s on the Mac, ~10-20 s on the phone proxy for its camp. R39. M. `camp.ts` (`camp.prepare`).
-- The camp's crowd still stepped on the CPU, not on the GPU like the towns'. PA #13, Follow-ups 5. M. `camp.ts`, `webgpu/crowd.ts`.
+- A story step jumped to directly: the layout now comes from a worker (phone proxy ~10 s to ~1-2 s), but drawing all its blocks still takes ~5 s. R39. S. `campBlocks.ts`.
 
 ### Water
 
@@ -66,7 +63,6 @@ in budgeted steps, the WebGL path's leftovers).
 - Shadows over the 3 ms budget: skip casters' draws per cascade on the CPU from the models' per-cell index; far cascades at 512. R43, rendering-light ("Bakes, shadows and AO"). M. `webgpu/shadows.ts`, `webgpu/models.ts`.
 - Look at people, trees, crops and terraces casting shadows, and Gabaón's held sun through the story itself (never seen). rendering-light. S. none (look, then fix).
 - A shot of a court (Jerusalén 1000 a.E.C.'s patios) with sky visibility on top of the baked AO; if too dark, see D (court bounce bake). rendering-light ("Light of the land"). S. `webgpu/gi.ts`.
-- Ground cover (dark shrubs) shows through the feast hall's floor at Babilonia. post-processing ("Seen"). S. `babylon.ts`, `webgpu/cover.ts`.
 
 ### Terrain, ground and roads
 
@@ -99,7 +95,6 @@ in budgeted steps, the WebGL path's leftovers).
 - Wall geometry of towns no longer standing stays on the GPU on the normal tier: dispose in `drawWalls`. open finding 6. S. `towns.ts`, `cityWalls.ts`.
 - `towns.hearths()` scans a town's whole model list per frame at street level. open finding 4. S. `towns.ts`.
 - The towns' finishing step (blocks, monuments meshes) spread or moved off the main thread; the towns' swap still ~170 ms on the phone proxy. R45, PA package 6. M. `towns.ts`, `scene.ts` (`onModels`), `farmland.ts`.
-- Babilonia: the town's walkers cross the bridge's street at ground level, under the deck. stories ("The fall of Babilonia"). S. `babylon.ts`, `crowd.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`.
 
 ### People and crowds
@@ -110,8 +105,6 @@ in budgeted steps, the WebGL path's leftovers).
 - The bundle's cloth per person (now five colours per kind); staffs and builds (stouter, thinner). people-and-crowds. S, M. `webgpu/kit.ts`, `webgpu/dress.ts`, `townBuild.ts`.
 - GPU crowds have no automatic fallback to CPU stepping if a town's hand-over fails. PA Follow-ups 5. S. `webgpu/crowd.ts`, `crowd.ts`.
 - The towns' `walkers` (flocks) still stepped on the CPU. PA #13. L. `towns.ts`, `webgpu/crowd.ts`.
-- A company's symbolic size freezes when its step ends (outsized figures zooming in after it). bug-reports-and-reviews. S. `story.ts`.
-- The tales' people can't kneel or fall on their faces: use the Mixamo `kneel`/`bow` clips where the character is in the Mixamo family. weather ("Stories told with the weather"). S. `tales.ts`.
 
 ### Countryside and plants
 
@@ -138,14 +131,9 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Stories
 
-- Compile a story's models and effects ahead (title-card warm; package 6's async pipelines may cover it: verify with `--hitch story` and `cine`). PA #5. M. `story.ts`, `scene.ts`.
 - Cine's React work (`performWorkUntilDeadline` up to 400 ms; the Cine hitch 333 ms Mac, 1.3 s phone proxy). PA package 0, 4. M. `BibleMap.tsx`, `StoryPlayer.tsx`.
-- Shots for more steps. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
-- The journeys' red arcs and the names stay up inside filmed story shots (all stories). weather ("Left"), open finding 9. S. `scene.ts`, `cinema.ts`.
-- The plain white smoke pillar near Guilgal reads as a placeholder. open finding 9. S. `story.ts`, `vfx.ts`.
-- `ctx.cue` cues are not restored when seeking. stories ("Music"). S. `score.ts`.
-- Creation: a lava flow on the ground; check the new particles (`ash`, `lava`, `cinder`) on WebGPU. R38, stories. M. `creation.ts`, `webgpu/vfx.ts`.
-- Writing in the world (the wall at Babilonia, inscriptions, signs) as canvas textures on surfaces. R45. M. `babylon.ts`, `labels.ts`.
+- Shots for more steps: seven more done 2026-12-23 (stories.md); most lesser-known steps still have none. The ascension shows nobody going up and no cloud hiding him; Nínive reads sparse close in. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
+- Writing in the world: `inscription.ts` carves any text on a surface (Belsasar's wall, the altar of Hechos 17:23). Left: other accounts that give the words. R45. S. `inscription.ts`.
 - The Flood scene (needs B first). R "Still open from earlier rounds". L. new story module.
 
 ### UI
