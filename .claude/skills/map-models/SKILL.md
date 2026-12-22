@@ -168,8 +168,9 @@ with the clock; standing and walking blend. A model without `anim` in
 plays the baked clips. The Mixamo family's feet are also set on the
 ground near the camera each frame (webgpu/models.ts `makeIk`,
 plans/estudio/people-and-crowds.md "Feet on hills"): it needs the leg joints the Mixamo
-bake keeps (mixamo.ts `LEG_JOINTS`), so a Meshy-rigged person doesn't get
-it. About 6 credits a person:
+bake keeps (mixamo.ts `LEG_JOINTS`). The Meshy-rigged people get it from
+`src/data/meshy-legs.json`: run `node scripts/models/meshy-legs.mjs` again
+after importing any of them. About 6 credits a person:
 
 1. `check_rigging` (1) on the model's Meshy task (`m3d_task` in the batch
    files of `~/trivia-research-cache/scratchpad/pipeline/`, or `list_tasks`),
