@@ -127,7 +127,7 @@ in budgeted steps, the WebGL path's leftovers).
 - The bench on Windows: its lock's stale-owner check uses `ps -x`, which fails there, so two benches can run at once (and it prints `ps: unknown option -- x`). Found in wave 1 (2026-12-23). S. `scripts/bench-map/guard.mjs`.
 - Opening or stepping a story still draws frames of about 100-150 ms; the first card for a person takes ~89 ms. Found in wave 1 (2026-12-23) (UI agent). M.
 - Distant camps turn into flat dark slabs; drawing all of a camp's blocks after a direct jump still takes ~5 s. Found in wave 1 (2026-12-23). S-M. `campBlocks.ts`.
-- The building work held while shaders compile (frameWork.ts `hold`) leaves ground changes queued for 10-20 s on a busy GPU. The towns' lost reground is fixed (scene.ts `regroundSteps`, 2026-12-22); check the other queued tasks that are cancelled and queued again for the same fault. S.
+- The building work held while shaders compile (frameWork.ts `hold`) leaves ground changes queued for 10-20 s on a busy GPU. The towns' lost reground is fixed (scene.ts `regroundSteps`, 2026-12-22); The other tasks in scene.ts that are cancelled and queued again (after towns, borders, cities, prefetch) were read the same day: each takes the newest whole state, so none loses a change. What is left: the wait itself, for work that draws. M.
 
 ### Stories
 
