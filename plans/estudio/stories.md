@@ -385,6 +385,6 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   frames.
 - **Shots** for the bush (tale `bush`: the thorn bush burns, no angel shown),
   Ur and Moria; nearer ones for Nínive.
-- **Cost:** the march, whole pass, medians 9.7 and 8.7 ms before, 10.0 and
+- **Cost:** the march, whole pass, medians 9.7 and 8.4 ms before, 10.0 and
   8.7 after (GPU shared); draws 109 before, 105 after. The feast, the calm
   and the volcanoes were not timed.

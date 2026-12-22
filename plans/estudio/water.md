@@ -206,6 +206,6 @@ about 0.2 ms a frame is saved. Nothing left to do.
 - **The cut round a hull** is taken where the waves carry each point to; it
   was taken where they started, and high waves covered the hull.
 - **Cost** (PC, GPU shared with other agents, ±1-3 ms): whole pass, Mar
-  Muerto in a storm 6.4 and 6.2 ms before, 6.2 and 6.3 after (medians of 8,
+  Muerto in a storm 7.8 and 6.2 ms before, 6.2 and 6.3 after (medians of 8,
   two rounds back to back); two earlier rounds under load read about double
   after. Not settled: time it again on a quiet machine.
