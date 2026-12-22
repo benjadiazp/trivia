@@ -1,8 +1,8 @@
 # Places of the Bible map: assessment (2026-12-21)
 
 The owner asked for a full assessment of the map's cities and important
-places: what to add and what to fix. This is the result. Nothing in it is
-applied yet except Siló's description (fe5160d).
+places: what to add and what to fix. This is the result. What has been
+applied is listed in "Applied" at the end.
 
 How it was made: an inventory of `src/data/places.json` (79 places: 58
 cities, 16 natural places, 5 regions) against the events, the journeys, the
@@ -234,3 +234,18 @@ verse text before adding them.
 Every new place needs its Perspicacia article read again when it is added
 (the researchers read them, but the "est." coordinates and some "derived"
 years must be settled then), `npm run check:mapa`, and a look on the map.
+
+## Applied
+
+- **Step 1 (2026-12-22).** Betania del otro lado del Jordán moved to
+  32.52, 35.58 (TNM map B10; Perspicacia «Betania»: "algo al S. del mar de
+  Galilea", not identified for sure). Listra moved to the mound north of
+  Hatunsaray (37.602, 32.338). Nebo keeps its point, now described as the
+  Pisgá summit, Ras es-Siyagha (Deuteronomio 34:1), with Jebel en-Neba
+  just south-east. Sinaí keeps Jebel Musa; the about names Ras Safsafa.
+  Puteoli moved to 40.828, 14.126 (the old town's exact point is sea at the
+  terrain's resolution). Text fixed: Belén (Raquel died on the road), Egipto
+  (only Faraón above José), Guilgal ("en la frontera este de Jericó"), Hai
+  (keeps its burning; the about says it was lived in again, date unknown).
+  **Edén not changed**: Perspicacia «Edén» states that the waters of the
+  Flood made the garden disappear; it does not say "probably".
