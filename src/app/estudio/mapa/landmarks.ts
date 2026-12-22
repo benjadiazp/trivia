@@ -43,8 +43,8 @@ export const slug = (text: string) =>
 
 export const gateKey = (town: string, name: string) => `${town}/${slug(name)}`;
 
-/** The kind of thing a model is (houses come in several models per style: house-isr-m0, -m1...). */
-export const kindOf = (model: string): KindInfo | undefined => KINDS[model] ?? KINDS[model.replace(/-m\d+$/, "")];
+/** The kind of thing a model is (houses come in several models per style: house-isr-m0, -m1...; the trees grown in code in variants: oak-0, oak-1..., trees.ts). */
+export const kindOf = (model: string): KindInfo | undefined => KINDS[model] ?? KINDS[model.replace(/-m\d+$|(?<=^(terebinth|oak|juniper|poplar|reeds))-\d+$/, "")];
 
 /** The person a model stands for, if it is a named character. */
 export const personOfModel = (model: string, isPerson: (id: string) => boolean): string | undefined => {

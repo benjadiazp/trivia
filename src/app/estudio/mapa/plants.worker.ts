@@ -9,7 +9,7 @@ import { buildTile, coarseFrom, packLand, sampleTile, smoothLand, ECO_TILE, type
 import { packCandidates, scatterFarTile, scatterTile } from "./plantScatter";
 
 /** A 500 m tile of the ecology: as the main thread has it, or its heights to work it out from. */
-export type TileAsk = { tx: number; tz: number } & ({ tile: Omit<EcoTile, "stamp"> } | { hs: Float32Array; fine: boolean });
+export type TileAsk = { tx: number; tz: number } & ({ tile: Omit<EcoTile, "stamp"> } | { hs: Float32Array; fine: number });
 
 export type PlantsAsk =
   | { type: "init"; land: LandKind[]; rift: { lon: number[]; lat: number[] }; frame: [number, number, number, number] }

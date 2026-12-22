@@ -32,8 +32,8 @@ export type EcologyContext = {
    * data, ~440 m, elsewhere).
    */
   heightAt: (x: number, z: number) => number;
-  /** Are the fine tiles loaded at this world point? */
-  fineAt: (x: number, z: number) => boolean;
+  /** The ground loaded at this world point: 0 the coarse data, 1 a fine tile, 2 an ultra one. */
+  fineAt: (x: number, z: number) => number;
   /** What the photo says the land is, bilinear (water 0-1). */
   land: (lat: number, lon: number) => LandSample;
   /** In the Jordan rift (its lakes and river lie below the sea). */
@@ -165,7 +165,8 @@ export function noise2(x: number, z: number, size: number, seed = 0) {
 export const fbm2 = (x: number, z: number, size: number, seed = 0) => noise2(x, z, size, seed) * 0.65 + noise2(x, z, size * 0.37, seed + 7) * 0.35;
 
 /** A tile's fields on its nodes (plain typed arrays: a worker builds them too, plantWorker.ts). */
-export type EcoTile = { fine: boolean; stamp: number; h: Float32Array; gx: Float32Array; gz: Float32Array; valley: Float32Array; wet: Float32Array; green: Float32Array; sand: Float32Array; water: Float32Array; rift: Uint8Array };
+/** `fine`: how fine the ground under it was when it was worked out (createEcology fineness). */
+export type EcoTile = { fine: number; stamp: number; h: Float32Array; gx: Float32Array; gz: Float32Array; valley: Float32Array; wet: Float32Array; green: Float32Array; sand: Float32Array; water: Float32Array; rift: Uint8Array };
 type Tile = EcoTile;
 
 /** The heights a tile is worked out from: its nodes and 600 m beyond, in metres (rounded to 32 bits, as ever). */
@@ -181,7 +182,7 @@ export function ecoHeights(heightAt: (x: number, z: number) => number, tx: numbe
 type LandCtx = Pick<EcologyContext, "unproject" | "land" | "inRift">;
 
 /** A tile's fields from its heights (ecoHeights) and the photo's land. */
-export function buildTile(tx: number, tz: number, hs: Float32Array, fine: boolean, stamp: number, ctx: LandCtx): EcoTile {
+export function buildTile(tx: number, tz: number, hs: Float32Array, fine: number, stamp: number, ctx: LandCtx): EcoTile {
   const n = N * N;
   const t: Tile = { fine, stamp, h: new Float32Array(n), gx: new Float32Array(n), gz: new Float32Array(n), valley: new Float32Array(n), wet: new Float32Array(n), green: new Float32Array(n), sand: new Float32Array(n), water: new Float32Array(n), rift: new Uint8Array(n) };
   const G = ECO_GRID;
@@ -306,7 +307,16 @@ export function createEcology(ctx: EcologyContext) {
 
   let stamps = 0;
 
-  const build = (tx: number, tz: number): Tile => buildTile(tx, tz, ecoHeights(ctx.heightAt, tx, tz), ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE), ++stamps, ctx);
+  // Its middle and its four corners: a tile across the edge of two ground
+  // tiles, or worked out on a fine one before the ultra one came, is worked
+  // out again too (with a yes or no for the middle it kept the older heights,
+  // so what grew there depended on what had loaded first).
+  const fineness = (tx: number, tz: number) => {
+    let sum = 0;
+    for (const [u, v] of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]]) sum += ctx.fineAt((tx + u) * ECO_TILE, (tz + v) * ECO_TILE);
+    return sum;
+  };
+  const build = (tx: number, tz: number): Tile => buildTile(tx, tz, ecoHeights(ctx.heightAt, tx, tz), fineness(tx, tz), ++stamps, ctx);
 
   const tileOf = (tx: number, tz: number) => {
     const key = `${tx},${tz}`;
@@ -401,12 +411,11 @@ export function createEcology(ctx: EcologyContext) {
       tiles.clear();
       epoch++;
     },
-    /** Finer ground arrived: tiles worked out on the coarse data are worked out again when next read. */
+    /** Finer ground arrived: tiles worked out on coarser data are worked out again when next read. */
     refine() {
       for (const [key, t] of tiles) {
-        if (t.fine) continue;
         const [tx, tz] = key.split(",").map(Number);
-        if (ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE)) {
+        if (fineness(tx, tz) > t.fine) {
           tiles.delete(key);
           epoch++;
         }
@@ -420,7 +429,7 @@ export function createEcology(ctx: EcologyContext) {
     /** A tile as built here (null: not yet), to hand to the worker. */
     tile: (tx: number, tz: number): EcoTile | null => tiles.get(`${tx},${tz}`) ?? null,
     /** What the worker needs to work a tile out: its heights and whether finer ground is under it. */
-    heightsOf: (tx: number, tz: number) => ({ hs: ecoHeights(ctx.heightAt, tx, tz), fine: ctx.fineAt((tx + 0.5) * ECO_TILE, (tz + 0.5) * ECO_TILE) }),
+    heightsOf: (tx: number, tz: number) => ({ hs: ecoHeights(ctx.heightAt, tx, tz), fine: fineness(tx, tz) }),
     /**
      * A tile the worker built from heightsOf, kept unless one was built here
      * meanwhile or the ground changed since (`at`: epoch() when asked).

@@ -3,7 +3,7 @@
 // wind (weather.ts), and the merchant ship's sails fill. Nothing else has a
 // move here, so people and buildings keep the shaders they had. (The fishing
 // boat's sail is modelled rolled on its yard: there is nothing to fill.)
-import { cameraPosition, length, sin, smoothstep, vec2, vec3 } from "three/tsl";
+import { cameraPosition, length, max, min, mix, sin, smoothstep, vec2, vec3 } from "three/tsl";
 import { MODELS } from "../models";
 import { METER } from "../units";
 import { type N, u } from "./common";
@@ -11,10 +11,25 @@ import { weatherNodes } from "./weather";
 
 export type WindMove = { kind: "plant"; height: number } | { kind: "sail" };
 
-const PLANTS = /^(olive-tree|date-palm|acacia|cedar|sycamore-fig|tamarisk|shrub|grapevine|papyrus|terebinth-\d+)$/;
+const PLANTS = /^(olive-tree|date-palm|acacia|cedar|sycamore-fig|tamarisk|shrub|grapevine|papyrus|(terebinth|oak|juniper|poplar|reeds)-\d+)$/;
 
 /** How the wind moves this model, if it does. */
 export const windMove = (model: string): WindMove | null => (model === "merchant-ship" ? { kind: "sail" } : PLANTS.test(model) ? { kind: "plant", height: MODELS[model].meters[1] } : null);
+
+/**
+ * The date palm's fronds, green to their tips: its picture has the outer
+ * half of most of them a flat light grey (sRGB ~117-130, no hue), so whole
+ * groves looked dusty. That grey is told from the trunk's by its lightness
+ * (the trunk's stays under ~114) and takes a frond's green, its light and
+ * dark kept. In the shader, not the files: both sets (WebP, KTX2) and the
+ * card, baked with this material, get it.
+ */
+export function frondGreen(rgb: N): N {
+  const top: N = max(rgb.r, max(rgb.g, rgb.b));
+  const low: N = min(rgb.r, min(rgb.g, rgb.b));
+  const grey = smoothstep(0.15, 0.19, top).mul(smoothstep(0.3, 0.92, low.div(top.max(0.001))));
+  return mix(rgb, vec3(0.4, 0.68, 0.2).mul(top), grey);
+}
 
 /**
  * A plant's vertex pushed by the wind, in world units: `at` the vertex from

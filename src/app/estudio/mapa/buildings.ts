@@ -23,7 +23,7 @@ import * as THREE from "three";
 import { createMasonryMaterial } from "./masonry";
 import { vertexOcclusion, type Solid } from "./vertexAO";
 import modelList from "@/data/models.json";
-import { TEREBINTH_VARIANTS, terebinth, terebinthMeters } from "./trees";
+import { grownTrees } from "./trees";
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 
@@ -729,6 +729,13 @@ function sheaves(level: number) {
   return part(b);
 }
 
+/** A low heap (charcoal, lime, clay): three lifts, not a cone. */
+function heap(b: Builder, x: number, z: number, r: number, h: number, hex: string, sides = 9) {
+  b.round(x, z, r, -0.2, h * 0.4, hex, sides);
+  b.round(x + r * 0.06, z - r * 0.05, r * 0.72, h * 0.4, h * 0.75, hex, sides);
+  b.round(x - r * 0.05, z + r * 0.06, r * 0.4, h * 0.75, h, hex, sides);
+}
+
 /**
  * A lime kiln outside a town: a squat round stone kiln with its stoking
  * mouth, a heap of limestone beside it (Isaías 33:12; Amós 2:1 speak of
@@ -740,15 +747,18 @@ function limeKiln(level: number) {
   b.round(0, 0, 1.5, 2.6, 2.75, "#5e554a", level ? 10 : 16);
   if (level < 2) {
     b.box(-0.5, 0, 2.0, 0.5, 0.9, 2.35, "#1e1915", 0);
-    b.round(3.4, 0.5, 1.1, 0, 0.7, "#cfc6b1", 8, true);
+    heap(b, 3.4, 0.5, 1.2, 0.8, "#cfc6b1");
   }
-  if (level === 0) b.round(-3.1, -0.8, 0.8, 0, 0.6, "#6b5236", 8, true);
+  if (level === 0) heap(b, -3.1, -0.8, 0.9, 0.7, "#6b5236");
   return part(b);
 }
 
 /**
  * A potter's yard (Jeremías 18:2-4): a low shed of poles and a reed roof over
- * the wheel, rows of jars drying in the sun, a heap of clay.
+ * the wheel, rows of jars drying in the sun, a heap of clay, and the kiln they
+ * are fired in (Perspicacia, «Alfarero»: «un horno de alfarería»), a clay
+ * dome open at the top with its fire hole in front. countryside.ts knows where
+ * its smoke comes out (SMOKES).
  */
 function potterYard(level: number) {
   const b = new Builder(7312);
@@ -762,7 +772,169 @@ function potterYard(level: number) {
       b.round(x, z, 0.25, 0, 0.55, "#b07a52", level ? 6 : 9);
       if (level === 0) b.round(x, z, 0.16, 0.55, 0.75, "#a06e48", 8);
     }
-  b.round(-3, 0.5, 1, 0, 0.6, "#8a6a4c", 8, true);
+  heap(b, -3, 0.9, 1, 0.6, "#8a6a4c");
+  // The kiln: a drum, its dome in two steps, the dark vent.
+  const s = level ? 8 : 12;
+  b.round(-3.4, -1.3, 0.95, 0, 0.9, "#96704c", s);
+  b.round(-3.4, -1.3, 0.8, 0.9, 1.3, "#a07a55", s);
+  b.round(-3.4, -1.3, 0.55, 1.3, 1.6, "#8d6747", s);
+  b.round(-3.4, -1.3, 0.32, 1.6, 1.66, "#2c231c", s);
+  if (level < 2) b.box(-3.7, 0, -0.45, -3.1, 0.5, -0.32, "#1e1915", 0);
+  return part(b);
+}
+
+/**
+ * A smith's workshop: a stone shed open in front, the forge with its coals and
+ * two skin bellows (Isaías 44:12; 54:16; Jeremías 6:29), an anvil, a heap of
+ * charcoal, and the ploughshares and mattocks brought to be sharpened
+ * (1 Samuel 13:20). Its smoke comes out of the vent over the forge.
+ */
+function smithy(level: number) {
+  const b = new Builder(7315);
+  const stone = "#a59577";
+  b.box(-2.8, -0.8, -2.2, 2.8, 2.4, -1.75, stone, 0.08);
+  b.box(-2.8, -0.8, -1.75, -2.35, 2.4, 1.8, "#9c8c70", 0.08);
+  b.box(2.35, -0.8, -1.75, 2.8, 2.4, 1.8, "#a08f72", 0.08);
+  b.box(-3, 2.4, -2.4, 3, 2.62, 2.1, "#a88f66", 0.08);
+  b.box(-1.75, 2.62, -1.55, -0.85, 2.95, -0.75, "#4a4038", 0);
+  if (level === 2) return part(b);
+  b.box(-0.1, -0.3, 1.65, 0.1, 2.4, 1.85, "#6b5236", 0.05);
+  // The forge and its coals; the bellows beside it.
+  b.box(-2, 0, -1.7, -0.6, 0.75, -0.6, "#6f6254", 0.05);
+  b.box(-1.6, 0.75, -1.4, -1, 0.85, -0.9, "#e0702c", 0);
+  b.round(0, -1.35, 0.32, 0.2, 0.5, "#5b3d28", 8, true);
+  b.round(0.65, -1.35, 0.32, 0.2, 0.5, "#64452d", 8, true);
+  // The anvil on its block, the trough, the charcoal.
+  b.round(0.2, 0.4, 0.3, 0, 0.55, "#6f5437", 8);
+  b.box(-0.08, 0.55, 0.22, 0.48, 0.72, 0.58, "#3a3836", 0);
+  b.box(1.4, 0, -1.5, 2.2, 0.5, -0.4, "#8d8170", 0.05);
+  heap(b, 4, -0.6, 1, 0.55, "#2b2826");
+  if (level === 0) {
+    b.box(1.45, 0.4, -1.45, 2.15, 0.46, -0.45, "#4c6670", 0);
+    // Ploughshares and mattocks leaning on the wall.
+    for (let i = 0; i < 4; i++) {
+      const z = -0.9 + i * 0.6;
+      b.box(2.85, 0, z, 2.95, 1.15, z + 0.09, "#7a5a3a", 0.05);
+      b.box(2.83, 1.05, z - 0.16, 3, 1.3, z + 0.25, "#4b4844", 0);
+    }
+  }
+  return part(b);
+}
+
+/**
+ * A tannery (Perspicacia, «Curtidor»): a workshop of two rooms and a yard with
+ * the vats: lime to loosen the hair, then the liquor of sumac or oak bark. The
+ * hides dry stretched on frames. Simón's, at Jope, stood by the sea (Hechos
+ * 9:43; 10:32).
+ */
+function tannery(level: number) {
+  const b = new Builder(7316);
+  b.box(-5, -0.8, -4, 0.2, 2.8, 0, "#b9a684", 0.06);
+  b.box(0.2, -0.8, -4, 4, 2.4, -0.4, "#ad9a78", 0.06);
+  b.box(-5.15, 2.8, -4.15, 0.35, 3.05, 0.15, "#a08c69", 0.05);
+  b.box(0.35, 2.4, -4.1, 4.1, 2.6, -0.3, "#a69270", 0.05);
+  if (level === 2) return part(b);
+  b.box(-3, 0, -0.02, -2.1, 1.9, 0.04, "#2c231b", 0);
+  b.box(1.6, 0, -0.42, 2.5, 1.8, -0.36, "#2c231b", 0);
+  // The yard: a terrace of beaten earth, its front (downhill) held by a wall,
+  // clear of the grass. The vats: two of lime, four of the brown liquor.
+  b.box(-5, -2, 0, 1.4, 0.5, 5, "#a8977a", 0.05);
+  const liquor = ["#ddd8c8", "#d5cfbd", "#5d3a22", "#6b4326", "#543420", "#74492a"];
+  for (let i = 0; i < 6; i++) {
+    const x = -3.6 + (i % 3) * 1.9;
+    const z = 1.7 + Math.floor(i / 3) * 1.9;
+    b.round(x, z, 0.78, 0.4, 0.95, "#94866c", level ? 8 : 12);
+    b.round(x, z, 0.62, 0.95, 0.98, liquor[i], level ? 8 : 12);
+  }
+  // The hides on their frames.
+  const hide = ["#d9c7a6", "#cdb996", "#e0d2b6"]; // light: darker ones are drawn as wood or brick (masonry.ts)
+  for (let i = 0; i < 3; i++) {
+    const x = 2.7 + i * 1.75;
+    const z = 1.2 + i * 1.1;
+    for (const s of [-0.75, 0.75]) b.box(x + s - 0.04, -0.2, z - 0.04, x + s + 0.04, 2, z + 0.04, "#6b5236", 0.05);
+    b.box(x - 0.8, 1.92, z - 0.04, x + 0.8, 2, z + 0.04, "#6b5236", 0.05);
+    b.box(x - 0.55, 0.55, z - 0.02, x + 0.55, 1.75, z + 0.02, hide[i], 0.05);
+    if (level === 0) for (const s of [-0.62, 0.42]) b.box(x + s, 0.4, z - 0.018, x + s + 0.2, 0.75, z + 0.018, hide[i], 0.05);
+  }
+  if (level === 0) heap(b, -5.9, 0.4, 0.8, 0.6, "#6d4a2c"); // bark
+  return part(b);
+}
+
+/**
+ * A quarry: the hillside cut back in steps, squared blocks waiting beside
+ * their chips (1 Reyes 5:17; 6:7). Its back (-z) goes into the slope, whose
+ * ground (which can't be dug) comes up to about the top step there.
+ */
+function quarry(level: number) {
+  const b = new Builder(7317);
+  // Light enough to be drawn as bare rock, not as laid stones (masonry.ts).
+  const tone = ["#ccbd9a", "#d2c4a3", "#c8b996", "#cfc09d"];
+  const n = level === 2 ? 3 : 6;
+  const w = 13 / n;
+  // Three steps; each stretch cut to a slightly different depth and height.
+  for (let i = 0; i < n; i++) {
+    const x = -6.5 + i * w;
+    const cut = b.rnd() < 0.4 ? 0.7 : 0;
+    b.box(x, -3, -6, x + w, 1.95 + b.rnd() * 0.3, -3.2, tone[i % 4], 0.05);
+    b.box(x, -3, -3.2, x + w, 1.25 - cut * 0.5, -1.4 + b.rnd() * 0.4, tone[(i + 1) % 4], 0.05);
+    if (level < 2) b.box(x, -3, -1.4, x + w, 0.55 - cut * 0.4, 0.2 + b.rnd() * 0.5, tone[(i + 2) % 4], 0.05);
+  }
+    if (level === 2) return part(b);
+  // Trenches cut round a block still in the rock.
+  b.box(-2.3, 0.3, -1.2, -0.3, 0.95, -0.2, "#d6c9a9", 0.03);
+  // Blocks cut free, and chips.
+  const blocks = [[-5, 1.6, 1.8, 0], [-2.9, 2.3, 1.7, -0.2], [0.9, 2.2, 2, -0.15], [3.9, 2.4, 1.8, -0.3]];
+  for (const [x, z, len, top] of blocks) b.box(x, -1.8, z, x + len, top, z + 0.85, tone[Math.floor(b.rnd() * 4)], 0.05);
+  if (level === 0) {
+    // Broken stone where they squared the blocks, downhill (the ground falls there).
+    for (let i = 0; i < 46; i++) {
+      const x = -5.5 + b.rnd() * 11;
+      const z = 1 + b.rnd() * 3.4;
+      const s = 0.12 + b.rnd() * 0.3;
+      b.box(x, -1.6, z, x + s * 1.6, s * 0.55 - z * 0.27, z + s, tone[i % 4], 0.08);
+    }
+  }
+  return part(b);
+}
+
+/**
+ * A farmstead out among the fields: a flat-roofed house with its upper room,
+ * a walled yard for the animals with a lean-to, an oven and a grain jar or two
+ * (the unwalled settlements in the country round a city: Levítico 25:31).
+ */
+function farmstead(level: number) {
+  const b = new Builder(7318);
+  const wall = "#b8a37e";
+  b.box(-6, -0.9, -5.5, 2, 2.9, -1, wall, 0.05);
+  // The roof's parapet (Deuteronomio 22:8).
+  for (const [x0, z0, x1, z1] of [[-6, -5.5, 2, -5.2], [-6, -1.3, 2, -1], [-6, -5.2, -5.7, -1.3], [1.7, -5.2, 2, -1.3]]) b.box(x0, 2.9, z0, x1, 3.6, z1, "#b09b76", 0.05);
+  b.box(-5.7, 2.9, -5.2, -2.6, 5.2, -2.4, "#bda986", 0.05);
+  b.box(-5.85, 5.2, -5.35, -2.45, 5.4, -2.25, "#a18d69", 0.05);
+  // The yard's wall, its gate in front.
+  const low = "#a3937a";
+  b.box(-6, -0.9, -1, -5.6, 1.35, 5.5, low, 0.08);
+  b.box(5.6, -0.9, -5.5, 6, 1.35, 5.5, low, 0.08);
+  b.box(2, -0.9, -5.5, 5.6, 1.35, -5.1, low, 0.08);
+  b.box(-5.6, -0.9, 5.1, -1, 1.35, 5.5, low, 0.08);
+  b.box(1, -0.9, 5.1, 5.6, 1.35, 5.5, low, 0.08);
+  // The lean-to for the animals.
+  b.slope(2.4, 5.6, -5.1, 2.3, -1.6, 1.8, 0.16, "#a88d5e");
+  if (level === 2) return part(b);
+  for (const x of [2.6, 5.3]) b.box(x, -0.4, -1.85, x + 0.14, 1.75, -1.7, "#6b5236", 0.05);
+  b.box(-2.4, 0, -1.02, -1.4, 1.9, -0.95, "#2c231b", 0);
+  b.box(-4.6, 1.5, -1.02, -4.1, 1.95, -0.95, "#2c231b", 0);
+  b.box(-2.62, 3, -3.9, -2.56, 4.7, -3.1, "#2c231b", 0);
+  // Steps up to the roof, outside.
+  for (let i = 0; i < (level ? 4 : 8); i++) {
+    const k = level ? 2 : 1;
+    b.box(2, -0.4, -1.3 - (i + 1) * 0.42 * k, 2.8, 2.9 - (level ? 0.72 * (3 - i) : 0.36 * (7 - i)), -1.3 - i * 0.42 * k, "#ab9772", 0.04);
+  }
+  b.round(-4.3, 3.6, 0.6, 0, 0.55, "#9a6f4c", level ? 8 : 12, true);
+  if (level === 0) {
+    b.round(-0.6, -0.55, 0.28, 0, 0.6, "#b07a52", 8);
+    b.round(0.1, -0.5, 0.24, 0, 0.5, "#a06e48", 8);
+    b.box(3.2, 0, -4.8, 5, 0.45, -4.3, "#8d8170", 0.05); // manger
+  }
   return part(b);
 }
 
@@ -877,7 +1049,7 @@ add("loom", "prop", [1.8, 2, 0.2], loom);
 add("booth", "prop", [2.8, 2.6, 2.6], booth);
 add("woodpile", "prop", [3, 1, 1], woodpile);
 // Trees grown in code (trees.ts), until the woods have models of their own.
-for (let v = 0; v < TEREBINTH_VARIANTS; v++) add(`terebinth-${v}`, "prop", terebinthMeters(v), (l) => terebinth(v, l));
+for (const t of grownTrees()) add(t.id, "prop", t.meters, t.build);
 for (let v = 0; v < 3; v++) {
   add(`laundry-${v}`, "prop", [2.5, 1.8, 0.1], (l) => laundry(v, l));
   add(`drying-mat-${v}`, "prop", [1.5, 0.06, 1.1], (l) => mats(v, l));
@@ -888,7 +1060,11 @@ add("bread-oven", "prop", [1.3, 0.8, 0.95], oven);
 add("hand-mill", "prop", [1.1, 0.3, 0.6], handMill);
 add("sheaves", "prop", [0.9, 1.1, 0.9], sheaves);
 add("lime-kiln", "prop", [9, 2.8, 6], limeKiln);
-add("potter-yard", "prop", [10, 2.4, 4], potterYard);
+add("potter-yard", "prop", [10.5, 2.4, 4.6], potterYard);
+add("smithy", "prop", [7.4, 2.95, 4.6], smithy);
+add("tannery", "prop", [12.6, 3.05, 8.6], tannery);
+add("quarry", "prop", [13, 2.3, 10.4], quarry);
+add("farmstead", "prop", [12, 5.4, 11], farmstead);
 add("cedar-logs", "prop", [2.6, 1.9, 8], cedarLogs);
 add("cedar-log", "prop", [0.7, 0.7, 10], cedarLog);
 for (const burned of [false, true]) {

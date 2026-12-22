@@ -14,7 +14,7 @@ type Item = { id: string; kind: string; source: "meshy" | "code"; meters: number
 const SAVED_KEY = "mapa-escenas-prueba";
 
 const ANIMALS = /^(donkey|sheep|goat|camel|ox|elephant|giraffe|zebra|bear|ostrich|horse|deer|whale|dolphin|lion|cattle|cow|dog|leopard|wolf|eagle|dove|raven|fish|snake|bird)/;
-const PLANTS = /^(date-palm|olive-tree|cedar|acacia|sycamore|tamarisk|shrub|papyrus|grapevine|oak|fig|pine|reed)/;
+const PLANTS = /^(date-palm|olive-tree|cedar|acacia|sycamore|tamarisk|shrub|papyrus|grapevine|oak|terebinth|juniper|poplar|fig|pine|reed)/;
 // The list's groups, from the id and the size (the data's kinds only say prop or hero).
 const group = (i: Item) => {
   const id = i.id;

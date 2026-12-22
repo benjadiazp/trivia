@@ -806,12 +806,15 @@ export async function createMapScene(
   let hearthKey = "";
   let hearthSeen: ReturnType<typeof towns.hearths> | null = null;
   let hearthStops: (() => void)[] = [];
+  let kilnSeen: ReturnType<typeof countryside.smokes> | null = null;
   const lightHearths = () => {
     const list = towns.hearths();
     // The same list until the towns near the camera change (towns.ts).
-    if (list === hearthSeen) return;
+    const kilns = countryside.smokes();
+    if (list === hearthSeen && kilns === kilnSeen) return;
     hearthSeen = list;
-    const key = list.map((h) => `${h.x.toFixed(4)},${h.z.toFixed(4)}`).join(";");
+    kilnSeen = kilns;
+    const key = [...list.map((h) => `${h.x.toFixed(4)},${h.z.toFixed(4)}`), ...kilns.map((k) => `${k.x.toFixed(4)},${k.y.toFixed(4)},${k.z.toFixed(4)}`)].join(";");
     if (key === hearthKey) return;
     hearthKey = key;
     for (const stop of hearthStops) stop();
@@ -819,6 +822,8 @@ export async function createMapScene(
       const at = new THREE.Vector3(h.x, groundY((h.z - z0) / perLat, (h.x - x0) / perLon) + (h.camp ? 0.3 : 3.5) * 0.0001, h.z);
       return h.camp ? [vfx.source("fire", at, 14, 0.6, 1), vfx.source("smoke", at, 2, 0.5, 1.5)] : [vfx.source("smoke", at, 0.6, 0.3, 1)];
     });
+    // [countryside hook, row 29] The lime kilns and the potters'.
+    for (const k of kilns) hearthStops.push(vfx.source("smoke", new THREE.Vector3(k.x, k.y, k.z), k.rate, k.spread, k.scale));
   };
   let lastVfx = performance.now() / 1000;
   let townModels: import("./models").ModelInstance[] = [];
@@ -1112,7 +1117,7 @@ export async function createMapScene(
     // swap's own frame it was most of a 340 ms one on a slow phone. A newer
     // swap starts it again from the top.
     afterTowns?.cancel();
-    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1 });
+    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1, drawless: true });
   });
   let afterTowns: WorkHandle | null = null;
   // Kept outside the steps: a run cancelled between the roads and the plants
@@ -1483,11 +1488,19 @@ export async function createMapScene(
     lastCamp = campNow;
     prof.end("camp");
     // Smoke and campfires only close in, and only while the map is alive.
+    // [countryside hook, row 29] Nothing grows on the workplaces' yards.
+    if (countryside.yardsChanged()) {
+      vegetation.reset();
+      grass.reground();
+      cover.reground();
+      flora.reground();
+    }
     if (lifeOn && distance < 0.3 && !today && !pv) lightHearths();
     else if (hearthKey) {
       for (const stop of hearthStops) stop();
       hearthStops = [];
       hearthKey = "";
+      hearthSeen = kilnSeen = null;
     }
     const vfxNow = performance.now() / 1000;
     prof.begin("vfx");

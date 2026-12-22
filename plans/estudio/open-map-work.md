@@ -100,14 +100,15 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Countryside and plants
 
-- Smiths, tanners, quarries, farmsteads and hamlets. R29, countryside-and-plants. M each. `countryside.ts`, `buildings.ts`.
-- Kiln smoke. R29. S. `countryside.ts`, `vfx.ts`.
-- The props are plain copies (a new ground reaches them only with a new set); the kiln's spot found once per layout. countryside-and-plants. S. `countryside.ts`.
-- The farmland's parcels laid out in a worker (a few ms a frame near the camera; its mask raster seen at 20-35 ms in a frame). R45, rendering-webgpu ("WebGPU only"). M. `farmland.ts`, `plants.worker.ts`.
-- Fields depend on which tiles were loaded when a town was laid out; the woods round Nazaret thin. countryside-and-plants ("Known"). M. `farmland.ts`, `ecology.ts`.
-- Forests from afar: a bigger far budget (6,000 copies; the Lebanon's cedars reach it). R7. S. `vegetation.ts`, `memory.ts`.
-- Trees grown in code (plans/3d-workflow.md, `trees.ts`): oak, juniper, poplar and reeds next to the terebinth; the terebinth's crown reads grey and pale up close; its far cards never judged by eye. From bucket C. M. `trees.ts`, `plantScatter.ts`.
-- Elim's palm fronds look grey; trees by Getsemaní appear several seconds after arriving. Found in wave 1 (2026-12-23). S. `vegetation.ts`, models' tint.
+- Hamlets (a few houses together, away from the towns). R29, countryside-and-plants (2026-12-22). M. `countryside.ts`.
+- The Jordán's bank with its new reeds and poplars: measure on a quiet machine (low on the bank, best windows 8-23 ms before and 12-19 after on a busy one: undecided). countryside-and-plants (2026-12-22). S. `plantScatter.ts`.
+- The cards of the date palm, the lime kiln, the potter's yard and the four new workplaces: bake them with `bake-cards.mjs` on the Mac (baked in the browser meanwhile). countryside-and-plants (2026-12-22). S.
+- The far trees at the Jordán on a first arrival differ from what the main thread would plant (`fingerprint` `farSame: false`; true with `?plantas=principal`, one run each on 2026-12-22). S. `plantJobs.ts`, `vegetation.ts`.
+- A few plants stood in the Nilo's water before the last limits; look again close to its edge and to the lake's. S. `plantScatter.ts`.
+- The quarry reads as slabs laid on the slope, with wedge ends (the ground can't be cut). S. `buildings.ts`.
+- Owner: is it right to show no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19, 20)? `countryside.ts`.
+- From the review: undergrowth and greener ground under Galilea's woods (the lime-green tops end in a hard edge), trees on snow read as pale specks, the small plants' disc round the view's centre, a spring and green ground at Elim. countryside-and-plants (2026-12-22). M. `webgpu/ground.ts`, `grass.ts`, `groundCover.ts`.
+- `vegetation.fingerprint` says the near tiles differ from the worker's at Elim (before 2026-12-22 too). S. `plantJobs.ts`, `ecology.ts`.
 
 ### Occlusion and performance
 

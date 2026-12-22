@@ -84,7 +84,7 @@ import { LEG_JOINTS, type Legs } from "../mixamo";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
 import { snowLies } from "./weather";
-import { fillSails, plantSway, windMove, type WindMove } from "./sway";
+import { fillSails, frondGreen, plantSway, windMove, type WindMove } from "./sway";
 import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
@@ -1291,7 +1291,7 @@ export function createGpuModels(
       const dress = dressed ? copyDress() : null;
       // Each person's own bundle cloth (its vertices are white).
       const cloth: N = source.userData.kit ? varying(bundleTint(vertex.tilt.element(copyAt(uint(drawStore.element((uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw) as N).mul(DRAW_ROWS).add(12)).x))).w, uint(attribute("kit", "float")))) : null;
-      const albedo = cloth ? (rgb: N) => rgb.mul(cloth) : tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : undefined;
+      const albedo = cloth ? (rgb: N) => rgb.mul(cloth) : tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : source.userData.fronds ? frondGreen : undefined;
       const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted, wind?.kind === "plant");
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
@@ -1837,6 +1837,8 @@ export function createGpuModels(
             if (!mesh.isMesh) return;
             const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
             material.envMapIntensity = 0.6;
+            // Its fronds' grey tips, green (webgpu/sway.ts).
+            if (model === "date-palm") material.userData.fronds = true;
             if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
             parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
           });
@@ -2048,6 +2050,7 @@ export function createGpuModels(
     }
     const handle: WorkHandle = work.add("models place", placeSteps(list, true), {
       priority: -1,
+      drawless: true,
       onDone: () => {
         if (placing === handle) placing = null;
       },

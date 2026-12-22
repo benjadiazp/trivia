@@ -134,6 +134,8 @@ export type CountryTown = {
 
 export type FarmlandContext = {
   ecology: Ecology;
+  /** How fine the ground loaded at a point is (0 coarse, 1 fine, 2 ultra). */
+  fineAt: (x: number, z: number) => number;
   /** Ground height (world y) at full relief, the mesh's own. */
   groundFull: (x: number, z: number) => number;
   /** At the current relief. */
@@ -209,8 +211,7 @@ export function createFarmland(ctx: FarmlandContext) {
   let towns: CountryTown[] = [];
   let year = NaN;
   // Parcels per town, kept while the town's key is the same.
-  const byTown = new Map<string, { key: string; parcels: Parcel[] }>();
-  let nextId = 1;
+  const byTown = new Map<string, { key: string; parcels: Parcel[]; grain: number }>();
   // All parcels of the year, in cells of 250 m for quick lookups.
   const CELL = 250 * METER;
   let grid = new Map<string, Parcel[]>();
@@ -253,8 +254,21 @@ export function createFarmland(ctx: FarmlandContext) {
   const reachOf = (t: CountryTown) => (t.open === "village" ? 650 : Math.min(1700, 850 + (t.r / METER) * 1.2)) * METER;
 
   /**
-   * Lays out one town's parcels (always the same for the same town and
-   * year), a few seeds at a time: it yields now and then so the frame can go
+   * How fine the ground loaded under a town and its fields is (nine points).
+   * Fields follow the slope and keep off water, so a town laid out before its
+   * finer ground came had other fields than one laid out after: it is laid
+   * out again once finer ground has come (update).
+   */
+  const grainOf = (t: CountryTown) => {
+    const d = (t.r + reachOf(t)) * 0.6;
+    let sum = 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) sum += ctx.fineAt(t.x + i * d, t.z + j * d);
+    return sum;
+  };
+
+  /**
+   * Lays out one town's parcels (always the same for the same town, year and
+   * ground; a parcel's id too, which its plants and workers are drawn from), a few seeds at a time: it yields now and then so the frame can go
    * on (a city has a few thousand seeds to try).
    */
   function* layOut(t: CountryTown): Generator<void, Parcel[]> {
@@ -361,10 +375,15 @@ export function createFarmland(ctx: FarmlandContext) {
         for (const [px, pz] of e.points) if (Math.abs(px - x) < 15 * METER && Math.abs(pz - z) < 15 * METER && Math.hypot(px - x, pz - z) < e.width / 2 + 5 * METER) return true;
       return eco.roadDistance(x, z) < 6 * METER;
     };
-    let tried = 0;
+    // By time, not by seeds: a seed may be the first to read several tiles
+    // of the ecology, each worked out then (four seeds took up to 21 ms).
+    let since = performance.now();
     for (const s of seeds) {
       if (out.length >= cap) break;
-      if (++tried % 4 === 0) yield;
+      if (performance.now() - since > 1) {
+        yield;
+        since = performance.now();
+      }
       // Fewer the further out (beyond the near fields, pasture and the wild).
       const rel = (s.d - t.r) / reach;
       const f = eco.sample(s.x, s.z);
@@ -413,7 +432,7 @@ export function createFarmland(ctx: FarmlandContext) {
         hd = Math.max(hd, Math.abs(-(x - cx) * sa + (z - cz) * ca));
         r = Math.max(r, Math.hypot(x - cx, z - cz));
       }
-      const p: Parcel = { id: nextId++, town: t.id, kind, poly: cell, cx, cz, r, angle, terraced, seed: rnd(7), hw, hd };
+      const p: Parcel = { id: (hash2(s.i, s.j, tseed) * 0x7fffffff) | 0, town: t.id, kind, poly: cell, cx, cz, r, angle, terraced, seed: rnd(7), hw, hd };
       // Clear of water, steep rock, roads, streets and the town's own spots:
       // its corners, the middles of its sides and its middle.
       const probes: [number, number][] = [[cx, cz]];
@@ -427,6 +446,10 @@ export function createFarmland(ctx: FarmlandContext) {
       for (let gx = cx - r; gx <= cx + r; gx += step) for (let gz = cz - r; gz <= cz + r; gz += step) if (inside(gx, gz, cell)) probes.push([gx, gz]);
       let ok = true;
       for (const [x, z] of probes) {
+        if (performance.now() - since > 1) {
+          yield;
+          since = performance.now();
+        }
         if (blocked(x, z)) {
           ok = false;
           break;
@@ -446,7 +469,7 @@ export function createFarmland(ctx: FarmlandContext) {
       if (!out.some((q) => Math.hypot(q.cx - gx, q.cz - gz) < q.r)) {
         const f = eco.sample(gx, gz);
         const angle = Math.atan2(f.gx, -f.gz);
-        const g: Parcel = { id: nextId++, town: t.id, kind: CROP.olive, poly: [], cx: gx, cz: gz, r: 0, angle, terraced: f.slope > 0.07, seed: 0.37, hw: 40 * METER, hd: 28 * METER };
+        const g: Parcel = { id: tseed & 0x7fffffff, town: t.id, kind: CROP.olive, poly: [], cx: gx, cz: gz, r: 0, angle, terraced: f.slope > 0.07, seed: 0.37, hw: 40 * METER, hd: 28 * METER };
         g.r = Math.hypot(g.hw, g.hd);
         const ca = Math.cos(angle);
         const sa = Math.sin(angle);
@@ -622,8 +645,38 @@ export function createFarmland(ctx: FarmlandContext) {
   // --- Towns to lay out: nearest first, a little each frame -----------------------
   let focus = { x: 0, z: 0 };
   const queue: CountryTown[] = [];
-  let active: { town: CountryTown; steps: Generator<void, Parcel[]> } | null = null;
+  let active: { town: CountryTown; steps: Generator<void, Parcel[]>; grain: number } | null = null;
+  // Finer ground under a town laid out: how fine it was when last looked at,
+  // so that the fields wait until it has stopped coming.
+  const finer = new Map<string, number>();
+  let looked = 0;
+  const again = () => {
+    const now = performance.now();
+    if (now - looked < 1500) return;
+    looked = now;
+    for (const t of towns) {
+      const e = byTown.get(t.id);
+      if (!e || active?.town.id === t.id || queue.includes(t) || Math.hypot(t.x - focus.x, t.z - focus.z) > 0.6) continue;
+      const grain = grainOf(t);
+      if (grain <= e.grain || t.razed || t.open === "camp") finer.delete(t.id);
+      else if (finer.get(t.id) !== grain) finer.set(t.id, grain);
+      else {
+        finer.delete(t.id);
+        // The ground's own round may still wait its turn (scene.ts regroundSteps).
+        eco.refine();
+        queue.push(t);
+      }
+    }
+  };
   let lastSignature = "";
+  // The longest each part has taken in one go (ms), for ?depurar.
+  const timing = { step: 0, index: 0, start: 0, raster: 0, upload: 0, frame: 0 };
+  const timed = <T>(part: keyof typeof timing, work: () => T): T => {
+    const t0 = performance.now();
+    const out = work();
+    timing[part] = Math.max(timing[part], performance.now() - t0);
+    return out;
+  };
 
   return {
     /** The towns standing (towns.ts), for the year shown. */
@@ -664,6 +717,7 @@ export function createFarmland(ctx: FarmlandContext) {
       focus = { x: target.x, z: target.z };
       const start = performance.now();
       let changed = false;
+      again();
       if (queue.length || active) {
         queue.sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z));
         while (performance.now() - start < budget) {
@@ -671,16 +725,17 @@ export function createFarmland(ctx: FarmlandContext) {
             // Far towns wait until the camera comes (their fields wouldn't show).
             if (!queue.length || Math.hypot(queue[0].x - focus.x, queue[0].z - focus.z) > 0.6) break;
             const town = queue.shift()!;
-            active = { town, steps: layOut(town) };
+            active = { town, steps: layOut(town), grain: grainOf(town) };
           }
-          const step = active.steps.next();
+          const { steps } = active;
+          const step = timed("step", () => steps.next());
           if (step.done) {
-            byTown.set(active.town.id, { key: active.town.key, parcels: step.value });
+            byTown.set(active.town.id, { key: active.town.key, parcels: step.value, grain: active.grain });
             active = null;
             changed = true;
           }
         }
-        if (changed) index();
+        if (changed) timed("index", index);
       }
       // The mask: drawn again round the camera when it has gone a fair way,
       // or when parcels came or went.
@@ -689,7 +744,7 @@ export function createFarmland(ctx: FarmlandContext) {
       if (!drawing && (want || (frontBox && frontVersion !== version))) {
         const x0 = want || !frontBox ? Math.round((target.x - SPAN / 2) / TEXEL) * TEXEL : frontBox.x0;
         const z0 = want || !frontBox ? Math.round((target.z - SPAN / 2) / TEXEL) * TEXEL : frontBox.z0;
-        back.fill(0);
+        timed("start", () => back.fill(0));
         drawing = { x0, z0, queue: all.filter((p) => p.cx + p.r > x0 && p.cx - p.r < x0 + SPAN && p.cz + p.r > z0 && p.cz - p.r < z0 + SPAN), version };
       }
       if (drawing) {
@@ -697,7 +752,10 @@ export function createFarmland(ctx: FarmlandContext) {
           back.fill(0);
           drawing = { ...drawing, queue: all.filter((p) => p.cx + p.r > drawing!.x0 && p.cx - p.r < drawing!.x0 + SPAN && p.cz + p.r > drawing!.z0 && p.cz - p.r < drawing!.z0 + SPAN), version };
         }
-        while (drawing.queue.length && performance.now() - start < budget + 2) raster(back, drawing.x0, drawing.z0, drawing.queue.pop()!);
+        while (drawing.queue.length && performance.now() - start < budget + 2) {
+          const { x0, z0, queue: left } = drawing;
+          timed("raster", () => raster(back, x0, z0, left.pop()!));
+        }
         if (!drawing.queue.length) {
           [front, back] = [back, front];
           frontBox = { x0: drawing.x0, z0: drawing.z0 };
@@ -707,7 +765,8 @@ export function createFarmland(ctx: FarmlandContext) {
           pendingUpload = true;
         }
       }
-      if (pendingUpload && performance.now() - lastUpload > 400) upload();
+      if (pendingUpload && performance.now() - lastUpload > 400) timed("upload", upload);
+      timing.frame = Math.max(timing.frame, performance.now() - start);
       return changed;
     },
     /**
@@ -847,6 +906,10 @@ export function createFarmland(ctx: FarmlandContext) {
     /** The towns of the year as handed over (their outline and the spots they keep: countryside.ts). */
     towns: () => towns,
     version: () => version,
+    timing: () => ({ ...timing }),
+    resetTiming() {
+      for (const k of Object.keys(timing) as (keyof typeof timing)[]) timing[k] = 0;
+    },
     year: () => year,
     dispose() {
       texture.dispose();

@@ -154,6 +154,164 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   ~2,500). To do: measure fps and GPU on a quiet machine (the stalks' layer
   is ~1.4 M triangles, 210² tufts of 32, drawn only when a field is in its
   patch; the owner's 200 m spot read 3.6 M triangles before, 8.2 M after).
-- Known: fields depend on which ground tiles were loaded when a town was
-  laid out (heights from the mesh); the woods round Nazaret stay thin (the
-  photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.
+- Known (fields by load order and Nazaret's thin woods: solved 2026-12-22,
+  below): Edén keeps creation.ts's own trees.
+
+### The trees grown in code, tuned (2026-12-22)
+
+- **The terebinth's crown** was grey and pale for two reasons (`trees.ts`):
+  the leaf cards all carried the crown's outward normal, so a clump on the
+  side away from the eye showed faces whose normal points away, where any
+  surface mirrors the sky; and its materials reflected the sky fully, where
+  the imported models are held to 0.6. Now each side of a card leans its
+  normal to the side it shows, the leaves have no gloss, each clump is light
+  on top and dark below, and each spray has a dark heart. The limbs part
+  into a closed dome (one upright, the next wide), not separate puffs.
+- Its three variants share one height, so the wind's shader is made once, not
+  three times. Triangles: bark 1.4-2.0k, 0.6-0.8k, 0.2k; leaves as before
+  (4.4k, 1.7k, 0.5k).
+- **Judged by eye** in a line-up on open ground beside the cedar, sycamore
+  fig, olive and tamarisk (`debug().showModels`), at 40 m, 100 m, 300 m, 1 km
+  and 3 km: at 300 m and 1 km (its second and third level) it is now as dark
+  as the sycamore fig, a little greener; at 3 km (its card) it can't be told
+  from the others. Shots: `bench/results/plants/{before,after}/line-*.png`.
+
+### Oak, juniper, poplar and reeds grown in code (2026-12-22)
+
+- **What** (`trees.ts`): oak (3 variants, a low dense dark dome), juniper
+  (2, a dark cone), poplar (2, tall and narrow on a pale trunk), reeds (one
+  clump of bent blade cards with plumes). The stand-ins are gone: oaks were
+  the sycamore fig, junipers small cedars, poplars stretched tamarisks, reeds
+  papyrus. Papyrus stays on the Nilo and in the Huleh's marsh.
+- **Where, and from what** (Perspicacia): oaks in Basán, Galaad, Galilea and
+  the Lebanon («Árbol grande», «Bosque»); juniper on the Lebanon («Enebro»: up
+  to 20 m, scale leaves); poplar on the Éufrates and the Jordán, where it
+  makes thickets with the tamarisk («Álamos»; Salmo 137:1, 2); reeds in Egypt,
+  Palestine and Syria on banks and marshes («Caña»: 2.5-5.5 m, a big plume).
+  The Mar Muerto's shore gets none.
+- **The banks were bare**: planting stopped where the photo's water reached
+  0.35, about 250 m from the water drawn. What drinks there now goes down to
+  the edge, reeds last. The drawn edge is at ~0.93 on the Jordán and
+  ~0.75-0.85 on the Nilo (measured with rows of markers), so Egypt has its own
+  numbers. On the Nilo a few plants still stand in the water.
+- **Triangles** (bark + leaves, three levels): oak 1.9-2.3k+4.4k,
+  0.8-0.9k+1.7k, 0.25k+0.5k; juniper 1.1k+4.0k, 0.9k+1.6k, 0.5k; poplar
+  0.9k+3.3k, 0.7k+1.4k, 0.5k; reeds 176, 72, 28. The terebinth is 6.4k.
+- **Frame time**, old and new builds back to back, other agents on the GPU.
+  Lebanon: 10.8-13.1 ms before, 8.0 after (spread too wide to call a gain).
+  The Jordán's bank: 6.4-7.4 ms before, 9.7 after, with some 2,000 clumps
+  where nothing stood. The reeds were then cut (one variant, not two; 44 cards,
+  not 64; three clumps a spot, not four). Hiding them in the page six times
+  then changed nothing measurable (median 12.0 ms with, 11.8 without), but the
+  GPU was busy: **the bank wants a quiet measurement**. Galilea's view idles
+  when still, so its frame time says nothing.
+- Each has its tag in `landmarks.json`; `kindOf` takes a variant's number off.
+
+### Green palms, and trees that no longer wait (2026-12-22)
+
+- **The date palm's grey** was in its picture: the outer half of most fronds
+  is a flat light grey. The trunk's grey is darker, so the shader tells them
+  apart and gives the fronds their green (`webgpu/sway.ts` `frondGreen`),
+  for both picture sets. Its offline card had the grey baked in, so it was
+  removed: the card is baked in the browser until `bake-cards.mjs` runs
+  again (it needs the `ktx` tool, which this PC doesn't have).
+- **Why Getsemaní's trees came late**: they were chosen in time but not
+  handed to the GPU. The frame's work queue stops while any shader compiles,
+  since some of its tasks draw, and arriving at Jerusalén starts dozens of
+  compiles. Two tasks that never draw waited with the rest: "after towns" (the
+  fields' layout) and "models place" (the list of copies). They are now marked
+  `drawless` (`frameWork.ts`) and go on. It helps every arrival at a town.
+- From a jump to Getsemaní to its olives drawn, one run each, a busy GPU: over
+  40 s and 31 s before, 11 s after. ~5 s of that is Jerusalén being built,
+  which the fields need first; ~3 s the layout. No console errors, though the
+  first Jerusalén grows the copies' buffers during the compiles.
+
+### Kiln smoke, and props that follow the ground (2026-12-22)
+
+- **Smoke** over the lime kiln (thick) and the potter's yard (a small fire),
+  from `countryside.smokes()`, lit with the towns' hearths (`scene.ts`
+  `lightHearths`). The yard had no kiln, so it got one: a clay dome with a
+  fire hole (Perspicacia, «Alfarero»: «un horno de alfarería»). Its old card
+  was removed (baked in the browser until `bake-cards.mjs` runs).
+- The hearths' smoke never came back after rising high and returning to the
+  same town (the list seen was not forgotten): fixed.
+- **Props** near enough to see now go with their crew's moving copies, so new
+  ground reaches them the next frame, without a new set of the map's copies.
+  A kiln whose place turns out steep or wet on finer ground is moved. Checked
+  at Capernaúm: 0.00 m off the ground after two regrounds.
+
+### Forests from afar (2026-12-22)
+
+- **16,000 far trees** instead of 6,000 on a computer (`memory.ts` `roomy`:
+  no touch screen and 8 cores or more); tablets keep 6,000 and phones 2,500.
+  The Lebanon keeps a third of its candidates instead of an eighth, Galilea's
+  hills three quarters instead of a quarter; Lebanon and Basán still reach it.
+- Same build, both budgets, GPU finished each frame, busy machine (25th
+  percentile, ms, 16,000 against 6,000): Lebanon 14.4 / 14.9, from low down
+  15.2 / 15.4, Galilea 16.4 / 15.2, Basán 14.8 / 17.4: no difference to see.
+- **Choosing the far woods** was one block of 48-62 ms at the Lebanon, with
+  the old budget too: now a stretch a frame (6-9 ms at most).
+
+### Fields the same every time, and their cost (2026-12-22)
+
+- **The same fields whatever loaded first.** The ecology's tiles now know how
+  fine the ground under them was (their middle and corners: coarse, fine,
+  ultra), not only yes or no, and are worked out again when finer ground
+  comes; a town's fields are laid out again once that has settled
+  (`farmland.ts` `again`), the old ones staying until then. A parcel's id
+  comes from its place, not from a counter, so its trees and workers are the
+  same too. Checked: Nazaret, Capernaúm and Jerusalén, two loads in opposite
+  orders and from opposite sides, the same hash of ids, kinds and outlines.
+  A town may now change its fields once, some seconds after arriving.
+- **No worker for the layout: not needed.** Timed at those three towns, each
+  part's worst: layout step 2.5-21 ms, mask raster 1.4-5.4 ms a parcel,
+  clearing 1-5 ms, index 1 ms, upload about 1 ms of the main thread. The old
+  20-35 ms raster was not seen. The 21 ms was four seeds working out several
+  ecology tiles; the layout now yields by time (1 ms), also inside a seed. On the
+  final build, two loads: layout step 4.8 ms at most, the farmland's whole
+  frame 9.2 ms. `ecology.refine()`: 0.4 ms, 4.9 at most. The parcels are not
+  those of before this change (ids, and the ground they are laid on).
+  `farmland.timing()` in `?depurar` keeps the worst of each.
+- **Galilea's hills are wooded.** Perspicacia, «Galilea»: in antiquity it had
+  a great number of trees, the oak among them. Today's photo is brown there,
+  so they count as at least 0.46 moist (`plantScatter.ts` `galileeHills`).
+
+### Smiths, tanners, quarries, farmsteads (2026-12-22)
+
+Made in code (`buildings.ts`), placed by `countryside.ts` round walled towns
+where the ground allows, each with a worker and a tag (`landmarks.json`):
+
+- **Smithy:** open shed, forge with two bellows, anvil, tools to sharpen
+  (1 Samuel 13:20; Isaías 44:12; 54:16; Jeremías 6:29); it smokes. None from
+  1117 to 1078 a.E.C.: no smith in Israel (1 Samuel 13:19). That verse speaks of the
+  start of Saúl's reign; how long it lasted isn't said. The coast keeps its
+  smiths (verse 20). Checked at Jerusalén in 1100 a.E.C.; no Philistine smithy
+  was seen yet. For the owner to check.
+- **Tannery:** two rooms, vats of lime and of sumac or oak bark, hides on
+  frames (Perspicacia, «Curtidor»). Only within ~250 m of water; Jope has one
+  by the sea (Hechos 9:43; 10:32), Jerusalén none.
+- **Quarry:** three steps cut in a slope of 0.24 or more, blocks and chips
+  (1 Reyes 5:17; 6:7). The ground can't be dug, so the rock stands a little
+  proud of it.
+- **Farmstead:** house with upper room and parapet (Deuteronomio 22:8), walled
+  yard, lean-to, oven; up to two a town, 260 m or more out (Levítico 25:31
+  only speaks of unwalled settlements; the look is a guess). Jerusalén finds
+  no free ground for one among its fields.
+- The masonry picks its texture by colour (`masonry.ts`): bare rock and hides
+  need light tones, or they come out as laid stones, brick or wood.
+
+### A fresh pair of eyes (2026-12-22)
+
+- Fixed after the review: nothing grows on the workplaces' yards
+  (`countryside.onYard`, read by the trees, grass, stones and flowers); heaps
+  of charcoal, lime and clay are low mounds, not cones; the quarry's loose
+  blocks lie flat.
+- Frame times, first build of the day against the last, alternated twice, best
+  quarter of the frames in the best window, a very busy GPU: Galilea from 1 km
+  15.1 and 11.4 ms before, 8.6 and 7.0 after; the Jordán from 1 km 17.2 and
+  12.1, 15.6 and 11.3; low on its bank 8.1 and 22.6, 19.1 and 12.0 (undecided).
+- Seen and left: the hills' ground is bare orange-brown under the trees, with
+  lime-green tops that end in a hard edge; trees on the Lebanon's snow turn
+  into pale specks; the small plants round the view's centre end in a visible
+  disc; Elim has no spring or green ground; the Jordán is drawn as wide as a
+  lake; olive and vine leaves show pale patches.
