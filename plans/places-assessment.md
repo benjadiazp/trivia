@@ -255,3 +255,18 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   (early, kingdom, classical). Modelling choices like the rest of the
   table. Alejandría is still unsized (its great buildings in `sites.json`
   were placed against the default town; left as is).
+- **Step 3 (2026-12-22).** 17 places added for the Acts stops: Samotracia,
+  Anfípolis, Apolonia (the Macedonian one), Cencreas, Asón, Mitilene, Quíos,
+  Samos, Cos, Rodas, Pátara, Tolemaida (Akkó), Cnido, Salmone, Cauda, Plaza
+  del Mercado de Apio, Tres Tabernas (each checked against its Perspicacia
+  article; Rodas, Tolemaida, Cnido and Salmone nudged onto land at the
+  terrain's resolution). pablo-1: the way back through Listra, Iconio and
+  Antioquía de Pisidia, and Perga. pablo-2: Samotracia, Anfípolis,
+  Apolonia, Cencreas and Jerusalén (Hechos 18:22; the TNM note: "parece");
+  the Cesarea step now only lands there. pablo-3: back through Macedonia
+  to Filipos, then Asón, Mitilene, Quíos, Samos, Mileto, Cos, Rodas,
+  Pátara, Tiro, Tolemaida, Cesarea. pablo-roma: Cnido, Salmone, Cauda,
+  Mercado de Apio, Tres Tabernas. The new Greek towns are drawn in the
+  classical style with sizes in `townSpec.mjs`; the two Vía Apia stops as
+  open villages. Patmos, the seven congregations and Colosas went in with
+  step 5.

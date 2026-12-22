@@ -99,6 +99,20 @@ const HA = {
   neapolis: [null, 6, 8],
   listra: [null, null, 5],
   derbe: [null, null, 4],
+  // The stops of Pablo's later journeys (Hechos 16-28).
+  anfipolis: [null, 20, 25],
+  apolonia: [null, 5, 6],
+  cencreas: [null, 6, 8], // the eastern harbour of Corinto
+  ason: [null, 10, 12],
+  mitilene: [null, 20, 25],
+  cos: [null, 15, 20],
+  rodas: [null, 40, 50],
+  patara: [null, 10, 15],
+  cnido: [null, 15, 20],
+  tolemaida: [8, 10, 20], // Akkó, a harbour town since the judges (Jueces 1:31)
+  // Road stops on the Vía Apia: a few houses, no walls.
+  "mercado-de-apio": [null, null, 1.5],
+  "tres-tabernas": [null, null, 1.5],
 };
 const DEFAULT_HA = { levant: 3, egypt: 8, mesopotamia: 10, classical: 10 };
 

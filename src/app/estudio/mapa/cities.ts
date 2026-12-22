@@ -21,6 +21,7 @@ export type Style = "levant" | "egypt" | "mesopotamia" | "classical";
 const CLASSICAL = new Set([
   "tarso", "antioquia", "seleucia", "salamina", "pafos", "perga", "antioquia-pisidia", "iconio", "listra", "derbe", "atalia", "troas",
   "neapolis", "filipos", "tesalonica", "berea", "atenas", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "roma", "cesarea",
+  "anfipolis", "apolonia", "cencreas", "ason", "mitilene", "cos", "rodas", "patara", "cnido",
 ]);
 const MESOPOTAMIA = new Set(["ninive", "ur", "haran", "babilonia"]);
 const EGYPT = new Set(["rameses"]);
