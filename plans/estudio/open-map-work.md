@@ -64,23 +64,12 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Terrain, ground and roads
 
-- Relief changes rebuild every city block and route line synchronously during zooms and flights: relief as a block-material uniform, routes updated in place, skip the whole-map `setRelief` fan-out (the biggest p95 win). bug-reports-and-reviews, open finding 1. M. `scene.ts`, `cities.ts`, `webgpu/blocks.ts`.
-- Floor the fine tiles' level at step 2 under the ultra mask (up to ~530k wasted triangles; also claws back GPU memory). open finding 2, performance ("week's fixes"). M. `scene.ts` (`updateTileLod`), `terrainBatch.ts`.
-- `fineGround` copies every tile's heights eagerly (~15-25 MB): copy on write when a pad first touches it. open finding 5. M. `scene.ts`, `pads.ts`.
-- `tileCache.readTile` writes to IndexedDB on every cached load: read readonly, stamp the LRU fire-and-forget. open finding 7. S. `tileCache.ts`.
-- The cached-tile path builds the 5-level mesh on the main thread: move it to the paint worker. open finding 8. M. `terrainPaint.worker.ts`, `scene.ts`.
-- A 2.4 s frame in terrainPaint about 2.5 s after opening (behind «Cargando»). PA package 6. M. `terrainPaint.ts`, `terrain.ts`.
-- `buildTerrain`'s geometry arrays in a worker (painting moved; the build not) (check first). PA #10. M. `terrain.ts`.
-- Terrain samplers return `NaN` for "outside" instead of `null` (2-4 MB/s of garbage) (check first). PA #4. S. `terrain.ts`.
+- The long task at opening (3.3 s on the phone proxy, 0.9 s on the PC) is not terrainPaint: it is `createMapScene` making the whole scene in one go after the painting comes back (ground material, water depth, sky, land). Split it into tasks; its closures refer forward, so a pause in the middle needs care. terrain-and-ground, 2026-12-22. M. `scene.ts`.
+- Real-size towns stay at the old relief's height while zooming, up to ~380 m (as before), until the relief rests: relief as a uniform of their materials too. M. `towns.ts`, `webgpu/models.ts`, `webgpu/blocks.ts`.
 - «lotes» terrain batches: grow the texture arrays in place, 16-bit indices per level, grow in small steps (`mapas` is the default; `lotes` opt-in). R30, PA #12b. M. `terrainBatch.ts`.
-- #17: test a quarter of the hill chunks each frame instead of all every 200 ms. PA #17. S. `scene.ts`, `terrainBatch.ts`.
-- Ground detail: soften the patch edge; more grass and flowers on dry land. R25. S. `groundDetail.ts`, `groundCover.ts`, `webgpu/cover.ts`.
-- Ruts run perfectly parallel: a little wander. terrain-and-ground ("Roads and streets as materials"). S. `webgpu/ground.ts`.
-- A plaza by the market painted like the streets; the bend into a gate eased (check first: roadRoute now goes round the walls). terrain-and-ground ("towns' ground presentation"). S. `roads.ts`, `roadRoute.ts`, `towns.ts`.
-- Nínive from far off still shows the photo's modern grey (the close-up fix fades). terrain-and-ground ("Nínive's noisy ground"). S. `webgpu/ground.ts`.
-- Town ground discs are flat tints that ignore the local ecology (grey at Nínive, bright green at Capernaúm). open finding 9. S. `towns.ts`, `webgpu/ground.ts`.
-- The Pharos stands in the sea: the terrain has no Pharos island. R21. M. `scripts/build-terrain.mjs` (rerun by hand), `pads.ts`.
-- A terrain tile that once answered 404 is cached as immutable by the browser, and the terrain worker retries it without limit. Check `public/_headers` and the worker. Found in wave 1 (2026-12-23) (UI agent). S. `public/_headers`, `terrainStream`/tile worker.
+- The Pharos stands on a wide sand cape: the terrain has no Pharos island, and Alejandría lies outside the fine, ultra and detail maps, so a pad can't make one; the sea would have to be cut into the wide map. R21. M. `scripts/build-terrain.mjs` (rerun by hand).
+- The Sea of Galilee's shore by Capernaúm: flat, almost white beaches with hard sawtooth edges, and small ponds inland. Seen 2026-12-22, there before. M. `terrain.ts` (paint), `water.ts`.
+- Where one road meets another, the ruts turn a sharp corner. S. `roads.ts` (mask), `webgpu/ground.ts`.
 
 ### Towns and buildings
 
