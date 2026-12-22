@@ -299,8 +299,9 @@ export function createGpuModels(
   // correction per part of the body (8 groups: hips, both legs' thigh, shin
   // and foot, the rest above the hips), which the vertex stage puts in
   // front of the baked bone matrices: with no correction a person is drawn
-  // exactly as before. Only the Mixamo family (one skeleton, its joints
-  // known from the retarget; mixamo.ts LEG_JOINTS), not on the phones.
+  // exactly as before. The Mixamo family's joints are known from the retarget
+  // (mixamo.ts LEG_JOINTS), the Meshy people's from their bones
+  // (animation.ts legsOfBones); not on the phones.
   const IK_SLOTS = 96;
   // Per slot: 8 groups × 3 rows, then two rows of measures (?depurar).
   const IK_ROWS = 26;
@@ -1737,7 +1738,7 @@ export function createGpuModels(
     void loadedParts(baseOf(model), level).then(
       ({ parts: body, texture }) => {
         if (disposed) return;
-        if (texture && anim?.family === "mixamo") addLegs(indexOf(model), anim, texture);
+        if (texture && anim) addLegs(indexOf(model), anim, texture);
         const parts = [...body];
         // What a generic person may carry, on the near levels (webgpu/kit.ts), or an alias wears on all of them.
         if (texture && dressable(model)) {
@@ -1765,7 +1766,7 @@ export function createGpuModels(
       const { anim, files: levelFiles } = MODELS[model];
       // A Mixamo person's texture is made from its level's skeleton (animation.ts).
       const mixamo = anim?.family === "mixamo";
-      const clips = anim && !mixamo ? animTexture(anim) : Promise.resolve(null);
+      const clips = anim && !mixamo ? animTexture(anim, undefined, model) : Promise.resolve(null);
       p = modelLoader(renderer)
         .loadAsync(levelFiles[level])
         .then(async (gltf) => {
