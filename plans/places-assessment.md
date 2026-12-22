@@ -349,7 +349,26 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     exact place unknown). Edréi, Hesbón and Sucot's sizes are guesses.
     1933 for Lot's rescue, 938 and 937 for Kerit and Sarepta, are estimates
     ordered from the account; the notes say the Bible gives no year.
-- **Step 7 (Tier 2): not done yet.**
+- **Step 7 (Tier 2, 2026-12-23).** 29 places, each read again in
+  Perspicacia: Arad, Guézer, Ofrá, Zorá, Ecrón, Micmash, Nob,
+  Jabés-Galaad, Bet-San, Rabá, Tirzá, Abel-Meholá, Ramot-Galaad, Ramá of
+  Benjamín (`rama-benjamin`), Tecoa, Anatot, Mamré, Zóar, Tiberíades,
+  Genesaret, Betfagué, On, Menfis, Tahpanhés, Kebar, Ecbátana, Hierápolis,
+  Cirene, Fenice; the Sirte as a sea label (`features.json`). Hesbón,
+  Edréi, Kerit, the Cisón, Hazerot and Quibrot-Hataavá came with the
+  journeys above; Hermón was already there.
+  - Spellings read in the TNM's verses: Guerizim (Deuteronomio 11:29);
+    both Bet-Seán (Josué 17:11) and Bet-San (1 Samuel 31:10), so the label
+    is «Bet-San (Bet-Seán)».
+  - Left out: Pitom (Perspicacia: not identified) and Tarsis (off the map).
+  - Stories with no year in any source stay in the place's text: Gedeón at
+    Ofrá, Sansón at Zorá, Urías at Rabá, Jehosafat at Tecoa.
+  - For the owner to review. Sites Perspicacia calls uncertain, marked so:
+    Ofrá (Afula), Nob (monte Scopus), Jabés-Galaad, Abel-Meholá,
+    Ramot-Galaad, Zóar (the B3 point), Betfagué (tradition), Fenice
+    (Lutro). Kebar's point only marks the area. `from` years of Menfis
+    (1737), Hierápolis (190) and Cirene (630) are estimates, as is 1467
+    for the towns first named in the judges' days. All sizes are guesses.
 - **Open, needs code (scene.ts, left alone while it is being split).**
   The towns are chosen by the `NOT_TOWNS` id list, not by `kind`, so every
   new natural place gets a generated village in every year (seen at

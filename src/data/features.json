@@ -1,6 +1,7 @@
 [
   { "id": "mar-grande", "name": "Mar Grande (Mediterráneo)", "kind": "sea", "lat": 34.0, "lon": 25.0, "refs": ["Josué 1:4"] },
   { "id": "mar-grande-este", "name": "Mar Grande", "kind": "sea", "lat": 32.9, "lon": 33.2, "refs": ["Josué 15:12"] },
+  { "id": "sirte", "name": "La Sirte", "kind": "sea", "lat": 31.6, "lon": 18.4, "refs": ["Hechos 27:17"] },
   { "id": "mar-rojo-aguas", "name": "Mar Rojo", "kind": "sea", "lat": 26.5, "lon": 35.2, "refs": ["Éxodo 13:18"] },
   { "id": "golfo-suez", "name": "Golfo de Suez", "kind": "sea", "lat": 29.0, "lon": 32.85, "refs": ["Éxodo 14:2"] },
   { "id": "golfo-aqaba", "name": "Golfo de Áqaba", "kind": "sea", "lat": 28.75, "lon": 34.72, "refs": ["1 Reyes 9:26"] },
