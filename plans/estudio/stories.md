@@ -362,3 +362,29 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   costs 0.16-0.18 ms a frame on the PC and 0.6-0.9 ms on the phone proxy
   (0.05-0.09 and 0.2-0.4 without them): too little to win.
 - **Left:** see "Camp" and "Stories" in open-map-work.md.
+
+## Stories round (2026-12-22)
+
+- **The ascension** (tale `ascension`): Jesús goes up from a clearing on the
+  Olivos while the eleven look on, and a cloud hides him (Hechos 1:9).
+- **The march** (tale `march`) follows the valley floor (today's Wadi
+  esh-Sheikh), with 40 people to a tribe; before, it went over the mountains
+  and the shots never found it. The middle-distance tent's roof was wound
+  facing down, so from above it was not drawn: that was both the "slivers"
+  of struck tents and the "slabs" of the camp. All tents are lighter
+  toward the ridge now.
+- **'Calma una tormenta'** is told 4 km out at dusk (17:30; it was too dark),
+  waves break on the hull (vfx `splash`), and it is filmed from astern, where
+  Jesús is.
+- **Volcanoes** have cones with the lava on them; cinders are black, hard and
+  thrown in arcs. **The feast** has laid tables, vessels and lampstands.
+- **`scene.party`** says who of the people a step names is seen in it, and
+  `scene.at` the spot they stand on (`atlas.mjs`, checked by `check:mapa`).
+  Lot no longer walks to Dan with Abrán, and Esaú is named in Sucot again.
+- **`seek`** settles the people and the camera again over the next three
+  frames.
+- **Shots** for the bush (tale `bush`: the thorn bush burns, no angel shown),
+  Ur and Moria; nearer ones for Nínive.
+- **Cost:** the march, whole pass, medians 9.7 and 8.7 ms before, 10.0 and
+  8.7 after (GPU shared); draws 109 before, 105 after. The feast, the calm
+  and the volcanoes were not timed.
