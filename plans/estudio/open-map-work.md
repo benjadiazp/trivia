@@ -57,6 +57,7 @@ in budgeted steps, the WebGL path's leftovers).
 - No story step uses the `grade` effect yet: pick steps with the owner. S. `journeys.json`.
 - Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide).
 - With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
+- The walls' and great buildings' shadow pieces (`castPieces.ts`) are cut by count, 12,000 triangles each, not by place: at Jerusalén 30 E.C. the ten pieces near the view each reach 730-840 m, so the 80 m map can leave none out. Cut them by place along the wall. Their bounds are also fixed when made, while `regroundWall` moves a far town's wall: harmless today (a town near the camera is built again), wrong if that changes. Main session, 2026-12-22. S.
 
 ### Terrain, ground and roads
 
