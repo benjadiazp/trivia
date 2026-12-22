@@ -66,5 +66,8 @@ export function createPillar(group: THREE.Group, camera: THREE.Camera) {
     cloudMesh.visible = night < 0.98;
     fireMesh.visible = night > 0.02;
   };
-  return { write, geometry: pillarGeometry, puff, cloudMaterial, fireMaterial };
+  const hide = () => {
+    cloudMesh.visible = fireMesh.visible = false;
+  };
+  return { write, hide, geometry: pillarGeometry, puff, cloudMaterial, fireMaterial };
 }

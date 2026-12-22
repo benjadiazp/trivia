@@ -89,6 +89,12 @@ export type Stay = {
   manna: boolean;
   /** Moisés' tent of meeting outside the camp, toward this point (Éxodo 33:7). */
   meeting?: LatLon;
+  /**
+   * Without the pillar of cloud and fire: it is last heard of at the tent in
+   * the plains of Moab, just before Israel entered the land (Deuteronomio
+   * 31:15; Perspicacia «Columna»).
+   */
+  noPillar?: boolean;
 };
 export const STAYS: Stay[] = [
   // The first stops (Éxodo 12:37; 15:23, 27): before the manna (Éxodo 16:1, 4).
@@ -111,7 +117,7 @@ export const STAYS: Stay[] = [
   // Guilgal, from the 10th of the first month (Josué 4:19), the camp of the
   // conquest (Josué 10:15, 43; 14:6) until the tent of meeting went to Siló
   // (Josué 18:1). The manna stopped there (Josué 5:12).
-  { id: "guilgal", site: "guilgal", years: [-1472, -1471, -1470, -1469, -1468], story: [{ place: "jerico", year: -1473 }, { place: "gabaon", year: -1473 }], orderFrom: -1512, censusFrom: -1474, manna: false },
+  { id: "guilgal", site: "guilgal", years: [-1472, -1471, -1470, -1469, -1468], story: [{ place: "jerico", year: -1473 }, { place: "gabaon", year: -1473 }], orderFrom: -1512, censusFrom: -1474, manna: false, noPillar: true },
 ];
 
 // --- The layout --------------------------------------------------------------

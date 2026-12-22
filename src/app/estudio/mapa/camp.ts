@@ -179,6 +179,8 @@ export function createCamp(o: CampOptions) {
     near = [];
     fixed = [];
     nearSet = new Set();
+    // Nothing writes it until the next camp is laid out: the last one's would stand there alone.
+    pillar.hide();
   };
   const stopFires = () => {
     for (const f of fires) f();
@@ -512,6 +514,7 @@ export function createCamp(o: CampOptions) {
   };
 
   const writePillar = (now: number, night: number) => {
+    if (layout!.stay.noPillar) return pillar.hide();
     const [px, pz] = world(...layout!.pillar);
     pillar.write(now, night, px, pz, o.groundAt(px, pz));
   };
