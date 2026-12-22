@@ -89,12 +89,20 @@ export type Stay = {
   manna: boolean;
   /** Moisés' tent of meeting outside the camp, toward this point (Éxodo 33:7). */
   meeting?: LatLon;
+  /**
+   * Without the pillar of cloud and fire: it is last heard of at the tent in
+   * the plains of Moab, just before Israel entered the land (Deuteronomio
+   * 31:15; Perspicacia «Columna»).
+   */
+  noPillar?: boolean;
+  /** Its middle left to palms and springs, this far out in metres (campOasis.ts). */
+  oasis?: number;
 };
 export const STAYS: Stay[] = [
   // The first stops (Éxodo 12:37; 15:23, 27): before the manna (Éxodo 16:1, 4).
   { id: "sucot", site: "sucot-egipto", years: [], story: [{ place: "sucot-egipto", year: -1513 }], orderFrom: Infinity, censusFrom: Infinity, manna: false },
   { id: "mara", site: "mara", years: [], story: [{ place: "mara", year: -1513 }], orderFrom: Infinity, censusFrom: Infinity, manna: false },
-  { id: "elim", site: "elim", years: [], story: [{ place: "elim", year: -1513 }], orderFrom: Infinity, censusFrom: Infinity, manna: false },
+  { id: "elim", site: "elim", years: [], story: [{ place: "elim", year: -1513 }], orderFrom: Infinity, censusFrom: Infinity, manna: false, oasis: 82 },
   // Before the mountain from the third month of 1513 to the 20th of the
   // second month of 1512 (Éxodo 19:1, 2; Números 10:11); the tabernacle set up
   // on the first day of 1512 (Éxodo 40:17). Moisés' tent of meeting outside
@@ -111,7 +119,7 @@ export const STAYS: Stay[] = [
   // Guilgal, from the 10th of the first month (Josué 4:19), the camp of the
   // conquest (Josué 10:15, 43; 14:6) until the tent of meeting went to Siló
   // (Josué 18:1). The manna stopped there (Josué 5:12).
-  { id: "guilgal", site: "guilgal", years: [-1472, -1471, -1470, -1469, -1468], story: [{ place: "guilgal", year: -1473 }, { place: "jerico", year: -1473 }, { place: "gabaon", year: -1473 }], orderFrom: -1512, censusFrom: -1474, manna: false },
+  { id: "guilgal", site: "guilgal", years: [-1472, -1471, -1470, -1469, -1468], story: [{ place: "guilgal", year: -1473 }, { place: "jerico", year: -1473 }, { place: "gabaon", year: -1473 }], orderFrom: -1512, censusFrom: -1474, manna: false, noPillar: true },
 ];
 
 // --- The layout --------------------------------------------------------------
@@ -156,8 +164,8 @@ export type Layout = {
   sj: Int16Array;
   tribe: Int8Array;
   /** The tents of each block and cell, by key. */
-  chunks: Map<string, number[]>;
-  cells: Map<string, number[]>;
+  chunks: Map<string, Int32Array>;
+  cells: Map<string, Int32Array>;
   banners: { e: number; s: number; tribe: number; lead: boolean }[];
   pens: { e: number; s: number; yaw: number; big: boolean }[];
   meeting: [number, number] | null;
@@ -168,6 +176,32 @@ export type Layout = {
   sides: { name: string; e: number; s: number; tents: number }[];
   occupied: { e0: number; s0: number; w: number; h: number; bits: Uint8Array };
 };
+
+const typed = (m: Map<string, number[]>) => new Map([...m].map(([k, l]) => [k, Int32Array.from(l)]));
+
+type PackedBlocks = { keys: string[]; ends: Int32Array; tents: Int32Array };
+/** A layout as the worker hands it over: a few arrays given away, not ~1,000 lists copied. */
+export type PackedLayout = Omit<Layout, "chunks" | "cells"> & { chunks: PackedBlocks; cells: PackedBlocks };
+export function packLayout(l: Layout): { packed: PackedLayout; transfer: ArrayBuffer[] } {
+  const pack = (m: Map<string, Int32Array>): PackedBlocks => {
+    const ends = new Int32Array(m.size);
+    const tents = new Int32Array([...m.values()].reduce((n, t) => n + t.length, 0));
+    let at = 0;
+    [...m.values()].forEach((t, k) => {
+      tents.set(t, at);
+      ends[k] = at += t.length;
+    });
+    return { keys: [...m.keys()], ends, tents };
+  };
+  const packed = { ...l, chunks: pack(l.chunks), cells: pack(l.cells) };
+  const transfer = [l.e, l.s, l.yaw, l.tone, l.size, l.si, l.sj, l.tribe, l.occupied.bits, packed.chunks.ends, packed.chunks.tents, packed.cells.ends, packed.cells.tents].map((a) => a.buffer as ArrayBuffer);
+  return { packed, transfer };
+}
+export function unpackLayout(p: PackedLayout): Layout {
+  const unpack = (b: PackedBlocks) => new Map(b.keys.map((key, k) => [key, b.tents.subarray(k ? b.ends[k - 1] : 0, b.ends[k])]));
+  // The stay as this side has it (it came as a copy).
+  return { ...p, stay: STAYS.find((s) => s.id === p.stay.id)!, chunks: unpack(p.chunks), cells: unpack(p.cells) };
+}
 
 function decodeBits(b64: string) {
   const bin = atob(b64);
@@ -425,6 +459,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
         const e = slotPos(i);
         const s = slotPos(j);
         if (random() < 0.1 || !flat(e, s)) continue;
+        if (stay.oasis && Math.hypot(e, s) < stay.oasis) continue;
         if (meeting && Math.hypot(e - meeting[0], s - meeting[1]) < 250) continue;
         const a = (((Math.atan2(s, e) + turn) / (Math.PI * 2)) % 1 + 1) % 1;
         const son = edges.findIndex((x) => a < x);
@@ -440,7 +475,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
   const s = new Float32Array(list.s);
   // The pillar: over the Most Holy, at the west end of the tent (Perspicacia
   // «Nube»), or before the tent of meeting, or over the camp on the move.
-  const pillar: [number, number] = ordered ? [-COURT[0] / 2 + 6.5, 0] : meeting ? [meeting[0] + 12, meeting[1]] : [0, -40];
+  const pillar: [number, number] = ordered ? [-COURT[0] / 2 + 6.5, 0] : meeting ? [meeting[0] + 12, meeting[1]] : [0, stay.oasis ? -stay.oasis - 30 : -40];
   const chunks = new Map<string, number[]>();
   const cells = new Map<string, number[]>();
   let e0 = Infinity;
@@ -485,6 +520,7 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
     mark(e[k], s[k], 6);
   }
   if (ordered) mark(0, 0, 40);
+  if (stay.oasis) mark(0, 0, stay.oasis);
   if (meeting) mark(meeting[0], meeting[1], 20);
   return {
     key: `${stay.id}:${ordered ? 1 : 0}:${census}`,
@@ -501,8 +537,8 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
     si: new Int16Array(list.si),
     sj: new Int16Array(list.sj),
     tribe: new Int8Array(list.tribe),
-    chunks,
-    cells,
+    chunks: typed(chunks),
+    cells: typed(cells),
     banners,
     pens,
     meeting,

@@ -20,7 +20,7 @@ export const JERICHO = { arrive: 6, march: 6.5, blast: 15, shout: 15.6, fall: 16
 export const CREATION_SECONDS = 10;
 
 /** How long a step's scene lasts, in seconds. `length`: the way travelled, in world units (1 = 10 km). */
-export function sceneSeconds(step: Pick<StoryStep, "effects" | "travel" | "from">, length: number) {
+export function sceneSeconds(step: Pick<StoryStep, "effects" | "travel" | "from" | "seconds">, length: number) {
   const gabaon = step.effects.find((e) => e.type === "gabaon");
   if (gabaon) return GABAON_LENGTH[gabaon.phase];
   const babylon = step.effects.find((e) => e.type === "babylon");
@@ -29,6 +29,8 @@ export function sceneSeconds(step: Pick<StoryStep, "effects" | "travel" | "from"
   if (tale) return TALE_LENGTH[tale.scene];
   if (step.effects.some((e) => e.type === "wallsFall")) return JERICHO.end;
   if (step.effects.some((e) => e.type === "partSea")) return 16;
+  // A filmed step whose way there says nothing of how long it lasts (journeys.json `scene.seconds`).
+  if (step.seconds) return step.seconds;
   if (step.travel === "none" || !step.from) return 3;
   return Math.min(9, Math.max(3.5, 2.5 + length * 0.06));
 }

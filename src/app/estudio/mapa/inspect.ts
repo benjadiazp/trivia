@@ -144,6 +144,7 @@ export function createInspect(ctx: InspectContext) {
   let nameOf: (id: string) => string | undefined = () => undefined;
   const isPerson = (id: string) => nameOf(id) !== undefined;
   let hidden = false;
+  let filmed = false;
   let today = false;
 
   const personTarget = (inst: ModelInstance, id: string): Target => ({
@@ -658,7 +659,8 @@ export function createInspect(ctx: InspectContext) {
       if (target?.key !== hovered?.key) hovered = target;
       canvas.style.cursor = target || onGround ? "pointer" : "";
     }
-    current = [...townTargets, ...story, ...workTargets(), ...(helper ? helperTargets : [])];
+    // In a filmed shot only the story's own people are named, not the buildings or workplaces behind them.
+    current = [...(filmed ? [] : townTargets), ...story, ...(filmed ? [] : workTargets()), ...(helper ? helperTargets : [])];
     // A copy picked that isn't among the labelled few keeps its tag and glow.
     for (const t of [chosen, hovered]) if (helper && t?.kind === "kind" && !current.some((c) => c.key === t.key)) current.push(t);
     // Which tags: the chosen and hovered ones first, then people, then by
@@ -759,6 +761,10 @@ export function createInspect(ctx: InspectContext) {
       hidden = on;
       layer.style.display = on ? "none" : "";
       ctx.requestRender();
+    },
+    /** A story's shots direct the camera: the buildings' names leave the frame until it is given back. */
+    setFilmed(on: boolean) {
+      filmed = on;
     },
     setHelper(on: boolean) {
       helper = on;

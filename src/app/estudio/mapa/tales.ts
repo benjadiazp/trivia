@@ -37,8 +37,8 @@ import siteData from "@/data/camp-sites.json";
 import { METER } from "./units";
 import { setCelestialOverride } from "./sky";
 import { LAKE_RAISE, rideHeight, seaWeatherAt, setSeaWeather, waterCuts, type FootCut, type HullCut } from "./water";
-import { MARCH_ORDER } from "./camp";
-import type { ModelInstance } from "./models";
+import { MARCH_ORDER, type Struck } from "./camp";
+import { MODELS, type ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
 import type { VfxKind } from "./vfx";
 import type { Subject } from "./cinema";
@@ -62,6 +62,8 @@ export type TaleContext = {
   sound: (name: StorySound, volume?: number) => void;
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
   note?: (text: string | null) => void;
+  /** Strikes Israel's camp (camp.ts), or lets it stand again (null). */
+  strikeCamp?: (k: Struck | null) => void;
 };
 
 type TaleWeather = { mode?: WeatherMode; temp?: number; snowLine?: number; cover?: number; overcast?: number; rain?: number; storm?: number; hail?: number; wind?: number; windDir?: number; haze?: number; dust?: number; fog?: number; cell?: { x: number; z: number; r: number; y: number } };
@@ -72,6 +74,8 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/** Whether a character has a clip of its own (the Mixamo family does; the israelite-* townspeople only walk and stand). */
+const has = (o: ModelInstance, clip: string) => !!MODELS[o.model]?.anim?.clips[clip];
 /** A number from a seed, 0-1. */
 const hash = (i: number, s: number) => {
   const h = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
@@ -261,6 +265,16 @@ export function createTales(g: TaleContext) {
   const bearing = (MARCH_BEARING * Math.PI) / 180;
   const marchDir = { x: Math.sin(bearing), z: -Math.cos(bearing) };
 
+  /**
+   * The camp coming down in the order they leave (10:14-27): Judá's side to
+   * the east, the tabernacle ("cuando se desmontó", 10:17) and the Levites,
+   * Rubén's to the south, Efraín's to the west, Dan's to the north.
+   */
+  const struckAt = (t: number): Struck => {
+    const k = (a: number, b: number) => clamp01((t - a) / (b - a));
+    return { sides: [k(-0.5, 5), k(5, 10), k(8.5, 13.5), k(12, 18)], levites: k(5, 9), tabernacle: k(4.5, 6) };
+  };
+
   // --- Where everyone is at t ----------------------------------------------------
   const place = (scene: TaleScene, t: number, unit: number, scratch = false) => {
     const list = listOf(scene, scratch);
@@ -291,12 +305,24 @@ export function createTales(g: TaleContext) {
         const r = (24 + (i % 5) * 2.4 + hash(i, 9) * 1.5) * unit;
         const x = ax - 14 * unit + Math.cos(a) * r;
         const z = az + Math.sin(a) * r;
-        put(list[n++], x, z, Math.atan2(ax - 14 * unit - x, az - z) + (hash(i, 5) - 0.5) * 0.4, scale);
+        const o = list[n++];
+        put(o, x, z, Math.atan2(ax - 14 * unit - x, az - z) + (hash(i, 5) - 0.5) * 0.4, scale);
+        // "Al ver aquello, todo el pueblo ... cayó rostro a tierra" (18:39): each
+        // as the fire takes hold, down flat on the face. Their models have no
+        // clip for it, so they lean over from the feet, slow at first as a body
+        // gives way.
+        const from = 12.2 + hash(i, 13) * 1.3;
+        const down = clamp01((t - from) / 0.9) ** 2;
+        o.tilt = down > 0 ? [(Math.PI / 2) * 0.98 * down, (hash(i, 14) - 0.5) * 0.12 * down] : undefined;
       }
     } else if (scene === "cloud") {
       const [sx, sz] = at(SUMMIT);
       // Elías on the summit, facing the sea (west).
-      put(list[n++], sx, sz, -Math.PI / 2, scale);
+      // While his servant goes and looks he is down on the ground, his face
+      // between his knees (18:42); up again to send word to Acab (18:44).
+      const el = list[n++];
+      put(el, sx, sz, -Math.PI / 2, scale);
+      el.clip = t < 11 && has(el, "kneel") ? { name: "kneel", start: 0 } : undefined;
       // His servant goes up to look at the sea and comes back: seven times (18:43).
       const trip = Math.min(7, t / 1.2);
       const out = trip >= 7 ? 1 : Math.sin((trip % 1) * Math.PI);
@@ -431,7 +457,16 @@ export function createTales(g: TaleContext) {
           put(pi, pxz.x, pxz.z, b.yaw + (back > 0.02 ? -Math.PI / 2 : Math.PI / 2), scale, walkOn + 0.02 * unit - sink * 1.1 * unit);
           feet.push({ x: pxz.x, z: pxz.z, r: 3.2 * unit, y: walkOn });
         }
-        for (let i = 0; i < N.disciples - 1; i++) inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, list[n++], b.yaw + (i < 4 ? Math.PI / 2 : (hash(i, 3) - 0.5) * 1.2));
+        // The wind stopped, "los que estaban en la barca" bow to him (Mateo
+        // 14:33; study note: or kneel): turned to the stern where he sits.
+        const homage = smooth(18.2, 18.9, t);
+        for (let i = 0; i < N.disciples - 1; i++) {
+          const o = list[n++];
+          const watching = i < 4 ? Math.PI / 2 : (hash(i, 3) - 0.5) * 1.2;
+          inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, o, b.yaw + mix(watching, Math.PI + (i % 2 ? -0.15 : 0.15), homage));
+          const from = 18.7 + hash(i, 15) * 0.4;
+          o.clip = t >= from && has(o, "bow") ? { name: "bow", start: from, once: true } : undefined;
+        }
       }
     } else if (scene === "sinai") {
       const [mx, mz] = at(SAFSAFA);
@@ -821,6 +856,7 @@ export function createTales(g: TaleContext) {
       if (playing) live(scene, t, unit, list);
       else lastT = t;
       setSky(scene, t);
+      g.strikeCamp?.(scene === "march" ? struckAt(t) : null);
       note(noteOf(scene, t));
       // The waves on the water follow the storm (water.ts).
       const k = storm(scene, t);
@@ -887,6 +923,7 @@ export function createTales(g: TaleContext) {
       waterCuts.feet = [];
       group.visible = false;
       setSky(null);
+      g.strikeCamp?.(null);
       note(null);
     },
     dispose() {

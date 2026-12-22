@@ -48,8 +48,7 @@ see the index "Moved sections" in `plans/estudio.md`).
   entry in `CUES` (generate-music.mjs) and a volume in `VOLUME` (score.ts).
 - **Open:** the owner has not listened yet (triumph ends on a cut near
   9.5 s, softened by a fade; lament has quiet gaps); `creation` and
-  `stillness` wait for their stories; cues added by `ctx.cue` are not
-  restored when seeking (only `scene.music` and the defaults are).
+  `stillness` wait for their stories.
 
 ### Cinematic cameras (2026-12-09)
 
@@ -327,3 +326,39 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   (`campLayout.ts`) and 47 lines still to record. No recorded line changed.
 - Facts to review: `plans/places-assessment.md`, "Applied". Stories still to
   make: `plans/research/stories/`.
+
+## Camp and stories round (2026-12-23)
+
+- **Filmed shots are clean:** arcs, place names and building tags hide while
+  shots play and return with the camera (the story people's tags stay).
+- **No pillar at Guilgal:** the cloud's last mention is Deuteronomio 31:15,
+  before the Jordán, so it was removed.
+- **Music when seeking:** `ctx.cue` cues with an `at` come back like
+  `scene.music`: the bed, not the one-shots (hits). No story calls `ctx.cue` yet.
+- **People:** a company keeps its size to the camera after its step; Elías
+  kneels, the disciples bow in the boat, the crowd on the Carmelo falls face
+  down (their models have no clip, so they are tilted).
+- **Elim:** 70 palms, 12 springs, people at the water (`campOasis.ts`).
+- **The march strikes the camp** side by side in the order of Números 10
+  (`camp.strike`, pure in t).
+- **Babilonia:** the bridge's street runs on the deck, with steps at both
+  ends (checked by the street's heights; nobody was caught walking there);
+  no plants through the feast hall's floor.
+- **Camp wait:** laid out in a worker (`camp.worker.ts`). Opened directly,
+  phone proxy, the Law at Sinaí: layout 9.7 s to 1.1-1.8 s, blocks drawn 11.7 s
+  to 4.8 s. PC: the largest camp 6.1 s to 4.0 s, others hardly change.
+- **Compiling ahead:** already covered. `hitch.mjs` story and cine: 0
+  pipelines made in a frame, longest frame 83 and 100 ms.
+- **Lava** ribbons on Creation's volcanoes; `ash` and `lava` seen
+  drawing on WebGPU; `cinder` was not told apart in the pictures.
+- **Shots** for Belén, Nazaret, the entry into Jerusalén, the ascension,
+  Nínive, the twelve spies and Nebo. A step's default subject is its place's
+  point, often not the town's middle: give `subject`. After `seek` a
+  shot's picture can be under the ground (one frame is drawn, then the
+  ground settles): seek twice, or judge the step playing.
+- **Writing** (`inscription.ts`): the altar of Hechos 17:23. Where it stood is
+  not known; it is put outside the wall.
+- **Camp crowd on the GPU: not done.** With its 180 people walking the camp
+  costs 0.16-0.18 ms a frame on the PC and 0.6-0.9 ms on the phone proxy
+  (0.05-0.09 and 0.2-0.4 without them): too little to win.
+- **Left:** see "Camp" and "Stories" in open-map-work.md.

@@ -11,7 +11,7 @@ import { stageYear } from "../years.mjs";
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
  *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
  *   fromApprox?: boolean, until?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
- * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], shots?: import("./cinema").Shot[], scale?: number, music?: import("./score").MusicPlan,
+ * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], shots?: import("./cinema").Shot[], scale?: number, seconds?: number, music?: import("./score").MusicPlan,
  *   view?: { lat: number, lon: number, distance: number } }} SceneData
  * `period`: a step before Adán, which has no year: 0 is the beginning
  * (Génesis 1:1, 2), 1 to 6.99 the creative days (years.mjs).
@@ -66,6 +66,7 @@ export const storyStep = (journey, i) => {
     // Its camera: a shot list (shots.mjs), and how many times life size its people are drawn.
     shots: step.scene?.shots,
     scale: step.scene?.scale,
+    seconds: step.scene?.seconds,
     // The music (score.ts): the step's own, or the journey's bed.
     music: step.scene?.music ?? journey.music,
     // Who is in the scene: the people the step names, its year (a character's look can change with time).

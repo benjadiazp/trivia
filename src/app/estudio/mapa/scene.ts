@@ -1389,6 +1389,7 @@ export async function createMapScene(
     keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
+    story.settle();
     const lift = THREE.MathUtils.clamp(distance * 0.012, 0.0003, 0.05);
     if (Math.abs(lift - names.lift) > names.lift * 0.1) {
       const dy = lift - names.lift;
@@ -1825,14 +1826,16 @@ export async function createMapScene(
     camera.position.add(delta);
   };
   // Cinematic shots for the stories (cinema.ts). While they direct the
-  // camera, "Cine" clears the place names and journey lines from the frame.
+  // camera, in Cine or not, the place names and the journey lines leave the
+  // frame: they belong to the map, and come back with the camera.
   let cine = false;
   let cinemaListener: ((directing: boolean) => void) | null = null;
   const present = () => {
-    const clean = cine && cinema.directing && !walking;
+    const clean = cinema.directing && !walking;
     labels.mesh.visible = !(clean || walking);
     names.dirty = true;
     routeGroup.visible = !clean && !walking;
+    inspect.setFilmed(clean);
     requestRender();
   };
   const cinema = createCinema({
@@ -1938,6 +1941,7 @@ export async function createMapScene(
       if (!at) standCache.set(k, (at = drawnGround(x, z).at));
       return Math.max(groundXZ(x, z), at(x, z));
     },
+    strikeCamp: (k) => camp.strike(k),
     note: (text) => {
       storyNote.textContent = text ?? "";
       storyNote.style.opacity = text ? "1" : "0";
@@ -2162,8 +2166,7 @@ export async function createMapScene(
       return done;
     },
     seekStory(step, t) {
-      story.seek(step, t);
-      score.seek(step, t);
+      score.seek(step, t, () => story.seek(step, t));
     },
     playCreation(from, to) {
       creationRunning = true;

@@ -31,10 +31,14 @@ import { createCrowd, type Poi } from "./crowd";
 import { dressOf } from "./cityProfiles";
 import { sunAt } from "./sky";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
-import { BIG_CHUNK, BLOCK, CELL, COURT, LANE, PITCH, SIDES, SITES, STAYS, keyOf, layoutSteps, rng, slotPos, type LatLon, type Layout, type Stay } from "./campLayout";
+import { BIG_CHUNK, BLOCK, CELL, COURT, LANE, PITCH, SIDES, SITES, STAYS, TRIBES, keyOf, layoutSteps, rng, slotPos, unpackLayout, type LatLon, type Layout, type Stay } from "./campLayout";
 import { bannerGeometry, midTent, miniTent, rowRidge, softSprite } from "./campShapes";
 import { campMatrix, createBlockMeshes, type CampBlock } from "./campBlocks";
 import { createPillar } from "./campPillar";
+
+import { bundledWorker } from "./bundledWorker";
+import type { CampAnswer, CampAsk } from "./camp.worker";
+import { inSpring, oasisPalms, oasisPeople, springMeshes, springs } from "./campOasis";
 
 export { MARCH_ORDER } from "./campLayout";
 
@@ -52,6 +56,12 @@ const NEAR_MAX = 40;
 const PATCH = 220;
 
 type Block = CampBlock;
+
+/**
+ * How much of the camp is struck, each 0-1: the tribes to the east, south,
+ * west and north, the Levites, and the tabernacle (Números 10:14-28).
+ */
+export type Struck = { sides: [number, number, number, number]; levites: number; tabernacle: number };
 
 export type CampOptions = {
   scene: THREE.Scene;
@@ -92,12 +102,29 @@ export function createCamp(o: CampOptions) {
   const bannerMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   const mannaMaterial = new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: "#f6f3ea", transparent: true, opacity: 0, depthWrite: false });
 
+  // Elim's pools (campOasis.ts).
+  const poolMaterial = new THREE.MeshStandardMaterial({ color: "#35605c", roughness: 0.12, metalness: 0.1 });
+  const bankMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  let pools: THREE.Mesh[] = [];
+  // The ground they were set on, as the terrain was drawn then.
+  let poolsOn: object | null = null;
+  const dropPools = () => {
+    for (const m of pools) {
+      group.remove(m);
+      m.geometry.dispose();
+    }
+    pools = [];
+  };
+
   // The pillar of cloud and fire (campPillar.ts).
   const pillar = createPillar(group, o.camera);
 
   let year = NaN;
   let story: { to: LatLon; year: number } | null = null;
   let shown = true;
+  // The camp being struck by a story (tales.ts march), and whether the blocks still show it.
+  let struck: Struck | null = null;
+  let strikeDrawn = false;
   let layout: Layout | null = null;
   const cache = new Map<string, Layout>();
   let blocks: Block[] = [];
@@ -171,6 +198,7 @@ export function createCamp(o: CampOptions) {
       manna.geometry.dispose();
       manna = null;
     }
+    dropPools();
     stopFires();
     altarSmoke?.();
     altarSmoke = null;
@@ -179,6 +207,8 @@ export function createCamp(o: CampOptions) {
     near = [];
     fixed = [];
     nearSet = new Set();
+    // Nothing writes it until the next camp is laid out: the last one's would stand there alone.
+    pillar.hide();
   };
   const stopFires = () => {
     for (const f of fires) f();
@@ -212,7 +242,7 @@ export function createCamp(o: CampOptions) {
   // Layouts being worked out in the frames' spare time (frameWork): the one
   // the view waits for (`laying`, first in the queue) and the next story
   // step's, worked out ahead in idle time (`preparing`, prepare()).
-  type Job = { key: string; task: Generator<unknown, void, undefined>; made: Layout | null; handle: WorkHandle | null };
+  type Job = { key: string; pick: { stay: Stay; year: number }; task: Generator<unknown, void, undefined>; made: Layout | null; handle: Pick<WorkHandle, "cancel"> | null };
   let laying: Job | null = null;
   let preparing: Job | null = null;
   const stop = (job: Job | null) => job?.handle?.cancel();
@@ -227,33 +257,80 @@ export function createCamp(o: CampOptions) {
   };
   const newJob = (key: string, pick: { stay: Stay; year: number }): Job => {
     const steps = layoutSteps(pick.stay, pick.year, o.project, perMeter);
-    const job: Job = { key, task: null!, made: null, handle: null };
+    const job: Job = { key, pick, task: null!, made: null, handle: null };
     job.task = (function* () {
       job.made = yield* steps;
     })();
     return job;
   };
+  // The worker that lays camps out (camp.worker.ts), started with the first
+  // one; without it (it failed), the frames' spare time does the work.
+  let worker: Worker | null = null;
+  let workerOff = typeof Worker === "undefined";
+  let seq = 0;
+  const asked = new Map<number, Job>();
+  const workerFailed = () => {
+    workerOff = true;
+    worker?.terminate();
+    worker = null;
+    const waiting = [...asked.values()];
+    asked.clear();
+    for (const job of waiting) if (job === laying || job === preparing) schedule(job, job === preparing);
+  };
+  const askWorker = (job: Job) => {
+    if (!worker) {
+      try {
+        worker = bundledWorker(() => new Worker(new URL("./camp.worker.ts", import.meta.url), { type: "module" }));
+      } catch {
+        workerOff = true;
+        schedule(job, job === preparing);
+        return;
+      }
+      worker.onmessage = ({ data }: MessageEvent<CampAnswer>) => {
+        const done = asked.get(data.seq);
+        if (!done) return;
+        if ("error" in data) return workerFailed();
+        asked.delete(data.seq);
+        done.made = unpackLayout(data.layout);
+        finish(done);
+      };
+      worker.onerror = workerFailed;
+    }
+    const { stay, year } = job.pick;
+    const at = ++seq;
+    asked.set(at, job);
+    const ask: CampAsk = { seq: at, stay: stay.id, year, center: siteXZ(stay), meeting: stay.meeting && o.project(...stay.meeting), perMeter };
+    worker.postMessage(ask);
+    job.handle = { cancel: () => void asked.delete(at) };
+  };
+  /** A job is done: its layout cached, and shown if the view waits for it. */
+  const finish = (job: Job) => {
+    if (preparing === job) preparing = null;
+    // A step that threw (frameWork logs it) leaves no layout: no camp.
+    if (job.made) cacheLayout(job.key, job.made);
+    if (laying !== job) return;
+    laying = null;
+    if (!job.made) return;
+    adopt(job.key, job.made);
+    o.changed(true);
+  };
   /**
-   * Queues a job's steps: ahead in idle time, or first in the queue (again,
+   * Has a job done by the worker, or queues its steps: ahead in idle time, or first in the queue (again,
    * for a job worked out ahead once the view waits for it: the same
    * generator goes on). When done it is cached, and shown if the view waits for it.
    */
   const schedule = (job: Job, ahead: boolean) => {
+    if (!workerOff) {
+      // Already with the worker: it comes when it comes.
+      if (!job.handle) askWorker(job);
+      return;
+    }
     job.handle?.cancel();
     job.handle = o.work!.add("camp layout", job.task, {
       priority: ahead ? 10 : -1,
       // Not idle: in a story there is always other work queued, and idle tasks wait for none.
       idle: false,
-      onDone: () => {
-        if (preparing === job) preparing = null;
-        // A step that threw (frameWork logs it) leaves no layout: no camp.
-        if (job.made) cacheLayout(job.key, job.made);
-        if (laying !== job) return;
-        laying = null;
-        if (!job.made) return;
-        adopt(job.key, job.made);
-        o.changed(true);
-      },
+      onDone: () => finish(job),
     });
   };
   /** Lays out the chosen stay (or takes it from the cache); new ones in budgeted steps when there is a frameWork. */
@@ -326,12 +403,26 @@ export function createCamp(o: CampOptions) {
       // "The tent of meeting", larger, facing the camp.
       fixed.push(at(l.meeting[0], l.meeting[1], "tent", Math.atan2(-l.meeting[0], -l.meeting[1]), 1.5));
     }
+    if (l.stay.oasis) {
+      const drawn = o.drawnGround?.(l.cx, l.cz);
+      const ground = drawn?.at ?? o.groundAt;
+      poolsOn = drawn?.key ?? null;
+      fixed.push(...oasisPalms(world, ground), ...oasisPeople(world, ground));
+      dropPools();
+      const g = springMeshes((e, s) => ground(...world(e, s)) / METER);
+      pools = [new THREE.Mesh(g.bank, bankMaterial), new THREE.Mesh(g.water, poolMaterial)];
+      for (const m of pools) {
+        m.position.set(l.cx, 0, l.cz);
+        m.scale.setScalar(METER);
+        group.add(m);
+      }
+    }
   };
 
   // --- Building the blocks' meshes ---
   const matrix = campMatrix;
   // The blocks' meshes (campBlocks.ts).
-  const { tentMesh, rowsMesh, glowPoints } = createBlockMeshes({
+  const { tentMesh, rowsMesh, glowPoints, strike } = createBlockMeshes({
     layout: () => layout!,
     world,
     groundFor,
@@ -377,7 +468,7 @@ export function createCamp(o: CampOptions) {
   const lastNear = new THREE.Vector3(Infinity, 0, 0);
   const updateNear = () => {
     const l = layout!;
-    const cand = eye.y - o.groundAt(eye.x, eye.z) < NEAR_RANGE * METER ? nearestTents(eye.x, eye.z, NEAR_RANGE).slice(0, NEAR_MAX) : [];
+    const cand = !struck && eye.y - o.groundAt(eye.x, eye.z) < NEAR_RANGE * METER ? nearestTents(eye.x, eye.z, NEAR_RANGE).slice(0, NEAR_MAX) : [];
     const next = new Set(cand.map((c) => c.t));
     if (next.size === nearSet.size && [...next].every((t) => nearSet.has(t))) return false;
     const before = nearSet;
@@ -408,7 +499,7 @@ export function createCamp(o: CampOptions) {
       }
       return out;
     };
-    const open = (e: number, s: number) => Math.max(Math.abs(e), Math.abs(s)) > 40 && occupiedAt(e, s);
+    const open = (e: number, s: number) => (l.stay.oasis ? !inSpring(e, s) : Math.max(Math.abs(e), Math.abs(s)) > 40) && occupiedAt(e, s);
     for (const [axis, lines] of [
       [0, ks(cs)],
       [1, ks(ce)],
@@ -435,6 +526,8 @@ export function createCamp(o: CampOptions) {
       if (t % 97 === 0) pois.push({ kind: "well", ...xz(world(l.e[t] + Math.sin(l.yaw[t]) * 6, l.s[t] + Math.cos(l.yaw[t]) * 6)) });
     }
     for (const b of l.banners) if (Math.hypot(b.e - ce, b.s - cs) < PATCH) pois.push({ kind: "market", ...xz(world(b.e, b.s)) });
+    // Drawing water at the springs.
+    if (l.stay.oasis) for (const q of springs()) if (Math.hypot(q.e - ce, q.s - cs) < PATCH) pois.push({ kind: "well", ...xz(world(q.e, q.s + q.r + 2)) });
     if (l.ordered && Math.hypot(ce, cs) < PATCH + 60) pois.push({ kind: "temple", ...xz(world(COURT[0] / 2 + 6, 0)) });
     const dress = dressOf("hill", -1500, false);
     crowd = streets.length
@@ -512,8 +605,37 @@ export function createCamp(o: CampOptions) {
   };
 
   const writePillar = (now: number, night: number) => {
+    if (layout!.stay.noPillar) return pillar.hide();
     const [px, pz] = world(...layout!.pillar);
     pillar.write(now, night, px, pz, o.groundAt(px, pz));
+  };
+
+  /** How much of a block is struck: its side's share, some blocks a little before others. */
+  const struckOf = (b: Block) => {
+    if (!struck) return 0;
+    const tribe = layout!.tribe[b.tents[b.tents.length >> 1]];
+    const k = tribe < 0 ? struck.levites : struck.sides[TRIBES[tribe].side];
+    const late = Math.abs(Math.sin(b.e0 * 0.013 + b.s0 * 0.029)) * 0.4;
+    return Math.min(1, Math.max(0, k * 1.4 - late));
+  };
+  const drawStruck = () => {
+    if (!struck && !strikeDrawn) return;
+    strikeDrawn = !!struck;
+    for (const b of [...blocks, ...cellBlocks.values()]) {
+      if (!b.mini && !b.rows && !b.mid) continue;
+      const k = struckOf(b);
+      if (b.mini) strike(b, b.mini, k, false);
+      if (b.rows) strike(b, b.rows, k, false);
+      if (b.mid) strike(b, b.mid, k, true);
+      if (b.glow && k > 0.5) b.glow.visible = false;
+    }
+    // A tribe's banner goes ahead of it (the march carries its own): they
+    // were built side by side in the order the sides leave.
+    if (banners && layout) {
+      const each = banners.geometry.getAttribute("position").count / Math.max(1, layout.banners.length);
+      const gone = struck ? layout.banners.filter((b) => struck!.sides[TRIBES[b.tribe].side] > 0.15).length : 0;
+      banners.geometry.setDrawRange(gone * each, Infinity);
+    }
   };
 
   let eyeHeight = 0;
@@ -565,6 +687,16 @@ export function createCamp(o: CampOptions) {
       if (!on) stopFires();
       o.changed(true);
     },
+    /**
+     * A story strikes the camp (null: it stands again). Its near tents, its
+     * people and flocks are the march's now, so the camp draws none.
+     */
+    strike(k: Struck | null) {
+      const before = struck;
+      struck = k;
+      if (!!before !== !!k) lastNear.set(Infinity, 0, 0);
+      if ((before?.tabernacle ?? 0) >= 1 !== (k?.tabernacle ?? 0) >= 1) o.changed(false);
+    },
     /** The ground changed (a fine tile came, the relief changed): stand everything on it again. */
     reground() {
       if (!layout) return;
@@ -587,7 +719,8 @@ export function createCamp(o: CampOptions) {
     /** The copies for the model layer: the tabernacle, the nearest tents, the people and the flocks. */
     instances(): ModelInstance[] {
       if (!layout || !shown) return [];
-      return [...fixed, ...near, ...patchModels];
+      // The tabernacle taken down, and its carts gone with it (Números 10:17).
+      return [...((struck?.tabernacle ?? 0) >= 1 ? [] : fixed), ...near, ...patchModels];
     },
     /** Whether a world point is inside the camp (no trees or grass there). */
     contains(x: number, z: number) {
@@ -629,6 +762,12 @@ export function createCamp(o: CampOptions) {
           const [x, z] = world(b.e0 + b.size / 2, b.s0 + b.size / 2);
           if (o.drawnGround(x, z).key !== b.drawnKey) b.epoch = -1;
         }
+      }
+      // The pools and palms too, when the ground under them is drawn at another level.
+      if (pools.length && o.drawnGround && o.drawnGround(l.cx, l.cz).key !== poolsOn) {
+        placeFixed();
+        o.changed(false);
+        changed = true;
       }
       const want: { b: Block; tier: number; d: number }[] = [];
       for (const b of [...blocks, ...cellBlocks.values()]) {
@@ -685,6 +824,7 @@ export function createCamp(o: CampOptions) {
         if (b.mid) b.mid.visible = b.tier === 1;
         if (b.tier === 0 && b.mid) disposeBlock(b);
       }
+      drawStruck();
       glowMaterial.opacity = night * 0.9;
       // The nearest tents, as the Meshy model.
       if (eye.distanceTo(lastNear) > 6 * METER) {
@@ -695,7 +835,7 @@ export function createCamp(o: CampOptions) {
         }
       }
       // People, flocks and manna around the point looked at, when it is low and inside the camp.
-      const close = eye.distanceTo(focus) < 700 * METER && api.contains(focus.x, focus.z);
+      const close = !struck && eye.distanceTo(focus) < 700 * METER && api.contains(focus.x, focus.z);
       if (close && (!patch || Math.hypot(focus.x - patch.x, focus.z - patch.z) > 110 * METER)) {
         buildPatch(focus.x, focus.z);
         o.changed(false);
@@ -719,7 +859,7 @@ export function createCamp(o: CampOptions) {
         if (!fireAt || Math.hypot(focus.x - fireAt.x, focus.z - fireAt.z) > 60 * METER) lightFires(focus.x, focus.z);
       } else if (fires.length) stopFires();
       // Smoke from the altar of burnt offering, inside the gate (Éxodo 29:38-42).
-      const altarNear = alive && l.ordered && eye.distanceTo(new THREE.Vector3(l.cx, eye.y, l.cz)) < 3000 * METER;
+      const altarNear = alive && l.ordered && !struck && eye.distanceTo(new THREE.Vector3(l.cx, eye.y, l.cz)) < 3000 * METER;
       if (altarNear && !altarSmoke) {
         const [ax, az] = world(COURT[0] / 2 - 9, 0);
         altarSmoke = o.vfx.source("smoke", new THREE.Vector3(ax, o.groundAt(ax, az) + 1.5 * METER, az), 2.5, 1, 2);
@@ -779,8 +919,9 @@ export function createCamp(o: CampOptions) {
       clear();
       stopLaying();
       stop(preparing);
+      worker?.terminate();
       for (const g of Object.values(geometries)) g.dispose();
-      for (const m of [material, glowMaterial, bannerMaterial, mannaMaterial, pillar.cloudMaterial, pillar.fireMaterial]) m.dispose();
+      for (const m of [material, glowMaterial, bannerMaterial, mannaMaterial, poolMaterial, bankMaterial, pillar.cloudMaterial, pillar.fireMaterial]) m.dispose();
       glowMaterial.map?.dispose();
       pillar.puff.dispose();
       pillar.geometry.dispose();

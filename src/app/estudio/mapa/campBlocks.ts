@@ -8,7 +8,7 @@ import { TONES } from "./campShapes";
 
 export type CampBlock = {
   key: string;
-  tents: number[];
+  tents: Int32Array;
   e0: number;
   s0: number;
   size: number;
@@ -171,5 +171,39 @@ export function createBlockMeshes(ctx: BlockMeshesContext) {
     p.position.set(bx, 0, bz);
     return p;
   };
-  return { tentMesh, rowsMesh, glowPoints };
+  /**
+   * Strikes a block's tents, `k` 0 (all standing) to 1 (none), from its last
+   * to its first: they are simply no longer drawn, but with `fold` (near
+   * enough to see one) each sinks to the ground first. Only the tents coming
+   * down are written, and any k can follow any other (a seek).
+   */
+  const strike = (b: CampBlock, mesh: THREE.InstancedMesh, k: number, fold: boolean) => {
+    // Nothing moved since it was last drawn (a held frame): no upload.
+    if (mesh.userData.struck === k) {
+      if (!mesh.count) mesh.visible = false;
+      return;
+    }
+    mesh.userData.struck = k;
+    const total = mesh.instanceMatrix.count;
+    const wave = fold ? Math.max(4, total * 0.15) : 0;
+    // Those before `head` stand; from there on they are lower and lower.
+    const head = (total + wave) * (1 - k) - wave;
+    const count = Math.min(total, Math.max(0, Math.ceil(head + wave)));
+    if (fold) {
+      const l = ctx.layout();
+      const arr = mesh.instanceMatrix.array as Float32Array;
+      const from = Math.max(0, Math.floor(head));
+      const folded = (mesh.userData.folded as number | undefined) ?? total;
+      for (let i = Math.min(from, folded); i < count; i++) {
+        const t = b.tents[i];
+        const down = Math.min(1, Math.max(0, (i - head) / wave));
+        arr[i * 16 + 5] = ctx.nearSet().has(t) ? 0 : METER * l.size[t] * (1 - down * down);
+      }
+      if (from < total || folded < total) mesh.instanceMatrix.needsUpdate = true;
+      mesh.userData.folded = from;
+    }
+    mesh.count = count;
+    if (!count) mesh.visible = false;
+  };
+  return { tentMesh, rowsMesh, glowPoints, strike };
 }

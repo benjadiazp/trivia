@@ -106,7 +106,7 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "inscription"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -114,6 +114,8 @@ for (const j of journeys) {
     // The camera: a shot list (shots.mjs), and the people's size it is measured in.
     if (s.scene?.shots != null) for (const p of shotProblems(s.scene.shots, (id) => placeById.has(id))) problems.push(`${j.id} step ${i}: ${p}`);
     if (s.scene?.scale != null && !(typeof s.scene.scale === "number" && s.scene.scale >= 1)) problems.push(`${j.id} step ${i}: scale must be a number ≥ 1 (times life size)`);
+    // A filmed step's own length: every shot must start before it ends.
+    if (s.scene?.seconds != null && !(typeof s.scene.seconds === "number" && s.scene.seconds > Math.max(3, ...(s.scene.shots ?? []).map((h) => h.at)) && s.scene.shots)) problems.push(`${j.id} step ${i}: seconds needs shots, and to outlast the last one's start`);
     for (const e of s.scene?.effects ?? []) {
       if (!EFFECTS.includes(e.type)) problems.push(`${j.id} step ${i}: effect "${e.type}" unknown`);
       // The sea opens between two shores: both on land, water between them.
@@ -134,6 +136,8 @@ for (const j of journeys) {
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
       if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);
+      // Words on an altar (inscription.ts): only with what they say and the text that gives them.
+      if (e.type === "inscription" && !(Array.isArray(e.at) && typeof e.facing === "number" && e.carved?.length && /\(.+ \d+:\d+\)/.test(e.note ?? ""))) problems.push(`${j.id} step ${i}: inscription needs at, facing, carved, and a note with its text`);
       // The walls that fall must be a real-size town standing in that year.
       if (e.type === "wallsFall") {
         const town = (townData.towns ?? townData).find((t) => t.id === e.town);

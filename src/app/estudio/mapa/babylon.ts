@@ -31,6 +31,7 @@
 // of the letters, the hours. The hand is not shown: the letters appear
 // (lfb 627 shows a glowing hand). No figures of gods anywhere.
 import * as THREE from "three";
+import { createWriting } from "./inscription";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import townData from "@/data/towns.json";
 import { METER } from "./units";
@@ -72,6 +73,8 @@ const riverX = (y: number) => {
 
 // Places of the story, in metres from the Etemenanki (east, north).
 const HALL: XZ = [-105, 645]; // the throne hall, on the palace's court
+/** Half its inside, east-west and north-south (metres). */
+const HALL_HALF: XZ = [26, 8.5];
 const PALACE_GATE: XZ = [riverX(620) + PLAN.width / 2 + 10, 620]; // the gate onto the quay by the palace
 const CANAL_MOUTH: XZ = [380, 6000];
 // The camps round the city (Daniel 5:30; Perspicacia «Babilonia»: "levantado
@@ -197,6 +200,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
   group.visible = false;
   ctx.scene.add(group);
   const plan = cityRiver(PLAN, ERA.walls, ctx.project);
+  const hallAt = ctx.project(...llOf(...HALL));
   const ring = ERA.walls.map(([a, b]) => ctx.project(a, b));
   const inRing = (x: number, z: number) => {
     let c = false;
@@ -323,23 +327,17 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     // The bridge (Heródoto in ¡Despertad! 1998 «Puentes»: timber, fired
     // brick and stone blocks): piers in the river, a timber deck over them.
     const [bx, bz] = plan.bridge;
-    // The stretch of the course the bridge crosses, and which way it flows.
-    let i0 = 1;
-    for (let i = 1, best = Infinity; i < plan.path.length; i++) {
-      const d = nearestOnLine([plan.path[i - 1], plan.path[i]], bx, bz).d;
-      if (d < best) [best, i0] = [d, i];
-    }
-    const [ax, az] = plan.path[i0 - 1];
-    const [cx, cz] = plan.path[i0];
-    const flowYaw = Math.atan2(cx - ax, cz - az);
     const by = g(bx, bz);
     const pieces: THREE.BufferGeometry[] = [];
-    const L = PLAN.bridge.length;
+    // The deck (the townspeople walk on it: townBuild.ts), then the steps down at its ends.
+    const [deck, ...steps] = plan.bridgeParts;
+    const L = deck.length;
     for (let k = 0; k <= 9; k++) {
       const s = -L / 2 + 8 + ((L - 16) * k) / 9;
       pieces.push(colorBox(4.5, 3.7, 10, new THREE.Vector3(s, 0, 0), k % 2 ? "#9a8d76" : "#8c5f3e"));
     }
-    pieces.push(colorBox(L, 0.7, PLAN.bridge.width, new THREE.Vector3(0, 3.6, 0), "#6b4a2c"));
+    pieces.push(colorBox(L, 0.7, PLAN.bridge.width, new THREE.Vector3(0, deck.top - 0.7, 0), "#6b4a2c"));
+    for (const s of steps) pieces.push(colorBox(s.length, s.top + 1, PLAN.bridge.width, new THREE.Vector3(s.at, -1, 0), "#8c5f3e"));
     for (const side of [-1, 1]) pieces.push(colorBox(L, 1.1, 0.35, new THREE.Vector3(0, 4.3, (side * PLAN.bridge.width) / 2), "#5a3d24"));
     const bridgeGeo = mergeGeometries(pieces);
     bridgeGeo.computeVertexNormals();
@@ -347,7 +345,7 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     bridge.scale.setScalar(METER);
     bridge.position.set(bx, by, bz);
     // The deck runs across the flow: its local x along the normal.
-    bridge.rotation.y = flowYaw;
+    bridge.rotation.y = plan.bridgeYaw;
     meshes = {
       banks: new THREE.Mesh(banks, earthMat),
       upstream: new THREE.Mesh(upstream, waterMat),
@@ -404,6 +402,10 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     reground() {
       if (!meshes) return;
       build();
+    },
+    /** On the feast hall's floor (or within 4 m of its walls): no shrubs, stones or grass, which came up through it. */
+    inHall(x: number, z: number) {
+      return inEra() && Math.abs(x - hallAt[0]) < (HALL_HALF[0] + 4) * METER && Math.abs(z - hallAt[1]) < (HALL_HALF[1] + 4) * METER;
     },
     /** No fields here: the river with its banks, the moat, the canal and marsh, the camps. */
     keepOut(x: number, z: number) {
@@ -493,8 +495,7 @@ export function createBabylon(ctx: BabylonContext) {
   const hall = new THREE.Group();
   hall.scale.setScalar(METER);
   group.add(hall);
-  const HW = 26;
-  const HD = 8.5;
+  const [HW, HD] = HALL_HALF;
   const HH = 13;
   const outerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const innerMat = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -550,51 +551,40 @@ export function createBabylon(ctx: BabylonContext) {
   hall.add(flames);
 
   // The writing on the plaster: a canvas drawn as it appears.
-  const canvas = document.createElement("canvas");
-  canvas.width = 2048;
-  canvas.height = 640;
-  const letters = new THREE.CanvasTexture(canvas);
-  letters.colorSpace = THREE.SRGBColorSpace;
-  const writingMat = new THREE.MeshBasicMaterial({ map: letters, transparent: true, depthWrite: false, toneMapped: false });
-  const writing = new THREE.Mesh(new THREE.PlaneGeometry(16, 5), writingMat);
+  const letters = createWriting(16, 5, 2048, (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
+  const writing = letters.mesh;
   writing.position.set(0, 7.2, -HD + 0.1);
   hall.add(writing);
-  let drawn = "";
-  const drawLetters = (shown: number, words: number, glow: number) => {
-    const key = `${Math.round(shown * 60)}|${words}|${Math.round(glow * 20)}`;
-    if (key === drawn) return;
-    drawn = key;
-    const c = canvas.getContext("2d")!;
-    c.clearRect(0, 0, canvas.width, canvas.height);
-    if (shown > 0) {
-      // Written from right to left, as the script runs.
-      c.save();
-      const w = canvas.width * shown;
-      c.beginPath();
-      c.rect(canvas.width - w - 20, 0, w + 20, 380);
-      c.clip();
-      c.font = "bold 230px 'Times New Roman', 'Arial Hebrew', 'Noto Serif Hebrew', serif";
-      c.direction = "rtl";
-      c.textAlign = "right";
-      c.textBaseline = "middle";
-      c.shadowColor = "rgba(255, 196, 92, 1)";
-      c.shadowBlur = 20 + 40 * glow;
-      c.fillStyle = "#fff4cf";
-      c.fillText(ARAMAIC, canvas.width - 70, 190);
-      c.restore();
-    }
-    if (words > 0) {
-      c.font = "600 92px Georgia, 'Times New Roman', serif";
-      c.direction = "ltr";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.shadowColor = "rgba(255, 210, 120, 0.9)";
-      c.shadowBlur = 18;
-      c.fillStyle = "#ffe6a6";
-      c.fillText(WORDS.slice(0, words).join(" "), canvas.width / 2, 520);
-    }
-    letters.needsUpdate = true;
-  };
+  const drawLetters = (shown: number, words: number, glow: number) =>
+    letters.paint(`${Math.round(shown * 60)}|${words}|${Math.round(glow * 20)}`, (c, width) => {
+      if (shown > 0) {
+        // Written from right to left, as the script runs.
+        c.save();
+        const w = width * shown;
+        c.beginPath();
+        c.rect(width - w - 20, 0, w + 20, 380);
+        c.clip();
+        c.font = "bold 230px 'Times New Roman', 'Arial Hebrew', 'Noto Serif Hebrew', serif";
+        c.direction = "rtl";
+        c.textAlign = "right";
+        c.textBaseline = "middle";
+        c.shadowColor = "rgba(255, 196, 92, 1)";
+        c.shadowBlur = 20 + 40 * glow;
+        c.fillStyle = "#fff4cf";
+        c.fillText(ARAMAIC, width - 70, 190);
+        c.restore();
+      }
+      if (words > 0) {
+        c.font = "600 92px Georgia, 'Times New Roman', serif";
+        c.direction = "ltr";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.shadowColor = "rgba(255, 210, 120, 0.9)";
+        c.shadowBlur = 18;
+        c.fillStyle = "#ffe6a6";
+        c.fillText(WORDS.slice(0, words).join(" "), width / 2, 520);
+      }
+    });
 
   // --- The people: fixed lists per stage, moved in place.
   const make = (model: string, dynamic = true): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic });
@@ -917,7 +907,7 @@ export function createBabylon(ctx: BabylonContext) {
       this.clear();
       ctx.scene.remove(group);
       for (const m of [shellMesh, innerMesh, windows, flames, writing]) m.geometry.dispose();
-      for (const m of [outerMat, innerMat, windowMat, flameMat, writingMat]) m.dispose();
+      for (const m of [outerMat, innerMat, windowMat, flameMat]) m.dispose();
       letters.dispose();
     },
   };
