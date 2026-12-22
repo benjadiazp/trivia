@@ -2,6 +2,7 @@
 // around its middle by cityWalls.ts, with its merlons and doors only near the
 // camera's focus, and a material of its own while a story brings it down.
 import * as THREE from "three";
+import { castInPieces } from "./castPieces";
 import { METER } from "./models";
 import type { Built } from "./townBuild";
 
@@ -36,7 +37,8 @@ export function createTownWalls(deps: TownWallsDeps) {
       m = new THREE.Mesh(b.wall.geometry, wallMaterial.material);
       m.position.set(...b.wall.origin);
       m.scale.setScalar(METER);
-      m.castShadow = m.receiveShadow = !!deps.shadows;
+      m.receiveShadow = !!deps.shadows;
+      if (deps.shadows) castInPieces(m);
       const c = b.wall.collider;
       m.userData.reach = Math.hypot(c.maxX - c.minX, c.maxZ - c.minZ) / 2 + WALL_DETAIL;
       m.userData.detail = true;

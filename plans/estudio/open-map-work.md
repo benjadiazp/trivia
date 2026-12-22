@@ -55,7 +55,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 - Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. `webgpu/post.ts`, `webgpu/weather.ts`.
 - Motion vectors for things that move on their own (walkers, waves): a previous-position node in each `positionNode` material. R46, post-processing. M. `webgpu/post.ts`, `webgpu/models.ts`, `webgpu/water.ts`.
-- Shadows over the 3 ms budget: skip casters' draws per cascade on the CPU from the models' per-cell index; far cascades at 512. R43, rendering-light ("Bakes, shadows and AO"). M. `webgpu/shadows.ts`, `webgpu/models.ts`.
+- Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide).
 - Look at people, trees, crops and terraces casting shadows, and Gabaón's held sun through the story itself (never seen). rendering-light. S. none (look, then fix).
 - A shot of a court (Jerusalén 1000 a.E.C.'s patios) with sky visibility on top of the baked AO; if too dark, see D (court bounce bake). rendering-light ("Light of the land"). S. `webgpu/gi.ts`.
 
@@ -191,9 +191,10 @@ Checked on 2026-12-22 against `src/app/estudio/mapa` and `git log`.
   device**, since they cost +3.5-4.9 ms (package 5), over the 3 ms budget.
   The row's "contact shadows on WebGL" is out of date: the WebGL path is
   gone; `contactShadows.ts` is what WebGPU draws while shadow maps are off
-  (the default). Open: the per-cascade CPU skip of casters' draws and far
-  cascades at 512 (bucket A, "Post-processing and shadows"), then the
-  owner's call to turn them on for Macs and iPads.
+  (the default). The per-cascade skip of casters is done (2026-12-22, on the
+  GPU); far cascades at 512 are a switch to try (`?sombraslejos=512`).
+  Open: a clean measurement on the M5, then the owner's call to turn them
+  on for Macs and iPads.
 - **Row 43, bakes, shadows and AO: still open for the same one reason.**
   Bake pipeline done and all models re-imported with it (882040c; 151
   models in `models.json` then and now; the bake outputs live on the Mac,
