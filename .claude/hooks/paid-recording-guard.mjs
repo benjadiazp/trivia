@@ -22,8 +22,10 @@ process.stdin.on("end", () => {
 
   // Does this part of the command record for real?
   const paid = (part) => {
-    // Quotes dropped, so `bash -c "npm run voice"` reads the same as the bare command.
-    const tokens = part.replace(/["'`]/g, " ").split(/\s+/).filter(Boolean);
+    // Quotes, grouping and redirection dropped, so `bash -c "npm run voice"`,
+    // `(npm run voice)`, `$(npm run sfx)` and `npm run voice>log` all read the
+    // same as the bare command.
+    const tokens = part.replace(/["'`(){}<>$]/g, " ").split(/\s+/).filter(Boolean);
     const base = (t) => t.split(/[\\/]/).pop();
     const manager = tokens.findIndex((t) => MANAGERS.test(base(t)));
     if (manager >= 0) {
