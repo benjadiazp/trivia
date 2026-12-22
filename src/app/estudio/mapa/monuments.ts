@@ -269,7 +269,8 @@ function templeMount(b: Builder, W: number, D: number, H: number, shape?: number
  *   (x −181) and Warren's (x +60) at the street; Wilson's Arch (x −89), the
  *   bridge over the Tiropeón to the upper city (perhaps the Coponio gate);
  * - north: Tadi (z +11; its place is invented in the research);
- * - east: the east gate (x +91), where the Golden Gate stands by tradition.
+ * - east: the east gate (x +91), where the Golden Gate stands by tradition,
+ *   at the ground, where the road up from the Cedrón ends.
  * Shut doors are not shown: openings in dark wood under stone lintels.
  */
 function templeGates(b: Builder, H: number, wall: MountWalls) {
@@ -293,65 +294,192 @@ function templeGates(b: Builder, H: number, wall: MountWalls) {
       b.box(along + w / 2, y0, a2, along + w / 2 + 1, y1, c2, LINTEL, 0.02);
     }
   };
-  // The ground outside each gate, in this frame (metres; 0 is the highest
-  // corner, where the platform's own base ends): measured on the map's
-  // terrain at the near relief (Jerusalén 30 E.C., 12 m out from each wall).
-  // The real drops are about two thirds of these (the relief is drawn 1.5×
-  // near the camera), so the platform stands as tall over the valleys as
-  // the drawn ground makes it.
-  const G = { doble: -38, triple: -45, robinson: -41, barclay: -33, wilson: -16, warren: -12, tadi: -13 };
-  const BURIED = 8;
+  // A stone sill in front of a gate, level with its threshold, down into the
+  // ground: on a cross slope no gap shows under the lower side.
+  const sill = (axis: "x" | "z", at: number, out: number, along: number, w: number, y: number, reach = 1.8) => {
+    const [a, c] = [Math.min(at, at + out * reach), Math.max(at, at + out * reach)];
+    if (axis === "x") b.box(a, y - BURIED, along - w / 2 - 1.4, c, y, along + w / 2 + 1.4, TREAD, 0.03);
+    else b.box(along - w / 2 - 1.4, y - BURIED, a, along + w / 2 + 1.4, y, c, TREAD, 0.03);
+  };
   // South: the Huldah gates, double and triple (each opening its own arch),
-  // at the top of the steps up from the Ofel.
-  for (const [mid, n, w, g] of [
-    [-50, 2, 5.5, G.doble],
-    [7.5, 3, 4.8, G.triple],
-  ] as const) {
-    const sill = g + 3;
-    for (let k = 0; k < n; k++) {
-      const along = mid + (k - (n - 1) / 2) * (w + 1.6);
-      opening("x", wall.S(along), -1, along, w, sill, sill + 7);
+  // at the top of the steps up from the Ofel. The steps follow the hill
+  // under them (HULDA), so they end at the street at its foot.
+  for (const g of HULDA) {
+    for (let k = 0; k < g.n; k++) {
+      const along = g.mid + (k - (g.n - 1) / 2) * (g.w + 1.6);
+      opening("x", wall.S(along), -1, along, g.w, g.high[0] + 0.15, g.high[0] + 7.15);
     }
-    const half = (n * (w + 1.6)) / 2 + 3;
-    const S = wall.S(mid);
-    for (let i = 0; i < 6; i++) b.box(S - 18 + i * 3, g - BURIED, mid - half, S, g + ((i + 1) * 3) / 6, mid + half, "#c9bea6", 0.03);
+    const S = wall.S(g.mid);
+    for (let d = 0; d < g.reach - 1e-6; d += TREAD_DEPTH) {
+      const y = profile(g.high, d) + 0.15;
+      // The first tread runs in under the gate: the wall slants.
+      b.box(S - d - TREAD_DEPTH, profile(g.high, d) - BURIED, g.z0, d ? S - d : S + 0.6, y, g.z1, TREAD, 0.03);
+    }
   }
   // West, at the street of the Tiropeón: Barclay's and Warren's gates.
-  opening("z", wall.Wst(-181), -1, -181, 5.5, G.barclay + 0.3, G.barclay + 9);
-  opening("z", wall.Wst(60), -1, 60, 5, G.warren + 0.3, G.warren + 8);
-  // Robinson's Arch: from a gate high in the wall (at the Royal Portico's
-  // level), a span out to a pier, and a stairway down from it southward to
-  // the street on its smaller arches.
-  const ry = H - 9;
-  const rg = G.robinson;
-  const Wst = wall.Wst(-229);
-  opening("z", Wst, -1, -229, 6, ry, ry + 6);
-  b.box(-236, ry - 2, Wst - 15, -222, ry, Wst, ASHLAR, 0.02);
-  b.box(-236, rg - BURIED, Wst - 22, -222, ry, Wst - 15, ASHLAR, 0.03);
-  const steps = 22;
-  for (let i = 0; i < steps; i++) {
-    const x1 = -236 - i * 3.6;
-    const top = ry + (rg - ry) * ((i + 1) / (steps + 1));
-    b.box(x1 - 3.6, rg - BURIED, Wst - 22, x1, top, Wst - 15, "#c9bea6", 0.03);
-  }
+  opening("z", wall.Wst(-181), -1, -181, 5.5, SILL.barclay, SILL.barclay + 8.7);
+  sill("z", wall.Wst(-181), -1, -181, 5.5, SILL.barclay);
+  opening("z", wall.Wst(60), -1, 60, 5, SILL.warren, SILL.warren + 7.7);
+  sill("z", wall.Wst(60), -1, 60, 5, SILL.warren);
+  robinsonStair(b, H, wall.Wst(-229), opening);
   // Wilson's Arch: the gate at the court's level, the bridge out from it.
-  opening("z", wall.Wst(-89), -1, -89, 7, H - 8, H - 2);
-  wilsonBridge(b, wall.Wst(-89), H - 2, G.wilson - BURIED - 10);
-  // North: Tadi, at the ground there. East: the east gate at the court's
-  // level, a double opening.
-  opening("x", wall.N(11), 1, 11, 4.5, G.tadi + 0.3, G.tadi + 7);
-  for (const k of [-1, 1]) opening("z", wall.E(91 + k * 4.4), 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
+  opening("z", wall.Wst(-89), -1, -89, 7, H - 2, H + 4);
+  wilsonBridge(b, wall.Wst(-89), H - 2);
+  // North: Tadi. East: the east gate, a double opening. Both at the ground,
+  // where the roads out of them start.
+  opening("x", wall.N(11), 1, 11, 4.5, SILL.tadi, SILL.tadi + 6.7);
+  sill("x", wall.N(11), 1, 11, 4.5, SILL.tadi);
+  for (const k of [-1, 1]) opening("z", wall.E(91 + k * 3.6), 1, 91 + k * 3.6, 5.2, SILL.este, SILL.este + 8.5);
+  sill("z", wall.E(91), 1, 91, 12.4, SILL.este);
+}
+
+// The ground at the gates, in the mount's frame (metres; 0 is the highest
+// corner, where the platform's own base ends): measured on the map's terrain
+// at the near relief (Jerusalén 30 E.C.), at the foot of the walls as they
+// stand on the research's four corners (2026-12-23; until then these were
+// the heights 12 m out from the older box). The real drops are about two
+// thirds of these (the relief is drawn 1.5× near the camera), so the
+// platform stands as tall over the valleys as the drawn ground makes it.
+// Each is the highest ground across the gate: its threshold.
+const SILL = { barclay: -30.8, warren: -11.6, tadi: -12.7, este: -37.1 };
+const BURIED = 8;
+const TREAD = "#a8987a";
+const TREAD_DEPTH = 0.75;
+
+/** The value `d` metres along a list measured every `every` metres. */
+function profile(list: number[], d: number, every = 2) {
+  const i = Math.max(0, Math.min(list.length - 1.001, d / every));
+  const k = Math.floor(i);
+  return list[k] + (list[k + 1] - list[k]) * (i - k);
+}
+
+/**
+ * The Huldah gates' steps: `high` the highest ground across them, every 2 m
+ * out from the south wall (the hill falls to the east too: the steps stand
+ * on a cheek of masonry on that side).
+ */
+const HULDA = [
+  { mid: -50, n: 2, w: 5.5, z0: -60.5, z1: -39.5, reach: 21, high: [-34.2, -34.7, -35.3, -35.9, -36.5, -37.1, -37.7, -38.3, -38.9, -39.5, -40.1, -40.7] },
+  { mid: 7.5, n: 3, w: 4.8, z0: -5, z1: 20, reach: 21, high: [-38.3, -38.7, -39.2, -39.7, -40.2, -40.9, -41.6, -42.4, -43.1, -43.9, -44.6, -45.3] },
+];
+
+/**
+ * Robinson's Arch: from a gate high in the wall (at the Royal Portico's
+ * level) one wide arch out to a pier, and from the pier a stairway south
+ * down to the Tiropeón's street, carried on arches that get lower with it
+ * (plans/research/jerusalem.md (f)). See-through, so from afar it reads as a
+ * stair in front of the wall and not as a part of it.
+ */
+const ROBINSON = {
+  X0: -236,
+  X1: -222,
+  SPAN: 15,
+  PIER: 7,
+  /** How far the stair falls each metre. */
+  FALL: 0.82,
+  BAY: 9,
+  POST: 3,
+  /** The highest ground under the stair every 5 m south from the pier. */
+  GROUND: [-41.9, -42.2, -42.5, -42.9, -43.5, -44.1, -44.6, -45.2, -45.8, -46.6, -47.5, -48.3, -49.1, -49.7, -50.2, -50.5, -50.8, -51.1, -51.7, -52.7],
+};
+/** Where Robinson's stair meets the street, metres south of its pier, for a court H high. */
+const robinsonRun = (H: number) => {
+  let d = 0;
+  while (d < 95 && H - 9 - d * ROBINSON.FALL > profile(ROBINSON.GROUND, d, 5) + 0.3) d += TREAD_DEPTH;
+  return d;
+};
+type Opening = (axis: "x" | "z", at: number, out: number, along: number, w: number, y0: number, y1: number) => void;
+function robinsonStair(b: Builder, H: number, wall: number, opening: Opening) {
+  const { X0, X1, SPAN, PIER, FALL, BAY, POST, GROUND } = ROBINSON;
+  const top = H - 9;
+  const z1 = wall - SPAN;
+  const z0 = z1 - PIER;
+  const deep = (d: number) => profile(GROUND, d, 5) - BURIED;
+  opening("z", wall, -1, -229, 6, top, top + 6);
+  // The great arch from the wall to the pier, and the pier.
+  archAlongZ(b, X0, X1, wall, SPAN, top - 1.4, top - 0.4, BRIDGE);
+  b.box(X0, top - 0.4, z1, X1, top, wall, TREAD, 0.02);
+  b.box(X0, deep(0), z0, X1, top, z1, BRIDGE, 0.03);
+  // The parapets of the landing.
+  b.box(X1 - 0.6, top, z0, X1, top + 1.1, wall, BRIDGE, 0.02);
+  b.box(X0, top, z0, X1, top + 1.1, z0 + 0.6, BRIDGE, 0.02);
+  const run = robinsonRun(H);
+  const height = (d: number) => top - d * FALL;
+  for (let d = 0; d < run; d += TREAD_DEPTH) {
+    const y = height(d + TREAD_DEPTH);
+    b.box(X0 - d - TREAD_DEPTH, y - 1.6, z0 + 0.6, X0 - d, y, z1 - 0.6, TREAD, 0.03);
+    // Its parapets, in the bridge's stone, step with it.
+    for (const [a, c] of [
+      [z0, z0 + 0.6],
+      [z1 - 0.6, z1],
+    ])
+      b.box(X0 - d - TREAD_DEPTH, y - 1.6, a, X0 - d, y + 1.1, c, BRIDGE, 0.02);
+  }
+  // The arches under it, each lower than the last, on posts down to the
+  // street; solid where no one could walk under.
+  for (let d = 0; d < run; d += BAY + POST) {
+    const end = Math.min(run, d + BAY);
+    const crown = height(end) - 2;
+    const clear = crown - profile(GROUND, end, 5);
+    if (clear < 3 || end - d < BAY) {
+      b.box(X0 - run, deep(run), z0, X0 - d, Math.min(crown, height(run) - 0.2), z1, BRIDGE, 0.03);
+      // Up to the treads, in steps.
+      for (let e = d; e < run; e += TREAD_DEPTH) b.box(X0 - e - TREAD_DEPTH, deep(e), z0, X0 - e, height(e + TREAD_DEPTH) - 1.5, z1, BRIDGE, 0.02);
+      break;
+    }
+    const r = BAY / 2;
+    const SLICES = 9;
+    for (let k = 0; k < SLICES; k++) {
+      const off = ((k + 0.5) / SLICES - 0.5) * BAY;
+      const y = crown - r + Math.sqrt(Math.max(0, r * r - off * off));
+      const e = d + ((k + 1) * BAY) / SLICES;
+      b.box(X0 - e, y, z0, X0 - d - (k * BAY) / SLICES, height(e) - 1.5, z1, BRIDGE, 0.02);
+    }
+    const post = Math.min(run, end + POST);
+    b.box(X0 - post, deep(post), z0, X0 - end, height(post) - 1.5, z1, BRIDGE, 0.03);
+  }
+}
+
+/** A round arch spanning `span` west (−z) from `from`: its soffit in slices, filled up to `top`. */
+function archAlongZ(b: Builder, x0: number, x1: number, from: number, span: number, crown: number, top: number, hex: string) {
+  const r = span / 2;
+  const SLICES = 10;
+  for (let k = 0; k < SLICES; k++) {
+    const off = ((k + 0.5) / SLICES - 0.5) * span;
+    const y = crown - r + Math.sqrt(Math.max(0, r * r - off * off));
+    b.box(x0, y, from - (k + 1) * (span / SLICES), x1, top, from - k * (span / SLICES), hex, 0.02);
+  }
+}
+
+/**
+ * The ground the gates' stairs stand on, in the mount's frame (metres), for
+ * the town to keep houses off (townBuild.ts); `tops`, how high people stand
+ * on the Huldah steps, in slabs.
+ */
+export function mountStairs(H: number, shape?: number[]) {
+  const wall = mountWalls(0, 0, shape);
+  const w0 = wall.Wst(-229);
+  const boxes = [{ x0: ROBINSON.X0 - robinsonRun(H), x1: ROBINSON.X1, z0: w0 - ROBINSON.SPAN - ROBINSON.PIER, z1: w0 }];
+  const tops: { x0: number; x1: number; z0: number; z1: number; y: number }[] = [];
+  for (const g of HULDA) {
+    const S = wall.S(g.mid);
+    boxes.push({ x0: S - g.reach, x1: S, z0: g.z0, z1: g.z1 });
+    for (let d = 0; d < g.reach - 1e-6; d += 1.5) tops.push({ x0: S - d - 1.5, x1: S - d, z0: g.z0, z1: g.z1, y: profile(g.high, d + 0.75) + 0.1 });
+  }
+  return { boxes, tops };
 }
 
 /**
  * The ground under Wilson's bridge, in the mount's frame (metres; 0 is its
  * highest corner), every 10 m west from the platform's west wall: measured
- * on the map's terrain at the near relief (Jerusalén 30 E.C.), as `G` above,
- * to 190 m; on from there at the slope it had. The drawn western hill is
- * lower than the court (the real upper city stood about level with it), so
- * the road reaches it only some 250 m out.
+ * as SILL above. The drawn western hill is lower than the court (the real
+ * upper city stood about level with it): its top is 240 m out and 15 m below
+ * the road at the wall.
  */
-const WILSON_GROUND = [-16, -16, -17, -17, -17, -17, -17, -17, -16, -14, -13, -12, -9, -7, -5, -2, 1, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26];
+const WILSON_GROUND = [-15.6, -15.8, -16, -16.1, -16.3, -16.1, -16, -16.1, -14.8, -13.2, -12.2, -10.1, -7.6, -5.5, -2.8, 0.2, 3, 5.3, 7.3, 9.4, 10.7, 11.9, 13, 13.3, 12.9, 12.5, 12.1, 11.7, 11.3, 11.5];
+// The bridges' stone and their roads, a little darker and warmer than the
+// mount's walls: all in one pale stone they merged with it from 3 km.
+const BRIDGE = "#b7a685";
 
 /**
  * Wilson's bridge (plans/research/jerusalem.md (f); Perspicacia «Puerta»,
@@ -359,68 +487,59 @@ const WILSON_GROUND = [-16, -16, -17, -17, -17, -17, -17, -17, -16, -14, -13, -1
  * the court's level from the upper city across the Tiropeón to the
  * mount's west wall. Archaeology finds it a row of arches, the one against
  * the wall (the arch named after Wilson) about 13 m across and the bridge
- * some 15 m broad. Drawn as round arches on square piers until the western
- * hill rises to the road, where the causeway runs on into it; built as one
- * piece across, so seen from the west it reads as a road on arches, not a
- * tower. In the mount's frame: −z is west, the bridge spans x −96 to −82.
+ * some 15 m broad. Drawn as round arches on square piers; the road falls
+ * gently from the court's level to the top of the drawn western hill, which
+ * is lower than the real one, and runs on along the ground there (level, its
+ * end hung 17 m in the air). In the mount's frame: −z is west, the bridge
+ * spans x −96 to −82.
  */
-const wilsonGround = (out: number) => {
-  const i = Math.max(0, Math.min(WILSON_GROUND.length - 1.001, out / 10));
-  const k = Math.floor(i);
-  return WILSON_GROUND[k] + (WILSON_GROUND[k + 1] - WILSON_GROUND[k]) * (i - k);
+const wilsonGround = (out: number) => profile(WILSON_GROUND, out, 10);
+const WILSON = { X0: -96, X1: -82, SPAN: 13, PIER: 4, LEVEL: 34, LANDS: 236 };
+/** The road's height `out` metres west of the wall, `deck` high there. */
+const wilsonRoad = (deck: number, out: number) => {
+  const { LEVEL, LANDS } = WILSON;
+  if (out >= LANDS) return wilsonGround(out) + 0.6;
+  const k = Math.max(0, (out - LEVEL) / (LANDS - LEVEL));
+  return deck + (wilsonGround(LANDS) + 0.6 - deck) * k;
 };
-const WILSON = { X0: -96, X1: -82, SPAN: 13, PIER: 4 };
-/** How far west of the wall the bridge's spans reach (metres), for a court H high (as wilsonBridge lays them). */
-const wilsonReach = (H: number) => {
-  const crown = H - 2 - 1.4;
-  let at = 0;
-  for (let n = 0; n < 17; n++) {
-    at += WILSON.SPAN + WILSON.PIER;
-    if (wilsonGround(at) > crown - 2) break;
-  }
-  return at;
-};
+/** How far west of the wall the road is drawn (metres). */
+const WILSON_REACH = 289;
 /**
  * Where Wilson's bridge stands, in the mount's frame (metres): across x0-x1,
  * from the west wall's z westward `length` (the road on into the hill
  * included). The town keeps houses out of it (townBuild.ts).
  */
-export function wilsonFootprint(H: number, shape?: number[]) {
+export function wilsonFootprint(shape?: number[]) {
   const z1 = mountWalls(0, 0, shape).Wst(-89);
-  return { x0: WILSON.X0, x1: WILSON.X1, z0: z1 - wilsonReach(H) - 8, z1 };
+  return { x0: WILSON.X0, x1: WILSON.X1, z0: z1 - WILSON_REACH - 8, z1 };
 }
 
-function wilsonBridge(b: Builder, wall: number, deck: number, deep: number) {
+function wilsonBridge(b: Builder, wall: number, deck: number) {
   const { X0, X1, SPAN, PIER } = WILSON;
-  const crown = deck - 1.4;
-  const r = SPAN / 2;
-  const spring = crown - r;
-  const groundAt = wilsonGround;
-  // Spans west from the wall until the hill is up at the arches' crown.
-  let at = 0;
-  for (let n = 0; n < 17; n++) {
+  const road = (out: number) => wilsonRoad(deck, out);
+  const end = WILSON_REACH + 8;
+  for (let at = 0; at < end; at += SPAN + PIER) {
     const z0 = wall - at;
     const z1 = z0 - SPAN;
-    // The arch: its soffit in slices, the spandrel above it to the road.
-    const SLICES = 10;
-    for (let k = 0; k < SLICES; k++) {
-      const u = (k + 0.5) / SLICES;
-      const off = (u - 0.5) * SPAN;
-      const y = spring + Math.sqrt(Math.max(0, r * r - off * off));
-      b.box(X0, y, z0 - (k + 1) * (SPAN / SLICES), X1, deck - 0.4, z0 - k * (SPAN / SLICES), ASHLAR, 0.02);
-    }
-    // A string course at the springing, a pier to the next span.
-    b.box(X0 - 0.3, spring - 0.5, z1 - PIER, X1 + 0.3, spring, z1, "#e2d8c0", 0.02);
-    b.box(X0, deep, z1 - PIER, X1, spring - 0.5, z1, ASHLAR, 0.03);
-    b.box(X0, spring, z1 - PIER, X1, deck - 0.4, z1, ASHLAR, 0.02);
-    at += SPAN + PIER;
-    if (groundAt(at) > crown - 2) break;
+    const far = at + SPAN + PIER;
+    // An arch while there is room to walk under it, then a solid causeway.
+    const crown = road(at + SPAN) - 1.8;
+    const deep = Math.min(wilsonGround(at), wilsonGround(far)) - BURIED;
+    if (crown - wilsonGround(at + SPAN) > 3) {
+      const spring = crown - SPAN / 2;
+      archAlongZ(b, X0, X1, z0, SPAN, crown, road(at + SPAN) - 0.4, BRIDGE);
+      // A string course at the springing (where it is over the ground), the pier to the next span.
+      if (spring > wilsonGround(far)) b.box(X0 - 0.3, spring - 0.5, z1 - PIER, X1 + 0.3, spring, z1, "#d9cdb2", 0.02);
+      b.box(X0, deep, z1 - PIER, X1, road(far) - 0.4, z1, BRIDGE, 0.03);
+    } else b.box(X0, deep, wall - Math.min(far, end), X1, Math.min(road(at), road(Math.min(far, end))) - 0.4, z0, BRIDGE, 0.03);
+    // The road and its parapets, sloping.
+    const a = wall - Math.min(far, end);
+    const ya = road(Math.min(far, end));
+    const y0 = road(at);
+    b.slope(X0, X1, a, ya, z0, y0, 1, TREAD);
+    b.slope(X0, X0 + 0.6, a, ya + 1.1, z0, y0 + 1.1, 1.1, BRIDGE);
+    b.slope(X1 - 0.6, X1, a, ya + 1.1, z0, y0 + 1.1, 1.1, BRIDGE);
   }
-  // The road and its parapets, on into the hill a little.
-  const end = wall - at - 8;
-  b.box(X0, deck - 0.4, end, X1, deck, wall, PAVING, 0.02);
-  b.box(X0, deck, end, X0 + 0.6, deck + 1.1, wall, ASHLAR, 0.02);
-  b.box(X1 - 0.6, deck, end, X1, deck + 1.1, wall, ASHLAR, 0.02);
 }
 
 function stoa(b: Builder, W: number, D: number, H: number, rows: number) {

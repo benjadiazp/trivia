@@ -16,7 +16,7 @@ import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resampl
 import { buildCityWallSteps, gatesOnRing, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps } from "./townPlan";
 import { cityRiver } from "./cityRiver";
-import { wilsonFootprint } from "./monuments";
+import { mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
 import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, footingColor, hashOf, houseExtras, houseShape, houseVariety, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
 
@@ -207,6 +207,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // The buildings, where and as large as the maps show them.
   // Where the great buildings and pools stand: their footprints, turned as they are.
   const taken: Taken[] = [];
+  // The stairs up to the temple mount's gates (monuments.ts): no house on
+  // them. Not in `taken`: the streets run up to them, and a house left out
+  // after its draws leaves the seeded layout after it as it was.
+  const stairs: Taken[] = [];
+  const onStairs = (x: number, z: number, d: number) => stairs.some((t) => Math.abs((x - t.x) * Math.cos(t.yaw) - (z - t.z) * Math.sin(t.yaw)) < t.hw + d && Math.abs((x - t.x) * Math.sin(t.yaw) + (z - t.z) * Math.cos(t.yaw)) < t.hd + d);
   const inTaken = (x: number, z: number, d = 0) =>
     taken.some((t) => {
       const dx = x - t.x;
@@ -233,7 +238,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       keep(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     } else taken.push({ x, z, hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw });
     if (b.id === "monte-templo") {
-      const w = wilsonFootprint(b.h, shape?.map((v) => v / METER));
+      const w = wilsonFootprint(shape?.map((v) => v / METER));
       keep((w.x0 - 2) * METER, w.z0 * METER, (w.x1 + 2) * METER, w.z1 * METER);
     }
     if (b.model) {
@@ -279,6 +284,18 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       continue;
     }
     if (b.platform) platforms.push({ x, z, w: b.w * METER, d: b.d * METER, yaw, top: low + h - 0.5 * METER, shape });
+    if (b.id === "monte-templo") {
+      const { boxes, tops } = mountStairs(b.h, shape?.map((v) => v / METER));
+      const place = (q: { x0: number; x1: number; z0: number; z1: number }) => {
+        const mx = ((q.x0 + q.x1) / 2) * METER;
+        const mz = ((q.z0 + q.z1) / 2) * METER;
+        return { x: x + mx * Math.cos(yaw) + mz * Math.sin(yaw), z: z - mx * Math.sin(yaw) + mz * Math.cos(yaw), yaw };
+      };
+      for (const q of boxes) stairs.push({ ...place(q), hw: ((q.x1 - q.x0) * METER) / 2, hd: ((q.z1 - q.z0) * METER) / 2 });
+      // People go up the Huldah steps, not through them. The mount's frame
+      // counts from its highest corner (its block starts 50 cm under its lowest).
+      for (const q of tops) platforms.push({ ...place(q), w: (q.x1 - q.x0) * METER, d: (q.z1 - q.z0) * METER, top: high + (q.y - 0.5) * METER });
+    }
     blocks.push({
       part: "box",
       x,
@@ -548,7 +565,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           const z = cz + uz * u + ux * vv;
           if (!inside(x, z, poly) || nearWall(x, z, Math.max(9, half + 6) * METER) || onBuilding(x, z, 5 * METER)) continue;
           if (nearStreet(x, z, 2.5 * METER)) continue;
-          houses.push([x, z]);
+          const free = !onStairs(x, z, 6 * METER);
+          if (free) houses.push([x, z]);
           // The door faces the lane it stands on.
           const fx = uz * facing;
           const fz = -ux * facing;
@@ -557,7 +575,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           // The houses made in code are full-size family houses (10-13 m):
           // in a crowded town the plots were smaller.
           const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1;
-          model(kind, x, z, Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3, (0.85 + random() * 0.35) * fit);
+          const yaw = Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3;
+          const scale = (0.85 + random() * 0.35) * fit;
+          if (free) model(kind, x, z, yaw, scale);
         }
     }
   }
