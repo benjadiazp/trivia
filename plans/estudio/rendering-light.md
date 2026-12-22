@@ -694,3 +694,15 @@ great buildings, one of the maps being only 80 m wide. Now:
   house tapped with the shadows on glows and the rest stay (`new-tap.png`).
 - **`?sombraslejos=512`** draws the far map at 512 (its texels go from 1 m to
   2 m). Not looked at or measured; 1024 stays.
+- **Looked at with shadows on**: people, an ox, a sheep and the three
+  terebinths near Belén cast from their feet and trunks, the same as in the
+  build before; the houses' shadows cross the streets as they should. In
+  Gabaón's «El sol se queda quieto», opened as a story and looked at 2, 7
+  and 12 s in, the sun stays over the hills while the caption counts the
+  hours; the soldiers' own shadows are too small to judge from that shot.
+  The terraces' low walls and the crops show almost no shadow at ~100 m.
+  One fault, there before too and left: things drawn as cards cast nothing.
+- **Courts with the sky's light** (`?cielo=1&sondas=1` against `0`, at noon,
+  houses with open courts of 1000 a.E.C., `p-court-a/b/c.png`): the courts
+  are barely darker and everything in them reads. Not too dark; nothing
+  tuned.

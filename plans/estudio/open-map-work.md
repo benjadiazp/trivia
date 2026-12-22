@@ -56,8 +56,7 @@ in budgeted steps, the WebGL path's leftovers).
 - Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. `webgpu/post.ts`, `webgpu/weather.ts`.
 - Motion vectors for things that move on their own (walkers, waves): a previous-position node in each `positionNode` material. R46, post-processing. M. `webgpu/post.ts`, `webgpu/models.ts`, `webgpu/water.ts`.
 - Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide).
-- Look at people, trees, crops and terraces casting shadows, and Gabaón's held sun through the story itself (never seen). rendering-light. S. none (look, then fix).
-- A shot of a court (Jerusalén 1000 a.E.C.'s patios) with sky visibility on top of the baked AO; if too dark, see D (court bounce bake). rendering-light ("Light of the land"). S. `webgpu/gi.ts`.
+- With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
 
 ### Terrain, ground and roads
 
@@ -202,8 +201,8 @@ Checked on 2026-12-22 against `src/app/estudio/mapa` and `git log`.
   people re-rigged for Mixamo in e5018f8 kept their baked textures).
   Vertex AO now covers the city walls too (`cityWalls.ts`
   `prismOcclusionSteps`, row 2), so "Walls not yet" in "Bakes, shadows and
-  AO" is out of date. Open: the shadows' cost and default (as row 5), and
-  looking at people, trees, crops and terraces casting.
+  AO" is out of date. People, trees, crops and terraces casting were looked at
+  (2026-12-22). Open: the shadows' cost and default (as row 5).
 - **Row 45, cleanup and performance: mostly done; its three "Still to
   do" items are open.** Leaks, the towns' worker, GPU labels, the plants'
   worker, GPU crowds and packages 1, 4, 5, 6 are done. Open: (1) the
