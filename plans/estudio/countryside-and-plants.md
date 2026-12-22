@@ -272,3 +272,26 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
 - **Galilea's hills are wooded.** Perspicacia, «Galilea»: in antiquity it had
   a great number of trees, the oak among them. Today's photo is brown there,
   so they count as at least 0.46 moist (`plantScatter.ts` `galileeHills`).
+
+### Smiths, tanners, quarries, farmsteads (2026-12-22)
+
+Made in code (`buildings.ts`), placed by `countryside.ts` round walled towns
+where the ground allows, each with a worker and a tag (`landmarks.json`):
+
+- **Smithy:** open shed, forge with two bellows, anvil, tools to sharpen
+  (1 Samuel 13:20; Isaías 44:12; 54:16; Jeremías 6:29); it smokes. None from
+  1117 to 1078 a.E.C.: no smith in Israel (1 Samuel 13:19). That verse speaks of the
+  start of Saúl's reign; how long it lasted isn't said, and the map leaves
+  them out everywhere, Filistea too. For the owner to check.
+- **Tannery:** two rooms, vats of lime and of sumac or oak bark, hides on
+  frames (Perspicacia, «Curtidor»). Only within ~250 m of water; Jope has one
+  by the sea (Hechos 9:43; 10:32), Jerusalén none.
+- **Quarry:** three steps cut in a slope of 0.24 or more, blocks and chips
+  (1 Reyes 5:17; 6:7). The ground can't be dug, so the rock stands a little
+  proud of it.
+- **Farmstead:** house with upper room and parapet (Deuteronomio 22:8), walled
+  yard, lean-to, oven; up to two a town, 260 m or more out (Levítico 25:31
+  only speaks of unwalled settlements; the look is a guess). Jerusalén finds
+  no free ground for one among its fields.
+- The masonry picks its texture by colour (`masonry.ts`): bare rock and hides
+  need light tones, or they come out as laid stones, brick or wood.

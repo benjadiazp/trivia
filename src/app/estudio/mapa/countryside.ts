@@ -40,7 +40,7 @@
 // is allocated per frame.
 import * as THREE from "three";
 import { METER } from "./units";
-import { hash2, type Ecology } from "./ecology";
+import { hash2, type Ecology, type Fields } from "./ecology";
 import { CROP, WORK, fieldUniforms, type CountryTown, type Farmland, type Parcel } from "./farmland";
 import { BUDGET } from "./memory";
 import { MODELS, type ModelInstance } from "./models";
@@ -67,7 +67,7 @@ const RANGE = 0.1;
 /** Beyond this camera distance, nobody is shown (too small to see). */
 const SHOWN_WITHIN = 0.35;
 /** The models that are a place of work, not who works there. */
-const WORKPLACES = new Set(["lime-kiln", "potter-yard", "fishing-boat"]);
+const WORKPLACES = new Set(["lime-kiln", "potter-yard", "smithy", "tannery", "quarry", "farmstead", "fishing-boat"]);
 /**
  * Where smoke leaves a workplace: metres in the model's own frame
  * (buildings.ts limeKiln, potterYard), puffs a second, how wide the mouth is
@@ -76,6 +76,7 @@ const WORKPLACES = new Set(["lime-kiln", "potter-yard", "fishing-boat"]);
  */
 const SMOKES: Record<string, { at: [number, number, number]; rate: number; spread: number; scale: number }> = {
   "lime-kiln": { at: [0, 2.8, 0], rate: 4, spread: 1.1, scale: 1.9 },
+  "smithy": { at: [-1.3, 3, -1.15], rate: 2, spread: 0.25, scale: 1 },
   "potter-yard": { at: [-3.4, 1.7, -1.3], rate: 2.2, spread: 0.3, scale: 1.1 },
 };
 /** Smoke over a workplace, in world units. */
@@ -357,8 +358,9 @@ export function createCountryside(ctx: CountrysideContext) {
    * presses, folds), another town or water, and fairly level. Tried round the
    * town from `start`, further out each turn; null if there is none.
    */
-  const freeSpot = (town: CountryTown, towns: CountryTown[], start: number, from: number) => {
-    for (let k = 0; k < 40; k++) {
+  const freeSpot = (town: CountryTown, towns: CountryTown[], start: number, from: number, want: { size?: number; tries?: number; water?: number; fits?: (g: Fields) => boolean; taken?: { x: number; z: number }[] } = {}) => {
+    const size = (want.size ?? 0) * METER;
+    for (let k = 0; k < (want.tries ?? 40); k++) {
       // The golden angle round the town, from `start`; a ring further out every 8 tries.
       const a = start + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.35;
       const d = town.r + (from + Math.floor(k / 8) * 30) * METER;
@@ -366,27 +368,30 @@ export function createCountryside(ctx: CountrysideContext) {
       const z = town.z + Math.sin(a) * d;
       if (ctx.farmland.parcelAt(x, z) || ctx.isLake(x, z)) continue;
       const g = ctx.ecology.sample(x, z);
-      if (g.water > 0.1 || g.slope > 0.3) continue;
-      if (ctx.ecology.roadDistance(x, z) < 12 * METER) continue;
+      if (g.water > (want.water ?? 0.1) || g.slope > (want.fits ? 0.45 : 0.3) || (want.fits && !want.fits(g))) continue;
+      if (want.taken?.some((o) => Math.hypot(o.x - x, o.z - z) < 40 * METER)) continue;
+      // A big one: its corners off the fields and the water too.
+      if (size && [0, 1, 2, 3, 4, 5].some((i) => ctx.farmland.parcelAt(x + Math.cos(i * 1.047) * size, z + Math.sin(i * 1.047) * size) || ctx.isLake(x + Math.cos(i * 1.047) * size, z + Math.sin(i * 1.047) * size))) continue;
+      if (ctx.ecology.roadDistance(x, z) < 12 * METER + size) continue;
       let blocked = false;
       for (const t of towns) {
         if (Math.hypot(t.x - x, t.z - z) > t.r + 0.05) continue;
         if (t.poly && inside(x, z, t.poly)) blocked = true;
         for (const [sx, sz, sr] of t.spots) if (Math.hypot(x - sx, z - sz) < sr + 10 * METER) blocked = true;
-        for (const e of t.exits) for (const [px, pz] of e.points) if (Math.hypot(px - x, pz - z) < e.width / 2 + 10 * METER) blocked = true;
+        for (const e of t.exits) for (const [px, pz] of e.points) if (Math.hypot(px - x, pz - z) < e.width / 2 + 10 * METER + size) blocked = true;
         if (blocked) break;
       }
-      if (!blocked) return { x, z, a };
+      if (!blocked) return { x, z, a, up: Math.atan2(-g.gx, -g.gz) };
     }
     return null;
   };
   /** A place found on coarser ground: still level and dry on the ground there is now? */
   const stillFits = (s: { x: number; z: number }) => {
     const g = ctx.ecology.sample(s.x, s.z);
-    return g.water <= 0.1 && g.slope <= 0.35;
+    return g.water <= 0.35 && g.slope <= 0.5;
   };
   // Workplaces found, by town and kind (the search reads the ecology: once a year's layout).
-  const spotCache = new Map<string, { x: number; z: number; a: number } | null>();
+  const spotCache = new Map<string, { x: number; z: number; a: number; up: number } | null>();
 
   // --- By the towns: threshing floors, kilns, potters ---------------------------------
   const townCrews = (x: number, z: number, season: number): Crew[] => {
@@ -433,28 +438,45 @@ export function createCountryside(ctx: CountrysideContext) {
       // A lime kiln and a potter's yard outside a walled town, on open ground.
       if (town.poly && town.r > 60 * METER) {
         const seed = hash2(Math.round(town.x / METER), Math.round(town.z / METER), 5);
-        const kinds: { model: string; worker: string; start: number; from: number }[] = [
+        const year = ctx.farmland.year();
+        // Off its water, on ground level enough for a house.
+        const level = (g: Fields) => g.slope < 0.13;
+        // `stand`: where its worker is, metres in the model's own frame, and which way he looks (0: out of the front).
+        const kinds: { model: string; id?: string; worker: string; start: number; from: number; stand?: [number, number, number]; upslope?: boolean; want?: Parameters<typeof freeSpot>[4] }[] = [
           { model: "lime-kiln", worker: PEOPLE.man, start: seed * Math.PI * 2, from: 45 },
           // Jerusalén's potters worked toward the Hinnom valley, by the
           // Potsherd Gate (Jeremías 19:2): south of the city (+z).
           { model: "potter-yard", worker: PEOPLE.elder, start: town.id === "jerusalen" ? Math.PI / 2 : seed * Math.PI * 2 + 1.3, from: 65 },
+          // No smith in all of Israel in Saúl's time (1 Samuel 13:19).
+          ...(year >= -1117 && year <= -1078 ? [] : [{ model: "smithy", worker: PEOPLE.man, start: seed * Math.PI * 2 + 2.6, from: 30, stand: [0.2, 1.1, Math.PI] as [number, number, number], want: { size: 5, tries: 64, fits: level } }]),
+          // By water: the tanner steeps and rinses the hides (wet: ~1 at the water, 0.6 some 250 m off;
+          // the photo's water fades in over the last 300 m of dry land).
+          { model: "tannery", worker: PEOPLE.elder, start: seed * Math.PI * 2 + 3.9, from: 40, stand: [-5.8, 2.2, Math.PI / 2], upslope: true, want: { size: 8, tries: 240, water: 0.3, fits: (g) => g.slope < 0.2 && g.wet > 0.6 } },
+          // In a hillside's rock.
+          { model: "quarry", worker: PEOPLE.man, start: seed * Math.PI * 2 + 5.1, from: 130, stand: [0.4, 3.4, Math.PI], upslope: true, want: { size: 9, tries: 96, fits: (g) => g.slope > 0.24 && g.sand < 0.6 } },
+          ...[0, 1].map((i) => ({ model: "farmstead", id: `farmstead${i}`, worker: i ? PEOPLE.woman : PEOPLE.farmer, start: seed * Math.PI * 2 + 0.7 + i * 2.9, from: 260 + i * 130, stand: [0, 2.2, 0.6] as [number, number, number], want: { size: 9, tries: 96, fits: level } })),
         ];
+        const taken: { x: number; z: number }[] = [];
         for (const s of kinds) {
-          const key = `${s.model}:${town.id}:${town.key}`;
-          if (!spotCache.has(key)) spotCache.set(key, freeSpot(town, towns, s.start, s.from));
+          const id = s.id ?? s.model;
+          const key = `${id}:${town.id}:${town.key}`;
+          if (!spotCache.has(key)) spotCache.set(key, freeSpot(town, towns, s.start, s.from, s.want && { ...s.want, taken }));
           const spot = spotCache.get(key);
+          if (spot) taken.push(spot);
           if (!spot || Math.hypot(spot.x - x, spot.z - z) > RANGE) continue;
           const { x: sx, z: sz, a } = spot;
           const prop = inst(s.model);
+          const yaw = s.upslope ? spot.up : s.stand ? Math.atan2(-Math.cos(a), -Math.sin(a)) : a + Math.PI; // the new ones' fronts toward the town
+          const [u, w, look] = s.stand ?? [0, 0, 0];
           out.push(
             crewOf(
               // Its place in the key: a spot found again on a new layout of
               // the fields (found first while they were still being laid out)
               // is a new crew, not the old one kept.
-              `${s.model}:${town.id}:${Math.round(sx / METER)},${Math.round(sz / METER)}`,
+              `${id}:${town.id}:${Math.round(sx / METER)},${Math.round(sz / METER)}`,
               [
-                member(prop, (_, o) => ((o.x = sx), (o.z = sz), (o.yaw = a + Math.PI)), true),
-                member(inst(s.worker), (t, o) => ((o.x = sx + Math.cos(a) * 4 * METER), (o.z = sz + Math.sin(a) * 4 * METER), (o.yaw = a + Math.PI + Math.sin(t * 0.2) * 0.4))),
+                member(prop, (_, o) => ((o.x = sx), (o.z = sz), (o.yaw = yaw)), true),
+                member(inst(s.worker), (t, o) => s.stand ? ((o.x = sx + (u * Math.cos(yaw) + w * Math.sin(yaw)) * METER), (o.z = sz + (w * Math.cos(yaw) - u * Math.sin(yaw)) * METER), (o.yaw = yaw + look + Math.sin(t * 0.2) * 0.3)) : ((o.x = sx + Math.cos(a) * 4 * METER), (o.z = sz + Math.sin(a) * 4 * METER), (o.yaw = a + Math.PI + Math.sin(t * 0.2) * 0.4))),
               ],
               sx,
               sz,
@@ -804,8 +826,8 @@ export function createCountryside(ctx: CountrysideContext) {
       /** Where the first crew whose key starts with `prefix` is (to put the camera on it). */
       where: (prefix: string) => {
         const c = [...crews.entries()].find(([k]) => k.startsWith(prefix) || k.includes(":" + prefix))?.[1];
-        const at = c?.members[0]?.inst.position;
-        return at ? { x: at.x, y: at.y, z: at.z } : null;
+        const inst = c?.members[0]?.inst;
+        return inst ? { x: inst.position.x, y: inst.position.y, z: inst.position.z, yaw: inst.yaw } : null;
       },
     }),
     dispose() {

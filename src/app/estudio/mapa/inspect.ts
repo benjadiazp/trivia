@@ -100,7 +100,7 @@ const PER_KIND = 2;
 const POOL = MAX_HELPER_TAGS + 8;
 // Places of work in the open are named from as far as a small building.
 const WORK_RANGE = 400 * METER;
-const WORK = new Set(["threshing-floor", "lime-kiln", "potter-yard", "fishing-boat"]);
+const WORK = new Set(["threshing-floor", "lime-kiln", "potter-yard", "smithy", "tannery", "quarry", "farmstead", "fishing-boat"]);
 
 const boxOfInstance = (inst: ModelInstance): Box => {
   const m = MODELS[inst.model]?.meters ?? [1, 1, 1];
