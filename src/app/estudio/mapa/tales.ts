@@ -33,7 +33,6 @@
 // Illustration, not from the Bible: the numbers of people, where they stand,
 // the altars' and the boats' look, the routes, the exact seconds.
 import * as THREE from "three";
-import siteData from "@/data/camp-sites.json";
 import { METER } from "./units";
 import { setCelestialOverride } from "./sky";
 import { LAKE_RAISE, rideHeight, seaWeatherAt, setSeaWeather, waterCuts, type FootCut, type HullCut } from "./water";
@@ -106,11 +105,11 @@ const LAKE_DEEP: LatLon = [32.83, 35.59];
 // the plain of er-Raha (Perspicacia «Sinaí»; stories/camp.md).
 const SAFSAFA: LatLon = [28.553, 33.962];
 const FOOT: LatLon = [28.5585, 33.9595];
-type Site = { center: LatLon };
-const CAMP = (siteData as unknown as { sites: Record<string, Site> }).sites.sinai.center;
 // Números 10:12: from the wilderness of Sinaí toward that of Parán, north and
-// east (the route between is an illustration).
-const MARCH_BEARING = 28;
+// east (the route between is an illustration): out of the plain by the floor
+// of the valley, today's Wadi esh-Sheikh, the only way with no climb. (In a
+// straight line the column went over the mountains.)
+const MARCH_WAY: LatLon[] = [[28.5664, 33.951], [28.5677, 33.9564], [28.5664, 33.9617], [28.5701, 33.9671], [28.5737, 33.9725], [28.5773, 33.9779], [28.5809, 33.9832], [28.5846, 33.9886], [28.5894, 33.9899], [28.5942, 33.994], [28.6039, 33.9926]];
 
 /** A way over the ground, in world units. */
 class Way {
@@ -204,6 +203,7 @@ export function createTales(g: TaleContext) {
   const ways = {
     run: new Way(RUN_WAY, g.project),
     calm: new Way(CALM_WAY, g.project),
+    march: new Way(MARCH_WAY, g.project),
   };
 
   // --- Who is in each scene: fixed lists, written in place every frame ----------
@@ -215,7 +215,7 @@ export function createTales(g: TaleContext) {
   // A second set per scene for the shots to sample other moments without moving what is drawn.
   const lists = new Map<string, ModelInstance[]>();
   // How many of each kind, at the start of each list.
-  const N = { baal: 40, crowd: 140, boatsCalm: 3, disciples: 11, sinaiPeople: 180, perTribe: 16 };
+  const N = { baal: 40, crowd: 140, boatsCalm: 3, disciples: 11, sinaiPeople: 180, perTribe: 40 };
   const listOf = (scene: TaleScene, scratch: boolean) => {
     const key = `${scene}${scratch ? "+" : ""}`;
     let list = lists.get(key);
@@ -263,9 +263,6 @@ export function createTales(g: TaleContext) {
   };
 
   // --- The march order (Números 10:14-28) laid out along the way -------------------
-  const [campX, campZ] = at(CAMP);
-  const bearing = (MARCH_BEARING * Math.PI) / 180;
-  const marchDir = { x: Math.sin(bearing), z: -Math.cos(bearing) };
 
   /**
    * The camp coming down in the order they leave (10:14-27): Judá's side to
@@ -497,47 +494,51 @@ export function createTales(g: TaleContext) {
       // The march: the Ark ahead (10:33), then Judá's division, the
       // tabernacle's carriers (Guersón and Merarí), Rubén's, the Cohatitas with
       // the holy things, Efraín's, and Dan's as the rear guard (10:14-28).
-      const lead = smooth(1, TALE_LENGTH.march, t) * 1900 * unit + 300 * unit;
+      // At the pace of people with their flocks, already on the way.
+      const lead = (1150 + t * 1.6) * unit;
       const posAt = (d: number, across: number) => {
-        const w = Math.sin(d / (400 * unit)) * 60 * unit;
-        return { x: campX + marchDir.x * d + marchDir.z * -(across + w), z: campZ + marchDir.z * d + marchDir.x * (across + w) };
+        const p = ways.march.at(d);
+        // Turned smoothly where the way bends.
+        const a = ways.march.at(d - 60 * unit);
+        const b = ways.march.at(d + 60 * unit);
+        const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+        return { x: (a.x + 2 * p.x + b.x) / 4 + Math.cos(yaw) * across, z: (a.z + 2 * p.z + b.z) / 4 - Math.sin(yaw) * across, yaw };
       };
-      const yaw = Math.atan2(marchDir.x, marchDir.z);
       let d = lead;
       const ark = posAt(d, 0);
-      put(list[n++], ark.x, ark.z, yaw, scale);
+      put(list[n++], ark.x, ark.z, ark.yaw, scale);
       for (let i = 0; i < 6; i++) {
         const p = posAt(d - (2 + Math.floor(i / 2) * 1.6) * unit, (i % 2 ? 1 : -1) * 1.4 * unit);
-        put(list[n++], p.x, p.z, yaw, scale);
+        put(list[n++], p.x, p.z, p.yaw, scale);
       }
-      d -= 45 * unit;
+      d -= 24 * unit;
       let banner = 0;
       for (const div of order) {
         for (let ti = 0; ti < div.tribes.length; ti++) {
           // The tribe's banner at its head.
           if (!scratch) {
             const p = posAt(d + 2 * unit, 0);
-            bannerAt[banner] = { x: p.x, z: p.z, yaw };
+            bannerAt[banner] = p;
           }
           banner++;
           for (let i = 0; i < N.perTribe; i++) {
-            const row = Math.floor(i / 4);
-            const p = posAt(d - row * 2.6 * unit - hash(i, ti) * unit, ((i % 4) - 1.5) * 1.9 * unit + (hash(i, ti + 7) - 0.5) * 0.6 * unit);
-            put(list[n++], p.x, p.z, yaw + (hash(i, ti + 3) - 0.5) * 0.2, scale);
+            const row = Math.floor(i / 5);
+            const p = posAt(d - (3 + row * 2.6 + hash(i, ti) * 1.2) * unit, ((i % 5) - 2) * 1.9 * unit + (hash(i, ti + 7) - 0.5) * 0.9 * unit);
+            put(list[n++], p.x, p.z, p.yaw + (hash(i, ti + 3) - 0.5) * 0.2, scale);
           }
-          d -= (Math.ceil(N.perTribe / 4) * 2.6 + 8) * unit;
+          d -= (Math.ceil(N.perTribe / 5) * 2.6 + 9) * unit;
         }
         if (div.levites) {
           for (let i = 0; i < 6; i++) {
             const p = posAt(d - Math.floor(i / 2) * 2.4 * unit, (i % 2 ? 1 : -1) * 1.3 * unit);
-            put(list[n++], p.x, p.z, yaw, scale);
+            put(list[n++], p.x, p.z, p.yaw, scale);
           }
           d -= 9 * unit;
           if (div.levites === "carts")
             for (let i = 0; i < 4; i++) {
               // Two carts, each with its ox ahead (Números 7:6-8).
               const p = posAt(d - Math.floor(i / 2) * 8 * unit - (i % 2 ? 0 : 3.6) * unit, 0);
-              put(list[n++], p.x, p.z, yaw, scale);
+              put(list[n++], p.x, p.z, p.yaw, scale);
             }
           d -= 18 * unit;
         }
@@ -921,7 +922,10 @@ export function createTales(g: TaleContext) {
         case "@people":
           return of((t) => centroid(sample(t), 0, 2 + N.sinaiPeople));
         case "@ark":
-          return of((t) => sample(t)[0].position, (MARCH_BEARING * Math.PI) / 180);
+          return (t) => {
+            const ark = sample(t)[0];
+            return { pos: out.copy(ark.position), yaw: ark.yaw };
+          };
         case "@column":
           return of((t) => centroid(sample(t), 7, 7 + N.perTribe * 6));
       }

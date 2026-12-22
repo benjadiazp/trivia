@@ -29,7 +29,10 @@ const quad = (a: number[], b: number[], c: number[], d: number[]) => [a, b, c, a
 // the tallest in the middle, the roof sagging between them, the sides closed
 // with cloths and the front open.
 export function midTent() {
+  // The back slope darker than the front, or from above the two run
+  // together into one flat slab.
   const hair = "#ffffff";
+  const backHair = "#8c8c8c";
   const cloth = "#a8a8a8";
   const inside = "#3a3a3a";
   // Three poles along the ridge, the cloth sagging between them (as the Meshy tent).
@@ -46,9 +49,11 @@ export function midTent() {
     }
   };
   for (let k = 0; k < xs.length - 1; k++) {
-    // Back slope, front slope.
-    push(quad([xs[k], back, -3], [xs[k + 1], back, -3], [xs[k + 1], ridge[k + 1], 0], [xs[k], ridge[k], 0]), hair);
-    push(quad([xs[k], ridge[k], 0], [xs[k + 1], ridge[k + 1], 0], [xs[k + 1], front, 3], [xs[k], front, 3]), hair);
+    // Back slope, front slope, wound to face up: they faced down, so from
+    // above the roof was culled and only the back and side cloths were seen
+    // (thin dark slivers as the tents came down, slabs in the camp).
+    push(quad([xs[k], back, -3], [xs[k], ridge[k], 0], [xs[k + 1], ridge[k + 1], 0], [xs[k + 1], back, -3]), backHair);
+    push(quad([xs[k], ridge[k], 0], [xs[k], front, 3], [xs[k + 1], front, 3], [xs[k + 1], ridge[k + 1], 0]), hair);
   }
   // The back cloth to the ground, and the side cloths.
   push(quad([4, 0, -3], [-4, 0, -3], [-4, back, -3], [4, back, -3]), cloth);
@@ -72,7 +77,7 @@ export function midTent() {
   }
   // The shade inside the open front.
   push(quad([-3.9, 0, 1.2], [3.9, 0, 1.2], [3.9, 2.1, 1.2], [-3.9, 2.1, 1.2]), inside);
-  return shape(tris, cols);
+  return ridgeLit(shape(tris, cols), 2.35);
 }
 /**
  * A far tent: two roof slopes to the ground (4 triangles), inside the near
@@ -82,40 +87,71 @@ export function midTent() {
  * camp still reads as tents in rows rather than a faint dotted grid (seen
  * at Sinaí from 1.2 km, 2026-12-11).
  */
+/**
+ * The far tents' cloth, lighter toward the ridge, where the sun fades it and
+ * the light falls: one flat black, a tent seen from above had no shape and
+ * the camp was rows of dark slabs.
+ */
+function ridgeLit(g: THREE.BufferGeometry, top: number) {
+  const pos = g.getAttribute("position");
+  const col = g.getAttribute("color");
+  for (let i = 0; i < pos.count; i++) {
+    const up = Math.min(1, Math.max(0, pos.getY(i) / top));
+    const k = 0.75 + 2.4 * up;
+    col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k * 0.93);
+  }
+  return g;
+}
 export function miniTent(wide = false) {
   const c = "#ffffff";
   const [x, z, h] = wide ? [4.8, 3.8, 2.1] : [3.8, 2.8, 1.9];
   // Both slopes wound to face up and out (they faced down: from above, where
   // the far camp is seen from, the small tents and the rows were culled away).
-  return shape([...quad([-x, 0, -z], [-x, h, 0], [x, h, 0], [x, 0, -z]), ...quad([-x, h, 0], [-x, 0, z], [x, 0, z], [x, h, 0])], [c, c, c, c]);
+  // The ridge shorter than the eaves: the ends slope in, as cloth on poles does.
+  const r = x * 0.68;
+  return ridgeLit(
+    shape(
+      [
+        ...quad([-x, 0, -z], [-r, h, 0], [r, h, 0], [x, 0, -z]),
+        ...quad([-r, h, 0], [-x, 0, z], [x, 0, z], [r, h, 0]),
+        [
+          [-x, 0, z],
+          [-r, h, 0],
+          [-x, 0, -z],
+        ],
+        [
+          [x, 0, -z],
+          [r, h, 0],
+          [x, 0, z],
+        ],
+      ],
+      [c, c, c, c, c, c]
+    ),
+    h
+  );
 }
 /**
  * A run of tents along a row, seen from far: one ridge 1 m long (stretched),
  * closed at the ends. Wider than a tent (a tent and its shade), so that from
  * kilometres away, where a tent is under a pixel, the camp still reads as the
- * dark spread it was.
+ * dark spread it was. Its ridge and its eaves dip twice along the way, so a
+ * run reads as tents side by side and not as one slab.
  */
 export function rowRidge() {
   const c = "#ffffff";
   const w = 4.8;
   const h = 2.2;
-  return shape(
-    [
-      ...quad([-0.5, 0, -w], [-0.5, h, 0], [0.5, h, 0], [0.5, 0, -w]),
-      ...quad([-0.5, h, 0], [-0.5, 0, w], [0.5, 0, w], [0.5, h, 0]),
-      [
-        [-0.5, 0, w],
-        [-0.5, h, 0],
-        [-0.5, 0, -w],
-      ],
-      [
-        [0.5, 0, -w],
-        [0.5, h, 0],
-        [0.5, 0, w],
-      ],
-    ],
-    [c, c, c, c, c, c]
-  );
+  const tris: [number, number, number][][] = [];
+  // Along the run: a tent's middle (1) or the dip between two (0).
+  const knots: [number, number][] = [[-0.5, 0], [-0.333, 1], [-0.167, 0], [0, 1], [0.167, 0], [0.333, 1], [0.5, 0]];
+  const eave = (k: number) => w * (k ? 1 : 0.6);
+  const ridge = (k: number) => h * (k ? 1 : 0.35);
+  for (let i = 1; i < knots.length; i++) {
+    const [x0, k0] = knots[i - 1];
+    const [x1, k1] = knots[i];
+    tris.push(...quad([x0, 0, -eave(k0)], [x0, ridge(k0), 0], [x1, ridge(k1), 0], [x1, 0, -eave(k1)]), ...quad([x0, ridge(k0), 0], [x0, 0, eave(k0)], [x1, 0, eave(k1)], [x1, ridge(k1), 0]));
+  }
+  return ridgeLit(shape(tris, tris.map(() => c)), h);
 }
 // The goat hair: black and dark browns, now and then a faded, patched one.
 export const TONES = ["#262220", "#2e2823", "#211d1b", "#362e27", "#2b2725", "#3b3229", "#5a4d3f"].map((h) => new THREE.Color(h));

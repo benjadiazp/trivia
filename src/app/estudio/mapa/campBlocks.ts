@@ -174,7 +174,8 @@ export function createBlockMeshes(ctx: BlockMeshesContext) {
   /**
    * Strikes a block's tents, `k` 0 (all standing) to 1 (none), from its last
    * to its first: they are simply no longer drawn, but with `fold` (near
-   * enough to see one) each sinks to the ground first. Only the tents coming
+   * enough to see one) each sinks to the ground first, its cloth drawn in
+   * from the sides (only lowered, it left a dark sliver on the ground). Only the tents coming
    * down are written, and any k can follow any other (a seek).
    */
   const strike = (b: CampBlock, mesh: THREE.InstancedMesh, k: number, fold: boolean) => {
@@ -197,7 +198,15 @@ export function createBlockMeshes(ctx: BlockMeshesContext) {
       for (let i = Math.min(from, folded); i < count; i++) {
         const t = b.tents[i];
         const down = Math.min(1, Math.max(0, (i - head) / wave));
-        arr[i * 16 + 5] = ctx.nearSet().has(t) ? 0 : METER * l.size[t] * (1 - down * down);
+        const hidden = ctx.nearSet().has(t);
+        arr[i * 16 + 5] = hidden ? 0 : METER * l.size[t] * (1 - down * down);
+        const width = hidden ? 0 : METER * l.size[t] * (1 - Math.min(1, Math.max(0, (down - 0.35) / 0.6)) ** 1.5);
+        const c = Math.cos(l.yaw[t]);
+        const s = Math.sin(l.yaw[t]);
+        arr[i * 16] = c * width;
+        arr[i * 16 + 2] = -s * width;
+        arr[i * 16 + 8] = s * width;
+        arr[i * 16 + 10] = c * width;
       }
       if (from < total || folded < total) mesh.instanceMatrix.needsUpdate = true;
       mesh.userData.folded = from;
