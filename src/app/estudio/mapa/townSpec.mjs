@@ -57,6 +57,15 @@ const HA = {
   cana: [2, 2, 2],
   capernaum: [5, 5, 5],
   betania: [1.5, 1.5, 1.5],
+  // The Gospels' towns: Galilean villages and fishing towns, without walls.
+  betsaida: [null, null, 2],
+  corazin: [null, null, 2],
+  magadan: [null, null, 2],
+  nain: [null, null, 1.5],
+  sicar: [null, null, 1.5],
+  emaus: [null, null, 1.5],
+  lida: [2, 3, 4],
+  "cesarea-filipo": [null, null, 15], // enlarged by the tetrarch Filipo
   madian: [1, 1, 1], // herders' tents
   // Gabaón, "a great city, like one of the royal cities" (Josué 10:2): the
   // mound of el-Jib. Siló, a small hill town, smaller after the Ark was taken
@@ -139,6 +148,14 @@ const HA = {
   // Road stops on the Vía Apia: a few houses, no walls.
   "mercado-de-apio": [null, null, 1.5],
   "tres-tabernas": [null, null, 1.5],
+  // The congregations of Revelación 2 and 3, and Colosas.
+  esmirna: [null, 30, 50],
+  pergamo: [null, 30, 50],
+  tiatira: [null, 15, 20],
+  sardis: [null, 40, 40],
+  filadelfia: [null, null, 15],
+  laodicea: [null, 20, 30],
+  colosas: [null, 10, 8],
 };
 const DEFAULT_HA = { levant: 3, egypt: 8, mesopotamia: 10, classical: 10 };
 

@@ -284,3 +284,16 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   David at Mahanaim) are told in the place's about, not as events. Points
   from the researchers' knowledge of the tell, still to check on a map:
   Ramá (Rentis), Adulam, En-Dor, Ziclag, Sunem, Guilboa, valle de Elá.
+- **Step 5 (2026-12-22).** 21 places: Betsaida (et-Tell; disputed),
+  Corazín, Magadán, Naín, Sicar, Cesarea de Filipo, región de los
+  gerasenos (Kursi), monte de los Olivos, Getsemaní and Gólgota
+  (approximate, `certain: false`), Emaús (El-Qubeiba; not settled), Lida,
+  monte Hermón (the transfiguration, "probablemente", TNM A7-E), and
+  Patmos, Esmirna, Pérgamo, Tiatira, Sardis, Filadelfia, Laodicea,
+  Colosas, with an event for the Revelación on Patmos (about 96 E.C.).
+  The jesus journey gains 13 steps (Jerusalén at 12, Sicar, Nazaret's
+  rejection, Naín, the gerasenos, the 5,000 near Betsaida, Cesarea de
+  Filipo, the transfiguration, Zaqueo at Jericó, the entry from the
+  Olivos, Getsemaní, Emaús, the ascension), dated by TNM appendix A7. The
+  death step moved to Gólgota with its text unchanged (its recording is
+  kept). Betfagué is named in the entry's text, not added as a place.
