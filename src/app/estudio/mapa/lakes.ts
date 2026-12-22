@@ -7,7 +7,10 @@ export const LAKES = [
   // Mar de Galilea (about −212 m): a lake, smaller waves (and its storms in the stories).
   { id: "galilea", level: -212, lat: [32.69, 32.93], lon: [35.5, 35.67], calm: 0.5, mineral: 0 },
   // Mar Salado (about −415 m): still, milky and mineral, salt on its shores.
-  { id: "salado", level: -415, lat: [31.0, 31.85], lon: [35.3, 35.65], calm: 0.85, mineral: 1 },
+  // The elevation data has its surface at −412 m: drawn a metre over that, as
+  // the Mar de Galilea is over its −213 m. (At −415 the whole lake lay under
+  // the data's flat ground, and only the ground's blue paint was seen.)
+  { id: "salado", level: -411, lat: [31.0, 31.85], lon: [35.3, 35.65], calm: 0.85, mineral: 1 },
 ] as const;
 
 /**
@@ -15,7 +18,10 @@ export const LAKES = [
  * 200 m, 6 m at 500 m, 19 m at a kilometre and 43 m, its deepest, in the
  * middle. The elevation data has its surface, not its bed.
  */
-export const galileaDepth = (shore: number) => 43 * (1 - Math.exp(-((Math.max(0, shore) / 1300) ** 2)));
+const galileaDepth = (shore: number) => 43 * (1 - Math.exp(-((Math.max(0, shore) / 1300) ** 2)));
+/** The Mar Salado: ~2 m at 200 m from the shore, 40 m at a kilometre, some 300 m in the middle. */
+const saladoDepth = (shore: number) => 300 * (1 - Math.exp(-((Math.max(0, shore) / 2700) ** 2)));
+export const lakeDepth = { galilea: galileaDepth, salado: saladoDepth } as const;
 
 /**
  * How much a point is under a lake as drawn (0-1): inside a lake's box the
