@@ -67,6 +67,11 @@ Row 47. Research notes in `~/trivia-research-cache/research/territories.md`
   a line between Judea, Samaria and Idumea; Cilicia apart from Siria; Chipre,
   Creta and Egipto as provinces; satrapies and the Assyrian and Babylonian
   provinces; the Decápolis.
+  - 2026-12-23: read again. Perspicacia «Decápolis» says it had no precise
+    borders, and «Idumea» gives only its reach (round Hebrón, north to
+    Bet-Zur); B10 draws neither. So both got a region name on the map
+    (`features.json`: Idumea from 168 a.E.C., Decápolis from 63), no shape.
+    The other gaps stay: no new source for a line. Cost: two labels.
 - **For the owner to review:** the card texts in `scripts/territories/content.mjs`
   (54 territories), the years above (Babilonia from 632, B9 dates it 607), the
   colours.

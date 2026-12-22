@@ -26,5 +26,7 @@
   { "id": "galilea", "name": "Galilea", "kind": "region", "lat": 32.9, "lon": 35.3, "refs": ["Mateo 4:15"], "from": -740, "whenSource": "Isaías 9:1; Perspicacia «Galilea»" },
   { "id": "samaria-region", "name": "Samaria", "kind": "region", "lat": 32.25, "lon": 35.2, "refs": ["Juan 4:4"], "from": -740, "whenSource": "2 Reyes 17:24; Perspicacia «Samaria»" },
   { "id": "judea", "name": "Judea", "kind": "region", "lat": 31.6, "lon": 35.05, "refs": ["Mateo 2:1"], "from": -537, "whenSource": "Esdras 5:8; Perspicacia «Judea»" },
+  { "id": "idumea", "name": "Idumea", "kind": "region", "lat": 31.4, "lon": 34.95, "refs": ["Marcos 3:8"], "from": -168, "whenSource": "Perspicacia «Idumea»: the name in the days of the Maccabees and the Romans; round Hebrón, north to Bet-Zur" },
+  { "id": "decapolis", "name": "Decápolis", "kind": "region", "lat": 32.45, "lon": 35.85, "refs": ["Mateo 4:25", "Marcos 5:20", "Marcos 7:31"], "from": -63, "whenSource": "Perspicacia «Decápolis»: the league formed between Pompeyo's conquest (63 a.E.C.) and Herodes' death; it had no precise borders" },
   { "id": "canaan", "name": "Canaán", "kind": "region", "lat": 31.9, "lon": 35.0, "refs": ["Génesis 12:5"], "until": -1467, "whenSource": "Josué 11:23; 14:15" }
 ]
