@@ -674,16 +674,18 @@ export async function createMapScene(
     directing: () => cinema.directing,
   });
   prof.setExtra(gpuModels.stats);
-  // The stops of the Éxodo get Israel's own camp (camp.ts), only while Israel is there.
-  const NOT_TOWNS = new Set(["ararat", "egipto", "gosen", "mar-rojo", "sinai", "hor", "nebo", "betania-jordan", "malta", "bellos-puertos", "mara", "elim", "sucot-egipto", "sitim", "guilgal", "basan", "eden", "ayalon", "bet-horon", "carmelo" /* [tales hook: Elías on the Carmelo, a ridge] */]);
+  // Only cities get a town, by their kind in places.json: an id list of the
+  // places without one missed every new mountain and island, which then grew
+  // a village (Gólgota, Getsemaní). The stops of the Éxodo get Israel's own
+  // camp (camp.ts), only while Israel is there.
   const CAMPS = new Set(["madian"]);
   // A Midianite herders' camp while Madián is heard of: from the traders who
   // bought José (Génesis 37:28, about 1750 a.E.C.) to the days of the Judges,
   // after Gedeón (Jueces 8:28).
   const CAMP_YEARS: Record<string, [number, number]> = { madian: [-1750, -1117] };
-  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan", "cades"]);
+  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan", "cades", "nain", "sicar", "emaus", "corazin", "magadan", "betsaida"]);
   // Israel's own towns: Israelite houses after the conquest (Canaanite before).
-  const ISRAEL = new Set(["siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania"]);
+  const ISRAEL = new Set(["siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania", "samaria", "dan", "hazor", "meguido", "lakis", "mizpa", "rama-samuel", "guibea", "quiryat-jearim", "bet-semes", "en-dor", "adulam", "en-guedi", "ziclag", "mahanaim", "sunem"]);
   // Inside Israel's camp (camp.ts, made below): no trees, grass or stones among the tents.
   let campContains = (x: number, z: number) => (void x, void z, false);
   const towns = createTowns({
@@ -728,7 +730,7 @@ export async function createMapScene(
     // Mountains, seas and regions get no town; the camps of the wilderness
     // get tents; the villages are open, without walls.
     places: places
-      .filter((p) => !NOT_TOWNS.has(p.id))
+      .filter((p) => p.kind === "city" || CAMPS.has(p.id))
       .map((p) => ({
         id: p.id,
         lat: p.lat,
@@ -943,7 +945,7 @@ export async function createMapScene(
   };
   moveBoats(0);
   // Travellers on the roads and ships between the ports (travel.ts).
-  const PORTS = ["tiro", "sidon", "cesarea", "seleucia", "salamina", "pafos", "atalia", "troas", "neapolis", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "bellos-puertos", "malta"];
+  const PORTS = ["tiro", "sidon", "cesarea", "seleucia", "salamina", "pafos", "atalia", "troas", "neapolis", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "bellos-puertos", "malta", "cencreas", "ason", "mitilene", "cos", "rodas", "patara", "tolemaida", "cnido"];
   const travel = createTravel({
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
