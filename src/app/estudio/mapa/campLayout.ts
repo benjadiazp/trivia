@@ -103,15 +103,15 @@ export const STAYS: Stay[] = [
   // Cadés: the spies (1512), "many days" there (Deuteronomio 1:46), and back
   // in the first month of the 40th year (Números 20:1). The 38 years between
   // are left empty: their stops (Números 33:18-36) can't be placed.
-  { id: "cades", site: "cades", years: [-1511, -1474], story: [{ place: "cades", year: -1512 }], orderFrom: -1512, censusFrom: -1474, manna: true },
+  { id: "cades", site: "cades", years: [-1511, -1474], story: [{ place: "cades", year: -1512 }, { place: "cades", year: -1474 }], orderFrom: -1512, censusFrom: -1474, manna: true },
   { id: "hor", site: "hor", years: [], story: [{ place: "hor", year: -1474 }], orderFrom: -1512, censusFrom: -1474, manna: true },
   // The plains of Moab, from Bet-Jesimot to Abel-Sitim (Números 33:49), where
   // Moisés died (Deuteronomio 34:1, 8).
-  { id: "moab", site: "llanuras-de-moab", years: [-1473], story: [{ place: "nebo", year: -1473 }], orderFrom: -1512, censusFrom: -1474, manna: true },
+  { id: "moab", site: "llanuras-de-moab", years: [-1473], story: [{ place: "nebo", year: -1473 }, { place: "sitim", year: -1473 }], orderFrom: -1512, censusFrom: -1474, manna: true },
   // Guilgal, from the 10th of the first month (Josué 4:19), the camp of the
   // conquest (Josué 10:15, 43; 14:6) until the tent of meeting went to Siló
   // (Josué 18:1). The manna stopped there (Josué 5:12).
-  { id: "guilgal", site: "guilgal", years: [-1472, -1471, -1470, -1469, -1468], story: [{ place: "jerico", year: -1473 }, { place: "gabaon", year: -1473 }], orderFrom: -1512, censusFrom: -1474, manna: false },
+  { id: "guilgal", site: "guilgal", years: [-1472, -1471, -1470, -1469, -1468], story: [{ place: "guilgal", year: -1473 }, { place: "jerico", year: -1473 }, { place: "gabaon", year: -1473 }], orderFrom: -1512, censusFrom: -1474, manna: false },
 ];
 
 // --- The layout --------------------------------------------------------------

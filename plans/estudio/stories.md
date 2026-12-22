@@ -313,7 +313,17 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
 - **Left:** sounds of the feast, wading and a gate
   (only existing sounds are used: crowd, march, fire); Persian soldiers have
   no fall clips; the hall's people are generic models (no Belsasar
-  or Daniel model); info cards for the new buildings; the Hanging Gardens;
-  the town's walkers cross the bridge's street at ground level, under the
-  deck; the existing event «Decreto de Ciro» (537, at Babilonia) stands
-  beside the journey's last step.
+  or Daniel model); the Hanging Gardens; the town's walkers cross the
+  bridge's street at ground level, under the deck. (Done 2026-12-23: the
+  info cards, and «Decreto de Ciro» is now a step of the journey.)
+
+### New steps, events and cards (2026-12-23)
+
+- 15 steps in exodo, abrahan, jacob, jose and elias; four loose events moved
+  into those journeys, and «Decreto de Ciro» into babilonia-539; 32 events
+  from Jefté to Nehemías; seven Babilonia cards. The new steps are plain
+  flights with no filmed scene.
+- **Cost:** data only, plus three story stops for Israel's camp
+  (`campLayout.ts`) and 47 lines still to record. No recorded line changed.
+- Facts to review: `plans/places-assessment.md`, "Applied". Stories still to
+  make: `plans/research/stories/`.

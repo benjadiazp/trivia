@@ -171,3 +171,16 @@ levelled under them):
 - Next, if wanted: people's outfits (a garment mask per person model and
   colours per copy), then more kinds of houses where the same model still
   shows (the stairs of house-jud-m2).
+
+### Towns for the new places (2026-12-23)
+
+- 28 new towns with a size in `townSpec.mjs` (guesses, in the table's
+  scale), and Alejandría sized for the Greek and Roman age. On, Menfis and
+  Tahpanhés are Egyptian, Ecbátana Mesopotamian in style, Tiberíades,
+  Hierápolis and Cirene classical. `build-towns.mjs` changed no other town.
+- **Cost:** towns stream near the camera, so only `towns.json` grows. Not
+  benchmarked.
+- **Left:** a town has one style for all ages, so Bet-San and Rabá look
+  Israelite or Canaanite in Roman times too.
+  From close up, the label «Egipto» (a region's point 500 m from Menfis) hides
+  «Menfis».

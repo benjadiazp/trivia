@@ -308,16 +308,96 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   also in its about). Abouts written out for the 22 places listed under
   "Thin descriptions". Caná's point (32.8, 35.3) is about 4 km west of
   Khirbet Kana as usually mapped: to check.
-- **Step 7 (Tier 2): not done yet.**
-- **Open, needs code (scene.ts, left alone while it is being split).**
-  The towns are chosen by the `NOT_TOWNS` id list, not by `kind`, so every
-  new natural place gets a generated village in every year (seen at
-  Gólgota and Getsemaní beside Jerusalén). Add to `NOT_TOWNS`, or filter
-  by `p.kind === "city" || CAMPS.has(p.id)`: samotracia, quios, samos,
-  salmone, cauda, monte-ebal, monte-guerizim, monte-tabor, monte-guilboa,
-  manantial-de-harod, valle-de-ela, refidim, gerasenos, monte-olivos,
-  getsemani, golgota, monte-hermon, patmos. Also `ISRAEL` (Israelite
-  houses after the conquest) lacks the new Israelite towns: samaria, dan,
-  hazor, meguido, lakis, mizpa, rama-samuel, guibea, quiryat-jearim,
-  bet-semes, en-dor, adulam, en-guedi, ziclag, mahanaim, sunem; and
-  `VILLAGES` could take nain, sicar, emaus, corazin, magadan, betsaida.
+- **Round of 2026-12-23, points checked against Perspicacia.** Each point
+  was measured from the towns the article names. Right as they were: Ramá
+  (34 km NW of Jerusalén; "unos 35"), En-Dor (11 km SE of Nazaret), Ziclag
+  (7 km E of Guerar, 22 km NW of Beer-Seba), Sunem (5-6 km N of Jezreel),
+  Guilboa, valle de Elá (between Azecá and Socó). Moved: Adulam to 31.65,
+  35.002 (Tell esh-Sheikh Madhkur, 26 km from Jerusalén and 19 km from
+  Belén; it was ~4 km too far west) and Caná to 32.822, 35.303 (Khirbet
+  Kana, 13 km N of Nazaret; it was 2.5 km too far **south**, not west as
+  noted above). TNM: "Cleopas" (Lucas 24:18) and "Asdod" (Hechos 8:40) are
+  right. Alejandría: Perspicacia gives some 500,000 people at its height, so
+  it has a size now (100 ha, the most a town is drawn at). Lucas is on every
+  step of Hechos' "we" passages (16:10-17; 20:5-21:18; 27:1-28:16),
+  Aristarco on the voyage to Roma (27:2) and at Troas (20:4, 5), and Timoteo
+  at Troas.
+- **Gólgota and Getsemaní (2026-12-23).** The point was wrong, not the wall:
+  31.778, 35.230 fell on the inner side of the second wall by a few metres.
+  The wall follows Perspicacia's map (it-2 p. 542). Gólgota is now at
+  31.7785, 35.2296, the traditional site (the Holy Sepulchre): Perspicacia
+  «Gólgotha» says it is believed to have been outside the walls and quotes
+  that no other site has a better claim, but that it is still conjecture;
+  «Jerusalén» says "probablemente hacia el N.". `certain: false` stays, and
+  the about says so. Getsemaní was right (across the Cedrón, at the foot of
+  the Olivos; not known exactly).
+- **Journey gaps (2026-12-23).** 15 new steps, 9 new places; the four events
+  of the same trips moved into their journeys word for word (Refidim ×2,
+  Mahanaim, Sarepta), so their narration stays as it was.
+  - exodo: Ezam, Quibrot-Hataavá, Hazerot, Cadés again (Meribá), Hesbón,
+    Edréi, Sitim, Guilgal. Israel's camp now also shows at Cadés in 1474, at
+    Sitim and at Guilgal (`campLayout.ts`).
+  - abrahan: Dan (Lot's rescue) and Salem (Melquisedec). Hobá and the valle
+    de Savé stay out: no sure site. Mamré and Hai were already in the texts.
+  - jacob: Galaad (Labán) and Sucot. jose: Siquem. elias: Kerit, Cisón.
+  - gabaon: nothing added, its first step already tells the night march from
+    Guilgal. jonas: nothing added, Tarsis was probably in Spain, off the map
+    (Perspicacia «Tarsis»), and the first step names it.
+  - Not added: the copper snake (Números 21:4-9). It was on the way round
+    Edom, at no named stop.
+  - For the owner to review: Kerit's point only marks the area (Perspicacia:
+    exact place unknown). Edréi, Hesbón and Sucot's sizes are guesses.
+    1933 for Lot's rescue, 938 and 937 for Kerit and Sarepta, are estimates
+    ordered from the account; the notes say the Bible gives no year.
+- **Step 7 (Tier 2, 2026-12-23).** 29 places, each read again in
+  Perspicacia: Arad, Guézer, Ofrá, Zorá, Ecrón, Micmash, Nob,
+  Jabés-Galaad, Bet-San, Rabá, Tirzá, Abel-Meholá, Ramot-Galaad, Ramá of
+  Benjamín (`rama-benjamin`), Tecoa, Anatot, Mamré, Zóar, Tiberíades,
+  Genesaret, Betfagué, On, Menfis, Tahpanhés, Kebar, Ecbátana, Hierápolis,
+  Cirene, Fenice; the Sirte as a sea label (`features.json`). Hesbón,
+  Edréi, Kerit, the Cisón, Hazerot and Quibrot-Hataavá came with the
+  journeys above; Hermón was already there.
+  - Spellings read in the TNM's verses: Guerizim (Deuteronomio 11:29);
+    both Bet-Seán (Josué 17:11) and Bet-San (1 Samuel 31:10), so the label
+    is «Bet-San (Bet-Seán)».
+  - Left out: Pitom (Perspicacia: not identified) and Tarsis (off the map).
+  - Stories with no year in any source stay in the place's text: Gedeón at
+    Ofrá, Sansón at Zorá, Urías at Rabá, Jehosafat at Tecoa.
+  - For the owner to review. Sites Perspicacia calls uncertain, marked so:
+    Ofrá (Afula), Nob (monte Scopus), Jabés-Galaad, Abel-Meholá,
+    Ramot-Galaad, Zóar (es-Safi), Betfagué (tradition), Fenice
+    (Lutro). Kebar's point only marks the area. `from` years of Menfis
+    (1737), Hierápolis (190) and Cirene (630) are estimates, as is 1467
+    for the towns first named in the judges' days. All sizes are guesses.
+- **More events per era (2026-12-23).** 32 events, from Jefté to Nehemías'
+  wall. Exact years only from "Toda Escritura" (Estudio 3, the chart) and
+  Perspicacia: 997, 993, 732, 647, 642, 624, 617, 613, 607, 581, 536, 520,
+  515, 468, 455. The rest are `around`, each with a note saying what the
+  year rests on.
+  - Estimates of mine for the owner to review: Micmash 1115, Nob 1083, the
+    Ark in Jerusalén 1069, Eliseo's call 923, Naamán 912, Daniel's lions
+    538, the scroll in Ecbátana 519.
+  - Ramá 962 follows Perspicacia «Asá» (the 36th year counted from the
+    division). Evil-Merodac 581 follows Perspicacia; the chart gives 580
+    for the end of 2 Reyes.
+  - Left out, no year in any source: Débora, Gedeón, Sansón, Rut, Samuel's
+    thunder, Urías and Rabá, the statue of Dura, Jehosafat at Beracá.
+- **Babilonia (2026-12-23).** Seven info cards in `landmarks.json` for the
+  buildings named only by the research. Perspicacia names Etemenanki
+  («Arqueología») and Esagila («Merodac»); the walled court rests on
+  ¡Despertad! 1961 alone. «Decreto de Ciro» moved into the journey before
+  its last step, word for word: it stood beside it as a loose event.
+- **Towns by kind: done in 5233339.** Only cities get a town, and the
+  Israelite and village lists are filled in.
+- **Territories (2026-12-23).** Nothing added: no JW source draws a line for
+  any of the gaps. Idumea and the Decápolis already show as names with no
+  outline.
+- **Story research (2026-12-23).** `plans/research/stories/`: each file ends
+  with what is unsure.
+- **Also for the owner to review (2026-12-23).** Ramá (Rentis) and Ziclag
+  are tentative sites; Alejandría's 100 ha is the drawing's limit, not its
+  real size; Aristarco is named only at the start of the voyage to Roma
+  (Hechos 27:2) and is assumed on board to the end. The people a step names
+  walk in its party, so Lot walks to Dan with Abrán though he was a captive
+  there; taking him out of the step would also take it out of his entry in
+  the genealogy.

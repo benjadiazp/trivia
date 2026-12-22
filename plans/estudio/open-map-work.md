@@ -159,22 +159,16 @@ in budgeted steps, the WebGL path's leftovers).
 
 ## B: data and content (JW-library research)
 
-From `plans/places-assessment.md` (nothing applied yet but Siló's text; 79 places):
-- Fix the order of `pablo-3` per Hechos 20:1-21:17 (the assessment says first). PL §3.
-- Coordinates: Betania del otro lado del Jordán (~32.52, 35.58), Listra (37.602, 32.338). PL §1.
-- Texts: Belén (Raquel died on the road to Efrat), Egipto ("virrey", not "primer ministro"), Edén ("probablemente"), Guilgal ("en la frontera este de Jericó"). PL §1.
-- `from` years that are first mentions (Capernaúm, Nazaret, Caná, Betania, Listra, Derbe, Guerar, Ramesés, Jezreel, Jope); `whenSource` fixes (Sodoma, Siracusa, Tarso, Antioquía de Pisidia). PL §1.
-- Thin abouts (8 places) and about/ref additions (15 places); 40 places with one ref. PL §1.
-- Missing places, tier 1: ~30 Old Testament (Samaria, Hazor, Meguidó, Dan, Lakís...), 12 Gospels (Betsaida, Corazín, Naín, Sicar...), ~25 Acts (Cencreas, Samotracia, the seven congregations...). PL §2.
-- Tier 2 (~37) and tier 3 places; recheck the TNM spelling of Guerizim and Bet-San/Bet-Seán first. PL §2.
-- Journey gaps: pablo-1, pablo-2, pablo-roma, jesus, exodo, abrahan, jacob, jose, gabaon (the night march from Guilgal), elias (Kerit, Sarepta, Cisón), jonas (Tarsis). PL §3.
-- Each new place then needs a row in `townSpec.mjs` `HA` and a rerun of `scripts/build-towns.mjs` (A, S each); the six unsized cities (Gabaón, Siló, Azecá, Maquedá, Jezreel, Jope) now. PL §1.
+What was done, and every fact the owner should review:
+`plans/places-assessment.md`, "Applied".
 
-From the plan:
-- Territories' gaps (not invented): Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea line, Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces, the Decápolis. terrain-and-ground ("Territories by era").
-- Info cards for Babilonia's new buildings; the Hanging Gardens; the event «Decreto de Ciro» standing beside the journey's last step. stories ("The fall of Babilonia").
-- Story research: the Flood; the seventh plague's hail (Éx 9:23-26), Samuel's thunder (1 Sa 12:17, 18), the east wind on Jonás's plant (Jon 4:8); other stories of round 5 (Sodoma, Babel, the destruction of Jerusalén, Pablo's shipwreck). weather, early-rounds.
-- More events per era (judges, kings, prophets, exile); the Exodus route against the TNM appendix maps. early-rounds ("Map: plan").
+- Owner: record the new narration lines of the map in one go (the dry run gives the count), after reading the new texts.
+- Tier 3 places (assessment §2), minor: Punón, Peor, Timná, Queilá, Zif, Maón, Libná, Moréset, Cálah, Hamat, Tadmor, Zoan, Tebas, Migdol, Arimatea, Efraín, Nicópolis, the regions of Acts. Pitom has no known site; Tarsis is off the map.
+- Stories with no year in any source (Débora, Gedeón, Sansón, Rut, Samuel at Mizpá, David and Urías, Jehosafat at Beracá, the statue of Dura) are only in the places' texts. Showing them as events needs a way to have an event with no year.
+- Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both already named on the map), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
+- Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
+- Stories to make, researched in `plans/research/stories/`: the Flood, Babel, Sodoma, the seventh plague's hail, Samuel's thunder, Jerusalén 607, Pablo's shipwreck. Jonás's plant and the east wind (Jon 4:8): not researched.
+- The Exodus route against the TNM's appendix maps: its new stops use map B3's points; the older stops weren't compared again.
 
 ## C: Meshy credits (waits for a new 3D workflow)
 
