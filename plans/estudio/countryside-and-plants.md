@@ -295,3 +295,19 @@ where the ground allows, each with a worker and a tag (`landmarks.json`):
   no free ground for one among its fields.
 - The masonry picks its texture by colour (`masonry.ts`): bare rock and hides
   need light tones, or they come out as laid stones, brick or wood.
+
+### A fresh pair of eyes (2026-12-22)
+
+- Fixed after the review: nothing grows on the workplaces' yards
+  (`countryside.onYard`, read by the trees, grass, stones and flowers); heaps
+  of charcoal, lime and clay are low mounds, not cones; the quarry's loose
+  blocks lie flat.
+- Frame times, first build of the day against the last, alternated twice, best
+  quarter of the frames in the best window, a very busy GPU: Galilea from 1 km
+  15.1 and 11.4 ms before, 8.6 and 7.0 after; the Jordán from 1 km 17.2 and
+  12.1, 15.6 and 11.3; low on its bank 8.1 and 22.6, 19.1 and 12.0 (undecided).
+- Seen and left: the hills' ground is bare orange-brown under the trees, with
+  lime-green tops that end in a hard edge; trees on the Lebanon's snow turn
+  into pale specks; the small plants round the view's centre end in a visible
+  disc; Elim has no spring or green ground; the Jordán is drawn as wide as a
+  lake; olive and vine leaves show pale patches.

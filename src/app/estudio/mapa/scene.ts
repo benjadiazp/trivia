@@ -1484,6 +1484,13 @@ export async function createMapScene(
     lastCamp = campNow;
     prof.end("camp");
     // Smoke and campfires only close in, and only while the map is alive.
+    // [countryside hook, row 29] Nothing grows on the workplaces' yards.
+    if (countryside.yardsChanged()) {
+      vegetation.reset();
+      grass.reground();
+      cover.reground();
+      flora.reground();
+    }
     if (lifeOn && distance < 0.3 && !today && !pv) lightHearths();
     else if (hearthKey) {
       for (const stop of hearthStops) stop();

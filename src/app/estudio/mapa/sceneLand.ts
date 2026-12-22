@@ -171,7 +171,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     ecology,
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z) || countryside.onYard(x, z),
     // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
     far: params.has("bosques") ? params.get("bosques") !== "0" : true,
     frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
@@ -180,7 +180,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || countryside.onYard(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
   const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER;
   // Grass: thicker where moist (hollows, north slopes, near water), thin on

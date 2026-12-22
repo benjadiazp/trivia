@@ -79,6 +79,8 @@ const SMOKES: Record<string, { at: [number, number, number]; rate: number; sprea
   "smithy": { at: [-1.3, 3, -1.15], rate: 2, spread: 0.25, scale: 1 },
   "potter-yard": { at: [-3.4, 1.7, -1.3], rate: 2.2, spread: 0.3, scale: 1.1 },
 };
+/** The trodden ground round each, metres: nothing grows there. */
+const YARDS: Record<string, number> = { "lime-kiln": 5.5, "potter-yard": 6, smithy: 5.5, tannery: 8, quarry: 7.5, farmstead: 8.8 };
 /** Smoke over a workplace, in world units. */
 export type WorkSmoke = { x: number; y: number; z: number; rate: number; spread: number; scale: number };
 /** A person's height in metres, for how big a crew looks. */
@@ -135,6 +137,10 @@ export function createCountryside(ctx: CountrysideContext) {
   let places: ModelInstance[] = [];
   // The smoke over the places shown; made again when they change or the ground does.
   let smoke: WorkSmoke[] = [];
+  // Their yards, and a key that changes with them.
+  let yards: { x: number; z: number; r: number }[] = [];
+  let yardsOf: ModelInstance[] | null = null;
+  let yardKey = "";
   let smokeOf: { places: ModelInstance[]; epoch: number } | null = null;
   let shown = true;
   let at = { x: Infinity, z: Infinity, version: -1, season: -1, near: false };
@@ -710,6 +716,19 @@ export function createCountryside(ctx: CountrysideContext) {
   return {
     /** What people work at here, for the name tags (inspect.ts): the kilns, the potters' yards, the fishing boats. The threshing floors are the towns'. */
     workplaces: () => places,
+    /** On a workplace's trodden yard (sceneLand.ts keeps the plants off it)? */
+    onYard: (x: number, z: number) => yards.some((y) => Math.abs(x - y.x) < y.r && Math.hypot(x - y.x, z - y.z) < y.r),
+    /** True once each time the yards have changed: the plants round them are laid again. */
+    yardsChanged() {
+      if (yardsOf === places) return false;
+      yardsOf = places;
+      const list = places.filter((p) => YARDS[p.model]);
+      const key = list.map((p) => `${Math.round(p.position.x / METER)},${Math.round(p.position.z / METER)}`).sort().join(";");
+      if (key === yardKey) return false;
+      yardKey = key;
+      yards = list.map((p) => ({ x: p.position.x, z: p.position.z, r: YARDS[p.model] * METER }));
+      return true;
+    },
     /** The smoke over them (scene.ts lights it with the towns' hearths): the same array until it changes. */
     smokes: () => {
       if (smokeOf?.places === places && smokeOf.epoch === epoch) return smoke;

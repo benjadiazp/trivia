@@ -104,9 +104,10 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Countryside and plants
 
-- Hamlets (a few houses together, away from the towns); wild plants also grow in the yards of the workplaces and farmsteads. R29, countryside-and-plants (2026-12-22). M. `countryside.ts`, `sceneLand.ts`.
-- The Jordán's bank with its new reeds and poplars: measure on a quiet machine (6.4-7.4 ms before, 9.7 after on a busy one, reeds cut since). On the Nilo a few plants stand in the water. countryside-and-plants (2026-12-22). S. `plantScatter.ts`.
+- Hamlets (a few houses together, away from the towns). R29, countryside-and-plants (2026-12-22). M. `countryside.ts`.
+- The Jordán's bank with its new reeds and poplars: measure on a quiet machine (low on the bank, best windows 8-23 ms before and 12-19 after on a busy one: undecided). countryside-and-plants (2026-12-22). S. `plantScatter.ts`.
 - The cards of the date palm, the potter's yard and the four new workplaces: bake them with `bake-cards.mjs` on the Mac (baked in the browser meanwhile). countryside-and-plants (2026-12-22). S.
+- From the review: undergrowth and greener ground under Galilea's woods (the lime-green tops end in a hard edge), trees on snow read as pale specks, the small plants' disc round the view's centre, a spring and green ground at Elim. countryside-and-plants (2026-12-22). M. `webgpu/ground.ts`, `grass.ts`, `groundCover.ts`.
 - `vegetation.fingerprint` says the near tiles differ from the worker's at Elim (before 2026-12-22 too). S. `plantJobs.ts`, `ecology.ts`.
 
 ### Occlusion and performance
