@@ -1,0 +1,121 @@
+# Water
+
+Moved verbatim from `plans/estudio.md` on 2026-12-22 (sections in their
+original order; "below" and "above" in them may point to another file:
+see the index "Moved sections" in `plans/estudio.md`).
+
+### WebGPU water (2026-12-09)
+
+On `?webgpu` the sea, the Mar de Galilea and the Mar Salado are new
+(`webgpu/water.ts`, `webgpu/waterWaves.ts`); the WebGL path keeps `water.ts`.
+- **Mesh:** a clipmap that follows the camera (10 rings of 128×128 cells,
+  each twice as coarse; the finest cell ~1/48 of the camera's height),
+  rings snapped to their own cells, vertices sliding onto the coarser ring
+  near the edge (no cracks), the last ring out to the horizon, all held in
+  each water's box. Waves move the vertices close in, flat far away. The
+  coast is the terrain's own (land drawn above the water, seabed below).
+- **Waves:** an FFT ocean in compute shaders: JONSWAP spectrum from wind,
+  direction, fetch, plus swell; three patches (500, 85, 13 m) of 128²;
+  Stockham inverse FFT; choppy displacement, slopes, whitecaps from the
+  Jacobian kept a few seconds; mipmapped. `?olas=gerstner` for 12 Gerstner
+  waves instead.
+- **Weather:** `water.ts` `seaWeatherAt` (usual wind per water and hour:
+  Galilea glassy at dawn, breeze by afternoon; north winds in the Red Sea
+  gulfs) and `setSeaWeather` for stories. Story effect `storm` (Pablo off
+  Malta); the Red Sea crossing blows a strong east wind.
+- **Shading:** a "shallows" picture of depth and distance to the shore
+  around the camera, taken from the ground as drawn (remade as the camera
+  moves and when finer tiles arrive; the elevation data farther out);
+  seabed seen through (screen copy) and bent by the waves, light taken away
+  with depth; sky Fresnel reflection blurred by the waves too small to see;
+  sun/moon glitter with wave roughness; light through the crests; foam
+  (whitecaps, breakers broken along their crests, wash at the waterline);
+  cloud shadows; story night and tint; the parting corridor.
+- The scene's depth can't be read (multisampled canvas), hence the shallows
+  picture. The sky probe (scene.environment) sampled black on this path, so
+  the reflection is the dome's gradient worked out in the shader, behind one
+  function (`?reflejo=sonda` for the probe) for sky.ts's cube when it comes.
+- Measured (production build, `?webgpu&depurar&nitidez=1`, 1470×692, M-series
+  Mac shared with 2–6 other agents' map tabs, so ±0.3 ms): water (mesh +
+  FFT) ~0.45 ms at Galilee close up, within noise at the Jope coast, ~0.8 ms
+  with open sea filling the screen from 2 km; the FFT compute ~0.12–0.15 ms.
+- Boat wakes (2026-12-11, `wakes.ts`, marked hooks in scene.ts): the boats
+  among the map's copies (fishing boats, merchant ships, the stories'
+  boats) keep a track of 16 points, one every 0.35 s; two arms of foam
+  spread from behind the stern at 19.5° each side, thinning with age, a
+  streaked alpha texture across and along them; nothing for a boat slower
+  than 0.8 m/s (a fishing boat drifting over its nets left white flakes)
+  or over 4 km from the eye. One mesh, 40 boats at most. Seen only as
+  flakes behind a drifting fishing boat (hence the threshold). Second
+  pass: the track was 16 points every 0.35 s (5.6 s): behind a fishing
+  boat at 2 m/s a V 12 m long, under a few pixels; now 24 every 0.8 s
+  (~19 s, ~40 m at 2 m/s), the arms broadening with the way gone, and a
+  middle ribbon (the stern's churned water). Seen from 120 m above as a V
+  of three streaks some 50 m long behind a Galilee fishing boat at 2.1 m/s,
+  and from 45 m up behind it as a faint V; the foam reads pale teal rather
+  than white over the deep water (its alpha is soft): stronger alpha near
+  the stern next. (`wakes.report()` and `boats()` in `?depurar`; the boats'
+  heading is not the models' +z, so a camera "behind" by yaw looks ahead.)
+  The story boats move far faster than real (the calmed storm's ~180 m/s:
+  its 3 km in 18 s) and reset their track every step: no wake there.
+  The calmed storm's boats sat under the squall's waves (the disciples
+  chest-deep at 6.5-8 s): the boats were at the lake's level, which the
+  water draws 0.5 m higher, with a fixed 0.5 m ride; now `rideHeight`
+  and `LAKE_RAISE` (water.ts): at 8 s the disciples stand in the boat,
+  hull and gunwales above the water. Jonás's ship keeps its own pitch
+  (tales.ts, hull 1.4 m down) — not checked against its storm's waves.
+- Not done: caustics, spray in storms, the lakes' real beds
+  (Galilea's bed is ~1 m under its surface in the data: storm troughs are
+  clamped there), trees standing in the lake near Capernaúm (vegetation).
+
+### Map still white from atlas heights (owner, 2026-12-13, second report)
+
+The mist fade had removed the fog veil, but two more layers whitened
+the far view under winter weather. The sea at grazing angles is all
+Fresnel, so from high up it mirrored the overcast sky paper-white: the
+Fresnel now eases away as the camera climbs 10-40 km (webgpu/water.ts
+`atlas`), letting the sea settle into its own deep scatter blue, which
+every weather lights and none whitens. And the heaped clouds never
+faded with height (the thin layers already did, scene.ts midSky):
+their specks covered the map in white confetti. They now fade over the
+same 40-90 km band (farSky), and their ground and water shadows with
+them (life.ts cloudUniforms.cloudShade, read by webgpu/ground.ts and
+water.ts). Street, town and storm views are untouched: both fades
+begin far above them.
+
+### The sea from afar (owner, 2026-12-16 and 12-17)
+
+"From the distance the water still looks flat and quiet." From some
+kilometres up every wave is far below a pixel, and their average (with
+the Fresnel eased away at atlas heights, so overcast skies don't whiten
+the sea) left one even dark blue. A far layer in webgpu/water.ts shows
+how the sea's roughness varies, as a sea does from a plane. It fades in
+with a pixel's size (10-60 m) and the camera's height (2-15 km), so
+street and town views are untouched.
+
+The first round (blotchy "gust" patches multiplying the blue, a fine
+hatched octave of streaks, a drift in real metres) read as paint and
+moved under a pixel a minute: 0.1 % of the sea's pixels changed in 20 s
+seen from 350 km. Second round ("still unrealistic and no visible
+animation"):
+- Texture lives where a real far sea shows it: in the sun's glint (far
+  glint gain 0.25 -> 0.9, full Fresnel), where slicks (smoother) and
+  the gusty lanes between them (rougher) make bright and dark lanes.
+  Away from the glint the streaks are only +-4 % of the blue, the slicks
+  give back up to 15 % of the sky, and the shelf's silty water is paler.
+- Streaks: two layers of value noise stretched ~3:1 along the wind,
+  both bent by a slow warp (hides the noise grid). No blotches, no hatch.
+- Motion: `farDrift`, added up on the CPU each frame at ~4 pixels a
+  second of the sea straight below (metres a pixel from the camera's
+  height and field of view), the second layer slower and at an angle so
+  the pattern changes rather than slides. Worked out per pixel in the
+  shader it would shear the pattern over time. Measured: 23 % of the
+  sea's pixels change in ~5 s from 350 km.
+- Overcast: no whitening. The glint keeps its strength under clouds, as
+  the near sea's always has: no cloud-cover value reaches the water.
+`?depurar`: `scene.debug().water.far = 0` turns the layer off,
+`water.view = 9` shows it (slicks red, gusts green, shelf blue).
+
+A server left on a test port keeps its service worker: a page on the same
+port after a new build can run the old chunks. Unregister it (and clear
+its caches) in the test tab before comparing.
