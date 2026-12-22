@@ -1151,17 +1151,21 @@ export async function createMapScene(
     townAreas = areas && townAreas ? [...townAreas, ...areas] : null;
     clearTimeout(townTimer);
     townTimer = window.setTimeout(() => {
-      const changed = townAreas;
-      townAreas = [];
       // Once lumped into one task of up to 1.5 s: now a step each on the
       // frame budget (frameWork.ts), before the towns it sets building. A
       // newer change starts again from the top.
       regrounding?.cancel();
-      regrounding = work.add("reground", regroundSteps(changed), { priority: -1 });
+      regrounding = work.add("reground", regroundSteps(), { priority: -1 });
     }, 150);
   };
   let regrounding: WorkHandle | null = null;
-  function* regroundSteps(changed: THREE.Box3[] | null): Generator<unknown, void, undefined> {
+  function* regroundSteps(): Generator<unknown, void, undefined> {
+    // What changed is taken here, when the step runs, not when it is queued:
+    // a newer change cancels a task still waiting, and its own few tiles
+    // then stood for a new relief too. The towns stayed at the old relief's
+    // height, kilometres over their streets.
+    const changed = townAreas;
+    townAreas = [];
     towns.reground(changed ?? undefined);
     yield;
     // Finer ground: the ecology's tiles on the coarse data are worked out again.
