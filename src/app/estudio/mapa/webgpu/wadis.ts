@@ -54,13 +54,18 @@ export function wadiWater(color: N, ground: N, world: N, nrm: N, px: N, sun: N, 
           const r2: N = wave(vec2(5.2, 1.3));
           const n = normalize(vec3(r1.sub(0.5).mul(0.35).mul(near), 1, r2.sub(0.5).mul(0.35).mul(near)));
           const view = normalize(cameraPosition.sub(world));
-          const fres = pow(float(1).sub(clamp(dot(n, view), 0, 1)), 4).mul(0.55).add(0.05);
+          // Little sky in it: water this thick with soil stays brown, and
+          // paler than its banks it read as a dirt road.
+          const fres = pow(float(1).sub(clamp(dot(n, view), 0, 1)), 4).mul(0.3).add(0.03);
           const light = vec3(max(dot(n, u.sunDirection), 0).mul(0.877 * LIGHT_BALANCE.sun).mul(sun)).add(u.skyK.mul(0.5));
-          const mud = mix(vec3(0.31, 0.2, 0.1), vec3(0.19, 0.125, 0.065), smoothstep(shore, 1, line));
+          const mud = mix(vec3(0.21, 0.125, 0.055), vec3(0.13, 0.078, 0.036), smoothstep(shore, 1, line));
           const c: N = mix(mud.mul(light), skyAt(reflect(view.negate(), n), float(1)), fres).toVar();
           // White water where the bed is steep, and a little everywhere.
           const steep = smoothstep(0.995, 0.93, nrm.y);
-          const foam = smoothstep(mix(0.72, 0.56, steep), 0.9, r1.mul(0.6).add(r2.mul(0.4)).add(noise(p.mul(3)).sub(0.5).mul(0.25))).mul(mix(0.35, 0.75, steep));
+          const foam = smoothstep(mix(0.72, 0.56, steep), 0.9, r1.mul(0.6).add(r2.mul(0.4)).add(noise(p.mul(3)).sub(0.5).mul(0.25))).mul(mix(0.3, 0.75, steep))
+            // Pools left behind are still: no white on them, nor on what
+            // is too far to show it as more than a pale line.
+            .mul(smoothstep(0.35, 0.8, run)).mul(near);
           c.assign(mix(c, vec3(0.78, 0.74, 0.67).mul(light), foam));
           color.assign(mix(color, c, water.mul(0.94)));
         });

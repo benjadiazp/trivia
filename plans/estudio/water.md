@@ -129,8 +129,9 @@ its caches) in the test tab before comparing.
   reads it: a fine lace of bubbles over paler, smoothed water. It lies on the
   waves by construction, with no plank edges. Seen behind a Galilee fishing
   boat at 2.1 m/s from 45 m up and from 18 m up behind the stern (the orbit
-  camera's floor there). Cost: the pass is within the noise (0.92 / 0.93 ms
-  of GPU with / without it, GTX 1080 Ti, 1470×745), nothing while no boat
+  camera's floor there). Cost: within the noise (0.92 / 0.93 ms with /
+  without it for the water and what is drawn after it, GTX 1080 Ti,
+  1470×745), nothing while no boat
   is under way.
 - **Lightning on the water.** The sky's cube is not redrawn for a flash, so
   the water stayed dark under it. The water's shader now adds the lit cloud
@@ -149,7 +150,7 @@ its caches) in the test tab before comparing.
   «Tormenta» on the Mar de Galilea and the open sea, and in 'Calma una
   tormenta' (there at 9 s; gone at 14 s, after the calm). Cost while it
   shows: +0.07-0.13 ms of GPU (0.68 / 0.60 ms on the lake, 1.3 / 1.2 ms on
-  the sea, GTX 1080 Ti at 1470×745); hidden otherwise. A tighter threshold
+  the sea, for the water and what is drawn after it; GTX 1080 Ti at 1470×745); hidden otherwise. A tighter threshold
   than the first try: spray over every high crest lay on the sea as a haze
   and cost 1.7 ms.
 **The Mar de Galilea's bed (2026-12-23).** The elevation data has the
@@ -160,6 +161,24 @@ the shore, 19 m at 1 km, 43 m at most; `bedDrop` in `terrain.ts`), and the
 water's depth picture reads the same bed. Only the mesh and the water know of
 it: `groundY`, which boats, names and stories stand on, the paint and the
 shoreline are as before. 300–400 m off Capernaúm the depth went from 1 m
-everywhere to 3–18 m. Frame time the same within noise (0.673 → 0.675 ms in the storm
-view). The Mar Muerto still has its bed just under the surface: it has no
+everywhere to 3–18 m. GPU time of the whole pass in the
+storm view, three runs each by turns: 4.1, 4.1, 2.9 ms before, 3.5, 3.7 ms
+after: no cost to see. The Mar Muerto still has its bed just under the surface: it has no
 story in a storm.
+
+**The seabed's copy, and a hole in the profiler (2026-12-23).** The water
+reads the frame drawn so far (`viewportSharedTexture`) for the seabed bent by
+the waves. three makes the copy by ending the render pass and beginning it
+again with the same two timestamp slots, so `gpuMs` in `?depurar` is only
+what is drawn after the copy: 1.35 ms shown, 8.0 ms for the whole pass (at
+2×, by the shallows; 7.8 without the copy). It happens in any view the sea's
+box is in, Jerusalén too. To time the whole pass, wrap
+`renderer.backend.copyFramebufferToTexture` and take
+`beginningOfPassWriteIndex` out of the descriptor's `timestampWrites` for the
+second half. The copy was left as it is: 0.2 ms of 8; blending in place
+of the copy would lose the bending, and a smaller copy would blur the bed.
+
+**The FFT's mip chains (2026-12-23, checked).** The turns work: over 240
+frames the 500 m patch's two pictures were made again 240 times and the
+other four 120 times. A chain takes ~0.02 ms of CPU and under 0.1 ms in all, so
+about 0.2 ms a frame is saved. Nothing left to do.

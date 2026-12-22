@@ -42,8 +42,8 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Water
 
-- The seabed reads `viewportSharedTexture`, a full-frame copy (35 MB at 2×) each frame the shallows show. post-processing (package 5). M. `webgpu/water.ts`.
-- The sea's FFT mipmaps (`generateMipmaps`) cost ~165 µs a draw; now every other frame by turns (check first). performance ("WebGPU per-draw CPU"). S. `webgpu/waterWaves.ts`.
+- The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
+- The profiler's GPU time leaves out everything drawn before that copy (it read 1.35 ms for a pass of 8.0): the copy ends the pass, and the second half writes over the first half's start time. See water.md, "The seabed's copy". S. `profiler.ts`.
 
 ### Weather
 

@@ -447,9 +447,9 @@ export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
       lastSeconds = seconds;
       u.time.value = ((seconds % LOOP) + LOOP) % LOOP;
       u.decay.value = Math.exp(-dt / 3);
-      // The mip chains (what the sea far off reads) of the two larger patches
-      // are made again every other frame, by turns: their waves are long and
-      // slow, a frame-old average of them is not seen, and the mips are most
+      // The mip chains (what the sea far off reads) of the two smaller patches
+      // are made again every other frame, by turns: far off their waves are
+      // averaged away, a frame-old average is not seen, and the mips are most
       // of the sea's per-frame GPU work after the FFT (plans/performance-assessment.md #25).
       mipFrame++;
       for (let c = 1; c < CASCADES.length; c++) disp[c].mipmapsAutoUpdate = deriv[c].mipmapsAutoUpdate = (mipFrame + c) % 2 === 0;

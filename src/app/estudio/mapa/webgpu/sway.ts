@@ -32,8 +32,8 @@ export function plantSway(height: number, at: N, foot: N, scale: N): N {
   const own: N = foot.x.mul(911).add(foot.z.mul(1373));
   const t: N = u.time;
   // The push grows with the square of the wind: a breeze barely moves the
-  // top (a few cm), a storm bends it by a seventh of the height.
-  const push = speed.mul(speed).mul(0.00045).add(0.002).min(0.16);
+  // top (a few cm), a storm bends it by up to a quarter of the height.
+  const push = speed.mul(speed).mul(0.0009).add(0.002).min(0.27);
   // Slower the taller; never back to upright in a steady wind.
   const rate = 2.4 / Math.sqrt(Math.max(height, 1) / 3);
   const gust = sin(t.mul(rate).add(own)).mul(0.35).add(sin(t.mul(rate * 0.37).add(own.mul(1.7))).mul(0.3)).add(0.65);
