@@ -112,6 +112,15 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   are compiled off the frame. Cost at Jerusalén: 0.1-0.2 ms of CPU, GPU 0.7
   ms a frame against 0.65, no frame over 24 ms on picking; the first card of
   a person still takes ~90 ms, as it did before (the page's own work).
+  **Fixed after the merge (2026-12-22):** with the snow on roofs
+  (weather.md), tapping anything made every house leave the picture while
+  it stayed picked. The houses' material read three's `normalWorldGeometry`,
+  and the glow's mask draw in the same frame broke it (why, inside three
+  0.187, was not found; the mask with a plain material did not). The roofs,
+  plants and stones now read a value of our own (`varying(normalLocal.y)`,
+  materials.ts and cover.ts). Don't use `normalWorldGeometry` in a material
+  drawn through webgpu/models.ts. Checked: a house and a person picked with
+  the houses standing, roofs white in snow.
 - **Tags on the places of work** (inspect.ts `workTargets`): the threshing
   floor (Era), lime kiln (Horno de cal), potter's yard (Taller de alfarero)
   and fishing boats, always on and tappable, the nearest two of each within
