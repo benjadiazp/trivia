@@ -30,6 +30,9 @@ const detect = (): MemoryTier => {
 
 export const MEMORY_TIER: MemoryTier = detect();
 const low = MEMORY_TIER === "low";
+// A computer, not a tablet (no touch) with cores to spare: room for more of
+// what costs only copies. The iPads keep the normal numbers.
+const roomy = !low && typeof navigator !== "undefined" && !navigator.maxTouchPoints && (navigator.hardwareConcurrency ?? 4) >= 8;
 
 /** The sizes and counts that follow the budget (normal → low). */
 export const BUDGET = {
@@ -48,7 +51,7 @@ export const BUDGET = {
   crowd: low ? 160 : 600,
   /** Trees near and far (vegetation.ts). */
   trees: low ? 2500 : 6000,
-  farTrees: low ? 2500 : 6000,
+  farTrees: low ? 2500 : roomy ? 16000 : 6000,
   /** The ground's close-up detail pictures (groundDetail.ts), pixels a side. */
   groundDetail: low ? 256 : 512,
   /** Model cards (impostors.ts), pixels a view. */

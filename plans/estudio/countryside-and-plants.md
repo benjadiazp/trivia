@@ -240,3 +240,15 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   ground reaches them the next frame, without a new set of the map's copies.
   A kiln whose place turns out steep or wet on finer ground is moved. Checked
   at Capernaúm: 0.00 m off the ground after two regrounds.
+
+### Forests from afar (2026-12-22)
+
+- **16,000 far trees** instead of 6,000 on a computer (`memory.ts` `roomy`:
+  no touch screen and 8 cores or more); tablets keep 6,000 and phones 2,500.
+  The Lebanon keeps a third of its candidates instead of an eighth, Galilea's
+  hills three quarters instead of a quarter; Lebanon and Basán still reach it.
+- Same build, both budgets, GPU finished each frame, busy machine (25th
+  percentile, ms, 16,000 against 6,000): Lebanon 14.4 / 14.9, from low down
+  15.2 / 15.4, Galilea 16.4 / 15.2, Basán 14.8 / 17.4: no difference to see.
+- **Choosing the far woods** was one block of 48-62 ms at the Lebanon, with
+  the old budget too: now a stretch a frame (6-9 ms at most).
