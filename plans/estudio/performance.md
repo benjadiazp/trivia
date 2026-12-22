@@ -1,0 +1,483 @@
+# Performance: measurements, benchmarks, memory
+
+Moved verbatim from `plans/estudio.md` on 2026-12-22 (sections in their
+original order; "below" and "above" in them may point to another file:
+see the index "Moved sections" in `plans/estudio.md`).
+
+### Quiet-machine measurements (2026-12-09)
+
+Production build, 1470×692 at 1× (`?nitidez=1`), one tab, no other map
+servers, load ~3.7. Year 30. Medians of 6 one-second readings, camera still,
+then orbiting. GPU times come from different timers on the two renderers
+(WebGL timer queries vs WebGPU timestamps), so compare fps and CPU first.
+
+| View | Path | fps still / moving | GPU ms still / moving | CPU models ms moving | CPU render ms moving |
+|---|---|---|---|---|---|
+| Jerusalén ~1 km | WebGL, everything | 60 / 52 | 8.1 / 7.0 | 5.6 | 3.7 |
+| Jerusalén street | WebGL, everything | 60 / 43 | 6.2 / 15.9 | spikes (models 100, towns 56: to investigate) | 17.5 |
+| Capernaúm | WebGL, everything | 47 / 55 | 9.8 / 7.1 | 5.3 | 4.4 |
+| Jerusalén ~1 km | WebGL `?spike` (same layers as WebGPU) | 57 / 54 | 14.9 / 11.2 | 5.8 | 3.4 |
+| Capernaúm | WebGL `?spike` | 60 / 35 | 9.8 / 11.0 | 5.8 | 2.9 |
+| Jerusalén ~1 km | `?webgpu` | 60 / 63 | 3.8 / 3.1 | 1.2 | 4.9 |
+| Capernaúm | `?webgpu` | 59 / 59 | 4.0 / 3.2 | 1.7 | 6.6 |
+
+- WebGPU holds 60 fps while moving where WebGL drops (Capernaúm 35 → 59);
+  choosing what to draw costs 1.2-1.7 ms of CPU instead of ~5.8.
+- three's WebGPU renderer spends more CPU itself (render 4.9-6.6 vs 2.9-3.4 ms).
+- The towns, streets, fields and walls are not on WebGPU yet, so the full
+  map is not compared; WebGL stays the default until they are.
+- To investigate: at Jerusalén street level on WebGL, orbiting shows
+  `models` ~100 ms and `towns` ~56 ms per frame in the profiler while fps
+  reads 43 (likely rebuilds on some frames, or the profiler's window).
+
+#### Where WebGPU's CPU went, and what was cut (2026-12-10, second pass)
+
+Found by timing three's renderer from inside the page (its `_renderObjectDirect`,
+`nodes`, `bindings`, `pipelines`, `backend.draw`) and a JS self-profile.
+Not the per-draw uniforms: **27 of the 34 ms** of "render" orbiting at 1 km
+(first lap, tiles streaming) went to `RenderObject.getMonitor()`, i.e.
+three building the ground's whole shader again (~25 ms each) for each fine
+tile that streamed in, about one a frame, because every tile had its own
+`groundNodeMaterial`. WebGL never paid it: its tiles share a program by
+`customProgramCacheKey`.
+
+- **Ground**: one material per streamed level (`perTile`), each mesh
+  bringing its pictures in `userData.ground`, read per object
+  (`onObjectUpdate` on the texture nodes; textures sit in the per-object
+  bind group, so each mesh keeps its own). Checked: 2,232 bindings over 29
+  tiles, all their own pictures; tiles let go 800 km away and loaded again;
+  no WebGPU errors, with and without `?sombras=1`.
+- **Shared uniforms** (`shared()` in webgpu/common.ts, the models' clocks) in
+  three's `renderGroup`: written once a render, not into every draw's buffer
+  (its saving was not measured: render stayed about 10 ms).
+- **Routes**: a journey's hops are one line (segment pairs), not a `Line2` a
+  hop (Pablo's journeys were 40 draws).
+- **Place names** on the GPU (labels.ts): see row 45.
+- What draws now (census, WebGPU, Jerusalén 30 E.C.): street ~140 objects
+  (terrain chunks 38, model draws 37, the rest towns, water, sky); 1 km ~50.
+  At Jerusalén the small code-built pieces (stalls, presses, jars...) are
+  not separate draws (they are model copies), so BatchedMesh would not save
+  anything there (other views not counted);
+  merging the terrain chunks would, a little (~40 µs each).
+
+Busy machine only (load 10-60 all day: other projects' Playwright and
+video jobs, other agents' map servers on 3050 and 3052 and their map tabs on
+the same GPU), so this is a guide, not the quiet-machine figure. Same
+protocol for both builds: production, 1470×689 at 1× (`?nitidez=1`), year
+30, one full warm-up lap at 12°/s, then medians of 8 one-second readings
+orbiting; nothing instrumented. CPU ms a frame by part:
+
+| View | Build | Path | GPU ms | render | models | labels | towns | sum |
+|---|---|---|---|---|---|---|---|---|
+| 1 km | before (e7a6255) | WebGPU | 3.0 | 80.5 | 11.1 | 16.0 | 11.3 | 119 |
+| 1 km | before | WebGL | 30.0 | 14.3 | 19.9 | 11.3 | 3.6 | 49 |
+| 1 km | after (bf0feb4) | WebGPU | 1.8 | 10.9 | 5.1 | 0.5 | 3.0 | 19.5 |
+| 1 km | after | WebGL | 30.8 | 7.2 | 26.7 | 0.6 | 2.2 | 36.7 |
+| street | before | WebGPU | 3.1 | 79.6 | 7.5 | 8.0 | 4.5 | 99.6 |
+| street | before | WebGL | 12.8 | 44.5 | 34.8 | 10.0 | 4.7 | 94 |
+| street | after | WebGPU | 2.4 | 9.9 | 4.5 | 0.5 | 2.1 | 17.0 |
+| street | after | WebGL | 19.9 | 7.2 | 16.3 | 0.4 | 1.5 | 25.4 |
+
+(Vegetation, still planting during some runs, is left out of the sum.)
+WebGPU's CPU is now below WebGL's at both views, and its GPU time a tenth.
+**But** its frames still came slower on this machine (14 fps against WebGL's
+16-18 orbiting: 74 ms a frame for ~20 ms of CPU in the page): something
+outside the parts timed paces them. Not the GPU process: a long-task probe
+(PerformanceObserver, orbiting at 1 km, tiles settled) found the main thread
+in tasks over 50 ms half the time, 56 of them in 8 s at ~74 ms each, so each
+frame is a ~74 ms task of which the panel's parts account for ~17 ms. The
+rest is page work no part times: the first suspects are the tile streams
+(they keep loading tiles while orbiting, and normal maps
+are made only on WebGPU; not yet measured) and three's submit and timestamp queries
+outside `render`.
+So the default stays WebGL until the quiet-machine run (load under 3, no
+other map tab or server) confirms it; the switch is still one line.
+
+#### The untimed work found: tile churn and town rebuilds (2026-12-10, third pass)
+
+Found with long animation frames (PerformanceObserver
+`long-animation-frame`, scripts attributed by chunk and character): the
+~55 ms a frame outside the profiler's parts was two timers, not three's
+submit or the profiler.
+
+- **Tiles loaded again and again.** The ultra stream (30 m, ~7.7 km tiles)
+  had a budget of 24 while some 33 lie within its 25 km; over the budget it
+  let go of the *farthest* loaded tile, often one ahead of the camera, while
+  nearer ones behind it stayed, so orbiting reloaded the same tiles ~20 times
+  a second (561 canvases in 10 s at Jerusalén from 1 km), each painted anew
+  (`buildFineTile`; on WebGPU with its normal map too, about 3× the WebGL
+  cost: ~500 ms a second in the paint after `loadTile`'s yield). Now tiles
+  out of view go first, and the ultra budget is 40 (the ring around the
+  camera, once seen, stays: +~150 MB of GPU memory at 1 km, 958 MB in all).
+  The fine stream (~123 tiles within 160 km, budget 64) still swaps about
+  one a second at street level while turning (left: a fine tile is ~6 MB).
+- **Every tile rebuilt the towns by the camera.** A tile coming or going
+  anywhere called `towns.reground()`, which rebuilt Jerusalén's blocks,
+  monuments and streets (~1.3-1.8 s a time, ~600 ms a second orbiting) and
+  moved every city symbol (~165 ms). Now the changed tiles' boxes go along
+  (scene.ts `groundChanged(state.box)`): only towns whose reach (streets,
+  exits, blocks, houses, walls, + 200 m) meets a changed tile are rebuilt;
+  one past 30 km from the view is marked inexact and built again when the
+  camera comes near (`setFocus`), and the city symbols move only inside the
+  boxes. Checked: blocks' heights against `groundAt` at Jerusalén (3,320
+  blocks) and Belén (181) identical to the build before.
+- Both renderers paid for it (WebGL ~430 ms a second in the town rebuilds),
+  WebGPU most. The profiler's own timestamps are not a cost worth counting
+  (WebGPU at 1 km 60 fps with or without `?depurar`).
+- `?medir` gives `window.mapa` without the profiler (no GPU timestamps).
+- A WebGPU page that never got past «Cargando» (no canvas, seen in the
+  benchmarks' headless Chrome with frames uncapped, third WebGPU page in one
+  browser) now falls back to WebGL after 10 s (scene.ts); the cause (adapter
+  or device request) was not confirmed, and the fallback has not been seen
+  to fire.
+
+Measured with the benchmarks (below), production build, 1470×745 at 1×,
+year 30, 30 s warm-up lap at 12°/s then 10 s orbiting, a fresh headless Chrome
+each run (Apple metal-3 adapter), load under 3 at the start of each.
+**Held to 60 a second** (what the owner sees on a 60 Hz screen), three runs
+each, with the profiler:
+
+| View | Path | fps | mean ms | p95 ms | GPU ms | CPU parts ms |
+|---|---|---|---|---|---|---|
+| 1 km | WebGL | 60 / 60 / 60 | 16.7 | 16.7-16.8 | 12.5-13.5 | ~7-11 (models 5-9) |
+| 1 km | WebGPU | 60 / 60 / 56 | 16.7-17.8 | 16.7-33 | 3.1-3.5 | ~4.5 (render 2.2, models 1.4) |
+| street | WebGL | 52 / 60 / 60 | 16.7-19.1 | 16.7-33 | 11.8-12.1 | ~8-15 |
+| street | WebGPU | 60 / 60 / 60 | 16.7 | 16.7-16.8 | 2.5-2.7 | ~5 (render 2.9, models 1.6) |
+
+(the one WebGPU run at 56 fps had its CPU parts doubled, another load on the
+machine; WebGL's 52 likewise.)
+
+**Not held to 60** (`--uncapped`, no profiler; before = the build before the
+fix, served from a copy), mean frame ms by round:
+
+| View | Path | before (2 rounds) | after (3 rounds) | after p95 | LoAF ms/s before → after |
+|---|---|---|---|---|---|
+| 1 km | WebGL | 8.1 / 8.9 | 12.8 / 9.0 / 10.4 | 25 / 10 / 15 | 7 / 0 → 0 |
+| 1 km | WebGPU | 13.9 / 16.7 | 15.0 / 12.9 / 9.3 | 25 / 25 / 12.5 | 562 / 603 → 0 |
+| street | WebGL | 13.2 / 11.4 | 8.7 / 8.6 / 11.4 | 11-18 | 48 / 62 → 0-24 |
+| street | WebGPU | 14.0 / 18.6 | 14.3 / 13.8 / 11.1 | 22-32 | 574 / 641 → 17-53 |
+
+WebGPU's p95 before was 73-91 ms (the tile paints); after, 12-32. But
+uncapped, WebGL is still faster in two rounds of three at both views:
+WebGPU's frames are CPU-bound in three's renderer (`render` 4-9 ms against
+WebGL's 1-3 ms when not held to 60), while WebGL's are bound by its GPU time.
+**Decision: the default stays WebGL** (graphics.ts says why). At 60 Hz it is
+a tie, WebGPU on about half the CPU and a quarter of the GPU time; on a
+120 Hz screen (the M5 MacBook Pro's ProMotion, if the browser runs the map
+at 120) WebGL would hold more frames. To the owner: which refresh rate the
+map runs at on the Mac and the iPads decides it. **Next**: three's per-draw
+CPU on WebGPU (merge the ~38 terrain chunks; the model draws' per-object
+uniforms), the fine stream's swaps at street level (paint in a worker, or a
+cache of painted tiles), then `npm run bench:mapa -- --uncapped` again.
+
+#### Benchmarks (npm run bench:mapa, 2026-12-10)
+
+The owner asked for automated benchmarks. scripts/bench-map.mjs serves the
+production build (port 3056; `--build`, or `--url` for another server),
+starts a fresh headless Chrome for every run (temporary profile,
+`--enable-unsafe-webgpu`, muted; over the DevTools protocol with Node's own
+WebSocket, no dependency) and runs the scenarios of
+scripts/bench-map/scenarios.mjs for webgl and webgpu: Jerusalén 30 E.C. at
+1 km and street level, the Mediterranean, Jerusalén 1000 a.E.C.'s courts from
+250 m, Babilonia 539, a storm at Jerusalén, a story step (Babilonia 539, step
+3), and the year switch -1000 → 30 (longest frame and task) followed by three
+rounds of -1943, -1000, 30, -539, 50 (GPU memory and heap per round, for
+leaks). Per scenario: fps, frame time mean/p50/p95/p99 and share over 20 ms,
+long animation frames with the scripts behind them, the profiler's CPU parts
+and GPU ms (`window.mapa.bench()`, panel hidden), draws, triangles, GPU memory,
+heap; machine state (load, other 30xx servers, Chrome, GPU adapter). Results
+in bench/results/ (git-ignored); bench/baseline.json is committed;
+`--compare bench/baseline.json` exits 1 when mean or p95 frame time, the CPU
+parts' sum or the GPU time is worse by over 10 % and 0.5 ms. `--uncapped`
+lifts the 60 fps cap (both renderers sit at 16.7 ms otherwise),
+`--wait-quiet` waits for load under 4.5 (`--quiet`; the owner's own apps keep this Mac at ~2.5-3.3 idle), `--runs N` interleaves rounds (webgl, webgpu, webgl, webgpu… so background load hits both). The
+map-test skill says to use it first, and a tab by hand only to look.
+
+First full run (49cd28c, load 1.9-2.9, held to 60; bench/baseline.json): every
+scenario at 60 fps on both renderers (WebGPU street 57.5, one stall over
+20 ms in 25); GPU ms WebGL / WebGPU: Jerusalén 1 km 12.8 / 3.5, street
+11.9 / 2.3, Mediterranean 8.3 / 4.0, 1000 a.E.C. courts 11.6 / 3.9,
+Babilonia 11.3 / 3.6, storm 11.4 / 3.1, story 6.3 / 0.7. Year switch
+-1000 → 30: longest task 574 ms on WebGL, 1,090 ms on WebGPU. GPU memory
+flat over three rounds of years (WebGPU 908 MB each; WebGL 636 geometries,
+153 textures each), but the **JS heap grew each round** (WebGL 1.15 → 1.95 →
+2.56 GB, WebGPU 2.0 → 2.2 → 2.7 GB, `usedJSHeapSize` without forcing a
+collection): found and fixed, see "The heap leak and the phones' memory"
+below. Warnings on every page (fixed there too): WebGPU "THREE.TSL: Return statement used in an inline
+'Fn()'", WebGL "THREE.Material: parameter 'map' has value of undefined".
+
+#### The heap leak and the phones' memory (2026-12-10)
+
+**The leak** (row 45). Found with heap snapshots in the benchmarks' own
+Chrome (scripts/bench-map/heap.mjs, snapshot.mjs; the map-test skill says
+how). Between rounds 2 and 5 of the year switch, 277 MB of new ArrayBuffers
+stayed alive, all held by three's WebGPU `RenderObject`s of meshes no longer
+in the scene: the towns' streets, monuments and walls and the road strips,
+rebuilt on every year change. three r187 frees a geometry's GPU buffers on
+`geometry.dispose()` (so `renderer.info.memory` stayed flat), but keeps the
+render object of each mesh that drew it, with the geometry and its arrays,
+in a strong set until the mesh or the material is disposed, and those
+materials live as long as the map. A probe confirmed it: render objects of
+disposed geometries, created normally while the mesh was drawn, 35 after 8
+switches and growing. Fix (webgpu/index.ts `releaseWithGeometry`): a
+geometry's dispose also disposes the render objects drawing it, as three
+did before; a mesh drawn again gets a new one (its pipeline is cached).
+It also covers the streamed ground tiles (one material per level). It hooks
+three's private `RenderObjects.createRenderObject` and does nothing if a
+later three renames it: the bench's leak threshold is the guard.
+After: none left; the 77 MB of new buffers between rounds 2 and 5 are all
+live (this year's street mesh, model levels loaded for the first time).
+WebGL never leaked: its growth was garbage not yet collected (flat once a
+collection is forced). bench:mapa now reads the heap after a forced
+collection per round, and `--compare` calls a leak when it grows over 60 MB
+from the second round to the last (`--heap-growth`).
+
+JS heap after a forced collection, round by round (year switch, Jerusalén
+1 km; production build, before = d382368):
+
+| Renderer | before | after |
+|---|---|---|
+| WebGPU | 1047 → 1205 → 1286 → 1364 MB | 909 → 1233 → 1070 → 1128 MB (load 8; heap.mjs on a quiet run: 800 → 837 → 837 → 838) |
+| WebGL | 877 → 1083 → 1084 → 1084 MB | 876 → 1092 → 1087 → 1085 MB |
+
+**The warnings** on every page are gone (bench `errors` empty on both
+renderers): TSL `If` bodies written as expressions (`() => x.assign(y)`)
+returned the assign node, which three turned into a commented-out
+`return` with a warning (the assignment itself was made, so nothing looked
+different): blocks.ts, ground.ts, models.ts now use block bodies. The
+ground cover's material got `map: undefined` (now null).
+
+**Phones and tablets** (owner, 2026-12-10: the iPhone 17 reloaded the page
+when the timeline moved: iOS kills a tab past a memory limit Apple doesn't
+publish, thought to be ~1.5-2 GB; not measured here).
+- **memory.ts**: a "low" budget on iOS and Android, where
+  `navigator.deviceMemory` is 4 GB or less, and on small screens;
+  `?memoria=baja` / `?memoria=normal` choose it by hand (bench:
+  `--memoria baja`). It lowers: ground tiles kept and how far they load
+  (fine 64 → 24, ultra 40 → 16), the plans kept by year (8 → 2), people in
+  a town (600 → 160), trees near and far (6000 → 2500), particles (6000 →
+  2500) and rain or snow (× 0.4), the ground detail pictures (512 → 256),
+  model cards (128 → 64 a view), the fields' mask (2048 → 1024 texels over
+  the same span), the crops' 3D patch (46 → 33 m, same density), shadow
+  maps (≤ 1024); only the towns standing now are kept; towns past 15 km are
+  built without their walls (their geometry and relief were ~175 MB: every
+  walled town on the map) and again with them once the camera is within
+  14 km of the walls' middle (a margin, so a town on the edge isn't rebuilt
+  over and over), and at once for a story that brings them down (Jericó,
+  checked: the same fall as on the normal budget). The WebGPU ground read
+  the fields' mask at a fixed 2048 texels: now at its own size. Looked at
+  from above Jerusalén on both renderers: as on the normal budget.
+  **Note for the owner**: the rule puts the M4 iPads on the low budget too
+  (their Safari tabs have the same kind of limit); `?memoria=normal` gives
+  them the full one, and the rule is one line if they should have it.
+  Not lowered: the place names' atlas (4096 × 2048): when full it starts
+  again, so a smaller one would repaint the names over and over.
+- **The timeline dragged** (towns.ts `setYear`): years coming within
+  300 ms of each other wait for the slider to rest (at most 1.5 s while it
+  keeps moving), and a rebuild under way for a year already gone is
+  dropped. `flush()` (stories, ?depurar) builds at once. Before, ten years
+  scrubbed through started ten rebuilds, each holding the last one's towns.
+- bench:mapa `arrastre`: 10 years in 2 s at Jerusalén 1 km, peak JS heap
+  (not collected: what the tab must hold) and GPU memory, sampled every
+  100 ms.
+
+Peaks (quiet machine for "low"; normal runs at load 8-20):
+
+| Build, budget | Renderer | heap after a collection (year rounds) | drag: heap → peak → after | GPU memory |
+|---|---|---|---|---|
+| before, normal | WebGPU | 1205 → 1364 MB (growing) | 1273 → 1539 → 1292 MB | 771-915 MB |
+| before, normal | WebGL | 1083-1084 MB | 1228 → 1473 → 1072 MB | (not reported) |
+| after, normal | WebGPU | 1070-1233 MB (flat) | 942 → 1205 → 1015 MB | 774-915 MB |
+| after, normal | WebGL | 1085-1092 MB | 1102 → 1285 → 697 MB | |
+| after, low | WebGPU | 498 → 498 → 498 MB | 862 → 1057 → 1040 MB | 530-642 MB |
+| after, low | WebGL | 449 → 451 MB | 648 → 810 → 444 MB | |
+
+At Jerusalén 1 km the low budget holds ~500 MB of JS heap (collected) and
+~560-640 MB of GPU memory on WebGPU: ~1.1 GB, not yet "well under 1 GB";
+a drag still peaks at ~1.06 GB of heap (garbage not yet collected) plus
+~530 MB of GPU memory, so the phone's limit may still be near. The old
+year's towns are not freed before the new ones are built (they stay drawn
+until the new ones are ready): with the settle wait a drag builds once, but
+that once still holds both. Nothing was run on an iPhone. **Still to do**: the GPU side is now the larger
+part, 439 MB of it textures (321 textures, 84 render targets; most sit in
+node materials, so a scene walk can't name them yet: the next step is to
+list them from three's `Textures` data); then the crowds (39 MB a town
+built), the towns' `surfaceAt` grids (19 MB) and the terrain's own
+geometries (42 MB). Not checked on a real iPhone (only `?memoria=baja` on
+the Mac).
+
+#### WebGPU per-draw CPU (2026-12-10)
+
+Measured inside three's `_renderObjectDirect` (uncapped, quiet machine,
+production build, Jerusalén 30 E.C. orbiting): `render` 3.5 ms a frame at
+1 km and 5.1-5.5 ms at street level, by kind of object (µs a draw, then its
+phases):
+- **terrain**: 21 draws at 1 km, 41 at street; 24-27 µs each (1.0-1.1 ms):
+  half of it the per-object update of its pictures (`userData.ground`,
+  ~8 µs nodes + ~8 µs bindings);
+- **models**: ~55 draws, 17-35 µs each (~1.5 ms), likewise their per-object
+  uniforms (listBase, local, localNormal, localInverse);
+- **the sea**: ~220-250 µs a draw, 165 of them regenerating the FFT wave
+  textures' mipmaps (`generateMipmaps`, every frame, needed for the far
+  water's filtering: left);
+- **particles** (vfx.ts): ~160 µs a draw sending the whole 6,000-particle
+  pool each frame. **Fixed**: only the live particles go, nothing when
+  there are none (74 µs with Jerusalén's smoke alive).
+- The sea's, the stars', the birds' and the names' per-render uniforms
+  moved to the render group, as common.ts's `shared` does (no measurable
+  change).
+
+Uncapped (`--uncapped --no-profiler`), interleaved, mean frame ms (fps):
+
+| View | Renderer | before (3 rounds) | after (3 rounds) |
+|---|---|---|---|
+| 1 km | WebGPU | 14.9 / 14.7 / 13.5 (67-74 fps) | 14.8 / 14.6 / 15.1 (66-69 fps) |
+| 1 km | WebGL | 16.7 ×3 (held at 60) | 16.7 ×3 (held at 60) |
+| street | WebGPU | 18.4 / 17.9 / 17.1 | 18.9 / 18.7 / 13.8 |
+| street | WebGL | 20.6 / 19.7 / 19.1 | 18.7 / 19.7 / 13.1 |
+
+All noisy (load 4-13: another agent's Chrome on the same GPU and a
+Playwright job), so no change can be read from it: the gain measured inside
+three (~0.1-0.2 ms a frame from the particles) is below this noise. WebGL
+read 16.7 ms even uncapped at 1 km in these runs (the headless Chrome held
+it to the display; it did not on 2026-12-10 morning's runs). The baseline
+(bench/baseline.json) was not updated.
+
+Full bench on the final code (adc1cc5 / 772aab0, 2026-12-10 23:07-23:45): load 27-72 all along (a VM, another agent's Chrome at 150 % CPU), so `--compare` flagged every scenario's CPU parts (2-3× on both renderers, WebGL too, with GPU times lower: contention, not the code); no page errors or warnings in any scenario on either renderer, normal or low budget (the sea, the storm and the story included); the leak check flat (WebGL 855 → 854 → 855, WebGPU 1103 → 1102 → 1101 MB after a collection). Low budget, same run: WebGPU 519 → 542 → 451 → 520 MB, WebGL 466 → 482 → 488 → 535 MB (noisy; on the quiet run before, 449 → 451): to watch. The baseline was not updated.
+
+Not done, by size of the measured gain: merging the terrain's pieces (a
+texture array or atlas for the tiles' pictures, one geometry or an indirect
+draw per level) would save at most ~0.8 ms of the ~1.1 ms at street level,
+but must keep the per-piece LOD, the ridge hiding (`occluded`),
+`drawnGround`, the pads' edits and the shadow twins: a day's work, left
+for now. The models' per-part uniforms could move into a storage buffer
+indexed per draw (~0.5 ms). The fine tiles' swaps at street level were not
+looked at again.
+
+#### The performance assessment (2026-12-10)
+
+The owner asked for a full assessment ("the richer look, but definitely
+needs more optimization"), then for every technique found to be
+implemented. The plan, numbers and work packages are in
+`plans/performance-assessment.md`. Package 0, the freezes right after
+loading and on first use, goes first. The tools are in
+`scripts/bench-map/perf/`.
+
+- **The WebGPU GPU times above are a quarter of what the timestamps say.**
+  three's `resolveTimestampsAsync` returns the last frame's time, and
+  profiler.ts divided it by the ~4 frames since its last read (fixed).
+  On Apple GPUs the per-pass timestamps overlap: a 91×46 bloom pass reads
+  2.5 ms. So the sum is an upper bound, not a cost. Effects are priced by
+  frame-time ablation from now on.
+- Fixed with it:
+  - the model cards' bakes share one depth texture: −121 MB of GPU memory
+    at Jerusalén;
+  - hashed models, tiles and music are served `immutable`, and the service
+    worker serves models from its copy first;
+  - the sea's FFT is skipped while no water is in view.
+- **Package 0, the freezes (2026-12-11).** The owner saw them on the
+  iPhone 17. Its tables, before and after, are in the assessment file.
+  - **The bench:**
+    - `npm run bench:mapa` now runs the performance tools: `--first-minute`,
+      `--hitch`, `--probe`, `--load`, `--ablate`.
+    - `--phone` is a proxy for the iPhone: 402×874 at 3×, `?memoria=baja`,
+      the CPU slowed 4×.
+    - Every scenario waits for the map to settle before it is measured.
+    - Only one bench runs on the machine at a time, under a lock
+      (guard.mjs). Its Chrome and its server die with it, and an orphaned
+      Chrome is cleared at the next start.
+    - The baseline was saved again (the old one predated the profiler fix).
+  - **One frame budget for the building work** (frameWork.ts). The
+    builders run as generators, a few milliseconds at a time after each
+    frame:
+    - the towns, whose new year shows in one swap;
+    - the reground after finer ground arrives;
+    - the card bakes, a row of views at a time;
+    - the road masks.
+  - **The storm's freeze was the sky.** Each new environment probe was a
+    new texture, and three rebuilt every material's nodes for it, every
+    second while clouds were out. The probe now redraws into its own
+    target. A storm went from 316 new pipelines to 11.
+  - **A storm's fog no longer makes the tiles reload.** Tiles stream for
+    the clear-weather view.
+  - **Pipelines are compiled before the first picture.** This uses
+    `compileAsync`, for the scene pass's own target and outputs, with
+    frames held meanwhile; «Preparando el mapa…» shows while it runs. When
+    the map is idle, the weather layers and the effects' gated passes are
+    compiled too.
+  - **The ground's photos and height files are read in a worker.** It is
+    built from a Blob, because the bundled worker never started. That may
+    also be true of masonry.worker.ts: still to check.
+  - **Phones** start with SMAA instead of TRAA, and without the shimmer.
+- **Package 2, ground and roads (2026-12-11)**, details under the package in
+  the assessment:
+  - The road mask is drawn by the GPU into one two-channel texture: 41 MB
+    instead of 100 MB, and no canvas redraw or upload at a year change.
+  - The ground's normals are RG8. The painted relief shade is worked out
+    in the shader from the normal.
+  - The label atlas has no mips on Retina screens.
+  - The ground's WebGPU shader samples 12 textures instead of 13, so three
+    shadow cascades fit WebGPU's default limit of 16.
+  - Streamed tiles' painted pictures are kept in IndexedDB
+    (tileCache.ts). Going back to a place, or reloading the page, builds
+    only the tiles' meshes: 37 of 40 tiles came from the cache at street
+    level.
+  - The terrain pieces can be merged per level, one BatchedMesh for each
+    map and streamed level (terrainBatch.ts). It is behind
+    `?terreno=lotes` on WebGPU. It saved draws and CPU but set aside
+    +420 MB of buffers (every level of every slot). Since 2026-12-11 only
+    the level each piece draws is in the batch (geometries kept by level
+    and handed between pieces): at street level on the Mac 103 MB less than
+    the pieces, fewer draws and less CPU. `?terreno=mapas` batches only the
+    wide and detailed maps, and is the default on WebGPU now (within the
+    pieces' memory, fewer draws); `?terreno=lotes` still takes more
+    memory at 1 km (texture arrays for every slot, 32-bit indices).
+    It draws the same as the pieces.
+- **Package 4, frame loop, labels and loading (2026-12-11)**, with package
+  0's leftovers; the tables are in the assessment:
+  - The page's first load lost `people.json`, `voice-clips.json`,
+    `territories.json` and three.js: 266 kB of JS brotli instead of 500.
+    The genealogy's people come after the first picture; the voice list
+    with the first line (a line spoken before waits for it, so it still
+    plays its recording); the territories with the scene.
+  - The first view's files (terrain.json, the coarse heights and photos)
+    are preloaded from the page's head; the scene's and the WebGPU chunks
+    are asked for at once.
+  - The ground is painted in a worker (terrainPaint.worker.ts): the coarse
+    maps at load and every streamed fine tile, which the stories' and the
+    flights' arrivals painted several at a time in one long frame. It is
+    started from a Blob (bundledWorker.ts, package 3's way): the bundler's
+    own shared worker entry ran masonry's worker in its place, which never
+    answered. `scene.debug().paint` says where the ground was painted.
+  - The place names are placed again only when something about them
+    changed; the borders and the far towns' symbols of a new year are
+    built in budgeted steps; a model's new draws have their pipelines made
+    before they first show, when the view is still.
+  - Idle frames: with nothing moving for 1.5 s the map draws at most 60
+    pictures a second, 30 when only the far water and clouds move.
+  - The next story step's tiles and characters are fetched ahead.
+  - Masonry's bundled worker does run (checked).
+  - The journeys' lines blend on the GPU instead of mixing with a
+    mipmapped copy of the frame (a full-screen copy a frame); the offline
+    save follows the chunks to any depth (the workers' chunks were
+    missed); the ground lookups walk arrays; the batched ground has a
+    zero normal, so three no longer warns per pipeline.
+  - Left: the hills test (#17) is in package 2's terrainBatch.ts now; the
+    five render() calls a frame (#12c) are the post chain's passes
+    (package 5); Gabaón's and the Éxodo's camp is laid out at once when a
+    step starts (camp.ts, ~0.45 s on the Mac: for the content agent).
+
+### Benchmarks of the week's fixes (2026-12-13, owner's Windows PC)
+
+`bench:mapa --runs 2 --uncapped --no-profiler` on six scenarios, 1f0d705
+against e5018f8 (before the tile-LOD, roads and story fixes), Chrome for
+Testing 159 on the PC's NVIDIA Pascal (not the Mac: absolute numbers
+differ, the delta is what counts). Mean frame: jerusalen-1km 2.7→2.9 ms,
+galilea 2.85→3.1, wadi-qelt 2.8→3.0, babilonia 2.2→2.3, tormenta and
+jerusalen-calle unchanged within run noise — and the street view's p95
+IMPROVED 5.85→5.45 ms (the strips' rebuilds are gone). No frame over
+20 ms anywhere; every scenario 230+ fps uncapped. GPU memory rose
+~50-120 MB per scene: the always-on step-1 tiles' geometry, as expected
+(open finding 2, flooring fine tiles under the ultra mask, would claw
+back most of it). Worth re-running on the Mac against its own baseline
+before the next deploy.

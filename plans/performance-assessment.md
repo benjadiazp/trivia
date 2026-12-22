@@ -7,8 +7,10 @@ technique found, small gains included (other devices may notice them), in
 work packages that can run in parallel. Targets: the M5 MacBook, the M4 iPads
 (full memory budget) and the iPhone 17 (low budget), all at 60 Hz.
 
-This file is the plan for that work. `plans/estudio.md` keeps the history
-(row 45, "WebGPU the default", "Bakes, shadows and AO", "Post-processing")
+This file is the plan for that work. `plans/estudio/` keeps the history
+(row 45 in `plans/estudio.md`; "WebGPU the default" in rendering-webgpu.md,
+"Bakes, shadows and AO" in rendering-light.md, "Post-processing" in
+post-processing.md)
 and points here.
 
 ## In plain words (for the owner)
@@ -306,11 +308,11 @@ Effort: S (hours), M (a day), L (days). Every item is in scope (owner).
 |---|---|---|---|---|---|---|
 | 20 | Cards baked offline (scripts, Blender or headless) as one KTX2 texture array per budget, shipped with the models. | −160 MB GPU, no 24 renders per model kind at load (the 350–420 ms bake blocks), −~0.5 s of startup | none | M | re-bake on every model import | scripts/import-models.mjs, impostors.ts |
 | 21 | Impostors for town blocks far away: a town past ~3 km as a few cards or one merged low mesh (houses already have stand-ins). | draws and triangles at the overview | none | M | — | towns.ts, impostors.ts |
-| 22 | GPU-driven indirect draws for town blocks and streets (one draw per material). BatchedMesh was judged not needed (estudio.md), so first measure their draw share with the probe. | CPU per draw | none | L | — | towns.ts, webgpu/blocks |
+| 22 | GPU-driven indirect draws for town blocks and streets (one draw per material). BatchedMesh was judged not needed (plans/estudio/performance.md), so first measure their draw share with the probe. | CPU per draw | none | L | — | towns.ts, webgpu/blocks |
 | 23 | Painted fine tiles cached in IndexedDB (the colour and normal maps the stream paints), and painted in a worker with OffscreenCanvas. | fewer tile-paint stalls while flying (the fine stream still swaps ~1 tile/s at street level) | none | M | storage quota on iOS | scene.ts (stream), terrain.ts |
 | 24 | Normals as RG8/BC5 (fine tiles, wide/detail, the fields mask's channels). The label atlas without mips if its scale stays ~1. | −20…−30 MB | none | S | — | terrain.ts, scene.ts, labels.ts |
 | 25 | (water done, package 5; clouds not needed) Water: the FFT mips every other frame, or only the nearest cascade's each frame (165 µs CPU of `generateMipmaps`). Half-resolution cloud dome and light shafts (shafts are already half). | −0.2 ms CPU; GPU at the overview | none | S | — | webgpu/waterWaves.ts, webgpu/sky.ts |
-| 26 | **Done 2026-12-11** (plans/estudio.md, "WebGPU only"): the map's chunks no longer pull `three.module.js`; what the map loads fell 4391 → 3926 kB (1791 → 1670 kB gzip). Was: drop the WebGL path (row 30). After it, the scene chunk stops pulling `three.module.js` (−68 kB brotli, −~20 ms parse on a phone), and many `if (gpu)` branches go. | load | none | L | the fallback for browsers without WebGPU (iOS before 26) | most map files |
+| 26 | **Done 2026-12-11** (plans/estudio/rendering-webgpu.md, "WebGPU only"): the map's chunks no longer pull `three.module.js`; what the map loads fell 4391 → 3926 kB (1791 → 1670 kB gzip). Was: drop the WebGL path (row 30). After it, the scene chunk stops pulling `three.module.js` (−68 kB brotli, −~20 ms parse on a phone), and many `if (gpu)` branches go. | load | none | L | the fallback for browsers without WebGPU (iOS before 26) | most map files |
 | 27 | **Done (package 4: files into the HTTP cache).** Prefetch the next story step's area: tiles, towns of its year, models, while the current step plays. | step changes without pop-in | none | M | memory on phones (low budget: only the next step) | story.ts, scene.ts |
 | 28 | (done, 2026-12-11: plants.worker.ts; see "Follow-ups: ecology, planting…") WASM or worker for ecology tiles and vegetation planting (6 ms/frame at 1 km while orbiting). | −6 ms moving at 1 km | none | M | — | ecology.ts, vegetation.ts |
 | 29 | `content-visibility: auto` on the closed panels and the Historias list; the profiler `<pre>` updated at 2 Hz (it already is). | small layout savings on iPad | none | S | — | map.module.css |
@@ -324,8 +326,8 @@ would repaint names over and over).
 
 Every implementer: **merge local `main` first**, work in your own worktree,
 run `npm run bench:mapa -- --compare bench/baseline.json` before and after
-(after package 0 has re-saved it). Update `plans/estudio.md` (row 45 and
-the section you touch) and the table above (mark items done). Merge local
+(after package 0 has re-saved it). Update `plans/estudio.md` (row 45's line), the section you touch in
+`plans/estudio/` and the table above (mark items done). Merge local
 `main` again before your final check. One map tab at a time, closed after;
 stub `localStorage.setItem`; mute.
 
@@ -414,7 +416,8 @@ package 2's).
    without walls), far ecology tiles, cards for model kinds not in
    range, and the creation scene's chunk prefetch.
 9. Check: the first minute, cold and warm, and every hitch, on a quiet
-   machine. Then update the tables above and `plans/estudio.md`.
+   machine. Then update the tables above, `plans/estudio.md` and
+   `plans/estudio/performance.md`.
 
 Acceptance (quiet machine, normal budget, WebGPU; also `--memoria baja`):
 - **First minute**: no frame over 100 ms after the first picture; frames
@@ -1632,13 +1635,14 @@ Order:
    memory at 2×.
 5. Expose `post.depth()` for package 1's Hi-Z.
 6. #25 (water mips, half-resolution clouds).
-7. Shadows: why the passes cost with no casters (estudio.md), and cached
+7. Shadows: why the passes cost with no casters (plans/estudio/rendering-light.md), and cached
    far cascades; the default stays off until the ablation says they fit
    3 ms.
 
 **Status (2026-12-11): done, numbers provisional** (load 2-5 with other
 benches queued; redo `--runs 3` on a quiet machine). Details and tables in
-estudio.md "Post-processing" (Package 5) and "Bakes, shadows and AO".
+plans/estudio/post-processing.md "Post-processing" (Package 5) and
+plans/estudio/rendering-light.md "Bakes, shadows and AO".
 1. Ablation: done for post, glow, TRAA/SMAA/none, shafts, grade, clouds,
    shadows and upsampling, on the Mac at 2× and the phone proxy, in scenes
    where the gated effects run (new bench scenarios `ocaso`, `noche`; each

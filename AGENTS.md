@@ -24,7 +24,10 @@ localStorage.
   aloud. A wrong answer then ends that character.
 
 - **Estudio** (`src/app/estudio/`): study tools. Their requirements and plan
-  are in `plans/estudio.md`: read it first and keep it updated.
+  are in `plans/estudio.md`: read it first and keep it updated. It keeps
+  the goals, decisions and a one-line-per-row map roadmap; the dated logs
+  are in `plans/estudio/<topic>.md` (its "Moved sections" index), and all
+  open map work is triaged in `plans/estudio/open-map-work.md`.
   - **Genealogía** (`src/app/estudio/genealogia/`): two views of the same
     people: "Familia" (one person with parents, spouses and children around
     them, every card labelled with its role) and a family tree laid along

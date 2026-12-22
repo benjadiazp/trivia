@@ -1,0 +1,164 @@
+# Weather
+
+Moved verbatim from `plans/estudio.md` on 2026-12-22 (sections in their
+original order; "below" and "above" in them may point to another file:
+see the index "Moved sections" in `plans/estudio.md`).
+
+### Weather (2026-12-10, row 50)
+
+Research: `~/trivia-research-cache/research/weather.md` and its folder
+(Perspicacia «Lluvia», «Rocío», «Nieve», «Viento», «Granizo», «Estación»,
+«Calendario» and its month table, «Euroaquilón», «Neblina», «Nube»,
+«Trueno», «Relámpago», «Palestina» "Condiciones climáticas», «Galilea», «Galilea,
+Mar de», «Líbano», «Hermón», «Egipto», «Malta»; the Watchtower 2022 box on
+the Hebrew calendar). Perspicacia has no «Clima» or «Tormenta»; the TNM
+appendix B15 was not found by the search.
+
+- **State** (`weather.ts`, no three.js scene code): the month (0 Nisán ...
+  11 Adar, Nisán by default) sets `fieldSeason` piecewise on farmland's
+  anchors (Hesván 0.08 ... Nisán 0.45, Siván 0.65, Ab 0.82) and the
+  chances per month (rain, thunder, hail, the east wind's dust, morning
+  mist, the Levant's snow line, cold spells). The climate is a field of
+  ~30 anchors blended by distance (coast, Sefelá, Judea, Samaria, Galilea,
+  Carmelo, the lake with squalls, the Jordán, Mar Salado, Négueb, Arabá,
+  Sinaí, Lebanon, Hermón, Damasco, the Nile, the Delta, Mesopotamia,
+  Asiria, Arabia, Persia, Anatolia, Greece, Italy, Chipre, Creta, the open
+  sea): rain, dust, January and August temperatures, squalls, snow line
+  shift. Outside the Levant the Mediterranean pattern is an illustration.
+- **Days:** fronts from the west and showers are a noise in lon, lat and
+  time (day + hour/24): the same year (`setWeatherYear`), month, day and
+  hour give the same weather; the day counter moves when the clock passes
+  midnight. Wetness and fallen snow look back 10 hours. Lightning strikes
+  hash the clock's half seconds. Sampled stats (`npx tsx` on the sampler):
+  Jerusalén rains ~27 % of hours in Kislev-Tebet, none in Tamuz-Ab, snows
+  a few % in Tebet-Sebat; Capernaúm squalls 8-13 % in winter; Cairo and
+  Babilonia dust, almost no rain; the Hermón snows a third of winter hours.
+- **Who wins:** a story's weather, then the «Clima» choice, then the drawn
+  weather. Story effect `{ type: "weather", mode?, rain?, storm?, hail?,
+  overcast?, fog?, haze?, dust?, wind?, windDir? }` (check:mapa knows it);
+  `storm` steps (Malta) get rain, wind and lightning; the Red Sea crossing
+  a strong east wind (Éxodo 14:21); Gabaón's hail step a storm with hail in
+  a cell over the fleeing army (`cell`, drawn larger from afar); any other
+  step **fair weather**, so nothing rains by chance on a story. Before Adán
+  the weather is off (creation.ts has its own sky).
+- **UI:** `WeatherControls.tsx` (props: month, mode, now, enabled, onMonth,
+  onMode) and `ConnectedWeatherControls` (weather.ts's own store), mounted
+  in the hour panel for now (the UI redesign moves it). Gráficos: «Clima»
+  (Sí/No) and «Lluvia y nieve» (No/Media/Toda, WebGPU), `?clima=0`,
+  `?lluvia=0|1|2`. `?depurar`: `mapa.weather.setWeatherMonth(9)`,
+  `setWeatherMode("storm")`, `forceStrike(km, holdSeconds)`, `currentWeather()`.
+- **Both paths:** sky.ts `setWeatherSky` joins the grey deck and the dust
+  haze (a yellowed deck) to a story's cover in `apply()` (fog colour,
+  lights, the models' blurred sky re-made when it changes by 0.15), dims
+  the land's tint, and the flash brightens the deck and the sky light each
+  frame (not through `apply`, so no cube redraw). The cloud cover is one
+  eased value: the dome's `cloudCover`, and `cloudBias` added to
+  cloudDensity on both paths, so the ground's cloud shadows and the heaped
+  clouds now follow region, season and weather (they ignored them before).
+  The clouds drift with the weather's wind (`setCloudWind`); grass and crop
+  stalks sway harder and faster with it (GLSL and TSL). water.ts
+  `setWeatherSea`: the weather's wind raises the waves when stronger than
+  the usual (WebGPU FFT), and the WebGL water gets rougher and greyer
+  (`seaStorm`). Fog range: rain, snow, hail and dust shorten it.
+- **WebGPU** (`webgpu/weather.ts`): rain streaks (40,000 at most in a
+  42 × 22 m box), snowflakes, hail and dust motes, each a pure function of
+  time and its seeds in the vertex stage (no compute buffer needed: seekable,
+  paused stories show the same drops), wrapped round the camera, the draw
+  range following the rate; splashes as rings on the grass's height picture
+  round the target; lightning bolts (a jagged ribbon with a branch, added
+  light, flickering) with thunder delayed by distance (3 s a km up to 3 km,
+  then faster); the ground wet and darker, puddles on the flat close in
+  mirroring the sky cube with rain rings, snow above the snow line on
+  gentle slopes (in metres: the relief is exaggerated from afar), dew
+  glinting at dawn; streets wet with puddles (emissive mirror); masonry
+  wetter, glossier, snow on tops; Meshy models glossier and darker when wet
+  (colour and alpha kept); valley mist as `scene.fogNode`: below the lowest
+  ground within 3 km + 60-200 m, thickening with depth and distance.
+  WebGL: no falling particles, no wet ground, no mist layer (the fog range
+  stands in for it).
+- **Dome order:** the sky dome is drawn last among the opaque things,
+  just inside the far plane, with the depth test (renderOrder 1000), so
+  only the sky's own pixels pay for it and its clouds. The bolt and the
+  rain are drawn after the WebGPU water (renderOrder 20): the water covers
+  transparent things drawn before it.
+- **Sounds** (ElevenLabs sfx, 73 s): `rain`, `rainWater`, `gale`,
+  `thunderNear`, `thunderFar`; heavy rain reuses `downpour`, hail `hail`
+  (ambience.ts maps loop names to files). Mixed in `weatherView.hear`:
+  rain light/heavy near the ground, rain on water by the share of sea and
+  lake, the gale by the wind, birds quiet in the rain.
+- **Measured** (production build, `?webgpu&nitidez=1&depurar`, 1470×689,
+  machine busy: load 15-25 with other agents' map tabs): Jerusalén at
+  street level in walk mode, medians of ten one-second readings, storm
+  1.9 / clear 1.75 / storm 1.75 ms GPU, so heavy rain's particles cost
+  ~0.1-0.2 ms (within the noise; budget 1 ms). That pair does not isolate
+  the ground's and streets' always-on part: since then snow is worked out
+  only near the snow line and puddles only in wet weather, so a dry pixel
+  below the snow line pays two tests; not measured on its own. Gabaón step
+  4: 3.4 ms wide; the close shot over the hail cell read 9 ms before the
+  stones were sized by the distance outside the cell, 3-6 ms after (seek
+  2 s). Sounds checked by the files fetched in a storm at Capernaúm
+  (`rain`, `downpour`, `gale`, `thunderNear` after a strike) and
+  `debug().heard` (rainHeavy 1, gale 0.8, wind 0.9).
+- **Screens** (agent scratchpad, not in the repo): Jerusalén street before
+  and in rain, Capernaúm market in a storm with a flash, the Mar de Galilea
+  in a storm with a bolt, the Hermón and Anti-Lebanon under snow from
+  ~20 km (Sebat), Siquem's valley in dawn mist (Tamuz), Beer-seba in the
+  east wind's dust, Gabaón step 4 before and after, the hour panel.
+- **Stories told with the weather** (2026-12-11, `tales.ts`, effect
+  `{ type: "tale", scene }`, check:mapa knows its scenes; research in
+  ~/trivia-research-cache/research/stories.md §3 and §7d). Like gabaon.ts,
+  each frame a pure function of the step's second; each scene returns its
+  people, its night and a weather that changes over the step (the story's
+  weather, not the «Clima» choice), sets the sea's waves (water.ts) and holds
+  the sky at its hour.
+  - New journey **Elías y la sequía** (hacia 935 a.E.C., Acab's reign; places
+    Monte Carmelo, natural, at el-Muhraqa, and Jezreel, a city):
+    `carmel` (20 s) a dry hazy afternoon, Baal's prophets circling a plain
+    heap of stones (no image), 140 people on the slope, Elías building
+    Jehová's altar of 12 stones, the trench filling, a column of fire coming
+    down and everything consumed (fire, sparks, steam); `cloud` (19 s) Elías
+    on the summit facing the sea, his servant going to look seven times (a
+    counter on screen), a small cloud rising from the sea (sprites growing
+    and darkening as they come in), the sky going black, the wind from the
+    sea and a downpour; `run` (16 s, scale 6) Acab's chariot and Elías in the
+    rain along the north edge of the plain to Jezreel, Elías ahead.
+  - New journey **Jonás** (hacia 844 a.E.C.; place Jope, a city): Jope, the
+    `jonahStorm` (20 s) some 20 km out on the way west (the cargo thrown over,
+    Jonás thrown in, the sea calm at once; the fish is not shown), Nínive.
+  - **Jesús** gets two steps at Capernaúm: `calm` (hacia 31 E.C., 18 s) three
+    boats crossing at nightfall, Jesús in the stern, the squall and the sudden
+    calm at 11 s; `walkWater` (hacia 32 E.C., 21 s, the fourth watch) the boat
+    rowing against the wind, Jesús coming over the water, Pedro walking out,
+    sinking to the chest, caught, both back in the boat and the wind stopping.
+    Boats and people ride at the lake's level (its ground reads 1 m below
+    it); the waves are drawn but not felt, so the lake's storm is kept to
+    10 m/s of wind (stronger waves hid the boat).
+  - **Éxodo**: the Law step at Sinaí gets `sinai` (16 s, scale 2): the people
+    led out to the foot of Ras Safsafa, a storm cell over the mountain
+    (lightning, thunder, a thick cloud), smoke rising as from a kiln, the
+    horn growing louder (Éxodo 19:16-19); no snow (the third month). A new
+    step **El campamento se pone en marcha** (1512) with `march` (above).
+  - Shots: new subjects `@elias @altar @baal @crowd @servant @raincloud
+    @chariot @ship @jonas @boat @jesus @pedro @mountain @people @ark @column`.
+    Fast subjects (Elías's run) take no lag or lead: at story speed a lead
+    of 0.2 s is hundreds of metres.
+  - Checked on the production build (?webgpu, headless): each scene seeked
+    at two or three seconds; fixes made from what was seen (the Carmelo got
+    a generated town until added to the places without towns; the boat sank
+    under the lake's storm waves; the walk's close shot went under the
+    water; the Sinaí peaks got snow from the storm preset).
+  - Third check (2026-12-11): the small cloud was in its shot (sprites
+    at the frame's middle, full opacity) but white against the low sun's
+    glare over the sea; now grey, backlit, darkening to slate as it grows:
+    seen at 9.5 s and growing at 11.5 s.
+  - Left: the route lines of the journeys cross the close shots (all
+    stories); the run's chariot is the Egyptian chariot model; people can't
+    kneel or fall on their faces (no clips); the walk's Jesús and Pedro
+    stand on the drawn water, which moves more than the level they keep.
+- **Not done:** wadis running after rain; tree sway (webgpu/models.ts is
+  the performance agent's), sails; dew only on the ground; snow on Meshy
+  roofs only by the faces' normal; WebGL particles; the WebGPU water's
+  reflection of the flash. Story ideas for later (the first five
+  are done, above): the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
+  wheat harvest (1 Sa 12:17, 18), the east wind that dried Jonás's plant
+  (Jon 4:8).
