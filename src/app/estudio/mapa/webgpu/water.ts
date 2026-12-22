@@ -70,8 +70,11 @@ import { METER } from "../units";
 import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
-import { shared, skyAt } from "./common";
+import { weatherUniforms } from "../weather";
+import { shared, sharedTexture, skyAt } from "./common";
+import { wakeUniforms } from "../wakes"; // [wakes hook, row 32]
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
+import { createSpray } from "./spray";
 import { REFLECT_BUILT, mirrorAt, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
 type N = any;
@@ -209,6 +212,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const partAmount = shared(storyUniforms.partAmount, 0);
   const cloudOffset = shared(cloudUniforms.cloudOffset, new THREE.Vector2());
   const cloudShade = shared(cloudUniforms.cloudShade, 1);
+  const wakeBox = shared(wakeUniforms.wakeBox, new THREE.Vector4(0, 0, 1, 0)); // [wakes hook, row 32]
+  const flash = shared(weatherUniforms.wFlash, 0);
+  const strike = shared(weatherUniforms.wStrike, new THREE.Vector3());
   const storm = uniform(0);
   // The wind where the camera looks: direction (x, z) and speed (m/s), for the far sea's streaks.
   const farWind = uniform(new THREE.Vector3(1, 0, 6));
@@ -513,7 +519,12 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // Rougher lanes between the slicks, where the gusts run.
       const gust = smoothstep(0.5, 0.2, streaks);
       const calmShore = shoal(deep).mul(0.75).add(0.25);
-      const slope: N = surf.slope.mul(calmShore);
+      // [wakes hook, row 32] The foam the boats leave (wakes.ts), and the
+      // churned water under it, its ripples smoothed out.
+      const wakeUv: N = w.sub(wakeBox.xy).div(wakeBox.z);
+      const wakeIn = smoothstep(0, 0.04, min(min(wakeUv.x, wakeUv.x.oneMinus()), min(wakeUv.y, wakeUv.y.oneMinus())));
+      const wake: N = (sharedTexture(wakeUniforms.wakeMap, wakeUv, { level: float(0) }) as N).r.mul(wakeIn).mul(wakeBox.w);
+      const slope: N = surf.slope.mul(calmShore).mul(float(1).sub(wake.mul(0.5)));
       const nrm = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
       const view = normalize(u.camera.sub(vec3(p.x, 0, p.y)));
       // Fresnel (water's index 1.33: 2 % head-on, all at grazing angles).
@@ -536,10 +547,13 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // [reflections hook, row 48] The land and the buildings mirrored in this
       // water (webgpu/reflections.ts), bent by the waves; the sky's cube map
       // where the mirror drew nothing, or was drawn for another water.
+      // How much of the reflection is sky, not mirrored land (the lightning lights the sky).
+      let skyShare: N = float(1);
       if (REFLECT_BUILT) {
         const mir: N = mirrorAt(slope.mul(0.012));
         const k = mir.a.mul(reflectUniforms.on).mul(float(1).sub(smoothstep(1e-6, 1e-5, abs(meshOrigin.y.sub(reflectUniforms.plane))))).clamp(0, 1);
         sky = mix(sky, mir.rgb, k.mul(float(1).sub(rough.mul(0.8))));
+        skyShare = k.oneMinus();
       }
       // Under the surface: the seabed, bent by the waves, its light taken
       // away with the depth (red first, then green), and the water's own
@@ -617,6 +631,15 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const foamK = mix(foam, amount.mul(0.6), smoothstep(0.3, 3, px));
       const foamC = mix(vec3(0.9, 0.94, 0.95), vec3(0.95, 0.94, 0.88), mineral).mul(sunColor.mul(lightK).mul(0.8).add(0.2)).mul(tint);
       col.assign(mix(col, foamC, clamp(foamK, 0, 1).mul(0.9)));
+      // [wakes hook, row 32] A boat's foam is thinner than a breaking
+      // wave's: a lace of bubbles, finer than the whitecaps' blotches, over
+      // water paled by the air stirred into it.
+      If(wake.greaterThan(0.004), () => {
+        const lace = noise(pm.mul(1.3)).mul(0.45).add(noise((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(pm).mul(3.7)).mul(0.33)).add(noise(pm.mul(9.1)).mul(0.22));
+        const bubbles = mix(smoothstep(float(0.86).sub(wake.mul(0.62)), float(1.2).sub(wake.mul(0.62)), lace), wake.mul(0.45), smoothstep(0.15, 0.9, px));
+        col.assign(mix(col, foamC.mul(vec3(0.42, 0.62, 0.66)), wake.mul(0.3)));
+        col.assign(mix(col, foamC, bubbles.mul(0.85)));
+      });
       // From afar on a windy day: whitecaps too small to see one by one, a
       // pale haze thicker in the gusts, none in the slicks.
       const caps = clamp(farWind.z.sub(5).div(12), 0, 1).mul(gust).mul(farK).mul(0.08);
@@ -628,6 +651,21 @@ export function createGpuWater(ctx: GpuWaterContext) {
         const cl = smoothstep(0.55, 0.75, (texture(cloudMap, a) as N).r.mul(0.6).add((texture(cloudMap, b2) as N).r.mul(0.4)));
         col.mulAssign(float(1).sub(cl.mul(0.14).mul(cloudShade)));
       }
+      // Lightning: the clouds lit up over the whole sky, mirrored (the sky's
+      // cube is not redrawn for a flash), a little of it scattered back from
+      // under the surface and off the foam; and under the bolt its own
+      // glitter, a broken streak toward the eye.
+      If(flash.greaterThan(0.002), () => {
+        const lit: N = vec3(0.75, 0.82, 1).mul(flash);
+        col.addAssign(lit.mul(fresRaw.mul(skyShare).mul(0.38).add(0.03).add(foamK.mul(0.3))));
+        const toBolt = normalize(strike.sub(vec3(w.x, meshOrigin.y, w.y)));
+        const nb = clamp(dot(nrm, normalize(toBolt.add(view))), 0.001, 1);
+        const tb = float(1).sub(nb.mul(nb)).div(nb.mul(nb));
+        // Tall and near, the bolt's streak is wider than the sun's disc would make it.
+        const mb = m2.add(0.01);
+        const streak = exp(tb.negate().div(mb)).div(mb.mul(3.14159).mul(pow(nb, 4)));
+        col.addAssign(lit.mul(min(streak.mul(fresRaw), 5)).mul(skyShare.mul(0.3).add(0.1)));
+      });
       // Fades into the sky at the edges of the map, like the land.
       const e = w.sub(vec2(wideBox.x, wideBox.y)).div(vec2(wideBox.z - wideBox.x, wideBox.w - wideBox.y));
       const edge = smoothstep(0, 0.06, min(min(e.x, e.x.oneMinus()), min(e.y, e.y.oneMinus()).mul(1.4)));
@@ -650,6 +688,11 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const makeBodies = (env: THREE.Texture) => {
     bodies.push(makeBody(env, "mar", null, wideBox, 0), ...LAKES.map((l) => makeBody(env, l.id, l.level, box(l.lat, l.lon), l.mineral)));
   };
+
+  // The storm's spray, off the crests of the water the camera looks at.
+  const nearOf = uniform(0);
+  const spray = createSpray(waves, (w) => waterAt(w, nearOf).depth);
+  group.add(spray.mesh);
 
   let relief = 1;
   const yOf = (b: Body) => (b.level === null ? 0 : ctx.lakeY(b.level) * relief + LAKE_RAISE);
@@ -801,6 +844,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
         drawnSea.hs = waves.height.value;
         drawnSea.peak = jonswap(weather).peak;
       }
+      nearOf.value = nearBody === here.id ? 1 : 0;
+      if (anyShown) spray.update(cam, target, { x: ox, y: yOf(here), z: oz }, { ...weather, peak: jonswap(weather).peak });
+      else spray.mesh.visible = false;
     },
     dispose() {
       drawnSea.hs = NaN;
@@ -810,6 +856,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       depthDetail.dispose();
       nearTex.dispose();
       waves.dispose();
+      spray.dispose();
     },
   };
 }

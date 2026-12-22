@@ -163,3 +163,53 @@ appendix B15 was not found by the search.
   wheat harvest (1 Sa 12:17, 18), the east wind that dried Jonás's plant
   (Jon 4:8). The hail and the thunder are researched in
   `plans/research/stories/`.
+
+  (Jon 4:8).
+
+### Weather round of 2026-12-23
+- **Wadis running after rain** (`wadis.ts`, `webgpu/wadis.ts`, laid on by
+  `webgpu/ground.ts`). No data has the stream beds, so they come from the
+  terrain's shape: rain run downhill over two grids of heights (16 km round,
+  to know what comes in; 2.4 km near, drawn), hollows filled, and a bed
+  wherever 0.12 km² or more drains through; the beds go into a 1024² picture.
+  Brown water with ripples and foam, wider with the ground drained, damp
+  banks; not in a town, a river or the sea. `weather.ts` has a new value,
+  `run`: fills in ~10 s of rain, dries with a 70 s constant (small beds
+  first), in a story at once. In fair weather nothing is made or read; the
+  picture there is the same. Cost while it runs, by Jericó: 3.25 / 3.23 ms
+  of GPU for the whole pass with and without; water this muddy shows little
+  sky, and pools left behind have no white (else it read as a road); the picture is made in steps of
+  the frame's work budget, again every ~480 m the view moves.
+- **Trees sway, sails fill** (`webgpu/sway.ts`, called in the models' vertex
+  stage, `webgpu/models.ts` placeCopy). The olive, palm, acacia, cedar,
+  sycamore fig, tamarisk, terebinths, shrub, vine and papyrus lean the way the
+  weather's wind blows, each in its own gusts, with the leaves shaking on top:
+  a few cm in fair weather, about a sixth of the height, a third in the gusts, in «Tormenta».
+  Still from ~70 heights away (400 m for an olive), under a pixel, so the
+  cards match. The merchant ship's two sails hang nearly flat in a calm and
+  belly out in a storm; the model is one mesh, so each sheet is known by
+  where it is. The fishing boat's sail is modelled rolled on its yard:
+  nothing to fill. Only those models' shaders changed. Cost: none to see (whole
+  pass among the olives by Getsemaní in «Tormenta», three runs each by turns:
+  4.8-5.7 ms before, 3.7-4.9 after).
+- **Snow on roofs, near and far** (`webgpu/weather.ts` snowLies,
+  `webgpu/materials.ts`, the cards in `webgpu/models.ts`). Three causes. The
+  cards had no snow at all: a card's picture says nothing of what faces up,
+  so a house's roof is worked out as a box's from the side and height the
+  view was baked from (all above the top of its near walls whitens), and a
+  tree's crown whitens. The masonry's snow was multiplied by the face's own
+  colour (a tan "white": the temple's court, the markets, the walls, earth
+  roofs). The Meshy roofs took snow only on their flattest faces; now by the
+  lie of the face or its normal picture, from ~35° off the vertical. The
+  stand-in blocks' tops too. Seen at Jerusalén in «Nieve» from 120 m, 1 km
+  and 2.9 km. Whole pass at 120 m: 5.2-6.9 ms of GPU
+  before, 5.4-6.7 after; other work on the GPU moved it by ±1 ms, so a cost
+  under that would not show.
+- **Dew on plants and roofs** (`webgpu/weather.ts` dewed, used by
+  `webgpu/materials.ts` and `webgpu/cover.ts`). At dawn in the dry months a
+  pale film on the roofs, the walls' tops, the trees' crowns, the grass's
+  tips, the shrubs, flowers and stones, glossier toward the low sun, with
+  single drops glinting within ~70 m. People and beasts take none; the far
+  cards don't show it. Nothing is worked out without dew. Cost at 6:36 in
+  Ab: whole pass 5.6-7.4 ms of GPU at Jerusalén before, 4.6-6.5 after, with
+  other work on the GPU: none to see, under ±1 ms.

@@ -297,14 +297,17 @@ export function createWeatherView(opts: {
     },
     /** A strike: its bolt where the weather put it (metres from the camera, ground y from `groundAt`). */
     strike(s: { x: number; z: number; distance: number; seed: number; at: number; hold?: number }, camera: THREE.Camera, groundAt: (x: number, z: number) => number) {
-      // Too far, it only lights the sky; a bolt held for a picture stays.
-      if (s.distance > 9000 || (!s.hold && boltAt > s.at)) return;
+      // A bolt held for a picture stays.
+      if (!s.hold && boltAt > s.at) return;
       // A strike forced by hand (held for a picture) falls in front of the camera.
       const ahead = s.hold ? new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize() : null;
       const x = camera.position.x + (ahead ? ahead.x * s.distance : s.x) * METER;
       const z = camera.position.z + (ahead ? ahead.z * s.distance : s.z) * METER;
       const g = groundAt(x, z);
       const top = g + 1300 * weatherUniforms.wYPerMeter.value;
+      weatherUniforms.wStrike.value.set(x, (g + top) / 2, z);
+      // Too far, it only lights the sky (and the water under it).
+      if (s.distance > 9000) return;
       bolt.shape(x, top, g, z, s.seed, Math.max(2, s.distance * 0.0012) * METER, camera);
       boltAt = s.at + (s.hold ?? 0);
     },
@@ -406,14 +409,47 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
 const snowRagged = (ground: N): N => noise(ground.div(METER * 180)).sub(0.5).mul(260).add(noise(ground.div(METER * 25)).sub(0.5).mul(60));
 
 
-/** For a building's material: how wet a face is (tops more) and how much snow lies on it, from its world point. */
-export const weatherOnSurface = (up: N) => {
+/**
+ * Dew on a thing's own colour (the ground has its own above): a pale film
+ * where the drops lie thick, `much` 0-1 (a roof's top, a blade's tip), and
+ * close by, single drops that catch the low sun. Nothing is worked out
+ * without dew.
+ */
+export const dewed = (rgb: N, much: N): N =>
+  Fn(() => {
+    const c: N = vec3(rgb).toVar();
+    If(W.dew.mul(much).greaterThan(0.01), () => {
+      const film = W.dew.mul(much);
+      const grey = c.dot(vec3(0.3, 0.59, 0.11));
+      c.assign(mix(c, vec3(0.92, 0.97, 1).mul(grey.mul(0.75).add(0.16)), film.mul(0.5)));
+      const near = smoothstep(METER * 70, METER * 12, length(cameraPosition.sub(positionWorld)));
+      If(near.greaterThan(0.01), () => {
+        const p = positionWorld.div(METER * 0.03);
+        const drop = step(0.985, hash(floor(p.xz.add(p.y.mul(vec2(0.71, 1.37))))));
+        const toSun = max(dot(normalize(cameraPosition.sub(positionWorld)), u.sunDirection.mul(vec3(-1, 1, -1))), 0);
+        c.addAssign(u.sunColor.mul(drop.mul(film).mul(near).mul(toSun.mul(1.6).add(0.5))));
+      });
+    });
+    return c;
+  })();
+
+/** How much snow lies on what is open to the sky at a height (world y) and a place: the ground's own line and ragged edge. */
+export const snowLies = (y: N, place: N): N => smoothstep(W.snowLine.sub(60), W.snowLine.add(120), y.div(W.yPerMeter).add(snowRagged(place)));
+
+/**
+ * For a building's material: how wet a face is (tops more) and how much snow
+ * lies on it, from its world point. `roofs`: a house made by Meshy, whose
+ * roof is a rough skin of small faces turned every way: snow fills it, so
+ * all but its walls whiten (by the flat tops alone it came out in rags).
+ */
+export const weatherOnSurface = (up: N, roofs = false) => {
   const top = smoothstep(0.6, 0.9, up);
+  const lies = roofs ? smoothstep(0.3, 0.6, up) : top;
   const wet = W.wet.mul(mix(0.55, 1, top));
   // The same ragged edge as the ground's, so a roof whitens with the
   // hillside around it: without it, at a snow line near the town's own
   // height the ground went full white while the roofs stayed half bare.
-  const snow = top.mul(smoothstep(W.snowLine.sub(60), W.snowLine.add(120), positionWorld.y.div(W.yPerMeter).add(snowRagged(positionWorld.xz))));
+  const snow = lies.mul(snowLies(positionWorld.y, positionWorld.xz));
   return { wet, snow };
 };
 

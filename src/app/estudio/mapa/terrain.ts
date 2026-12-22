@@ -10,6 +10,7 @@
 // chunks off screen. The texture carries the fine look (coasts, rivers,
 // shading), so a coarse mesh far away loses nothing visible.
 
+import { LAKES, galileaDepth } from "./lakes";
 
 /** A grid of samples: sample (col, row) sits at the centre of its cell. */
 export type Grid = { lon: [number, number]; lat: [number, number]; width: number; height: number };
@@ -223,6 +224,54 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
   // showed as green fields on the finer tiles): there, sea level is water.
   const waterAt = (h: number, lat: number, lon: number) =>
     inRift(lat, lon) ? isLake(h, lat, lon) : inDelta(lat, lon) ? (lat > 31.3 ? h <= 0 : h < -1 && lat > 31.2) : h <= 0;
+  // The bed of the Mar de Galilea under its surface, which is all the data
+  // has: how far each point of its box is from the shore, on a grid of
+  // ~100 m, worked out once from the detailed map (the same for every tile
+  // and level of detail, so their edges meet).
+  const lake = LAKES[0];
+  const LC = 180;
+  const LR = 270;
+  let shoreOf: Float32Array | null = null;
+  const lakeShore = () => {
+    const mx = (((lake.lon[1] - lake.lon[0]) / LC) * cos * KM_PER_DEGREE) * 1000;
+    const mz = (((lake.lat[1] - lake.lat[0]) / LR) * KM_PER_DEGREE) * 1000;
+    const dist = new Float32Array(LC * LR);
+    for (let j = 0; j < LR; j++)
+      for (let i = 0; i < LC; i++) {
+        const lat = lake.lat[1] - ((j + 0.5) / LR) * (lake.lat[1] - lake.lat[0]);
+        const lon = lake.lon[0] + ((i + 0.5) / LC) * (lake.lon[1] - lake.lon[0]);
+        const edge = i === 0 || j === 0 || i === LC - 1 || j === LR - 1;
+        dist[j * LC + i] = !edge && sampleFrom(detail, detailHeights, lat, lon) <= lake.level - 0.5 ? 1e9 : 0;
+      }
+    const diag = Math.hypot(mx, mz);
+    const sweep = (from: number, to: number, by: number) => {
+      for (let k = from; k !== to; k += by) {
+        const i = k % LC;
+        const j = (k / LC) | 0;
+        if (!i || !j || i === LC - 1 || j === LR - 1) continue;
+        dist[k] = Math.min(dist[k], dist[k - by] + mx, dist[k - by * LC] + mz, dist[k - by * (LC + 1)] + diag, dist[k - by * (LC - 1)] + diag);
+      }
+    };
+    sweep(0, LC * LR, 1);
+    sweep(LC * LR - 1, -1, -1);
+    return dist;
+  };
+  /** How far the lake's bed lies under the ground as the data has it (`y`, scene units at full relief). */
+  const bedDrop = (lat: number, lon: number, y: number) => {
+    if (lat < lake.lat[0] || lat > lake.lat[1] || lon < lake.lon[0] || lon > lake.lon[1]) return 0;
+    // Only what is under the surface: the shore stays where it is.
+    const under = clamp01((yRift(lake.level) - y) / yRift(1));
+    if (!under) return 0;
+    const dist = (shoreOf ??= lakeShore());
+    const fx = Math.min(LC - 1.001, Math.max(0, ((lon - lake.lon[0]) / (lake.lon[1] - lake.lon[0])) * LC - 0.5));
+    const fy = Math.min(LR - 1.001, Math.max(0, ((lake.lat[1] - lat) / (lake.lat[1] - lake.lat[0])) * LR - 0.5));
+    const i = Math.floor(fx);
+    const j = Math.floor(fy);
+    const u = fx - i;
+    const v = fy - j;
+    const d = (dist[j * LC + i] * (1 - u) + dist[j * LC + i + 1] * u) * (1 - v) + (dist[(j + 1) * LC + i] * (1 - u) + dist[(j + 1) * LC + i + 1] * u) * v;
+    return yRift(galileaDepth(d)) * under;
+  };
   // How far a point of the wide map is from its edge (0 at the edge, 1 well
   // inside): the map fades into the sky and flattens toward its edges.
   const edgeFade = (col: number, row: number, r: Grid) => {
@@ -271,7 +320,7 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
     min: project(detail.lat[1] - margin, detail.lon[0] + margin),
     max: project(detail.lat[0] + margin, detail.lon[1] - margin),
   };
-  return { cos, project, yOf, yRift, heightAt, waterAt, groundY, edgeFade, hole, wideHeights, detailHeights, meta };
+  return { cos, project, yOf, yRift, bedDrop, heightAt, waterAt, groundY, edgeFade, hole, wideHeights, detailHeights, meta };
 }
 type TerrainMath = ReturnType<typeof terrainMath>;
 
@@ -582,7 +631,14 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
   const latOf = (py: number) => r.lat[1] - ((py + 0.5) / r.height) * (r.lat[1] - r.lat[0]);
   const xOf = (px: number) => ((lonOf(px) - CENTER.lon) * m.cos * KM_PER_DEGREE) / UNIT_KM;
   const zOf = (py: number) => (-(latOf(py) - CENTER.lat) * KM_PER_DEGREE) / UNIT_KM;
+  // The ground as things stand on it, less the lake's bed: only the mesh and
+  // the water's depth go down to it. Boats, names and stories take the
+  // ground's height on the lake for its surface.
   const yAt = (px: number, py: number) => {
+    const y = standAt(px, py);
+    return y - m.bedDrop(latOf(py), lonOf(px), y);
+  };
+  const standAt = (px: number, py: number) => {
     const lat = latOf(py);
     const lon = lonOf(px);
     const h = data[py * r.width + px];
@@ -739,6 +795,8 @@ export function fineTile(f: FineRegion, key: string) {
 export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int16Array) {
   const { grid, cols, rows } = fineTile(f, key);
   const base = new Float32Array(grid.width * grid.height);
+  /** How far under it the mesh is drawn (a lake's bed). */
+  const drop = new Float32Array(grid.width * grid.height);
   const lonOf = (px: number) => grid.lon[0] + ((px + 0.5) / grid.width) * (grid.lon[1] - grid.lon[0]);
   const latOf = (py: number) => grid.lat[1] - ((py + 0.5) / grid.height) * (grid.lat[1] - grid.lat[0]);
   for (let py = 0; py < grid.height; py++)
@@ -753,6 +811,7 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
         v = m.groundY(lat, lon) * (1 - t) + v * t;
       }
       base[py * grid.width + px] = v;
+      drop[py * grid.width + px] = m.bedDrop(lat, lon, v);
     }
   const y = base.slice();
   // On the mesh's own triangles (every sample, split as the mesh is); null
@@ -775,7 +834,7 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
     const d = at(x0 + 1, y0 + 1);
     return d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
-  return { grid, base, y, at: sampler(y), baseAt: sampler(base), lonOf, latOf };
+  return { grid, base, drop, y, at: sampler(y), baseAt: sampler(base), lonOf, latOf };
 }
 export type FineGround = ReturnType<typeof fineGround>;
 

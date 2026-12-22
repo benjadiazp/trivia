@@ -82,6 +82,8 @@ import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } fr
 import { LEG_JOINTS, type Legs } from "../mixamo";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
+import { snowLies } from "./weather";
+import { fillSails, plantSway, windMove, type WindMove } from "./sway";
 import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
@@ -964,7 +966,7 @@ export function createGpuModels(
     pageMaterials.clear();
     for (const d of draws) {
       (d.mesh.material as THREE.Material).dispose();
-      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed, d.mesh.userData.level >= FADE);
+      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed, d.mesh.userData.level >= FADE, d.mesh.userData.wind);
     }
   };
 
@@ -1000,7 +1002,7 @@ export function createGpuModels(
    * The per-part values come from the mesh (one material serves many parts).
    * `picked`: that one copy instead of the list's (pickGlow.ts).
    */
-  const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, picked?: N) => {
+  const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, wind: WindMove | null = null, picked?: N) => {
     // The part's values come from the draws' storage buffer (drawData), by
     // one per-object number: three updated four uniforms (three of them
     // matrices) per draw per render, each compared and written on its own.
@@ -1129,7 +1131,13 @@ export function createGpuModels(
       // The part's own transform, then the copy's size, stretch, lean,
       // facing and place (models.ts: rotation (lean forward, yaw, sideways) in
       // the order YXZ).
-      const q0 = local.mul(p).xyz.mul(ss.yzw).mul(ss.x);
+      const at0: N = local.mul(p).xyz;
+      const nm: N = localNormal.mul(n);
+      // The wind (webgpu/sway.ts): a ship's sails in its own axes; a plant after it is placed.
+      const metres: N = wind?.kind === "sail" ? at0.toVar() : at0;
+      const facing: N = wind?.kind === "sail" ? nm.toVar() : nm;
+      if (wind?.kind === "sail") fillSails(metres, facing);
+      const q0 = metres.mul(ss.yzw).mul(ss.x);
       const c = py.w.cos();
       const s = py.w.sin();
       const lean: N = vertex.tilt.element(idx);
@@ -1142,8 +1150,9 @@ export function createGpuModels(
         return vec3(a.x, cx.mul(a.y).sub(sx.mul(a.z)), sx.mul(a.y).add(cx.mul(a.z)));
       };
       const turn = (v: N) => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, s.negate().mul(v.x).add(c.mul(v.z)));
-      const world = turn(tilt(q0)).add(py.xyz);
-      const nl = localNormal.mul(n).div(ss.yzw);
+      const placed: N = turn(tilt(q0)).add(py.xyz);
+      const world: N = wind?.kind === "plant" ? placed.add(plantSway(wind.height, metres, py.xyz, ss.x)) : placed;
+      const nl = facing.div(ss.yzw);
       normalLocal.assign(turn(tilt(nl)).normalize());
       if (tg) {
         const tl: N = mat3(local).mul(tg).mul(ss.yzw);
@@ -1227,10 +1236,10 @@ export function createGpuModels(
       at: varying(local.mul(vec4(positionGeometry, 1)).xyz),
     };
   };
-  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string, fade = false) => {
+  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string, fade = false, wind: WindMove | null = null) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));
-    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}${fade ? "-f" : ""}`;
+    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}${fade ? "-f" : ""}${wind ? `-w${wind.kind === "plant" ? wind.height : ""}` : ""}`;
     let m = nodeMaterials.get(key);
     if (!m) {
       const masonry = source.userData.masonry as number | undefined;
@@ -1238,12 +1247,12 @@ export function createGpuModels(
       const tint = tinted ? copyTint() : null;
       const dress = dressed ? copyDress() : null;
       const albedo = tint ? (rgb: N) => tintAlbedo(rgb, tint.plaster, tint.roof, smoothstep(0.6, 0.85, normalWorld.y)) : dress !== null ? (rgb: N) => dressAlbedo(dressed!, rgb, dress.code, dress.at) : undefined;
-      const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo);
+      const node = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: source.userData.masonryDressed === true }) : standardNodeMaterial(source as THREE.MeshStandardMaterial, albedo, tinted, wind?.kind === "plant");
       if (masonry !== undefined && albedo && node.colorNode) {
         const c: N = node.colorNode;
         node.colorNode = vec4(albedo(c.rgb), c.a);
       }
-      node.positionNode = placeCopy(anim);
+      node.positionNode = placeCopy(anim, wind);
       node.castShadowPositionNode = castCopy(node.positionNode);
       if (fade) {
         const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
@@ -1318,7 +1327,8 @@ export function createGpuModels(
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
       const tinted = tintable(model);
       const dressed = !tinted && !p.material.userData.kit && dressable(model) ? model : undefined;
-      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed, fade));
+      const wind = windMove(model);
+      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed, fade, wind));
       mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true;
       // The instance count comes from the arguments; this marks it
@@ -1331,6 +1341,7 @@ export function createGpuModels(
         anim,
         tinted,
         dressed,
+        wind,
         listBase: slot * capacity + offsets.array[m],
         // The list it draws (FADE + level for a fade draw).
         level: slot,
@@ -1509,12 +1520,43 @@ export function createGpuModels(
     // [gi hook, row 48] And the light of the land at the copy's foot, as the
     // models round it get it: no step at the hand-off in a valley.
     const land: N = giCardFactor(py.xz);
-    m.colorNode = vec4(land ? rgb.mul(u.tint).mul(shade).mul(land) : rgb.mul(u.tint).mul(shade), atlas.a);
+    // Snow on it (weather.ts), lit as the ground's is. The picture has no
+    // depth to say what faces up, so a house's roof is worked out as a box's,
+    // seen from the same side and height: all that shows above the top of its near walls.
+    // A plant is white on its crown. The rest keep their picture.
+    const body: N = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: N) => object.userData.cardBody);
+    const at: N = varying(positionGeometry.xy.mul(size));
+    const side: N = varying(col.mul((Math.PI * 2) / COLS));
+    const eye: N = varying(select(row.lessThan(0.5), float(ELEVATIONS[0]), select(row.lessThan(1.5), float(ELEVATIONS[1]), float(ELEVATIONS[2]))).mul(deg));
+    const lies: N = varying(snowLies(py.y, py.xz));
+    const snow: N = Fn(() => {
+      const k: N = float(0).toVar();
+      If(lies.greaterThan(0.01).and(body.w.greaterThan(0.5)), () => {
+        const fx: N = side.sin();
+        const fz: N = side.cos();
+        // How far the box reaches toward the camera along this column of the picture.
+        const front: N = body.x.sub(fx.sign().mul(at.x).mul(fz)).div(fx.abs().max(1e-3)).min(body.z.add(fz.sign().mul(at.x).mul(fx)).div(fz.abs().max(1e-3)));
+        const eave: N = body.y.mul(eye.cos()).sub(front.mul(eye.sin()));
+        const roof: N = smoothstep(eave.sub(0.25), eave.add(0.25), at.y);
+        const crown: N = smoothstep(-0.35, 0.5, at.y.div(body.y).add(eye.sin().mul(0.4))).mul(0.6);
+        k.assign(select(body.w.lessThan(1.5), roof, crown).mul(lies));
+      });
+      return k;
+    })();
+    const white: N = vec3(0.86, 0.89, 0.94).mul(u.sunDirection.y.max(0).mul(0.5).add(0.62));
+    const lit: N = mix(rgb.mul(shade), white, snow.mul(0.92)).mul(u.tint);
+    m.colorNode = vec4(land ? lit.mul(land) : lit, atlas.a);
     // A card coming in as its model's last level goes (FADE): it already
     // discards (alphaTest), so it takes its fade in its own draw.
     m.maskNode = fadeKeep(listBase);
     pageMaterials.set(page, m);
     return m;
+  };
+  /** For the snow on a card: half its model's width, height and depth in metres (a house's height to its roof, under the parapet), and what it is (1 a house, 2 a plant, 0 neither). */
+  const cardBody = (model: string) => {
+    const [x, y, z] = MODELS[model].meters;
+    const house = /^(house-(?!shell)|rahab-house)/.test(model);
+    return new THREE.Vector4(x / 2, (y / 2) * (house ? 0.8 : 1), z / 2, house ? 1 : windMove(model)?.kind === "plant" ? 2 : 0);
   };
   /** A house's plain block (models.ts STAND_IN) with the facade (blocks.ts). */
   const standMaterial = () => {
@@ -1535,6 +1577,10 @@ export function createGpuModels(
     // Its plaster's tint on the block (a stand-in shows no roof).
     const tint = copyTint(listBase);
     m.colorNode = vec4(facade(colour, varying(positionGeometry.mul(size)), varying(normalGeometry), varying(size), kind).mul(tint.plaster), 1);
+    // Snow on its flat top (weather.ts).
+    const onTop: N = varying(normalGeometry.y.max(0).mul(snowLies(py.y, py.xz)));
+    const block: N = m.colorNode;
+    m.colorNode = vec4(mix(block.rgb, vec3(0.9, 0.92, 0.96), onTop.mul(0.95)), 1);
     return withGi(m); // [gi hook, row 48]
   };
   const addStandIn = (model: string) => {
@@ -1573,7 +1619,7 @@ export function createGpuModels(
     });
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
-    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)) });
+    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
   }
   const cards = new Map<string, Impostor>();
   // Models whose card the GPU asked for (before their lightest level was in, for those baked here).
@@ -1601,7 +1647,7 @@ export function createGpuModels(
           tex.dispose();
           const imp: Impostor = { texture: page.texture, layer, size: baked.size, middle: baked.middle, dispose: () => {} };
           cards.set(model, imp);
-          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)) });
+          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
         })
         .catch(() => {
           // Not there (an older file): baked here instead.
@@ -2384,7 +2430,8 @@ export function createGpuModels(
       group,
       generation: () => generation,
       slotOf: (inst: ModelInstance) => slotOf.get(inst) ?? -1,
-      place: placeCopy,
+      // The picked copy alone, without the wind's sway (a glow a frame behind a swaying tree is not seen).
+      place: (anim: Parameters<typeof placeCopy>[0], picked?: N) => placeCopy(anim, null, picked),
       /** The parts of the loaded level nearest `level`, the finer first. */
       parts(inst: ModelInstance, level: number) {
         const loaded = (levels.get(inst.model) ?? []).map((lvl, i) => ({ lvl, i })).filter((e): e is { lvl: Level; i: number } => typeof e.lvl === "object" && e.lvl.draws.length > 0);

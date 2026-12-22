@@ -103,9 +103,11 @@ export type Weather = {
   dew: number;
   /** How wet the ground is (rain lately). */
   wet: number;
+  /** How much water runs in the dry stream beds (wadis.ts): comes with the rain, outlasts it. */
+  run: number;
 };
 
-const FAIR: Weather = { cover: -0.1, overcast: 0, rain: 0, snow: 0, hail: 0, storm: 0, wind: 4, windDir: Math.PI / 4, fog: 0, haze: 0, dust: 0, snowLine: 2600, temp: 22, dew: 0, wet: 0 };
+const FAIR: Weather = { cover: -0.1, overcast: 0, rain: 0, snow: 0, hail: 0, storm: 0, wind: 4, windDir: Math.PI / 4, fog: 0, haze: 0, dust: 0, snowLine: 2600, temp: 22, dew: 0, wet: 0, run: 0 };
 
 // --- Climate: anchors blended by distance --------------------------------------
 type Anchor = { at: [number, number]; r: number; rain: number; dust: number; jan: number; aug: number; squall?: number; snowShift?: number };
@@ -347,6 +349,8 @@ export const weatherUniforms = {
   wWind: { value: new THREE.Vector2(3, 0) },
   /** The lightning's flash, 0-1. */
   wFlash: { value: 0 },
+  /** Where the last strike fell (world: x, the bolt's middle, z), for its light on the water (webgpu/water.ts). */
+  wStrike: { value: new THREE.Vector3(0, 0, 0) },
   /** Mist: how thick, its top (world y), its colour. */
   wMist: { value: 0 },
   wMistTop: { value: 0 },
@@ -435,7 +439,7 @@ export function updateWeather(dt: number, seconds: number, place: Place, hour: n
   if (seconds - lastDraw > 0.25 || lastDraw > seconds) {
     lastDraw = seconds;
     target = draw(place, hour);
-    if (!enabled || off) target = { ...FAIR, temp: target.temp, snowLine: off ? 9000 : target.snowLine, wet: 0 };
+    if (!enabled || off) target = { ...FAIR, temp: target.temp, snowLine: off ? 9000 : target.snowLine, wet: 0, run: 0 };
   }
   // Eased over a couple of seconds (a change of the choice fades in).
   const k = 1 - Math.exp(-dt / 1.6);
@@ -445,6 +449,11 @@ export function updateWeather(dt: number, seconds: number, place: Place, hour: n
     if (Math.abs(d) > (key === "snowLine" ? 1 : key === "wind" || key === "temp" ? 0.05 : 0.002)) moving = true;
     now[key] += d * k;
   }
+  // The stream beds fill in half a minute of rain and take some minutes to
+  // dry (hours, in truth). In a story, or with the weather off, at once: a
+  // step's fair weather must not find a stream in the way.
+  const wait = story || !enabled || off ? 1.6 : target.run > now.run ? 10 : 70;
+  now.run += (target.run - now.run) * (1 - Math.exp(-dt / wait));
   // The wind's direction turns the short way round.
   const dd = Math.atan2(Math.sin(target.windDir - now.windDir), Math.cos(target.windDir - now.windDir));
   now.windDir += dd * k;
@@ -510,19 +519,23 @@ function draw(place: Place, hour: number): Weather {
   // after rain. Both look back over the last hours.
   let wet = 0;
   let fallen = 0;
+  let run = 0;
   for (let h = 1; h <= 10; h += 1.5) {
     const back = sample(place.lat, place.lon, place.elev, month, day + Math.floor((hour - h) / 24), (((hour - h) % 24) + 24) % 24);
     const keep = Math.exp(-h / 5);
     wet = Math.max(wet, Math.min(1, back.rain * 2.5) * keep);
+    run = Math.max(run, Math.min(1, back.rain * 2) * Math.exp(-h / 7));
     fallen = Math.max(fallen, Math.min(1, back.snow * 3) * Math.exp(-h / 20));
   }
   wet = Math.max(wet, Math.min(1, s.rain * 3), s.dew * 0.25);
+  run = Math.max(run, Math.min(1, s.rain * 2));
   let snowLine = SNOW_LINE[month] + s.climate.snowShift;
   if (fallen > 0.05) snowLine = Math.min(snowLine, place.elev - 80 * fallen + 200 * (1 - fallen));
-  const base: Weather = { ...s, snowLine, wet };
+  const base: Weather = { ...s, snowLine, wet, run };
   const chosen = story?.mode ?? (story ? "auto" : mode);
   let w = chosen === "auto" ? base : preset(chosen, base);
   if (chosen !== "auto") w.wet = chosen === "rain" || chosen === "storm" ? 1 : chosen === "snow" ? 0.6 : chosen === "fog" ? 0.3 : 0;
+  if (chosen !== "auto") w.run = chosen === "storm" ? 1 : chosen === "rain" ? 0.8 : 0;
   if (story) {
     const { mode: _m, cell: _c, ...rest } = story;
     void _m;

@@ -119,3 +119,65 @@ animation"):
 A server left on a test port keeps its service worker: a page on the same
 port after a new build can run the old chunks. Unregister it (and clear
 its caches) in the test tab before comparing.
+
+### Water round of 2026-12-23
+
+- **Wakes on the waves.** The ribbons were drawn before the water (same
+  render order, both transparent), so they only showed through it, bent and
+  tinted cyan. Now `wakes.ts` draws them from straight above into a 1024²
+  one-byte picture round the view (`wakeUniforms`), and the water's shader
+  reads it: a fine lace of bubbles over paler, smoothed water. It lies on the
+  waves by construction, with no plank edges. Seen behind a Galilee fishing
+  boat at 2.1 m/s from 45 m up and from 18 m up behind the stern (the orbit
+  camera's floor there). Cost: within the noise (0.92 / 0.93 ms with /
+  without it for the water and what is drawn after it, GTX 1080 Ti,
+  1470×745), nothing while no boat
+  is under way.
+- **Lightning on the water.** The sky's cube is not redrawn for a flash, so
+  the water stayed dark under it. The water's shader now adds the lit cloud
+  deck to its reflection (not where the land is mirrored), a little light
+  back from the foam and the depths, and a broken streak of glitter under the
+  bolt (`weatherUniforms.wStrike`, set by the strike, also for those too far
+  for a bolt). It follows `wFlash`, so it lasts as long as the flash. Seen on
+  the Mar de Galilea by day and on the open sea at night. In a branch: no
+  cost without a flash.
+- **Spray in storms** (`webgpu/spray.ts`, made by `webgpu/water.ts`). Tufts
+  worked out in the vertex stage like the rain: each travels at the waves'
+  own speed, so one that starts on a crest stays on it, shows only where the
+  waves' textures say it breaks (or, on a lake's short squall waves, stands
+  steep), and is blown on ahead of it. Within 110-440 m of the view, none
+  from over 260 m up or under a stormy-water level of 0.08. Seen in
+  «Tormenta» on the Mar de Galilea and the open sea, and in 'Calma una
+  tormenta' (there at 9 s; gone at 14 s, after the calm). Cost while it
+  shows: +0.07-0.13 ms of GPU (0.68 / 0.60 ms on the lake, 1.3 / 1.2 ms on
+  the sea, for the water and what is drawn after it; GTX 1080 Ti at 1470×745); hidden otherwise. A tighter threshold
+  than the first try: spray over every high crest lay on the sea as a haze
+  and cost 1.7 ms.
+**The Mar de Galilea's bed (2026-12-23).** The elevation data has the
+lake's surface, so the ground lay ~1 m under it and storm troughs were
+cut flat there (smooth green patches between the crests). The ground's meshes
+now go down to a made-up bed (`galileaDepth` in `lakes.ts`: ~1 m at 200 m from
+the shore, 19 m at 1 km, 43 m at most; `bedDrop` in `terrain.ts`), and the
+water's depth picture reads the same bed. Only the mesh and the water know of
+it: `groundY`, which boats, names and stories stand on, the paint and the
+shoreline are as before. 300–400 m off Capernaúm the depth went from 1 m
+everywhere to 3–18 m. GPU time of the whole pass in the
+storm view, three runs each by turns: 4.1, 4.1, 2.9 ms before, 3.5, 3.7 ms
+after: no cost to see. The Mar Muerto has none yet: in a storm its water lies flat.
+
+**The seabed's copy, and a hole in the profiler (2026-12-23).** The water
+reads the frame drawn so far (`viewportSharedTexture`) for the seabed bent by
+the waves. three makes the copy by ending the render pass and beginning it
+again with the same two timestamp slots, so `gpuMs` in `?depurar` is only
+what is drawn after the copy: 1.35 ms shown, 8.0 ms for the whole pass (at
+2×, by the shallows; 7.8 without the copy). It happens in any view the sea's
+box is in, Jerusalén too. To time the whole pass, wrap
+`renderer.backend.copyFramebufferToTexture` and take
+`beginningOfPassWriteIndex` out of the descriptor's `timestampWrites` for the
+second half. The copy was left as it is: 0.2 ms of 8; blending in place
+of the copy would lose the bending, and a smaller copy would blur the bed.
+
+**The FFT's mip chains (2026-12-23, checked).** The turns work: over 240
+frames the 500 m patch's two pictures were made again 240 times and the
+other four 120 times. A chain takes ~0.02 ms of CPU and under 0.1 ms in all, so
+about 0.2 ms a frame is saved. Nothing left to do.

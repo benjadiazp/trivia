@@ -42,19 +42,12 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Water
 
-- Spray in storms. R32, water ("Not done"). M. `webgpu/water.ts`, `vfx.ts`.
-- Wakes: arms are flat ribbons over the waves (bright planks seen low from inside the wake); stronger alpha near the stern. R32, water. S. `wakes.ts`.
-- The lakes' real beds (Galilea's bed ~1 m under its surface; storm troughs clamped there). water ("Not done"). M. `lakes.ts`, `webgpu/water.ts`, terrain.
-- The water's reflection of the lightning flash. weather ("Not done"). S. `webgpu/water.ts`, `webgpu/weather.ts`.
-- The seabed reads `viewportSharedTexture`, a full-frame copy (35 MB at 2×) each frame the shallows show. post-processing (package 5). M. `webgpu/water.ts`.
-- The sea's FFT mipmaps (`generateMipmaps`) cost ~165 µs a draw; now every other frame by turns (check first). performance ("WebGPU per-draw CPU"). S. `webgpu/waterWaves.ts`.
+- The Mar Muerto's bed: its water lies flat in a storm (at 31.5 N, 35.5 E the ground reads 3 m above the surface). Give it a bed as the Mar de Galilea has (`bedDrop`, terrain.ts), which now only works on that lake and only under its surface. S. `terrain.ts`, `lakes.ts`.
+- The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×; not measured on an Apple GPU, where splitting the pass may cost more). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
+- The profiler's GPU time leaves out everything drawn before that copy (it read 1.35 ms for a pass of 8.0): the copy ends the pass, and the second half writes over the first half's start time. See water.md, "The seabed's copy". S. `profiler.ts`.
 
 ### Weather
 
-- Wadis running after rain. R50, weather. M. `webgpu/ground.ts`, `weather.ts`.
-- Tree sway and sails in the wind. R50, weather. M. `webgpu/models.ts` (vertex stage), `weather.ts`.
-- Snow on roofs from afar (the cards) and on Meshy roofs by more than the faces' normal. R50, weather. M. `impostors.ts`, `webgpu/models.ts`, `webgpu/weather.ts`.
-- Dew only on the ground (not plants or roofs). weather. S. `webgpu/cover.ts`, `webgpu/materials.ts`.
 
 ### Post-processing and shadows
 

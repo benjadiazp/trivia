@@ -3,13 +3,25 @@
 // thinning and gone after some twenty seconds, and the churned water
 // straight behind the stern, from the boat's own recent track. (At first
 // the track kept 5.6 s: behind a fishing boat at 2 m/s, a V 12 m long that
-// no one saw.) Self-contained:
-// it reads the boats among the map's copies (scene.ts pushModels) and draws
-// one small mesh, on either renderer, just over the water where the boat
-// floats. Nothing for a boat standing still, or one far from the camera.
+// no one saw.) It reads the boats among the map's copies (scene.ts
+// pushModels) and draws their foam from straight above into a small picture
+// of the water round the view (`wakeUniforms`), which the water's own shader
+// reads as foam (webgpu/water.ts). So it lies on the waves, broken up and
+// lit as their foam is. (It was a mesh of flat ribbons over the water: drawn
+// before the water, it showed through it as cyan planks.) Nothing for a boat
+// standing still, or one far from the camera.
 import * as THREE from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import { METER } from "./units";
 import type { ModelInstance } from "./models";
+
+/** The picture of the foam (red: how much), and where it lies: x0, z0, size (world units), on (0/1). For the water's shader. */
+export const wakeUniforms = {
+  wakeMap: { value: null as THREE.Texture | null },
+  wakeBox: { value: new THREE.Vector4(0, 0, 1, 0) },
+};
+/** Texels across the picture (one byte each). */
+const PICTURE = 1024;
 
 /** The boats that leave a wake, and their beam in metres. */
 const BEAM: Record<string, number> = { "fishing-boat": 2.4, "merchant-ship": 7 };
@@ -30,11 +42,9 @@ const KELVIN = 0.354;
 const STILL = 0.8;
 
 /**
- * The foam's look: white, its alpha soft at both edges of an arm (u), fading
- * toward the tail (v), broken into streaks along it, so the arms read as
- * churned water rather than flat shapes. Near the stern the water is
- * freshly churned: solid white, full across, the streaks only opening
- * further back (it read as thin grey lace from the first metre).
+ * How much foam across a ribbon (u) and along it (v): soft at both edges,
+ * fading toward the tail. Near the stern the water is freshly churned:
+ * full, and nearly to the edges. The water's shader breaks it into blotches.
  */
 function foam() {
   const W = 32;
@@ -48,11 +58,11 @@ function foam() {
       const fresh = 1 - Math.min(1, v / 0.33);
       const ease = fresh * fresh * (3 - 2 * fresh);
       const across = Math.pow(Math.sin(Math.PI * u), 1.5 - 1.1 * ease);
-      const streak = 0.6 + 0.4 * Math.sin(u * 23 + Math.sin(v * 9) * 2) * Math.sin(v * 31 + u * 7);
-      const a = Math.min(1, across * Math.pow(1 - v, 1.3) * (streak + (1 - streak) * ease) * (1 + 0.6 * ease));
+      // The first row is the ribbon's own end: none, so it has no straight edge there.
+      const a = y === 0 ? 0 : across * Math.pow(1 - v, 1.3) * (0.7 + 0.3 * ease);
       const o = (y * W + x) * 4;
-      data[o] = data[o + 1] = data[o + 2] = 255;
-      data[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+      data[o] = data[o + 1] = data[o + 2] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+      data[o + 3] = 255;
     }
   const t = new THREE.DataTexture(data, W, H);
   t.magFilter = t.minFilter = THREE.LinearFilter;
@@ -62,7 +72,7 @@ function foam() {
 
 type Track ={ x: Float32Array; z: Float32Array; t: Float32Array; head: number; count: number; last: number };
 
-export function createWakes(scene: THREE.Scene) {
+export function createWakes() {
   // Three ribbons per boat (the two arms and the churned water straight
   // behind the stern), POINTS cross-sections each, two vertices a section.
   const RIBBONS = 3;
@@ -91,12 +101,25 @@ export function createWakes(scene: THREE.Scene) {
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
-  const material = new THREE.MeshBasicMaterial({ map: foam(), color: "#fbfdfc", transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
+  // Where ribbons cross, the thicker foam (not their sum). Both sides: which one is up depends on the turn.
+  const material = new THREE.MeshBasicMaterial({ map: foam(), blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
   mesh.name = "wakes";
-  scene.add(mesh);
+  // Drawn alone, from straight above, into the picture.
+  const above = new THREE.Scene();
+  above.add(mesh);
+  const eyeDown = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+  // North (−z) up: the picture's first row is its north edge, as z grows.
+  eyeDown.position.set(0, 1, 0);
+  eyeDown.up.set(0, 0, -1);
+  eyeDown.lookAt(0, 0, 0);
+  let target: THREE.RenderTarget | null = null;
+  const clear = new THREE.Color();
+  // The picture's middle (world x, z) and size: the vertices are measured from it.
+  let cx = 0;
+  let cz = 0;
+  let size = 0.03;
 
   let boats: ModelInstance[] = [];
   const tracks = new WeakMap<ModelInstance, Track>();
@@ -113,7 +136,6 @@ export function createWakes(scene: THREE.Scene) {
   };
 
   return {
-    mesh,
     /** The map's copies changed: the boats among them. */
     setCopies(list: ModelInstance[]) {
       boats = list.filter((i) => BEAM[i.model] != null);
@@ -127,14 +149,26 @@ export function createWakes(scene: THREE.Scene) {
       }
       boats = next;
     },
-    /** Each frame: tracks the boats and lays the foam along their tracks (seconds below 0: none). True when there is foam to draw. */
-    update(eye: THREE.Vector3, seconds: number) {
+    /**
+     * Each frame: tracks the boats and lays the foam along their tracks
+     * (seconds below 0: none). `look`: where the camera looks (the picture is
+     * round it). True when there is foam to draw.
+     */
+    update(eye: THREE.Vector3, look: THREE.Vector3, seconds: number) {
       // Life off, or far out: no foam.
       if (seconds < 0) {
         const was = mesh.visible;
         mesh.visible = false;
+        wakeUniforms.wakeBox.value.w = 0;
         return was;
       }
+      // The picture: about as wide as the view, 300 m at least (0.3 m a
+      // texel), its size in doublings and its middle on its own texels, so
+      // the foam doesn't crawl as the camera moves.
+      size = 0.03 * 2 ** Math.max(0, Math.ceil(Math.log2((eye.distanceTo(look) * 3) / 0.03)));
+      const texel = size / PICTURE;
+      cx = Math.round(look.x / texel) * texel;
+      cz = Math.round(look.z / texel) * texel;
       near.length = 0;
       for (const b of boats) if (b.visible !== false && Math.hypot(b.position.x - eye.x, b.position.z - eye.z) < RANGE) near.push(b);
       if (near.length > MAX) near.sort((a, b) => Math.hypot(a.position.x - eye.x, a.position.z - eye.z) - Math.hypot(b.position.x - eye.x, b.position.z - eye.z));
@@ -158,7 +192,6 @@ export function createWakes(scene: THREE.Scene) {
         }
         if (tr.count < 3) continue;
         const beam = BEAM[b.model] * b.scale;
-        const y = b.position.y + 0.12 * METER;
         const base = n * perBoat * 3;
         let any = false;
         // The track from the boat (where it is now) back to the oldest point.
@@ -197,9 +230,9 @@ export function createWakes(scene: THREE.Scene) {
             // The arms: their inner edge on the Kelvin line. The middle: the
             // stern's churned water, as wide as the boat, slowly widening.
             const half = beam * 0.5 + dist * 0.06;
-            const spread = middle ? -half : beam * 0.45 + dist * KELVIN;
+            const spread = middle ? -half : beam * 0.2 + dist * KELVIN;
             // The arms broaden as they age, the foam spreading.
-            const width = speed > STILL ? (middle ? 2 * half : (1.2 + beam * 0.5 + dist * 0.1) * life) : 0;
+            const width = speed > STILL ? (middle ? 2 * half : (0.5 + beam * 0.3 + dist * 0.1) * life) : 0;
             if (width > 0) any = true;
             // Sideways: (dz, −dx) is to the boat's right.
             const sx = dz * side;
@@ -209,12 +242,12 @@ export function createWakes(scene: THREE.Scene) {
             const outer = (spread + width) * METER;
             // The track is the boat's middle: the foam starts behind its stern.
             const back = beam * 1.2 * METER;
-            a[o] = px[j] + sx * inner - dx * back;
-            a[o + 1] = y;
-            a[o + 2] = pz[j] + sz * inner - dz * back;
-            a[o + 3] = px[j] + sx * outer - dx * back;
-            a[o + 4] = y;
-            a[o + 5] = pz[j] + sz * outer - dz * back;
+            a[o] = px[j] - cx + sx * inner - dx * back;
+            a[o + 1] = 0;
+            a[o + 2] = pz[j] - cz + sz * inner - dz * back;
+            a[o + 3] = px[j] - cx + sx * outer - dx * back;
+            a[o + 4] = 0;
+            a[o + 5] = pz[j] - cz + sz * outer - dz * back;
           }
         }
         if (any) n++;
@@ -226,9 +259,36 @@ export function createWakes(scene: THREE.Scene) {
         position.needsUpdate = true;
       }
       mesh.visible = n > 0;
+      if (!n) wakeUniforms.wakeBox.value.w = 0;
       return n > 0;
     },
-    /** ?depurar: whether foam is drawn, how many indices, and its first vertex (world). */
+    /** Before the frame is drawn: the foam into its picture (nothing to do while no boat leaves any). */
+    draw(renderer: WebGPURenderer) {
+      if (!mesh.visible) return;
+      if (!target) {
+        target = new THREE.RenderTarget(PICTURE, PICTURE, { format: THREE.RedFormat, depthBuffer: false });
+        wakeUniforms.wakeMap.value = target.texture;
+      }
+      eyeDown.right = eyeDown.top = size / 2;
+      eyeDown.left = eyeDown.bottom = -size / 2;
+      eyeDown.updateProjectionMatrix();
+      const before = renderer.getRenderTarget();
+      const mrt = renderer.getMRT();
+      renderer.getClearColor(clear);
+      const alpha = renderer.getClearAlpha();
+      const autoClear = renderer.autoClear;
+      renderer.setMRT(null);
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0x000000, 0);
+      renderer.autoClear = true;
+      renderer.render(above, eyeDown);
+      renderer.setClearColor(clear, alpha);
+      renderer.autoClear = autoClear;
+      renderer.setRenderTarget(before);
+      renderer.setMRT(mrt);
+      wakeUniforms.wakeBox.value.set(cx - size / 2, cz - size / 2, size, 1);
+    },
+    /** ?depurar: whether foam is drawn, how many indices, and its first vertex (world units from the picture's middle). */
     report: () => ({ visible: mesh.visible, indices: geometry.drawRange.count, first: Array.from((position.array as Float32Array).slice(0, 3)) }),
     /** ?depurar: the boats near the eye and their speed (m/s) over the last two points of track, to find one under way. */
     boats: () =>
@@ -243,8 +303,10 @@ export function createWakes(scene: THREE.Scene) {
         return { model: b.model, speed, inst: b };
       }),
     dispose() {
-      scene.remove(mesh);
       geometry.dispose();
+      target?.dispose();
+      wakeUniforms.wakeMap.value = null;
+      wakeUniforms.wakeBox.value.w = 0;
       material.map?.dispose();
       material.dispose();
     },

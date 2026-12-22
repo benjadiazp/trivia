@@ -11,6 +11,13 @@ export const LAKES = [
 ] as const;
 
 /**
+ * How deep the Mar de Galilea is (metres) this far from its shore: ~1 m at
+ * 200 m, 6 m at 500 m, 19 m at a kilometre and 43 m, its deepest, in the
+ * middle. The elevation data has its surface, not its bed.
+ */
+export const galileaDepth = (shore: number) => 43 * (1 - Math.exp(-((Math.max(0, shore) / 1300) ** 2)));
+
+/**
  * How much a point is under a lake as drawn (0-1): inside a lake's box the
  * surface stands at its level (half a metre over it, LAKE_RAISE), so ground
  * lower than that is under water whatever the photo says. Near Capernaúm the

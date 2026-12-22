@@ -15,6 +15,7 @@ import { existsAt, type Place } from "./atlas.mjs";
 import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
+import { createWadis } from "./wadis";
 import { currentWeather, setWeatherYear } from "./weather";
 import { createDebris } from "./debris";
 import { groundDetailUniforms } from "./groundDetail";
@@ -418,6 +419,7 @@ export async function createMapScene(
     onGroundChanged: (areas) => {
       cities.refreshGround(areas);
       setRelief(relief, areas);
+      wadis.groundChanged(areas);
     },
     onPadsMoved: () => {
       vegetation.reground();
@@ -574,7 +576,14 @@ export async function createMapScene(
     lakeY: (meters) => terrain.yRift(meters),
     rift: RIFT,
   };
-  const water = gpu.createGpuWater({ ...waterContext, renderer, camera, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour });
+  // The bed under the water, as the ground's meshes draw it (terrain.ts bedDrop).
+  const bedAt = (x: number, z: number) => {
+    const lat = (z - z0) / perLat;
+    const lon = (x - x0) / perLon;
+    const y = groundFull(lat, lon);
+    return y - terrain.bedDrop(lat, lon, y);
+  };
+  const water = gpu.createGpuWater({ ...waterContext, renderer, camera, groundAt: bedAt, environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour });
   scene.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
@@ -838,6 +847,8 @@ export async function createMapScene(
     play: (name, volume) => void ambience.play(name, volume),
   });
   disposables.push(weatherFx);
+  const wadis = createWadis({ work, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), requestRender: () => requestRender() });
+  disposables.push(wadis);
   let lastListen = 0;
   let heard: import("./ambience").Levels = {};
   let lastPart = 0;
@@ -1037,7 +1048,7 @@ export async function createMapScene(
   let peopleShown = true;
   let storySet = new Set<import("./models").ModelInstance>();
   const peopleFilter = (m: import("./models").ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
-  const wakes = createWakes(scene); // [wakes hook, row 32]
+  const wakes = createWakes(); // [wakes hook, row 32]
   disposables.push(wakes);
   // The contact shadows' and the wakes' share of a new list (their sorting
   // of ~175,000 copies: 40-55 ms a list on a slow device), on the frame
@@ -1439,7 +1450,7 @@ export async function createMapScene(
     prof.end("grass");
     if (lifeOn && distance < 3 && !pv) moveBoats(performance.now() / 1000);
     // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
-    if (wakes.update(camera.position, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
+    if (wakes.update(camera.position, controls.target, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance);
     prof.begin("travel");
     if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) modelsChanged = true;
@@ -1526,6 +1537,7 @@ export async function createMapScene(
     fog.far = distance * (3.6 + 2 * (1 - low)) + 60 - low * 45;
     // The weather where the view looks; rain, snow and dust shorten the view.
     weatherFx.frame(controls.target, sky.hour, pv, lifeOn);
+    if (wadis.update(controls.target, distance, currentWeather().run) && lifeOn) requestRender();
     ground.setClearFar(fog.far);
     weatherFx.fogRange(fog, distance);
     // Before the second day, mist down to the water (creation.ts).
@@ -1635,6 +1647,7 @@ export async function createMapScene(
     }
     reflections?.render(performance.now() - movedAt < 100); // [reflections hook, row 48]
     pickGlow.render();
+    wakes.draw(renderer); // [wakes hook, row 32]
     drawAsync(() => {
       if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
     });
@@ -2008,7 +2021,7 @@ export async function createMapScene(
         requestRender();
       },
       hidden: hiddenReport,
-      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, wadis, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
