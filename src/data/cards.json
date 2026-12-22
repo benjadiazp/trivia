@@ -1266,13 +1266,6 @@
   "middle": 1.9498,
   "from": "/models/plesiosaur-lod2-46391a1bfb85.glb"
  },
- "potter-yard": {
-  "file": "/models/potter-yard-card-a92f9da7835a.ktx2",
-  "tile": 128,
-  "size": 6.195,
-  "middle": 1.175,
-  "from": "code"
- },
  "priest-with-ark": {
   "file": "/models/priest-with-ark-card-f043baea40e4.ktx2",
   "tile": 64,

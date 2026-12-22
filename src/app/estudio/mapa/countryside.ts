@@ -68,6 +68,18 @@ const RANGE = 0.1;
 const SHOWN_WITHIN = 0.35;
 /** The models that are a place of work, not who works there. */
 const WORKPLACES = new Set(["lime-kiln", "potter-yard", "fishing-boat"]);
+/**
+ * Where smoke leaves a workplace: metres in the model's own frame
+ * (buildings.ts limeKiln, potterYard), puffs a second, how wide the mouth is
+ * and how big the puffs. A lime kiln burned for days, thick and pale
+ * (Isaías 33:12); the potter's is a small wood fire.
+ */
+const SMOKES: Record<string, { at: [number, number, number]; rate: number; spread: number; scale: number }> = {
+  "lime-kiln": { at: [0, 2.8, 0], rate: 4, spread: 1.1, scale: 1.9 },
+  "potter-yard": { at: [-3.4, 1.7, -1.3], rate: 2.2, spread: 0.3, scale: 1.1 },
+};
+/** Smoke over a workplace, in world units. */
+export type WorkSmoke = { x: number; y: number; z: number; rate: number; spread: number; scale: number };
 /** A person's height in metres, for how big a crew looks. */
 const PERSON = 1.7;
 /** The ground is read again after a copy has moved this far. */
@@ -120,6 +132,9 @@ export function createCountryside(ctx: CountrysideContext) {
   let crews = new Map<string, Crew>();
   let list: ModelInstance[] = [];
   let places: ModelInstance[] = [];
+  // The smoke over the places shown; made again when they change or the ground does.
+  let smoke: WorkSmoke[] = [];
+  let smokeOf: { places: ModelInstance[]; epoch: number } | null = null;
   let shown = true;
   let at = { x: Infinity, z: Infinity, version: -1, season: -1, near: false };
   const tmp: Place = { x: 0, z: 0, yaw: 0, y: NaN };
@@ -136,7 +151,9 @@ export function createCountryside(ctx: CountrysideContext) {
   const sphere = new THREE.Sphere();
   const eye = new THREE.Vector3();
 
-  // Whether the copies move is set per crew (`fixed`); props never do.
+  // Whether the copies move is set per crew (`fixed`). A prop near enough to
+  // see goes with its crew's moving copies though it stays put: new ground
+  // then reaches it the next frame, not with the next whole set of copies.
   const inst = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true });
   const member = (i: ModelInstance, move: (t: number, out: Place) => void, prop = false): Member => ({ inst: i, move, gx: Infinity, gz: Infinity, gy: 0, epoch: -1, prop });
   const crewOf = (key: string, members: Member[], x: number, z: number, r: number, always = false): Crew => ({ key, members, x, z, r, y: ctx.groundAt(x, z), next: 0, every: 0, fixed: false, px: Infinity, always });
@@ -362,6 +379,11 @@ export function createCountryside(ctx: CountrysideContext) {
       if (!blocked) return { x, z, a };
     }
     return null;
+  };
+  /** A place found on coarser ground: still level and dry on the ground there is now? */
+  const stillFits = (s: { x: number; z: number }) => {
+    const g = ctx.ecology.sample(s.x, s.z);
+    return g.water <= 0.1 && g.slope <= 0.35;
   };
   // Workplaces found, by town and kind (the search reads the ecology: once a year's layout).
   const spotCache = new Map<string, { x: number; z: number; a: number } | null>();
@@ -638,7 +660,7 @@ export function createCountryside(ctx: CountrysideContext) {
   };
   const setFixed = (c: Crew, fixed: boolean, t: number) => {
     c.fixed = fixed;
-    for (const m of c.members) m.inst.dynamic = !fixed && !m.prop;
+    for (const m of c.members) m.inst.dynamic = !fixed;
     move(c, t);
     c.next = 0;
   };
@@ -649,13 +671,37 @@ export function createCountryside(ctx: CountrysideContext) {
       c.y = ctx.groundAt(c.x, c.z);
       c.next = 0;
     }
-    // The still copies and the props are placed again: a new set.
-    restate = true;
+    // The still copies are placed again: a new set.
+    if ([...crews.values()].some((c) => c.fixed)) restate = true;
+    // A kiln's place was found on the ground there was then: one now on a
+    // steep or wet spot is looked for again.
+    let moved = false;
+    for (const [key, s] of spotCache)
+      if (!s) spotCache.delete(key); // none found then: looked for again with the next choice
+      else if (!stillFits(s)) {
+        spotCache.delete(key);
+        moved = true;
+      }
+    if (moved) at.version = NaN;
   };
 
   return {
     /** What people work at here, for the name tags (inspect.ts): the kilns, the potters' yards, the fishing boats. The threshing floors are the towns'. */
     workplaces: () => places,
+    /** The smoke over them (scene.ts lights it with the towns' hearths): the same array until it changes. */
+    smokes: () => {
+      if (smokeOf?.places === places && smokeOf.epoch === epoch) return smoke;
+      smokeOf = { places, epoch };
+      smoke = places.flatMap((p) => {
+        const s = SMOKES[p.model];
+        if (!s) return [];
+        const [u, v, w] = s.at;
+        const c = Math.cos(p.yaw);
+        const n = Math.sin(p.yaw);
+        return [{ x: p.position.x + (u * c + w * n) * METER, y: ctx.groundAt(p.position.x, p.position.z) + v * METER, z: p.position.z + (w * c - u * n) * METER, rate: s.rate, spread: s.spread, scale: s.scale }];
+      });
+      return smoke;
+    },
     /**
      * Moves the copies to the clock's second (each crew as often as it is
      * seen) and, when the camera has moved on or the parcels or season
@@ -670,7 +716,7 @@ export function createCountryside(ctx: CountrysideContext) {
       if (near !== at.near || (near && (Math.hypot(target.x - at.x, target.z - at.z) > RANGE * 0.25 || version !== at.version || season !== at.season))) {
         const before = list;
         // A new layout of the fields: the workplaces are looked for again.
-        if (version !== at.version) spotCache.clear();
+        if (version !== at.version && at.version === at.version) spotCache.clear();
         if (near) {
           view();
           choose(target.x, target.z, season, seconds);
@@ -708,7 +754,6 @@ export function createCountryside(ctx: CountrysideContext) {
           const fixed = !c.always && (c.fixed ? c.px < MOVE_ABOVE : c.px < FIX_BELOW);
           // Still ones are placed again too (the ground may have changed under them).
           if (fixed || fixed !== c.fixed) setFixed(c, fixed, seconds);
-          else if (c.members.some((m) => m.prop)) move(c, seconds);
         }
         list = [...list];
         changed = true;

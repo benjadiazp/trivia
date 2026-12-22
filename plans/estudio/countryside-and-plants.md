@@ -226,3 +226,17 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   40 s and 31 s before, 11 s after. ~5 s of that is Jerusalén being built,
   which the fields need first; ~3 s the layout. No console errors, though the
   first Jerusalén grows the copies' buffers during the compiles.
+
+### Kiln smoke, and props that follow the ground (2026-12-22)
+
+- **Smoke** over the lime kiln (thick) and the potter's yard (a small fire),
+  from `countryside.smokes()`, lit with the towns' hearths (`scene.ts`
+  `lightHearths`). The yard had no kiln, so it got one: a clay dome with a
+  fire hole (Perspicacia, «Alfarero»: «un horno de alfarería»). Its old card
+  was removed (baked in the browser until `bake-cards.mjs` runs).
+- The hearths' smoke never came back after rising high and returning to the
+  same town (the list seen was not forgotten): fixed.
+- **Props** near enough to see now go with their crew's moving copies, so new
+  ground reaches them the next frame, without a new set of the map's copies.
+  A kiln whose place turns out steep or wet on finer ground is moved. Checked
+  at Capernaúm: 0.00 m off the ground after two regrounds.

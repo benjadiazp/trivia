@@ -748,7 +748,10 @@ function limeKiln(level: number) {
 
 /**
  * A potter's yard (Jeremías 18:2-4): a low shed of poles and a reed roof over
- * the wheel, rows of jars drying in the sun, a heap of clay.
+ * the wheel, rows of jars drying in the sun, a heap of clay, and the kiln they
+ * are fired in (Perspicacia, «Alfarero»: «un horno de alfarería»), a clay
+ * dome open at the top with its fire hole in front. countryside.ts knows where
+ * its smoke comes out (SMOKES).
  */
 function potterYard(level: number) {
   const b = new Builder(7312);
@@ -762,7 +765,14 @@ function potterYard(level: number) {
       b.round(x, z, 0.25, 0, 0.55, "#b07a52", level ? 6 : 9);
       if (level === 0) b.round(x, z, 0.16, 0.55, 0.75, "#a06e48", 8);
     }
-  b.round(-3, 0.5, 1, 0, 0.6, "#8a6a4c", 8, true);
+  b.round(-3, 0.9, 0.9, 0, 0.6, "#8a6a4c", 8, true);
+  // The kiln: a drum, its dome in two steps, the dark vent.
+  const s = level ? 8 : 12;
+  b.round(-3.4, -1.3, 0.95, 0, 0.9, "#96704c", s);
+  b.round(-3.4, -1.3, 0.8, 0.9, 1.3, "#a07a55", s);
+  b.round(-3.4, -1.3, 0.55, 1.3, 1.6, "#8d6747", s);
+  b.round(-3.4, -1.3, 0.32, 1.6, 1.66, "#2c231c", s);
+  if (level < 2) b.box(-3.7, 0, -0.45, -3.1, 0.5, -0.32, "#1e1915", 0);
   return part(b);
 }
 
@@ -888,7 +898,7 @@ add("bread-oven", "prop", [1.3, 0.8, 0.95], oven);
 add("hand-mill", "prop", [1.1, 0.3, 0.6], handMill);
 add("sheaves", "prop", [0.9, 1.1, 0.9], sheaves);
 add("lime-kiln", "prop", [9, 2.8, 6], limeKiln);
-add("potter-yard", "prop", [10, 2.4, 4], potterYard);
+add("potter-yard", "prop", [10.5, 2.4, 4.6], potterYard);
 add("cedar-logs", "prop", [2.6, 1.9, 8], cedarLogs);
 add("cedar-log", "prop", [0.7, 0.7, 10], cedarLog);
 for (const burned of [false, true]) {
