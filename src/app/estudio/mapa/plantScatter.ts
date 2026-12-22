@@ -9,7 +9,12 @@ import { ECO_TILE, fbm2, hash2, smooth, type Fields } from "./ecology";
 export const CELL = 17 * METER;
 export const FAR_TILE = 0.2;
 export const FAR_CELL = 45 * METER;
-export const FAR_KINDS = new Set(["cedar", "sycamore-fig", "olive-tree", "tamarisk", "date-palm", "acacia"]);
+export const FAR_KINDS = new Set(["cedar", "sycamore-fig", "terebinth", "olive-tree", "tamarisk", "date-palm", "acacia"]);
+// Kinds drawn by several variants made in code (trees.ts; buildings.ts names
+// them `<kind>-<n>`): each candidate takes one by its own hash. Only the ids
+// here, so the planting worker doesn't load the trees' code.
+const VARIANTS: Record<string, number> = { terebinth: 3 };
+const variantOf = (model: string, r: number) => (VARIANTS[model] ? `${model}-${Math.floor(r * VARIANTS[model])}` : model);
 
 /** A place a plant may stand, always the same; shown or not by the year (vegetation.ts). */
 export type Candidate = { x: number; z: number; model: string; yaw: number; scale: number; tilt: [number, number]; p: number; density: number };
@@ -39,10 +44,13 @@ function wildAt(f: Fields, x: number, z: number) {
   const valley = Math.max(0, f.valley);
   const jordan = f.rift ? smooth(0.35, 0.8, f.wet) * (1 - smooth(32.75, 32.9, lat)) : 0;
   const oasis = oasisAt(lat, lon);
+  const big = levant * smooth(0.28, 0.6, f.moist) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan);
   const w = {
     cedar: lebanon * smooth(1150, 1500, h),
     juniper: lebanon * smooth(800, 1100, h) * (1 - smooth(1500, 1800, h)) * 0.6,
-    oak: levant * smooth(0.28, 0.6, f.moist) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan),
+    // The big trees of the hills, half oaks and half terebinths.
+    oak: big * 0.5,
+    terebinth: big * 0.5,
     olive: levant * smooth(0.25, 0.5, f.moist) * smooth(80, 250, h) * (1 - smooth(900, 1200, h)) * 0.7,
     sycamore: (levant + egypt) * (1 - smooth(200, 400, h)) * smooth(0.3, 0.55, f.moist) * 0.5 * (1 - jordan),
     tamarisk: jordan * 0.9 + southDesert * smooth(0.05, 0.3, valley) * 0.5 + levant * smooth(0.5, 0.9, f.sand) * smooth(0.4, 0.8, f.wet) * 0.6,
@@ -55,7 +63,7 @@ function wildAt(f: Fields, x: number, z: number) {
   // How thickly trees stand: woods where it is moist, groves and clearings
   // by a slow noise, open land in between.
   const grove = smooth(0.38, 0.72, fbm2(x, z, 260 * METER, 3));
-  const wood = Math.max(jordan * 0.8, w.cedar * 0.6, w.juniper * 0.4, w.oak * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, w.reeds * 0.9, w.acacia * 0.35, w.shrub * 0.18);
+  const wood = Math.max(jordan * 0.8, w.cedar * 0.6, w.juniper * 0.4, big * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, w.reeds * 0.9, w.acacia * 0.35, w.shrub * 0.18);
   const density = wood * (0.2 + 1.3 * grove) * (1 - smooth(0.55, 0.9, f.slope) * 0.6);
   return { w, density };
 }
@@ -64,7 +72,9 @@ const KINDS: [keyof NonNullable<ReturnType<typeof wildAt>>["w"], string, number,
   // weight's name, model, smallest and largest scale
   ["cedar", "cedar", 0.55, 1.05],
   ["juniper", "cedar", 0.3, 0.45],
+  // Oaks still the sycamore fig until they have a model of their own.
   ["oak", "sycamore-fig", 0.45, 0.8],
+  ["terebinth", "terebinth", 0.65, 1.1],
   ["olive", "olive-tree", 0.6, 1.0],
   ["sycamore", "sycamore-fig", 0.7, 1.1],
   ["tamarisk", "tamarisk", 0.7, 1.4],
@@ -129,7 +139,7 @@ export function scatterTile(tx: number, tz: number, sample: (x: number, z: numbe
       const s = pick[2] + (pick[3] - pick[2]) * (0.5 * hash2(i, j, 5) + 0.5 * f.moist);
       const lean = Math.min(0.1, f.slope * 0.25);
       const tilt: [number, number] = [(-f.gz / (f.slope + 1e-6)) * lean, (f.gx / (f.slope + 1e-6)) * lean];
-      out.push({ x, z, model: pick[1], yaw: hash2(i, j, 6) * Math.PI * 2, scale: s, tilt, p, density: wild.density });
+      out.push({ x, z, model: variantOf(pick[1], hash2(i, j, 11)), yaw: hash2(i, j, 6) * Math.PI * 2, scale: s, tilt, p, density: wild.density });
       // Shrubs round the trees of the woods: the understory.
       if (pick[0] !== "shrub" && pick[0] !== "reeds" && pick[0] !== "palm" && hash2(i, j, 7) < 0.35) {
         const a = hash2(i, j, 8) * Math.PI * 2;
@@ -186,13 +196,13 @@ export function scatterFarTile(tx: number, tz: number, coarse: (q: number, x: nu
       }
       if (!pick) continue;
       const s = (pick[2] + (pick[3] - pick[2]) * (0.5 * hash2(i, j, 25) + 0.5 * ff.moist)) * 1.6;
-      out.push({ x, z, model: pick[1], yaw: hash2(i, j, 26) * Math.PI * 2, scale: s, tilt: [0, 0], p, density: wild.density });
+      out.push({ x, z, model: variantOf(pick[1], hash2(i, j, 27)), yaw: hash2(i, j, 26) * Math.PI * 2, scale: s, tilt: [0, 0], p, density: wild.density });
     }
   return out;
 }
 
 // Candidates handed over as numbers: x, z, model, yaw, scale, tilt x, tilt z, p, density.
-const MODELS = [...new Set(KINDS.map((k) => k[1]))];
+const MODELS = [...new Set(KINDS.flatMap(([, m]) => (VARIANTS[m] ? Array.from({ length: VARIANTS[m] }, (_, v) => `${m}-${v}`) : [m])))];
 const MODEL_INDEX = new Map(MODELS.map((m, i) => [m, i]));
 const STRIDE = 9;
 

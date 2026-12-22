@@ -26,9 +26,11 @@
 // Towns, roads, fields, the camp and water are kept clear; the farmland's
 // own trees and vines (farmland.ts) join from its parcels.
 //
-// Stand-ins until their own models exist: oaks and terebinths are drawn as
-// the sycamore fig (a big spreading tree), junipers as small cedars,
-// poplars as tall tamarisks, reeds as papyrus.
+// Terebinths are grown in code (trees.ts, three variants), the first tree
+// made without a generated model (plans/3d-workflow.md). Stand-ins until the
+// rest have their own: oaks are drawn as the sycamore fig (a big spreading
+// tree), junipers as small cedars, poplars as tall tamarisks, reeds as
+// papyrus.
 //
 // The candidates of a tile don't depend on the year, so they are worked out
 // once (plantScatter.ts), in the planting worker when it runs
