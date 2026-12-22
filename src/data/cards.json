@@ -909,13 +909,6 @@
   "middle": 0.87826,
   "from": "/models/levite-priest-lod2-1d7fea8025c8.glb"
  },
- "lime-kiln": {
-  "file": "/models/lime-kiln-card-ed9028004239.ktx2",
-  "tile": 128,
-  "size": 4.62,
-  "middle": 1.375,
-  "from": "code"
- },
  "lion": {
   "file": "/models/lion-card-4cae4dc74246.ktx2",
   "tile": 64,

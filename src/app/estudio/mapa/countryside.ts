@@ -445,6 +445,8 @@ export function createCountryside(ctx: CountrysideContext) {
       if (town.poly && town.r > 60 * METER) {
         const seed = hash2(Math.round(town.x / METER), Math.round(town.z / METER), 5);
         const year = ctx.farmland.year();
+        const { lat, lon } = ctx.ecology.sample(town.x, town.z);
+        const israel = lat > 30.9 && lat < 33.4 && lon > 34.9 && lon < 36.3;
         // Off its water, on ground level enough for a house.
         const level = (g: Fields) => g.slope < 0.13;
         // `stand`: where its worker is, metres in the model's own frame, and which way he looks (0: out of the front).
@@ -453,8 +455,9 @@ export function createCountryside(ctx: CountrysideContext) {
           // Jerusalén's potters worked toward the Hinnom valley, by the
           // Potsherd Gate (Jeremías 19:2): south of the city (+z).
           { model: "potter-yard", worker: PEOPLE.potter, start: town.id === "jerusalen" ? Math.PI / 2 : seed * Math.PI * 2 + 1.3, from: 65 },
-          // No smith in all of Israel in Saúl's time (1 Samuel 13:19).
-          ...(year >= -1117 && year <= -1078 ? [] : [{ model: "smithy", worker: PEOPLE.man, start: seed * Math.PI * 2 + 2.6, from: 30, stand: [0.2, 1.1, Math.PI] as [number, number, number], want: { size: 5, tries: 64, fits: level } }]),
+          // No smith in all of Israel in Saúl's time; the Philistines, on the
+          // coast, had them (1 Samuel 13:19, 20).
+          ...(israel && year >= -1117 && year <= -1078 ? [] : [{ model: "smithy", worker: PEOPLE.man, start: seed * Math.PI * 2 + 2.6, from: 30, stand: [0.2, 1.1, Math.PI] as [number, number, number], want: { size: 5, tries: 64, fits: level } }]),
           // By water: the tanner steeps and rinses the hides (wet: ~1 at the water, 0.6 some 250 m off;
           // the photo's water fades in over the last 300 m of dry land).
           { model: "tannery", worker: PEOPLE.elder, start: seed * Math.PI * 2 + 3.9, from: 40, stand: [-5.8, 2.2, Math.PI / 2], upslope: true, want: { size: 8, tries: 240, water: 0.3, fits: (g) => g.slope < 0.2 && g.wet > 0.6 } },

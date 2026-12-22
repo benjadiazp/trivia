@@ -267,7 +267,10 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   part's worst: layout step 2.5-21 ms, mask raster 1.4-5.4 ms a parcel,
   clearing 1-5 ms, index 1 ms, upload about 1 ms of the main thread. The old
   20-35 ms raster was not seen. The 21 ms was four seeds working out several
-  ecology tiles; the layout now yields by time (1 ms), also inside a seed.
+  ecology tiles; the layout now yields by time (1 ms), also inside a seed. On the
+  final build, two loads: layout step 4.8 ms at most, the farmland's whole
+  frame 9.2 ms. `ecology.refine()`: 0.4 ms, 4.9 at most. The parcels are not
+  those of before this change (ids, and the ground they are laid on).
   `farmland.timing()` in `?depurar` keeps the worst of each.
 - **Galilea's hills are wooded.** Perspicacia, «Galilea»: in antiquity it had
   a great number of trees, the oak among them. Today's photo is brown there,
@@ -281,8 +284,9 @@ where the ground allows, each with a worker and a tag (`landmarks.json`):
 - **Smithy:** open shed, forge with two bellows, anvil, tools to sharpen
   (1 Samuel 13:20; Isaías 44:12; 54:16; Jeremías 6:29); it smokes. None from
   1117 to 1078 a.E.C.: no smith in Israel (1 Samuel 13:19). That verse speaks of the
-  start of Saúl's reign; how long it lasted isn't said, and the map leaves
-  them out everywhere, Filistea too. For the owner to check.
+  start of Saúl's reign; how long it lasted isn't said. The coast keeps its
+  smiths (verse 20). Checked at Jerusalén in 1100 a.E.C.; no Philistine smithy
+  was seen yet. For the owner to check.
 - **Tannery:** two rooms, vats of lime and of sumac or oak bark, hides on
   frames (Perspicacia, «Curtidor»). Only within ~250 m of water; Jope has one
   by the sea (Hechos 9:43; 10:32), Jerusalén none.
