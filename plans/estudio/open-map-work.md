@@ -44,6 +44,7 @@ in budgeted steps, the WebGL path's leftovers).
 - The fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`.
 - The shore's outline is stepped at Tiro and Capernaúm: it is the terrain's mesh, not the water. Off Tiro some trees stand in the sea and a brown strip crosses it (found 2026-12-22). M. `terrain.ts`, `countryside.ts`.
 - Polish left by the review: dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
+- A pond by Capernaúm (near the «Herrería») stays bright blue under a storm while the lake goes grey. Main session, 2026-12-22. S. `lakes.ts`, `webgpu/water.ts`.
 
 ### Weather
 
@@ -56,6 +57,7 @@ in budgeted steps, the WebGL path's leftovers).
 - No story step uses the `grade` effect yet: pick steps with the owner. S. `journeys.json`.
 - Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide).
 - With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
+- The walls' and great buildings' shadow pieces (`castPieces.ts`) are cut by count, 12,000 triangles each, not by place: at Jerusalén 30 E.C. the ten pieces near the view each reach 730-840 m, so the 80 m map can leave none out. Cut them by place along the wall. Their bounds are also fixed when made, while `regroundWall` moves a far town's wall: harmless today (a town near the camera is built again), wrong if that changes. Main session, 2026-12-22. S.
 
 ### Terrain, ground and roads
 
@@ -75,6 +77,7 @@ in budgeted steps, the WebGL path's leftovers).
 - No street reaches Barclay's gate (the nearest is 40 m away); terraces can still cut into a close neighbour; one house stands at Esagila's entrance; Babilonia's palace has three courts of the real five; Jerusalén's temple platform seems to float from some views. Found in wave 1 (2026-12-23). S-M. `monuments.ts`, `townBuild.ts`, `streets.ts`.
 - A town has one style for all ages (Bet-San and Rabá don't look Roman in Roman times). Found in wave 1 (2026-12-23) (content agent). M. `cities.ts`, `townSpec.mjs`.
 - One 621 ms step at -1000 ("towns jerusalen 14", main-thread mode only), unexplained; a WebGPU error for `Line2NodeMaterial` on the phone proxy ("Color target has no corresponding fragment stage output"), not checked against before. Found in wave 1 (2026-12-23). S. probe first.
+- (check first) Jerusalén 30 E.C., by the wall north of the middle: a tapped «Casa de Judea» glows through a wall tower, so a house may stand inside the tower. Main session, 2026-12-22. S. `townBuild.ts`.
 
 ### People and crowds
 
@@ -97,6 +100,7 @@ in budgeted steps, the WebGL path's leftovers).
 - Owner: is it right to show no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19, 20)? `countryside.ts`.
 - From the review: undergrowth and greener ground under Galilea's woods (the lime-green tops end in a hard edge), trees on snow read as pale specks, the small plants' disc round the view's centre, a spring and green ground at Elim. countryside-and-plants (2026-12-22). M. `webgpu/ground.ts`, `grass.ts`, `groundCover.ts`.
 - `vegetation.fingerprint` says the near tiles differ from the worker's at Elim (before 2026-12-22 too). S. `plantJobs.ts`, `ecology.ts`.
+- Salmon patches on the pasture near Nazaret, low view (the shadows agent saw the same near Belén). Main session, 2026-12-22. S. `farmland.ts`.
 
 ### Occlusion and performance
 
@@ -114,6 +118,7 @@ in budgeted steps, the WebGL path's leftovers).
 - The bench on Windows: its lock's stale-owner check uses `ps -x`, which fails there, so two benches can run at once (and it prints `ps: unknown option -- x`). Found in wave 1 (2026-12-23). S. `scripts/bench-map/guard.mjs`.
 - Opening or stepping a story still draws frames of about 100-150 ms; the first card for a person takes ~89 ms. Found in wave 1 (2026-12-23) (UI agent). M.
 - Distant camps turn into flat dark slabs; drawing all of a camp's blocks after a direct jump still takes ~5 s. Found in wave 1 (2026-12-23). S-M. `campBlocks.ts`.
+- The building work held while shaders compile (frameWork.ts `hold`) leaves ground changes queued for 10-20 s on a busy GPU. The towns' lost reground is fixed (scene.ts `regroundSteps`, 2026-12-22); The other tasks in scene.ts that are cancelled and queued again (after towns, borders, cities, prefetch) were read the same day: each takes the newest whole state, so none loses a change. What is left: the wait itself, for work that draws. M.
 
 ### Stories
 
@@ -166,6 +171,10 @@ What was done, and every fact the owner should review:
 - Listen: the music cues (triumph's cut near 9.5 s, lament's gaps); `creation` and `stillness` beds in their stories. R37.
 - Paid audio (ask first): narration for Creation and Babilonia (`npm run voice -- --game mapa`), sounds of Babilonia's feast, wading and gate. R38, R44.
 - Decisions: the `sit` pose for boat passengers; modern borders for Hoy (needs a data source such as Natural Earth); a Cycles "sky + bounce" bake for the temple's and palaces' courts if they look too dark (Blender on the Mac's work folder); house-mes-m1 cut in Blender. bug-reports-and-reviews, roadmap, rendering-light, terrain-and-ground.
+- Content the owner should look at from wave 2 (2026-12-22): no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19; the span is Saúl's reign, a guess); the farmstead's look (a guess); a kiln at the potter's yard (Perspicacia, «Alfarero»); the calmed storm told at dusk, 17:30 (Marcos 4:35); the new burning bush scene (Éxodo 3:1-10); Jesús rising with the eleven looking on (Hechos 1:9-12); the nine new named characters' looks and the seventeen new kinds of people.
+- Bake on the Mac: `bake-cards.mjs` for the date palm, lime kiln, potter's yard and the four new workplaces (the browser bakes them meanwhile).
+- Shadows: measure `?sombras=1` against `?sombras=0` on the M5, try `&sombraslejos=512`, then decide the default.
+- Frame cost of wave 2 as a whole: not measured on a quiet machine. The agents' figures were taken with four or five agents on one GPU.
 
 ## E: rows marked "in progress", checked against the code
 
