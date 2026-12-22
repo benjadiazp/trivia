@@ -270,3 +270,17 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   classical style with sizes in `townSpec.mjs`; the two Vía Apia stops as
   open villages. Patmos, the seven congregations and Colosas went in with
   step 5.
+- **Step 4 (2026-12-22).** 32 Old Testament places: Samaria, Hazor,
+  Meguidó, Dan, Lakís, monte Ebal, monte Guerizim, Mizpá, Ramá
+  (`rama-samuel`), Guibeá, Quiryat-Jearim, Bet-Semes, Afec, monte Tabor,
+  monte Guilboa, manantial de Harod, En-Dor, Gaza, Asdod, Gat, valle de Elá,
+  Adulam, En-Guedí, Ziclag, Mahanaim, Sarepta, Sunem, Refidim,
+  Ezión-Guéber, Carquemis, Riblá, Susa; sizes in `townSpec.mjs`. 25 events
+  with them (exact years only where Perspicacia or Toda Escritura give
+  them: Samaria 740, Lakís 732, Mizpá 1117 and 607, Carquemis 625, Riblá
+  607, Refidim 1513; the rest `around` with a note saying how). Stories
+  with no year in any source (the Ark at Afec, Asdod, Bet-Semes and
+  Quiryat-Jearim; Barac at the Tabor; Gedeón at Harod; Sansón at Gaza;
+  David at Mahanaim) are told in the place's about, not as events. Points
+  from the researchers' knowledge of the tell, still to check on a map:
+  Ramá (Rentis), Adulam, En-Dor, Ziclag, Sunem, Guilboa, valle de Elá.

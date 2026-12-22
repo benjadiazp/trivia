@@ -23,7 +23,7 @@ const CLASSICAL = new Set([
   "neapolis", "filipos", "tesalonica", "berea", "atenas", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "roma", "cesarea",
   "anfipolis", "apolonia", "cencreas", "ason", "mitilene", "cos", "rodas", "patara", "cnido",
 ]);
-const MESOPOTAMIA = new Set(["ninive", "ur", "haran", "babilonia"]);
+const MESOPOTAMIA = new Set(["ninive", "ur", "haran", "babilonia", "carquemis", "susa"]);
 const EGYPT = new Set(["rameses"]);
 // The great cities, drawn larger.
 const LARGE = new Set(["ninive", "babilonia", "jerusalen", "roma", "ur", "efeso", "antioquia", "corinto", "atenas", "damasco", "tiro", "sidon", "rameses"]);

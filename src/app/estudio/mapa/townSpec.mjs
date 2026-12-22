@@ -68,6 +68,32 @@ const HA = {
   maqueda: [3, 3, 2],
   jezreel: [1.5, 4.5, 1.5],
   jope: [4, 4, 10],
+  // Judges, kings and prophets (plans/places-assessment.md, Tier 1).
+  samaria: [null, 20, 15], // Omrí's capital from about 945 a.E.C. (1 Reyes 16:24)
+  hazor: [60, 10, 5], // the chief city of northern Canaan (Josué 11:10), then a royal fort
+  meguido: [6, 6, 5],
+  dan: [15, 20, 10],
+  lakis: [12, 12, 8],
+  mizpa: [3, 3, 3],
+  "rama-samuel": [2, 2, 2],
+  guibea: [2, 3, 2],
+  "quiryat-jearim": [3, 3, 3],
+  "bet-semes": [3, 3, 2],
+  afec: [10, 6, 6],
+  "en-dor": [2, 2, 2],
+  gaza: [20, 20, 30],
+  asdod: [10, 15, 20],
+  gat: [30, 30, 5],
+  adulam: [3, 3, 2],
+  "en-guedi": [1.5, 1.5, 1.5],
+  ziclag: [2, 2, 2],
+  mahanaim: [3, 3, 3],
+  sarepta: [3, 4, 4],
+  sunem: [2, 2, 2],
+  "ezion-guber": [2, 2, 2],
+  carquemis: [40, 90, 40],
+  ribla: [5, 5, 5],
+  susa: [60, 100, 100], // a Persian capital (Ester 1:2), drawn as its core
   // Phoenicia and Syria.
   damasco: [10, 15, 40],
   tiro: [16, 20, 40],
