@@ -253,3 +253,45 @@ straight to the screen as before (`post.render()` returns false).
   - Clouds at half resolution (#25): not done, the clouds' ablation is in
     the noise (`nubes=0` saved nothing). The sea's two larger patches make
     their mip chains every other frame, by turns (waterWaves.ts).
+### Wave 2 (2026-12-22)
+
+- **Failed pipelines are asked for again** (`webgpu/asyncPipelines.ts`).
+  Three keeps a pipeline whose async creation failed in its cache with
+  nothing in it and never asks again, so what it draws stayed missing until
+  a reload. Now it is asked for again after 0.5, 2 and 8 s, into the same
+  cached pipeline; one that is truly wrong stops after the third. Checked by
+  making the routes' pipeline fail once as the page loads: before, one
+  request and no more; after, a second one that went through. It costs a
+  map lookup per draw. It covers what is drawn through `asyncDraws` (the
+  scene, the sky's cube map, the picked glow), not `compileAsync` or the
+  full-screen effects.
+- **"Color target has no corresponding fragment stage output" on the routes**
+  (reported once in headless Chrome with `?memoria=baja`): not seen again
+  in two runs of the phone proxy with that switch, each opening five
+  journeys (one as soon as the map was there, one 20 s later). Cause not found, nothing changed for it.
+- **The "stuck" compile behind `post.warm`'s storm freeze**: no stuck compile
+  found. The storm opened on the desktop and on the phone proxy: the
+  longest hold was 3.3 s and every warm ended. The stalls that do pass
+  `WARM_HOLD_MS` on a busy PC (seen twice, opening Jerusalén) were a town's
+  group with 107 and 97 of its 109 objects done and pipelines 0.1-0.3 s old
+  in flight: a long list, not one that hangs. The 20 s freeze of 2026-12-11
+  was not reproduced, so its cause is still unknown and the 3 s cap stays;
+  `scene.debug().warmStalls` now says how long each stalled warm `took` (0:
+  never ended), which tells the two apart if it comes back.
+- **A story step can have a grade of its own**: the effect `{ "type":
+  "grade" }` in `journeys.json`, with either a `mood` (warm, golden, night,
+  storm, dust) or a `tint` per channel, `saturation` and `contrast`, and an
+  `amount` (0-1). It is laid over the hour's and the weather's grade in the
+  same LUT, so it adds no pass: the LUT is baked again (32³, on the CPU) at
+  most every 80 ms while it eases in (3 s) and out (the last 2 s). It needs
+  «Color» on. `check:mapa` checks the values. **No step uses it yet.** Seen
+  working on two and taken off both: Gólgota (no shots there, so it only
+  dulled the wide map) and «Escrito en la pared» (cold, the wall looked like
+  a projector's screen; darkened, the letters went dull with it, since they
+  are hardly brighter than the wall).
+- **Motion vectors for walkers and waves: not done, not worth it.** A walker
+  ~30 px tall in Jerusalén's streets, TRAA against no smoothing
+  (`p-walker.png` in bench/results/post-shadows/): no trail behind him, only
+  softer edges. The vectors would need one more target in the scene pass,
+  written by every material. Not looked at: people filling the screen
+  in Cine, and waves; look there first if a trail is ever reported.

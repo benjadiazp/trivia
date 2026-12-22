@@ -620,7 +620,7 @@ export async function createMapScene(
     // level's fade draws (the view's), or a card bake (`into` its target).
     const run = () => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never));
     return warmer.enqueue(run);
-  });
+  }, !!shadows);
   const models = gpuModels;
   // [crowds hook, #13] The towns' crowds stepped on the GPU (webgpu/crowd.ts); `?gente=cpu` on the CPU as before.
   // --- Feet on hills: the ground round the camera (webgpu/models.ts) --------------
@@ -1517,7 +1517,7 @@ export async function createMapScene(
     prof.end("roads");
     prof.begin("models");
     // Copies out of view whose shadows fall into it are drawn too.
-    if (shadows) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.size);
+    if (shadows) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.boxes());
     footGround();
     models.update();
     warmNewDraws(now);
