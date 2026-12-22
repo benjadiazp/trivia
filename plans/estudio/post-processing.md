@@ -269,3 +269,12 @@ straight to the screen as before (`post.render()` returns false).
   (reported once in headless Chrome with `?memoria=baja`): not seen again
   in one run of the phone proxy with that switch, opening five
   journeys. Cause not found, nothing changed for it.
+- **The "stuck" compile behind `post.warm`'s storm freeze**: no stuck compile
+  found. The storm opened on the desktop and on the phone proxy: the
+  longest hold was 3.3 s and every warm ended. The stalls that do pass
+  `WARM_HOLD_MS` on a busy PC (seen twice, opening Jerusalén) were a town's
+  group with 107 and 97 of its 109 objects done and pipelines 0.1-0.3 s old
+  in flight: a long list, not one that hangs. The 20 s freeze of 2026-12-11
+  was not reproduced, so its cause is still unknown and the 3 s cap stays;
+  `scene.debug().warmStalls` now says how long each stalled warm `took` (0:
+  never ended), which tells the two apart if it comes back.

@@ -334,7 +334,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   // (scene.debug().warmStalls): the GPU pipelines asked for and not yet
   // made (createRenderPipelineAsync, by label), and the warm's progress.
   const pipelinesPending = new Map<object, { label: string; at: number }>();
-  const warmStalls: { target: string; loaded: number; total: number; pending: string[]; at: number }[] = [];
+  const warmStalls: { target: string; loaded: number; total: number; pending: string[]; at: number; took: number }[] = [];
   let tracking = false;
   const trackPipelines = () => {
     if (tracking) return;
@@ -820,11 +820,13 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         renderer.setMRT(currentMRT);
         hide?.();
       }
-      // A cap on the hold (package 5): in the storm scene a warm was seen to
-      // keep `warming` set for the whole benchmark (the map drew nothing for
-      // 20 s and more). A frozen map is worse than a frame drawn while a
+      // A cap on the hold: in the storm scene a warm was seen to keep
+      // `warming` set for 20 s and more. That has not been seen again; the one
+      // stall caught since (2026-12-22, a busy machine) had 107 of 109 done
+      // and its last pipelines ~0.1 s old: a long list, not a stuck one. A
+      // frozen map is worse than a frame drawn while a
       // compile still runs, so frames go on after WARM_HOLD_MS (the compile
-      // itself goes on). Package 0: find which compile never ends.
+      // itself goes on, and `took` says when it ended).
       let held = hold;
       const release = () => {
         if (!held) return;
@@ -832,14 +834,17 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         warming--;
         goOn();
       };
+      const started = performance.now();
+      let stall: (typeof warmStalls)[number] | null = null;
       const cap = setTimeout(() => {
         const now = performance.now();
-        const stall = {
+        stall = {
           target: target.name || target.type,
           loaded: progress.loaded,
           total: progress.total,
           pending: [...pipelinesPending.values()].map((q) => `${q.label} (${Math.round(now - q.at)} ms)`),
           at: Math.round(now),
+          took: 0,
         };
         if (warmStalls.length < 10) warmStalls.push(stall);
         console.warn(`post.warm: still compiling after ${WARM_HOLD_MS} ms; frames go on`, JSON.stringify(stall));
@@ -851,6 +856,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         await pending;
       } finally {
         clearTimeout(cap);
+        if (stall) (stall as (typeof warmStalls)[number]).took = Math.round(performance.now() - started);
         // three put the pass's outputs back after each step it compiled:
         // undone here too when frames went on (what runs next, a bake or the
         // road mask in a budgeted step, would draw to them).
