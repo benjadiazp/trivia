@@ -389,10 +389,9 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   its last step, word for word: it stood beside it as a loose event.
 - **Towns by kind: done in 5233339.** Only cities get a town, and the
   Israelite and village lists are filled in.
-- **Territories (2026-12-23).** Idumea and the Decápolis are region names,
-  with no outline: no JW source draws one. Idumea's date (168 a.E.C.) and
-  the Decápolis's (63) are when the names begin to fit, for the owner to
-  review. Every other gap stays.
+- **Territories (2026-12-23).** Nothing added: no JW source draws a line for
+  any of the gaps. Idumea and the Decápolis already show as names with no
+  outline.
 - **Story research (2026-12-23).** `plans/research/stories/`: each file ends
   with what is unsure.
 - **Also for the owner to review (2026-12-23).** Ramá (Rentis) and Ziclag

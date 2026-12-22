@@ -165,7 +165,7 @@ What was done, and every fact the owner should review:
 - Owner: record the new narration lines of the map in one go (the dry run gives the count), after reading the new texts.
 - Tier 3 places (assessment §2), minor: Punón, Peor, Timná, Queilá, Zif, Maón, Libná, Moréset, Cálah, Hamat, Tadmor, Zoan, Tebas, Migdol, Arimatea, Efraín, Nicópolis, the regions of Acts. Pitom has no known site; Tarsis is off the map.
 - Stories with no year in any source (Débora, Gedeón, Sansón, Rut, Samuel at Mizpá, David and Urías, Jehosafat at Beracá, the statue of Dura) are only in the places' texts. Showing them as events needs a way to have an event with no year.
-- Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both named on the map now), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
+- Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both already named on the map), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
 - Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
 - Stories to make, researched in `plans/research/stories/`: the Flood, Babel, Sodoma, the seventh plague's hail, Samuel's thunder, Jerusalén 607, Pablo's shipwreck. Jonás's plant and the east wind (Jon 4:8): not researched.
 - The Exodus route against the TNM's appendix maps: its new stops use map B3's points; the older stops weren't compared again.
