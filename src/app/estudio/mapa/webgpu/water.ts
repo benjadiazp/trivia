@@ -416,7 +416,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
     // A story's boats first, then the ships under way near the view.
     const cuts = waterCuts.hulls.concat(nearShips(target.x, target.z));
     for (let i = 0; i < HULLS; i++) {
-      const c = waterCuts.hulls[i];
+      const c = cuts[i];
       if (c) {
         hullAArr[i].set(c.x, c.z, Math.cos(c.yaw), Math.sin(c.yaw));
         hullBArr[i].set(c.halfLength, c.halfWidth, c.top, c.gunwale);
@@ -582,7 +582,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const calmShore = shoal(deep).mul(0.75).add(0.25);
       // [wakes hook, row 32] The foam the boats leave (wakes.ts), and the
       // churned water under it, its ripples smoothed out.
-      const wakeUv: N = w.sub(wakeBox.xy).div(wakeBox.z);
+      // Pulled about by the water it lies on: straight from the picture, the
+      // two arms were ruled lines.
+      const pull: N = vec2(noise(pm.mul(0.09).add(31)), noise(pm.mul(0.09).add(57))).sub(0.5).mul(3.2).add(vec2(noise(pm.mul(0.45)), noise(pm.mul(0.45).add(13))).sub(0.5).mul(1.3));
+      const wakeUv: N = w.add(pull.mul(METER)).sub(wakeBox.xy).div(wakeBox.z);
       const wakeIn = smoothstep(0, 0.04, min(min(wakeUv.x, wakeUv.x.oneMinus()), min(wakeUv.y, wakeUv.y.oneMinus())));
       const wake: N = (sharedTexture(wakeUniforms.wakeMap, wakeUv, { level: float(0) }) as N).r.mul(wakeIn).mul(wakeBox.w);
       const slope: N = surf.slope.mul(calmShore).mul(float(1).sub(wake.mul(0.5)));
@@ -750,9 +753,12 @@ export function createGpuWater(ctx: GpuWaterContext) {
         const nb = clamp(dot(nrm, normalize(toBolt.add(view))), 0.001, 1);
         const tb = float(1).sub(nb.mul(nb)).div(nb.mul(nb));
         // Tall and near, the bolt's streak is wider than the sun's disc would make it.
-        const mb = m2.add(0.01);
+        // (And wide enough to fade out over the waves: narrower, it was a lit
+        // patch cut off along the facets of the smallest ones.)
+        const mb = m2.add(0.05);
         const streak = exp(tb.negate().div(mb)).div(mb.mul(3.14159).mul(pow(nb, 4)));
-        col.addAssign(lit.mul(min(streak.mul(fresRaw), 5)).mul(skyShare.mul(0.3).add(0.1)));
+        const glow = streak.mul(fresRaw);
+        col.addAssign(lit.mul(glow.div(glow.mul(0.35).add(1))).mul(skyShare.mul(0.3).add(0.1)));
       });
       // Fades into the sky at the edges of the map, like the land.
       const e = w.sub(vec2(wideBox.x, wideBox.y)).div(vec2(wideBox.z - wideBox.x, wideBox.w - wideBox.y));
