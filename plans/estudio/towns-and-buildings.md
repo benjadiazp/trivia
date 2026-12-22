@@ -184,3 +184,92 @@ levelled under them):
   Israelite or Canaanite in Roman times too.
   From close up, the label «Egipto» (a region's point 500 m from Menfis) hides
   «Menfis».
+
+### The open towns work, 2026-12-23
+
+Measured with the 149 places (110 towns standing in 30 E.C., 79 walled).
+"Phone proxy": headless Chrome with the phone tier and the CPU 4x slower.
+
+- **Walls of towns no longer standing** leave the GPU (townWalls.ts
+  `drawWalls`); the mesh stays on the CPU and is uploaded again when the
+  town stands again. Over 30 / -1000 / 30 / -539 / 30... the renderer's
+  geometries were 656 to 691 and never fell; now 580 / 537 / 580 / 554 /
+  580, the same at each return.
+- **`hearths()`**: the same list until the towns near the camera change.
+  87 µs a call before, 2 µs now.
+- **Great buildings and city walls in steps** where there is no worker
+  (`?pueblos=principal`): `monumentGeometrySteps`, `buildCityWallSteps`,
+  `vertexOcclusionSteps`, `prismOcclusionSteps`. Babilonia's wall was one
+  step of 158-165 ms (676-873 ms with the CPU 4x slower); it is now 13-22 ms
+  at full speed and no longer among the slowest at 4x. The 23 geometries
+  compared were byte-identical before and after. Seen once at full speed,
+  not explained: "towns jerusalen 14", 621 ms, at -1000.
+- **The temple mount's gates** stand on the ground measured against the
+  walls as they are (monuments.ts `SILL`, `HULDA`, `ROBINSON`,
+  `WILSON_GROUND`). The Huldah steps follow the hill, the other gates have
+  a sill with steps, and the east gate came down some 55 m to where its road
+  arrives. build.mjs holds no heights and was not changed. No street
+  reaches Barclay's gate: the nearest is 40 m away.
+- **West of the platform**: Robinson's stair on open arches down to the
+  street; Wilson's bridge slopes to the western hill and ends square; both
+  in a darker stone than the mount. Pictures for the owner:
+  `bench/results/towns/west-3km-before-after.png`.
+- **Terraces, not pedestals**: a house on a slope stands on a terrace a
+  little wider than itself, a lower one before it over a big drop, with
+  steps to its door (townBuild.ts `footing`), in the masonry's fieldstone
+  and lit as the houses are (webgpu/blocks.ts `stone`). Some 0.5 million
+  more triangles in Jerusalén's streets; still 60 fps, GPU 0.7 ms.
+- **The temple's courts** (`templeCourt`, `soreg`): gate houses with gilded
+  doors, pilasters, storerooms, porticoes, treasury chests, the way through
+  from the Women's Court, and paving in slabs of near tones. Not drawn: the
+  14 and 15 steps between the courts (they all stand at one level, and the
+  temple model with them).
+- **Babilonia** (`brickPalace`, `precinctWall`): palaces and Esagila with
+  courts, buttresses and glazed gates; one wall round the ziggurat's
+  precinct. The three courts are fewer than the real palace's five.
+- **Shared courtyards** (townPlan.ts `packHousesSteps` `compounds`): two or
+  three houses round a yard with a wall to the street, an oven and often a
+  mill. Only in the generated towns, whose houses therefore all moved
+  (Hebrón -1000: 290 houses before, 260 now; Nazaret 30 E.C.: 84, 79). Researched towns keep theirs.
+- **After the swap**: name tags, highways, farmland and plants follow the
+  towns a part a frame (scene.ts `afterTownsSteps`). On the phone proxy
+  the swap's frame was 149-373 ms; its parts now add up to 19-45 ms plus
+  the models' list (7-22 ms before). The longest parts left are the name
+  tags' index (46-102 ms before, now a frame of its own) and
+  `ecology.setRoads` (41-107 ms).
+- **Far towns as cards or one merged mesh (PA #21): measured, not built.**
+  From 3, 6 and 12 km over Jerusalén 30 E.C. every house is already a card
+  (3,300-3,600 of them), and all the houses are 3-7 of the 60-80 draws: a
+  merged mesh or fewer houses would not clearly lower either. What was
+  dropped from afar is the new door steps, left out past 2 km (cities.ts
+  `show`).
+- **Gólgota against the town plan** (looked at, nothing moved): in 30 E.C.
+  the plan draws the second wall from Perspicacia's map «La Jerusalén del
+  primer siglo» (it-2 p. 542; `fcRing` in jerusalem/build.mjs), compared
+  with the TNM's B12. The place (31.778, 35.23) falls 5.8 m inside it. The
+  research's own Gólgota (31.77751, 35.2286) is 40.7 m outside the wall, as
+  B12 has it: the point looks wrong (rounded to three decimals), not the
+  plan.
+
+#### Design note: things placed along the painted streets
+
+The owner's idea, not started. What there is: `Street` (points and width)
+for every town, `pointGrid` for the nearest street, `taken` / `onStairs` /
+`houses` for what is occupied, and seven separate loops in townBuild.ts that
+each place one kind of thing with their own tests (yards, stalls, well,
+presses, carts, threshing floor, courtyards).
+
+1. **Slots.** Walk each street once and give slots along both edges: place,
+   way to the street, free width and depth, slope, and a role from where it
+   is (gate, market, crossing, lane, dead end, beside a door).
+2. **One occupancy grid** for houses, great buildings, stairs, yards and
+   props, asked and filled by everything that places.
+3. **Rules as data**: a prop, the roles it fits, its room, how often, its
+   ages and peoples (a trough by a gate, jars by a door, a bench at a
+   crossing). A pad is a slot that also paints the ground under it, through
+   `paintable()` as the streets are.
+4. **Seeds**: pick by `hashOf` the slot's place, never by the town's seeded
+   draws, or every house after it moves.
+5. **Order**: slots and grid first with nothing new placed (the fingerprints
+   must not change), then the yards and stalls moved over one at a time,
+   then new props. All of it in the worker; no renderer in its imports.

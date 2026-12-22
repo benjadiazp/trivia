@@ -21,7 +21,8 @@
 // the level of its highest corner.
 import * as THREE from "three";
 import townData from "@/data/towns.json";
-import { Builder, withOcclusion } from "./buildings";
+import { Builder } from "./buildings";
+import { vertexOcclusionSteps } from "./vertexAO";
 
 // What the great buildings of a land were built of (cityProfiles.ts gives the
 // houses the same): Mesopotamia's of fired brick laid in bitumen
@@ -36,6 +37,7 @@ for (const town of ((townData as { towns?: TownLook[] }).towns ?? (townData as u
     if (style !== "mesopotamia" && style !== "egypt") continue;
     for (const b of era.buildings ?? []) if (!b.model) BUILT_OF.set(b.id, style === "mesopotamia" ? "fired" : "mud");
   }
+BUILT_OF.set("cerca-etemenanki", "fired"); // added by townBuild.ts, not in towns.json
 // Brick as masonry.ts reads it (warm and saturated: red fired, tan mud).
 const BRICK = { fired: new THREE.Color("#a5663f"), mud: new THREE.Color("#b8956a") };
 
@@ -117,6 +119,183 @@ function windows(b: Builder, x0: number, x1: number, z: number, h: number, rows:
 function court(b: Builder, W: number, D: number, h: number, paved: string) {
   b.box(-W / 2, 0, -D / 2, W / 2, 0.25, D / 2, paved, 0.03);
   enclosure(b, -W / 2, -D / 2, W / 2, D / 2, Math.max(2.4, h), 1.4, ASHLAR, Math.min(10, W / 6), 0, true);
+}
+
+/**
+ * A court of Herodes' temple (plans/research/jerusalem.md, from B11 and
+ * Perspicacia «Templo»): its wall on a plinth, with pilasters and a cornice;
+ * gate houses on the north and south; in the Women's Court a storeroom in
+ * each corner, porticoes along the sides and the 13 treasury chests. In its
+ * frame +z is the front (east).
+ */
+function templeCourt(b: Builder, W: number, D: number, h: number, women: boolean) {
+  const X = W / 2;
+  const Z = D / 2;
+  if (!women) court(b, W, D, h, PAVING);
+  else {
+    // As court(), with a gateway at the back too: the way on into the inner
+    // courts, its bronze doors standing open.
+    const T = 1.4;
+    const g = Math.min(10, W / 6) / 2;
+    b.box(-X, 0, -Z, X, 0.25, Z, PAVING, 0.03);
+    const wall = (x0: number, z0: number, x1: number, z1: number) => {
+      b.box(x0, 0, z0, x1, h, z1, ASHLAR);
+      b.box(x0, h, z0, x1, h + 0.35, z1, CEDAR);
+    };
+    wall(-X, -Z, -X + T, Z);
+    wall(X - T, -Z, X, Z);
+    for (const z of [-Z, Z - T]) {
+      wall(-X + T, z, -g, z + T);
+      wall(g, z, X - T, z + T);
+    }
+    for (const s of [-1, 1]) b.box(Math.min(s * g, s * (g - 0.3)), 0.25, -Z + T, Math.max(s * g, s * (g - 0.3)), 9, -Z + T + g - 0.4, "#8a5f2e", 0.02);
+  }
+  const TRIM = "#e2d8c0";
+  for (const s of [-1, 1]) {
+    const side = (a: number, c: number, y0: number, y1: number, z0: number, z1: number, hex: string) => b.box(Math.min(s * a, s * c), y0, z0, Math.max(s * a, s * c), y1, z1, hex, 0.02);
+    side(X, X + 0.7, 0, 1.4, -Z, Z, TRIM);
+    side(X, X + 0.5, h - 1.2, h - 0.5, -Z, Z, TRIM);
+    for (let z = -Z + 2; z < Z - 2; z += 5) side(X, X + 0.4, 1.4, h - 1.2, z, z + 1.1, STONE);
+    // The gate houses, taller than the wall, their doors plated with gold.
+    for (const z of women ? [0] : [-Z * 0.6, 0, Z * 0.6]) {
+      side(X - 4, X + 1.6, 0, h + 2.5, z - 5, z + 5, ASHLAR);
+      side(X - 4.3, X + 1.9, h + 2.5, h + 3.2, z - 5.3, z + 5.3, TRIM);
+      side(X + 1.6, X + 1.75, 0, 8.6, z - 2.9, z + 2.9, TRIM);
+      side(X + 1.7, X + 1.9, 0, 8, z - 2.2, z + 2.2, GOLD);
+      side(X + 1.85, X + 1.95, 0, 8, z - 0.12, z + 0.12, DARK);
+    }
+  }
+  // The front, both sides of its gateway.
+  const gate = Math.min(10, W / 6) / 2;
+  for (const s of [-1, 1]) {
+    const across = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, hex: string) => b.box(Math.min(s * x0, s * x1), y0, z0, Math.max(s * x0, s * x1), y1, z1, hex, 0.02);
+    across(gate + 3, X, 0, 1.4, Z, Z + 0.7, TRIM);
+    across(gate + 3, X, h - 1.2, h - 0.5, Z, Z + 0.5, TRIM);
+    for (let x = gate + 5; x < X - 1.5; x += 5) across(x, x + 1.1, 1.4, h - 1.2, Z, Z + 0.4, STONE);
+    across(gate, gate + 3, 0, h + 2.5, Z - 2.5, Z + 1.2, ASHLAR);
+  }
+  b.box(-gate - 3.3, h + 2.5, Z - 2.8, gate + 3.3, h + 3.6, Z + 1.5, TRIM, 0.02);
+  if (!women) return;
+  const room = 12;
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const x0 = sx < 0 ? -X + 1.4 : X - 1.4 - room;
+      const z0 = sz < 0 ? -Z + 1.4 : Z - 1.4 - room;
+      b.box(x0, 0, z0, x0 + room, 5, z0 + room, STONE, 0.02);
+      b.box(x0 - 0.2, 5, z0 - 0.2, x0 + room + 0.2, 5.5, z0 + room + 0.2, TRIM, 0.02);
+      b.box(x0 + room / 2 - 0.9, 0, sz < 0 ? z0 + room : z0 - 0.08, x0 + room / 2 + 0.9, 2.8, sz < 0 ? z0 + room + 0.08 : z0, DARK, 0);
+    }
+  // The porticoes between the storerooms, north and south.
+  const z1 = Z - 1.4 - room;
+  for (const s of [-1, 1]) {
+    const x = s * (X - 6.4);
+    for (let z = -z1 + 1.5; z <= z1 - 1; z += 4) b.round(x, z, 0.4, 0, 5, "#efe9dc", 8);
+    b.box(Math.min(x - s * 0.7, s * (X - 1.4)), 5, -z1, Math.max(x - s * 0.7, s * (X - 1.4)), 5.6, z1, ROOF, 0.02);
+    for (let i = 0; i < (s < 0 ? 7 : 6); i++) b.round(s * (X - 8), -z1 + 3 + i * 4.5, 0.35, 0, 1.1, GOLD, 8);
+  }
+}
+
+/** A paved way or court laid in slices over a slope: paving with a kerb each side, no walls. */
+function pavedWay(b: Builder, W: number, D: number) {
+  b.box(-W / 2, 0, -D / 2, W / 2, 0.15, D / 2, PAVING, 0.03);
+  if (D < W) return;
+  for (const s of [-1, 1]) b.box(Math.min(s * (W / 2 - 0.8), (s * W) / 2), 0, -D / 2, Math.max(s * (W / 2 - 0.8), (s * W) / 2), 0.4, D / 2, STONE, 0.03);
+}
+
+/** A brick wall face with the shallow buttresses of Mesopotamia's great buildings, along the outside of a box. */
+function buttresses(b: Builder, x0: number, z0: number, x1: number, z1: number, h: number, step: number, out: number) {
+  for (let x = x0 + step / 2; x < x1 - step / 4; x += step) {
+    b.box(x - step / 5, 0, z0 - out, x + step / 5, h, z0, STONE, 0.03);
+    b.box(x - step / 5, 0, z1, x + step / 5, h, z1 + out, STONE, 0.03);
+  }
+  for (let z = z0 + step / 2; z < z1 - step / 4; z += step) {
+    b.box(x0 - out, 0, z - step / 5, x0, h, z + step / 5, STONE, 0.03);
+    b.box(x1, 0, z - step / 5, x1 + out, h, z + step / 5, STONE, 0.03);
+  }
+}
+
+/**
+ * Babilonia's palaces and its great temple: blank brick walls with
+ * buttresses, and inside them wings of rooms round several courts, one
+ * behind the other (the excavated Southern Palace has a row of five), each
+ * wing at its own height; the doors in tall recesses, the main ones framed
+ * in blue glazed brick. It was a ring of wall round bare earth.
+ */
+function brickPalace(b: Builder, W: number, D: number, H: number, courts: number, temple = false) {
+  const BLUE = "#2f5f8f";
+  const t = Math.min(16, Math.min(W, D) * 0.17);
+  const X = W / 2;
+  const Z = D / 2;
+  const block = (x0: number, z0: number, x1: number, z1: number, h: number) => {
+    b.box(x0, 0, z0, x1, h, z1, ASHLAR, 0.04);
+    // The roof of beaten earth inside its parapet.
+    b.box(x0 + 0.9, h, z0 + 0.9, x1 - 0.9, h + 0.1, z1 - 0.9, ROOF, 0.04);
+    b.box(x0, h, z0, x1, h + 1.1, z0 + 0.9, ASHLAR, 0.03);
+    b.box(x0, h, z1 - 0.9, x1, h + 1.1, z1, ASHLAR, 0.03);
+    b.box(x0, h, z0 + 0.9, x0 + 0.9, h + 1.1, z1 - 0.9, ASHLAR, 0.03);
+    b.box(x1 - 0.9, h, z0 + 0.9, x1, h + 1.1, z1 - 0.9, ASHLAR, 0.03);
+  };
+  // A door in a face at z, looking to `out`.
+  const door = (x: number, z: number, out: number, w: number, h: number, frame: string) => {
+    const f = (a: number, c: number): [number, number] => [Math.min(z + out * a, z + out * c), Math.max(z + out * a, z + out * c)];
+    const [f0, f1] = f(0, 0.3);
+    const [d0, d1] = f(0.2, 0.4);
+    b.box(x - w, 0, f0, x + w, h + 2, f1, frame, 0.02);
+    b.box(x - w / 2, 0, d0, x + w / 2, h, d1, DARK, 0);
+  };
+  b.box(-X + 1, 0, -Z + 1, X - 1, 0.15, Z - 1, PAVING, 0.03);
+  // The long wings, and the cross wings between the courts.
+  block(-X, -Z, -X + t, Z, H);
+  block(X - t, -Z, X, Z, H);
+  const inner = X - t;
+  const pitch = (D - t) / courts;
+  for (let i = 0; i <= courts; i++) {
+    const z0 = -Z + i * pitch;
+    const last = i === courts;
+    // A temple's holy room stands high at the back, a palace's throne room between its courts.
+    const h = temple ? (i === 0 ? H * 1.3 : H * 0.85) : i === 1 ? H * 1.2 : last ? H : H * 0.8;
+    block(-inner, z0, inner, z0 + t, h);
+    const main = temple ? i === 0 : i === 1;
+    if (!last) door(0, z0 + t, 1, main ? 7 : 4, Math.min(h - 3, main ? 9 : 6), main ? BLUE : STONE);
+    if (i > 0 && !last) door(0, z0, -1, 4, 6, STONE);
+    if (last) door(0, z0, -1, 5, 6, STONE);
+    // Doors of the rooms along the court's sides.
+    if (last) continue;
+    for (const s of [-1, 1])
+      for (let z = z0 + t + 5; z < z0 + pitch - 4; z += 8) b.box(Math.min(s * inner, s * (inner - 0.12)), 0, z - 0.9, Math.max(s * inner, s * (inner - 0.12)), 3.2, z + 0.9, DARK, 0);
+  }
+  buttresses(b, -X, -Z, X, Z, H - 1.2, 7, 0.8);
+  // The gate between two towers, its front glazed blue.
+  for (const s of [-1, 1]) {
+    const [x0, x1] = [Math.min(s * 5, s * 14), Math.max(s * 5, s * 14)];
+    b.box(x0, 0, Z - 5, x1, H + 4, Z + 3, ASHLAR, 0.03);
+    crenels(b, x0, x1, Z + 2.2, Z + 3, H + 4, ASHLAR);
+    crenels(b, x0, x1, Z - 5, Z - 4.2, H + 4, ASHLAR);
+    b.box(x0 + 0.8, 2, Z + 3, x1 - 0.8, H + 1, Z + 3.1, BLUE, 0.02);
+  }
+  door(0, Z, 1, 7, 9, BLUE);
+}
+
+/** The wall round the ziggurat's precinct, 7 m high, with buttresses and a gate each side. */
+function precinctWall(b: Builder, W: number, D: number) {
+  const X = W / 2;
+  const Z = D / 2;
+  const T = 5;
+  const [y0, h, gate] = [-4, 7, 5];
+  for (const s of [-1, 1])
+    for (const k of [-1, 1]) {
+      b.box(Math.min(k * gate, k * X), y0, Math.min(s * Z, s * (Z - T)), Math.max(k * gate, k * X), h, Math.max(s * Z, s * (Z - T)), ASHLAR, 0.03);
+      b.box(Math.min(s * X, s * (X - T)), y0, Math.min(k * gate, k * (Z - T)), Math.max(s * X, s * (X - T)), h, Math.max(k * gate, k * (Z - T)), ASHLAR, 0.03);
+      // A tower each side of every gate.
+      b.box(Math.min(k * gate, k * (gate + 7)), y0, Math.min(s * (Z + 1.5), s * (Z - T - 1.5)), Math.max(k * gate, k * (gate + 7)), h + 4, Math.max(s * (Z + 1.5), s * (Z - T - 1.5)), ASHLAR, 0.03);
+      b.box(Math.min(s * (X + 1.5), s * (X - T - 1.5)), y0, Math.min(k * gate, k * (gate + 7)), Math.max(s * (X + 1.5), s * (X - T - 1.5)), h + 4, Math.max(k * gate, k * (gate + 7)), ASHLAR, 0.03);
+    }
+  for (const s of [-1, 1])
+    for (let v = 20; v < X - 6; v += 12)
+      for (const k of [-1, 1]) {
+        b.box(k * v - 1.5, y0, Math.min(s * Z, s * (Z + 0.8)), k * v + 1.5, h - 0.8, Math.max(s * Z, s * (Z + 0.8)), STONE, 0.03);
+        b.box(Math.min(s * X, s * (X + 0.8)), y0, k * v - 1.5, Math.max(s * X, s * (X + 0.8)), h - 0.8, k * v + 1.5, STONE, 0.03);
+      }
 }
 
 function hallOfPillars(b: Builder, W: number, D: number, H: number, rows: number) {
@@ -249,8 +428,20 @@ function templeMount(b: Builder, W: number, D: number, H: number, shape?: number
       b.face(A0, C0, C1, A1, "#b9ad92");
       b.face(A0, A1, C1, C0, "#b9ad92");
     }
-  // The esplanade, paved.
-  b.prism(outline, H, H + 0.2, PAVING, inner, 0.02);
+  // The esplanade, paved (Perspicacia; Josefo: with stones of many colours):
+  // large slabs of a few near tones, instead of one bare sheet. The
+  // slabs are the surface itself, at the old paving's height, so nothing
+  // lies over anything and flickers from afar.
+  b.prism(outline, H, H + 0.05, PAVING, inner, 0.02);
+  const CELL = 5;
+  const tones = [PAVING, "#cdc2aa", "#c4b9a2", "#c7bca4"];
+  const slab = (x0: number, z0: number, x1: number, z1: number, hex: string) => b.face([x0, H + 0.2, z0], [x0, H + 0.2, z1], [x1, H + 0.2, z1], [x1, H + 0.2, z0], hex);
+  for (let x = inner[0], i = 0; x < inner[2] - 0.01; x += CELL, i++)
+    for (let z = inner[1], k = 0; z < inner[3] - 0.01; z += CELL, k++) {
+      const x1 = Math.min(inner[2], x + CELL);
+      const z1 = Math.min(inner[3], z + CELL);
+      slab(x, z, x1, z1, tones[(i * i * 3 + k * 7 + ((i * k) % 5)) % tones.length]);
+    }
   templeGates(b, H, wall);
 }
 
@@ -268,7 +459,8 @@ function templeMount(b: Builder, W: number, D: number, H: number, shape?: number
  *   (x −181) and Warren's (x +60) at the street; Wilson's Arch (x −89), the
  *   bridge over the Tiropeón to the upper city (perhaps the Coponio gate);
  * - north: Tadi (z +11; its place is invented in the research);
- * - east: the east gate (x +91), where the Golden Gate stands by tradition.
+ * - east: the east gate (x +91), where the Golden Gate stands by tradition,
+ *   at the ground, where the road up from the Cedrón ends.
  * Shut doors are not shown: openings in dark wood under stone lintels.
  */
 function templeGates(b: Builder, H: number, wall: MountWalls) {
@@ -292,65 +484,203 @@ function templeGates(b: Builder, H: number, wall: MountWalls) {
       b.box(along + w / 2, y0, a2, along + w / 2 + 1, y1, c2, LINTEL, 0.02);
     }
   };
-  // The ground outside each gate, in this frame (metres; 0 is the highest
-  // corner, where the platform's own base ends): measured on the map's
-  // terrain at the near relief (Jerusalén 30 E.C., 12 m out from each wall).
-  // The real drops are about two thirds of these (the relief is drawn 1.5×
-  // near the camera), so the platform stands as tall over the valleys as
-  // the drawn ground makes it.
-  const G = { doble: -38, triple: -45, robinson: -41, barclay: -33, wilson: -16, warren: -12, tadi: -13 };
-  const BURIED = 8;
-  // South: the Huldah gates, double and triple (each opening its own arch),
-  // at the top of the steps up from the Ofel.
-  for (const [mid, n, w, g] of [
-    [-50, 2, 5.5, G.doble],
-    [7.5, 3, 4.8, G.triple],
-  ] as const) {
-    const sill = g + 3;
-    for (let k = 0; k < n; k++) {
-      const along = mid + (k - (n - 1) / 2) * (w + 1.6);
-      opening("x", wall.S(along), -1, along, w, sill, sill + 7);
+  // A stone sill in front of a gate, level with its threshold, down into the
+  // ground: on a cross slope no gap shows under the lower side.
+  const sill = (axis: "x" | "z", at: number, out: number, along: number, w: number, y: number, reach = 1.8) => {
+    const [a, c] = [Math.min(at, at + out * reach), Math.max(at, at + out * reach)];
+    // With three steps down round it, where the ground falls away.
+    for (let i = 0; i < 4; i++) {
+      const g = 1.4 + i * 0.6;
+      const [a2, c2] = out > 0 ? [a, c + i * 0.6] : [a - i * 0.6, c];
+      if (axis === "x") b.box(a2, y - BURIED, along - w / 2 - g, c2, y - i * 0.35, along + w / 2 + g, TREAD, 0.03);
+      else b.box(along - w / 2 - g, y - BURIED, a2, along + w / 2 + g, y - i * 0.35, c2, TREAD, 0.03);
     }
-    const half = (n * (w + 1.6)) / 2 + 3;
-    const S = wall.S(mid);
-    for (let i = 0; i < 6; i++) b.box(S - 18 + i * 3, g - BURIED, mid - half, S, g + ((i + 1) * 3) / 6, mid + half, "#c9bea6", 0.03);
+  };
+  // South: the Huldah gates, double and triple (each opening its own arch),
+  // at the top of the steps up from the Ofel. The steps follow the hill
+  // under them (HULDA), so they end at the street at its foot.
+  for (const g of HULDA) {
+    for (let k = 0; k < g.n; k++) {
+      const along = g.mid + (k - (g.n - 1) / 2) * (g.w + 1.6);
+      opening("x", wall.S(along), -1, along, g.w, g.high[0] + 0.15, g.high[0] + 7.15);
+    }
+    const S = wall.S(g.mid);
+    for (let d = 0; d < g.reach - 1e-6; d += TREAD_DEPTH) {
+      const y = profile(g.high, d) + 0.15;
+      // The first tread runs in under the gate: the wall slants.
+      b.box(S - d - TREAD_DEPTH, profile(g.high, d) - BURIED, g.z0, d ? S - d : S + 0.6, y, g.z1, TREAD, 0.03);
+    }
+    // The treads follow the higher side of the hill: a few steeper ones more
+    // at the foot, for the side where the ground lies lower.
+    const foot = profile(g.high, g.reach);
+    for (let i = 1; i <= 7; i++) b.box(S - g.reach - i * 0.45, foot - BURIED, g.z0, S - g.reach - (i - 1) * 0.45, foot + 0.15 - i * 0.35, g.z1, TREAD, 0.03);
   }
   // West, at the street of the Tiropeón: Barclay's and Warren's gates.
-  opening("z", wall.Wst(-181), -1, -181, 5.5, G.barclay + 0.3, G.barclay + 9);
-  opening("z", wall.Wst(60), -1, 60, 5, G.warren + 0.3, G.warren + 8);
-  // Robinson's Arch: from a gate high in the wall (at the Royal Portico's
-  // level), a span out to a pier, and a stairway down from it southward to
-  // the street on its smaller arches.
-  const ry = H - 9;
-  const rg = G.robinson;
-  const Wst = wall.Wst(-229);
-  opening("z", Wst, -1, -229, 6, ry, ry + 6);
-  b.box(-236, ry - 2, Wst - 15, -222, ry, Wst, ASHLAR, 0.02);
-  b.box(-236, rg - BURIED, Wst - 22, -222, ry, Wst - 15, ASHLAR, 0.03);
-  const steps = 22;
-  for (let i = 0; i < steps; i++) {
-    const x1 = -236 - i * 3.6;
-    const top = ry + (rg - ry) * ((i + 1) / (steps + 1));
-    b.box(x1 - 3.6, rg - BURIED, Wst - 22, x1, top, Wst - 15, "#c9bea6", 0.03);
-  }
+  opening("z", wall.Wst(-181), -1, -181, 5.5, SILL.barclay, SILL.barclay + 8.7);
+  sill("z", wall.Wst(-181), -1, -181, 5.5, SILL.barclay);
+  opening("z", wall.Wst(60), -1, 60, 5, SILL.warren, SILL.warren + 7.7);
+  sill("z", wall.Wst(60), -1, 60, 5, SILL.warren);
+  robinsonStair(b, H, wall.Wst(-229), opening);
   // Wilson's Arch: the gate at the court's level, the bridge out from it.
-  opening("z", wall.Wst(-89), -1, -89, 7, H - 8, H - 2);
-  wilsonBridge(b, wall.Wst(-89), H - 2, G.wilson - BURIED - 10);
-  // North: Tadi, at the ground there. East: the east gate at the court's
-  // level, a double opening.
-  opening("x", wall.N(11), 1, 11, 4.5, G.tadi + 0.3, G.tadi + 7);
-  for (const k of [-1, 1]) opening("z", wall.E(91 + k * 4.4), 1, 91 + k * 4.4, 5.2, H - 12, H - 3);
+  opening("z", wall.Wst(-89), -1, -89, 7, H - 2, H + 4);
+  wilsonBridge(b, wall.Wst(-89), H - 2);
+  // North: Tadi. East: the east gate, a double opening. Both at the ground,
+  // where the roads out of them start.
+  opening("x", wall.N(11), 1, 11, 4.5, SILL.tadi, SILL.tadi + 6.7);
+  sill("x", wall.N(11), 1, 11, 4.5, SILL.tadi);
+  for (const k of [-1, 1]) opening("z", wall.E(91 + k * 3.6), 1, 91 + k * 3.6, 5.2, SILL.este, SILL.este + 8.5);
+  sill("z", wall.E(91), 1, 91, 12.4, SILL.este);
+}
+
+// The ground at the gates, in the mount's frame (metres; 0 is the highest
+// corner, where the platform's own base ends): measured on the map's terrain
+// at the near relief (Jerusalén 30 E.C.), at the foot of the walls as they
+// stand on the research's four corners (2026-12-23; until then these were
+// the heights 12 m out from the older box). The real drops are about two
+// thirds of these (the relief is drawn 1.5× near the camera), so the
+// platform stands as tall over the valleys as the drawn ground makes it.
+// Each is the highest ground across the gate: its threshold.
+const SILL = { barclay: -30.8, warren: -11.6, tadi: -12.7, este: -37.1 };
+const BURIED = 8;
+const TREAD = "#a8987a";
+const TREAD_DEPTH = 0.75;
+
+/** The value `d` metres along a list measured every `every` metres. */
+function profile(list: number[], d: number, every = 2) {
+  const i = Math.max(0, Math.min(list.length - 1.001, d / every));
+  const k = Math.floor(i);
+  return list[k] + (list[k + 1] - list[k]) * (i - k);
+}
+
+/**
+ * The Huldah gates' steps: `high` the highest ground across them, every 2 m
+ * out from the south wall (the hill falls to the east too: the steps stand
+ * on a cheek of masonry on that side).
+ */
+const HULDA = [
+  { mid: -50, n: 2, w: 5.5, z0: -60.5, z1: -39.5, reach: 21, high: [-34.2, -34.7, -35.3, -35.9, -36.5, -37.1, -37.7, -38.3, -38.9, -39.5, -40.1, -40.7] },
+  { mid: 7.5, n: 3, w: 4.8, z0: -5, z1: 20, reach: 21, high: [-38.3, -38.7, -39.2, -39.7, -40.2, -40.9, -41.6, -42.4, -43.1, -43.9, -44.6, -45.3] },
+];
+
+/**
+ * Robinson's Arch: from a gate high in the wall (at the Royal Portico's
+ * level) one wide arch out to a pier, and from the pier a stairway south
+ * down to the Tiropeón's street, carried on arches that get lower with it
+ * (plans/research/jerusalem.md (f)). See-through, so from afar it reads as a
+ * stair in front of the wall and not as a part of it.
+ */
+const ROBINSON = {
+  X0: -236,
+  X1: -222,
+  SPAN: 15,
+  PIER: 7,
+  /** How far the stair falls each metre. */
+  FALL: 0.82,
+  BAY: 9,
+  POST: 3,
+  /** The highest ground under the stair every 5 m south from the pier. */
+  GROUND: [-41.9, -42.2, -42.5, -42.9, -43.5, -44.1, -44.6, -45.2, -45.8, -46.6, -47.5, -48.3, -49.1, -49.7, -50.2, -50.5, -50.8, -51.1, -51.7, -52.7],
+};
+/** Where Robinson's stair meets the street, metres south of its pier, for a court H high. */
+const robinsonRun = (H: number) => {
+  let d = 0;
+  while (d < 95 && H - 9 - d * ROBINSON.FALL > profile(ROBINSON.GROUND, d, 5) + 0.3) d += TREAD_DEPTH;
+  return d;
+};
+type Opening = (axis: "x" | "z", at: number, out: number, along: number, w: number, y0: number, y1: number) => void;
+function robinsonStair(b: Builder, H: number, wall: number, opening: Opening) {
+  const { X0, X1, SPAN, PIER, FALL, BAY, POST, GROUND } = ROBINSON;
+  const top = H - 9;
+  const z1 = wall - SPAN;
+  const z0 = z1 - PIER;
+  const deep = (d: number) => profile(GROUND, d, 5) - BURIED;
+  opening("z", wall, -1, -229, 6, top, top + 6);
+  // The great arch from the wall to the pier, and the pier.
+  archAlongZ(b, X0, X1, wall, SPAN, top - 1.4, top - 0.4, BRIDGE);
+  b.box(X0, top - 0.4, z1, X1, top, wall, TREAD, 0.02);
+  b.box(X0, deep(0), z0, X1, top, z1, BRIDGE, 0.03);
+  // The parapets of the landing.
+  b.box(X1 - 0.6, top, z0, X1, top + 1.1, wall, BRIDGE, 0.02);
+  b.box(X0, top, z0, X1, top + 1.1, z0 + 0.6, BRIDGE, 0.02);
+  const run = robinsonRun(H);
+  const height = (d: number) => top - d * FALL;
+  for (let d = 0; d < run; d += TREAD_DEPTH) {
+    const y = height(d + TREAD_DEPTH);
+    b.box(X0 - d - TREAD_DEPTH, y - 1.6, z0 + 0.6, X0 - d, y, z1 - 0.6, TREAD, 0.03);
+    // Its parapets, in the bridge's stone, step with it.
+    for (const [a, c] of [
+      [z0, z0 + 0.6],
+      [z1 - 0.6, z1],
+    ])
+      b.box(X0 - d - TREAD_DEPTH, y - 1.6, a, X0 - d, y + 1.1, c, BRIDGE, 0.02);
+  }
+  // The arches under it, each lower than the last, on posts down to the
+  // street; solid where no one could walk under.
+  for (let d = 0; d < run; d += BAY + POST) {
+    const end = Math.min(run, d + BAY);
+    const crown = height(end) - 2;
+    const clear = crown - profile(GROUND, end, 5);
+    if (clear < 3 || end - d < BAY) {
+      b.box(X0 - run, deep(run), z0, X0 - d, Math.min(crown, height(run) - 0.2), z1, BRIDGE, 0.03);
+      // Up to the treads, in steps.
+      for (let e = d; e < run; e += TREAD_DEPTH) b.box(X0 - e - TREAD_DEPTH, deep(e), z0, X0 - e, height(e + TREAD_DEPTH) - 1.5, z1, BRIDGE, 0.02);
+      break;
+    }
+    const r = BAY / 2;
+    // A slice under each tread, so that no gap shows between them.
+    const SLICES = Math.round(BAY / TREAD_DEPTH);
+    for (let k = 0; k < SLICES; k++) {
+      const off = ((k + 0.5) / SLICES - 0.5) * BAY;
+      const y = crown - r + Math.sqrt(Math.max(0, r * r - off * off));
+      const e = d + ((k + 1) * BAY) / SLICES;
+      b.box(X0 - e, y, z0, X0 - d - (k * BAY) / SLICES, height(e) - 1.5, z1, BRIDGE, 0.02);
+    }
+    const post = Math.min(run, end + POST);
+    b.box(X0 - post, deep(post), z0, X0 - end, height(post) - 1.5, z1, BRIDGE, 0.03);
+    for (let e = end; e < post - TREAD_DEPTH - 1e-6; e += TREAD_DEPTH) b.box(X0 - e - TREAD_DEPTH, height(post) - 1.5, z0, X0 - e, height(e + TREAD_DEPTH) - 1.5, z1, BRIDGE, 0.02);
+  }
+}
+
+/** A round arch spanning `span` west (−z) from `from`: its soffit in slices, filled up to `top`. */
+function archAlongZ(b: Builder, x0: number, x1: number, from: number, span: number, crown: number, top: number, hex: string) {
+  const r = span / 2;
+  const SLICES = 10;
+  for (let k = 0; k < SLICES; k++) {
+    const off = ((k + 0.5) / SLICES - 0.5) * span;
+    const y = crown - r + Math.sqrt(Math.max(0, r * r - off * off));
+    b.box(x0, y, from - (k + 1) * (span / SLICES), x1, top, from - k * (span / SLICES), hex, 0.02);
+  }
+}
+
+/**
+ * The ground the gates' stairs stand on, in the mount's frame (metres), for
+ * the town to keep houses off (townBuild.ts); `tops`, how high people stand
+ * on the Huldah steps, in slabs.
+ */
+export function mountStairs(H: number, shape?: number[]) {
+  const wall = mountWalls(0, 0, shape);
+  const w0 = wall.Wst(-229);
+  const boxes = [{ x0: ROBINSON.X0 - robinsonRun(H), x1: ROBINSON.X1, z0: w0 - ROBINSON.SPAN - ROBINSON.PIER, z1: w0 }];
+  const tops: { x0: number; x1: number; z0: number; z1: number; y: number }[] = [];
+  for (const g of HULDA) {
+    const S = wall.S(g.mid);
+    boxes.push({ x0: S - g.reach, x1: S, z0: g.z0, z1: g.z1 });
+    for (let d = 0; d < g.reach - 1e-6; d += 1.5) tops.push({ x0: S - d - 1.5, x1: S - d, z0: g.z0, z1: g.z1, y: profile(g.high, d + 0.75) + 0.1 });
+  }
+  return { boxes, tops };
 }
 
 /**
  * The ground under Wilson's bridge, in the mount's frame (metres; 0 is its
  * highest corner), every 10 m west from the platform's west wall: measured
- * on the map's terrain at the near relief (Jerusalén 30 E.C.), as `G` above,
- * to 190 m; on from there at the slope it had. The drawn western hill is
- * lower than the court (the real upper city stood about level with it), so
- * the road reaches it only some 250 m out.
+ * as SILL above. The drawn western hill is lower than the court (the real
+ * upper city stood about level with it): its top is 240 m out and 15 m below
+ * the road at the wall.
  */
-const WILSON_GROUND = [-16, -16, -17, -17, -17, -17, -17, -17, -16, -14, -13, -12, -9, -7, -5, -2, 1, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26];
+const WILSON_GROUND = [-15.6, -15.8, -16, -16.1, -16.3, -16.1, -16, -16.1, -14.8, -13.2, -12.2, -10.1, -7.6, -5.5, -2.8, 0.2, 3, 5.3, 7.3, 9.4, 10.7, 11.9, 13, 13.3, 12.9, 12.5, 12.1, 11.7, 11.3, 11.5];
+// The bridges' stone and their roads, a little darker and warmer than the
+// mount's walls: all in one pale stone they merged with it from 3 km.
+const BRIDGE = "#b7a685";
 
 /**
  * Wilson's bridge (plans/research/jerusalem.md (f); Perspicacia «Puerta»,
@@ -358,68 +688,67 @@ const WILSON_GROUND = [-16, -16, -17, -17, -17, -17, -17, -17, -16, -14, -13, -1
  * the court's level from the upper city across the Tiropeón to the
  * mount's west wall. Archaeology finds it a row of arches, the one against
  * the wall (the arch named after Wilson) about 13 m across and the bridge
- * some 15 m broad. Drawn as round arches on square piers until the western
- * hill rises to the road, where the causeway runs on into it; built as one
- * piece across, so seen from the west it reads as a road on arches, not a
- * tower. In the mount's frame: −z is west, the bridge spans x −96 to −82.
+ * some 15 m broad. Drawn as round arches on square piers; the road falls
+ * gently from the court's level to the top of the drawn western hill, which
+ * is lower than the real one, and runs on along the ground there (level, its
+ * end hung 17 m in the air). In the mount's frame: −z is west, the bridge
+ * spans x −96 to −82.
  */
-const wilsonGround = (out: number) => {
-  const i = Math.max(0, Math.min(WILSON_GROUND.length - 1.001, out / 10));
-  const k = Math.floor(i);
-  return WILSON_GROUND[k] + (WILSON_GROUND[k + 1] - WILSON_GROUND[k]) * (i - k);
+const wilsonGround = (out: number) => profile(WILSON_GROUND, out, 10);
+const WILSON = { X0: -96, X1: -82, SPAN: 13, PIER: 4, LEVEL: 34, LANDS: 236 };
+// The road over the ground it runs on (m): enough that the hill, which is not
+// level across it, doesn't come through.
+const ROAD_OVER = 1.6;
+/** The road's height `out` metres west of the wall, `deck` high there. */
+const wilsonRoad = (deck: number, out: number) => {
+  const { LEVEL, LANDS } = WILSON;
+  if (out >= LANDS) return wilsonGround(out) + ROAD_OVER;
+  const k = Math.max(0, (out - LEVEL) / (LANDS - LEVEL));
+  return deck + (wilsonGround(LANDS) + ROAD_OVER - deck) * k;
 };
-const WILSON = { X0: -96, X1: -82, SPAN: 13, PIER: 4 };
-/** How far west of the wall the bridge's spans reach (metres), for a court H high (as wilsonBridge lays them). */
-const wilsonReach = (H: number) => {
-  const crown = H - 2 - 1.4;
-  let at = 0;
-  for (let n = 0; n < 17; n++) {
-    at += WILSON.SPAN + WILSON.PIER;
-    if (wilsonGround(at) > crown - 2) break;
-  }
-  return at;
-};
+/** How far west of the wall the road is drawn (metres). */
+const WILSON_REACH = 289;
 /**
  * Where Wilson's bridge stands, in the mount's frame (metres): across x0-x1,
  * from the west wall's z westward `length` (the road on into the hill
  * included). The town keeps houses out of it (townBuild.ts).
  */
-export function wilsonFootprint(H: number, shape?: number[]) {
+export function wilsonFootprint(shape?: number[]) {
   const z1 = mountWalls(0, 0, shape).Wst(-89);
-  return { x0: WILSON.X0, x1: WILSON.X1, z0: z1 - wilsonReach(H) - 8, z1 };
+  return { x0: WILSON.X0, x1: WILSON.X1, z0: z1 - WILSON_REACH - 8, z1 };
 }
 
-function wilsonBridge(b: Builder, wall: number, deck: number, deep: number) {
+function wilsonBridge(b: Builder, wall: number, deck: number) {
   const { X0, X1, SPAN, PIER } = WILSON;
-  const crown = deck - 1.4;
-  const r = SPAN / 2;
-  const spring = crown - r;
-  const groundAt = wilsonGround;
-  // Spans west from the wall until the hill is up at the arches' crown.
-  let at = 0;
-  for (let n = 0; n < 17; n++) {
+  const road = (out: number) => wilsonRoad(deck, out);
+  const end = WILSON_REACH + 8;
+  for (let at = 0; at < end; at += SPAN + PIER) {
     const z0 = wall - at;
     const z1 = z0 - SPAN;
-    // The arch: its soffit in slices, the spandrel above it to the road.
-    const SLICES = 10;
-    for (let k = 0; k < SLICES; k++) {
-      const u = (k + 0.5) / SLICES;
-      const off = (u - 0.5) * SPAN;
-      const y = spring + Math.sqrt(Math.max(0, r * r - off * off));
-      b.box(X0, y, z0 - (k + 1) * (SPAN / SLICES), X1, deck - 0.4, z0 - k * (SPAN / SLICES), ASHLAR, 0.02);
-    }
-    // A string course at the springing, a pier to the next span.
-    b.box(X0 - 0.3, spring - 0.5, z1 - PIER, X1 + 0.3, spring, z1, "#e2d8c0", 0.02);
-    b.box(X0, deep, z1 - PIER, X1, spring - 0.5, z1, ASHLAR, 0.03);
-    b.box(X0, spring, z1 - PIER, X1, deck - 0.4, z1, ASHLAR, 0.02);
-    at += SPAN + PIER;
-    if (groundAt(at) > crown - 2) break;
+    const far = at + SPAN + PIER;
+    // An arch while there is room to walk under it, then a solid causeway.
+    const crown = road(at + SPAN) - 1.8;
+    const deep = Math.min(wilsonGround(at), wilsonGround(far)) - BURIED;
+    if (crown - wilsonGround(at + SPAN) > 3) {
+      const spring = crown - SPAN / 2;
+      archAlongZ(b, X0, X1, z0, SPAN, crown, road(at + SPAN) - 0.4, BRIDGE);
+      // A string course at the springing (where it is over the ground), the pier to the next span.
+      if (spring > wilsonGround(far)) b.box(X0 - 0.3, spring - 0.5, z1 - PIER, X1 + 0.3, spring, z1, "#d9cdb2", 0.02);
+      b.box(X0, deep, z1 - PIER, X1, road(far) - 0.4, z1, BRIDGE, 0.03);
+    } else b.box(X0, deep, wall - Math.min(far, end), X1, Math.min(road(at), road(Math.min(far, end))) - 0.4, z0, BRIDGE, 0.03);
+    // The road and its parapets, sloping.
+    const a = wall - Math.min(far, end);
+    const ya = road(Math.min(far, end));
+    const y0 = road(at);
+    b.slope(X0, X1, a, ya, z0, y0, 1, TREAD);
+    b.slope(X0, X0 + 0.6, a, ya + 1.1, z0, y0 + 1.1, 1.1, BRIDGE);
+    b.slope(X1 - 0.6, X1, a, ya + 1.1, z0, y0 + 1.1, 1.1, BRIDGE);
   }
-  // The road and its parapets, on into the hill a little.
-  const end = wall - at - 8;
-  b.box(X0, deck - 0.4, end, X1, deck, wall, PAVING, 0.02);
-  b.box(X0, deck, end, X0 + 0.6, deck + 1.1, wall, ASHLAR, 0.02);
-  b.box(X1 - 0.6, deck, end, X1, deck + 1.1, wall, ASHLAR, 0.02);
+  // Its end, square: a pier at each parapet, and steps down to the street.
+  const last = wall - end;
+  const y = road(end);
+  for (const x of [X0 - 0.3, X1 - 1.3]) b.box(x, y - BURIED, last - 0.8, x + 1.6, y + 1.7, last + 0.8, BRIDGE, 0.02);
+  for (let i = 0; i < 8; i++) b.box(X0 + 1.3, y - BURIED, last - (i + 1) * 0.6, X1 - 1.3, y - (i + 1) * 0.35, last - i * 0.6, TREAD, 0.03);
 }
 
 function stoa(b: Builder, W: number, D: number, H: number, rows: number) {
@@ -446,6 +775,12 @@ function soreg(b: Builder, W: number, D: number) {
     [W / 2 - 0.4, -D / 2, W / 2, D / 2],
   ])
     b.box(x0, 0, z0, x1, h, z1, "#efe9dc", 0.02);
+  // Posts along it, and the warning stones by its openings (Perspicacia «Templo»; Hechos 21:28).
+  for (const s of [-1, 1]) {
+    for (let x = -W / 2; x <= W / 2; x += 5) if (s < 0 || Math.abs(x) > 4) b.box(x - 0.25, 0, s * (D / 2 - 0.2) - 0.25, x + 0.25, h + 0.3, s * (D / 2 - 0.2) + 0.25, "#ddd3bb", 0.02);
+    for (let z = -D / 2 + 5; z < D / 2; z += 5) b.box(s * (W / 2 - 0.2) - 0.25, 0, z - 0.25, s * (W / 2 - 0.2) + 0.25, h + 0.3, z + 0.25, "#ddd3bb", 0.02);
+    b.box(s * 5 - 0.45, 0, D / 2, s * 5 + 0.45, 1.7, D / 2 + 0.25, "#f4f0e6", 0.01);
+  }
 }
 
 function temple(b: Builder, W: number, D: number, H: number) {
@@ -479,6 +814,19 @@ function ruin(b: Builder, W: number, D: number) {
  * high, standing on a base `base` metres high (a slope's difference).
  */
 export function monument(id: string, W: number, D: number, H: number, base: number, shape?: number[]) {
+  const steps = monumentGeometrySteps(id, W, D, H, base, shape);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * The same in steps of a few milliseconds, for the towns built on the main
+ * thread's frame budget (townMonuments.ts): the temple mount or a palace in
+ * one go took over 100 ms, most of it the occlusion of its vertices.
+ */
+export function* monumentGeometrySteps(id: string, W: number, D: number, H: number, base: number, shape?: number[]): Generator<string, THREE.BufferGeometry, undefined> {
   const b = new Builder(id.length * 977);
   const top = new Builder(id.length * 131);
   // The stone base up to the highest corner (the temple mount's walls go down
@@ -490,6 +838,11 @@ export function monument(id: string, W: number, D: number, H: number, base: numb
   else if (id.startsWith("portico-salomon") || id.startsWith("porticos")) stoa(on, W, D, H, 2);
   else if (id === "portico-columnas") stoa(on, W, D, H, 2);
   else if (id === "soreg") soreg(on, W, D);
+  else if (id === "patio-mujeres" || id === "patios-israel-sacerdotes") templeCourt(on, W, D, H, id === "patio-mujeres");
+  else if (id === "via-procesional" || id === "recinto-etemenanki") pavedWay(on, W, D);
+  else if (id === "cerca-etemenanki") precinctWall(on, W, D);
+  else if (id === "palacio-babilonia" || id === "palacio-verano") brickPalace(on, W, D, H, 3);
+  else if (id === "esagila") brickPalace(on, W, D, H, 2, true);
   else if (id === "casa-bosque-libano") hallOfPillars(on, W, D, H, 3);
   else if (id === "portico-trono") hallOfPillars(on, W, D, H, 2);
   else if (id.startsWith("patio") || id.startsWith("gran-patio") || id.startsWith("recinto")) court(on, W, D, H, PAVING);
@@ -509,21 +862,25 @@ export function monument(id: string, W: number, D: number, H: number, base: numb
     on.round(0, 0, Math.min(W, D) / 2, 0, 0.3, "#c7b088", 20);
     on.round(1, -1, 1.4, 0.3, 0.9, "#d9c27a", 10, true);
   } else palace(on, W, D, H);
+  yield "shape";
   // Lift what stands on the base onto it.
-  const g = mergeLifted(b, top, base > 0.3 ? base : 0, BUILT_OF.get(id));
-  return g;
+  return yield* mergeLifted(b, top, base > 0.3 ? base : 0, BUILT_OF.get(id));
 }
 
-function mergeLifted(base: Builder, top: Builder, lift: number, brick?: "fired" | "mud") {
+function* mergeLifted(base: Builder, top: Builder, lift: number, brick?: "fired" | "mud"): Generator<string, THREE.BufferGeometry, undefined> {
   const pos = [...base.pos];
   const col = [...base.col];
   for (let i = 0; i < top.pos.length; i += 3) pos.push(top.pos[i], top.pos[i + 1] + lift, top.pos[i + 2]);
-  col.push(...top.col);
+  for (const c of top.col) col.push(c);
   if (brick) toBrick(col, brick);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
+  yield "normals";
   // Corners, colonnades, the foot of a wall on a court: occlusion per vertex.
-  return withOcclusion(g, [...base.solids, ...top.solids.map((s) => ({ ...s, y0: s.y0 + lift, y1: s.y1 + lift }))]);
+  const solids = [...base.solids, ...top.solids.map((s) => ({ ...s, y0: s.y0 + lift, y1: s.y1 + lift }))];
+  const ao = yield* vertexOcclusionSteps(g.getAttribute("position").array as Float32Array, g.getAttribute("normal").array as Float32Array, solids);
+  g.setAttribute("aAO", new THREE.BufferAttribute(ao, 1));
+  return g;
 }

@@ -496,7 +496,7 @@ export async function createMapScene(
   scene.add(routeGroup);
 
   // --- Cities: small 3D towns, as they were in the year shown ---------------------
-  setGpuBlocks(gpu.blockNodeMaterial as unknown as () => THREE.Material);
+  setGpuBlocks(gpu.blockNodeMaterial as unknown as (stone?: boolean) => THREE.Material);
   const cities = createCities(
     {
       scene,
@@ -795,9 +795,13 @@ export async function createMapScene(
   disposables.push(camp);
   let lastCamp = performance.now() / 1000;
   let hearthKey = "";
+  let hearthSeen: ReturnType<typeof towns.hearths> | null = null;
   let hearthStops: (() => void)[] = [];
   const lightHearths = () => {
     const list = towns.hearths();
+    // The same list until the towns near the camera change (towns.ts).
+    if (list === hearthSeen) return;
+    hearthSeen = list;
     const key = list.map((h) => `${h.x.toFixed(4)},${h.z.toFixed(4)}`).join(";");
     if (key === hearthKey) return;
     hearthKey = key;
@@ -1091,12 +1095,28 @@ export async function createMapScene(
   townsToPaint = () => towns.paintable();
   towns.onModels((list) => {
     townModels = list;
+    // One list a frame (changeModels), with whatever else changed in it.
+    changeModels();
+    // What follows the towns, a part a frame just after them: all in the
+    // swap's own frame it was most of a 340 ms one on a slow phone. A newer
+    // swap starts it again from the top.
+    afterTowns?.cancel();
+    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1 });
+  });
+  let afterTowns: WorkHandle | null = null;
+  // Kept outside the steps: a run cancelled between the roads and the plants
+  // must not lose that the ways are new.
+  let newWays = false;
+  function* afterTownsSteps(list: typeof townModels): Generator<unknown, void, undefined> {
     inspect.setTown(list, towns.blocks());
+    yield "inspect";
     // The highways stop at the gates of the towns built now.
     roads.reground();
     // Their farmland, and no trees in the streets of a town just built.
     const r = roads.paths();
-    const newWays = ecology.setRoads(r.key, r.list);
+    yield "paths";
+    newWays = ecology.setRoads(r.key, r.list) || newWays;
+    yield "roads";
     if (farmland.setTowns(towns.countryside(), currentYear) || newWays) vegetation.reset();
     // The grass, shrubs and flowers round the camera laid again off the new ways.
     if (newWays) {
@@ -1104,9 +1124,9 @@ export async function createMapScene(
       cover.reground();
       flora.reground();
     }
+    newWays = false;
     requestRender();
-    changeModels();
-  });
+  }
   disposables.push(models, towns);
   let currentYear = NaN;
   let lastZones = "";
@@ -1377,7 +1397,7 @@ export async function createMapScene(
     // From very high up the towns are specks that would only flicker.
     cities.group.visible = distance < 140 && !today && !pv;
     // The real-size towns, at every distance, in place of the old symbols.
-    towns.setFocus(controls.target.x, controls.target.z);
+    towns.setFocus(controls.target.x, controls.target.z, camera.position.distanceTo(controls.target));
     towns.setShown(!today && !pv);
     cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.

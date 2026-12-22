@@ -22,6 +22,8 @@
 export type Solid = { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number };
 
 const CELL = 2;
+// Vertices worked out in one step of vertexOcclusionSteps (~2 ms).
+const STEP_VERTICES = 2000;
 const DIRS = 12;
 const DISTANCES = [0.35, 0.9];
 const WEIGHTS = [1, 0.6];
@@ -40,7 +42,18 @@ for (let i = 0; i < DIRS; i++) {
  * and a normal are worked out once.
  */
 export function vertexOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, solids: Solid[]): Float32Array {
-  if (!solids.length) return new Float32Array(pos.length / 3);
+  const steps = vertexOcclusionSteps(pos, nor, solids);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** The same in steps of a few milliseconds (a great building has tens of thousands of vertices). */
+export function* vertexOcclusionSteps(pos: ArrayLike<number>, nor: ArrayLike<number>, solids: Solid[]): Generator<string, Float32Array, undefined> {
+  const count = pos.length / 3;
+  const out = new Float32Array(count);
+  if (!solids.length) return out;
   // The blocks by cell of the ground plan.
   const grid = new Map<number, number[]>();
   const key = (cx: number, cz: number) => cx * 73856093 + cz * 19349663;
@@ -62,7 +75,13 @@ export function vertexOcclusion(pos: ArrayLike<number>, nor: ArrayLike<number>, 
     }
     return 0;
   };
-  return occlusionBy(pos, nor, inside, HEMI, DISTANCES, WEIGHTS);
+  yield "ao grid";
+  const seen = new Map<number, number>();
+  for (let v = 0; v < count; v += STEP_VERTICES) {
+    occlusionBy(pos, nor, inside, HEMI, DISTANCES, WEIGHTS, v, Math.min(count, v + STEP_VERTICES), undefined, 1, out, seen);
+    yield "ao";
+  }
+  return out;
 }
 
 /**
@@ -104,7 +123,9 @@ export function* prismOcclusionSteps(
   const PCELL = 4;
   const grid = new Map<number, number[]>();
   const key = (cx: number, cz: number) => cx * 73856093 + cz * 19349663;
-  prisms.forEach((p, i) => {
+  for (let i = 0; i < prisms.length; i++) {
+    if (i % 2000 === 1999) yield "wall ao grid";
+    const p = prisms[i];
     let x0 = Infinity;
     let x1 = -Infinity;
     let z0 = Infinity;
@@ -122,7 +143,7 @@ export function* prismOcclusionSteps(
         if (list) list.push(i);
         else grid.set(k, [i]);
       }
-  });
+  }
   // Inside a convex quad: on the same side of all four edges.
   const inQuad = (c: [number, number][], x: number, z: number) => {
     let sign = 0;

@@ -64,7 +64,14 @@ export function createTownWalls(deps: TownWallsDeps) {
   const drawWalls = () => {
     const built = deps.built();
     const now = new Set(built);
-    for (const [b, m] of wallMeshes) if (!now.has(b)) group.remove(m);
+    // A town that no longer stands keeps its walls only here, in case its year
+    // comes back (towns.ts cache): off the GPU, which held every walled town
+    // seen so far. Standing again, the same geometry is uploaded again.
+    for (const [b, m] of wallMeshes)
+      if (!now.has(b) && m.parent) {
+        group.remove(m);
+        m.geometry.dispose();
+      }
     for (const b of built) {
       const m = wallMesh(b);
       if (m && !m.parent) group.add(m);

@@ -144,7 +144,7 @@ export function createTowns(ctx: TownContext) {
   };
   const group = new THREE.Group();
   ctx.scene.add(group);
-  const blockLayer = createBlockLayer(group, { shadows: ctx.shadows });
+  const blockLayer = createBlockLayer(group, { shadows: ctx.shadows, stone: true });
   let year = NaN;
   let near = false;
   let built: Built[] = [];
@@ -265,6 +265,9 @@ export function createTowns(ctx: TownContext) {
     extents.set(b, r);
     return r;
   };
+  // The towns whose smoke was last listed, and the list (hearths()).
+  let hearthTowns: Built[] = [];
+  let hearthList: { x: number; z: number; camp: boolean }[] = [];
   const isNear = (b: Built) => !!focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < REACH;
   // Phones (memory.ts): a town past WALL_REACH (15 km) is built without its
   // walls (their geometry and relief were ~175 MB for every walled town on
@@ -722,6 +725,9 @@ export function createTowns(ctx: TownContext) {
       if (!tintOff && !tinted.has(b)) {
         tinted.add(b);
         for (const m of b.models) m.tint = houseTint(m.model, b.id, m.position.x, m.position.z);
+        // A step a town: all of a year's towns in one took 60-115 ms on a slow phone.
+        pause();
+        yield "finish";
       }
     const nextCrossings: Map<string, [number, number][]>[] = [];
     for (const b of next) {
@@ -735,6 +741,12 @@ export function createTowns(ctx: TownContext) {
     const showBlocks = yield* blockLayer.prepareSteps(allBlocks.filter((k) => !k.monument));
     // The swap, at once.
     const tFinish = performance.now();
+    // For the bench (towns.mjs --mode year): what each part of it takes.
+    let tPart = tFinish;
+    const part = (name: string) => {
+      performance.measure?.(`swap:${name}`, { start: tPart });
+      tPart = performance.now();
+    };
     if (job === j) job = null;
     raiseWalls();
     for (const x of j.list) {
@@ -758,11 +770,15 @@ export function createTowns(ctx: TownContext) {
     }
     crossings = nextCrossings;
     keepPads(new Map(built.map((b) => [b.id, b.pads])));
+    part("keep");
     showBlocks();
+    part("blocks");
     attachMonuments(monuments);
     drawWalls();
     applyFall();
+    part("walls");
     syncCrowds(next);
+    part("crowds");
     const tChange = performance.now();
     onChange(built.flatMap((b) => b.models));
     const end = performance.now();
@@ -830,24 +846,33 @@ export function createTowns(ctx: TownContext) {
     layouts: () => built.map((b) => ({ id: b.id, outline: b.poly, center: b.center, taken: b.taken, houses: b.houses })),
     /**
      * Where smoke rises in the towns near the camera: a few bread ovens in
-     * each town, a campfire in each camp. Key changes when the set changes.
+     * each town, a campfire in each camp. Asked every frame at street level:
+     * the same list comes back until the towns near the camera change (a
+     * rebuilt town is a new object), and only then are they looked through.
      */
     hearths() {
+      let n = 0;
+      let same = true;
+      for (const b of built) if (isNear(b)) same = hearthTowns[n++] === b && same;
+      if (same && n === hearthTowns.length) return hearthList;
+      hearthTowns = built.filter(isNear);
       const out: { x: number; z: number; camp: boolean }[] = [];
-      for (const b of built) {
-        if (!isNear(b)) continue;
-        const camp = cache.get(b.id)?.models.some((m) => m.model === "tent") ?? false;
+      for (const b of hearthTowns) {
+        const camp = b.models.some((m) => m.model === "tent");
         if (camp) out.push({ x: b.center[0], z: b.center[1], camp: true });
         const step = Math.max(1, Math.floor(b.houses.length / 5));
         for (let i = 0; i < b.houses.length && out.length < 40; i += step) out.push({ x: b.houses[i][0], z: b.houses[i][1], camp: false });
       }
-      return out;
+      return (hearthList = out);
     },
     /** The towns built at real size now (their symbols step aside). */
     standing: () => new Set(built.map((b) => b.id)),
-    /** Where the camera looks: the towns within reach are built. */
-    setFocus(x: number, z: number) {
+    /** Where the camera looks (and from how far, in world units): the towns within reach are built. */
+    setFocus(x: number, z: number, away = 0) {
       focus = { x, z };
+      // The steps up to the houses' doors, thousands of them, are under a
+      // pixel past 2 km.
+      blockLayer.show("steps", away < 2000 * METER);
       if (near && !job && built.some(stale)) rebuild();
       wallDetail();
     },

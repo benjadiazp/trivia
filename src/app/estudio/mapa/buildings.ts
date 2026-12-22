@@ -96,6 +96,17 @@ export class Builder {
   face(a: number[], b: number[], c: number[], d: number[], hex: string) {
     this.quad(a, b, c, d, this.c.set(hex).clone());
   }
+  /** A slab `t` thick over [x0,x1]×[z0,z1] whose top slopes from `y0` at z0 to `y1` at z1. */
+  slope(x0: number, x1: number, z0: number, y0: number, z1: number, y1: number, t: number, hex: string) {
+    const c = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * 0.04);
+    const lo = Math.min(y0, y1);
+    this.solids.push({ x0, y0: lo - t, z0, x1, y1: lo, z1 });
+    this.quad([x0, y0, z0], [x0, y1, z1], [x1, y1, z1], [x1, y0, z0], c.clone().multiplyScalar(1.08));
+    this.quad([x0, y0 - t, z0], [x0, y1 - t, z1], [x0, y1, z1], [x0, y0, z0], c);
+    this.quad([x1, y1 - t, z1], [x1, y0 - t, z0], [x1, y0, z0], [x1, y1, z1], c);
+    this.quad([x0, y1 - t, z1], [x1, y1 - t, z1], [x1, y1, z1], [x0, y1, z1], c);
+    this.quad([x1, y0 - t, z0], [x0, y0 - t, z0], [x0, y0, z0], [x1, y0, z0], c);
+  }
   /** A gable roof along x over [x0,x1]×[z0,z1], from height y up by h. */
   gable(x0: number, z0: number, x1: number, z1: number, y: number, h: number, hex: string) {
     // Its eaves shade the walls under them: the bottom layer of the roof as a block.
