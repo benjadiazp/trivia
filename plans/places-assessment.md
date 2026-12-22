@@ -365,7 +365,7 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     Ofrá, Sansón at Zorá, Urías at Rabá, Jehosafat at Tecoa.
   - For the owner to review. Sites Perspicacia calls uncertain, marked so:
     Ofrá (Afula), Nob (monte Scopus), Jabés-Galaad, Abel-Meholá,
-    Ramot-Galaad, Zóar (the B3 point), Betfagué (tradition), Fenice
+    Ramot-Galaad, Zóar (es-Safi), Betfagué (tradition), Fenice
     (Lutro). Kebar's point only marks the area. `from` years of Menfis
     (1737), Hierápolis (190) and Cirene (630) are estimates, as is 1467
     for the towns first named in the judges' days. All sizes are guesses.
