@@ -505,8 +505,20 @@ export type WallOptions = {
 const BURY = 1.0;
 const STUB = 1.2;
 
-export function buildCityWall(o: WallOptions): CityWall | null {
-  const started = performance.now();
+/**
+ * In steps of a few milliseconds (Babilonia's walls took ~150 ms in one go
+ * where the towns are built on the main thread): every few dozen stations or
+ * segments, every few towers, each gate.
+ */
+export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall | null, undefined> {
+  // Its own time, without the frames between its steps (`ms`, for ?depurar).
+  let ms = 0;
+  let since = performance.now();
+  const rest = (name: string) => {
+    ms += performance.now() - since;
+    return name;
+  };
+  const resume = () => (since = performance.now());
   const lines = o.lines.filter((l) => l.points.length >= 2);
   if (!lines.length) return null;
   const all = lines.flatMap((l) => l.points);
@@ -603,14 +615,14 @@ export function buildCityWall(o: WallOptions): CityWall | null {
 
   const ringLine = lines.find((l) => l.closed && !l.inner);
   const ringPath = ringLine ? pathOf(ringLine.points.map(toLocal), true, [0, 0]) : null;
-  lines.forEach((line, lineIndex) => {
+  for (const [lineIndex, line] of lines.entries()) {
     const spec: WallSpec = line.inner ? { ...o.spec, thick: o.spec.thick * 0.75, height: o.spec.height * 0.85, towerEvery: o.spec.towerEvery * 1.5 } : o.spec;
     let path = pathOf(line.points.map(toLocal), line.closed, [0, 0]);
     // Where the ring runs just outside the temple mount, its corners are drawn
     // in onto the mount, so the stretch along it is cut below and the wall
     // meets the mount at its corners instead of standing in front of it.
     if (skip && line.closed && !line.inner) path = pathOf(hugSkip(path, (x, z) => skip(...world(x, z))), true, [0, 0]);
-    if (path.L < 4) return;
+    if (path.L < 4) continue;
     const { L, sgn } = path;
     const h = spec.thick / 2;
     const cuts: [number, number][] = [];
@@ -746,8 +758,15 @@ export function buildCityWall(o: WallOptions): CityWall | null {
         return [fx, fz];
       });
       const at = (k: number, u: number): XZ => [st[k].x + mit[k][0] * u, st[k].z + mit[k][1] * u];
+      yield rest("wall stations");
+      resume();
       // The ground under each station, across the wall.
-      const g = st.map((_, k) => {
+      const g: { lo: number; hi: number; mid: number }[] = [];
+      for (let k = 0; k < N; k++) {
+        if (k % 128 === 127) {
+          yield rest("wall ground");
+          resume();
+        }
         let lo = Infinity;
         let hi = -Infinity;
         for (const u of [-h - 0.4, 0, h + 0.4 + spec.glacis]) {
@@ -757,8 +776,8 @@ export function buildCityWall(o: WallOptions): CityWall | null {
           hi = Math.max(hi, y);
         }
         const [x, z] = at(k, 0);
-        return { lo, hi, mid: ground(x, z) };
-      });
+        g.push({ lo, hi, mid: ground(x, z) });
+      }
       const stAnchor = st.map((p, k) => anchorAt(p.x, p.z, g[k].mid));
       // A dip between stations must not open a gap under the wall.
       const between = seg.map((_, k) => ground((st[k].x + st[k + 1].x) / 2, (st[k].z + st[k + 1].z) / 2));
@@ -809,6 +828,10 @@ export function buildCityWall(o: WallOptions): CityWall | null {
         geo.quad(y(h - p, T), y(h, T), y(h, T + ph), y(h - p, T + ph), want);
       };
       for (let k = 0; k < N - 1; k++) {
+        if (k % 64 === 63) {
+          yield rest("wall faces");
+          resume();
+        }
         const s = seg[k];
         const T0 = top[k];
         const k1 = k + 1;
@@ -905,6 +928,7 @@ export function buildCityWall(o: WallOptions): CityWall | null {
       // Clear of a gate's own towers at the run's ends.
       const margin = spec.towerW * 0.85 + spec.towerW / 2 + 2;
       let last = -Infinity;
+      let towers = 0;
       for (let k = 0; k < N; k++) {
         const fromEnd = Math.min(st[k].s - run.a, run.b - st[k].s);
         if (!run.loop && fromEnd < margin) continue;
@@ -916,6 +940,10 @@ export function buildCityWall(o: WallOptions): CityWall | null {
         if (st[k].s - last < spec.towerW + 2) continue;
         if (run.loop && k === N - 1) continue;
         last = st[k].s;
+        if (++towers % 16 === 0) {
+          yield rest("wall towers");
+          resume();
+        }
         let tx = (a?.tx ?? 0) + (b?.tx ?? 0);
         let tz = (a?.tz ?? 0) + (b?.tz ?? 0);
         const tl = Math.hypot(tx, tz) || 1;
@@ -970,7 +998,9 @@ export function buildCityWall(o: WallOptions): CityWall | null {
       const [wx, wz] = world(q.x, q.z);
       house = { x: wx, z: wz, out: [sgn * q.tz, -sgn * q.tx] };
     }
-  });
+    yield rest("wall gates");
+    resume();
+  }
 
   if (!main.n) return null;
   for (let i = 0; i < collider.segs.length; i += 2) {
@@ -993,10 +1023,20 @@ export function buildCityWall(o: WallOptions): CityWall | null {
   };
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(join(main.pos, detail.pos, 3), 3));
+  yield rest("wall arrays");
+  resume();
   geometry.setAttribute("normal", new THREE.BufferAttribute(join(main.nor, detail.nor, 3), 3));
+  yield rest("wall arrays");
+  resume();
   geometry.setAttribute("color", new THREE.BufferAttribute(join(main.col, detail.col, 3), 3));
+  yield rest("wall arrays");
+  resume();
   geometry.setAttribute("aDelay", new THREE.BufferAttribute(join(main.delay, detail.delay, 1), 1));
+  yield rest("wall arrays");
+  resume();
   geometry.setAttribute("aStub", new THREE.BufferAttribute(join(main.stub, detail.stub, 1), 1));
+  yield rest("wall arrays");
+  resume();
   // Ambient occlusion by vertex (masonry.ts reads aAO): where towers meet
   // the curtain, under the parapets, between merlons, and the foot of each
   // face by the ground at its anchor. The merlons themselves (detail) are
@@ -1046,7 +1086,8 @@ export function buildCityWall(o: WallOptions): CityWall | null {
     applied: new Float32Array(anchors.length / 3),
   };
   built.tris = total / 3;
-  built.ms = performance.now() - started;
+  rest("");
+  built.ms = ms;
   built.relief = relief;
   return built;
 }

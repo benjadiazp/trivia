@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import type { Instance } from "./cities";
 import { METER } from "./models";
-import { monument } from "./monuments";
+import { monumentGeometrySteps } from "./monuments";
 import { monumentKey } from "./townBuild";
 
 export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.Material, shadows?: boolean) {
@@ -26,7 +26,19 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
         const mo = k.monument!;
         const key = monumentKey(k);
         let g = monumentCache.get(key);
-        if (!g) monumentCache.set(key, (g = monument(mo.id, k.w / METER, k.d / METER, mo.height, mo.slope, mo.shape)));
+        // Made here only without the towns' worker (which sends it): in its own steps.
+        if (!g) {
+          const steps = monumentGeometrySteps(mo.id, k.w / METER, k.d / METER, mo.height, mo.slope, mo.shape);
+          for (;;) {
+            const r = steps.next();
+            if (r.done) {
+              monumentCache.set(key, (g = r.value));
+              break;
+            }
+            pause();
+            yield `monument ${mo.id} ${r.value}`;
+          }
+        }
         // Metres to world units, turned and set where the block stands.
         m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(k.x, k.y, k.z)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
         const p = g.clone().applyMatrix4(m);

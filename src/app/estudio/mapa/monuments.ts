@@ -21,7 +21,8 @@
 // the level of its highest corner.
 import * as THREE from "three";
 import townData from "@/data/towns.json";
-import { Builder, withOcclusion } from "./buildings";
+import { Builder } from "./buildings";
+import { vertexOcclusionSteps } from "./vertexAO";
 
 // What the great buildings of a land were built of (cityProfiles.ts gives the
 // houses the same): Mesopotamia's of fired brick laid in bitumen
@@ -479,6 +480,19 @@ function ruin(b: Builder, W: number, D: number) {
  * high, standing on a base `base` metres high (a slope's difference).
  */
 export function monument(id: string, W: number, D: number, H: number, base: number, shape?: number[]) {
+  const steps = monumentGeometrySteps(id, W, D, H, base, shape);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/**
+ * The same in steps of a few milliseconds, for the towns built on the main
+ * thread's frame budget (townMonuments.ts): the temple mount or a palace in
+ * one go took over 100 ms, most of it the occlusion of its vertices.
+ */
+export function* monumentGeometrySteps(id: string, W: number, D: number, H: number, base: number, shape?: number[]): Generator<string, THREE.BufferGeometry, undefined> {
   const b = new Builder(id.length * 977);
   const top = new Builder(id.length * 131);
   // The stone base up to the highest corner (the temple mount's walls go down
@@ -509,21 +523,25 @@ export function monument(id: string, W: number, D: number, H: number, base: numb
     on.round(0, 0, Math.min(W, D) / 2, 0, 0.3, "#c7b088", 20);
     on.round(1, -1, 1.4, 0.3, 0.9, "#d9c27a", 10, true);
   } else palace(on, W, D, H);
+  yield "shape";
   // Lift what stands on the base onto it.
-  const g = mergeLifted(b, top, base > 0.3 ? base : 0, BUILT_OF.get(id));
-  return g;
+  return yield* mergeLifted(b, top, base > 0.3 ? base : 0, BUILT_OF.get(id));
 }
 
-function mergeLifted(base: Builder, top: Builder, lift: number, brick?: "fired" | "mud") {
+function* mergeLifted(base: Builder, top: Builder, lift: number, brick?: "fired" | "mud"): Generator<string, THREE.BufferGeometry, undefined> {
   const pos = [...base.pos];
   const col = [...base.col];
   for (let i = 0; i < top.pos.length; i += 3) pos.push(top.pos[i], top.pos[i + 1] + lift, top.pos[i + 2]);
-  col.push(...top.col);
+  for (const c of top.col) col.push(c);
   if (brick) toBrick(col, brick);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
+  yield "normals";
   // Corners, colonnades, the foot of a wall on a court: occlusion per vertex.
-  return withOcclusion(g, [...base.solids, ...top.solids.map((s) => ({ ...s, y0: s.y0 + lift, y1: s.y1 + lift }))]);
+  const solids = [...base.solids, ...top.solids.map((s) => ({ ...s, y0: s.y0 + lift, y1: s.y1 + lift }))];
+  const ao = yield* vertexOcclusionSteps(g.getAttribute("position").array as Float32Array, g.getAttribute("normal").array as Float32Array, solids);
+  g.setAttribute("aAO", new THREE.BufferAttribute(ao, 1));
+  return g;
 }

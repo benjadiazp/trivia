@@ -13,7 +13,7 @@ import { cityProfile, dressOf, townStone } from "./cityProfiles";
 import { createCrowdSteps, type Crowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
-import { buildCityWall, gatesOnRing, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
+import { buildCityWallSteps, gatesOnRing, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps } from "./townPlan";
 import { cityRiver } from "./cityRiver";
 import { wilsonFootprint } from "./monuments";
@@ -570,7 +570,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   if (walled && !skipWall) {
     const platformsNow = platformBoxes;
     const ring: WallLine = { points: poly!, closed: true, inner: false, gates: planGatePoints, house: era.wallHouse ? ctx.project(era.wallHouse.lat, era.wallHouse.lon) : undefined };
-    wall = buildCityWall({
+    wall = yield* buildCityWallSteps({
       lines: [ring, ...innerLines.map((points, w): WallLine => ({ points, closed: false, inner: true, gates: [...innerPlanGates, ...innerGates[w]] }))],
       spec,
       ground: ctx.groundAt,
