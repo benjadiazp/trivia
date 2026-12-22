@@ -18,6 +18,8 @@ import type { CityRiverPlan } from "./cityRiver";
 /** What building a town asks of the map (the ground, the roads, the pads): the main thread's, or the worker's copy. */
 export type BuildContext = {
   project: (lat: number, lon: number) => [number, number];
+  /** Grows when the pads standing change the ground (sceneGround.ts updatePads). */
+  padsVersion?: () => number;
   /** Ground height (world units, current relief) at a world position. */
   groundAt: (x: number, z: number) => number;
   /** The ground before pads level it (pads.ts): where the pads' heights come from. */

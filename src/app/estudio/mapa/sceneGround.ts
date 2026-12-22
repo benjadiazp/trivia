@@ -436,6 +436,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     const key = allPads.map((p) => `${p.x.toFixed(6)},${p.z.toFixed(6)},${p.y.toFixed(6)},${p.hw.toFixed(6)},${p.hd.toFixed(6)},${p.limit.toFixed(6)}`).join(";");
     if (key === padKey) return;
     padKey = key;
+  let padVersion = 0;
     for (const t of padTiles.values()) padOne(t);
     // What else stands on the ground follows it (the towns have just been
     // built on it). Not the towns: they set the pads.
@@ -454,6 +455,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
       const a = level.sampleAt(tx * region.tile, ty * region.tile);
       const b = level.sampleAt(tx * region.tile + cols - 1, ty * region.tile + rows - 1);
       const box = new THREE.Box3(new THREE.Vector3(Math.min(a[0], b[0]), -1, Math.min(a[1], b[1])), new THREE.Vector3(Math.max(a[0], b[0]), 3, Math.max(a[1], b[1])));
+    padVersion++;
       tiles.set(key, { center: box.getCenter(new THREE.Vector3()).setY(0), box, status: "idle", wanted: false });
     }
     let levelMaterial: THREE.Material | null = null;
@@ -792,3 +794,4 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     },
   };
 }
+    padsVersion: () => padVersion,

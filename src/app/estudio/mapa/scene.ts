@@ -718,6 +718,7 @@ export async function createMapScene(
     crowds: gpuCrowds, // [crowds hook, #13]
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    padsVersion: ground.padsVersion,
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
     padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
@@ -1154,24 +1155,29 @@ export async function createMapScene(
   let lastCreation = lastTick;
   // Building a town again on new ground, at most every so often while zooming.
   let townTimer = 0;
-  // The areas of ground changed since the last time, or null: all of it.
-  let townAreas: THREE.Box3[] | null = [];
+  // The areas of ground changed since the last time, and whether the relief did: all of it.
+  let townAreas: THREE.Box3[] = [];
+  let reliefMoved = false;
   const regroundTowns = (areas?: THREE.Box3[]) => {
-    townAreas = areas && townAreas ? [...townAreas, ...areas] : null;
+    if (areas) townAreas = [...townAreas, ...areas];
+    else reliefMoved = true;
     clearTimeout(townTimer);
     townTimer = window.setTimeout(() => {
-      const changed = townAreas;
-      townAreas = [];
       // Once lumped into one task of up to 1.5 s: now a step each on the
       // frame budget (frameWork.ts), before the towns it sets building. A
       // newer change starts again from the top.
       regrounding?.cancel();
-      regrounding = work.add("reground", regroundSteps(changed), { priority: -1 });
+      regrounding = work.add("reground", regroundSteps(), { priority: -1 });
     }, 150);
   };
   let regrounding: WorkHandle | null = null;
-  function* regroundSteps(changed: THREE.Box3[] | null): Generator<unknown, void, undefined> {
-    towns.reground(changed ?? undefined);
+  function* regroundSteps(): Generator<unknown, void, undefined> {
+    // Taken as it starts: a run cancelled before that must not lose them.
+    const renewed = townAreas;
+    const whole = reliefMoved;
+    townAreas = [];
+    reliefMoved = false;
+    towns.reground(whole ? undefined : renewed, renewed);
     yield;
     // Finer ground: the ecology's tiles on the coarse data are worked out again.
     ecology.refine();
