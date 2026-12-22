@@ -369,6 +369,11 @@ export type StoryPlayer = {
   /** Shows a step at a given time, without playing it (for checking). */
   seek: (step: StoryStep, t: number) => void;
   stop: () => void;
+  /**
+   * Each frame of the map, for a step that has ended: its company stays where
+   * it arrived, sized again for the view as the user zooms.
+   */
+  settle: () => void;
   /** When the step playing began (performance.now()), for the music's clock. */
   startedAt: () => number;
   /**
@@ -437,6 +442,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
 
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
   let frame = 0;
+  // The step that has ended and whose people still stand there, the second it
+  // is held at and the size they were last drawn.
+  let resting: { step: StoryStep; build: Built; t: number; size: number } | null = null;
 
   type Built = {
     path: Path;
@@ -694,6 +702,20 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     return true;
   };
 
+  /**
+   * How tall the people are drawn. Symbolic sizes, like a strategy game: they
+   * stay readable at any zoom, never smaller than real people (1.8 m) when the
+   * camera is down among them. A directed step keeps one size: its shots move
+   * the camera, not the people. Once it has ended and the user has the camera
+   * again, that size is only the most they get: coming closer brings them down
+   * to life like the rest.
+   */
+  const sizeFor = (b: Built, over: boolean) => {
+    const seen = Math.min(0.6, Math.max(0.00018, ctx.camera.position.distanceTo(ctx.target()) * 0.022));
+    if (b.size == null) return seen;
+    return over && !ctx.cinema?.owns ? Math.min(b.size, seen) : b.size;
+  };
+
   const tmp = new THREE.Vector3();
 
   /** Draws a step's scene at time t (seconds). */
@@ -753,14 +775,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     w.marchers.forEach((m, i) => (m.yaw = marcherAt(ring, i, t, m.position)));
     w.shown = true;
   };
-  const at = (step: StoryStep, b: Built, t: number, live = true) => {
+  const at = (step: StoryStep, b: Built, t: number, live = true, over = false) => {
     // Copies given a clip (ModelInstance.clip: a soldier's fall) play it on this clock.
     clipClock.value = t;
     const T = b.duration;
-    // Symbolic sizes, like a strategy game: people stay readable at any zoom.
-    // Never smaller than real people (1.8 m) when the camera is down among them.
-    // A directed step keeps one size: its shots move the camera, not the people.
-    const s = b.size ?? Math.min(0.6, Math.max(0.00018, ctx.camera.position.distanceTo(ctx.target()) * 0.022));
+    const s = sizeFor(b, over);
     const crossing = !!b.part;
     const hasPursuit = step.effects.some((e) => e.type === "pursuit");
     const night = step.effects.some((e) => e.type === "night");
@@ -925,11 +944,27 @@ export function createStory(ctx: StoryContext): StoryPlayer {
 
   const stop = () => {
     cancelAnimationFrame(frame);
+    resting = null;
     const r = running;
     running = null;
     clear();
     ctx.requestRender();
     r?.resolve();
+  };
+
+  // Only a company on its way or a ship is sized by the view; the scripted
+  // scenes' people and Jericó's march have a size of their own.
+  const rest = (step: StoryStep, b: Built, t: number) => {
+    if ((b.members.length || b.ship) && !b.walls && !b.gabaon && !b.babylon && !b.tale) resting = { step, build: b, t, size: sizeFor(b, true) };
+  };
+  const settle = () => {
+    if (!resting || directed()) return;
+    const size = sizeFor(resting.build, true);
+    // Drawn again only for a change one could see: a still view costs nothing.
+    if (Math.abs(size / resting.size - 1) < 0.02) return;
+    resting.size = size;
+    at(resting.step, resting.build, resting.t, false, true);
+    ctx.requestRender();
   };
 
   const tick = () => {
@@ -941,6 +976,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       const r = running;
       running = null;
       // The company stays where it arrived until the next step.
+      rest(r.step, r.build, r.duration);
       r.resolve();
       return;
     }
@@ -980,9 +1016,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       const b = build(step);
       direct(step, b);
       at(step, b, t, false);
+      if (t >= b.duration) rest(step, b, b.duration);
       ctx.requestRender();
     },
     stop,
+    settle,
     startedAt: () => running?.start ?? performance.now(),
     kit: () => [group, gabaon.group, babylon.group, tales.group],
     dispose() {

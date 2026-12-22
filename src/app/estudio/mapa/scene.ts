@@ -1331,6 +1331,7 @@ export async function createMapScene(
     keepToGround();
     // Fog follows the zoom: close views stay crisp, far ones fade at the horizon.
     const distance = camera.position.distanceTo(controls.target);
+    story.settle();
     const lift = THREE.MathUtils.clamp(distance * 0.012, 0.0003, 0.05);
     if (Math.abs(lift - names.lift) > names.lift * 0.1) {
       const dy = lift - names.lift;
