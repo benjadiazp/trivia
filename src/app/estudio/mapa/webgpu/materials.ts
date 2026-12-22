@@ -47,7 +47,7 @@ import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonr
 import { GROUND_TILE, groundDetailUniforms } from "../groundDetail";
 import { detailPbr } from "./ground";
 import { reliefOn, shared, type N } from "./common";
-import { weatherOnSurface } from "./weather";
+import { dewed, weatherNodes, weatherOnSurface } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
 
 /** How deep the masonry's stones stand out, read from its picture (metres per unit of brightness). */
@@ -59,8 +59,10 @@ const MASONRY_COURSE_DEPTH = 0.08;
  * changes its colour before the weather (a house's tint per copy:
  * webgpu/models.ts). `roofs`: a house, whose snow lies by the lie of its
  * faces as well as by its normal picture (weatherOnSurface).
+ * `plant`: a tree or a shrub. Houses and plants take the dew, people and
+ * beasts don't.
  */
-export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (rgb: N) => N, roofs = false) {
+export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (rgb: N) => N, roofs = false, plant = false) {
   const m = new THREE.MeshStandardNodeMaterial();
   const keys = [
     "color", "map", "roughness", "metalness", "roughnessMap", "metalnessMap", "normalMap", "normalScale", "emissive", "emissiveMap",
@@ -75,8 +77,9 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (
   const w = roofs ? weatherOnSurface(max(normalWorld.y, normalWorldGeometry.y), true) : weatherOnSurface(normalWorld.y);
   const base: N = vec4(materialColor as N);
   const rgb: N = albedo ? albedo(base.rgb) : base.rgb;
-  m.colorNode = vec4(mix(rgb.mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), w.snow.mul(roofs ? 0.95 : 0.85)), base.a);
-  m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.mul(0.5)));
+  const damp: N = roofs || plant ? smoothstep(plant ? 0 : 0.5, 0.9, normalWorldGeometry.y) : null;
+  m.colorNode = vec4(mix((damp ? dewed(rgb, damp) : rgb).mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), w.snow.mul(roofs ? 0.95 : 0.85)), base.a);
+  m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.max(damp ? damp.mul(weatherNodes.dew).mul(0.6) : 0).mul(0.5)));
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and the probes.
   return withGi(m);
 }
@@ -157,7 +160,7 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const w = weatherOnSurface(n.y);
     // The material multiplies this by the face's own colour, so the snow is
     // divided by it: on an earth roof or a tan wall it came out tan.
-    return vec4(mix(lit.mul(float(1).sub(w.wet.mul(0.3).mul(opening.oneMinus()))), vec3(0.9, 0.92, 0.96).div(max(base, vec3(0.04))), w.snow.mul(opening.oneMinus())), 1);
+    return vec4(mix(dewed(lit, top.mul(opening.oneMinus())).mul(float(1).sub(w.wet.mul(0.3).mul(opening.oneMinus()))), vec3(0.9, 0.92, 0.96).div(max(base, vec3(0.04))), w.snow.mul(opening.oneMinus())), 1);
   })();
   m.roughnessNode = mix(mix(texA.g, 0.3, weatherOnSurface(n.y).wet.mul(0.8)), 0.92, opening);
   // The hollows (mortar joints, pits) see less of the sky.

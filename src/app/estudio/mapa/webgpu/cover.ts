@@ -6,10 +6,10 @@
 // copies that grow, drawn indirectly, is left for later: the patches are
 // small, and most copies that don't grow cost only their vertex stage.)
 import * as THREE from "three/webgpu";
-import { Fn, attribute, cos, float, floor, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, attribute, cos, float, floor, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, normalWorldGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { METER } from "../units";
 import { shared, u, type N } from "./common";
-import { weatherNodes } from "./weather";
+import { dewed, weatherNodes } from "./weather";
 import { withSkyVisibility } from "./gi"; // [gi hook, row 48]
 
 type V2 = { value: THREE.Vector2 };
@@ -78,7 +78,7 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
     );
   })();
   // Crops: stems greener below, the ears the crop's colour.
-  m.colorNode = crops ? vec4(mix(tint.mul(vec3(0.55, 0.75, 0.45)), tint, smoothstep(0.45, 0.8, tip)).mul(tip.mul(0.6).add(0.5)), 1) : vec4(tint.mul(tip.mul(0.75).add(0.45)), 1);
+  m.colorNode = crops ? vec4(dewed(mix(tint.mul(vec3(0.55, 0.75, 0.45)), tint, smoothstep(0.45, 0.8, tip)).mul(tip.mul(0.6).add(0.5)), tip), 1) : vec4(dewed(tint.mul(tip.mul(0.75).add(0.45)), tip), 1);
   // [gi hook, row 48] In a valley or a gorge, as dark as the ground under them.
   return withSkyVisibility(m);
 }
@@ -144,8 +144,8 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
   })();
   if (map) {
     const picture: N = texture(map, vec2(uv().x.mul(0.5).add(half), uv().y));
-    m.colorNode = vec4(picture.rgb.mul(tint), picture.a);
-  } else m.colorNode = vec4(tint, 1);
+    m.colorNode = vec4(dewed(picture.rgb.mul(tint), uv().y), picture.a);
+  } else m.colorNode = vec4(dewed(tint, normalWorldGeometry.y.max(0)), 1);
   return withSkyVisibility(m); // [gi hook, row 48]
 }
 
@@ -156,6 +156,7 @@ export function floraNodeMaterial(map: THREE.Texture, kinds: number) {
   // its own shadow.
   m.normalNode = normalViewGeometry;
   const kind: N = attribute("aKind", "float");
-  m.colorNode = texture(map, vec2(uv().x.add(kind).div(kinds), uv().y));
+  const picture: N = texture(map, vec2(uv().x.add(kind).div(kinds), uv().y));
+  m.colorNode = vec4(dewed(picture.rgb, uv().y), picture.a);
   return withSkyVisibility(m); // [gi hook, row 48]
 }

@@ -48,7 +48,6 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Weather
 
-- Dew only on the ground (not plants or roofs). weather. S. `webgpu/cover.ts`, `webgpu/materials.ts`.
 
 ### Post-processing and shadows
 

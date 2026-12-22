@@ -198,3 +198,11 @@ appendix B15 was not found by the search.
   lie of the face or its normal picture, from ~35° off the vertical. The
   stand-in blocks' tops too. Seen at Jerusalén in «Nieve» from 120 m, 1 km
   and 2.9 km. No cost measured (1 km: 0.683 ms of GPU before, 0.682 after).
+- **Dew on plants and roofs** (`webgpu/weather.ts` dewed, used by
+  `webgpu/materials.ts` and `webgpu/cover.ts`). At dawn in the dry months a
+  pale film on the roofs, the walls' tops, the trees' crowns, the grass's
+  tips, the shrubs, flowers and stones, glossier toward the low sun, with
+  single drops glinting within ~70 m. People and beasts take none; the far
+  cards don't show it. Nothing is worked out without dew. Cost at 6:36 in
+  Ab: 1.03-1.17 ms of GPU at Jerusalén against 1.14 before, 1.11-1.12
+  among the olives against 1.08: within the noise.

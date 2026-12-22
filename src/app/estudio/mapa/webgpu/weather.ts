@@ -409,6 +409,30 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
 const snowRagged = (ground: N): N => noise(ground.div(METER * 180)).sub(0.5).mul(260).add(noise(ground.div(METER * 25)).sub(0.5).mul(60));
 
 
+/**
+ * Dew on a thing's own colour (the ground has its own above): a pale film
+ * where the drops lie thick, `much` 0-1 (a roof's top, a blade's tip), and
+ * close by, single drops that catch the low sun. Nothing is worked out
+ * without dew.
+ */
+export const dewed = (rgb: N, much: N): N =>
+  Fn(() => {
+    const c: N = vec3(rgb).toVar();
+    If(W.dew.mul(much).greaterThan(0.01), () => {
+      const film = W.dew.mul(much);
+      const grey = c.dot(vec3(0.3, 0.59, 0.11));
+      c.assign(mix(c, vec3(0.92, 0.97, 1).mul(grey.mul(0.75).add(0.16)), film.mul(0.5)));
+      const near = smoothstep(METER * 70, METER * 12, length(cameraPosition.sub(positionWorld)));
+      If(near.greaterThan(0.01), () => {
+        const p = positionWorld.div(METER * 0.03);
+        const drop = step(0.985, hash(floor(p.xz.add(p.y.mul(vec2(0.71, 1.37))))));
+        const toSun = max(dot(normalize(cameraPosition.sub(positionWorld)), u.sunDirection.mul(vec3(-1, 1, -1))), 0);
+        c.addAssign(u.sunColor.mul(drop.mul(film).mul(near).mul(toSun.mul(1.6).add(0.5))));
+      });
+    });
+    return c;
+  })();
+
 /** How much snow lies on what is open to the sky at a height (world y) and a place: the ground's own line and ragged edge. */
 export const snowLies = (y: N, place: N): N => smoothstep(W.snowLine.sub(60), W.snowLine.add(120), y.div(W.yPerMeter).add(snowRagged(place)));
 
