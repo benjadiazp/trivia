@@ -804,34 +804,19 @@ export function fineTile(f: FineRegion, key: string) {
  * The fine tile's ground exactly as its mesh draws it (scene units, full
  * relief), edge blending included, so things set on the ground up close
  * stand on what is seen and not on the coarser map. `base` is the ground
- * as the data has it; `y` the ground drawn, which pads.ts may level under
- * great buildings (a copy of `base` until then).
+ * as the data has it; `y` the ground drawn: `base` itself until pads.ts
+ * levels it under great buildings (`own` gives the tile heights of its own
+ * then, `restore` lets them go: few tiles ever have a pad).
  */
-export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int16Array) {
+export function fineGround(f: FineRegion, key: string, heights: FineHeights) {
   const { grid, cols, rows } = fineTile(f, key);
-  const base = new Float32Array(grid.width * grid.height);
-  /** How far under it the mesh is drawn (a lake's bed). */
-  const drop = new Float32Array(grid.width * grid.height);
+  const { base, drop } = heights;
   const lonOf = (px: number) => grid.lon[0] + ((px + 0.5) / grid.width) * (grid.lon[1] - grid.lon[0]);
   const latOf = (py: number) => grid.lat[1] - ((py + 0.5) / grid.height) * (grid.lat[1] - grid.lat[0]);
-  for (let py = 0; py < grid.height; py++)
-    for (let px = 0; px < grid.width; px++) {
-      const lat = latOf(py);
-      const lon = lonOf(px);
-      const h = data[py * grid.width + px];
-      let v = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
-      const d = Math.min(px - 1, cols - px, py - 1, rows - py);
-      if (d < 4) {
-        const t = Math.max(0, d) / 4;
-        v = m.groundY(lat, lon) * (1 - t) + v * t;
-      }
-      base[py * grid.width + px] = v;
-      drop[py * grid.width + px] = m.bedDrop(lat, lon, v);
-    }
-  const y = base.slice();
   // On the mesh's own triangles (every sample, split as the mesh is); null
-  // outside the tile's inner part.
-  const sampler = (heights: Float32Array) => (lat: number, lon: number): number | null => {
+  // outside the tile's inner part. (NaN for "outside" was tried against it,
+  // to make no garbage: ~6 bytes a call either way.)
+  const sample = (heights: Float32Array, lat: number, lon: number): number | null => {
     const fx = ((lon - grid.lon[0]) / (grid.lon[1] - grid.lon[0])) * grid.width - 0.5;
     const fy = ((grid.lat[1] - lat) / (grid.lat[1] - grid.lat[0])) * grid.height - 0.5;
     if (fx < 1 || fy < 1 || fx > cols || fy > rows) return null;
@@ -849,9 +834,47 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
     const d = at(x0 + 1, y0 + 1);
     return d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
-  return { grid, base, drop, y, at: sampler(y), baseAt: sampler(base), lonOf, latOf };
+  const ground = {
+    grid,
+    base,
+    drop,
+    y: base,
+    own: () => (ground.y === base ? (ground.y = base.slice()) : ground.y),
+    restore: () => void (ground.y = base),
+    at: (lat: number, lon: number) => sample(ground.y, lat, lon),
+    baseAt: (lat: number, lon: number) => sample(base, lat, lon),
+    lonOf,
+    latOf,
+  };
+  return ground;
 }
 export type FineGround = ReturnType<typeof fineGround>;
+
+/** A tile's ground heights (fineGround's `base`), and how far under it the mesh is drawn (a lake's bed), or null where there is none. */
+export type FineHeights = { base: Float32Array; drop: Float32Array | null };
+export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: Int16Array): FineHeights {
+  const { grid, cols, rows } = fineTile(f, key);
+  const base = new Float32Array(grid.width * grid.height);
+  let drop: Float32Array | null = null;
+  const lonOf = (px: number) => grid.lon[0] + ((px + 0.5) / grid.width) * (grid.lon[1] - grid.lon[0]);
+  const latOf = (py: number) => grid.lat[1] - ((py + 0.5) / grid.height) * (grid.lat[1] - grid.lat[0]);
+  for (let py = 0; py < grid.height; py++)
+    for (let px = 0; px < grid.width; px++) {
+      const lat = latOf(py);
+      const lon = lonOf(px);
+      const h = data[py * grid.width + px];
+      let v = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
+      const d = Math.min(px - 1, cols - px, py - 1, rows - py);
+      if (d < 4) {
+        const t = Math.max(0, d) / 4;
+        v = m.groundY(lat, lon) * (1 - t) + v * t;
+      }
+      base[py * grid.width + px] = v;
+      const bed = m.bedDrop(lat, lon, v);
+      if (bed) (drop ??= new Float32Array(grid.width * grid.height))[py * grid.width + px] = bed;
+    }
+  return { base, drop };
+}
 
 /** A fine tile's painted texture and meshes, once its heights are loaded. */
 /** With its normal map (the ground's lighting, see paint). */
@@ -864,7 +887,7 @@ export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: 
   const kind = makeCanvas();
   const normals = new Uint8Array(grid.width * grid.height * 2);
   paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true, normals });
-  return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data) };
+  return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data), heights: fineHeights(m, f, key, data) };
 }
 
 /** A fine tile's meshes alone (its pictures kept from before: tileCache.ts). */

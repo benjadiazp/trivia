@@ -7,9 +7,9 @@ import * as THREE from "three";
 import { createTerrainBatch, terrainBatchDefault, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
 import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
 import { pictureTexture, normalTexture } from "./life";
-import { FINE_STEPS, fineGround, fineTileMesh, fineTile, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
+import { FINE_STEPS, fineGround, fineTile, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineHeights, type FineRegion, type TerrainMeta } from "./terrain";
 import { padTile, type Pad } from "./pads";
-import { buildFineTileOff, type buildTerrainOff } from "./terrainPaint";
+import { buildFineTileOff, fineTileMeshOff, type buildTerrainOff } from "./terrainPaint";
 import { BUDGET } from "./memory";
 import type { loadColors } from "./terrain";
 
@@ -526,7 +526,11 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         let chunk: Chunk;
         if (cached) {
           pictures = cached;
-          chunk = fineTileMesh(terrain, region, key, heights);
+          ({ chunk, ground: own } = await fineTileMeshOff(terrain, level.name as "fine" | "ultra", region, key, heights));
+          if (deps.isDisposed() || camera.position.distanceTo(state.center) > opts.unload) {
+            state.status = "idle";
+            return;
+          }
         } else {
           // Painted in terrainPaint.ts's worker where it runs (several tiles
           // arriving together painted in one ~0.5 s frame on the main thread).
@@ -543,7 +547,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         if (batchedTiles) {
           // (package 2) Into the level's batch: its pictures a layer of the
           // batch's texture arrays, its levels in a slot.
-          const ground = fineGround(terrain, region, key, heights);
+          const ground = fineGround(region, key, own);
           const piece = tileBatch().add(chunk, { map: color, kind: pictures.kind, normals });
           const padded: Padded = { tile: padTile(ground, chunk, terrain.project), geometries: [], piece };
           if (padded.tile.apply(allPads)) piece.changed();
@@ -556,6 +560,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
             occluded.delete(piece);
             opts.grounds.delete(key);
             padTiles.delete(`${level.name}/${key}`);
+        let own: FineHeights;
             deps.grounds.forget(ground);
             groundChanged(state.box);
           };
@@ -568,12 +573,13 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         const normalMap = normals ? normalTexture(normals, pictures.width, pictures.height) : null;
         // The level's one material, each tile's meshes bringing their own
         // pictures (groundNodeMaterial `perTile`), so a new tile doesn't
+          own = painted.ground;
         // build the ground's shader again.
         levelMaterial ??= gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, perTile: true });
         const material: THREE.Material = levelMaterial;
         const geometries: THREE.BufferGeometry[] = [];
         // Levelled under the great buildings already standing, before it is drawn.
-        const ground = fineGround(terrain, region, key, heights);
+        const ground = fineGround(region, key, own);
         const padded = { tile: padTile(ground, chunk, terrain.project), geometries };
         padded.tile.apply(allPads);
         const lod = makeLod(chunk, material, geometries);
