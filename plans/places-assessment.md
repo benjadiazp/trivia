@@ -290,7 +290,7 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   (approximate, `certain: false`), Emaús (El-Qubeiba; not settled), Lida,
   monte Hermón (the transfiguration, "probablemente", TNM A7-E), and
   Patmos, Esmirna, Pérgamo, Tiatira, Sardis, Filadelfia, Laodicea,
-  Colosas, with an event for the Revelación on Patmos (about 96 E.C.).
+  Colosas, with an event for the Apocalipsis on Patmos (about 96 E.C.).
   The jesus journey gains 13 steps (Jerusalén at 12, Sicar, Nazaret's
   rejection, Naín, the gerasenos, the 5,000 near Betsaida, Cesarea de
   Filipo, the transfiguration, Zaqueo at Jericó, the entry from the
@@ -308,3 +308,16 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   also in its about). Abouts written out for the 22 places listed under
   "Thin descriptions". Caná's point (32.8, 35.3) is about 4 km west of
   Khirbet Kana as usually mapped: to check.
+- **Step 7 (Tier 2): not done yet.**
+- **Open, needs code (scene.ts, left alone while it is being split).**
+  The towns are chosen by the `NOT_TOWNS` id list, not by `kind`, so every
+  new natural place gets a generated village in every year (seen at
+  Gólgota and Getsemaní beside Jerusalén). Add to `NOT_TOWNS`, or filter
+  by `p.kind === "city" || CAMPS.has(p.id)`: samotracia, quios, samos,
+  salmone, cauda, monte-ebal, monte-guerizim, monte-tabor, monte-guilboa,
+  manantial-de-harod, valle-de-ela, refidim, gerasenos, monte-olivos,
+  getsemani, golgota, monte-hermon, patmos. Also `ISRAEL` (Israelite
+  houses after the conquest) lacks the new Israelite towns: samaria, dan,
+  hazor, meguido, lakis, mizpa, rama-samuel, guibea, quiryat-jearim,
+  bet-semes, en-dor, adulam, en-guedi, ziclag, mahanaim, sunem; and
+  `VILLAGES` could take nain, sicar, emaus, corazin, magadan, betsaida.
