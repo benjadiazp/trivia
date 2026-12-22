@@ -418,7 +418,10 @@ export async function createMapScene(
     },
     onGroundChanged: (areas) => {
       cities.refreshGround(areas);
-      setRelief(relief, areas);
+      // At the same relief: only what stands where the ground is new moves.
+      groundEpoch++;
+      standNames();
+      regroundTowns(areas);
       wadis.groundChanged(areas);
     },
     onPadsMoved: () => {
@@ -456,9 +459,23 @@ export async function createMapScene(
   // the Bible's.
   let today = false;
 
-  let lastRoutes: Parameters<MapScene["setRoutes"]>[0] | null = null;
-  /** `areas`: only the ground there changed (streamed tiles), at the same relief. */
-  const setRelief = (k: number, areas?: THREE.Box3[]) => {
+  // The places, their names and the journeys' lines on the ground as it is now.
+  const standNames = () => {
+    let moved = false;
+    for (const place of places) {
+      const position = placePosition.get(place.id)!;
+      const y = groundY(place.lat, place.lon);
+      if (y === position.y) continue;
+      moved = true;
+      position.y = y;
+      markers.get(place.id)?.object.position.setY(y + names.lift);
+    }
+    for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + names.lift);
+    for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + names.lift);
+    names.dirty = true;
+    if (moved) standRoutes();
+  };
+  const setRelief = (k: number) => {
     // The view keeps looking at the same spot on the ground, and the camera
     // keeps its height above it.
     const t = controls.target;
@@ -479,18 +496,10 @@ export async function createMapScene(
     terrainGroup.scale.y = k;
     // The fields' terraces are drawn at heights in metres (farmland.ts).
     fieldUniforms.fieldMeters.value = 10000 / 7 / k;
-    for (const place of places) {
-      const position = placePosition.get(place.id)!;
-      position.y = groundY(place.lat, place.lon);
-      markers.get(place.id)?.object.position.setY(position.y + names.lift);
-    }
-    for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + names.lift);
-    for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + names.lift);
+    standNames();
     cities.setRelief(k);
-    names.dirty = true;
     water.setRelief(k);
-    regroundTowns(areas);
-    if (lastRoutes) api.setRoutes(lastRoutes);
+    regroundTowns();
   };
 
   // --- Routes ---------------------------------------------------------------------
@@ -1282,7 +1291,39 @@ export async function createMapScene(
     birds.mesh.visible = on;
     tick();
   };
+  // The journeys' lines shown and the places each hop goes between, to move
+  // them with the ground without making them again (standRoutes).
+  type RouteLine = { geometry: LineSegmentsGeometry; hops: [THREE.Vector3, THREE.Vector3][] };
+  let routeLines: RouteLine[] = [];
+  const HOP = 32;
+  /** Writes a route's hops as segment pairs, HOP segments each. */
+  const writeHops = (out: Float32Array, hops: RouteLine["hops"]) => {
+    let n = 0;
+    for (const [a, b] of hops) {
+      const { v0, v1, v2 } = arc(a, b);
+      for (let k = 0; k < HOP; k++)
+        for (const t of [k / HOP, (k + 1) / HOP]) {
+          const p = (1 - t) * (1 - t);
+          const q = 2 * (1 - t) * t;
+          const r = t * t;
+          out[n++] = p * v0.x + q * v1.x + r * v2.x;
+          out[n++] = p * v0.y + q * v1.y + r * v2.y;
+          out[n++] = p * v0.z + q * v1.z + r * v2.z;
+        }
+    }
+  };
+  /** The places moved up or down: the lines follow, in their own buffers. */
+  function standRoutes() {
+    for (const { geometry, hops } of routeLines) {
+      const data = (geometry.getAttribute("instanceStart") as THREE.InterleavedBufferAttribute).data;
+      writeHops(data.array as Float32Array, hops);
+      data.needsUpdate = true;
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    }
+  }
   const clearRoutes = () => {
+    routeLines = [];
     for (const child of [...routeGroup.children]) {
       const mesh = child as THREE.Mesh;
       mesh.geometry.dispose();
@@ -2122,21 +2163,22 @@ export async function createMapScene(
       requestRender();
     },
     setRoutes(routes) {
-      lastRoutes = routes;
       clearRoutes();
       for (const route of routes) {
         const points = route.points.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
         // All of a route's hops in one line (segment pairs): one draw a
         // route, not one a hop (WebGPU's renderer spends CPU on each).
-        const pairs: number[] = [];
+        const hops: RouteLine["hops"] = [];
         for (let i = 0; i < points.length - 1 && i < route.visibleSegments; i++) {
           if (points[i].distanceTo(points[i + 1]) < 0.01) continue;
-          const curve = arc(points[i], points[i + 1]).getPoints(32);
-          for (let k = 0; k < curve.length - 1; k++) pairs.push(curve[k].x, curve[k].y, curve[k].z, curve[k + 1].x, curve[k + 1].y, curve[k + 1].z);
+          hops.push([points[i], points[i + 1]]);
         }
-        if (!pairs.length) continue;
+        if (!hops.length) continue;
+        const pairs = new Float32Array(hops.length * HOP * 6);
+        writeHops(pairs, hops);
         // As wide on screen at any zoom: a band up close would hide the story.
         const geometry = new LineSegmentsGeometry().setPositions(pairs) as LineGeometry;
+        routeLines.push({ geometry, hops });
         const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
         // Wide lines that size themselves to the screen (webgpu/index.ts routeLine).
         routeGroup.add(gpu.routeLine(geometry, look));

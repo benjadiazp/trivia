@@ -238,15 +238,28 @@ export function createTowns(ctx: TownContext) {
   const raiseWalls = () => {
     for (const b of cache.values()) for (const w of b.wallModels) w.inst.visible = true;
   };
-  const regroundOne = (b: Built) => {
-    b.models.forEach((m, i) => (m.position.y = ctx.groundAt(m.position.x, m.position.z) + b.modelOff[i]));
-    b.blocks.forEach((k, i) => (k.y = ctx.groundAt(k.x, k.z) + b.blockOff[i]));
+  // The ground is read a batch a step (a great town's thousands of copies in
+  // one took 20-30 ms of a frame while zooming); the heights are set together.
+  function* regroundOne(b: Built): Generator<unknown, void, undefined> {
+    const at = epoch;
+    const heights = new Float64Array(b.models.length + b.blocks.length);
+    let n = 0;
+    for (const m of b.models) {
+      heights[n] = ctx.groundAt(m.position.x, m.position.z) + b.modelOff[n];
+      if (++n % 1024 === 0) yield "reground";
+    }
+    for (let i = 0; i < b.blocks.length; i++) {
+      heights[n] = ctx.groundAt(b.blocks[i].x, b.blocks[i].z) + b.blockOff[i];
+      if (++n % 1024 === 0) yield "reground";
+    }
+    b.models.forEach((m, i) => (m.position.y = heights[i]));
+    b.blocks.forEach((k, i) => (k.y = heights[b.models.length + i]));
     // The walls, each part with the ground at its own place along them.
     if (b.wall) regroundWall(b.wall, ctx.groundAt);
-    b.epoch = epoch;
+    b.epoch = at;
     // Close enough to the old ground for afar; built again when the camera comes.
     b.exact = false;
-  };
+  }
   // How far a town reaches from its centre (streets, houses, blocks, walls,
   // the roads out of its gates), for telling which ground it stands on.
   const extents = new WeakMap<Built, number>();
@@ -714,7 +727,10 @@ export function createTowns(ctx: TownContext) {
     const next = j.list.map((x) => j.done.get(x.id) ?? cache.get(x.id)).filter((b): b is Built => !!b);
     for (const b of next)
       if (b.epoch !== epoch) {
-        regroundOne(b);
+        for (const step of regroundOne(b)) {
+          pause();
+          yield step;
+        }
         pause();
         yield "finish";
       }

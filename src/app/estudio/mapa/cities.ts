@@ -377,6 +377,8 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
   const material = gpuBlocks ? (gpuBlocks(opts.stone) as THREE.MeshLambertMaterial) : new THREE.MeshLambertMaterial({ color: "#ffffff" });
   // The node material reads each copy's size from its own attribute.
   const sized = !!gpuBlocks;
+  // The symbolic towns' material adds the ground's height itself (webgpu/blocks.ts).
+  const relief = material.userData.relief as { value: number } | undefined;
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   // Each colour as written, parsed once (a town has a few dozen; its blocks thousands).
@@ -401,6 +403,7 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
       mesh.castShadow = mesh.receiveShadow = !!opts.shadows;
       mesh.geometry.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
       if (sized) mesh.geometry.setAttribute("aSize", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3));
+      if (relief) mesh.geometry.setAttribute("aGround", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
       group.add(mesh);
       meshes.set(part, mesh);
     }
@@ -424,12 +427,12 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
    * drew 16,000 blocks in one go); the function returned puts them on
    * screen at once, as draw would have.
    */
-  function* prepareSteps(all: Instance[], relief = 1): Generator<unknown, () => void, undefined> {
+  function* prepareSteps(all: Instance[]): Generator<unknown, () => void, undefined> {
     const counts = new Map<string, number>();
     for (const i of all) counts.set(i.part, (counts.get(i.part) ?? 0) + 1);
-    type Part = { n: number; matrix: Float32Array; color: Float32Array; kind: Float32Array; size: Float32Array | null; sphere: THREE.Sphere };
+    type Part = { n: number; matrix: Float32Array; color: Float32Array; kind: Float32Array; size: Float32Array | null; ground: Float32Array | null; sphere: THREE.Sphere };
     const parts = new Map<string, Part>();
-    for (const [part, n] of counts) parts.set(part, { n: 0, matrix: new Float32Array(n * 16), color: new Float32Array(n * 3), kind: new Float32Array(n), size: sized ? new Float32Array(n * 3) : null, sphere: new THREE.Sphere().makeEmpty() });
+    for (const [part, n] of counts) parts.set(part, { n: 0, matrix: new Float32Array(n * 16), color: new Float32Array(n * 3), kind: new Float32Array(n), size: sized ? new Float32Array(n * 3) : null, ground: relief ? new Float32Array(n) : null, sphere: new THREE.Sphere().makeEmpty() });
     const m = new THREE.Matrix4();
     const sphere = new THREE.Sphere();
     for (let j = 0; j < all.length; j++) {
@@ -437,8 +440,8 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
       const i = all[j];
       const p = parts.get(i.part)!;
       const k = p.n++;
-      const g = i.g ?? 0;
-      dummy.position.set(i.x, i.y - g + g * relief, i.z);
+      const g = p.ground ? (i.g ?? 0) : 0;
+      dummy.position.set(i.x, i.y - g, i.z);
       dummy.rotation.set(0, i.yaw, 0);
       dummy.scale.set(i.w, i.h, i.d);
       dummy.updateMatrix();
@@ -454,6 +457,12 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
       m.fromArray(p.matrix, k * 16);
       sphere.copy(shapeSphere(i.part)).applyMatrix4(m);
       p.sphere.union(sphere);
+      if (p.ground && g) {
+        p.ground[k] = g;
+        // And at full relief: the sphere holds whatever the relief is now.
+        sphere.center.y += g;
+        p.sphere.union(sphere);
+      }
     }
     yield "blocks";
     return () => {
@@ -463,6 +472,7 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
         (mesh.instanceColor!.array as Float32Array).set(p.color);
         ((mesh.geometry.getAttribute("aKind") as THREE.InstancedBufferAttribute).array as Float32Array).set(p.kind);
         if (p.size) ((mesh.geometry.getAttribute("aSize") as THREE.InstancedBufferAttribute).array as Float32Array).set(p.size);
+        if (p.ground) ((mesh.geometry.getAttribute("aGround") as THREE.InstancedBufferAttribute).array as Float32Array).set(p.ground);
       }
       for (const [part, mesh] of meshes) {
         const p = parts.get(part);
@@ -472,14 +482,15 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.geometry.getAttribute("aKind").needsUpdate = true;
         if (sized) mesh.geometry.getAttribute("aSize").needsUpdate = true;
+        if (relief) mesh.geometry.getAttribute("aGround").needsUpdate = true;
         if (p) (mesh.boundingSphere ??= new THREE.Sphere()).copy(p.sphere);
         else mesh.computeBoundingSphere();
       }
     };
   }
-  /** Draws these blocks (and nothing else). `relief`: see Instance.g. */
-  const draw = (all: Instance[], relief = 1) => {
-    const g = prepareSteps(all, relief);
+  /** Draws these blocks (and nothing else). */
+  const draw = (all: Instance[]) => {
+    const g = prepareSteps(all);
     for (;;) {
       const r = g.next();
       if (r.done) return r.value();
@@ -491,6 +502,10 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
   return {
     draw,
     prepareSteps,
+    /** The relief now (see Instance.g): one number, no block is written again. */
+    setRelief(k: number) {
+      if (relief) relief.value = k;
+    },
     /** Draws the copies of one shape or leaves them out (what doesn't show from afar). */
     show(part: string, on: boolean) {
       if (on) off.delete(part);
@@ -530,12 +545,26 @@ export function createCities(ctx: CityContext, places: Place[]) {
         } else all.push(w);
       });
     }
-    blocks.draw(all, relief);
+    blocks.draw(all);
   };
 
-  // The relief's height factor (see scene.ts): buildings keep their own
-  // height and stand on the lowered ground.
-  let relief = 1;
+  // Stands a town's blocks on the ground as it is now; true if any moved.
+  type Area = { min: { x: number; z: number }; max: { x: number; z: number } };
+  const stand = (c: CityModel, areas?: Area[]) => {
+    let changed = false;
+    for (const list of [c.instances, c.wall])
+      for (const i of list) {
+        if (areas && !areas.some((a) => i.x >= a.min.x && i.x <= a.max.x && i.z >= a.min.z && i.z <= a.max.z)) continue;
+        const g = ctx.groundAt(i.x, i.z);
+        if (g === i.g) continue;
+        i.y += g - (i.g ?? 0);
+        i.g = g;
+        changed = true;
+      }
+    return changed;
+  };
+  // Towns not drawn here whose ground changed meanwhile: stood on it when shown again.
+  const late = new Set<CityModel>();
   let lastYear = NaN;
   return {
     group,
@@ -558,28 +587,22 @@ export function createCities(ctx: CityContext, places: Place[]) {
         }
       lastYear = year;
       cities.clear();
+      late.clear();
       for (const [id, c] of next) cities.set(id, c);
       draw();
     },
     /** The ground under the towns changed (a fine tile came or went). */
     /** The ground changed; with `areas` (boxes in world units), only there. */
-    refreshGround(areas?: { min: { x: number; z: number }; max: { x: number; z: number } }[]) {
+    refreshGround(areas?: Area[]) {
       let changed = false;
-      for (const c of cities.values())
-        for (const i of [...c.instances, ...c.wall]) {
-          if (areas && !areas.some((a) => i.x >= a.min.x && i.x <= a.max.x && i.z >= a.min.z && i.z <= a.max.z)) continue;
-          const g = ctx.groundAt(i.x, i.z);
-          if (g === i.g) continue;
-          i.y += g - (i.g ?? 0);
-          i.g = g;
-          changed = true;
-        }
+      for (const c of cities.values()) {
+        if (hidden.has(c.place.id)) late.add(c);
+        else if (stand(c, areas)) changed = true;
+      }
       if (changed) draw();
     },
-    setRelief(k: number) {
-      relief = k;
-      if (cities.size) draw();
-    },
+    /** The relief's height factor (see scene.ts): buildings keep their own height and stand on the lowered ground. */
+    setRelief: blocks.setRelief,
     /** For stories: which of a city's wall segments still stand, and how far the rest has fallen (0-1). */
     setWall(id: string, keep: ((i: number) => boolean) | null, drop = 1) {
       hiddenWall = keep ? { id, keep, drop } : null;
@@ -589,6 +612,11 @@ export function createCities(ctx: CityContext, places: Place[]) {
     setHidden(ids: Set<string>) {
       if ([...ids].join() === [...hidden].join()) return;
       hidden = ids;
+      for (const c of late)
+        if (!hidden.has(c.place.id)) {
+          late.delete(c);
+          stand(c);
+        }
       draw();
     },
     dispose() {
