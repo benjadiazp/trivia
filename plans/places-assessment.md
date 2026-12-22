@@ -297,3 +297,14 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   Olivos, Getsemaní, Emaús, the ascension), dated by TNM appendix A7. The
   death step moved to Gólgota with its text unchanged (its recording is
   kept). Betfagué is named in the entry's text, not added as a place.
+- **Step 6 (2026-12-22).** `certain` by the rule above: Siló, Penuel,
+  Mará, Bellos Puertos, Derbe and Caná ("todos los indicios", Khirbet
+  Kana) now `true`; Betel, Guerar, Cadés, Maquedá, Sitim ("se prefiere")
+  and Guilgal stay `false`. `from`: Capernaúm, Nazaret, Caná -150 and
+  Listra, Derbe -300 (estimates, marked); Betania -455 (Ananías,
+  Nehemías 11:32); Guerar -2200; Ramesés -1728; Jezreel and Jope -1467.
+  `whenSource` corrected for Sodoma, Siracusa (TNM note on Hechos 28:12),
+  Tarso and Antioquía de Pisidia (estimates), Corinto (146 and 44 a.E.C.
+  also in its about). Abouts written out for the 22 places listed under
+  "Thin descriptions". Caná's point (32.8, 35.3) is about 4 km west of
+  Khirbet Kana as usually mapped: to check.
