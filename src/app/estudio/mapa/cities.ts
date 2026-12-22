@@ -467,6 +467,7 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
       for (const [part, mesh] of meshes) {
         const p = parts.get(part);
         mesh.count = p?.n ?? 0;
+        mesh.visible = !off.has(part);
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.geometry.getAttribute("aKind").needsUpdate = true;
@@ -485,9 +486,18 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
     }
   };
 
+  // Shapes left out for now (`show`), kept for a mesh made again larger.
+  const off = new Set<string>();
   return {
     draw,
     prepareSteps,
+    /** Draws the copies of one shape or leaves them out (what doesn't show from afar). */
+    show(part: string, on: boolean) {
+      if (on) off.delete(part);
+      else off.add(part);
+      const mesh = meshes.get(part);
+      if (mesh) mesh.visible = on;
+    },
     dispose() {
       for (const mesh of meshes.values()) {
         mesh.geometry.dispose();

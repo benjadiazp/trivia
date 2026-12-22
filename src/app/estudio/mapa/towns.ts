@@ -867,9 +867,12 @@ export function createTowns(ctx: TownContext) {
     },
     /** The towns built at real size now (their symbols step aside). */
     standing: () => new Set(built.map((b) => b.id)),
-    /** Where the camera looks: the towns within reach are built. */
-    setFocus(x: number, z: number) {
+    /** Where the camera looks (and from how far, in world units): the towns within reach are built. */
+    setFocus(x: number, z: number, away = 0) {
       focus = { x, z };
+      // The steps up to the houses' doors, thousands of them, are under a
+      // pixel past 2 km.
+      blockLayer.show("steps", away < 2000 * METER);
       if (near && !job && built.some(stale)) rebuild();
       wallDetail();
     },

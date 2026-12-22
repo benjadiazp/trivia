@@ -1370,7 +1370,7 @@ export async function createMapScene(
     // From very high up the towns are specks that would only flicker.
     cities.group.visible = distance < 140 && !today && !pv;
     // The real-size towns, at every distance, in place of the old symbols.
-    towns.setFocus(controls.target.x, controls.target.z);
+    towns.setFocus(controls.target.x, controls.target.z, camera.position.distanceTo(controls.target));
     towns.setShown(!today && !pv);
     cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.
