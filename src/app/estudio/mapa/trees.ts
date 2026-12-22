@@ -113,9 +113,9 @@ function leafPicture(size = 256) {
   const d = new Uint8Array(size * size * 4);
   // The empty texels carry a leaf colour too (filtering at the cut's edge).
   for (let i = 0; i < d.length; i += 4) {
-    d[i] = 52;
-    d[i + 1] = 68;
-    d[i + 2] = 34;
+    d[i] = 44;
+    d[i + 1] = 62;
+    d[i + 2] = 20;
   }
   const put = (x: number, y: number, r: number, g: number, b: number) => {
     const xi = Math.round(x);
@@ -140,9 +140,14 @@ function leafPicture(size = 256) {
         // Pointed toward the tip.
         if (u > 0.3 && Math.abs(v) > (1 - u) * 1.3) continue;
         const rib = Math.abs(v) < 0.12 ? 18 : 0;
-        const lit = v < 0 ? 10 : -6;
+        const lit = v < 0 ? 12 : -8;
+        // Leaves near the twig lie in the shade of those over them: the
+        // spray has a dark heart and light tips, which is what tells one
+        // spray from the next once the leaves are too small to see.
+        const deep = Math.min(1, Math.max(0, (size * 0.92 - cy - y) / (size * 0.7)));
+        const k = 0.55 + 0.6 * deep;
         const s = tone + lit;
-        put(cx + x, cy + y, 46 + s + rib, 66 + s * 1.2 + rib, 30 + s * 0.5 + rib * 0.5);
+        put(cx + x, cy + y, (50 + s + rib) * k, (72 + s * 1.2 + rib) * k, (22 + s * 0.4 + rib * 0.4) * k);
       }
   };
   const leaves = 6;
@@ -204,18 +209,24 @@ function barkPicture(size = 128) {
   return pictureTexture(d, size, 0, false);
 }
 
-let materials: { bark: THREE.MeshStandardMaterial; leaves: THREE.MeshStandardMaterial } | null = null;
-/** One bark and one leaf material for every tree made here (one pipeline each). */
-function treeMaterials() {
-  if (!materials)
-    materials = {
-      bark: new THREE.MeshStandardMaterial({ map: barkPicture(), vertexColors: true, roughness: 0.95, metalness: 0 }),
-      // Front faces only: each card is written twice, one per side, both
-      // with the crown's outward normal (a double-sided face would turn its
-      // back's normal inward and go dark).
-      leaves: new THREE.MeshStandardMaterial({ map: leafPicture(), vertexColors: true, roughness: 0.8, metalness: 0, alphaTest: LEAF_CUT }),
-    };
-  return materials;
+let bark: THREE.MeshStandardMaterial | null = null;
+/** One bark for every tree made here (its colour is in the vertices). The sky's reflection as faint as the imported models' (webgpu/models.ts load). */
+const barkMaterial = () => (bark ??= new THREE.MeshStandardMaterial({ map: barkPicture(), vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.6 }));
+
+const PICTURES: Record<string, () => THREE.DataTexture> = { terebinth: leafPicture };
+const leaves = new Map<string, THREE.MeshStandardMaterial>();
+/** A species' leaves, one material for all its variants. */
+function leafMaterial(name: string) {
+  let m = leaves.get(name);
+  if (!m) {
+    // Front faces only: each card is written twice, one per side, each
+    // with the crown's outward normal leaning to the side it shows
+    // (leafGeometry says why). No gloss, and a faint reflection: the sky's
+    // greyed the crown.
+    m = new THREE.MeshStandardMaterial({ map: PICTURES[name](), vertexColors: true, roughness: 1, metalness: 0, alphaTest: LEAF_CUT, envMapIntensity: 0.6 });
+    leaves.set(name, m);
+  }
+  return m;
 }
 
 // --- The skeleton --------------------------------------------------------------
@@ -224,29 +235,42 @@ type Branch = { points: V[]; radii: number[]; depth: number };
 
 /** A species' shape, in metres. */
 type Species = {
+  /** Its name in the models' ids (`<name>-<variant>`), and its leaf picture. */
+  name: string;
   /** Trunk height before it parts, and its radius at the foot. */
   trunk: number;
   trunkRadius: number;
-  /** Limbs from the trunk's top, how far they lean from upright (radians), lengths by depth. */
+  /** Limbs from the trunk's top, how far they lean from upright (radians; every other one between), lengths by depth. */
   limbs: [number, number];
   spread: [number, number];
   lengths: number[];
   /** Children of a limb or branch. */
   forks: [number, number];
+  /**
+   * Instead of a trunk that parts: one stem to the top (`trunk` is then the
+   * whole height), with this many branches along it from `from` (0-1) up,
+   * as long as `reach` says at each height (0 the lowest branch, 1 the top)
+   * and leaning from upright by `lean` at the foot and at the top.
+   */
+  leader?: { branches: number; from: number; reach: (t: number) => number; lean: [number, number]; bend: number };
   /** Leaf cards at each level of detail, and their size (m). */
   cards: number[];
   cardSize: number[];
+  /** The bark's colour over the shared grey picture (linear). */
+  bark: [number, number, number];
 };
 
 const TEREBINTH: Species = {
+  name: "terebinth",
   trunk: 1.9,
   trunkRadius: 0.44,
-  limbs: [3, 5],
-  spread: [0.75, 1.05],
-  lengths: [1.9, 2.9, 2.0, 1.25],
+  limbs: [5, 6],
+  spread: [0.35, 1.05],
+  lengths: [1.9, 2.6, 1.8, 1.15],
   forks: [2, 3],
   cards: [1100, 420, 120],
   cardSize: [1.3, 1.95, 3.3],
+  bark: [1, 1, 1],
 };
 
 function grow(sp: Species, seed: number) {
@@ -282,7 +306,9 @@ function grow(sp: Species, seed: number) {
       if (depth === 0) {
         // Limbs fanned all round, leaning out wide: the broad dome.
         const az = turn0 + (k / n) * Math.PI * 2 + (rnd() - 0.5) * 0.6;
-        const lean = sp.spread[0] + rnd() * (sp.spread[1] - sp.spread[0]);
+        // One nearly upright, the next wide: a closed dome, not a ring of separate puffs.
+        const wide = k % 2 ? 0.75 + 0.25 * rnd() : rnd() * 0.45;
+        const lean = sp.spread[0] + wide * (sp.spread[1] - sp.spread[0]);
         cd = new THREE.Vector3(Math.sin(lean) * Math.cos(az), Math.cos(lean), Math.sin(lean) * Math.sin(az));
       } else {
         // Forks off the parent's line, turned round it.
@@ -309,20 +335,20 @@ function grow(sp: Species, seed: number) {
 // --- The meshes ----------------------------------------------------------------
 
 /** Every branch as a tapered tube with bark texture coordinates in metres (1 m round, 2 m along a tile). */
-function barkGeometry(branches: Branch[], level: number, crownTop: number) {
+function barkGeometry(branches: Branch[], level: number, crownTop: number, tint: [number, number, number]) {
   const pos: number[] = [];
   const nor: number[] = [];
   const uv: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
   // Lighter levels: fewer sides, and no twigs (hidden in the leaves anyway).
-  const sides = [7, 5, 4][level];
   const maxDepth = [3, 2, 1][level];
   const t = new THREE.Vector3();
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   for (const br of branches) {
     if (br.depth > maxDepth) continue;
+    const sides = br.depth >= 3 ? 3 : br.depth === 2 ? [5, 4, 4][level] : [7, 5, 4][level];
     const base = pos.length / 3;
     let along = 0;
     const n = br.points.length;
@@ -345,7 +371,7 @@ function barkGeometry(branches: Branch[], level: number, crownTop: number) {
         pos.push(p.x + nx * r, p.y + ny * r, p.z + nz * r);
         nor.push(nx, ny, nz);
         uv.push((s / sides) * Math.max(1, Math.round(2 * Math.PI * r)), along / 2);
-        col.push(shade, shade, shade);
+        col.push(shade * tint[0], shade * tint[1], shade * tint[2]);
       }
     }
     for (let i = 0; i < n - 1; i++)
@@ -415,29 +441,39 @@ function leafGeometry(sp: Species, branches: Branch[], level: number, seed: numb
     // Darker in the heart of the crown and below (its own shade).
     const below = 0.5 + 0.5 * Math.max(-1, Math.min(1, out.y * 1.4));
     const occ = (0.42 + 0.58 * Math.min(1, Math.max(0, (depth - 0.35) / 0.65))) * (0.72 + 0.28 * below);
-    // One tree's leaves not all one green.
+    // The leaves of a branch's end make a clump, light on top and dark below
+    // where it shades itself; a card at its side falls between.
+    const clump = 0.78 + 0.34 * Math.max(-1, Math.min(1, (c.y - at.y) / (size * 0.5)));
+    // One tree's leaves not all one green, nor one brightness.
     const hue = 0.92 + rnd() * 0.16;
-    const r = occ * hue;
-    const g = occ * (0.96 + rnd() * 0.08);
-    const bl = occ * hue * 0.95;
+    const tone = clump * (0.84 + rnd() * 0.32);
+    const r = occ * tone * hue;
+    const g = occ * tone * (0.96 + rnd() * 0.08);
+    const bl = occ * tone * hue * 0.95;
     const corners = [
       [-1, -1, 0, 0],
       [1, -1, 1, 0],
       [1, 1, 1, 1],
       [-1, 1, 0, 1],
     ];
-    const quad = (order: number[]) => {
+    // The crown's normal leaned to the side of the card that is seen. With the
+    // crown's alone, a card on the far side of a clump showed a face whose
+    // normal points away from the eye, and there every surface mirrors the
+    // sky: those clumps were grey and flat (seen 2026-12-22). It also lights
+    // each card a little differently, so the crown reads as leaves.
+    const quad = (order: number[], side: number) => {
+      const m = n.clone().addScaledVector(face, side * 1.1).normalize();
       for (const q of order) {
         const [cu, cv, tu, tv] = corners[q];
         pos.push(c.x + uu.x * cu + vv.x * cv, c.y + uu.y * cu + vv.y * cv, c.z + uu.z * cu + vv.z * cv);
-        nor.push(n.x, n.y, n.z);
+        nor.push(m.x, m.y, m.z);
         uv.push(tu, tv);
         col.push(r, g, bl);
       }
     };
-    // Both sides, each wound to face its way, with the same normal.
-    quad([0, 1, 2, 0, 2, 3]);
-    quad([0, 2, 1, 0, 3, 2]);
+    // Both sides, each wound to face its way.
+    quad([0, 1, 2, 0, 2, 3], 1);
+    quad([0, 2, 1, 0, 3, 2], -1);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -450,7 +486,7 @@ function leafGeometry(sp: Species, branches: Branch[], level: number, seed: numb
 /** Variants of a species: their skeletons (the same for every level) and size. */
 const grown = new Map<string, { branches: Branch[]; meters: [number, number, number] }>();
 function skeleton(sp: Species, seed: number) {
-  const key = `${seed}`;
+  const key = `${sp.name}|${seed}`;
   let s = grown.get(key);
   if (!s) {
     const branches = grow(sp, seed);
@@ -465,21 +501,33 @@ function skeleton(sp: Species, seed: number) {
   return s;
 }
 
-/** How many terebinth variants there are (ids `terebinth-0`…). */
-export const TEREBINTH_VARIANTS = 3;
-const terebinthSeed = (v: number) => 5101 + v * 977;
+// Seeds chosen by eye among a few, a species' variants 977 apart.
+const TREES: Record<string, { species: Species; seed: number; variants: number }> = {
+  terebinth: { species: TEREBINTH, seed: 5101, variants: 3 },
+};
 
-export function terebinthMeters(v: number): [number, number, number] {
-  return skeleton(TEREBINTH, terebinthSeed(v)).meters;
-}
-
-export function terebinth(v: number, level: number): Part[] {
-  const seed = terebinthSeed(v);
-  const { branches, meters } = skeleton(TEREBINTH, seed);
-  const m = treeMaterials();
-  const local = new THREE.Matrix4();
-  return [
-    { geometry: barkGeometry(branches, level, meters[1] * 0.6), material: m.bark, local },
-    { geometry: leafGeometry(TEREBINTH, branches, level, seed), material: m.leaves, local },
-  ];
+/**
+ * Every tree made here, for buildings.ts: id (`<species>-<n>`), size and
+ * parts at a level. A species' variants share one height: the wind's shader
+ * is made per height (webgpu/sway.ts), so three heights were three shaders.
+ */
+export function grownTrees(): { id: string; meters: [number, number, number]; build: (level: number) => Part[] }[] {
+  return Object.entries(TREES).flatMap(([name, { species, seed, variants }]) => {
+    const seeds = Array.from({ length: variants }, (_, v) => seed + v * 977);
+    const top = Math.max(...seeds.map((n) => skeleton(species, n).meters[1]));
+    return seeds.map((n, v) => {
+      const { branches, meters } = skeleton(species, n);
+      return {
+        id: `${name}-${v}`,
+        meters: [meters[0], top, meters[2]] as [number, number, number],
+        build: (level: number): Part[] => {
+          const local = new THREE.Matrix4();
+          return [
+            { geometry: barkGeometry(branches, level, meters[1] * 0.6, species.bark), material: barkMaterial(), local },
+            { geometry: leafGeometry(species, branches, level, n), material: leafMaterial(name), local },
+          ];
+        },
+      };
+    });
+  });
 }

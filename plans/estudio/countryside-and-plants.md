@@ -157,3 +157,22 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
 - Known: fields depend on which ground tiles were loaded when a town was
   laid out (heights from the mesh); the woods round Nazaret stay thin (the
   photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.
+
+### The trees grown in code, tuned (2026-12-23)
+
+- **The terebinth's crown** was grey and pale for two reasons (`trees.ts`):
+  the leaf cards all carried the crown's outward normal, so a clump on the
+  side away from the eye showed faces whose normal points away, where any
+  surface mirrors the sky; and its materials reflected the sky fully, where
+  the imported models are held to 0.6. Now each side of a card leans its
+  normal to the side it shows, the leaves have no gloss, each clump is light
+  on top and dark below, and each spray has a dark heart. The limbs part
+  into a closed dome (one upright, the next wide), not separate puffs.
+- Its three variants share one height, so the wind's shader is made once, not
+  three times. Triangles: bark 1.4-2.0k, 0.6-0.8k, 0.2k; leaves as before
+  (4.4k, 1.7k, 0.5k).
+- **Judged by eye** in a line-up on open ground beside the cedar, sycamore
+  fig, olive and tamarisk (`debug().showModels`), at 40 m, 100 m, 300 m, 1 km
+  and 3 km: at 300 m and 1 km (its second and third level) it is now as dark
+  as the sycamore fig, a little greener; at 3 km (its card) it can't be told
+  from the others. Shots: `bench/results/plants/{before,after}/line-*.png`.

@@ -23,7 +23,7 @@ import * as THREE from "three";
 import { createMasonryMaterial } from "./masonry";
 import { vertexOcclusion, type Solid } from "./vertexAO";
 import modelList from "@/data/models.json";
-import { TEREBINTH_VARIANTS, terebinth, terebinthMeters } from "./trees";
+import { grownTrees } from "./trees";
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 
@@ -877,7 +877,7 @@ add("loom", "prop", [1.8, 2, 0.2], loom);
 add("booth", "prop", [2.8, 2.6, 2.6], booth);
 add("woodpile", "prop", [3, 1, 1], woodpile);
 // Trees grown in code (trees.ts), until the woods have models of their own.
-for (let v = 0; v < TEREBINTH_VARIANTS; v++) add(`terebinth-${v}`, "prop", terebinthMeters(v), (l) => terebinth(v, l));
+for (const t of grownTrees()) add(t.id, "prop", t.meters, t.build);
 for (let v = 0; v < 3; v++) {
   add(`laundry-${v}`, "prop", [2.5, 1.8, 0.1], (l) => laundry(v, l));
   add(`drying-mat-${v}`, "prop", [1.5, 0.06, 1.1], (l) => mats(v, l));
