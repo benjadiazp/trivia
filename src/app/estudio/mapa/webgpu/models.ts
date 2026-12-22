@@ -82,6 +82,7 @@ import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } fr
 import { LEG_JOINTS, type Legs } from "../mixamo";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
+import { fillSails, plantSway, windMove, type WindMove } from "./sway";
 import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
@@ -964,7 +965,7 @@ export function createGpuModels(
     pageMaterials.clear();
     for (const d of draws) {
       (d.mesh.material as THREE.Material).dispose();
-      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed, d.mesh.userData.level >= FADE);
+      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed, d.mesh.userData.level >= FADE, d.mesh.userData.wind);
     }
   };
 
@@ -999,7 +1000,7 @@ export function createGpuModels(
    * then the part's own transform, the animation, its size, facing and place.
    * The per-part values come from the mesh (one material serves many parts).
    */
-  const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null) => {
+  const placeCopy = (anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, wind: WindMove | null = null) => {
     // The part's values come from the draws' storage buffer (drawData), by
     // one per-object number: three updated four uniforms (three of them
     // matrices) per draw per render, each compared and written on its own.
@@ -1128,7 +1129,13 @@ export function createGpuModels(
       // The part's own transform, then the copy's size, stretch, lean,
       // facing and place (models.ts: rotation (lean forward, yaw, sideways) in
       // the order YXZ).
-      const q0 = local.mul(p).xyz.mul(ss.yzw).mul(ss.x);
+      const at0: N = local.mul(p).xyz;
+      const nm: N = localNormal.mul(n);
+      // The wind (webgpu/sway.ts): a ship's sails in its own axes; a plant after it is placed.
+      const metres: N = wind?.kind === "sail" ? at0.toVar() : at0;
+      const facing: N = wind?.kind === "sail" ? nm.toVar() : nm;
+      if (wind?.kind === "sail") fillSails(metres, facing);
+      const q0 = metres.mul(ss.yzw).mul(ss.x);
       const c = py.w.cos();
       const s = py.w.sin();
       const lean: N = vertex.tilt.element(idx);
@@ -1141,8 +1148,9 @@ export function createGpuModels(
         return vec3(a.x, cx.mul(a.y).sub(sx.mul(a.z)), sx.mul(a.y).add(cx.mul(a.z)));
       };
       const turn = (v: N) => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, s.negate().mul(v.x).add(c.mul(v.z)));
-      const world = turn(tilt(q0)).add(py.xyz);
-      const nl = localNormal.mul(n).div(ss.yzw);
+      const placed: N = turn(tilt(q0)).add(py.xyz);
+      const world: N = wind?.kind === "plant" ? placed.add(plantSway(wind.height, metres, py.xyz, ss.x)) : placed;
+      const nl = facing.div(ss.yzw);
       normalLocal.assign(turn(tilt(nl)).normalize());
       if (tg) {
         const tl: N = mat3(local).mul(tg).mul(ss.yzw);
@@ -1226,10 +1234,10 @@ export function createGpuModels(
       at: varying(local.mul(vec4(positionGeometry, 1)).xyz),
     };
   };
-  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string, fade = false) => {
+  const materialFor = (source: THREE.Material, anim: { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | null, tinted = false, dressed?: string, fade = false, wind: WindMove | null = null) => {
     let id = sourceIds.get(source);
     if (id === undefined) sourceIds.set(source, (id = nextSource++));
-    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}${fade ? "-f" : ""}`;
+    const key = `${id}-${anim ? (anim.smooth ? "a1" : "a0") : "s"}${tinted ? "-t" : ""}${dressed ? "-d" : ""}${fade ? "-f" : ""}${wind ? `-w${wind.kind === "plant" ? wind.height : ""}` : ""}`;
     let m = nodeMaterials.get(key);
     if (!m) {
       const masonry = source.userData.masonry as number | undefined;
@@ -1242,7 +1250,7 @@ export function createGpuModels(
         const c: N = node.colorNode;
         node.colorNode = vec4(albedo(c.rgb), c.a);
       }
-      node.positionNode = placeCopy(anim);
+      node.positionNode = placeCopy(anim, wind);
       node.castShadowPositionNode = castCopy(node.positionNode);
       if (fade) {
         const at: N = uniform(0, "uint").onObjectUpdate(({ object }: N) => object.userData.draw);
@@ -1317,7 +1325,8 @@ export function createGpuModels(
       const anim = lvl.anim && lvl.texture && p.geometry.getAttribute("skinIndex") ? { texture: lvl.texture, data: lvl.anim, smooth: level === 0 } : null;
       const tinted = tintable(model);
       const dressed = !tinted && !p.material.userData.kit && dressable(model) ? model : undefined;
-      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed, fade));
+      const wind = windMove(model);
+      const mesh = new THREE.Mesh(g, materialFor(p.material, anim, tinted, dressed, fade, wind));
       mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true;
       // The instance count comes from the arguments; this marks it
@@ -1330,6 +1339,7 @@ export function createGpuModels(
         anim,
         tinted,
         dressed,
+        wind,
         listBase: slot * capacity + offsets.array[m],
         // The list it draws (FADE + level for a fade draw).
         level: slot,

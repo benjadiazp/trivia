@@ -176,3 +176,14 @@ appendix B15 was not found by the search.
   picture there is the same. Cost while it runs, by Jericó: 0.54 / 0.52 ms of
   GPU with and without (within the noise); the picture is made in steps of
   the frame's work budget, again every ~480 m the view moves.
+- **Trees sway, sails fill** (`webgpu/sway.ts`, called in the models' vertex
+  stage, `webgpu/models.ts` placeCopy). The olive, palm, acacia, cedar,
+  sycamore fig, tamarisk, terebinths, shrub, vine and papyrus lean the way the
+  weather's wind blows, each in its own gusts, with the leaves shaking on top:
+  a few cm in fair weather, about a seventh of the height in «Tormenta».
+  Still from ~70 heights away (400 m for an olive), under a pixel, so the
+  cards match. The merchant ship's two sails hang nearly flat in a calm and
+  belly out in a storm; the model is one mesh, so each sheet is known by
+  where it is. The fishing boat's sail is modelled rolled on its yard:
+  nothing to fill. Only those models' shaders changed. Cost: none measured (0.69 ms of
+  GPU before and after among the olives by Getsemaní).
