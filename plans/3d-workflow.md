@@ -44,8 +44,8 @@ All of these were waiting for Meshy (`plans/estudio/roadmap-full.md` rows 16, 23
 - **TRELLIS:** its memory needs were not confirmed.
 - **Conclusion:** shape-only generation might run on this PC. Textures
   probably would not, and nothing was installed to find out. Hunyuan3D's
-  licence excludes the EU, the UK and South Korea, which does not affect
-  use in Chile.
+  licence reportedly excludes the EU, the UK and South Korea (not checked
+  here); Chile would not be affected.
 
 ### Nielo today, tried on a tree
 
@@ -87,10 +87,10 @@ feed option A today.
 | **Trees and plants** | **A: grown in code** (`trees.ts`), one species file each: a branching skeleton, bark tubes and alpha-cut leaf cards, pictures drawn in code. Bark could later come from a Nielo texture recipe | Trees are made of parts, and the woods need many variants. It costs nothing and is light: about 6k triangles at the nearest level against the sycamore fig's 9.7k. Next: oak (*Quercus calliprinos*, denser and evergreen), juniper (conical, scale leaves), poplar (tall and narrow), reeds (clumps of blade cards) |
 | **People variants (15 kinds)** | **C: recombine.** Take the nearest rigged Mixamo-family person, give it a fixed dress (`dress.ts` codes) and add pieces built in code, skinned to its bones as `kit.ts` does: helmets and caps, a Philistine headdress, a Persian hood, a potter's apron, a porter's load, a beggar's rags, a sailor's cap, a tax collector's tablet. The missing piece of engineering is an *alias* entry: a new id that reuses another kind's files with a fixed dress code and kit | Seen at crowd distance, clothes and headgear carry who someone is. The rigs, motions and level files already exist |
 | **Named characters (9)** | **C first:** aliases of the nearest person with their own colours and pieces (Booz from the elder or farmer; Rut, Noemí and Ana from the women; Eliseo from Elías's model, recoloured and without the mantle). **G** later for the main ones, if the owner wants faces | Faces don't read at map distances; stories name them more than they show them |
-| **Soldiers (4 rigs)** | **C:** rig them in Blender with `scripts/models/autorig.py` into the Mixamo family, as was done for 50 people | Free. The method is proven |
+| **Soldiers (the other 4: Assyria, Babylon, Persia, Philistia)** | **F + C.** Assyria and Babylon already walk as the Mixamo family; what they lack are falls. Mixamo's free falls and deaths would go into the shared clips file, so every Mixamo soldier can fall. Persia (Meshy's rig, no falls) moves to the Mixamo family with `autorig.py`. Philistia was left static on purpose (its loose striped cloth tangles with the legs): it needs the cloth weighted apart from the legs, a `DRAPE`-style fix in `autorig.py`, or later Nielo's skin tool | Free. Meshy would have charged ~24 credits for these rigs and clips |
 | **Animals (7)** | **G**, or **D** if it gets set up, from the pictures already made. Meanwhile, recolour and rescale existing animals where they are close (a wolf or dog from nothing; a gazelle from the deer) | Animals are the hardest to build in code or to recombine, and the realistic CC0 ones of these lands are rare. The pictures are ready for any image-to-3D tool |
 | **Props** | **A: built in code**, as now | It already works, follows the research's sizes exactly, and costs nothing |
-| **Work animations** | **F: Mixamo, and move the crews to Mixamo people.** The crews in `countryside.ts` are Meshy-rigged people with no work clips. The Mixamo family already has dig, plant, pull, work, pick-fruit and kneel, and more clips (mining, sweeping, hammering) are free. Re-rig the 12 Meshy-rigged kinds with `autorig.py`, or switch the crews to Mixamo-family kinds | Free, and the shared clips file is already in the browser. Nielo's motion tool could add drag (a sickle, a cloak) later |
+| **Work animations** | **F: Mixamo, and move the crews to Mixamo people.** The crews in `countryside.ts` are Meshy-rigged people with no work clips. The Mixamo family already has dig, plant, pull, work, pick-fruit and kneel, and more clips (mining, sweeping, hammering) are free. Re-rig the 6 Meshy-rigged kinds the crews use (man, woman, child, elder, shepherd, farmer) with `autorig.py`, or switch the crews to Mixamo-family kinds. Leave Israel's, Canaan's, Egypt's and Rome's soldiers on Meshy's rigs: the stories play their falls | Free, and the shared clips file is already in the browser. Nielo's motion tool could add drag (a sickle, a cloak) later |
 
 ## The prototype: the terebinth
 
