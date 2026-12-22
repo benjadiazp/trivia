@@ -321,7 +321,15 @@ type PackOptions = {
   size: (kind: string) => [number, number];
   keep: number;
   max: number;
+  /** The share of the stretches of street (some 30 m) that get a compound: houses round a shared courtyard. */
+  compounds?: number;
+  /** Filled with the compounds' courtyards placed: middle, the way to the street and half their side (world units). */
+  courts?: Court[];
 };
+/** `open`: the sides with no house (0 the back, 1 and 2 the left and right seen from the street), closed by a wall. */
+export type Court = { x: number; z: number; yaw: number; half: number; open: number[] };
+/** A shared courtyard's half side (m). */
+const COURT_HALF = 3.8;
 export function packHouses(o: PackOptions) {
   const steps = packHousesSteps(o);
   for (;;) {
@@ -369,6 +377,52 @@ export function* packHousesSteps(o: PackOptions) {
     const [w, d] = o.size(kind);
     return { kind, scale, w: w * scale * METER, d: d * scale * METER };
   };
+  // Compounds first, while there is room: related families' houses round
+  // three sides of a shared courtyard, open to the street through the wall on
+  // the fourth (Perspicacia «Casa», «Patio»). Where only two of the three
+  // fit, a wall closes the other side; with fewer, no compound.
+  if (o.compounds && o.courts) {
+    const half = COURT_HALF * METER;
+    for (const [n, st] of streets.entries()) {
+      if (n % 8 === 7) yield "compounds";
+      const pts = st.points;
+      for (const side of [-1, 1]) {
+        let next = random() * 30 * METER;
+        let walked = 0;
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const [ax, az] = pts[i];
+          const [bx, bz] = pts[i + 1];
+          const seg = Math.hypot(bx - ax, bz - az) || 1e-9;
+          const ux = (bx - ax) / seg;
+          const uz = (bz - az) / seg;
+          for (; next <= walked + seg; next += (20 + random() * 10) * METER) {
+            if (random() > o.compounds) continue;
+            const t = next - walked;
+            // The way out to the street, and the courtyard's middle.
+            const fx = uz * side;
+            const fz = -ux * side;
+            const off = st.width / 2 + 0.6 * METER + half;
+            const x = ax + ux * t - fx * off;
+            const z = az + uz * t - fz * off;
+            // Behind the court looking to the street, and at its two sides looking in.
+            const spots = [[fx, fz], [fz, -fx], [-fz, fx]].map(([gx, gz]) => {
+              const h = pick();
+              const d = half + h.d / 2;
+              return { x: x - gx * d, z: z - gz * d, gx, gz, h, r: Math.max(h.w, h.d) / 2 };
+            });
+            if (!o.open(x, z) || !free(x, z, half) || !clearOfStreets(x, z, half * 0.9)) continue;
+            const fit = spots.map((s) => o.open(s.x, s.z) && free(s.x, s.z, s.r) && clearOfStreets(s.x, s.z, s.r));
+            if (fit.filter(Boolean).length < 2) continue;
+            for (const [k, s] of spots.entries()) if (fit[k]) put(s.x, s.z, s.gx, s.gz, s.h.kind, s.h.scale, s.r);
+            // The court itself keeps other houses out (left out of the list at the end).
+            put(x, z, fx, fz, "", 1, half);
+            o.courts.push({ x, z, yaw: Math.atan2(fx, fz), half, open: [0, 1, 2].filter((k) => !fit[k]) });
+          }
+          walked += seg;
+        }
+      }
+    }
+  }
   // Along each street, both sides; a second row behind.
   for (const [n, st] of streets.entries()) {
     if (n % 8 === 7) yield "houses";
@@ -446,6 +500,8 @@ export function* packHousesSteps(o: PackOptions) {
       }
     }
   }
+  // The courtyards kept their place; they are no houses.
+  for (let i = out.length - 1; i >= 0; i--) if (!out[i].kind) out.splice(i, 1);
   // Too many for a great city: a random share of them, spread over all of it.
   for (let i = out.length - 1; i > 0 && out.length > o.max; i--) {
     const j = Math.floor(random() * (i + 1));

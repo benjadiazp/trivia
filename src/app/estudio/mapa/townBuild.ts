@@ -14,7 +14,7 @@ import { createCrowdSteps, type Crowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
 import { buildCityWallSteps, gatesOnRing, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
-import { growLanesSteps, guardOf, packHousesSteps } from "./townPlan";
+import { growLanesSteps, guardOf, packHousesSteps, type Court } from "./townPlan";
 import { cityRiver } from "./cityRiver";
 import { mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
@@ -562,7 +562,10 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     if (organic) {
       // Packed along the streets; a great city gets fewer (gardens and open lots), and at most 1,200.
       const ha = area / (100 * METER) ** 2;
+      const courts: Court[] = [];
       const placed = yield* packHousesSteps({
+        compounds: era.open === "camp" ? 0 : 0.7,
+        courts,
         streets,
         open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(6, half + 3) * METER) && !onBuilding(x, z, 3 * METER) && Math.hypot(x - mx, z - mz) > plaza && !ctx.waterAt(x, z),
         random,
@@ -582,6 +585,33 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         houses.push([h.x, h.z]);
         const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(h.kind) ? 0.62 : 1;
         model(h.kind, h.x, h.z, h.yaw, h.scale * fit);
+      }
+      // The shared courtyards: a wall of field stone to the street with its
+      // way in, and the families' oven and hand mill inside.
+      const near = pointGrid([{ points: houses, width: 0 }]);
+      for (const [n, k] of courts.entries()) {
+        if (n % 32 === 31) yield "courts";
+        // (A great city keeps only a share of its houses: no yard left without them.)
+        let round = 0;
+        near.near(k.x, k.z, k.half * 2.6, () => round++);
+        if (round < 3 - k.open.length) continue;
+        const c = Math.cos(k.yaw);
+        const s = Math.sin(k.yaw);
+        const at = (lx: number, lz: number): [number, number] => [k.x + lx * c + lz * s, k.z - lx * s + lz * c];
+        const yardWall = (lx: number, lz: number, len: number, turn = 0) => {
+          const [x, z] = at(lx, lz);
+          const yaw = k.yaw + turn;
+          const f = sampleFootprint(ground, x, z, yaw, len / 2, 0.25 * METER, 3);
+          blocks.push({ part: "box", x, z, y: f.min - 0.3 * METER, w: len, h: f.max - f.min + 2.1 * METER, d: 0.5 * METER, yaw, color: footingColor(houseKinds[0], land), kind: KIND.footing });
+        };
+        const gap = 0.9 * METER;
+        const len = k.half - gap;
+        for (const e of [-1, 1]) yardWall(e * (gap + len / 2), k.half, len);
+        // The sides without a house: its spots stand the way each looks away from (townPlan.ts).
+        if (k.open.includes(0)) yardWall(0, -k.half, k.half * 2);
+        for (const [i, e] of [[1, -1], [2, 1]] as const) if (k.open.includes(i)) yardWall(e * k.half, 0, k.half * 2, Math.PI / 2);
+        model("bread-oven", ...at(-0.55 * k.half, -0.35 * k.half), k.yaw);
+        if (hashOf(k.x, k.z, 5) < 0.6) model("hand-mill", ...at(0.45 * k.half, 0.2 * k.half), k.yaw + 0.6);
       }
     } else
     for (let v = -extent; v <= extent; v += LANE) {
