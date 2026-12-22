@@ -470,7 +470,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
     const bed = at.depth.mul(u.relief).mul(7).mul(0.85);
     // Where the water gives way (water.ts waterCuts): no waves inside a
     // boat's hull, the surface held at the feet of who stands on it.
-    const w: N = flat.add(meshOrigin.xz);
+    // Taken where the waves have carried each point to: they also move it
+    // sideways, and a cut left behind let the water over the hull.
+    const w: N = flat.add(disp0.xz.mul(METER)).add(meshOrigin.xz);
     let dy: N = max(disp0.y, bed.negate());
     for (let i = 0; i < HULLS; i++) {
       const a: N = hullA.element(i);
