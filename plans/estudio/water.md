@@ -132,3 +132,11 @@ its caches) in the test tab before comparing.
   camera's floor there). Cost: the pass is within the noise (0.92 / 0.93 ms
   of GPU with / without it, GTX 1080 Ti, 1470×745), nothing while no boat
   is under way.
+- **Lightning on the water.** The sky's cube is not redrawn for a flash, so
+  the water stayed dark under it. The water's shader now adds the lit cloud
+  deck to its reflection (not where the land is mirrored), a little light
+  back from the foam and the depths, and a broken streak of glitter under the
+  bolt (`weatherUniforms.wStrike`, set by the strike, also for those too far
+  for a bolt). It follows `wFlash`, so it lasts as long as the flash. Seen on
+  the Mar de Galilea by day and on the open sea at night. In a branch: no
+  cost without a flash.

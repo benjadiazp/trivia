@@ -70,6 +70,7 @@ import { METER } from "../units";
 import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
+import { weatherUniforms } from "../weather";
 import { shared, sharedTexture, skyAt } from "./common";
 import { wakeUniforms } from "../wakes"; // [wakes hook, row 32]
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
@@ -211,6 +212,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const cloudOffset = shared(cloudUniforms.cloudOffset, new THREE.Vector2());
   const cloudShade = shared(cloudUniforms.cloudShade, 1);
   const wakeBox = shared(wakeUniforms.wakeBox, new THREE.Vector4(0, 0, 1, 0)); // [wakes hook, row 32]
+  const flash = shared(weatherUniforms.wFlash, 0);
+  const strike = shared(weatherUniforms.wStrike, new THREE.Vector3());
   const storm = uniform(0);
   // The wind where the camera looks: direction (x, z) and speed (m/s), for the far sea's streaks.
   const farWind = uniform(new THREE.Vector3(1, 0, 6));
@@ -543,10 +546,13 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // [reflections hook, row 48] The land and the buildings mirrored in this
       // water (webgpu/reflections.ts), bent by the waves; the sky's cube map
       // where the mirror drew nothing, or was drawn for another water.
+      // How much of the reflection is sky, not mirrored land (the lightning lights the sky).
+      let skyShare: N = float(1);
       if (REFLECT_BUILT) {
         const mir: N = mirrorAt(slope.mul(0.012));
         const k = mir.a.mul(reflectUniforms.on).mul(float(1).sub(smoothstep(1e-6, 1e-5, abs(meshOrigin.y.sub(reflectUniforms.plane))))).clamp(0, 1);
         sky = mix(sky, mir.rgb, k.mul(float(1).sub(rough.mul(0.8))));
+        skyShare = k.oneMinus();
       }
       // Under the surface: the seabed, bent by the waves, its light taken
       // away with the depth (red first, then green), and the water's own
@@ -644,6 +650,21 @@ export function createGpuWater(ctx: GpuWaterContext) {
         const cl = smoothstep(0.55, 0.75, (texture(cloudMap, a) as N).r.mul(0.6).add((texture(cloudMap, b2) as N).r.mul(0.4)));
         col.mulAssign(float(1).sub(cl.mul(0.14).mul(cloudShade)));
       }
+      // Lightning: the clouds lit up over the whole sky, mirrored (the sky's
+      // cube is not redrawn for a flash), a little of it scattered back from
+      // under the surface and off the foam; and under the bolt its own
+      // glitter, a broken streak toward the eye.
+      If(flash.greaterThan(0.002), () => {
+        const lit: N = vec3(0.75, 0.82, 1).mul(flash);
+        col.addAssign(lit.mul(fresRaw.mul(skyShare).mul(0.38).add(0.03).add(foamK.mul(0.3))));
+        const toBolt = normalize(strike.sub(vec3(w.x, meshOrigin.y, w.y)));
+        const nb = clamp(dot(nrm, normalize(toBolt.add(view))), 0.001, 1);
+        const tb = float(1).sub(nb.mul(nb)).div(nb.mul(nb));
+        // Tall and near, the bolt's streak is wider than the sun's disc would make it.
+        const mb = m2.add(0.01);
+        const streak = exp(tb.negate().div(mb)).div(mb.mul(3.14159).mul(pow(nb, 4)));
+        col.addAssign(lit.mul(min(streak.mul(fresRaw), 5)).mul(skyShare.mul(0.3).add(0.1)));
+      });
       // Fades into the sky at the edges of the map, like the land.
       const e = w.sub(vec2(wideBox.x, wideBox.y)).div(vec2(wideBox.z - wideBox.x, wideBox.w - wideBox.y));
       const edge = smoothstep(0, 0.06, min(min(e.x, e.x.oneMinus()), min(e.y, e.y.oneMinus()).mul(1.4)));

@@ -347,6 +347,8 @@ export const weatherUniforms = {
   wWind: { value: new THREE.Vector2(3, 0) },
   /** The lightning's flash, 0-1. */
   wFlash: { value: 0 },
+  /** Where the last strike fell (world: x, the bolt's middle, z), for its light on the water (webgpu/water.ts). */
+  wStrike: { value: new THREE.Vector3(0, 0, 0) },
   /** Mist: how thick, its top (world y), its colour. */
   wMist: { value: 0 },
   wMistTop: { value: 0 },

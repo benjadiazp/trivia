@@ -297,14 +297,17 @@ export function createWeatherView(opts: {
     },
     /** A strike: its bolt where the weather put it (metres from the camera, ground y from `groundAt`). */
     strike(s: { x: number; z: number; distance: number; seed: number; at: number; hold?: number }, camera: THREE.Camera, groundAt: (x: number, z: number) => number) {
-      // Too far, it only lights the sky; a bolt held for a picture stays.
-      if (s.distance > 9000 || (!s.hold && boltAt > s.at)) return;
+      // A bolt held for a picture stays.
+      if (!s.hold && boltAt > s.at) return;
       // A strike forced by hand (held for a picture) falls in front of the camera.
       const ahead = s.hold ? new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize() : null;
       const x = camera.position.x + (ahead ? ahead.x * s.distance : s.x) * METER;
       const z = camera.position.z + (ahead ? ahead.z * s.distance : s.z) * METER;
       const g = groundAt(x, z);
       const top = g + 1300 * weatherUniforms.wYPerMeter.value;
+      weatherUniforms.wStrike.value.set(x, (g + top) / 2, z);
+      // Too far, it only lights the sky (and the water under it).
+      if (s.distance > 9000) return;
       bolt.shape(x, top, g, z, s.seed, Math.max(2, s.distance * 0.0012) * METER, camera);
       boltAt = s.at + (s.hold ?? 0);
     },
