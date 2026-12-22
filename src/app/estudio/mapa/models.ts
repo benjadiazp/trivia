@@ -93,9 +93,10 @@ export type ModelInstance = {
    * on a copy that doesn't move.
    * A clip that isn't `once` (a Mixamo person's talk, pray, dig…) loops
    * instead, from the start on the free clock (animation.ts animTime: a
-   * worker at it all day), whatever the story's clock says.
+   * worker at it all day), whatever the story's clock says; `once` here plays
+   * it on the story's clock like a fall (one bow, held where it ends).
    */
-  clip?: { name: string; start: number };
+  clip?: { name: string; start: number; once?: boolean };
   /**
    * A colour its albedo is multiplied by (a house's plaster and roof in its
    * land's palette: cityProfiles.ts houseTint), each packed by `packTint`;

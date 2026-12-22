@@ -46,12 +46,12 @@ const clipScratch: [number, number, number, number] = [0, 0, 1, 0];
  * (negative: it loops), seconds, start (frames 0: none). The array is shared
  * and overwritten by the next call: read or copy it at once.
  */
-export function clipState(anim: AnimData | undefined, clip: { name: string; start: number } | undefined): readonly [number, number, number, number] {
+export function clipState(anim: AnimData | undefined, clip: { name: string; start: number; once?: boolean } | undefined): readonly [number, number, number, number] {
   const c = clip && anim?.clips[clip.name];
   const o = clipScratch;
   if (c) {
     o[0] = c.start;
-    o[1] = c.once ? c.frames : -c.frames;
+    o[1] = c.once || clip.once ? c.frames : -c.frames;
     o[2] = c.seconds;
     o[3] = clip.start;
   } else {
