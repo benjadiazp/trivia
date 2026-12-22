@@ -725,6 +725,9 @@ export function createTowns(ctx: TownContext) {
       if (!tintOff && !tinted.has(b)) {
         tinted.add(b);
         for (const m of b.models) m.tint = houseTint(m.model, b.id, m.position.x, m.position.z);
+        // A step a town: all of a year's towns in one took 60-115 ms on a slow phone.
+        pause();
+        yield "finish";
       }
     const nextCrossings: Map<string, [number, number][]>[] = [];
     for (const b of next) {
@@ -738,6 +741,12 @@ export function createTowns(ctx: TownContext) {
     const showBlocks = yield* blockLayer.prepareSteps(allBlocks.filter((k) => !k.monument));
     // The swap, at once.
     const tFinish = performance.now();
+    // For the bench (towns.mjs --mode year): what each part of it takes.
+    let tPart = tFinish;
+    const part = (name: string) => {
+      performance.measure?.(`swap:${name}`, { start: tPart });
+      tPart = performance.now();
+    };
     if (job === j) job = null;
     raiseWalls();
     for (const x of j.list) {
@@ -761,11 +770,15 @@ export function createTowns(ctx: TownContext) {
     }
     crossings = nextCrossings;
     keepPads(new Map(built.map((b) => [b.id, b.pads])));
+    part("keep");
     showBlocks();
+    part("blocks");
     attachMonuments(monuments);
     drawWalls();
     applyFall();
+    part("walls");
     syncCrowds(next);
+    part("crowds");
     const tChange = performance.now();
     onChange(built.flatMap((b) => b.models));
     const end = performance.now();

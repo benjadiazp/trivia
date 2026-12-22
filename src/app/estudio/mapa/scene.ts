@@ -1068,12 +1068,28 @@ export async function createMapScene(
   townsToPaint = () => towns.paintable();
   towns.onModels((list) => {
     townModels = list;
+    requestRender();
+    pushModels();
+    // What follows the towns, a part a frame just after them: all in the
+    // swap's own frame it was most of a 340 ms one on a slow phone. A newer
+    // swap starts it again from the top.
+    afterTowns?.cancel();
+    afterTowns = work.add("after towns", afterTownsSteps(list), { priority: -1 });
+  });
+  let afterTowns: WorkHandle | null = null;
+  // Kept outside the steps: a run cancelled between the roads and the plants
+  // must not lose that the ways are new.
+  let newWays = false;
+  function* afterTownsSteps(list: typeof townModels): Generator<unknown, void, undefined> {
     inspect.setTown(list, towns.blocks());
+    yield "inspect";
     // The highways stop at the gates of the towns built now.
     roads.reground();
     // Their farmland, and no trees in the streets of a town just built.
     const r = roads.paths();
-    const newWays = ecology.setRoads(r.key, r.list);
+    yield "paths";
+    newWays = ecology.setRoads(r.key, r.list) || newWays;
+    yield "roads";
     if (farmland.setTowns(towns.countryside(), currentYear) || newWays) vegetation.reset();
     // The grass, shrubs and flowers round the camera laid again off the new ways.
     if (newWays) {
@@ -1081,9 +1097,9 @@ export async function createMapScene(
       cover.reground();
       flora.reground();
     }
+    newWays = false;
     requestRender();
-    pushModels();
-  });
+  }
   disposables.push(models, towns);
   let currentYear = NaN;
   let lastZones = "";
