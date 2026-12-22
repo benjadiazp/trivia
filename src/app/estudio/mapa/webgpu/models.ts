@@ -1484,7 +1484,7 @@ export function createGpuModels(
     const scale: N = ss.x;
     const middle: N = py.xyz.add(vec3(0, scale.mul(lift).mul(ss.z), 0));
     const dir: N = cameraPosition.sub(middle).normalize();
-    // A house with its own proportions (townBuild.ts houseShape): the card
+    // A house with its own proportions (townStanding.ts houseShape): the card
     // as tall as it is, and as wide as the sides the camera sees of it.
     const lx: N = dir.x.mul(py.w.cos()).sub(dir.z.mul(py.w.sin())).abs();
     const lz: N = dir.x.mul(py.w.sin()).add(dir.z.mul(py.w.cos())).abs();

@@ -24,7 +24,7 @@
 //   already moved), so places agree in their statistics, not in lockstep.
 // - Ground: crowdGround.ts's patch of the drawn ground's own vertices, the
 //   mesh's two-triangle rule, times the relief; then the raised courts,
-//   platforms and steps (townBuild.ts surfaceOf) as boxes or outlines.
+//   platforms and steps (townData.ts surfaceOf) as boxes or outlines.
 import * as THREE from "three/webgpu";
 import { Break, Fn, If, Loop, atan, cameraPosition, float, hash, instanceIndex, int, positionLocal, select, storage, uint, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { METER } from "../units";
@@ -108,7 +108,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       const o4 = (raisedAt + k * 3) * 4;
       worldData.set([r.x - cx, r.z - cz, r.c, r.s, r.w, r.d, input.raisedGround[k], r.over], o4);
       if (r.shape) {
-        // townBuild.ts inShape: inside every edge, by the outline's turning.
+        // townData.ts inShape: inside every edge, by the outline's turning.
         const sh = r.shape;
         const n = sh.length / 2;
         let area = 0;

@@ -436,7 +436,7 @@ function sheepfold(level: number) {
 /** A market stall: a cloth awning on four poles over a table of goods. */
 /**
  * The stone a market's stall counters are built of, by land (cityProfiles.ts
- * townStone; the footings' colours in townBuild.ts): Judea's pale limestone,
+ * townStone; the footings' colours in townStanding.ts): Judea's pale limestone,
  * Galilee's black basalt, the coast's sandstone, Greek and Roman ashlar and
  * marble, the mud brick of Egypt and Mesopotamia; fieldstone elsewhere.
  * Written as masonry.ts reads colours (grey stone, dark basalt, warm brick).
@@ -606,7 +606,7 @@ function woodpile(level: number) {
   return part(b);
 }
 
-// --- What a household leaves on its roof and in its yard (townBuild.ts houseExtras) ---
+// --- What a household leaves on its roof and in its yard (townStanding.ts houseExtras) ---
 
 // Undyed wool and linen most, then a dye faded by washing and sun, one to
 // a line: madder, indigo, saffron (several side by side looked like flags).
