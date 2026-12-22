@@ -42,7 +42,8 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Water
 
-- The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
+- The Mar Muerto's bed: its water lies flat in a storm (at 31.5 N, 35.5 E the ground reads 3 m above the surface). Give it a bed as the Mar de Galilea has (`bedDrop`, terrain.ts), which now only works on that lake and only under its surface. S. `terrain.ts`, `lakes.ts`.
+- The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×; not measured on an Apple GPU, where splitting the pass may cost more). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
 - The profiler's GPU time leaves out everything drawn before that copy (it read 1.35 ms for a pass of 8.0): the copy ends the pass, and the second half writes over the first half's start time. See water.md, "The seabed's copy". S. `profiler.ts`.
 
 ### Weather

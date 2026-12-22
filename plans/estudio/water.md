@@ -163,8 +163,7 @@ it: `groundY`, which boats, names and stories stand on, the paint and the
 shoreline are as before. 300–400 m off Capernaúm the depth went from 1 m
 everywhere to 3–18 m. GPU time of the whole pass in the
 storm view, three runs each by turns: 4.1, 4.1, 2.9 ms before, 3.5, 3.7 ms
-after: no cost to see. The Mar Muerto still has its bed just under the surface: it has no
-story in a storm.
+after: no cost to see. The Mar Muerto has none yet: in a storm its water lies flat.
 
 **The seabed's copy, and a hole in the profiler (2026-12-23).** The water
 reads the frame drawn so far (`viewportSharedTexture`) for the seabed bent by

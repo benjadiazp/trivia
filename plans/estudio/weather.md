@@ -181,7 +181,7 @@ appendix B15 was not found by the search.
   stage, `webgpu/models.ts` placeCopy). The olive, palm, acacia, cedar,
   sycamore fig, tamarisk, terebinths, shrub, vine and papyrus lean the way the
   weather's wind blows, each in its own gusts, with the leaves shaking on top:
-  a few cm in fair weather, up to a quarter of the height in «Tormenta».
+  a few cm in fair weather, about a sixth of the height, a third in the gusts, in «Tormenta».
   Still from ~70 heights away (400 m for an olive), under a pixel, so the
   cards match. The merchant ship's two sails hang nearly flat in a calm and
   belly out in a storm; the model is one mesh, so each sheet is known by
