@@ -154,9 +154,8 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   ~2,500). To do: measure fps and GPU on a quiet machine (the stalks' layer
   is ~1.4 M triangles, 210² tufts of 32, drawn only when a field is in its
   patch; the owner's 200 m spot read 3.6 M triangles before, 8.2 M after).
-- Known: fields depend on which ground tiles were loaded when a town was
-  laid out (heights from the mesh); the woods round Nazaret stay thin (the
-  photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.
+- Known (fields by load order and Nazaret's thin woods: solved 2026-12-22,
+  below): Edén keeps creation.ts's own trees.
 
 ### The trees grown in code, tuned (2026-12-22)
 
@@ -252,3 +251,24 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   15.2 / 15.4, Galilea 16.4 / 15.2, Basán 14.8 / 17.4: no difference to see.
 - **Choosing the far woods** was one block of 48-62 ms at the Lebanon, with
   the old budget too: now a stretch a frame (6-9 ms at most).
+
+### Fields the same every time, and their cost (2026-12-22)
+
+- **The same fields whatever loaded first.** The ecology's tiles now know how
+  fine the ground under them was (their middle and corners: coarse, fine,
+  ultra), not only yes or no, and are worked out again when finer ground
+  comes; a town's fields are laid out again once that has settled
+  (`farmland.ts` `again`), the old ones staying until then. A parcel's id
+  comes from its place, not from a counter, so its trees and workers are the
+  same too. Checked: Nazaret, Capernaúm and Jerusalén, two loads in opposite
+  orders and from opposite sides, the same hash of ids, kinds and outlines.
+  A town may now change its fields once, some seconds after arriving.
+- **No worker for the layout: not needed.** Timed at those three towns, each
+  part's worst: layout step 2.5-21 ms, mask raster 1.4-5.4 ms a parcel,
+  clearing 1-5 ms, index 1 ms, upload about 1 ms of the main thread. The old
+  20-35 ms raster was not seen. The 21 ms was four seeds working out several
+  ecology tiles; the layout now yields by time (1 ms), also inside a seed.
+  `farmland.timing()` in `?depurar` keeps the worst of each.
+- **Galilea's hills are wooded.** Perspicacia, «Galilea»: in antiquity it had
+  a great number of trees, the oak among them. Today's photo is brown there,
+  so they count as at least 0.46 moist (`plantScatter.ts` `galileeHills`).

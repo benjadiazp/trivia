@@ -105,8 +105,6 @@ in budgeted steps, the WebGL path's leftovers).
 ### Countryside and plants
 
 - Smiths, tanners, quarries, farmsteads and hamlets. R29, countryside-and-plants. M each. `countryside.ts`, `buildings.ts`.
-- The farmland's parcels laid out in a worker (a few ms a frame near the camera; its mask raster seen at 20-35 ms in a frame). R45, rendering-webgpu ("WebGPU only"). M. `farmland.ts`, `plants.worker.ts`.
-- Fields depend on which tiles were loaded when a town was laid out; the woods round Nazaret thin. countryside-and-plants ("Known"). M. `farmland.ts`, `ecology.ts`.
 - The Jordán's bank with its new reeds and poplars: measure on a quiet machine (6.4-7.4 ms before, 9.7 after on a busy one, reeds cut since). On the Nilo a few plants stand in the water. countryside-and-plants (2026-12-22). S. `plantScatter.ts`.
 - The cards of the date palm and the potter's yard: bake them again with `bake-cards.mjs` on the Mac (baked in the browser meanwhile). countryside-and-plants (2026-12-22). S.
 - `vegetation.fingerprint` says the near tiles differ from the worker's at Elim (before 2026-12-22 too). S. `plantJobs.ts`, `ecology.ts`.

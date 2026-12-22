@@ -94,17 +94,19 @@ export function createSceneLand(deps: SceneLandDeps) {
     return { green: 0, sand: 0, water: 1 };
   };
   // The land's ecology (ecology.ts): moisture, slope, hollows, water, use.
+  /** The ground loaded at a world point: 0 coarse, 1 fine, 2 ultra. */
+  const fineAt = (x: number, z: number) => {
+    const lat = (z - z0) / perLat;
+    const lon = (x - x0) / perLon;
+    for (const g of ultraGrounds.list) if (g.at(lat, lon) != null) return 2;
+    for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return 1;
+    return 0;
+  };
   const ecology = createEcology({
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     // Metres as the mesh has them (7× over units of 10 km).
     heightAt: (x, z) => (groundFull((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7,
-    fineAt: (x, z) => {
-      const lat = (z - z0) / perLat;
-      const lon = (x - x0) / perLon;
-      for (const g of ultraGrounds.list) if (g.at(lat, lon) != null) return true;
-      for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return true;
-      return false;
-    },
+    fineAt,
     land: landSmooth,
     inRift: inRiftAt,
     landData: kinds, // [plants worker hook, #28]
@@ -122,6 +124,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   disposables.push(babylonRiver);
   const farmland = createFarmland({
     ecology,
+    fineAt,
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),

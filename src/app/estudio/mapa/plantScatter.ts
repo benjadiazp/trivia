@@ -59,7 +59,12 @@ function wildAt(f: Fields, x: number, z: number) {
   const bank = smooth(0.6 - 0.15 * egypt, 0.75 - 0.15 * egypt, f.water) * (1 - smooth(0.9 - 0.14 * egypt, 0.97 - 0.13 * egypt, f.water));
   const shore = 1 - smooth(0.7 - 0.25 * egypt, 0.82 - 0.25 * egypt, f.water);
   const oasis = oasisAt(lat, lon);
-  const big = levant * smooth(0.28, 0.6, f.moist) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan);
+  // Galilea's hills were full of trees, oaks among them (Perspicacia,
+  // «Galilea»). Today's photo is brown there (moisture ~0.3 round Nazaret),
+  // so they are at least this moist.
+  const galileeHills = levant * smooth(32.52, 32.64, lat) * (1 - smooth(33.05, 33.25, lat)) * smooth(35.08, 35.18, lon) * (1 - smooth(35.46, 35.54, lon));
+  const wooded = Math.max(f.moist, 0.46 * galileeHills);
+  const big = levant * smooth(0.28, 0.6, wooded) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan);
   const w = {
     cedar: lebanon * smooth(1150, 1500, h),
     juniper: lebanon * smooth(800, 1100, h) * (1 - smooth(1500, 1800, h)) * 0.6,
