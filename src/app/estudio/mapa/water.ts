@@ -168,6 +168,42 @@ export type FootCut = { x: number; z: number; r: number; y: number };
  */
 export const waterCuts: { hulls: HullCut[]; feet: FootCut[] } = { hulls: [], feet: [] };
 
+/** How deep a merchant ship's keel lies (metres, of the model's 2.4 to its rail): on the surface, its whole hull stood out of the sea. */
+export const SHIP_DRAFT = 1.4;
+// The ships near the view, for the cuts in the waves (nearShips).
+const afloat = new Map<object, { cut: HullCut; seen: number }>();
+/**
+ * The height (world units) of a merchant ship's keel on the open sea, set
+ * down to its draft and heaving a little with the waves; the drawn waves are
+ * kept out of its hull (nearShips). As Jonás's ship (tales.ts): on the middle
+ * of the waves, not over their crests, and with half their swing, since 30 m
+ * of hull span several.
+ */
+export function floatShip(ship: object, x: number, z: number, yaw: number, seconds: number, phase: number) {
+  const up = rideHeight(seconds, phase);
+  const down = rideHeight(seconds, phase + Math.PI);
+  const line = 0.2 * ((up + down) / 1.7) + (up - down) * 0.25;
+  const M = 0.0001; // a metre (units.ts; this file is read outside the map too)
+  let a = afloat.get(ship);
+  if (!a) afloat.set(ship, (a = { cut: { x: 0, z: 0, yaw: 0, halfLength: 13.5 * M, halfWidth: 3.4 * M, top: 0, gunwale: 0 }, seen: 0 }));
+  Object.assign(a.cut, { x, z, yaw, top: (line + 0.4) * M, gunwale: (line + 1) * M });
+  a.seen = performance.now();
+  return (line - SHIP_DRAFT) * M;
+}
+/** The cuts of the ships drawn now within a kilometre of a point, the nearest first. */
+export function nearShips(x: number, z: number): HullCut[] {
+  const now = performance.now();
+  const near: [number, HullCut][] = [];
+  for (const [ship, a] of afloat) {
+    if (now - a.seen > 1000) afloat.delete(ship);
+    else {
+      const d = Math.hypot(a.cut.x - x, a.cut.z - z);
+      if (d < 0.1) near.push([d, a.cut]);
+    }
+  }
+  return near.sort((a, b) => a[0] - b[0]).map((n) => n[1]);
+}
+
 export function rideHeight(seconds: number, phase: number, w?: SeaWeather) {
   const est = w ? jonswap(w) : null;
   const hs = Number.isFinite(drawnSea.hs) ? drawnSea.hs : (est?.hs ?? 0);

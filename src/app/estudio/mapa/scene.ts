@@ -32,7 +32,7 @@ import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
 import { createCamp } from "./camp";
 import { fieldUniforms } from "./farmland";
-import { LAKES, LAKE_RAISE, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
+import { LAKES, LAKE_RAISE, floatShip, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createRoads, type PaintTown } from "./roads";
 import { createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
@@ -959,9 +959,10 @@ export async function createMapScene(
       const a = b.phase + seconds * b.speed;
       const x = b.home[0] + Math.cos(a) * b.r;
       const z = b.home[1] + Math.sin(a) * b.r * 0.6;
-      b.inst.position.set(x, (b.lake ? lakeY + LAKE_RAISE : 0) + rideHeight(seconds, b.phase) * METER, z); // [boats ride hook, row 32] over the drawn waves (water.ts)
       // Heading along the way it drifts.
       b.inst.yaw = Math.atan2(-Math.sin(a) * b.r, Math.cos(a) * b.r * 0.6);
+      // [boats ride hook, row 32] The fishing boats over the drawn waves, the ships down in them (water.ts).
+      b.inst.position.set(x, b.lake ? lakeY + LAKE_RAISE + rideHeight(seconds, b.phase) * METER : floatShip(b.inst, x, z, b.inst.yaw, seconds, b.phase), z);
     }
   };
   moveBoats(0);
@@ -2011,6 +2012,7 @@ export async function createMapScene(
       creation,
       storyModels,
       wakes, // [wakes hook, row 32]
+      boats: () => boats.map((b) => b.inst),
       // ?depurar: the terrain pieces over a point (cell in metres, attached, shown) and the ground as drawn there against its samples (metres).
       terrainAt: (x: number, z: number) => {
         const pieces: { cell: number | null; parent: boolean; visible: boolean }[] = [];

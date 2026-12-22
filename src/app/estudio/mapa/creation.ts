@@ -323,6 +323,75 @@ export function createCreation(ctx: CreationContext) {
   // Brighter than what is round it (the post-processing's glow, webgpu/post.ts).
   lavaMaterial.userData.glow = 0.6;
   let lava: THREE.Mesh[] | null = null;
+  // Each vent's cone, heaped up by what it throws out (the vents are only the
+  // highest points of old, worn fields: without it the lava came out of a
+  // plain hill). An illustration: some 420 m high, its crater open at the top.
+  const CONE = { height: 420, base: 1500, rim: 150, crater: 110 };
+  const CONE_RINGS = 30;
+  const CONE_SIDES = 84;
+  /** How high the cone stands over the ground `r` metres from its vent, on the side `a`. */
+  const coneAt = (r: number, a: number) => {
+    const { height, base, rim, crater } = CONE;
+    if (r >= base) return 0;
+    // Steep under the rim, easing out at its foot; its rim uneven, gullies down its sides.
+    const uneven = 1 + 0.07 * Math.sin(a * 2 + 1) + 0.04 * Math.sin(a * 5);
+    const out = Math.max(0, (r - rim) / (base - rim));
+    const side = Math.pow(1 - out, 1.7) * uneven;
+    const gully = 16 * Math.sin(a * 13 + Math.sin(a * 3) * 2) * Math.sin(Math.PI * Math.min(1, out * 1.3));
+    return Math.max(0, height * side + gully - (r < rim ? crater * (1 - (r / rim) ** 2) : 0));
+  };
+  let ventsXZ: [number, number][] = [];
+  /** The ground with the cones on it. A metre up is drawn as high as the relief has it now. */
+  const heaped = (x: number, z: number) => {
+    let h = 0;
+    for (const [vx, vz] of ventsXZ) {
+      const r = Math.hypot(x - vx, z - vz) / METER;
+      if (r < CONE.base) h = Math.max(h, coneAt(r, Math.atan2(z - vz, x - vx)));
+    }
+    return ctx.groundAt(x, z) + (h * ctx.yOf(1000)) / 1000;
+  };
+  const coneMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  let cones: THREE.Mesh[] | null = null;
+  const coneGeometry = (vent: Vent) => {
+    const [vx, vz] = ctx.project(vent.lat, vent.lon);
+    const pos: number[] = [0, heaped(vx, vz), 0];
+    const col: number[] = [0.5, 0.12, 0.04, 1];
+    const idx: number[] = [];
+    for (let i = 1; i <= CONE_RINGS; i++) {
+      // Closer together at the crater, where it bends most.
+      const r = CONE.base * Math.pow(i / CONE_RINGS, 1.6);
+      for (let k = 0; k < CONE_SIDES; k++) {
+        const a = (k / CONE_SIDES) * Math.PI * 2;
+        const x = Math.cos(a) * r * METER;
+        const z = Math.sin(a) * r * METER;
+        pos.push(x, heaped(vx + x, vz + z), z);
+        // Black cinder, rust-red round the rim where the heat burnt it; streaked down its sides.
+        const rust = Math.max(0, 1 - Math.abs(r - CONE.rim) / 260) * 0.9;
+        const streak = 0.8 + 0.25 * Math.sin(a * 13 + Math.sin(a * 3) * 2) + 0.12 * Math.sin(a * 31 + i);
+        const hot = r < CONE.rim * 0.8 ? 0.35 : 0;
+        col.push((0.05 + 0.13 * rust + hot) * streak, (0.045 + 0.03 * rust + hot * 0.2) * streak, (0.042 + 0.005 * rust) * streak, Math.min(1, (1 - r / CONE.base) * 2.4));
+        const q = 1 + (i - 1) * CONE_SIDES;
+        const next = (k + 1) % CONE_SIDES;
+        if (i === 1) idx.push(0, q + next, q + k);
+        else idx.push(q + k - CONE_SIDES, q + next - CONE_SIDES, q + k, q + next - CONE_SIDES, q + next, q + k);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  const makeCones = (from: Vent[]) => {
+    ventsXZ = from.map((v) => ctx.project(v.lat, v.lon));
+    return from.map((vent, i) => {
+      const mesh = new THREE.Mesh(coneGeometry(vent), coneMaterial);
+      mesh.position.set(ventsXZ[i][0], 0, ventsXZ[i][1]);
+      group.add(mesh);
+      return mesh;
+    });
+  };
   const lavaGeometry = (vent: { lat: number; lon: number }, turn: number) => {
     const [vx, vz] = ctx.project(vent.lat, vent.lon);
     const line: [number, number][] = [[vx, vz]];
@@ -335,11 +404,11 @@ export function createCreation(ctx: CreationContext) {
       let way = heading;
       for (let k = -4; k <= 4; k++) {
         const a = heading + k * 0.26;
-        const h = ctx.groundAt(x + Math.cos(a) * LAVA_STEP * METER, z + Math.sin(a) * LAVA_STEP * METER) + Math.abs(k) * 0.4 * METER;
+        const h = heaped(x + Math.cos(a) * LAVA_STEP * METER, z + Math.sin(a) * LAVA_STEP * METER) + Math.abs(k) * 0.4 * METER;
         if (h < best) [best, way] = [h, a];
       }
-      // It pools in a hollow: no more than a little way up out of it.
-      if (best > ctx.groundAt(x, z) + 6 * METER) break;
+      // It pools in a hollow: no more than a little way up out of it (but over the crater's rim).
+      if (i > 5 && best > heaped(x, z) + 6 * METER) break;
       heading = way;
       x += Math.cos(way) * LAVA_STEP * METER;
       z += Math.sin(way) * LAVA_STEP * METER;
@@ -364,7 +433,7 @@ export function createCreation(ctx: CreationContext) {
       LAVA_ACROSS.forEach((o, k) => {
         const x = px - ((bz - az) / len) * o * half;
         const z = pz + ((bx - ax) / len) * o * half;
-        pos.push(x, ctx.groundAt(x, z) + 5 * METER, z);
+        pos.push(x, heaped(x, z) + 7 * METER, z);
         uvs.push(o * 0.5 + 0.5, (i * LAVA_STEP) / 420);
         // White-hot at the vent, redder and darker down the slope; its edges fade out.
         // Hottest in the middle, where it runs; crusted over toward its sides.
@@ -393,6 +462,11 @@ export function createCreation(ctx: CreationContext) {
       })
     );
   const dropLava = () => {
+    for (const m of cones ?? []) {
+      group.remove(m);
+      m.geometry.dispose();
+    }
+    cones = null;
     for (const m of lava ?? []) {
       group.remove(m);
       m.geometry.dispose();
@@ -638,18 +712,25 @@ export function createCreation(ctx: CreationContext) {
       if (active && look.volcano > 0.01) {
         vents ??= findVents();
         const v = look.volcano;
+        cones ??= makeCones(vents);
         lava ??= makeLava(vents);
+        // The cone comes up out of the ground, then the lava runs down it.
+        const up = sm(0, 0.4, v);
+        for (const m of cones) {
+          m.visible = true;
+          m.position.y = ((up - 1) * CONE.height * ctx.yOf(1000)) / 1000;
+        }
         for (const m of lava) {
           m.visible = true;
           // As far down as it has come.
           const all = m.geometry.index!.count;
-          m.geometry.setDrawRange(0, Math.ceil((all * Math.min(1, v * 1.1)) / 30) * 30);
+          m.geometry.setDrawRange(0, Math.ceil((all * Math.min(1, Math.max(0, v - 0.35) * 1.7)) / 30) * 30);
         }
         lavaMaterial.opacity = Math.min(1, v * 3);
         lavaTexture.offset.y = -(now * 0.02) % 1;
         for (const vent of vents) {
           const [x, z] = ctx.project(vent.lat, vent.lon);
-          vent.at.set(x, ctx.groundAt(x, z), z);
+          vent.at.set(x, heaped(x, z) + ((up - 1) * CONE.height * ctx.yOf(1000)) / 1000, z);
           vent.glow.visible = true;
           vent.glow.position.copy(vent.at);
           vent.glow.scale.setScalar(Math.max(900 * METER, distance * 0.014) * (0.8 + 0.2 * Math.sin(now * 7 + x)));
@@ -660,7 +741,7 @@ export function createCreation(ctx: CreationContext) {
           for (const [kind, rate, spread, lift] of [
             ["ash", 7, 300, 300],
             ["lava", 16, 120, 50],
-            ["cinder", 4, 2500, 3500],
+            ["cinder", 9, 80, 40],
           ] as const) {
             vent.carry[kind] = (vent.carry[kind] ?? 0) + rate * v * near * dt;
             const n = Math.floor(vent.carry[kind]);
@@ -668,14 +749,12 @@ export function createCreation(ctx: CreationContext) {
             if (!n) continue;
             const at = vent.at.clone();
             at.y += lift * METER;
-            // Cinders fall downwind (east) of the vent.
-            if (kind === "cinder") at.x += 2500 * METER;
             ctx.emit(kind, at, n, spread);
           }
         }
       } else {
         for (const vent of vents ?? []) vent.glow.visible = false;
-        for (const m of lava ?? []) m.visible = false;
+        for (const m of [...(lava ?? []), ...(cones ?? [])]) m.visible = false;
       }
       if (active && lifeOn && look.volcano > 0.3 && lastVolcano <= 0.3 && vents?.some((v) => Math.hypot(v.at.x - t.x, v.at.z - t.z) < 8)) ctx.sound("eruption", 0.8);
       lastVolcano = active ? look.volcano : 0;

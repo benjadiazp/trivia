@@ -39,17 +39,15 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Water
 
-- The Mar Muerto's bed: its water lies flat in a storm (at 31.5 N, 35.5 E the ground reads 3 m above the surface). Give it a bed as the Mar de Galilea has (`bedDrop`, terrain.ts), which now only works on that lake and only under its surface. S. `terrain.ts`, `lakes.ts`.
 - The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×; not measured on an Apple GPU, where splitting the pass may cost more). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
 - The profiler's GPU time leaves out everything drawn before that copy (it read 1.35 ms for a pass of 8.0): the copy ends the pass, and the second half writes over the first half's start time. See water.md, "The seabed's copy". S. `profiler.ts`.
-- In a storm seen from above (Capernaúm, ~400 m up), the Mar de Galilea's far water and the pools by the shore draw as flat white sheets with straight polygon edges; it was so before wave 1 too. Found in wave 1 (2026-12-23), main session's look. M. `webgpu/water.ts`, `lakes.ts`.
-- Merchant ships float with the whole hull above the water; the fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`, `water.ts` (`rideHeight`).
-- The hills' reflection on the stormy lake is a flat sheet with a sharp edge; a bright band at the horizon in Jonás's storm; the shore has hard white strips and a stepped outline (Tiro, Capernaúm). Found in wave 1 (2026-12-23). M. `webgpu/water.ts`, `webgpu/reflections.ts`.
-- Polish left by the review: spray reads as low mist or a pale band; the lightning's lit patch on the open sea has blocky edges; the wakes' arms are very straight; dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
+- The fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`.
+- The shore's outline is stepped at Tiro and Capernaúm: it is the terrain's mesh, not the water. Off Tiro some trees stand in the sea and a brown strip crosses it (found 2026-12-22). M. `terrain.ts`, `countryside.ts`.
+- Polish left by the review: dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
 
 ### Weather
 
-- Snow: Sinaí's peaks look snowy in the quail step (spring); in Asia Menor it looks like torn foam with straight edges; snowy roofs seen near look dotted. Found in wave 1 (2026-12-23). S-M. `webgpu/weather.ts`, `webgpu/ground.ts`.
+- Snow: from far off its edge still breaks into small specks over the dark forests of Asia Menor (2026-12-22). S. `webgpu/weather.ts`.
 
 ### Post-processing and shadows
 
@@ -130,12 +128,10 @@ in budgeted steps, the WebGL path's leftovers).
 ### Stories
 
 - Cine: React's part is done (one model list a frame); frames of 94-150 ms remain when a story opens, changes step or enters Cine, from the map's own drawing. ui (2026-12-23). M. `scene.ts`, `story.ts`.
-- Shots for more steps: seven more done 2026-12-23 (stories.md); most lesser-known steps still have none. The ascension shows nobody going up and no cloud hiding him; Nínive reads sparse close in. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
+- Shots for more steps: seven done 2026-12-23 and three more 2026-12-22 (stories.md); most lesser-known steps still have none. Tried and left out, because the place itself doesn't show the account yet: Betel by night and Getsemaní (too dark to see anyone), José in Egipto, the baptism (no river bank to stand on) Pablo's arrival in Roma and Lázaro (people alone in an empty field; no tomb). Nínive has too few houses for its walls (`towns.ts`). R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
 - Writing in the world: `inscription.ts` carves any text on a surface (Belsasar's wall, the altar of Hechos 17:23). Left: other accounts that give the words. R45. S. `inscription.ts`.
 - The Flood scene (needs B first). R "Still open from earlier rounds". L. new story module.
-- Looks left by the review: nobody is seen walking on the march; struck tents leave thin dark slivers; the volcano has no clear cone; the feast hall's tables and cups are plain boxes; dark town walls stand right behind the boat in 'Calma una tormenta'; cinder can't be told from ash. Found in wave 1 (2026-12-23). S each.
-- The people a step names walk in its party: Lot walks to Dan with Abrán though he was a captive there. A step needs a way to name someone without putting them in the party. Found in wave 1 (2026-12-23) (content agent). S. `story.ts`, `journeys.json`.
-- After `seek`, one frame is drawn before the ground settles, so a still can be under the ground (seek twice for pictures). S. `story.ts`, and a line in the map-test skill.
+- Looks left by the review: the feast's guests are dark against the lit wall; the writing on the wall is pale on pale; in 'Calma una tormenta' the wake close astern is still flat patches (2026-12-22). S each. `babylon.ts`, `webgpu/water.ts`. And the map-test skill should say that one `seek` is enough now.
 
 ### UI
 

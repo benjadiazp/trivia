@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { storyUniforms } from "./life";
 import { setStoryGrade, setStoryNight, type StoryGrade } from "./sky";
-import { setSeaWeather } from "./water";
+import { SHIP_DRAFT, setSeaWeather } from "./water";
 import { FAIR_WEATHER, setWeatherStory, type WeatherMode } from "./weather";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { clipClock } from "./animation";
@@ -195,7 +195,9 @@ class Actors {
   ship(pos: THREE.Vector3, yaw: number, s: number, roll: number) {
     void roll;
     // About as long as the old symbol (1.6 units): readable from afar.
-    this.put("merchant-ship", pos, yaw, Math.max(1, (s * 1.6) / (30 * METER)));
+    const k = Math.max(1, (s * 1.6) / (30 * METER));
+    // Down in the water to its draft (its keel is at the model's feet).
+    this.put("merchant-ship", pos.clone().setY(pos.y - SHIP_DRAFT * k * METER), yaw, k);
   }
 }
 
@@ -787,7 +789,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const { lead, L, column, spacing, shoreA, shoreB, travelEnd } = motion(b, t, s);
 
     actors.begin();
-    const walking = t > 0.3 && t < travelEnd - 0.6;
+    const walking = L > 0 && t > 0.3 && t < travelEnd - 0.6;
     if (b.ship) {
       // By ship.
       const { pos, yaw } = b.path.at(smooth(0.3, T - 0.6, t) * L, tmp);
@@ -1034,6 +1036,16 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       at(step, b, t, false);
       if (t >= b.duration) rest(step, b, b.duration);
       ctx.requestRender();
+      // The shot has just moved the camera: the relief and the ground drawn
+      // there follow in the next frames, and the people and the camera stand
+      // on them again (a still taken at once could be under the ground).
+      let again = 3;
+      const settled = () => {
+        at(step, b, t, false, t >= b.duration);
+        ctx.requestRender();
+        if (--again) frame = requestAnimationFrame(settled);
+      };
+      frame = requestAnimationFrame(settled);
     },
     stop,
     settle,

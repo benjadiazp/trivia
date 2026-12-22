@@ -111,6 +111,13 @@ for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
     if (s.scene?.travel && !TRAVELS.includes(s.scene.travel)) problems.push(`${j.id} step ${i}: travel "${s.scene.travel}" unknown`);
+    // Who of the people the step names is seen in it (none: []), and the spot they stand on.
+    if (s.scene?.party != null && !(Array.isArray(s.scene.party) && s.scene.party.every((id) => (s.people ?? j.people ?? []).includes(id)))) problems.push(`${j.id} step ${i}: party must be some of the step's people`);
+    if (s.scene?.at != null) {
+      const p = placeById.get(s.place);
+      const [lat, lon] = Array.isArray(s.scene.at) ? s.scene.at : [];
+      if (!s.scene.party || !(Math.hypot(lat - p?.lat, lon - p?.lon) < 0.1)) problems.push(`${j.id} step ${i}: "at" needs a party and to be within some 10 km of ${s.place}`);
+    }
     // The camera: a shot list (shots.mjs), and the people's size it is measured in.
     if (s.scene?.shots != null) for (const p of shotProblems(s.scene.shots, (id) => placeById.has(id))) problems.push(`${j.id} step ${i}: ${p}`);
     if (s.scene?.scale != null && !(typeof s.scene.scale === "number" && s.scene.scale >= 1)) problems.push(`${j.id} step ${i}: scale must be a number ≥ 1 (times life size)`);
@@ -131,7 +138,7 @@ for (const j of journeys) {
       }
       // A story told with the weather: one of its scenes (tales.ts TALE_SCENES), with a scale for its people.
       if (e.type === "tale") {
-        if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
+        if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march", "ascension", "bush"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
         if (s.scene?.scale == null) problems.push(`${j.id} step ${i}: a tale step needs scene.scale`);
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).

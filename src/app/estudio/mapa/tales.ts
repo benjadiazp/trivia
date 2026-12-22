@@ -24,6 +24,10 @@
 //   the foot of the mountain (Éxodo 19:16-19).
 // - march: the cloud lifts from the tabernacle and the camp sets out by
 //   divisions for the first time, the Ark ahead (Números 10:11-28, 33, 34).
+// - ascension: on the Olivos, near Betania, Jesús is lifted up while his
+//   eleven apostles look on, and a cloud hides him (Hechos 1:9; Lucas 24:50, 51).
+// - bush: at the foot of Horeb with Jetró's flock, Moisés comes up to a thorn
+//   bush that burns and is not burnt up (Éxodo 3:1-4). No angel is shown.
 //
 // Like gabaon.ts, every frame is a pure function of the step's second t
 // (positions, the weather, the sky), so seeking shows the same picture; only
@@ -33,7 +37,6 @@
 // Illustration, not from the Bible: the numbers of people, where they stand,
 // the altars' and the boats' look, the routes, the exact seconds.
 import * as THREE from "three";
-import siteData from "@/data/camp-sites.json";
 import { METER } from "./units";
 import { setCelestialOverride } from "./sky";
 import { LAKE_RAISE, rideHeight, seaWeatherAt, setSeaWeather, waterCuts, type FootCut, type HullCut } from "./water";
@@ -47,12 +50,12 @@ import { TALE_LENGTH } from "./storyTimes";
 
 type LatLon = [number, number];
 
-export type TaleScene = "carmel" | "cloud" | "run" | "jonahStorm" | "calm" | "walkWater" | "sinai" | "march";
-export const TALE_SCENES: TaleScene[] = ["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march"];
+export type TaleScene = "carmel" | "cloud" | "run" | "jonahStorm" | "calm" | "walkWater" | "sinai" | "march" | "ascension" | "bush";
+export const TALE_SCENES: TaleScene[] = ["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march", "ascension", "bush"];
 
 
 /** The subjects their shots can name (shots.mjs STORY_SUBJECTS). */
-export const TALE_SUBJECTS = ["@elias", "@altar", "@baal", "@crowd", "@servant", "@raincloud", "@chariot", "@ship", "@jonas", "@boat", "@jesus", "@pedro", "@mountain", "@people", "@ark", "@column"] as const;
+export const TALE_SUBJECTS = ["@elias", "@altar", "@baal", "@crowd", "@servant", "@raincloud", "@chariot", "@ship", "@jonas", "@boat", "@jesus", "@pedro", "@mountain", "@people", "@ark", "@column", "@bush"] as const;
 
 export type TaleContext = {
   scene: THREE.Scene;
@@ -96,7 +99,9 @@ const SHIP: LatLon = [32.075, 34.56];
 // The Mar de Galilea: from near Capernaúm toward the other shore, the
 // region of the Gerasenes (Marcos 4:35; 5:1); the night crossing back toward
 // Capernaúm (Juan 6:17, 19: some five or six km out).
-const CALM_WAY: LatLon[] = [[32.872, 35.578], [32.855, 35.6], [32.838, 35.622]];
+// Told out on the open lake, some 4 km from Capernaúm: nearer, the town's
+// walls stood right behind the boat.
+const CALM_WAY: LatLon[] = [[32.852, 35.603], [32.838, 35.622]];
 const WALK_BOAT: LatLon = [32.845, 35.6];
 // A deep point of the lake, whose ground reads its surface (terrain.ts).
 const LAKE_DEEP: LatLon = [32.83, 35.59];
@@ -104,11 +109,16 @@ const LAKE_DEEP: LatLon = [32.83, 35.59];
 // the plain of er-Raha (Perspicacia «Sinaí»; stories/camp.md).
 const SAFSAFA: LatLon = [28.553, 33.962];
 const FOOT: LatLon = [28.5585, 33.9595];
-type Site = { center: LatLon };
-const CAMP = (siteData as unknown as { sites: Record<string, Site> }).sites.sinai.center;
 // Números 10:12: from the wilderness of Sinaí toward that of Parán, north and
-// east (the route between is an illustration).
-const MARCH_BEARING = 28;
+// east (the route between is an illustration): out of the plain by the floor
+// of the valley, today's Wadi esh-Sheikh, the only way with no climb. (In a
+// straight line the column went over the mountains.)
+const MARCH_WAY: LatLon[] = [[28.5664, 33.951], [28.5677, 33.9564], [28.5664, 33.9617], [28.5701, 33.9671], [28.5737, 33.9725], [28.5773, 33.9779], [28.5809, 33.9832], [28.5846, 33.9886], [28.5894, 33.9899], [28.5942, 33.994], [28.6039, 33.9926]];
+// The ascension: the Olivos's far side, toward Betania (Lucas 24:50; Hechos 1:12),
+// in a clearing between the olive trees.
+const ASCENT: LatLon = [31.77204, 35.24874];
+// The bush: the foot of the mountain, on the plain's side.
+const BUSH: LatLon = [28.5677, 33.9564];
 
 /** A way over the ground, in world units. */
 class Way {
@@ -202,6 +212,7 @@ export function createTales(g: TaleContext) {
   const ways = {
     run: new Way(RUN_WAY, g.project),
     calm: new Way(CALM_WAY, g.project),
+    march: new Way(MARCH_WAY, g.project),
   };
 
   // --- Who is in each scene: fixed lists, written in place every frame ----------
@@ -213,7 +224,7 @@ export function createTales(g: TaleContext) {
   // A second set per scene for the shots to sample other moments without moving what is drawn.
   const lists = new Map<string, ModelInstance[]>();
   // How many of each kind, at the start of each list.
-  const N = { baal: 40, crowd: 140, boatsCalm: 3, disciples: 11, sinaiPeople: 180, perTribe: 16 };
+  const N = { baal: 40, crowd: 140, boatsCalm: 3, disciples: 11, sinaiPeople: 180, perTribe: 40, apostles: 11 };
   const listOf = (scene: TaleScene, scratch: boolean) => {
     const key = `${scene}${scratch ? "+" : ""}`;
     let list = lists.get(key);
@@ -240,6 +251,12 @@ export function createTales(g: TaleContext) {
       case "sinai":
         list = [inst("moises"), inst("aaron"), ...many(N.sinaiPeople, TOWNS)];
         break;
+      case "bush":
+        list = [inst("moises"), inst("shrub"), ...many(22, ["sheep", "sheep", "goat"])];
+        break;
+      case "ascension":
+        list = [inst("jesus"), inst("pedro"), inst("juan-apostol"), ...many(N.apostles - 2, ["israelite-fisherman", "israelite-man", "israelite-man", "israelite-shepherd"])];
+        break;
       case "march":
         list = [
           inst("priest-with-ark"),
@@ -261,9 +278,10 @@ export function createTales(g: TaleContext) {
   };
 
   // --- The march order (Números 10:14-28) laid out along the way -------------------
-  const [campX, campZ] = at(CAMP);
-  const bearing = (MARCH_BEARING * Math.PI) / 180;
-  const marchDir = { x: Math.sin(bearing), z: -Math.cos(bearing) };
+  /** How far up Jesús is `t` seconds in (metres): slowly at first, till the cloud has him. */
+  const ascent = (t: number) => 34 * Math.pow(clamp01((t - 5) / 7), 1.7);
+  /** How much of the cloud that hides him has gathered. */
+  const gathered = (t: number) => smooth(7.5, 11, t);
 
   /**
    * The camp coming down in the order they leave (10:14-27): Judá's side to
@@ -390,7 +408,8 @@ export function createTales(g: TaleContext) {
           const go = (t / TALE_LENGTH.walkWater) * 60 * unit;
           return { x: bx + Math.sin(head) * go, z: bz + Math.cos(head) * go, yaw: head + Math.sin(t * 0.8) * 0.1 * k };
         }
-        const p = ways.calm.at(ways.calm.length * mix(0.05, 0.62, t / TALE_LENGTH.calm) - i * 70 * unit);
+        // Rowing pace; the others some way behind.
+        const p = ways.calm.at((260 + t * 4 - i * 70) * unit);
         return { x: p.x + Math.cos(p.yaw) * i * 30 * unit * (i % 2 ? 1 : -1), z: p.z - Math.sin(p.yaw) * i * 30 * unit * (i % 2 ? 1 : -1), yaw: p.yaw + Math.sin(t * 0.7 + i) * 0.15 * k };
       };
       const boats = scene === "calm" ? N.boatsCalm : 1;
@@ -411,8 +430,9 @@ export function createTales(g: TaleContext) {
       };
       if (scene === "calm") {
         // Jesús in the stern (Marcos 4:38), turned to the sea when he speaks.
-        inBoat(-3.2, 0, list[n++], b.yaw + Math.PI * smooth(9.5, 10.5, t));
-        for (let i = 0; i < N.disciples; i++) inBoat(2.6 - (i % 5) * 1.25, i % 2 ? 0.75 : -0.75, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
+        // The others well inside the hull, clear of him: their clothes came through its planks.
+        inBoat(-2.7, 0, list[n++], b.yaw + Math.PI * smooth(9.5, 10.5, t));
+        for (let i = 0; i < N.disciples; i++) inBoat(2.7 - (i % 5) * 1.05, i % 2 ? 0.5 : -0.5, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
         // The other boats' men (4:36).
         for (let i = 0; i < 8; i++) {
           const ob = boatAt(1 + (i % 2));
@@ -490,51 +510,88 @@ export function createTales(g: TaleContext) {
         const shrink = smooth(9, 12, t) * hash(i, 8) * 4 * unit;
         put(list[n++], bx - Math.sin(face) * shrink, bz - Math.cos(face) * shrink, face + (hash(i, 2) - 0.5) * 0.5, scale);
       }
+    } else if (scene === "bush") {
+      const [bx, bz] = at(BUSH);
+      // From his flock up to the bush; he stops short of it: "No te acerques más" (3:5).
+      const come = smooth(0.5, 8, t);
+      put(list[n++], bx - mix(17, 4.6, come) * unit, bz + mix(5, 1.2, come) * unit, Math.PI / 2 + 0.2, scale);
+      // A man's height (3:2 only says a thorn bush).
+      put(list[n++], bx, bz, 0.7, scale * 1.9);
+      for (let i = 0; i < 22; i++) {
+        const a = hash(i, 31) * Math.PI * 2;
+        const r = 3 + 13 * Math.sqrt(hash(i, 32));
+        put(list[n++], bx + (-30 + Math.cos(a) * r) * unit, bz + (10 + Math.sin(a) * r) * unit, hash(i, 33) * 6.28, scale);
+      }
+    } else if (scene === "ascension") {
+      const [ax, az] = at(ASCENT);
+      const ground = stand(ax, az);
+      const up = ascent(t);
+      const jesus = list[n++];
+      // Lifted, not walking; the cloud takes him from their sight.
+      jesus.ride = true;
+      put(jesus, ax, az, 0, scale, ground + up * unit);
+      jesus.visible = t < 11.4;
+      // The apostles before him in a half ring, close; they look up after him
+      // (leaning back a little from the feet: their models have no clip for it).
+      for (let i = 0; i < N.apostles; i++) {
+        const a = (0.12 + (0.76 * (i + 0.5)) / N.apostles) * Math.PI;
+        const r = (3.6 + (i % 2) * 1.5 + hash(i, 21) * 0.7) * unit;
+        const x = ax + Math.cos(a) * r;
+        const z = az + Math.sin(a) * r;
+        const o = list[n++];
+        put(o, x, z, Math.atan2(ax - x, az - z) + (hash(i, 22) - 0.5) * 0.25, scale);
+        const back = 0.13 * smooth(5.8 + hash(i, 23) * 1.2, 8 + hash(i, 23), t);
+        o.tilt = back > 0.001 ? [-back, 0] : undefined;
+      }
     } else {
       // The march: the Ark ahead (10:33), then Judá's division, the
       // tabernacle's carriers (Guersón and Merarí), Rubén's, the Cohatitas with
       // the holy things, Efraín's, and Dan's as the rear guard (10:14-28).
-      const lead = smooth(1, TALE_LENGTH.march, t) * 1900 * unit + 300 * unit;
+      // At the pace of people with their flocks, already on the way.
+      const lead = (1150 + t * 1.6) * unit;
       const posAt = (d: number, across: number) => {
-        const w = Math.sin(d / (400 * unit)) * 60 * unit;
-        return { x: campX + marchDir.x * d + marchDir.z * -(across + w), z: campZ + marchDir.z * d + marchDir.x * (across + w) };
+        const p = ways.march.at(d);
+        // Turned smoothly where the way bends.
+        const a = ways.march.at(d - 60 * unit);
+        const b = ways.march.at(d + 60 * unit);
+        const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+        return { x: (a.x + 2 * p.x + b.x) / 4 + Math.cos(yaw) * across, z: (a.z + 2 * p.z + b.z) / 4 - Math.sin(yaw) * across, yaw };
       };
-      const yaw = Math.atan2(marchDir.x, marchDir.z);
       let d = lead;
       const ark = posAt(d, 0);
-      put(list[n++], ark.x, ark.z, yaw, scale);
+      put(list[n++], ark.x, ark.z, ark.yaw, scale);
       for (let i = 0; i < 6; i++) {
         const p = posAt(d - (2 + Math.floor(i / 2) * 1.6) * unit, (i % 2 ? 1 : -1) * 1.4 * unit);
-        put(list[n++], p.x, p.z, yaw, scale);
+        put(list[n++], p.x, p.z, p.yaw, scale);
       }
-      d -= 45 * unit;
+      d -= 24 * unit;
       let banner = 0;
       for (const div of order) {
         for (let ti = 0; ti < div.tribes.length; ti++) {
           // The tribe's banner at its head.
           if (!scratch) {
             const p = posAt(d + 2 * unit, 0);
-            bannerAt[banner] = { x: p.x, z: p.z, yaw };
+            bannerAt[banner] = p;
           }
           banner++;
           for (let i = 0; i < N.perTribe; i++) {
-            const row = Math.floor(i / 4);
-            const p = posAt(d - row * 2.6 * unit - hash(i, ti) * unit, ((i % 4) - 1.5) * 1.9 * unit + (hash(i, ti + 7) - 0.5) * 0.6 * unit);
-            put(list[n++], p.x, p.z, yaw + (hash(i, ti + 3) - 0.5) * 0.2, scale);
+            const row = Math.floor(i / 5);
+            const p = posAt(d - (3 + row * 2.6 + hash(i, ti) * 1.2) * unit, ((i % 5) - 2) * 1.9 * unit + (hash(i, ti + 7) - 0.5) * 0.9 * unit);
+            put(list[n++], p.x, p.z, p.yaw + (hash(i, ti + 3) - 0.5) * 0.2, scale);
           }
-          d -= (Math.ceil(N.perTribe / 4) * 2.6 + 8) * unit;
+          d -= (Math.ceil(N.perTribe / 5) * 2.6 + 9) * unit;
         }
         if (div.levites) {
           for (let i = 0; i < 6; i++) {
             const p = posAt(d - Math.floor(i / 2) * 2.4 * unit, (i % 2 ? 1 : -1) * 1.3 * unit);
-            put(list[n++], p.x, p.z, yaw, scale);
+            put(list[n++], p.x, p.z, p.yaw, scale);
           }
           d -= 9 * unit;
           if (div.levites === "carts")
             for (let i = 0; i < 4; i++) {
               // Two carts, each with its ox ahead (Números 7:6-8).
               const p = posAt(d - Math.floor(i / 2) * 8 * unit - (i % 2 ? 0 : 3.6) * unit, 0);
-              put(list[n++], p.x, p.z, yaw, scale);
+              put(list[n++], p.x, p.z, p.yaw, scale);
             }
           d -= 18 * unit;
         }
@@ -600,6 +657,10 @@ export function createTales(g: TaleContext) {
       }
       case "march":
         return { mode: "clear", cover: -0.1, wind: 4 };
+      case "bush":
+        return { mode: "clear", cover: -0.2, wind: 2 };
+      case "ascension":
+        return { mode: "clear", cover: -0.25, wind: 2, haze: 0.1 };
     }
   };
 
@@ -616,8 +677,8 @@ export function createTales(g: TaleContext) {
       case "jonahStorm":
         return 11;
       case "calm":
-        // Evening had come (Marcos 4:35).
-        return 18.75;
+        // Evening had come (Marcos 4:35), with light enough left to see the calm.
+        return 17.5;
       case "walkWater":
         // The fourth watch of the night (Mateo 14:25), near Passover: a bright moon.
         return 4.75;
@@ -626,6 +687,12 @@ export function createTales(g: TaleContext) {
         return 7.5;
       case "march":
         return 9;
+      case "bush":
+        // Low light, so the fire is seen (an illustration).
+        return 17;
+      case "ascension":
+        // The Bible gives no hour; the sun behind the camera, off the sky they look at.
+        return 9.5;
     }
   };
   let skySet = "";
@@ -642,7 +709,7 @@ export function createTales(g: TaleContext) {
   // --- The props at t ---------------------------------------------------------------
   const setProps = (scene: TaleScene, t: number, unit: number) => {
     for (const p of props) p.visible = false;
-    group.visible = scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march";
+    group.visible = scene === "carmel" || scene === "cloud" || scene === "jonahStorm" || scene === "march" || scene === "ascension";
     if (scene === "march")
       banners.forEach((b, i) => {
         const { x, z, yaw } = bannerAt[i];
@@ -723,6 +790,28 @@ export function createTales(g: TaleContext) {
         p.sprite.position.set(x + p.dx * size, y + p.dy * size * 0.35, z + p.dz * size);
         p.sprite.scale.setScalar(size * p.s * 1.3);
       }
+    } else if (scene === "ascension") {
+      // "Una nube lo ocultó de su vista" (Hechos 1:9): white puffs drawn
+      // together round him from both sides, thick by the time he is gone,
+      // then slowly on their way up and east.
+      const [ax, az] = at(ASCENT);
+      const k = gathered(t);
+      const drift = smooth(11, 17, t);
+      const y = stand(ax, az) + (ascent(12) + 1 + 7 * drift) * unit;
+      puffMaterial.color.setRGB(0.97, 0.97, 0.98);
+      puffMaterial.opacity = 0.8 * smooth(0, 0.45, k);
+      puffs.forEach((p, i) => {
+        p.sprite.visible = k > 0.01;
+        // Wide apart at first, close about him in the end: evenly spread
+        // round him, large in the middle and small at the rim.
+        const wide = mix(2.6, 1, k);
+        const a = i * 2.4;
+        const r = Math.sqrt((i + 0.3) / puffs.length);
+        // Heaped above, nearly flat below, no two puffs alike.
+        const up = Math.sin(a);
+        p.sprite.position.set(ax + ((Math.cos(a) * r * 8.5 + p.dx) * wide + 5 * drift) * unit, y + (up > 0 ? up * r * 4.5 : up * r * 1.5) * unit, az + p.dz * 2.5 * wide * unit);
+        p.sprite.scale.setScalar((12 - 5.5 * r) * p.s * mix(0.4, 1, k) * (1 + 0.15 * drift) * unit);
+      });
     } else if (scene === "jonahStorm") {
       // The cargo thrown over (1:5): crates arcing into the sea and gone.
       const [x, z] = at(SHIP);
@@ -761,6 +850,8 @@ export function createTales(g: TaleContext) {
     walkWater: [],
     sinai: [["thunderNear", 1.2, 0.8], ["ramsHorn", 3, 0.45], ["thunderNear", 6, 0.7], ["ramsHorn", 8, 0.7], ["longBlast", 11.5, 0.9]],
     march: [["ramsHorn", 0.6, 0.6], ["march", 2, 0.5], ["crowd", 6, 0.4]],
+    ascension: [],
+    bush: [["fire", 1, 0.35]],
   };
   let fired = new Set<string>();
   let lastT = 0;
@@ -809,9 +900,16 @@ export function createTales(g: TaleContext) {
       const k = storm(scene, t);
       const y = lakeY();
       const boat = list[0];
-      for (let i = 0; i < rate(24 * k); i++) g.emit("spray", v.set(boat.position.x + (Math.random() - 0.5) * 10 * unit, y, boat.position.z + (Math.random() - 0.5) * 10 * unit), 1, 2 * scale, 0.7 * scale);
+      // Waves breaking on the hull, a burst at a time, on the side the wind comes from or at the bow.
+      const burst = Math.max(0, Math.sin(t * 2.4) + 0.4 * Math.sin(t * 5.3)) ** 2;
+      const fx = Math.sin(boat.yaw);
+      const fz = Math.cos(boat.yaw);
+      for (let i = 0; i < rate(150 * k * burst); i++) {
+        const along = (Math.random() * 1.3 - 0.35) * 4;
+        g.emit("splash", v.set(boat.position.x + (fx * along - fz * 1.4) * unit, y + 0.5 * unit, boat.position.z + (fz * along + fx * 1.4) * unit), 1, 0.7 * scale, scale);
+      }
       // Pedro going down in the waves.
-      if (scene === "walkWater" && t > 12.6 && t < 15) for (let i = 0; i < rate(20); i++) g.emit("spray", v.copy(list[2].position).setY(y), 1, 1.2 * scale, 0.6 * scale);
+      if (scene === "walkWater" && t > 12.6 && t < 15) for (let i = 0; i < rate(20); i++) g.emit("splash", v.copy(list[2].position).setY(y + 0.3 * unit), 1, 0.8 * scale, scale);
     }
     if (scene === "sinai") {
       // The mountain smoking like a kiln, Jehová come down on it in fire (19:18).
@@ -819,6 +917,12 @@ export function createTales(g: TaleContext) {
       const top = stand(mx, mz);
       for (let i = 0; i < rate(22 * storm(scene, t)); i++) g.emit("ash", v.set(mx + (Math.random() - 0.5) * 500 * METER, top + Math.random() * 200 * METER, mz + (Math.random() - 0.5) * 500 * METER), 1, 300, 0.6);
       for (let i = 0; i < rate(8); i++) g.emit("fire", v.set(mx + (Math.random() - 0.5) * 120 * METER, top, mz + (Math.random() - 0.5) * 120 * METER), 1, 40, 14);
+    }
+    if (scene === "bush") {
+      const [bx, bz] = at(BUSH);
+      const gy = stand(bx, bz);
+      for (let i = 0; i < rate(70); i++) g.emit("fire", v.set(bx + (Math.random() - 0.5) * 1.6 * unit, gy + (0.3 + Math.random() * 1.3) * unit, bz + (Math.random() - 0.5) * 1.6 * unit), 1, 0.3 * scale, 0.5 * scale);
+      for (let i = 0; i < rate(10); i++) g.emit("spark", v.set(bx, gy + 1.4 * unit, bz), 1, 0.9 * scale, 0.5 * scale);
     }
     if (scene === "march") for (let i = 0; i < rate(16); i++) g.emit("dust", list[Math.floor(Math.random() * list.length)].position, 1, 2 * scale, 0.12 * scale);
   };
@@ -903,15 +1007,21 @@ export function createTales(g: TaleContext) {
         case "@boat":
           return of((t) => sample(t)[0].position, undefined);
         case "@jesus":
-          return of((t) => sample(t)[scene === "calm" ? N.boatsCalm : 1].position);
+          // Lifted out of sight, the shot stays on the cloud.
+          return of((t) => sample(t)[scene === "calm" ? N.boatsCalm : scene === "ascension" ? 0 : 1].position);
         case "@pedro":
           return of((t) => sample(t)[scene === "calm" ? N.boatsCalm + 1 : 2].position);
+        case "@bush":
+          return () => ({ pos: ground(...at(BUSH)) });
         case "@mountain":
           return () => ({ pos: ground(...at(SAFSAFA)) });
         case "@people":
-          return of((t) => centroid(sample(t), 0, 2 + N.sinaiPeople));
+          return of((t) => (scene === "ascension" ? centroid(sample(t), 1, 1 + N.apostles) : centroid(sample(t), 0, 2 + N.sinaiPeople)));
         case "@ark":
-          return of((t) => sample(t)[0].position, (MARCH_BEARING * Math.PI) / 180);
+          return (t) => {
+            const ark = sample(t)[0];
+            return { pos: out.copy(ark.position), yaw: ark.yaw };
+          };
         case "@column":
           return of((t) => centroid(sample(t), 7, 7 + N.perTribe * 6));
       }

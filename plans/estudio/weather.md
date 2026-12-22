@@ -213,3 +213,16 @@ appendix B15 was not found by the search.
   cards don't show it. Nothing is worked out without dew. Cost at 6:36 in
   Ab: whole pass 5.6-7.4 ms of GPU at Jerusalén before, 4.6-6.5 after, with
   other work on the GPU: none to see, under ±1 ms.
+
+### Weather round of 2026-12-22
+
+- **Snow line.** Sinaí's is 450 m higher than the Levant's (it was 300 lower):
+  snow on its peaks in winter only. A place whose line is lower than the
+  Levant's keeps that in the cold months only, so in Nisán Asia Menor's low
+  land is bare (its line is near 1,965 m).
+- **Its edge** (`webgpu/weather.ts`): a wider band, broken up by turned and
+  warped noise, and steep slopes shed it. The dotted roofs could not be
+  seen again once the view had settled: probably the dither of houses
+  changing detail.
+- **Cost:** 0.60 ms before and after at 9 km over snow, but that is the
+  profiler's own figure (what comes after the seabed's copy only).

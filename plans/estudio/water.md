@@ -181,3 +181,33 @@ of the copy would lose the bending, and a smaller copy would blur the bed.
 frames the 500 m patch's two pictures were made again 240 times and the
 other four 120 times. A chain takes ~0.02 ms of CPU and under 0.1 ms in all, so
 about 0.2 ms a frame is saved. Nothing left to do.
+
+### Water round of 2026-12-22
+
+- **No more white sheets.** In fair weather and in storms, the lakes' shores
+  and far water drew as flat white polygons. A storm's water is now rough
+  (duller, its mirror smeared), so the hills' reflection has no sharp edge
+  and the bright band at the horizon in Jonás's storm is gone.
+- **The Mar Muerto has a bed** (`lakes.ts`, `terrain.ts`), so its storm has
+  waves. Anything that changes what `paint()` draws needs a new
+  `PAINT_VERSION` (`tileCache.ts`): painted tiles are kept in IndexedDB, and
+  the old blue belt round the lake came from there.
+- **Ships lie in the water** (`floatShip`, `water.ts`): keel 1.4 m down, half
+  the waves' swing, and the drawn waves kept out of the hull. `?depurar`:
+  `scene.debug().boats()` lists them.
+- **Lightning and wakes.** The glow is wider and fades over the waves; the
+  wake's picture is read through noise, so its arms bend.
+- **Wakes were squares close in.** three.js decides when a shader is made
+  whether a texture is filtered, from the texture in place then. The stand-in
+  before the first wake was a `DataTexture` (nearest by default), so the real
+  picture was read texel by texel. `wakes.ts` has its own, filtered. The
+  shared stand-in in `webgpu/common.ts` is still nearest: worth a look for
+  the clouds and the roads' masks.
+- **The cut round a hull** is taken where the waves carry each point to; it
+  was taken where they started, and high waves covered the hull. The waves
+  are kept low out to nearly three times the hull's size, or a crest hides
+  those aboard from a camera at its side.
+- **Cost** (PC, GPU shared with other agents, ±1-3 ms): whole pass, Mar
+  Muerto in a storm 7.8 and 6.2 ms before, 6.2 and 6.3 after (medians of 8,
+  two rounds back to back); two earlier rounds under load read about double
+  after. Not settled: time it again on a quiet machine.
