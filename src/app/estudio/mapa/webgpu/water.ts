@@ -260,6 +260,21 @@ export function createGpuWater(ctx: GpuWaterContext) {
       }
     return false;
   };
+  /** A box blur over the picture's samples, along the rows and then the columns. */
+  const blur = (a: Float32Array, radius: number) => {
+    const line = new Float32Array(NEAR);
+    for (const [step, next] of [[1, NEAR], [NEAR, 1]])
+      for (let l = 0; l < NEAR; l++) {
+        const at = (i: number) => a[l * next + Math.max(0, Math.min(NEAR - 1, i)) * step];
+        let sum = 0;
+        for (let i = -radius; i <= radius; i++) sum += at(i);
+        for (let i = 0; i < NEAR; i++) {
+          line[i] = sum / (2 * radius + 1);
+          sum += at(i + radius + 1) - at(i - radius);
+        }
+        for (let i = 0; i < NEAR; i++) a[l * next + i * step] = line[i];
+      }
+  };
   const runJob = (j: Job, rows: number) => {
     const step = j.size / NEAR;
     for (let end = Math.min(NEAR, j.row + rows); j.row < end; j.row++) {
@@ -277,10 +292,37 @@ export function createGpuWater(ctx: GpuWaterContext) {
       }
     }
     if (j.row < NEAR) return false;
-    // Distance to the shore (two passes of a chamfer), metres.
     const metres = (j.size / METER) / NEAR;
+    // Which side of the shoreline each sample is on, positive in the water.
+    // The sea's is the ground's own. A lake's basin is in whole metres in the
+    // data, with a shelf tens of metres wide at the very height of the
+    // surface round it (and round the pools): neither lake nor land, drawn as
+    // a flat sheet of foam with the straight edges of the ground's triangles.
+    // The two sides blurred together put the shoreline along the middle of
+    // that shelf, and round its corners off.
+    const side = new Float32Array(j.depth);
+    if (j.body.level !== null) {
+      for (let k = 0; k < side.length; k++) side[k] = Math.max(-1, Math.min(1, side[k]));
+      const radius = Math.max(1, Math.min(4, Math.round(24 / metres)));
+      if (metres < 60) for (let pass = 0; pass < 2; pass++) blur(side, radius);
+    }
+    // Distance to the shore, metres: to where the line crosses between two
+    // samples, then two passes of a chamfer from there (from whole samples,
+    // the foam along the shore went in steps).
     const dist = new Float32Array(NEAR * NEAR);
-    for (let k = 0; k < dist.length; k++) dist[k] = j.depth[k] <= 0 ? 0 : 1e9;
+    for (let y = 0; y < NEAR; y++)
+      for (let x = 0; x < NEAR; x++) {
+        const k = y * NEAR + x;
+        const s = side[k];
+        let d = 1e9;
+        if (s > 0) {
+          if (x > 0 && side[k - 1] <= 0) d = Math.min(d, s / (s - side[k - 1]));
+          if (x < NEAR - 1 && side[k + 1] <= 0) d = Math.min(d, s / (s - side[k + 1]));
+          if (y > 0 && side[k - NEAR] <= 0) d = Math.min(d, s / (s - side[k - NEAR]));
+          if (y < NEAR - 1 && side[k + NEAR] <= 0) d = Math.min(d, s / (s - side[k + NEAR]));
+        }
+        dist[k] = d;
+      }
     const D = 1.4142;
     for (let y = 0; y < NEAR; y++)
       for (let x = 0; x < NEAR; x++) {
@@ -310,7 +352,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
     nearData = new Uint16Array(NEAR * NEAR * 4);
     for (let k = 0; k < dist.length; k++) {
       nearData[k * 4] = half(Math.max(-50, Math.min(4000, j.depth[k])));
-      nearData[k * 4 + 1] = half(Math.min(60000, dist[k] * metres));
+      nearData[k * 4 + 1] = half(side[k] <= 0 ? 0 : Math.min(60000, dist[k] * metres));
+      nearData[k * 4 + 2] = half(Math.max(-10, Math.min(10, side[k])));
     }
     const old = nearTex;
     nearTex = nearTexture(nearData);
@@ -348,8 +391,9 @@ export function createGpuWater(ctx: GpuWaterContext) {
     const shore: N = mix(data.mul(40).add(60), n.y, k);
     // The lakes' data depth is made up (their beds aren't in the data): their
     // colour deepens with the distance to the shore instead.
-    const colour: N = lake ? max(n.x.mul(k), min(lake.max, shore.mul(lake.slope))) : max(depth, data.mul(k.oneMinus()));
-    return { depth, colour, shore, near: k, debug: vec3(k, n.x.div(10), n.y.div(500)) };
+    const colour: N = lake ? max(n.x.mul(k), min(lake.max, max(shore.mul(lake.slope), min(shore.mul(0.035), 4)))) : max(depth, data.mul(k.oneMinus()));
+    // Where the picture knows the lake's shoreline: which side of it this is.
+    return { depth, colour, shore, near: k, side: n.z, debug: vec3(k, n.x.div(10), n.y.div(500)) };
   };
 
   const geometry = clipmapGeometry();
@@ -479,6 +523,21 @@ export function createGpuWater(ctx: GpuWaterContext) {
           Discard();
         });
       }
+      // The lakes' shoreline (the shallows picture's), wandering a little as a
+      // beach does, and the wet shingle on its land side, drawn by the
+      // water's mesh, which lies just over the ground there.
+      let shoreline: N = float(1);
+      let wet: N = float(0);
+      if (lake) {
+        const wander: N = noise(p.div(METER).mul(0.05)).sub(0.5).mul(0.3).add(noise(p.div(METER).mul(0.22)).sub(0.5).mul(0.12));
+        const s: N = mix(float(1), here.side.add(wander), smoothstep(0.3, 0.7, here.near));
+        const soft: N = max(fwidth(s), 0.02);
+        shoreline = smoothstep(0, soft.mul(1.5), s);
+        wet = smoothstep(-0.45, -0.05, s).mul(shoreline.oneMinus());
+        If(s.lessThan(-0.45), () => {
+          Discard();
+        });
+      }
       // The sea opened: no water in the corridor.
       If(partAmount.greaterThan(0.001), () => {
         const ab = partB.sub(partA);
@@ -534,7 +593,13 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // (the scatter below), which every weather lights but none whitens.
       const atlas = smoothstep(1, 4, u.camera.y);
       const cosV = clamp(dot(nrm, view), 0, 1);
-      const fresRaw = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5)));
+      // A stormy water is all slopes: the backs of its waves hide its far
+      // reach, and it never mirrors the whole sky at a grazing angle as a
+      // calm one does (Bruneton et al. 2010's mean Fresnel). Without it the
+      // far lake under a storm was a pale sheet.
+      const spread = min(surf.variance.add(storm.mul(0.05)), 0.12).sqrt();
+      const fresRough = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), exp(spread.mul(-2.69)).mul(5))).div(pow(spread, 1.5).mul(22.7).add(1)));
+      const fresRaw = mix(float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5))), fresRough, storm);
       // The slicks give back some of the sky the atlas fade took away: pale
       // lines on the blue, never a white sheet.
       const fres = fresRaw.mul(float(1).sub(atlas.mul(0.85))).add(fresRaw.mul(atlas).mul(slick).mul(0.15));
@@ -550,7 +615,18 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // How much of the reflection is sky, not mirrored land (the lightning lights the sky).
       let skyShare: N = float(1);
       if (REFLECT_BUILT) {
-        const mir: N = mirrorAt(slope.mul(0.012));
+        const mir: N = mirrorAt(slope.mul(0.012)).toVar();
+        // Waves this high break the hills' picture up: pulled out long down
+        // the screen by their slopes, and most of it lost.
+        If(storm.greaterThan(0.02), () => {
+          const jitter: N = noise(p.div(METER).mul(vec2(0.11, 0.35))).sub(0.5).mul(0.05);
+          const sum: N = vec4(0).toVar();
+          for (const [off, w] of [[-0.05, 0.15], [-0.025, 0.25], [0, 0.25], [0.03, 0.2], [0.065, 0.15]]) {
+            const s: N = mirrorAt(slope.mul(0.03).add(vec2(0, jitter.add(off).mul(storm))));
+            sum.addAssign(vec4(s.rgb.mul(s.a), s.a).mul(w));
+          }
+          mir.assign(mix(mir, vec4(sum.rgb.div(max(sum.a, 1e-3)), sum.a.mul(0.45)), storm));
+        });
         const k = mir.a.mul(reflectUniforms.on).mul(float(1).sub(smoothstep(1e-6, 1e-5, abs(meshOrigin.y.sub(reflectUniforms.plane))))).clamp(0, 1);
         sky = mix(sky, mir.rgb, k.mul(float(1).sub(rough.mul(0.8))));
         skyShare = k.oneMinus();
@@ -564,7 +640,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // streaks a faint few per cent in the blue away from the sun's glint,
       // where a real sea seen from high up is nearly even.
       const shelf = float(1).sub(smoothstep(10, 260, here.colour)).mul(farK);
-      const scatterBase = mix(mix(vec3(0.01, 0.06, 0.13), vec3(0.03, 0.13, 0.16), shelf.mul(0.55)), vec3(0.06, 0.2, 0.22), mineral);
+      const scatterBase = mix(mix(vec3(0.01, 0.06, 0.13), vec3(0.03, 0.13, 0.16), shelf.mul(0.55)), vec3(0.045, 0.17, 0.24), mineral);
       const scatter = scatterBase.mul(mix(float(1), streaks.mul(0.08).add(0.96), farK)).mul(sunColor).mul(lightK).mul(storm.mul(-0.4).add(1)).mul(tint);
       const path = here.colour.div(max(cosV, 0.2));
       // Pure water takes red away first; a little silt takes some of everything.
@@ -591,14 +667,19 @@ export function createGpuWater(ctx: GpuWaterContext) {
         };
         caustic.assign(max(lines([1, 0], 0.9, 0), max(lines([-0.5, 0.866], 0.75, 1.3), lines([-0.5, -0.866], 1.05, 2.6))).mul(causticK));
       });
-      const lit: N = seabed.mul(caustic.mul(sunColor).mul(lightK).mul(tint).mul(0.9).add(1));
+      // Along the lakes' shores the ground's paint is no bed: grass up to the
+      // photo's own shore, then its blue, with a straight edge between them
+      // seen through the shallows. Shingle instead, darker as it goes down.
+      const beach: N = mix(vec3(0.3, 0.26, 0.2), vec3(0.42, 0.38, 0.31), noise(pm.mul(1.9)).mul(0.6).add(noise(pm.mul(0.31)).mul(0.4))).mul(1 + 0.5 * mineral).mul(sunColor.mul(lightK).mul(0.75).add(0.1)).mul(tint);
+      const bottom: N = lake ? mix(beach.mul(0.85), seabed, smoothstep(1.5, 5, here.colour)) : seabed;
+      const lit: N = bottom.mul(caustic.mul(sunColor).mul(lightK).mul(tint).mul(0.9).add(1));
       const under = lit.mul(trans).add(scatter.mul(trans.oneMinus()));
       const col: N = mix(under, sky, fres).toVar();
       // Light through the crests, toward the sun.
       const toSun = normalize(vec3(sunDirection.x, 0, sunDirection.z));
       const back = pow(clamp(dot(vec3(view.x.negate(), 0, view.z.negate()), toSun), 0, 1), 3);
       const crest = smoothstep(0, max(waves.height.mul(0.35), 0.05), vHeight);
-      col.addAssign(vec3(0.05, 0.3, 0.26).mul(sunColor).mul(crest).mul(back.mul(0.8).add(0.2)).mul(fres.oneMinus()).mul(lightK).mul(0.5).mul(tint));
+      col.addAssign(vec3(0.05, 0.3, 0.26).mul(sunColor).mul(crest).mul(back.mul(0.8).add(0.2)).mul(fres.oneMinus()).mul(lightK).mul(0.5).mul(tint).mul(storm.mul(-0.7).add(1)));
       // The sun's glitter, as rough as the waves are.
       const Hh = normalize(sunDirection.add(view));
       const nh = clamp(dot(nrm, Hh), 0.001, 1);
@@ -622,9 +703,14 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const band = fract(shore.div(25).add(t.div(7)).add(noise(pm.mul(0.015)).mul(1.2)));
       const surfZone = float(1).sub(smoothstep(8, max(hs.mul(30), 12).add(18), shore)).mul(smoothstep(0, 3, shore));
       const broken = smoothstep(0.35, 0.7, noise(pm.mul(0.03).add(vec2(shore.div(25).floor().mul(7.3), 0))));
-      const breaker = smoothstep(0.86, 0.96, band).add(pow(band, 10).mul(0.4)).mul(surfZone).mul(broken).mul(clamp(hs.mul(1.2), 0.15, 1));
+      // Water thrown forward leaves holes in its foam, and thins out along the crest.
+      const torn = smoothstep(0.25, 0.75, noise(pm.mul(0.16).add(t.mul(0.03)))).mul(0.7).add(0.3);
+      const breaker = smoothstep(0.86, 0.96, band).add(pow(band, 10).mul(0.4)).mul(surfZone).mul(broken).mul(torn).mul(clamp(hs.mul(1.2), 0.15, 1));
       const lap = sin(t.mul(0.9).add(shore.mul(0.08)).add(noise(pm.mul(0.05)).mul(6))).mul(0.5).add(0.5);
-      const wash = float(1).sub(smoothstep(0.5, lap.mul(6).add(3).mul(clamp(hs, 0.3, 1.5)), shore));
+      // The wash runs farther up in some places than others and leaves a lace
+      // that thins out seaward, not a painted strip; only its very edge is white.
+      const reach = lap.mul(6).add(3).mul(clamp(hs, 0.3, 1.5)).mul(noise(pm.mul(0.09).add(17)).mul(1.3).add(0.35));
+      const wash = float(1).sub(smoothstep(0, reach, shore)).mul(0.62).add(float(1).sub(smoothstep(0.2, 1.4, shore)).mul(0.28));
       const amount = max(max(surf.foam, breaker.mul(0.9)), wash.mul(0.9)).mul(float(1).sub(mineral * 0.4));
       const foam = smoothstep(float(1).sub(amount), float(1).sub(amount).add(0.35), fn.add(amount.mul(0.35)));
       // Far away the foam's texture averages into a paler sea.
@@ -673,7 +759,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // 4 whitecaps, 5 breakers, 6 wash, 7 shore distance, 8 shallows picture,
       // 9 the far sea: slicks red, gusts green, shelf blue).
       const shown: N = select(view_.equal(1), under, select(view_.equal(2), sky, select(view_.equal(3), vec3(foamK), select(view_.equal(4), vec3(surf.foam), select(view_.equal(5), vec3(breaker), select(view_.equal(6), vec3(wash), select(view_.equal(7), vec3(shore.div(500)), select(view_.equal(8), here.debug, select(view_.equal(9), vec3(slick, gust.mul(farK), shelf), col)))))))));
-      return vec4(shown, edge);
+      if (!lake) return vec4(shown, edge);
+      const drawn: N = mix(beach, shown, shoreline);
+      const alpha: N = max(wet.mul(0.7), shoreline);
+      return vec4(drawn, alpha.mul(edge));
     })();
     const mesh = new THREE.Mesh(geometry, m);
     mesh.frustumCulled = false;
