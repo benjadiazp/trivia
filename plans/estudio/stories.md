@@ -321,7 +321,8 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   shots play and return with the camera (the story people's tags stay).
 - **No pillar at Guilgal:** the cloud's last mention is Deuteronomio 31:15,
   before the Jordán, so it was removed.
-- **Music when seeking:** `ctx.cue` cues are restored like `scene.music`.
+- **Music when seeking:** `ctx.cue` cues with an `at` come back like
+  `scene.music`: the bed, not the one-shots (hits). No story calls `ctx.cue` yet.
 - **People:** a company keeps its size to the camera after its step; Elías
   kneels, the disciples bow in the boat, the crowd on the Carmelo falls face
   down (their models have no clip, so they are tilted).
