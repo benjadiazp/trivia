@@ -14,7 +14,7 @@ import { uint } from "three/tsl";
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
 
-type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
+export type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
 
 /** The pieces, numbered as the vertices' `kit` attribute. */
 export const enum Piece {
@@ -23,6 +23,8 @@ export const enum Piece {
   Bundle = 3,
   Purse = 4,
 }
+/** The first piece number that belongs to a look (aliases.ts), past those above. */
+export const LOOK_PIECE = 8;
 /**
  * What a copy carries, by its 3-bit pick: a mask of pieces. Half carry
  * nothing; the picks' odds are in `kitPick`.
@@ -42,10 +44,15 @@ export function kitPick(model: string, r: number): number {
 }
 
 /** Whether a vertex of this piece is carried by a copy with this pick (shader). */
-export function kitShown(pick: N, piece: N): N {
+export function kitShown(pick: N, piece: N, look: N): N {
+  // An alias's own clothes (webgpu/garments.ts): piece 0 worn by every copy,
+  // LOOK_PIECE + n by the copies in look n.
   let mask: N = uint(SETS[0]);
   for (let i = 1; i < SETS.length; i++) mask = pick.equal(uint(i)).select(uint(SETS[i]), mask);
-  return mask.shiftRight(piece).bitAnd(uint(1)).equal(uint(1));
+  return piece
+    .equal(uint(0))
+    .or(piece.equal(look.add(uint(LOOK_PIECE))))
+    .or(piece.lessThan(uint(LOOK_PIECE)).and(mask.shiftRight(piece).bitAnd(uint(1)).equal(uint(1))));
 }
 
 const LEATHER = new THREE.Color("#5e4129");
@@ -55,13 +62,13 @@ const CLOTHS = ["#8f7c5c", "#7a5a3e", "#6e4a3a", "#5d6470", "#857a62"].map((c) =
 
 // One material for every kind's pieces (their colours are the vertices'):
 // one pipeline per level kind, not one per person model.
-const KIT_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+export const KIT_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
 KIT_MATERIAL.userData.kit = true;
 
-type Body = { pos: Float32Array; index: Uint16Array; weight: Float32Array; count: number };
+export type Body = { pos: Float32Array; index: Uint16Array; weight: Float32Array; count: number };
 
 /** The body's vertices in the model's metres, with their bones. */
-function bodyOf(parts: Part[]): Body | null {
+export function bodyOf(parts: Part[]): Body | null {
   const all: { p: THREE.BufferAttribute; i: THREE.BufferAttribute; w: THREE.BufferAttribute; m: THREE.Matrix4 }[] = [];
   for (const part of parts) {
     const g = part.geometry;
@@ -90,10 +97,32 @@ function bodyOf(parts: Part[]): Body | null {
 }
 
 /**
+ * The torso: vertices led by a bone that leads somewhere on the body's
+ * middle line (spine, hips, the robe over the legs). The arms hang close
+ * beside a robe with no gap between, so width alone would take the hands.
+ */
+export function torsoOf(body: Body, H: number) {
+  const { pos, count } = body;
+  const lead = (k: number) => {
+    let b = 0;
+    for (let c = 1; c < 4; c++) if (body.weight[k * 4 + c] > body.weight[k * 4 + b]) b = c;
+    return body.index[k * 4 + b];
+  };
+  const middle = new Set<number>();
+  for (let k = 0; k < count; k++) {
+    const y = pos[k * 3 + 1];
+    if (Math.abs(pos[k * 3]) < 0.03 * (H / 1.75) && y > 0.3 * H && y < 0.84 * H) middle.add(lead(k));
+  }
+  const torso = new Uint8Array(count);
+  for (let k = 0; k < count; k++) torso[k] = middle.has(lead(k)) ? 1 : 0;
+  return torso;
+}
+
+/**
  * One piece's geometry, coloured, with the bones of the body vertex nearest
  * its anchor on every vertex (a rigid thing) and its number.
  */
-function piece(g: THREE.BufferGeometry, colour: THREE.Color, body: Body, anchor: THREE.Vector3, kit: Piece) {
+export function piece(g: THREE.BufferGeometry, colour: THREE.Color, body: Body, anchor: THREE.Vector3, kit: number) {
   const geo = g.index ? g.toNonIndexed() : g;
   geo.deleteAttribute("uv");
   const n = geo.getAttribute("position").count;
@@ -125,7 +154,7 @@ function piece(g: THREE.BufferGeometry, colour: THREE.Color, body: Body, anchor:
 }
 
 /** A box from a to b (its length), `w` wide across the body and `t` thick. */
-function band(a: THREE.Vector3, b: THREE.Vector3, w: number, t: number) {
+export function band(a: THREE.Vector3, b: THREE.Vector3, w: number, t: number) {
   const g = new THREE.BoxGeometry(w, a.distanceTo(b) + 0.01, t);
   const up = b.clone().sub(a).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
@@ -137,27 +166,14 @@ function band(a: THREE.Vector3, b: THREE.Vector3, w: number, t: number) {
 /**
  * The pieces fitted to this body, merged as one part (null when the level
  * has no bones). Kept for the model: the same part serves its near levels.
+ * `bagOnly`: the shoulder bag alone, always shown (an alias's own, webgpu/garments.ts).
  */
-export function kitPart(height: number, parts: Part[]): Part | null {
+export function kitPart(height: number, parts: Part[], bagOnly = false): Part | null {
   const body = bodyOf(parts);
   if (!body) return null;
   const H = height;
   const { pos, count } = body;
-  // The torso: vertices led by a bone that leads somewhere on the body's
-  // middle line (spine, hips, the robe over the legs). The arms hang close
-  // beside a robe with no gap between, so width alone would take the hands.
-  const lead = (k: number) => {
-    let b = 0;
-    for (let c = 1; c < 4; c++) if (body.weight[k * 4 + c] > body.weight[k * 4 + b]) b = c;
-    return body.index[k * 4 + b];
-  };
-  const middle = new Set<number>();
-  for (let k = 0; k < count; k++) {
-    const y = pos[k * 3 + 1];
-    if (Math.abs(pos[k * 3]) < 0.03 * (H / 1.75) && y > 0.3 * H && y < 0.84 * H) middle.add(lead(k));
-  }
-  const torso = new Uint8Array(count);
-  for (let k = 0; k < count; k++) torso[k] = middle.has(lead(k)) ? 1 : 0;
+  const torso = torsoOf(body, H);
   /**
    * The torso's half width at these heights on one side (s ±1): nearly its
    * outermost (a staff tied to the hips is not the hip), at most a broad
@@ -220,6 +236,11 @@ export function kitPart(height: number, parts: Part[]): Part | null {
         prev = p;
       }
     }
+  }
+  if (bagOnly) {
+    const bag = mergeGeometries(out);
+    bag.getAttribute("kit").array.fill(0);
+    return { geometry: bag, material: KIT_MATERIAL, local: new THREE.Matrix4() };
   }
   // The waterskin: on a cord at the left hip, behind the arm, its neck up.
   {

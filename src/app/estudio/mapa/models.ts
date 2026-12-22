@@ -12,6 +12,7 @@ import modelData from "@/data/models.json";
 import { KIND } from "./cities";
 import { PROCEDURAL } from "./buildings";
 import type { AnimData } from "./animation";
+import { ALIASES } from "./aliases";
 
 // Beyond the last level, houses are drawn as plain blocks with the facade
 // shader: a whole city of them costs almost nothing.
@@ -51,8 +52,11 @@ type ModelInfo = { kind: string; meters: number[]; tris: number[]; files: string
 // on the GPU: a quarter of the memory, for the phones, whose tab reloaded
 // when it ran short). `files` is this device's set.
 const filesFor = (m: ModelInfo) => (BUDGET.tier === "low" && m.ktx2 ? m.ktx2 : m.files);
+const imported = modelData as Record<string, ModelInfo>;
 export const MODELS: Record<string, ModelInfo> = {
-  ...Object.fromEntries(Object.entries(modelData as Record<string, ModelInfo>).map(([id, m]) => [id, { ...m, files: filesFor(m) }])),
+  ...Object.fromEntries(Object.entries(imported).map(([id, m]) => [id, { ...m, files: filesFor(m) }])),
+  // People made from another's model (aliases.ts): its files, clips and size.
+  ...Object.fromEntries(Object.entries(ALIASES).map(([id, a]) => [id, { ...imported[a.base], files: filesFor(imported[a.base]) }])),
   ...Object.fromEntries(Object.entries(PROCEDURAL).map(([id, p]) => [id, { kind: p.kind, meters: p.meters, tris: [0, 0, 0], files: [] }])),
 };
 

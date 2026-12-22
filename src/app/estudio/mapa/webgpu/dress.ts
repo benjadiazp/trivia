@@ -16,14 +16,21 @@
 // - one person in four keeps the clothes the model was made with.
 // Named characters keep their look (Jesús as the JW illustrations show
 // him), soldiers and priests their uniform.
-import { float, max, min, mix, smoothstep, uint, vec3 } from "three/tsl";
+//
+// An alias (aliases.ts: a Philistine made from the Greek man's model) wears
+// one of its fixed looks instead: its code holds the look's number, and the
+// look's colours are rows of one table all the people's shaders share, so an
+// alias is drawn with its base's own material and pipeline.
+import * as THREE from "three/webgpu";
+import { float, fract, max, min, mix, smoothstep, uint, uniformArray, vec3 } from "three/tsl";
 import ZONES from "@/data/dress-zones.json";
+import { ALIASES, GARMENTS, LOOKS, baseOf, isGeneric, lookOf } from "../aliases";
 import { kitPick } from "./kit";
 
 // Typed loosely: TSL's node types don't follow chained calls well.
 type N = any;
 
-const rgbOf = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+const rgbOf = (h: string): number[] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 /** Wool and linen as they come: bleached, cream, oatmeal, grey, sand, brown, goat hair, dun. */
 const NATURAL = ["#ece6d8", "#e3dac6", "#cdbf9f", "#b9b3a6", "#c8b28a", "#a88b66", "#6b5440", "#8c8070"].map(rgbOf);
 /** The dyes, faded as clothes worn in the sun are; the last but one is purple. */
@@ -42,8 +49,50 @@ const MASKS = query?.has("vestirmascaras") ?? false;
 // ?llevar=N: everyone carries pick N (webgpu/kit.ts), to look at them.
 const CARRY = query?.get("llevar") ? Number(query.get("llevar")) : null;
 
-/** Whether a model's copies are dressed each their own way. */
-export const dressable = (model: string) => ON && model in zones;
+/** Whether a model's copies are dressed by their code: each their own way, or an alias in one of its looks. */
+export const dressable = (model: string) => ON && (isGeneric(model) || model in ALIASES);
+
+// --- The fixed looks -------------------------------------------------------------------
+// A row a colour group (its new colour; w 0: as the base has it, else how
+// much of the folds' light and dark is kept, negative for shoes), then two
+// rows a painted band:
+// [from, to, stripe width, 1: used], [colour].
+const GROUPS = 10;
+const BANDS = 2;
+const LOOK_ROWS = GROUPS + BANDS * 2;
+const luminance = ([r, g, b]: number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** A dye named in the data as it is worn: a little faded by the sun, as the crowd's (dressAlbedo). */
+export const worn = (h: string): [number, number, number] => {
+  const c = rgbOf(h);
+  const l = luminance(c);
+  return c.map((v) => (v * 0.78 + l * 0.22) * 0.9) as [number, number, number];
+};
+const lookRows = LOOKS.flatMap((look) => {
+  const rows = Array.from({ length: LOOK_ROWS }, () => new THREE.Vector4(0, 0, 0, 0));
+  const groups = zones[look.base]?.groups;
+  for (const [name, paint] of Object.entries(look.paint)) {
+    if (Array.isArray(paint)) {
+      paint.slice(0, BANDS).forEach(([from, to, width, colour], i) => {
+        rows[GROUPS + i * 2].set(from, to, width, 1);
+        rows[GROUPS + i * 2 + 1].set(...worn(colour), 0);
+      });
+      continue;
+    }
+    for (const g of GARMENTS[look.base]?.[name] ?? []) {
+      // Dark cloth's folds are a large part of its little light: painted
+      // pale at full strength they came out as black blotches.
+      const keep = groups ? Math.min(1, 0.12 + luminance(groups[g]) * 1.8) : 1;
+      rows[g].set(...worn(paint), name === "shoes" ? -keep : keep);
+    }
+  }
+  return rows;
+});
+const lookTable: N = lookRows.length ? uniformArray(lookRows, "vec4") : null;
+/** Bit 21 of the code: a fixed look, its number in the low 7 bits (in place of the shades it doesn't use). */
+const FIXED = 1 << 21;
+/** The code of an alias in its first look, as its card is baked. */
+export const cardCode = (model: string) => (model in ALIASES ? codeOfLook(lookOf(model), 3, 5, 3, 0) : 0);
+const codeOfLook = (look: number, skin: number, hair: number, light: number, carries: number) => -((look | (skin << 9) | (hair << 12) | (light << 15) | (carries << 18) | FIXED) + 1);
 
 const rand = (seed: number, salt: number) => {
   let h = Math.imul(seed ^ Math.imul(salt, 0x9e3779b1), 0x85ebca6b);
@@ -79,6 +128,11 @@ export function dressCode(model: string, copy: { position: { x: number; z: numbe
   if (!dressable(model)) return 0;
   const seed = seedOf(copy);
   const pick = (salt: number, n: number) => Math.min(n - 1, Math.floor(rand(seed, salt) * n));
+  const alias = ALIASES[model];
+  // A person of the Bible is always the same; a kind's copies differ in
+  // their look, and a little in their skin, hair and wear.
+  if (alias?.named) return codeOfLook(lookOf(model), 3, 5, 3, 0);
+  if (alias) return codeOfLook(lookOf(model, rand(seed, 2)), pick(5, 8), pick(6, 7), pick(7, 8), alias.carries ? (CARRY ?? kitPick(model, rand(seed, 11))) : 0);
   const dye = rand(seed, 9) < 0.01 ? PURPLE : COMMON[pick(3, COMMON.length)];
   const code = pick(2, 8) | (dye << 3) | (pick(4, 4) << 7) | (pick(5, 8) << 9) | (pick(6, 8) << 12) | (pick(7, 8) << 15) | ((CARRY ?? kitPick(model, rand(seed, 11))) << 18);
   return -(code + 1);
@@ -86,6 +140,11 @@ export function dressCode(model: string, copy: { position: { x: number; z: numbe
 
 /** What a copy carries (its 3-bit pick, webgpu/kit.ts), from its second tint. */
 export const kitOf = (t: N): N => field(uint(max(t.negate().sub(1), 0)), 18, 3);
+/** The number of a copy's look when it is an alias, from its second tint (else a number no piece has). */
+export const lookOfCode = (t: N): N => {
+  const code: N = uint(max(t.negate().sub(1), 0));
+  return field(code, 21, 1).equal(uint(1)).select(field(code, 0, 7), uint(200));
+};
 const field = (code: N, shift: number, bits: number): N => code.shiftRight(uint(shift)).bitAnd(uint((1 << bits) - 1));
 const luma = (c: N): N => c.dot(vec3(0.2126, 0.7152, 0.0722));
 /** A pick from a constant list by a node index: a chain of selects, the lists are short. */
@@ -101,16 +160,21 @@ const pickOf = (list: number[][], i: N): N => {
  * texel is on the body (the model's metres, its own pose).
  */
 export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
-  const zone = zones[model];
+  const zone = zones[baseOf(model)];
   if (!zone) return rgb;
   const groups = zone.groups;
   // The face: no dye there, whatever colour a lit cheek comes nearest.
   const face: N = smoothstep(zone.face[0] - 0.015, zone.face[0] + 0.015, at.y).mul(smoothstep(zone.face[1] - 0.015, zone.face[1] + 0.015, at.z));
+  // The features alone, for a fixed look: not the cloth or hair beside them.
+  const features: N = face.mul(float(1).sub(smoothstep(0.055, 0.07, at.x.abs()))).mul(float(1).sub(smoothstep(zone.face[0] + 0.15, zone.face[0] + 0.17, at.y)));
   const code: N = uint(max(t.negate().sub(1), 0));
   const on: N = t.lessThan(-0.5);
   const nat: N = field(code, 0, 3);
   const dye: N = field(code, 3, 4);
-  const asMade: N = float(field(code, 7, 2).equal(uint(0)));
+  const fixed: N = field(code, 21, 1).equal(uint(1));
+  const look: N = field(code, 0, 7).mul(uint(LOOK_ROWS));
+  // A look's garments it doesn't name stay as made.
+  const asMade: N = float(field(code, 7, 2).equal(uint(0)).or(fixed));
   const skinTone: N = float(field(code, 9, 3)).mul(0.05).add(0.83);
   const hairTone: N = float(field(code, 12, 3)).mul(0.12).add(0.45);
   const lightness: N = float(field(code, 15, 3)).mul(0.04).add(0.86);
@@ -130,9 +194,16 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
   for (const d of d2.slice(1)) near = min(near, d);
   let sum: N = float(0);
   let out: N = vec3(0);
+  let cloth: N = float(0);
   groups.forEach(([r, g, b, role, slot], k) => {
     let w: N = d2[k].sub(near).div(-0.004).exp();
+    const row: N = lookTable ? lookTable.element(look.add(uint(k))) : null;
+    // Cloth isn't painted down at the feet, nor shoes above the shins: a
+    // group's colour is often in both.
+    const painted: N = row ? fixed.and(row.w.greaterThan(0).and(at.y.greaterThan(0.1)).or(row.w.lessThan(0).and(at.y.lessThan(0.5)))) : null;
     if (role === 4) w = w.mul(float(1).sub(face));
+    // Nor is a face: a look may paint a group taken for skin (a pink veil) or hair (a shaved head).
+    if (painted) w = w.mul(float(1).sub(features.mul(float(painted))));
     const ref = vec3(r, g, b);
     let to: N;
     if (MASKS) to = vec3(...[[0.5, 0.5, 0.5], [0, 1, 0], [0, 0, 1], [1, 1, 1], [1, 0, 0]][role]);
@@ -159,10 +230,29 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
       const dyed: N = faded.mul(fold).mul(lightness).min(vec3(1));
       to = mix(dyed, c, asMade);
     } else to = c;
+    if (painted) {
+      const fold: N = mix(float(1), luma(c).div(max(luma(ref), 0.02)), row.w.abs()).clamp(0.3, 1.5);
+      to = painted.select(row.rgb.mul(fold).mul(lightness).min(vec3(1)), to);
+      if (role !== 2) cloth = cloth.add(role >= 3 ? w : w.mul(float(painted)));
+    }
     sum = sum.add(w);
     out = out.add(to.mul(w));
   });
   // (A face texel nearest a dye alone keeps its own colour.)
-  const linear: N = out.add(c.mul(1e-6)).div(sum.add(1e-6)).pow(vec3(2.2));
+  let mixed: N = out.add(c.mul(1e-6)).div(sum.add(1e-6));
+  // A look's bands across its cloth: a hem, a fringe, a striped skirt.
+  if (lookTable) {
+    const share: N = cloth.div(sum.add(1e-6)).mul(float(fixed));
+    const shade: N = luma(mixed);
+    for (let i = 0; i < BANDS; i++) {
+      const span: N = lookTable.element(look.add(uint(GROUPS + i * 2)));
+      const colour: N = lookTable.element(look.add(uint(GROUPS + i * 2 + 1))).rgb;
+      const within: N = smoothstep(span.x.sub(0.004), span.x.add(0.004), at.y).mul(float(1).sub(smoothstep(span.y.sub(0.004), span.y.add(0.004), at.y)));
+      const stripe: N = span.z.greaterThan(0).select(float(fract(at.y.div(max(span.z, 0.01))).lessThan(0.5)), float(1));
+      // Lit and folded as the cloth under it.
+      mixed = mix(mixed, colour.mul(shade.mul(1.1).add(0.25).clamp(0.35, 1.05)), within.mul(stripe).mul(share).mul(span.w));
+    }
+  }
+  const linear: N = mixed.pow(vec3(2.2));
   return on.select(linear, rgb);
 }
