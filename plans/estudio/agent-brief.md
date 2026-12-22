@@ -25,6 +25,8 @@ Learned in the first round:
 - After `window.mapa.seek(t)`, seek a second time before a picture: the first frame can be drawn before the ground settles.
 - `npm run serve` answers 404 after `out/` is rebuilt: restart it after each build. Lint with `npx eslint src scripts` from your worktree.
 - Use today's date in your notes, not the one in this file's title.
+- Two branches that each worked alone broke together once: the snow on roofs (a house material reading three's `normalWorldGeometry`) and the glow on what is picked (a second draw in the frame) made every house vanish on a tap. After merging main, and after changing a material drawn through webgpu/models.ts, tap a house and a person once (`window.mapa.scene.inspect.setHelper(true)`, then `inspect.tapAt(x, y)`) and look at the picture. Don't use `normalWorldGeometry` in those materials.
+- With several agents on one GPU, shaders can take 10 s or more to compile and a tab can fail to get a device («El mapa no pudo preparar los gráficos»): open a fresh tab rather than reloading, and wait for the profiler's draw count to stop changing before a picture.
 
 Rules: spend no paid credits of any service (no Meshy, no ElevenLabs: a real voice, sfx or music run is blocked by a hook; report the dry run instead). No push, no deploy. Stop only the servers and tabs you started. Never run git clean or delete untracked files. Do not edit AGENTS.md. Other agents work in parallel on other areas: keep your edits to shared files (webgpu/models.ts, scene.ts, story.ts) small and local, and leave other areas' items alone even if you see how to fix them: list them.
 

@@ -85,7 +85,7 @@ type Place = { x: number; z: number; yaw: number; y: number };
 /** Who works where (x, z and a radius, for the view tests); when it is moved next, and how often. */
 type Crew = { key: string; members: Member[]; x: number; z: number; r: number; y: number; next: number; every: number; fixed: boolean; px: number; always: boolean };
 
-const PEOPLE = { man: "israelite-man", farmer: "israelite-farmer", woman: "israelite-woman", child: "israelite-child", shepherd: "israelite-shepherd", elder: "israelite-elder", fisher: "israelite-fisherman" };
+const PEOPLE = { man: "israelite-man", farmer: "israelite-farmer", woman: "israelite-woman", child: "israelite-child", shepherd: "israelite-shepherd", elder: "israelite-elder", fisher: "israelite-fisherman", potter: "potter" };
 
 // Where the Lebanon's cedars were cut (an illustration: the high western
 // slopes, where cedars still stand).
@@ -415,7 +415,7 @@ export function createCountryside(ctx: CountrysideContext) {
           { model: "lime-kiln", worker: PEOPLE.man, start: seed * Math.PI * 2, from: 45 },
           // Jerusalén's potters worked toward the Hinnom valley, by the
           // Potsherd Gate (Jeremías 19:2): south of the city (+z).
-          { model: "potter-yard", worker: PEOPLE.elder, start: town.id === "jerusalen" ? Math.PI / 2 : seed * Math.PI * 2 + 1.3, from: 65 },
+          { model: "potter-yard", worker: PEOPLE.potter, start: town.id === "jerusalen" ? Math.PI / 2 : seed * Math.PI * 2 + 1.3, from: 65 },
         ];
         for (const s of kinds) {
           const key = `${s.model}:${town.id}:${town.key}`;

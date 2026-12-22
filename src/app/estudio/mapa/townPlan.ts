@@ -10,6 +10,7 @@
 // the elders; streets mostly narrow and winding; fields and pastures outside.
 // «Casa»: houses close together (one could cross from roof to roof), each
 // with its courtyard and oven.
+import { PHILISTIA } from "./cityProfiles";
 import townData from "@/data/towns.json";
 import { METER } from "./units";
 import { phaseOf, townSpec } from "./townSpec.mjs";
@@ -166,13 +167,12 @@ export function generatedPlan(p: PlanPlace, year: number, ctx: PlanContext) {
 }
 
 /** The soldiers at a town's gates: its own people's. */
-const PHILISTINE = new Set(["guerar", "gaza", "ascalon", "asdod", "ecron", "gat"]);
 export function guardOf(year: number, look?: { style: Style; israel: boolean }, id?: string) {
   if (look && !look.israel) {
     if (year >= -63 && look.style !== "egypt" && look.style !== "mesopotamia") return "soldier-rome";
     if (look.style === "egypt") return "soldier-egypt";
     if (look.style === "mesopotamia") return year >= -537 ? "soldier-persia" : year >= -632 && id !== "ninive" ? "soldier-babylon" : "soldier-assyria";
-    if (look.style === "levant") return PHILISTINE.has(id ?? "") ? "soldier-philistine" : "soldier-canaan";
+    if (look.style === "levant") return PHILISTIA.has(id ?? "") ? "soldier-philistine" : "soldier-canaan";
   }
   return year < -1473 ? "soldier-canaan" : year >= -63 ? "soldier-rome" : year >= -607 && year < -537 ? "soldier-babylon" : "soldier-israel";
 }

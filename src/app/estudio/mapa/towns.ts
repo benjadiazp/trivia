@@ -729,7 +729,7 @@ export function createTowns(ctx: TownContext) {
   const tintOff = typeof location !== "undefined" && new URLSearchParams(location.search).get("tinte") === "0";
 
   // [crowds hook, #13] The crowds on the GPU (townCrowds.ts).
-  const { gpuCrowds, crowdEntries, syncCrowds, crowdOnGpu } = createTownCrowds(ctx);
+  const { gpuCrowds, crowdEntries, syncCrowds, crowdOnGpu } = createTownCrowds(ctx, () => onChange(built.flatMap((b) => b.models)));
   function* finishSteps(j: Job): Generator<unknown, void, undefined> {
     let cpu = 0;
     let t = performance.now();
@@ -956,7 +956,7 @@ export function createTowns(ctx: TownContext) {
         if (Math.hypot(b.center[0] - focus!.x, b.center[1] - focus!.z) > REACH) return;
         if (b.crowd) {
           if (gpuCrowds) {
-            if (crowdOnGpu(b, dt)) moved = true;
+            if (crowdOnGpu(b, dt) || (crowdEntries.get(b)?.onCpu && b.crowd.step(dt, b.surfaceAt))) moved = true;
           } else if (b.crowd.step(dt, b.surfaceAt)) moved = true;
         }
         if (stepWalkers(b, crossings[bi], dt, ctx.groundAt)) moved = true;
@@ -1046,7 +1046,7 @@ export function createTowns(ctx: TownContext) {
       return b ? { streets: b.streets, exits: b.exits } : null;
     },
     /** For ?depurar: the crowds on the GPU (their ground's grid and how far it is from the CPU's, people, arrivals read back). */
-    crowds: () => Object.fromEntries([...crowdEntries].map(([b, e]) => [b.id, e.gpu?.report() ?? (e.making ? "making" : "waiting")])),
+    crowds: () => Object.fromEntries([...crowdEntries].map(([b, e]) => [b.id, e.gpu?.report() ?? (e.onCpu ? "cpu" : e.making ? "making" : "waiting")])),
     /**
      * For ?depurar: a town's crowd watched for `seconds` (every half second):
      * how many walk and how fast, how close they come to each other, how far
