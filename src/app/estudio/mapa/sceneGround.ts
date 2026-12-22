@@ -1,0 +1,794 @@
+// The ground of the map's scene (scene.ts): the wide and detailed maps'
+// chunks, the finer tiles streamed round the camera, the pads levelled under
+// the great buildings, and the pieces hidden behind hills. Split out of
+// scene.ts; it is built at the same point of createMapScene as before, so the
+// scene's objects keep their order.
+import * as THREE from "three";
+import { createTerrainBatch, terrainBatchDefault, type TerrainBatch, type TerrainPiece } from "./terrainBatch";
+import { readTile, tileKey, writeTile, type PaintedTile } from "./tileCache";
+import { pictureTexture, normalTexture } from "./life";
+import { FINE_STEPS, fineGround, fineTileMesh, fineTile, fetchHeights as fetchHeightsOff, type Chunk, type FineGround, type FineRegion, type TerrainMeta } from "./terrain";
+import { padTile, type Pad } from "./pads";
+import { buildFineTileOff, type buildTerrainOff } from "./terrainPaint";
+import { BUDGET } from "./memory";
+import type { loadColors } from "./terrain";
+
+type Built = Awaited<ReturnType<typeof buildTerrainOff>>;
+type Terrain = Built["m"];
+type Gpu = typeof import("./webgpu");
+type Shadows = ReturnType<Gpu["createShadows"]>;
+type Colors = Awaited<ReturnType<typeof loadColors>> | undefined;
+
+// The loaded tiles' grounds by key, also kept in an array (`list`) for the
+// hot lookups (groundOf), which walk it by index without an iterator.
+export class GroundMap extends Map<string, FineGround> {
+  list: FineGround[] = [];
+  set(key: string, g: FineGround) {
+    const old = super.get(key);
+    if (old) this.list.splice(this.list.indexOf(old), 1);
+    this.list.push(g);
+    return super.set(key, g);
+  }
+  delete(key: string) {
+    const old = super.get(key);
+    if (old) this.list.splice(this.list.indexOf(old), 1);
+    return super.delete(key);
+  }
+  clear() {
+    this.list.length = 0;
+    super.clear();
+  }
+}
+
+/**
+ * The ground as drawn, read at a point: a loaded fine tile's own heights where
+ * there is one, else the coarse maps'. `base`: the ground as the data has it,
+ * before pads level it under the great buildings (pads.ts); the pads' own
+ * heights are worked out from it.
+ */
+export function createGroundLookup(terrain: Terrain) {
+  // The ground as drawn: a loaded fine tile's own heights where there is one.
+  const fineGrounds = new GroundMap();
+  const ultraGrounds = new GroundMap();
+  // The tile that answered last is asked first: a town asks thousands of
+  // times in a row about the same few tiles.
+  let lastUltra: FineGround | null = null;
+  let lastFine: FineGround | null = null;
+  const groundOf = (lat: number, lon: number, base: boolean) => {
+    // The finest loaded tile first.
+    if (lastUltra) {
+      const y = base ? lastUltra.baseAt(lat, lon) : lastUltra.at(lat, lon);
+      if (y != null) return y;
+    }
+    // Walked by index: a Map's iterator is garbage, and the crowds ask
+    // thousands of times a second (crowd.ts step).
+    const ultras = ultraGrounds.list;
+    for (let i = 0; i < ultras.length; i++) {
+      const g = ultras[i];
+      if (g === lastUltra) continue;
+      const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
+      if (y != null) {
+        lastUltra = g;
+        return y;
+      }
+    }
+    if (lastFine) {
+      const y = base ? lastFine.baseAt(lat, lon) : lastFine.at(lat, lon);
+      if (y != null) return y;
+    }
+    const fines = fineGrounds.list;
+    for (let i = 0; i < fines.length; i++) {
+      const g = fines[i];
+      if (g === lastFine) continue;
+      const y = base ? g.baseAt(lat, lon) : g.at(lat, lon);
+      if (y != null) {
+        lastFine = g;
+        return y;
+      }
+    }
+    return terrain.groundY(lat, lon);
+  };
+  /** A tile let go: no longer the one asked first. */
+  const forget = (g: FineGround) => {
+    if (lastUltra === g) lastUltra = null;
+    if (lastFine === g) lastFine = null;
+  };
+  return { fineGrounds, ultraGrounds, groundOf, forget };
+}
+export type GroundLookup = ReturnType<typeof createGroundLookup>;
+
+export type SceneTerrainDeps = {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  controls: { target: THREE.Vector3 };
+  params: URLSearchParams;
+  gpu: Gpu;
+  shadows: Shadows;
+  built: Built;
+  meta: TerrainMeta;
+  terrain: Terrain;
+  colors: { wide: Colors; detail: Colors; fine: Colors };
+  textures: { wide: THREE.Texture; detail: THREE.Texture; wideKind: THREE.Texture; detailKind: THREE.Texture; wideNormals: THREE.Texture | null; detailNormals: THREE.Texture | null };
+  /** The stand-ins the wide and detailed maps' meshes are built with. */
+  wideMaterial: THREE.Material;
+  detailMaterial: THREE.Material;
+  disposables: { dispose: () => void }[];
+  maxAnisotropy: () => number;
+  grounds: GroundLookup;
+  frame: { x0: number; z0: number; perLat: number; perLon: number };
+  groundY: (lat: number, lon: number) => number;
+  /** The relief factor now (scene.ts setRelief). */
+  relief: () => number;
+  isDisposed: () => boolean;
+  requestRender: () => void;
+  /** The drawn ground changed: the feet on hills' ground is made again. */
+  bumpEpoch: () => void;
+  /** After a burst of tiles came or went: what stands on the ground there follows it. */
+  onGroundChanged: (areas: THREE.Box3[]) => void;
+  /** After the pads moved: what else stands on the ground follows it. */
+  onPadsMoved: () => void;
+};
+
+export function createSceneTerrain(deps: SceneTerrainDeps) {
+  const { scene, camera, controls, params, gpu, shadows, built, meta, terrain, disposables, maxAnisotropy, groundY, requestRender } = deps;
+  const { x0, z0, perLat, perLon } = deps.frame;
+  const { wide: wideColors, detail: detailColors, fine: fineColors } = deps.colors;
+  const { wide: wideTexture, detail: detailTexture, wideKind, detailKind, wideNormals, detailNormals } = deps.textures;
+  const { wideMaterial, detailMaterial } = deps;
+  // Level of detail: each chunk shows a finer mesh near the camera and a
+  // coarser one far away, and chunks off screen aren't drawn at all. The
+  // whole map at once used to be 1.2 million triangles on every frame.
+  // Terrain chunks and their boxes: those behind a ridge, seen from low
+  // down, are not drawn (see hideBehindHills).
+  // (package 2) `?terreno=lotes`: on WebGPU the pieces of each map and level
+  // are drawn together, one batch each (terrainBatch.ts); a piece stands in
+  // for a LOD here.
+  // [terrain batches hook, #12b] `?terreno=lotes|mapas|piezas` (mapas: only the wide and detailed maps batched); without it, terrainBatch.ts's default.
+  const terreno = params.get("terreno") ?? terrainBatchDefault();
+  const batched = terreno === "lotes" || terreno === "lotes-fijos" || terreno === "mapas";
+  const batchedTiles = batched && terreno !== "mapas";
+  const terrainBatches: TerrainBatch[] = [];
+  const occluded = new Map<THREE.Object3D | TerrainPiece, { minX: number; maxX: number; minZ: number; maxZ: number; top: number }>();
+  // The streamed tiles' LODs, levelled by the camera's distance to the tile
+  // itself (updateTileLod), not to its centre as THREE.LOD does: a tile is
+  // kilometres wide, and towns, roads and people stand on the ground as
+  // sampled (terrain.ts FINE_STEPS), so the every-sample level must show
+  // wherever the camera is near any part of the tile. With the centre, a
+  // town at a tile's corner kept a coarser mesh that stood metres over the
+  // sampled ground: houses buried to their roofs, guards in the ground.
+  const tileLods = new Set<THREE.LOD>();
+  const updateTileLod = (lod: THREE.LOD) => {
+    const box = occluded.get(lod);
+    if (!box) return;
+    const cam = camera.position;
+    const dx = Math.max(box.minX - cam.x, 0, cam.x - box.maxX);
+    const dz = Math.max(box.minZ - cam.z, 0, cam.z - box.maxZ);
+    const dy = Math.max(cam.y - box.top, 0);
+    const d = Math.hypot(dx, dy, dz) / (camera.zoom ?? 1);
+    const levels = lod.levels;
+    const current = lod.getCurrentLevel();
+    let level = 0;
+    for (let i = 1; i < levels.length; i++) {
+      let reach = levels[i].distance;
+      if (i === current) reach -= reach * levels[i].hysteresis;
+      if (d >= reach) level = i;
+      else break;
+    }
+    // A fresh LOD has every level's mesh visible (three only sorts them out
+    // in its own update): the first pass always applies the choice.
+    if (level === current && lod.userData.levelled) return;
+    lod.userData.levelled = true;
+    for (let i = 0; i < levels.length; i++) levels[i].object.visible = i === level;
+    (lod as unknown as { _currentLevel: number })._currentLevel = level;
+  };
+  /** The level a terrain piece draws now (positions relative to its centre). */
+  const drawnOf = (o: THREE.Object3D | TerrainPiece): { p: ArrayLike<number>; center: THREE.Vector3; key: object } | null => {
+    if ("positions" in o) {
+      const p = o.positions();
+      return p ? { p, center: o.center, key: p } : null;
+    }
+    const lod = o as THREE.LOD;
+    const mesh = lod.levels[lod.getCurrentLevel()]?.object as THREE.Mesh | undefined;
+    return mesh ? { p: mesh.geometry.getAttribute("position").array, center: lod.position, key: mesh } : null;
+  };
+  /**
+   * The ground as it is drawn now around a point: the finest chunk there at
+   * the level of detail it shows. Far from the camera a chunk is coarser than
+   * the samples groundY reads, and in a valley its surface can stand metres
+   * above them: what stands far off (Israel's camp, camp.ts) is set on this.
+   * `key` changes when the chunk switches level.
+   */
+  const drawnGround = (x: number, z: number) => {
+    let best: ReturnType<typeof drawnOf> = null;
+    let bestCell = Infinity;
+    for (const [o, b] of occluded) {
+      if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ || !o.parent) continue;
+      const drawn = drawnOf(o);
+      if (!drawn) continue;
+      const cell = Math.abs(drawn.p[3] - drawn.p[0]);
+      if (cell < bestCell) {
+        bestCell = cell;
+        best = drawn;
+      }
+    }
+    if (!best) return { key: null, at: (px: number, pz: number) => groundY((pz - z0) / perLat, (px - x0) / perLon) };
+    const p = best.p;
+    const [cx, cy, cz] = best.center.toArray();
+    // The grid of the level: columns along the first row, rows down the first column.
+    let cols = 1;
+    while (cols * 3 + 2 < p.length && p[cols * 3 + 2] === p[2]) cols++;
+    const dx = p[3] - p[0];
+    // After the grid come the skirt's vertices, one for each edge vertex: 2 (cols + rows) - 4.
+    const rows = Math.round((p.length / 3 - 2 * cols + 4) / (cols + 2));
+    const dz = p[cols * 3 + 2] - p[2];
+    const fallback = (px: number, pz: number) => groundY((pz - z0) / perLat, (px - x0) / perLon);
+    const at = (px: number, pz: number) => {
+      const u = (px - cx - p[0]) / dx;
+      const v = (pz - cz - p[2]) / dz;
+      const c = Math.floor(u);
+      const r = Math.floor(v);
+      if (c < 0 || r < 0 || c >= cols - 1 || r >= rows - 1) return fallback(px, pz);
+      const fu = u - c;
+      const fv = v - r;
+      const y = (rr: number, cc: number) => p[(rr * cols + cc) * 3 + 1];
+      // The two triangles of a cell (a c b, b c d).
+      const h = fu + fv <= 1 ? y(r, c) + (y(r, c + 1) - y(r, c)) * fu + (y(r + 1, c) - y(r, c)) * fv : y(r + 1, c + 1) + (y(r + 1, c) - y(r + 1, c + 1)) * (1 - fu) + (y(r, c + 1) - y(r + 1, c + 1)) * (1 - fv);
+      return (cy + h) * deps.relief();
+    };
+    return { key: best.key, at };
+  };
+  // The hills shade the valleys: each piece of ground casts through a twin
+  // that only the shadow maps' cameras see (layer 1), with a material that
+  // draws its shape and holes alone (webgpu/ground.ts `caster`).
+  const addGroundCaster = (mesh: THREE.Mesh) => {
+    const caster = (mesh.material as THREE.Material).userData.caster as THREE.Material | undefined;
+    if (!shadows || !caster || mesh.children.length) return;
+    const twin = new THREE.Mesh(mesh.geometry, caster);
+    twin.layers.set(1);
+    twin.castShadow = true;
+    twin.frustumCulled = mesh.frustumCulled;
+    mesh.add(twin);
+  };
+  const makeLod = (chunk: Chunk, material: THREE.Material, geometries: THREE.BufferGeometry[]) => {
+    const lod = new THREE.LOD();
+    lod.position.set(...chunk.center);
+    for (const level of chunk.levels) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(level.positions, 3));
+      geometry.setAttribute("uv", new THREE.BufferAttribute(level.uvs, 2));
+      geometry.setIndex(new THREE.BufferAttribute(level.index, 1));
+      geometry.computeBoundingSphere();
+      geometries.push(geometry);
+      // A little hysteresis, so a chunk on the edge of two levels doesn't flicker.
+      const mesh = new THREE.Mesh(geometry, material);
+      addGroundCaster(mesh);
+      lod.addLevel(mesh, level.distance, 0.1);
+    }
+    lod.matrixAutoUpdate = false;
+    lod.updateMatrix();
+    // With shadows the levels are chosen for the camera before each frame
+    // (render), not again for each shadow map's camera far above.
+    if (shadows) lod.autoUpdate = false;
+    // Its box (full relief), for hiding it when a ridge stands in between.
+    const p = chunk.levels[chunk.levels.length - 1].positions;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, top = -Infinity;
+    for (let i = 0; i < p.length; i += 3) {
+      minX = Math.min(minX, p[i]);
+      maxX = Math.max(maxX, p[i]);
+      top = Math.max(top, p[i + 1]);
+      minZ = Math.min(minZ, p[i + 2]);
+      maxZ = Math.max(maxZ, p[i + 2]);
+    }
+    // The finest level has the peaks the coarse one steps over.
+    const fine = chunk.levels[0].positions;
+    for (let i = 1; i < fine.length; i += 3) top = Math.max(top, fine[i]);
+    const [cx, cy, cz] = chunk.center;
+    occluded.set(lod, { minX: cx + minX, maxX: cx + maxX, minZ: cz + minZ, maxZ: cz + maxZ, top: cy + top });
+    return lod;
+  };
+  const terrainGeometries: THREE.BufferGeometry[] = [];
+  const terrainGroup = new THREE.Group();
+  scene.add(terrainGroup);
+  if (!batched) for (const chunk of built.wideChunks) terrainGroup.add(makeLod(chunk, wideMaterial, terrainGeometries));
+  if (!batched) for (const chunk of built.detailChunks) terrainGroup.add(makeLod(chunk, detailMaterial, terrainGeometries));
+  disposables.push(...terrainGeometries);
+
+  // --- Fine terrain, streamed -------------------------------------------------------
+  // Near the camera, the land is drawn from finer heights, loaded tile by
+  // tile as the view comes close and let go when it moves away: "fine" (~100 m,
+  // Israel and the way out of Egypt) and closer still "ultra" (~30 m, the land
+  // of Israel itself). A coarser map isn't drawn under a loaded finer tile:
+  // a mask, one texel per tile, tells its shader where.
+  type Level = {
+    name: string;
+    region: FineRegion;
+    tilesX: number;
+    tilesY: number;
+    mask: THREE.DataTexture;
+    maskData: Uint8Array;
+    sampleAt: (col: number, row: number) => [number, number];
+  };
+  const levelOf = (name: string, region: FineRegion): Level => {
+    const tilesX = Math.ceil((region.width - 1) / region.tile);
+    const tilesY = Math.ceil((region.height - 1) / region.tile);
+    const maskData = new Uint8Array(tilesX * tilesY);
+    const mask = new THREE.DataTexture(maskData, tilesX, tilesY, THREE.RedFormat, THREE.UnsignedByteType);
+    mask.magFilter = THREE.NearestFilter;
+    mask.minFilter = THREE.NearestFilter;
+    mask.needsUpdate = true;
+    disposables.push(mask);
+    const sampleAt = (col: number, row: number) =>
+      terrain.project(
+        region.lat[1] - ((row + 0.5) / region.height) * (region.lat[1] - region.lat[0]),
+        region.lon[0] + ((col + 0.5) / region.width) * (region.lon[1] - region.lon[0])
+      );
+    return { name, region, tilesX, tilesY, mask, maskData, sampleAt };
+  };
+  const fine = meta.regions.fine;
+  const fineLevel = levelOf("fine", fine);
+  const ultraLevel = meta.regions.ultra ? levelOf("ultra", meta.regions.ultra) : null;
+  /** A level's tiles as the ground material reads them: where it leaves a hole for the finer level's loaded tiles. */
+  const holeMask = (level: Level) => {
+    const origin = level.sampleAt(0, 0);
+    const end = level.sampleAt(level.region.width - 1, level.region.height - 1);
+    return {
+      mask: level.mask,
+      origin: new THREE.Vector2(...origin),
+      step: new THREE.Vector2((end[0] - origin[0]) / (level.region.width - 1), (end[1] - origin[1]) / (level.region.height - 1)),
+      size: new THREE.Vector2(level.region.width - 1, level.region.height - 1),
+      tiles: new THREE.Vector2(level.tilesX, level.tilesY),
+      tile: level.region.tile,
+    };
+  };
+  // The ground's node materials in place of the stand-ins.
+  const swap = new Map<THREE.Material, THREE.Material>([
+    [wideMaterial, gpu.groundNodeMaterial({ map: wideTexture, kind: wideKind, normals: wideNormals, photo: !!wideColors, hole: { min: [...terrain.hole.min], max: [...terrain.hole.max] }, shadow: shadows?.node })],
+    [detailMaterial, gpu.groundNodeMaterial({ map: detailTexture, kind: detailKind, normals: detailNormals, photo: !!detailColors, under: holeMask(fineLevel), shadow: shadows?.node })],
+  ]);
+  const swapped: THREE.Mesh[] = [];
+  terrainGroup.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const next = mesh.isMesh && swap.get(mesh.material as THREE.Material);
+    if (next) {
+      mesh.material = next;
+      swapped.push(mesh);
+    }
+  });
+  for (const mesh of swapped) addGroundCaster(mesh);
+  disposables.push(...swap.values());
+  // (package 2) The wide and detailed maps' pieces, one batch each.
+  if (batched)
+    for (const [chunks, material] of [
+      [built.wideChunks, swap.get(wideMaterial)!],
+      [built.detailChunks, swap.get(detailMaterial)!],
+    ] as const) {
+      let vertices = 0;
+      let indices = 0;
+      for (const c of chunks)
+        for (const l of c.levels) {
+          vertices += l.positions.length / 3;
+          indices += l.index.length;
+        }
+      const b = createTerrainBatch({ material, caster: shadows ? (material.userData.caster as THREE.Material) : null, slots: chunks.length, total: { vertices, indices } });
+      for (const c of chunks) {
+        const piece = b.add(c);
+        occluded.set(piece, piece.box);
+      }
+      terrainGroup.add(b.mesh);
+      terrainBatches.push(b);
+      disposables.push(b);
+    }
+
+  // When a fine tile comes or goes, what stands on the ground follows it
+  // (once, after a burst of tiles).
+  // Only the towns standing on the tiles that changed are built again: a
+  // tile coming or going anywhere in view used to rebuild the towns by the
+  // camera (~1.3 s at Jerusalén), about once a second while orbiting.
+  let groundTimer = 0;
+  let changedAreas: THREE.Box3[] = [];
+  const groundChanged = (area: THREE.Box3) => {
+    changedAreas.push(area);
+    clearTimeout(groundTimer);
+    groundTimer = window.setTimeout(() => {
+      if (deps.isDisposed()) return;
+      const areas = changedAreas;
+      changedAreas = [];
+      deps.onGroundChanged(areas);
+      requestRender();
+    }, 120);
+  };
+  let loading = 0;
+  const PARALLEL = 3;
+
+  type FineState = {
+    center: THREE.Vector3;
+    box: THREE.Box3;
+    status: "idle" | "loading" | "ready";
+    wanted: boolean;
+    lod?: THREE.LOD;
+    release?: () => void;
+  };
+  /**
+   * One streamed level: tiles loaded within `load` units of the camera, let
+   * go beyond `unload`, at most `max`; `grounds` gets each loaded tile's
+   * heights; `under`: a finer level its tiles leave a hole for.
+   */
+  // --- Pads: the ground levelled under the great buildings (pads.ts) ------------
+  // Set by the towns (in full relief); every loaded tile follows them.
+  const padsByTown = new Map<string, Pad[]>();
+  let allPads: Pad[] = [];
+  let padKey = "";
+  type Padded = { tile: ReturnType<typeof padTile>; geometries: THREE.BufferGeometry[]; piece?: TerrainPiece };
+  const padTiles = new Map<string, Padded>();
+  const padOne = (t: Padded) => {
+    if (!t.tile.apply(allPads)) return;
+    // A batched piece: its levels are views into the batch (terrainBatch.ts).
+    t.piece?.changed();
+    for (const g of t.geometries) {
+      g.getAttribute("position").needsUpdate = true;
+      g.computeBoundingSphere();
+    }
+  };
+  let othersTimer = 0;
+  const updatePads = () => {
+    deps.bumpEpoch();
+    allPads = [...padsByTown.values()].flat();
+    const key = allPads.map((p) => `${p.x.toFixed(6)},${p.z.toFixed(6)},${p.y.toFixed(6)},${p.hw.toFixed(6)},${p.hd.toFixed(6)},${p.limit.toFixed(6)}`).join(";");
+    if (key === padKey) return;
+    padKey = key;
+    for (const t of padTiles.values()) padOne(t);
+    // What else stands on the ground follows it (the towns have just been
+    // built on it). Not the towns: they set the pads.
+    clearTimeout(othersTimer);
+    othersTimer = window.setTimeout(() => {
+      if (deps.isDisposed()) return;
+      deps.onPadsMoved();
+      requestRender();
+    }, 150);
+  };
+  const createStream = (level: Level, opts: { load: number; unload: number; max: number; grounds: Map<string, FineGround>; under?: Level | null }) => {
+    const region = level.region;
+    const tiles = new Map<string, FineState>();
+    for (const key of Object.keys(region.tiles)) {
+      const { tx, ty, cols, rows } = fineTile(region, key);
+      const a = level.sampleAt(tx * region.tile, ty * region.tile);
+      const b = level.sampleAt(tx * region.tile + cols - 1, ty * region.tile + rows - 1);
+      const box = new THREE.Box3(new THREE.Vector3(Math.min(a[0], b[0]), -1, Math.min(a[1], b[1])), new THREE.Vector3(Math.max(a[0], b[0]), 3, Math.max(a[1], b[1])));
+      tiles.set(key, { center: box.getCenter(new THREE.Vector3()).setY(0), box, status: "idle", wanted: false });
+    }
+    let levelMaterial: THREE.Material | null = null;
+    // Heights of tiles let go lately, so coming back doesn't fetch them again.
+    const heightsCache = new Map<string, Int16Array>();
+    const fetchHeights = async (key: string) => {
+      const cached = heightsCache.get(key);
+      if (cached) {
+        heightsCache.delete(key);
+        heightsCache.set(key, cached);
+        return cached;
+      }
+      const heights = await fetchHeightsOff(region.tiles[key], region.tile + 2);
+      heightsCache.set(key, heights);
+      if (heightsCache.size > opts.max) heightsCache.delete(heightsCache.keys().next().value!);
+      return heights;
+    };
+    // (package 2) `?terreno=lotes`: the level's tiles in one batch, made with its first tile.
+    let levelBatch: TerrainBatch | null = null;
+    const tileBatch = () => {
+      if (levelBatch) return levelBatch;
+      // Room for a full tile at each level (terrain.ts patch: every
+      // FINE_STEPS sample across, a skirt round the edge).
+      const slot = FINE_STEPS.map((s) => {
+        const n = Math.ceil(region.tile / s) + 1;
+        const edge = 4 * n - 4;
+        return { vertices: n * n + edge, indices: (n - 1) * (n - 1) * 6 + edge * 6 };
+      });
+      const b = createTerrainBatch({ material: new THREE.MeshBasicMaterial(), slots: opts.max + PARALLEL + 1, slot, fixed: params.get("terreno") === "lotes-fijos", pictures: { size: region.tile + 2, normals: true, anisotropy: maxAnisotropy() } });
+      const layers = b.layers()!;
+      const material = gpu.groundNodeMaterial({ map: layers.map, kind: layers.kind, normals: layers.normals, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, layers: () => b.layers() });
+      b.setMaterial(material, shadows ? (material.userData.caster as THREE.Material) : null);
+      terrainGroup.add(b.mesh);
+      terrainBatches.push(b);
+      disposables.push(b, material);
+      return (levelBatch = b);
+    };
+    const setMask = (key: string, on: boolean) => {
+      const { tx, ty } = fineTile(region, key);
+      level.maskData[ty * level.tilesX + tx] = on ? 255 : 0;
+      level.mask.needsUpdate = true;
+    };
+    const loadTile = async (key: string, state: FineState) => {
+      state.status = "loading";
+      loading++;
+      try {
+        const heights = await fetchHeights(key);
+        // Painting takes a few milliseconds: one tile per turn, so the map keeps moving.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        // Kept unless the camera has gone far away meanwhile (a fly-over).
+        if (deps.isDisposed() || camera.position.distanceTo(state.center) > opts.unload) {
+          state.status = "idle";
+          return;
+        }
+        // (package 2) Its pictures as painted before, kept in IndexedDB
+        // (tileCache.ts), or painted now and kept for next time.
+        const cacheKey = tileKey(region.tiles[key], !!fineColors);
+        const cached = await readTile(cacheKey);
+        if (deps.isDisposed() || camera.position.distanceTo(state.center) > opts.unload) {
+          state.status = "idle";
+          return;
+        }
+        let pictures: PaintedTile;
+        let chunk: Chunk;
+        if (cached) {
+          pictures = cached;
+          chunk = fineTileMesh(terrain, region, key, heights);
+        } else {
+          // Painted in terrainPaint.ts's worker where it runs (several tiles
+          // arriving together painted in one ~0.5 s frame on the main thread).
+          const painted = await buildFineTileOff(terrain, level.name as "fine" | "ultra", region, key, heights, built.rivers, fineColors);
+          if (deps.isDisposed() || camera.position.distanceTo(state.center) > opts.unload) {
+            state.status = "idle";
+            return;
+          }
+          chunk = painted.chunk;
+          pictures = { width: painted.width, height: painted.height, color: painted.color, kind: painted.kind, normals: painted.normals };
+          void writeTile(cacheKey, pictures);
+        }
+        const { color, normals } = pictures;
+        if (batchedTiles) {
+          // (package 2) Into the level's batch: its pictures a layer of the
+          // batch's texture arrays, its levels in a slot.
+          const ground = fineGround(terrain, region, key, heights);
+          const piece = tileBatch().add(chunk, { map: color, kind: pictures.kind, normals });
+          const padded: Padded = { tile: padTile(ground, chunk, terrain.project), geometries: [], piece };
+          if (padded.tile.apply(allPads)) piece.changed();
+          occluded.set(piece, piece.box);
+          opts.grounds.set(key, ground);
+          padTiles.set(`${level.name}/${key}`, padded);
+          groundChanged(state.box);
+          state.release = () => {
+            piece.release();
+            occluded.delete(piece);
+            opts.grounds.delete(key);
+            padTiles.delete(`${level.name}/${key}`);
+            deps.grounds.forget(ground);
+            groundChanged(state.box);
+          };
+          state.status = "ready";
+          setMask(key, true);
+          return;
+        }
+        const map = pictureTexture(color, pictures.width, pictures.height, { srgb: true, anisotropy: maxAnisotropy() });
+        const kindMap = pictureTexture(pictures.kind, pictures.width, pictures.height, { srgb: false });
+        const normalMap = normals ? normalTexture(normals, pictures.width, pictures.height) : null;
+        // The level's one material, each tile's meshes bringing their own
+        // pictures (groundNodeMaterial `perTile`), so a new tile doesn't
+        // build the ground's shader again.
+        levelMaterial ??= gpu.groundNodeMaterial({ map, kind: kindMap, normals: normalMap, photo: !!fineColors, under: opts.under ? holeMask(opts.under) : null, shadow: shadows?.node, perTile: true });
+        const material: THREE.Material = levelMaterial;
+        const geometries: THREE.BufferGeometry[] = [];
+        // Levelled under the great buildings already standing, before it is drawn.
+        const ground = fineGround(terrain, region, key, heights);
+        const padded = { tile: padTile(ground, chunk, terrain.project), geometries };
+        padded.tile.apply(allPads);
+        const lod = makeLod(chunk, material, geometries);
+        for (const l of lod.levels) l.object.userData.ground = { map, kind: kindMap, normals: normalMap };
+        // Levelled by distance to the tile itself (updateTileLod), never by three.
+        lod.autoUpdate = false;
+        tileLods.add(lod);
+        updateTileLod(lod);
+        terrainGroup.add(lod);
+        state.lod = lod;
+        opts.grounds.set(key, ground);
+        padTiles.set(`${level.name}/${key}`, padded);
+        groundChanged(state.box);
+        state.release = () => {
+          terrainGroup.remove(lod);
+          occluded.delete(lod);
+          tileLods.delete(lod);
+          opts.grounds.delete(key);
+          padTiles.delete(`${level.name}/${key}`);
+          deps.grounds.forget(ground);
+          groundChanged(state.box);
+          for (const g of geometries) g.dispose();
+          map.dispose();
+          kindMap.dispose();
+          normalMap?.dispose();
+        };
+        state.status = "ready";
+        setMask(key, true);
+      } catch {
+        // Offline and never saved, or a network hiccup: the coarser map stays.
+        state.status = "idle";
+      } finally {
+        loading--;
+        if (!deps.isDisposed()) requestStream();
+        requestRender();
+      }
+    };
+    const unloadTile = (key: string, state: FineState) => {
+      state.release?.();
+      state.release = undefined;
+      state.lod = undefined;
+      state.status = "idle";
+      setMask(key, false);
+    };
+    return {
+      stream(frustum: THREE.Frustum) {
+        const near: [string, FineState, number][] = [];
+        for (const [key, state] of tiles) {
+          const d = camera.position.distanceTo(state.center);
+          state.wanted = d < opts.load && frustum.intersectsBox(state.box);
+          if (state.wanted) near.push([key, state, d]);
+          else if (state.status === "ready" && d > opts.unload) unloadTile(key, state);
+        }
+        near.sort((a, b) => a[2] - b[2]);
+        // Over the budget: let go of the ones out of view first, then the
+        // farthest. Farthest alone let go of tiles ahead of the camera while
+        // nearer ones behind it stayed, so orbiting loaded the same tiles
+        // again and again (~20 a second at Jerusalén from 1 km, each painted
+        // anew: most of a frame's time on WebGPU, which also makes normals).
+        const ready = [...tiles].filter(([, st]) => st.status === "ready");
+        if (ready.length > opts.max) {
+          ready
+            .map(([key, st]) => [key, st, camera.position.distanceTo(st.center)] as const)
+            .sort((a, b) => Number(a[1].wanted) - Number(b[1].wanted) || b[2] - a[2])
+            .slice(0, ready.length - opts.max)
+            .forEach(([key, st]) => {
+              st.wanted = false;
+              unloadTile(key, st);
+            });
+          requestRender();
+        }
+        for (const [key, state] of near.slice(0, opts.max)) {
+          if (loading >= PARALLEL) break;
+          if (state.status === "idle") loadTile(key, state);
+        }
+      },
+      /** For checking: how many tiles, wanted, loading, ready, and the nearest. */
+      report() {
+        const list = [...tiles.values()];
+        const nearest = Math.min(...list.map((t) => camera.position.distanceTo(t.center)));
+        return { tiles: list.length, wanted: list.filter((t) => t.wanted).length, ready: list.filter((t) => t.status === "ready").length, nearest };
+      },
+      dispose() {
+        for (const [key, state] of tiles) if (state.status === "ready") unloadTile(key, state);
+        levelMaterial?.dispose();
+      },
+    };
+  };
+  // Fine within 160 km (a cell of the detailed map covers several pixels
+  // from there); ultra within 25 km (a 30 m cell is about a pixel there).
+  // Ultra tiles are ~7.7 km: some 33 lie within 25 km, so a budget of 24
+  // let go of the ones behind the camera and loaded them again as it turned.
+  // 40 keeps the whole ring around the camera once seen.
+  // (memory.ts: fewer and nearer on phones and tablets.)
+  const fineStream = createStream(fineLevel, { load: BUDGET.fineLoad, unload: BUDGET.fineUnload, max: BUDGET.fineTiles, grounds: deps.grounds.fineGrounds, under: ultraLevel });
+  const ultraStream = ultraLevel ? createStream(ultraLevel, { load: BUDGET.ultraLoad, unload: BUDGET.ultraUnload, max: BUDGET.ultraTiles, grounds: deps.grounds.ultraGrounds }) : null;
+  const frustum = new THREE.Frustum();
+  const viewProjection = new THREE.Matrix4();
+  let streamTimer = 0;
+  // The tiles are streamed for the view as it is in clear weather: a storm's
+  // or rain's fog pulls the far plane in, and the tiles past it were let go
+  // and fetched again when it lifted, each regrounding the towns (a rebuild
+  // of Jerusalén, ~1 s, at the start of every storm).
+  let clearFar = 0;
+  const streamCamera = new THREE.PerspectiveCamera();
+  const stream = () => {
+    streamTimer = 0;
+    if (deps.isDisposed()) return;
+    streamCamera.copy(camera);
+    if (clearFar * 1.02 > camera.far) {
+      streamCamera.far = clearFar * 1.02;
+      streamCamera.updateProjectionMatrix();
+    }
+    viewProjection.multiplyMatrices(streamCamera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(viewProjection);
+    // The finest first: close in, it is what the eye sees.
+    ultraStream?.stream(frustum);
+    fineStream.stream(frustum);
+  };
+  // At most a few times a second, and once more after the camera stops.
+  const requestStream = () => {
+    if (!streamTimer) streamTimer = window.setTimeout(stream, 120);
+  };
+
+  // Hiding what hills cover: seen from low down, a terrain chunk whose top
+  // is hidden from the eye, all across it, by higher ground in between is
+  // not drawn. A few height samples along each line are enough; checked a
+  // few times a second while the view moves.
+  let lastHide = 0;
+  let hidePending = false;
+  const eyeAt = new THREE.Vector3();
+  const blocked = (qx: number, qy: number, qz: number) => {
+    for (let k = 1; k <= 7; k++) {
+      const t = k / 8;
+      const x = eyeAt.x + (qx - eyeAt.x) * t;
+      const z = eyeAt.z + (qz - eyeAt.z) * t;
+      const y = eyeAt.y + (qy - eyeAt.y) * t;
+      if (groundY((z - z0) / perLat, (x - x0) / perLon) > y + 0.002) return true;
+    }
+    return false;
+  };
+  /** How close a piece must be to be drawn whatever stands in between (5 km), and the points across it looked at. */
+  const HIDE_BEYOND = 0.5;
+  const HIDE_GRID = 4;
+  const boxReach = (b: { minX: number; maxX: number; minZ: number; maxZ: number }, p: THREE.Vector3) =>
+    Math.hypot(Math.max(b.minX - p.x, 0, p.x - b.maxX), Math.max(b.minZ - p.z, 0, p.z - b.maxZ));
+  const hideBehindHills = (distance: number) => {
+    const now = performance.now();
+    if (now - lastHide < 200) {
+      // Check again once the view has settled (frames are drawn on demand).
+      if (!hidePending) {
+        hidePending = true;
+        setTimeout(() => {
+          hidePending = false;
+          requestRender();
+        }, 220);
+      }
+      return;
+    }
+    lastHide = now;
+    eyeAt.copy(camera.position);
+    // Only worth it when looking across the land, not down on it.
+    const across = (camera.position.y - controls.target.y) / distance < 0.5;
+    for (const [lod, b] of occluded) {
+      if (!across) {
+        lod.visible = true;
+        continue;
+      }
+      // Never the ground around the eye or under what it looks at: a tile
+      // is kilometres wide, its corners can lie behind a ridge while the
+      // camera stands on it, and the coarser maps leave a hole under it
+      // (the hill at Jerusalén gone, and the sky seen through).
+      if (boxReach(b, eyeAt) < HIDE_BEYOND || boxReach(b, controls.target) < HIDE_BEYOND) {
+        lod.visible = true;
+        continue;
+      }
+      const top = b.top * deps.relief() + 0.001;
+      let hidden = true;
+      for (let i = 0; i <= HIDE_GRID && hidden; i++)
+        for (let j = 0; j <= HIDE_GRID && hidden; j++)
+          hidden = blocked(b.minX + ((b.maxX - b.minX) * i) / HIDE_GRID, top, b.minZ + ((b.maxZ - b.minZ) * j) / HIDE_GRID);
+      lod.visible = !hidden;
+    }
+  };
+  /** For ?depurar: the pieces hidden now, and how many of them lie round the eye or the target (should be none). */
+  const hiddenReport = () => {
+    let hidden = 0;
+    let near = 0;
+    for (const [lod, b] of occluded) {
+      if (!lod.parent || lod.visible) continue;
+      hidden++;
+      if (boxReach(b, camera.position) < HIDE_BEYOND || boxReach(b, controls.target) < HIDE_BEYOND) near++;
+    }
+    return { pieces: occluded.size, hidden, near };
+  };
+  return {
+    terrainGroup,
+    terrainBatches,
+    occluded,
+    tileLods,
+    updateTileLod,
+    drawnOf,
+    drawnGround,
+    padsByTown,
+    /** The pads standing now (all towns'), at full relief. */
+    allPads: () => allPads,
+    updatePads,
+    fineStream,
+    ultraStream,
+    requestStream,
+    /** The far plane of the view in clear weather: the tiles are streamed for it. */
+    setClearFar: (far: number) => {
+      clearFar = far;
+    },
+    hideBehindHills,
+    hiddenReport,
+    /** Stops the streaming and lets go of the tiles. */
+    dispose() {
+      clearTimeout(streamTimer);
+      fineStream.dispose();
+      ultraStream?.dispose();
+    },
+  };
+}

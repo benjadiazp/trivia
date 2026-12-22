@@ -1,0 +1,259 @@
+// The land round the towns (scene.ts): what the ground's photo says grows
+// where, the land's ecology, the fields and their terraces, Babilonia's
+// river, the trees, and the grass, flowers, stones and shrubs round the
+// camera. Built at the same point of createMapScene as before.
+import * as THREE from "three";
+import { createBabylonRiver } from "./babylon";
+import { createVegetation } from "./vegetation";
+import { createEcology } from "./ecology";
+import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
+import { LAKES, LAKE_RAISE } from "./water";
+import { createFlora } from "./flora";
+import { createGrass } from "./grass";
+import { createGroundCover } from "./groundCover";
+import { createCountryside } from "./countryside"; // [countryside hook, row 29]
+import { inRift as inRiftAt } from "./terrain";
+import { METER } from "./models";
+import type { buildTerrainOff } from "./terrainPaint";
+import type { GroundLookup } from "./sceneGround";
+
+type Built = Awaited<ReturnType<typeof buildTerrainOff>>;
+type Gpu = typeof import("./webgpu");
+
+export type SceneLandDeps = {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  params: URLSearchParams;
+  gpu: Gpu;
+  shadows: unknown;
+  built: Built;
+  terrain: Built["m"];
+  disposables: { dispose: () => void }[];
+  grounds: GroundLookup;
+  frame: { x0: number; z0: number; perLat: number; perLon: number };
+  /** The ground at full relief, and as drawn now. */
+  groundFull: (lat: number, lon: number) => number;
+  groundY: (lat: number, lon: number) => number;
+  relief: () => number;
+  /** "Hoy": today's map, no terraces. */
+  today: () => boolean;
+  towns: { contains: (x: number, z: number) => boolean };
+  /** Inside Israel's camp (camp.ts, made after this). */
+  campContains: (x: number, z: number) => boolean;
+};
+
+export function createSceneLand(deps: SceneLandDeps) {
+  const { scene, camera, params, gpu, shadows, built, terrain, disposables, groundFull, groundY, towns, campContains } = deps;
+  const { x0, z0, perLat, perLon } = deps.frame;
+  const { fineGrounds, ultraGrounds } = deps.grounds;
+  // Trees and plants near the camera, where they grow (vegetation.ts).
+  const kindPixels = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+  const kinds = [
+    { r: terrain.meta.regions.detail, img: kindPixels(built.detailKind) },
+    { r: terrain.meta.regions.wide, img: kindPixels(built.wideKind) },
+  ];
+  const landAt = (lat: number, lon: number) => {
+      for (const { r, img } of kinds) {
+        if (lon < r.lon[0] || lon > r.lon[1] || lat < r.lat[0] || lat > r.lat[1]) continue;
+        const px = Math.min(img.width - 1, Math.floor(((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * img.width));
+        const py = Math.min(img.height - 1, Math.floor(((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * img.height));
+        const o = (py * img.width + px) * 4;
+        const b = img.data[o + 2] / 255;
+        return { water: img.data[o] > 20 || img.data[o + 1] > 120, green: Math.max(0, (b - 0.5) * 2), sand: Math.max(0, (0.5 - b) * 2), height: terrain.heightAt(lat, lon) };
+      }
+      return { water: true, green: 0, sand: 0, height: 0 };
+  };
+  // The same, read bilinearly: the ecology's fields are smooth (no squares
+  // the size of the photo's pixels).
+  const landSmooth = (lat: number, lon: number) => {
+    for (const { r, img } of kinds) {
+      if (lon < r.lon[0] || lon > r.lon[1] || lat < r.lat[0] || lat > r.lat[1]) continue;
+      const fx = ((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * img.width - 0.5;
+      const fy = ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * img.height - 0.5;
+      const x0 = Math.max(0, Math.min(img.width - 2, Math.floor(fx)));
+      const y0 = Math.max(0, Math.min(img.height - 2, Math.floor(fy)));
+      const tx = Math.max(0, Math.min(1, fx - x0));
+      const ty = Math.max(0, Math.min(1, fy - y0));
+      let green = 0;
+      let sand = 0;
+      let water = 0;
+      for (const [dx, dy, w] of [
+        [0, 0, (1 - tx) * (1 - ty)],
+        [1, 0, tx * (1 - ty)],
+        [0, 1, (1 - tx) * ty],
+        [1, 1, tx * ty],
+      ]) {
+        const o = ((y0 + dy) * img.width + x0 + dx) * 4;
+        const b = img.data[o + 2] / 255;
+        green += Math.max(0, (b - 0.5) * 2) * w;
+        sand += Math.max(0, (0.5 - b) * 2) * w;
+        water += (img.data[o] > 20 || img.data[o + 1] > 120 ? 1 : 0) * w;
+      }
+      return { green, sand, water };
+    }
+    return { green: 0, sand: 0, water: 1 };
+  };
+  // The land's ecology (ecology.ts): moisture, slope, hollows, water, use.
+  const ecology = createEcology({
+    unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
+    // Metres as the mesh has them (7× over units of 10 km).
+    heightAt: (x, z) => (groundFull((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7,
+    fineAt: (x, z) => {
+      const lat = (z - z0) / perLat;
+      const lon = (x - x0) / perLon;
+      for (const g of ultraGrounds.list) if (g.at(lat, lon) != null) return true;
+      for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return true;
+      return false;
+    },
+    land: landSmooth,
+    inRift: inRiftAt,
+    landData: kinds, // [plants worker hook, #28]
+  });
+  // The parcels round the towns of the year (farmland.ts), painted on the ground.
+  // The Éufrates through Babilonia, its moat, bridge, and the canal of 539
+  // a.E.C. (babylon.ts): the ground there is too coarse to hold them.
+  const babylonRiver = createBabylonRiver({
+    scene,
+    project: terrain.project,
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    // [reflections hook, row 48] The city mirrored in the river.
+    waterMaterial: (stock) => gpu.mirrorWaterMaterial(stock as unknown as Parameters<typeof gpu.mirrorWaterMaterial>[0]) as unknown as THREE.Material,
+  });
+  disposables.push(babylonRiver);
+  const farmland = createFarmland({
+    ecology,
+    groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),
+    project: terrain.project,
+  });
+  disposables.push(farmland);
+  // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
+  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera });
+  // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
+  const terraceMaterial = gpu.masonryNodeMaterial(METER) as unknown as THREE.Material;
+  let terraceMesh: THREE.Mesh | null = null;
+  let terraceAt = { x: Infinity, z: Infinity, version: -1, relief: -1 };
+  const terraceWalls = (target: THREE.Vector3, distance: number) => {
+    const on = distance < 0.08 && !deps.today();
+    if (on && Math.hypot(target.x - terraceAt.x, target.z - terraceAt.z) < 0.012 && terraceAt.version === farmland.version() && terraceAt.relief === deps.relief()) return false;
+    if (!on && !terraceMesh) return false;
+    if (terraceMesh) {
+      scene.remove(terraceMesh);
+      terraceMesh.geometry.dispose();
+      terraceMesh = null;
+    }
+    terraceAt = on ? { x: target.x, z: target.z, version: farmland.version(), relief: deps.relief() } : { x: Infinity, z: Infinity, version: -1, relief: -1 };
+    const g = on ? farmland.terraceWalls(target.x, target.z, 0.05) : null;
+    if (g) {
+      terraceMesh = new THREE.Mesh(g, terraceMaterial);
+      // The terraces' walls shade the step below at a low sun (webgpu/shadows.ts).
+      terraceMesh.castShadow = terraceMesh.receiveShadow = !!shadows;
+      scene.add(terraceMesh);
+    }
+    return true;
+  };
+  disposables.push({ dispose: () => (terraceMesh?.geometry.dispose(), terraceMaterial.dispose()) });
+  // The lakes as drawn: where the ground lies under a lake's surface (half a
+  // metre over its level, LAKE_RAISE) nothing grows. The ecology's own test
+  // (lakes.ts underLake, on its heights) missed tamarisks off Capernaúm,
+  // whose ground as drawn lies lower than the ecology's samples there.
+  const underLake = (x: number, z: number) => {
+    const lat = (z - z0) / perLat;
+    const lon = (x - x0) / perLon;
+    for (const l of LAKES) if (lat >= l.lat[0] && lat <= l.lat[1] && lon >= l.lon[0] && lon <= l.lon[1]) return groundY(lat, lon) < terrain.yRift(l.level) * deps.relief() + LAKE_RAISE + 0.1 * METER;
+    return false;
+  };
+  const vegetation = createVegetation({
+    ecology,
+    farmland,
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z),
+    // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
+    far: params.has("bosques") ? params.get("bosques") !== "0" : true,
+    frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
+  });
+  disposables.push(vegetation); // [plants worker hook, #28]
+  // What the grass, the ground cover and the flowers read: the ecology's
+  // fields and the farmland, so they agree with the trees and the fields.
+  const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z);
+  // Nothing grows on a way (roads.ts paths: as painted, round the towns).
+  const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER;
+  // Grass: thicker where moist (hollows, north slopes, near water), thin on
+  // sand and steep rock, little under the Lebanon's cedars; in fields the
+  // crops stand instead, weeds under olives and vines, a green fallow.
+  const grassAt = (x: number, z: number) => {
+    if (noPlants(x, z)) return 0;
+    const f = ecology.sample(x, z);
+    if (f.water > 0.5) return 0;
+    let d = Math.max(0, Math.min(0.95, 0.2 + f.moist * 0.95 - f.sand * 0.8)) * (1 - smoothstep(0.45, 0.8, f.slope) * 0.6);
+    d *= 1 - 0.6 * smoothstep(1250, 1600, f.h) * smoothstep(33.2, 33.4, f.lat);
+    const c = farmland.cropAt(x, z);
+    if (c.cover > 0) {
+      const k = c.kind;
+      const want = k === CROP.fallow ? 0.9 : k === CROP.ploughed ? 0.03 : k === CROP.olive || k === CROP.vine || k === CROP.orchard ? 0.5 : 0.06;
+      d += (want - d) * smoothstep(0.2, 0.7, c.cover);
+    }
+    // Trodden bare along the roads.
+    // None on the ways: they are painted some 4.5 m to each side of their
+    // middle (roads.ts), thinning in over the next two metres.
+    d *= smoothstep(4.5 * METER, 6.5 * METER, ecology.roadDistance(x, z));
+    return d;
+  };
+  // Wildflowers and grass on the ground right around the camera (flora.ts):
+  // in moist open meadows, the fallow, not in the tilled fields.
+  const flora = createFlora({
+    meadowAt: (x, z) => {
+      const f = ecology.sample(x, z);
+      const c = farmland.cropAt(x, z);
+      const open = c.kind === CROP.fallow ? 1 : 1 - smoothstep(0.1, 0.5, c.cover);
+      return { green: Math.min(1, f.moist * 1.2 - f.sand) * open, water: f.water > 0.5 };
+    },
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    inTown: noCover,
+    gpu: gpu.floraNodeMaterial,
+  });
+  scene.add(flora.mesh);
+  disposables.push(flora);
+  // Grass blades on the land around the camera, and the crops' stalks, when it is down low (grass.ts).
+  const grass = createGrass({
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    densityAt: grassAt,
+    cropAt: (x, z) => {
+      const c = farmland.cropAt(x, z);
+      if (c.cover <= 0.01 || noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
+      const look = cropLook(c.kind, fieldUniforms.fieldSeason.value, c.seed);
+      if (!look) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
+      return { ...look, density: look.density * smoothstep(0.25, 0.7, c.cover) };
+    },
+    gpu: gpu.grassNodeMaterial,
+  });
+  scene.add(grass.mesh);
+  disposables.push(grass);
+  // Stones and low shrubs on the bare land around the camera (groundCover.ts):
+  // shrubs where the scrub is (moist but not wooded), none in tilled fields.
+  const cover = createGroundCover({
+    groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    landAt: (x, z) => {
+      const f = ecology.sample(x, z);
+      const c = farmland.cropAt(x, z);
+      return { green: Math.min(1, f.moist * 1.1), sand: f.sand, water: f.water > 0.5, open: 1 - smoothstep(0.15, 0.6, c.cover) };
+    },
+    inTown: noCover,
+    gpu: gpu.coverNodeMaterial,
+  });
+  scene.add(cover.group);
+  // WebGPU shadows (webgpu/shadows.ts): grass, crops, stones, shrubs and
+  // flowers receive; the crops' stalks and the stones and shrubs also cast.
+  if (shadows) {
+    for (const g of [grass.mesh, cover.group, flora.mesh])
+      g.traverse((o) => {
+        if (!(o as THREE.Mesh).isMesh) return;
+        o.receiveShadow = true;
+        o.castShadow = g === cover.group || !!o.userData.casts;
+      });
+  }
+  disposables.push(cover);
+  return { landAt, ecology, babylonRiver, farmland, countryside, terraceWalls, vegetation, flora, grass, cover };
+}

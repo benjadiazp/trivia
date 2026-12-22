@@ -1,0 +1,260 @@
+// Pipelines made before they are drawn (scene.ts): the warms of the scene's
+// layers (post.warm: compileAsync), one at a time, and the new draws that
+// wait hidden until theirs are made instead of stopping a frame to compile.
+import * as THREE from "three";
+import type { createFrameWork } from "./frameWork";
+
+type Gpu = typeof import("./webgpu");
+type Post = ReturnType<Gpu["createPost"]>;
+type Reflections = ReturnType<Gpu["createReflections"]>;
+
+export type SceneWarmDeps = {
+  post: Post;
+  scene: THREE.Scene;
+  work: ReturnType<typeof createFrameWork>;
+  isDisposed: () => boolean;
+  requestRender: () => void;
+  /** The water's mirror (made after this). */
+  reflections: () => Reflections;
+  /** The ground's pieces and batches (made after this). */
+  terrainGroup: () => THREE.Object3D;
+  /** What a story and the plants round the camera show that is hidden now (made after this). */
+  hiddenLayers: () => THREE.Object3D[];
+};
+
+export function createSceneWarm(deps: SceneWarmDeps) {
+  const { post, scene, work, requestRender } = deps;
+  // Pipelines made before they are drawn (post.warm: compileAsync). One
+  // compile at a time, so a phone's Safari, slow to compile, gets them one
+  // after another between frames rather than all in one.
+  let warmChain: Promise<unknown> = Promise.resolve();
+  // Shows a hidden subtree (and where it is) for the moment the scene is walked.
+  const reveal = (root: THREE.Object3D) => () => {
+    const kept: [THREE.Object3D, boolean, boolean][] = [];
+    root.traverse((o) => {
+      kept.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    for (let p = root.parent; p; p = p.parent) {
+      kept.push([p, p.visible, p.frustumCulled]);
+      p.visible = true;
+    }
+    return () => {
+      for (const [o, v, f] of kept) {
+        o.visible = v;
+        o.frustumCulled = f;
+      }
+    };
+  };
+  /** Compiles what `target` (default: the scene as it is drawn now; `hidden`: also what is hidden in it) needs; resolves when done. */
+  /** `hidden`: also what is hidden in `target`; or a function showing just what is to be compiled (and giving back how to hide it). */
+  // `hold` false: the frames go on meanwhile (what is compiled must stay hidden till then).
+  // `mirror`: for the water's mirror's pass instead (webgpu/reflections.ts; [reflections hook, row 48]).
+  const warm = (target?: THREE.Object3D, hidden: boolean | (() => () => void) = false, hold = true, mirror = false): Promise<unknown> => {
+    if (!post) return Promise.resolve();
+    const run = () => {
+      if (deps.isDisposed()) return undefined;
+      if (mirror) {
+        // Asked when the warm's turn comes (the mirror may have been turned off meanwhile).
+        const into = deps.reflections()?.warmInto();
+        if (!into) return undefined;
+        const show = typeof hidden === "function" ? hidden : undefined;
+        return post.warm(
+          target,
+          () => {
+            const a = into.reveal();
+            const b = show?.();
+            return () => {
+              b?.();
+              a();
+            };
+          },
+          hold,
+          into
+        );
+      }
+      return post.warm(target, typeof hidden === "function" ? hidden : target && hidden ? reveal(target) : undefined, hold);
+    };
+    warmChain = warmChain.then(run, run);
+    return warmChain;
+  };
+  // The first frame waits behind «Cargando» while the view's pipelines are
+  // made (at most a few seconds); then, in idle time, what is hidden now
+  // and will be needed at once later (the weather, the effects' passes).
+  const warmLater = () =>
+    work.add(
+      "warm",
+      (function* () {
+        // The weather's layers, hidden until it rains, snows or storms.
+        const weather = scene.getObjectByName("weather");
+        if (weather) void warm(weather, true);
+        yield;
+        // [reflections hook, row 48] The water's mirror's pipelines (its own
+        // target and outputs), for what it would draw now: the first flight to
+        // a lake no longer makes them inside its frames. Not held: held, it
+        // froze the map for its 3 s cap after loading (the mirror's ground
+        // pipelines are slow to make); unheld it ran with no page errors and
+        // the roads drawn (the road mask warmNewDraws warns of: not seen).
+        void warm(undefined, false, false, true);
+        yield;
+        // The ground's pieces and batches that draw nothing now (the wide and
+        // detailed maps' batches under the finer tiles at a town): their
+        // pipelines were made in the frame the camera first rose over them,
+        // the start of a flight (hitch «lago»: one frame in eight of ~300 ms
+        // with the light of the land's larger ground shader, the GPU process
+        // compiling, almost no script). Unheld, shown only for the walk.
+        void warm(deps.terrainGroup(), true, false);
+        yield;
+        // What a story shows that is hidden now: its own objects (the sea's
+        // walls, Gabaón, Babilonia's hall, the tales: story.kit()) and the
+        // plants and stones round the camera, shown only down low. «Contar la
+        // historia» made their pipelines in its first frames (hitch «story»:
+        // 13 of its 18, on production too). Unheld, shown only for the walk.
+        for (const layer of deps.hiddenLayers()) void warm(layer, true, false);
+        yield;
+        // Then one frame with every effect's pass run at its present
+        // strength (nothing shows): their pipelines made now, not in the
+        // first lightning flash or a story's first shot.
+        void warmChain.then(() => {
+          if (deps.isDisposed()) return;
+          post?.warmPasses();
+          requestRender();
+        });
+      })(),
+      { idle: true, priority: 9 }
+    );
+  /** Runs `run` in the chain of warms, after those before it. */
+  const enqueue = (run: () => unknown) => {
+    warmChain = warmChain.then(run, run);
+    return warmChain;
+  };
+  return { warm, warmLater, enqueue };
+}
+
+export type DrawWarmDeps = {
+  controls: { addEventListener: (type: "start" | "end", fn: () => void) => void };
+  /** The parents whose new children are watched (the models', the towns', the journeys' lines, Babilonia's river). */
+  parents: () => THREE.Object3D[];
+  reflections: Reflections;
+  warm: ReturnType<typeof createSceneWarm>["warm"];
+  requestRender: () => void;
+  /** The first warm (behind «Preparando») is over. */
+  firstWarmDone: () => boolean;
+  walking: () => boolean;
+  storyRunning: () => boolean;
+  flying: () => boolean;
+  /** Shots direct the camera (cinema.ts). */
+  directing: () => boolean;
+};
+
+export function createDrawWarm(deps: DrawWarmDeps) {
+  const { controls, reflections, warm, requestRender } = deps;
+  // New draws (a model kind's when its file arrives; a year's town walls,
+  // great buildings and blocks; the journeys' lines) have their pipelines made (compileAsync, all that came
+  // together) before they are first drawn, instead of one by one inside the
+  // frame that draws them: a year change made ~30 there, a 1.1-1.8 s frame
+  // on the phone proxy. They wait hidden meanwhile; the frames go on (an
+  // unheld warm: post.warm's `hold` false). Only while nobody steers the
+  // view (the controls, a flight, a shot; a story's own flights and shots
+  // excepted): then they show at once, compiled as drawn. The camera nudged up or down by the ground under it
+  // (keepToGround) doesn't count: at a year change the courts and pads
+  // change under it for seconds. A draw waits at most WARM_DRAWS_FOR.
+  const WARM_DRAWS_FOR = 1500;
+  const seenDraws = new WeakSet<THREE.Object3D>();
+  // Each watched parent's child count and last child (a mesh swapped for a new one keeps the count).
+  const drawCounts = new Map<THREE.Object3D, [number, THREE.Object3D | undefined]>();
+  const waitingDraws = new Map<THREE.Object3D, { since: number; visible: boolean }>();
+  let drawsWarming = false;
+  // Steered by someone: the controls held (and their glide after), a flight, a shot.
+  let steering = false;
+  let steeredAt = 0;
+  controls.addEventListener("start", () => (steering = true));
+  controls.addEventListener("end", () => {
+    steering = false;
+    steeredAt = performance.now();
+  });
+  // For checking (scene.debug().drawWarm): new draws warmed before shown,
+  // and those that came while the view was steered (compiled as drawn).
+  const drawWarm = { warmed: 0, batches: 0, moving: 0, timedOut: 0 };
+  const drawable = (o: THREE.Object3D) => (o as THREE.Mesh).isMesh === true;
+  const warmNewDraws = (now: number) => {
+    // The models' draws, the towns' meshes and the journeys' lines. Not the
+    // scene's other children: a ground piece's material draws the road mask
+    // when compiled (its updateBefore), which inside a compile step went to
+    // the pass's outputs and broke the mask's pipeline.
+    // [story hitch] And Babilonia's river, built when the view first comes near it.
+    for (const parent of deps.parents()) {
+      const kids = parent.children;
+      const seen = drawCounts.get(parent);
+      if (seen && kids.length === seen[0] && kids[kids.length - 1] === seen[1]) continue;
+      drawCounts.set(parent, [kids.length, kids[kids.length - 1]]);
+      // Those there by the end of the first warm are its (or are drawn as before).
+      const quiet = deps.firstWarmDone() && now - steeredAt > 1000 && !steering && !deps.walking() && (deps.storyRunning() || (!deps.flying() && !deps.directing()));
+      for (const k of kids)
+        if (!seenDraws.has(k)) {
+          seenDraws.add(k);
+          if (!drawable(k)) continue;
+          if (quiet) waitingDraws.set(k, { since: now, visible: k.visible });
+          else drawWarm.moving++;
+        }
+    }
+    if (!waitingDraws.size) return;
+    // Steered, a removed draw or a wait too long: shown now, compiled as drawn.
+    // A story's own flights and shots don't count: what it brings (its
+    // people's models, the year's towns, Babilonia's river) comes far off
+    // or in its first seconds, and waits hidden for its warm (at most
+    // WARM_DRAWS_FOR) rather than stopping the frame while it compiles
+    // (hitch «story»: 18 pipelines made in its frames, 5 its people's).
+    const moving = steering || now - steeredAt < 300 || deps.walking() || (!deps.storyRunning() && (deps.flying() || deps.directing()));
+    for (const [d, w] of waitingDraws)
+      if (moving || !d.parent || now - w.since > WARM_DRAWS_FOR) {
+        if (!drawsWarming || moving) drawWarm.timedOut++;
+        d.visible = w.visible;
+        waitingDraws.delete(d);
+      }
+    // Hidden each frame after their own parts have set them (the models set theirs every frame).
+    for (const [d, w] of waitingDraws) {
+      if (d.visible) w.visible = true;
+      d.visible = false;
+    }
+    if (drawsWarming || !waitingDraws.size) return;
+    drawsWarming = true;
+    // One compile for all that came, in the layer they are drawn in (the
+    // draws on screen find their pipelines made at once), the new ones shown
+    // for the moment of the walk; started after this frame, not inside its
+    // render.
+    const batch = [...waitingDraws.keys()];
+    drawWarm.batches++;
+    drawWarm.warmed += batch.length;
+    const showBatch = () => {
+      const culled = batch.map((d) => d.frustumCulled);
+      for (const d of batch) {
+        d.visible = true;
+        d.frustumCulled = false;
+      }
+      return () =>
+        batch.forEach((d, i) => {
+          d.visible = false;
+          d.frustumCulled = culled[i];
+        });
+    };
+    // Walked by layer: the models', the towns' or the lines' group whole.
+    const layers = [...new Set(batch.map((d) => d.parent!))];
+    // [reflections hook, row 48] Those the water's mirror draws (houses, great
+    // buildings, boats, masonry), for its pass too.
+    const mirrored = !!reflections && batch.some((d) => (d.userData.reflect ?? ((d as THREE.Mesh).material as THREE.Material)?.userData?.reflect) === true);
+    requestAnimationFrame(() => {
+      void Promise.all([...layers.map((layer) => warm(layer, showBatch, false)), ...(mirrored ? layers.map((layer) => warm(layer, showBatch, false, true)) : [])]).finally(() => {
+        for (const d of batch) {
+          const w = waitingDraws.get(d);
+          if (w) d.visible = w.visible;
+          waitingDraws.delete(d);
+        }
+        drawsWarming = false;
+        requestRender();
+      });
+    });
+  };
+  return { drawWarm, warmNewDraws };
+}
