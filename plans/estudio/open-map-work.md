@@ -149,7 +149,6 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### UI
 
-- The model workbench (`/estudio/mapa/modelos`, `viewer.ts`) still on WebGL. rendering-webgpu ("WebGPU only"). M. `viewer.ts`, `viewerAnimation.ts`.
 
 ## B: data and content (JW-library research)
 

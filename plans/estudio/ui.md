@@ -99,6 +99,11 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   the MP3 frames; `check:mapa` says when it is out of date). With the
   narrator off, the reading time counts instead, so the durations change
   with that switch.
+  A line not recorded yet is read by the browser's voice: its length is
+  estimated (1.5 s + 1 s for every 12 letters) and the duration shows "≈".
+  Played against shown on this PC: the nine recorded stories within 4 s
+  (Creación 148/150 s, Gabaón 106/105, Babilonia 141/140); the five with
+  lines to record within 5 s (Jesús 296/300, Pablo 1 80/85).
 - **A glow on what is picked** (webgpu/pickGlow.ts), instead of the box. The
   picked copy alone is drawn into a small mask with its own model and pose
   (or a great building's own shape, or a pool's box), and a card in the scene
@@ -137,3 +142,13 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   the map or the genealogy names was saved, the code split's and trees.ts's
   among them; the 12 not saved are the games' and the model workbench's.
   Nothing to fix. Not tested on Safari.
+- **The model workbench draws with WebGPU**: `viewer.ts` uses the map's
+  renderer (`createRenderer`) and materials (`standardNodeMaterial`,
+  `masonryNodeMaterial`), so houses show their stone and plaster there, and
+  `viewerAnimation.ts` poses a person in TSL from the same bone texture as
+  the map, from a frame worked out on the CPU (any clip, paused or sought).
+  Every one of the 266 entries drew (62 with clips) with no error; looked at:
+  a walk, a fall held at its end, a Mixamo person, terebinth-0, a coded and a
+  Meshy house, the test wall broken, the handles, the box, wireframe and the
+  three levels. Its light is still the workbench's own (one sun and a room's
+  reflections), not the map's sky. Without WebGPU it shows a message.
