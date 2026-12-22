@@ -43,7 +43,6 @@ in budgeted steps, the WebGL path's leftovers).
 ### Water
 
 - Spray in storms. R32, water ("Not done"). M. `webgpu/water.ts`, `vfx.ts`.
-- Wakes: arms are flat ribbons over the waves (bright planks seen low from inside the wake); stronger alpha near the stern. R32, water. S. `wakes.ts`.
 - The lakes' real beds (Galilea's bed ~1 m under its surface; storm troughs clamped there). water ("Not done"). M. `lakes.ts`, `webgpu/water.ts`, terrain.
 - The water's reflection of the lightning flash. weather ("Not done"). S. `webgpu/water.ts`, `webgpu/weather.ts`.
 - The seabed reads `viewportSharedTexture`, a full-frame copy (35 MB at 2×) each frame the shallows show. post-processing (package 5). M. `webgpu/water.ts`.

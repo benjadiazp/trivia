@@ -119,3 +119,16 @@ animation"):
 A server left on a test port keeps its service worker: a page on the same
 port after a new build can run the old chunks. Unregister it (and clear
 its caches) in the test tab before comparing.
+
+### Water round of 2026-12-23
+
+- **Wakes on the waves.** The ribbons were drawn before the water (same
+  render order, both transparent), so they only showed through it, bent and
+  tinted cyan. Now `wakes.ts` draws them from straight above into a 1024²
+  one-byte picture round the view (`wakeUniforms`), and the water's shader
+  reads it: a fine lace of bubbles over paler, smoothed water. It lies on the
+  waves by construction, with no plank edges. Seen behind a Galilee fishing
+  boat at 2.1 m/s from 45 m up and from 18 m up behind the stern (the orbit
+  camera's floor there). Cost: the pass is within the noise (0.92 / 0.93 ms
+  of GPU with / without it, GTX 1080 Ti, 1470×745), nothing while no boat
+  is under way.

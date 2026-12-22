@@ -1012,7 +1012,7 @@ export async function createMapScene(
   let peopleShown = true;
   let storySet = new Set<import("./models").ModelInstance>();
   const peopleFilter = (m: import("./models").ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
-  const wakes = createWakes(scene); // [wakes hook, row 32]
+  const wakes = createWakes(); // [wakes hook, row 32]
   disposables.push(wakes);
   // The contact shadows' and the wakes' share of a new list (their sorting
   // of ~175,000 copies: 40-55 ms a list on a slow device), on the frame
@@ -1392,7 +1392,7 @@ export async function createMapScene(
     prof.end("grass");
     if (lifeOn && distance < 3 && !pv) moveBoats(performance.now() / 1000);
     // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
-    if (wakes.update(camera.position, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
+    if (wakes.update(camera.position, controls.target, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance);
     prof.begin("travel");
     if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) modelsChanged = true;
@@ -1587,6 +1587,7 @@ export async function createMapScene(
       return;
     }
     reflections?.render(performance.now() - movedAt < 100); // [reflections hook, row 48]
+    wakes.draw(renderer); // [wakes hook, row 32]
     drawAsync(() => {
       if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
     });
