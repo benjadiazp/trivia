@@ -15,7 +15,9 @@
 //   Deuteronomio 34:3; En-guedí; Elim) and along the Nile («Palmera»).
 // - Acacias in the wadis of the deserts (Sinaí, Négueb, Arabá, the Dead
 //   Sea; not in the north: «Acacia»), tamarisks in the Négueb (Génesis 21:33).
-// - Papyrus on the Nile's banks and in marshes; shrubs on dry hills.
+// - Papyrus on the Nile's banks and in the Huleh's marsh; reeds («Caña») there
+//   and on the banks of the Jordán, the Mar de Galilea and the Éufrates, with
+//   poplars; shrubs on dry hills.
 // - Nearly nothing on bare desert.
 //
 // Placement: a jittered lattice that covers the whole world (one candidate
@@ -26,11 +28,8 @@
 // Towns, roads, fields, the camp and water are kept clear; the farmland's
 // own trees and vines (farmland.ts) join from its parcels.
 //
-// Terebinths are grown in code (trees.ts, three variants), the first tree
-// made without a generated model (plans/3d-workflow.md). Stand-ins until the
-// rest have their own: oaks are drawn as the sycamore fig (a big spreading
-// tree), junipers as small cedars, poplars as tall tamarisks, reeds as
-// papyrus.
+// Oaks, terebinths, junipers, poplars and reeds are grown in code (trees.ts,
+// two or three variants each); the rest are imported models.
 //
 // The candidates of a tile don't depend on the year, so they are worked out
 // once (plantScatter.ts), in the planting worker when it runs

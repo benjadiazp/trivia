@@ -11,7 +11,7 @@ import { weatherNodes } from "./weather";
 
 export type WindMove = { kind: "plant"; height: number } | { kind: "sail" };
 
-const PLANTS = /^(olive-tree|date-palm|acacia|cedar|sycamore-fig|tamarisk|shrub|grapevine|papyrus|terebinth-\d+)$/;
+const PLANTS = /^(olive-tree|date-palm|acacia|cedar|sycamore-fig|tamarisk|shrub|grapevine|papyrus|(terebinth|oak|juniper|poplar|reeds)-\d+)$/;
 
 /** How the wind moves this model, if it does. */
 export const windMove = (model: string): WindMove | null => (model === "merchant-ship" ? { kind: "sail" } : PLANTS.test(model) ? { kind: "plant", height: MODELS[model].meters[1] } : null);

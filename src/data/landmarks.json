@@ -1776,6 +1776,50 @@
         "Génesis 21:33"
       ]
     },
+    "terebinth": {
+      "name": "Terebinto",
+      "group": "plants",
+      "about": "Árbol de los montes, de tronco recio y copa ancha que da buena sombra. De su corteza se saca una resina olorosa. Quizás es uno de los «árboles grandes» de la Biblia.",
+      "refs": [
+        "Génesis 12:6",
+        "Génesis 14:13"
+      ]
+    },
+    "oak": {
+      "name": "Roble",
+      "group": "plants",
+      "about": "Árbol fuerte y de vida larga. Los de Basán eran famosos; con su madera se hacían remos.",
+      "refs": [
+        "Isaías 2:13",
+        "Ezequiel 27:6"
+      ]
+    },
+    "juniper": {
+      "name": "Enebro",
+      "group": "plants",
+      "about": "Árbol alto y oloroso del Líbano. Con su madera se cubrió el suelo del templo y se hicieron sus puertas.",
+      "refs": [
+        "1 Reyes 6:15",
+        "1 Reyes 6:34"
+      ]
+    },
+    "poplar": {
+      "name": "Álamo",
+      "group": "plants",
+      "about": "Crece junto a los ríos. En los álamos de Babilonia los judíos desterrados colgaron sus arpas.",
+      "refs": [
+        "Salmo 137:1, 2"
+      ]
+    },
+    "reeds": {
+      "name": "Caña",
+      "group": "plants",
+      "about": "Planta alta de las orillas, que el viento agita. Los soldados le pusieron una a Jesús en la mano para burlarse de él.",
+      "refs": [
+        "Mateo 11:7",
+        "Mateo 27:29"
+      ]
+    },
     "shrub": {
       "name": "Arbusto",
       "group": "plants",

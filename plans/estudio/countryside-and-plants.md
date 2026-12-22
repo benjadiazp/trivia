@@ -158,7 +158,7 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   laid out (heights from the mesh); the woods round Nazaret stay thin (the
   photo is brown there, moisture ~0.3); Edén keeps creation.ts's own trees.
 
-### The trees grown in code, tuned (2026-12-23)
+### The trees grown in code, tuned (2026-12-22)
 
 - **The terebinth's crown** was grey and pale for two reasons (`trees.ts`):
   the leaf cards all carried the crown's outward normal, so a clump on the
@@ -176,3 +176,34 @@ system (research: ~/trivia-research-cache/research/vegetation.md):
   and 3 km: at 300 m and 1 km (its second and third level) it is now as dark
   as the sycamore fig, a little greener; at 3 km (its card) it can't be told
   from the others. Shots: `bench/results/plants/{before,after}/line-*.png`.
+
+### Oak, juniper, poplar and reeds grown in code (2026-12-22)
+
+- **What** (`trees.ts`): oak (3 variants, a low dense dark dome), juniper
+  (2, a dark cone), poplar (2, tall and narrow on a pale trunk), reeds (one
+  clump of bent blade cards with plumes). The stand-ins are gone: oaks were
+  the sycamore fig, junipers small cedars, poplars stretched tamarisks, reeds
+  papyrus. Papyrus stays on the Nilo and in the Huleh's marsh.
+- **Where, and from what** (Perspicacia): oaks in Basán, Galaad, Galilea and
+  the Lebanon («Árbol grande», «Bosque»); juniper on the Lebanon («Enebro»: up
+  to 20 m, scale leaves); poplar on the Éufrates and the Jordán, where it
+  makes thickets with the tamarisk («Álamos»; Salmo 137:1, 2); reeds in Egypt,
+  Palestine and Syria on banks and marshes («Caña»: 2.5-5.5 m, a big plume).
+  The Mar Muerto's shore gets none.
+- **The banks were bare**: planting stopped where the photo's water reached
+  0.35, about 250 m from the water drawn. What drinks there now goes down to
+  the edge, reeds last. The drawn edge is at ~0.93 on the Jordán and
+  ~0.75-0.85 on the Nilo (measured with rows of markers), so Egypt has its own
+  numbers. On the Nilo a few plants still stand in the water.
+- **Triangles** (bark + leaves, three levels): oak 1.9-2.3k+4.4k,
+  0.8-0.9k+1.7k, 0.25k+0.5k; juniper 1.1k+4.0k, 0.9k+1.6k, 0.5k; poplar
+  0.9k+3.3k, 0.7k+1.4k, 0.5k; reeds 176, 72, 28. The terebinth is 6.4k.
+- **Frame time**, old and new builds back to back, other agents on the GPU.
+  Lebanon: 10.8-13.1 ms before, 8.0 after (spread too wide to call a gain).
+  The Jordán's bank: 6.4-7.4 ms before, 9.7 after, with some 2,000 clumps
+  where nothing stood. The reeds were then cut (one variant, not two; 44 cards,
+  not 64; three clumps a spot, not four). Hiding them in the page six times
+  then changed nothing measurable (median 12.0 ms with, 11.8 without), but the
+  GPU was busy: **the bank wants a quiet measurement**. Galilea's view idles
+  when still, so its frame time says nothing.
+- Each has its tag in `landmarks.json`; `kindOf` takes a variant's number off.

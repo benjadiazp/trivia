@@ -110,7 +110,7 @@ in budgeted steps, the WebGL path's leftovers).
 - The farmland's parcels laid out in a worker (a few ms a frame near the camera; its mask raster seen at 20-35 ms in a frame). R45, rendering-webgpu ("WebGPU only"). M. `farmland.ts`, `plants.worker.ts`.
 - Fields depend on which tiles were loaded when a town was laid out; the woods round Nazaret thin. countryside-and-plants ("Known"). M. `farmland.ts`, `ecology.ts`.
 - Forests from afar: a bigger far budget (6,000 copies; the Lebanon's cedars reach it). R7. S. `vegetation.ts`, `memory.ts`.
-- Trees grown in code (plans/3d-workflow.md, `trees.ts`): oak, juniper, poplar and reeds next to the terebinth. From bucket C. M. `trees.ts`, `plantScatter.ts`.
+- The Jordán's bank with its new reeds and poplars: measure on a quiet machine (6.4-7.4 ms before, 9.7 after on a busy one, reeds cut since). On the Nilo a few plants stand in the water. countryside-and-plants (2026-12-22). S. `plantScatter.ts`.
 - Elim's palm fronds look grey; trees by Getsemaní appear several seconds after arriving. Found in wave 1 (2026-12-23). S. `vegetation.ts`, models' tint.
 
 ### Occlusion and performance

@@ -18,6 +18,18 @@
 // roble»): a big tree of the hills, a short thick trunk that parts low into a
 // few spreading limbs, a broad rounded crown wider than it is tall, grey
 // bark, dark leathery leaves of a few pairs of leaflets. Up to about 10 m.
+//
+// The others, from Perspicacia (sizes and places):
+// - Oak («Árbol grande»: the "árboles macizos" of Basán, Galaad, Galilea and
+//   the Lebanon, some evergreen): the evergreen Quercus calliprinos, a dense
+//   round dome of small dark leaves nearly to the ground.
+// - Juniper («Enebro»: Juniperus excelsa of the Lebanon, evergreen, up to
+//   20 m, tiny scale leaves): a tapering crown on one stem, bluish green.
+// - Poplar («Álamos»: Populus euphratica, on the Jordán with the tamarisks in
+//   dense low thickets, elsewhere 9 to 14 m; on the Éufrates, Salmo 137:2):
+//   tall and narrow, round pale leaves on long stalks.
+// - Reeds («Caña»: Arundo donax, 2.5 to 5.5 m, ending in a big plume, and
+//   Phragmites, on the banks): clumps of stems with long arching blades.
 import * as THREE from "three";
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
@@ -178,6 +190,161 @@ function leafPicture(size = 256) {
   return pictureTexture(d, size, LEAF_CUT, true);
 }
 
+/** A picture to draw leaves in: filled with a see-through leaf colour (filtering at the cut's edge), and a brush. */
+function leafCanvas(size: number, base: [number, number, number]) {
+  const d = new Uint8Array(size * size * 4);
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) d[i + k] = base[k];
+  const put = (x: number, y: number, c: number[], k: number) => {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    if (xi < 0 || yi < 0 || xi >= size || yi >= size) return;
+    const o = (yi * size + xi) * 4;
+    for (let q = 0; q < 3; q++) d[o + q] = Math.max(0, Math.min(255, c[q] * k));
+    d[o + 3] = 255;
+  };
+  return {
+    d,
+    /** A line of a given width, lighter or darker along it. */
+    line(x0: number, y0: number, x1: number, y1: number, w: number, c: number[], k0 = 1, k1 = k0) {
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      for (let t = 0; t <= len; t += 0.5)
+        for (let v = -w / 2; v <= w / 2; v += 0.5) put(x0 + ((x1 - x0) * t - (y1 - y0) * v) / len, y0 + ((y1 - y0) * t + (x1 - x0) * v) / len, c, k0 + ((k1 - k0) * t) / len);
+    },
+    /** An oval leaf along `a`, half lit, `point` 0 (round) to 1 (pointed). */
+    leaf(cx: number, cy: number, a: number, len: number, wid: number, c: number[], k: number, point: number) {
+      const R = Math.ceil(len);
+      for (let y = -R; y <= R; y++)
+        for (let x = -R; x <= R; x++) {
+          const l = (x * Math.cos(a) + y * Math.sin(a)) / len;
+          const v = (-x * Math.sin(a) + y * Math.cos(a)) / (wid * (1 - point * 0.6 * Math.max(0, l)));
+          if (l * l + v * v <= 1) put(cx + x, cy + y, c, k * (Math.abs(v) < 0.12 ? 1.25 : v < 0 ? 1.12 : 0.88));
+        }
+    },
+  };
+}
+
+/** Oak: a twig forking from the foot, set thickly with small stiff dark leaves. */
+function oakPicture(size = 256) {
+  const rnd = random(2203);
+  const p = leafCanvas(size, [38, 52, 22]);
+  const twig = (x: number, y: number, a: number, len: number, fork: number) => {
+    const x1 = x + Math.cos(a) * len;
+    const y1 = y + Math.sin(a) * len;
+    p.line(x, y, x1, y1, 2, [70, 62, 44]);
+    const n = Math.round(len / (size * 0.034));
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const side = i % 2 ? 1 : -1;
+      const la = a + side * (0.7 + rnd() * 0.5);
+      const l = size * (0.036 + rnd() * 0.014);
+      const lx = x + (x1 - x) * t + Math.cos(la) * l;
+      const ly = y + (y1 - y) * t + Math.sin(la) * l;
+      // Dark by the twig's foot, light at its tips, as the terebinth's.
+      const up = Math.min(1, Math.max(0, (size * 0.95 - ly) / (size * 0.8)));
+      p.leaf(lx, ly, la, l, l * 0.62, [54, 74, 30], (0.5 + 0.6 * up) * (0.85 + rnd() * 0.3), 0.6);
+    }
+    if (fork > 0) for (const s of [-1, 1]) twig(x + (x1 - x) * (0.3 + rnd() * 0.3), y + (y1 - y) * (0.3 + rnd() * 0.3), a + s * (0.5 + rnd() * 0.35), len * 0.68, fork - 1);
+  };
+  for (const a of [-0.75, -0.2, 0.3, 0.8]) twig(size / 2, size * 0.96, -Math.PI / 2 + a, size * (0.7 + rnd() * 0.14), 1);
+  return pictureTexture(p.d, size, LEAF_CUT, true);
+}
+
+/** Juniper: feathery sprays of twigs covered in scales, no leaf to be seen. */
+function juniperPicture(size = 256) {
+  const rnd = random(3301);
+  const p = leafCanvas(size, [44, 62, 42]);
+  const spray = (x: number, y: number, a: number, len: number, w: number, fork: number) => {
+    let cx = x;
+    let cy = y;
+    const steps = 8;
+    for (let i = 0; i < steps; i++) {
+      a += (rnd() - 0.5) * 0.22;
+      const nx = cx + (Math.cos(a) * len) / steps;
+      const ny = cy + (Math.sin(a) * len) / steps;
+      const up = Math.min(1, Math.max(0, (size * 0.95 - ny) / (size * 0.85)));
+      const k = (0.5 + 0.6 * up) * (0.88 + rnd() * 0.24);
+      p.line(cx, cy, nx, ny, w, [62, 84, 56], k);
+      if (fork > 0) for (const s of [-1, 1]) if (rnd() < 0.85) spray(nx, ny, a + s * (0.45 + rnd() * 0.35), len * (0.5 - 0.3 * (i / steps)), w * 0.8, fork - 1);
+      cx = nx;
+      cy = ny;
+    }
+  };
+  for (const a of [-0.8, -0.3, 0.15, 0.65]) spray(size / 2, size * 0.96, -Math.PI / 2 + a, size * (0.74 + rnd() * 0.14), 5, 1);
+  return pictureTexture(p.d, size, LEAF_CUT, true);
+}
+
+/** Poplar: round leaves hanging loose on long stalks, greyish, some showing their pale backs. */
+function poplarPicture(size = 256) {
+  const rnd = random(4409);
+  const p = leafCanvas(size, [78, 92, 54]);
+  for (const a0 of [-0.7, -0.25, 0.2, 0.65]) {
+    const a = -Math.PI / 2 + a0;
+    const len = size * (0.72 + rnd() * 0.14);
+    const x0 = size / 2;
+    const y0 = size * 0.96;
+    p.line(x0, y0, x0 + Math.cos(a) * len, y0 + Math.sin(a) * len, 2, [110, 100, 78]);
+    for (let i = 1; i <= 13; i++) {
+      const t = (i / 13) * len;
+      const side = i % 2 ? 1 : -1;
+      const la = a + side * (0.8 + rnd() * 0.6);
+      const stalk = size * (0.05 + rnd() * 0.045);
+      const bx = x0 + Math.cos(a) * t;
+      const by = y0 + Math.sin(a) * t;
+      const lx = bx + Math.cos(la) * stalk;
+      const ly = by + Math.sin(la) * stalk + size * 0.012;
+      p.line(bx, by, lx, ly, 1, [120, 116, 70]);
+      const r = size * (0.038 + rnd() * 0.014);
+      const up = Math.min(1, Math.max(0, (size * 0.95 - ly) / (size * 0.8)));
+      p.leaf(lx, ly, la, r, r * 0.92, rnd() < 0.22 ? [128, 138, 104] : [92, 110, 58], (0.62 + 0.45 * up) * (0.88 + rnd() * 0.24), 0.45);
+    }
+  }
+  return pictureTexture(p.d, size, LEAF_CUT, true);
+}
+
+/** Reeds: a stand of stems from the picture's foot, long blades arching off them, plumes on top. */
+function reedPicture(size = 256) {
+  const rnd = random(5503);
+  const p = leafCanvas(size, [112, 118, 62]);
+  const stems = 8;
+  for (let s = 0; s < stems; s++) {
+    let x = size * (0.12 + (0.76 * (s + rnd() * 0.6)) / stems);
+    const top = size * (0.09 + rnd() * 0.4);
+    const lean = (rnd() - 0.5) * 0.22;
+    const tone = 0.82 + rnd() * 0.32;
+    let y = size * 0.995;
+    let k = 0;
+    while (y > top) {
+      const ny = y - size * 0.05;
+      const nx = x + lean * size * 0.05;
+      const up = 1 - ny / size;
+      // Dark and straw-brown at the foot, green above.
+      const c = up < 0.25 ? [128, 108, 66] : [112, 114, 62];
+      p.line(x, y, nx, ny, 3, c, tone * (0.42 + 0.42 * Math.min(1, up * 1.6)));
+      if (up > 0.16 && up < 0.86 && rnd() < 0.85) {
+        // A blade off the stem: up, then over and down.
+        const side = k++ % 2 ? 1 : -1;
+        let a = -Math.PI / 2 + side * (0.4 + rnd() * 0.25);
+        let bx = nx;
+        let by = ny;
+        const len = size * (0.13 + rnd() * 0.09);
+        for (let q = 0; q < 7; q++) {
+          const ex = bx + (Math.cos(a) * len) / 7;
+          const ey = by + (Math.sin(a) * len) / 7;
+          p.line(bx, by, ex, ey, 4.5 * (1 - q / 8), [92, 106, 50], tone * (0.5 + 0.42 * up));
+          a += side * 0.24;
+          bx = ex;
+          by = ey;
+        }
+      }
+      x = nx;
+      y = ny;
+    }
+    // The plume, brown and silky.
+    if (rnd() < 0.7) for (let q = 0; q < 16; q++) p.line(x, y - q * size * 0.004, x + (rnd() - 0.4) * size * 0.05, y - size * (0.03 + rnd() * 0.05) - q * size * 0.002, 2, [156, 128, 94], 0.85 + rnd() * 0.3);
+  }
+  return pictureTexture(p.d, size, LEAF_CUT, true);
+}
+
 /** Grey bark in long fissured plates, one tile 1 m round and 2 m along. */
 function barkPicture(size = 128) {
   const d = new Uint8Array(size * size * 4);
@@ -213,7 +380,7 @@ let bark: THREE.MeshStandardMaterial | null = null;
 /** One bark for every tree made here (its colour is in the vertices). The sky's reflection as faint as the imported models' (webgpu/models.ts load). */
 const barkMaterial = () => (bark ??= new THREE.MeshStandardMaterial({ map: barkPicture(), vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.6 }));
 
-const PICTURES: Record<string, () => THREE.DataTexture> = { terebinth: leafPicture };
+const PICTURES: Record<string, () => THREE.DataTexture> = { terebinth: leafPicture, oak: oakPicture, juniper: juniperPicture, poplar: poplarPicture, reeds: reedPicture };
 const leaves = new Map<string, THREE.MeshStandardMaterial>();
 /** A species' leaves, one material for all its variants. */
 function leafMaterial(name: string) {
@@ -273,7 +440,91 @@ const TEREBINTH: Species = {
   bark: [1, 1, 1],
 };
 
+const OAK: Species = {
+  name: "oak",
+  trunk: 1.3,
+  trunkRadius: 0.4,
+  limbs: [6, 7],
+  spread: [0.2, 1.3],
+  lengths: [1.3, 2.5, 1.7, 1.0],
+  forks: [2, 3],
+  cards: [1100, 420, 120],
+  cardSize: [1.25, 1.95, 3.2],
+  bark: [0.8, 0.76, 0.7],
+};
+
+const JUNIPER: Species = {
+  name: "juniper",
+  trunk: 10.5,
+  trunkRadius: 0.34,
+  limbs: [0, 0],
+  spread: [0, 0],
+  lengths: [10.5],
+  forks: [0, 0],
+  // Widest low down, drawn to a blunt point.
+  leader: { branches: 34, from: 0.1, reach: (t) => 2.7 * Math.min(1, 0.55 + t * 2.4) * Math.pow(1 - t, 0.8) + 0.12, lean: [1.25, 0.45], bend: 0.12 },
+  cards: [1000, 400, 115],
+  cardSize: [1.15, 1.8, 2.9],
+  bark: [1.0, 0.78, 0.62],
+};
+
+const POPLAR: Species = {
+  name: "poplar",
+  trunk: 11,
+  trunkRadius: 0.27,
+  limbs: [0, 0],
+  spread: [0, 0],
+  lengths: [11],
+  forks: [0, 0],
+  // A narrow loose crown, clear of the ground, its branches rising steeply.
+  leader: { branches: 26, from: 0.2, reach: (t) => 2.5 * Math.pow(Math.sin(Math.PI * (0.12 + 0.8 * t)), 0.8), lean: [0.75, 0.35], bend: 0.3 },
+  cards: [820, 340, 105],
+  cardSize: [1.15, 1.75, 2.8],
+  bark: [1.05, 1.0, 0.88],
+};
+
+/** One stem to the top with branches along it (Species.leader). */
+function growLeader(sp: Species, seed: number) {
+  const l = sp.leader!;
+  const rnd = random(seed);
+  const points: V[] = [];
+  const radii: number[] = [];
+  const steps = 8;
+  const height = sp.trunk * (0.94 + rnd() * 0.12);
+  const ph = rnd() * 6.28;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    points.push(new THREE.Vector3(Math.sin(t * 3 + ph) * l.bend * t * 2, t * height, Math.cos(t * 2.4 + ph) * l.bend * t * 2));
+    radii.push(sp.trunkRadius * (i === 0 ? 1.3 : 1 - 0.9 * t));
+  }
+  const out: Branch[] = [{ points, radii, depth: 0 }];
+  for (let k = 0; k < l.branches; k++) {
+    const t = (k + rnd() * 0.7) / l.branches;
+    const h = (l.from + (1 - l.from) * t) * steps;
+    const i = Math.min(steps - 1, Math.floor(h));
+    const from = points[i].clone().lerp(points[i + 1], h - i);
+    // The golden angle round the stem.
+    const az = k * 2.4 + (rnd() - 0.5) * 0.5;
+    const lean = l.lean[0] + (l.lean[1] - l.lean[0]) * t + (rnd() - 0.5) * 0.25;
+    const len = l.reach(t) * (0.78 + rnd() * 0.4);
+    const d = new THREE.Vector3(Math.sin(lean) * Math.cos(az), Math.cos(lean), Math.sin(lean) * Math.sin(az));
+    const pts = [from.clone()];
+    const rs = [Math.min(0.09, 0.035 + len * 0.018)];
+    const p = from.clone();
+    for (let q = 1; q <= 3; q++) {
+      d.y += 0.12;
+      d.normalize();
+      p.addScaledVector(d, len / 3);
+      pts.push(p.clone());
+      rs.push(rs[0] * (1 - q * 0.27));
+    }
+    out.push({ points: pts, radii: rs, depth: 2 });
+  }
+  return out;
+}
+
 function grow(sp: Species, seed: number) {
+  if (sp.leader) return growLeader(sp, seed);
   const rnd = random(seed);
   const out: Branch[] = [];
   const up = new THREE.Vector3(0, 1, 0);
@@ -401,14 +652,16 @@ function leafGeometry(sp: Species, branches: Branch[], level: number, seed: numb
   // Where leaves grow: along the outer branches, most at their ends.
   const anchors: V[] = [];
   for (const br of branches)
-    if (br.depth >= 2) for (let i = 1; i < br.points.length; i++) if (br.depth === 3 || i >= 2) anchors.push(br.points[i]);
+    if (br.depth >= 2) for (let i = 1; i < br.points.length; i++) if (br.depth === 3 || sp.leader || i >= 2) anchors.push(br.points[i]);
+  // One stem to the top: leaves at its tip too.
+  if (sp.leader) anchors.push(branches[0].points[branches[0].points.length - 1]);
   const box = new THREE.Box3().setFromPoints(anchors);
   const centre = box.getCenter(new THREE.Vector3());
   // The crown's middle sits a little low: the dome is flatter below.
   centre.y -= (box.max.y - box.min.y) * 0.1;
   const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5).addScalar(0.6);
   const count = sp.cards[level];
-  const size = sp.cardSize[level];
+  const full = sp.cardSize[level];
   const pos: number[] = [];
   const nor: number[] = [];
   const uv: number[] = [];
@@ -420,6 +673,8 @@ function leafGeometry(sp: Species, branches: Branch[], level: number, seed: numb
   const c = new THREE.Vector3();
   for (let k = 0; k < count; k++) {
     const at = anchors[Math.floor(rnd() * anchors.length)];
+    // A tree of one stem ends in a point: smaller sprays toward its top.
+    const size = sp.leader ? full * (1 - 0.55 * Math.pow(Math.min(1, at.y / sp.trunk), 3)) : full;
     // Round the anchor, pushed outward a little (leaves gather at the surface).
     c.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(size * 0.9).add(at);
     out.subVectors(c, centre).divide(half);
@@ -501,9 +756,67 @@ function skeleton(sp: Species, seed: number) {
   return s;
 }
 
+// --- Reeds ----------------------------------------------------------------------
+
+/** A clump's size (m). */
+const REEDS = { x: 4.2, z: 2.9, height: 4.6 };
+const REED_CARDS = [44, 18, 7];
+
+/** A clump of reeds: upright cards of stems, turned every way, taller in its middle. */
+function reedGeometry(seed: number, level: number) {
+  const rnd = random(seed);
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const uv: number[] = [];
+  const col: number[] = [];
+  const n = REED_CARDS[level];
+  for (let k = 0; k < n; k++) {
+    // Even over the clump at any count (the golden angle).
+    const rr = Math.sqrt((k + 0.5) / n);
+    const az = k * 2.39996 + seed;
+    const x = Math.cos(az) * rr * (REEDS.x / 2 - 0.5);
+    const z = Math.sin(az) * rr * (REEDS.z / 2 - 0.4);
+    const w = [1.35, 1.75, 2.5][level] * (0.75 + rnd() * 0.35);
+    // Ragged on top, or the clump reads as a clipped hedge.
+    const h = REEDS.height * (1 - 0.25 * rr * rr) * (0.55 + rnd() * 0.45);
+    const a = rnd() * Math.PI;
+    const ux = Math.cos(a) * (w / 2);
+    const uz = Math.sin(a) * (w / 2);
+    // Leaning a little outward at the edge.
+    const lx = Math.cos(az) * rr * 0.9 + (rnd() - 0.5) * 0.7;
+    const lz = Math.sin(az) * rr * 0.9 + (rnd() - 0.5) * 0.7;
+    const tone = 0.82 + rnd() * 0.34;
+    const flip = rnd() < 0.5;
+    const quad = (order: number[], side: number) => {
+      for (const q of order) {
+        const cu = q === 1 || q === 2 ? 1 : -1;
+        const up = q >= 2 ? 1 : 0;
+        pos.push(x + ux * cu + lx * up, h * up - 0.15, z + uz * cu + lz * up);
+        const m = new THREE.Vector3(-uz * side * 0.7 + Math.cos(az) * rr * 0.4, 0.5, ux * side * 0.7 + Math.sin(az) * rr * 0.4).normalize();
+        nor.push(m.x, m.y, m.z);
+        // Picture row 0 is its top.
+        uv.push(cu > 0 !== flip ? 1 : 0, 1 - up);
+        const s = tone * (up ? 1.2 : 0.6);
+        col.push(s, s, s * 0.95);
+      }
+    };
+    quad([0, 1, 2, 0, 2, 3], 1);
+    quad([0, 2, 1, 0, 3, 2], -1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
 // Seeds chosen by eye among a few, a species' variants 977 apart.
 const TREES: Record<string, { species: Species; seed: number; variants: number }> = {
   terebinth: { species: TEREBINTH, seed: 5101, variants: 3 },
+  oak: { species: OAK, seed: 6203, variants: 3 },
+  juniper: { species: JUNIPER, seed: 7307, variants: 2 },
+  poplar: { species: POPLAR, seed: 8419, variants: 2 },
 };
 
 /**
@@ -512,7 +825,7 @@ const TREES: Record<string, { species: Species; seed: number; variants: number }
  * is made per height (webgpu/sway.ts), so three heights were three shaders.
  */
 export function grownTrees(): { id: string; meters: [number, number, number]; build: (level: number) => Part[] }[] {
-  return Object.entries(TREES).flatMap(([name, { species, seed, variants }]) => {
+  const trees = Object.entries(TREES).flatMap(([name, { species, seed, variants }]) => {
     const seeds = Array.from({ length: variants }, (_, v) => seed + v * 977);
     const top = Math.max(...seeds.map((n) => skeleton(species, n).meters[1]));
     return seeds.map((n, v) => {
@@ -530,4 +843,10 @@ export function grownTrees(): { id: string; meters: [number, number, number]; bu
       };
     });
   });
+  const reeds = [0].map((v) => ({
+    id: `reeds-${v}`,
+    meters: [REEDS.x, REEDS.height, REEDS.z] as [number, number, number],
+    build: (level: number): Part[] => [{ geometry: reedGeometry(9103 + v * 977, level), material: leafMaterial("reeds"), local: new THREE.Matrix4() }],
+  }));
+  return [...trees, ...reeds];
 }

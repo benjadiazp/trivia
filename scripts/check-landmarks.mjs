@@ -26,7 +26,9 @@ export function landmarkProblems({ events, people }) {
   const models = read("../src/data/models.json");
   // Models made in code (buildings.ts): add("well", ...).
   const procedural = [...readFileSync(new URL("../src/app/estudio/mapa/buildings.ts", import.meta.url), "utf8").matchAll(/add\("([a-z0-9-]+)"/g)].map((m) => m[1]);
-  const modelIds = new Set([...Object.keys(models), ...procedural]);
+  // The trees grown in code (trees.ts), by species: `oak: { species: OAK...` and the reeds' id.
+  const grown = [...readFileSync(new URL("../src/app/estudio/mapa/trees.ts", import.meta.url), "utf8").matchAll(/^ {2}([a-z]+): \{ species:|id: `([a-z]+)-\$/gm)].map((m) => m[1] ?? m[2]);
+  const modelIds = new Set([...Object.keys(models), ...procedural, ...grown]);
 
   const buildings = new Set();
   const gates = new Set();
