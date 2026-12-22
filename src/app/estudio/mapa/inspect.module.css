@@ -40,6 +40,10 @@
 .tag[data-kind="gate"] {
   border-left: 3px solid #d97706;
 }
+.tag[data-kind="work"] {
+  border-left: 3px solid #4d7c0f;
+  font-size: 12px;
+}
 .tag[data-kind="gate"] {
   font-size: 12px;
 }

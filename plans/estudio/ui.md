@@ -99,3 +99,15 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   the MP3 frames; `check:mapa` says when it is out of date). With the
   narrator off, the reading time counts instead, so the durations change
   with that switch.
+- **A glow on what is picked** (webgpu/pickGlow.ts), instead of the box. The
+  picked copy alone is drawn into a small mask with its own model and pose
+  (or a great building's own shape, or a pool's box), and a card in the scene
+  paints from it an amber line round the silhouette, fading outward, with a
+  rim light inside. Faint (25%) through what stands in front. Its shaders
+  are compiled off the frame. Cost at Jerusalén: 0.1-0.2 ms of CPU, GPU 0.7
+  ms a frame against 0.65, no frame over 24 ms on picking; the first card of
+  a person still takes ~90 ms, as it did before (the page's own work).
+- **Tags on the places of work** (inspect.ts `workTargets`): the threshing
+  floor (Era), lime kiln (Horno de cal), potter's yard (Taller de alfarero)
+  and fishing boats, always on and tappable, the nearest two of each within
+  400 m. landmarks.json gained the kiln and the potter's yard.

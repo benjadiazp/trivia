@@ -16,17 +16,14 @@
 // - Tags are a small pool of DOM elements moved with transforms; their
 //   widths are estimated from the text, so no layout is read per frame.
 //   Helper candidates are gathered a few times a second, not every frame.
-// - The highlight is a box drawn with built-in materials (lines and a faint
-//   additive fill with soft edges). A true rim glow would be, in TSL:
-//     const rim = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(2);
-//     material.colorNode = color(0xfbbf24); material.opacityNode = rim.mul(pulse);
-//   on a copy of the picked model; not needed while boxes read well.
+// - The highlight is a glow on the thing's own shape (webgpu/pickGlow.ts).
 import * as THREE from "three";
 import townData from "@/data/towns.json";
 import { METER } from "./units";
 import { MODELS, type ModelInstance } from "./models";
 import type { Instance } from "./cities";
 import { GATES, LANDMARKS, MODEL_LANDMARKS, GROUPS, gateKey, kindOf, personOfModel, shortName } from "./landmarks";
+import type { GlowRole, GlowThing } from "./webgpu/pickGlow";
 import styles from "./inspect.module.css";
 
 /** What a tag or a click points at. */
@@ -44,12 +41,17 @@ export type InspectContext = {
   canvas: HTMLCanvasElement;
   /** A tap a place name took already (scene.ts): not a choice of what stands there. */
   tapTaken?: (e: PointerEvent) => boolean;
-  scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   requestRender: () => void;
   project: (lat: number, lon: number) => [number, number];
   /** More copies to look at with the helper on (trees, travellers, boats): asked for only then. */
   extra: () => ModelInstance[][];
+  /** The glow on what is picked (webgpu/pickGlow.ts); `same`: it already was. */
+  glow?: (role: GlowRole, thing: GlowThing | null, same: boolean) => void;
+  /** A great building's own shape in metres, by its block (towns.ts). */
+  shapeOf?: (block: Instance) => THREE.BufferGeometry | undefined;
+  /** Where people work in the open: kilns, potters' yards, boats (countryside.ts). */
+  workplaces?: () => ModelInstance[];
   /** How far the camera is from the point it looks at (world units). */
   viewDistance: () => number;
   /**
@@ -71,9 +73,12 @@ type Target = {
   label: string;
   /** Larger first when tags compete for room; people above buildings. */
   priority: number;
-  kind: "landmark" | "gate" | "person" | "kind";
+  kind: "landmark" | "gate" | "person" | "work" | "kind";
   /** Where it is now: read from the live object on each frame. */
   box: () => Box;
+  /** What glows when it is picked: its model's copy, or its own shape (else its box). */
+  inst?: ModelInstance;
+  shape?: () => GlowThing["shape"];
   /** The furthest it is tagged from (world units). */
   range: number;
   flat?: boolean;
@@ -91,6 +96,9 @@ const MAX_HELPER_TAGS = 36;
 // Labels per kind with the helper on: one or two of each is enough to learn it.
 const PER_KIND = 2;
 const POOL = MAX_HELPER_TAGS + 8;
+// Places of work in the open are named from as far as a small building.
+const WORK_RANGE = 400 * METER;
+const WORK = new Set(["threshing-floor", "lime-kiln", "potter-yard", "fishing-boat"]);
 
 const boxOfInstance = (inst: ModelInstance): Box => {
   const m = MODELS[inst.model]?.meters ?? [1, 1, 1];
@@ -100,68 +108,14 @@ const boxOfInstance = (inst: ModelInstance): Box => {
 };
 const boxOfBlock = (b: Instance): Box => ({ x: b.x, y: b.y, z: b.z, hw: b.w / 2, h: b.h, hd: b.d / 2, yaw: b.yaw });
 
-// A soft border for the highlight's faces: bright at the edges, fading in.
-function edgeTexture() {
-  const size = 64;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d")!;
-  const img = g.createImageData(size, size);
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const u = (x + 0.5) / size;
-      const v = (y + 0.5) / size;
-      const d = Math.min(u, 1 - u, v, 1 - v);
-      const a = Math.exp(-d / 0.07) * 0.9 + 0.12;
-      const o = (y * size + x) * 4;
-      img.data[o] = img.data[o + 1] = img.data[o + 2] = 255;
-      img.data[o + 3] = Math.round(Math.min(1, a) * 255);
-    }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 export function createInspect(ctx: InspectContext) {
   const { container, canvas, camera } = ctx;
-  const group = new THREE.Group();
-  group.renderOrder = 10;
-  ctx.scene.add(group);
 
-  // --- Highlight: one box for the hovered thing, one for the chosen one -------
-  const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const edges = new THREE.EdgesGeometry(unit);
-  const glow = edgeTexture();
-  const makeHighlight = (strength: number) => {
-    const fill = new THREE.MeshBasicMaterial({ color: 0xfbbf24, map: glow, transparent: true, opacity: 0.55 * strength, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    // Seen through what stands in front of it, but faintly.
-    const ghost = new THREE.LineBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.35 * strength, depthTest: false, depthWrite: false, fog: false });
-    const line = new THREE.LineBasicMaterial({ color: 0xfff7d6, transparent: true, opacity: 0.95 * strength, depthWrite: false, fog: false });
-    const box = new THREE.Group();
-    const a = new THREE.Mesh(unit, fill);
-    const b = new THREE.LineSegments(edges, ghost);
-    const c = new THREE.LineSegments(edges, line);
-    a.renderOrder = b.renderOrder = c.renderOrder = 10;
-    box.add(a, b, c);
-    box.visible = false;
-    group.add(box);
-    return { box, materials: [fill, ghost, line] };
-  };
-  const hoverBox = makeHighlight(0.6);
-  const chosenBox = makeHighlight(1);
-  const fit = (h: { box: THREE.Group }, target: Target | null) => {
-    if (!target) {
-      h.box.visible = false;
-      return;
-    }
-    const b = target.box();
-    // A little larger than the thing, so its own faces don't hide the box.
-    const pad = target.kind === "person" ? 0.25 * METER : 0.6 * METER;
-    h.box.visible = true;
-    h.box.position.set(b.x, b.y - pad * 0.5, b.z);
-    h.box.rotation.set(0, b.yaw, 0);
-    h.box.scale.set(b.hw * 2 + pad * 2, b.h + pad * 1.5, b.hd * 2 + pad * 2);
+  // --- Highlight: the hovered thing and the chosen one glow ---------------------
+  const glowing: Record<GlowRole, string | null> = { chosen: null, hover: null };
+  const light = (role: GlowRole, target: Target | null) => {
+    ctx.glow?.(role, target && { box: target.box(), inst: target.inst, shape: target.shape?.() }, glowing[role] === target?.key);
+    glowing[role] = target?.key ?? null;
   };
 
   // --- The tag layer -------------------------------------------------------------
@@ -197,6 +151,7 @@ export function createInspect(ctx: InspectContext) {
     priority: 20,
     kind: "person",
     box: () => boxOfInstance(inst),
+    inst,
     // A story's people are drawn larger from afar: named from as far.
     range: 600 * METER * Math.max(1, inst.scale),
   });
@@ -236,15 +191,26 @@ export function createInspect(ctx: InspectContext) {
         if (!exists(b)) continue;
         const [x, z] = ctx.project(b.lat, b.lon);
         let box: (() => Box) | null = null;
+        let copy: ModelInstance | undefined;
+        let shape: Target["shape"];
         if (b.model) {
           const inst = byModel.get(b.model)?.find((m) => near(m.position.x, m.position.z, x, z, 1e-7));
-          if (inst) box = () => boxOfInstance(inst);
+          if (inst) {
+            copy = inst;
+            box = () => boxOfInstance(inst);
+          }
         } else if ("water" in b) {
           const block = blocks.find((k) => !k.monument && near(k.x, k.z, x, z, 1e-7));
           if (block) box = () => boxOfBlock(block);
         } else {
           const block = monuments.get(b.id);
-          if (block) box = () => boxOfBlock(block);
+          if (block) {
+            box = () => boxOfBlock(block);
+            shape = () => {
+              const geometry = ctx.shapeOf?.(block);
+              return geometry && { geometry, scale: METER };
+            };
+          }
         }
         if (!box) continue;
         const info = LANDMARKS[b.id];
@@ -257,6 +223,8 @@ export function createInspect(ctx: InspectContext) {
           priority,
           kind: "landmark",
           box,
+          inst: copy,
+          shape,
           // A temple is named from much further than a pool.
           range: (150 + 60 * priority + 2 * size) * METER,
           flat: !!b.flat,
@@ -287,6 +255,7 @@ export function createInspect(ctx: InspectContext) {
           priority,
           kind: "gate",
           box: () => boxOfInstance(inst),
+          inst,
           range: (150 + 60 * priority) * METER,
         });
       }
@@ -297,15 +266,41 @@ export function createInspect(ctx: InspectContext) {
       // One tag for a thing built of several copies (Cesarea's aqueduct, arch after arch).
       for (const inst of (byModel.get(model) ?? []).slice(0, 1)) {
         const info = LANDMARKS[id];
-        list.push({ key: `landmark:${id}`, picked: { type: "landmark", id, name: info.tag }, label: info.tag, priority: info.priority, kind: "landmark", box: () => boxOfInstance(inst), range: (150 + 60 * info.priority) * METER });
+        list.push({ key: `landmark:${id}`, picked: { type: "landmark", id, name: info.tag }, label: info.tag, priority: info.priority, kind: "landmark", box: () => boxOfInstance(inst), inst, range: (150 + 60 * info.priority) * METER });
       }
     for (const inst of models) {
       const id = personOfModel(inst.model, isPerson);
       if (id && MODELS[inst.model]?.meters[1] < 2.5) list.push(personTarget(inst, id));
     }
+    floors = byModel.get("threshing-floor") ?? [];
     townTargets = list;
     gatherAt = 0;
     ctx.requestRender();
+  };
+
+  // --- Places of work in the open country ----------------------------------------------
+  // The towns' threshing floors, and what the countryside puts out: named
+  // like a building, the nearest few of each.
+  let floors: ModelInstance[] = [];
+  const workTargets = (): Target[] => {
+    const list: Target[] = [];
+    const near = new Map<string, { inst: ModelInstance; d: number }[]>();
+    for (const insts of [floors, ctx.workplaces?.() ?? []])
+      for (const inst of insts) {
+        const d = inst.position.distanceTo(eye);
+        if (d > WORK_RANGE || inst.visible === false) continue;
+        const l = near.get(inst.model);
+        if (l) l.push({ inst, d });
+        else near.set(inst.model, [{ inst, d }]);
+      }
+    for (const [model, l] of near) {
+      const kind = kindOf(model);
+      if (!kind) continue;
+      l.sort((a, b) => a.d - b.d);
+      for (const { inst } of l.slice(0, PER_KIND))
+        list.push({ key: `work:${copyId(inst)}`, picked: { type: "kind", model }, label: kind.name, priority: 2, kind: "work", box: () => boxOfInstance(inst), inst, range: WORK_RANGE });
+    }
+    return list;
   };
 
   // Named people of the story: its copies are reused and change model in
@@ -404,6 +399,8 @@ export function createInspect(ctx: InspectContext) {
       }
     const list: Target[] = [];
     for (const [name, l] of best) {
+      // Named already, helper or not (workTargets).
+      if (WORK.has(l[0].inst.model)) continue;
       l.sort((a, b) => a.d - b.d);
       const kept: ModelInstance[] = [];
       for (const { inst } of l) {
@@ -412,7 +409,7 @@ export function createInspect(ctx: InspectContext) {
         kept.push(inst);
       }
       for (const inst of kept)
-        list.push({ key: `kind:${copyId(inst)}`, picked: { type: "kind", model: inst.model }, label: name, priority: 0, kind: "kind", box: () => boxOfInstance(inst), range: reach });
+        list.push({ key: `kind:${copyId(inst)}`, picked: { type: "kind", model: inst.model }, label: name, priority: 0, kind: "kind", box: () => boxOfInstance(inst), inst, range: reach });
     }
     helperTargets = list;
     // The legend: the kinds in view, by group.
@@ -504,7 +501,7 @@ export function createInspect(ctx: InspectContext) {
     let best: Target | null = null;
     let bestT = Infinity;
     let bestFlat = true;
-    const pool = [...townTargets, ...storyTargets(), ...(helper ? helperTargets : [])];
+    const pool = [...townTargets, ...storyTargets(), ...workTargets(), ...(helper ? helperTargets : [])];
     for (const target of pool) {
       const b = target.box();
       // People are thin: a little room around them makes them easy to tap.
@@ -590,7 +587,8 @@ export function createInspect(ctx: InspectContext) {
         t.target = null;
         t.el.dataset.on = "0";
       }
-    hoverBox.box.visible = chosenBox.box.visible = false;
+    light("hover", null);
+    light("chosen", null);
   };
   const update = () => {
     const start = performance.now();
@@ -626,7 +624,7 @@ export function createInspect(ctx: InspectContext) {
       if (target?.key !== hovered?.key) hovered = target;
       canvas.style.cursor = target || onGround ? "pointer" : "";
     }
-    current = [...townTargets, ...story, ...(helper ? helperTargets : [])];
+    current = [...townTargets, ...story, ...workTargets(), ...(helper ? helperTargets : [])];
     // Which tags: the chosen and hovered ones first, then people, then by
     // importance and nearness; none overlapping, at most a handful.
     const scored: { t: Target; x: number; y: number; d: number; fade: number; score: number }[] = [];
@@ -697,13 +695,12 @@ export function createInspect(ctx: InspectContext) {
     stats.shown = n;
     // The chosen thing may have been rebuilt (a new year): follow it by key.
     if (chosen) chosen = current.find((t) => t.key === chosen!.key) ?? chosen;
-    fit(chosenBox, chosen && current.some((t) => t.key === chosen!.key) ? chosen : null);
-    fit(hoverBox, hovered && hovered.key !== chosen?.key ? hovered : null);
+    light("chosen", chosen && current.some((t) => t.key === chosen!.key) ? chosen : null);
+    light("hover", hovered && hovered.key !== chosen?.key ? hovered : null);
     stats.ms = performance.now() - start;
   };
 
   return {
-    group,
     setTown,
     setPeople(names: (id: string) => string | undefined) {
       nameOf = names;
@@ -783,11 +780,6 @@ export function createInspect(ctx: InspectContext) {
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
       layer.remove();
-      unit.dispose();
-      edges.dispose();
-      glow.dispose();
-      for (const m of [...hoverBox.materials, ...chosenBox.materials]) m.dispose();
-      ctx.scene.remove(group);
     },
   };
 }

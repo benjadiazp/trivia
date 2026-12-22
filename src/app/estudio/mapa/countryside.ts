@@ -66,6 +66,8 @@ export const isLiving = (model: string) => ANIMALS.has(model) || !!MODELS[model]
 const RANGE = 0.1;
 /** Beyond this camera distance, nobody is shown (too small to see). */
 const SHOWN_WITHIN = 0.35;
+/** The models that are a place of work, not who works there. */
+const WORKPLACES = new Set(["lime-kiln", "potter-yard", "fishing-boat"]);
 /** A person's height in metres, for how big a crew looks. */
 const PERSON = 1.7;
 /** The ground is read again after a copy has moved this far. */
@@ -117,6 +119,7 @@ export function createCountryside(ctx: CountrysideContext) {
   const budget = BUDGET.tier === "low" ? 120 : 420;
   let crews = new Map<string, Crew>();
   let list: ModelInstance[] = [];
+  let places: ModelInstance[] = [];
   let shown = true;
   let at = { x: Infinity, z: Infinity, version: -1, season: -1, near: false };
   const tmp: Place = { x: 0, z: 0, yaw: 0, y: NaN };
@@ -589,6 +592,7 @@ export function createCountryside(ctx: CountrysideContext) {
         setFixed(c, !c.always && c.px < FIX_BELOW, t);
       }
     list = [...crews.values()].flatMap((c) => c.members.map((m) => m.inst));
+    places = list.filter((i) => WORKPLACES.has(i.model));
     ref.x = x;
     ref.z = z;
     ref.y = ctx.groundAt(x, z);
@@ -650,6 +654,8 @@ export function createCountryside(ctx: CountrysideContext) {
   };
 
   return {
+    /** What people work at here, for the name tags (inspect.ts): the kilns, the potters' yards, the fishing boats. The threshing floors are the towns'. */
+    workplaces: () => places,
     /**
      * Moves the copies to the clock's second (each crew as often as it is
      * seen) and, when the camera has moved on or the parcels or season
@@ -672,6 +678,7 @@ export function createCountryside(ctx: CountrysideContext) {
         else {
           crews = new Map();
           list = [];
+          places = [];
         }
         at = { x: target.x, z: target.z, version, season, near };
         changed = before.length !== list.length || before.some((m, i) => m !== list[i]);

@@ -968,17 +968,29 @@ export async function createMapScene(
     }
     return borders.pick(lat, lon);
   };
+  const pickGlow = gpu.createPickGlow({
+    scene: scene as never,
+    camera: camera as never,
+    renderer,
+    copies: gpuModels.picked as never,
+    requestRender: () => requestRender(),
+    // Off the frame, in the chain of warms, as the models' own.
+    warm: (object, into) => warmer.enqueue(() => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never))),
+  });
+  disposables.push(pickGlow);
   // Name tags, highlight and picking of buildings and people (inspect.ts).
   const inspect = createInspect({
     container,
     canvas: renderer.domElement,
     tapTaken: (e) => e === names.nameTap,
-    scene,
     camera,
     requestRender: () => requestRender(),
     project: terrain.project,
     extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances()],
     viewDistance: () => camera.position.distanceTo(controls.target),
+    glow: pickGlow.set,
+    shapeOf: towns.shapeOf,
+    workplaces: () => [...countryside.workplaces(), ...boats.map((b) => b.inst)],
     // With "Territorios" on, the territory under the pointer where no
     // building or person is: its id read at the ground point (territories.ts).
     ground: {
@@ -1587,6 +1599,7 @@ export async function createMapScene(
       return;
     }
     reflections?.render(performance.now() - movedAt < 100); // [reflections hook, row 48]
+    pickGlow.render();
     drawAsync(() => {
       if (!post?.render({ distance, focus: controls.target, filming: cinema.directing || cine })) renderer.render(scene, camera);
     });
@@ -1960,7 +1973,7 @@ export async function createMapScene(
         requestRender();
       },
       hidden: hiddenReport,
-      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
