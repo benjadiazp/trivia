@@ -794,9 +794,13 @@ export async function createMapScene(
   disposables.push(camp);
   let lastCamp = performance.now() / 1000;
   let hearthKey = "";
+  let hearthSeen: ReturnType<typeof towns.hearths> | null = null;
   let hearthStops: (() => void)[] = [];
   const lightHearths = () => {
     const list = towns.hearths();
+    // The same list until the towns near the camera change (towns.ts).
+    if (list === hearthSeen) return;
+    hearthSeen = list;
     const key = list.map((h) => `${h.x.toFixed(4)},${h.z.toFixed(4)}`).join(";");
     if (key === hearthKey) return;
     hearthKey = key;

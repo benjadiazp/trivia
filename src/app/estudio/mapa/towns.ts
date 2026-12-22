@@ -265,6 +265,9 @@ export function createTowns(ctx: TownContext) {
     extents.set(b, r);
     return r;
   };
+  // The towns whose smoke was last listed, and the list (hearths()).
+  let hearthTowns: Built[] = [];
+  let hearthList: { x: number; z: number; camp: boolean }[] = [];
   const isNear = (b: Built) => !!focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < REACH;
   // Phones (memory.ts): a town past WALL_REACH (15 km) is built without its
   // walls (their geometry and relief were ~175 MB for every walled town on
@@ -830,18 +833,24 @@ export function createTowns(ctx: TownContext) {
     layouts: () => built.map((b) => ({ id: b.id, outline: b.poly, center: b.center, taken: b.taken, houses: b.houses })),
     /**
      * Where smoke rises in the towns near the camera: a few bread ovens in
-     * each town, a campfire in each camp. Key changes when the set changes.
+     * each town, a campfire in each camp. Asked every frame at street level:
+     * the same list comes back until the towns near the camera change (a
+     * rebuilt town is a new object), and only then are they looked through.
      */
     hearths() {
+      let n = 0;
+      let same = true;
+      for (const b of built) if (isNear(b)) same = hearthTowns[n++] === b && same;
+      if (same && n === hearthTowns.length) return hearthList;
+      hearthTowns = built.filter(isNear);
       const out: { x: number; z: number; camp: boolean }[] = [];
-      for (const b of built) {
-        if (!isNear(b)) continue;
-        const camp = cache.get(b.id)?.models.some((m) => m.model === "tent") ?? false;
+      for (const b of hearthTowns) {
+        const camp = b.models.some((m) => m.model === "tent");
         if (camp) out.push({ x: b.center[0], z: b.center[1], camp: true });
         const step = Math.max(1, Math.floor(b.houses.length / 5));
         for (let i = 0; i < b.houses.length && out.length < 40; i += step) out.push({ x: b.houses[i][0], z: b.houses[i][1], camp: false });
       }
-      return out;
+      return (hearthList = out);
     },
     /** The towns built at real size now (their symbols step aside). */
     standing: () => new Set(built.map((b) => b.id)),
