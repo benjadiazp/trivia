@@ -686,14 +686,19 @@ great buildings, one of the maps being only 80 m wide. Now:
   agents, at 60-98 % GPU. The least disturbed runs, at 1 km, before
   the buildings were cut in pieces: near map 1.94-2.23 ms before, 1.34-1.51
   after; middle 1.06-1.29 before, 0.41-0.74 after; far 1.05-1.18 before,
-  0.45-0.72 after. At the street the runs disagree with each other
-  and show nothing either way. Neither the CPU's saving nor the added cost
-  of the cull could be told from the noise.
+  0.45-0.72 after. At the street several
+  earlier runs read the new build as slower (in one, 51 ms a frame against
+  33). The last build, old and new opened by turns twice, two laps each, in
+  the street of houses: 31.4, 43.5, 32.3, 40.4 ms a frame before and 27.5,
+  27.4, 23.9, 25.4 after; CPU in the frame 23.8, 36.3, 26.5, 31.8 before and
+  21.1, 21.4, 19.0, 20.6 after. All four laps faster, but to be repeated on
+  a quiet machine.
 - **Same picture**: the 1 km view, the court and the street compared by eye
   with the build before (bench/results/post-shadows/ `s1-*`, `st-*`). A
   house tapped with the shadows on glows and the rest stay (`new-tap.png`).
 - **`?sombraslejos=512`** draws the far map at 512 (its texels go from 1 m to
-  2 m). Not looked at or measured; 1024 stays.
+  2 m). It draws without errors and the 1 km view looks right
+  (`far512-1km.png`); not measured, so 1024 stays.
 - **Looked at with shadows on**: people, an ox, a sheep and the three
   terebinths near Belén cast from their feet and trunks, the same as in the
   build before; the houses' shadows cross the streets as they should. In
