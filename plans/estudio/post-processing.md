@@ -267,8 +267,8 @@ straight to the screen as before (`post.render()` returns false).
   full-screen effects.
 - **"Color target has no corresponding fragment stage output" on the routes**
   (reported once in headless Chrome with `?memoria=baja`): not seen again
-  in one run of the phone proxy with that switch, opening five
-  journeys. Cause not found, nothing changed for it.
+  in two runs of the phone proxy with that switch, each opening five
+  journeys (one as soon as the map was there, one 20 s later). Cause not found, nothing changed for it.
 - **The "stuck" compile behind `post.warm`'s storm freeze**: no stuck compile
   found. The storm opened on the desktop and on the phone proxy: the
   longest hold was 3.3 s and every warm ended. The stalls that do pass
@@ -284,7 +284,14 @@ straight to the screen as before (`post.render()` returns false).
   `amount` (0-1). It is laid over the hour's and the weather's grade in the
   same LUT, so it adds no pass: the LUT is baked again (32³, on the CPU) at
   most every 80 ms while it eases in (3 s) and out (the last 2 s). It needs
-  «Color» on. Used in one step, «Escrito en la pared» (babilonia-539): the
-  warm feast hall goes cold as the writing appears. Tried on Gólgota and
-  taken off: that step has no shots, so it only dulled the wide map.
-  `check:mapa` checks the values.
+  «Color» on. `check:mapa` checks the values. **No step uses it yet.** Seen
+  working on two and taken off both: Gólgota (no shots there, so it only
+  dulled the wide map) and «Escrito en la pared» (cold, the wall looked like
+  a projector's screen; darkened, the letters went dull with it, since they
+  are hardly brighter than the wall).
+- **Motion vectors for walkers and waves: not done, not worth it.** A walker
+  ~30 px tall in Jerusalén's streets, TRAA against no smoothing
+  (`p-walker.png` in bench/results/post-shadows/): no trail behind him, only
+  softer edges. The vectors would need one more target in the scene pass,
+  written by every material. Not looked at: people filling the screen
+  in Cine, and waves; look there first if a trail is ever reported.

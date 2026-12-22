@@ -53,8 +53,9 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Post-processing and shadows
 
-- Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. `webgpu/post.ts`, `webgpu/weather.ts`.
-- Motion vectors for things that move on their own (walkers, waves): a previous-position node in each `positionNode` material. R46, post-processing. M. `webgpu/post.ts`, `webgpu/models.ts`, `webgpu/water.ts`.
+- Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. Not started in wave 2 (2026-12-22): no time left, and no way to hold it to the budget on a busy GPU. `webgpu/post.ts`, `webgpu/weather.ts`.
+- The writing on the wall (babilonia-539, «Escrito en la pared») is hardly brighter than the lit wall behind it, so it does not glow: darken the wall or its lamps as the writing appears; a colour grade can't do it. Found in wave 2 (2026-12-22). S. `babylon.ts`.
+- No story step uses the `grade` effect yet: pick steps with the owner. S. `journeys.json`.
 - Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide).
 - With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
 
