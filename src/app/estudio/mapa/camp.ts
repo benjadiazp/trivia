@@ -31,11 +31,13 @@ import { createCrowd, type Poi } from "./crowd";
 import { dressOf } from "./cityProfiles";
 import { sunAt } from "./sky";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
-import { BIG_CHUNK, BLOCK, CELL, COURT, LANE, PITCH, SIDES, SITES, STAYS, keyOf, layoutSteps, rng, slotPos, type LatLon, type Layout, type Stay } from "./campLayout";
+import { BIG_CHUNK, BLOCK, CELL, COURT, LANE, PITCH, SIDES, SITES, STAYS, keyOf, layoutSteps, rng, slotPos, unpackLayout, type LatLon, type Layout, type Stay } from "./campLayout";
 import { bannerGeometry, midTent, miniTent, rowRidge, softSprite } from "./campShapes";
 import { campMatrix, createBlockMeshes, type CampBlock } from "./campBlocks";
 import { createPillar } from "./campPillar";
 
+import { bundledWorker } from "./bundledWorker";
+import type { CampAnswer, CampAsk } from "./camp.worker";
 import { inSpring, oasisPalms, springMeshes, springs } from "./campOasis";
 
 export { MARCH_ORDER } from "./campLayout";
@@ -231,7 +233,7 @@ export function createCamp(o: CampOptions) {
   // Layouts being worked out in the frames' spare time (frameWork): the one
   // the view waits for (`laying`, first in the queue) and the next story
   // step's, worked out ahead in idle time (`preparing`, prepare()).
-  type Job = { key: string; task: Generator<unknown, void, undefined>; made: Layout | null; handle: WorkHandle | null };
+  type Job = { key: string; pick: { stay: Stay; year: number }; task: Generator<unknown, void, undefined>; made: Layout | null; handle: Pick<WorkHandle, "cancel"> | null };
   let laying: Job | null = null;
   let preparing: Job | null = null;
   const stop = (job: Job | null) => job?.handle?.cancel();
@@ -246,33 +248,74 @@ export function createCamp(o: CampOptions) {
   };
   const newJob = (key: string, pick: { stay: Stay; year: number }): Job => {
     const steps = layoutSteps(pick.stay, pick.year, o.project, perMeter);
-    const job: Job = { key, task: null!, made: null, handle: null };
+    const job: Job = { key, pick, task: null!, made: null, handle: null };
     job.task = (function* () {
       job.made = yield* steps;
     })();
     return job;
   };
+  // The worker that lays camps out (camp.worker.ts), started with the first
+  // one; without it (it failed), the frames' spare time does the work.
+  let worker: Worker | null = null;
+  let workerOff = typeof Worker === "undefined";
+  let seq = 0;
+  const asked = new Map<number, Job>();
+  const workerFailed = () => {
+    workerOff = true;
+    worker?.terminate();
+    worker = null;
+    const waiting = [...asked.values()];
+    asked.clear();
+    for (const job of waiting) if (job === laying || job === preparing) schedule(job, job === preparing);
+  };
+  const askWorker = (job: Job) => {
+    if (!worker) {
+      worker = bundledWorker(() => new Worker(new URL("./camp.worker.ts", import.meta.url), { type: "module" }));
+      worker.onmessage = ({ data }: MessageEvent<CampAnswer>) => {
+        const done = asked.get(data.seq);
+        if (!done) return;
+        if ("error" in data) return workerFailed();
+        asked.delete(data.seq);
+        done.made = unpackLayout(data.layout);
+        finish(done);
+      };
+      worker.onerror = workerFailed;
+    }
+    const { stay, year } = job.pick;
+    const at = ++seq;
+    asked.set(at, job);
+    const ask: CampAsk = { seq: at, stay: stay.id, year, center: siteXZ(stay), meeting: stay.meeting && o.project(...stay.meeting), perMeter };
+    worker.postMessage(ask);
+    job.handle = { cancel: () => void asked.delete(at) };
+  };
+  /** A job is done: its layout cached, and shown if the view waits for it. */
+  const finish = (job: Job) => {
+    if (preparing === job) preparing = null;
+    // A step that threw (frameWork logs it) leaves no layout: no camp.
+    if (job.made) cacheLayout(job.key, job.made);
+    if (laying !== job) return;
+    laying = null;
+    if (!job.made) return;
+    adopt(job.key, job.made);
+    o.changed(true);
+  };
   /**
-   * Queues a job's steps: ahead in idle time, or first in the queue (again,
+   * Has a job done by the worker, or queues its steps: ahead in idle time, or first in the queue (again,
    * for a job worked out ahead once the view waits for it: the same
    * generator goes on). When done it is cached, and shown if the view waits for it.
    */
   const schedule = (job: Job, ahead: boolean) => {
+    if (!workerOff) {
+      // Already with the worker: it comes when it comes.
+      if (!job.handle) askWorker(job);
+      return;
+    }
     job.handle?.cancel();
     job.handle = o.work!.add("camp layout", job.task, {
       priority: ahead ? 10 : -1,
       // Not idle: in a story there is always other work queued, and idle tasks wait for none.
       idle: false,
-      onDone: () => {
-        if (preparing === job) preparing = null;
-        // A step that threw (frameWork logs it) leaves no layout: no camp.
-        if (job.made) cacheLayout(job.key, job.made);
-        if (laying !== job) return;
-        laying = null;
-        if (!job.made) return;
-        adopt(job.key, job.made);
-        o.changed(true);
-      },
+      onDone: () => finish(job),
     });
   };
   /** Lays out the chosen stay (or takes it from the cache); new ones in budgeted steps when there is a frameWork. */
@@ -821,6 +864,7 @@ export function createCamp(o: CampOptions) {
       clear();
       stopLaying();
       stop(preparing);
+      worker?.terminate();
       for (const g of Object.values(geometries)) g.dispose();
       for (const m of [material, glowMaterial, bannerMaterial, mannaMaterial, poolMaterial, bankMaterial, pillar.cloudMaterial, pillar.fireMaterial]) m.dispose();
       glowMaterial.map?.dispose();

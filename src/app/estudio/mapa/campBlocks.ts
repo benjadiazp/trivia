@@ -8,7 +8,7 @@ import { TONES } from "./campShapes";
 
 export type CampBlock = {
   key: string;
-  tents: number[];
+  tents: Int32Array;
   e0: number;
   s0: number;
   size: number;

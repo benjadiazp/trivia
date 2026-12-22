@@ -164,8 +164,8 @@ export type Layout = {
   sj: Int16Array;
   tribe: Int8Array;
   /** The tents of each block and cell, by key. */
-  chunks: Map<string, number[]>;
-  cells: Map<string, number[]>;
+  chunks: Map<string, Int32Array>;
+  cells: Map<string, Int32Array>;
   banners: { e: number; s: number; tribe: number; lead: boolean }[];
   pens: { e: number; s: number; yaw: number; big: boolean }[];
   meeting: [number, number] | null;
@@ -176,6 +176,32 @@ export type Layout = {
   sides: { name: string; e: number; s: number; tents: number }[];
   occupied: { e0: number; s0: number; w: number; h: number; bits: Uint8Array };
 };
+
+const typed = (m: Map<string, number[]>) => new Map([...m].map(([k, l]) => [k, Int32Array.from(l)]));
+
+type PackedBlocks = { keys: string[]; ends: Int32Array; tents: Int32Array };
+/** A layout as the worker hands it over: a few arrays given away, not ~1,000 lists copied. */
+export type PackedLayout = Omit<Layout, "chunks" | "cells"> & { chunks: PackedBlocks; cells: PackedBlocks };
+export function packLayout(l: Layout): { packed: PackedLayout; transfer: ArrayBuffer[] } {
+  const pack = (m: Map<string, Int32Array>): PackedBlocks => {
+    const ends = new Int32Array(m.size);
+    const tents = new Int32Array([...m.values()].reduce((n, t) => n + t.length, 0));
+    let at = 0;
+    [...m.values()].forEach((t, k) => {
+      tents.set(t, at);
+      ends[k] = at += t.length;
+    });
+    return { keys: [...m.keys()], ends, tents };
+  };
+  const packed = { ...l, chunks: pack(l.chunks), cells: pack(l.cells) };
+  const transfer = [l.e, l.s, l.yaw, l.tone, l.size, l.si, l.sj, l.tribe, l.occupied.bits, packed.chunks.ends, packed.chunks.tents, packed.cells.ends, packed.cells.tents].map((a) => a.buffer as ArrayBuffer);
+  return { packed, transfer };
+}
+export function unpackLayout(p: PackedLayout): Layout {
+  const unpack = (b: PackedBlocks) => new Map(b.keys.map((key, k) => [key, b.tents.subarray(k ? b.ends[k - 1] : 0, b.ends[k])]));
+  // The stay as this side has it (it came as a copy).
+  return { ...p, stay: STAYS.find((s) => s.id === p.stay.id)!, chunks: unpack(p.chunks), cells: unpack(p.cells) };
+}
 
 function decodeBits(b64: string) {
   const bin = atob(b64);
@@ -511,8 +537,8 @@ export function* layoutSteps(stay: Stay, year: number, centre: (lat: number, lon
     si: new Int16Array(list.si),
     sj: new Int16Array(list.sj),
     tribe: new Int8Array(list.tribe),
-    chunks,
-    cells,
+    chunks: typed(chunks),
+    cells: typed(cells),
     banners,
     pens,
     meeting,
