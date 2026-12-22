@@ -40,19 +40,21 @@ export const MIN_STEP = 1200;
 // World units (10 km) a degree of latitude, and of longitude at the map's middle (terrain.ts project).
 const PER_DEGREE = 11.132;
 const wayLength = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos((((a[0] + b[0]) / 2) * Math.PI) / 180)) * PER_DEGREE;
-/** The narrator's pace, measured over the recordings. */
-const LETTERS_A_SECOND = 13;
+// The browser's voice, for the lines not recorded yet: a start, then its
+// pace (measured with Windows' Spanish voice over 40 steps; others differ a little).
+const VOICE_START = 1.5;
+const VOICE_LETTERS_A_SECOND = 12;
 const RECORDED: Record<string, number> = narration;
 /**
  * How long a step takes when the story plays, in seconds: its scene and the
  * narrator's reading, whichever ends last (BibleMap.tsx). A line not recorded
- * yet is read by the browser's voice, at about the narrator's pace; with the
+ * yet is read by the browser's voice, which can only be estimated; with the
  * narrator off, the text stays long enough to be read.
  */
 const stepSeconds = (step: StoryStep, e: AtlasEvent, narrated: boolean) => {
   const scene = Math.max(sceneSeconds(step, step.from ? wayLength(step.from, step.to) : 0), e.period !== undefined ? CREATION_SECONDS : 0);
   const line = storyStepToSpeech(e);
-  const words = narrated ? Math.max(MIN_STEP / 1000, RECORDED[narrationKey(line)] ?? line.length / LETTERS_A_SECOND) : readingTime(e.text) / 1000;
+  const words = narrated ? Math.max(MIN_STEP / 1000, RECORDED[narrationKey(line)] ?? VOICE_START + line.length / VOICE_LETTERS_A_SECOND) : readingTime(e.text) / 1000;
   return Math.max(scene, words);
 };
 
@@ -72,6 +74,8 @@ export type Story = {
   line: string;
   /** How long it plays, in seconds, with the narrator and without. */
   seconds: { narrated: number; silent: number };
+  /** Every step is recorded: with the narrator, the duration is exact. */
+  recorded: boolean;
   places: Set<string>;
   /** Everything the search looks in, folded; the people's names once they are loaded (people.ts). */
   readonly haystack: string;
@@ -106,6 +110,7 @@ export const STORIES: Story[] = journeys.map((j) => {
     steps,
     line: [route, span].filter(Boolean).join(" · ") || first.title,
     seconds: { narrated: seconds(true), silent: seconds(false) },
+    recorded: steps.every((e) => narrationKey(storyStepToSpeech(e)) in RECORDED),
     places: new Set(steps.map((s) => s.place)),
     get haystack() {
       if (withNames) return withNames;

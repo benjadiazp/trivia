@@ -106,7 +106,8 @@ export default function StoriesPanel({ onClose, onChoose, current, place, clearP
                         <span className="flex items-baseline gap-2">
                           <span className="flex-1 min-w-0 truncate font-display font-bold text-lg text-ink leading-tight">{s.title}</span>
                           <span className="shrink-0 text-xs font-bold text-violet-600 tabular-nums">
-                            {s.steps.length} pasos · {lasts(narrated ? s.seconds.narrated : s.seconds.silent)}
+                            {s.steps.length} pasos · {narrated && !s.recorded && "≈ "}
+                            {lasts(narrated ? s.seconds.narrated : s.seconds.silent)}
                           </span>
                         </span>
                         <span className="block truncate text-sm text-ink-soft">{s.line}</span>
