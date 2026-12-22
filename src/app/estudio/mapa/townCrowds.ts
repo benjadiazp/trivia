@@ -7,9 +7,10 @@ import type { GpuCrowds, GpuTownCrowd } from "./webgpu/crowd";
 import type { Built } from "./townBuild";
 import type { TownContext } from "./towns";
 
-export type TownCrowdEntry = { gpu: GpuTownCrowd | null; making: WorkHandle | null; epoch: number; patch: GroundPatch | null };
+export type TownCrowdEntry = { gpu: GpuTownCrowd | null; making: WorkHandle | null; epoch: number; patch: GroundPatch | null; /** Its hand-over failed: stepped on the CPU for good. */ onCpu?: boolean };
 
-export function createTownCrowds(ctx: TownContext) {
+/** `relist`: the models' list made again, when copies change hands. */
+export function createTownCrowds(ctx: TownContext, relist: () => void) {
   // --- [crowds hook, #13] The crowds on the GPU ---------------------------------
   // A town's crowd is handed to the GPU the first time the camera comes near
   // it (its ground worked out on the frame budget, then its passes made and
@@ -28,7 +29,7 @@ export function createTownCrowds(ctx: TownContext) {
         e.gpu?.dispose();
         crowdEntries.delete(b);
       }
-    for (const b of next) if (b.crowd) for (const m of b.crowd.all) m.driven = true;
+    for (const b of next) if (b.crowd) for (const m of b.crowd.all) m.driven = !crowdEntries.get(b)?.onCpu;
   };
   /** The box the crowd walks in (its streets, and room for the groups beside them). */
   const crowdBox = (b: Built) => {
@@ -75,12 +76,30 @@ export function createTownCrowds(ctx: TownContext) {
     e.epoch = epochNow;
     e.patch = patch;
     if (e.gpu) e.gpu.setGround(patch, raisedGround);
-    else e.gpu = gpuCrowds!.add({ crowd: b.crowd!, center: b.center, patch, raised: b.raised, raisedGround });
+    else {
+      try {
+        e.gpu = gpuCrowds!.add({ crowd: b.crowd!, center: b.center, patch, raised: b.raised, raisedGround });
+      } catch (error) {
+        console.warn(`the crowd of ${b.id} can't be handed to the GPU: stepped on the CPU`, error);
+        toCpu(b, e);
+      }
+    }
   }
-  /** Steps a town's crowd on the GPU (handing it over first); true while it walks. */
+  /** Takes a crowd back from the GPU: its people walk on from where they were last read. */
+  const toCpu = (b: Built, e: TownCrowdEntry) => {
+    e.gpu?.dispose();
+    e.gpu = null;
+    e.patch = null;
+    e.onCpu = true;
+    for (const m of b.crowd!.all) m.driven = false;
+    relist();
+  };
+  /** Steps a town's crowd on the GPU (handing it over first); true while it walks. One whose hand-over failed is the caller's (`onCpu`). */
   const crowdOnGpu = (b: Built, dt: number) => {
     let e = crowdEntries.get(b);
     if (!e) crowdEntries.set(b, (e = { gpu: null, making: null, epoch: -1, patch: null }));
+    if (e.gpu?.failed()) toCpu(b, e);
+    if (e.onCpu) return false;
     // New ground under it since its patch was made: made again (it walks on the old one meanwhile).
     if (!e.making && e.epoch !== b.epoch && b.crowd!.brain.people.count > 0) {
       const entry = e;

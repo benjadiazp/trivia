@@ -588,7 +588,7 @@ export function createBabylon(ctx: BabylonContext) {
 
   // --- The people: fixed lists per stage, moved in place.
   const make = (model: string, dynamic = true): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic });
-  const NOBLES = ["merchant", "israelite-man", "egyptian-man", "israelite-woman", "merchant", "israelite-man", "israelite-woman", "egyptian-man"];
+  const NOBLES = ["babylonian", "babylonian", "merchant", "israelite-woman", "babylonian", "babylonian", "israelite-woman", "merchant"];
   // Hall frame (metres) to world.
   const hallAt = (lx: number, lz: number, y = 0.3) => {
     const x = hx + lx * METER;

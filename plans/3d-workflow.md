@@ -16,6 +16,8 @@ All of these were waiting for Meshy (`plans/estudio/roadmap-full.md` rows 16, 23
   Philistine, Midianite, Egyptian priest and noble, girl, carpenter, potter,
   porter, beggar, Levite singer, sailor, Greek woman, tax collector). Their
   pictures were made before the credits ran out.
+  **Done as aliases on 2026-12-22** (plans/estudio/people-and-crowds.md),
+  with the named characters below.
 - **Named characters:** 9 (Débora, Rut, Noemí, Booz, Ana, Eliseo, Taré,
   Benjamín, Judá).
 - **Soldiers:** 4 rigs, plus 7 animals.
