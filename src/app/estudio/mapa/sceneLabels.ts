@@ -30,6 +30,8 @@ export type SceneLabelsDeps = {
   pick: (id: string) => void;
   /** A territory's name was tapped (with "Territorios" on). */
   selectTerritory: (id: string) => void;
+  /** The name of the territory at a point of the scene, if one is drawn there. */
+  territoryAt: (x: number, z: number) => string | null;
 };
 
 export function createSceneLabels(deps: SceneLabelsDeps) {
@@ -154,6 +156,38 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   // overlap a name already shown (a grid of the screen). Runs after each
   // frame, so zooming in reveals more names and zooming out keeps the map
   // readable. Names fade in and out as the CSS ones did.
+  /** A territory's name with "Territorios" on, against its size without: read from a TV. */
+  const TERRITORY_SCALE = 1.4;
+  /** How far such a name may move from its spot to stay clear of the story's places (pixels). */
+  const SHIFTS = [0, -30, 30, -60, 60];
+  /** Where the name of the territory being looked at goes, from the middle of the view (pixels, down). */
+  const HERE_AT = [-70, 60, -110, 100, -150, 140];
+  /**
+   * If another territory lies within some 30 km of what is being looked at:
+   * the borders are traced from small maps, so there the name could be the
+   * wrong one (Antioquía de Pisidia, of Galacia, falls 15 km inside Asia).
+   * The empire behind them all doesn't count.
+   */
+  const nearBorder = (name: string | null) => {
+    const reach = Math.abs(deps.frame.perLat) * 0.27;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const other = deps.territoryAt(controls.target.x + Math.cos(a) * reach, controls.target.z + Math.sin(a) * reach);
+      if (other && other !== name && !EMPIRES.has(other)) return true;
+    }
+    return false;
+  };
+  const EMPIRES = new Set(TERRITORIES.filter((t) => t.kind === "empire").map((t) => t.name));
+  /** If the ground at a point of the screen, at the height being looked at, is this territory's. */
+  const groundIs = (name: string | null, px: number, py: number, w: number, h: number) => {
+    projected.set((px / w) * 2 - 1, 1 - (py / h) * 2, 0.5).unproject(camera).sub(camera.position);
+    if (projected.y > -1e-5) return false;
+    const t = (controls.target.y - camera.position.y) / projected.y;
+    return deps.territoryAt(camera.position.x + projected.x * t, camera.position.z + projected.z * t) === name;
+  };
+  const shifts = new WeakMap<object, number>();
+  /** The territories named on the screen now. */
+  const named = new Set<string>();
   const RANK: Record<string, number> = { selected: 4, active: 3, past: 1, idle: 0, hidden: -1 };
   const projected = new THREE.Vector3();
   const grid = createScreenGrid();
@@ -294,7 +328,57 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       sy = ((1 - projected.y) / 2) * h;
       sz = projected.z;
     };
+    // The territories' names: clear from afar, faint down among the towns.
+    // With "Territorios" on they are what the map is showing: strong and
+    // larger at any height, and placed before every town but the story's
+    // own, a little up or down where one of those is in the way.
+    const nation = territoriesOn ? 1 : 0.3 + 0.6 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 1.5, 6);
+    let nationsPlaced = !territoriesOn;
+    const placeOthers = (first: boolean) => {
+      if (first) {
+        nationsPlaced = true;
+        named.clear();
+      }
+      for (const { f, modern: isModern, kind, key } of otherOrder) {
+        const id = (f as { id?: string | null }).id;
+        const strong = territoriesOn && !isModern && !!id;
+        if (strong !== first) continue;
+        screenOf(f.object.position);
+        const x = sx;
+        const y = sy;
+        const sprite = isModern ? labels.sprite(key, () => modernSpec(f.name, kind)) : labels.sprite(key, () => textSpec(f.name, spanLook(styles.feature, "nation")));
+        const k = strong ? TERRITORY_SCALE : 1;
+        const half = sprite ? (sprite.w / 2) * k : 0;
+        let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+        let dy = 0;
+        if (show && sprite && strong) {
+          // Where it was last first, so it doesn't jump about as the view moves.
+          const was = shifts.get(f) ?? 0;
+          show = false;
+          for (const d of [was, ...SHIFTS]) {
+            // Whole or not at all: cut by the edge, it can't be read.
+            if (x < half || x > w - half || y + d < 14 || y + d > h - 14) continue;
+            if (!grid.take([x - half + 2, y + d - 11 * k, x + half - 2, y + d + 11 * k])) continue;
+            show = true;
+            dy = d;
+            break;
+          }
+          if (show) {
+            shifts.set(f, dy);
+            named.add(f.name);
+          } else dy = was;
+        } else if (show && sprite) show = grid.take([x - half + 2, y - 11, x + half - 2, y + 11]);
+        const value = show ? "1" : "0";
+        if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
+        f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
+        if (sprite && f.alpha > 0) {
+          queue(f.object.position, sprite, 0, dy, f.alpha * (isModern ? 1 : nation), k);
+          if (strong && f.alpha > 0.5) nextHits.push({ x0: x - half + 6, y0: y + dy - 9 * k, x1: x + half - 6, y1: y + dy + 9 * k, kind: "territory", id, title: f.name });
+        }
+      }
+    };
     for (const [id, m] of markerOrder) {
+      if (!nationsPlaced && (RANK[m.state] ?? 0) < RANK.past) placeOthers(true);
       screenOf(m.object.position);
       const x = sx;
       const y = sy;
@@ -320,31 +404,31 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       nextHits.push({ x0: x - 7, y0: y - 10, x1: x + 7, y1: y + 4, kind: "place", id, title });
       if (pill && m.alpha > 0.5) nextHits.push({ x0: x - pill.w / 2, y0: y - 10 - (pill.h - 4), x1: x + pill.w / 2, y1: y - 10, kind: "place", id, title });
     }
-    // The territories' names: clear from afar, faint down among the towns.
-    const nation = 0.3 + 0.6 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 1.5, 6);
-    for (const { f, modern: isModern, kind, key } of otherOrder) {
-      screenOf(f.object.position);
-      const x = sx;
-      const y = sy;
-      const sprite = isModern ? labels.sprite(key, () => modernSpec(f.name, kind)) : labels.sprite(key, () => textSpec(f.name, spanLook(styles.feature, "nation")));
-      let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
-      if (show && sprite) show = grid.take([x - sprite.w / 2 + 2, y - 11, x + sprite.w / 2 - 2, y + 11]);
-      const value = show ? "1" : "0";
-      if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
-      f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
-      if (sprite && f.alpha > 0) {
-        queue(f.object.position, sprite, 0, 0, f.alpha * (isModern ? 1 : nation));
-        const id = (f as { id?: string | null }).id;
-        if (!isModern && territoriesOn && id && f.alpha > 0.5) nextHits.push({ x0: x - sprite.w / 2 + 6, y0: y - 9, x1: x + sprite.w / 2 - 6, y1: y + 9, kind: "territory", id, title: f.name });
+    // With no place left to give way, the territories' names still go here.
+    if (!nationsPlaced) placeOthers(true);
+    // Close down, the name's own spot is often out of view: the territory in
+    // the middle of the view is named there, just over or under what is
+    // being looked at, where the ground is still its own.
+    if (territoriesOn) {
+      const here = deps.territoryAt(controls.target.x, controls.target.z);
+      const name = here && here.replace(/ \(.*\)$/, "");
+      if (name && !named.has(name) && !nearBorder(here)) {
+        const sprite = labels.sprite(`n|${name}`, () => textSpec(name, spanLook(styles.feature, "nation")));
+        screenOf(controls.target);
+        const half = sprite ? (sprite.w / 2) * TERRITORY_SCALE : 0;
+        const dy = sprite ? HERE_AT.find((d) => groundIs(here, sx, sy + d, w, h) && grid.take([sx - half, sy + d - 15, sx + half, sy + d + 15])) : undefined;
+        if (sprite && dy !== undefined) queue(controls.target, sprite, 0, dy, 1, TERRITORY_SCALE);
       }
     }
+    placeOthers(false);
     for (const { f, key } of featureOrder) {
       screenOf(f.object.position);
       const x = sx;
       const y = sy;
       const kind = f.feature.kind;
       const sprite = labels.sprite(key, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
-      let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+      // Not twice: Galilea the land under Galilea the territory.
+      let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !(territoriesOn && named.has(f.feature.name)) && !hiddenByHill(f.object, now);
       if (show && sprite) show = grid.take([x - sprite.w / 2 + 2, y - 11, x + sprite.w / 2 - 2, y + 11]);
       const value = show ? "1" : "0";
       if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;

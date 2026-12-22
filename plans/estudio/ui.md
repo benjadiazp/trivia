@@ -24,8 +24,8 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   Exilio y regreso, Jesús, Apóstoles) from the first step's year, with a
   search over titles, people, steps and places. journeys.json has no period
   or summary: both come from the steps, so new stories file themselves. An
-  empty period (Reyes, for now) isn't listed. The duration is an estimate
-  (each step's reading time, at least 9 s, plus the pause; Abrahán measured at about 10 s a step). A drawer on the
+  empty period (Reyes, for now) isn't listed. The duration was an
+  estimate until 2026-12-23 (now what it plays: see "The UI's open items"). A drawer on the
   left on wide screens, a bottom sheet under 900 px (an iPad held upright).
   Opened from a place («Historias de este lugar», a place card's «N historias
   pasan por aquí») it lists only the stories through there.
@@ -152,3 +152,13 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   Meshy house, the test wall broken, the handles, the box, wireframe and the
   three levels. Its light is still the workbench's own (one sun and a room's
   reflections), not the map's sky. Without WebGPU it shows a message.
+- **The territories' names with "Territorios" on** (sceneLabels.ts), after a
+  fresh eye couldn't read them in Jesús's story: 1.4x larger, not faded near
+  the ground, placed before the towns that aren't in the story (a little up
+  or down to clear those that are), and only whole. When a territory's own
+  spot is out of view, its name stands by the middle of the view, unless
+  another territory is within 30 km. That last rule is for a fault in the
+  data, not fixed here: the traced border puts Antioquía de Pisidia 15 km
+  inside Asia (and Derbe in Antíoco's kingdom), while the study note on
+  Hechos 13:14 and our own card for Galacia say Galacia. The colours there
+  are still wrong. Turning the view: p95 17.4 ms a frame, as before.

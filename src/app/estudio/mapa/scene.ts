@@ -447,6 +447,7 @@ export async function createMapScene(
     requestRender: () => requestRender(),
     pick: (id) => pick(id),
     selectTerritory: (id) => inspect.select({ type: "territory", id }),
+    territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
   });
   const { placePosition, markers, featureLabels, modernLabels, borderLabels, placeLabels } = names;
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
