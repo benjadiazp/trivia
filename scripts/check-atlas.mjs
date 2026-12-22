@@ -138,7 +138,7 @@ for (const j of journeys) {
       }
       // A story told with the weather: one of its scenes (tales.ts TALE_SCENES), with a scale for its people.
       if (e.type === "tale") {
-        if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
+        if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march", "ascension"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
         if (s.scene?.scale == null) problems.push(`${j.id} step ${i}: a tale step needs scene.scale`);
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
