@@ -4,7 +4,10 @@
 // createBlockLayer: the symbolic towns) and by the houses' stand-ins past
 // the models' last level (webgpu/models.ts).
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, attribute, dot, float, floor, fract, fwidth, instanceColor, length, max, min, mix, normalGeometry, positionGeometry, select, sin, smoothstep, sqrt, step, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, attribute, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, length, max, min, mix, normalGeometry, positionGeometry, select, sin, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } from "three/tsl";
+import { MASONRY_ATLAS, MASONRY_INDEX, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
+import { METER } from "../units";
+import { withGi } from "./gi";
 import type { N } from "./common";
 
 /**
@@ -101,8 +104,11 @@ export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
  * shape, each with its own colour (instance colour), kind (`aKind`) and
  * size (`aSize`, as its instance matrix scales it).
  */
-export function blockNodeMaterial() {
-  const m = new THREE.MeshLambertNodeMaterial({ color: "#ffffff" });
+export function blockNodeMaterial(stone = false) {
+  // `stone`: the real-size towns. Lit by the same light as the houses (the
+  // sky's reflections, the land's bounced light): with the plain material the
+  // footings in the shade were almost black under pale houses.
+  const m = stone ? new THREE.MeshStandardNodeMaterial({ color: "#ffffff", roughness: 0.92, metalness: 0, envMapIntensity: 0.45 }) : new THREE.MeshLambertNodeMaterial({ color: "#ffffff" });
   const size: N = attribute("aSize", "vec3");
   const kind: N = attribute("aKind", "float");
   const p: N = varying(positionGeometry.mul(size));
@@ -112,6 +118,28 @@ export function blockNodeMaterial() {
   // The node material multiplies by the instance colour after: divided out
   // here, so the facade's own colours (doors, hatches) stay as they are.
   const own: N = max(instanceColor, vec3(1e-3));
-  m.colorNode = vec4(facade(own, p, n, s, k).div(own), 1);
-  return m;
+  if (!stone) {
+    m.colorNode = vec4(facade(own, p, n, s, k).div(own), 1);
+    return m;
+  }
+  // Footings and their steps in the masonry's fieldstone (masonry.ts), 2 m a
+  // tile as on the houses made in code; their tops in its beaten earth.
+  startMasonryMaps();
+  const map: N = texture(masonryMaps.a.value);
+  onMasonryMaps(() => (map.value = masonryMaps.a.value));
+  const { cols, rows, metersPerTile } = MASONRY_ATLAS;
+  const scale = vec2(1 / cols, 1 / rows);
+  const q = p.div(METER * metersPerTile);
+  const an: N = abs(n);
+  const flat = an.y.greaterThan(0.5);
+  const at: N = select(flat, q.xz, select(an.x.greaterThan(an.z), q.zy, q.xy));
+  const cellOf = (i: number) => vec2(i % cols, Math.floor(i / cols));
+  const cell = select(flat, cellOf(MASONRY_INDEX.earth), cellOf(MASONRY_INDEX.fieldstone));
+  // (The gradients of the unwrapped position: no seam where the tile repeats.)
+  const tex: N = (map.sample(fract(at).mul(0.98).add(0.01).add(cell).mul(scale)) as N).grad(dFdx(at).mul(0.98).mul(scale), dFdy(at).mul(0.98).mul(scale));
+  // Rough stone, darker than the houses' dressed walls; darkest at its foot,
+  // against the earth.
+  const shade = tex.r.mul(1.25).mul(mix(0.7, 1, smoothstep(0, METER * 1.8, p.y)));
+  m.colorNode = vec4(mix(facade(own, p, n, s, k).div(own), vec3(shade), step(7.5, k)), 1);
+  return withGi(m);
 }

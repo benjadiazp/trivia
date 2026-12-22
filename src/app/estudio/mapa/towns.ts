@@ -144,7 +144,7 @@ export function createTowns(ctx: TownContext) {
   };
   const group = new THREE.Group();
   ctx.scene.add(group);
-  const blockLayer = createBlockLayer(group, { shadows: ctx.shadows });
+  const blockLayer = createBlockLayer(group, { shadows: ctx.shadows, stone: true });
   let year = NaN;
   let near = false;
   let built: Built[] = [];

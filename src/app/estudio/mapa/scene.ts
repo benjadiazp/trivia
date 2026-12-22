@@ -495,7 +495,7 @@ export async function createMapScene(
   scene.add(routeGroup);
 
   // --- Cities: small 3D towns, as they were in the year shown ---------------------
-  setGpuBlocks(gpu.blockNodeMaterial as unknown as () => THREE.Material);
+  setGpuBlocks(gpu.blockNodeMaterial as unknown as (stone?: boolean) => THREE.Material);
   const cities = createCities(
     {
       scene,

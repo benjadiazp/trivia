@@ -52,8 +52,8 @@ const seeded = (text: string) => {
  * tower, gate, fine temple ashlar, outside stair, or mud brick.
  */
 // footing: the stone base under a building on a slope (towns.ts), in
-// courses of real size whatever its height.
-export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8 } as const;
+// courses of real size whatever its height; steps: the flight up to its door.
+export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8, steps: 9 } as const;
 export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number; /** A great building drawn by monuments.ts: its id, its own height and the slope under it (m). */ monument?: { id: string; height: number; slope: number; /** Its outline in its own frame (metres, x z pairs), when it is no box: the temple mount. */ shape?: number[] } };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
@@ -114,6 +114,13 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   // An outside stair up to a flat roof: a wedge, high at -x.
   wedge: () =>
     new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(1, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false }).translate(-0.5, 0, -0.5),
+  // A flight of five real steps (thousands are drawn: few triangles), high at -x (up to a house on its terrace).
+  steps: () => {
+    const n = 5;
+    const line = [new THREE.Vector2(0, 0), new THREE.Vector2(1, 0)];
+    for (let i = 0; i < n; i++) line.push(new THREE.Vector2(1 - i / n, (i + 1) / n), new THREE.Vector2(1 - (i + 1) / n, (i + 1) / n));
+    return new THREE.ExtrudeGeometry(new THREE.Shape(line), { depth: 1, bevelEnabled: false }).translate(-0.5, 0, -0.5);
+  },
   // A pyramid: four sides.
   pyramid: () => new THREE.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0),
 };
@@ -355,15 +362,19 @@ function jerusalemTemple(year: number, add: (i: Omit<Instance, "y"> & { y?: numb
  */
 // The facade's node material (webgpu/blocks.ts), set once by scene.ts before
 // any layer is made (without it, a plain material: nothing draws blocks then).
-let gpuBlocks: (() => THREE.Material) | null = null;
-export const setGpuBlocks = (make: (() => THREE.Material) | null) => {
+let gpuBlocks: ((stone?: boolean) => THREE.Material) | null = null;
+export const setGpuBlocks = (make: ((stone?: boolean) => THREE.Material) | null) => {
   gpuBlocks = make;
 };
 
-/** `shadows`: the blocks cast and receive (WebGPU's shadow maps). */
-export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolean } = {}) {
+/**
+ * `shadows`: the blocks cast and receive (WebGPU's shadow maps). `stone`:
+ * the real-size towns' layer, whose footings are textured and lit as the
+ * houses on them (webgpu/blocks.ts).
+ */
+export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolean; stone?: boolean } = {}) {
   const meshes = new Map<string, THREE.InstancedMesh>();
-  const material = gpuBlocks ? (gpuBlocks() as THREE.MeshLambertMaterial) : new THREE.MeshLambertMaterial({ color: "#ffffff" });
+  const material = gpuBlocks ? (gpuBlocks(opts.stone) as THREE.MeshLambertMaterial) : new THREE.MeshLambertMaterial({ color: "#ffffff" });
   // The node material reads each copy's size from its own attribute.
   const sized = !!gpuBlocks;
   const dummy = new THREE.Object3D();
