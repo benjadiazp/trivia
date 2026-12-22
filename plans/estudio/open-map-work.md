@@ -153,7 +153,6 @@ in budgeted steps, the WebGL path's leftovers).
 - A rim glow in TSL on the picked model; tags for the countryside's workplaces. R36. S. `inspect.ts`, `webgpu/materials.ts`, `countryside.ts`.
 - The territories' id-texture trick for picking in «¿Qué es esto?»; territories on in the stories where they help. R47. M. `territories.ts`, `inspect.ts`.
 - Real durations per story once the scenes report them. R51. S. `stories.ts`, `StoriesPanel.tsx`.
-- `content-visibility: auto` on closed panels and the Historias list. PA #29. S. `map.module.css`.
 - The model workbench (`/estudio/mapa/modelos`, `viewer.ts`) still on WebGL. rendering-webgpu ("WebGPU only"). M. `viewer.ts`, `viewerAnimation.ts`.
 - Offline save tested end to end (save, go offline, reload on the port-3001 build). PA package 4. S. `public/sw.js`, `src/app/offlineFiles.ts`.
 

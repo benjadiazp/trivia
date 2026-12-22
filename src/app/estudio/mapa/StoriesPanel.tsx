@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { BookOpenIcon, MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { springSoft } from "../../ui/motion";
+import styles from "./map.module.css";
 import { PERIODS, STORIES, fold } from "./stories";
 
 type Props = {
@@ -86,7 +87,7 @@ export default function StoriesPanel({ onClose, onChoose, current, place, clearP
               <h3 className="sticky top-0 z-10 -mx-3 px-4 py-1 bg-white/95 backdrop-blur text-xs font-bold uppercase tracking-wider text-ink-soft">{period.label}</h3>
               <ul className="flex flex-col gap-1.5 mt-1">
                 {list.map((s) => (
-                  <li key={s.id}>
+                  <li key={s.id} className={styles.row}>
                     <button
                       onClick={() => onChoose(s.id)}
                       aria-current={s.id === current ? "true" : undefined}

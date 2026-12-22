@@ -81,3 +81,12 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
 - **iPad**: every control 44 px, the bar and toolbar fit 820 px upright;
   Historias is a sheet there; a long press opens the menu; the stage turns
   off the iOS callout and text selection.
+
+## The UI's open items (2026-12-23)
+
+- **`content-visibility: auto`** on the rows of «Historias» and of a place
+  card's events (`.row` in map.module.css). The closed panels needed nothing:
+  React takes them out of the page. Looks the same. The gain is small with
+  14 stories (the open list's style and layout: 0.2 ms before, 0.1 ms after)
+  and grows with the list. Only where `overflow-clip-margin` exists, or the
+  containment would cut the focus ring.

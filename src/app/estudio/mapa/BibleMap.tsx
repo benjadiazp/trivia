@@ -1104,7 +1104,7 @@ export default function BibleMap() {
               )}
               <ol className="flex flex-col gap-2">
                 {placeEvents.map((e) => (
-                  <li key={e.id} className={`rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
+                  <li key={e.id} className={`${styles.row} rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
                     <button onClick={() => setYear(e.when)} className="text-left w-full">
                       <span className="block text-sm font-bold text-violet-600">{when(e)}</span>
                       <span className="block font-display font-bold text-lg text-ink">{e.title}</span>

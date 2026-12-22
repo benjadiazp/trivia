@@ -230,3 +230,14 @@
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* A row of a long list («Historias», a place's events): laid out and painted
+   only near the list's window. Only where the clip can be let out, since
+   leaving rows out clips each to its box and would cut the focus ring (6 px). */
+@supports (overflow-clip-margin: 8px) {
+  .row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 60.5px;
+    overflow-clip-margin: 8px;
+  }
+}
