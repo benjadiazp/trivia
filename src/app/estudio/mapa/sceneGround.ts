@@ -157,12 +157,22 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
   // town at a tile's corner kept a coarser mesh that stood metres over the
   // sampled ground: houses buried to their roofs, guards in the ground.
   const tileLods = new Set<THREE.LOD>();
+  // The parts of a fine tile that ultra tiles may cover (coveredCells): under
+  // a loaded one its pixels are thrown away, so only what is left in sight
+  // counts for its level. The tile under a street was drawn whole at its
+  // finest, 131,000 triangles, for nothing.
+  type Cell = { minX: number; maxX: number; minZ: number; maxZ: number; covered: () => boolean };
+  const cellsOf = new WeakMap<THREE.LOD, Cell[]>();
   const updateTileLod = (lod: THREE.LOD) => {
     const box = occluded.get(lod);
     if (!box) return;
     const cam = camera.position;
-    const dx = Math.max(box.minX - cam.x, 0, cam.x - box.maxX);
-    const dz = Math.max(box.minZ - cam.z, 0, cam.z - box.maxZ);
+    const reachOf = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => Math.hypot(Math.max(b.minX - cam.x, 0, cam.x - b.maxX), Math.max(b.minZ - cam.z, 0, cam.z - b.maxZ));
+    let flat = Infinity;
+    const cells = cellsOf.get(lod);
+    if (cells) {
+      for (let i = 0; i < cells.length; i++) if (!cells[i].covered()) flat = Math.min(flat, reachOf(cells[i]));
+    } else flat = reachOf(box);
     const dy = Math.max(cam.y - box.top, 0);
     const d = Math.hypot(dx, dy, dz) / (camera.zoom ?? 1);
     const levels = lod.levels;
@@ -456,6 +466,24 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     const tiles = new Map<string, FineState>();
     for (const key of Object.keys(region.tiles)) {
       const { tx, ty, cols, rows } = fineTile(region, key);
+  /** A tile's box cut by the finer level's tiles, and those touching it (the ground keeps a strip along an edge with no finer tile beyond: webgpu/ground.ts `keep`). */
+  const coveredCells = (box: THREE.Box3, finer: Level): Cell[] => {
+    const T = finer.region.tile;
+    const [ox, oz] = finer.sampleAt(0, 0);
+    const [ex, ez] = finer.sampleAt(T, T);
+    const [w, h] = [ex - ox, ez - oz];
+    const cells: Cell[] = [];
+    for (let ty = Math.floor((box.min.z - oz) / h) - 1; ty <= Math.floor((box.max.z - oz) / h) + 1; ty++)
+      for (let tx = Math.floor((box.min.x - ox) / w) - 1; tx <= Math.floor((box.max.x - ox) / w) + 1; tx++) {
+        const inside = tx >= 0 && ty >= 0 && tx < finer.tilesX && ty < finer.tilesY;
+        const i = ty * finer.tilesX + tx;
+        // Cut to the tile (what touches it from outside: the edge itself).
+        const clampX = (x: number) => Math.min(box.max.x, Math.max(box.min.x, x));
+        const clampZ = (z: number) => Math.min(box.max.z, Math.max(box.min.z, z));
+        cells.push({ minX: clampX(ox + tx * w), maxX: clampX(ox + (tx + 1) * w), minZ: clampZ(oz + ty * h), maxZ: clampZ(oz + (ty + 1) * h), covered: () => inside && finer.maskData[i] > 0 });
+      }
+    return cells;
+  };
       const a = level.sampleAt(tx * region.tile, ty * region.tile);
       const b = level.sampleAt(tx * region.tile + cols - 1, ty * region.tile + rows - 1);
       const box = new THREE.Box3(new THREE.Vector3(Math.min(a[0], b[0]), -1, Math.min(a[1], b[1])), new THREE.Vector3(Math.max(a[0], b[0]), 3, Math.max(a[1], b[1])));
@@ -592,6 +620,7 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
         state.lod = lod;
         opts.grounds.set(key, ground);
         padTiles.set(`${level.name}/${key}`, padded);
+        if (opts.under) cellsOf.set(lod, coveredCells(state.box, opts.under));
         groundChanged(state.box);
         state.release = () => {
           terrainGroup.remove(lod);
