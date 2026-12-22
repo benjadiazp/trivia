@@ -48,7 +48,6 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Weather
 
-- Wadis running after rain. R50, weather. M. `webgpu/ground.ts`, `weather.ts`.
 - Tree sway and sails in the wind. R50, weather. M. `webgpu/models.ts` (vertex stage), `weather.ts`.
 - Snow on roofs from afar (the cards) and on Meshy roofs by more than the faces' normal. R50, weather. M. `impostors.ts`, `webgpu/models.ts`, `webgpu/weather.ts`.
 - Dew only on the ground (not plants or roofs). weather. S. `webgpu/cover.ts`, `webgpu/materials.ts`.

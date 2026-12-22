@@ -15,6 +15,7 @@ import { existsAt, type Place } from "./atlas.mjs";
 import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
 import { cloudClimate, createSky } from "./sky";
 import { createWeatherScene } from "./weatherView";
+import { createWadis } from "./wadis";
 import { currentWeather, setWeatherYear } from "./weather";
 import { createDebris } from "./debris";
 import { groundDetailUniforms } from "./groundDetail";
@@ -418,6 +419,7 @@ export async function createMapScene(
     onGroundChanged: (areas) => {
       cities.refreshGround(areas);
       setRelief(relief, areas);
+      wadis.groundChanged(areas);
     },
     onPadsMoved: () => {
       vegetation.reground();
@@ -833,6 +835,8 @@ export async function createMapScene(
     play: (name, volume) => void ambience.play(name, volume),
   });
   disposables.push(weatherFx);
+  const wadis = createWadis({ work, groundAt: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon), requestRender: () => requestRender() });
+  disposables.push(wadis);
   let lastListen = 0;
   let heard: import("./ambience").Levels = {};
   let lastPart = 0;
@@ -1479,6 +1483,7 @@ export async function createMapScene(
     fog.far = distance * (3.6 + 2 * (1 - low)) + 60 - low * 45;
     // The weather where the view looks; rain, snow and dust shorten the view.
     weatherFx.frame(controls.target, sky.hour, pv, lifeOn);
+    if (wadis.update(controls.target, distance, currentWeather().run) && lifeOn) requestRender();
     ground.setClearFar(fog.far);
     weatherFx.fogRange(fog, distance);
     // Before the second day, mist down to the water (creation.ts).
@@ -1961,7 +1966,7 @@ export async function createMapScene(
         requestRender();
       },
       hidden: hiddenReport,
-      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, wadis, inspect: inspect.debug(), territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";

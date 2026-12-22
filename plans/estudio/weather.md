@@ -162,3 +162,17 @@ appendix B15 was not found by the search.
   are done, above): the seventh plague's hail in Egypt (Éx 9:23-26), Samuel's thunder at the
   wheat harvest (1 Sa 12:17, 18), the east wind that dried Jonás's plant
   (Jon 4:8).
+
+### Weather round of 2026-12-23
+- **Wadis running after rain** (`wadis.ts`, `webgpu/wadis.ts`, laid on by
+  `webgpu/ground.ts`). No data has the stream beds, so they come from the
+  terrain's shape: rain run downhill over two grids of heights (16 km round,
+  to know what comes in; 2.4 km near, drawn), hollows filled, and a bed
+  wherever 0.12 km² or more drains through; the beds go into a 1024² picture.
+  Brown water with ripples and foam, wider with the ground drained, damp
+  banks; not in a town, a river or the sea. `weather.ts` has a new value,
+  `run`: fills in ~10 s of rain, dries with a 70 s constant (small beds
+  first), in a story at once. In fair weather nothing is made or read; the
+  picture there is the same. Cost while it runs, by Jericó: 0.54 / 0.52 ms of
+  GPU with and without (within the noise); the picture is made in steps of
+  the frame's work budget, again every ~480 m the view moves.

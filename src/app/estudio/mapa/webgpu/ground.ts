@@ -68,6 +68,7 @@ import { TERRACE_STEP, fieldUniforms } from "../farmland";
 import { METER } from "../units";
 import { storyUniforms } from "../life";
 import { weatherGround } from "./weather";
+import { wadiWater } from "./wadis";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
 import { cloudDensity, noise, parting, reliefOn, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
@@ -800,6 +801,15 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
 
     // The weather (webgpu/weather.ts): snow by altitude, wet ground, puddles, dew, the flash.
     weatherGround(color, groundN, world, demN, px, max(water, sea));
+    // The wadis running after rain (webgpu/wadis.ts): not through a river, the sea or a town.
+    wadiWater(color, groundN, world, demN, px, sun, () => {
+      const open: N = float(1).sub(clamp(max(water, sea).mul(4), 0, 1)).toVar();
+      for (let i = 0; i < TOWN_ZONES; i++) {
+        const z: N = townZones.element(i);
+        open.mulAssign(smoothstep(z.z.sub(METER * 60), z.z.sub(METER * 150).max(0), length(ground.sub(z.xy))).mul(step(0, z.z)).oneMinus());
+      }
+      return open;
+    });
 
     // Bare rock before the plants (creation.ts, life.ts `barren`): no green.
     const lum = color.dot(vec3(0.3, 0.59, 0.11));
