@@ -225,17 +225,21 @@ export function createDrawWarm(deps: DrawWarmDeps) {
     // for the moment of the walk; started after this frame, not inside its
     // render.
     const batch = [...waitingDraws.keys()];
+    const waits = [...waitingDraws.values()];
     drawWarm.batches++;
     drawWarm.warmed += batch.length;
     const showBatch = () => {
       const culled = batch.map((d) => d.frustumCulled);
+      const shown = batch.map((d) => d.visible);
       for (const d of batch) {
         d.visible = true;
         d.frustumCulled = false;
       }
       return () =>
         batch.forEach((d, i) => {
-          d.visible = false;
+          // One that waited too long is shown already (above): hidden again
+          // here, nothing would ever show it (the journeys' lines, gone).
+          d.visible = waitingDraws.has(d) ? false : shown[i] || waits[i].visible;
           d.frustumCulled = culled[i];
         });
     };
