@@ -54,7 +54,7 @@ export default function ModelViewer() {
   const [gizmo, setGizmo] = useState<"translate" | "rotate" | "scale">("translate");
   const [flags, setFlags] = useState({ wire: false, box: false, human: false, grid: true, playing: true });
   const [speed, setSpeed] = useState(1);
-  const [sun, setSun] = useState({ angle: 0.8, height: 0.9 });
+  const [hour, setHour] = useState(15);
   const [wallTime, setWallTime] = useState(-1);
   const [json, setJson] = useState("");
   const [saved, setSaved] = useState<Record<string, SavedScene>>({});
@@ -289,30 +289,25 @@ export default function ModelViewer() {
         </section>
 
         <section>
-          <h3 className="text-xs font-bold uppercase text-stone-500">Sol</h3>
-          {(
-            [
-              ["angle", "Rumbo", 0, 6.28],
-              ["height", "Altura", 0.05, 1.5],
-            ] as const
-          ).map(([k, label, min, max]) => (
-            <label key={k} className="flex items-center gap-2 text-xs">
-              <span className="w-12">{label}</span>
-              <input
-                type="range"
-                min={min}
-                max={max}
-                step={0.01}
-                value={sun[k]}
-                onChange={(e) => {
-                  const next = { ...sun, [k]: +e.target.value };
-                  setSun(next);
-                  v?.setSun(next.angle, next.height);
-                }}
-                className="flex-1"
-              />
-            </label>
-          ))}
+          <h3 className="text-xs font-bold uppercase text-stone-500">Hora</h3>
+          <label className="flex items-center gap-2 text-xs">
+            <span className="w-12 tabular-nums">
+              {String(Math.floor(hour)).padStart(2, "0")}:{String(Math.floor((hour % 1) * 60)).padStart(2, "0")}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={24}
+              step={0.25}
+              value={hour}
+              onChange={(e) => {
+                setHour(+e.target.value);
+                v?.setHour(+e.target.value);
+              }}
+              className="flex-1"
+              aria-label="Hora del día"
+            />
+          </label>
         </section>
 
         {mode === "scene" && (
