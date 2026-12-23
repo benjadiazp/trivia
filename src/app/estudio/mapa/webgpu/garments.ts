@@ -435,6 +435,40 @@ const MAKE: Record<string, Make> = {
   sash,
   crossSash: cross(0.085),
   shawl: cross(0.15),
+  // A chain round the neck and down the breast, its links one by one (Génesis 41:42).
+  chain: (fit, colour, kit, light) => {
+    const { H, k, body } = fit;
+    const n = light ? 14 : 34;
+    const at = (a: number) => {
+      // From behind the neck (a = 0) over the shoulders to the breastbone (π).
+      const x = Math.sin(a) * 0.115 * k;
+      const down = (1 - Math.cos(a)) / 2;
+      const y = H * (0.835 - 0.15 * down ** 1.6);
+      return V(x, Math.max(y, Math.abs(a - Math.PI) > 1.9 ? shoulder(fit, x) + 0.012 * k : 0), 0);
+    };
+    return Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      const p = at(a);
+      const front = Math.cos(a) < 0.1;
+      p.z = surface(fit, p.x, Math.min(p.y, 0.8 * H), front ? 1 : -1) * (Math.abs(Math.cos(a)) < 0.35 ? 0.55 : 1) + (front ? 0.045 : -0.014) * k;
+      const g = new THREE.SphereGeometry(0.0165 * k, light ? 4 : 7, light ? 3 : 5);
+      if (!light) g.scale(i % 2 ? 1.25 : 0.8, i % 2 ? 0.8 : 1.25, 0.8);
+      g.translate(p.x, p.y, p.z);
+      return piece(g, i % 2 ? colour : darker(colour, 0.72), body, V(p.x, Math.min(p.y, 0.8 * H), p.z), kit);
+    });
+  },
+  // A king's tall cap: a band, straight sides, a small point.
+  royalCap: (fit, colour, kit, light) => [
+    ...cap([[0.93, 0.006], [0.945, 0.02], [0.97, 0.022], [0.995, 0.02], [1.03, 0.014]], 0.05, (_, up) => (up < 0.3 ? 1 : 0.82))(fit, colour, kit, light),
+    ...headband(fit, darker(colour, 1.15), kit, light),
+  ],
+  // The dead bound in linen: his face in a cloth, strips wound round him (Juan 11:44).
+  boundHead: cap([[0.79, 0.004], [0.812, 0.03], [0.835, 0.024], [0.855, 0.014], [0.875, 0.016], [0.9, 0.018], [0.925, 0.018], [0.95, 0.018], [0.975, 0.018]], 0.016, (a, up) => 0.66 + 0.34 * Math.abs(Math.sin((up * 3.4 + 0.2 * Math.sin(a * Math.PI * 2)) * Math.PI))),
+  windings: (fit, colour, kit, light) => {
+    const n = light ? 8 : 33;
+    const rows = Array.from({ length: n }, (_, i) => i / (n - 1));
+    return [shell(fit, { rows: rows.map((t): [number, number] => [0.4 + 0.4 * t, 0.012 + 0.012 * ((t * 8) % 1)]), torso: true, colour, shade: (_, up) => 0.68 + 0.32 * ((up * 8) % 1), segments: seg(light, 26) }, kit)];
+  },
   stripedApron: apron(0.575, 0.37, new THREE.Color("#8e3b2e")),
   clayApron: apron(0.62, 0.35),
   // Over a child's short tunic, down to the shins; it swings with the tunic's hem.

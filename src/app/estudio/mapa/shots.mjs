@@ -53,6 +53,8 @@ export const STORY_SUBJECTS = [
   "@babylon", // the middle of the city (the Etemenanki)
   "@palace", // the palace by the river
   "@hall", // the middle of the banquet hall
+  "@king", // Belsasar at his table
+  "@daniel", // Daniel coming in, then before the wall
   "@writing", // the foot of the wall with the writing, facing into the hall
   "@troops", // the head of the column coming down the riverbed
   "@riverbed", // the river where it comes in under the north wall

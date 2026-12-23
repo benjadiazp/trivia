@@ -6,7 +6,7 @@
     "greek-man": {"tunic": [1, 3, 8, 9], "mantle": [2, 7], "shoes": [6], "hair": [5]},
     "roman-woman": {"dress": [3, 7], "mantle": [1, 9], "under": [2, 5], "hair": [0, 8], "shoes": [6]},
     "egyptian-man": {"kilt": [1, 3, 6, 7, 8], "hair": [2]},
-    "levite-priest": {"robe": [1, 2, 5, 7], "sash": [4, 9], "hair": [6]},
+    "levite-priest": {"robe": [1, 2, 5, 7], "sash": [4, 9], "hair": [6], "skin": [0, 3, 8]},
     "jose": {"linen": [0, 4, 5, 7], "collar": [1], "shoes": [6], "hair": [2]},
     "jose-carpintero": {"tunic": [6, 9], "apron": [1, 8], "cloth": [2, 5], "hair": [3]},
     "juan-apostol": {"mantle": [0], "tunic": [2, 4, 5, 6, 7], "shoes": [8], "hair": [1]},
@@ -238,6 +238,23 @@
       "looks": [
         {"coat": "#4a4f5c", "tunic": "#7c2c34", "cloth": "#d9cdb0"}
       ]
+    },
+    "jose-gobernante": {
+      "base": "jose",
+      "looks": [{"linen": "#f4f0e6", "shoes": "#8a6a3a"}],
+      "wears": [{"piece": "chain", "colour": "#e8b83c"}, {"piece": "skirt", "colour": "#f4f0e6"}, {"piece": "sash", "colour": "#efe9da"}]
+    },
+    "lazaro": {
+      "base": "levite-priest",
+      "named": true,
+      "looks": [{"robe": "#d8caa6", "sash": "#c6b68e", "skin": "#d2c39d", "bands": [[0.1, 1.6, 0.13, "#c8b892"]]}],
+      "wears": [{"piece": "boundHead", "colour": "#dccfad"}, {"piece": "windings", "colour": "#dccfad"}]
+    },
+    "belsasar": {
+      "base": "merchant",
+      "named": true,
+      "looks": [{"robe": "#6a2350", "trim": "#e0b344", "belt": "#c79a35", "cap": "#e0b344", "bands": [[0.2, 0.36, 0, "#d9ae45"], [0.95, 1.0, 0, "#d9ae45"]]}],
+      "wears": [{"piece": "locks", "colour": "#1c1511"}, {"piece": "squareBeard", "colour": "#1c1511"}, {"piece": "shawl", "colour": "#dcb14a"}, {"piece": "royalCap", "colour": "#e6bd55"}]
     }
   }
 }
