@@ -43,7 +43,6 @@ import type { Farmland } from "./farmland";
 import { BUDGET } from "./memory";
 import { FAR_TILE, candidatesHash, scatterFarTile, scatterTile, type Candidate as Spot } from "./plantScatter";
 import { createPlanter } from "./plantJobs";
-import { RIFT } from "./terrain";
 
 export type VegetationContext = {
   ecology: Ecology;
@@ -99,7 +98,7 @@ export function createVegetation(ctx: VegetationContext) {
   /** All candidates in a tile (always the same). */
   const scatter = (tx: number, tz: number): Candidate[] => scatterTile(tx, tz, eco.sample, f);
   // The planting worker (plantJobs.ts); null: no worker, planted here.
-  const planter = ctx.frame ? createPlanter(eco, { frame: ctx.frame, rift: RIFT }) : null;
+  const planter = ctx.frame ? createPlanter(eco, { frame: ctx.frame }) : null;
 
   // --- The far woods ---------------------------------------------------------------
   const farTiles = new Map<string, Candidate[]>();

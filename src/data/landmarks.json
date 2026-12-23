@@ -1327,6 +1327,12 @@
       "about": "Casa de una familia entre sus campos, sin muralla, con un patio para los animales y un horno para el pan.",
       "refs": ["Levítico 25:31"]
     },
+    "cottage": {
+      "name": "Casa de aldea",
+      "group": "buildings",
+      "about": "Casa pequeña de un poblado sin muralla, entre los campos: un cuarto con techo plano y un patio. No se sabe dónde estaba cada poblado; estos son una ilustración.",
+      "refs": ["Levítico 25:31", "Josué 15:32"]
+    },
     "sheepfold": {
       "name": "Redil",
       "group": "work",

@@ -226,3 +226,11 @@ appendix B15 was not found by the search.
   changing detail.
 - **Cost:** 0.60 ms before and after at 9 km over snow, but that is the
   profiler's own figure (what comes after the seabed's copy only).
+
+### Snow's edge from afar, 2026-12-23
+
+The ragged edge's drifts (260, 83 and 24 m) were drawn at any distance, so
+from far off each pixel took one at random: specks over dark woods. Each size
+now fades before it is about two pixels wide, and the belt widens by up to
+90 m of height from afar (`weatherGround`). Close in nothing changes, so the
+roofs' snow still meets the ground's.

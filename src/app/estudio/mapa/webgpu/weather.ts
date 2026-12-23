@@ -363,7 +363,10 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
     // Ragged by the absolute place (coarse enough to be precise anywhere),
     // as the roofs are (weatherOnSurface): their snow and the ground's meet.
     // It lies lower where the ground is gentle: steeper slopes shed it.
-    snow.assign(smoothstep(W.snowLine.sub(110), W.snowLine.add(190), meters.add(snowRagged(world.xz)).sub(float(1).sub(nrm.y).mul(500))).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
+    // From far off the belt it thins out over is wider: hilltops only just
+    // over the line were white specks all over the dark woods below it.
+    const soft = clamp(px.div(METER).sub(20), 0, 90);
+    snow.assign(smoothstep(W.snowLine.sub(110).sub(soft), W.snowLine.add(190).add(soft), meters.add(snowRagged(world.xz, px)).sub(float(1).sub(nrm.y).mul(500))).mul(smoothstep(0.5, 0.78, nrm.y)).mul(land));
     const lit = max(dot(nrm, u.sunDirection), 0).mul(0.5).add(0.62);
     color.assign(mix(color, vec3(0.86, 0.89, 0.94).mul(lit), snow.mul(0.95)));
   });
@@ -410,11 +413,17 @@ export function weatherGround(color: N, ground: N, world: N, nrm: N, px: N, wate
 // Drifts of every size, each turned from the one before and the large ones
 // pulled about by a wider noise: from one square-celled noise (180 m) alone,
 // a plateau near the snow line was torn foam with straight edges.
-const snowRagged = (ground: N): N => {
+// Each size goes away before it is smaller than a couple of pixels (`px`:
+// world units a pixel spans; none given: all of them).
+const snowRagged = (ground: N, px?: N): N => {
   const p: N = ground.div(METER);
   const pull: N = vec2(noise(p.div(430)), noise(p.div(430).add(71))).sub(0.5).mul(1.6);
   const turned = (k: number, c: number, s: number): N => vec2(p.x.mul(c).sub(p.y.mul(s)), p.x.mul(s).add(p.y.mul(c))).div(k);
-  return noise(turned(260, 0.8, 0.6).add(pull)).sub(0.5).mul(170).add(noise(turned(83, 0.43, -0.9).add(pull)).sub(0.5).mul(95)).add(noise(turned(24, 0.95, 0.31)).sub(0.5).mul(60));
+  const drift = (at: N, size: number, metres: number): N => {
+    const n: N = noise(at).sub(0.5).mul(metres);
+    return px ? n.mul(float(1).sub(smoothstep(size * 0.15 * METER, size * 0.5 * METER, px))) : n;
+  };
+  return drift(turned(260, 0.8, 0.6).add(pull), 260, 170).add(drift(turned(83, 0.43, -0.9).add(pull), 83, 95)).add(drift(turned(24, 0.95, 0.31), 24, 60));
 };
 
 
