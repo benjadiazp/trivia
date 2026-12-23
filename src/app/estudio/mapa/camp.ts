@@ -108,6 +108,9 @@ export function createCamp(o: CampOptions) {
   let pools: THREE.Mesh[] = [];
   // The ground they were set on, as the terrain was drawn then.
   let poolsOn: object | null = null;
+  // Its palms, there whatever the year; the story's camp adds the people.
+  let palms: ModelInstance[] = [];
+  const OASIS_RANGE = 9000;
   const dropPools = () => {
     for (const m of pools) {
       group.remove(m);
@@ -198,7 +201,6 @@ export function createCamp(o: CampOptions) {
       manna.geometry.dispose();
       manna = null;
     }
-    dropPools();
     stopFires();
     altarSmoke?.();
     altarSmoke = null;
@@ -404,19 +406,41 @@ export function createCamp(o: CampOptions) {
       fixed.push(at(l.meeting[0], l.meeting[1], "tent", Math.atan2(-l.meeting[0], -l.meeting[1]), 1.5));
     }
     if (l.stay.oasis) {
-      const drawn = o.drawnGround?.(l.cx, l.cz);
-      const ground = drawn?.at ?? o.groundAt;
-      poolsOn = drawn?.key ?? null;
-      fixed.push(...oasisPalms(world, ground), ...oasisPeople(world, ground));
-      dropPools();
-      const g = springMeshes((e, s) => ground(...world(e, s)) / METER);
-      pools = [new THREE.Mesh(g.bank, bankMaterial), new THREE.Mesh(g.water, poolMaterial)];
-      for (const m of pools) {
-        m.position.set(l.cx, 0, l.cz);
-        m.scale.setScalar(METER);
-        group.add(m);
-      }
+      fixed.push(...oasisPeople(world, o.drawnGround?.(l.cx, l.cz).at ?? o.groundAt));
     }
+  };
+
+  // --- Elim's springs and palms (Éxodo 15:27), also outside its story ---
+  const [oasisX, oasisZ] = o.project(...SITES.elim.center);
+  const atOasis = (e: number, s: number): [number, number] => [oasisX + e * METER, oasisZ + s * METER];
+  const standOasis = () => {
+    const drawn = o.drawnGround?.(oasisX, oasisZ);
+    const ground = drawn?.at ?? o.groundAt;
+    poolsOn = drawn?.key ?? null;
+    palms = oasisPalms(atOasis, ground);
+    dropPools();
+    const g = springMeshes((e, s) => ground(...atOasis(e, s)) / METER);
+    pools = [new THREE.Mesh(g.bank, bankMaterial), new THREE.Mesh(g.water, poolMaterial)];
+    for (const m of pools) {
+      m.position.set(oasisX, 0, oasisZ);
+      m.scale.setScalar(METER);
+      group.add(m);
+    }
+  };
+  /** Set down when the camera comes near, and again when the ground under it is drawn at another level. True when it changed. */
+  const keepOasis = () => {
+    const near = Math.hypot(eye.x - oasisX, eye.z - oasisZ) < OASIS_RANGE * METER;
+    if (!near && !pools.length) return false;
+    if (!near) {
+      dropPools();
+      palms = [];
+    } else if (pools.length && (o.drawnGround?.(oasisX, oasisZ).key ?? null) === poolsOn) return false;
+    else {
+      standOasis();
+      if (layout?.stay.oasis) placeFixed();
+    }
+    o.changed(false);
+    return true;
   };
 
   // --- Building the blocks' meshes ---
@@ -699,6 +723,10 @@ export function createCamp(o: CampOptions) {
     },
     /** The ground changed (a fine tile came, the relief changed): stand everything on it again. */
     reground() {
+      if (pools.length) {
+        standOasis();
+        if (!layout) o.changed(false);
+      }
       if (!layout) return;
       epoch++;
       // The near tents are placed again on the new ground.
@@ -718,13 +746,18 @@ export function createCamp(o: CampOptions) {
     },
     /** The copies for the model layer: the tabernacle, the nearest tents, the people and the flocks. */
     instances(): ModelInstance[] {
-      if (!layout || !shown) return [];
+      if (!shown) return [];
+      if (!layout) return palms;
       // The tabernacle taken down, and its carts gone with it (Números 10:17).
-      return [...((struck?.tabernacle ?? 0) >= 1 ? [] : fixed), ...near, ...patchModels];
+      return [...((struck?.tabernacle ?? 0) >= 1 ? [] : fixed), ...palms, ...near, ...patchModels];
     },
     /** Whether a world point is inside the camp (no trees or grass there). */
     contains(x: number, z: number) {
-      if (!layout || !shown) return false;
+      if (!shown) return false;
+      const e = (x - oasisX) / METER;
+      const s = (z - oasisZ) / METER;
+      if (Math.abs(e) < 90 && Math.abs(s) < 90 && inSpring(e, s)) return true;
+      if (!layout) return false;
       return occupiedAt((x - layout.cx) / METER, (z - layout.cz) / METER);
     },
     /**
@@ -741,12 +774,14 @@ export function createCamp(o: CampOptions) {
           o.changed(true);
         }
       }
-      if (!layout || !shown) return false;
-      const l = layout;
+      if (!shown) return false;
       o.camera.getWorldPosition(eye);
+      const moved = keepOasis();
+      if (!layout) return moved;
+      const l = layout;
       const now = performance.now() / 1000;
       const night = 1 - THREE.MathUtils.smoothstep(sunAt(hour).y, -0.18, 0.02);
-      let changed = false;
+      let changed = moved;
       const start = performance.now();
       eyeHeight = Math.max(0, eye.y - o.groundAt(eye.x, eye.z));
       // Blocks: the far ones as rows, nearer as small tents, the cells near
@@ -762,12 +797,6 @@ export function createCamp(o: CampOptions) {
           const [x, z] = world(b.e0 + b.size / 2, b.s0 + b.size / 2);
           if (o.drawnGround(x, z).key !== b.drawnKey) b.epoch = -1;
         }
-      }
-      // The pools and palms too, when the ground under them is drawn at another level.
-      if (pools.length && o.drawnGround && o.drawnGround(l.cx, l.cz).key !== poolsOn) {
-        placeFixed();
-        o.changed(false);
-        changed = true;
       }
       const want: { b: Block; tier: number; d: number }[] = [];
       for (const b of [...blocks, ...cellBlocks.values()]) {
@@ -917,6 +946,7 @@ export function createCamp(o: CampOptions) {
     },
     dispose() {
       clear();
+      dropPools();
       stopLaying();
       stop(preparing);
       worker?.terminate();

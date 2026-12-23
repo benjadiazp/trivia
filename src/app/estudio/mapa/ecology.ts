@@ -33,6 +33,8 @@ export type EcologyContext = {
    * data, ~440 m, elsewhere).
    */
   heightAt: (x: number, z: number) => number;
+  /** The same from the coarse map alone, whatever finer tiles have loaded. */
+  coarseHeightAt: (x: number, z: number) => number;
   /** The ground loaded at this world point: 0 the coarse data, 1 a fine tile, 2 an ultra one. */
   fineAt: (x: number, z: number) => number;
   /** What the photo says the land is, bilinear (water 0-1). */
@@ -316,16 +318,19 @@ export function createEcology(ctx: EcologyContext) {
   // the year's towns appear).
   let roadKey = "";
   let roads = roadIndex([]);
+  let roadLines: [number, number][][] = [];
+  let roadChanges = 0;
 
   let stamps = 0;
 
   // Its middle and its four corners: a tile across the edge of two ground
   // tiles, or worked out on a fine one before the ultra one came, is worked
   // out again too (with a yes or no for the middle it kept the older heights,
-  // so what grew there depended on what had loaded first).
+  // so what grew there depended on what had loaded first). And the four
+  // corners of the 600 m beyond it that its hollows are read from.
   const fineness = (tx: number, tz: number) => {
     let sum = 0;
-    for (const [u, v] of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]]) sum += ctx.fineAt((tx + u) * ECO_TILE, (tz + v) * ECO_TILE);
+    for (const [u, v] of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1], [-1.2, -1.2], [2.2, -1.2], [-1.2, 2.2], [2.2, 2.2]]) sum += ctx.fineAt((tx + u) * ECO_TILE, (tz + v) * ECO_TILE);
     return sum;
   };
   const build = (tx: number, tz: number): Tile => buildTile(tx, tz, ecoHeights(ctx.heightAt, tx, tz), fineness(tx, tz), ++stamps, ctx);
@@ -360,11 +365,13 @@ export function createEcology(ctx: EcologyContext) {
    * The fields at a point, read straight from the ground and the map's land
    * (no tile): for the far woods (vegetation.ts), where a tile's hollows and
    * its search for water nearby would cost too much over 12 km. No hollows;
-   * wet only where the point itself is water.
+   * wet only where the point itself is water. By the coarse map's heights
+   * alone: a far tile is kept for good once planted, and by the finest ground
+   * loaded it depended on which tiles had come when the camera first saw it.
    */
   const coarse = (x: number, z: number, into: Fields): Fields => {
     const [lat, lon] = ctx.unproject(x, z);
-    return coarseFrom(lat, lon, ctx.heightAt(x, z), ctx.heightAt(x + COARSE_D, z), ctx.heightAt(x, z + COARSE_D), ctx, into);
+    return coarseFrom(lat, lon, ctx.coarseHeightAt(x, z), ctx.coarseHeightAt(x + COARSE_D, z), ctx.coarseHeightAt(x, z + COARSE_D), ctx, into);
   };
 
   // Changes when tiles are let go (finer ground, a new elevation): a tile a
@@ -396,8 +403,13 @@ export function createEcology(ctx: EcologyContext) {
       if (key === roadKey) return false;
       roads = yield* roadIndexSteps(lines);
       roadKey = key;
+      roadLines = lines;
+      roadChanges++;
       return true;
     },
+    /** The year's roads themselves (world x, z), and a number that grows as they change. */
+    roadLines: () => roadLines,
+    roadChanges: () => roadChanges,
     /** Distance to the nearest road of the year (world units), up to ~100 m; Infinity beyond. */
     roadDistance: (x: number, z: number) => roads.distance(x, z),
     /** 0-1: how much people use the land here (1 at a town's edge, 0 beyond its reach). */
@@ -441,13 +453,17 @@ export function createEcology(ctx: EcologyContext) {
     heightsOf: (tx: number, tz: number) => ({ hs: ecoHeights(ctx.heightAt, tx, tz), fine: fineness(tx, tz) }),
     /**
      * A tile the worker built from heightsOf, kept unless one was built here
-     * meanwhile or the ground changed since (`at`: epoch() when asked).
-     * Its stamp is given here. False: not kept.
+     * meanwhile or the ground changed since (`at`: epoch() when asked, which
+     * tells nothing of a tile that was not here to be let go: so finer ground
+     * under it is looked for too). Its stamp is given here. False: not kept,
+     * and what was planted by it is not to be used.
      */
     adopt(tx: number, tz: number, t: Omit<EcoTile, "stamp">, at: number) {
       const key = `${tx},${tz}`;
       if (at !== epoch) return false;
-      if (tiles.has(key)) return true;
+      const here = tiles.get(key);
+      if (here) return here.fine === t.fine;
+      if (fineness(tx, tz) > t.fine) return false;
       tiles.set(key, { ...t, stamp: ++stamps });
       if (tiles.size > 600) tiles.delete(tiles.keys().next().value!);
       return true;
@@ -456,20 +472,19 @@ export function createEcology(ctx: EcologyContext) {
     coarseHeights(xs: Float64Array, zs: Float64Array) {
       const out = new Float64Array(xs.length * 3);
       for (let i = 0; i < xs.length; i++) {
-        out[i * 3] = ctx.heightAt(xs[i], zs[i]);
-        out[i * 3 + 1] = ctx.heightAt(xs[i] + COARSE_D, zs[i]);
-        out[i * 3 + 2] = ctx.heightAt(xs[i], zs[i] + COARSE_D);
+        out[i * 3] = ctx.coarseHeightAt(xs[i], zs[i]);
+        out[i * 3 + 1] = ctx.coarseHeightAt(xs[i] + COARSE_D, zs[i]);
+        out[i * 3 + 2] = ctx.coarseHeightAt(xs[i], zs[i] + COARSE_D);
       }
       return out;
     },
     landData: () => ctx.landData ?? null,
-    /** ?depurar: a tile as kept (built here or by the worker) against one worked out here now; null: none kept. */
+    /** ?depurar: a tile as kept (built here or by the worker) against one worked out here now; null: none kept, or finer ground has come and it waits to be let go (refine). */
     verify(tx: number, tz: number) {
       const t = tiles.get(`${tx},${tz}`);
-      if (!t) return null;
+      if (!t || fineness(tx, tz) !== t.fine) return null;
       const again = build(tx, tz);
       stamps--;
-      if (again.fine !== t.fine) return false;
       for (const k of ["h", "gx", "gz", "valley", "wet", "green", "sand", "water", "rift"] as const) {
         const a = t[k];
         const b = again[k];

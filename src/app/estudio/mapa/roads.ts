@@ -49,7 +49,7 @@ const LINE = 1.2;
 /** Texels across the ring that follows the camera (its box spans 2× the ring's radius). */
 const NEAR_WIDTH = 2048;
 /** A road's half width on the ground, in metres, by kind. */
-const HALF_M = { paved: 3.5, dirt: 3, track: 1.6 };
+const HALF_M = { paved: 3.5, dirt: 3, track: 1.6, path: 2.1 };
 
 export const roadUniforms = {
   roadMask: { value: null as THREE.Texture | null },
@@ -78,6 +78,8 @@ export type RoadPainter = {
   gpuMaterial: () => THREE.Material;
 };
 
+/** The hamlets' paths and trodden ground (x, z, radius) in the country round the view (countryside.ts); the key changes with them. */
+export type Trodden = { key: string; lines: [number, number][][]; patches: [number, number, number][] };
 type Line = { points: [number, number][]; width: number };
 export type PaintTown = RoadTown & { streets: Line[]; exits: Line[]; paved: boolean; /** Its market square: x, z, radius. */ plaza?: [number, number, number] };
 
@@ -133,7 +135,7 @@ export function createRoads(
   type Quads = { pos: number[]; seg: number[]; info: number[]; clip: number[]; idx: number[] };
   const newQuads = (): Quads => ({ pos: [], seg: [], info: [], clip: [], idx: [] });
   /** One stretch of road as a quad grown by the soft edge on every side (round ends), in some mask's texels. */
-  const pushQuad = (q: Quads, ax: number, ay: number, bx: number, by: number, half: number, kind: number, rect: THREE.Vector4) => {
+  const pushQuad = (q: Quads, ax: number, ay: number, bx: number, by: number, half: number, kind: number, rect: THREE.Vector4, seed = 0) => {
     const reach = half + 1;
     const len = Math.hypot(bx - ax, by - ay) || 1;
     const ux = ((bx - ax) / len) * reach;
@@ -147,7 +149,7 @@ export function createRoads(
     ]) {
       q.pos.push(x, y, 0);
       q.seg.push(ax, ay, bx, by);
-      q.info.push(half, kind, 0, 0);
+      q.info.push(half, kind, seed, 0);
       q.clip.push(rect.x, rect.y, rect.x + rect.z, rect.y + rect.w);
     }
     q.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -238,7 +240,7 @@ export function createRoads(
     return routed;
   };
   const ring = { radius: 0, texel: 0, roads: 0, streets: 0 };
-  const drawRing = (cx: number, cz: number, radius: number, townsKey: number) => {
+  const drawRing = (cx: number, cz: number, radius: number, trodden: Trodden) => {
     if (!painter || !nearTarget || !maskMesh) return;
     const texel = (2 * radius) / NEAR_WIDTH;
     const rect = roadUniforms.roadNearRect.value;
@@ -246,14 +248,14 @@ export function createRoads(
     const toY = (z: number) => (z - (cz - radius)) / texel;
     const q = newQuads();
     /** A line's stretches inside the ring's box, `half` texels to each side; how many. */
-    const lay = (points: [number, number][], kind: number, half: number) => {
+    const lay = (points: [number, number][], kind: number, half: number, seed = 0) => {
       const r = radius + (half + 1) * texel;
       let n = 0;
       for (let k = 0; k < points.length - 1; k++) {
         const [ax, az] = points[k];
         const [bx, bz] = points[k + 1];
         if (Math.min(ax, bx) > cx + r || Math.max(ax, bx) < cx - r || Math.min(az, bz) > cz + r || Math.max(az, bz) < cz - r) continue;
-        pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), half, kind, rect);
+        pushQuad(q, toX(ax), toY(az), toX(bx), toY(bz), half, kind, rect, seed);
         n++;
       }
       return n;
@@ -264,6 +266,10 @@ export function createRoads(
       const half = Math.max(0.6, ((kind === 2 ? HALF_M.track : kind === 1 ? HALF_M.paved : HALF_M.dirt) * METER) / texel);
       for (const run of runs) ring.roads += lay(run, kind, half);
     }
+    // The hamlets' paths, and the ground trodden bare round their houses
+    // (kind 5: a ragged patch, no way with a middle and edges).
+    for (const line of trodden.lines) lay(line, 2, Math.max(0.8, (HALF_M.path * METER) / texel));
+    for (const [x, z, r] of trodden.patches) lay([[x - METER, z], [x + METER, z]], 5, Math.max(0.6, r / texel), (Math.abs(x + z) * 977) % 6.28);
     // The towns' streets (kind 3, or 4 paved: the blue channel) and the
     // roads out of their gates (dirt). From farther than this the shader
     // has faded the streets out (webgpu/ground.ts `lanes`).
@@ -303,7 +309,7 @@ export function createRoads(
       return { key, list: [...list.flatMap((r) => r.runs), ...towns.flatMap((t) => t.exits.map((e) => exitWay(e.points, t)))] };
     },
     /** The ring of the near mask follows the camera's target when it is close. `townsKey` grows as towns build (towns.ts version): the roads go round them. */
-    update(target: THREE.Vector3, distance: number, townsKey = 0) {
+    update(target: THREE.Vector3, distance: number, townsKey = 0, trodden: Trodden = { key: "", lines: [], patches: [] }) {
       if (distance > 2.5 || roadUniforms.roadOn.value < 0.5) {
         roadUniforms.roadNearOn.value = 0;
         ringKey = "";
@@ -313,11 +319,11 @@ export function createRoads(
       const level = Math.pow(1.5, Math.round(Math.log(Math.max(distance, 0.01)) / Math.log(1.5)));
       const radius = Math.max(0.12, level * 3);
       const cell = radius / 3;
-      const key = `${shown}|${townsKey}|${Math.round(target.x / cell)},${Math.round(target.z / cell)},${radius.toFixed(3)}`;
+      const key = `${shown}|${townsKey}|${trodden.key}|${Math.round(target.x / cell)},${Math.round(target.z / cell)},${radius.toFixed(3)}`;
       if (key === ringKey) return false;
       ringKey = key;
       // The box centred on the cell, not the camera: panning inside it is free.
-      drawRing(Math.round(target.x / cell) * cell, Math.round(target.z / cell) * cell, radius, townsKey);
+      drawRing(Math.round(target.x / cell) * cell, Math.round(target.z / cell) * cell, radius, trodden);
       return true;
     },
     /**

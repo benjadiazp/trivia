@@ -20,6 +20,8 @@ export type GroundCoverContext = {
   landAt: (x: number, z: number) => { green: number; sand: number; water: boolean; open: number };
   /** Inside a town's buildings and streets: nothing grows there. */
   inTown: (x: number, z: number) => boolean;
+  /** Told each frame where the patch is, how far it reaches (world units) and how much of it shows: the ground paints the shrubs beyond it. */
+  round: (x: number, z: number, reach: number, shown: number) => void;
   /** The stones' and shrubs' node material (webgpu/cover.ts). */
   gpu: typeof import("./webgpu/cover").coverNodeMaterial;
 };
@@ -195,12 +197,14 @@ export function createGroundCover(ctx: GroundCoverContext) {
       // From some 300 m down, fully from 150 m.
       const fade = 1 - THREE.MathUtils.smoothstep(distance, 0.015, 0.03);
       group.visible = fade > 0.01;
+      ctx.round(target.x, target.z, PATCH, 0);
       uniforms.coverFade.value = fade;
       if (!group.visible) return false;
       uniforms.coverCenter.value.set(target.x, target.z);
       refill.near(target.x, target.z, PATCH * 0.15);
       // After a cut the maps are another place's: nothing until these are in.
       if (!refill.covers(target.x, target.z, PATCH * 0.35)) group.visible = false;
+      else ctx.round(target.x, target.z, PATCH, fade);
       return false;
     },
     /** The ground changed (finer tiles, relief): stand everything on it again. */
