@@ -4,6 +4,7 @@ import { gunzipSync } from "zlib";
 import { events, existsAt, features, journeys, placeById, places, whenOf } from "../src/app/estudio/mapa/atlas.mjs";
 import { ADAN_YEAR, CREATION_PERIODS, TIMELINE, TIMELINE_STEPS, posToYear } from "../src/app/estudio/years.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
+import { SPOTS, townOver } from "../src/app/estudio/mapa/stageSpots.mjs";
 import { shotProblems } from "../src/app/estudio/mapa/shots.mjs";
 import { landmarkProblems } from "./check-landmarks.mjs";
 import { territoryProblems } from "./check-territories.mjs";
@@ -171,6 +172,9 @@ for (const j of journeys) {
       if (e.type === "stage") {
         if (!["ladder", "chariot", "baptism", "lazarus", "gethsemane", "golgotha"].includes(e.scene)) problems.push(`${j.id} step ${i}: stage scene "${e.scene}" unknown`);
         if (s.scene?.scale !== 1) problems.push(`${j.id} step ${i}: a stage step needs scene.scale 1`);
+        // On open ground: a town whose outline grew over it would stand its houses among the people.
+        const over = SPOTS[e.scene] && townOver(e.scene, s.year ?? s.around, townData, places);
+        if (over) problems.push(`${j.id} step ${i}: stage "${e.scene}" stands inside ${over} in ${s.year ?? s.around} (stageSpots.mjs SPOTS)`);
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
       if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);
