@@ -20,9 +20,9 @@ import type { MusicPlan } from "./score";
 import type { Struck } from "./camp";
 import type { VfxKind } from "./vfx";
 import { createGabaon, type GabaonPhase } from "./gabaon";
-import { createBabylon, type BabylonStage } from "./babylon";
+import { createBabylon, type Babylon, type BabylonStage } from "./babylon";
 import { createTales, type TaleScene } from "./tales";
-import { createStages, type StageScene } from "./stages";
+import { createStages, type StageScene, type Stages } from "./stages";
 import { JERICHO, sceneSeconds } from "./storyTimes";
 
 type LatLon = [number, number];
@@ -385,6 +385,8 @@ export type StoryPlayer = {
    * warmLater) instead of in a story's first frames.
    */
   kit: () => THREE.Object3D[];
+  /** Makes what the fall of Babilonia shows, in steps; gives it, to warm. */
+  hall: () => Generator<unknown, THREE.Object3D, undefined>;
   dispose: () => void;
 };
 
@@ -438,11 +440,18 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   // The battle for Gabaón: its armies, storm, cave and sky (gabaon.ts).
   const gabaon = createGabaon(ctx);
   // The fall of Babilonia: the river's level, the hall, the writing, the troops (babylon.ts).
-  const babylon = createBabylon(ctx);
+  // Made when its year comes or its first step starts (its hall's furniture
+  // after, in steps: `hall`, below): it was 56-70 ms and ~10 MB of every
+  // opening of the map.
+  let babylon: Babylon | null = null;
+  const babylonMade = () => (babylon ??= createBabylon(ctx));
   // The stories told with the weather (tales.ts).
   const tales = createTales(ctx);
   // The accounts staged at their place (stages.ts).
-  const stages = createStages(ctx);
+  // Made in idle time after the map opens (`kit`), or by the first of them
+  // played before that: their props were 26-48 ms of the opening.
+  let stages: Stages | null = null;
+  const stagesMade = () => (stages ??= createStages(ctx));
   const altar = createInscribedAltar(ctx);
 
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
@@ -505,11 +514,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const g = step.effects.find((e): e is Extract<Effect, { type: "gabaon" }> => e.type === "gabaon");
     if (g) gabaon.begin(g.phase);
     const bab = step.effects.find((e): e is Extract<Effect, { type: "babylon" }> => e.type === "babylon");
-    if (bab) babylon.begin(bab.stage);
+    if (bab) babylonMade().begin(bab.stage);
     const tale = step.effects.find((e): e is Extract<Effect, { type: "tale" }> => e.type === "tale");
     if (tale) tales.begin(tale.scene);
     const stage = step.effects.find((e): e is Extract<Effect, { type: "stage" }> => e.type === "stage");
-    if (stage) stages.begin(stage.scene);
+    if (stage) stagesMade().begin(stage.scene);
     return {
       stage: stage?.scene,
       tale: tale?.scene,
@@ -648,7 +657,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const byRef = (ref: SubjectRef | undefined): Subject => {
       if (ref == null) return placeAt(step.to);
       if (Array.isArray(ref)) return placeAt(ref);
-      const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylon.subject(ref, b.babylon)) || (b.tale && tales.subject(ref, b.tale, s / 1.8)) || (b.stage && stages.subject(ref, b.stage));
+      const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylonMade().subject(ref, b.babylon)) || (b.tale && tales.subject(ref, b.tale, s / 1.8)) || (b.stage && stagesMade().subject(ref, b.stage));
       if (own) return own;
       switch (ref) {
         case "@inscription": {
@@ -911,7 +920,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     }
 
     if (b.walls) jericho(step.to, b.walls, t, live);
-    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylon.at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : b.stage ? stages.at(b.stage, t, live) : null;
+    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylonMade().at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : b.stage ? stagesMade().at(b.stage, t, live) : null;
 
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
@@ -958,9 +967,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     if (fallenTown) ctx.fallWalls(fallenTown, null);
     fallenTown = null;
     gabaon.clear();
-    babylon.clear();
+    babylon?.clear();
     tales.clear();
-    stages.clear();
+    stages?.clear();
     if (altar.group.visible) {
       altar.clear();
       ctx.note?.(null);
@@ -1062,13 +1071,20 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     stop,
     settle,
     startedAt: () => running?.start ?? performance.now(),
-    kit: () => [group, gabaon.group, babylon.group, tales.group, stages.group, altar.group],
+    /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
+    kit: () => [group, gabaon.group, tales.group, stagesMade().group, altar.group],
+    *hall() {
+      const b = babylonMade();
+      do yield;
+      while (!b.furnish());
+      return b.group;
+    },
     dispose() {
       stop();
       gabaon.dispose();
-      babylon.dispose();
+      babylon?.dispose();
       tales.dispose();
-      stages.dispose();
+      stages?.dispose();
       altar.dispose();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
       for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();

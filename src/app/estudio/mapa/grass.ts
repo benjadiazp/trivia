@@ -14,8 +14,11 @@ import * as THREE from "three";
 import { METER } from "./models";
 import { lifeTime } from "./life";
 import { BUDGET } from "./memory";
+import { createRefill, type FrameWork } from "./frameWork";
 
 export type GrassContext = {
+  /** The frame's building budget: the maps are filled in parts. */
+  work: FrameWork;
   groundAt: (x: number, z: number) => number;
   /** How much grass grows at a world spot, 0 to 1. */
   densityAt: (x: number, z: number) => number;
@@ -160,12 +163,12 @@ export function createGrass(ctx: GrassContext) {
   mesh.add(near, far, crops);
   mesh.visible = false;
 
-  let filled: { x: number; z: number } | null = null;
   // No field in the patch: the stalks' layer isn't drawn at all.
-  let anyCrop = false;
-  const fill = (cx: number, cz: number) => {
-    anyCrop = false;
-    for (let j = 0; j < TEX; j++)
+  // The GPU keeps the old maps until the last step sends the new ones whole.
+  function* fillSteps(cx: number, cz: number): Generator<unknown, void, undefined> {
+    let anyCrop = false;
+    for (let j = 0; j < TEX; j++) {
+      if (j && j % 6 === 0) yield;
       for (let i = 0; i < TEX; i++) {
         const x = cx + (i / (TEX - 1) - 0.5) * SPAN;
         const z = cz + (j / (TEX - 1) - 0.5) * SPAN;
@@ -183,14 +186,15 @@ export function createGrass(ctx: GrassContext) {
           cropColor[n * 4 + 3] = 255;
         }
       }
+    }
     heightTex.needsUpdate = true;
     densityTex.needsUpdate = true;
     cropTex.needsUpdate = true;
     crops.visible = anyCrop;
     cropColorTex.needsUpdate = true;
     uniforms.grassTexCenter.value.set(cx, cz);
-    filled = { x: cx, z: cz };
-  };
+  }
+  const refill = createRefill(ctx.work, "grass", fillSteps);
 
   return {
     mesh,
@@ -204,15 +208,17 @@ export function createGrass(ctx: GrassContext) {
       uniforms.grassFade.value = fade;
       if (!mesh.visible) return false;
       uniforms.grassCenter.value.set(target.x, target.z);
-      if (filled && Math.hypot(target.x - filled.x, target.z - filled.z) < PATCH * 0.15) return false;
-      fill(target.x, target.z);
-      return true;
+      refill.near(target.x, target.z, PATCH * 0.15);
+      // After a cut the maps are another place's: nothing until these are in.
+      if (!refill.covers(target.x, target.z, PATCH * 0.35)) mesh.visible = false;
+      return false;
     },
     /** The ground changed (relief, finer tiles): stand the blades on it again. */
     reground() {
-      if (filled) fill(filled.x, filled.z);
+      refill.again();
     },
     dispose() {
+      refill.dispose();
       for (const m of [near, far, crops]) {
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();

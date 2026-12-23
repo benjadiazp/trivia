@@ -673,3 +673,4 @@ export function createStages(ctx: StageContext) {
     },
   };
 }
+export type Stages = ReturnType<typeof createStages>;
