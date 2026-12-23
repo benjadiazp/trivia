@@ -424,7 +424,17 @@ Heights below are true metres (what is drawn near the camera is 1.5 times that).
   ground (they stopped at the court's base before). The masonry's wide
   variation is laid across each face: laid over the ground it drew every
   tall wall in upright streaks.
-- **Shadow pieces** (castPieces.ts): cut twice, small ones by place for the
-  nearest map only, large ones by count for the wide maps. Small pieces in
-  every map, or an index sorted by square (28 MB), cost more than they
-  saved. SHADOWNUMBERS
+- **Shadow pieces** (castPieces.ts): cut twice, by squares of 160 m for the
+  nearest map (a sorted list of triangles, 12 bytes each, only near the camera:
+  about 1.6 MB at Jerusalén) and by count for the wide maps. In the nearest
+  map, counted from its camera's bounds with `?sombras=1` at 30 E.C.: on
+  Jerusalén's street 10 draws of 115,000 triangles -> 11 of 47,000; before the
+  temple mount 10 -> 26 draws, 115,000 -> 76,000; by Herodes' palace from
+  300 m 10 -> 31 draws, 115,000 -> 89,000. The wide maps draw 12 pieces of
+  134,000 (the temple mount has more triangles). Squares in every map for
+  every town cost 28 MB and hundreds of draws.
+- **Draws and triangles** at the same cameras, before -> after: the steep
+  quarter from above 155 -> 152 and 4.58 -> 4.39 M; Jerusalén's street
+  219 -> 234 and 5.26 -> 5.11 M; from 300 m 132 -> 134 and 2.94 -> 2.73 M; from
+  1 km 128 -> 129 and 3.83 -> 3.61 M; Babilonia from 1 km 79 -> 78 and
+  4.16 -> 4.02 M. The frame time was not measured: the PC was in use.
