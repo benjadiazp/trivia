@@ -94,7 +94,7 @@ import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections 
  * close-up ground takes its tint from natural soil instead of the photo's
  * grey of concrete and roofs.
  */
-/** ?depurar: one part of the close-up ground off (1 the pictures, 2 the fine noise, 3 the whole close-up layer, 4 the rivers and lakes), to find where a look comes from. */
+/** ?depurar: one part of the close-up ground off (1 the pictures, 2 the fine noise, 3 the whole close-up layer, 4 the rivers and lakes, 5 the territories' colours), to find where a look comes from. */
 export const groundView = uniform(0);
 /** ?depurar: the close-up ground's relief by hand: x bump, y hollows' shade, z the pictures' contrast, w spare (1 = as drawn). */
 export const soilTune = uniform(new THREE.Vector4(1, 1, 1, 1));
@@ -243,6 +243,7 @@ const field = {
 const terr = {
   on: shared(territoryUniforms.territoryOn, 0),
   mode: shared(territoryUniforms.territoryMode, 0),
+  above: shared(territoryUniforms.territoryAbove, 1),
   wideBox: shared(territoryUniforms.territoryWideBox, new THREE.Vector4()),
   detailBox: shared(territoryUniforms.territoryDetailBox, new THREE.Vector4()),
   size: shared(territoryUniforms.territorySize, new THREE.Vector4()),
@@ -952,9 +953,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const palette: N = paletteT.load(ivec2(id.mul(255).add(0.5).floor(), 0));
       // The maps' tints are pale: livelier with "Territorios" on.
       const pal: N = vec4(clamp(mix(vec3(dot(palette.rgb, vec3(0.333))), palette.rgb, terr.mode.mul(1.2).add(1)), 0, 1), palette.a);
-      const has: N = step(0.002, id);
       // The one whose card is open or under the pointer (territories.ts), over the faint look too («¿Qué es esto?»).
       const emph: N = clamp(pal.a.sub(0.51).mul(2), 0, 1);
+      // With the camera near the ground only the chosen one (territories.ts setEyeHeight).
+      const has: N = step(0.002, id).mul(max(terr.above, emph)).mul(select(groundView.equal(5), float(0), float(1)));
       const land = float(1).sub(max(water, sea));
       const wash: N = mix(mix(0.08, 0.18, land), mix(0.16, 0.36, land), terr.mode).add(emph.mul(0.25)).mul(smoothstep(0.001, 0.008, px)).mul(has);
       color.assign(mix(color, color.mul(0.6).add(pal.rgb.mul(0.55)), wash));

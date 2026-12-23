@@ -30,10 +30,13 @@ const RETRY_AFTER = [500, 2000, 8000];
  * A wrapper for draws on `renderer`: within it, the render objects `accept`
  * takes get their pipelines asynchronously; `ready` runs as each such
  * pipeline arrives (to draw again when the map is still). `off`: draw as three does.
+ * The wrapper returns whether everything was drawn: false when an object was
+ * left out and its pipeline is still to come (one that failed for good isn't
+ * waited for).
  */
 export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?: THREE.Object3D }) => boolean, ready: () => void, off = false) {
   const pipelines = (renderer as unknown as { _pipelines?: Pipelines })._pipelines;
-  if (off || !pipelines?.updateForRender || !pipelines.getForRender) return (draw: () => void) => draw();
+  if (off || !pipelines?.updateForRender || !pipelines.getForRender) return (draw: () => void) => (draw(), true);
   const own = pipelines.updateForRender;
   const backend = renderer.backend as unknown as Backend;
   const failed = new WeakMap<object, { tries: number; at: number }>();
@@ -57,17 +60,24 @@ export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?
     void pending[pending.length - 1]?.then(() => (f.at = performance.now()));
   };
   let waiting = 0;
+  // Objects left out so far, their pipelines still to come.
+  let left = 0;
   const pending: Promise<unknown>[] = [];
   const patched = function (this: Pipelines, ro: unknown) {
     if (!accept(ro as { scene?: THREE.Object3D })) return own.call(this, ro);
     const pipeline = pipelines.getForRender(ro, pending);
     if (!pending.length) retry(ro, pipeline);
+    if (!backend.get(pipeline).pipeline && (failed.get(pipeline)?.tries ?? 0) < RETRY_AFTER.length) left++;
     for (const p of pending) void p.finally(ready);
     pending.length = 0;
   };
   return (draw: () => void) => {
+    const was = left;
     // Nested (a draw inside a draw): the outer one's patch stays.
-    if (pipelines.updateForRender === patched) return draw();
+    if (pipelines.updateForRender === patched) {
+      draw();
+      return left === was;
+    }
     const before = pipelines.updateForRender;
     pipelines.updateForRender = patched;
     try {
@@ -75,5 +85,6 @@ export function asyncDraws(renderer: THREE.WebGPURenderer, accept: (ro: { scene?
     } finally {
       pipelines.updateForRender = before;
     }
+    return left === was;
   };
 }

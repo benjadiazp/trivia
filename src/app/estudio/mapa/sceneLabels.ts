@@ -54,6 +54,15 @@ const RIVER_SPOTS: Record<string, [number, number][]> = {
   eufrates: [[36.83, 38.02], [35.95, 39.02], [33.64, 42.82], [32.54, 44.42]],
   tigris: [[36.35, 43.13], [33.3, 44.4], [32.5, 45.82]],
 };
+/**
+ * Better points for a land's name than the one the JW map prints it at, best
+ * first. Judea's is by its north edge, so at 30 E.C. its name stood nearer
+ * Sicar, in Samaria, than Jerusalén: here the hills by Belén, the desert's
+ * edge, the low hills, and the wilderness over En-Guedí.
+ */
+const LAND_SPOTS: Record<string, [number, number][]> = {
+  Judea: [[31.66, 35.1], [31.66, 35.34], [31.85, 34.95], [31.55, 35.27]],
+};
 
 export function createSceneLabels(deps: SceneLabelsDeps) {
   const { container, canvas, camera, controls, labels, labelList, places, importance, project, groundY, requestRender } = deps;
@@ -169,7 +178,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     // Traconítide»): with the parts' own names on the map it says nothing new.
     const parts = l.name.split(/, | [ye] /);
     const whole = parts.length > 1 && parts.every((p) => TERRITORY_LABELS.some((o) => o.name === p && o.from <= l.from && o.until >= l.until));
-    return { object, alpha: 0, width: 0, name: l.name, rank, from: l.from, until: l.until, at: [l.at[0], l.at[1]] as [number, number], id, whole, km: LAND_KM[l.kind] ?? 35 };
+    return { object, alpha: 0, width: 0, name: l.name, rank, from: l.from, until: l.until, at: [l.at[0], l.at[1]] as [number, number], id, whole, km: LAND_KM[l.kind] ?? 35, spots: !id && LAND_SPOTS[l.name] ? [...LAND_SPOTS[l.name], [l.at[0], l.at[1]] as [number, number]] : null, spot: -1 };
   });
 
   // Seas first, then lands, deserts, lakes and rivers.
@@ -292,6 +301,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   const ROUTE_APART = 90;
   const RANK: Record<string, number> = { selected: 4, active: 3, past: 1, idle: 0, hidden: -1 };
   const projected = new THREE.Vector3();
+  const anchor = new THREE.Vector3();
   const grid = createScreenGrid();
   let lastLabels = 0;
   let hoverId: string | null = null;
@@ -472,6 +482,29 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const coverDots = (box: readonly [number, number, number, number]) => {
       for (const [, o] of markerOrder) if (o.onScreen && dotUnder(o, ...box)) o.covered = true;
     };
+    /** Moves a land's name to the first of its points that is free now: where it is if it can stay, its map's own point last. */
+    const chooseSpot = (f: (typeof borderLabels)[number]) => {
+      const { spots } = f;
+      const sprite = labels.sprite(`n|${f.name}`, () => textSpec(f.name, spanLook(styles.feature, "nation")));
+      if (!spots || !sprite) return;
+      const last = spots.length - 1;
+      const half = sprite.w / 2;
+      for (const i of f.spot >= 0 && f.spot < last ? [f.spot, ...spots.keys()] : spots.keys()) {
+        const [lat, lon] = spots[i];
+        const p = project(lat, lon);
+        screenOf(anchor.set(p.x, Math.max(0, groundY(lat, lon)) + labelLift, p.y));
+        const box = [sx - half + 2, sy - 11 * u, sx + half - 2, sy + 11 * u] as const;
+        const free = sz < 1 && box[0] > 0 && box[2] < w && box[1] > 0 && box[3] < h && grid.free([...box]) && mayCover(box, true);
+        if (!free && i < last) continue;
+        if (f.spot !== i) {
+          f.spot = i;
+          f.at = [lat, lon];
+          f.object.position.copy(anchor);
+          nationShifts.delete(f);
+        }
+        return;
+      }
+    };
     const placeOthers = (pass: "strong" | "lead" | "rest") => {
       if (pass === "strong") nationsPlaced = true;
       for (const { f, modern: isModern, kind, key } of otherOrder) {
@@ -480,6 +513,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         if (strong !== (pass === "strong") || led.has(f)) continue;
         const lead = pass === "lead";
         if (lead && (isModern || territoriesOn)) continue;
+        if (!isModern && (f as (typeof borderLabels)[number]).spots) chooseSpot(f as (typeof borderLabels)[number]);
         screenOf(f.object.position);
         const x = sx;
         const y = sy;

@@ -43,6 +43,7 @@ import { isLiving } from "./countryside"; // [people hook]
 import { createWakes } from "./wakes"; // [wakes hook, row 32]
 import { SKY, loadColors, fetchHeights as fetchHeightsOff, type FineRegion, type TerrainMeta } from "./terrain";
 import { createCinema } from "./cinema";
+import { releaseLoader } from "./gltf";
 import { masonryStatus, onMasonryMaps } from "./masonry";
 import { buildTerrainOff, disposeTerrainPaint, paintStatus, startTerrainPaint } from "./terrainPaint";
 import { BUDGET } from "./memory";
@@ -1076,6 +1077,7 @@ export async function createMapScene(
     viewDistance: () => camera.position.distanceTo(controls.target),
     glow: pickGlow.set,
     shapeOf: towns.shapeOf,
+    aboard: () => story.aboard(),
     workplaces: () => [...countryside.workplaces(), ...boats.map((b) => b.inst)],
     // With "Territorios" or «¿Qué es esto?» on, the territory under the pointer
     // where nothing stands: its id read at the ground point (territories.ts).
@@ -1733,6 +1735,7 @@ export async function createMapScene(
     // over the whole map they would only show their texture, so they fade.
     const farSky = 1 - THREE.MathUtils.smoothstep(distance, 4, 9);
     const midSky = clearSky * farSky;
+    borders.setEyeHeight(camera.position.y - groundY((camera.position.z - z0) / perLat, (camera.position.x - x0) / perLon));
     // Under the cloud cover of the first days, no fair-weather clouds.
     const fair = pv ? 1 - world!.overcast : 1;
     // The heaped clouds fade from atlas heights too (their specks covered
@@ -1998,12 +2001,27 @@ export async function createMapScene(
   let lastPlayed: StoryStep | null = null;
   let userMoved = false;
   controls.addEventListener("start", () => (userMoved = true));
+  let followedAt = 0;
   const follow = (to: THREE.Vector3) => {
+    // By the time gone, not by the frame: at a few frames a second the camera
+    // fell behind the travellers and the step ended with them under the card.
+    const now = performance.now();
+    const frames = Math.min(500, now - followedAt) / (1000 / 60);
+    followedAt = now;
     if (userMoved || flight) return;
-    const delta = to.clone().add(aside).sub(controls.target).multiplyScalar(0.035);
+    const delta = to.clone().add(aside).sub(controls.target).multiplyScalar(1 - (1 - 0.035) ** frames);
     delta.y = 0;
     controls.target.add(delta);
     camera.position.add(delta);
+  };
+  // A slow opening can freeze through the whole way (shaders compiling), with
+  // no frame to follow in. A view that kept up is left as it is.
+  const arrived = (to: THREE.Vector3) => {
+    if (userMoved || walking || cinema.owns) return;
+    const aim = (flight?.toTarget ?? controls.target).clone();
+    const eye = (flight?.to ?? camera.position).clone();
+    const by = to.clone().add(aside).sub(aim).setY(0);
+    if (by.length() > aim.distanceTo(eye) * 0.2) fly(eye.add(by), aim.add(by));
   };
   // Cinematic shots for the stories (cinema.ts). While they direct the
   // camera, in Cine or not, the place names and the journey lines leave the
@@ -2079,6 +2097,7 @@ export async function createMapScene(
     isWater: (lat, lon) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon),
     frame: (points, distance) => frameView(points, { distance, shiftX: storyShift, shiftY: storyRise }),
     follow,
+    arrived,
     requestRender: () => requestRender(),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     townOutline: (id) => towns.outline(id),
@@ -2358,7 +2377,7 @@ export async function createMapScene(
       storyRise = options?.shiftY ?? 0;
       userMoved = false;
       camp.setStory(step.to, step.year);
-      inspect.setStoryPeople(step.people ?? []);
+      inspect.setStoryPeople(step.people ?? [], step.event);
       names.storyOpen = true;
       const done = story.play(step);
       storyRunning = true;
@@ -2523,6 +2542,7 @@ export async function createMapScene(
       for (const d of disposables) d.dispose();
       names.removeElements();
       sky.dispose();
+      releaseLoader(renderer);
       renderer.dispose();
       renderer.domElement.remove();
       labels.dispose();
