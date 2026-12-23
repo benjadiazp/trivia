@@ -273,8 +273,11 @@ Measured on the GTX 1080 Ti with two other agents on the card.
   light is blurred from was drawn without the dome, and on a second opening
   nothing asked for it again (the hour moved by hand healed it). `sky.ts`
   now draws it again until nothing was left out; `asyncPipelines.ts` says
-  when something was. At rest it stops: 36-39 render passes a frame, 36 with
-  `?pipelines=frame`, which leaves nothing out.
+  when something was. Render passes a frame at rest afterwards: 38 and 51 on
+  a first opening, 39 and 37 on a second, 36 with `?pipelines=frame` (the
+  card was busy). The first opening is no slower: Jerusalén at 1 km settled
+  in 40.6, 46.4 and 44.4 s before and 42.4, 41.7 and 43.4 s after, in turns
+  (`bench:mapa --against`). A second opening's wait was not compared so.
 - **The KTX2 loader's workers** end with the scene (`gltf.ts`
   `releaseLoader`): 7 live workers on every opening, 9 on the second before;
   three's "Multiple active KTX2 loaders" is gone.
@@ -291,3 +294,5 @@ Measured on the GTX 1080 Ti with two other agents on the card.
   `scene.ts` `follow` goes by the clock, and `arrived` brings a view that
   fell behind. After: tags in 4 of 4 fresh openings (two of them slow), 2 of
   2 with the page frozen for 9 s, 2 of 2 at 9 frames a second.
+  Tried on Pablo's second journey only (steps 2 and 6), though every step
+  with travellers ends this way.
