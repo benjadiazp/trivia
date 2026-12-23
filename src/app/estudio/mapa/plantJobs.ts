@@ -57,7 +57,7 @@ const MAX_IN_FLIGHT = 3;
 
 type Inflight = { kind: "near" | "far"; key: string; at: number; sent: number };
 
-export function createPlanter(eco: Ecology, o: { frame: [number, number, number, number]; rift: { lon: number[]; lat: number[] } }) {
+export function createPlanter(eco: Ecology, o: { frame: [number, number, number, number] }) {
   const land = eco.landData();
   const off = typeof Worker === "undefined" || !land || new URLSearchParams(location.search).get("plantas") === "principal";
   let state: "off" | "starting" | "ready" | "failed" = off ? "off" : "starting";
@@ -123,7 +123,7 @@ export function createPlanter(eco: Ecology, o: { frame: [number, number, number,
     // The land kinds copied once (the main thread keeps reading its own);
     // packed there, not here (a loop over every pixel of both pictures).
     const copies = land!.map(({ r, img }) => ({ r: { lon: r.lon, lat: r.lat }, img: { width: img.width, height: img.height, data: img.data.slice() } }));
-    post({ type: "init", land: copies, rift: o.rift, frame: o.frame }, copies.map((c) => c.img.data.buffer as ArrayBuffer));
+    post({ type: "init", land: copies, frame: o.frame }, copies.map((c) => c.img.data.buffer as ArrayBuffer));
     // A worker that never answers: planted here, as before.
     readyTimer = window.setTimeout(() => {
       if (state === "starting") fail("no answer in 8 s");

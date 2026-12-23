@@ -6,13 +6,14 @@
 // back is what the main thread would have made. Only the photo's land kinds
 // are copied here, once.
 import { buildTile, coarseFrom, packLand, sampleTile, smoothLand, ECO_TILE, type EcoTile, type Fields, type LandKind } from "./ecology";
+import { inRift } from "./lakes";
 import { packCandidates, scatterFarTile, scatterTile } from "./plantScatter";
 
 /** A 500 m tile of the ecology: as the main thread has it, or its heights to work it out from. */
 export type TileAsk = { tx: number; tz: number } & ({ tile: Omit<EcoTile, "stamp"> } | { hs: Float32Array; fine: number });
 
 export type PlantsAsk =
-  | { type: "init"; land: LandKind[]; rift: { lon: number[]; lat: number[] }; frame: [number, number, number, number] }
+  | { type: "init"; land: LandKind[]; frame: [number, number, number, number] }
   | { type: "near"; seq: number; tx: number; tz: number; tiles: TileAsk[] }
   | { type: "far"; seq: number; tx: number; tz: number; heights: Float64Array };
 export type PlantsAnswer =
@@ -31,12 +32,11 @@ scope.onmessage = (e) => {
   const ask = e.data;
   if (ask.type === "init") {
     const [x0, z0, perLat, perLon] = ask.frame;
-    const { lon: rl, lat: ra } = ask.rift;
     ctx = {
-      // scene.ts's unproject and terrain.ts's inRift, with the same numbers.
+      // scene.ts's unproject, with the same numbers.
       unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
       land: smoothLand(packLand(ask.land)),
-      inRift: (lat, lon) => lon >= rl[0] && lon <= rl[1] && lat >= ra[0] && lat <= ra[1],
+      inRift,
     };
     scope.postMessage({ type: "ready" });
     return;

@@ -905,6 +905,8 @@ export function createFarmland(ctx: FarmlandContext) {
     parcels: () => all,
     /** The towns of the year as handed over (their outline and the spots they keep: countryside.ts). */
     towns: () => towns,
+    /** How far a town's fields and pasture reach beyond it (the hamlets keep out of them). */
+    reachOf,
     version: () => version,
     timing: () => ({ ...timing }),
     resetTiming() {

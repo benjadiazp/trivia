@@ -315,3 +315,50 @@ where the ground allows, each with a worker and a tag (`landmarks.json`):
   into pale specks; the small plants round the view's centre end in a visible
   disc; Elim has no spring or green ground; the Jordán is drawn as wide as a
   lake; olive and vine leaves show pale patches.
+
+### Hamlets: design note (2026-12-23)
+
+- **What:** three to six dwellings round an open space, away from any town:
+  one `farmstead` and small one-room houses with a low yard wall
+  (`cottage-0..2`, code). The Law speaks of the settlements that have no wall
+  (Levítico 25:31) and Josué counts the cities with their settlements (Josué 15:32);
+  what they looked like, and where these stand, is a guess.
+- **Where:** the land of Israel and the other side of the Jordán (lat
+  30.9-33.35, lon 34.4-36.2). One candidate in each square of 2.4 km, always
+  the same, and about half of them are taken: gentle ground, not dry desert,
+  no river or lake, past the fields of every town of the year (its farmland's
+  reach and 250 m more) and at least 40 m off the roads.
+- **When:** from 2000 a.E.C. on (before the Conquest too: Deuteronomio 3:5
+  has many towns without a wall in Basán). None in Judá while it lay
+  desolate, 607-537 a.E.C. (2 Crónicas 36:21; Jeremías 44:22). None in «Hoy».
+- **Cost:** still copies, chosen within 4.5 km of the view's target with the
+  camera under 12 km, so at most some 60 dwellings; past the models' own
+  distances each is a card. People and goats (5 a hamlet) only within 1 km,
+  inside the countryside's budget. Worked out from the coarse map, so a finer
+  tile coming in moves nothing; the plants read the same place, so nothing
+  needs planting again.
+
+### Countryside and water's edge, 2026-12-23
+
+- **Salmon patches.** They were on the pasture and the fallow, not a kind of
+  field. Two causes in `webgpu/ground.ts`: the photo's red-brown hue
+  multiplied a soil that was red-brown already, and the fallow's poppies were
+  cells of 2.5 m, half red. The hue now replaces the ground's own at the same
+  lightness (sand and town ground keep theirs), and the poppies are blooms of
+  0.2 m, seen only close by.
+- **Plants in the water.** They asked the painted kinds, which know a river
+  only to 440 m; `riverTest` (`terrain.ts`) asks the river's own line as it
+  is painted, 2 m of bank included, and the sea asks the drawn ground. It is
+  a filter after the candidates are chosen, on the main thread, so the
+  planting worker's fingerprints do not change with it.
+- **Hamlets** built as in the note above (`hamlets.ts`, `cottage-0..2` in
+  `buildings.ts`), with an oven, a pen and four to eight olive trees each.
+- The Nilo has no fine tiles: its painted edge strays by part of a 440 m
+  sample, so plants keep 130 m more off it, and its bank is bare there.
+- **Hamlets' cost** at 30 E.C. (other agents on the GPU, one run each; before
+  is the build without this branch): copies 435,366 -> 435,479 at Jerusalén,
+  442,597 -> 445,316 at Nazaret from 1.2 km, 451,444 -> 450,810 in Basán (the
+  most; the buffers grow at 471,859). 50-83 houses, pens and trees stand
+  within 4.5 km. In Basán from 180 m: 96 -> 106 draws, 3.87 -> 3.88 M
+  triangles, `countryside` 0.01 -> 0.03 ms, `models` 2.6 -> 2.4 ms. At Nazaret 144 ->
+  148 draws, `models` 2.2-2.6 -> 2.2-2.7 ms.
