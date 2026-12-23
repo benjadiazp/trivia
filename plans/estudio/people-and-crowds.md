@@ -211,3 +211,43 @@ What the looks rest on (all in our own words):
   porter's sack and the carpenter's beam are not held; the Persian, the
   Canaanite, the Midianite and the Egyptian priest are the least
   recognizable; a red dress dyed white keeps pinkish folds.
+
+### Looks, staffs, a fall on the face, clearer peoples (2026-12-23)
+
+- **People look at each other** (`gaze.ts`): `lookAt(who, point | null)`
+  turns the head, then the neck, then a little the spine, with limits
+  (72° to a side, 32° up, 30° down), eased by a spring, so a new point or
+  none makes no jump. Up to 48 people at once, within 45 m of the camera,
+  and not on phones, as the feet. They sit first in the 96 slots of the feet
+  on hills and share its rows (`ikOut`, 26 to 32 rows: 9.2 KB more, and 3 KB
+  of what each looks at). The pass runs only while somebody looks.
+  Used in the staged moments: `looks` in `tableaux.json` ([first, last, at]
+  of the cast) and `turnHeads` in `stages.ts`.
+  Not done: town people glancing at a traveller who passes, and grabbing.
+- **Staffs planted** (`staff.ts`): the generic man, the shepherd and the
+  elder always had a staff in their model, bound to the forearm: it is what
+  went out level behind them. As their clips load, that arm is held as when
+  they stand, with a little swing, and the staff takes the hand's end bone
+  (which leads nothing): down with the other foot, still while the body goes
+  by, lifted forward. No work per copy or frame. The staff's points are told
+  from the body's by a line along it (`STAFFS`): after importing one of the
+  three again, set them again.
+- **Falling on the face** (`prostrate.ts`): a clip made as the file loads
+  for Meshy's walking people: to the knees, then the brow and hands to the
+  ground, the staff laid in front. It replaces the leaning board in Carmelo
+  (1 Reyes 18:39). Its joints come from `meshy-legs.mjs` (`arms`).
+- **The elder** is brought to his own middle as his bones load
+  (`OFF_MIDDLE`); his far card is not, until it is baked again.
+- **The headcloth's black cord** is painted as a twisted band of the cloth
+  (`dress.ts` `CORD`); its shape is still in the model.
+- **Bundles** have a knot with two ears, the porter's sack a tied mouth.
+- **The four peoples**: the Persian a fluted cap, a square beard and a wide
+  yellow sash (the officer of `references-ot.md` 4); the Canaanite a wrapped
+  striped kilt (7); the Midianite gold earrings and a crescent on the breast
+  (Jueces 8:24-26, Perspicacia «Arete» and «Luna»; the crescent is said of
+  the camels and the kings' booty, so on a common man it is a guess); the
+  Egyptian priest pleated linen under his shaved head (Perspicacia
+  «Sacerdote», «Cabello»). Their cards still show the old clothes.
+- **Ana at Siló**: an event about 1180 a.E.C. with a span of 1185-1175. Only
+  1 Samuel's opening (c. 1180, Toda Escritura) dates her; the span is a
+  reckoning. Its narration is not recorded.

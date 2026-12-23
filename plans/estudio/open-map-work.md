@@ -84,13 +84,12 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### People and crowds
 
-- Look-at (spine, neck, head), then grabbing (arm IK; rows in `ikOut`, not new buffers). people-and-crowds. M then L. `webgpu/models.ts`, `mixamo.ts`.
+- Grabbing (arm IK; rows in `ikOut`, not new buffers). Looking is done for the staged moments (`gaze.ts`, 2026-12-23); left of it: town people glancing at a story's traveller who passes (their places are on the GPU, so it belongs in `ikSolve`). people-and-crowds. L and M. `webgpu/models.ts`, `gaze.ts`.
 - Far cards carrying each person's own bag, bundle or staff (their clothes' colours are done; an alias's card shows its first look only). people-and-crowds. M. `impostors.ts`, `webgpu/kit.ts`, `scripts/bake-cards.mjs`.
-- Staffs in the crowds: the piece is built (`?llevar=7`) but swings level behind a walker; it needs a walk with that arm held. people-and-crowds. S-M. `webgpu/kit.ts`, `mixamo.ts`.
-- Looks to improve: an alias's far card per look (now the first only); the generic men's headcloth with its modern black cord (in the model); knots on bundles, sacks and beams held by a hand; a clearer Persian, Canaanite, Midianite and Egyptian priest; the elder's model 41 cm off its own middle. people-and-crowds. M. `webgpu/garments.ts`, `webgpu/kit.ts`, `impostors.ts`, `aliases.json`.
+- Staffs: the generic man, the shepherd and the elder plant theirs as they walk (`staff.ts`, 2026-12-23). Left: the kit's own staff (`?llevar=7`, farmer and fisherman, given to nobody) and the characters and aliases with a staff on a Mixamo rig (Eliseo, Noemí), which still swing it with the arm. people-and-crowds. S-M. `mixamo.ts`, `webgpu/kit.ts`.
+- Looks to improve: an alias's far card per look (now the first only), and the cards of the four peoples dressed again on 2026-12-23 and of the elder (still 41 cm off its middle there), which need baking; the porter's sack and the carpenter's beam held by a hand. people-and-crowds. M. `impostors.ts`, `scripts/bake-cards.mjs`, `webgpu/garments.ts`.
 - The towns' `walkers` (flocks) still stepped on the CPU. PA #13. L. `towns.ts`, `webgpu/crowd.ts`.
-- The crowd's models have no clip for falling face down (they are tilted); nobody was caught walking on Babilonia's bridge; the abrahan and soldier-israel models have small mesh holes. Found in wave 1 (2026-12-23). S.
-- An event for Ana: her people are ready (aliases) but no event names her, so only the workbench shows her. Only 1 Samuel's opening (c. 1180) dates her; an event with a `span` would do. people-and-crowds. S. `events.json`.
+- Nobody was caught walking on Babilonia's bridge; the abrahan and soldier-israel models have small mesh holes: open edges between their layers of cloth, on every level (looked at on 2026-12-23: not a few holes to close, but a new model or a repair in Blender). S.
 
 ### Countryside and plants
 
