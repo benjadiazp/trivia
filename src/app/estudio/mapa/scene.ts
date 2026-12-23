@@ -795,6 +795,7 @@ export async function createMapScene(
     built,
     terrain,
     disposables,
+    work,
     grounds,
     frame: { x0, z0, perLat, perLon },
     groundFull,

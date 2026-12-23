@@ -779,12 +779,13 @@ export function createFarmland(ctx: FarmlandContext) {
      * contour, found by walking along the slope to its height, a dry-stone
      * face of ~1 m on the downhill side and a narrow top.
      */
-    terraceWalls(x: number, z: number, range: number): THREE.BufferGeometry | null {
+    *terraceWallsSteps(x: number, z: number, range: number): Generator<unknown, THREE.BufferGeometry | null, undefined> {
       const pos: number[] = [];
       const col: number[] = [];
       const c = new THREE.Color();
       for (const p of all) {
         if (!p.terraced || Math.hypot(p.cx - x, p.cz - z) - p.r > range) continue;
+        yield;
         const hs = [...p.poly, [p.cx, p.cz] as [number, number]].map(([px, pz]) => metres(px, pz));
         const lo = Math.ceil(Math.min(...hs) / TERRACE_STEP);
         const hi = Math.floor(Math.max(...hs) / TERRACE_STEP);

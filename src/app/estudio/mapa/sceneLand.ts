@@ -17,6 +17,7 @@ import { METER } from "./models";
 import { stageGround } from "./stages";
 import type { buildTerrainOff } from "./terrainPaint";
 import type { GroundLookup } from "./sceneGround";
+import type { FrameWork, WorkHandle } from "./frameWork";
 
 type Built = Awaited<ReturnType<typeof buildTerrainOff>>;
 type Gpu = typeof import("./webgpu");
@@ -30,6 +31,8 @@ export type SceneLandDeps = {
   built: Built;
   terrain: Built["m"];
   disposables: { dispose: () => void }[];
+  /** The frame's building budget (frameWork.ts). */
+  work: FrameWork;
   grounds: GroundLookup;
   frame: { x0: number; z0: number; perLat: number; perLon: number };
   /** The ground at full relief, and as drawn now. */
@@ -137,27 +140,55 @@ export function createSceneLand(deps: SceneLandDeps) {
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
   const terraceMaterial = gpu.masonryNodeMaterial(METER) as unknown as THREE.Material;
   let terraceMesh: THREE.Mesh | null = null;
-  let terraceAt = { x: Infinity, z: Infinity, version: -1, relief: -1 };
+  const NO_WALLS = { x: Infinity, z: Infinity, version: -1, relief: -1 };
+  let terraceAt = NO_WALLS;
+  // The walls asked for: since when (they wait for the fields and the relief
+  // to rest: an arrival changes both, and made them three times), and the
+  // task making them.
+  let wallsWanted = { ...NO_WALLS, since: 0, from: 0 };
+  let wallsTask: WorkHandle | null = null;
+  const WALLS_REST = 250;
+  const WALLS_LATEST = 1500;
+  function* wallSteps(at: typeof NO_WALLS): Generator<unknown, void, undefined> {
+    const g = yield* farmland.terraceWallsSteps(at.x, at.z, 0.05);
+    removeWalls();
+    terraceAt = at;
+    if (!g) return;
+    terraceMesh = new THREE.Mesh(g, terraceMaterial);
+    // The terraces' walls shade the step below at a low sun (webgpu/shadows.ts).
+    terraceMesh.castShadow = terraceMesh.receiveShadow = !!shadows;
+    scene.add(terraceMesh);
+  }
+  const removeWalls = () => {
+    if (!terraceMesh) return;
+    scene.remove(terraceMesh);
+    terraceMesh.geometry.dispose();
+    terraceMesh = null;
+  };
+  const sameWalls = (a: typeof NO_WALLS, b: typeof NO_WALLS) => Math.hypot(a.x - b.x, a.z - b.z) < 0.012 && a.version === b.version && a.relief === b.relief;
+  /** True when the picture changed, or more frames are needed. */
   const terraceWalls = (target: THREE.Vector3, distance: number) => {
     const on = distance < 0.08 && !deps.today();
-    if (on && Math.hypot(target.x - terraceAt.x, target.z - terraceAt.z) < 0.012 && terraceAt.version === farmland.version() && terraceAt.relief === deps.relief()) return false;
-    if (!on && !terraceMesh) return false;
-    if (terraceMesh) {
-      scene.remove(terraceMesh);
-      terraceMesh.geometry.dispose();
-      terraceMesh = null;
+    if (!on) {
+      wallsTask?.cancel();
+      wallsTask = null;
+      wallsWanted.from = 0;
+      terraceAt = NO_WALLS;
+      const had = !!terraceMesh;
+      removeWalls();
+      return had;
     }
-    terraceAt = on ? { x: target.x, z: target.z, version: farmland.version(), relief: deps.relief() } : { x: Infinity, z: Infinity, version: -1, relief: -1 };
-    const g = on ? farmland.terraceWalls(target.x, target.z, 0.05) : null;
-    if (g) {
-      terraceMesh = new THREE.Mesh(g, terraceMaterial);
-      // The terraces' walls shade the step below at a low sun (webgpu/shadows.ts).
-      terraceMesh.castShadow = terraceMesh.receiveShadow = !!shadows;
-      scene.add(terraceMesh);
-    }
-    return true;
+    const at = { x: target.x, z: target.z, version: farmland.version(), relief: deps.relief() };
+    if (sameWalls(at, terraceAt) || (wallsTask && !wallsTask.done)) return false;
+    const now = performance.now();
+    if (!wallsWanted.from) wallsWanted = { ...at, since: now, from: now };
+    else if (!sameWalls(at, wallsWanted)) wallsWanted = { ...at, since: now, from: wallsWanted.from };
+    if (now - wallsWanted.since < WALLS_REST && now - wallsWanted.from < WALLS_LATEST) return true;
+    wallsWanted.from = 0;
+    wallsTask = deps.work.add("terrace walls", wallSteps(at), { drawless: true });
+    return false;
   };
-  disposables.push({ dispose: () => (terraceMesh?.geometry.dispose(), terraceMaterial.dispose()) });
+  disposables.push({ dispose: () => (wallsTask?.cancel(), terraceMesh?.geometry.dispose(), terraceMaterial.dispose()) });
   // In the water as drawn. The rivers as they are painted; the sea, where the
   // ground goes under it (its coarse map stops at the surface).
   const inRiver = riverTest(terrain, built.rivers);
@@ -244,6 +275,7 @@ export function createSceneLand(deps: SceneLandDeps) {
       return { ...look, density: look.density * smoothstep(0.25, 0.7, c.cover) };
     },
     gpu: gpu.grassNodeMaterial,
+    work: deps.work,
   });
   scene.add(grass.mesh);
   disposables.push(grass);
@@ -258,6 +290,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     },
     inTown: noCover,
     gpu: gpu.coverNodeMaterial,
+    work: deps.work,
   });
   scene.add(cover.group);
   // WebGPU shadows (webgpu/shadows.ts): grass, crops, stones, shrubs and

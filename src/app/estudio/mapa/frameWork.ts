@@ -26,6 +26,52 @@ type Entry = { name: string; task: WorkTask; priority: number; idle: boolean; dr
 
 export type FrameWork = ReturnType<typeof createFrameWork>;
 
+/**
+ * Small maps filled round a place (the grass's, the ground cover's), in
+ * parts on the frame budget. `steps` fills them and shows them in its last
+ * step. Asked for again while it runs, it finishes first and then goes on to
+ * the newest place: neither a pan nor a string of new grounds starves it.
+ */
+export function createRefill(work: FrameWork, name: string, steps: (x: number, z: number) => WorkTask) {
+  let filled: { x: number; z: number } | null = null;
+  let going: { x: number; z: number } | null = null;
+  let next: { x: number; z: number } | null = null;
+  let handle: WorkHandle | null = null;
+  const start = (x: number, z: number) => {
+    going = { x, z };
+    // Only computes: it goes on while pipelines compile.
+    handle = work.add(name, steps(x, z), {
+      drawless: true,
+      onDone: () => {
+        filled = going;
+        going = null;
+        const n = next;
+        next = null;
+        if (n) start(n.x, n.z);
+      },
+    });
+  };
+  const ask = (x: number, z: number) => {
+    if (going) next = { x, z };
+    else start(x, z);
+  };
+  return {
+    /** Asked for round here, unless what is there (or coming) is within `slack`. */
+    near(x: number, z: number, slack: number) {
+      const last = next ?? going ?? filled;
+      if (!last || Math.hypot(x - last.x, z - last.z) >= slack) ask(x, z);
+    },
+    /** The ground changed: again, at the same place. */
+    again() {
+      const last = next ?? going ?? filled;
+      if (last) ask(last.x, last.z);
+    },
+    /** Whether what is filled still covers a view here (a cut goes past it). */
+    covers: (x: number, z: number, reach: number) => !!filled && Math.hypot(x - filled.x, z - filled.z) < reach,
+    dispose: () => handle?.cancel(),
+  };
+}
+
 export function createFrameWork(o: { moving: () => boolean; requestRender: () => void; hold?: () => boolean }) {
   const low = BUDGET.tier === "low";
   // Milliseconds of building a frame may take after it is drawn.
