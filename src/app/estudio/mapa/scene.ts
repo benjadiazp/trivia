@@ -59,6 +59,8 @@ import { createSceneLand } from "./sceneLand";
 // Before the Flood the creation module may be needed (the creative days,
 // Edén's garden): it loads then, and only then.
 const CREATION_UNTIL = -2370;
+// The year of the journey «babilonia-539», whose hall is made then.
+const BABYLON_FALLS = -539;
 
 export type MarkerState = "active" | "past" | "idle" | "selected" | "hidden";
 
@@ -1217,6 +1219,7 @@ export async function createMapScene(
     }
   }
   let currentYear = NaN;
+  let hallTask: WorkHandle | null = null;
   let lastZones = "";
   let lastTick = performance.now() / 1000;
   let lastCreation = lastTick;
@@ -2206,6 +2209,18 @@ export async function createMapScene(
       babylonRiver.setYear(year);
       camp.setYear(year);
       travel.setYear(year);
+      // The fall of Babilonia's hall, when its journey opens (it sets the year).
+      if (year === BABYLON_FALLS && !hallTask)
+        hallTask = work.add(
+          "babylon hall",
+          (function* () {
+            const hall = story.hall();
+            yield;
+            // Hidden till its step: warmed without holding the frames.
+            if (hall) void warm(hall, true, false);
+          })(),
+          { idle: true }
+        );
       // The borders and the far towns' symbols in budgeted steps (they took
       // up to half a second inside React's effect); a newer year drops the
       // older one's unfinished work, so scrubbing builds only the last.
