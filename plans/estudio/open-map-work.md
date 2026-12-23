@@ -149,7 +149,7 @@ in budgeted steps, the WebGL path's leftovers).
 What was done, and every fact the owner should review:
 `plans/places-assessment.md`, "Applied".
 
-- Owner: record the new narration lines of the map in one go (the dry run gives the count), after reading the new texts.
+- The map's narration is complete as of 2026-12-23: the 118 missing lines were recorded on the PC with the owner's yes (246 of 246; 7,295 credits). A step or event whose `title` or `text` changes, and any new one, needs its clip again: `npm run voice -- --game mapa --dry-run` gives the count. The owner had not read the new texts before recording.
 - Regions of Acts not named on the map yet (assessment §2, tier 3). Its towns are done (2026-12-22); Peor and Pitom have no known site, Tarsis is off the map.
 - Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both already named on the map), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
 - Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
@@ -173,7 +173,7 @@ What was done, and every fact the owner should review:
 - Judge by eye: «Reescalado» automático at street level, the KTX2 ETC1S textures and the cards, the idle frames at 30 Hz, the white wedge west of the temple, whether far-zoom grey sky under cloud should fade. PA, bug-reports-and-reviews.
 - Content review: the Inspector's 51 buildings, 15 gates, 80 kinds (R36); the 54 territory cards, years (Babilonia from 632, B9 dates 607) and colours; places-assessment decisions (Monte Nebo, Monte Sinaí, Puteoli, Hai's `until`, Corinto's gap, the `certain` rule, ~-150 estimates, the work order). R47, PL.
 - Listen: the music cues (triumph's cut near 9.5 s, lament's gaps); `creation` and `stillness` beds in their stories. R37.
-- Paid audio (ask first): narration for Creation and Babilonia (`npm run voice -- --game mapa`), sounds of Babilonia's feast, wading and gate. R38, R44.
+- Paid audio (ask first): sounds of Babilonia's feast, wading and gate (`npm run sfx`). The narration is recorded (2026-12-23). R38, R44.
 - Decisions: the `sit` pose for boat passengers; modern borders for Hoy (needs a data source such as Natural Earth); a Cycles "sky + bounce" bake for the temple's and palaces' courts if they look too dark (Blender on the Mac's work folder); house-mes-m1 cut in Blender. bug-reports-and-reviews, roadmap, rendering-light, terrain-and-ground.
 - Content the owner should look at from wave 2 (2026-12-22): no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19; the span is Saúl's reign, a guess); the farmstead's look (a guess); a kiln at the potter's yard (Perspicacia, «Alfarero»); the calmed storm told at dusk, 17:30 (Marcos 4:35); the new burning bush scene (Éxodo 3:1-10); Jesús rising with the eleven looking on (Hechos 1:9-12); the nine new named characters' looks and the seventeen new kinds of people.
 - Bake on the Mac: `bake-cards.mjs` for the date palm, lime kiln, potter's yard and the four new workplaces (the browser bakes them meanwhile).
