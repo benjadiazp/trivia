@@ -162,17 +162,23 @@ export const personOf = (picked: Picked | null): string | undefined => (picked ?
 export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, helper, setHelper, className }: Props) {
   const [legend, setLegend] = useState<LegendGroup[]>([]);
   // Re-rendered when the people and the territories arrive (loaded apart from the page).
-  usePeople();
+  const people = usePeople();
   const [, setTerritories] = useState(false);
 
   useEffect(() => {
     const inspect = sceneRef.current?.inspect;
     if (!ready || !inspect) return;
     void loadTerritories().then(() => setTerritories(true));
-    inspect.setPeople(personNameOf);
     inspect.onSelect(setPicked);
     inspect.onLegend(setLegend);
   }, [ready, sceneRef, setPicked]);
+
+  // Given again when the people arrive. The tags remember who each model is,
+  // and a story opened before that had its people remembered as nobody: their
+  // tags never showed (Pablo and Bernabé, on a page just opened).
+  useEffect(() => {
+    if (ready) sceneRef.current?.inspect.setPeople(personNameOf);
+  }, [ready, sceneRef, people]);
 
   useEffect(() => {
     if (ready) sceneRef.current?.inspect.setHelper(helper);
