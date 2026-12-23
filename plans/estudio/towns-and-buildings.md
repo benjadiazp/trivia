@@ -273,3 +273,94 @@ presses, carts, threshing floor, courtyards).
 5. **Order**: slots and grid first with nothing new placed (the fingerprints
    must not change), then the yards and stalls moved over one at a time,
    then new props. All of it in the worker; no renderer in its imports.
+
+### Towns and buildings, third round (2026-12-23)
+
+- **Houses in the walls.** The tapped house seen through a tower was no
+  fault: the glow shows faintly through whatever stands in front
+  (`webgpu/pickGlow.ts`), and only two of Jerusalén's houses touched a tower,
+  by 0.4 m. But houses were kept from the wall's line and not from its
+  towers, which are built later: at 30 E.C., of 125,918 houses in 98 walled
+  towns, 120 reached into a tower or gate (up to 3 m, in Babilonia) and 227
+  into a wall's length. `wallKeepOut` (cityWalls.ts) now works out where the
+  walls will stand before the houses are set down, and a house that would
+  reach in is left out after its draws. All seven years measured: none left.
+  About 0.4 % fewer houses at 30 E.C.; a town that lost one has other yard
+  props and people, its streets are the same.
+- **The great cities are full.** Nínive looked empty because of three limits
+  in the code, not a decision: at most 1,200 houses a town (2,400 in
+  Babilonia) whatever its size, a share of lots that fell to 0.4, and at most
+  700 streets, which left 38 % of Nínive's 103 ha without one. Now a city has
+  no limit on its houses, and its streets go by its hectares, in wider blocks
+  over 40 ha (`spread`). The density comes from Perspicacia «Nínive» (some
+  65,000 people in Cálah, Nínive over 120,000, Jonás 4:11) and «Cálah» (358 ha
+  with gardens and orchards): 180 people a hectare, about 36 houses if five
+  lived in each. The five is a guess. Houses, before and after:
+  - -700: Nínive 1,200 → 4,223, Cálah → 4,156, Babilonia → 4,148, Tebas →
+    4,511, Menfis → 4,325, Carquemis → 3,585, Rameses → 3,318, On → 3,173,
+    Ecbátana → 2,785, Zoán → 2,391, Ur → 2,360, Gat → 1,775; Tiro, Sidón and
+    Gaza → about 1,400 (each 1,200 before).
+  - -539: Babilonia (472 ha) 2,400 → 16,379, 35 a hectare; Susa 1,200 → 3,862.
+  - -1300: Hazor 1,200 → 3,649. Towns under 20 ha change a little.
+  - Copies: -1900 50,459 → 81,381; -1300 128,167 → 201,325; -1000 144,925 →
+    231,664; -700 209,741 → 302,271; -539 213,636 → 336,595; -400 240,959 →
+    319,722; 30 E.C. 428,661 → 426,629. From -700 to -332 they now pass the
+    copy buffers' first size (262,144), which grow there once, as they
+    already did at 30 E.C.
+  Nínive and Cálah are still drawn as cores of 100 ha, not their full size.
+- **The steps between Herodes' temple courts** (`COURT_LEVEL`, `courtBase`,
+  `courtStairs` in monuments.ts). Perspicacia «Templo»: fourteen steps up to
+  the Women's Court, fifteen half-round ones from it to the court of Israel.
+  The courts now stand 3.1 m and 6.4 m over the esplanade, and the altar, the
+  temple and the people with them. Guesses: 0.22 m a step (the article gives
+  no height), the treads, and the straight flights to the side gates, which
+  the levels need and the article does not describe.
+- **A town's style goes with the year** (`townSpec.mjs`: `styleOf(id, year)`,
+  `RESTYLED`, `townKind(id)`). It was three id lists in `cities.ts` and four in
+  `scene.ts`, and `cityProfiles.ts` had a fourth of Roman cities, which gave
+  Samaria dressed stone and a forum under Israel's kings. Now one file says a
+  town's style, whether it is Israel's, and whether it is a village or a camp;
+  a new town goes there. When the style changes, so do houses, walls, market
+  and dress, and the plan's key; a town in its first style keeps the
+  key, so its layout. Which change:
+  - Rabá, Greek from -265: Tolomeo Filadelfo rebuilt it in the 3rd century as
+    Filadelfia (Perspicacia «Rabá»; his reign, 285-246, in «Alejandría»). The
+    year inside the reign is a guess.
+  - Bet-san, from -168: Escitópolis in the Maccabees' time («Bet-seán»), a
+    centre of Greek culture («Decápolis»). The year is a guess.
+  - Damasco, from -63: Rome took Syria in 64-63, and Plinio lists the city in
+    the Decápolis («Damasco»). That its houses changed then is a guess: in
+    Pablo's day it was the Nabatean king Aretas's.
+  - Samaria, from -25: Herodes' works, renamed Sebaste («Samaria», no year
+    given: a guess).
+  - Alejandría, Greek from its founding by Alejandro («Alejandría»); it had
+    houses of Canaan.
+  Samaria before -25 lost the forum and dressed stone it had by mistake, so
+  its layout moved. Not right yet: `guardOf` has no Greek guard, so Rabá and
+  Bet-san get Israel's soldiers until -63, as Atenas already did.
+  Left as they were, for want of a word on building: Tolemaida and Hamat
+  (Epifanía), only renamed; Gaza, rebuilt by order of Gabinio "probably" on
+  another site («Gaza»), so in what style and where is open.
+- **Barclay's and Warren's gates have a street** (`gateStreets`), from the
+  nearest one, up to the sill (40 m short before for Barclay's). The houses in
+  its way are left out after their draws, so the rest stay.
+- **Terraces stop at the neighbour's wall** (`terraceSteps`): they are made
+  once all the houses stand, each no wider than the gap. At 30 E.C., terraces
+  reaching into another house: Jerusalén 1,430 → 3, Hebrón 53 → 6, Éfeso
+  735 → 0. What is left there is houses standing in houses, not touched:
+  2,632 of Éfeso's 3,013 overlap one, 1,056 of Jerusalén's 3,611, because the
+  grid's plots are 8.5 m and many houses are wider.
+- **Before the gates of Babilonia's palaces and Esagila** no house stands
+  (`GATED`, 24 m).
+- **The temple platform that seems to float.** Its walls do reach the ground:
+  their foot is 14 to 129 m under it at 16 points round it, from 250 m to
+  30 km. It reads as floating from the north-east and south-east, about 900 m
+  away, because the walls stay pale in the shade while the hill under them
+  goes dark, with a clean edge between: with the sun in the east (8:00) the
+  same view stands on the ground. A course of rough stones along the
+  foot was tried and dropped: nothing changed from there. Another thing gives
+  a real floating temple: once in some 13 openings the great buildings were
+  not drawn at all while the temple's model was (`3-courts-east-before.jpg`
+  was retaken after it); not seen again in 8 openings, cause not found.
+- **Babilonia's palace keeps three courts**: Perspicacia «Babilonia» gives no
+  number, and the five come from the excavations, not from the publications.
