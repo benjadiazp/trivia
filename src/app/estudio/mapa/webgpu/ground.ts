@@ -416,18 +416,23 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       color.assign(mix(color, soil, grey.mul(near).mul(0.92)));
     });
 
-    // Rivers and lakes: the waves' light moving on them.
+    // Rivers and lakes: the waves' light moving on them. Their painted blue
+    // is a clear day's, and it is not relit as the land is: with the sun gone
+    // (cover, dusk, night) the water shows little of its own colour and
+    // mostly the sky's, as the lakes' own surfaces do (webgpu/water.ts).
+    // `sunless`: 0 in clear sunshine, 1 under a grey deck or at night.
     If(water.greaterThan(0.01), () => {
       const { normal } = waves(ground, px);
-      const moving: N = color.mul(clamp(dot(normal, u.sunDirection), 0, 1).mul(0.2).add(0.9)).toVar();
+      const sunless = u.skyK.sub(LIGHT_BALANCE.sky).div(1 - LIGHT_BALANCE.sky).clamp(0, 1).toVar();
+      const moving: N = color.mul(clamp(dot(normal, u.sunDirection), 0, 1).mul(0.2).add(0.9)).mul(mix(float(1), float(0.3), sunless)).toVar();
       // The sky itself reflected (sky.ts skyEnvironment), more at grazing
       // angles, and the sun's glint on the ripples.
       const view = normalize(cameraPosition.sub(world));
       const fres = pow(float(1).sub(clamp(dot(normal, view), 0, 1)), 4);
       const r = reflect(view.negate(), normal);
-      moving.assign(mix(moving, skyAt(r, float(1)), fres.mul(0.6).add(0.08)));
+      moving.assign(mix(moving, skyAt(r, float(1)), fres.mul(0.6).add(mix(float(0.08), float(0.35), sunless))));
       moving.addAssign(u.sunColor.mul(pow(clamp(dot(r, u.sunDirection), 0, 1), 180).mul(0.8)));
-      color.assign(mix(color, moving, water.mul(0.55)));
+      color.assign(mix(color, moving, water.mul(mix(float(0.55), float(1), sunless))));
     });
 
     // The sea opened: wet sea floor between two walls of water, foam along them.
