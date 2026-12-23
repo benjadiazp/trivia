@@ -77,7 +77,7 @@
         {"model": "israelite-fisherman", "x": -1.29, "z": 27.55, "face": 180, "clip": "look", "to": [-1.29, 11.05], "t": [0, 5.4]},
         {"model": "israelite-fisherman", "x": -4.48, "z": -0.85, "face": 78, "clip": "idle"},
         {"model": "israelite-man", "x": -5.09, "z": -0.44, "face": 92, "clip": "look"},
-        {"model": "israelite-fisherman", "x": -5.95, "z": 0.22, "face": 86, "clip": "talk"},
+        {"model": "israelite-fisherman", "x": -5.95, "z": 0.22, "face": 86, "clip": "look"},
         {"model": "israelite-farmer", "x": -5.06, "z": 0.94, "face": 96, "clip": "idle"},
         {"model": "israelite-shepherd", "x": -4.66, "z": 1.49, "face": 107, "clip": "look"},
         {"model": "israelite-man", "x": -4.05, "z": 2.08, "face": 113, "clip": "talk"}
@@ -263,7 +263,7 @@
         {"model": "maria", "x": -2.9, "z": 0.5, "face": 85, "clip": "look"},
         {"model": "israelite-fisherman", "x": -4.47, "z": -1.86, "face": 62, "clip": "idle"},
         {"model": "israelite-man", "x": -5.26, "z": -1.12, "face": 72, "clip": "look"},
-        {"model": "israelite-fisherman", "x": -5.2, "z": -0.04, "face": 84, "clip": "talk"},
+        {"model": "israelite-fisherman", "x": -5.2, "z": -0.04, "face": 84, "clip": "look"},
         {"model": "israelite-farmer", "x": -5.02, "z": 1.15, "face": 101, "clip": "idle"},
         {"model": "market-awning", "x": 3, "z": 8, "face": 180},
         {"model": "+meal", "x": 2.4, "z": 6.6, "face": 0},
@@ -393,7 +393,7 @@
     "melquisedec": {
       "at": [31.76969, 35.2356], "facing": 0, "bare": 9, "looks": [[0, 0, 1], [3, 12, 0]],
       "cast": [
-        {"model": "melquisedec", "x": 1.15, "z": 0.2, "face": 255, "clip": "talk"},
+        {"model": "melquisedec", "x": 1.15, "z": 0.2, "face": 255, "clip": "idle"},
         {"model": "abrahan", "x": -1.15, "z": 0.1, "face": 80, "clip": "bow"},
         {"model": "+meal", "x": 0.35, "z": 0.85, "face": 0},
         {"model": "israelite-elder", "x": 2.7, "z": 1.0, "face": 250, "clip": "idle"},
@@ -506,7 +506,7 @@
         {"model": "porter", "x": -5.6, "z": -12, "face": 0, "clip": "carry", "to": [-5.2, 16], "t": [0, 24]},
         {"model": "sailor", "x": 7, "z": 12, "face": 260, "clip": "work"},
         {"model": "sailor", "x": -10, "z": 12, "face": 120, "clip": "pull"},
-        {"model": "merchant", "x": -5, "z": 1.6, "face": 150, "clip": "talk"},
+        {"model": "merchant", "x": -5, "z": 1.6, "face": 150, "clip": "idle"},
         {"model": "israelite-fisherman", "x": 12.5, "z": 9.5, "face": 60, "clip": "work"}
       ]
     },
@@ -530,7 +530,7 @@
     "roma": {
       "at": [41.89282, 12.482631], "facing": 330, "bare": 0, "inTown": true, "looks": [[1, 13, 0]],
       "cast": [
-        {"model": "pablo", "x": 0, "z": 2.4, "face": 185, "clip": "talk"},
+        {"model": "pablo", "x": 0, "z": 2.4, "face": 185, "clip": "idle"},
         {"model": "soldier-rome", "x": 1.7, "z": 3.1, "face": 195, "clip": "idle"},
         {"model": "timoteo", "x": -1.5, "z": 2.9, "face": 150, "clip": "look"},
         {"model": "roman-citizen", "x": 2.33, "z": 1.29, "face": -69, "clip": "sit"},
@@ -750,7 +750,7 @@
         {"model": "jesus", "x": 0, "z": 1.2, "face": 180, "clip": "idle"},
         {"model": "+glow", "x": 0, "z": 1.05, "face": 0, "up": 1.5, "scale": 3.2},
         {"model": "moises", "x": -1.9, "z": 1.5, "face": 110, "clip": "idle", "show": [4.2, 99]},
-        {"model": "elias", "x": 1.9, "z": 1.5, "face": 250, "clip": "talk", "show": [4.2, 99]},
+        {"model": "elias", "x": 1.9, "z": 1.5, "face": 250, "clip": "idle", "show": [4.2, 99]},
         {"model": "pedro", "x": -1.2, "z": -3.6, "face": 18, "clip": "kneel"},
         {"model": "santiago-2", "x": 0.95, "z": -4.0, "face": 350, "clip": "pray"},
         {"model": "juan-apostol", "x": 2.5, "z": -2.6, "face": 320, "clip": "kneel"},
