@@ -37,7 +37,7 @@ export type SceneLabelsDeps = {
 export function createSceneLabels(deps: SceneLabelsDeps) {
   const { container, canvas, camera, controls, labels, labelList, places, importance, project, groundY, requestRender } = deps;
   const { x0, z0, perLat, perLon } = deps.frame;
-  const { pillSpec, dotSpec, textSpec, modernSpec, spanLook, DOT_SCALE, ...looks } = createLabelLooks(container);
+  const { pillSpec, dotSpec, textSpec, modernSpec, spanLook, DOT_SCALE, unit, dotUnit, ...looks } = createLabelLooks(container);
   // --- Places ------------------------------------------------------------------
   // Places are kept on the ground, so the camera frames the town itself.
   // Their names float above it by an amount that follows the zoom: high
@@ -45,7 +45,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   // 500 m left the camera circling a point in the air above the town).
   const placePosition = new Map<string, THREE.Vector3>();
   let labelLift = 0.05;
-  type Marker = { object: LabelAnchor; alpha: number; label: HTMLElement; width: number; name: string; importance: number; state: string; region: boolean };
+  /** `x`, `y`: where it falls on the screen in this placing; `below`: its name stands under its dot; `covered`: under another's name. */
+  type Marker = { id: string; object: LabelAnchor; alpha: number; dotAlpha: number; x: number; y: number; onScreen: boolean; covered: boolean; below: boolean; dx: number; label: HTMLElement; width: number; name: string; importance: number; state: string; region: boolean };
   // Something the names show changed (placeLabels then places them again).
   let labelsDirty = true;
   const markers = new Map<string, Marker>();
@@ -72,7 +73,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const object = new LabelAnchor(el);
     object.position.copy(position).setY(position.y + labelLift);
     labelList.append(el);
-    markers.set(place.id, { object, label, alpha: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0, state: "idle", region: place.kind === "region" });
+    markers.set(place.id, { id: place.id, object, label, alpha: 0, dotAlpha: 0, x: 0, y: 0, onScreen: false, covered: false, below: false, dx: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0, state: "idle", region: place.kind === "region" });
   }
 
   // Seas, rivers, deserts and lands: quieter names, no marker, and only where
@@ -114,6 +115,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   // (territories.ts), and the peoples the maps name without a border. With
   // "Territorios" on, a territory's name opens its card too.
   let territoriesOn = false;
+  // A story is on the map: the places it has been to come before the territories' names.
+  let storyOpen = false;
   const borderLabels = [
     ...TERRITORIES.filter((t) => t.labelAt).map((t) => ({ name: t.name.replace(/ \(.*\)$/, ""), at: t.labelAt as number[], kind: t.kind, from: t.from, until: t.until, id: t.id as string | null })),
     ...TERRITORY_LABELS.map((l) => ({ name: l.name, at: l.at, kind: l.kind, from: l.from, until: l.until, id: null as string | null })),
@@ -151,7 +154,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   // been drawn with a fallback).
   void document.fonts?.ready.then(() => {
     if (deps.isDisposed()) return;
-    looks.clear();
+    readSize();
     labels.repaint();
     labelsDirty = true;
     requestRender();
@@ -163,7 +166,9 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   /** A territory's name with "Territorios" on, against its size without: read from a TV. */
   const TERRITORY_SCALE = 1.4;
   /** How far a territory's name may move from its spot to stay clear of the towns' (pixels): it names a land, not a point. */
-  const SHIFTS = [0, -30, 30, -60, 60];
+  const SHIFTS = [0, -30, 30, -60, 60].map((down) => ({ right: 0, down }));
+  /** And aside when its middle is under a card or a panel, tried only on its own ground. */
+  const ASIDE = [90, -90, 170, -170, 250, -250].flatMap((right) => [0, -50, 50].map((down) => ({ right, down })));
   /** Where the name of the territory being looked at goes, from the middle of the view (pixels, down). */
   const HERE_AT = [-70, 60, -110, 100, -150, 140];
   /**
@@ -189,6 +194,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const t = (controls.target.y - camera.position.y) / projected.y;
     return deps.territoryAt(camera.position.x + projected.x * t, camera.position.z + projected.z * t) === name;
   };
+  const nationShifts = new WeakMap<object, { right: number; down: number }>();
   const shifts = new WeakMap<object, number>();
   /** The territories, and the lands that are places (Egipto), named on the screen now: nothing is named twice. */
   const named = new Set<string>();
@@ -199,9 +205,42 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
    */
   const REGION_NEAR = 3;
   let inRegion = false;
+  // The names' size against the 13 px the distances here were set for: read
+  // again when the window's size changes (map.module.css follows it).
+  let u = 1;
+  let dotU = 1;
+  const readSize = () => {
+    looks.clear();
+    const was = u;
+    u = unit();
+    dotU = dotUnit();
+    if (was !== u) labels.repaint();
+  };
+  readSize();
+  // The panels over the map (marked data-map-cover by the page), as x0, y0,
+  // x1, y1: a name half under a button can't be read, so none goes there.
+  // Looked at a few times a second, not every frame: they open, close and slide.
+  let covers: [number, number, number, number][] = [];
+  let coversAt = -Infinity;
+  const readCovers = (now: number) => {
+    if (now - coversAt < 250) return;
+    coversAt = now;
+    const box = container.getBoundingClientRect();
+    const next: typeof covers = [];
+    for (const el of (container.parentElement ?? container).querySelectorAll("[data-map-cover]")) {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height) next.push([Math.round(r.left - box.left), Math.round(r.top - box.top), Math.round(r.right - box.left), Math.round(r.bottom - box.top)]);
+    }
+    if (next.length === covers.length && next.every((r, i) => r.every((v, k) => v === covers[i][k]))) return;
+    covers = next;
+    labelsDirty = true;
+  };
   // The names shown by the last placing, as x0, y0, x1, y1: the tags of
   // buildings and people (inspect.ts) keep clear of them.
   const nameBoxes: number[] = [];
+  // The tags of a story's people and the lines down from them, as nameBoxes
+  // (inspect.ts tells them): the names of the other places leave them room.
+  let crowd: number[] = [];
   // The dots shown without a name, as x, y.
   const bareDots: number[] = [];
   /** How far a sea's or a land's name may move to stay clear of them: a little, or it would name something else. */
@@ -323,13 +362,24 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     }
     quadCount++;
   };
+  let repainted = false;
   let sx = 0;
   let sy = 0;
   let sz = 0;
+  /** Air between two names (pixels, at the size the distances here were set for): fewer names, but each is read alone. */
+  const AIR = [5, 2];
+  /** The box a place's dot takes on the screen: 10 px round, its middle 3 px over the point. */
+  const dotBox = (x: number, y: number): [number, number, number, number] => [x - 5 * dotU, y - 3 - 5 * dotU, x + 5 * dotU, y - 3 + 5 * dotU];
+  /** Where a place's name goes, over its dot or under it. */
+  const nameRows = (y: number, tall: number, below: boolean): [number, number] => (below ? [y + 6 * dotU, y + 6 * dotU + tall] : [y - 3 - 7 * dotU - tall, y - 3 - 7 * dotU]);
+  /** Whether a name in this box would cover a place's dot, or part of it. */
+  const dotUnder = (o: Marker, x0: number, y0: number, x1: number, y1: number) => o.x > x0 - 4 * dotU && o.x < x1 + 4 * dotU && o.y - 3 > y0 - 4 * dotU && o.y - 3 < y1 + 4 * dotU;
   const placeLabels = () => {
     const now = performance.now();
     const w = container.clientWidth;
     const h = container.clientHeight;
+    if (w !== lastW || h !== lastH) readSize();
+    readCovers(now);
     const still = viewUnchanged(w, h);
     if (still && !labelsDirty && !labelsFading && now - lastLabels < 500) return;
     const near = camera.position.distanceTo(controls.target) < REGION_NEAR;
@@ -342,6 +392,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const dt = lastLabels ? Math.min(0.1, (now - lastLabels) / 1000) : 1;
     lastLabels = now;
     grid.reset(w, h);
+    for (const c of covers) grid.block(c);
+    const painted = labels.generation;
     nameBoxes.length = bareDots.length = 0;
     named.clear();
     namedLands.clear();
@@ -380,70 +432,140 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         const k = strong ? TERRITORY_SCALE : 1;
         const half = sprite ? (sprite.w / 2) * k : 0;
         let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+        let dx = 0;
         let dy = 0;
         // Not twice: the parts of a land with the whole, or Egipto the kingdom by Egipto the place.
         if (show && !strong && !isModern && ((!territoriesOn && (f as { whole?: boolean }).whole) || namedLands.has(f.name))) show = false;
         if (show && sprite && !isModern) {
           // Where it was last first, so it doesn't jump about as the view moves.
-          const was = shifts.get(f) ?? 0;
+          const was = nationShifts.get(f) ?? SHIFTS[0];
           show = false;
-          for (const d of [was, ...SHIFTS]) {
+          // Off the towns' dots if it can (it has no pill: over a dot its
+          // letters are lost); else over them, and they leave.
+          // Moved, only over its own land: elsewhere it names another's. (A
+          // people with no borders, or a whole named beside its parts, has
+          // no ground to ask about.)
+          let own: boolean | undefined;
+          const drawn = () => (own ??= groundIs(f.name, x, y, w, h));
+          const spot = (d: { right: number; down: number }, clear: boolean) => {
+            const at = d.down * u;
+            const cx = x + d.right * u;
+            const tall = 11 * k * u;
             // Whole or not at all: cut by the edge, it can't be read.
-            if (strong && (x < half || x > w - half || y + d < 14 || y + d > h - 14)) continue;
-            if (!takeName(x - half + 2, y + d - 11 * k, x + half - 2, y + d + 11 * k)) continue;
-            show = true;
-            dy = d;
-            break;
-          }
-          if (show) {
-            shifts.set(f, dy);
-            named.add(f.name);
-          } else dy = was;
-        } else if (show && sprite) show = takeName(x - half + 2, y - 11, x + half - 2, y + 11);
+            if (cx < half - 6 || cx > w - half + 6 || y + at < tall || y + at > h - tall) return false;
+            if ((d.right || (d.down && drawn())) && !groundIs(f.name, cx, y + at, w, h)) return false;
+            const box = [cx - half + 2, y + at - tall, cx + half - 2, y + at + tall] as const;
+            if (clear && markerOrder.some(([, o]) => o.onScreen && !o.covered && dotUnder(o, ...box))) return false;
+            if (!takeName(...box)) return false;
+            if (strong) for (const [, o] of markerOrder) if (o.onScreen && dotUnder(o, ...box)) o.covered = true;
+            return true;
+          };
+          const tries = [was, ...SHIFTS];
+          const d = (strong ? (tries.find((t) => spot(t, true)) ?? ASIDE.find((t) => spot(t, true))) : undefined) ?? tries.find((t) => spot(t, false));
+          show = d !== undefined;
+          nationShifts.set(f, d ?? was);
+          dx = (d ?? was).right * u;
+          dy = (d ?? was).down * u;
+          if (show) named.add(f.name);
+        } else if (show && sprite) show = x > half - 6 && x < w - half + 6 && takeName(x - half + 2, y - 11 * u, x + half - 2, y + 11 * u);
         const value = show ? "1" : "0";
         if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
         f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
         if (sprite && f.alpha > 0) {
-          queue(f.object.position, sprite, 0, dy, f.alpha * (isModern ? 1 : nation), k);
-          if (strong && f.alpha > 0.5) nextHits.push({ x0: x - half + 6, y0: y + dy - 9 * k, x1: x + half - 6, y1: y + dy + 9 * k, kind: "territory", id, title: f.name });
+          queue(f.object.position, sprite, dx, dy, f.alpha * (isModern ? 1 : nation), k);
+          if (strong && f.alpha > 0.5) nextHits.push({ x0: x + dx - half + 6, y0: y + dy - 9 * k * u, x1: x + dx + half - 6, y1: y + dy + 9 * k * u, kind: "territory", id, title: f.name });
         }
       }
     };
-    for (const [id, m] of markerOrder) {
-      if (!nationsPlaced && (RANK[m.state] ?? 0) < RANK.past) placeOthers(true);
+    for (const [, m] of markerOrder) {
       screenOf(m.object.position);
-      const x = sx;
-      const y = sy;
-      const state = m.state;
-      const keys = keysOf(m);
-      const onScreen = sz < 1 && x > -50 && x < w + 50 && y > -20 && y < h + 20 && !hiddenByHill(m.object, now);
-      const pill = labels.sprite(keys.pill, () => pillSpec(m.name, state));
-      let show = onScreen;
-      // Its dot too: a name over it would leave this one naming nothing. The
-      // dot's middle must be clear, and once named no lesser name covers it.
-      if (show && pill) show = grid.free([x - 1, y - 3, x + 1, y - 2]) && takeName(x - pill.w / 2 - 1, y - 34, x + pill.w / 2 + 1, y - 10);
+      m.x = sx;
+      m.y = sy;
+      m.covered = false;
+      m.onScreen = sz < 1 && sx > 0 && sx < w && sy > 0 && sy < h + 10 && !hiddenByHill(m.object, now);
+    }
+    let crowdPlaced = false;
+    for (let rank = 0; rank < markerOrder.length; rank++) {
+      const [id, m] = markerOrder[rank];
+      if (!crowdPlaced && (RANK[m.state] ?? 0) < RANK.active) {
+        crowdPlaced = true;
+        for (let i = 0; i < crowd.length; i += 4) grid.block([crowd[i], crowd[i + 1], crowd[i + 2], crowd[i + 3]]);
+      }
+      if (!nationsPlaced && (RANK[m.state] ?? 0) < (storyOpen ? RANK.past : RANK.active)) placeOthers(true);
+      const { x, y, onScreen } = m;
+      const pill = onScreen ? labels.sprite(keysOf(m).pill, () => pillSpec(m.name, m.state)) : null;
+      let show = false;
+      let tall = 0;
+      if (pill && !m.covered) {
+        const wide = pill.w / 2 + 1;
+        const [airX, airY] = [AIR[0] * u, AIR[1] * u];
+        tall = pill.h - 4;
+        // Near the edge of the screen the name moves in to be read whole, its dot still under it.
+        const reach = Math.max(0, wide - 12 * dotU);
+        const dx = Math.max(-reach, Math.min(reach, Math.max(wide + 3 - x, Math.min(0, w - 3 - wide - x))));
+        // Over its dot, as every name if it can: under it only where that
+        // hides fewer of the other dots. Where it was last weighs too, so it
+        // doesn't jump about as the view moves. Never over the dot of a place
+        // that comes before it, and a place nothing has happened in yet
+        // covers a few at most. In a story the name goes under: the people stand
+        // there, and their tags go up from them.
+        const upper = storyOpen && m.state === "active";
+        const idle = m.state === "idle";
+        const most = idle ? 4 : Infinity;
+        let best: number = most;
+        for (const below of [m.below, !m.below]) {
+          const [y0, y1] = nameRows(y, tall, below);
+          if (y0 < 2 || y1 > h) continue;
+          const x0 = x + dx - wide;
+          const x1 = x + dx + wide;
+          if (x0 < 0 || x1 > w || !grid.free([x0 - airX, y0 - airY, x1 + airX, y1 + airY])) continue;
+          let over = (below === upper ? 0 : upper ? 4 : 1) + (below === m.below ? 0 : 0.5);
+          for (let i = 0; i < markerOrder.length && over < best; i++) {
+            const o = markerOrder[i][1];
+            if (o !== m && o.onScreen && !o.covered && dotUnder(o, x0, y0, x1, y1)) over += i < rank ? Infinity : 1;
+          }
+          if (over >= best) continue;
+          best = over;
+          m.below = below;
+          m.dx = dx;
+        }
+        if (best < most) {
+          const [y0, y1] = nameRows(y, tall, m.below);
+          const x0 = x + m.dx - wide;
+          const x1 = x + m.dx + wide;
+          show = grid.free([x - 1, y - 3, x + 1, y - 2]) && takeName(x0, y0 - 1, x1, y1 + 1);
+          if (show) for (const [, o] of markerOrder) if (o !== m && o.onScreen && dotUnder(o, x0, y0, x1, y1)) o.covered = true;
+        }
+      }
       if (show) {
-        grid.take([x - 5, y - 8, x + 5, y + 2]);
+        grid.take(dotBox(x, y));
         if (m.region) namedLands.add(m.name);
-      } else if (onScreen) bareDots.push(x, y);
+      }
       const value = show ? "1" : "0";
       if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
       m.alpha = fade(m.alpha, show || hoverId === id ? 1 : 0, 0.15);
-      if (!onScreen) continue;
-      const dot = labels.sprite(keys.dot, () => dotSpec(state));
-      const ds = DOT_SCALE[state] ?? 1;
-      const at = m.object.position;
-      // As the CSS had it: the element's bottom at the point, moved 2 px
-      // down; the 10 px dot at the bottom, the name 2 px above it. Queued
-      // pill first: drawn in reverse, and every dot under every name.
-      if (pill && m.alpha > 0) queue(at, pill, 0, -10 - (pill.h - 4) / 2 - 1, m.alpha);
-      if (dot) queue(at, dot, 0, -3, 1, ds, true);
-      const title = m.object.element.title;
-      nextHits.push({ x0: x - 7, y0: y - 10, x1: x + 7, y1: y + 4, kind: "place", id, title });
-      if (pill && m.alpha > 0.5) nextHits.push({ x0: x - pill.w / 2, y0: y - 10 - (pill.h - 4), x1: x + pill.w / 2, y1: y - 10, kind: "place", id, title });
+      if (!pill || m.alpha <= 0) continue;
+      // Queued pill first: drawn in reverse, and every dot under every name.
+      const [y0, y1] = nameRows(y, tall, m.below);
+      queue(m.object.position, pill, m.dx, (y0 + y1) / 2 - y, m.alpha);
+      if (m.alpha > 0.5) nextHits.push({ x0: x + m.dx - pill.w / 2, y0, x1: x + m.dx + pill.w / 2, y1, kind: "place", id, title: m.object.element.title });
     }
-    // The names after this have no pill: over a dot their letters are lost.
-    for (let i = 0; i < bareDots.length; i += 2) grid.take([bareDots[i] - 5, bareDots[i + 1] - 8, bareDots[i] + 5, bareDots[i + 1] + 2]);
+    // The dots a name covers are gone from the map for now: half a dot
+    // beside a name says nothing. The rest stay, and the names after this
+    // keep off them (they have no pill: over a dot their letters are lost).
+    for (const [, m] of markerOrder) {
+      m.dotAlpha = fade(m.dotAlpha, m.onScreen && !m.covered ? 1 : 0, 0.15);
+      if (!m.onScreen) continue;
+      const { x, y } = m;
+      const dot = m.dotAlpha > 0 ? labels.sprite(keysOf(m).dot, () => dotSpec(m.state)) : null;
+      if (dot) queue(m.object.position, dot, 0, -3, m.dotAlpha, DOT_SCALE[m.state] ?? 1, true);
+      if (m.covered) continue;
+      if (m.object.element.dataset.label !== "1") {
+        bareDots.push(x, y);
+        grid.take(dotBox(x, y));
+      }
+      nextHits.push({ x0: x - 7 * dotU, y0: y - 3 - 7 * dotU, x1: x + 7 * dotU, y1: y - 3 + 7 * dotU, kind: "place", id: m.id, title: m.object.element.title });
+    }
     // With no place left to give way, the territories' names still go here.
     if (!nationsPlaced) placeOthers(true);
     // Close down, the name's own spot is often out of view: the territory in
@@ -456,8 +578,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         const sprite = labels.sprite(`n|${name}`, () => textSpec(name, spanLook(styles.feature, "nation")));
         screenOf(controls.target);
         const half = sprite ? (sprite.w / 2) * TERRITORY_SCALE : 0;
-        const dy = sprite ? HERE_AT.find((d) => groundIs(here, sx, sy + d, w, h) && takeName(sx - half, sy + d - 15, sx + half, sy + d + 15)) : undefined;
-        if (sprite && dy !== undefined) queue(controls.target, sprite, 0, dy, 1, TERRITORY_SCALE);
+        const dy = sprite ? HERE_AT.find((d) => groundIs(here, sx, sy + d * u, w, h) && takeName(sx - half, sy + (d - 15) * u, sx + half, sy + (d + 15) * u)) : undefined;
+        if (sprite && dy !== undefined) queue(controls.target, sprite, 0, dy * u, 1, TERRITORY_SCALE);
       }
     }
     placeOthers(false);
@@ -472,7 +594,9 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       const was = shifts.get(f) ?? 0;
       let dy: number | undefined = was;
       if (show && sprite) {
-        const fits = (d: number) => takeName(x - sprite.w / 2 + 2, y + d - 11, x + sprite.w / 2 - 2, y + d + 11);
+        // Whole or not at all: cut by the edge of the screen, it can't be read.
+        const whole = x > sprite.w / 2 - 6 && x < w - sprite.w / 2 + 6;
+        const fits = (d: number) => whole && takeName(x - sprite.w / 2 + 2, y + (d - 11) * u, x + sprite.w / 2 - 2, y + (d + 11) * u);
         dy = fits(was) ? was : FEATURE_SHIFTS.find(fits);
         show = dy !== undefined;
         if (show) shifts.set(f, dy!);
@@ -481,7 +605,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
       f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
       const a = f.alpha * 0.9;
-      if (sprite && a > 0) queue(f.object.position, sprite, 0, dy ?? was, a);
+      if (sprite && a > 0) queue(f.object.position, sprite, 0, (dy ?? was) * u, a);
     }
     // The least important first, so the important ones lie on top; the dots
     // under all the names, or a dot without a name would cut another's letters.
@@ -491,6 +615,12 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         if (q.dot === dots) labels.push(q.at, q.s, q.dx, q.dy, q.a, q.k);
       }
     labels.end();
+    // The atlas filled up and was started again on the way: what was taken
+    // from it before that is placed once more.
+    if (labels.generation !== painted && !repainted) {
+      repainted = labelsDirty = true;
+      requestRender();
+    } else repainted = false;
     hits = labels.mesh.visible ? nextHits : [];
     labelsFading = fading;
     if (fading) requestRender();
@@ -569,8 +699,21 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       let top: number | null = null;
       for (let i = 0; i < nameBoxes.length; i += 4)
         if (x0 < nameBoxes[i + 2] && x1 > nameBoxes[i] && y0 < nameBoxes[i + 3] && y1 > nameBoxes[i + 1]) top = top === null ? nameBoxes[i + 1] : Math.min(top, nameBoxes[i + 1]);
+      // And off the dots of the places with no name shown: nothing else says they are there.
+      for (let i = 0; i < bareDots.length; i += 2) {
+        const [a, b, c, d] = dotBox(bareDots[i], bareDots[i + 1]);
+        if (x0 < c && x1 > a && y0 < d && y1 > b) top = top === null ? b : Math.min(top, b);
+      }
       return top;
     },
+    /** Where a story's people have their tags (inspect.ts), told every frame. */
+    makeRoom(boxes: number[]) {
+      if (boxes.length === crowd.length && boxes.every((v, i) => Math.abs(v - crowd[i]) < 4)) return;
+      crowd = boxes.slice();
+      labelsDirty = true;
+    },
+    /** Whether a panel of the page lies over a box of the screen. */
+    underPanel: (x0: number, y0: number, x1: number, y1: number) => covers.some((c) => x0 < c[2] && x1 > c[0] && y0 < c[3] && y1 > c[1]),
     /** Something the names show changed: placed again at the next frame. */
     get dirty() {
       return labelsDirty;
@@ -591,6 +734,10 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     },
     set territoriesOn(on: boolean) {
       territoriesOn = on;
+    },
+    set storyOpen(on: boolean) {
+      storyOpen = on;
+      labelsDirty = true;
     },
     /** A fade still running. */
     get fading() {

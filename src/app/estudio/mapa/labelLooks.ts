@@ -65,6 +65,10 @@ export function createLabelLooks(container: HTMLElement) {
       s.append(t);
       return [s, t];
     });
+  /** How large the names are drawn, against the 13 px everything here was first laid out for (map.module.css sizes them by the window). */
+  const unit = () => markerLook("idle").size / 13;
+  /** The dots grow with the names, but less. */
+  const dotUnit = () => 1 + (unit() - 1) * 0.6;
   // Canvas shadows are in device pixels: scaled by the atlas's own scale.
   const withShadow = (ctx: CanvasRenderingContext2D, s: { color: string; x: number; y: number; blur: number } | null) => {
     const k = ctx.getTransform().a;
@@ -89,7 +93,8 @@ export function createLabelLooks(container: HTMLElement) {
   const pillSpec = (name: string, state: string): SpriteSpec => {
     const l = markerLook(state);
     const tw = textWidth(name, l.font, l.spacing);
-    const pw = Math.ceil(tw) + 12;
+    const pad = Math.round(l.size * 0.46);
+    const pw = Math.ceil(tw) + pad * 2;
     const ph = Math.round(l.line) + 2;
     return {
       w: pw + 4,
@@ -97,13 +102,13 @@ export function createLabelLooks(container: HTMLElement) {
       draw(ctx) {
         withShadow(ctx, { color: "rgba(0,0,0,0.12)", x: 0, y: 1, blur: 2 });
         ctx.fillStyle = l.background;
-        roundRect(ctx, 2, 1, pw, ph, 8);
+        roundRect(ctx, 2, 1, pw, ph, l.size * 0.6);
         ctx.fill();
         withShadow(ctx, null);
         ctx.font = l.font;
         ctx.textBaseline = "middle";
         ctx.fillStyle = l.color;
-        ctx.fillText(name, 8, 1 + ph / 2 + 0.5);
+        ctx.fillText(name, 2 + pad, 1 + ph / 2 + 0.5);
       },
     };
   };
@@ -111,9 +116,10 @@ export function createLabelLooks(container: HTMLElement) {
   const DOT_COLOR: Record<string, string> = { idle: "#a78bfa", past: "#7c3aed", active: "#f59e0b", selected: "#e11d48" };
   const DOT_SCALE: Record<string, number> = { active: 1.5, selected: 1.7 };
   const dotSpec = (state: string): SpriteSpec => ({
-    w: 16,
-    h: 16,
+    w: 16 * dotUnit(),
+    h: 16 * dotUnit(),
     draw(ctx) {
+      ctx.scale(dotUnit(), dotUnit());
       withShadow(ctx, { color: "rgba(0,0,0,0.35)", x: 0, y: 1, blur: 3 });
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
@@ -140,7 +146,7 @@ export function createLabelLooks(container: HTMLElement) {
     const plain = kind === "country" || kind === "territory" || kind === "sea" || kind === "lake";
     if (plain) return textSpec(name, l);
     const tw = Math.ceil(textWidth(name, l.font, l.spacing));
-    const mark = kind === "capital" ? 9 : 7;
+    const mark = Math.round((kind === "capital" ? 9 : 7) * dotUnit());
     const tagW = tw + 10;
     const tagH = Math.round(l.line) + 2;
     const w = mark + 4 + tagW + 4;
@@ -195,6 +201,8 @@ export function createLabelLooks(container: HTMLElement) {
     modernSpec,
     spanLook,
     DOT_SCALE,
+    unit,
+    dotUnit,
     /** Forgets the looks read so far (the page's fonts came in). */
     clear: () => looks.clear(),
   };

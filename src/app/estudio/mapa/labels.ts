@@ -49,6 +49,9 @@ export function createLabelLayer(o: { gpuMaterial: (atlas: THREE.Texture, size: 
   texture.generateMipmaps = mips;
   texture.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   const sprites = new Map<string, Sprite>();
+  // How many times the atlas was started again: a sprite taken before that is
+  // no longer where it says.
+  let generation = 0;
   // Shelves: rows of sprites, each as tall as its tallest.
   let shelfX = 0;
   let shelfY = 0;
@@ -73,6 +76,7 @@ export function createLabelLayer(o: { gpuMaterial: (atlas: THREE.Texture, size: 
     let at = pack(spec.w, spec.h);
     if (!at) {
       // Full (many states seen over a long visit): start again with what is asked for from now on.
+      generation++;
       sprites.clear();
       ctx.clearRect(0, 0, ATLAS_W, ATLAS_H);
       shelfX = shelfY = shelfH = 0;
@@ -117,6 +121,9 @@ export function createLabelLayer(o: { gpuMaterial: (atlas: THREE.Texture, size: 
   let count = 0;
   return {
     mesh,
+    get generation() {
+      return generation;
+    },
     /** The sprite for `key`, painted the first time it is asked for. */
     sprite(key: string, spec: () => SpriteSpec): Sprite | null {
       const s = sprites.get(key);
@@ -255,5 +262,9 @@ export function createScreenGrid(cell = 64) {
       return true;
     },
     free,
+    /** Takes the box whatever is there (a panel over the map). */
+    block(b: Rect) {
+      each(b, (list) => !!list.push(b));
+    },
   };
 }
