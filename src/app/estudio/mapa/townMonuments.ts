@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { castInPieces } from "./castPieces";
 import type { Instance } from "./cities";
 import { METER } from "./models";
-import { monumentGeometrySteps } from "./monuments";
+import { monumentGeometrySteps, mountFoot } from "./monuments";
+import { rockFoot } from "./rockFoot";
 import { inShape, monumentKey } from "./townBuild";
 
 /** As good as far from the ground. */
@@ -52,7 +53,27 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     }
     return foot;
   }
+  /** The rock at the foot of the temple mount's walls (rockFoot.ts), set on the ground as it is now; its own foot takes the wall's shade. */
+  const rockOf = (k: Instance): Placed => {
+    const c = Math.cos(k.yaw);
+    const s = Math.sin(k.yaw);
+    const { corners, reach, clear } = mountFoot(k.w / METER, k.d / METER, k.monument!.shape);
+    const g = rockFoot(corners, (x, z) => (groundAt(k.x + (x * c + z * s) * METER, k.z + (z * c - x * s) * METER) - k.y) / METER, reach, clear);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(g.pos, 3));
+    geometry.rotateY(k.yaw).scale(METER, METER, METER).translate(k.x, k.y, k.z);
+    geometry.computeVertexNormals();
+    return {
+      y: k.y,
+      pos: geometry.getAttribute("position").array as Float32Array,
+      col: new Float32Array(g.col),
+      nor: geometry.getAttribute("normal").array as Float32Array,
+      ao: null,
+      foot: new Float32Array(g.over.map((y) => 0.35 + Math.max(0, y) / 4)),
+    };
+  };
   const placedMonuments = new WeakMap<Instance, Placed>();
+  const placedRock = new WeakMap<Instance, Placed>();
   function* monumentSteps(list: Instance[], pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
     const parts: Placed[] = [];
     const m = new THREE.Matrix4();
@@ -86,6 +107,11 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
         placedMonuments.set(k, placed);
       }
       parts.push(placed);
+      if (k.monument!.id === "monte-templo" && k.monument!.slope > 1) {
+        let rock = placedRock.get(k);
+        if (!rock || rock.y !== k.y) placedRock.set(k, (rock = rockOf(k)));
+        parts.push(rock);
+      }
     }
     pause();
     yield "monuments";
@@ -123,7 +149,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     if (!geometry) return;
     monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
     monumentMesh.receiveShadow = !!shadows;
-    if (shadows) castInPieces(monumentMesh);
+    if (shadows) castInPieces(monumentMesh, true);
     group.add(monumentMesh);
   };
   return {
