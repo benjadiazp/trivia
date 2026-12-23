@@ -245,9 +245,10 @@ its matrix worked out on the CPU in doubles. Jerusalén unchanged.
   ms, the towns' reground 1130-1205 -> 509-541, their finish 1660-1823 ->
   692-727 (measured at a 400 ms wait and bigger steps).
   The longest frames did not get shorter: they are shader builds, model
-  placement and crowds. Quiet machine, 2 runs, zoom: 70-71 ms before, 71
-  after (one 159 ms with the looks in, not explained); frames over 50 ms
-  3-4 before, 1-2 after.
+  placement and crowds. Zoom, 2 runs each: 70 and 71 ms before the branch,
+  71 and 71 with it but without the new looks, 159 and 107 with them; three
+  earlier runs were too noisy to compare (89-428 before, 123-396 after).
+  The looks' part in that is not explained.
 - A flaw found on the way (sceneWarm.ts): a new draw that waited over 1.5 s
   was shown, then hidden for good by its late warm. The journeys' lines
   vanished that way once they stopped being made again at every zoom step.
@@ -268,6 +269,6 @@ its matrix worked out on the CPU in doubles. Jerusalén unchanged.
   photo's grey is taken out from afar too. Ruts wander, verges break up, the
   market square is painted, ways bend into gates. Grass thins with no round
   edge, and dry land has some grass and a few flowers.
-  Cost of the looks, the same build with and without, best of 3 (noisy):
-  a town gate 5.0 -> 5.4 ms a frame, Nínive 2.2 -> 2.6, dry hillside 5.9 ->
-  7.4.
+  The looks' GPU cost is not measured: the test that drew frames directly
+  raised "Invalid CommandBuffer" errors in both builds, so its times don't
+  count. To measure on the Mac.
