@@ -286,7 +286,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   const THIN_FAR = 8;
   const APART: Record<string, number> = { idle: 64, past: 36 };
   // The journeys' names on their lines (none while a story is open).
-  type RouteLabel = RouteName & { alpha: number; at: number; anchor: THREE.Vector3; shown: boolean };
+  type RouteLabel = RouteName & { alpha: number; at: number; tried: number; anchor: THREE.Vector3; shown: boolean };
   let routeNames: RouteLabel[] = [];
   /** Kept this far from the other journeys' lines if it can (pixels), to say which one it names. */
   const ROUTE_APART = 90;
@@ -507,29 +507,31 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
           // no ground to ask about.)
           let own: boolean | undefined;
           const drawn = () => (own ??= groundIs(f.name, x, y, w, h));
+          // Only a name with no shape at all is held by the water; one with
+          // a shape moves aside over its own land only, as ever.
+          const loose = !id && !drawn();
           const spot = (d: { right: number; down: number }, clear: boolean) => {
             const at = d.down * u;
             const cx = x + d.right * u;
             const tall = 11 * k * u;
             // Whole or not at all: cut by the edge, it can't be read.
             if (cx < half - 6 || cx > w - half + 6 || y + at < tall || y + at > h - tall) return false;
-            if (drawn() ? (d.right || d.down) && !groundIs(f.name, cx, y + at, w, h) : clear && !lead && !strong && overWater(cx, y + at, half, w, h)) return false;
+            if (loose ? (clear || lead) && overWater(cx, y + at, half, w, h) : (d.right || (d.down && drawn())) && !groundIs(f.name, cx, y + at, w, h)) return false;
             const box = [cx - half + 2, y + at - tall, cx + half - 2, y + at + tall] as const;
             if (lead ? !mayCover(box, clear) : clear && strong && !mayCover(box, true)) return false;
-            if (lead && !drawn() && overWater(cx, y + at, half, w, h)) return false;
             if (!takeName(...box)) return false;
             if (strong || lead) coverDots(box);
             return true;
           };
           // With no borders, back to its own point as soon as that is dry.
-          const tries = drawn() ? [was, ...SHIFTS] : [...(was.right ? [] : [was]), ...SHIFTS, ...(was.right ? [was] : []), ...OFF_WATER.map((k) => ({ right: (half * k) / u, down: 0 }))];
-          const aside = lead && !drawn() ? [] : ASIDE;
+          const tries = !loose ? [was, ...SHIFTS] : [...(was.right ? [] : [was]), ...SHIFTS, ...(was.right ? [was] : []), ...OFF_WATER.map((k) => ({ right: (half * k) / u, down: 0 }))];
+          const aside = loose ? [] : ASIDE;
           const d =
-            (strong || lead || !drawn() ? tries.find((t) => spot(t, true)) : undefined) ??
+            (strong || lead || loose ? tries.find((t) => spot(t, true)) : undefined) ??
             // A lead land rather over a lesser dot than far from its middle.
             (lead ? tries.find((t) => spot(t, false)) : undefined) ??
             (strong || lead ? aside.find((t) => spot(t, true)) : undefined) ??
-            (drawn() || lead ? tries : SHIFTS).find((t) => spot(t, false));
+            (!loose || lead ? tries : SHIFTS).find((t) => spot(t, false));
           // Later then, where the towns leave it room.
           if (lead && !d) continue;
           show = d !== undefined;
@@ -581,7 +583,9 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
             return x > half + 2 && x < w - half - 2 && y > tall + 2 && y < h - tall - 2 && grid.free([x - half, y - tall, x + half, y + tall]);
           };
           let best = r.at >= 0 && r.at * 2 < path.length && free(r.at) ? r.at : -1;
-          if (best < 0) {
+          // The whole line is looked over a few times a second at most, not every frame of a move.
+          if (best < 0 && now - r.tried > 300) {
+            r.tried = now;
             let score = -1;
             for (let i = 0; i * 2 < path.length; i++) {
               if (!free(i)) continue;
@@ -928,7 +932,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     setRoutes(list: RouteName[]) {
       const was = new Map(routeNames.map((r) => [r.id, r]));
       // The latest first: the one the year tells of.
-      routeNames = [...list].sort((a, b) => b.recent - a.recent).map((r) => ({ alpha: 0, at: -1, anchor: new THREE.Vector3(), shown: false, ...was.get(r.id), ...r }));
+      routeNames = [...list].sort((a, b) => b.recent - a.recent).map((r) => ({ alpha: 0, at: -1, tried: 0, anchor: new THREE.Vector3(), shown: false, ...was.get(r.id), ...r }));
       labelsDirty = true;
     },
     set storyOpen(on: boolean) {
