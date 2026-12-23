@@ -562,7 +562,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const grass0 = mix(vec3(0.33, 0.29, 0.11), vec3(0.42, 0.37, 0.16), n3).mul(n1.mul(0.25).add(0.85));
       const scrub0 = vec3(0.11, 0.13, 0.05).mul(n3.mul(0.4).add(0.8));
       const gravel0 = mix(vec3(0.3, 0.26, 0.19), vec3(0.46, 0.41, 0.33), n1.mul(0.6).add(n3.mul(0.4)));
-      const rock = max(smoothstep(0.28, 0.5, steep.add(patchN.sub(0.5).mul(0.35))), smoothstep(0.74, 0.9, patchN).mul(0.6));
+      // From some kilometres up the noise that breaks the rock's edge made a
+      // hard two-tone pattern of every steep slope, like camouflage: there it
+      // fades, and the rock comes in with the slope.
+      const afar = smoothstep(0.00015, 0.0007, px);
+      const rock = max(smoothstep(mix(0.28, 0.16, afar), mix(0.5, 0.75, afar), steep.add(patchN.sub(0.5).mul(mix(0.35, 0.1, afar)))), smoothstep(0.74, 0.9, patchN).mul(afar.oneMinus().mul(0.45).add(0.15)));
       const scree = smoothstep(0.12, 0.25, steep).mul(rock.oneMinus()).mul(smoothstep(0.45, 0.6, n10));
       // In and round an ancient town (townZones): the photo and the classes
       // read from it may show a modern city, whose pale concrete reads as
@@ -682,7 +686,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // Nazaret and Belén). Sand keeps
       // its gold; bare limestone keeps most of its own grey.
       const hued = mix(hue.mul(dot(g, vec3(0.33))), g.mul(hue), max(max(inTown, sandW), 0.3));
-      const tinted = float(0.45).mul(mix(float(1), float(0.35), rock.mul(inTown.oneMinus())));
+      // (From afar the rock takes more of it: grey on Sinaí's red it was half of the camouflage.)
+      const tinted = mix(float(0.45), mix(float(0.16), float(0.6), afar), rock.mul(inTown.oneMinus()));
       g.assign(mix(g, hued, tinted.mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
       // Lit through its own normal: the ground's, bent by the pictures'
       // stones and grain; shadowed in its hollows (AO from the height); a
