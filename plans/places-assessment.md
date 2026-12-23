@@ -409,10 +409,10 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   - Antioquía: the map's own dotted line (Perspicacia, «Asia Menor. Nombres
     de las provincias romanas») passes north of it; our tracing had cut
     through the town's dot. Study note on Hechos 13:14: a city of the
-    province of Galacia. The line passes 6 km north of it.
+    province of Galacia. The line passes 8 km north of it.
   - Derbe: Perspicacia «Derbe» (after 41 E.C. the easternmost city of the
     province) and «Galacia». This goes against the drawn map, which doesn't
-    print Derbe. The new line, 8 km beyond the town, is a guess: no source
+    print Derbe. The new line, 6 km beyond the town, is a guess: no source
     draws it.
 - **Events with no year (2026-12-22).** An event can carry `span: [first,
   last]` besides `around` and `note`: the card says "entre 1450 y 1173
@@ -434,10 +434,10 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     (1 Samuel 7:2; Perspicacia «Samuel»), before Saúl. **1150 is my
     reckoning**: 1 Samuel opens c. 1180 (Toda Escritura), some ten years for
     Samuel to be born and become a prophet, then the 20.
-  - *David y Urías* (Rabá), 1070-1050: David in Jerusalén (1070), the siege of
-    Rabá (Perspicacia «Urías», «Bat-seba»). **1050 is my reckoning**: Salomón
-    was born later and had Rehoboam c. 1038 (41 years old in 997, 1 Reyes
-    14:21).
+  - *David y Urías* (Rabá), 1070-1055: David in Jerusalén (1070), the siege of
+    Rabá (Perspicacia «Urías», «Bat-seba»). **1055 is my reckoning**: Rehoboam
+    was born c. 1038 (41 years old in 997, 1 Reyes 14:21), so Salomón, born
+    after Urías' death and a first child's, was some 16 by then.
   - *Jehosafat* (Tecoa, for the valle de Beracá), 920-917: 2 Crónicas 20
     tells it "después" of Acab's death (c. 920) and before the alliance with
     Ocozías (20:35). Rests on the account's order; the reign is 936-911
@@ -456,7 +456,8 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     Zif; 6 km SE, 6), Maón (Tell Maʽin; 13 km S, 13 SSE), Cálah (Nimrud; 33 km
     SSE of Nínive, 35), Hamat (Hama; 185 km N of Damasco, 190), Zoan (Tanis),
     No-Amón (Tebas).
-  - Not certain: Punón (map B3's point; Feinan), Timná (Tell el-Batashi; 7 km
+  - Not certain: Punón (map B3's point; Perspicacia says "por lo general"
+    Feinan, but first that the site is not sure), Timná (Tell el-Batashi; 7 km
     WNW of Bet-Semes, 7), Libná (Tell Bornat; 7.5 km NNE of Lakís, 8), Moréset
     (Tell el-Judeideh; 10 km SE of Gat, 10), Tadmor (Palmira; 216 km NE of
     Damasco, 210), Migdol (Tell el-Heir, the one of Jeremías 44:1, not the
@@ -473,7 +474,8 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     Tebas 1500 (ruins from 29 a.E.C., when the Romans laid it waste). All
     sizes are guesses but Cálah's.
   - Spellings read in the TNM: Timná (Perspicacia: Timnah), Zoan, No-Amón
-    (Nahúm 3:8) and No, Hamat and Lebó-Hamat, Moréset, Efrén.
+    (Nahúm 3:8) and No, Hamat and Lebó-Hamat, Moréset, Efrén. Hebrón's card
+    said "Zoán": now "Zoan" (Números 13:22).
   - Arimatea has no marker of its own: Perspicacia puts it at Rentis, where
     our Ramá of Samuel stands («Ramá» says the two would be the same). Ramá's
     card tells it, with Lucas 23:50-53. The search looks at names only, so

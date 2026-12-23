@@ -22,7 +22,7 @@ const CORRECTIONS = [
     note: 'Límite entre Asia y Galacia junto a Antioquía de Pisidia: vuelto a trazar por los puntos del mapa, al norte de la ciudad (nota de estudio de Hechos 13:14: ciudad de la provincia de Galacia).',
   },
   {
-    // The map does not print Derbe, and its line leaves the site 30 km inside Antíoco's kingdom. This one goes
+    // The map does not print Derbe, and its line leaves the site 17 km inside Antíoco's kingdom. This one goes
     // against the map: Perspicacia «Derbe» makes it the easternmost city of Galacia after 41 E.C., so the line
     // goes round it with as small a bulge as keeps the town clear of it.
     era: 'primer-siglo', regions: ['galacia', 'antioco-0'],
