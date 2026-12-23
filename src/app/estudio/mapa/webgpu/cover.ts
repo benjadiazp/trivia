@@ -161,7 +161,7 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
     const picture: N = texture(map, vec2(uv().x.mul(0.5).add(half), uv().y));
     const dew = dewBeads(dewed(picture.rgb.mul(tint), uv().y), uv().mul(0.7), half.add(tint.r), uv().y);
     m.colorNode = vec4(dew.color, picture.a);
-    m.emissiveNode = dew.shine;
+    m.emissiveNode = dew.shine.mul(0.45); // (their leaves are dark: at the grass's strength they were hung with lamps)
   } else {
     // A stone's top (its turned normal: the cover stands unturned in the
     // world). Not three's normalWorldGeometry: see standardNodeMaterial.

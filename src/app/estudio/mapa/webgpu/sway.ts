@@ -149,7 +149,7 @@ export function setSail(p: N, n: N, set: N, wind: N) {
   const sb: N = sin(brace);
   const push: N = wind.x.mul(sb).add(wind.y.mul(cb));
   const flap: N = sin(t.mul(2.7).add(v.mul(4)).add(p.x)).mul(0.05).add(sin(t.mul(6.1).add(p.x.mul(2.1))).mul(0.02));
-  const deep: N = smoothstep(0.5, 7, push).mul(0.62).add(0.06).add(flap);
+  const deep: N = smoothstep(0.5, 6, push).mul(0.95).add(0.08).add(flap);
   const k = p.x.div(YARD.half);
   const across: N = k.mul(k).oneMinus().max(0);
   const drop: N = sin(v.mul(Math.PI * 0.8));

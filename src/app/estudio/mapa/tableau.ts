@@ -247,7 +247,7 @@ export function createTableaux(ctx: Context) {
     const data = new Uint8Array(N * N * 4);
     for (let i = 0; i < N * N; i++) {
       const r = Math.min(1, Math.hypot((i % N) - 31.5, Math.floor(i / N) - 31.5) / 31);
-      const k = Math.round(255 * (0.75 * (1 - r) ** 3 + 0.25 * (1 - r) ** 1.3));
+      const k = Math.round(255 * (0.75 * (1 - r) ** 3 + 0.25 * (1 - r) ** 2));
       data.set([255, 255, 255, k], i * 4);
     }
     const map = new THREE.DataTexture(data, N, N);
@@ -373,11 +373,11 @@ export function createTableaux(ctx: Context) {
     const k = THREE.MathUtils.smoothstep(s, c.t?.[0] ?? 0, c.t?.[1] ?? 3);
     if (!cloud) {
       const map = cloudPuff();
-      // Brighter than what the night lights: white in its heart (over 1: it
-      // blooms), cooler at the rim. Each turned its own way, so no two alike.
+      // Brighter than what the night lights: white in its heart (it
+      // blooms a little; more, and it lost its shape), cooler at the rim. Each turned its own way, so no two alike.
       const materials = [0, 1, 2, 3, 4, 5].map((i) => {
         const m = new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, fog: false, rotation: i * 2.1 });
-        m.color.setRGB(...([[1.7, 1.62, 1.45], [1.15, 1.17, 1.2], [0.62, 0.68, 0.8]] as [number, number, number][])[i >> 1]);
+        m.color.setRGB(...([[1.12, 1.07, 0.97], [0.86, 0.88, 0.92], [0.5, 0.56, 0.68]] as [number, number, number][])[i >> 1]);
         return m;
       });
       cloud = { materials, sprites: Array.from({ length: PUFFS }, (_, i) => new THREE.Sprite(materials[(i < 8 ? 0 : i < 17 ? 2 : 4) + (i % 2)])) };

@@ -785,7 +785,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       If(wake.greaterThan(0.004), () => {
         const web = (at: N): N => noise(at).mul(2).sub(1).abs().oneMinus();
         const wide: N = pm.add(vec2(noise(pm.mul(1.7)), noise(pm.mul(1.7).add(23))).mul(0.5));
-        const lace = web(wide.mul(2.3)).mul(0.5).add(web((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(wide).mul(5.3)).mul(0.3)).add(noise(pm.mul(14)).mul(0.2));
+        const lace = web(wide.mul(3.4)).mul(0.5).add(web((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(wide).mul(7.9)).mul(0.3)).add(noise(pm.mul(14)).mul(0.2));
         const bubbles = mix(smoothstep(mix(0.86, 0.3, wake), mix(1.02, 0.72, wake), lace), wake.mul(0.8).min(0.7), smoothstep(0.03, 0.2, px));
         col.assign(mix(col, foamC.mul(vec3(0.42, 0.62, 0.66)), wake.mul(wake).mul(0.2)));
         // The last of it is thin, speckled with water: whole, its few scraps looked like petals.

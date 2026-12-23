@@ -488,7 +488,7 @@ export function dewBeads(rgb: N, at: N, own: N, much: N): { color: N; shine: N }
     });
     return c;
   })();
-  return { color: both.rgb, shine: u.sunColor.mul(both.w).mul(W.dew).mul(1.9) };
+  return { color: both.rgb, shine: u.sunColor.mul(both.w).mul(W.dew).mul(1.5) };
 }
 
 /** How much snow lies on what is open to the sky at a height (world y) and a place: the ground's own line and ragged edge. */
