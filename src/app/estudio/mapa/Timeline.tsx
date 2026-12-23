@@ -1,6 +1,6 @@
 "use client";
-// The timeline, compact: one line (previous, play, next, the year, the eras,
-// the slider, Hoy). What happens in these years, a tick for every event and
+// The timeline, compact: one line (previous, play, next, the year, the
+// slider, Hoy), with the eras in a row over it where there is room. What happens in these years, a tick for every event and
 // the scale's years open above and below it while it is hovered, focused,
 // dragged or tapped, and close again after. In full screen it slides away
 // when nobody touches anything for a while.
@@ -94,7 +94,7 @@ export default function Timeline(p: Props) {
     const chip = row?.children[eraNow] as HTMLElement | undefined;
     if (open && row && chip) row.scrollTo({ left: chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2 });
   }, [open, eraNow]);
-  const eraChip = (era: Era, i: number, look = "min-h-9 px-2.5 text-xs") => (
+  const eraChip = (era: Era, i: number, look: string) => (
     <button
       key={era.label}
       onClick={() => p.goToEra(era.year)}
@@ -106,7 +106,8 @@ export default function Timeline(p: Props) {
 
   return (
     <motion.div
-      className="absolute inset-x-0 bottom-0 p-2 md:p-3 pointer-events-none"
+      // Over «Historias» where that is a drawer: opened, the timeline grows up past the drawer's end.
+      className="absolute inset-x-0 bottom-0 p-2 md:p-3 pointer-events-none min-[900px]:z-30"
       animate={p.idle && !open ? { y: "110%", opacity: 0 } : { y: 0, opacity: 1 }}
       transition={springSoft}
       data-map-timeline
@@ -145,7 +146,7 @@ export default function Timeline(p: Props) {
             </motion.div>
           )}
         </AnimatePresence>
-        <div className={`${styles.eraRow} justify-between gap-1 overflow-x-auto [scrollbar-width:none]`}>{p.eras.map((era, i) => eraChip(era, i, "min-h-11 px-3 text-sm"))}</div>
+        <div className={`${styles.eraRow} justify-between gap-1 overflow-x-auto [scrollbar-width:none]`}>{p.eras.map((era, i) => eraChip(era, i, "min-h-11 px-3 text-sm min-[1400px]:min-h-9 min-[1400px]:text-lg"))}</div>
 
         {/* On a phone the slider has a line of its own: beside the buttons it had no room, and pushed «Hoy» off the screen */}
         <div className="flex max-sm:flex-wrap items-center gap-1 md:gap-2">
@@ -166,8 +167,6 @@ export default function Timeline(p: Props) {
           <p className="mx-1 font-display font-extrabold text-xl md:text-2xl text-violet-700 tabular-nums whitespace-nowrap min-w-[6.5ch] max-sm:flex-1 max-sm:min-w-0 max-sm:truncate max-sm:text-center" aria-live="polite">
             {p.today ? "Hoy" : formatYear(p.year)}
           </p>
-          {/* Very wide screens: the eras on the line itself */}
-          <div className={`${styles.eraLine} items-center gap-0.5 shrink-0`}>{p.eras.map((era, i) => eraChip(era, i))}</div>
           <div ref={track} className={`relative flex-1 min-w-24 mx-1 max-sm:order-last max-sm:basis-full max-sm:mx-2 transition-opacity ${p.today ? "opacity-40" : ""}`}>
             <input
               type="range"

@@ -39,5 +39,26 @@ const subscribe = (fn: () => void) => {
 /** For components: the people, re-rendering when they arrive. */
 export const usePeople = () => useSyncExternalStore(subscribe, peopleNow, () => null);
 
-/** A person's name, or undefined before the people are loaded or for an unknown id. */
-export const personNameOf = (id: string) => people?.get(id)?.name;
+/** The names the map gives instead of the genealogy's: one of a joined pair, the one Hechos uses. */
+const MAP_NAME: Record<string, string> = { silas: "Silas" };
+/**
+ * The names people had before the Bible changes them for good, up to (not
+ * including) a year. Not those whose old and new names it goes on using side
+ * by side (Jacob and Israel, Simón and Pedro), nor Josué, whom Éxodo already
+ * calls Josué before Moisés gives him that name (Números 13:16).
+ */
+const NAMED_BEFORE: Record<string, { name: string; until: number }> = {
+  // Génesis 17:1, 5, 15: Abrahán, born in 2018 a.E.C., was 99.
+  abrahan: { name: "Abrán", until: -1919 },
+  sara: { name: "Sarái", until: -1919 },
+  // Hechos 13:9, in Pafos on the first journey: Pablo from there on.
+  pablo: { name: "Saulo", until: 47 },
+};
+
+/** A person's name on the map in a year (none given: their name in the genealogy), or undefined before the people are loaded or for an unknown id. */
+export const personNameOf = (id: string, year?: number) => {
+  const name = people?.get(id)?.name;
+  if (!name) return undefined;
+  const before = NAMED_BEFORE[id];
+  return before && year !== undefined && year < before.until ? before.name : (MAP_NAME[id] ?? name);
+};

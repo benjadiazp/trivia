@@ -9,6 +9,10 @@ export const glass = "bg-white/80 backdrop-blur-md border border-white/70 shadow
 export const iconButton = "grid place-items-center w-11 h-11 shrink-0 rounded-xl text-violet-700 hover:bg-violet-100 transition-colors";
 /** A pill button inside a popover or card, 44 px tall. */
 export const pill = "min-h-11 px-3.5 rounded-full font-display font-bold text-sm transition-colors";
+/** A card's small text (dates, notes, verses): on a screen seen from across the room, as large as the names on the map. */
+export const cardSmall = "text-sm min-[1400px]:text-base";
+/** The people of an event, as buttons to their genealogy: tall enough for a finger. */
+export const personChip = "inline-flex items-center min-h-9 px-3 rounded-full bg-white border border-violet-200 text-sm min-[1400px]:text-base font-bold text-violet-700 hover:bg-violet-100";
 /** The popovers' and sheets' card. */
 export const panel = "card p-4 text-sm text-ink-soft flex flex-col gap-3";
 

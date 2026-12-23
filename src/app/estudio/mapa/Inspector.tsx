@@ -17,6 +17,7 @@ import type { MapScene } from "./scene";
 import type { LegendGroup, Picked } from "./inspect";
 import { GATES, GROUPS, LANDMARKS, gateEras, kindOf, shortName, standing } from "./landmarks";
 import { loadPeople, peopleNow, personNameOf, usePeople } from "./people";
+import { cardSmall } from "./mapUi";
 import styles from "./map.module.css";
 
 // The territories (territories.json and three.js) come with the scene's
@@ -264,12 +265,12 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
           >
             <div className="flex items-start gap-2">
               <div className="flex-1">
-                <p className="text-sm font-bold text-amber-700">{card.what}</p>
+                <p className={`${cardSmall} font-bold text-amber-700`}>{card.what}</p>
                 <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{card.title}</h2>
-                {card.uncertain && <p className="text-sm font-bold text-amber-700">Ubicación probable</p>}
-                {card.caution && <p className="text-sm font-semibold text-amber-700">{card.caution}</p>}
+                {card.uncertain && <p className={`${cardSmall} font-bold text-amber-700`}>Ubicación probable</p>}
+                {card.caution && <p className={`${cardSmall} font-semibold text-amber-700`}>{card.caution}</p>}
                 {card.time && (
-                  <p className="text-sm font-semibold text-ink-soft" title={card.timeSource}>
+                  <p className={`${cardSmall} font-semibold text-ink-soft`} title={card.timeSource}>
                     {card.time}
                   </p>
                 )}
@@ -297,7 +298,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
                 </Link>
               )}
               {card.see?.map((see) => (
-                <p key={see.label} className="text-sm text-ink-soft">
+                <p key={see.label} className={`${cardSmall} text-ink-soft`}>
                   {see.text}{" "}
                   <button
                     onClick={() => sceneRef.current?.inspect.select(see.picked)}
@@ -311,7 +312,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
                 <ol className="flex flex-col gap-1.5">
                   {card.events.map((e) => (
                     <li key={e.id} className="rounded-2xl px-3 py-1.5 bg-violet-50">
-                      <span className="block text-sm font-bold text-violet-600">
+                      <span className={`block ${cardSmall} font-bold text-violet-600`}>
                         {whenText(e)} · {placeById.get(e.place)?.name}
                       </span>
                       <span className="block font-display font-bold text-ink">{e.title}</span>
@@ -319,8 +320,8 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
                   ))}
                 </ol>
               )}
-              {card.refs.length > 0 && <p className="text-sm text-ink-soft">{card.refs.join("; ")}</p>}
-              {card.sources && card.sources.length > 0 && <p className="text-sm text-ink-soft">Fuentes: {card.sources.join("; ")}</p>}
+              {card.refs.length > 0 && <p className={`${cardSmall} text-ink-soft`}>{card.refs.join("; ")}</p>}
+              {card.sources && card.sources.length > 0 && <p className={`${cardSmall} text-ink-soft`}>Fuentes: {card.sources.join("; ")}</p>}
             </div>
           </motion.aside>
         )}

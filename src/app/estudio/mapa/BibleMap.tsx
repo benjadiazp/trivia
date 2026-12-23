@@ -48,7 +48,7 @@ import StoryPlayer from "./StoryPlayer";
 import StoriesPanel from "./StoriesPanel";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import { MIN_STEP, STORIES, TERRITORY_STORIES, readingTime, storiesAt } from "./stories";
-import { ActionRow, ToggleRow, WalkIcon, glass } from "./mapUi";
+import { ActionRow, ToggleRow, WalkIcon, cardSmall, glass, personChip } from "./mapUi";
 // The weather controls load with weather.ts, which needs three.js: kept off the page's first load.
 const ConnectedWeatherControls = lazy(() => import("./WeatherControls").then((m) => ({ default: m.ConnectedWeatherControls })));
 
@@ -57,7 +57,7 @@ const ConnectedWeatherControls = lazy(() => import("./WeatherControls").then((m)
 if (typeof window !== "undefined") import("./scene").catch(() => {});
 
 // Before the people arrive (people.ts), a name reads as its id for a moment.
-const personName = (id: string) => personNameOf(id) ?? id;
+const personName = (id: string, year?: number) => personNameOf(id, year) ?? id;
 
 // The timeline, from the beginning to the end of Hechos, isn't linear (its
 // stretches and weights are in years.mjs). Before Adán it has no years: the
@@ -285,7 +285,7 @@ export default function BibleMap() {
     if (!scene) return;
     const reached = (steps: { when: number }[]) => steps.filter((s) => s.when <= year).length - 1;
     // The creative days aren't a journey over the land: no route.
-    const routes = journeys.filter((j) => j.id !== CREATION_JOURNEY).map((j) => {
+    const routes: Parameters<typeof scene.setRoutes>[0] = journeys.filter((j) => j.id !== CREATION_JOURNEY).map((j) => {
       const steps = events.filter((e) => e.journey === j.id).sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
       return {
         id: j.id,
@@ -293,6 +293,9 @@ export default function BibleMap() {
         points: steps.map((s) => s.place),
         visibleSegments: j.id === journeyId ? step : Math.max(0, reached(steps)),
         emphasis: j.id === journeyId,
+        // Whose line it is, outside a story (sceneLabels.ts), the latest first.
+        name: journeyId ? undefined : j.title,
+        recent: steps[Math.max(0, reached(steps))]?.when ?? 0,
       };
     });
     if (personId && !journeyId) {
@@ -548,6 +551,11 @@ export default function BibleMap() {
     setStoriesPlace(null);
     chooseJourney(id);
   };
+  // A tap on a journey's name, on its line, opens it (every render: it closes over the state).
+  useEffect(() => {
+    sceneRef.current?.onRoute(chooseStory);
+  });
+
 
   const closeCard = useCallback(() => {
     setPicked(null);
@@ -1107,9 +1115,9 @@ export default function BibleMap() {
               <div className="flex items-start gap-2">
                 <div className="flex-1">
                   <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{place.name}</h2>
-                  {!place.certain && <p className="text-sm font-bold text-amber-700">Ubicación probable</p>}
+                  {!place.certain && <p className={`${cardSmall} font-bold text-amber-700`}>Ubicación probable</p>}
                   {place.from != null && (
-                    <p className="text-sm font-semibold text-ink-soft" title={place.whenSource}>
+                    <p className={`${cardSmall} font-semibold text-ink-soft`} title={place.whenSource}>
                       {place.fromApprox ? "Existe desde hacia " : "Existe desde "}
                       {formatYear(place.from)}
                       {place.until != null && ` hasta ${formatYear(place.until)}`}
@@ -1135,33 +1143,34 @@ export default function BibleMap() {
                   {placeEvents.map((e) => (
                     <li key={e.id} className={`${styles.row} rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
                       <button onClick={() => setYear(e.when)} className="text-left w-full">
-                        <span className="block text-sm font-bold text-violet-600">
+                        <span className={`block ${cardSmall} font-bold text-violet-600`}>
                           {whenText(e)}
                           {isApprox(e) && <span className="font-semibold text-ink-soft"> · año aproximado</span>}
                         </span>
                         <span className="block font-display font-bold text-lg text-ink">{e.title}</span>
                       </button>
                       <span className="block text-ink">{e.text}</span>
-                      {whenNote(e) && <span className="block mt-1.5 pl-2 border-l-2 border-violet-200 text-sm text-ink-soft">{whenNote(e)}</span>}
                       {e.people.length > 0 && (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {e.people.map((id) => (
                             <Link
                               key={id}
                               href={`/estudio/genealogia?persona=${id}`}
-                              className="px-2.5 py-1 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
+                              className={personChip}
                               title="Ver en la genealogía"
                             >
-                              {personName(id)}
+                              {personName(id, e.when)}
                             </Link>
                           ))}
                         </span>
                       )}
-                      <span className="block mt-1 text-sm text-ink-soft">{e.refs.join("; ")}</span>
+                      {/* After the people: their buttons are in reach without scrolling past it. */}
+                      {whenNote(e) && <span className={`block mt-1.5 pl-2 border-l-2 border-violet-200 ${cardSmall} text-ink-soft`}>{whenNote(e)}</span>}
+                      <span className={`block mt-1 ${cardSmall} text-ink-soft`}>{e.refs.join("; ")}</span>
                     </li>
                   ))}
                 </ol>
-                <p className="text-sm text-ink-soft">{place.refs.join("; ")}</p>
+                <p className={`${cardSmall} text-ink-soft`}>{place.refs.join("; ")}</p>
               </div>
             </motion.aside>
           )}
