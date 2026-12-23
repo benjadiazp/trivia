@@ -490,7 +490,7 @@ text changed.
   that he stands at the driver's side; Lázaro's steps; the rock's shape.
 - **Cost:** no more than before: the travel part of a frame stays at 0.1 ms or
   less and the models at 0.5-0.8 ms (profiler, 1280×720); 60 a second held once
-  the place is loaded. No quiet benchmark was run.
+  the place is loaded, but in the baptism (33 ms a frame, the same before this work). No quiet benchmark was run.
 
 ### Moments set out in data (2026-12-23)
 
@@ -508,15 +508,15 @@ year covers it (`inTown` where it should be in one).
 | Melquisedec | Bread and wine; he speaks, Abrán before him with the spoil | Génesis 14:17-20 | His white robe and gold band; the spot south of Salem |
 | Pacto en Beer-Seba | Abrahán plants a young tamarisk by a well | Génesis 21:33 | Who watches |
 | Lo venden | José in his tunic only, nine brothers, merchants with camels, who then take him off | Génesis 37:23-28; Rubén was away (37:29) | Which way they go |
-| Salen de Egipto | Moisés, Aarón and Míriam ahead of families and flocks | Éxodo 12:37, 38 | About 100 people stand for all |
+| Salen de Egipto | Moisés and Míriam ahead of families and flocks | Éxodo 12:37, 38 | About 100 people stand for all. Aarón is not named: his model wears the high priest's clothes, made later at Sinaí |
 | Guilgal | Twelve stones, Josué, the camp and tabernacle behind | Josué 4:19-24 | The ring they stand in, the spot in the camp's open ground |
-| Los cuervos; La viuda | Elías with ravens and bread; the widow, her son, bread and jars before the town | 1 Reyes 17:6, 10-16 | The mat. No brook is drawn at Kerit |
+| Los cuervos; La viuda | Elías with ravens, bread and meat; the widow, her son, a jar of flour and one of oil before the town | 1 Reyes 17:6, 10-16 | The flat stone. No brook is drawn at Kerit |
 | Jonás huye | Jonás goes down to the shore, a ship waiting | Jonás 1:3 | The beach and its boats |
-| Huyen a Egipto | José leads a donkey with María | Mateo 2:14 | The donkey: Mateo names none. The child is not seen |
+| Huyen a Egipto | José leads a donkey with María, a child wrapped in her lap | Mateo 2:14 | The donkey: Mateo names none |
 | Primer milagro | Six stone jars, full of wine; Jesús, María, servants, guests | Juan 2:1-11 | A shelter outside the village instead of the house |
 | La mujer samaritana | Jesús seated at the well, the woman before him, people coming | Juan 4:6, 7, 30 | The well's frame |
 | El hijo de la viuda | The bier carried out, Jesús touches it, the young man sits up | Lucas 7:12-15 | |
-| Da de comer a 5.000 | Groups seated on green ground, bread shared, twelve baskets | Marcos 6:39-43 | About 150 people stand for all |
+| Da de comer a 5.000 | Groups seated on green ground, five loaves and two fish, twelve baskets | Marcos 6:39-43 | About 150 people stand for all |
 | «Tú eres el Cristo» | Pedro speaks to Jesús, the others round them | Mateo 16:15, 16 | |
 | La transfiguración | Jesús in light, Moisés and Elías speaking with him, the three disciples | Mateo 17:1-8 | The glow; night (the three were heavy with sleep, and came down the next day: Lucas 9:32, 37); Moisés and Elías appear at a cut. The cloud and the white clothes are not shown |
 | Zaqueo | Zaqueo up in a sycamore fig, Jesús looks up | Lucas 19:3-5 | |
