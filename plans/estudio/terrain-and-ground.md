@@ -293,3 +293,47 @@ In code only; the files in `public/terrain/` are the same.
 - **White beaches** at Capernaúm: a surf line at full strength on still
   water; and blue holes in the lake, where the coarse heights read above it.
 - `PAINT_VERSION` 4: every device paints its saved tiles once more.
+
+### Shores, rock, rivers and ruts, 2026-12-23
+
+In code only; the files in `public/terrain/` are the same. `PAINT_VERSION` 5:
+every device paints its saved tiles once more.
+
+- **The lakes' shores** are smoothed as the sea's are (`shoreHeights`). Their
+  spikes, green shoals and dry specks were the data's noise of a metre round
+  the lake's level: samples at that very level were painted as land and lay
+  under the drawn water. Specks under 5 ha in a lake are water.
+- **The orange rim** was sea-floor sand on dry ground: the paint asked the raw
+  heights what was sea, the mesh used the smoothed shore. Both use the shore
+  now.
+- **Ponds by the shore.** At Tiro, small water cut by a tile's edge was taken
+  for open sea, and a narrow inlet was dammed by the tile's edge easing to the
+  coarse ground. At Cesarea it was no pond: a field of flax in flower, painted
+  solid blue.
+- **The cones on Tiro's cape are in the terrain data**: samples of 57 and 70 m
+  beside holes of -16 m at 33.27, 35.19 (radar noise). `fellTowers` levels a
+  sample over three times the ground round it plus 10 m where that ground is
+  under 12 m, north of 30.9: 62 samples on the ultra tiles.
+- **Rock like camouflage** (Sinaí): the noise that breaks the rock's edge up
+  close made a hard two-tone pattern from afar. It fades with distance, and
+  the rock takes more of the place's own colour there.
+- **The smear below Jope** was the low cloud layer seen from above. A quarter
+  as strong from there.
+- **The rivers' banks** come from a distance to the river's line, kept in the
+  kinds' G (`riversInto`, a half on the bank), instead of a stroke; the shader
+  draws the edge a pixel wide. A lake is marked with a little R.
+- **The rivers are half as wide** (`RIVER_METRES`). What reads the width:
+  `riverTest` (plants, grass, hamlets), the kinds' G (`ecology.ts`
+  `riverShare`: reeds and bank trees), the land's sounds, and the baptism's
+  place, moved some 300 m to the new bank. No other story stands on a river.
+  Menfis no longer stands half in the Nilo. Their lines wind a little, corners
+  rounded (`meander`: invented, 110 m to each side on the Jordán), and from
+  near the water goes from silty shallows to a deeper middle.
+- **Ruts at a crossing** fade where the two ways' profiles crease (the slope
+  over 2.4 m is less there). Tried first and dropped: one road's ruts yielding
+  to the other's in the mask; at a fork they ended in a blunt U.
+- Cost: no slower that could be measured. `bench:mapa`, whole pass, uncapped,
+  1×, before and after in turn on a PC other agents were using (65-72 % busy):
+  Jerusalén at 1 km 11.5 and 10.4 ms of GPU, its street 11.8 and 10.3. Repeat on
+  a quiet machine for a real figure. Smoothing a coast tile's shore and
+  painting its rivers is in the worker.

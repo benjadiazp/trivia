@@ -223,3 +223,10 @@ at night beside a grey lake. It now darkens and takes the sky with
 lake next to it: storm 62,97,134 and 104,114,128 before, 79,90,105 and
 89,98,105 after; night 17,44,88 and 14,34,72 before, 14,24,47 and 13,26,50
 after.
+
+### The lakes' shores, 2026-12-23
+
+Galilea and the Mar Salado have a smooth shelf from their drawn surface to a
+metre and a half under it, painted as silt: terrain-and-ground.md, "Shores,
+rock, rivers and ruts". The Mar Salado's floor has its own duller colour; the
+blue it shared with Galilea glowed through the shelf.
