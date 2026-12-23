@@ -240,3 +240,25 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
     on a PC shared by five agents): tablet, Israel 0.21 to 0.46, Tabor 0.15 to
     0.36, a story 0.17 to 0.38; phone 0.18 to 0.31 at most. `inspect` stays
     under 0.2.
+- **Wave 6 (2026-12-23): names, cards and the timeline.**
+  - *Timeline*: the eras have a row of their own at every size but phones and
+    low windows (22-24 px high on a TV); «Historias» ends above it.
+  - *Cards*: notes and verses one step larger from 1400 px wide (21 px on a
+    TV), and the people's buttons before the note, 36 px high at least. The
+    toolbar lies across the top from 1400 px, so the Tabor card is read whole
+    on a TV (it took 619 px and had 461).
+  - *Names*: a land or river that fills the view is placed after the first
+    3-8 towns; from 80 km the dots with no name keep 64 px apart (36 where
+    something has happened). A people with no borders moves off the water.
+  - *Routes*: outside a story each line carries its story's name, and a tap
+    opens it. three took the pass's height for the canvas's, so on a phone a
+    line of 2 came out some 6 px wide.
+  - *Names by year*: Abrán, Sarái (to 1919 a.E.C.) and Saulo (to 47 E.C.);
+    Silas alone. A table in `people.ts`.
+  - *The second opening's GPU errors*: three's shared copy of the frame
+    outlives the renderer, and a compile outlives the map. Reproduced (93
+    errors in four returns), then none in ten returns.
+  - *Cost*, counts at the same cameras on a TV, before and after: Israel 30
+    E.C. 110 quads to 84 and 37 bare dots to 17; Jerusalén from 120 km 96 to
+    90; the Mediterranean 153 to 106; the tribes 100 to 84; the peoples 44 to
+    40. Atlas 1,446 rows of 2,048 at most before, 1,498 after. Not timed.
