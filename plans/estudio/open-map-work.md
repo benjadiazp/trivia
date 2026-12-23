@@ -78,6 +78,7 @@ in budgeted steps, the WebGL path's leftovers).
 - Towns without a researched plan have houses only: Nínive no palace, temple or citadel; Bet-san, Rabá, Damasco and Samaria no temple, theatre or forum (Perspicacia «Decápolis» names theatres, temples and baths). Seen by a fresh reviewer, 2026-12-23. L. Research first; `towns.json` sites.
 - Styles left open for want of a source: Gaza after Gabinio's rebuilding (Perspicacia: probably on another site), Tolemaida and Hamat as Greek cities. A town's changes go in `townSpec.mjs` `RESTYLED`. 2026-12-23. S.
 - Not seen again on 2026-12-23: the 621 ms step at -1000 without the worker (three openings of main, two visits each: 105 ms at most, "towns jerusalen 2", which could be cut), and the `Line2NodeMaterial` error on the phone proxy (with and without `?memoria=baja`, four journeys each, read from the browser's log; a hook on `console.error` alone can miss it). S. Only if seen again.
+- Now and then, right after flying to Jerusalén at 30 E.C., 74 of its ~4,280 Judean houses are not at the ground's height for a while, then are (seen once by the interface agent and once by the main session in about ten openings after the towns merge of wave 5, 27e5a5c; never in the many openings of wave 4; not brought back by a year change or by zooming in and out). Which houses and how far off was not read: the next one to see it should list them (`models.copiesOf` against `groundAt`) before it heals. 2026-12-23. Probe first. `towns.ts`, `scene.ts` `regroundSteps`.
 
 ### People and crowds
 
