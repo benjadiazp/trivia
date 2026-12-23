@@ -506,7 +506,10 @@ agents: go by the counts, MB and the CPU parts, not by the frame times.
   3.7 -> 3.9 at Nazaret (15,000 plants); and no whole list is laid out
   beside it. While panning, each new change cancelled the whole list before
   it was done, so plants near the camera were missing until it stopped: up to
-  6,271 of 13,061 at Nazaret and 3,979 of 6,060 at 1 km, now 0. It sends
+  6,271 of 13,061 at Nazaret and 3,979 of 6,060 at 1 km, now 0 in
+  nearly every one-second reading: when the room for new copies runs out the
+  whole list is laid out again, and for up to a second 200-7,300 are missing
+  (0-3 times in 20 s at Nazaret, none at 1 km). It sends
   more to the GPU while panning: 20-23 -> 36-40 MB/s. One map for all the slots cost 15-20 ms every few changes (the
   engine lays a table of 435,000 out again): the loose ones have their own.
 - `models.slotsCheck()` and `models.pollCheck()` (?depurar) compare the GPU's
@@ -547,7 +550,9 @@ agents: go by the counts, MB and the CPU parts, not by the frame times.
   the light probes' stand-in textures (`gi.ts`) had the nearest filter, so no
   sampler, while the real ones are linear. When the first answer came in the
   middle, the shader had one more binding than its layout; a town's mesh was
-  then missing until a reload. On the way -1900 -> -700: 0 of 12 runs on
-  `main`, 5 of 12 with this day's changes (only the moment moved: the old
-  build logged it too in another run), 0 of 14 with the stand-ins linear. Every such
-  shader was also built twice, once for each kind: ~310 -> ~230 pipelines.
+  then missing until a reload. Seen on the
+  way -1900 -> -700 in 5 of 12 runs with this day's changes and 0 of 12 on
+  `main` at da7583d (without the stories branch, which 4 of the 5 had), and
+  before any of it in another view; 0 of 14 with the stand-ins linear. The
+  pipelines fell from ~310 to ~230: probably each such shader was built once
+  for each kind of texture.
