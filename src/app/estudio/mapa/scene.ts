@@ -78,7 +78,9 @@ export type MapScene = {
   onHour: (fn: (hour: number) => void) => void;
   /** Lowers the sounds of the land while the narrator speaks. */
   duck: (on: boolean) => void;
-  setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
+  setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean; name?: string; recent?: number }[]) => void;
+  /** Hears a tap on a journey's name, on its line. */
+  onRoute: (fn: (id: string) => void) => void;
   /** [people hook] The people and animals of the towns, roads, camps and fields: off hides them (a story's own stay). */
   setPeople: (on: boolean) => void;
   /** shiftX, shiftY: move the places right (up) on screen by this share of its width (height),
@@ -485,6 +487,7 @@ export async function createMapScene(
 
   // --- Places and the names on the map (sceneLabels.ts) ----------------------------
   let pick: (id: string) => void = () => {};
+  let pickRoute: (id: string) => void = () => {};
   const names = createSceneLabels({
     container,
     canvas: renderer.domElement,
@@ -502,6 +505,8 @@ export async function createMapScene(
     pick: (id) => pick(id),
     selectTerritory: (id) => inspect.select({ type: "territory", id }),
     territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
+    isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
+    selectRoute: (id) => pickRoute(id),
   });
   const { placePosition, markers, featureLabels, modernLabels, borderLabels, placeLabels } = names;
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
@@ -2193,7 +2198,7 @@ export async function createMapScene(
         requestRender();
       },
       hidden: hiddenReport,
-      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, wadis, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
+      camp, score: score.log(), pads: ground.allPads(), baseGroundAt: (x: number, z: number) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief, streams: { fine: fineStream.report(), ultra: ultraStream?.report() }, terrainBatches, camera, controls, scene, renderer, relief, models, towns, cities, heard, cinema, wadis, inspect: inspect.debug(), pickGlow: pickGlow.debug, territories: { stats: borders.stats, shown: () => borders.shown().map((t) => t.id), pick: (lat: number, lon: number) => borders.pick(lat, lon)?.id ?? null, hover: (id: string | null) => { borders.hover(id); requestRender(); }, select: (id: string) => inspect.select({ type: "territory", id }) }, water, groundAt: (x: number, z: number) => groundY((z - z0) / perLat, (x - x0) / perLon), names: () => names.debug(), profile: () => prof.snapshot(), showProfiler: (v: boolean) => prof.setVisible(v) }),
     setMarkers(states) {
       for (const [id, m] of markers) {
         const state = states.get(id) ?? "idle";
@@ -2300,8 +2305,12 @@ export async function createMapScene(
       changeModels();
       requestRender();
     },
+    onRoute(fn) {
+      pickRoute = fn;
+    },
     setRoutes(routes) {
       clearRoutes();
+      const toName: Parameters<typeof names.setRoutes>[0] = [];
       for (const route of routes) {
         const points = route.points.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
         // All of a route's hops in one line (segment pairs): one draw a
@@ -2317,10 +2326,13 @@ export async function createMapScene(
         // As wide on screen at any zoom: a band up close would hide the story.
         const geometry = new LineSegmentsGeometry().setPositions(pairs) as LineGeometry;
         routeLines.push({ geometry, hops });
+        const ends = () => (geometry.getAttribute("instanceStart") as THREE.InterleavedBufferAttribute).data.array;
+        if (route.name) toName.push({ id: route.id, name: route.name, color: route.color, recent: route.recent ?? 0, ends });
         const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
         // Wide lines that size themselves to the screen (webgpu/index.ts routeLine).
         routeGroup.add(gpu.routeLine(geometry, look));
       }
+      names.setRoutes(toName);
       requestRender();
     },
     flyTo(placeIds, options) {
@@ -2495,6 +2507,7 @@ export async function createMapScene(
       observer.disconnect();
       controls.dispose();
       clearRoutes();
+      gpu.stopCompiles(renderer);
       for (const d of disposables) d.dispose();
       names.removeElements();
       sky.dispose();

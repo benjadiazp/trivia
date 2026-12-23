@@ -1,7 +1,7 @@
 "use client";
 // «Historias»: every story of the map in one place, grouped by period, as
 // cards (colour, title, steps, how long they play, a short line), with a search.
-// A drawer on the left on wide screens; a sheet from the bottom on narrow
+// A drawer on the left on wide screens, ending above the timeline; a sheet from the bottom on narrow
 // ones (an iPad held upright, a phone). Opened from a place, it shows only the
 // stories that pass through there.
 import { useMemo, useState } from "react";
@@ -43,7 +43,7 @@ export default function StoriesPanel({ onClose, onChoose, current, place, clearP
       animate={{ opacity: 1, x: 0, y: 0 }}
       exit={{ opacity: 0, x: -24 }}
       transition={springSoft}
-      className="pointer-events-auto absolute z-20 left-3 top-3 bottom-3 w-[min(26rem,calc(100%-1.5rem))] card flex flex-col overflow-hidden
+      className="pointer-events-auto absolute z-20 left-3 top-3 bottom-[var(--dock)] w-[min(26rem,calc(100%-1.5rem))] card flex flex-col overflow-hidden
         max-[899px]:left-0 max-[899px]:right-0 max-[899px]:top-auto max-[899px]:bottom-0 max-[899px]:w-full max-[899px]:max-h-[78dvh] max-[899px]:rounded-b-none"
     >
       <header className="flex flex-col gap-2 px-4 pt-3 pb-2 border-b border-violet-50">
