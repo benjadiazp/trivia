@@ -47,7 +47,7 @@ short: details go in the topic files.
 | 29 | The countryside at work | first version; next: work clips (Meshy), smiths, tanners, quarries, farmsteads, kiln smoke | [countryside](estudio/countryside-and-plants.md) |
 | 30 | WebGPU | done (WebGPU only); next: per-draw CPU (terrain batches) | [WebGPU](estudio/rendering-webgpu.md) |
 | 31 | Sky per hour | done | [light](estudio/rendering-light.md) |
-| 32 | Realistic water | done; next: spray in storms, wake arms over the waves | [water](estudio/water.md) |
+| 32 | Realistic water | done (waves run with the wind, wakes with raised waves and foam, 2026-12-23); next: spray in storms, the wake's V seen from afar | [water](estudio/water.md) |
 | 33 | Gabaón story | done; left: an unarmed model for the kings (Meshy) | [stories](estudio/stories.md) |
 | 34 | Walls on terrain | done | |
 | 35 | Cinematic cameras | done; next: shots for more steps | [stories](estudio/stories.md) |
@@ -65,8 +65,8 @@ short: details go in the topic files.
 | 47 | Territories by era | first version; next: picking for «¿Qué es esto?», territories in stories; owner review | [terrain](estudio/terrain-and-ground.md) |
 | 48 | Light of the land, reflections | first version; quiet-machine ablation left | [light](estudio/rendering-light.md) |
 | 49 | Clouds in the sky | done | [light](estudio/rendering-light.md) |
-| 50 | Weather | first version; next: wadis running, sails and tree sway, snow on roofs from afar | [weather](estudio/weather.md) |
-| 51 | The UI rethought | done; next: real durations per story | [UI](estudio/ui.md) |
+| 50 | Weather | first version (one wind for rain, trees, waves and sails; dew near the ground, 2026-12-23); next: wadis running, snow on roofs from afar | [weather](estudio/weather.md) |
+| 51 | The UI rethought | done (durations from the recorded narration, 2026-12-23) | [UI](estudio/ui.md) |
 
 Still open from earlier rounds: modern borders for Hoy (needs the owner's
 data source), the Flood scene. (Roads looking more real: done 2026-12-13
