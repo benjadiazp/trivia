@@ -136,7 +136,8 @@ export default function Timeline(p: Props) {
           )}
         </AnimatePresence>
 
-        <div className="flex items-center gap-1 md:gap-2">
+        {/* On a phone the slider has a line of its own: beside the buttons it had no room, and pushed «Hoy» off the screen */}
+        <div className="flex max-sm:flex-wrap items-center gap-1 md:gap-2">
           <button onClick={() => p.onMove(-1)} className="grid place-items-center w-11 h-11 shrink-0 rounded-full text-violet-600 hover:bg-violet-100" title={p.inStory ? "Paso anterior (←)" : "Suceso anterior (←)"} aria-label={p.inStory ? "Paso anterior" : "Suceso anterior"}>
             <BackwardIcon className="w-5 h-5" />
           </button>
@@ -151,12 +152,12 @@ export default function Timeline(p: Props) {
           <button onClick={() => p.onMove(1)} className="grid place-items-center w-11 h-11 shrink-0 rounded-full text-violet-600 hover:bg-violet-100" title={p.inStory ? "Paso siguiente (→)" : "Suceso siguiente (→)"} aria-label={p.inStory ? "Paso siguiente" : "Suceso siguiente"}>
             <ForwardIcon className="w-5 h-5" />
           </button>
-          <p className="mx-1 font-display font-extrabold text-xl md:text-2xl text-violet-700 tabular-nums whitespace-nowrap min-w-[6.5ch]" aria-live="polite">
+          <p className="mx-1 font-display font-extrabold text-xl md:text-2xl text-violet-700 tabular-nums whitespace-nowrap min-w-[6.5ch] max-sm:flex-1 max-sm:min-w-0 max-sm:truncate max-sm:text-center" aria-live="polite">
             {p.today ? "Hoy" : formatYear(p.year)}
           </p>
           {/* Wide screens: the eras on the line itself */}
           <div className="hidden lg:flex items-center gap-0.5 shrink-0">{p.eras.map(eraChip)}</div>
-          <div ref={track} className={`relative flex-1 min-w-24 mx-1 transition-opacity ${p.today ? "opacity-40" : ""}`}>
+          <div ref={track} className={`relative flex-1 min-w-24 mx-1 max-sm:order-last max-sm:basis-full max-sm:mx-2 transition-opacity ${p.today ? "opacity-40" : ""}`}>
             <input
               type="range"
               min={0}
@@ -170,7 +171,7 @@ export default function Timeline(p: Props) {
               }}
               aria-label="Año"
               aria-valuetext={p.today ? "Hoy" : formatYear(p.year)}
-              className="w-full h-11 accent-violet-500 cursor-pointer"
+              className="w-full h-11 max-sm:h-9 accent-violet-500 cursor-pointer"
             />
             {/* While open: a tick for every event (a short, pale one when its year is
                 approximate, with a line over the years it may have happened in), and under the slider where each stretch of the scale starts (it isn't linear) */}

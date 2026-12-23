@@ -951,14 +951,14 @@ export default function BibleMap() {
       ]
     : [];
 
-  const dock = chromeShown && !idle ? "5.5rem" : "0.75rem";
+  // The timeline's room: two lines on a phone (Timeline.tsx).
+  const dock = chromeShown && !idle ? "[--dock:7.75rem] sm:[--dock:5.5rem]" : "[--dock:0.75rem]";
   const topBarShown = chromeShown && !walking;
 
   return (
     <div
       ref={root}
-      style={{ "--dock": dock } as React.CSSProperties}
-      className={`relative h-dvh w-full overflow-hidden bg-[#dfe9f2] ${cine && filming ? styles.filming : ""}`}
+      className={`${dock} relative h-dvh w-full overflow-hidden bg-[#dfe9f2] ${cine && filming ? styles.filming : ""}`}
     >
       {/* isolate: the labels' z-indexes stay under the panels */}
       <div ref={container} className={`absolute inset-0 isolate ${styles.stage} ${styles.noCallout}`} />
