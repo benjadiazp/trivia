@@ -33,7 +33,7 @@ import styles from "./map.module.css";
 import { springPop } from "../../ui/motion";
 import { ADAN_YEAR, CREATION_START, formatYear } from "../years.mjs";
 import { loadPeople, loadPeopleWhenIdle, personNameOf, usePeople } from "./people";
-import { events, eventsOf, existsAt, journeys, placeById, places, storyStep } from "./atlas.mjs";
+import { events, eventsOf, existsAt, isApprox, journeys, placeById, places, storyStep, whenNote, whenText } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene, MarkerState } from "./scene";
 import type { Picked } from "./inspect";
@@ -87,7 +87,6 @@ const ERAS = [
 ];
 
 // Before Adán, the period's name alone (never "hacia" a year).
-const when = (e: AtlasEvent) => (e.exact || isCreation(e.when) ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -802,6 +801,8 @@ export default function BibleMap() {
           .map((e) => {
             if (isCreation(e.when)) return e.title;
             const where = placeById.get(e.place)?.name ?? "";
+            // Between two years: said here too, or the big year beside it would pass for its date.
+            if (e.span) return `${e.title} (${where}, ${whenText(e)})`;
             return where.startsWith(e.title) || e.title.startsWith(where) ? where : `${e.title} (${where})`;
           })
           .join(" · ")
@@ -1111,10 +1112,14 @@ export default function BibleMap() {
                 {placeEvents.map((e) => (
                   <li key={e.id} className={`${styles.row} rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
                     <button onClick={() => setYear(e.when)} className="text-left w-full">
-                      <span className="block text-sm font-bold text-violet-600">{when(e)}</span>
+                      <span className="block text-sm font-bold text-violet-600">
+                        {whenText(e)}
+                        {isApprox(e) && <span className="font-semibold text-ink-soft"> · año aproximado</span>}
+                      </span>
                       <span className="block font-display font-bold text-lg text-ink">{e.title}</span>
                     </button>
                     <span className="block text-ink-soft">{e.text}</span>
+                    {whenNote(e) && <span className="block mt-1 text-sm text-ink-soft italic">{whenNote(e)}</span>}
                     {e.people.length > 0 && (
                       <span className="mt-1 flex flex-wrap gap-1">
                         {e.people.map((id) => (

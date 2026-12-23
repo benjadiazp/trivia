@@ -380,7 +380,8 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   - Ramá 962 follows Perspicacia «Asá» (the 36th year counted from the
     division). Evil-Merodac 581 follows Perspicacia; the chart gives 580
     for the end of 2 Reyes.
-  - Left out, no year in any source: Débora, Gedeón, Sansón, Rut, Samuel's
+  - Left out then (added below on 2026-12-22 as events between two years):
+    Débora, Gedeón, Sansón, Rut, Samuel's
     thunder, Urías and Rabá, the statue of Dura, Jehosafat at Beracá.
 - **Babilonia (2026-12-23).** Seven info cards in `landmarks.json` for the
   buildings named only by the research. Perspicacia names Etemenanki
@@ -413,3 +414,36 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     province) and «Galacia». This goes against the drawn map, which doesn't
     print Derbe. The new line, 8 km beyond the town, is a guess: no source
     draws it.
+- **Events with no year (2026-12-22).** An event can carry `span: [first,
+  last]` besides `around` and `note`: the card says "entre 1450 y 1173
+  a.E.C. · año aproximado" and shows the note, and `around` only sets its
+  place on the timeline. Every approximate event shows its note now, journey
+  steps too. The eight that had been left out, for the owner to review:
+  - *Débora y Barac* (monte Tabor), 1450-1173. Perspicacia «Barac»: early in
+    the time of the judges; «Jueces» gives the order (Ehúd, Barac, Gedeón,
+    Jefté); «Jefté»: c. 1173. 1450 is where Toda Escritura starts the book.
+    Perspicacia «Cronología» says the periods overlap and can't be shared
+    out, so nothing narrower is claimed. Placed at 1350.
+  - *Gedeón y sus 300* (manantial de Harod), same years and sources, after
+    Débora. Placed at 1265, for the order only.
+  - *Sansón derriba el templo de Dagón* (Gaza), 1173-1120: the last judge in
+    Perspicacia «Jueces», after Jefté; Toda Escritura ends the book c. 1120.
+  - *Rut y Boaz* (Belén), 1400-1301: Perspicacia «Boaz», around the 14th
+    century a.E.C.; «Rut, Libro de»: no year.
+  - *Mizpá* (Samuel), 1150-1117: over 20 years after the Ark was taken
+    (1 Samuel 7:2; Perspicacia «Samuel»), before Saúl. **1150 is my
+    reckoning**: 1 Samuel opens c. 1180 (Toda Escritura), some ten years for
+    Samuel to be born and become a prophet, then the 20.
+  - *David y Urías* (Rabá), 1070-1050: David in Jerusalén (1070), the siege of
+    Rabá (Perspicacia «Urías», «Bat-seba»). **1050 is my reckoning**: Salomón
+    was born later and had Rehoboam c. 1038 (41 years old in 997, 1 Reyes
+    14:21).
+  - *Jehosafat* (Tecoa, for the valle de Beracá), 920-917: 2 Crónicas 20
+    tells it "después" of Acab's death (c. 920) and before the alliance with
+    Ocozías (20:35). Rests on the account's order; the reign is 936-911
+    (Perspicacia «Jehosafat»).
+  - *La estatua de Dura* (Babilonia), 605-582: Perspicacia «Imagen» (some
+    time after the dream) and «Nabucodonosor» (dream 606 or 605, reign to
+    582). «Dura»: the plain isn't identified.
+  - Left out: Ana. No event was asked for, and nothing dates her but
+    1 Samuel's opening, c. 1180.

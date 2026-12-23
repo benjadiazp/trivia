@@ -6,13 +6,12 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ChevronLeftIcon, ChevronRightIcon, EllipsisHorizontalIcon, FilmIcon, PauseIcon, PlayIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { springPop } from "../../ui/motion";
-import { ADAN_YEAR, formatYear } from "../years.mjs";
-import { placeById } from "./atlas.mjs";
+import { ADAN_YEAR } from "../years.mjs";
+import { placeById, whenNote, whenText } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { Story } from "./stories";
 
 const isCreation = (year: number) => year < ADAN_YEAR;
-const when = (e: AtlasEvent) => (e.exact || isCreation(e.when) ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
 
 type Props = {
   story: Story;
@@ -63,10 +62,11 @@ export default function StoryPlayer(p: Props) {
         <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{current.title}</h2>
         <p className="text-ink-soft font-semibold">
           {/* The creative days happen over the whole earth, at no place in particular. */}
-          {isCreation(current.when) ? when(current) : `${placeById.get(current.place)?.name} · ${when(current)}`}
+          {isCreation(current.when) ? whenText(current) : `${placeById.get(current.place)?.name} · ${whenText(current)}`}
         </p>
         <p className="text-lg text-ink">{current.text}</p>
-        {isCreation(current.when) && current.note && <p className="text-sm text-ink-soft italic">{current.note}</p>}
+        {/* What an approximate date rests on. */}
+        {whenNote(current) && <p className="text-sm text-ink-soft italic">{whenNote(current)}</p>}
         {p.showPeople && current.people.length > 0 && (
           <span className="flex flex-wrap gap-1">
             {current.people.map((id) => (
