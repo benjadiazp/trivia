@@ -336,11 +336,8 @@ export function createStages(ctx: StageContext) {
     gethsemane: ["jesus", "pedro", "israelite-fisherman", "juan-apostol", "israelite-man", ...Array.from({ length: CROWD }, (_, i) => (i % 3 === 0 ? "soldier-rome" : i % 7 === 1 ? "levite-priest" : "israelite-man")), ...Array.from({ length: 9 }, () => "olive-tree")],
     golgotha: ["israelite-woman", "israelite-woman", "olive-tree", "olive-tree", "olive-tree", "olive-tree"],
   };
-  const lists = new Map<string, ModelInstance[]>();
-  const listOf = (scene: StageScene, scratch: boolean) => {
-    const key = scene + (scratch ? "+" : "");
-    return lists.get(key) ?? lists.set(key, cast[scene].map(inst)).get(key)!;
-  };
+  const lists = new Map<StageScene, ModelInstance[]>();
+  const listOf = (scene: StageScene) => lists.get(scene) ?? lists.set(scene, cast[scene].map(inst)).get(scene)!;
   const has = (o: ModelInstance, clip: string) => !!MODELS[o.model]?.anim?.clips[clip];
 
   /** Stands `o` at x, z facing `local` (a heading here), `sink` metres down. */
@@ -365,8 +362,19 @@ export function createStages(ctx: StageContext) {
   const G = { come: 7, there: 14, judas: 17 };
   const lazarusAt = (t: number) => mix(-1.4, 1.7, smooth(L.out, L.stands, t));
 
-  const place = (scene: StageScene, t: number, scratch = false) => {
-    const list = listOf(scene, scratch);
+  /** Where the scene's first figure is at t: a shot samples it many times over, so nobody else is placed. */
+  const chariotAt = (t: number) => mix(-45, 22, clamp01(t / 14));
+  const LAZARUS_STAND: [number, number] = [-0.8, 7.5];
+  const jesusAt = (t: number) => walk([[0, -4, 15], [4, ...LAZARUS_STAND]], t);
+  const leadAt = (scene: StageScene, t: number): [number, number] => {
+    if (scene === "chariot") return [0, chariotAt(t)];
+    if (scene !== "lazarus") return [0, 0];
+    const p = jesusAt(t);
+    return [p.x, p.z];
+  };
+
+  const place = (scene: StageScene, t: number) => {
+    const list = listOf(scene);
     let n = 0;
     const next = () => list[n++];
     if (scene === "ladder") {
@@ -375,7 +383,7 @@ export function createStages(ctx: StageContext) {
       if (t < MORNING) put(scene, o, 0.9, 0, Math.PI / 2, -0.14, undefined, [-Math.PI / 2 + 0.05, 0]);
       else put(scene, o, -0.75, 0.15, facing(-0.75, 0.15, 0, 0), 0, "water");
     } else if (scene === "chariot") {
-      const z = mix(-45, 22, clamp01(t / 14));
+      const z = chariotAt(t);
       put(scene, next(), 0, z, 0);
       const jose = put(scene, next(), 0, z - 1.35, 0, -0.62);
       jose.ride = true;
@@ -403,8 +411,8 @@ export function createStages(ctx: StageContext) {
       const juan = put(scene, next(), -0.6, 0.55, Math.PI / 2, 0.92);
       if (t > J.under - 0.6 && t < J.up) juan.clip = bowing(J.under - 0.6, t);
     } else if (scene === "lazarus") {
-      const [jx, jz] = [-0.8, 7.5];
-      const jesus = walk([[0, -4, 15], [4, jx, jz]], t);
+      const [jx, jz] = LAZARUS_STAND;
+      const jesus = jesusAt(t);
       put(scene, next(), jesus.x, jesus.z, jesus.heading ?? facing(jx, jz, 0, 0), 0, t >= L.call && t < L.call + 2.2 ? "point" : undefined, t > L.pray && t < L.call ? [-0.13, 0] : undefined);
       const sisters: [number, number][] = [[-2.6, 8.2], [-3.5, 7.6]];
       for (const [x, z] of sisters) put(scene, next(), x, z, t < 6 ? facing(x, z, jx, jz) : facing(x, z, 0, 0));
@@ -643,7 +651,7 @@ export function createStages(ctx: StageContext) {
       };
       if (ref === "@stage") return fixed(0, 0);
       if (ref === "@stage2") return scene === "golgotha" ? fixed(...TOMB) : scene === "gethsemane" ? fixed(-14, -9) : fixed(0, 0);
-      if (ref === "@stageLead") return (t) => ({ pos: out.copy(place(scene, t, true)[0].position), yaw: s.yaw(0) });
+      if (ref === "@stageLead") return (t) => fixed(...leadAt(scene, t))(t);
       return null;
     },
     clear() {
