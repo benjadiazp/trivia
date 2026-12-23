@@ -43,6 +43,7 @@ import { METER } from "./units";
 import { hash2, type Ecology, type Fields } from "./ecology";
 import { CROP, WORK, fieldUniforms, type CountryTown, type Farmland, type Parcel } from "./farmland";
 import { createHamlets, type Hamlet, type HamletContext } from "./hamlets";
+import { QUARRY_FLOOR } from "./buildings";
 import { BUDGET } from "./memory";
 import { MODELS, type ModelInstance } from "./models";
 
@@ -88,7 +89,7 @@ const SMOKES: Record<string, { at: [number, number, number]; rate: number; sprea
   "potter-yard": { at: [-3.4, 1.7, -1.3], rate: 2.2, spread: 0.3, scale: 1.1 },
 };
 /** The trodden ground round each, metres: nothing grows there. */
-const YARDS: Record<string, number> = { "lime-kiln": 5.5, "potter-yard": 6, smithy: 5.5, tannery: 8, quarry: 7.5, farmstead: 8.8 };
+const YARDS: Record<string, number> = { "lime-kiln": 5.5, "potter-yard": 6, smithy: 5.5, tannery: 8, quarry: 8.5, farmstead: 8.8 };
 /** Smoke over a workplace, in world units. */
 export type WorkSmoke = { x: number; y: number; z: number; rate: number; spread: number; scale: number };
 /** A person's height in metres, for how big a crew looks. */
@@ -508,8 +509,8 @@ export function createCountryside(ctx: CountrysideContext) {
         const israel = lat > 30.9 && lat < 33.4 && lon > 34.9 && lon < 36.3;
         // Off its water, on ground level enough for a house.
         const level = (g: Fields) => g.slope < 0.13;
-        // `stand`: where its worker is, metres in the model's own frame, and which way he looks (0: out of the front).
-        const kinds: { model: string; id?: string; worker: string; start: number; from: number; stand?: [number, number, number]; upslope?: boolean; want?: Parameters<typeof freeSpot>[4] }[] = [
+        // `stand`: where its worker is, metres in the model's own frame, and which way he looks (0: out of the front); last, how high over the ground of the model's middle he stands (else: on the ground).
+        const kinds: { model: string; id?: string; worker: string; start: number; from: number; stand?: [number, number, number, number?]; upslope?: boolean; want?: Parameters<typeof freeSpot>[4] }[] = [
           { model: "lime-kiln", worker: PEOPLE.man, start: seed * Math.PI * 2, from: 45 },
           // Jerusalén's potters worked toward the Hinnom valley, by the
           // Potsherd Gate (Jeremías 19:2): south of the city (+z).
@@ -521,7 +522,7 @@ export function createCountryside(ctx: CountrysideContext) {
           // the photo's water fades in over the last 300 m of dry land).
           { model: "tannery", worker: PEOPLE.elder, start: seed * Math.PI * 2 + 3.9, from: 40, stand: [-5.8, 2.2, Math.PI / 2], upslope: true, want: { size: 8, tries: 240, water: 0.3, fits: (g) => g.slope < 0.2 && g.wet > 0.6 } },
           // In a hillside's rock.
-          { model: "quarry", worker: PEOPLE.man, start: seed * Math.PI * 2 + 5.1, from: 130, stand: [0.4, 3.4, Math.PI], upslope: true, want: { size: 9, tries: 96, fits: (g) => g.slope > 0.24 && g.sand < 0.6 } },
+          { model: "quarry", worker: PEOPLE.man, start: seed * Math.PI * 2 + 5.1, from: 130, stand: [0.7, 0.9, Math.PI, QUARRY_FLOOR], upslope: true, want: { size: 9, tries: 96, fits: (g) => g.slope > 0.24 && g.sand < 0.6 } },
           ...[0, 1].map((i) => ({ model: "farmstead", id: `farmstead${i}`, worker: i ? PEOPLE.woman : PEOPLE.farmer, start: seed * Math.PI * 2 + 0.7 + i * 2.9, from: 260 + i * 130, stand: [0, 2.2, 0.6] as [number, number, number], want: { size: 9, tries: 96, fits: level } })),
         ];
         const taken: { x: number; z: number }[] = [];
@@ -535,7 +536,7 @@ export function createCountryside(ctx: CountrysideContext) {
           const { x: sx, z: sz, a } = spot;
           const prop = inst(s.model);
           const yaw = s.upslope ? spot.up : s.stand ? Math.atan2(-Math.cos(a), -Math.sin(a)) : a + Math.PI; // the new ones' fronts toward the town
-          const [u, w, look] = s.stand ?? [0, 0, 0];
+          const [u, w, look, up] = s.stand ?? [0, 0, 0];
           out.push(
             crewOf(
               // Its place in the key: a spot found again on a new layout of
@@ -544,7 +545,7 @@ export function createCountryside(ctx: CountrysideContext) {
               `${id}:${town.id}:${Math.round(sx / METER)},${Math.round(sz / METER)}`,
               [
                 member(prop, (_, o) => ((o.x = sx), (o.z = sz), (o.yaw = yaw)), true),
-                member(inst(s.worker), (t, o) => s.stand ? ((o.x = sx + (u * Math.cos(yaw) + w * Math.sin(yaw)) * METER), (o.z = sz + (w * Math.cos(yaw) - u * Math.sin(yaw)) * METER), (o.yaw = yaw + look + Math.sin(t * 0.2) * 0.3)) : ((o.x = sx + Math.cos(a) * 4 * METER), (o.z = sz + Math.sin(a) * 4 * METER), (o.yaw = a + Math.PI + Math.sin(t * 0.2) * 0.4))),
+                member(inst(s.worker), (t, o) => s.stand ? ((o.x = sx + (u * Math.cos(yaw) + w * Math.sin(yaw)) * METER), (o.z = sz + (w * Math.cos(yaw) - u * Math.sin(yaw)) * METER), (o.yaw = yaw + look + Math.sin(t * 0.2) * 0.3), up && (o.y = ctx.groundAt(sx, sz) + up * METER)) : ((o.x = sx + Math.cos(a) * 4 * METER), (o.z = sz + Math.sin(a) * 4 * METER), (o.yaw = a + Math.PI + Math.sin(t * 0.2) * 0.4))),
               ],
               sx,
               sz,
