@@ -362,3 +362,45 @@ where the ground allows, each with a worker and a tag (`landmarks.json`):
   within 4.5 km. In Basán from 180 m: 96 -> 106 draws, 3.87 -> 3.88 M
   triangles, `countryside` 0.01 -> 0.03 ms, `models` 2.6 -> 2.4 ms. At Nazaret 144 ->
   148 draws, `models` 2.2-2.6 -> 2.2-2.7 ms.
+
+### Fields for the hamlets, plants out of the water, the review's looks, 2026-12-23
+
+All costs are counts at the same camera (1470×745, 30 E.C.): the PC's card was
+busy, so nothing was timed.
+
+- **Plants and fields in the water.** Along a shore the coarse map lies up to
+  6 m over the fine tiles. What was set before a fine tile came was only moved
+  to its new height, never asked again. `underWater` (`sceneLand.ts`) is the
+  one question now, asked by plants, fields, their trees and hamlets when they
+  are set and again in the reground. In water once settled, main -> now: Tiro
+  123 plants and 289 fields -> 0, Cesarea 2 and 11 -> 0; ten more shores 0 on
+  both. Just after arriving at Capernaúm: 1,044 plants for ~8 s -> 892 for
+  under 7 s. No exception for reeds: they stand on the bank.
+- **Hamlets** have some 12 fields, a path to the nearest road, town or hamlet,
+  a threshing floor, and smoke from the five nearest. They read by their
+  fields to 3 km. At 300 m +6 to +13 draws, at 1-3 km +4 to +12; triangles
+  within 10 % except 4.6 -> 5.9 M at 120 m; about +23 MB.
+- **Worker and main thread.** They plant alike; what differed was the ground
+  loaded when each was asked. Far woods read only the coarse map now, and a
+  near tile is planted again when any tile its edges read changes. `farSame`
+  and `same` are true on a first arrival at the Jordán and at the six stops
+  after it.
+- **Galilea's hills** (`GALILEE_HILLS`): one olive ground instead of red-brown
+  with lime tops, and more shrubs under the woods.
+- **The shrubs' disc.** They thin out in number toward the edge, the ground
+  paints dots beyond, and the thick near grass is gone from ~65 m up. From
+  directly above a faint change of density can still be made out.
+- **Snow on trees** was white on every face that looks up; now it lies in
+  clumps, and the cards have little. Stones, grass and most shrubs are buried.
+- **Elim's** twelve springs and seventy palms stand in every year, 0.9 km west
+  of its name, on green ground (`campOasis.ts`; the story's camp adds the
+  people). The scattered palms 5 km north are gone.
+- **The quarry** is a curved face in benches, a floor, blocks (one on rollers)
+  and a waste heap. By adding up its pieces, some 1,240 / 410 / 180 triangles a
+  level (690 / 230 / 60 before), at most one a walled town.
+- **The Jordán's bank, to be timed** (lat 32.05, lon 35.5388, clear, 10 h).
+  Low (offset 110 m E, 60 m S, 40 m up): 95 draws, 4.03 M triangles, 1,639
+  copies (reeds 709, tamarisks 390, shrubs 186, date palms 139, poplars 197,
+  sycamores 18). High (600, 700, 380): 82 draws, 3.06 M, 4,044 copies (reeds
+  1,526, tamarisks 1,191). Before this work: 100 draws, 4.65 M, 1,230 copies;
+  85, 2.98 M, 3,022.

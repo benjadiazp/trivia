@@ -93,14 +93,11 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Countryside and plants
 
-- Hamlets have no fields or paths of their own, and their houses are hard to see from beyond ~1.5 km. Found 2026-12-23. M. `hamlets.ts`, `farmland.ts`.
-- The Jordán's bank with its new reeds and poplars: measure on a quiet machine (low on the bank, best windows 8-23 ms before and 12-19 after on a busy one: undecided). countryside-and-plants (2026-12-22). S. `plantScatter.ts`.
+- Time on a quiet machine: the Jordán's bank with its reeds and poplars (its counts are in countryside-and-plants, 2026-12-23), Galilea's hills, a hamlet at 300 m, and the hamlets' paths being worked out. S. `plantScatter.ts`, `hamlets.ts`, `webgpu/ground.ts`.
+- A hamlet's oven smoke hardly shows, and its fields' edges are 4 m steps from near (the fields' mask, as everywhere). S. `countryside.ts`, `farmland.ts`.
+- The quarry's waste heap has coursed stone on its steep sides (the masonry's choice by slope). S. `buildings.ts`, `webgpu/materials.ts`.
 - The cards of the date palm, the lime kiln, the potter's yard and the four new workplaces: bake them with `bake-cards.mjs` on the Mac (baked in the browser meanwhile). countryside-and-plants (2026-12-22). S.
-- The far trees at the Jordán on a first arrival differ from what the main thread would plant (`fingerprint` `farSame: false`; true with `?plantas=principal`, one run each on 2026-12-22). S. `plantJobs.ts`, `vegetation.ts`.
-- The quarry reads as slabs laid on the slope, with wedge ends (the ground can't be cut). S. `buildings.ts`.
 - Owner: is it right to show no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19, 20)? `countryside.ts`.
-- From the review: undergrowth and greener ground under Galilea's woods (the lime-green tops end in a hard edge), trees on snow read as pale specks, the small plants' disc round the view's centre, a spring and green ground at Elim. countryside-and-plants (2026-12-22). M. `webgpu/ground.ts`, `grass.ts`, `groundCover.ts`.
-- `vegetation.fingerprint` now and then says the near tiles differ from the worker's (Elim before 2026-12-22; Tiro, Jerusalén and Basán once each on 2026-12-23, on a busy PC; equal at Tiro on the next opening): it goes by what loaded first. S. `plantJobs.ts`, `ecology.ts`.
 
 ### Occlusion and performance
 
