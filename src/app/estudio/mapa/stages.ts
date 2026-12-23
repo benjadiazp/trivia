@@ -52,8 +52,8 @@ export type StageContext = {
 /** Where each scene stands, and the bearing it looks along. */
 const SPOTS: Record<StageScene, { at: LatLon; facing: number }> = {
   ladder: { at: [31.9305, 35.22065], facing: 0 },
-  // On the open ground between Menfis and the river.
-  chariot: { at: [29.8506, 31.2568], facing: 20 },
+  // On open ground just south of Menfis, going toward it.
+  chariot: { at: [29.842, 31.2555], facing: 10 },
   // The river's east bank («al otro lado del Jordán», Juan 1:28), 15 m out.
   baptism: { at: [32.52, 35.57266], facing: 90 },
   lazarus: { at: [31.76964, 35.25775], facing: 170 },
@@ -66,7 +66,8 @@ const TOMB: [number, number] = [-30, 14];
 /** Where people stand or lie, trodden bare: in the scene's metres, and how far round. */
 const BARE: Record<StageScene, [x: number, z: number, r: number][]> = {
   ladder: [[0, 0, 5]],
-  chariot: [],
+  // His way, and the people along it.
+  chariot: Array.from({ length: 11 }, (_, i): [number, number, number] => [0, -46 + i * 8, 7.5]),
   baptism: [],
   lazarus: [[0, 4, 6], [0, 9, 5]],
   gethsemane: [[0, 1, 6.5], [-14, -9, 4]],

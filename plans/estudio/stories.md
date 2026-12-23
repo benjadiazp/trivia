@@ -399,7 +399,7 @@ text changed.
 | Step | What is shown | Verses | Ours, not in the text |
 |---|---|---|---|
 | Betel, «La escalera» | Night; Jacob lies with his head on a stone; the stairway goes up from the ground and fades; in the morning the stone stands as a pillar | Génesis 28:11, 12, 18 | The look of the stairway (plain steps of light), the spot, that the pillow and the pillar are drawn as one long stone. Not shown: the angels, what was above, the oil |
-| José, «Primer ministro» | José in a chariot, men ahead, people bowing | Génesis 41:42, 43 (its note: the cry asked for honour) | The place (open ground by Menfis), how many |
+| José, «Primer ministro» | José in a chariot, men ahead, people bowing | Génesis 41:42, 43 (its note: the cry asked for honour) | The place (open ground 150 m south of Menfis, toward it), how many |
 | «Bautismo» | Jesús wades in, Juan puts him wholly under, he comes up, a dove comes down, he goes to the bank | Mateo 3:13-16; Lucas 3:22; Perspicacia «Bautismo» (immersion) | The stretch of river, the morning hour, that nobody else is seen; the dove is drawn half as big again |
 | «Resucita a Lázaro» | A cave outside the village with a stone; men take it away; Jesús looks up, calls; Lázaro comes out bound in linen | Juan 11:38-44; Perspicacia «Tumba conmemorativa» | How the stone moves, the crowd's number |
 | «Arrestado en Getsemaní» | Jesús kneels; three sleep apart; the crowd comes with torches; Judas goes up to him. It ends before the kiss | Mateo 26:36-49; Lucas 22:41; Juan 18:3 | The olive trees (Perspicacia: "probably" an olive grove), the full moon (14 nisán) |
@@ -422,7 +422,10 @@ text changed.
 - **Grade** (`grade`), light, on seven steps: Carmelo (`dust` 0.45, the
   drought), the twelve spies (`dust` 0.35), Jonás's storm (`storm` 0.5), the
   hail (`storm` 0.5), Nebo (`golden` 0.5), Nazaret (`warm` 0.6), the ascension
-  (`warm` 0.6). Tried and left out: the Law at Sinaí, already dark.
+  (`warm` 0.6). Only Nebo shows it clearly; in the others the picture's mean
+  colour moves by 1 to 4 of 255. Tried and left out: the Law at Sinaí, already dark.
+- **Lázaro's tomb:** nobody but Jesús has a name tag: the verses name no
+  disciple, and the model `maria` is his mother, not Marta's sister.
 - **Written words with no step for them:** Ciro's decree (Esdras 1:1-4: in
   writing, but not on what). The step «Decreto de Ciro» stays as it is.
 - **Traps met.** A wide title board makes a T of its stake: keep it narrower
@@ -430,6 +433,9 @@ text changed.
   its start with t. Near a river, with the sun ahead, its reflection crosses
   the picture as a soft white glow: put the sun behind the camera (the baptism
   is set at 8:30 for this; no account gives the hour).
+- **A town that grows can swallow a scene.** Menfis did, on the same day, and
+  the chariot drove through walls. After any change of a town's size, look at
+  the staged steps near it: `SPOTS` are fixed points. No check does this yet.
 - **Still weak** (a review of the pictures): Lázaro's wrapped figure is stiff,
   a prop and not a person; the caves' mouths look flat; José wears a coloured
   robe, not fine linen and a gold chain; the feast shows no hand writing and
@@ -443,7 +449,7 @@ text changed.
   | Step | Draws | M triangles | Copies placed by hand |
   |---|---|---|---|
   | Betel | 81 → 123 | 1.2 → 5.4 | 1 |
-  | José | 169 → 159 | 1.3 → 2.9 | 30 |
+  | José | 169 → 92 | 1.3 → 2.8 | 30 |
   | Bautismo | 128 → 109 | 2.8 → 6.0 | 2 |
   | Lázaro | 172 → 140 | 2.8 → 6.9 | 18 |
   | Getsemaní | 174 → 121 | 2.9 → 6.2 | 40 |
@@ -454,8 +460,9 @@ text changed.
   baptism and Lázaro fell to 33 ms, where the old far views had stayed at 17.6.
   The triangles are the ground and plants seen from near.
   **Arriving at the step** is a cut now, not a flight: its longest frame is
-  about 100-260 ms, where it was 30-130. Steps filmed before cost the same
-  (110-295 ms in the build before this one). Making the props adds 26-48 ms
+  about 75-320 ms (Getsemaní the longest), where it was 30-130. Steps filmed before cost the same
+  (110-295 ms in the build before this one). Why is not known: the profile
+  had no samples inside that frame. Making the props adds 26-48 ms
   while the map opens (42-62 before the boulders shared their spheres).
 
 ## The Flood: a design, nothing built
