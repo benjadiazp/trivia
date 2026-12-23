@@ -18,6 +18,15 @@ const slug = (text) =>
 // "Josué 2:6, 15, 18", "Salmo 42:1", "1 Reyes 7:2-5".
 const REF = /^(\d )?[A-ZÁÉÍÓÚ][a-záéíóúñ]+( de [A-Z][a-z]+)? \d+:\d+([-–]\d+)?((, ?| y )\d+([-–]\d+)?)*$/;
 
+/** Whether the map can draw a model of this name: made by Meshy, in code (buildings.ts), a tree or an alias. */
+export function drawableModels() {
+  const code = readFileSync(new URL("../src/app/estudio/mapa/buildings.ts", import.meta.url), "utf8");
+  const trees = readFileSync(new URL("../src/app/estudio/mapa/trees.ts", import.meta.url), "utf8");
+  const names = new Set([...Object.keys(read("../src/data/models.json")), ...Object.keys(read("../src/data/aliases.json").aliases), ...[...code.matchAll(/add\("([a-z0-9-]+)"/g)].map((m) => m[1])]);
+  for (const [, tree, n] of trees.matchAll(/^ {2}([a-z]+): \{ species:.*variants: (\d+)/gm)) for (let v = 0; v < +n; v++) names.add(`${tree}-${v}`);
+  return names;
+}
+
 /** @param {{ events: { title: string }[], people: Map<string, unknown> }} atlas */
 export function landmarkProblems({ events, people }) {
   const problems = [];

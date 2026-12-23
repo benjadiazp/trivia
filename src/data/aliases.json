@@ -244,6 +244,11 @@
       "looks": [{"linen": "#f4f0e6", "shoes": "#8a6a3a"}],
       "wears": [{"piece": "chain", "colour": "#e8b83c"}, {"piece": "skirt", "colour": "#f4f0e6"}, {"piece": "sash", "colour": "#efe9da"}]
     },
+    "zaqueo": {"base": "lucas", "named": true, "looks": [{"mantle": "#7a2f3a", "tunic": "#dcc89a", "bag": "#5a3a22", "hair": "#2c211a"}], "wears": [{"piece": "turban", "colour": "#e0d2ae"}, {"piece": "moneyBag", "colour": "#7a5230"}]},
+    "cleopas": {"base": "lot", "named": true, "looks": [{"coat": "#6f7a4a", "tunic": "#d8c7a0", "cloth": "#efe4c8"}]},
+    "melquisedec": {"base": "noe", "named": true, "looks": [{"robe": "#efe8d6", "cloth": "#e8dcc0", "sash": "#c79a45", "bands": [[0.04, 0.09, 0, "#c79a45"]]}], "wears": [{"piece": "headband", "colour": "#d8a93a"}]},
+    "jose-joven": {"base": "juan-apostol", "looks": [{"mantle": "#cdb58a", "tunic": "#dccba6", "hair": "#2a1c12"}]},
+    "muchacho": {"base": "juan-apostol", "looks": [{"mantle": "#e2d8bf", "tunic": "#ece4d0", "hair": "#20150f"}]},
     "lazaro": {
       "base": "levite-priest",
       "named": true,

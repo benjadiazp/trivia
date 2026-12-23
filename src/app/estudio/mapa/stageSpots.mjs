@@ -35,7 +35,7 @@ export const GROUND = {
 
 const PER_LAT = 110940;
 /** A spot of the scene's own metres, in degrees. */
-function degreesOf({ at, facing }, [x, z]) {
+export function degreesOf({ at, facing }, [x, z]) {
   const b = (facing * Math.PI) / 180;
   const east = Math.sin(b) * z + Math.cos(b) * x;
   const north = Math.cos(b) * z - Math.sin(b) * x;
@@ -56,8 +56,9 @@ const inside = ([lat, lon], poly) => {
  * researched town's walls, else the outline a town grown by itself is built
  * in (`sites`: 24 distances from its middle, from the east toward the north).
  */
-export function townOver(scene, year, { towns, sites }, places, spot = SPOTS[scene]) {
-  const spots = GROUND[scene].map((p) => degreesOf(spot, p));
+export const townOver = (scene, year, data, places, spot = SPOTS[scene]) => townAt(GROUND[scene].map((p) => degreesOf(spot, p)), year, data, places);
+/** The same for any spots, in degrees. */
+export function townAt(spots, year, { towns, sites }, places) {
   for (const p of places) {
     if (p.from != null && year < p.from) continue;
     const era = towns.find((t) => t.id === p.id)?.eras.find((e) => year >= e.from && year < e.until);
