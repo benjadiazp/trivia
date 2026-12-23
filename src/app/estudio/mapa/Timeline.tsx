@@ -85,6 +85,14 @@ export default function Timeline(p: Props) {
     const next = p.eras[i + 1]?.year ?? TIMELINE_END + 1;
     return !p.inStory && !p.today && p.year >= p.eras[i].year && p.year < next;
   };
+  // The row of eras is wider than a phone: the one of now is brought into view.
+  const eraRow = useRef<HTMLDivElement>(null);
+  const eraNow = p.eras.findIndex((_, i) => currentEra(i));
+  useEffect(() => {
+    const row = eraRow.current;
+    const chip = row?.children[eraNow] as HTMLElement | undefined;
+    if (open && row && chip) row.scrollTo({ left: chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2 });
+  }, [open, eraNow]);
   const eraChip = (era: Era, i: number) => (
     <button
       key={era.label}
@@ -131,7 +139,7 @@ export default function Timeline(p: Props) {
           {open && (
             <motion.div key="above" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
               <p className="px-2 pt-1 pb-1 text-sm font-semibold text-ink-soft truncate">{p.happening}</p>
-              <div className="lg:hidden flex gap-1 overflow-x-auto [scrollbar-width:none] pb-1">{p.eras.map(eraChip)}</div>
+              <div ref={eraRow} className="lg:hidden flex gap-1 overflow-x-auto [scrollbar-width:none] pb-1">{p.eras.map(eraChip)}</div>
             </motion.div>
           )}
         </AnimatePresence>
