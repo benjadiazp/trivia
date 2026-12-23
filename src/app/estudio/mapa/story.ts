@@ -101,6 +101,8 @@ export type StoryContext = {
   frame: (points: THREE.Vector3[], distance?: number) => void;
   /** Moves the view a little toward this point (the head of the company). */
   follow: (point: THREE.Vector3) => void;
+  /** The company, or its ship, has arrived: the view goes to them if it fell behind. */
+  arrived: (point: THREE.Vector3) => void;
   requestRender: () => void;
   /** The ground's height at a world x, z. */
   groundAt: (x: number, z: number) => number;
@@ -1046,6 +1048,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       running = null;
       // The company stays where it arrived until the next step.
       rest(r.step, r.build, r.duration);
+      if (resting && !r.build.part && r.build.path.length > 0 && !filmed()) ctx.arrived(r.build.path.at(r.build.path.length, new THREE.Vector3()).pos);
       r.resolve();
       return;
     }

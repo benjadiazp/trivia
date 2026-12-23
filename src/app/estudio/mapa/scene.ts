@@ -2001,12 +2001,27 @@ export async function createMapScene(
   let lastPlayed: StoryStep | null = null;
   let userMoved = false;
   controls.addEventListener("start", () => (userMoved = true));
+  let followedAt = 0;
   const follow = (to: THREE.Vector3) => {
+    // By the time gone, not by the frame: at a few frames a second the camera
+    // fell behind the travellers and the step ended with them under the card.
+    const now = performance.now();
+    const frames = Math.min(500, now - followedAt) / (1000 / 60);
+    followedAt = now;
     if (userMoved || flight) return;
-    const delta = to.clone().add(aside).sub(controls.target).multiplyScalar(0.035);
+    const delta = to.clone().add(aside).sub(controls.target).multiplyScalar(1 - (1 - 0.035) ** frames);
     delta.y = 0;
     controls.target.add(delta);
     camera.position.add(delta);
+  };
+  // A slow opening can freeze through the whole way (shaders compiling), with
+  // no frame to follow in. A view that kept up is left as it is.
+  const arrived = (to: THREE.Vector3) => {
+    if (userMoved || walking || cinema.owns) return;
+    const aim = (flight?.toTarget ?? controls.target).clone();
+    const eye = (flight?.to ?? camera.position).clone();
+    const by = to.clone().add(aside).sub(aim).setY(0);
+    if (by.length() > aim.distanceTo(eye) * 0.2) fly(eye.add(by), aim.add(by));
   };
   // Cinematic shots for the stories (cinema.ts). While they direct the
   // camera, in Cine or not, the place names and the journey lines leave the
@@ -2082,6 +2097,7 @@ export async function createMapScene(
     isWater: (lat, lon) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon),
     frame: (points, distance) => frameView(points, { distance, shiftX: storyShift, shiftY: storyRise }),
     follow,
+    arrived,
     requestRender: () => requestRender(),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     townOutline: (id) => towns.outline(id),
