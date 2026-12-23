@@ -39,8 +39,8 @@ const PURPLE = DYES.length - 2;
 // The dyes anyone may wear (purple is picked apart, rarely): made once, not per copy placed.
 const COMMON = DYES.map((_, i) => i).filter((i) => i !== PURPLE);
 
-/** The dark cord modelled round the headcloth of the generic man and the elder (metres up): today's, so it is painted as a twisted band of the cloth itself. */
-const CORD: Record<string, [number, number]> = { "israelite-man": [1.648, 1.718], "israelite-elder": [1.626, 1.676] };
+/** The dark cord modelled round the headcloth of the generic man and the elder (metres up; the slot of the cloth it goes round): today's, so it is painted as a twisted band of that cloth. */
+const CORD: Record<string, [from: number, to: number, slot: number]> = { "israelite-man": [1.648, 1.718, 0], "israelite-elder": [1.62, 1.684, 1] };
 
 type Zone = [number, number, number, number, number];
 const zones = ZONES as unknown as Record<string, { face: [number, number]; groups: Zone[] }>;
@@ -286,7 +286,7 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
   if (cord) {
     const round: N = smoothstep(cord[0] - 0.006, cord[0] + 0.006, at.y).mul(float(1).sub(smoothstep(cord[1] - 0.006, cord[1] + 0.006, at.y)));
     const dark: N = float(1).sub(smoothstep(0.26, 0.46, luma(c)));
-    const cloth: N = mix(pickOf(NATURAL, nat), vec3(0.8, 0.72, 0.62), asMade);
+    const cloth: N = mix(pickOf(NATURAL, nat.add(uint(cord[2] * 3)).mod(uint(NATURAL.length))), vec3(0.8, 0.72, 0.62), asMade);
     const twist: N = at.x.add(at.z).mul(70).add(at.y.mul(130)).sin().mul(0.1).add(0.72);
     mixed = mix(mixed, cloth.mul(twist), round.mul(dark));
   }
