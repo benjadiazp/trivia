@@ -6,10 +6,10 @@
 // copies that grow, drawn indirectly, is left for later: the patches are
 // small, and most copies that don't grow cost only their vertex stage.)
 import * as THREE from "three/webgpu";
-import { Fn, attribute, clamp, cos, float, floor, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varying, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, attribute, clamp, cos, float, floor, fract, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varying, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { METER } from "../units";
 import { shared, u, type N } from "./common";
-import { dewed, snowLies, weatherNodes } from "./weather";
+import { dewBeads, dewed, snowLies, weatherNodes } from "./weather";
 import { withSkyVisibility } from "./gi"; // [gi hook, row 48]
 
 type V2 = { value: THREE.Vector2 };
@@ -41,6 +41,8 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
   // Set in the vertex stage, read in the fragment one.
   const tip: N = varyingProperty("float", "vGrassTip");
   const tint: N = varyingProperty("vec3", "vGrassTint");
+  // Metres across and up the blade, and its own number, for the dew's drops.
+  const leaf: N = varyingProperty("vec3", "vGrassLeaf");
   m.positionNode = Fn(() => {
     const t: N = u.time;
     const p: N = positionGeometry;
@@ -73,6 +75,8 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
     const lean: N = normalize(windN.add(vec2(1, 0.4).mul(0.6)));
     const bend = gust.mul(0.35).add(0.25).add(sin(t.mul(strength.mul(0.4).add(4)).add(aRand.z.mul(7))).mul(0.15)).mul(strength.mul(0.09).add(0.55)).mul(p.y).mul(p.y);
     tip.assign(p.y);
+    const blade: N = attribute("aBlade", "vec3");
+    leaf.assign(vec3(blade.x.mul(w), blade.y.mul(h), 0).div(METER).add(vec3(0, 0, fract(aRand.x.mul(7.1).add(blade.z.mul(0.31))))));
     // Greener and drier blades, mixed; a crop's own colour.
     if (crops) tint.assign(at(g.grassCropColor.value, uvG).rgb.mul(aRand.w.mul(0.3).add(0.85)));
     else tint.assign(mix(vec3(0.16, 0.2, 0.05), vec3(0.42, 0.36, 0.13), aRand.w.mul(0.8).add(aRand.y.mul(0.2))));
@@ -83,7 +87,10 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
     );
   })();
   // Crops: stems greener below, the ears the crop's colour.
-  m.colorNode = crops ? vec4(dewed(mix(tint.mul(vec3(0.55, 0.75, 0.45)), tint, smoothstep(0.45, 0.8, tip)).mul(tip.mul(0.6).add(0.5)), tip), 1) : vec4(dewed(tint.mul(tip.mul(0.75).add(0.45)), tip), 1);
+  const bare: N = crops ? mix(tint.mul(vec3(0.55, 0.75, 0.45)), tint, smoothstep(0.45, 0.8, tip)).mul(tip.mul(0.6).add(0.5)) : tint.mul(tip.mul(0.75).add(0.45));
+  const dew = dewBeads(dewed(bare, tip), leaf.xy, leaf.z, smoothstep(0.1, 0.8, tip));
+  m.colorNode = vec4(dew.color, 1);
+  m.emissiveNode = dew.shine;
   // [gi hook, row 48] In a valley or a gorge, as dark as the ground under them.
   return withSkyVisibility(m);
 }
@@ -152,7 +159,9 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
   })();
   if (map) {
     const picture: N = texture(map, vec2(uv().x.mul(0.5).add(half), uv().y));
-    m.colorNode = vec4(dewed(picture.rgb.mul(tint), uv().y), picture.a);
+    const dew = dewBeads(dewed(picture.rgb.mul(tint), uv().y), uv().mul(0.7), half.add(tint.r), uv().y);
+    m.colorNode = vec4(dew.color, picture.a);
+    m.emissiveNode = dew.shine;
   } else {
     // A stone's top (its turned normal: the cover stands unturned in the
     // world). Not three's normalWorldGeometry: see standardNodeMaterial.
@@ -169,6 +178,8 @@ export function floraNodeMaterial(map: THREE.Texture, kinds: number) {
   m.normalNode = normalViewGeometry;
   const kind: N = attribute("aKind", "float");
   const picture: N = texture(map, vec2(uv().x.add(kind).div(kinds), uv().y));
-  m.colorNode = vec4(dewed(picture.rgb, uv().y), picture.a);
+  const dew = dewBeads(dewed(picture.rgb, uv().y), uv().mul(0.4), kind.mul(0.13), uv().y);
+  m.colorNode = vec4(dew.color, picture.a);
+  m.emissiveNode = dew.shine;
   return withSkyVisibility(m); // [gi hook, row 48]
 }
