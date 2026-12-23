@@ -43,7 +43,9 @@ const seeded = (text: string) => {
  */
 // footing: the stone base under a building on a slope (towns.ts), in
 // courses of real size whatever its height; steps: the flight up to its door.
-export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8, steps: 9 } as const;
+// cellar: a base tall enough to be a storey dug into the hill, with small
+// windows; yard: the walls of a yard between two houses (townYards.ts).
+export const KIND = { plain: 0, house: 1, wall: 2, tower: 3, gate: 4, ashlar: 5, stair: 6, brick: 7, footing: 8, steps: 9, cellar: 10, yard: 11 } as const;
 export type Instance = { part: string; x: number; z: number; y: number; w: number; h: number; d: number; yaw: number; color: string; kind?: number; /** The ground's height under it, at full relief. */ g?: number; /** A great building drawn by monuments.ts: its id, its own height and the slope under it (m). */ monument?: { id: string; height: number; slope: number; /** Its outline in its own frame (metres, x z pairs), when it is no box: the temple mount. */ shape?: number[] } };
 /** A city's buildings, and its wall drawn as segments (so a story can bring them down). */
 export type CityModel = {
@@ -97,6 +99,15 @@ export function onLand(cx: number, cz: number, radius: number, waterAt?: (x: num
 // One shape per part, 1 unit in size, standing on the ground.
 const SHAPES: Record<string, () => THREE.BufferGeometry> = {
   box: () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+  // The same without the underside, which nobody sees (townYards.ts; thousands).
+  yard: () => {
+    const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    // (three writes the sides in the order +x, -x, +y, -y, +z, -z, six corners each.)
+    const at = Array.from(g.index!.array);
+    g.setIndex([...at.slice(0, 18), ...at.slice(24)]);
+    g.clearGroups();
+    return g;
+  },
   // A pitched tiled roof (classical houses): a prism along x.
   roof: () => new THREE.CylinderGeometry(0.62, 0.62, 1, 3, 1).rotateZ(Math.PI / 2).scale(1, 0.55, 1).translate(0, 0.27, 0),
   dome: () => new THREE.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),

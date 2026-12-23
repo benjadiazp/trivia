@@ -38,7 +38,7 @@ export function createTownWalls(deps: TownWallsDeps) {
       m.position.set(...b.wall.origin);
       m.scale.setScalar(METER);
       m.receiveShadow = !!deps.shadows;
-      if (deps.shadows) castInPieces(m);
+      if (deps.shadows) m.userData.cast = castInPieces(m);
       const c = b.wall.collider;
       m.userData.reach = Math.hypot(c.maxX - c.minX, c.maxZ - c.minZ) / 2 + WALL_DETAIL;
       m.userData.detail = true;
@@ -58,6 +58,7 @@ export function createTownWalls(deps: TownWallsDeps) {
     if (!focus) return;
     for (const [b, m] of wallMeshes) {
       const near = Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < m.userData.reach;
+      (m.userData.cast as ((near: boolean) => void) | undefined)?.(near);
       if (near === m.userData.detail) continue;
       m.userData.detail = near;
       m.geometry.setDrawRange(0, near ? Infinity : b.wall!.detailStart);

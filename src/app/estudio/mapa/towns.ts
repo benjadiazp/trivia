@@ -304,7 +304,7 @@ export function createTowns(ctx: TownContext) {
   const WALL_REACH = 1.5;
   const wallsAsked = new Set<string>();
   const wallsWanted = (c: [number, number] | undefined, reach = WALL_REACH) => BUDGET.tier !== "low" || !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) < reach;
-  const stale = (b: Built) => (isNear(b) && (!b.exact || b.epoch !== epoch)) || (b.noWall && (wallsAsked.has(b.id) || wallsWanted(b.center, WALL_REACH - 0.1)));
+  const stale = (b: Built) => (isNear(b) && (!b.exact || b.noYards || b.epoch !== epoch)) || (b.noWall && (wallsAsked.has(b.id) || wallsWanted(b.center, WALL_REACH - 0.1)));
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
   let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0, swapMs: 0 };
@@ -366,6 +366,13 @@ export function createTowns(ctx: TownContext) {
   let job: Job | null = null;
   const wanted = (j: Job, t: Todo) => !j.done.has(t.id) && j.list.some((x) => x.id === t.id && x.key === t.key);
   const skipWallOf = (t: Todo) => !wallsAsked.has(t.id) && !wallsWanted(realCenter.get(t.id) ?? placeCenter.get(t.id));
+
+  /** The yards between the houses (townYards.ts) only where they can be seen: a town built from afar gets them on the way in (stale). */
+  const skipYardsOf = (t: Todo) => {
+    const c = cache.get(t.id)?.center ?? realCenter.get(t.id) ?? placeCenter.get(t.id);
+    // (A margin: a built town's centre is its walls' middle, not the place's point.)
+    return !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) >= REACH * 1.15;
+  };
 
   // --- The towns' worker -----------------------------------------------------
   // ?pueblos=principal builds them all here (to compare).
@@ -503,7 +510,7 @@ export function createTowns(ctx: TownContext) {
       }
     inflight = { seq: ++seq, todo: t, epoch, tiles: new Set(tiles.map((x) => x.id)), at: performance.now() };
     post(
-      { type: "build", seq: inflight.seq, id: t.id, era: t.era, year: j.year, skipWall: skipWallOf(t), tiles: tiles.map((x) => x.id), add, pads: [...padMirror], relief: g.relief, monuments: [...monumentCache.keys()] },
+      { type: "build", seq: inflight.seq, id: t.id, era: t.era, year: j.year, skipWall: skipWallOf(t), skipYards: skipYardsOf(t), tiles: tiles.map((x) => x.id), add, pads: [...padMirror], relief: g.relief, monuments: [...monumentCache.keys()] },
       add.map((a) => a.base.buffer as ArrayBuffer)
     );
     timeMain("towns ask", performance.now() - t0);
@@ -645,7 +652,7 @@ export function createTowns(ctx: TownContext) {
         const t = j.inline.shift();
         if (!t) break;
         // The ground it is built on: a change while it is built is caught when it is shown.
-        j.current = { todo: t, epoch, cpu: 0, steps: buildEraSteps(t.id, t.era, j.year, buildCtx, skipWallOf(t)) };
+        j.current = { todo: t, epoch, cpu: 0, steps: buildEraSteps(t.id, t.era, j.year, buildCtx, skipWallOf(t), skipYardsOf(t)) };
       }
       const c = j.current;
       const t1 = performance.now();
@@ -903,6 +910,7 @@ export function createTowns(ctx: TownContext) {
       // The steps up to the houses' doors, thousands of them, are under a
       // pixel past 2 km.
       blockLayer.show("steps", away < 2000 * METER);
+      blockLayer.show("yard", away < 2500 * METER);
       if (near && !job && built.some(stale)) rebuild();
       wallDetail();
     },
