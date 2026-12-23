@@ -60,7 +60,8 @@ const BARE: Record<StageScene, [x: number, z: number, r: number][]> = {
   ladder: [[0, 0, 5]],
   // His way, and the people along it.
   chariot: Array.from({ length: 11 }, (_, i): [number, number, number] => [0, -46 + i * 8, 7.5]),
-  baptism: [],
+  // His way down the bank and back, clear of the reeds.
+  baptism: [[0, 15, 13]],
   lazarus: [[0, -0.5, 4], [0, 4, 6], [0, 9, 5]],
   gethsemane: [[0, 1, 6.5], [-14, -9, 4]],
   golgotha: [[0, 0, 5], [TOMB[0], TOMB[1] - 6, 7], [TOMB[0], TOMB[1], 4]],

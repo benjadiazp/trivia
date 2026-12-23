@@ -1709,7 +1709,10 @@ export async function createMapScene(
     const scudY = Math.max(0.05, cloudY * 0.55);
     const awayFrom = (y: number) => THREE.MathUtils.smoothstep(Math.abs(camera.position.y - y), 0.01, 0.2);
     cirrus.update(camera, cirrusY, Math.max(60, distance * 14), layerDt, windSpeed, lifeOn ? awayFrom(cirrusY) * midSky * fair : 0);
-    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * 0.9 * midSky * fair : 0);
+    // Seen from above, the scud lies on the land with no height to it: a
+    // grey streaked smear (below Jope, looking from Belén). Only a breath there.
+    const scudShows = camera.position.y > scudY ? 0.25 : 0.9;
+    scud.update(camera, scudY, Math.max(40, distance * 10), layerDt, windSpeed, lifeOn ? awayFrom(scudY) * scudShows * midSky * fair : 0);
     // The hour moves on by itself while the map is alive and time flows
     // (a day in about three minutes).
     const skyNow = performance.now() / 1000;

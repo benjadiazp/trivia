@@ -13,7 +13,7 @@ export const SPOTS = {
   chariot: { at: [29.842, 31.2555], facing: 10 },
   // By the river's east bank («al otro lado del Jordán», Juan 1:28), looking
   // at it: how far out is asked of the river as it is painted (SHORE).
-  baptism: { at: [32.52, 35.57266], facing: 90 },
+  baptism: { at: [32.52, 35.56951], facing: 90 },
   lazarus: { at: [31.76964, 35.25775], facing: 170 },
   gethsemane: { at: [31.7793, 35.2394], facing: 250 },
   // Looking away from the city, whose walls stand close behind (Juan 19:20).

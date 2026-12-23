@@ -13,7 +13,7 @@
 import { BUDGET } from "./memory";
 
 /** Bump when paint() draws differently: every stored tile is then painted again. */
-export const PAINT_VERSION = 4;
+export const PAINT_VERSION = 5;
 const DB = "mapa-tiles";
 const STORE = "tiles";
 const MAX_TILES = BUDGET.tier === "low" ? 120 : 400;
