@@ -572,7 +572,10 @@ c33e4c3 without these changes where it says so.
   a step. -1000 -> 30 at 1 km, against `main` at c33e4c3, by turns: longest
   frame 1437, 1402 and 1364 ms before; 88, 108 and 106 after; the list goes
   in 10.6-11.2 s after the switch before, 10.8-12.2 after. -1900 -> 30 in a
-  page opened at -1900: 1434 -> 71-86 ms. `slotsCheck` 0 wrong, `pollCheck` 0
+  page opened at -1900: 1434 and 1097 -> 54-86 ms; -1900 -> -700: 957 -> 54-89.
+  No leak: five turns of -1000 and 30, each waited for until its list was
+  placed, hold 1208 MB on the GPU (1213 before) and 1467-1468 MB of heap after
+  a collection (1492-1534 before). `slotsCheck` 0 wrong, `pollCheck` 0
   stale, storage 127.2 MB in both, and a tapped house glows after the growth.
 - **The bench's `cambio-de-año` can miss the growth**: it looks for 12 s and
   its rounds give each year 4 s. On a busy PC the towns came in after that:
