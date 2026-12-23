@@ -40,6 +40,9 @@ in budgeted steps, the WebGL path's leftovers).
 ### Water
 
 - What skipping the seabed's copy saves in time: it is made once a frame now, and not at all where no water can be seen (2026-12-23, water.md); counted, not timed (the GPU was busy). Time it on a quiet machine: Jerusalén's street, 31.7767 N 35.2335 E, 30 m off, 4° up, looking north from the south, year 30, `mapa.scene.debug().water.sightOn` false against true; `npm run bench:mapa`'s whole pass. Not measured on an Apple GPU. S. `webgpu/water.ts`, `webgpu/waterSeen.ts`.
+- The wake, after a second pass (a fresh look, 2026-12-23): from straight above its two arms are broken into dashes; from close astern no V can be told and the boat seems to sit in a dent (the waves are kept low round the hull, `waterCuts`); the spray at the bow is round puffs that read as smoke (`vfx.ts` `splash`); in the calm the boat is rowed and no oar shows. In «Calma una tormenta». M. `webgpu/water.ts`, `webgpu/wakes.ts`, `vfx.ts`.
+- The profiler times the whole pass on every machine since 2026-12-23. The Mac's baseline (`bench/baseline.json`) holds the old, shorter GPU times: against it every view with water will look slower. Save it again on the Mac before comparing. S. `scripts/bench-map.mjs`.
+- Orange square specks lie on the ground and float near the camera at dawn (32.02 N 35.29 E, 5 m off, 6:30); there before this round too. Found 2026-12-23, not looked into. S.
 - The fishing boat's far card shows its sail furled when it is set (2026-12-23). Also `vfx.ts` has one kind of particles blown always toward +x, not by the wind. S each.
 - Far cards show no dew and people's cards no snow: the far-card material is at WebGPU's limit of 16 varyings. Dew near the ground is done (2026-12-23). S each.
 

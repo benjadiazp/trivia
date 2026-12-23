@@ -209,6 +209,12 @@ after: no cost to see. The Mar Muerto has none yet: in a storm its water lies fl
 - **Dew near the ground** (`dewBeads` in `webgpu/weather.ts`): beads on
   grass, crops, shrubs and flowers, larger than life, fading by the pixel's
   size, with a silver film toward the tips.
+- **A fresh look** (a reviewer with only the pictures) named: the calm not
+  calm at 14.6 s (the sea's height eases from 0.46 m in the squall to 0.07
+  there and 0.04 at 16 s: the look is ripples, left so), the sail not
+  filled, the cloud burnt out to white with a hard-edged glow, the wake's
+  foam in scraps, too much dew on the shrubs: the last four eased. Left: the
+  spray like smoke, the wake from close astern (open-map-work.md).
 
 **The seabed's copy, and a hole in the profiler (2026-12-23).** The water
 reads the frame drawn so far (`viewportSharedTexture`) for the seabed bent by
