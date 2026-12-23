@@ -120,6 +120,10 @@ in budgeted steps, the WebGL path's leftovers).
 - Two more stand-in textures have the nearest filter while the real ones may be linear: `neutral` in `masonry.ts` and `placeholder` in `webgpu/common.ts`. If the swap falls inside a shader built off the frame, its pipeline fails for good (as `gi.ts`'s did, performance.md 2026-12-23). Not seen failing; check each real texture's filter first. S.
 - When the loose copies' room runs out while panning (Nazaret, 15,000 plants) the whole list is laid out again and new plants wait up to a second: lay it out while the last of the room is still free. performance (2026-12-23). S-M. `webgpu/models.ts` `placeSteps`.
 - The models' `dispose()` leaves copy buffers retired in the last frames, and a bigger Hi-Z `pyramid` replaces the old one without freeing it. S. `webgpu/models.ts`.
+- From a second reading of the copies' rewrite (2026-12-23), read only, none seen on screen:
+  - A town's contact-shadow cards can keep reading the old `posYaw` after the buffers grow, when its crowd's passes are still compiling (`webgpu/crowd.ts` `passes()` returns before it looks at `generation`) or the list has no driven copies. three then makes a GPU buffer again from the old array, which nothing frees until the map closes (4 MB or more each time). S. `webgpu/crowd.ts`, `webgpu/models.ts` `retired`.
+  - A still copy of the base list that is moved in place without `changeModels()` used to be sent again by any plant's change, and no longer is: Babilonia's tents, camp men and diggers are stood on the ground every frame (`babylon.ts` `publish` tells only a changed count), so they can float or sink while the relief changes, until the towns' next full list. S. `babylon.ts`.
+  - The staging arrays' 5 s timer does nothing when a placement is running as it fires, and a short list after that sets no new one (about 59 MB stay until the next staged placement). S. `webgpu/models.ts` `placeSteps`.
 - Arriving at a staged step by a cut (Getsemaní, Lázaro) makes the grass, the ground cover and the terraces' walls in one or two frames (170-240 ms of work): give them to `frameWork.ts` in parts, and don't make the walls three times in one arrival. performance (2026-12-23). M. `grass.ts`, `groundCover.ts`, `sceneLand.ts` `terraceWalls`.
 - Opening or stepping a story still draws frames of about 100-150 ms; the first card for a person takes ~89 ms. Found in wave 1 (2026-12-23) (UI agent). M.
 - Distant camps turn into flat dark slabs; drawing all of a camp's blocks after a direct jump still takes ~5 s. Found in wave 1 (2026-12-23). S-M. `campBlocks.ts`.
@@ -135,6 +139,9 @@ in budgeted steps, the WebGL path's leftovers).
 - Props of the staged accounts are made while the map opens (26-48 ms): make them in idle time instead. S. `stages.ts`.
 - The Flood: designed (stories.md, "The Flood"), nothing built. Needs the owner's yes and eight new texts. L. new story module.
 - In 'Calma una tormenta' the wake close astern is still flat patches (2026-12-22). S. `webgpu/water.ts`. And the map-test skill should say that one `seek` is enough now.
+- Jonás's ship in the storm shows its whole hull over a trough in some seconds, as if it hovered (seconds 7 and 12, before and after wave 4): it takes the sea's height at its middle only. Seen 2026-12-23. S-M. `water.ts` `floatShip`, `rideHeight`.
+- In the baptism, at the moment of immersion Juan is a bent shape seen from behind and Jesús only a tag over the water; from that low camera the Jordán reads as a wide lake. Seen 2026-12-23. S. `stages.ts`.
+- A staged account's spot is a fixed point: a town that grows can cover it (Menfis grew over José's chariot, moved 2026-12-23). `check:mapa` could refuse a stage inside a town's outline. S. `scripts/check-atlas.mjs`, `stages.ts`.
 
 ### UI
 
