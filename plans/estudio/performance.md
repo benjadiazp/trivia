@@ -556,3 +556,67 @@ agents: go by the counts, MB and the CPU parts, not by the frame times.
   before any of it in another view; 0 of 14 with the stand-ins linear. The
   pipelines fell from ~310 to ~230: probably each such shader was built once
   for each kind of texture.
+
+## 2026-12-23, wave 5: the freezes left
+
+Same PC (GTX 1080 Ti), other agents working beside it: times are from runs
+under the bench's lock, one to three each. "Before" is 3b495fd, or `main` at
+c33e4c3 without these changes where it says so.
+
+- **Growing the copies' buffers** no longer makes a pass or a material again:
+  every shader node that reads a buffer that can grow is made by `bind`, and
+  a larger buffer is handed to it (`rebind`). A storage array has no length in
+  the shader, and three looks its buffer up at each draw; only `cap` was
+  written in, now a uniform. The new list is written into arrays of its own
+  while the old one is drawn, and they become the buffers, made on the GPU one
+  a step. -1000 -> 30 at 1 km, against `main` at c33e4c3, by turns: longest
+  frame 1437, 1402 and 1364 ms before; 88, 108 and 106 after; the list goes
+  in 10.6-11.2 s after the switch before, 10.8-12.2 after. -1900 -> 30 in a
+  page opened at -1900: 1434 and 1097 -> 54-86 ms; -1900 -> -700: 957 -> 54-89.
+  No leak: five turns of -1000 and 30, each waited for until its list was
+  placed, hold 1208 MB on the GPU (1213 before) and 1467-1468 MB of heap after
+  a collection (1492-1534 before). `slotsCheck` 0 wrong, `pollCheck` 0
+  stale, storage 127.2 MB in both, and a tapped house glows after the growth.
+- **The bench's `cambio-de-año` can miss the growth**: it looks for 12 s and
+  its rounds give each year 4 s. On a busy PC the towns came in after that:
+  one run said "longest task 0 ms" and 899 MB, with the year never placed.
+  Trust it only when the GPU MB are those of the other build.
+- **A cut to a filmed step** (100-390 ms in one frame): most of it was the
+  soil round the towns. The ground's 32 town zones each look at eight places
+  past the town's edge (`ecology.sample`), and each look works out an ecology
+  tile of 500 m that nobody had read: 264 of 384 ms at Nazaret, and 135 of 187
+  in a new year's frame. Now in steps ("town soil"); until a town's is known
+  it keeps the last one, or a middling soil. The profile "had no samples in
+  it" because `hitch.mjs --profile` took its zero for the page's clock: the
+  long frame's span fell on idle time beside it. A marker aligns them now.
+- **Grass, ground cover and terrace walls** are filled in parts
+  (`frameWork.ts` `createRefill`); the walls wait until the fields and the
+  relief rest 250 ms (1.5 s at most), so an arrival makes them twice, not
+  three times. After a cut the grass is hidden until its map is that place's.
+  Longest frame of the cut, before -> after with the two changes:
+
+  | Step | before | `main` c33e4c3 | after |
+  |---|---|---|---|
+  | Getsemaní | 266, 247, 211 ms | 196 | 107, 124, 107 |
+  | Lázaro | 250, 269, 248 | 214 | 72, 88, 54 |
+  | Nazaret | 388, 389, 319 | 316 | 71, 89, 70 |
+  | Calma una tormenta | 338, 142, 143 | 106 | 107, 70, 124: no gain shown |
+
+- **New plants while panning** (Nazaret, 24 s): while the towns' list is laid
+  out, new plants go into the one still drawn, and again into the new one.
+  16,384 slots are kept for them (8,192 on a phone), so the list was never
+  laid out again for want of room (2 of 9 were on `main`). Over 100 plants
+  missing: 5.9, 3.5 and 5.0 s before, 0.5, 0.3 and 0.3 after; at most
+  2,348-3,479 missing before, 228, 304 and, for a quarter second, 1,490 after.
+- **The opening**: Babilonia's hall is made when its year comes and the staged
+  accounts' props (27 ms) in idle time. Heap after a collection 487 ->
+  477 MB. The opening's own time did not change by more than its noise.
+  Opening the journey plays its first step at once, so the hall's furniture
+  (600 pieces, seen only from inside) comes after, a table a step (17 ms at
+  most). That frame is still 196-249 ms (266 before): shaders built as they
+  are first drawn.
+- The three findings of the second reading: the contact shadows' old buffer
+  and the staging arrays' timer were real in the code (fixed with the growth);
+  Babilonia's tents and camp men too, but none was off in 126 readings while
+  the step was arrived at, so it was never a fault one saw. They count as
+  moving copies now: 326 polled a frame there, not 104.

@@ -114,8 +114,6 @@ try {
   // --profile: a JS CPU profile of the action's seconds (it slows them a little).
   const PROFILE = args.includes("--profile");
   if (PROFILE) await startProfile(page);
-  // The page's clock when the profile started, to find the long frames in it.
-  const profiled = PROFILE ? await page.eval(`performance.now()`) : 0;
   res = await page.eval(`(async () => {
     const p0 = window.__made.pipelines, s0 = window.__made.shaders, t0n = window.__made.textures, g0 = window.__gpu.pipes.length;
     window.__loaf.length = 0; window.__frames = []; window.__presents = [];
@@ -170,9 +168,9 @@ try {
     delete res.presents;
   }
   if (PROFILE) {
-    // Frames over --long-ms (150), as spans of the profile (ms since it started).
+    // Frames over --long-ms (150), as spans of the page's clock.
     const t0 = await page.eval(`window.__t0`);
-    const windows = (res.longFrames ?? []).filter(([, ms]) => ms > Number(opt("long-ms", 150))).map(([at, ms]) => [at + t0 - profiled, at + t0 - profiled + ms]);
+    const windows = (res.longFrames ?? []).filter(([, ms]) => ms > Number(opt("long-ms", 150))).map(([at, ms]) => [at + t0, at + t0 + ms]);
     res.profile = await stopProfile(page, { windows });
   }
   for (const e of res.loafTop) for (const s of e.scripts) s[3] = nameAt(s[2]);

@@ -29,8 +29,6 @@ type Anim = { texture: THREE.DataTexture; data: AnimData; smooth: boolean } | nu
 /** What models.ts gives of a copy: the parts of a loaded level, and the vertex stage that places it. */
 export type PickedCopies = {
   group: THREE.Object3D;
-  /** The buffers' generation: materials reading them are made anew when it changes. */
-  generation: () => number;
   slotOf: (inst: ModelInstance) => number;
   parts: (inst: ModelInstance, level: number) => { geometry: THREE.BufferGeometry; source: THREE.Material; anim: Anim; draw: number }[] | null;
   place: (anim: Anim, slot: N) => N;
@@ -72,7 +70,6 @@ export function createPickGlow(ctx: Context) {
     if (id === undefined) ids.set(o, (id = nextId++));
     return String(id);
   };
-  let generation = -1;
   const materialFor = (anim: Anim, source: THREE.Material | null, placed: boolean) => {
     // Leaves and cloth are cut out by their picture; the rest needs none.
     const cut = source && source.alphaTest > 0 ? (source as THREE.MeshStandardMaterial).map : null;
@@ -157,7 +154,7 @@ export function createPickGlow(ctx: Context) {
     const tall = Math.max(b.h, b.hw * 2, b.hd * 2) * pixelsAt(eye.distanceTo(middle.set(b.x, b.y, b.z)));
     const level = tall > 260 ? 0 : tall > 90 ? 1 : 2;
     const parts = thing.inst && copies.slotOf(thing.inst) >= 0 ? copies.parts(thing.inst, level) : null;
-    const key = `${generation}|${parts ? parts.map((p) => p.draw).join(",") : thing.shape ? idOf(thing.shape.geometry) : "box"}`;
+    const key = `${parts ? parts.map((p) => p.draw).join(",") : thing.shape ? idOf(thing.shape.geometry) : "box"}`;
     if (key === s.key) return;
     s.key = key;
     s.ready = false;
@@ -223,11 +220,6 @@ export function createPickGlow(ctx: Context) {
       if (!slots.chosen.thing && !slots.hover.thing) return;
       const t0 = performance.now();
       camera.getWorldPosition(eye);
-      if (generation !== copies.generation()) {
-        generation = copies.generation();
-        for (const m of materials.values()) m.dispose();
-        materials.clear();
-      }
       let any = false;
       for (const role of ["chosen", "hover"] as const) {
         const s = slots[role];

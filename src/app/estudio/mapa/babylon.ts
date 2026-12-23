@@ -608,65 +608,83 @@ export function createBabylon(ctx: BabylonContext) {
     inner.push(colorBox(w, 0.5, d, v(x, HH - 1.3, z), c("#2f5f86")));
     inner.push(colorBox(w + 0.01, 0.12, d + 0.03, v(x, HH - 1.42, z), c("#d9a63a")));
   }
-  /** A long table: its board on trestles, a cloth over it hanging at the sides with a coloured hem. */
-  const table = (x: number, z: number, w: number, d: number, floor: number, linen: string, hem: string) => {
-    const box = (bw: number, bh: number, bd: number, at: THREE.Vector3, c: string) => inner.push(lampLit(new THREE.BoxGeometry(bw, bh, bd), at, c));
-    const long = w >= d;
-    box(w, 0.07, d, v(x, floor + 0.83, z), "#5d3f25");
-    for (const e of [-0.42, -0.14, 0.14, 0.42])
-      for (const s of [-0.36, 0.36]) box(0.12, 0.8, 0.12, long ? v(x + w * e, floor + 0.4, z + d * s) : v(x + w * s, floor + 0.4, z + d * e), "#3f2a18");
-    box(w - 0.1, 0.03, d + 0.06, v(x, floor + 0.88, z), linen);
-    for (const s of [-1, 1]) {
-      // The cloth's fall in folds: narrow strips, each a little in or out.
-      const n = Math.round((long ? w : d) / 0.25);
-      for (let k = 0; k < n; k++) {
-        const along = ((k + 0.5) / n - 0.5) * ((long ? w : d) - 0.1);
-        const out = (long ? d : w) / 2 + 0.035 + (k % 2 ? 0.025 : 0);
-        const strip = (h: number, y: number, c: string) => (long ? box((w - 0.1) / n, h, 0.03, v(x + along, y, z + s * out), c) : box(0.03, h, (d - 0.1) / n, v(x + s * out, y, z + along), c));
-        strip(0.3, floor + 0.74, linen);
-        strip(0.07, floor + 0.56, hem);
+  // What stands in it, seen only from inside: 600 pieces, most of the time
+  // the hall took to make (56 ms), so a table a step (story.ts `hall`), after
+  // the journey has opened with a step that shows the city from outside.
+  let furniture: THREE.Mesh | null = null;
+  function* furnishSteps(): Generator<unknown, void, undefined> {
+    const inner: THREE.BufferGeometry[] = [];
+    /** A long table: its board on trestles, a cloth over it hanging at the sides with a coloured hem. */
+    const table = (x: number, z: number, w: number, d: number, floor: number, linen: string, hem: string) => {
+      const box = (bw: number, bh: number, bd: number, at: THREE.Vector3, c: string) => inner.push(lampLit(new THREE.BoxGeometry(bw, bh, bd), at, c));
+      const long = w >= d;
+      box(w, 0.07, d, v(x, floor + 0.83, z), "#5d3f25");
+      for (const e of [-0.42, -0.14, 0.14, 0.42])
+        for (const s of [-0.36, 0.36]) box(0.12, 0.8, 0.12, long ? v(x + w * e, floor + 0.4, z + d * s) : v(x + w * s, floor + 0.4, z + d * e), "#3f2a18");
+      box(w - 0.1, 0.03, d + 0.06, v(x, floor + 0.88, z), linen);
+      for (const s of [-1, 1]) {
+        // The cloth's fall in folds: narrow strips, each a little in or out.
+        const n = Math.round((long ? w : d) / 0.25);
+        for (let k = 0; k < n; k++) {
+          const along = ((k + 0.5) / n - 0.5) * ((long ? w : d) - 0.1);
+          const out = (long ? d : w) / 2 + 0.035 + (k % 2 ? 0.025 : 0);
+          const strip = (h: number, y: number, c: string) => (long ? box((w - 0.1) / n, h, 0.03, v(x + along, y, z + s * out), c) : box(0.03, h, (d - 0.1) / n, v(x + s * out, y, z + along), c));
+          strip(0.3, floor + 0.74, linen);
+          strip(0.07, floor + 0.56, hem);
+        }
       }
-    }
-  };
-  /** One of the things on a table: cups mostly, then bowls, loaves, a jug. */
-  const vessel = (k: number, x: number, y: number, z: number, size = 1) => {
-    const kind = k % 8;
-    const metal = k % 3 ? "#e0b23c" : "#cfd2d0";
-    const put = (outline: [number, number][], c: string, shine: number) => inner.push(lampLit(lathe(outline).scale(size, size, size), v(x, y, z), c, shine));
-    if (kind === 7) put(JUG, metal, 1);
-    else if (kind === 6 || kind === 3) {
-      put(BOWL, metal, 0.9);
-      // Fruit in it.
-      for (let f = 0; f < 5; f++) inner.push(lampLit(new THREE.SphereGeometry(0.055 * size, 7, 5), v(x + Math.cos(f * 1.26) * 0.09 * size * (f ? 1 : 0), y + (0.12 + (f ? 0 : 0.05)) * size, z + Math.sin(f * 1.26) * 0.09 * size * (f ? 1 : 0)), f % 2 ? "#7a2a3a" : "#a8742c"));
-    } else if (kind === 5) put(LOAF, "#b9824a", 0);
-    else put(CUP, metal, 1);
-  };
-  for (const z of [-3.6, 3.6])
-    for (let i = 0; i < 4; i++) {
-      const x = -17 + i * 11.5;
-      table(x, z, 8, 1.4, 0.3, "#d9c7a2", "#8f3f34");
-      // The gold and silver vessels from the temple (Daniel 5:2, 3), among
-      // bowls of food, loaves and jugs of wine.
-      for (let k = 0; k < 13; k++) {
-        const px = x - 3.7 + k * 0.61;
-        const jitter = Math.sin(k * 7.3 + i * 3.1 + z);
-        for (const side of [-1, 1]) vessel(k + i + (side > 0 ? 2 : 0), px + jitter * 0.12, 1.2, z + side * (0.42 + jitter * 0.08));
-        if (k % 3 === 1) vessel(k % 2 ? 7 : 6, px, 1.2, z);
+    };
+    /** One of the things on a table: cups mostly, then bowls, loaves, a jug. */
+    const vessel = (k: number, x: number, y: number, z: number, size = 1) => {
+      const kind = k % 8;
+      const metal = k % 3 ? "#e0b23c" : "#cfd2d0";
+      const put = (outline: [number, number][], c: string, shine: number) => inner.push(lampLit(lathe(outline).scale(size, size, size), v(x, y, z), c, shine));
+      if (kind === 7) put(JUG, metal, 1);
+      else if (kind === 6 || kind === 3) {
+        put(BOWL, metal, 0.9);
+        // Fruit in it.
+        for (let f = 0; f < 5; f++) inner.push(lampLit(new THREE.SphereGeometry(0.055 * size, 7, 5), v(x + Math.cos(f * 1.26) * 0.09 * size * (f ? 1 : 0), y + (0.12 + (f ? 0 : 0.05)) * size, z + Math.sin(f * 1.26) * 0.09 * size * (f ? 1 : 0)), f % 2 ? "#7a2a3a" : "#a8742c"));
+      } else if (kind === 5) put(LOAF, "#b9824a", 0);
+      else put(CUP, metal, 1);
+    };
+    for (const z of [-3.6, 3.6])
+      for (let i = 0; i < 4; i++) {
+        const x = -17 + i * 11.5;
+        table(x, z, 8, 1.4, 0.3, "#d9c7a2", "#8f3f34");
+        // The gold and silver vessels from the temple (Daniel 5:2, 3), among
+        // bowls of food, loaves and jugs of wine.
+        for (let k = 0; k < 13; k++) {
+          const px = x - 3.7 + k * 0.61;
+          const jitter = Math.sin(k * 7.3 + i * 3.1 + z);
+          for (const side of [-1, 1]) vessel(k + i + (side > 0 ? 2 : 0), px + jitter * 0.12, 1.2, z + side * (0.42 + jitter * 0.08));
+          if (k % 3 === 1) vessel(k % 2 ? 7 : 6, px, 1.2, z);
+        }
+        yield;
       }
-    }
-  // The king's table across the west end, on a dais.
-  inner.push(colorBox(7.6, 0.6, 9, v(-HW + 3.8, 0.3, 0), "#7a5a3a"));
-  table(-HW + 6.2, 0, 1.6, 6, 0.9, "#c9b083", "#5b2a55");
-  for (let k = 0; k < 9; k++) vessel(k, -HW + 6.2 + (k % 2 ? 0.35 : -0.3), 1.8, -2.6 + k * 0.65, 1.15);
-  // The lampstand by the south wall, opposite the writing (Daniel 5:5).
-  inner.push(lampLit(lathe([[0, 0], [0.5, 0], [0.5, 0.06], [0.18, 0.16], [0.07, 0.4], [0.07, 1.2], [0.13, 1.28], [0.07, 1.36], [0.07, 2.2], [0.16, 2.36], [0, 2.4]], 14), v(2, 0.3, HD - 1.5), "#d9ac3e", 0.8));
-  inner.push(colorBox(1.4, 0.12, 0.3, v(2, 2.6, HD - 1.5), "#c9a548"));
+    // The king's table across the west end, on a dais.
+    inner.push(colorBox(7.6, 0.6, 9, v(-HW + 3.8, 0.3, 0), "#7a5a3a"));
+    table(-HW + 6.2, 0, 1.6, 6, 0.9, "#c9b083", "#5b2a55");
+    for (let k = 0; k < 9; k++) vessel(k, -HW + 6.2 + (k % 2 ? 0.35 : -0.3), 1.8, -2.6 + k * 0.65, 1.15);
+    // The lampstand by the south wall, opposite the writing (Daniel 5:5).
+    inner.push(lampLit(lathe([[0, 0], [0.5, 0], [0.5, 0.06], [0.18, 0.16], [0.07, 0.4], [0.07, 1.2], [0.13, 1.28], [0.07, 1.36], [0.07, 2.2], [0.16, 2.36], [0, 2.4]], 14), v(2, 0.3, HD - 1.5), "#d9ac3e", 0.8));
+    inner.push(colorBox(1.4, 0.12, 0.3, v(2, 2.6, HD - 1.5), "#c9a548"));
+    yield;
+    furniture = new THREE.Mesh(mergeGeometries(inner), innerMat);
+    // Merged: let go of (7.6 MB).
+    inner.length = 0;
+    hall.add(furniture);
+  }
+  let furnishing: Generator<unknown, void, undefined> | null = furnishSteps();
+  /** One step of it; true when it is all there. */
+  const furnish = () => {
+    if (furnishing?.next().done) furnishing = null;
+    return !furnishing;
+  };
   const shellMesh = new THREE.Mesh(mergeGeometries(shell), outerMat);
   shellMesh.geometry.computeVertexNormals();
   const innerMesh = new THREE.Mesh(mergeGeometries(inner), innerMat);
   hall.add(shellMesh, innerMesh);
-  // The 600 pieces are merged: let go of, or the functions above, made in the
-  // same scope as others that stay, would hold them (7.6 MB) as long as the map.
+  // Merged: let go of, or the functions made in this scope would hold them as long as the map.
   shell.length = inner.length = 0;
   // The windows high in the walls, lit from inside.
   const windowMat = new THREE.MeshBasicMaterial({ color: "#ffc670", transparent: true, opacity: 1 });
@@ -739,7 +757,7 @@ export function createBabylon(ctx: BabylonContext) {
     });
 
   // --- The people: fixed lists per stage, moved in place.
-  const make = (model: string, dynamic = true): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic });
+  const make = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true });
   const NOBLES = ["babylonian", "babylonian", "merchant", "israelite-woman", "babylonian", "babylonian", "israelite-woman", "merchant"];
   // Hall frame (metres) to world.
   const hallAt = (lx: number, lz: number, y = 0.3) => {
@@ -775,14 +793,17 @@ export function createBabylon(ctx: BabylonContext) {
       const across = ((i % 3) - 1) * 0.3;
       const lx = c.at[0] + (long ? across * c.w : f * c.w);
       const ly = c.at[1] + (long ? f * c.d : across * c.d);
-      const t = make("tent", false);
+      // Moving copies, though they stay where they are: they are stood on the
+      // ground every frame (`settle`), and a still copy moved in place is not
+      // sent again. They floated or sank while the relief changed.
+      const t = make("tent");
       const [x, z] = world(lx, ly);
       t.position.set(x, 0, z);
       t.yaw = long ? Math.PI / 2 : 0;
       tents.push(t);
       if (i % 3 === 1) fires.push(world(lx + 12, ly + 6));
       for (let k = 0; k < 2; k++) {
-        const m = make("soldier-persia", false);
+        const m = make("soldier-persia");
         const [mx, mz] = world(lx + 8 + k * 2, ly + (ci + k) * 1.5);
         m.position.set(mx, 0, mz);
         m.yaw = ((i * 37 + k * 91) % 628) / 100;
@@ -791,7 +812,7 @@ export function createBabylon(ctx: BabylonContext) {
     }
   }
   const diggers = Array.from({ length: 24 }, (_, i) => {
-    const m = make("soldier-persia", false);
+    const m = make("soldier-persia");
     const [x, z] = world(CANAL_MOUTH[0] - 120 - (i % 12) * 30, CANAL_MOUTH[1] - 60 + (i < 12 ? -42 : 42));
     m.position.set(x, 0, z);
     m.yaw = i < 12 ? Math.PI : 0;
@@ -1032,8 +1053,11 @@ export function createBabylon(ctx: BabylonContext) {
   return {
     /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
     group,
+    furnish,
     /** A new play or seek of a step: its sounds may fire again. */
     begin(stage: BabylonStage) {
+      // A step inside the hall: at once.
+      if (stage === "feast" || stage === "writing" || stage === "taken") while (!furnish());
       current = stage;
       fired = new Set();
       lastT = 0;
@@ -1103,6 +1127,7 @@ export function createBabylon(ctx: BabylonContext) {
       this.clear();
       ctx.scene.remove(group);
       for (const m of [shellMesh, innerMesh, windows, flames, writing, hand]) m.geometry.dispose();
+      furniture?.geometry.dispose();
       for (const m of [outerMat, innerMat, windowMat, flameMat, handMat]) m.dispose();
       letters.dispose();
     },

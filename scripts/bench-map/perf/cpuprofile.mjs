@@ -8,12 +8,17 @@ export const startProfile = async (page, interval = 250) => {
   await page.send("Profiler.enable");
   await page.send("Profiler.setSamplingInterval", { interval });
   await page.send("Profiler.start");
+  // A few busy ms with a name of their own, the page's clock at their start
+  // kept: the profile's zero is not the moment this returns (100-300 ms off
+  // on a busy PC, 2026-12-23), and a long frame's span fell on the idle time beside it.
+  await page.eval(`(function __profileMark() { const t = window.__profileMarkAt = performance.now(); while (performance.now() - t < 12); })()`);
 };
 
-// `windows`: [from, to] in ms since the profile started: the same sums for
-// just those spans (a long frame's own work, not the whole action's).
+// `windows`: [from, to] on the page's clock (performance.now()): the same sums
+// for just those spans (a long frame's own work, not the whole action's).
 export const stopProfile = async (page, { self: nSelf = 25, total: nTotal = 45, windows = [] } = {}) => {
   const { profile } = await page.send("Profiler.stop");
+  const markAt = await page.eval(`window.__profileMarkAt ?? 0`);
   // BENCH_CPUPROFILE=<file>: the raw profile too (opens in DevTools; for call trees).
   if (process.env.BENCH_CPUPROFILE) writeFileSync(process.env.BENCH_CPUPROFILE, JSON.stringify(profile));
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
@@ -50,7 +55,20 @@ export const stopProfile = async (page, { self: nSelf = 25, total: nTotal = 45, 
       .slice(0, n)
       .map(([k, v]) => [name(k), Math.round(v)]);
   const all = sum(() => true);
-  const spans = windows.map(([from, to]) => {
+  // From the page's clock to the profile's: where the mark's first sample is.
+  let marked = null;
+  {
+    const ids = new Set(profile.nodes.filter((n) => n.callFrame.functionName === "__profileMark").map((n) => n.id));
+    let at = 0;
+    for (let i = 0; i < profile.samples.length && marked === null; i++) {
+      at += (profile.timeDeltas[i] || 0) / 1000;
+      if (ids.has(profile.samples[i])) marked = at;
+    }
+  }
+  if (windows.length && marked === null) throw new Error("cpuprofile: the mark is not in the profile, so its long frames can't be found");
+  const spans = windows.map(([a, b]) => {
+    const from = a - markAt + marked;
+    const to = b - markAt + marked;
     const w = sum((t) => t >= from && t <= to);
     // (garbage collector) and (program) kept here: a long frame may be either.
     return { from: Math.round(from), to: Math.round(to), self: top(w.self, 15, true), total: top(w.total, 30) };

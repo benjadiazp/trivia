@@ -10,8 +10,11 @@
 import * as THREE from "three";
 import { METER } from "./units";
 import { lifeTime } from "./life";
+import { createRefill, type FrameWork } from "./frameWork";
 
 export type GroundCoverContext = {
+  /** The frame's building budget: the maps are filled in parts. */
+  work: FrameWork;
   groundAt: (x: number, z: number) => number;
   /** What the land is at a world point: green (0-1, moist scrubland), sand (0-1), water, and open (0-1: not a tilled field). */
   landAt: (x: number, z: number) => { green: number; sand: number; water: boolean; open: number };
@@ -163,9 +166,10 @@ export function createGroundCover(ctx: GroundCoverContext) {
   }
   group.visible = false;
 
-  let filled: { x: number; z: number } | null = null;
-  const fill = (cx: number, cz: number) => {
-    for (let j = 0; j < TEX; j++)
+  // The GPU keeps the old maps until the last step sends the new ones whole.
+  function* fillSteps(cx: number, cz: number): Generator<unknown, void, undefined> {
+    for (let j = 0; j < TEX; j++) {
+      if (j && j % 6 === 0) yield;
       for (let i = 0; i < TEX; i++) {
         const x = cx + (i / (TEX - 1) - 0.5) * SPAN;
         const z = cz + (j / (TEX - 1) - 0.5) * SPAN;
@@ -177,11 +181,12 @@ export function createGroundCover(ctx: GroundCoverContext) {
         land[n * 4 + 2] = l.water || ctx.inTown(x, z) ? 0 : 255;
         land[n * 4 + 3] = Math.round(l.open * 255);
       }
+    }
     heightTex.needsUpdate = true;
     landTex.needsUpdate = true;
     uniforms.coverTexCenter.value.set(cx, cz);
-    filled = { x: cx, z: cz };
-  };
+  }
+  const refill = createRefill(ctx.work, "ground cover", fillSteps);
 
   return {
     group,
@@ -193,15 +198,17 @@ export function createGroundCover(ctx: GroundCoverContext) {
       uniforms.coverFade.value = fade;
       if (!group.visible) return false;
       uniforms.coverCenter.value.set(target.x, target.z);
-      if (filled && Math.hypot(target.x - filled.x, target.z - filled.z) < PATCH * 0.15) return false;
-      fill(target.x, target.z);
-      return true;
+      refill.near(target.x, target.z, PATCH * 0.15);
+      // After a cut the maps are another place's: nothing until these are in.
+      if (!refill.covers(target.x, target.z, PATCH * 0.35)) group.visible = false;
+      return false;
     },
     /** The ground changed (finer tiles, relief): stand everything on it again. */
     reground() {
-      if (filled) fill(filled.x, filled.z);
+      refill.again();
     },
     dispose() {
+      refill.dispose();
       for (const m of [stones, shrubs]) {
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
