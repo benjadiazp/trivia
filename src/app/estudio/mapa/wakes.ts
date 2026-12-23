@@ -1,15 +1,12 @@
-// Wakes behind moving boats (roadmap row 32): two arms of foam spreading
-// from the stern at the Kelvin angle (about 19.5° each side), broadening,
-// thinning and gone after some twenty seconds, and the churned water
-// straight behind the stern, from the boat's own recent track. (At first
-// the track kept 5.6 s: behind a fishing boat at 2 m/s, a V 12 m long that
-// no one saw.) It reads the boats among the map's copies (scene.ts
-// pushModels) and draws their foam from straight above into a small picture
-// of the water round the view (`wakeUniforms`), which the water's own shader
-// reads as foam (webgpu/water.ts). So it lies on the waves, broken up and
-// lit as their foam is. (It was a mesh of flat ribbons over the water: drawn
-// before the water, it showed through it as cyan planks.) Nothing for a boat
-// standing still, or one far from the camera.
+// Wakes behind moving boats (roadmap row 32): from each boat's own recent
+// track (some twenty seconds of it), a fan of waves inside the Kelvin angle
+// (about 19.5° each side) and the churned water straight behind the stern. It
+// reads the boats among the map's copies (scene.ts pushModels) and draws them
+// from straight above into a small picture of the water round the view
+// (`wakeUniforms`; what is drawn is worked out in webgpu/wakes.ts), which the
+// water's own shader reads: its slopes lean by it and it foams
+// (webgpu/water.ts). So the wake lies on the waves, lit as they are. Nothing for a boat standing
+// still, or one far from the camera.
 import * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { METER } from "./units";
@@ -21,24 +18,25 @@ import type { ModelInstance } from "./models";
 const none = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 none.magFilter = none.minFilter = THREE.LinearFilter;
 none.needsUpdate = true;
-/** The picture of the foam (red: how much), and where it lies: x0, z0, size (world units), on (0/1). For the water's shader. */
+/** The picture of the wakes (red: how much foam; green: how far the water is raised, metres), and where it lies: x0, z0, size (world units), on (0/1). For the water's shader. */
 export const wakeUniforms = {
   wakeMap: { value: none as THREE.Texture | null },
   wakeBox: { value: new THREE.Vector4(0, 0, 1, 0) },
 };
-/** Texels across the picture (one byte each). */
-const PICTURE = 1024;
+/** Texels across the picture (two half floats each: 4 MB, made with the first wake). */
+export const PICTURE = 1024;
 
-/** The boats that leave a wake, and their beam in metres. */
+/** The boats that leave a wake, and their beam and length at the waterline in metres. */
 const BEAM: Record<string, number> = { "fishing-boat": 2.4, "merchant-ship": 7 };
+const LENGTH: Record<string, number> = { "fishing-boat": 7.4, "merchant-ship": 27 };
 /** Points of track kept per boat, one every STEP seconds: the wake's length in time. */
 const POINTS = 24;
 const STEP = 0.8;
 /** Boats at most (the nearest), and how far from the eye (world units: 1 = 10 km). */
 const MAX = 40;
 const RANGE = 0.4;
-/** tan(19.5°): how fast the arms spread for each metre the boat goes on. */
-const KELVIN = 0.354;
+/** How fast the strip drawn on widens for each metre the boat goes on: a little over the waves' own tan(19.5°) = 0.354. */
+const SPREAD = 0.44;
 /**
  * Under this speed (metres a second) a boat leaves no foam: a fishing boat
  * drifting over its nets at a few decimetres a second left two white
@@ -47,68 +45,32 @@ const KELVIN = 0.354;
  */
 const STILL = 0.8;
 
-/**
- * How much foam across a ribbon (u) and along it (v): soft at both edges,
- * fading toward the tail. Near the stern the water is freshly churned:
- * full, and nearly to the edges. The water's shader breaks it into blotches.
- */
-function foam() {
-  const W = 32;
-  const H = 64;
-  const data = new Uint8Array(W * H * 4);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const u = (x + 0.5) / W;
-      const v = (y + 0.5) / H;
-      // 0 at the stern, 1 a third of the way back.
-      const fresh = 1 - Math.min(1, v / 0.33);
-      const ease = fresh * fresh * (3 - 2 * fresh);
-      const across = Math.pow(Math.sin(Math.PI * u), 1.5 - 1.1 * ease);
-      // The first row is the ribbon's own end: none, so it has no straight edge there.
-      const a = y === 0 ? 0 : across * Math.pow(1 - v, 1.3) * (0.7 + 0.3 * ease);
-      const o = (y * W + x) * 4;
-      data[o] = data[o + 1] = data[o + 2] = Math.round(Math.max(0, Math.min(1, a)) * 255);
-      data[o + 3] = 255;
-    }
-  const t = new THREE.DataTexture(data, W, H);
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
+type Track = { x: Float32Array; z: Float32Array; t: Float32Array; head: number; count: number; last: number; way: number; pace: number };
 
-type Track ={ x: Float32Array; z: Float32Array; t: Float32Array; head: number; count: number; last: number };
-
-export function createWakes() {
-  // Three ribbons per boat (the two arms and the churned water straight
-  // behind the stern), POINTS cross-sections each, two vertices a section.
-  const RIBBONS = 3;
-  const perBoat = RIBBONS * POINTS * 2;
+/** `shade`: webgpu/wakes.ts wakeMaterial. */
+export function createWakes(shade: { material: THREE.Material; texel: { value: number } }) {
+  // One widening strip per boat, POINTS cross-sections, two vertices a section.
+  const perBoat = POINTS * 2;
   const position = new THREE.BufferAttribute(new Float32Array(MAX * perBoat * 3), 3);
   position.setUsage(THREE.DynamicDrawUsage);
+  // What the shader needs at each vertex (webgpu/wakes.ts).
+  const wakeAt = new THREE.BufferAttribute(new Float32Array(MAX * perBoat * 4), 4);
+  const wakeOf = new THREE.BufferAttribute(new Float32Array(MAX * perBoat * 4), 4);
+  wakeAt.setUsage(THREE.DynamicDrawUsage);
+  wakeOf.setUsage(THREE.DynamicDrawUsage);
   const index: number[] = [];
   for (let b = 0; b < MAX; b++)
-    for (let arm = 0; arm < RIBBONS; arm++)
-      for (let i = 0; i < POINTS - 1; i++) {
-        const v = b * perBoat + arm * POINTS * 2 + i * 2;
-        index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
-      }
-  // Across each arm (u: inner edge to outer) and along it (v: the boat to the tail).
-  const uv = new Float32Array(MAX * perBoat * 2);
-  for (let b = 0; b < MAX; b++)
-    for (let arm = 0; arm < RIBBONS; arm++)
-      for (let i = 0; i < POINTS; i++)
-        for (let e = 0; e < 2; e++) {
-          const o = (b * perBoat + arm * POINTS * 2 + i * 2 + e) * 2;
-          uv[o] = e;
-          uv[o + 1] = i / (POINTS - 1);
-        }
+    for (let i = 0; i < POINTS - 1; i++) {
+      const v = b * perBoat + i * 2;
+      index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+    }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", position);
-  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  geometry.setAttribute("wakeAt", wakeAt);
+  geometry.setAttribute("wakeOf", wakeOf);
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
-  // Where ribbons cross, the thicker foam (not their sum). Both sides: which one is up depends on the turn.
-  const material = new THREE.MeshBasicMaterial({ map: foam(), blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });
+  const material = shade.material;
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.name = "wakes";
@@ -139,7 +101,7 @@ export function createWakes() {
 
   const trackOf = (b: ModelInstance) => {
     let t = tracks.get(b);
-    if (!t) tracks.set(b, (t = { x: new Float32Array(POINTS), z: new Float32Array(POINTS), t: new Float32Array(POINTS), head: 0, count: 0, last: -Infinity }));
+    if (!t) tracks.set(b, (t = { x: new Float32Array(POINTS), z: new Float32Array(POINTS), t: new Float32Array(POINTS), head: 0, count: 0, last: -Infinity, way: 0, pace: 0 }));
     return t;
   };
 
@@ -174,17 +136,20 @@ export function createWakes() {
         wakeUniforms.wakeBox.value.w = 0;
         return was;
       }
-      // The picture: about as wide as the view, 300 m at least (0.3 m a
+      // The picture: about as wide as the view, 200 m at least (0.2 m a
       // texel), its size in doublings and its middle on its own texels, so
       // the foam doesn't crawl as the camera moves.
-      size = 0.03 * 2 ** Math.max(0, Math.ceil(Math.log2((eye.distanceTo(look) * 3) / 0.03)));
+      size = 0.02 * 2 ** Math.max(0, Math.ceil(Math.log2((eye.distanceTo(look) * 3) / 0.02)));
       const texel = size / PICTURE;
+      shade.texel.value = texel / METER;
       cx = Math.round(look.x / texel) * texel;
       cz = Math.round(look.z / texel) * texel;
       near.length = 0;
       for (const list of [boats, looseBoats]) for (const b of list) if (b.visible !== false && Math.hypot(b.position.x - eye.x, b.position.z - eye.z) < RANGE) near.push(b);
       if (near.length > MAX) near.sort((a, b) => Math.hypot(a.position.x - eye.x, a.position.z - eye.z) - Math.hypot(b.position.x - eye.x, b.position.z - eye.z));
       const a = position.array as Float32Array;
+      const atA = wakeAt.array as Float32Array;
+      const ofA = wakeOf.array as Float32Array;
       let n = 0;
       for (const b of near) {
         if (n >= MAX) break;
@@ -195,6 +160,8 @@ export function createWakes() {
         if (seconds - tr.last >= STEP || seconds < tr.last) {
           const prev = (tr.head + POINTS - 1) % POINTS;
           if (tr.count && (Math.hypot(x - tr.x[prev], z - tr.z[prev]) > 40 * METER || seconds < tr.last)) tr.count = 0;
+          if (tr.count) tr.way += Math.hypot(x - tr.x[prev], z - tr.z[prev]) / METER;
+          else tr.way = tr.pace = 0;
           tr.x[tr.head] = x;
           tr.z[tr.head] = z;
           tr.t[tr.head] = seconds;
@@ -204,7 +171,7 @@ export function createWakes() {
         }
         if (tr.count < 3) continue;
         const beam = BEAM[b.model] * b.scale;
-        const base = n * perBoat * 3;
+        const hull = LENGTH[b.model] * b.scale;
         let any = false;
         // The track from the boat (where it is now) back to the oldest point.
         // A point stored this very frame is where the boat is: skipped.
@@ -219,56 +186,63 @@ export function createWakes() {
           pz[i] = tr.z[k];
           pt[i] = tr.t[k];
         }
-        for (let arm = 0; arm < RIBBONS; arm++) {
-          const side = arm === 0 ? -1 : 1;
-          const middle = arm === 2;
-          let dist = 0;
-          for (let i = 0; i < POINTS; i++) {
-            const j = Math.min(i, m - 1);
-            // The way the boat went there: from this point to the newer one.
-            const j0 = Math.max(1, j);
-            let dx = px[j0 - 1] - px[j0];
-            let dz = pz[j0 - 1] - pz[j0];
-            const len = Math.hypot(dx, dz);
-            if (len > 1e-9) {
-              dx /= len;
-              dz /= len;
-            }
-            const dt = pt[j0 - 1] - pt[j0];
-            const speed = dt > 0 ? len / METER / dt : 0;
-            if (i > 0 && i < m) dist += len / METER;
-            // Spread with the way gone; thinner with age; none where it stood still.
-            const life = i >= m ? 0 : Math.max(0, 1 - (seconds - pt[j]) / (POINTS * STEP));
-            // The arms: their inner edge on the Kelvin line. The middle: the
-            // stern's churned water, as wide as the boat, slowly widening.
-            const half = beam * 0.5 + dist * 0.06;
-            const spread = middle ? -half : beam * 0.2 + dist * KELVIN;
-            // The arms broaden as they age, the foam spreading.
-            const width = speed > STILL ? (middle ? 2 * half : (0.5 + beam * 0.3 + dist * 0.1) * life) : 0;
-            if (width > 0) any = true;
+        // One speed for the whole wake, eased (kept as it was once the boat
+        // stops): its waves are as long as the speed makes them, and a
+        // speed that wavered from point to point bent every crest.
+        const back = Math.min(m - 1, 4);
+        const mean = Math.hypot(px[0] - px[back], pz[0] - pz[back]) / METER / Math.max(1e-3, pt[0] - pt[back]);
+        if (mean > STILL) tr.pace = tr.pace ? tr.pace + (mean - tr.pace) * 0.02 : mean;
+        // How far the boat has come, to where it is now.
+        const newest = (tr.head - 1 + POINTS) % POINTS;
+        const way = tr.way + Math.hypot(x - tr.x[newest], z - tr.z[newest]) / METER;
+        let dist = 0;
+        for (let i = 0; i < POINTS; i++) {
+          const j = Math.min(i, m - 1);
+          // The way the boat went there: from this point to the newer one.
+          const j0 = Math.max(1, j);
+          let dx = px[j0 - 1] - px[j0];
+          let dz = pz[j0 - 1] - pz[j0];
+          const len = Math.hypot(dx, dz);
+          if (len > 1e-9) {
+            dx /= len;
+            dz /= len;
+          }
+          const dt = pt[j0 - 1] - pt[j0];
+          const speed = dt > 0 ? len / METER / dt : 0;
+          if (i > 0 && i < m) dist += len / METER;
+          const age = i >= m ? 1 : Math.min(1, (seconds - pt[j]) / (POINTS * STEP));
+          const under = speed > STILL && tr.pace > 0 ? 1 : 0;
+          if (under) any = true;
+          // From the bow, where the fan starts: half a hull ahead of the boat's middle.
+          const half = beam * 0.6 + dist * SPREAD;
+          const fore = hull * 0.5 * METER;
+          for (let e = 0; e < 2; e++) {
+            const across = e ? half : -half;
+            const v = n * perBoat + i * 2 + e;
             // Sideways: (dz, −dx) is to the boat's right.
-            const sx = dz * side;
-            const sz = -dx * side;
-            const o = base + (arm * POINTS + i) * 6;
-            const inner = spread * METER;
-            const outer = (spread + width) * METER;
-            // The track is the boat's middle: the foam starts behind its stern.
-            const back = beam * 1.2 * METER;
-            a[o] = px[j] - cx + sx * inner - dx * back;
-            a[o + 1] = 0;
-            a[o + 2] = pz[j] - cz + sz * inner - dz * back;
-            a[o + 3] = px[j] - cx + sx * outer - dx * back;
-            a[o + 4] = 0;
-            a[o + 5] = pz[j] - cz + sz * outer - dz * back;
+            a[v * 3] = px[j] - cx + dx * fore + dz * across * METER;
+            a[v * 3 + 1] = 0;
+            a[v * 3 + 2] = pz[j] - cz + dz * fore - dx * across * METER;
+            atA[v * 4] = dist;
+            atA[v * 4 + 1] = across;
+            // (Never a large number: the grain is read at it.)
+            atA[v * 4 + 2] = (way % 4000) - dist;
+            atA[v * 4 + 3] = age;
+            ofA[v * 4] = tr.pace;
+            ofA[v * 4 + 1] = beam;
+            ofA[v * 4 + 2] = hull;
+            ofA[v * 4 + 3] = under;
           }
         }
         if (any) n++;
       }
-      geometry.setDrawRange(0, n * RIBBONS * (POINTS - 1) * 6);
+      geometry.setDrawRange(0, n * (POINTS - 1) * 6);
       if (n) {
-        position.clearUpdateRanges();
-        position.addUpdateRange(0, n * perBoat * 3);
-        position.needsUpdate = true;
+        for (const at of [position, wakeAt, wakeOf]) {
+          at.clearUpdateRanges();
+          at.addUpdateRange(0, n * perBoat * at.itemSize);
+          at.needsUpdate = true;
+        }
       }
       mesh.visible = n > 0;
       if (!n) wakeUniforms.wakeBox.value.w = 0;
@@ -278,7 +252,7 @@ export function createWakes() {
     draw(renderer: WebGPURenderer) {
       if (!mesh.visible) return;
       if (!target) {
-        target = new THREE.RenderTarget(PICTURE, PICTURE, { format: THREE.RedFormat, depthBuffer: false });
+        target = new THREE.RenderTarget(PICTURE, PICTURE, { format: THREE.RGFormat, type: THREE.HalfFloatType, depthBuffer: false });
         wakeUniforms.wakeMap.value = target.texture;
       }
       eyeDown.right = eyeDown.top = size / 2;
@@ -319,7 +293,6 @@ export function createWakes() {
       target?.dispose();
       wakeUniforms.wakeMap.value = none;
       wakeUniforms.wakeBox.value.w = 0;
-      material.map?.dispose();
       material.dispose();
     },
   };

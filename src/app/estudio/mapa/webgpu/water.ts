@@ -73,7 +73,9 @@ import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { weatherUniforms } from "../weather";
 import { shared, sharedTexture, skyAt } from "./common";
-import { wakeUniforms } from "../wakes"; // [wakes hook, row 32]
+import { inRift } from "../lakes";
+import { watersSeen } from "./waterSeen";
+import { PICTURE as WAKE_PICTURE, wakeUniforms } from "../wakes"; // [wakes hook, row 32]
 import { fftWaves, gerstnerWaves, type WaveField } from "./waterWaves";
 import { createSpray } from "./spray";
 import { REFLECT_BUILT, mirrorAt, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
@@ -167,6 +169,27 @@ export type GpuWaterContext = WaterContext & {
 // records only their surface (Galilea some 43 m at most, the Mar Salado
 // some 300 m; Perspicacia, "Galilea, Mar de" and "Salado, Mar").
 const LAKE_FLOOR: Record<string, { max: number; slope: number }> = { galilea: { max: 43, slope: 0.012 }, salado: { max: 300, slope: 0.04 } };
+
+/** The render the frame was last copied in (three's node frame, one a renderer, and its count of renders). */
+const copied = { frame: null as unknown, render: -1 };
+/**
+ * The picture of the frame drawn so far, bent by the waves. three keeps one
+ * texture for it but copies the frame into it once for every material that
+ * reads it: with the sea and two lakes in view the whole frame was copied
+ * three times, one over the other. Copied once a render here, for the first
+ * water drawn; the others lie elsewhere and need nothing of it.
+ */
+function drawnSoFar(at: N): N {
+  const node = viewportSharedTexture(at) as N;
+  const copy = node.updateBefore as (this: unknown, frame: { renderId: number }) => void;
+  node.updateBefore = function (this: unknown, frame: { renderId: number }) {
+    if (copied.frame === frame && copied.render === frame.renderId) return;
+    copied.frame = frame;
+    copied.render = frame.renderId;
+    copy.call(this, frame);
+  };
+  return node;
+}
 
 export function createGpuWater(ctx: GpuWaterContext) {
   const group = new THREE.Group();
@@ -604,18 +627,23 @@ export function createGpuWater(ctx: GpuWaterContext) {
       // Rougher lanes between the slicks, where the gusts run.
       const gust = smoothstep(0.5, 0.2, streaks);
       const calmShore = shoal(deep).mul(0.75).add(0.25);
-      // [wakes hook, row 32] The foam the boats leave (wakes.ts), and the
-      // churned water under it, its ripples smoothed out.
-      // Pulled about by the water it lies on: straight from the picture, the
-      // two arms were ruled lines.
-      const pull: N = vec2(noise(pm.mul(0.09).add(31)), noise(pm.mul(0.09).add(57))).sub(0.5).mul(3.2).add(vec2(noise(pm.mul(0.45)), noise(pm.mul(0.45).add(13))).sub(0.5).mul(1.3));
+      // [wakes hook, row 32] The waves the boats raise and the foam they
+      // leave (wakes.ts). Pulled about a little by the water it lies on: a
+      // still water's own unevenness, more of it in a storm.
+      const pull: N = vec2(noise(pm.mul(0.09).add(31)), noise(pm.mul(0.09).add(57))).sub(0.5).mul(1.6).mul(storm.mul(1.5).add(1));
       const wakeUv: N = w.add(pull.mul(METER)).sub(wakeBox.xy).div(wakeBox.z);
       const wakeIn = smoothstep(0, 0.04, min(min(wakeUv.x, wakeUv.x.oneMinus()), min(wakeUv.y, wakeUv.y.oneMinus())));
-      // In lumps with dark water between them, and soon torn apart by a storm's
-      // waves: close astern it was one flat pale patch.
-      const lumps: N = smoothstep(0.28, 0.72, noise(pm.mul(0.8).add(t.mul(0.05))).mul(0.6).add(noise(pm.mul(2.6)).mul(0.4)));
-      const wake: N = (sharedTexture(wakeUniforms.wakeMap, wakeUv, { level: float(0) }) as N).r.mul(wakeIn).mul(wakeBox.w).mul(lumps.mul(0.8).add(0.2)).mul(storm.mul(-0.8).add(1));
-      const slope: N = surf.slope.mul(calmShore).mul(float(1).sub(wake.mul(0.2)));
+      const wake: N = float(0).toVar();
+      const wakeSlope: N = vec2(0).toVar();
+      If(wakeBox.w.mul(wakeIn).greaterThan(0), () => {
+        const at = (dx: number, dy: number): N => sharedTexture(wakeUniforms.wakeMap, wakeUv.add(vec2(dx, dy).div(WAKE_PICTURE)), { level: float(0) }) as N;
+        // A storm's waves soon tear a wake apart.
+        wake.assign(at(0, 0).r.mul(wakeIn).mul(storm.mul(-0.6).add(1)));
+        // Its waves by their slopes: two texels apart, in metres.
+        const step: N = wakeBox.z.div(METER).mul(2 / WAKE_PICTURE);
+        wakeSlope.assign(vec2(at(1, 0).g.sub(at(-1, 0).g), at(0, 1).g.sub(at(0, -1).g)).div(step).mul(wakeIn).mul(storm.mul(-0.5).add(1)));
+      });
+      const slope: N = surf.slope.mul(calmShore).add(wakeSlope);
       const nrm = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
       const view = normalize(u.camera.sub(vec3(p.x, 0, p.y)));
       // Fresnel (water's index 1.33: 2 % head-on, all at grazing angles).
@@ -679,7 +707,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const absorb = mix(vec3(0.42, 0.1, 0.07), vec3(0.12, 0.05, 0.05), mineral).add(0.02).mul(storm.add(1));
       const trans = exp(absorb.mul(path).negate());
       const bend = slope.mul(0.03).mul(clamp(here.colour.div(3), 0, 1)).div(max(length(u.camera), 1e-6).div(METER).mul(0.002).add(1));
-      const seabed: N = (viewportSharedTexture(screenUV.add(bend)) as N).rgb;
+      const seabed: N = drawnSoFar(screenUV.add(bend)).rgb;
       // Caustics on the bed of the shallows (row 46): the waves gather the
       // sunlight into a moving web of bright lines. Three wavy line sets a
       // third of a turn apart, the brightest of them kept; seen only within
@@ -752,13 +780,17 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const foamC = mix(vec3(0.9, 0.94, 0.95), vec3(0.95, 0.94, 0.88), mineral).mul(sunColor.mul(lightK).mul(0.8).add(0.2)).mul(tint);
       col.assign(mix(col, foamC, clamp(foamK, 0, 1).mul(0.9)));
       // [wakes hook, row 32] A boat's foam is thinner than a breaking
-      // wave's: a lace of bubbles, finer than the whitecaps' blotches, over
-      // water paled by the air stirred into it.
+      // wave's: webs of bubbles round holes of dark water, closing where it
+      // is thick (filled in evenly it lay on the water in flat patches).
       If(wake.greaterThan(0.004), () => {
-        const lace = noise(pm.mul(1.3)).mul(0.45).add(noise((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(pm).mul(3.7)).mul(0.33)).add(noise(pm.mul(9.1)).mul(0.22));
-        const bubbles = mix(smoothstep(float(0.86).sub(wake.mul(0.5)), float(1.2).sub(wake.mul(0.5)), lace), wake.mul(0.45), smoothstep(0.15, 0.9, px));
-        col.assign(mix(col, foamC.mul(vec3(0.42, 0.62, 0.66)), wake.mul(0.3)));
-        col.assign(mix(col, foamC, bubbles.mul(0.85)));
+        const web = (at: N): N => noise(at).mul(2).sub(1).abs().oneMinus();
+        const wide: N = pm.add(vec2(noise(pm.mul(1.7)), noise(pm.mul(1.7).add(23))).mul(0.5));
+        const lace = web(wide.mul(2.3)).mul(0.5).add(web((mat2(0.8, -0.6, 0.6, 0.8) as N).mul(wide).mul(5.3)).mul(0.3)).add(noise(pm.mul(14)).mul(0.2));
+        const bubbles = mix(smoothstep(mix(0.86, 0.3, wake), mix(1.02, 0.72, wake), lace), wake.mul(0.8).min(0.7), smoothstep(0.03, 0.2, px));
+        col.assign(mix(col, foamC.mul(vec3(0.42, 0.62, 0.66)), wake.mul(wake).mul(0.2)));
+        // The last of it is thin, speckled with water: whole, its few scraps looked like petals.
+        const speck = smoothstep(0.3, 0.7, noise(pm.mul(23))).mul(0.6).add(0.4);
+        col.assign(mix(col, foamC, bubbles.mul(mix(speck.mul(0.42), 0.8, smoothstep(0.08, 0.6, wake)))));
       });
       // From afar on a windy day: whitecaps too small to see one by one, a
       // pale haze thicker in the gusts, none in the slicks.
@@ -823,6 +855,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
   let relief = 1;
   const yOf = (b: Body) => (b.level === null ? 0 : ctx.lakeY(b.level) * relief + LAKE_RAISE);
 
+  // What hides behind the hills isn't drawn (waterSeen.ts).
+  const sight = watersSeen(ctx.groundAt, (x, z, i) => i === 0 && inRift(...latLonOf!(x, z)));
   const frustum = new THREE.Frustum();
   const projScreen = new THREE.Matrix4();
   const bounds = new THREE.Box3();
@@ -849,6 +883,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
     /** For ?depurar: a story's weather (water.ts setSeaWeather), and the waves' compute on or off (to measure it). */
     setWeather: setSeaWeather,
     computeOn: true,
+    /** ?depurar: off, every water in the view is drawn, hidden by hills or not (waterSeen.ts). */
+    sightOn: true,
     set view(v: number) {
       view_.value = v;
     },
@@ -937,11 +973,19 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const oz = Math.round(cam.position.z * 2) / 2;
       let anyShown = false;
       writeCuts(target);
-      for (const b of bodies) {
+      const inSight = this.sightOn
+        ? sight.look(
+            cam.position,
+            bodies.map((b) => ({ y: yOf(b), x0: Math.min(b.box.x, b.box.z), z0: Math.min(b.box.y, b.box.w), x1: Math.max(b.box.x, b.box.z), z1: Math.max(b.box.y, b.box.w) })),
+            relief,
+            now,
+          )
+        : null;
+      for (const [i, b] of bodies.entries()) {
         const y = yOf(b);
         bounds.min.set(Math.min(b.box.x, b.box.z), y - 0.01, Math.min(b.box.y, b.box.w));
         bounds.max.set(Math.max(b.box.x, b.box.z), y + 0.01, Math.max(b.box.y, b.box.w));
-        b.mesh.visible = frustum.intersectsBox(bounds);
+        b.mesh.visible = frustum.intersectsBox(bounds) && (inSight?.[i] ?? true);
         if (!b.mesh.visible) continue;
         anyShown = true;
         // The finest cell: some 1/48 of the camera's height over the water.

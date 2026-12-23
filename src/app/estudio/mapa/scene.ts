@@ -1116,7 +1116,7 @@ export async function createMapScene(
   let peopleShown = true;
   let storySet = new Set<import("./models").ModelInstance>();
   const peopleFilter = (m: import("./models").ModelInstance) => peopleShown || !m.dynamic || storySet.has(m) || !isLiving(m.model);
-  const wakes = createWakes(); // [wakes hook, row 32]
+  const wakes = createWakes(gpu.wakeMaterial() as unknown as Parameters<typeof createWakes>[0]); // [wakes hook, row 32]
   disposables.push(wakes);
   // The contact shadows' and the wakes' share of a new list (their sorting
   // of ~175,000 copies: 40-55 ms a list on a slow device), on the frame
