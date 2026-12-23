@@ -73,13 +73,16 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Towns and buildings
 
-- The steps between Jerusalén's temple courts (14 and 15) aren't drawn: courts and temple model all stand at one level. towns-and-buildings. M. `monuments.ts`, `townBuild.ts`.
 - The two longest parts after the towns' swap, 40-107 ms each on the phone proxy: the name tags' index and `ecology.setRoads`. towns-and-buildings. S. `inspect.ts`, `ecology.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
-- No street reaches Barclay's gate (the nearest is 40 m away); terraces can still cut into a close neighbour; one house stands at Esagila's entrance; Babilonia's palace has three courts of the real five; Jerusalén's temple platform seems to float from some views. Found in wave 1 (2026-12-23). S-M. `monuments.ts`, `townBuild.ts`, `streets.ts`.
-- A town has one style for all ages (Bet-San and Rabá don't look Roman in Roman times). Found in wave 1 (2026-12-23) (content agent). M. `cities.ts`, `townSpec.mjs`.
+- Houses stand in houses where a town is on a grid: at 30 E.C. 2,632 of Éfeso's 3,013 overlap another and 1,056 of Jerusalén's 3,611, most by over 0.5 m (plots of 8.5 m, Greek houses up to 12 m). Wider plots mean fewer houses: decide with the density. 2026-12-23. M. `townBuild.ts`.
+- Jerusalén's temple platform seems to float from the north-east and south-east at about 900 m: its walls reach the ground, but stay pale in the shade while the hill below goes dark. The great buildings' light, not their shape. 2026-12-23. S-M. `webgpu/materials.ts`.
+- Once in some 13 openings the great buildings were not drawn (mount, courts, porticoes) while the temple's model was, for over 10 s, with no error in the console; not seen again in 8 openings. 2026-12-23. Probe first. `towns.ts`, `webgpu/asyncPipelines.ts`.
+- Babilonia's palace has three courts; the real five are from the excavations, no JW publication read gives a number: the owner decides. 2026-12-23. S. `monuments.ts`.
+- Greek towns before -63 are guarded by Israel's soldiers (Atenas, and now Rabá from -265 and Bet-san from -168): `guardOf` has no Greek guard. 2026-12-23. S. `townPlan.ts`.
+- Towns without a researched plan have houses only: Nínive no palace, temple or citadel; Bet-san, Rabá, Damasco and Samaria no temple, theatre or forum (Perspicacia «Decápolis» names theatres, temples and baths). Seen by a fresh reviewer, 2026-12-23. L. Research first; `towns.json` sites.
+- Styles left open for want of a source: Gaza after Gabinio's rebuilding (Perspicacia: probably on another site), Tolemaida and Hamat as Greek cities. A town's changes go in `townSpec.mjs` `RESTYLED`. 2026-12-23. S.
 - One 621 ms step at -1000 ("towns jerusalen 14", main-thread mode only), unexplained; a WebGPU error for `Line2NodeMaterial` on the phone proxy ("Color target has no corresponding fragment stage output"), not checked against before. Found in wave 1 (2026-12-23). S. probe first.
-- (check first) Jerusalén 30 E.C., by the wall north of the middle: a tapped «Casa de Judea» glows through a wall tower, so a house may stand inside the tower. Main session, 2026-12-22. S. `townBuild.ts`.
 
 ### People and crowds
 

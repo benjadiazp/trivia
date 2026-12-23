@@ -103,7 +103,7 @@ export const REAL_TOWNS = new Set(TOWNS.map((t) => t.id));
 
 
 /** A place without a researched plan: it gets a walled town in its land's style. */
-export type TownPlace = { id: string; lat: number; lon: number; from?: number; until?: number; size: number; style: Style; israel: boolean; open?: "village" | "camp"; fate?: "ruins" | "burned" | "fire" };
+export type TownPlace = { id: string; lat: number; lon: number; from?: number; until?: number; size: number; israel: boolean; open?: "village" | "camp"; fate?: "ruins" | "burned" | "fire" };
 
 /** The houses a town has in a year: Israel's own after the conquest, its neighbours' theirs. */
 export function housesFor(era: Era, year: number, profile: CityProfile): string[] {
