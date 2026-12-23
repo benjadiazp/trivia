@@ -13,7 +13,7 @@ import type { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { existsAt, type Place } from "./atlas.mjs";
 import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds, GROUND_TILE, kindTexture, lifeTime, normalTexture, storyUniforms } from "./life";
-import { cloudClimate, createSky } from "./sky";
+import { cloudClimate, createSky, puffTexture } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { createWadis } from "./wadis";
 import { currentWeather, setWeatherYear } from "./weather";
@@ -32,7 +32,7 @@ import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
 import { createCamp } from "./camp";
 import { fieldUniforms } from "./farmland";
-import { LAKES, LAKE_RAISE, floatShip, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
+import { LAKES, LAKE_RAISE, depthTexture, floatShip, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createRoads, type PaintTown } from "./roads";
 import { createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
@@ -138,6 +138,9 @@ export class MapUnsupported extends Error {
   }
 }
 
+/** Lets the page breathe between two parts of the map's making. */
+const pause = (_: unknown = 0) => (void _, new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
 export async function createMapScene(
   container: HTMLDivElement,
   places: Place[],
@@ -162,6 +165,15 @@ export async function createMapScene(
   })().catch(() => null);
   // The ground's painting worker loads while the files download.
   void startTerrainPaint();
+  // Pictures drawn in code that need nothing of the map, one a task while it
+  // downloads: in the scene's own making they were a third of one long task
+  // (2026-12-23). If one fails here it is made there, as before.
+  const pictures = (async () => {
+    puffTexture();
+    await pause();
+    const gpu = await gpuReady;
+    if (gpu) for (const step of gpu.module.prepareGround()) await pause(step);
+  })().catch(() => {});
   const meta: TerrainMeta = await (await fetch(TERRAIN_JSON)).json();
   // In terrain.ts's worker where there is one (the coarse maps are millions
   // of samples), once the page's preload of the file is in the HTTP cache
@@ -194,6 +206,34 @@ export async function createMapScene(
   // maps the ground is lit by.
   const built = await buildTerrainOff(meta, wideData, detailData, { wide: wideColors, detail: detailColors, fine: fineColors });
   const terrain = built.m;
+  await pictures;
+  // --- The water's depth (webgpu/water.ts), a map a task -------------------
+  // Pauses are safe only up to here: from the scene on, the closures refer to
+  // what is made further down, and what they start could answer in a pause.
+  const waterContext: WaterContext = {
+    project: terrain.project,
+    wide: terrain.meta.regions.wide,
+    detail: terrain.meta.regions.detail,
+    depthAt: (lat, lon) => {
+      const h = terrain.heightAt(lat, lon);
+      // A lake's edge cells are part hillside in these coarse heights and
+      // read up to tens of metres over its surface: taken for land, they were
+      // holes in the lake (off Genesaret and Capernaúm, the ground's flat
+      // blue paint in them). Its surface can go there: where the ground as
+      // drawn is over it, the ground hides it.
+      if (inRiftAt(lat, lon) && LAKES.some((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1] && h <= l.level + 40)) return 150;
+      if (!terrain.waterAt(h, lat, lon)) return 0;
+      // The lakes' depth isn't in the data (it records their surface).
+      return inRiftAt(lat, lon) ? 150 : Math.max(6, -h);
+    },
+    lakeY: (meters) => terrain.yRift(meters),
+    rift: RIFT,
+  };
+  await pause();
+  const depthWide = depthTexture(waterContext.wide, waterContext.depthAt, 1);
+  await pause();
+  const waterDepths = { wide: depthWide, detail: depthTexture(waterContext.detail, waterContext.depthAt, 1) };
+  await pause();
   const project = (lat: number, lon: number) => {
     const [x, z] = terrain.project(lat, lon);
     return new THREE.Vector2(x, z);
@@ -572,25 +612,6 @@ export async function createMapScene(
 
   // --- Water: the sea and the lakes as their own surfaces (water.ts) -------------
   // Meshes that follow the camera, with FFT waves (webgpu/water.ts).
-  const waterContext: WaterContext = {
-    project: terrain.project,
-    wide: terrain.meta.regions.wide,
-    detail: terrain.meta.regions.detail,
-    depthAt: (lat, lon) => {
-      const h = terrain.heightAt(lat, lon);
-      // A lake's edge cells are part hillside in these coarse heights and
-      // read up to tens of metres over its surface: taken for land, they were
-      // holes in the lake (off Genesaret and Capernaúm, the ground's flat
-      // blue paint in them). Its surface can go there: where the ground as
-      // drawn is over it, the ground hides it.
-      if (inRiftAt(lat, lon) && LAKES.some((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1] && h <= l.level + 40)) return 150;
-      if (!terrain.waterAt(h, lat, lon)) return 0;
-      // The lakes' depth isn't in the data (it records their surface).
-      return inRiftAt(lat, lon) ? 150 : Math.max(6, -h);
-    },
-    lakeY: (meters) => terrain.yRift(meters),
-    rift: RIFT,
-  };
   // The bed under the water, as the ground's meshes draw it (terrain.ts bedDrop).
   const bedAt = (x: number, z: number) => {
     const lat = (z - z0) / perLat;
@@ -598,7 +619,7 @@ export async function createMapScene(
     const y = groundFull(lat, lon);
     return y - terrain.bedDrop(lat, lon, y);
   };
-  const water = gpu.createGpuWater({ ...waterContext, renderer, camera, groundAt: bedAt, environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour });
+  const water = gpu.createGpuWater({ ...waterContext, depths: waterDepths, renderer, camera, groundAt: bedAt, environment: () => scene.environment, horizon: fog.color, hour: () => sky.hour });
   scene.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
