@@ -66,13 +66,15 @@
 //
 // Results: bench/results/<date>T<time>-<commit>.json and .md (git-ignored). A
 // scenario that started with the load average at --quiet (4.5: the owner's own apps keep this machine at ~2.5-3.3 idle) or more, or ended 2 over it, is marked noisy.
+// On Windows so is one while whose measuring other programs used the card or
+// the CPU as much (`others` in the result: mean, peak and the busiest of them).
 import { execSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { adapterOf, chromePath, deviceFrom, idleChrome, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
+import { adapterOf, chromePath, deviceFrom, idleChrome, launchChrome as launch, openPage, processesOf, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { CAMERA } from "./bench-map/camera.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
 import { guard, killTree, shareBenchLock, track } from "./bench-map/guard.mjs";
-import { LIMITS, LOAD_MEASURE, WINDOWS, gpuNow, machineLoad, otherServers } from "./bench-map/machine.mjs";
+import { LIMITS, LOAD_MEASURE, WATCH_LEAD, WINDOWS, machineLoad, otherServers, watchOthers } from "./bench-map/machine.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -489,6 +491,27 @@ async function main() {
           const errors = [];
           let settle = null;
           let posed = null;
+          let others = null;
+          // Runs the measuring itself (Windows: watching what other programs
+          // use of the card and the CPU meanwhile, machine.mjs watchOthers).
+          const measuring = async (run) => {
+            const watch = watchOthers(track);
+            if (!watch) return run();
+            await sleep(WATCH_LEAD);
+            const was = await processesOf(chrome).catch(() => null);
+            watch.begin();
+            const from = Date.now();
+            try {
+              return await run();
+            } finally {
+              const to = Date.now();
+              const now = await processesOf(chrome).catch(() => null);
+              // The last second's reading comes a moment after it.
+              await sleep(300);
+              others = watch.stop(from, to, now?.pids ?? new Set(), now && was ? now.cpuMs - was.cpuMs : null);
+              if (!now) others.gpu = others.busiest = null; // which are ours isn't known
+            }
+          };
           page.listeners.push((msg) => {
             if (msg.method === "Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails.exception?.description?.split("\n")[0] ?? msg.params.exceptionDetails.text);
             else if (msg.method === "Runtime.consoleAPICalled" && (msg.params.type === "error" || msg.params.type === "warning")) errors.push(`${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200)}`);
@@ -528,9 +551,9 @@ async function main() {
             const got = await page.eval(`window.mapa.scene.debug().renderer.isWebGPURenderer ? "webgpu" : "webgl"`);
             if (got !== renderer) throw new Error(`asked for ${renderer}, got ${got}`);
             if (sc.kind === "scrub") {
-              out = { scrub: await page.eval(`B.scrub()`) };
+              out = { scrub: await measuring(() => page.eval(`B.scrub()`)) };
             } else if (sc.kind === "switch") {
-              const f = await page.eval(`B.yearSwitch(${ARRIVAL})`);
+              const f = await measuring(() => page.eval(`B.yearSwitch(${ARRIVAL})`));
               if (!f.arrival.arrived) console.log(`  the towns of 30 E.C. were never seen to arrive (${f.arrival.ms} ms): the freeze is not the switch's`);
               // Rounds of years, the heap read after a forced collection
               // (usedJSHeapSize alone counts garbage not yet collected).
@@ -577,16 +600,10 @@ async function main() {
               step = "warm and measure";
               if (sc.motion !== "still") await page.eval(`B.orbit(true)`);
               await page.eval(`B.sleep(${WARM * 1000})`);
+              out = summarize(await measuring(() => page.eval(`B.measure(${SECS})`)));
               // The card's clock while measured (Windows): it follows the work, and at
               // a lower clock the same frame takes longer.
-              const clocks = [];
-              const clock = WINDOWS ? setInterval(() => gpuNow().then((g) => g && clocks.push(g.clock)), 2000) : 0;
-              try {
-                out = summarize(await page.eval(`B.measure(${SECS})`));
-              } finally {
-                clearInterval(clock);
-              }
-              if (clocks.length) out.gpuClockMHz = median(clocks);
+              if (others?.clockMHz) out.gpuClockMHz = others.clockMHz;
               // Which post effects ran (package 5's ablation: a gated effect prices at ~0 where it was idle).
               out.post = await page.eval(`(() => { const p = mapa.scene.debug().post?.debug(); return p ? { bloom: p.bloomOn, rays: +p.rays.toFixed(2), shimmer: +p.shimmer.toFixed(2), ao: p.aoOn, film: +p.film.toFixed(2), scale: p.passScale, upscale: p.upscale, warming: mapa.scene.debug().post?.warming, shadowSkips: mapa.scene.debug().shadows?.skipped } : null; })()`).catch(() => null);
             }
@@ -616,8 +633,12 @@ async function main() {
           // The bench's own Chrome lifts the load by about one while it runs,
           // so the end is allowed more: noisy is someone else's work.
           // On Windows a map that never settled counts as noisy too: it was still building.
-          const noisy = loadStart >= QUIET || loadEnd >= QUIET + LIMITS.rise || (WINDOWS && settle?.settled === false) || posed?.settled === false || out.arrival?.arrived === false;
-          results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, ...(posed ? { posed } : {}), load: [round(loadStart, 2), round(loadEnd, 2)], ...(WINDOWS ? { loadCpuGpu: [before.list, after.list] } : {}), noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
+          // And there, whoever used the card or the CPU while it was measured: on
+          // the mean over the window, or on one second of it well over the limit.
+          const disturbed = !!others && (others.gpu?.mean >= QUIET || others.gpu?.peak >= QUIET + LIMITS.rise || others.cpu >= QUIET);
+          const noisy = disturbed || loadStart >= QUIET || loadEnd >= QUIET + LIMITS.rise || (WINDOWS && settle?.settled === false) || posed?.settled === false || out.arrival?.arrived === false;
+          results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, ...(posed ? { posed } : {}), load: [round(loadStart, 2), round(loadEnd, 2)], ...(WINDOWS ? { loadCpuGpu: [before.list, after.list], others } : {}), noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
+          if (others) process.stdout.write(`${othersText(others)} … `);
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
           console.log(out.error ? `error: ${out.error} (at: ${out.step}; page: ${out.shown})` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest frame ${out.freeze.longestFrameMs} ms, longest task ${out.freeze.longestTaskMs} ms, ${arrivalText(out.arrival)}${noisy ? " (noisy)" : ""}`);
         }
@@ -656,6 +677,8 @@ const slim = (report) => ({
   results: report.results.map(({ loaf, ...r }) => ({ ...r, ...(loaf ? { loaf: { perSecMs: loaf.perSecMs, longestMs: loaf.longestMs } } : {}), ...(r.freeze ? { freeze: { ...r.freeze, scripts: undefined } } : {}) })),
 });
 
+// What other programs used while a scenario was measured (Windows).
+const othersText = (o) => `others: GPU ${o.gpu ? `${o.gpu.mean} %, peak ${o.gpu.peak}` : "not read"}${o.busiest ? ` (${o.busiest.name} ${o.busiest.gpu} %)` : ""}, CPU ${o.cpu ?? "?"} %`;
 const arrivalText = (a) => (a.arrived ? `towns in after ${round(a.placedMs / 1000)} s (moving copies ${a.copies.join(" → ")})` : `TOWNS NOT SEEN TO ARRIVE in ${round(a.ms / 1000)} s${a.limitHit ? " (limit hit)" : " (nothing under way)"}`);
 
 function markdown({ machine, results }) {
@@ -670,7 +693,7 @@ function markdown({ machine, results }) {
       lines.push(`| ${r.scenario}${r.variant ? ` ${r.variant}` : ""} | ${r.renderer} | error: ${r.error} |`);
       continue;
     }
-    const load = `${r.load[0]}${r.noisy ? " noisy" : ""}`;
+    const load = `${r.load[0]}${r.noisy ? " noisy" : ""}${r.others ? `; ${othersText(r.others)}` : ""}`;
     if (r.scrub) {
       const x = r.scrub;
       lines.push(`| ${r.scenario} | ${r.renderer} | JS heap ${x.beforeHeapMB} → peak ${x.peakHeapMB} → ${x.afterHeapMB} MB; GPU ${x.beforeGpuMB} → peak ${x.peakGpuMB} MB; longest task ${x.longestTaskMs} ms |||||||||||||| ${load} |`);

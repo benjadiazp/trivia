@@ -139,6 +139,12 @@ export async function idleChrome(c) {
       await Promise.race([c.browser.send("Target.closeTarget", { targetId: t.targetId }).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
 }
 
+/** The numbers of a Chrome's own processes, and the CPU time they have used (ms). */
+export async function processesOf(c) {
+  const { processInfo } = await c.browser.send("SystemInfo.getProcessInfo");
+  return { pids: new Set(processInfo.map((p) => p.id)), cpuMs: processInfo.reduce((a, p) => a + p.cpuTime * 1000, 0) };
+}
+
 export const waitHttp = async (url, ms) => {
   const until = Date.now() + ms;
   while (Date.now() < until) {
