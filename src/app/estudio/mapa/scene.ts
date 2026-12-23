@@ -2507,4 +2507,5 @@ export async function createMapScene(
     },
   };
   return api;
+      gpu.stopCompiles(renderer);
 }

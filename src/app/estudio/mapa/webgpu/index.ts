@@ -7,6 +7,7 @@
 // patch is silently left out, so the map's materials are written in TSL
 // (materials.ts and the files beside it).
 import * as THREE from "three/webgpu";
+import { viewportSharedTexture } from "three/tsl";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 export { createGpuModels } from "./models";
@@ -99,9 +100,42 @@ export async function createRenderer(timing: boolean) {
  * (bench:mapa's year switch) while the GPU memory stayed flat. Here a geometry's dispose also lets go of the render
  * objects drawing it; a mesh drawn again gets a new one (its pipeline is
  * cached, keepPipelines), as three did before.
+  freshFramebufferCopy();
  */
 function releaseWithGeometry(renderer: THREE.WebGPURenderer) {
   type RO = { geometry: THREE.EventDispatcher<{ dispose: object }>; onGeometryDispose: () => void; dispose: () => void };
+/**
+ * The picture of the frame so far that the water bends (viewportSharedTexture)
+ * is one texture for the whole page in three, and outlives the renderer. Its
+ * GPU format is that of the target set when it is made, and it is made again
+ * only when its size changes. The map opened a second time found it already
+ * at the right size: made then for the canvas, it was never made again for
+ * the scene pass, and every frame's copy failed («copyFramebufferToTexture:
+ * Source and destination formats do not match»). So each renderer starts
+ * with one that has no size yet, as the first did.
+ */
+function freshFramebufferCopy() {
+  const shared = (viewportSharedTexture() as unknown as { getTextureForReference(): THREE.FramebufferTexture }).getTextureForReference();
+  shared.dispose();
+  const image = shared.image as { width: number; height: number };
+  image.width = image.height = 0;
+}
+
+/**
+ * Ends the compiles (compileAsync) still running when the map is left: three
+ * can't stop one, and it went on making pipelines for targets already
+ * disposed («Async render pipeline creation failed ... depthStencil»). Its
+ * next step throws instead; post.warm takes that quietly.
+ */
+export function stopCompiles(renderer: THREE.WebGPURenderer) {
+  const r = renderer as unknown as { _objects?: { get: unknown }; _pipelines?: { getForRender: unknown } };
+  const stop = () => {
+    throw new Error("The map was closed while it compiled");
+  };
+  if (r._objects) r._objects.get = stop;
+  if (r._pipelines) r._pipelines.getForRender = stop;
+}
+
   const objects = (renderer as unknown as { _objects?: { createRenderObject: (...a: unknown[]) => RO } })._objects;
   if (!objects?.createRenderObject) return;
   const create = objects.createRenderObject;
