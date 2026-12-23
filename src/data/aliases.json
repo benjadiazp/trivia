@@ -248,6 +248,7 @@
     "cleopas": {"base": "lot", "named": true, "looks": [{"coat": "#6f7a4a", "tunic": "#d8c7a0", "cloth": "#efe4c8"}]},
     "melquisedec": {"base": "noe", "named": true, "looks": [{"robe": "#efe8d6", "cloth": "#e8dcc0", "sash": "#c79a45", "bands": [[0.04, 0.09, 0, "#c79a45"]]}], "wears": [{"piece": "headband", "colour": "#d8a93a"}]},
     "jose-joven": {"base": "juan-apostol", "looks": [{"mantle": "#cdb58a", "tunic": "#dccba6", "hair": "#2a1c12"}]},
+    "santiago-2": {"base": "isaac", "named": true, "looks": [{"tunic": "#b9a078", "mantle": "#4a5d46", "cloth": "#cbbd98"}]},
     "muchacho": {"base": "juan-apostol", "looks": [{"mantle": "#e2d8bf", "tunic": "#ece4d0", "hair": "#20150f"}]},
     "lazaro": {
       "base": "levite-priest",

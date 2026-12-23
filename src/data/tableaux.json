@@ -729,6 +729,18 @@
         {"model": "sheep", "x": -8.02, "z": 1.55, "face": 314},
         {"model": "goat", "x": -4.59, "z": 0.61, "face": 95}
       ]
+    },
+    "transfiguracion": {
+      "at": [33.41495, 35.85727], "facing": 20, "bare": 8,
+      "cast": [
+        {"model": "jesus", "x": 0, "z": 1.2, "face": 180, "clip": "idle"},
+        {"model": "+glow", "x": 0, "z": 1.05, "face": 0, "up": 1.35, "scale": 6},
+        {"model": "moises", "x": -1.9, "z": 1.5, "face": 110, "clip": "talk", "show": [4.2, 99]},
+        {"model": "elias", "x": 1.9, "z": 1.5, "face": 250, "clip": "talk", "show": [4.2, 99]},
+        {"model": "pedro", "x": -0.6, "z": -3.4, "face": 10, "clip": "kneel"},
+        {"model": "santiago-2", "x": 1.0, "z": -3.8, "face": 350, "clip": "pray"},
+        {"model": "juan-apostol", "x": 2.3, "z": -3.0, "face": 325, "clip": "kneel"}
+      ]
     }
   }
 }

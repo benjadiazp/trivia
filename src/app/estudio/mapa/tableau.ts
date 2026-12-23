@@ -172,6 +172,23 @@ export function createTableaux(ctx: Context) {
   group.visible = false;
   ctx.scene.add(group);
   const cloth = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // A soft light round someone whose face shines as the sun (Mateo 17:2).
+  let glow: THREE.Sprite | null = null;
+  const makeGlow = () => {
+    const N = 64;
+    const data = new Uint8Array(N * N * 4);
+    for (let i = 0; i < N * N; i++) {
+      const r = Math.min(1, Math.hypot((i % N) - 31.5, Math.floor(i / N) - 31.5) / 31);
+      const k = Math.round(255 * (0.75 * (1 - r) ** 3 + 0.25 * (1 - r) ** 1.3));
+      data.set([k, k, k, 255], i * 4);
+    }
+    const map = new THREE.DataTexture(data, N, N);
+    map.magFilter = map.minFilter = THREE.LinearFilter;
+    map.needsUpdate = true;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: "#fff3d0", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    group.add(sprite);
+    return sprite;
+  };
   const rock = ctx.rock?.() ?? cloth;
   // Each made the first time a step needs it.
   const props = new Map<string, THREE.Mesh>();
@@ -187,7 +204,7 @@ export function createTableaux(ctx: Context) {
     return m;
   };
   const lists = new Map<string, ModelInstance[]>();
-  const people = (t: Tableau) => t.cast.filter((c) => !PROPS[c.model]);
+  const people = (t: Tableau) => t.cast.filter((c) => !c.model.startsWith("+"));
   const listOf = (id: string) => {
     let l = lists.get(id);
     if (!l) lists.set(id, (l = people(TABLEAUX[id]).map((c) => ({ model: c.model, position: new THREE.Vector3(), yaw: 0, scale: c.scale ?? 1, dynamic: true, visible: true }))));
@@ -211,11 +228,21 @@ export function createTableaux(ctx: Context) {
       const list = listOf(id);
       group.visible = true;
       for (const m of props.values()) m.visible = false;
+      if (glow) glow.visible = false;
       let n = 0;
       for (const c of t.cast) {
         const p = spotOf(c, s);
         const [x, z] = f.xz(p.x, p.z);
         const here = !c.show || (s >= c.show[0] && s < c.show[1]);
+        if (c.model === "+glow") {
+          // It grows over two seconds (`t`), then breathes.
+          const k = THREE.MathUtils.smoothstep(s, c.t?.[0] ?? 0, c.t?.[1] ?? 2);
+          glow ??= makeGlow();
+          glow.position.set(x, stand(x, z) + (c.up ?? 1.3) * METER, z);
+          glow.scale.setScalar((c.scale ?? 5) * METER * (0.4 + 0.6 * k) * (1 + 0.03 * Math.sin(s * 1.7)));
+          glow.visible = k > 0;
+          continue;
+        }
         if (PROPS[c.model]) {
           if (!here) continue;
           const prop = propOf(c.model);
@@ -255,6 +282,8 @@ export function createTableaux(ctx: Context) {
       ctx.scene.remove(group);
       for (const m of props.values()) m.geometry.dispose();
       cloth.dispose();
+      glow?.material.map?.dispose();
+      glow?.material.dispose();
       if (rock !== cloth) rock.dispose();
     },
   };
