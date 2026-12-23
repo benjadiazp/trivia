@@ -2,6 +2,19 @@
 // webgpu/water.ts) draws each as a surface at its level over its box, and
 // the plants' worker (plantScatter.ts through ecology.ts) keeps out of it.
 
+// The Jordan valley is below sea level: there the sea level isn't the
+// waterline. The lakes are flat in the elevation data, so their real shores
+// come from their surface height.
+export const RIFT = { lon: [35.2, 35.8], lat: [29.5, 33.4] };
+/**
+ * The box's north-west corner is the Mediterranean's coast, not the rift:
+ * Tiro's shore runs on to 35.24. As part of the rift the sea there was land
+ * at 0 m, a kilometre of green ground with a ruled edge down 35.2.
+ */
+export const RIFT_COAST = { lon: 35.3, lat: 33 };
+export const inRift = (lat: number, lon: number) =>
+  lon >= RIFT.lon[0] && lon <= RIFT.lon[1] && lat >= RIFT.lat[0] && lat <= RIFT.lat[1] && !(lat > RIFT_COAST.lat && lon < RIFT_COAST.lon);
+
 /** The lakes of the rift, each a surface of its own at its level. */
 export const LAKES = [
   // Mar de Galilea (about −212 m): a lake, smaller waves (and its storms in the stories).

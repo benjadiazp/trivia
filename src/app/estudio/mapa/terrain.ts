@@ -10,7 +10,7 @@
 // chunks off screen. The texture carries the fine look (coasts, rivers,
 // shading), so a coarse mesh far away loses nothing visible.
 
-import { LAKES, lakeDepth } from "./lakes";
+import { LAKES, inRift, lakeDepth } from "./lakes";
 
 /** A grid of samples: sample (col, row) sits at the centre of its cell. */
 export type Grid = { lon: [number, number]; lat: [number, number]; width: number; height: number };
@@ -171,11 +171,8 @@ export const CENTER = { lon: 35.2, lat: 32 };
 // has no hard edge against the sky.
 export const SKY = "#e4eef4";
 
-// The Jordan valley is below sea level: there the sea level isn't the
-// waterline. The lakes are flat in the elevation data, so their real shores
-// come from their surface height.
-export const RIFT = { lon: [35.2, 35.8], lat: [29.5, 33.4] };
-export const inRift = (lat: number, lon: number) => lon >= RIFT.lon[0] && lon <= RIFT.lon[1] && lat >= RIFT.lat[0] && lat <= RIFT.lat[1];
+// The rift's box and its lakes are in lakes.ts (the plants' worker reads them too).
+export { RIFT, inRift } from "./lakes";
 const isLake = (h: number, lat: number, lon: number) =>
   // Mar Muerto (northern basin): its surface reads −412 m in the data; what
   // lies higher is its shore (painted as water up to −405 m, it showed as a
@@ -331,8 +328,10 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
     const d = vertexY(r, data, c0 + 2, r0 + 2, fade);
     return d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
+  // The coarse mesh itself, the sea's floor and all.
+  const meshY = (lat: number, lon: number) => (inside(detail, lat, lon) ? drawnFrom(detail, detailHeights, lat, lon, false) : drawnFrom(wide, wideHeights, lat, lon, true));
   const groundY = (lat: number, lon: number) => {
-    const y = inside(detail, lat, lon) ? drawnFrom(detail, detailHeights, lat, lon, false) : drawnFrom(wide, wideHeights, lat, lon, true);
+    const y = meshY(lat, lon);
     return inRift(lat, lon) ? y : Math.max(0, y);
   };
   // Where the wide map leaves a hole for the detailed patch (a little inside
@@ -342,7 +341,7 @@ export function terrainMath(meta: TerrainMeta, wideHeights: Int16Array, detailHe
     min: project(detail.lat[1] - margin, detail.lon[0] + margin),
     max: project(detail.lat[0] + margin, detail.lon[1] - margin),
   };
-  return { cos, project, yOf, yRift, bedDrop, heightAt, waterAt, groundY, edgeFade, hole, wideHeights, detailHeights, meta };
+  return { cos, project, yOf, yRift, bedDrop, heightAt, waterAt, groundY, meshY, edgeFade, hole, wideHeights, detailHeights, meta };
 }
 type TerrainMath = ReturnType<typeof terrainMath>;
 
@@ -373,6 +372,58 @@ const STOPS: [number, [number, number, number]][] = [
   [3600, linear("#f1eee9")],
 ];
 const DESERT = linear("#e6d4a2");
+
+/** The rivers' width on the detailed map and its tiles, in the detailed map's samples per unit of `width`. */
+const RIVER_SCALE = 2.2;
+
+/**
+ * Whether a point is in a river as painted on the detailed map and its tiles
+ * (paint's strokes), `margin` metres round it included. The painted kinds
+ * answer it only to the coarse map's 440 m sample, so what grew by them stood
+ * up to 200 m out in the Jordán and the Nilo.
+ */
+export function riverTest(m: TerrainMath, rivers: Rivers) {
+  const { detail, fine } = m.meta.regions;
+  // Metres from (0° N, 0° E), and a segment's index by cells of 5 km.
+  const mx = m.cos * KM_PER_DEGREE * 1000;
+  const mz = KM_PER_DEGREE * 1000;
+  const sample = ((detail.lat[1] - detail.lat[0]) / detail.height) * mz;
+  const CELL = 5000;
+  const cells = new Map<string, number[][]>();
+  for (const river of rivers) {
+    const half = (river.width * RIVER_SCALE * sample) / 2;
+    for (let i = 1; i < river.points.length; i++) {
+      const [az, ax] = [river.points[i - 1][0] * mz, river.points[i - 1][1] * mx];
+      const [bz, bx] = [river.points[i][0] * mz, river.points[i][1] * mx];
+      const far = half + 200;
+      for (let cx = Math.floor((Math.min(ax, bx) - far) / CELL); cx <= Math.floor((Math.max(ax, bx) + far) / CELL); cx++)
+        for (let cz = Math.floor((Math.min(az, bz) - far) / CELL); cz <= Math.floor((Math.max(az, bz) + far) / CELL); cz++) {
+          const key = `${cx},${cz}`;
+          const list = cells.get(key);
+          if (list) list.push([ax, az, bx, bz, half]);
+          else cells.set(key, [[ax, az, bx, bz, half]]);
+        }
+    }
+  }
+  return (lat: number, lon: number, margin = 0) => {
+    // The wide map's rivers are only lines of colour (paint's kindRiver).
+    if (lat < detail.lat[0] || lat > detail.lat[1] || lon < detail.lon[0] || lon > detail.lon[1]) return false;
+    const x = lon * mx;
+    const z = lat * mz;
+    const list = cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
+    if (!list) return false;
+    // Without fine tiles (the Nilo) the river is the detailed map's, painted
+    // in samples of 440 m: its edge strays some way past the line.
+    const stray = fine && lat > fine.lat[0] && lat < fine.lat[1] && lon > fine.lon[0] && lon < fine.lon[1] ? 0 : 130;
+    for (const [ax, az, bx, bz, half] of list) {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < half + margin + stray) return true;
+    }
+    return false;
+  };
+}
 
 /** Snaps the rivers to the lowest ground near each point, then smooths them. */
 export function snapRivers(m: TerrainMath): Rivers {
@@ -613,6 +664,119 @@ export function paint(
   }
 }
 
+// --- Puddles in the fine heights -------------------------------------------------
+// The heights are whole metres with a noise of a few: on the flat land by a
+// shore some samples read at or under the water, and each was a pond (bright
+// blue by Capernaúm, brown sea floor in Tiro's fields). A patch of water
+// smaller than this, away from the tile's edge, is land. Betsaida's lagoons
+// (8 ha and more, there today) stay.
+const PUDDLE_SEA = 36e4; // m²
+const PUDDLE_LAKE = 5e4;
+const settled = new WeakSet<Int16Array>();
+/** Fills a fine tile's puddles in its heights, in place (once). */
+function fillPuddles(m: TerrainMath, r: Grid, data: Int16Array) {
+  if (settled.has(data)) return;
+  settled.add(data);
+  const W = r.width;
+  const H = r.height;
+  // 1 the sea, 2 a lake's surface (and the shelf at its very height round it), 0 land or done.
+  const wet = new Uint8Array(W * H);
+  let some = false;
+  for (let j = 0; j < H; j++) {
+    const lat = r.lat[1] - ((j + 0.5) / H) * (r.lat[1] - r.lat[0]);
+    for (let i = 0; i < W; i++) {
+      const h = data[j * W + i];
+      if (h > 0) continue;
+      const lon = r.lon[0] + ((i + 0.5) / W) * (r.lon[1] - r.lon[0]);
+      if (inRift(lat, lon)) {
+        if (LAKES.some((l) => h <= l.level && lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1])) wet[j * W + i] = 2;
+      } else if (m.waterAt(h, lat, lon)) wet[j * W + i] = 1;
+      some ||= wet[j * W + i] > 0;
+    }
+  }
+  if (!some) return;
+  const cell = (((r.lon[1] - r.lon[0]) / W) * m.cos * KM_PER_DEGREE * 1000) * (((r.lat[1] - r.lat[0]) / H) * KM_PER_DEGREE * 1000);
+  const patch: number[] = [];
+  for (let k0 = 0; k0 < wet.length; k0++) {
+    const kind = wet[k0];
+    if (!kind) continue;
+    patch.length = 0;
+    patch.push(k0);
+    wet[k0] = 0;
+    let open = false;
+    for (let q = 0; q < patch.length; q++) {
+      const k = patch[q];
+      const i = k % W;
+      const j = (k / W) | 0;
+      if (i === 0 || j === 0 || i === W - 1 || j === H - 1) open = true;
+      for (const n of [i > 0 ? k - 1 : -1, i < W - 1 ? k + 1 : -1, k - W, k + W])
+        if (n >= 0 && n < wet.length && wet[n] === kind) {
+          wet[n] = 0;
+          patch.push(n);
+        }
+    }
+    if (open || patch.length * cell > (kind === 1 ? PUDDLE_SEA : PUDDLE_LAKE)) continue;
+    // The sea's to the lowest land there is; a lake's a metre over its surface.
+    for (const k of patch) data[k] = kind === 1 ? 2 : 1 + (data[k] > -300 ? LAKES[0] : LAKES[1]).level;
+  }
+}
+
+// --- The sea's shore on the fine tiles -------------------------------------------
+// The tiles say land or sea sample by sample, and the ground drops from 2 m
+// to -6 m between two of them: the shore followed the samples' squares, a
+// staircase of 30 m steps along Tiro and all the coast. Here the shore is the
+// middle line of the two, blurred together over a few samples: within that
+// belt the ground slopes from the land down under the sea (a beach).
+const SHORE_BLUR = 2;
+/** Heights (metres) for the samples near the sea's shore, NaN elsewhere; null for a tile with no shore. */
+const shoreOf = new WeakMap<Int16Array, { m: Float32Array | null }>();
+function shoreHeights(m: TerrainMath, r: Grid, data: Int16Array): Float32Array | null {
+  const known = shoreOf.get(data);
+  if (known) return known.m;
+  const W = r.width;
+  const H = r.height;
+  const land = new Float32Array(W * H);
+  let some = 0;
+  for (let j = 0; j < H; j++) {
+    const lat = r.lat[1] - ((j + 0.5) / H) * (r.lat[1] - r.lat[0]);
+    for (let i = 0; i < W; i++) {
+      const h = data[j * W + i];
+      const lon = r.lon[0] + ((i + 0.5) / W) * (r.lon[1] - r.lon[0]);
+      if (h > 0 || inRift(lat, lon) || !m.waterAt(h, lat, lon)) {
+        land[j * W + i] = 1;
+        some++;
+      }
+    }
+  }
+  let out: Float32Array | null = null;
+  if (some && some < W * H) {
+    // Two box blurs along the rows and the columns.
+    const a = land.slice();
+    const line = new Float32Array(Math.max(W, H));
+    const n = 2 * SHORE_BLUR + 1;
+    for (let pass = 0; pass < 2; pass++)
+      for (const [count, length, step, next] of [[H, W, 1, W], [W, H, W, 1]])
+        for (let l = 0; l < count; l++) {
+          const at = (k: number) => a[l * next + Math.max(0, Math.min(length - 1, k)) * step];
+          for (let k = 0; k < length; k++) {
+            let sum = 0;
+            for (let q = -SHORE_BLUR; q <= SHORE_BLUR; q++) sum += at(k + q);
+            line[k] = sum / n;
+          }
+          for (let k = 0; k < length; k++) a[l * next + k * step] = line[k];
+        }
+    out = new Float32Array(W * H).fill(NaN);
+    for (let k = 0; k < a.length; k++) {
+      const f = a[k];
+      if (f < 0.001 || f > 0.999) continue;
+      // The land's own height comes back within the belt; the sea's floor falls to its 6 m.
+      out[k] = f >= 0.5 ? (f - 0.5) * 2 * Math.max(data[k], 2) : (f - 0.5) * 2 * 6;
+    }
+  }
+  shoreOf.set(data, { m: out });
+  return out;
+}
+
 // --- Meshes ------------------------------------------------------------------------
 
 /** One level of a chunk: positions relative to the chunk's centre. */
@@ -642,6 +806,17 @@ const CHUNK = 128;
 const SWITCH = 240;
 
 /**
+ * The height a fine tile's edge has, to meet its neighbours: the coarse
+ * mesh's. Off the coast the coarse map can have sea where the tile has land
+ * and land where it has sea, and its surface for a floor: every edge was a
+ * brown bar across the sea, or a ditch across the shore. There the sample
+ * itself says which it is (both tiles have it), and skirts hide the rest.
+ */
+const tileEdge = (m: TerrainMath, h: number, lat: number, lon: number) =>
+  // (On a lake no higher than the lake: where the coarse map has a hillside there, the edge was a bar across the water.)
+  inRift(lat, lon) ? (LAKES.some((l) => h <= l.level && lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]) ? Math.min(m.yRift(h), m.meshY(lat, lon)) : m.meshY(lat, lon)) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : Math.max(m.yOf(2), m.meshY(lat, lon));
+
+/**
  * A patch of a grid, samples [x0..x1] × [y0..y1], at every level of
  * detail. Each level has a skirt, a strip hanging down from its edges, so
  * the seam between a fine patch and a coarse neighbour shows no gap.
@@ -660,11 +835,13 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
     const y = standAt(px, py);
     return y - m.bedDrop(latOf(py), lonOf(px), y);
   };
+  const coast = blendEdge ? shoreHeights(m, r, data) : null;
   const standAt = (px: number, py: number) => {
     const lat = latOf(py);
     const lon = lonOf(px);
     const h = data[py * r.width + px];
-    const y = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
+    const shore = coast ? coast[py * r.width + px] : NaN;
+    const y = inRift(lat, lon) ? m.yRift(h) : shore === shore ? m.yOf(shore) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
     // Flatten toward the faded edges, so no cliff shows against the sky.
     if (fade) return y * m.edgeFade(px, py, r);
     // A fine tile meets the coarser ground around it exactly at its edge,
@@ -673,7 +850,7 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
       const d = Math.min(px - x0, x1 - px, py - y0, y1 - py);
       if (d < blendEdge) {
         const t = d / blendEdge;
-        return m.groundY(lat, lon) * (1 - t) + y * t;
+        return tileEdge(m, h, lat, lon) * (1 - t) + y * t;
       }
     }
     return y;
@@ -863,18 +1040,21 @@ export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: In
   const { grid, cols, rows } = fineTile(f, key);
   const base = new Float32Array(grid.width * grid.height);
   let drop: Float32Array | null = null;
+  fillPuddles(m, grid, data);
   const lonOf = (px: number) => grid.lon[0] + ((px + 0.5) / grid.width) * (grid.lon[1] - grid.lon[0]);
   const latOf = (py: number) => grid.lat[1] - ((py + 0.5) / grid.height) * (grid.lat[1] - grid.lat[0]);
+  const coast = shoreHeights(m, grid, data);
   for (let py = 0; py < grid.height; py++)
     for (let px = 0; px < grid.width; px++) {
       const lat = latOf(py);
       const lon = lonOf(px);
       const h = data[py * grid.width + px];
-      let v = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
+      const shore = coast ? coast[py * grid.width + px] : NaN;
+      let v = inRift(lat, lon) ? m.yRift(h) : shore === shore ? m.yOf(shore) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
       const d = Math.min(px - 1, cols - px, py - 1, rows - py);
       if (d < 4) {
         const t = Math.max(0, d) / 4;
-        v = m.groundY(lat, lon) * (1 - t) + v * t;
+        v = tileEdge(m, h, lat, lon) * (1 - t) + v * t;
       }
       base[py * grid.width + px] = v;
       const bed = m.bedDrop(lat, lon, v);
@@ -887,19 +1067,21 @@ export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: In
 /** With its normal map (the ground's lighting, see paint). */
 export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid) {
   const { grid } = fineTile(f, key);
+  fillPuddles(m, grid, data);
   const canvas = makeCanvas();
   // Rivers as wide on the ground as on the coarser maps.
   const detail = m.meta.regions.detail;
   const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
   const kind = makeCanvas();
   const normals = new Uint8Array(grid.width * grid.height * 2);
-  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true, normals });
+  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: RIVER_SCALE * scale, z: 2, colors, kind, coarseSea: true, normals });
   return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data), heights: fineHeights(m, f, key, data) };
 }
 
 /** A fine tile's meshes alone (its pictures kept from before: tileCache.ts). */
 export function fineTileMesh(m: TerrainMath, f: FineRegion, key: string, data: Int16Array) {
   const { grid, cols, rows } = fineTile(f, key);
+  fillPuddles(m, grid, data);
   return patch(m, grid, data, 1, cols, 1, rows, false, 4, FINE_STEPS);
 }
 
@@ -929,7 +1111,7 @@ export async function buildTerrain(
   const detailNormals = new Uint8Array(detail.width * detail.height * 2);
   paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide, kind: wideKind, kindRiver: 96, normals: wideNormals });
   await breathe();
-  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: 2.2, z: 2.5, colors: colors.detail, kind: detailKind, normals: detailNormals });
+  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: RIVER_SCALE, z: 2.5, colors: colors.detail, kind: detailKind, normals: detailNormals });
   await breathe();
   const wideChunks = buildChunks(m, "wide");
   await breathe();
