@@ -93,7 +93,7 @@ export type MapScene = {
   /** The creative days: the world changes from one stage to another (creation.ts); resolves when done. */
   playCreation: (from: number, to: number) => Promise<void>;
   /** Frames a point (a creative day's view); `distance` in world units, `shiftX` as in flyTo. */
-  frameAt: (lat: number, lon: number, distance: number, shiftX?: number) => void;
+  frameAt: (lat: number, lon: number, distance: number, shiftX?: number, pitch?: number) => void;
   /** Turns the moving water, clouds, grass and birds on or off. */
   setLife: (on: boolean) => void;
   /** Walks through the town at eye height, or back to the map view; `at`: start there instead of under the view's middle. */
@@ -1038,6 +1038,8 @@ export async function createMapScene(
     container,
     canvas: renderer.domElement,
     tapTaken: (e) => e === names.nameTap,
+    nameOver: names.nameOver,
+    settling: () => towns.busy() || (!!afterTowns && !afterTowns.done),
     camera,
     requestRender: () => requestRender(),
     project: terrain.project,
@@ -1067,6 +1069,7 @@ export async function createMapScene(
         borders.choose(picked?.type === "territory" ? picked.id : null);
         requestRender();
       },
+      has: (id) => borders.at(currentYear).some((t) => t.id === id),
     },
   });
   disposables.push(inspect);
@@ -2293,10 +2296,10 @@ export async function createMapScene(
         pendingCreation = () => void creation?.play(from, to).then(done).finally(ended);
       });
     },
-    frameAt(lat, lon, distance, shiftX) {
+    frameAt(lat, lon, distance, shiftX, pitch = 0.42) {
       const [x, z] = terrain.project(lat, lon);
       // Low over the land, so the sky of each day is seen too.
-      frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity), z)], { distance, shiftX, pitch: 0.42 });
+      frameView([new THREE.Vector3(x, Math.max(groundY(lat, lon), creation?.floor() ?? -Infinity), z)], { distance, shiftX, pitch });
     },
     prefetchStory(step) {
       prefetch?.cancel();

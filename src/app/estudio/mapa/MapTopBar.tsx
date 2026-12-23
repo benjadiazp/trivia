@@ -11,6 +11,21 @@ import { places } from "./atlas.mjs";
 import { fold } from "./stories";
 import { glass, iconButton } from "./mapUi";
 
+/**
+ * The places a search finds: by their name first, then by another name they
+ * had (`aka`: Tanis finds Zoan), which is shown beside it to say why.
+ */
+function findPlaces(query: string) {
+  const q = fold(query.trim());
+  if (!q) return [];
+  const byName = places.filter((p) => fold(p.name).includes(q)).map((place) => ({ place, aka: undefined as string | undefined }));
+  const byAka = places.flatMap((place) => {
+    const aka = fold(place.name).includes(q) ? undefined : place.aka?.find((a) => fold(a).includes(q));
+    return aka ? [{ place, aka }] : [];
+  });
+  return [...byName, ...byAka].slice(0, 8);
+}
+
 type Props = { onChoosePlace: (id: string) => void; storiesOpen: boolean; onToggleStories: () => void };
 
 export default function MapTopBar({ onChoosePlace, storiesOpen, onToggleStories }: Props) {
@@ -18,7 +33,7 @@ export default function MapTopBar({ onChoosePlace, storiesOpen, onToggleStories 
   const [query, setQuery] = useState("");
   const [more, setMore] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
-  const matches = query.trim() ? places.filter((p) => fold(p.name).includes(fold(query.trim()))).slice(0, 8) : [];
+  const matches = findPlaces(query);
 
   // A tap elsewhere closes the search (when empty) and the menu.
   useEffect(() => {
@@ -53,7 +68,7 @@ export default function MapTopBar({ onChoosePlace, storiesOpen, onToggleStories 
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && matches[0]) choose(matches[0].id);
+                if (e.key === "Enter" && matches[0]) choose(matches[0].place.id);
                 // The map's keys skip text fields: Esc is handled here.
                 if (e.key === "Escape") {
                   setQuery("");
@@ -96,10 +111,11 @@ export default function MapTopBar({ onChoosePlace, storiesOpen, onToggleStories 
 
       {matches.length > 0 && searching && (
         <ul className="absolute left-0 top-full mt-1.5 w-72 card p-1 z-30">
-          {matches.map((p) => (
+          {matches.map(({ place: p, aka }) => (
             <li key={p.id}>
               <button onClick={() => choose(p.id)} className="w-full min-h-11 text-left px-3 rounded-xl font-semibold text-ink hover:bg-violet-50">
                 {p.name}
+                {aka && <span className="ml-1.5 text-sm font-normal text-ink-soft">{aka}</span>}
                 {!p.certain && <span className="ml-1 text-xs text-amber-700">(probable)</span>}
               </button>
             </li>

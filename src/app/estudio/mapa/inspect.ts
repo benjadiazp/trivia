@@ -65,7 +65,13 @@ export type InspectContext = {
     pick: (ray: THREE.Ray) => Picked | null;
     hover: (ray: THREE.Ray | null) => boolean;
     choose: (picked: Picked | null) => void;
+    /** Whether a territory is on the map in the year shown. */
+    has: (id: string) => boolean;
   };
+  /** The top of a name of the map (sceneLabels.ts) that a box of the screen would cover, or null. */
+  nameOver?: (x0: number, y0: number, x1: number, y1: number) => number | null;
+  /** The towns of the year are still on their way (setTown comes after). */
+  settling?: () => boolean;
 };
 
 type Box = { x: number; y: number; z: number; hw: number; h: number; hd: number; yaw: number };
@@ -100,6 +106,14 @@ const PER_KIND = 2;
 const POOL = MAX_HELPER_TAGS + 8;
 // Places of work in the open are named from as far as a small building.
 const WORK_RANGE = 400 * METER;
+// A tag stands over the far edge of what it names, not over its middle (a
+// threshing floor seen from above was half hidden by its own tag), but no
+// more than this many pixels up: a temple's courtyard keeps its tag in it.
+const EDGE_LIFT = 60;
+// 50 km from what a card shows, a near view is of another land.
+const FAR_AWAY = 5;
+// How far up a tag may go to leave a place's name readable (pixels).
+const NAME_LIFT = 80;
 const WORK = new Set(["threshing-floor", "lime-kiln", "potter-yard", "smithy", "tannery", "quarry", "farmstead", "fishing-boat"]);
 
 const boxOfInstance = (inst: ModelInstance): Box => {
@@ -445,8 +459,62 @@ export function createInspect(ctx: InspectContext) {
   // --- Choosing and hovering ------------------------------------------------------------
   let hovered: Target | null = null;
   let chosen: Target | null = null;
+  // What the open card shows: with no target when it was opened from the
+  // legend, a link or a territory.
+  let open: Picked | null = null;
   let selectListener: (picked: Picked | null) => void = () => {};
   let current: Target[] = [];
+  // --- A card closes when what it shows leaves the map ------------------------------------
+  // Asked when the year or the story's people change, never for the camera:
+  // the host may look around with a card open.
+  let leaveTimer = 0;
+  /** The same copy, or the one in its place in a town built again. */
+  const copyNow = (inst: ModelInstance) => {
+    let again: ModelInstance | null = null;
+    for (const list of [townModels, storyModels, ...ctx.extra(), ctx.workplaces?.() ?? []])
+      for (const m of list) {
+        if (m === inst) return inst;
+        if (m.model === inst.model && m.position.distanceToSquared(inst.position) < METER * METER) again = m;
+      }
+    return again;
+  };
+  const stillThere = (picked: Picked): boolean => {
+    if (picked.type === "territory") return ctx.ground?.has(picked.id) ?? true;
+    if (picked.type === "landmark") return townTargets.some((t) => t.key === `landmark:${picked.id}`);
+    if (picked.type === "gate") return townTargets.some((t) => t.key === `gate:${picked.key}`);
+    if (picked.type === "person") return [...townTargets, ...storyTargets()].some((t) => t.key === `person:${picked.id}`);
+    if (chosen?.inst) {
+      const inst = copyNow(chosen.inst);
+      if (inst && inst !== chosen.inst) chosen = kindFor(inst.model) ? kindTarget(inst, chosen.range) : chosen;
+      return !!inst;
+    }
+    // A kind from the legend («En esta vista»): one of them still near.
+    const name = kindOf(picked.model)?.name;
+    return helperLists(helperReach).some((l) => l.some((m) => m.position.distanceTo(eye) < helperReach && kindFor(m.model)?.name === name));
+  };
+  /** The view has flown to another land: what the card shows is far behind, though its town may still stand. */
+  const leftBehind = () => {
+    const at = chosen?.box();
+    // A wide view (a story's) stands far from what it looks at.
+    return !!at && Math.hypot(at.x - eye.x, at.z - eye.z) > Math.max(FAR_AWAY, 2 * ctx.viewDistance());
+  };
+  const checkOpen = () => {
+    leaveTimer = 0;
+    if (!open) return;
+    const behind = leftBehind();
+    // A territory's years are known at once, and the rest once the year's towns stand (many seconds on a slow PC).
+    if (!behind && open.type !== "territory" && ctx.settling?.()) return void (leaveTimer = window.setTimeout(checkOpen, 300));
+    if (!behind && stillThere(open)) return;
+    chosen = open = null;
+    ctx.ground?.choose(null);
+    selectListener(null);
+    ctx.requestRender();
+  };
+  const checkSoon = () => {
+    clearTimeout(leaveTimer);
+    // From the legend it depends on what is in view: once the camera has flown there.
+    if (open) leaveTimer = window.setTimeout(checkOpen, open.type === "territory" ? 0 : open.type === "kind" && !chosen ? 3000 : 600);
+  };
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const local = new THREE.Vector3();
@@ -596,6 +664,7 @@ export function createInspect(ctx: InspectContext) {
     const target = pickAt(clientX, clientY);
     chosen = target;
     const picked = target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null);
+    open = picked;
     ctx.ground?.choose(target ? null : picked);
     selectListener(picked);
     ctx.requestRender();
@@ -610,6 +679,11 @@ export function createInspect(ctx: InspectContext) {
   const projected = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   const taken: number[] = [];
+  /** Where in `taken` a tag that this box would cover is, or -1. */
+  const takenOver = (box: number[]) => {
+    for (let i = 0; i < taken.length; i += 4) if (box[0] < taken[i + 2] && box[2] > taken[i] && box[1] < taken[i + 3] && box[3] > taken[i + 1]) return i;
+    return -1;
+  };
   const stats = { ms: 0, gatherMs: 0, candidates: 0, shown: 0 };
   const smooth = (a: number, b: number, x: number) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -632,6 +706,7 @@ export function createInspect(ctx: InspectContext) {
       return;
     }
     camera.getWorldPosition(eye);
+    if (open && leftBehind()) checkOpen();
     const w = container.clientWidth;
     const h = container.clientHeight;
     const pixels = h / (2 * Math.tan((camera.fov * Math.PI) / 360));
@@ -677,10 +752,23 @@ export function createInspect(ctx: InspectContext) {
       projected.copy(anchor).project(camera);
       if (projected.z > 1 || projected.z < -1) continue;
       const x = ((projected.x + 1) / 2) * w;
-      const y = ((1 - projected.y) / 2) * h;
+      let y = ((1 - projected.y) / 2) * h;
       if (x < -40 || x > w + 40 || y < 10 || y > h + 30) continue;
       // Behind a taller building (a gate behind the Antonia): not named.
       if (!pinned && hiddenBehind(t, anchor, d)) continue;
+      // Over its highest edge on the screen. People are thin: over their head.
+      if (t.kind !== "person") {
+        const c = Math.cos(b.yaw);
+        const s = Math.sin(b.yaw);
+        let top = y;
+        for (let i = 0; i < 4; i++) {
+          const lx = i & 1 ? b.hw : -b.hw;
+          const lz = i & 2 ? b.hd : -b.hd;
+          projected.set(b.x + lx * c + lz * s, b.y + b.h, b.z - lx * s + lz * c).project(camera);
+          if (projected.z < 1 && projected.z > -1) top = Math.min(top, ((1 - projected.y) / 2) * h);
+        }
+        y = Math.max(top, y - EDGE_LIFT);
+      }
       const fade = pinned ? 1 : 1 - smooth(t.range * 0.7, t.range, d);
       const score = (pinned ? 1000 : 0) + t.priority * 10 - d / t.range;
       scored.push({ t, x, y, d, fade, score });
@@ -694,13 +782,31 @@ export function createInspect(ctx: InspectContext) {
       if (n >= limit) break;
       const width = s.t.label.length * 7.4 + 22;
       const box = [s.x - width / 2 - 3, s.y - 30, s.x + width / 2 + 3, s.y - 4];
-      let free = true;
-      for (let i = 0; i < taken.length; i += 4)
-        if (box[0] < taken[i + 2] && box[2] > taken[i] && box[1] < taken[i + 3] && box[3] > taken[i + 1]) {
-          free = false;
-          break;
+      // The map's names keep their spot (a town's name is fixed to its dot);
+      // a tag in the way goes up over them, or leaves if that is too far. What
+      // was tapped stays even so, and a story's people side by side have their
+      // tags one over the other, as many as fit (two or three).
+      if (ctx.nameOver) {
+        const from = s.y;
+        for (let i = 0; i < 4; i++) {
+          let top = ctx.nameOver(box[0], box[1], box[2], box[3]);
+          if (top === null && s.t.story) {
+            const j = takenOver(box);
+            if (j >= 0) top = taken[j + 1];
+          }
+          if (top === null) break;
+          s.y = top;
+          box[1] = s.y - 30;
+          box[3] = s.y - 4;
         }
-      if (!free) continue;
+        if (from - s.y > NAME_LIFT) {
+          if (s.score < 1000 && !s.t.story) continue;
+          s.y = from;
+          box[1] = s.y - 30;
+          box[3] = s.y - 4;
+        }
+      }
+      if (takenOver(box) >= 0) continue;
       taken.push(box[0], box[1], box[2], box[3]);
       const tag = tags[n++];
       tag.target = s.t;
@@ -748,9 +854,12 @@ export function createInspect(ctx: InspectContext) {
     },
     setStory(list: ModelInstance[]) {
       storyModels = list;
+      if (open?.type === "person") checkSoon();
     },
     setYear(y: number) {
+      if (y === year) return;
       year = y;
+      checkSoon();
     },
     setToday(on: boolean) {
       today = on;
@@ -785,13 +894,14 @@ export function createInspect(ctx: InspectContext) {
     },
     /** Lets go of the chosen thing (the card was closed). */
     clear() {
-      chosen = null;
+      chosen = open = null;
       ctx.ground?.choose(null);
       ctx.requestRender();
     },
     /** Opens a card for something not picked on screen (a territory's name, a link in a card). */
     select(picked: Picked) {
       chosen = null;
+      open = picked;
       ctx.ground?.choose(picked);
       selectListener(picked);
       ctx.requestRender();
@@ -807,7 +917,8 @@ export function createInspect(ctx: InspectContext) {
       keys: () => current.map((t) => t.key),
       select: (key: string) => {
         chosen = current.find((t) => t.key === key) ?? null;
-        selectListener(chosen ? chosen.picked : null);
+        open = chosen ? chosen.picked : null;
+        selectListener(open);
         ctx.requestRender();
         return !!chosen;
       },
@@ -818,6 +929,7 @@ export function createInspect(ctx: InspectContext) {
       },
     }),
     dispose() {
+      clearTimeout(leaveTimer);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("pointerdown", onDown);

@@ -856,7 +856,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // The maps' tints are pale: livelier with "Territorios" on.
       const pal: N = vec4(clamp(mix(vec3(dot(palette.rgb, vec3(0.333))), palette.rgb, terr.mode.mul(1.2).add(1)), 0, 1), palette.a);
       const has: N = step(0.002, id);
-      const emph: N = clamp(pal.a.sub(0.5).mul(2), 0, 1).mul(terr.mode);
+      // The one whose card is open or under the pointer (territories.ts), over the faint look too («¿Qué es esto?»).
+      const emph: N = clamp(pal.a.sub(0.51).mul(2), 0, 1);
       const land = float(1).sub(max(water, sea));
       const wash: N = mix(mix(0.08, 0.18, land), mix(0.16, 0.36, land), terr.mode).add(emph.mul(0.25)).mul(smoothstep(0.001, 0.008, px)).mul(has);
       color.assign(mix(color, color.mul(0.6).add(pal.rgb.mul(0.55)), wash));
