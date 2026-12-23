@@ -213,3 +213,30 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
     `labels` 0.2-3.1 ms before, 0.2-0.3 after; the Mediterranean 0.3-3.7
     before, 0.3-8 after), so nothing can be said yet: measure again on a
     quiet PC.
+- **Read from a sofa (2026-12-23).**
+  - *Sizes follow the window's shorter side*: names about 21 px on a 1080p TV,
+    16 on a tablet, 14 on a phone (12-13 everywhere before). The map page's
+    root font grows too (`max(100%, 1.95vmin)`), so every card and panel does.
+  - *Fewer names, none over what matters.* A name goes above its dot, with air
+    round it; a place where nothing has happened yet hides at most three dots.
+    In a story the place's name goes under its dot and the people's tags up
+    from it, in the order the step names them, and other names make room.
+  - *A territory's name* pushed off its spot goes only over its own land, and
+    aside when its middle is under a card (Macedonia, in «El hombre de
+    Macedonia»). With no room it isn't shown.
+  - *A card never covers its place*: the camera puts the place in the part of
+    the screen the card leaves free, and keeps it there. A long card fades at
+    the bottom while there is more to scroll to; its title stays.
+  - *Tablet*: the eras have a row of their own; the slider went from about
+    150 px to 790 (1180 px wide).
+  - *With the search open on a phone* «Hoy» is there and the eras come with
+    one touch of the year's line, up to 640 px wide.
+  - *Workbench*: models under the map's own sky, with one slider for the hour.
+  - *Found on a first walk through the map*: coming back from the genealogy, a
+    map left close down drew snow on every land above some 400 m (its module
+    kept the last relief: `fieldMeters`) and one left in a year with borders
+    kept them; on a phone «Tomar la cámara» lay over «Siguiente paso».
+  - *Cost* (`labels`, ms a frame, still views, old and new builds not in turn,
+    on a PC shared by five agents): tablet, Israel 0.21 to 0.46, Tabor 0.15 to
+    0.36, a story 0.17 to 0.38; phone 0.18 to 0.31 at most. `inspect` stays
+    under 0.2.
