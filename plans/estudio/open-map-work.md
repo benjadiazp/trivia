@@ -39,10 +39,9 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Water
 
-- The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×; not measured on an Apple GPU, where splitting the pass may cost more). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
-- The profiler's GPU time leaves out everything drawn before that copy (it read 1.35 ms for a pass of 8.0): the copy ends the pass, and the second half writes over the first half's start time. See water.md, "The seabed's copy". S. `profiler.ts`.
-- The fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`.
-- Polish left by the review: dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
+- What skipping the seabed's copy saves in time: it is made once a frame now, and not at all where no water can be seen (2026-12-23, water.md); counted, not timed (the GPU was busy). Time it on a quiet machine: Jerusalén's street, 31.7767 N 35.2335 E, 30 m off, 4° up, looking north from the south, year 30, `mapa.scene.debug().water.sightOn` false against true; `npm run bench:mapa`'s whole pass. Not measured on an Apple GPU. S. `webgpu/water.ts`, `webgpu/waterSeen.ts`.
+- The fishing boat's far card shows its sail furled when it is set (2026-12-23). Also `vfx.ts` has one kind of particles blown always toward +x, not by the wind. S each.
+- Far cards show no dew and people's cards no snow: the far-card material is at WebGPU's limit of 16 varyings. Dew near the ground is done (2026-12-23). S each.
 
 ### Weather
 
@@ -132,11 +131,9 @@ in budgeted steps, the WebGL path's leftovers).
 - Shots for more steps (stories.md, "Moments set out in data"): 20 got theirs on 2026-12-23. Still bare, by who is likely to ask for them: the boy Jesús in the temple (its court stands ~55 m over the ground: `tableau.ts` puts people on the ground), Nazaret's cliff, the demons and the pigs (no pig model); Jacob's return, the twelve sons; Refidim's rock and Amalec, Meribá; Pablo's stops on the way to Roma. S each. `src/data/tableaux.json`, `src/data/journeys.json`.
 - Seen from near in Roma, people are cut into blocks of ~15 cm: it lies ~240 units from the map's origin, where a copy's place plus its vertices run out of 32-bit precision. Pablo's house is filmed from 15 m for this. Any far town at street level has it. Found 2026-12-23. M. `webgpu/models.ts` (add the camera's offset before the vertices).
 - Town houses and walls appear huge in front of the camera for some seconds after a cut to a place just loading (Sicar, Betania), then settle. Found 2026-12-23. Also on a plain flight: `flyTo(["capernaum"], { distance: 0.08 })` on a fresh page at 30 E.C. showed plain boxes filling the lower half of the screen 14 s after it began, and the right town 30 s later (wave 6's merged build, busy PC, seen once). M. `towns.ts`, `terrain.ts`.
-- Weak in the stories' pictures (a fresh look, 2026-12-23): Pablo's people in blocks (above); no brook at Kerit; no cloud at the transfiguration; Lázaro's hem and the tomb's right side; the two women at the empty tomb alike and no angel; Jope a green slope with no harbour; under the water at the baptism Juan's hands do not reach Jesús; few people round José's chariot, and his skirt through its front; Jesús asleep in the boat hidden by its side and the others; the sailors not seen as Jonás is thrown, and no fish; Belsasar under the card as Daniel comes in; Caná's jars with faint shadows; Siquem's altar over its ground; Abimelec without a name; Roma's guard hard to pick out; the end of the walk on the water very dark. M. `stages.ts`, `tableau.ts`.
-- The sea's waves run against the wind they are given (phase k·x + ωt). Noticed 2026-12-23, not checked further. S. `webgpu/water.ts`, `waterWaves.ts`.
+- Weak in the stories' pictures (a fresh look, 2026-12-23): Pablo's people in blocks (above); Lázaro's hem and the tomb's right side; the two women at the empty tomb alike and no angel; Jope a green slope with no harbour; under the water at the baptism Juan's hands do not reach Jesús; few people round José's chariot, and his skirt through its front; Jesús asleep in the boat hidden by its side and the others; the sailors not seen as Jonás is thrown, and no fish; Belsasar under the card as Daniel comes in; Caná's jars with faint shadows; Siquem's altar over its ground; Abimelec without a name; Roma's guard hard to pick out; the end of the walk on the water very dark. M. `stages.ts`, `tableau.ts`.
 - The owner's call (stories.md, "Accounts staged"): the seven graded steps; the Hebrew and Latin wording of the title on the stake; the empty stake; the dove; the stairway's look. 2026-12-23. S. `journeys.json`, `stages.ts`.
 - The Flood: designed (stories.md, "The Flood"), nothing built. Needs the owner's yes and eight new texts. L. new story module.
-- In 'Calma una tormenta' the wake close astern is still flat patches (2026-12-22). S. `webgpu/water.ts`. And the map-test skill should say that one `seek` is enough now.
 
 ### UI
 
