@@ -995,9 +995,11 @@ export default function BibleMap() {
         )}
       </AnimatePresence>
       {filming && !cine && (
+        // On a phone the story's card and its buttons are at the bottom.
         <button
+          data-map-cover
           onClick={() => sceneRef.current?.releaseCamera()}
-          className={`absolute z-10 left-1/2 -translate-x-1/2 bottom-[calc(var(--dock)+0.5rem)] min-h-11 px-4 rounded-xl ${glass} text-sm font-semibold text-violet-900`}
+          className={`absolute z-10 left-1/2 -translate-x-1/2 bottom-[calc(var(--dock)+0.5rem)] max-[639px]:bottom-auto ${chromeShown ? "max-[639px]:top-20" : "max-[639px]:top-3"} min-h-11 px-4 rounded-xl ${glass} text-sm font-semibold text-violet-900`}
         >
           Tomar la cámara (Esc)
         </button>
