@@ -484,6 +484,12 @@ text changed.
 - **The feast:** `belsasar` is dressed as a king and has his tag; the fingers
   of a man's hand write each letter (Daniel 5:5; lfb 627); Daniel, white-haired,
   comes in and is filmed near.
+- **A subject that drifts:** the boat's scenes move ~3 m a second, so a `locked`
+  shot loses its people in a few seconds, and `relative` angles swing as they
+  stop or turn (the heading comes from the motion): use `ground` with `lag` 0
+  and a compass angle. Look at such a step played, not only frozen.
+- **Names:** a person with `visible: false` gets no name and can't be tapped
+  (`inspect.ts` `storyTargets`).
 - **Ours, not in the text:** the baptism's hour (15:30) and plants; the hand's
   size (8 times life, to be seen from the hall) and that it fades in and out;
   Belsasar's crown and purple; Daniel's blue robe; the shape of José's chain,
