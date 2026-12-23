@@ -383,7 +383,7 @@ const RIVER_SCALE = 2.2;
  * up to 200 m out in the Jordán and the Nilo.
  */
 export function riverTest(m: TerrainMath, rivers: Rivers) {
-  const { detail } = m.meta.regions;
+  const { detail, fine } = m.meta.regions;
   // Metres from (0° N, 0° E), and a segment's index by cells of 5 km.
   const mx = m.cos * KM_PER_DEGREE * 1000;
   const mz = KM_PER_DEGREE * 1000;
@@ -395,7 +395,7 @@ export function riverTest(m: TerrainMath, rivers: Rivers) {
     for (let i = 1; i < river.points.length; i++) {
       const [az, ax] = [river.points[i - 1][0] * mz, river.points[i - 1][1] * mx];
       const [bz, bx] = [river.points[i][0] * mz, river.points[i][1] * mx];
-      const far = half + 100;
+      const far = half + 200;
       for (let cx = Math.floor((Math.min(ax, bx) - far) / CELL); cx <= Math.floor((Math.max(ax, bx) + far) / CELL); cx++)
         for (let cz = Math.floor((Math.min(az, bz) - far) / CELL); cz <= Math.floor((Math.max(az, bz) + far) / CELL); cz++) {
           const key = `${cx},${cz}`;
@@ -412,11 +412,14 @@ export function riverTest(m: TerrainMath, rivers: Rivers) {
     const z = lat * mz;
     const list = cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
     if (!list) return false;
+    // Without fine tiles (the Nilo) the river is the detailed map's, painted
+    // in samples of 440 m: its edge strays some way past the line.
+    const stray = fine && lat > fine.lat[0] && lat < fine.lat[1] && lon > fine.lon[0] && lon < fine.lon[1] ? 0 : 130;
     for (const [ax, az, bx, bz, half] of list) {
       const dx = bx - ax;
       const dz = bz - az;
       const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < half + margin) return true;
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < half + margin + stray) return true;
     }
     return false;
   };
