@@ -370,7 +370,7 @@ export type SkyGpu = {
   pmrem: () => Pmrem;
   cubeTarget: (size: number) => CubeTarget;
   /** Wraps the cube map's draw: a cloud layer first lent to it gets its pipelines asynchronously (webgpu/asyncPipelines.ts). */
-  draws?: (draw: () => void) => void;
+  draws?: (draw: () => void) => boolean;
 };
 
 // The cube map's size: enough for reflections on moving water (the dome
@@ -583,6 +583,13 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
   // when the light changed enough to show on them (the clouds in it don't
   // matter to them): half an hour of the sun, the night, a story's sky.
   let blurred = { hour: NaN, night: NaN, override: "", overcast: NaN };
+  // The light's cube map was drawn with something left out (the dome itself on
+  // the first frame, its pipeline not ready): drawn again until it is whole.
+  // Without this the models' light from the sky stayed that of an empty cube
+  // until the hour or the weather changed. On a first opening something changed soon after (the
+  // weather settling, most likely); on a second one nothing did, and the walls and
+  // houses stood in half their light (2026-12-23).
+  let owed = false;
   const drawCube = (camera: THREE.Camera, light: boolean) => {
     const t0 = performance.now();
     cubeCamera.position.copy(camera.position);
@@ -594,13 +601,17 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     // it) had its pipelines made inside this frame; now it is left out of
     // the cube map until they are ready, a moment (redrawn every
     // CLOUD_REFRESH while clouds show).
-    if (gpu.draws) gpu.draws(() => cubeCamera.update(renderer, skyScene));
+    let whole = true;
+    if (gpu.draws) whole = gpu.draws(() => cubeCamera.update(renderer, skyScene));
     else cubeCamera.update(renderer, skyScene);
     for (const [o, parent] of lent) parent.add(o);
     const t1 = performance.now();
     cubeMs = t1 - t0;
     const sunHour = override.hour ?? hour;
-    if (light && (!probe || !(Math.abs(sunHour - blurred.hour) < 0.5 && Math.abs(storyNight - blurred.night) < 0.1 && overrideKey === blurred.override && Math.abs(overcastOf() - blurred.overcast) < 0.15))) {
+    const stale = light && (!probe || !(Math.abs(sunHour - blurred.hour) < 0.5 && Math.abs(storyNight - blurred.night) < 0.1 && overrideKey === blurred.override && Math.abs(overcastOf() - blurred.overcast) < 0.15));
+    if (light) owed = stale && !whole;
+    // (The very first is blurred even with holes: the materials are built with an environment.)
+    if (stale && (whole || !probe)) {
       // Drawn again into the same target: a new texture each time made
       // three build every material's nodes again (the environment is part of
       // their key), half a second each time the clouds refreshed it in a
@@ -609,7 +620,7 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
       if (probe && next !== probe) probe.dispose();
       probe = next;
       if (scene.environment !== probe.texture) scene.environment = probe.texture;
-      blurred = { hour: sunHour, night: storyNight, override: overrideKey, overcast: overcastOf() };
+      if (whole) blurred = { hour: sunHour, night: storyNight, override: overrideKey, overcast: overcastOf() };
       blurMs = performance.now() - t1;
     }
   };
@@ -681,7 +692,7 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
       // (Written as "not the same", so the first frame, against NaN, applies.)
       const changed = !(Math.abs(hour - applied.hour) < 0.1 && Math.abs(storyNight - applied.night) < 0.03 && overrideKey === applied.override && Math.abs(overcastOf() - applied.overcast) < 0.03 && Math.abs(storyGloom - applied.gloom) < 0.03);
       if (changed) apply();
-      if (changed || !probe || flipped) {
+      if (changed || !probe || flipped || owed) {
         lastCube = now;
         drawCube(camera, true);
       } else if (clouds && now - lastCube > CLOUD_REFRESH) {

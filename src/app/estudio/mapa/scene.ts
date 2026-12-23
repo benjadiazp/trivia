@@ -43,6 +43,7 @@ import { isLiving } from "./countryside"; // [people hook]
 import { createWakes } from "./wakes"; // [wakes hook, row 32]
 import { SKY, loadColors, fetchHeights as fetchHeightsOff, type FineRegion, type TerrainMeta } from "./terrain";
 import { createCinema } from "./cinema";
+import { releaseLoader } from "./gltf";
 import { masonryStatus, onMasonryMaps } from "./masonry";
 import { buildTerrainOff, disposeTerrainPaint, paintStatus, startTerrainPaint } from "./terrainPaint";
 import { BUDGET } from "./memory";
@@ -2523,6 +2524,7 @@ export async function createMapScene(
       for (const d of disposables) d.dispose();
       names.removeElements();
       sky.dispose();
+      releaseLoader(renderer);
       renderer.dispose();
       renderer.domElement.remove();
       labels.dispose();
