@@ -898,6 +898,41 @@ function quarry(level: number) {
 }
 
 /**
+ * A small house of a hamlet (hamlets.ts): one room under a flat roof with
+ * its parapet (Deuteronomio 22:8), a low wall round the yard in front, and in
+ * some an upper room or a lean-to. Its walls go down well under the floor:
+ * it stands on the slope without a footing of its own.
+ */
+function cottage(v: number, level: number) {
+  const b = new Builder(4021 + v * 97);
+  const wall = ["#b8a37e", "#bca888", "#ad9a78"][v];
+  const cap = ["#b09b76", "#b5a07f", "#a5916d"][v];
+  const w = [3.6, 3.1, 3.4][v];
+  b.box(-w, -1.6, -3.6, w, 2.6, 0.6, wall, 0.05);
+  for (const [x0, z0, x1, z1] of [[-w, -3.6, w, -3.3], [-w, 0.3, w, 0.6], [-w, -3.3, -w + 0.3, 0.3], [w - 0.3, -3.3, w, 0.3]]) b.box(x0, 2.6, z0, x1, 3.2, z1, cap, 0.05);
+  // The yard's wall, open in front.
+  const low = "#a3937a";
+  b.box(-w, -1.6, 0.6, -w + 0.35, 1.1, 3.6, low, 0.08);
+  b.box(w - 0.35, -1.6, 0.6, w, 1.1, 3.6, low, 0.08);
+  b.box(-w + 0.35, -1.6, 3.25, -0.7, 1.1, 3.6, low, 0.08);
+  if (v === 1) b.box(-w + 0.3, 2.6, -3.3, -0.1, 4.7, -0.4, "#bda986", 0.05);
+  if (v === 2) b.slope(0.9, w - 0.35, 0.6, 2.2, 2.6, 1.7, 0.14, "#a88d5e");
+  if (level === 2) return part(b);
+  b.box(-0.5, 0, 0.58, 0.4, 1.8, 0.66, "#2c231b", 0);
+  b.box(-w + 0.8, 1.5, 0.58, -w + 1.2, 1.95, 0.66, "#2c231b", 0);
+  // A ladder of steps to the roof, outside.
+  for (let i = 0; i < (level ? 3 : 6); i++) {
+    const k = level ? 2 : 1;
+    b.box(w, -1.6, -0.2 - (i + 1) * 0.45 * k, w + 0.7, 2.6 - (level ? 0.86 * (2 - i) : 0.43 * (5 - i)), -0.2 - i * 0.45 * k, "#ab9772", 0.04);
+  }
+  if (level === 0) {
+    b.round(-w + 1, 2.4, 0.5, 0, 0.5, "#9a6f4c", 10, true);
+    b.round(1.2, 1.1, 0.24, 0, 0.5, "#b07a52", 8);
+  }
+  return part(b);
+}
+
+/**
  * A farmstead out among the fields: a flat-roofed house with its upper room,
  * a walled yard for the animals with a lean-to, an oven and a grain jar or two
  * (the unwalled settlements in the country round a city: Levítico 25:31).
@@ -1065,6 +1100,7 @@ add("smithy", "prop", [7.4, 2.95, 4.6], smithy);
 add("tannery", "prop", [12.6, 3.05, 8.6], tannery);
 add("quarry", "prop", [13, 2.3, 10.4], quarry);
 add("farmstead", "prop", [12, 5.4, 11], farmstead);
+for (let v = 0; v < 3; v++) add(`cottage-${v}`, "prop", v === 1 ? [7.6, 4.7, 7.4] : [7.6, 3.4, 7.4], (l) => cottage(v, l));
 add("cedar-logs", "prop", [2.6, 1.9, 8], cedarLogs);
 add("cedar-log", "prop", [0.7, 0.7, 10], cedarLog);
 for (const burned of [false, true]) {
