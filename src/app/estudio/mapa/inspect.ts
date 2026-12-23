@@ -410,7 +410,8 @@ export function createInspect(ctx: InspectContext) {
     const seen = new Set<string>();
     for (const inst of storyModels) {
       const id = personOf(inst.model);
-      if (!id || seen.has(id)) continue;
+      // One not on stage yet, or gone from it, has no name over an empty place.
+      if (!id || seen.has(id) || inst.visible === false) continue;
       seen.add(id);
       const named = storyPeople.indexOf(id);
       // Followed from afar in a story, like the place names. Those the step

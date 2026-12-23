@@ -436,7 +436,12 @@ export function createTales(g: TaleContext) {
       if (scene === "calm") {
         // Jesús in the stern (Marcos 4:38), turned to the sea when he speaks.
         // The others well inside the hull, clear of him: their clothes came through its planks.
-        inBoat(-2.7, 0, list[n++], b.yaw + Math.PI * smooth(9.5, 10.5, t));
+        // Until they wake him he lies asleep, his head on the pillow at the stern.
+        const js = list[n++];
+        const up = smooth(8.2, 9.3, t);
+        inBoat(mix(-1.75, -2.7, up), 0, js, b.yaw + Math.PI * smooth(9.5, 10.5, t));
+        js.position.y += 0.2 * unit * (1 - up);
+        js.tilt = up < 1 ? [-1.42 * (1 - up), 0] : undefined;
         for (let i = 0; i < N.disciples; i++) inBoat(2.7 - (i % 5) * 1.05, i % 2 ? 0.5 : -0.5, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
         // The other boats' men (4:36).
         for (let i = 0; i < 8; i++) {

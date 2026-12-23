@@ -118,7 +118,7 @@ function stoneJars() {
 function baskets() {
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 12; i++) {
-    const [x, z] = [((i % 6) - 2.5) * 0.52 + (i > 5 ? 0.2 : 0), i > 5 ? 0.45 : 0];
+    const [x, z] = [i * 0.55, i % 2 ? 0.12 : 0];
     parts.push(tinted(new THREE.CylinderGeometry(0.22, 0.16, 0.26, 14, 5).translate(x, 0.13, z), i % 3 ? "#a07a45" : "#8f6a3a", i * 3));
     for (let k = 0; k < 5; k++) parts.push(ball([0.1, 0.05, 0.1], [x + Math.cos(k * 1.26 + i) * 0.1, 0.28 + (k % 2) * 0.03, z + Math.sin(k * 1.26 + i) * 0.1], "#c59250"));
   }
@@ -149,13 +149,36 @@ function twelveStones() {
     for (let v = 0; v < p.count; v++) {
       const [x, y, z] = [p.getX(v), p.getY(v), p.getZ(v)];
       const k = 1 + 0.1 * Math.sin(x * 3 + i) + 0.07 * Math.sin(y * 4 + z * 3 + i * 2);
-      p.setXYZ(v, x * k * 0.26, y * k * (0.42 + (i % 3) * 0.05), z * k * 0.22);
+      // Squared a little: a rounded block from the river, not a point.
+      const q = (n: number) => Math.sign(n) * Math.abs(n) ** 0.65;
+      p.setXYZ(v, q(x) * k * 0.24, q(y) * k * (0.34 + (i % 3) * 0.04), q(z) * k * 0.2);
     }
     const a = (i / 12) * Math.PI * 2;
-    g.rotateY(i * 1.3).translate(Math.sin(a) * 2.1, 0.32, Math.cos(a) * 2.1).computeVertexNormals();
+    g.rotateY(i * 1.3).translate(Math.sin(a) * 2.1, 0.24, Math.cos(a) * 2.1).computeVertexNormals();
     return tinted(g, i % 2 ? "#a79c88" : "#8f8778", i);
   }));
 }
+/** A flat loaf, and a fish. */
+const loaf = (x: number, y: number, z: number, r = 0.13) => ball([r, r * 0.28, r], [x, y, z], "#c08a4a");
+const fish = (x: number, z: number) => [ball([0.13, 0.03, 0.045], [x, 0.13, z], "#8f9ba0"), tinted(new THREE.ConeGeometry(0.05, 0.08, 4).rotateZ(Math.PI / 2).scale(1, 1, 0.4).translate(x + 0.15, 0.13, z), "#77848a")];
+/** Five loaves and two fish in a wide basket (Juan 6:9). */
+const fiveLoaves = () => mergeGeometries([tinted(new THREE.CylinderGeometry(0.42, 0.34, 0.1, 20).translate(0, 0.05, 0), "#9a7340"), ...[0, 1, 2, 3, 4].map((i) => loaf(-0.12 + Math.cos(i * 1.257) * 0.17, 0.13 + (i % 2) * 0.03, Math.sin(i * 1.257) * 0.2)), ...fish(0.2, -0.07), ...fish(0.2, 0.09)]);
+/** Bread and meat on a flat stone (1 Reyes 17:6). */
+const ravenFood = () => mergeGeometries([ball([0.42, 0.07, 0.3], [0, 0.02, 0], "#a3957e"), loaf(-0.17, 0.11, 0.03), loaf(-0.12, 0.16, -0.02), ball([0.13, 0.045, 0.07], [0.16, 0.11, 0.05], "#7a3326"), ball([0.1, 0.04, 0.06], [0.12, 0.11, -0.11], "#8a3d2c")]);
+/** The widow's big jar of flour, the small one of oil and her little loaf (1 Reyes 17:12, 13). */
+function flourAndOil() {
+  const big = [[0.001, 0], [0.13, 0], [0.24, 0.2], [0.25, 0.38], [0.17, 0.52], [0.19, 0.56], [0.15, 0.55], [0.14, 0.5], [0.001, 0.5]].map(([x, y]) => new THREE.Vector2(x, y));
+  const small = [[0.001, 0], [0.06, 0], [0.1, 0.1], [0.09, 0.18], [0.035, 0.25], [0.05, 0.29], [0.001, 0.28]].map(([x, y]) => new THREE.Vector2(x, y));
+  return mergeGeometries([
+    tinted(new THREE.LatheGeometry(big, 20), "#a4603c"),
+    ball([0.14, 0.05, 0.14], [0, 0.5, 0], "#f3ecdc"),
+    tinted(new THREE.LatheGeometry(small, 16).translate(0.42, 0, -0.08), "#8d5433"),
+    tinted(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 14).translate(-0.4, 0.01, -0.12), "#8f826d"),
+    loaf(-0.4, 0.05, -0.12, 0.1),
+  ]);
+}
+/** A small child wrapped up, held in the lap: along x, his head at one end. */
+const child = () => mergeGeometries([ball([0.13, 0.13, 0.29], [0, 0, 0.02], "#e9dfc8"), ball([0.09, 0.095, 0.09], [0, 0.06, 0.3], "#a9764f"), ball([0.1, 0.09, 0.08], [0, 0.085, 0.33], "#2a1a10")]);
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altar": altar, // unhewn stones (Éxodo 20:25)
   "+bier": () => bier(true),
@@ -165,6 +188,10 @@ const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+baskets": baskets,
   "+ravens": ravens,
   "+twelveStones": twelveStones,
+  "+fiveLoaves": fiveLoaves,
+  "+ravenFood": ravenFood,
+  "+flourAndOil": flourAndOil,
+  "+child": child,
 };
 
 export function createTableaux(ctx: Context) {
@@ -256,7 +283,7 @@ export function createTableaux(ctx: Context) {
         if (PROPS[c.model]) {
           if (!here) continue;
           const prop = propOf(c.model);
-          prop.position.set(x, stand(x, z), z);
+          prop.position.set(x, stand(x, z) + (c.up ?? 0) * METER, z);
           prop.rotation.y = f.yaw(p.heading);
           prop.visible = true;
           continue;
