@@ -143,7 +143,8 @@ No Meshy credits, so new people reuse a model that is already rigged.
   Midianite caravans before 1100 a.E.C. (`travel.ts`).
 - **Characters**: Eliseo, Taré (until he dies in Harán), Benjamín (from the
   way to Egypt) and Judá appear in the stories that name them. Débora, Rut,
-  Noemí, Booz and Ana are ready but have no event on the map: only the
+  Noemí and Booz are ready but have no event on the map (Ana has one since
+  2026-12-23): only the
   workbench shows them.
 - **Found on the way and fixed**: the dress code was blended across each
   face and lost its last bits (cloth speckled with other colours), and every
@@ -194,7 +195,8 @@ What the looks rest on (all in our own words):
   hand-over throws or five read-backs in a row fail, its people are stepped
   on the CPU for good, with a warning in the console. Tried by making the
   compile fail: 58 of 60 people walked on.
-- **Not done**: look-at, grabbing, and the flocks on the GPU.
+- **Not done**: grabbing, and the flocks on the GPU (looking: 2026-12-23,
+  below, with the staffs, the elder's middle, the cord and the knots).
 - **What it costs** (Jerusalén, year 30, street level, 1600×900, three runs
   each back to back on a busy machine, against the build before all of
   this): a frame 18.5-22.9 ms before and 17.9-26.4 after, so no difference
@@ -211,3 +213,47 @@ What the looks rest on (all in our own words):
   porter's sack and the carpenter's beam are not held; the Persian, the
   Canaanite, the Midianite and the Egyptian priest are the least
   recognizable; a red dress dyed white keeps pinkish folds.
+
+### Looks, staffs, a fall on the face, clearer peoples (2026-12-23)
+
+- **People look at each other** (`gaze.ts`): `lookAt(who, point | null)`
+  turns the head, then the neck, then a little the spine, with limits
+  (72° to a side, 32° up, 30° down), eased by a spring, so a new point or
+  none makes no jump. Up to 48 people at once, within 45 m of the camera,
+  and not on phones, as the feet. They sit first in the 96 slots of the feet
+  on hills and share its rows (`ikOut`, 26 to 32 rows: 9.2 KB more, and 3 KB
+  of what each looks at). The pass runs only while somebody looks.
+  Used in the staged moments: `looks` in `tableaux.json` ([first, last, at]
+  of the cast) and `turnHeads` in `stages.ts`.
+  Not done: town people glancing at a traveller who passes, and grabbing.
+- **Staffs planted** (`staff.ts`): the generic man, the shepherd and the
+  elder always had a staff in their model, bound to the forearm: it is what
+  went out level behind them. As their clips load, that arm is held as when
+  they stand, with a little swing, and the staff takes the hand's end bone
+  (which leads nothing): down with the other foot, still while the body goes
+  by, lifted forward. No work per copy or frame. The staff's points are told
+  from the body's by a line along it (`STAFFS`): after importing one of the
+  three again, set them again.
+- **Falling on the face** (`prostrate.ts`): a clip made as the file loads
+  for Meshy's walking people: to the knees, then the brow and hands to the
+  ground, the staff laid in front. It replaces the leaning board in Carmelo
+  (1 Reyes 18:39). Its joints come from `meshy-legs.mjs` (`arms`).
+- **The elder** is brought to his own middle as his bones load
+  (`OFF_MIDDLE`); his far card is not, until it is baked again.
+- **The headcloth's black cord** is painted as a twisted band of the cloth
+  (`dress.ts` `CORD`); its shape is still in the model.
+- **Bundles** have a knot with two ears, the porter's sack a tied mouth.
+- **The four peoples**: the Persian a fluted cap and a wide yellow sash (the
+  officer of `references-ot.md` 4); the Canaanite a head cloth and a wrapped
+  striped kilt (7); the Midianite a knotted headscarf and gold earrings
+  (Jueces 8:24-26, Perspicacia «Arete»); the Egyptian priest pleated linen
+  under his shaved head (Perspicacia «Sacerdote», «Cabello»). Their cards
+  still show the old clothes.
+- **What a fresh pair of eyes still found weak**: the generic man's tunic
+  has holes in mid-stride and comes through his cloak when he bows; the
+  hand slides a little on the staff; the Midianite would not be named by
+  his look; the priest's shaved head reads as a cap and his sash as a
+  plank; the porter's straps are stiff bars.
+- **Ana at Siló**: an event about 1180 a.E.C. with a span of 1185-1175. Only
+  1 Samuel's opening (c. 1180, Toda Escritura) dates her; the span is a
+  reckoning. Its narration is not recorded.

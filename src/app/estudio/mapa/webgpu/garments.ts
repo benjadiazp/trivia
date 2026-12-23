@@ -322,17 +322,16 @@ const cross =
     return [finish(g, colours, body, (p) => softly(fit, p), kit)];
   };
 const apron =
-  (from: number, to: number, stripes?: THREE.Color): Make =>
+  (from: number, to: number): Make =>
   (fit, colour, kit, light) => [
     shell(
       fit,
       {
-        // A stripe has rows of its own, so its edges are sharp.
-        rows: (stripes ? [0, 0.2, 0.2, 0.4, 0.4, 0.6, 0.6, 0.8, 0.8, 1] : light ? [0, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1]).map((t): [number, number] => [from + (to - from) * t, 0.034 + 0.012 * t]),
+        rows: (light ? [0, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1]).map((t): [number, number] => [from + (to - from) * t, 0.034 + 0.012 * t]),
         arc: [-58, 58],
         torso: true,
         colour,
-        shade: stripes ? (_, up) => (Math.floor(Math.round(up * 9) / 2) % 2 ? stripes : colour) : folds(3, 0.12),
+        shade: folds(3, 0.12),
         segments: light ? 16 : 36,
       },
       kit
@@ -356,7 +355,10 @@ const MAKE: Record<string, Make> = {
   // --- On the head ---
   headband,
   knitCap: cap([[0.93, 0.004], [0.94, 0.014], [0.955, 0.016], [0.97, 0.016], [0.985, 0.016]], 0.02, folds(11, 0.22)),
-  feltCap: cap([[0.905, 0.004], [0.915, 0.016], [0.94, 0.018], [0.965, 0.016], [0.985, 0.018]], 0.034, (_, up) => 0.86 + 0.14 * up),
+  // The Persians' tall fluted cap, a little wider at its flat top.
+  flutedCap: (fit, colour, kit, light) => [
+    shell(fit, { rows: [[0.922, 0.004], [0.93, 0.015], [0.965, 0.016], [1.0, 0.02], [1.022, 0.025], [1.026, 0.018]], apex: 0.003, colour, shade: (a, up) => (up > 0.95 ? 0.6 : 0.5 + 0.5 * Math.abs(Math.cos(a * Math.PI * 14))), segments: light ? 14 : 84 }, kit),
+  ],
   // Wound round the head: each turn a lit ridge.
   turban: cap([[0.925, 0.004], [0.936, 0.022], [0.95, 0.034], [0.964, 0.037], [0.98, 0.034]], 0.026, (a, up) => 0.82 + 0.18 * Math.sin((a * 2 + up * 2.6) * Math.PI * 2)),
   headscarf: (fit, colour, kit, light) => {
@@ -428,7 +430,7 @@ const MAKE: Record<string, Make> = {
   // A shaved head (the Egyptians): smooth skin over the hair.
   // Over the brow only from the hairline up, behind down to the nape.
   shavenHead: (fit, colour, kit, light) => [
-    ...cap([[0.942, 0], [0.955, 0.005], [0.972, 0.005], [0.985, 0.004]], 0.008)(fit, colour, kit, light),
+    ...cap([[0.936, 0], [0.952, 0.005], [0.972, 0.005], [0.985, 0.004]], 0.008)(fit, colour, kit, light),
     ...drape([78, 282], [[0.965, 0.004], [0.94, 0.005], [0.915, 0.006], [0.89, 0.006], [0.872, 0]], 0.125)(fit, colour, kit, light),
   ],
   // --- On the body ---
@@ -469,7 +471,32 @@ const MAKE: Record<string, Make> = {
     const rows = Array.from({ length: n }, (_, i) => i / (n - 1));
     return [shell(fit, { rows: rows.map((t): [number, number] => [0.4 + 0.4 * t, 0.012 + 0.012 * ((t * 8) % 1)]), torso: true, colour, shade: (_, up) => 0.68 + 0.32 * ((up * 8) % 1), segments: seg(light, 26) }, kit)];
   },
-  stripedApron: apron(0.575, 0.37, new THREE.Color("#8e3b2e")),
+  // The Canaanites' wrapped kilt, in woven stripes, round the whole hips.
+  stripedKilt: (fit, colour, kit, light) => {
+    // A stripe has rows of its own, so its edges are sharp.
+    const stripes = [colour, new THREE.Color("#8e3b2e"), colour, new THREE.Color("#a5702f")];
+    const n = 13;
+    const rows = Array.from({ length: n * 2 }, (_, i) => (i % 2 ? (i + 1) / 2 : i / 2) / n);
+    return [shell(fit, { rows: rows.map((t): [number, number] => [0.578 - 0.19 * t, 0.014 + 0.03 * t]), torso: true, colour, shade: (_, up) => stripes[Math.floor(Math.round(up * (n * 2 - 1)) / 2) % 4], segments: seg(light, 30) }, kit)];
+  },
+  // A priest's linen: fine pleats from the waist to the shins (Perspicacia «Sacerdote»: linen, a shaved head, sandals).
+  pleatedLinen: (fit, colour, kit, light) => {
+    const rows: [number, number][] = [[0.585, 0.004], [0.572, 0.016], [0.5, 0.022], [0.4, 0.032], [0.3, 0.042], [0.2, 0.05]];
+    return [shell(fit, { rows, torso: true, reach: 0.24, colour, shade: (a, up) => (up < 0.15 ? 0.82 : 0.74 + 0.26 * Math.abs(Math.sin(a * Math.PI * 26))), segments: light ? 14 : 78 }, kit)];
+  },
+  // Gold rings in the ears (the Midianites, Jueces 8:24-26; Perspicacia «Arete»).
+  earrings: (fit, colour, kit, light) => {
+    const { H, k, head, body } = fit;
+    const out: THREE.BufferGeometry[] = [];
+    let wide = 0.07 * k;
+    for (let i = 0; i < fit.own.length; i++) if (Math.abs(fit.pts[i * 3 + 1] - 0.915 * H) < 0.015 * k && Math.abs(fit.pts[i * 3 + 2] - head.z) < 0.03 * k) wide = Math.max(wide, Math.min(0.095 * k, Math.abs(fit.pts[i * 3] - head.x)));
+    for (const s of [1, -1]) {
+      const ring = new THREE.TorusGeometry(0.02 * k, 0.0045 * k, light ? 3 : 5, light ? 6 : 12);
+      ring.translate(head.x + s * (wide + 0.004 * k), 0.895 * H, head.z + 0.01 * k);
+      out.push(piece(ring, colour, body, V(head.x, 0.97 * H, head.z), kit));
+    }
+    return out;
+  },
   clayApron: apron(0.62, 0.35),
   // Over a child's short tunic, down to the shins; it swings with the tunic's hem.
   skirt: (fit, colour, kit, light) => {
@@ -509,8 +536,9 @@ const MAKE: Record<string, Make> = {
     const bag = g.getAttribute("position");
     for (let v = 0; v < bag.count; v++) {
       const [x, y, z] = [bag.getX(v), bag.getY(v), bag.getZ(v)];
-      const r = 1 + 0.07 * Math.sin(x * 6 + y * 3) * Math.sin(z * 5 - y * 4) - (y > 0 ? 0.12 * y : 0);
-      bag.setXYZ(v, Math.sign(x) * Math.abs(x) ** 0.8 * r, y * r, Math.sign(z) * Math.abs(z) ** 0.85 * r);
+      // Drawn in toward its tied mouth, full below.
+      const r = 1 + 0.12 * Math.sin(x * 6 + y * 3) * Math.sin(z * 5 - y * 4) - (y > 0 ? 0.42 * y * y : 0);
+      bag.setXYZ(v, Math.sign(x) * Math.abs(x) ** 0.8 * r, y * (y > 0 ? 1.05 : 0.92), Math.sign(z) * Math.abs(z) ** 0.85 * r);
     }
     g.computeVertexNormals();
     g.scale(0.25 * k, 0.21 * k, 0.17 * k);
@@ -522,6 +550,13 @@ const MAKE: Record<string, Make> = {
       out.push(piece(band(V(x, y + 0.1 * k, back - 0.05 * k), top, 0.028 * k, 0.014 * k), ROPE, body, ride, kit));
       out.push(piece(band(top, V(x * 1.1, 0.68 * H, surface(fit, x, 0.68 * H, 1) + 0.012 * k), 0.028 * k, 0.014 * k), ROPE, body, ride, kit));
     }
+    // Its mouth gathered and tied, the cloth flaring above the cord.
+    const mouth = lathe(k, [[0.1, -0.04], [0.045, 0.02], [0.028, 0.045], [0.045, 0.075], [0.062, 0.1], [0.04, 0.094]], light ? 6 : 11);
+    mouth.translate(0, y + 0.19 * k, back - 0.14 * k);
+    out.push(piece(mouth, darker(colour, 0.9), body, ride, kit));
+    const tie = new THREE.TorusGeometry(0.031 * k, 0.009 * k, 4, light ? 6 : 10).rotateX(Math.PI / 2);
+    tie.translate(0, y + 0.235 * k, back - 0.14 * k);
+    out.push(piece(tie, ROPE, body, ride, kit));
     // Tied round the sack.
     for (const dx of [-0.09, 0.09]) {
       const ring = new THREE.TorusGeometry(1, 0.055, 4, light ? 8 : 16);

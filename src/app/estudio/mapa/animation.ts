@@ -27,7 +27,9 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import MESHY_LEGS from "@/data/meshy-legs.json";
-import { bakeClipsGently, type ClipSet, type Legs, type Skeleton, type Track } from "./mixamo";
+import { OFF_MIDDLE, holdStaff } from "./staff";
+import { withProstrate } from "./prostrate";
+import { bakeClipsGently, type ClipSet, type Legs, type Skeleton, type Track, type Upper } from "./mixamo";
 
 /** `once`: baked with its last frame, played a single time and held (a fall). */
 export type Clip = { start: number; frames: number; seconds: number; stride: number; once?: boolean };
@@ -68,9 +70,9 @@ export function clipState(anim: AnimData | undefined, clip: { name: string; star
 // the part of the body each bone moves with (its LEG_GROUP): always the same
 // 28 in the same order (scripts/models/meshy-legs.mjs checks it).
 const MESHY_JOINT_BONES = [0, 18, 19, 20, 23, 24, 25];
-const MESHY_GROUPS = Array.from({ length: 28 }, (_, b) => (b === 0 ? 0 : b < 18 ? 7 : b < 23 ? Math.min(b - 17, 3) : Math.min(b - 19, 6)));
+const MESHY_GROUPS = Array.from({ length: 28 }, (_, b) => (b === 0 ? 0 : b === 4 ? 8 : b > 4 && b < 8 ? 9 : b < 18 ? 7 : b < 23 ? Math.min(b - 17, 3) : Math.min(b - 19, 6)));
 /** Where a Meshy-rigged person's leg joints are at every row: each joint's place at rest, moved by its bone's baked matrix. */
-function legsOfBones(data: Uint16Array, bones: number, rows: number, rest: number[][]): Legs {
+function legsOfBones(data: Uint16Array, bones: number, rows: number, rest: number[][], upper?: number[][]): Legs {
   const joints = new Float32Array(rows * rest.length * 4);
   const at = (i: number) => THREE.DataUtils.fromHalfFloat(data[i]);
   for (let row = 0; row < rows; row++)
@@ -78,7 +80,7 @@ function legsOfBones(data: Uint16Array, bones: number, rows: number, rest: numbe
       const m = (row * bones + MESHY_JOINT_BONES[j]) * 12;
       for (let r = 0; r < 3; r++) joints[(row * rest.length + j) * 4 + r] = at(m + r * 4) * x + at(m + r * 4 + 1) * y + at(m + r * 4 + 2) * z + at(m + r * 4 + 3);
     });
-  return { joints, groups: MESHY_GROUPS, restAnkle: Math.min(rest[3][1], rest[6][1]) };
+  return { joints, groups: MESHY_GROUPS, restAnkle: Math.min(rest[3][1], rest[6][1]), upper: upper && { bones: [1, 4, 5], rest: upper as Upper["rest"] } };
 }
 
 const textures = new Map<string, Promise<THREE.DataTexture | null>>();
@@ -116,10 +118,17 @@ export function animTexture(anim: AnimData, rig?: unknown, key?: string) {
       : fetch(anim.file)
           .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
           .then((buffer) => {
-            const data = new Uint16Array(buffer);
+            let data = new Uint16Array(buffer);
+            const joints = key ? (MESHY_LEGS as Record<string, { rest: number[][]; upper?: number[][]; arms: number[][] }>)[key] : undefined;
+            if (key && joints) {
+              holdStaff(key, data, anim, joints.arms[0]);
+              data = withProstrate(key, data, anim);
+              // One whose model stands beside its own middle is brought to it.
+              const off = OFF_MIDDLE[key];
+              if (off) for (let m = 0; m < data.length; m += 12) for (const [i, d] of [[3, off[0]], [11, off[1]]]) data[m + i] = THREE.DataUtils.toHalfFloat(THREE.DataUtils.fromHalfFloat(data[m + i]) - d);
+            }
             const texture = halfTexture(data, anim.bones, rows);
-            const rest = key ? (MESHY_LEGS as Record<string, { rest: number[][] }>)[key]?.rest : undefined;
-            if (rest) texture.userData.legs = legsOfBones(data, anim.bones, rows, rest);
+            if (joints) texture.userData.legs = legsOfBones(data, anim.bones, rows, joints.rest, joints.upper);
             return texture;
           });
     // Without its clips the model still stands, as before.

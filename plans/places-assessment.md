@@ -445,7 +445,7 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   - *La estatua de Dura* (Babilonia), 605-582: Perspicacia «Imagen» (some
     time after the dream) and «Nabucodonosor» (dream 606 or 605, reign to
     582). «Dura»: the plain isn't identified.
-  - Left out: Ana. No event was asked for, and nothing dates her but
+  - Left out: Ana (added on 2026-12-23, with a span). No event was asked for, and nothing dates her but
     1 Samuel's opening, c. 1180.
 - **Tier 3 (2026-12-22).** 15 places, each read in Perspicacia and its verses
   in the TNM. Coordinates are the usual ones of the site Perspicacia names

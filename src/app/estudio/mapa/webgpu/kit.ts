@@ -32,13 +32,14 @@ export const LOOK_PIECE = 8;
  */
 const SETS = [0, 1 << Piece.Bag, 1 << Piece.Skin, 1 << Piece.Bundle, 1 << Piece.Purse, (1 << Piece.Bag) | (1 << Piece.Skin), (1 << Piece.Purse) | (1 << Piece.Bundle), 1 << Piece.Staff];
 /** Pick weights for SETS (out of their sum). */
-// Nobody has the staff yet: it rides the hand, and swings out level behind a
-// walker whose clip swings his arms (?llevar=7 to look at it).
+// Nobody has this staff: it rides the hand, and swings out level behind a
+// walker whose clip swings his arms. Those whose model has a staff walk with
+// it planted (staff.ts), and they are many.
 const ODDS = [46, 14, 10, 10, 12, 3, 5, 0];
 /** The kinds that carry nothing on the back (the water carrier's jar rides her shoulder). */
 const NO_BUNDLE = new Set(["water-carrier"]);
-/** Those who walk with a staff now and then (Génesis 32:10; Marcos 6:8): grown men whose model holds nothing. */
-const STAFF = new Set(["israelite-man", "israelite-farmer", "israelite-fisherman"]);
+/** Those who could have this one (?llevar=7): grown men whose model holds none (the generic man, the shepherd and the elder have their own: staff.ts). */
+const STAFF = new Set(["israelite-farmer", "israelite-fisherman"]);
 
 /** The 3-bit pick from a random number in [0, 1), for this kind. */
 export function kitPick(model: string, r: number): number {
@@ -173,11 +174,17 @@ export function band(a: THREE.Vector3, b: THREE.Vector3, w: number, t: number) {
 /**
  * The pieces fitted to this body, merged as one part (null when the level
  * has no bones). Kept for the model: the same part serves its near levels.
+ * `off`: how far the body stands from its model's middle (staff.ts OFF_MIDDLE).
  * `bagOnly`: the shoulder bag alone, always shown (an alias's own, webgpu/garments.ts).
  */
-export function kitPart(height: number, parts: Part[], bagOnly = false): Part | null {
+export function kitPart(height: number, parts: Part[], bagOnly = false, off: [number, number] = [0, 0]): Part | null {
   const body = bodyOf(parts);
   if (!body) return null;
+  // Fitted about the body's own middle, then put back where the body is.
+  for (let v = 0; v < body.count; v++) {
+    body.pos[v * 3] -= off[0];
+    body.pos[v * 3 + 2] -= off[1];
+  }
   const H = height;
   const { pos, count } = body;
   const torso = torsoOf(body, H);
@@ -270,7 +277,20 @@ export function kitPart(height: number, parts: Part[], bagOnly = false): Part | 
     bundle.scale(0.15 * k, 0.12 * k, 0.065 * k);
     bundle.translate(0, y, back - 0.05 * k);
     out.push(piece(bundle, WHITE, body, V(0, y, back), Piece.Bundle));
-    // The knot's ends over the shoulders.
+    // Its corners tied on top: a knot and two ears.
+    const knot = V(0, y + 0.118 * k, back - 0.055 * k);
+    const ball = new THREE.SphereGeometry(0.026 * k, 6, 5);
+    ball.scale(1.25, 0.85, 1);
+    ball.translate(knot.x, knot.y, knot.z);
+    out.push(piece(ball, WHITE, body, V(0, y, back), Piece.Bundle));
+    for (const s of [1, -1]) {
+      const ear = new THREE.ConeGeometry(0.03 * k, 0.085 * k, 5);
+      ear.scale(1, 1, 0.5);
+      ear.rotateZ(s * 2.1);
+      ear.translate(knot.x + s * 0.045 * k, knot.y + 0.016 * k, knot.z);
+      out.push(piece(ear, WHITE, body, V(0, y, back), Piece.Bundle));
+    }
+    // And the cloth over the shoulders.
     for (const s of [1, -1]) {
       const sx = s * 0.09 * k;
       const a = V(sx, y + 0.08 * k, back - 0.04 * k);
@@ -312,6 +332,7 @@ export function kitPart(height: number, parts: Part[], bagOnly = false): Part | 
   }
   const geometry = mergeGeometries(out);
   if (!geometry) return null;
+  geometry.translate(off[0], 0, off[1]);
   geometry.computeBoundingSphere();
   return { geometry, material: KIT_MATERIAL, local: new THREE.Matrix4() };
 }

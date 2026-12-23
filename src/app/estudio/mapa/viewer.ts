@@ -16,6 +16,7 @@ import { PROCEDURAL } from "./buildings";
 import { createDebris } from "./debris";
 import { attribute, float, positionGeometry, select as either, uint, uniform, varying, vec3, vec4 } from "three/tsl";
 import { animTexture, type AnimData } from "./animation";
+import { boneStaff } from "./staff";
 import { ALIASES, baseOf } from "./aliases";
 import { bundleTint, dressAlbedo, dressCode, kitOf, lookOfCode } from "./webgpu/dress";
 import { kitShown } from "./webgpu/kit";
@@ -216,7 +217,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
       if (!file) return Promise.reject(new Error(`No hay archivo para ${model}`));
       p = Promise.all([
         modelLoader(renderer).loadAsync(file),
-        entry.anim && entry.anim.family !== "mixamo" ? animTexture(entry.anim) : Promise.resolve(null),
+        entry.anim && entry.anim.family !== "mixamo" ? animTexture(entry.anim, undefined, baseOf(model)) : Promise.resolve(null),
         // Its size as downloaded (already in the cache once the loader has it).
         fetch(file)
           .then((r) => r.arrayBuffer())
@@ -241,6 +242,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
           gltf.scene.traverse((o) => {
             const mesh = o as THREE.Mesh;
             if (!mesh.isMesh) return;
+            boneStaff(baseOf(model), mesh.geometry, mesh.matrixWorld);
             const part = new THREE.Mesh(mesh.geometry, mesh.material);
             part.applyMatrix4(mesh.matrixWorld);
             group.add(part);

@@ -5,8 +5,11 @@
 // matrix and the shin's both move to the same spot, in every frame. A knee
 // turns about one axis only, so along it any place would do: held weakly to
 // the middle of the vertices the two bones share.
+// The spine's, the neck's and the head's joints come the same way, for people
+// who look at something (webgpu/gaze.ts).
 // Writes src/data/meshy-legs.json: model -> { rest: the joints at rest in
-// mixamo.ts LEG_JOINTS' order (metres), error: how far apart the two bones
+// mixamo.ts LEG_JOINTS' order (metres), upper: the spine's, the neck's and
+// the head's, arms: the shoulder's, the elbow's and the hand's middle, left and right, error: how far apart the two bones
 // leave the worst of them in any frame (millimetres) }.
 //   node scripts/models/meshy-legs.mjs     (after importing one again)
 import { readFileSync, writeFileSync } from "node:fs";
@@ -18,6 +21,11 @@ import { MeshoptDecoder } from "meshoptimizer";
 // by where its vertices are: `order` below).
 const BONES = 28;
 const LEGS = { hips: 0, left: [18, 19, 20], right: [23, 24, 25] };
+// The hips and the first of the spine; the chest and the neck; the neck and the head.
+const UPPER = [[0, 1], [3, 4], [4, 5]];
+// The left arm's bones from the collar to the hand, and the right's: for a
+// staff held (staff.ts) and for falling face down (prostrate.ts).
+const ARMS = [[8, 9, 10, 11], [13, 14, 15, 16]];
 
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
@@ -122,7 +130,9 @@ for (const [id, model] of Object.entries(models)) {
   const side = ([thigh, shin, foot]) => [joint(LEGS.hips, thigh), joint(thigh, shin), joint(shin, foot)];
   const [left, right] = [side(LEGS.left), side(LEGS.right)];
   const hips = left[0].map((v, i) => (v + right[0][i]) / 2);
-  out[id] = { rest: [hips, ...left, ...right].map((p) => p.map((v) => +v.toFixed(4))), error: +(error * 1000).toFixed(1) };
-  console.log(id.padEnd(20), JSON.stringify(out[id].rest), "worst", out[id].error, "mm");
+  const upper = UPPER.map(([a, b]) => joint(a, b));
+  const round = (list) => list.map((p) => p.map((v) => +v.toFixed(4)));
+  out[id] = { rest: round([hips, ...left, ...right]), upper: round(upper), arms: round(ARMS.flatMap(([a, b, c, d]) => [joint(a, b), joint(b, c), middle(own[d])])), error: +(error * 1000).toFixed(1) };
+  console.log(id.padEnd(20), JSON.stringify(out[id].rest), "upper", JSON.stringify(out[id].upper), "worst", out[id].error, "mm");
 }
 writeFileSync("src/data/meshy-legs.json", `{\n${Object.entries(out).map(([id, v]) => `  ${JSON.stringify(id)}: ${JSON.stringify(v)}`).join(",\n")}\n}\n`);

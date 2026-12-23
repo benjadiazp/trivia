@@ -263,12 +263,19 @@ export const LEG_JOINTS = ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpL
 /**
  * Which part of the body each bone moves with when the feet are set on the
  * ground: 0 the hips (lowered), 1-3 the left thigh, shin and foot, 4-6 the
- * right ones, 7 the rest above the hips (leaned).
+ * right ones, 7 the rest above the hips (leaned), 8 the neck and 9 the head
+ * (turned toward what the person looks at: webgpu/gaze.ts).
  */
-const LEG_GROUP: Record<string, number> = { Hips: 0, LeftUpLeg: 1, LeftLeg: 2, LeftFoot: 3, LeftToeBase: 3, RightUpLeg: 4, RightLeg: 5, RightFoot: 6, RightToeBase: 6 };
+const LEG_GROUP: Record<string, number> = { Hips: 0, LeftUpLeg: 1, LeftLeg: 2, LeftFoot: 3, LeftToeBase: 3, RightUpLeg: 4, RightLeg: 5, RightFoot: 6, RightToeBase: 6, Neck: 8, Head: 9, HeadTop_End: 9 };
 
-/** A person's legs for the feet on hills: joints per row (LEG_JOINTS, 4 floats each), each bone's group, the ankles' rest height. */
-export type Legs = { joints: Float32Array; groups: number[]; restAnkle: number };
+/**
+ * Where a person bends to look at something: the bones of the spine (above
+ * the hips), the neck and the head, and each one's joint at rest (model metres).
+ */
+export type Upper = { bones: [number, number, number]; rest: [number[], number[], number[]] };
+
+/** A person's legs for the feet on hills: joints per row (LEG_JOINTS, 4 floats each), each bone's group, the ankles' rest height; and the joints it looks round with. */
+export type Legs = { joints: Float32Array; groups: number[]; restAnkle: number; upper?: Upper };
 
 /**
  * Every clip of the set retargeted to a person, as animation.ts's texture
@@ -289,8 +296,10 @@ function legsFor(r: ReturnType<typeof retargeter>, rows: number): Legs & { idx: 
     const i = r.keys.indexOf(k);
     return i >= 0 ? r.rest[i].elements[13] : 0;
   };
+  const bones = ["Spine", "Neck", "Head"].map((k) => r.keys.indexOf(k)) as Upper["bones"];
   return {
     idx,
+    upper: bones.every((b) => b >= 0) ? { bones, rest: bones.map((b) => r.rest[b].elements.slice(12, 15)) as Upper["rest"] } : undefined,
     joints: new Float32Array(rows * LEG_JOINTS.length * 4),
     groups: r.keys.map((k) => LEG_GROUP[k] ?? 7),
     restAnkle: Math.min(ankle("LeftFoot"), ankle("RightFoot")),
@@ -313,7 +322,7 @@ export async function bakeClipsGently(person: Skeleton, clips: ClipSet) {
     bakeClip(r, person, clips, name, data, legs);
     await new Promise((done) => setTimeout(done, 0));
   }
-  return { data, legs: { joints: legs.joints, groups: legs.groups, restAnkle: legs.restAnkle } as Legs };
+  return { data, legs: { joints: legs.joints, groups: legs.groups, restAnkle: legs.restAnkle, upper: legs.upper } as Legs };
 }
 
 function bakeClip(r: ReturnType<typeof retargeter>, person: Skeleton, clips: ClipSet, name: string, data: Uint16Array, legs?: Legs & { idx: number[] }) {
