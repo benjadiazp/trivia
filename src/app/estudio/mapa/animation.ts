@@ -27,6 +27,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import MESHY_LEGS from "@/data/meshy-legs.json";
+import { OFF_MIDDLE, holdStaff } from "./staff";
+import { withProstrate } from "./prostrate";
 import { bakeClipsGently, type ClipSet, type Legs, type Skeleton, type Track, type Upper } from "./mixamo";
 
 /** `once`: baked with its last frame, played a single time and held (a fall). */
@@ -116,9 +118,16 @@ export function animTexture(anim: AnimData, rig?: unknown, key?: string) {
       : fetch(anim.file)
           .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
           .then((buffer) => {
-            const data = new Uint16Array(buffer);
+            let data = new Uint16Array(buffer);
+            const joints = key ? (MESHY_LEGS as Record<string, { rest: number[][]; upper?: number[][]; arms: number[][] }>)[key] : undefined;
+            if (key && joints) {
+              holdStaff(key, data, anim, joints.arms[0]);
+              data = withProstrate(key, data, anim);
+              // One whose model stands beside its own middle is brought to it.
+              const off = OFF_MIDDLE[key];
+              if (off) for (let m = 0; m < data.length; m += 12) for (const [i, d] of [[3, off[0]], [11, off[1]]]) data[m + i] = THREE.DataUtils.toHalfFloat(THREE.DataUtils.fromHalfFloat(data[m + i]) - d);
+            }
             const texture = halfTexture(data, anim.bones, rows);
-            const joints = key ? (MESHY_LEGS as Record<string, { rest: number[][]; upper?: number[][] }>)[key] : undefined;
             if (joints) texture.userData.legs = legsOfBones(data, anim.bones, rows, joints.rest, joints.upper);
             return texture;
           });

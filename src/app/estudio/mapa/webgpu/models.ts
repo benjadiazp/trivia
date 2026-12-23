@@ -82,6 +82,7 @@ import { PROCEDURAL } from "../buildings";
 import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } from "../animation";
 import { LEG_JOINTS, type Legs } from "../mixamo";
 import { LOOKERS, LOOK_ROWS, createGaze } from "../gaze";
+import { OFF_MIDDLE, boneStaff } from "../staff";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
 import { snowLies } from "./weather";
@@ -1884,7 +1885,7 @@ export function createGpuModels(
         // What a generic person may carry, on the near levels (webgpu/kit.ts), or an alias wears on all of them.
         if (texture && dressable(model)) {
           const height = MODELS[model].meters[1];
-          const kit = baseOf(model) !== model ? wornPart(model, height, body, level) : level < L - 1 ? kitPart(height, body) : null;
+          const kit = baseOf(model) !== model ? wornPart(model, height, body, level) : level < L - 1 ? kitPart(height, body, false, OFF_MIDDLE[model]) : null;
           if (kit) parts.push(kit);
         }
         const lvl: Level = { parts, draws: [], anim: texture ? anim : undefined, texture: texture ?? undefined };
@@ -1922,6 +1923,7 @@ export function createGpuModels(
             // Its fronds' grey tips, green (webgpu/sway.ts).
             if (model === "date-palm") material.userData.fronds = true;
             if ("metalness" in material) material.metalness = Math.min(material.metalness, 0.3);
+            boneStaff(model, mesh.geometry, mesh.matrixWorld);
             parts.push({ geometry: mesh.geometry, material, local: mesh.matrixWorld.clone() });
           });
           return { parts, texture };

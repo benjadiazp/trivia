@@ -16,12 +16,12 @@ type Point = [number, number, number];
 /**
  * Where the staff is on each model as made (metres): its foot, its top and
  * the middle of the fist round it; how far from that line it still is the
- * staff; and above which height all of it is (a crook).
+ * staff, and how far where it bends (only what a face joins to it); and above which height all of it is (a crook).
  */
-export const STAFFS: Record<string, { foot: Point; top: Point; fist: Point; radius: number; crook?: number }> = {
-  "israelite-man": { foot: [0.257, 0.005, 0.205], top: [0.275, 1.125, 0.262], fist: [0.29, 0.955, 0.27], radius: 0.035 },
-  "israelite-shepherd": { foot: [0.24, 0.07, 0.06], top: [0.32, 1.2, 0.185], fist: [0.3, 1.05, 0.19], radius: 0.05, crook: 1.13 },
-  "israelite-elder": { foot: [0.99, 0.7, 0.37], top: [0.06, 1.24, -0.06], fist: [0.16, 1.05, -0.025], radius: 0.045 },
+export const STAFFS: Record<string, { foot: Point; top: Point; fist: Point; radius: number; bends: number; crook?: number }> = {
+  "israelite-man": { foot: [0.257, 0.005, 0.205], top: [0.298, 1.125, 0.262], fist: [0.29, 0.955, 0.27], radius: 0.045, bends: 0.055 },
+  "israelite-shepherd": { foot: [0.235, 0.0, 0.05], top: [0.32, 1.2, 0.185], fist: [0.3, 1.05, 0.19], radius: 0.05, bends: 0.06, crook: 1.13 },
+  "israelite-elder": { foot: [0.99, 0.7, 0.37], top: [0.06, 1.24, -0.06], fist: [0.16, 1.05, -0.025], radius: 0.045, bends: 0.2 },
 };
 // Meshy's rig (scripts/models/meshy-legs.mjs): the chest, the left arm from the shoulder down, and the hand's end.
 const CHEST = 3;
@@ -42,15 +42,38 @@ export function boneStaff(model: string, geometry: THREE.BufferGeometry, local: 
   const pos = geometry.getAttribute("position");
   const v = new THREE.Vector3();
   const on = new THREE.Vector3();
+  const mine = new Uint8Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     let lead = 0;
     for (let c = 1; c < 4; c++) if (weight.getComponent(i, c) > weight.getComponent(i, lead)) lead = c;
     if (index.getComponent(i, lead) !== ARM[2]) continue;
     v.fromBufferAttribute(pos as THREE.BufferAttribute, i).applyMatrix4(local);
-    if (!(s.crook && v.y > s.crook && v.x > s.fist[0] - 0.06) && line.closestPointToPoint(v, true, on).distanceTo(v) > s.radius) continue;
-    index.setXYZW(i, STAFF, 0, 0, 0);
-    weight.setXYZW(i, 1, 0, 0, 0);
+    if (!(s.crook && v.y > s.crook && v.z > s.fist[2] - 0.1) && line.closestPointToPoint(v, true, on).distanceTo(v) > s.radius) continue;
+    mine[i] = 1;
   }
+  // It isn't quite straight, and its foot may follow a man's: clear of the hand, what a face joins to it is staff too.
+  const tris = geometry.index;
+  const fist = new THREE.Vector3(...s.fist);
+  if (tris)
+    for (let round = 0, more = true; more && round < 12; round++) {
+      more = false;
+      for (let t = 0; t < tris.count; t += 3) {
+        const c = [tris.getX(t), tris.getX(t + 1), tris.getX(t + 2)];
+        const n = mine[c[0]] + mine[c[1]] + mine[c[2]];
+        if (n === 0 || n === 3 || c.some((i) => v.fromBufferAttribute(pos as THREE.BufferAttribute, i).applyMatrix4(local).distanceTo(fist) < 0.18)) continue;
+        for (const i of c) {
+          v.fromBufferAttribute(pos as THREE.BufferAttribute, i).applyMatrix4(local);
+          if (mine[i] || line.closestPointToPoint(v, true, on).distanceTo(v) > s.bends) continue;
+          mine[i] = 1;
+          more = true;
+        }
+      }
+    }
+  for (let i = 0; i < pos.count; i++)
+    if (mine[i]) {
+      index.setXYZW(i, STAFF, 0, 0, 0);
+      weight.setXYZW(i, 1, 0, 0, 0);
+    }
   index.needsUpdate = weight.needsUpdate = true;
 }
 

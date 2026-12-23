@@ -37,6 +37,7 @@
 // Illustration, not from the Bible: the numbers of people, where they stand,
 // the altars' and the boats' look, the routes, the exact seconds.
 import * as THREE from "three";
+import { PROSTRATE } from "./prostrate";
 import { METER } from "./units";
 import { setCelestialOverride } from "./sky";
 import { LAKE_RAISE, SHIP_DRAFT, drawnSea, layOnWaves, leanOf, setSeaWeather, waterCuts, type FootCut, type HullCut, type HullRide } from "./water";
@@ -336,12 +337,9 @@ export function createTales(g: TaleContext) {
         const o = list[n++];
         put(o, x, z, Math.atan2(ax - 14 * unit - x, az - z) + (hash(i, 5) - 0.5) * 0.4, scale);
         // "Al ver aquello, todo el pueblo ... cayó rostro a tierra" (18:39): each
-        // as the fire takes hold, down flat on the face. Their models have no
-        // clip for it, so they lean over from the feet, slow at first as a body
-        // gives way.
-        const from = 12.2 + hash(i, 13) * 1.3;
-        const down = clamp01((t - from) / 0.9) ** 2;
-        o.tilt = down > 0 ? [(Math.PI / 2) * 0.98 * down, (hash(i, 14) - 0.5) * 0.12 * down] : undefined;
+        // as the fire takes hold, onto their knees and down on their faces
+        // (prostrate.ts, on the story's clock).
+        o.clip = { name: PROSTRATE, start: 12.2 + hash(i, 13) * 1.3 };
       }
     } else if (scene === "cloud") {
       const [sx, sz] = at(SUMMIT);
