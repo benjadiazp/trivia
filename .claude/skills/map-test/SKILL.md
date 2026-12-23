@@ -71,6 +71,27 @@ switch (freeze and memory over rounds of years).
     killed at the next start.
   - Stop any server you started yourself (`npm run serve`, `wrangler dev`)
     as soon as you are done with it.
+- **On Windows** (the owner's PC, GTX 1080 Ti; since 2026-12-22) the same
+  commands work, from Git Bash or PowerShell. What differs:
+  - Load is a percentage: the busier of CPU and GPU (GPU use scaled by its
+    clock, from `nvidia-smi`), read before and after each scenario with the
+    bench's own tab closed. Noisy from 25 (`--quiet`), refused over 85
+    (`--max-load`). Work that others start and end inside a scenario is not
+    seen: use `--runs 3`.
+  - `GPU ms` is the whole pass (on the Mac, and in `?depurar`'s panel, it
+    leaves out what is drawn before the sea's copy). The report also gives
+    the GPU clock: compare GPU ms only at like clocks.
+  - It prints the adapter, and stops if Chrome draws in software.
+  - The Mac's baselines mean nothing here (`--save-baseline` won't
+    overwrite them). A map that never settled in 90 s is marked noisy.
+  - Only the processes a run wrote down as its own are ever killed.
+- **Two builds compared**: serve each on its own port, then
+  `npm run bench:mapa -- --url http://localhost:3015 --name before --only a,b --runs 3 --uncapped --no-profiler --max-minutes 60 --save-baseline bench/results/before.json`,
+  the same with the other port, `--name after` and `after.json`, and
+  `npm run bench:mapa -- --compare bench/results/before.json --with bench/results/after.json`
+  (measures nothing, exits 1 on a regression). With `--url` the commit in the
+  report is the folder's the bench ran from: `--name` says which build it was.
+  Stop the servers after.
 - `--quick`: two WebGPU scenarios, shorter, for an inner loop. One Chrome
   serves the whole run, a tab per scenario (`--fresh-chrome` for one each).
 - Every frame scenario first waits for the map to settle (tiles in, no new

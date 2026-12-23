@@ -33,4 +33,4 @@ The tools also run alone (`node scripts/bench-map/perf/hitch.mjs --url … --vie
 `chunks.mjs .next/static/chunks`, `assets.mjs public <dirs>`, `glb.mjs public/models`,
 `lodtris.mjs public/models`: bundle and asset sizes;
 `resolve.mjs`, `charpos.mjs chunk.js:pos`, `stacks.mjs`: names through source maps;
-`matrix.sh`: the bench matrix (zsh).
+`matrix.sh`: the bench matrix (zsh; on Windows `bash matrix.sh` in Git Bash).

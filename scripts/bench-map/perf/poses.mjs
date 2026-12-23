@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 import { guard } from "../guard.mjs";
+import { TMP } from "../machine.mjs";
 
 await guard(process.argv.slice(2));
 const args = process.argv.slice(2);
@@ -17,7 +18,7 @@ const opt = (n, f) => {
   return i >= 0 ? args[i + 1] : f;
 };
 const URL_ = opt("url", "http://localhost:3083");
-const OUT = opt("out", "/tmp/look");
+const OUT = opt("out", `${TMP}/look`);
 const RENDERER = opt("renderer", "webgpu");
 const PARAMS = opt("params", "");
 const EVAL = opt("eval", null);

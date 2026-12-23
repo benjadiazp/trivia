@@ -4,8 +4,8 @@
 import { launchChrome, openPage, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
-import { loadavg } from "node:os";
 import { guard } from "../guard.mjs";
+import { machineLoad } from "../machine.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
 const args = process.argv.slice(2);
@@ -83,6 +83,6 @@ while (Date.now() < until) {
 const loaf = await page.eval(`(window.__loaf || []).map((e) => [Math.round(e.startTime), Math.round(e.duration)]).sort((a, b) => b[1] - a[1]).slice(0, 8)`);
 await page.close();
 await c.stop();
-const out = { net: NET, load: +loadavg()[0].toFixed(2), marks, kinds: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, { n: v.n, MB: +(v.bytes / 1e6).toFixed(2), enc: [...v.enc].join(",") }])), loafTop: loaf, firstModelMs: timeline.find((t) => t[1] === "models")?.[0], lastBeforeSettled: timeline.filter((t) => t[0] < (marks.settled ?? 1e9)).length };
+const out = { net: NET, load: +(await machineLoad()).value.toFixed(2), marks, kinds: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, { n: v.n, MB: +(v.bytes / 1e6).toFixed(2), enc: [...v.enc].join(",") }])), loafTop: loaf, firstModelMs: timeline.find((t) => t[1] === "models")?.[0], lastBeforeSettled: timeline.filter((t) => t[0] < (marks.settled ?? 1e9)).length };
 console.log(JSON.stringify(out, null, 1));
 if (opt("out", null)) writeFileSync(opt("out"), JSON.stringify(out, null, 1));

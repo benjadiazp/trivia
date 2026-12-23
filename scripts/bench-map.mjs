@@ -16,7 +16,11 @@
 //   npm run bench:mapa -- --only jerusalen-1km,jerusalen-calle --renderers webgpu
 //   npm run bench:mapa -- --build           build first
 //   npm run bench:mapa -- --url http://localhost:3055   a server already running (another build)
+//   --name before                 names the run in its files and report. With --url the commit
+//                                 shown is this folder's, not the served build's: name the build here
+//   --compare a.json --with b.json   compares two saved runs (a before, b after) and measures nothing
 //   npm run bench:mapa -- --wait-quiet      wait for load < 4.5 (--quiet N) before each scenario
+//                                           (Windows: under 25 % busy; machine.mjs LIMITS)
 //   npm run bench:mapa -- --compare bench/baseline.json   exit 1 on a regression (--threshold 10 %)
 //   npm run bench:mapa -- --save-baseline   also write bench/baseline.json
 //   npm run bench:mapa -- --no-profiler     ?medir instead of ?depurar (no GPU timestamps)
@@ -29,7 +33,7 @@
 //                                 leak when the heap after a collection grows
 //                                 more than 60 MB from the second round to the last
 //   --quick                       two WebGPU scenarios, shorter (an inner loop)
-//   --max-load 12 / --force       refuse to start over this 1-min load (or mark noisy and go)
+//   --max-load 12 / --force       refuse to start over this 1-min load (or mark noisy and go; Windows: 85 % busy)
 //   --max-minutes 20, --scenario-minutes 4   wall-clock caps
 //   --hold-minutes 10   after this, the lock is handed on between scenarios when others wait
 //   --fresh-chrome                a new Chrome per scenario (one serves the run by default)
@@ -62,11 +66,11 @@
 // Results: bench/results/<date>T<time>-<commit>.json and .md (git-ignored). A
 // scenario that started with the load average at --quiet (4.5: the owner's own apps keep this machine at ~2.5-3.3 idle) or more, or ended 2 over it, is marked noisy.
 import { execSync, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { loadavg } from "node:os";
-import { chromePath, deviceFrom, idleChrome, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { adapterOf, chromePath, deviceFrom, idleChrome, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
 import { guard, killTree, shareBenchLock, track } from "./bench-map/guard.mjs";
+import { LIMITS, LOAD_MEASURE, WINDOWS, gpuNow, machineLoad, otherServers } from "./bench-map/machine.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -93,6 +97,7 @@ const MAX_MINUTES = Number(opt("max-minutes", 20));
 const SCENARIO_MINUTES = Number(opt("scenario-minutes", 4));
 const RUNS = Number(opt("runs", 1));
 const THRESHOLD = Number(opt("threshold", 10));
+const NAME = opt("name", null);
 // Chrome for Testing (chrome.mjs chromePath; `npm run bench:chrome` installs
 // it), or --chrome <binary> / $BENCH_CHROME. Resolved before anything is
 // served, so a missing install fails at once; handed to the tools this runs
@@ -105,7 +110,7 @@ process.env.BENCH_CHROME = CHROME;
 const DEVICE = deviceFrom(args);
 const WIDTH = DEVICE.width;
 const HEIGHT = DEVICE.height;
-const QUIET = Number(opt("quiet", 4.5));
+const QUIET = Number(opt("quiet", LIMITS.quiet));
 // Rounds of years in the year switch, and the heap growth over them (MB,
 // first round to last, after a forced collection) --compare calls a leak.
 const ROUNDS = Number(opt("rounds", 4));
@@ -127,7 +132,17 @@ const TOOLS = {
 };
 const TOOL = Object.keys(TOOLS).find((k) => TOOLS[k]);
 
-const load1 = () => loadavg()[0];
+// The Mac's baselines and this machine's are kept apart: a --save-baseline
+// with no name writes bench/baseline.json there and its own file on Windows,
+// and one kind never overwrites the other. Checked before anything runs.
+const PLATFORM = WINDOWS ? "win32" : null;
+const BASELINE = flag("save-baseline") ? opt("save-baseline", WINDOWS ? "bench/baseline-windows.json" : "bench/baseline.json") : null;
+if (BASELINE && existsSync(BASELINE) && (JSON.parse(readFileSync(BASELINE, "utf8")).machine.platform ?? null) !== PLATFORM) {
+  console.error(`${BASELINE} was measured on another kind of machine: give --save-baseline another name`);
+  process.exit(1);
+}
+// On Windows the profiler's GPU time is that of the whole pass (PAGE, wholePass).
+const WHOLE_PASS = WINDOWS && !flag("no-profiler");
 const sh = (cmd) => {
   try {
     return execSync(cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -158,6 +173,29 @@ window.B = (() => {
   const B = {
     sleep,
     async fresh() { await sleep(300); },
+    // The GPU time of the whole pass. The water copies the frame drawn so far,
+    // for which three ends the render pass and begins it again with the same
+    // two timestamps: the second start overwrites the first, and all that was
+    // drawn before the copy goes untimed (plans/estudio/water.md, "The
+    // seabed's copy"). Here the second half writes only its end.
+    wholePass() {
+      const be = d().renderer.backend;
+      // A copy each: three hands every pass the same object, so a pass begun
+      // in the middle of another would leave its own slots in it.
+      const init = be.initTimestampQuery;
+      be.initTimestampQuery = function (type, uid, descriptor) {
+        init.call(this, type, uid, descriptor);
+        const w = descriptor.timestampWrites;
+        if (w) descriptor.timestampWrites = { querySet: w.querySet, beginningOfPassWriteIndex: w.beginningOfPassWriteIndex, endOfPassWriteIndex: w.endOfPassWriteIndex };
+      };
+      const copy = be.copyFramebufferToTexture;
+      be.copyFramebufferToTexture = function (texture, context, rectangle) {
+        const data = this.get(context);
+        const w = data.currentPass && data.descriptor?.timestampWrites;
+        if (w) data.descriptor.timestampWrites = { querySet: w.querySet, endOfPassWriteIndex: w.endOfPassWriteIndex };
+        return copy.call(this, texture, context, rectangle);
+      };
+    },
     async go(year, place, distance) {
       mapa.setYear(year);
       await sleep(3000);
@@ -271,8 +309,8 @@ window.B = (() => {
 
 const waitQuiet = async () => {
   const until = Date.now() + 60 * 60 * 1000;
-  while (load1() >= QUIET && Date.now() < until) {
-    process.stdout.write(`  waiting for a quiet machine (load ${load1().toFixed(1)})\r`);
+  for (let load = await machineLoad(); load.value >= QUIET && Date.now() < until; load = await machineLoad()) {
+    process.stdout.write(`  waiting for a quiet machine (load ${load.text})\r`);
     await sleep(10000);
   }
   process.stdout.write(" ".repeat(60) + "\r");
@@ -371,26 +409,26 @@ async function main() {
     await c.stop();
   };
   const cleanup = () => {
-    if (chrome?.proc.pid) killTree(chrome.proc.pid, "SIGKILL");
-    if (server?.pid) killTree(server.pid);
+    // Only while they run: Windows may have given a finished one's number to another process.
+    const running = (p) => p?.pid && (!WINDOWS || (p.exitCode === null && p.signalCode === null));
+    if (running(chrome?.proc)) killTree(chrome.proc.pid, "SIGKILL");
+    if (running(server)) killTree(server.pid);
   };
   try {
     if (TOOL) return await runTool(commit + dirty);
     const { version } = await startChrome();
     const machine = {
       date: new Date().toISOString(),
+      ...(NAME ? { name: NAME } : {}),
       commit: commit + dirty,
       url: BASE,
       params: PARAMS || undefined,
       nitidez: NITIDEZ,
       chrome: version.Browser,
-      load: loadavg().map((x) => round(x, 2)),
+      load: (await machineLoad()).list,
+      ...(WINDOWS ? { platform: PLATFORM, loadMeasure: LOAD_MEASURE, ...(WHOLE_PASS ? { gpuTime: "whole pass" } : {}) } : {}),
       // Other servers on 30xx share the machine (another agent's map, the owner's dev server).
-      servers: sh("lsof -nP -iTCP -sTCP:LISTEN")
-        .split("\n")
-        .filter((l) => /:30\d\d\b/.test(l))
-        .map((l) => l.replace(/\s+/g, " ").split(" ").slice(-2).join(" "))
-        .filter((l) => !l.includes(`:${PORT} `)),
+      servers: otherServers(PORT),
       gpu: null,
       warm: WARM,
       secs: SECS,
@@ -418,9 +456,10 @@ async function main() {
             console.log(`skipping the rest: not enough of --max-minutes ${MAX_MINUTES} left`);
             break;
           }
-          const loadStart = load1();
+          const before = await machineLoad();
+          const loadStart = before.value;
           const label = `${sc.id} ${renderer}${variant ? ` ${variant}` : ""}${RUNS > 1 ? ` #${run + 1}` : ""}`;
-          process.stdout.write(`${label.padEnd(36)} load ${loadStart.toFixed(1)} … `);
+          process.stdout.write(`${label.padEnd(36)} load ${before.text} … `);
           const page = await openPage(await startChrome(), WIDTH, HEIGHT, DEVICE);
           let out;
           // The page's errors (an exception, a console error, a lost GPU device), kept with the result.
@@ -445,13 +484,18 @@ async function main() {
             await waitForMap(page);
             await page.eval(PAGE);
             step = "WebGPU adapter";
-            if (!machine.gpu)
-              machine.gpu = await page.eval(`(async () => { const a = await navigator.gpu?.requestAdapter(); return a ? [a.info?.vendor, a.info?.architecture, a.info?.description].filter(Boolean).join(" ") || "adapter" : "no WebGPU adapter"; })()`);
+            if (!machine.gpu) {
+              machine.gpu = await adapterOf(page);
+              if (WINDOWS) process.stdout.write(`adapter: ${machine.gpu} … `);
+            }
+            if (WHOLE_PASS) await page.eval(`B.wholePass()`);
             step = "setup";
             await page.eval(`(async () => { ${sc.setup} })()`);
             step = "settle";
             // Tiles in, textures made, cards and budgeted work done: what is measured is the steady state.
-            settle = await page.eval(`window.__settle()`);
+            // The owner's PC needs over the 30 s that do on the Mac when others use it
+            // (cold shaders): it was timed while still building.
+            settle = await page.eval(`window.__settle(3000, ${WINDOWS ? 90000 : 30000})`);
             if (!settle.settled) console.log(`  not settled after ${settle.ms} ms: ${JSON.stringify(settle)}`);
             const got = await page.eval(`window.mapa.scene.debug().renderer.isWebGPURenderer ? "webgpu" : "webgl"`);
             if (got !== renderer) throw new Error(`asked for ${renderer}, got ${got}`);
@@ -494,7 +538,16 @@ async function main() {
               step = "warm and measure";
               if (sc.motion !== "still") await page.eval(`B.orbit(true)`);
               await page.eval(`B.sleep(${WARM * 1000})`);
-              out = summarize(await page.eval(`B.measure(${SECS})`));
+              // The card's clock while measured (Windows): it follows the work, and at
+              // a lower clock the same frame takes longer.
+              const clocks = [];
+              const clock = WINDOWS ? setInterval(() => gpuNow().then((g) => g && clocks.push(g.clock)), 2000) : 0;
+              try {
+                out = summarize(await page.eval(`B.measure(${SECS})`));
+              } finally {
+                clearInterval(clock);
+              }
+              if (clocks.length) out.gpuClockMHz = median(clocks);
               // Which post effects ran (package 5's ablation: a gated effect prices at ~0 where it was idle).
               out.post = await page.eval(`(() => { const p = mapa.scene.debug().post?.debug(); return p ? { bloom: p.bloomOn, rays: +p.rays.toFixed(2), shimmer: +p.shimmer.toFixed(2), ao: p.aoOn, film: +p.film.toFixed(2), scale: p.passScale, upscale: p.upscale, warming: mapa.scene.debug().post?.warming, shadowSkips: mapa.scene.debug().shadows?.skipped } : null; })()`).catch(() => null);
             }
@@ -507,6 +560,7 @@ async function main() {
             }
             })()]);
           } catch (e) {
+            if (e.fatal) throw e; // software drawing: every other scenario would fail the same way
             // What the page showed (e.g. the map's own «no pudo preparar los gráficos»).
             const shown = await Promise.race([page.eval(`document.body?.innerText.replace(/\s+/g, " ").slice(0, 200)`).catch(() => null), sleep(3000).then(() => "(page did not answer)")]);
             out = { error: String(e.message ?? e), step, shown };
@@ -516,27 +570,31 @@ async function main() {
             await page.close();
             if (failed || flag("fresh-chrome")) await stopChrome();
           }
-          const loadEnd = load1();
+          // On Windows the load is read at once, not over a minute: let this tab's own work end first.
+          if (WINDOWS) await sleep(1500);
+          const after = await machineLoad();
+          const loadEnd = after.value;
           // The bench's own Chrome lifts the load by about one while it runs,
           // so the end is allowed more: noisy is someone else's work.
-          const noisy = loadStart >= QUIET || loadEnd >= QUIET + 2;
-          results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, load: [round(loadStart, 2), round(loadEnd, 2)], noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
+          // On Windows a map that never settled counts as noisy too: it was still building.
+          const noisy = loadStart >= QUIET || loadEnd >= QUIET + LIMITS.rise || (WINDOWS && settle?.settled === false);
+          results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, load: [round(loadStart, 2), round(loadEnd, 2)], ...(WINDOWS ? { loadCpuGpu: [before.list, after.list] } : {}), noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
           console.log(out.error ? `error: ${out.error} (at: ${out.step}; page: ${out.shown})` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
         }
     await stopChrome();
     // The machine's load at the end too: what the numbers were measured under.
-    machine.loadEnd = loadavg().map((x) => round(x, 2));
+    machine.loadEnd = (await machineLoad()).list;
     const report = { machine, results };
     mkdirSync("bench/results", { recursive: true });
-    const stem = `bench/results/${machine.date.slice(0, 16).replace(":", "")}-${commit}${dirty}`;
+    const stem = `bench/results/${machine.date.slice(0, 16).replace(":", "")}-${NAME ? `${NAME.replace(/[^\w.-]+/g, "_")}-` : ""}${commit}${dirty}`;
     writeFileSync(`${stem}.json`, JSON.stringify(report, null, 2));
     const md = markdown(report);
     writeFileSync(`${stem}.md`, md);
     console.log(`\n${md}\nWritten ${stem}.json and .md`);
     if (flag("save-baseline")) {
       // --save-baseline bench/baseline-uncapped.json keeps another configuration's.
-      const file = opt("save-baseline", "bench/baseline.json");
+      const file = BASELINE;
       mkdirSync("bench", { recursive: true });
       writeFileSync(file, JSON.stringify(slim(report), null, 2) + "\n");
       console.log(`Written ${file}`);
@@ -561,7 +619,7 @@ const slim = (report) => ({
 
 function markdown({ machine, results }) {
   const lines = [
-    `Map benchmark ${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.loadEnd ? ` → ${machine.loadEnd.join(" ")}` : ""}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} ${machine.phone ? `(phone proxy, CPU ÷${machine.throttle})` : "at 1×"}${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}${machine.memoria && machine.memoria !== "auto" ? `, memoria ${machine.memoria}` : ""}.`,
+    `Map benchmark ${machine.name ? `«${machine.name}» (${machine.url}) ` : ""}${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.loadEnd ? ` → ${machine.loadEnd.join(" ")}` : ""}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} ${machine.phone ? `(phone proxy, CPU ÷${machine.throttle})` : "at 1×"}${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}${machine.loadMeasure ? ` (load: ${machine.loadMeasure}; above, CPU then GPU)` : ""}${machine.gpuTime ? ", GPU ms of the whole pass" : ""}${machine.memoria && machine.memoria !== "auto" ? `, memoria ${machine.memoria}` : ""}.`,
     "",
     "| Scenario | Renderer | fps | mean | p50 | p95 | p99 | >20 ms | LoAF ms/s | longest | GPU ms | CPU parts (ms) | draws | tris | GPU MB | heap MB | load |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -586,6 +644,8 @@ function markdown({ machine, results }) {
     const parts = p ? Object.entries(p.cpuMs).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(", ") : "";
     lines.push(`| ${r.scenario}${r.variant ? ` ${r.variant}` : ""} | ${r.renderer} | ${r.fps} | ${r.frameMs.mean} | ${r.frameMs.p50} | ${r.frameMs.p95} | ${r.frameMs.p99} | ${r.frameMs.over20}% | ${r.loaf.perSecMs} | ${r.loaf.longestMs} | ${p?.gpuMs ?? ""} | ${parts} | ${p?.draws ?? ""} | ${p ? `${p.trisK}k` : ""} | ${r.state.gpuMemMB ?? ""} | ${r.state.heapMB ?? ""} | ${load} |`);
   }
+  const clocks = results.filter((r) => r.gpuClockMHz);
+  if (clocks.length) lines.push("", `GPU clock while measured (MHz): ${clocks.map((r) => `${r.scenario}${r.variant ? ` ${r.variant}` : ""} ${r.gpuClockMHz}`).join(", ")}. The clock follows the work: frames held to 60 a second run at a low one, so compare GPU ms only at like clocks, or measure with --uncapped.`);
   const top = results.filter((r) => r.loaf?.scripts?.length && r.loaf.perSecMs > 50);
   if (top.length) {
     lines.push("", "Long animation frames, by script (ms a second):");
@@ -615,9 +675,9 @@ function compare(base, now) {
   };
   const old = byKey(base.results);
   let regressions = 0;
-  console.log(`\nAgainst ${base.machine.commit} (${base.machine.date.slice(0, 16)}, load ${base.machine.load?.join(" ")}):`);
+  console.log(`\nAgainst ${base.machine.name ? `«${base.machine.name}», ` : ""}${base.machine.commit} (${base.machine.date.slice(0, 16)}, load ${base.machine.load?.join(" ")}):`);
   // Frames held to 60 against uncapped ones, or with the profiler against without, compare nothing.
-  for (const k of ["uncapped", "profiler", "memoria", "nitidez", "phone", "throttle"]) if ((base.machine[k] ?? null) !== (now.machine[k] ?? null)) console.log(`  warning: ${k} differs (baseline ${base.machine[k]}, now ${now.machine[k]})`);
+  for (const k of ["uncapped", "profiler", "memoria", "nitidez", "phone", "throttle", "gpu", "gpuTime"]) if ((base.machine[k] ?? null) !== (now.machine[k] ?? null)) console.log(`  warning: ${k} differs (baseline ${base.machine[k]}, now ${now.machine[k]})`);
   for (const [k, r] of byKey(now.results)) {
     const b = old.get(k);
     if (!b) continue;
@@ -691,14 +751,14 @@ async function runTool(commit) {
       process.exitCode = r.status;
     }
   };
-  const md = [`${TOOL} ${new Date().toISOString().slice(0, 16)}, ${commit}, ${renderer}${DEVICE.phone ? `, phone proxy (402×874 at 3×, memoria baja, CPU ÷${DEVICE.throttle})` : ""}${params ? ` ${params}` : ""}, load at start ${loadavg().map((x) => round(x, 2)).join(" ")}`];
+  const md = [`${TOOL} ${new Date().toISOString().slice(0, 16)}, ${commit}, ${renderer}${DEVICE.phone ? `, phone proxy (402×874 at 3×, memoria baja, CPU ÷${DEVICE.throttle})` : ""}${params ? ` ${params}` : ""}, load at start ${(await machineLoad()).list.join(" ")}${WINDOWS ? ` (${LOAD_MEASURE})` : ""}`];
   const rows = [];
   for (let n = 0; n < RUNS; n++)
     for (const item of TOOLS[TOOL]) {
       await shareBenchLock(args);
       if (flag("wait-quiet")) await waitQuiet();
       const out = `${stem}-${item}${RUNS > 1 ? `-${n + 1}` : ""}.json`;
-      console.log(`\n${TOOL} ${item}${RUNS > 1 ? ` #${n + 1}` : ""} (load ${load1().toFixed(1)})`);
+      console.log(`\n${TOOL} ${item}${RUNS > 1 ? ` #${n + 1}` : ""} (load ${(await machineLoad()).text})`);
       if (TOOL === "first-minute") {
         run("firstminute.mjs", ["--out", out, ...(item === "orbit" ? ["--orbit"] : []), "--secs", String(opt("secs", 60)), ...(flag("profile") ? ["--profile"] : [])]);
         const runs = JSON.parse(readFileSync(out, "utf8"));
@@ -739,6 +799,16 @@ async function runTool(commit) {
   writeFileSync(`${stem}.md`, text);
   if (TOOL !== "probe") console.log(`\n${text.split("\n").filter((l) => l.startsWith("|")).join("\n")}`);
   console.log(`\nWritten ${stem}.md and its JSON`);
+}
+
+// Two saved runs compared: no Chrome, no server, no turn at the lock.
+if (opt("with", null)) {
+  if (!opt("compare", null)) {
+    console.error("--with <after.json> needs --compare <before.json>");
+    process.exit(1);
+  }
+  const [before, after] = [opt("compare"), opt("with")].map((f) => JSON.parse(readFileSync(f, "utf8")));
+  process.exit(compare(before, after) ? 1 : 0);
 }
 
 main().catch((e) => {
