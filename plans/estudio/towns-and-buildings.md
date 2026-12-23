@@ -388,6 +388,7 @@ presses, carts, threshing floor, courtyards).
 - **Guards**: Roma has its own soldiers at any year, Greek towns before Rome a
   Greek watchman.
 - **After a year change**, on the phone proxy (busy PC, two openings of each):
-  the name tags' index was 101-235 ms in one step and is now under the steps
-  worth listing; the roads' index 43-211 ms -> 27-57 ms a step.
+  the name tags' index was 101-235 ms in one step and the roads' 43-211 ms;
+  neither is among a change's 12 slowest steps now. The tags are the same as
+  before at Jerusalén (-1000, 30) and Babilonia (-539).
 
