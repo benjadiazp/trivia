@@ -50,6 +50,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Post-processing and shadows
 
+- The shadow pieces' bounds (`castPieces.ts`) are fixed when made, while `regroundWall` moves a far town's wall: harmless today (a town near the camera is built again), wrong if that changes. 2026-12-22. S.
 - Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. Not started in wave 2 (2026-12-22): no time left, and no way to hold it to the budget on a busy GPU. `webgpu/post.ts`, `webgpu/weather.ts`.
 - Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide). Measured on the quiet PC, 2026-12-23 (GTX 1080 Ti, 1470×745, medians of 3 uncapped runs, `--ablate sombras=1`): 1 km 5.5 -> 6.8 ms (p95 6.0 -> 7.7), street 5.7 -> 6.4 (p95 6.2 -> 7.7), storm 5.2 -> 5.7; 50-130 MB more GPU memory. Still to do: the same on the M5, and `?sombraslejos=512`.
 - With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
@@ -66,6 +67,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Towns and buildings
 
+- Tall bases on the steepest ground are lower but not gone: Rabá has 570 over 2.7 m true, and on Jerusalén's south slope big houses still end in a sharp wedge downhill. Rabá, Bet-san, Samaria and Cesarea de Filipo have no yards or terraces between houses (Greek houses have their court inside). Next: a lower terrace or an earth bank at the downhill corner. 2026-12-23. M. `townBuild.ts` `footing`, `townYards.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
 - After a year change on the phone proxy the farmland's step ("after towns") is still 18-51 ms. 2026-12-23. S. `farmland.ts` `setTowns`, `scene.ts` `afterTownsSteps`.
 - No model is a Greek soldier: Greek towns before Rome have an unarmed watchman (`greek-man`) at the gates. A model needs Meshy credits. 2026-12-23. S. `townPlan.ts` `guardOf`.

@@ -395,17 +395,17 @@ presses, carts, threshing floor, courtyards).
 
 ### Towns and buildings, fifth round (2026-12-23)
 
-Heights below are true metres (what is drawn near the camera is 1.5 times that).
+Heights near the camera are drawn 1.5 times the true ones; each is marked.
 
 - **Houses on steep ground.** They stood on two-step stone bases wider than
   themselves, "towers on pyramids". Now a house is dug into the hill (at most
-  half its height or 3 m drawn; less where its court is inside it), its door
-  goes to the lower side where the street runs over 1.8 m above it, and its
+  half its height, or 3 m drawn; less where its court is inside it), its door
+  goes to the lower side where the street runs over 1.8 m (drawn) above it, and its
   base is as wide as the house; over 2.2 m drawn it is a lower storey with
   small windows (`sinkOf`, `TURNED`, townStanding.ts; `KIND.cellar`). At
-  30 E.C., of 131,800 houses, bases over 2 m went from 3,035 to 1,813 and over
-  2.7 m from 1,553 to 835; the tallest from 8.3 to 6.7 m (Rabá, still the
-  steepest). No house was taken away for its slope: which stand must not
+  30 E.C., of 131,800 houses, bases over 2 m (true) went from 3,035 to 1,813
+  and over 2.7 m from 1,553 to 835; the tallest from 8.3 to 6.7 m. Rabá is
+  still the steepest, with 570 over 2.7 m. There is no cap on a base. No house was taken away for its slope: which stand must not
   depend on how fine the ground is.
 - **Yards between neighbours** (townYards.ts, Levantine houses only): a
   terrace, a wall to the street with a way in, a wall behind, now and then a
@@ -413,15 +413,23 @@ Heights below are true metres (what is drawn near the camera is 1.5 times that).
   seeded draws, and only for towns near the camera (`skipYards`, `stale`;
   built from 4 km in, shown from 2.5 km). Perspicacia «Casa»: the yard was
   part of the house, and houses stood close enough to walk from roof to roof.
-  Jerusalén gets 10,738 blocks, and no wall in a house or a street.
+  Jerusalén gets 10,738 blocks. Checked at 30 E.C.: of
+  29,217 walls none reaches over 30 cm into a house or 50 cm into a street
+  (the floors were not checked), and one yard thing stands in a wall.
 - **No house in another in the grown towns** (`packHousesSteps`): each is tried
   as the box it is drawn as, then smaller, then a little further on. In
   another house, 3,312 -> 0 of 14,257 at 30 E.C. and 17,392 -> 0 of 74,796 at
   -539; in a street, 2,361 -> 0 and 10,301 -> 0. Houses in all: 14,282 and
-  75,184 before.
+  75,184 before (Babilonia 16,372 -> 16,725; the most lost: Hazor 302 -> 267,
+  Belén 164 -> 146). The ground they cover fell 7-8 %, part of it the old
+  overlaps. Building them takes longer: in Node on a busy PC 2.4 -> 6.2 s for
+  all of 30 E.C. and 10.5 -> 20 s for -1000 (in the worker in the app); not
+  timed on a quiet one. No figure of the 21 story scenes ends in a house or a
+  yard wall in its years.
 - **The temple mount's foot** (rockFoot.ts): rock and loose blocks along the
   walls, clear of the gates; courses and blocks of another tone down to the
-  ground (they stopped at the court's base before). The masonry's wide
+  ground (they stopped at the court's base before): the mount goes
+  from 22,430 to 37,364 triangles. The masonry's wide
   variation is laid across each face: laid over the ground it drew every
   tall wall in upright streaks.
 - **Shadow pieces** (castPieces.ts): cut twice, by squares of 160 m for the
