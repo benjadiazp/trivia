@@ -744,7 +744,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
           })
           .ElseIf(kind.lessThan(3.5), () => {
             const bloom = smoothstep(0.3, 0.42, season).mul(smoothstep(0.52, 0.6, season).oneMinus());
-            col.assign(mix(vec3(0.14, 0.25, 0.09), vec3(0.22, 0.3, 0.55), bloom.mul(n2.mul(0.4).add(0.35))));
+            // Flax in flower: a pale blue haze over the green. (Bluer and
+            // thicker, a field by the shore at Cesarea read as a pond.)
+            col.assign(mix(vec3(0.14, 0.25, 0.09), vec3(0.27, 0.33, 0.44), bloom.mul(n2.mul(0.45).add(0.12))));
           })
           .ElseIf(kind.lessThan(4.5), () => {
             const r1 = sin(vM.mul(6.2832)).mul(0.5).add(0.5);
