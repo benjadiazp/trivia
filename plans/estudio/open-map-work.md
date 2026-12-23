@@ -133,16 +133,16 @@ in budgeted steps, the WebGL path's leftovers).
 ### Stories
 
 - Cine: React's part is done (one model list a frame); frames of 94-150 ms remain when a story opens, changes step or enters Cine, from the map's own drawing. ui (2026-12-23). M. `scene.ts`, `story.ts`.
-- Shots for more steps: many lesser-known steps still have none. Pablo's arrival in Roma was left out: it needs a street of the city and his rented house. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
+- Shots for more steps (stories.md, "Moments set out in data"): 20 got theirs on 2026-12-23. Still bare, by who is likely to ask for them: the boy Jesús in the temple (its court stands ~55 m over the ground: `tableau.ts` puts people on the ground), Nazaret's cliff, the demons and the pigs (no pig model); Jacob's return, the twelve sons; Refidim's rock and Amalec, Meribá; Pablo's stops on the way to Roma. S each. `src/data/tableaux.json`, `src/data/journeys.json`.
+- Seen from near in Roma, people are cut into blocks of ~15 cm: it lies ~240 units from the map's origin, where a copy's place plus its vertices run out of 32-bit precision. Pablo's house is filmed from 15 m for this. Any far town at street level has it. Found 2026-12-23. M. `webgpu/models.ts` (add the camera's offset before the vertices).
+- Town houses and walls appear huge in front of the camera for some seconds after a cut to a place just loading (Sicar, Betania), then settle. Found 2026-12-23. M. `towns.ts`, `terrain.ts`.
+- A story person drawn with `visible: false` keeps the name tag: `inspect.ts` `storyTargets` doesn't look at it. `stages.ts` leaves Lázaro out of its list instead. S. `inspect.ts`.
+- The sea's waves run against the wind they are given (phase k·x + ωt). Noticed 2026-12-23, not checked further. S. `webgpu/water.ts`, `waterWaves.ts`.
 - The owner's call (stories.md, "Accounts staged"): the seven graded steps; the Hebrew and Latin wording of the title on the stake; the empty stake; the dove; the stairway's look. 2026-12-23. S. `journeys.json`, `stages.ts`.
-- Left weak in the staged accounts: Lázaro's stiff wrapped figure, the caves' flat mouths, José's clothes (Génesis 41:42), no hand writing at the feast and no Daniel to pick out (stories.md, "Accounts staged"). 2026-12-23. M. `stages.ts`, `babylon.ts`.
 - A cut to a filmed step takes one frame of 100-295 ms, old and new steps alike; cause not found (the profile had no samples in it). Found 2026-12-23. M. `webgpu/models.ts`, `scene.ts`.
 - Props of the staged accounts are made while the map opens (26-48 ms): make them in idle time instead. S. `stages.ts`.
 - The Flood: designed (stories.md, "The Flood"), nothing built. Needs the owner's yes and eight new texts. L. new story module.
 - In 'Calma una tormenta' the wake close astern is still flat patches (2026-12-22). S. `webgpu/water.ts`. And the map-test skill should say that one `seek` is enough now.
-- Jonás's ship in the storm shows its whole hull over a trough at some moments, as if it hovered, and sits in foam at others: the sea runs on its own clock under a frozen story second, and the ship takes the sea's height at its middle only. Seen in both builds (37d29f5 and wave 4), and both looks in one opening of the current one, 2026-12-23. S-M. `water.ts` `floatShip`, `rideHeight`.
-- In the baptism, at the moment of immersion Juan is a bent shape seen from behind and Jesús only a tag over the water; from that low camera the Jordán reads as a wide lake. Seen 2026-12-23. S. `stages.ts`.
-- A staged account's spot is a fixed point: a town that grows can cover it (Menfis grew over José's chariot, moved 2026-12-23). `check:mapa` could refuse a stage inside a town's outline. S. `scripts/check-atlas.mjs`, `stages.ts`.
 
 ### UI
 

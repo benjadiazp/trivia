@@ -286,7 +286,7 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   babylon.ts `createBabylon`): secure (dusk), siege (camps, the canal fills,
   the water falls), feast (the hall at real size lit from inside, the
   vessels, the Aramaic letters appearing right to left on the plaster
-  opposite the lampstand; no hand), writing (the wise men, Daniel comes in,
+  opposite the lampstand, a hand writing them), writing (the wise men, Daniel comes in,
   the words in the TNM's spelling appear under the letters), wade (96
   Persian soldiers down the riverbed and in by the palace's river gate),
   taken (into the court and the streets, the hall goes dark; no fighting
@@ -400,7 +400,7 @@ text changed.
 |---|---|---|---|
 | Betel, «La escalera» | Night; Jacob lies with his head on a stone; the stairway goes up from the ground and fades; in the morning the stone stands as a pillar | Génesis 28:11, 12, 18 | The look of the stairway (plain steps of light), the spot, that the pillow and the pillar are drawn as one long stone. Not shown: the angels, what was above, the oil |
 | José, «Primer ministro» | José in a chariot, men ahead, people bowing | Génesis 41:42, 43 (its note: the cry asked for honour) | The place (open ground 150 m south of Menfis, toward it), how many |
-| «Bautismo» | Jesús wades in, Juan puts him wholly under, he comes up, a dove comes down, he goes to the bank | Mateo 3:13-16; Lucas 3:22; Perspicacia «Bautismo» (immersion) | The stretch of river, the morning hour, that nobody else is seen; the dove is drawn half as big again |
+| «Bautismo» | Jesús wades in, Juan puts him wholly under, he comes up, a dove comes down, he goes to the bank | Mateo 3:13-16; Lucas 3:22; Perspicacia «Bautismo» (immersion) | The stretch of river, the hour, the plants of the bank, that nobody else is seen; the dove is drawn half as big again |
 | «Resucita a Lázaro» | A cave outside the village with a stone; men take it away; Jesús looks up, calls; Lázaro comes out bound in linen | Juan 11:38-44; Perspicacia «Tumba conmemorativa» | How the stone moves, the crowd's number |
 | «Arrestado en Getsemaní» | Jesús kneels; three sleep apart; the crowd comes with torches; Judas goes up to him. It ends before the kiss | Mateo 26:36-49; Lucas 22:41; Juan 18:3 | The olive trees (Perspicacia: "probably" an olive grove), the full moon (14 nisán) |
 | «Muere y resucita» | The stake with its title and nobody on it, a stake at each side, the city wall behind; then the garden tomb open at dawn, the round stone aside, two women coming | Juan 19:18-20, 41; Mateo 27:60; 28:1, 2; Perspicacia «Tumba conmemorativa» | The board, the wording in Hebrew and Latin (below), an empty stake. Not shown: the angel |
@@ -432,14 +432,12 @@ text changed.
   than tall. The clip `bow` is upright again a second in: hold it by moving
   its start with t. Near a river, with the sun ahead, its reflection crosses
   the picture as a soft white glow: put the sun behind the camera (the baptism
-  is set at 8:30 for this; no account gives the hour).
+  is set at 15:30 for this; no account gives the hour).
 - **A town that grows can swallow a scene.** Menfis did, on the same day, and
   the chariot drove through walls. After any change of a town's size, look at
-  the staged steps near it: `SPOTS` are fixed points. No check does this yet.
-- **Still weak** (a review of the pictures): Lázaro's wrapped figure is stiff,
-  a prop and not a person; the caves' mouths look flat; José wears a coloured
-  robe, not fine linen and a gold chain; the feast shows no hand writing and
-  its king and Daniel can't be picked out; the two women at the tomb are alike.
+  the staged steps near it: `SPOTS` are fixed points. `check:mapa` refuses a
+  scene or a tableau inside a town's outline in its step's year
+  (`stageSpots.mjs` `townAt`; true only for the outline, not a single house).
 - **Also filmed:** Capernaúm and Corinto (establish, then nearer). Éfeso was
   tried and left out: from above it is a plain round town, with no theatre or
   harbour in sight.
@@ -464,6 +462,73 @@ text changed.
   (110-295 ms in the build before this one). Why is not known: the profile
   had no samples inside that frame. Making the props adds 26-48 ms
   while the map opens (42-62 before the boulders shared their spheres).
+
+### What was weak, made better (2026-12-23, wave 5)
+
+- **Ships ride the sea as drawn.** `water.ts` keeps a copy of the waves' sum
+  on the CPU and lays each hull on it (height, pitch and roll over its whole
+  length), so a frozen second shows the hull in the water. Drafts:
+  `SHIP_DRAFT` 2.4 m, `BOAT_DRAFT` 0.3 m (0.5 drew water over the planks).
+- **The baptism:** both from the side: Juan stands beside Jesús and lays him
+  back under the water, rings spread, the bank with its thicket behind
+  (Jeremías 12:5; Perspicacia, «Jordán»). The spot asks the river as it is
+  painted where its edge is (`ctx.inRiver`, `SHORE` 9 m out), so a change of
+  its width moves it.
+- **The tombs** are one surface with a way in that goes dark. **Lázaro** is a
+  person who walks out, bound in strips with a cloth round his face (Juan
+  11:44): the alias `lazaro`. He is not in the list before he comes out, since
+  a hidden copy keeps its name tag.
+- **José** (`jose-gobernante`): white linen, a gold chain (Génesis 41:42), in
+  the chariot beside its driver, who is part of the model `chariot-egypt` and
+  had been taken for him.
+- **The feast:** `belsasar` is dressed as a king and has his tag; the fingers
+  of a man's hand write each letter (Daniel 5:5; lfb 627); Daniel, white-haired,
+  comes in and is filmed near.
+- **Ours, not in the text:** the baptism's hour (15:30) and plants; the hand's
+  size (8 times life, to be seen from the hall) and that it fades in and out;
+  Belsasar's crown and purple; Daniel's blue robe; the shape of José's chain,
+  that he stands at the driver's side; Lázaro's steps; the rock's shape.
+- **Cost:** no more than before: the travel part of a frame stays at 0.1 ms or
+  less and the models at 0.5-0.8 ms (profiler, 1280×720); 60 a second held once
+  the place is loaded. No quiet benchmark was run.
+
+### Moments set out in data (2026-12-23)
+
+`tableau.ts` and `src/data/tableaux.json`, effect `{ type: "tableau", id }`:
+who stands where, facing where, holding which clip, walking to where, between
+which seconds, round a spot and a bearing. For a step whose text is one moment
+and needs no script; what happens one thing after another stays in `stages.ts`.
+`check:mapa` checks its models, its place and that no town's outline of that
+year covers it (`inTown` where it should be in one).
+
+| Step | What is shown | Verses | Ours, not in the text |
+|---|---|---|---|
+| Llega a Canaán; Altar cerca de Betel | An altar of unhewn stones, Abrahán praying, his people and tents | Génesis 12:7, 8; Éxodo 20:25 (unhewn: the later law) | Who stands by |
+| Vive en Hebrón | Tents under big trees, flocks | Génesis 13:18 | Terebinths and oaks: the kind is not said |
+| Melquisedec | Bread and wine; he speaks, Abrán before him with the spoil | Génesis 14:17-20 | His white robe and gold band; the spot south of Salem |
+| Pacto en Beer-Seba | Abrahán plants a young tamarisk by a well | Génesis 21:33 | Who watches |
+| Lo venden | José in his tunic only, nine brothers, merchants with camels, who then take him off | Génesis 37:23-28; Rubén was away (37:29) | Which way they go |
+| Salen de Egipto | Moisés, Aarón and Míriam ahead of families and flocks | Éxodo 12:37, 38 | About 100 people stand for all |
+| Guilgal | Twelve stones, Josué, the camp and tabernacle behind | Josué 4:19-24 | The ring they stand in, the spot in the camp's open ground |
+| Los cuervos; La viuda | Elías with ravens and bread; the widow, her son, bread and jars before the town | 1 Reyes 17:6, 10-16 | The mat. No brook is drawn at Kerit |
+| Jonás huye | Jonás goes down to the shore, a ship waiting | Jonás 1:3 | The beach and its boats |
+| Huyen a Egipto | José leads a donkey with María | Mateo 2:14 | The donkey: Mateo names none. The child is not seen |
+| Primer milagro | Six stone jars, full of wine; Jesús, María, servants, guests | Juan 2:1-11 | A shelter outside the village instead of the house |
+| La mujer samaritana | Jesús seated at the well, the woman before him, people coming | Juan 4:6, 7, 30 | The well's frame |
+| El hijo de la viuda | The bier carried out, Jesús touches it, the young man sits up | Lucas 7:12-15 | |
+| Da de comer a 5.000 | Groups seated on green ground, bread shared, twelve baskets | Marcos 6:39-43 | About 150 people stand for all |
+| «Tú eres el Cristo» | Pedro speaks to Jesús, the others round them | Mateo 16:15, 16 | |
+| La transfiguración | Jesús in light, Moisés and Elías speaking with him, the three disciples | Mateo 17:1-8 | The glow; Moisés and Elías appear at a cut. The cloud and the white clothes are not shown |
+| Zaqueo | Zaqueo up in a sycamore fig, Jesús looks up | Lucas 19:3-5 | |
+| Camino a Emaús | Three walk side by side | Lucas 24:13-15 | The meal is not shown |
+| Llega a Roma | A street, Pablo before a house speaking to people seated, a soldier by him | Hechos 28:16, 30, 31 | That they are at the door and not inside; Timoteo there (Filipenses 1:1, written in Roma) |
+
+- **Traps met.** `pray` kneels. Only the main characters and some aliases have
+  the clip `sit`: the others stay standing. A model of ours with a name shows
+  its tag, so a passer-by must be one with none. In Roma keep the camera 14 m
+  or more away (`open-map-work.md`, Stories: vertices in blocks).
+- **Cost:** 70-230 draws and 3-9 M triangles, as the staged accounts; the most
+  is Zaqueo's tree (9.4 M). Nothing is made until its step.
 
 ## The Flood: a design, nothing built
 
