@@ -705,9 +705,13 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // The low shrubs beyond those that stand round the view's centre
       // (groundCover.ts): dark dots of their size, coming in as those thin
       // out, so the patch they stand in has no edge to see; gone where a dot
-      // is under a pixel.
-      const scrubK = smoothstep(0.08, 0.5, length(ground.sub(scrubRound.xy)).div(scrubRound.z)).oneMinus().mul(scrubRound.w).oneMinus()
-        .mul(smoothstep(0.00003, 0.00008, px).oneMinus()).mul(sandK.oneMinus()).mul(inTown.oneMinus()).mul(rock.oneMinus()).mul(wayAll.oneMinus()).toVar();
+      // is under a pixel. From low on a hill that is soon, and the shrubs that
+      // stand hide the ground between them: there the ground takes their
+      // colour instead, while the real ones show.
+      const dots = smoothstep(0.00003, 0.00008, px).oneMinus().toVar();
+      const beyond = smoothstep(0.08, 0.5, length(ground.sub(scrubRound.xy)).div(scrubRound.z)).oneMinus().mul(scrubRound.w).oneMinus().toVar();
+      layer(beyond.mul(scrubRound.w).mul(dots.oneMinus()).mul(patchN.mul(0.35).add(0.1)).mul(sandK.oneMinus()).mul(inTown.oneMinus()).mul(rock.oneMinus()).mul(wayAll.oneMinus()), vec3(0.11, 0.125, 0.055), tLitter, 0.95);
+      const scrubK = beyond.mul(dots).mul(sandK.oneMinus()).mul(inTown.oneMinus()).mul(rock.oneMinus()).mul(wayAll.oneMinus()).toVar();
       If(scrubK.greaterThan(0.01), () => {
         // One to a cell of 1.9 m, off its middle.
         const p = groundN.mul(5300).toVar();

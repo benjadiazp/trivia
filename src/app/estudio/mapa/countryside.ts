@@ -443,6 +443,9 @@ export function createCountryside(ctx: CountrysideContext) {
     return null;
   };
 
+  /** Water as drawn now (sceneLand.ts underWater), or the lake itself. */
+  const wet = (x: number, z: number) => ctx.isLake(x, z) || ctx.hamlets.inWater(x, z);
+
   /**
    * Open ground outside a walled town for a workplace: not in a field, on a
    * road, a street out of a gate, the town's own spots (threshing floor,
@@ -457,12 +460,12 @@ export function createCountryside(ctx: CountrysideContext) {
       const d = town.r + (from + Math.floor(k / 8) * 30) * METER;
       const x = town.x + Math.cos(a) * d;
       const z = town.z + Math.sin(a) * d;
-      if (ctx.farmland.parcelAt(x, z) || ctx.isLake(x, z)) continue;
+      if (ctx.farmland.parcelAt(x, z) || wet(x, z)) continue;
       const g = ctx.ecology.sample(x, z);
       if (g.water > (want.water ?? 0.1) || g.slope > (want.fits ? 0.45 : 0.3) || (want.fits && !want.fits(g))) continue;
       if (want.taken?.some((o) => Math.hypot(o.x - x, o.z - z) < 40 * METER)) continue;
       // A big one: its corners off the fields and the water too.
-      if (size && [0, 1, 2, 3, 4, 5].some((i) => ctx.farmland.parcelAt(x + Math.cos(i * 1.047) * size, z + Math.sin(i * 1.047) * size) || ctx.isLake(x + Math.cos(i * 1.047) * size, z + Math.sin(i * 1.047) * size))) continue;
+      if (size && [0, 1, 2, 3, 4, 5].some((i) => ctx.farmland.parcelAt(x + Math.cos(i * 1.047) * size, z + Math.sin(i * 1.047) * size) || wet(x + Math.cos(i * 1.047) * size, z + Math.sin(i * 1.047) * size))) continue;
       if (ctx.ecology.roadDistance(x, z) < 12 * METER + size) continue;
       let blocked = false;
       for (const t of towns) {
@@ -479,7 +482,7 @@ export function createCountryside(ctx: CountrysideContext) {
   /** A place found on coarser ground: still level and dry on the ground there is now? */
   const stillFits = (s: { x: number; z: number }) => {
     const g = ctx.ecology.sample(s.x, s.z);
-    return g.water <= 0.35 && g.slope <= 0.5;
+    return g.water <= 0.35 && g.slope <= 0.5 && !wet(s.x, s.z);
   };
   // Workplaces found, by town and kind (the search reads the ecology: once a year's layout).
   let spotsOf = -1;
@@ -821,8 +824,8 @@ export function createCountryside(ctx: CountrysideContext) {
       homesKey = key;
       homes = round.flatMap((h) =>
             h.dwellings
-              // On the ground there is now: not on a bank the coarse map doesn't have.
-              .filter((w) => ctx.ecology.sample(w.x, w.z).slope < 0.24)
+              // On the ground there is now: not on a bank the coarse map doesn't have, nor in water.
+              .filter((w) => ctx.ecology.sample(w.x, w.z).slope < 0.24 && !wet(w.x, w.z))
               .map((w): ModelInstance => {
                 const g = ctx.ecology.sample(w.x, w.z);
                 const at = { position: new THREE.Vector3(w.x, ctx.groundAt(w.x, w.z), w.z), yaw: w.yaw, scale: 1 };

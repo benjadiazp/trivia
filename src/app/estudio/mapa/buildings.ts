@@ -920,6 +920,14 @@ function quarry(level: number) {
       const x1 = -E + ((i + 1) * 2 * E) / m;
       b.face(cap(x0, (k + 1) / 2), cap(x0, k / 2), cap(x1, k / 2), cap(x1, (k + 1) / 2), pick(worn));
     }
+  // Down into the ground all round the cap: where the hill is gentler than
+  // the cap or falls away, no daylight under its edge.
+  const skirt = (p: number[], q: number[]) => b.face(p, [p[0], -6, p[2]], [q[0], -6, q[2]], q, pick(fresh));
+  for (let i = 0; i < m; i++) skirt(cap(-E + ((i + 1) * 2 * E) / m, 1), cap(-E + (i * 2 * E) / m, 1));
+  for (let k = 0; k < 2; k++) {
+    skirt(cap(-E, (k + 1) / 2), cap(-E, k / 2));
+    skirt(cap(E, k / 2), cap(E, (k + 1) / 2));
+  }
   // The floor and the waste heaped before it.
   const rows = level === 2 ? [-3.4, 1.4, 4.6, 8.2] : [-3.4, -1.2, 1, 2.4, 3.7, 5.2, 6.8, 8.4];
   const cols = level === 2 ? 4 : level === 1 ? 6 : 10;
@@ -938,6 +946,15 @@ function quarry(level: number) {
       const p = (x: number, z: number) => [x, heap(x, z), z];
       b.face(p(x0, rows[r]), p(x0, rows[r + 1]), p(x1, rows[r + 1]), p(x1, rows[r]), rows[r + 1] <= lip ? pick(["#b3a17c", "#b8a681"]) : pick(worn));
     }
+  // Its toe and its sides too, where the slope falls faster than the heap.
+  const edge = W - 0.2;
+  const toe = rows[rows.length - 1];
+  const on = (x: number, z: number) => [x, heap(x, z), z];
+  for (let c = 0; c < cols; c++) skirt(on(-edge + (c * 2 * edge) / cols, toe), on(-edge + ((c + 1) * 2 * edge) / cols, toe));
+  for (let r = 0; r + 1 < rows.length; r++) {
+    skirt(on(-edge, rows[r]), on(-edge, rows[r + 1]));
+    skirt(on(edge, rows[r + 1]), on(edge, rows[r]));
+  }
   // Squared blocks waiting on the floor, one of them on another, one on its rollers.
   const block = (x: number, z: number, long: number, deep: number, high: number, lift = 0) => b.box(x, heap(x + long / 2, z + deep / 2) - 0.15 + lift, z, x + long, heap(x + long / 2, z + deep / 2) + high + lift, z + deep, pick(fresh), 0.05);
   block(-4.6, 0.3, 1.9, 0.9, 0.8);

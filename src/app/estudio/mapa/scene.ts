@@ -1612,6 +1612,8 @@ export async function createMapScene(
     lastCreation = seconds;
     prof.end("creation");
     prof.begin("camp");
+    // Elim's palms and pools stand in every year, but not before Adán.
+    camp.setShown(!today && !pv);
     const campNow = performance.now() / 1000;
     if (camp.update(controls.target, sky.hour, lifeOn && !today, campNow - lastCamp)) requestRender();
     lastCamp = campNow;
