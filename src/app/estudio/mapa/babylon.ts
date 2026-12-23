@@ -677,7 +677,7 @@ export function createBabylon(ctx: BabylonContext) {
     });
 
   // --- The people: fixed lists per stage, moved in place.
-  const make = (model: string, dynamic = true): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic });
+  const make = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true });
   const NOBLES = ["babylonian", "babylonian", "merchant", "israelite-woman", "babylonian", "babylonian", "israelite-woman", "merchant"];
   // Hall frame (metres) to world.
   const hallAt = (lx: number, lz: number, y = 0.3) => {
@@ -711,14 +711,17 @@ export function createBabylon(ctx: BabylonContext) {
       const across = ((i % 3) - 1) * 0.3;
       const lx = c.at[0] + (long ? across * c.w : f * c.w);
       const ly = c.at[1] + (long ? f * c.d : across * c.d);
-      const t = make("tent", false);
+      // Moving copies, though they stay where they are: they are stood on the
+      // ground every frame (`settle`), and a still copy moved in place is not
+      // sent again. They floated or sank while the relief changed.
+      const t = make("tent");
       const [x, z] = world(lx, ly);
       t.position.set(x, 0, z);
       t.yaw = long ? Math.PI / 2 : 0;
       tents.push(t);
       if (i % 3 === 1) fires.push(world(lx + 12, ly + 6));
       for (let k = 0; k < 2; k++) {
-        const m = make("soldier-persia", false);
+        const m = make("soldier-persia");
         const [mx, mz] = world(lx + 8 + k * 2, ly + (ci + k) * 1.5);
         m.position.set(mx, 0, mz);
         m.yaw = ((i * 37 + k * 91) % 628) / 100;
@@ -727,7 +730,7 @@ export function createBabylon(ctx: BabylonContext) {
     }
   }
   const diggers = Array.from({ length: 24 }, (_, i) => {
-    const m = make("soldier-persia", false);
+    const m = make("soldier-persia");
     const [x, z] = world(CANAL_MOUTH[0] - 120 - (i % 12) * 30, CANAL_MOUTH[1] - 60 + (i < 12 ? -42 : 42));
     m.position.set(x, 0, z);
     m.yaw = i < 12 ? Math.PI : 0;
