@@ -180,3 +180,36 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   On the timeline an approximate year is a short, pale tick, with a thin line
   over its span. Looked at in WebGPU Chrome: the cards of Tabor, Belén and
   Rabá, the open timeline, `?persona=debora-2`, two stories.
+- **Names, tags and cards (2026-12-23).**
+  - *A card closes when what it shows leaves the map* (`checkOpen` in
+    `inspect.ts`): asked when the year or the story's people change, and when
+    the camera is 50 km away from it (or twice as far as a wide view looks). A territory is judged at once; a building or a person once the
+    year's towns stand, or as soon as the view is 50 km away from it. A place's
+    card closes when the timeline leaves the place's years.
+  - *Which name wins.* The names of the map (`sceneLabels.ts`) keep their spot;
+    a building's or person's tag in the way goes up over them, at most 80 px,
+    or leaves (what was tapped stays; a story's people stack, two or three of
+    them). A tag stands over the far edge of what it names. A
+    town is named only if its dot can be seen, and a name with no pill (seas,
+    lands, territories) keeps off every dot, moving a little if it must.
+    Within 30 km a region's name gives way to its towns'. A land is named
+    once: the territory's name, the land's or the place's, in that order. With
+    "Territorios" on, a joint name («Iturea y Traconítide») still stands beside
+    its parts' own.
+  - *A territory's card* lights its shape without "Territorios" on too
+    (`emph` in `ground.ts` was multiplied by the layer's strength), and
+    «Ver todo el territorio» frames it.
+  - *Timeline on a phone*: the slider has a line of its own.
+  - *Notes* on the place and story cards: smaller, paler, behind a thin line;
+    the event's text is in the full ink.
+  - *Search by other names*: `aka` in `places.json` (78 names in 63 places,
+    each from a Perspicacia article or the TNM; Amman and Zerin are written
+    without the marks the article has, so they can be typed); `check:mapa` refuses one
+    that is another place's name (Rabá's Filadelfia).
+  - `npm run serve` starts wrangler again when `out/` is rebuilt.
+  - *Cost*: `labels` and `inspect` were measured while turning, old and new
+    builds in turn, with five agents on this PC. The runs differ among
+    themselves more than the builds do (medians: Jerusalén 30 E.C. from 1 km,
+    `labels` 0.2-3.1 ms before, 0.2-0.3 after; the Mediterranean 0.3-3.7
+    before, 0.3-8 after), so nothing can be said yet: measure again on a
+    quiet PC.
