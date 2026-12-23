@@ -326,10 +326,11 @@ export function createEcology(ctx: EcologyContext) {
   // Its middle and its four corners: a tile across the edge of two ground
   // tiles, or worked out on a fine one before the ultra one came, is worked
   // out again too (with a yes or no for the middle it kept the older heights,
-  // so what grew there depended on what had loaded first).
+  // so what grew there depended on what had loaded first). And the four
+  // corners of the 600 m beyond it that its hollows are read from.
   const fineness = (tx: number, tz: number) => {
     let sum = 0;
-    for (const [u, v] of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]]) sum += ctx.fineAt((tx + u) * ECO_TILE, (tz + v) * ECO_TILE);
+    for (const [u, v] of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1], [-1.2, -1.2], [2.2, -1.2], [-1.2, 2.2], [2.2, 2.2]]) sum += ctx.fineAt((tx + u) * ECO_TILE, (tz + v) * ECO_TILE);
     return sum;
   };
   const build = (tx: number, tz: number): Tile => buildTile(tx, tz, ecoHeights(ctx.heightAt, tx, tz), fineness(tx, tz), ++stamps, ctx);

@@ -21,15 +21,28 @@ export type Candidate = { x: number; z: number; model: string; yaw: number; scal
 
 const oasisAt = (lat: number, lon: number) => {
   let o = 0;
-  // Jericó's spring, En-guedí, Elim's twelve springs and seventy palms (Éxodo 15:27).
+  // Jericó's spring and En-guedí. (Elim's seventy palms are counted: campOasis.ts.)
   for (const [la, lo, km] of [
     [31.871, 35.444, 4],
     [31.461, 35.392, 1.5],
-    [29.31, 32.97, 2],
   ])
     o = Math.max(o, 1 - smooth(km * 0.4, km, Math.hypot((lat - la) * 111, (lon - lo) * 95)));
   return o;
 };
+
+/**
+ * Galilea's wooded hills (0-1), soft at the edges. They were full of trees,
+ * oaks among them (Perspicacia, «Galilea»), and today's photo is brown there
+ * (moisture ~0.3 round Nazaret) with a few forests planted on the tops: what
+ * grows and the ground under it (sceneLand.ts, webgpu/ground.ts) take this.
+ */
+export const GALILEE_HILLS = { lat: [32.52, 32.64, 33.05, 33.25], lon: [35.08, 35.18, 35.46, 35.54] } as const;
+export const galileeHills = (lat: number, lon: number) => {
+  const { lat: a, lon: o } = GALILEE_HILLS;
+  return smooth(a[0], a[1], lat) * (1 - smooth(a[2], a[3], lat)) * smooth(o[0], o[1], lon) * (1 - smooth(o[2], o[3], lon));
+};
+/** How moist they are at least. */
+export const HILLS_MOIST = 0.46;
 
 /** What grows wild at a point: each kind's weight, and how thickly trees stand (0-1). */
 function wildAt(f: Fields, x: number, z: number) {
@@ -58,11 +71,8 @@ function wildAt(f: Fields, x: number, z: number) {
   const bank = smooth(0.6, 0.75, f.water) * (1 - smooth(0.93, 0.97, f.water));
   const shore = 1 - smooth(0.7, 0.82, f.water);
   const oasis = oasisAt(lat, lon);
-  // Galilea's hills were full of trees, oaks among them (Perspicacia,
-  // «Galilea»). Today's photo is brown there (moisture ~0.3 round Nazaret),
-  // so they are at least this moist.
-  const galileeHills = levant * smooth(32.52, 32.64, lat) * (1 - smooth(33.05, 33.25, lat)) * smooth(35.08, 35.18, lon) * (1 - smooth(35.46, 35.54, lon));
-  const wooded = Math.max(f.moist, 0.46 * galileeHills);
+  const hills = galileeHills(lat, lon);
+  const wooded = Math.max(f.moist, HILLS_MOIST * hills);
   const big = levant * smooth(0.28, 0.6, wooded) * smooth(150, 450, h) * (1 - smooth(1500, 1800, h)) * (0.6 + 0.6 * smooth(32.3, 32.8, lat)) * (1 - jordan);
   const w = {
     cedar: lebanon * smooth(1150, 1500, h),
@@ -91,7 +101,7 @@ function wildAt(f: Fields, x: number, z: number) {
   for (const k of ["tamarisk", "poplar", "palm"] as const) w[k] *= shore;
   const wood = Math.max(jordan * 0.8 * shore, w.cedar * 0.6, w.juniper * 0.4, (w.oak + w.terebinth) * 0.55, w.olive * 0.22, w.sycamore * 0.12, w.tamarisk * 0.45, w.poplar * 0.5, w.palm * 0.6, (w.papyrus + w.reeds) * 0.9, w.acacia * 0.35, w.shrub * 0.18);
   const density = wood * (0.2 + 1.3 * grove) * (1 - smooth(0.55, 0.9, f.slope) * 0.6);
-  return { w, density };
+  return { w, density, hills };
 }
 
 const KINDS: [keyof NonNullable<ReturnType<typeof wildAt>>["w"], string, number, number][] = [
@@ -173,8 +183,8 @@ export function scatterTile(tx: number, tz: number, sample: (x: number, z: numbe
           const d = (3 + hash2(i, j, 40 + k) * 3) * METER;
           out.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, model: variantOf("reeds", hash2(i, j, 50 + k)), yaw: a * 5, scale: s * (0.7 + hash2(i, j, 60 + k) * 0.4), tilt, p: p * (1 + k * 0.05), density: wild.density });
         }
-      // Shrubs round the trees of the woods: the understory.
-      if (pick[0] !== "shrub" && pick[0] !== "papyrus" && pick[0] !== "reeds" && pick[0] !== "palm" && hash2(i, j, 7) < 0.35) {
+      // Shrubs round the trees of the woods: the understory, thicker in Galilea's hills.
+      if (pick[0] !== "shrub" && pick[0] !== "papyrus" && pick[0] !== "reeds" && pick[0] !== "palm" && hash2(i, j, 7) < 0.35 + 0.45 * wild.hills) {
         const a = hash2(i, j, 8) * Math.PI * 2;
         const d = (3 + hash2(i, j, 9) * 3) * METER * s;
         out.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, model: "shrub", yaw: a * 3, scale: 0.7 + hash2(i, j, 10) * 0.6, tilt, p: p * 1.1, density: wild.density });

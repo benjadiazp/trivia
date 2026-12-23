@@ -12,6 +12,9 @@ import { createFlora } from "./flora";
 import { createGrass } from "./grass";
 import { createGroundCover } from "./groundCover";
 import { createCountryside } from "./countryside"; // [countryside hook, row 29]
+import { SITES } from "./campLayout";
+import { oasisGreen } from "./campOasis";
+import { GALILEE_HILLS, HILLS_MOIST, galileeHills } from "./plantScatter";
 import { inRift as inRiftAt, riverTest } from "./terrain";
 import { METER } from "./models";
 import { stageGround } from "./stages";
@@ -109,6 +112,15 @@ export function createSceneLand(deps: SceneLandDeps) {
     for (const g of fineGrounds.list) if (g.at(lat, lon) != null) return 1;
     return 0;
   };
+  {
+    const { lat, lon } = GALILEE_HILLS;
+    gpu.hillsWest.value.fromArray(lon.map((l) => terrain.project(32.8, l)[0]));
+    gpu.hillsNorth.value.fromArray([...lat].reverse().map((l) => terrain.project(l, 35.3)[1]));
+  }
+  // Elim's springs (campOasis.ts): green ground round them.
+  const [elimX, elimZ] = terrain.project(...SITES.elim.center);
+  gpu.oasisMiddle.value.set(elimX, elimZ);
+  const springGreen = (x: number, z: number) => oasisGreen((x - elimX) / METER, (z - elimZ) / METER);
   const ecology = createEcology({
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     // Metres as the mesh has them (7× over units of 10 km).
@@ -235,6 +247,8 @@ export function createSceneLand(deps: SceneLandDeps) {
   // A hamlet's path is some 3 m narrower than a road.
   const wayDistance = (x: number, z: number) => Math.min(ecology.roadDistance(x, z), countryside.wayDistance(x, z) + 3 * METER);
   const noCover = (x: number, z: number) => noPlants(x, z) || wayDistance(x, z) < 5 * METER;
+  // As the woods take it (plantScatter.ts): Galilea's hills are not today's photo's.
+  const moistOf = (f: { moist: number; lat: number; lon: number }) => Math.max(f.moist, HILLS_MOIST * galileeHills(f.lat, f.lon));
   // Grass: thicker where moist (hollows, north slopes, near water), thin on
   // sand and steep rock, little under the Lebanon's cedars; in fields the
   // crops stand instead, weeds under olives and vines, a green fallow.
@@ -242,7 +256,8 @@ export function createSceneLand(deps: SceneLandDeps) {
     if (noPlants(x, z)) return 0;
     const f = ecology.sample(x, z);
     if (f.water > 0.5) return 0;
-    let d = Math.max(0, Math.min(0.95, 0.2 + f.moist * 0.95 - f.sand * 0.8)) * (1 - smoothstep(0.45, 0.8, f.slope) * 0.6);
+    let d = Math.max(0, Math.min(0.95, 0.2 + moistOf(f) * 0.95 - f.sand * 0.8)) * (1 - smoothstep(0.45, 0.8, f.slope) * 0.6);
+    d = Math.max(d, 0.9 * springGreen(x, z));
     d *= 1 - 0.6 * smoothstep(1250, 1600, f.h) * smoothstep(33.2, 33.4, f.lat);
     const c = farmland.cropAt(x, z);
     if (c.cover > 0) {
@@ -264,7 +279,7 @@ export function createSceneLand(deps: SceneLandDeps) {
       const c = farmland.cropAt(x, z);
       const open = c.kind === CROP.fallow ? 1 : 1 - smoothstep(0.1, 0.5, c.cover);
       // (A little on dry soil too, not on sand: Isaías 35:1.)
-      return { green: Math.max(Math.min(1, f.moist * 1.2 - f.sand), 0.16 * (1 - f.sand)) * open, water: f.water > 0.5 };
+      return { green: Math.max(Math.min(1, moistOf(f) * 1.2 - f.sand), 0.16 * (1 - f.sand)) * open, water: f.water > 0.5 };
     },
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: noCover,
@@ -295,9 +310,10 @@ export function createSceneLand(deps: SceneLandDeps) {
     landAt: (x, z) => {
       const f = ecology.sample(x, z);
       const c = farmland.cropAt(x, z);
-      return { green: Math.min(1, f.moist * 1.1), sand: f.sand, water: f.water > 0.5, open: 1 - smoothstep(0.15, 0.6, c.cover) };
+      return { green: Math.min(1, moistOf(f) * 1.1), sand: f.sand * (1 - springGreen(x, z)), water: f.water > 0.5, open: 1 - smoothstep(0.15, 0.6, c.cover) };
     },
     inTown: noCover,
+    round: (x, z, reach, shown) => gpu.scrubRound.value.set(x, z, reach, shown),
     gpu: gpu.coverNodeMaterial,
     work: deps.work,
   });
