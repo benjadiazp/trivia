@@ -630,6 +630,9 @@ export async function createMapScene(
   scene.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
+  // Kept by its module: a map left close down and opened again from afar
+  // would count its heights with the last one's relief (snow on every land).
+  fieldUniforms.fieldMeters.value = 10000 / 7 / relief;
 
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and
   // irradiance probes from the heights round the camera, in a worker.
