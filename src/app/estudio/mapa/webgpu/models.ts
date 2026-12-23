@@ -102,6 +102,10 @@ const MAX_DRAWS = 8192;
 // buffers they read are swapped (`bind`).
 const MIN_CAPACITY = 262144;
 const CAPACITY_STEP = 65536;
+// Slots kept at least for the still copies that come and go with the camera
+// (the plants): over Nazaret they go from 1,400 to 14,000 in a few seconds,
+// and with 4,096 the whole list was laid out again on the way.
+const LOOSE_ROOM = BUDGET.tier === "low" ? 8192 : 16384;
 const L = LEVELS.length;
 // The lists per model: the levels, then the cards (CARD), then the stand-ins (STAND).
 const CARD = L;
@@ -2030,6 +2034,8 @@ export function createGpuModels(
   let staysPut = false;
   /** The loose copies asked for and not placed yet (update does it). */
   let looseWanted: ModelInstance[] | null = null;
+  /** Those already put into the list drawn while another is placed. */
+  let looseShown: ModelInstance[] | null = null;
   const roomFor = (n: number, least: number) => Math.max(least, n * 2);
   function* placeSteps(base: ModelInstance[], loose: ModelInstance[], staged: boolean): Generator<unknown, void, undefined> {
     const statics: (ModelInstance | null)[] = [];
@@ -2054,7 +2060,7 @@ export function createGpuModels(
       // what they have left is still a fair share of it.
       const spare = capacity - statics.length - moving.length - driven.length;
       const fits = spare >= 8192 ? spare : Infinity;
-      const stillRoom = Math.min(roomFor(still, 4096) - still, Math.floor(fits * 0.8));
+      const stillRoom = Math.min(roomFor(still, LOOSE_ROOM) - still, Math.floor(fits * 0.8));
       const moveRoom = Math.min(roomFor(move, 1024) - move, Math.floor(fits * 0.2));
       for (let k = 0; k < stillRoom; k++) statics.push(null);
       for (let k = 0; k < moveRoom; k++) moving.push(null);
@@ -2064,8 +2070,9 @@ export function createGpuModels(
     const n = next.length;
     // A quarter more than is needed, to the next 65,536: a copy costs about
     // 200 bytes of buffers, and doubling at 419,431 copies (a year with a
-    // few more towns) took 103 MB for room nothing used (2026-12-23).
-    const room = n > capacity ? Math.max(MIN_CAPACITY, Math.ceil((n * 1.25) / CAPACITY_STEP) * CAPACITY_STEP) : capacity;
+    // few more towns) took 103 MB for room nothing used (2026-12-23). The
+    // quarter is of the copies: the plants' empty slots are room already.
+    const room = n > capacity ? Math.max(MIN_CAPACITY, Math.ceil(Math.max(n, (base.length + loose.length) * 1.25) / CAPACITY_STEP) * CAPACITY_STEP) : capacity;
     // The first list: nothing is drawn yet, written at once.
     if (!capacity) {
       build(room);
@@ -2105,6 +2112,13 @@ export function createGpuModels(
       }
       if (staged && k % PLACE_CHUNK === PLACE_CHUNK - 1) yield;
     }
+    // The loose ones may have changed slots meanwhile (update: patch).
+    if (staged && !grows)
+      for (const [from, to] of [[stillFrom, statics.length], [statics.length + movingFrom, statics.length + moving.length]])
+        for (let k = from; k < to; k++) {
+          const inst = next[k];
+          prev[k] = inst ? (slotAt(inst) ?? 0xffffffff) : 0xffffffff;
+        }
     // The swap, in one step: the new list goes in whole.
     if (grows) {
       yield* resizeSteps(room, { posYaw: p, scaleStretch: sc, tilts: t, info: inf, startState: st, play: pl, previous: prev });
@@ -2180,7 +2194,7 @@ export function createGpuModels(
    * crew gone still), the rest of the buffers left as they are. False when
    * they don't fit: the whole list is placed again, with more room.
    */
-  const patch = (list: ModelInstance[]) => {
+  const patch = (list: ModelInstance[]): boolean => {
     const still: ModelInstance[] = [];
     const moving: ModelInstance[] = [];
     for (const i of list) if (MODELS[i.model]) (i.dynamic ? moving : still).push(i);
@@ -2232,6 +2246,15 @@ export function createGpuModels(
     // The new ones' draws may be needed until the GPU says otherwise.
     for (const d of draws) if (added.has(modelNames[d.mesh.userData.model])) d.seen = now;
     return true;
+  };
+  /** The loose copies of a list there is room for: those shown already, then the new ones in their order. */
+  const fitting = (list: ModelInstance[]) => {
+    let still = firstDynamic - looseStill;
+    let moving = firstDriven - looseMoving;
+    const kept: ModelInstance[] = [];
+    for (const shown of [true, false])
+      for (const i of list) if (looseSlots.has(i) === shown && (i.dynamic ? moving-- : still--) > 0) kept.push(i);
+    return kept;
   };
   const place = (base: ModelInstance[], loose: ModelInstance[]) => {
     placing?.cancel();
@@ -2362,14 +2385,23 @@ export function createGpuModels(
       group.updateMatrixWorld();
     }
     if (!capacity) return;
-    // The loose copies asked for since. A list being placed first (it was
-    // made before them), and a frame after it (its walks carried over).
-    if (looseWanted && !placing) {
+    // The loose copies asked for since. While a list is placed (up to a
+    // second at 30 E.C.) they go into the one still drawn, and again into the
+    // new one, made before them. A frame after a change, its walks carried over.
+    if (looseWanted && (!placing || looseWanted !== looseShown)) {
       if (carryPending) requestRender();
-      else {
+      else if (placing) {
+        looseShown = looseWanted;
+        if (!patch(looseWanted)) patch(fitting(looseWanted));
+      } else {
+        looseShown = null;
         const wanted = looseWanted;
         looseWanted = null;
-        if (!patch(wanted)) place(baseList, wanted);
+        if (!patch(wanted)) {
+          // What fits is shown now: the whole list, with more room, takes up to a second.
+          patch(fitting(wanted));
+          place(baseList, wanted);
+        }
       }
     }
     // The moving copies: their stretch of the buffers.
