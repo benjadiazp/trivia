@@ -96,6 +96,8 @@ in budgeted steps, the WebGL path's leftovers).
 
 - Time on a quiet machine: the Jordán's bank with its reeds and poplars (its counts are in countryside-and-plants, 2026-12-23), Galilea's hills, a hamlet at 300 m, and the hamlets' paths being worked out. S. `plantScatter.ts`, `hamlets.ts`, `webgpu/ground.ts`.
 - A hamlet's oven smoke hardly shows, and its fields' edges are 4 m steps from near (the fields' mask, as everywhere). S. `countryside.ts`, `farmland.ts`.
+- The low shrubs' patch still shows its edge from low on a hill, faintly. S. `webgpu/ground.ts`, `webgpu/cover.ts`.
+- `vegetation.fingerprint`: the near tiles' ecology still differs from the worker's at Jerusalén on arrival (`ecoSame` 28 of 49 on 2026-12-23), though the plants are the same. S. `plantJobs.ts`, `ecology.ts`.
 - The quarry's waste heap has coursed stone on its steep sides (the masonry's choice by slope). S. `buildings.ts`, `webgpu/materials.ts`.
 - The cards of the date palm, the lime kiln, the potter's yard and the four new workplaces: bake them with `bake-cards.mjs` on the Mac (baked in the browser meanwhile). countryside-and-plants (2026-12-22). S.
 - Owner: is it right to show no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19, 20)? `countryside.ts`.
