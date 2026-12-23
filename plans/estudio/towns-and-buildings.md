@@ -320,8 +320,8 @@ presses, carts, threshing floor, courtyards).
   `scene.ts`, and `cityProfiles.ts` had a fourth of Roman cities, which gave
   Samaria dressed stone and a forum under Israel's kings. Now one file says a
   town's style, whether it is Israel's, and whether it is a village or a camp;
-  a new town goes there. When the style changes, so do houses, walls, market,
-  dress and guards, and the plan's key; a town in its first style keeps the
+  a new town goes there. When the style changes, so do houses, walls, market
+  and dress, and the plan's key; a town in its first style keeps the
   key, so its layout. Which change:
   - Rabá, Greek from -265: Tolomeo Filadelfo rebuilt it in the 3rd century as
     Filadelfia (Perspicacia «Rabá»; his reign, 285-246, in «Alejandría»). The
@@ -335,6 +335,9 @@ presses, carts, threshing floor, courtyards).
     given: a guess).
   - Alejandría, Greek from its founding by Alejandro («Alejandría»); it had
     houses of Canaan.
+  Samaria before -25 lost the forum and dressed stone it had by mistake, so
+  its layout moved. Not right yet: `guardOf` has no Greek guard, so Rabá and
+  Bet-san get Israel's soldiers until -63, as Atenas already did.
   Left as they were, for want of a word on building: Tolemaida and Hamat
   (Epifanía), only renamed; Gaza, rebuilt by order of Gabinio "probably" on
   another site («Gaza»), so in what style and where is open.
@@ -353,7 +356,8 @@ presses, carts, threshing floor, courtyards).
   their foot is 14 to 129 m under it at 16 points round it, from 250 m to
   30 km. It reads as floating from the north-east and south-east, about 900 m
   away, because the walls stay pale in the shade while the hill under them
-  goes dark, with a clean edge between. A course of rough stones along the
+  goes dark, with a clean edge between: with the sun in the east (8:00) the
+  same view stands on the ground. A course of rough stones along the
   foot was tried and dropped: nothing changed from there. Another thing gives
   a real floating temple: once in some 13 openings the great buildings were
   not drawn at all while the temple's model was (`3-courts-east-before.jpg`
