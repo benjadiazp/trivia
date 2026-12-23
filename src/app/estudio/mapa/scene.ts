@@ -2214,10 +2214,9 @@ export async function createMapScene(
         hallTask = work.add(
           "babylon hall",
           (function* () {
-            const hall = story.hall();
-            yield;
+            const hall = yield* story.hall();
             // Hidden till its step: warmed without holding the frames.
-            if (hall) void warm(hall, true, false);
+            void warm(hall, true, false);
           })(),
           { idle: true }
         );

@@ -385,8 +385,8 @@ export type StoryPlayer = {
    * warmLater) instead of in a story's first frames.
    */
   kit: () => THREE.Object3D[];
-  /** What the fall of Babilonia shows, made now, to warm (null: made already). */
-  hall: () => THREE.Object3D | null;
+  /** Makes what the fall of Babilonia shows, in steps; gives it, to warm. */
+  hall: () => Generator<unknown, THREE.Object3D, undefined>;
   dispose: () => void;
 };
 
@@ -440,8 +440,9 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   // The battle for Gabaón: its armies, storm, cave and sky (gabaon.ts).
   const gabaon = createGabaon(ctx);
   // The fall of Babilonia: the river's level, the hall, the writing, the troops (babylon.ts).
-  // Made when its year comes (`hall`, below) or its first step starts: its
-  // hall was ~70 ms and ~10 MB of every opening of the map.
+  // Made when its year comes or its first step starts (its hall's furniture
+  // after, in steps: `hall`, below): it was 56-70 ms and ~10 MB of every
+  // opening of the map.
   let babylon: Babylon | null = null;
   const babylonMade = () => (babylon ??= createBabylon(ctx));
   // The stories told with the weather (tales.ts).
@@ -1072,8 +1073,12 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     startedAt: () => running?.start ?? performance.now(),
     /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
     kit: () => [group, gabaon.group, tales.group, stagesMade().group, altar.group],
-    /** Makes what the fall of Babilonia shows, to warm; null: made already. */
-    hall: () => (babylon ? null : babylonMade().group),
+    *hall() {
+      const b = babylonMade();
+      do yield;
+      while (!b.furnish());
+      return b.group;
+    },
     dispose() {
       stop();
       gabaon.dispose();
