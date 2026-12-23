@@ -446,3 +446,21 @@ Heights near the camera are drawn 1.5 times the true ones; each is marked.
   219 -> 234 and 5.26 -> 5.11 M; from 300 m 132 -> 134 and 2.94 -> 2.73 M; from
   1 km 128 -> 129 and 3.83 -> 3.61 M; Babilonia from 1 km 79 -> 78 and
   4.16 -> 4.02 M. The frame time was not measured: the PC was in use.
+
+### Towns and buildings, sixth round: arriving at a great town (2026-12-23)
+
+- **The packing's time**: setting houses down by their own box (fifth round)
+  had doubled the towns' building. A profile put half of it in looking up
+  street points, little in house against house. Now the streets are flat lists
+  read only in the cells the house reaches, a spot already taken is told before
+  its nearest street is looked for, and a new alley's search for a street near
+  it stops at the first. Still no house in a house or a street.
+- **In Node** (busy PC, runs of the three builds in turn; before the fifth
+  round / after it / now): all towns of -539 7.9-9.6 / 16.1-19.5 / 5.5-6.6 s; of
+  -1000 5.7-6.6 / 13.2-15.3 / 4.5-5.3 s; Babilonia at -539 2.2-3.0 / 3.1-4.5 /
+  1.2-1.7 s; Jerusalén at -1000 (medians) 81-104 ms before, 65-70 now.
+- **The town in the river**: a change of year keeps the towns of the year
+  before until all the new ones are built. Coming from 30 E.C. to Babilonia at
+  -539, its grid town of 30 E.C. stood in the river of -539, which came at once.
+  The same before the fifth round (13.8 s), longer after it (31.8 s), 12-13 s now.
+  The river now comes and goes with the town shown (`eraShown`).
