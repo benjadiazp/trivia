@@ -17,6 +17,9 @@ import type { TownStone } from "./cityProfiles";
 //   stone the colour of the land's building stone fills down to the ground
 //   on the downhill side (Perspicacia «Casa»: houses on stone foundations;
 //   towns on slopes were built on terraces).
+// - A house on a steep slope is dug further into it (`sinkOf`), as far as its
+//   door allows, and what still stands out downhill is a lower storey of the
+//   house (`CELLAR`), not a pedestal.
 // - A gate's passage is at the ground where the street goes through it.
 // - Low things lying on the ground (carts, threshing floors, folds, wine
 //   presses, rubble) lean a little with the slope; others stand upright,
@@ -27,6 +30,31 @@ export const LEANS = /^(cart|threshing-floor|sheepfold|wine-press|woodpile|rubbl
 export const PROPS = new Set([...Object.keys(PROCEDURAL), "tent", "temple-altar", "temple-molten-sea", "chariot-egypt", "fishing-boat"]);
 // A building's uphill side may be sunk this much before its floor rises (m).
 export const BURY = 0.7;
+// A house may be dug this deep into a steep hill (m), and at most half its
+// own height: its back wall in the ground, the roof still over it.
+const DUG = 3;
+/** Models whose own yard lies in the middle of the house (the open spots measured near the ground; `house-cla-m0`'s is paved with a pool, so none was measured). */
+const courts = new Map<string, boolean>([["house-cla-m0", true]]);
+const hasCourt = (id: string) => {
+  let yes = courts.get(id);
+  if (yes === undefined) {
+    const [w, , d] = MODELS[id]?.meters ?? [8, 4, 8];
+    yes = ((HOUSE_SPOTS as Record<string, number[][]>)[id] ?? []).some(([x, z, y]) => y < 1 && Math.abs(x) < w * 0.32 && Math.abs(z) < d * 0.32);
+    courts.set(id, yes);
+  }
+  return yes;
+};
+/**
+ * How deep (m) the floor of a house `high` metres tall lies under the uphill
+ * side of the ground it stands on, which falls `drop` metres across it. One
+ * with its yard inside its walls less: the hill would come up through the
+ * yard, which starts about a fifth of the way across.
+ */
+export const sinkOf = (id: string, drop: number, high: number) => Math.max(BURY, Math.min(DUG, high * 0.5, hasCourt(id) ? drop * 0.18 + 0.25 : drop * 0.6));
+/** A door facing a hill this much higher (m) than the ground behind the house opens downhill instead. */
+export const TURNED = 1.8;
+/** From this height on (m) a house's base is a lower storey, with its windows. */
+export const CELLAR = 2.2;
 // No footing under a drop smaller than this (m): it wouldn't show.
 export const FOOTING_MIN = 0.35;
 
@@ -154,9 +182,11 @@ export const footingColor = (model: string, land: TownStone | null = null) =>
       ? "#a08b6c" // a rubble base under mud brick
       : model.startsWith("house-cla")
         ? "#cfc6b3"
-        : model.startsWith("house-jud") || /^(antonia|palacio-|portico-|casa-|templo-|temple-)/.test(model)
-          ? "#bfb193" // Judea's limestone
-          : "#b3a07e"; // fieldstone
+        : model.startsWith("house-jud")
+          ? "#cdb294" // the same limestone, warm as the houses' own walls
+          : /^(antonia|palacio-|portico-|casa-|templo-|temple-)/.test(model)
+            ? "#bfb193" // Judea's limestone
+            : "#b89f7c"; // fieldstone
 /** Ground samples over a footprint (half sizes hw, hd, turned by yaw): n×n points, corners and edges included. */
 export function sampleFootprint(ground: (x: number, z: number) => number, x: number, z: number, yaw: number, hw: number, hd: number, n: number) {
   let min = Infinity;

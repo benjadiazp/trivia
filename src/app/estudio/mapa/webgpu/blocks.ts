@@ -148,7 +148,25 @@ export function blockNodeMaterial(stone = false) {
   const tex: N = (map.sample(fract(at).mul(0.98).add(0.01).add(cell).mul(scale)) as N).grad(dFdx(at).mul(0.98).mul(scale), dFdy(at).mul(0.98).mul(scale));
   // Rough stone, darker than the houses' dressed walls; darkest at its foot,
   // against the earth.
-  const shade = tex.r.mul(1.25).mul(mix(0.7, 1, smoothstep(0, METER * 1.8, p.y)));
-  m.colorNode = vec4(mix(facade(own, p, n, s, k).div(own), vec3(shade), step(7.5, k)), 1);
+  // (Not a yard's floor, all of it at its slab's top.)
+  const shade = tex.r.mul(1.25).mul(select(flat, float(1), mix(0.7, 1, smoothstep(0, METER * 1.8, p.y))));
+  // A house's lower storey, dug into the hill (townYards.ts, cities.ts
+  // KIND.cellar): small windows under its ceiling, a few metres apart.
+  const cellar = abs(k.sub(10)).lessThan(0.5).and(flat.not());
+  const across = select(an.x.greaterThan(an.z), p.z, p.x);
+  const bay = METER * 2.7;
+  const off = vec2(abs(fract(across.div(bay)).sub(0.5)).mul(bay), abs(s.y.sub(METER * 1.05).sub(p.y)));
+  const px = max(length(fwidth(p)), 1e-6);
+  const edge = max(off.x.sub(METER * 0.3), off.y.sub(METER * 0.36));
+  const pane = select(cellar, float(1).sub(smoothstep(px.negate().mul(0.5), px.mul(0.5), edge)).mul(smoothstep(METER * 0.2, METER * 0.8, px).oneMinus()), float(0));
+  // A yard's store (KIND.yard, thicker than a wall): its door to the yard and
+  // a roof of trodden earth.
+  const store = k.greaterThan(10.5).and(s.z.greaterThan(METER));
+  const doorway = store.and(n.z.greaterThan(0.5)).and(abs(p.x).lessThan(METER * 0.5)).and(p.y.lessThan(s.y.sub(METER * 0.65)));
+  const stoneShade = vec3(shade)
+    .mul(select(k.greaterThan(9.5), float(1.18), float(1)))
+    .mul(select(store.and(flat), vec3(0.86, 0.72, 0.58), vec3(1)))
+    .mul(mix(1, 0.12, max(pane, select(doorway, smoothstep(METER * 0.2, METER * 0.8, px).oneMinus(), float(0)))));
+  m.colorNode = vec4(mix(facade(own, p, n, s, k).div(own), stoneShade, step(7.5, k)), 1);
   return withGi(m);
 }
