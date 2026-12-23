@@ -417,6 +417,10 @@ export function createTales(g: TaleContext) {
         const boat = list[n++];
         put(boat, b.x, b.z, b.yaw, scale, keel);
         boat.tilt = leanOf(ride);
+        // "Navegaban" (Lucas 8:23): under sail until the squall comes down,
+        // then taken in, and rowed in the calm. Rowed all along against the
+        // wind of the other night (Marcos 6:48).
+        boat.sail = scene === "calm" ? 1 - smooth(3.4 + i * 0.4, 5.4 + i * 0.4, t) : 0;
         // The fishing boat is ~8 m long and ~2.6 m across its hull; its floor ~0.3 m over the keel.
         hulls.push({ x: b.x, z: b.z, yaw: b.yaw, halfLength: 3.8 * unit, halfWidth: 1.35 * unit, top: keel + 0.3 * unit, gunwale: keel + 0.85 * unit, bow: ride.bow, side: ride.side });
       }
@@ -640,6 +644,9 @@ export function createTales(g: TaleContext) {
     }
   }
 
+  /** The wind on the lake, m/s: a fair one they sail with before the squall, next to none in the calm after it. */
+  const lakeWind = (scene: TaleScene, t: number) => mix(scene === "calm" && t < 9 ? 4.5 : 1, scene === "calm" ? 8 : 7, storm(scene, t));
+
   const weatherOf = (scene: TaleScene, t: number): TaleWeather => {
     const k = storm(scene, t);
     switch (scene) {
@@ -657,7 +664,7 @@ export function createTales(g: TaleContext) {
         return { mode: "clear", cover: -0.2 + 0.9 * k, overcast: k, rain: 0.8 * k, storm: 0.9 * k, wind: mix(5, 26, k), windDir: Math.PI * 0.1 };
       case "calm":
       case "walkWater":
-        return { mode: "clear", cover: -0.2 + 0.7 * k, overcast: 0.7 * k, rain: scene === "calm" ? 0.6 * k : 0.1 * k, storm: scene === "calm" ? 0.5 * k : 0, wind: mix(1.5, scene === "calm" ? 8 : 7, k), windDir: scene === "calm" ? 0.4 : Math.PI * 0.1 };
+        return { mode: "clear", cover: -0.2 + 0.7 * k, overcast: 0.7 * k, rain: scene === "calm" ? 0.6 * k : 0.1 * k, storm: scene === "calm" ? 0.5 * k : 0, wind: lakeWind(scene, t), windDir: scene === "calm" ? 0.4 : Math.PI * 0.1 };
       case "sinai": {
         // A thick cloud on the mountain, thunder and lightning (19:16): the
         // storm held over the mountain and the foot of it.
@@ -919,9 +926,12 @@ export function createTales(g: TaleContext) {
       const burst = Math.max(0, Math.sin(t * 2.4) + 0.4 * Math.sin(t * 5.3)) ** 2;
       const fx = Math.sin(boat.yaw);
       const fz = Math.cos(boat.yaw);
+      // (A fixed side had the spray of the walk on the water bursting to leeward.)
+      const w = scene === "calm" ? 0.4 : Math.PI * 0.1;
+      const windward = -fz * Math.cos(w) + fx * Math.sin(w) > 0 ? -1.4 : 1.4;
       for (let i = 0; i < rate(150 * k * burst); i++) {
         const along = (Math.random() * 1.3 - 0.35) * 4;
-        g.emit("splash", v.set(boat.position.x + (fx * along - fz * 1.4) * unit, y + 0.5 * unit, boat.position.z + (fz * along + fx * 1.4) * unit), 1, 0.7 * scale, scale);
+        g.emit("splash", v.set(boat.position.x + (fx * along - fz * windward) * unit, y + 0.5 * unit, boat.position.z + (fz * along + fx * windward) * unit), 1, 0.7 * scale, scale);
       }
       // Pedro going down in the waves.
       if (scene === "walkWater" && t > 12.6 && t < 15) for (let i = 0; i < rate(20); i++) g.emit("splash", v.copy(list[2].position).setY(y + 0.3 * unit), 1, 0.8 * scale, scale);
@@ -982,7 +992,7 @@ export function createTales(g: TaleContext) {
       const k = storm(scene, t);
       if (scene === "jonahStorm") setSeaWeather({ wind: mix(5, 26, k), storm: k, direction: Math.PI * 0.1 });
       // The lake's squall: the boats ride its waves (layOnWaves in place()).
-      else if (scene === "calm" || scene === "walkWater") setSeaWeather({ wind: mix(1.5, scene === "calm" ? 8 : 7, k), storm: 0.45 * k, direction: scene === "calm" ? 0.4 : Math.PI * 0.1 });
+      else if (scene === "calm" || scene === "walkWater") setSeaWeather({ wind: lakeWind(scene, t), storm: 0.45 * k, direction: scene === "calm" ? 0.4 : Math.PI * 0.1 });
       else setSeaWeather(null);
       return { list, night: nightOf(scene), weather: weatherOf(scene, t) };
     },

@@ -27,6 +27,7 @@
 //   drawn weather; a story step without weather gets fair weather, so
 //   rain never falls by chance on Jericó or the Red Sea.
 import * as THREE from "three";
+import { breezeToward } from "./water";
 
 export type WeatherMode = "auto" | "clear" | "cloudy" | "rain" | "storm" | "fog" | "desertWind" | "snow";
 export const WEATHER_MODES: [WeatherMode, string][] = [
@@ -247,7 +248,7 @@ function sample(lat: number, lon: number, elev: number, month: number, day: numb
   // Wind: the sea breeze by day; the west wind with the rain; the east wind with the dust; squalls on the lake.
   const breeze = 3 + 3 * smooth(8, 14, hour) * (1 - smooth(18, 22, hour));
   const wind = breeze + 9 * rainy + 9 * storm + 10 * dusty + 8 * c.squall * storm;
-  const windDir = dusty > rainy ? Math.PI : rainy > 0.1 ? -0.35 : storm > 0 && c.squall > 0.3 ? Math.PI / 2 : Math.PI / 5;
+  const windDir = dusty > rainy ? Math.PI : rainy > 0.1 ? -0.35 : storm > 0 && c.squall > 0.3 ? Math.PI / 2 : breezeToward(lat, lon);
   // Dew at dawn in the dry season, where the air is clear and moist.
   const dry = 1 - smooth(0.05, 0.2, RAIN[month]);
   const dew = dry * dawn * (1 - cloudy) * Math.min(1, 0.4 + c.rain) * (1 - dusty);
@@ -545,6 +546,18 @@ function draw(place: Place, hour: number): Weather {
     w = { ...w, ...rest };
   }
   return w;
+}
+
+/**
+ * Whether a boat heading `yaw` at `speed` (m/s) has its sail set (0 or 1):
+ * under way with a working wind that isn't ahead of it. Its one square sail
+ * can't work into the wind: then, in a calm or a storm it is furled and the
+ * boat rowed.
+ */
+export function sailSet(yaw: number, speed: number) {
+  const { x, y } = weatherUniforms.wWind.value;
+  const blows = Math.hypot(x, y);
+  return speed > 0.5 && blows > 2 && blows < 11 && x * Math.sin(yaw) + y * Math.cos(yaw) > -0.1 * blows ? 1 : 0;
 }
 
 /** The wind now, m/s along x and z (for the clouds, the grass, the water). */

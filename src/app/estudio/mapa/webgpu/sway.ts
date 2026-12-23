@@ -1,20 +1,21 @@
 // What the wind moves in the models' vertex stage (webgpu/models.ts
 // placeCopy): the trees and tall plants lean and shake with the weather's
-// wind (weather.ts), and the merchant ship's sails fill. Nothing else has a
-// move here, so people and buildings keep the shaders they had. (The fishing
-// boat's sail is modelled rolled on its yard: there is nothing to fill.)
-import { cameraPosition, length, max, min, mix, sin, smoothstep, vec2, vec3 } from "three/tsl";
+// wind (weather.ts), the merchant ship's sails fill, and the fishing boat's,
+// modelled rolled on its yard, is hoisted, let down and filled (models.ts
+// `sail`). Nothing else has a move here, so people and buildings keep the
+// shaders they had.
+import { abs, atan, cameraPosition, cos, float, length, max, min, mix, select, sin, smoothstep, vec2, vec3 } from "three/tsl";
 import { MODELS } from "../models";
 import { METER } from "../units";
 import { type N, u } from "./common";
 import { weatherNodes } from "./weather";
 
-export type WindMove = { kind: "plant"; height: number } | { kind: "sail" };
+export type WindMove = { kind: "plant"; height: number } | { kind: "sail" } | { kind: "set" };
 
 const PLANTS = /^(olive-tree|date-palm|acacia|cedar|sycamore-fig|tamarisk|shrub|grapevine|papyrus|(terebinth|oak|juniper|poplar|reeds)-\d+)$/;
 
 /** How the wind moves this model, if it does. */
-export const windMove = (model: string): WindMove | null => (model === "merchant-ship" ? { kind: "sail" } : PLANTS.test(model) ? { kind: "plant", height: MODELS[model].meters[1] } : null);
+export const windMove = (model: string): WindMove | null => (model === "merchant-ship" ? { kind: "sail" } : model === "fishing-boat" ? { kind: "set" } : PLANTS.test(model) ? { kind: "plant", height: MODELS[model].meters[1] } : null);
 
 /**
  * The date palm's fronds, green to their tips: its picture has the outer
@@ -73,13 +74,13 @@ export function plantSway(height: number, at: N, foot: N, scale: N): N {
  *
  * The model is one mesh, so a sheet is known by where it is: the mainsail's
  * yard is braced a little round, from (-7.6, 15.8, -2) to (7.6, 15.8, 3.1);
- * the small sail hangs over the bow.
+ * the small sail hangs over the bow. `wind`: the wind in the ship's own axes
+ * (x to its left, z ahead): from astern it fills them, from ahead it presses
+ * them back on the mast. (They filled forward whatever it did: Jonás's ship
+ * drove into the storm with its sails full.)
  */
-export function fillSails(p: N, n: N) {
-  const speed: N = length(weatherNodes.wind);
+export function fillSails(p: N, n: N, wind: N) {
   const t: N = u.time;
-  // From a hanging sheet in a calm to a hard belly in a storm.
-  const full = smoothstep(1.5, 15, speed);
   const sheet = (o: { x: number; half: number; foot: number; head: number; z: number; brace: number; back: number; front: number; deep: number }) => {
     const along: N = p.x.sub(o.x).div(o.half);
     const up: N = p.y.sub(o.foot).div(o.head - o.foot);
@@ -89,8 +90,12 @@ export function fillSails(p: N, n: N) {
     const upW = up.mul(up.oneMinus()).mul(4).max(0).mul(on);
     // It shakes: quickly and shallow when full, slack and slow when not.
     const flap = sin(t.mul(3.1).add(p.y.mul(0.9)).add(p.x.mul(0.5))).mul(0.12).add(sin(t.mul(7.3).add(p.x.mul(1.3)).sub(p.y.mul(0.7))).mul(0.05));
-    const deep = full.mul(1.45).sub(0.45).add(flap).mul(o.deep);
     const len = Math.hypot(1, o.brace);
+    // The wind on the sheet; what comes from the side is caught by trimming it.
+    const on_: N = wind.x.mul(-o.brace / len).add(wind.y.div(len)).add(abs(wind.x).mul(0.6));
+    // From a hanging sheet in a calm to a hard belly in a storm.
+    const full = smoothstep(1.5, 15, abs(on_));
+    const deep = mix(float(-0.45), select(on_.greaterThan(0), float(1), float(-0.9)), full).add(flap).mul(o.deep);
     const out: N = vec3(-o.brace / len, 0, 1 / len);
     // The slope it gains, for the light on it.
     const slope: N = (vec3 as N)(along.mul(-2 / o.half).mul(upW), up.mul(-2).add(1).mul(4 / (o.head - o.foot)).mul(acrossW).mul(on), 0).mul(deep);
@@ -102,4 +107,65 @@ export function fillSails(p: N, n: N) {
   const fore = sheet({ x: -3.7, half: 3.9, foot: 5.4, head: 10.6, z: 14.6, brace: 0.25, back: -3.4, front: 0.6, deep: 1 });
   n.assign(n.sub(main.slope.mul(mast)).sub(fore.slope).normalize());
   p.addAssign(main.move.mul(mast).add(fore.move));
+}
+
+// The fishing boat's yard as it is modelled, lowered with the sail rolled on
+// it (metres): its height, how far ahead of the boat's middle, how far the
+// roll reaches each side. Then where it is hoisted to, just under the mast's
+// top, and how deep the sail hangs: over the heads of those aboard.
+const YARD = { y: 2.67, z: 0.17, half: 2.06 };
+const HOISTED = 4.02;
+const SAIL_DEEP = 1.85;
+
+/**
+ * The fishing boat's square sail set (`set` 0 rolled on the lowered yard … 1
+ * hoisted and let down) and filled: `p` and `n` (metres, the boat's own axes,
+ * bow at +z) changed in place. `wind`: in those axes (x, z).
+ *
+ * The roll is a tube round the yard: opened from its underside, its front and
+ * back come down as the two faces of the sheet, so nothing is added to the
+ * model. The yard is braced half way round to the wind, and the sheet bellies
+ * away from it.
+ */
+export function setSail(p: N, n: N, set: N, wind: N) {
+  const t: N = u.time;
+  const dy: N = p.y.sub(YARD.y);
+  const dz: N = p.z.sub(YARD.z);
+  const r: N = max(length(vec2(dy, dz)), 1e-4);
+  const side: N = abs(p.x);
+  // The roll and the yard (not the mast that passes through them, nor the ropes).
+  const yard: N = r.lessThan(0.25).and(p.y.greaterThan(2.485)).and(p.y.lessThan(2.87)).and(r.greaterThan(0.08).or(side.greaterThan(0.12)));
+  const cloth: N = yard.and(side.lessThan(YARD.half));
+  const hoist: N = smoothstep(0, 0.6, set).mul(HOISTED - YARD.y);
+  const down: N = smoothstep(0.3, 1, set);
+  // 0 at the head, 1 at the foot, down the front or the back.
+  const v: N = abs(atan(dz, dy)).div(Math.PI);
+  // Which way the sheet faces there: along the roll's top and underside, where
+  // front meets back, neither (a corner taken for the other side's put a dark
+  // wedge down the sail).
+  const face: N = dz.div(0.06).clamp(-1, 1);
+  const brace: N = atan(wind.x, wind.y).mul(0.5).clamp(-0.7, 0.7).mul(down);
+  const cb: N = cos(brace);
+  const sb: N = sin(brace);
+  const push: N = wind.x.mul(sb).add(wind.y.mul(cb));
+  const flap: N = sin(t.mul(2.7).add(v.mul(4)).add(p.x)).mul(0.05).add(sin(t.mul(6.1).add(p.x.mul(2.1))).mul(0.02));
+  const deep: N = smoothstep(0.5, 6, push).mul(0.95).add(0.08).add(flap);
+  const k = p.x.div(YARD.half);
+  const across: N = k.mul(k).oneMinus().max(0);
+  const drop: N = sin(v.mul(Math.PI * 0.8));
+  const sheet: N = vec3(p.x, float(HOISTED).sub(v.mul(SAIL_DEEP)).add(across.mul(v).mul(deep).mul(0.3)), dz.div(r).mul(mix(float(0.07), float(0.012), smoothstep(0, 0.15, v))).add(across.mul(drop).mul(deep)));
+  const lean: N = (vec3 as N)(k.mul(2 / YARD.half).mul(drop).mul(deep), cos(v.mul(Math.PI * 0.8)).mul((Math.PI * 0.8) / SAIL_DEEP).mul(across).mul(deep), 1).normalize().mul(face).add(vec3(0, 0.35, 0));
+  const raised: N = vec3(p.x, p.y.add(hoist), dz);
+  const here: N = select(cloth, mix(raised, sheet, down), raised);
+  const faced: N = select(cloth, mix(n, lean, down), n);
+  // The ropes from the yard's ends to the masthead: their lower ends go up with it.
+  const rope: N = p.y.greaterThan(2.87).and(p.z.greaterThan(0.2)).and(p.z.lessThan(0.5)).and(side.greaterThan(0.5));
+  const f: N = p.y.sub(2.7).div(1.73).clamp(0, 1);
+  const pulled: N = vec3(p.x, p.y.add(hoist.mul(f.oneMinus())), dz);
+  const q: N = select(yard, here, pulled);
+  const turned = (a: N) => vec3(a.x.mul(cb).add(a.z.mul(sb)), a.y, a.z.mul(cb).sub(a.x.mul(sb)));
+  const spun: N = mix(q, turned(q), select(yard, float(1), f.oneMinus())).add(vec3(0, 0, YARD.z));
+  const moved: N = yard.or(rope).and(set.greaterThan(0.001));
+  n.assign(select(moved.and(yard), turned(faced).normalize(), n));
+  p.assign(select(moved, spun, p));
 }

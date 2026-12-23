@@ -476,7 +476,20 @@
       "cast": [
         {"model": "elias", "x": -0.6, "z": 0.4, "face": 150, "clip": "sit"},
         {"model": "+ravens", "x": 0.7, "z": -0.5, "face": 330},
-        {"model": "+ravenFood", "x": -0.55, "z": -0.65, "face": 60}
+        {"model": "+ravenFood", "x": -0.55, "z": -0.65, "face": 60},
+        {"model": "+brook", "x": 0, "z": 0, "wide": 2.3, "path": [[26, -9], [19, -5.5], [13, -4], [8, 0.2], [4, 2.1], [0.5, 2.6], [-3, 3], [-6.5, 5.8], [-10, 6.6], [-13.5, 10], [-18, 12], [-22, 16.5]]},
+        {"model": "reeds-0", "x": -3.6, "z": 4.9, "face": 234, "scale": 0.45},
+        {"model": "reeds-0", "x": -5.2, "z": 4.0, "face": 83, "scale": 0.55},
+        {"model": "reeds-0", "x": -8.4, "z": 4.7, "face": 218, "scale": 0.65},
+        {"model": "reeds-0", "x": -1.6, "z": 4.7, "face": 22, "scale": 0.45},
+        {"model": "reeds-0", "x": 2.4, "z": 4.2, "face": 315, "scale": 0.55},
+        {"model": "reeds-0", "x": 3.3, "z": 3.9, "face": 15, "scale": 0.65},
+        {"model": "reeds-0", "x": 6.6, "z": 0.0, "face": 148, "scale": 0.45},
+        {"model": "reeds-0", "x": 9.6, "z": 1.0, "face": 50, "scale": 0.55},
+        {"model": "reeds-0", "x": 12.6, "z": -2.2, "face": 181, "scale": 0.65},
+        {"model": "reeds-0", "x": 5.2, "z": 3.4, "face": 145, "scale": 0.45},
+        {"model": "reeds-0", "x": -11.5, "z": 6.4, "face": 32, "scale": 0.55},
+        {"model": "reeds-0", "x": -9.2, "z": 8.4, "face": 272, "scale": 0.65}
       ]
     },
     "jope": {
@@ -740,7 +753,8 @@
         {"model": "elias", "x": 1.9, "z": 1.5, "face": 250, "clip": "talk", "show": [4.2, 99]},
         {"model": "pedro", "x": -1.2, "z": -3.6, "face": 18, "clip": "kneel"},
         {"model": "santiago-2", "x": 0.95, "z": -4.0, "face": 350, "clip": "pray"},
-        {"model": "juan-apostol", "x": 2.5, "z": -2.6, "face": 320, "clip": "kneel"}
+        {"model": "juan-apostol", "x": 2.5, "z": -2.6, "face": 320, "clip": "kneel"},
+        {"model": "+cloud", "x": 0, "z": 2.2, "up": 4.1, "scale": 7, "t": [7, 10.6]}
       ]
     }
   }

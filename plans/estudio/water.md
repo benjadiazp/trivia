@@ -165,18 +165,69 @@ everywhere to 3–18 m. GPU time of the whole pass in the
 storm view, three runs each by turns: 4.1, 4.1, 2.9 ms before, 3.5, 3.7 ms
 after: no cost to see. The Mar Muerto has none yet: in a storm its water lies flat.
 
+### Water round 2 of 2026-12-23
+
+- **Waves and wind.** The waves did run against the wind, on every water:
+  the spectrum's time had its sign reversed, on the GPU (`waterWaves.ts`)
+  and in the CPU's copy that boats ride (`heaves`). Measured as the power of
+  the wave pattern moving with the wind over that moving into it. Three
+  more disagreed: the fair breeze of the weather (always π/5) was not the
+  usual wind the sea was given (`breezeToward` in `water.ts` serves both
+  now); a ship's sails filled forward whatever the wind (now by the wind in
+  the ship's own axes, aback when it is ahead); and in the calmed storm the
+  spray burst on the lee side.
+- **Wakes** (`wakes.ts`, `webgpu/wakes.ts`). Foam alone, with nothing raised
+  under it, is what read as flat patches. The picture now holds the height
+  of Kelvin's waves too (worked out at each point for the boat's speed), and
+  the water leans by their slope; the foam is a web of bubbles, thinner as it
+  ages. One strip a boat, one picture of 1024² in two half floats (4 MB).
+  In a storm the lake's own waves hide most of the wake: that is so at sea.
+- **The dark hood round a boat** near the camera was its own underside in
+  the mirror: the hull below the water stood in the reflection. Ships' models
+  are now flattened at the water in the mirror's pass (`webgpu/models.ts`).
+- **The fishing boat's sail** can be set: the shader unrolls the modelled
+  roll into a sheet, with the yard hoisted and braced half to the wind, no
+  added draw or triangle. Set while it goes with a wind of 2-11 m/s that is
+  not ahead; furled at rest and into the wind (rowed). In «Calma una
+  tormenta» set at first ("navegaban", Lucas 8:23), taken in as the squall
+  strikes, rowed in the calm. The JW library gives the boat a sail and oars
+  but not when it was taken in: that part is ours.
+- **The seabed's copy** was made once for every water in the view's box, up
+  to three times a frame: three copies per material. Once a render now
+  (`drawnSoFar`). And a water that no line of sight reaches is not drawn at
+  all (`webgpu/waterSeen.ts`: 240 lines over the ground's heights, 40 a
+  frame, the eye taken 14 m higher; in doubt it is drawn). Copies a frame,
+  before and after: Jerusalén's street 2, 1 and 2 to 0, 0 and 1 (three
+  views), Capernaúm 3 to 1, Olivos and Jericó 2 to 1, Jope 1 to 1. A copy
+  was measured at 0.2 ms earlier; the time saved was not measured.
+  `water.sightOn = false` (`?depurar`) turns the test off.
+- **The profiler** times the whole pass (`timeWholePass`, as the bench
+  does): the panel's GPU time is higher than before for the same work.
+- **A brook** (tableau `+brook`) and **the bright cloud** (`+cloud`) for
+  Kerit and the transfiguration: `tableau.ts`, `webgpu/brook.ts`. The brook
+  lies on the ground, not in a bed cut into it.
+- **Dew near the ground** (`dewBeads` in `webgpu/weather.ts`): beads on
+  grass, crops, shrubs and flowers, larger than life, fading by the pixel's
+  size, with a silver film toward the tips.
+- **A fresh look** (a reviewer with only the pictures) named: the calm not
+  calm at 14.6 s (the sea's height eases from 0.46 m in the squall to 0.07
+  there and 0.04 at 16 s: the look is ripples, left so), the sail not
+  filled, the cloud burnt out to white with a hard-edged glow, the wake's
+  foam in scraps, too much dew on the shrubs: the last four eased. Left: the
+  spray like smoke, the wake from close astern (open-map-work.md).
+
 **The seabed's copy, and a hole in the profiler (2026-12-23).** The water
 reads the frame drawn so far (`viewportSharedTexture`) for the seabed bent by
 the waves. three makes the copy by ending the render pass and beginning it
 again with the same two timestamp slots, so `gpuMs` in `?depurar` is only
 what is drawn after the copy: 1.35 ms shown, 8.0 ms for the whole pass (at
 2×, by the shallows; 7.8 without the copy). It happens in any view the sea's
-box is in, Jerusalén too. To time the whole pass, wrap
+box is in, Jerusalén too (until the round above). To time the whole pass, wrap
 `renderer.backend.copyFramebufferToTexture` and take
 `beginningOfPassWriteIndex` out of the descriptor's `timestampWrites` for the
 second half (`npm run bench:mapa` does this on Windows since 2026-12-22:
 0.83 ms by three's count, about 4 for the whole pass, Jerusalén at 1 km and
-1×; the panel still shows the first). The copy was left as it is: 0.2 ms of 8; blending in place
+1×; the panel does too since the round above). The copy was left as it is: 0.2 ms of 8; blending in place
 of the copy would lose the bending, and a smaller copy would blur the bed.
 
 **The FFT's mip chains (2026-12-23, checked).** The turns work: over 240

@@ -212,7 +212,10 @@ appendix B15 was not found by the search.
   single drops glinting within ~70 m. People and beasts take none; the far
   cards don't show it. Nothing is worked out without dew. Cost at 6:36 in
   Ab: whole pass 5.6-7.4 ms of GPU at Jerusalén before, 4.6-6.5 after, with
-  other work on the GPU: none to see, under ±1 ms.
+  other work on the GPU: none to see, under ±1 ms. In a still the single
+  drops, a pixel each, read as nothing: grass, crops, shrubs and flowers
+  have round beads since (`dewBeads`; water.md, "Water round 2 of
+  2026-12-23").
 
 ### Weather round of 2026-12-22
 

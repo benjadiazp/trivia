@@ -196,7 +196,7 @@ export function* unpackBuiltSteps(d: BuiltData, groundAt: (x: number, z: number)
     // cost 0.7 ms a frame (measured 2026-12-23). The rest stay small.
     const m: ModelInstance =
       d.flags[i] & 1
-        ? { model: S[d.model[i]], position, yaw: d.yaw[i], scale: d.scale[i], stretch: undefined, varied: undefined, visible: undefined, dynamic: undefined, driven: undefined, ride: undefined, tilt: undefined, clip: undefined, tint: undefined }
+        ? { model: S[d.model[i]], position, yaw: d.yaw[i], scale: d.scale[i], stretch: undefined, varied: undefined, visible: undefined, dynamic: undefined, driven: undefined, ride: undefined, tilt: undefined, clip: undefined, tint: undefined, sail: undefined }
         : { model: S[d.model[i]], position, yaw: d.yaw[i], scale: d.scale[i] };
     if (!Number.isNaN(d.stretch[i * 3])) m.stretch = [d.stretch[i * 3], d.stretch[i * 3 + 1], d.stretch[i * 3 + 2]];
     if (!Number.isNaN(d.tilt[i * 2])) m.tilt = [d.tilt[i * 2], d.tilt[i * 2 + 1]];

@@ -355,7 +355,8 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
   Nínive, the twelve spies and Nebo. A step's default subject is its place's
   point, often not the town's middle: give `subject`. After `seek` a
   shot's picture can be under the ground (one frame is drawn, then the
-  ground settles): seek twice, or judge the step playing.
+  ground settles). One `seek` is enough since 2026-12-23: it settles over
+  the next three frames by itself; wait a second before the picture.
 - **Writing** (`inscription.ts`): the altar of Hechos 17:23. Where it stood is
   not known; it is put outside the wall.
 - **Camp crowd on the GPU: not done.** With its 180 people walking the camp

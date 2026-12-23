@@ -119,6 +119,8 @@ export type StoryContext = {
   inRiver?: (lat: number, lon: number) => boolean;
   /** Weathered limestone (webgpu/materials.ts), for the staged tombs. */
   rock?: () => THREE.Material;
+  /** A brook's water and the gravel under it (webgpu/brook.ts). */
+  brook?: () => { water: THREE.Material; bed: THREE.Material };
   /** A short line on screen over the scene (the hours passing at Gabaón), or none. */
   note?: (text: string | null) => void;
   /** Strikes Israel's camp (camp.ts) as the march leaves, or lets it stand again (null). */

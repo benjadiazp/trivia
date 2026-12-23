@@ -47,6 +47,8 @@ function tufts(SIDE: number, PATCH: number, SEG: number) {
   // and about 1 wide, bent in the shader.
   const blade = new THREE.BufferGeometry();
   const pos: number[] = [];
+  // Across the blade (in the tuft's widths, 0 its middle), up it (0-1) and which it is: where the dew's drops hang (webgpu/cover.ts).
+  const on: number[] = [];
   const idx: number[] = [];
   for (let b = 0; b < 3; b++) {
     const a = (b / 3) * Math.PI + 0.3;
@@ -56,7 +58,10 @@ function tufts(SIDE: number, PATCH: number, SEG: number) {
       const v = i / SEG;
       const w = 0.16 * (1 - v * 0.9);
       const cx = lean * v * v + (b - 1) * 0.12;
-      for (const side of [-1, 1]) pos.push(cx + Math.cos(a) * w * side, v * (0.8 + 0.2 * b / 2), Math.sin(a) * w * side);
+      for (const side of [-1, 1]) {
+        pos.push(cx + Math.cos(a) * w * side, v * (0.8 + 0.2 * b / 2), Math.sin(a) * w * side);
+        on.push(w * side, v, b);
+      }
       if (i < SEG) {
         const k = base + i * 2;
         idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
@@ -65,6 +70,7 @@ function tufts(SIDE: number, PATCH: number, SEG: number) {
   }
   blade.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   blade.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  blade.setAttribute("aBlade", new THREE.Float32BufferAttribute(on, 3));
   blade.setIndex(idx);
   const geometry = new THREE.InstancedBufferGeometry().copy(blade as unknown as THREE.InstancedBufferGeometry);
   geometry.instanceCount = SIDE * SIDE;
@@ -92,6 +98,8 @@ function tufts(SIDE: number, PATCH: number, SEG: number) {
 /** Tufts of crop stalks: four thin stems, each with its ear at the top (0.7-1 of its height). */
 function cropTufts(SIDE: number, PATCH: number, SEG: number) {
   const pos: number[] = [];
+  // Across the blade (in the tuft's widths, 0 its middle), up it (0-1) and which it is: where the dew's drops hang (webgpu/cover.ts).
+  const on: number[] = [];
   const idx: number[] = [];
   for (let b = 0; b < 4; b++) {
     const a = (b / 4) * Math.PI + 0.4;
@@ -103,7 +111,10 @@ function cropTufts(SIDE: number, PATCH: number, SEG: number) {
       // A thin stem, then the ear: wider, narrowing to its tip.
       const w = v < 0.7 ? 0.03 : 0.075 * (1 - (v - 0.7) / 0.3) + 0.02;
       const lean = (b - 1.5) * 0.06 * v * v;
-      for (const side of [-1, 1]) pos.push(ox + lean + Math.cos(a) * w * side, v, oz + Math.sin(a) * w * side);
+      for (const side of [-1, 1]) {
+        pos.push(ox + lean + Math.cos(a) * w * side, v, oz + Math.sin(a) * w * side);
+        on.push(w * side, v, b);
+      }
       if (i < SEG) {
         const k = base + i * 2;
         idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
@@ -113,11 +124,13 @@ function cropTufts(SIDE: number, PATCH: number, SEG: number) {
   const stalk = new THREE.BufferGeometry();
   stalk.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   stalk.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  stalk.setAttribute("aBlade", new THREE.Float32BufferAttribute(on, 3));
   stalk.setIndex(idx);
   const geometry = tufts(SIDE, PATCH, 1);
   geometry.setIndex(stalk.getIndex());
   geometry.setAttribute("position", stalk.getAttribute("position"));
   geometry.setAttribute("normal", stalk.getAttribute("normal"));
+  geometry.setAttribute("aBlade", stalk.getAttribute("aBlade"));
   return geometry;
 }
 

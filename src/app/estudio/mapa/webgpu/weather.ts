@@ -451,6 +451,46 @@ export const dewed = (rgb: N, much: N): N =>
     return c;
   })();
 
+/**
+ * The dew's drops on a leaf, seen from a few metres: round beads of every
+ * size hanging where they gathered, more of them toward its tip, each with
+ * its bright point toward the sun and its darker foot. (The single drops
+ * above are one pixel each: they sparkle as one walks, and in a still picture
+ * read as nothing.) `at`: metres across and along the leaf; `own`: 0-1, the
+ * leaf's own; `much`: 0-1, up the leaf. Gives the colour and what it shines.
+ */
+export function dewBeads(rgb: N, at: N, own: N, much: N): { color: N; shine: N } {
+  const both: N = Fn(() => {
+    const c: N = vec4(rgb, 0).toVar();
+    If(W.dew.mul(much).greaterThan(0.02), () => {
+      // The mist of drops too small to see one by one: silver toward the tips.
+      c.assign(vec4(mix(c.rgb, vec3(0.42, 0.47, 0.47), W.dew.mul(much).mul(much).mul(0.32)), 0));
+      // How much of the leaf a pixel covers: too much for a drop, no drops.
+      const px: N = length(fwidth(at));
+      const bead = (size: number, share: number, own2: N) => {
+        const q: N = at.div(size).add(own2.mul(vec2(37, 91)));
+        const cell: N = floor(q);
+        const [h1, h2]: N[] = [hash(cell), hash(cell.add(17.3))];
+        const r: N = h1.mul(0.24).add(0.14);
+        const off: N = q.sub(cell).sub(0.5).sub(vec2(h2.sub(0.5), fract(h2.mul(7.3)).sub(0.5)).mul(0.4));
+        const d: N = length(off).div(r);
+        const there: N = step(fract(h1.mul(13.7)), much.mul(share).mul(W.dew.mul(0.5).add(0.5))).mul(smoothstep(size * 0.5, size * 0.2, px));
+        const inside: N = smoothstep(1, 0.8, d).mul(there);
+        // Lit through from above: its foot bright, a point of sun near its top.
+        const body: N = smoothstep(0.5, -0.9, off.y.div(r));
+        const point: N = smoothstep(0.5, 0.12, length(off.div(r).sub(vec2(-0.28, 0.35)))).mul(there);
+        c.assign(vec4(mix(c.rgb, c.rgb.mul(0.7).add(vec3(0.3, 0.34, 0.36).mul(body.mul(0.9).add(0.35))), inside.mul(0.85)), max(c.w, point)));
+      };
+      // (Larger than life, like the blades they hang on: true to size, a few
+      // millimetres, they were lost from three metres up.)
+      bead(0.085, 0.6, own);
+      bead(0.042, 0.8, own.add(0.37));
+    });
+    return c;
+  })();
+  return { color: both.rgb, shine: u.sunColor.mul(both.w).mul(W.dew).mul(1.5) };
+}
+
 /** How much snow lies on what is open to the sky at a height (world y) and a place: the ground's own line and ragged edge. */
 export const snowLies = (y: N, place: N): N => smoothstep(W.snowLine.sub(60), W.snowLine.add(120), y.div(W.yPerMeter).add(snowRagged(place)));
 

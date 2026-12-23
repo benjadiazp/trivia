@@ -166,8 +166,10 @@ Use the steps below (a tab of your own) to look at things, not to time them.
    still fire their play calls, so log those to check the narrator rather
    than listening.
 4. `window.mapa` (with `?depurar`, or `?medir` for the same without the profiler):
-   - `setYear(y)`, `seek(t)` (a story step frozen at second t; the ground
-     settles over the next three frames, so wait a second before a picture);
+   - `setYear(y)`, `seek(t)` (a story step frozen at second t; one is enough:
+     the ground and the people settle over the next three frames by
+     themselves, so wait a second before a picture). The sea, the rain and
+     the boats' wakes keep the real clock: judge them with the step playing;
    - `chooseJourney(id)`, then `goToStep(i)` on a fresh `window.mapa` (it is
      made again at every render);
    - `scene.flyTo(["jerusalen"], { distance: 0.05 })` (world units: 1 = 10 km);

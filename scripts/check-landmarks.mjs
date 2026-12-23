@@ -24,6 +24,7 @@ export function drawableModels() {
   const trees = readFileSync(new URL("../src/app/estudio/mapa/trees.ts", import.meta.url), "utf8");
   const names = new Set([...Object.keys(read("../src/data/models.json")), ...Object.keys(read("../src/data/aliases.json").aliases), ...[...code.matchAll(/add\("([a-z0-9-]+)"/g)].map((m) => m[1])]);
   for (const [, tree, n] of trees.matchAll(/^ {2}([a-z]+): \{ species:.*variants: (\d+)/gm)) for (let v = 0; v < +n; v++) names.add(`${tree}-${v}`);
+  for (const [, v] of trees.matchAll(/const reeds = \[([\d, ]+)\]/g)) for (const k of v.split(",")) names.add(`reeds-${k.trim()}`);
   return names;
 }
 

@@ -12,7 +12,40 @@ import type { WebGPURenderer } from "three/webgpu";
 /** A part of the scene whose GPU cost the breakdown measures (press G with ?depurar). */
 export type ProfiledPart = { name: string; objects: () => THREE.Object3D[] };
 
+/**
+ * The GPU time of the whole pass. The water copies the frame drawn so far
+ * (webgpu/water.ts), for which three ends the render pass and begins it again
+ * with the same two timestamps: the second start overwrote the first, and all
+ * that was drawn before the copy went untimed (1.35 ms shown of a pass of 8).
+ * Here the second half writes only its end.
+ */
+function timeWholePass(renderer: WebGPURenderer) {
+  type Writes = { querySet: unknown; beginningOfPassWriteIndex?: number; endOfPassWriteIndex?: number };
+  type Descriptor = { timestampWrites?: Writes };
+  const be = renderer.backend as unknown as {
+    initTimestampQuery?: (type: unknown, uid: unknown, descriptor: Descriptor) => void;
+    copyFramebufferToTexture?: (texture: unknown, context: unknown, rectangle: unknown) => void;
+    get: (o: unknown) => { currentPass?: unknown; descriptor?: Descriptor };
+  };
+  const { initTimestampQuery: init, copyFramebufferToTexture: copy } = be;
+  if (!init || !copy) return;
+  // Slots of its own for each pass: three hands every pass the same object,
+  // so one begun in the middle of another would leave its own in it.
+  be.initTimestampQuery = function (type, uid, descriptor) {
+    init.call(this, type, uid, descriptor);
+    const w = descriptor.timestampWrites;
+    if (w) descriptor.timestampWrites = { querySet: w.querySet, beginningOfPassWriteIndex: w.beginningOfPassWriteIndex, endOfPassWriteIndex: w.endOfPassWriteIndex };
+  };
+  be.copyFramebufferToTexture = function (texture, context, rectangle) {
+    const { currentPass, descriptor } = this.get(context);
+    const w = currentPass ? descriptor?.timestampWrites : undefined;
+    if (w) descriptor!.timestampWrites = { querySet: w.querySet, endOfPassWriteIndex: w.endOfPassWriteIndex };
+    copy.call(this, texture, context, rectangle);
+  };
+}
+
 export function createProfiler(renderer: WebGPURenderer, container: HTMLElement, on: boolean, requestRender: () => void = () => {}) {
+  if (on) timeWholePass(renderer);
   // Draws the renderer doesn't count (the models' indirect draws).
   let extra: () => { draws: number; tris: number } = () => ({ draws: 0, tris: 0 });
   let computeSum = 0;

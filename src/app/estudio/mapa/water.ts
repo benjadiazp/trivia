@@ -79,6 +79,13 @@ const USUAL: Record<"mar" | "rojo" | WaterBodyId, SeaWeather> = {
   salado: { wind: 3, direction: Math.PI / 2, fetch: 15, swell: 0, storm: 0 },
 };
 
+const usualAt = (body: WaterBodyId, lat: number, lon: number) => USUAL[body === "mar" && lat < 30.2 && lon > 32.2 ? "rojo" : body];
+/** Where a fair day's breeze blows toward at a place (radians, as SeaWeather): the direction of the water there or, on land, of the sea it comes from. weather.ts gives it to all the wind moves. */
+export function breezeToward(lat: number, lon: number) {
+  const lake = LAKES.find((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]);
+  return usualAt(lake?.id ?? "mar", lat, lon).direction;
+}
+
 let storyWeather: Partial<SeaWeather> | null = null;
 /**
  * The weather a story brings (null: back to the usual), e.g.
@@ -104,17 +111,17 @@ const smooth01 = (a: number, b: number, x: number) => {
 
 /** The weather on a water, where the camera looks (lat, lon), at an hour (0–24). */
 export function seaWeatherAt(body: WaterBodyId, lat: number, lon: number, hour: number): SeaWeather {
-  const usual = { ...USUAL[body === "mar" && lat < 30.2 && lon > 32.2 ? "rojo" : body] };
+  const usual = { ...usualAt(body, lat, lon) };
   // The wind rises through the day and drops in the night (sea breezes;
   // the lake is calmest at dawn, Juan 21:4).
   const day = smooth01(7, 13, hour) * (1 - smooth01(18, 23, hour));
   usual.wind *= body === "mar" ? 0.7 + 0.3 * day : 0.25 + 0.75 * day;
   if (weatherSea) {
     // A lake's squalls come stronger than the open sea's share of the same wind.
-    if (weatherSea.wind > usual.wind) {
-      usual.wind = weatherSea.wind;
-      usual.direction = weatherSea.direction;
-    }
+    usual.wind = Math.max(usual.wind, weatherSea.wind);
+    // One wind for all: the waves run the way the rain, the sails and the
+    // trees are blown, even where the water's own wind is the stronger.
+    usual.direction = weatherSea.direction;
     usual.storm = Math.max(usual.storm, weatherSea.storm);
   }
   return { ...usual, ...storyWeather };
