@@ -297,14 +297,8 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
         const px = x + (random() - 0.5) * cell * 0.6;
         const pz = z + (random() - 0.5) * cell * 0.6;
         if (streets.length >= max || !o.open(px, pz)) continue;
-        let near = false;
-        grid.near(px, pz, 20 * spread * METER, () => (near = true));
-        if (near) continue;
-        const path = o.alley([px, pz], (ax, az) => {
-          let on = false;
-          grid.near(ax, az, 4 * METER, () => (on = true));
-          return on;
-        });
+        if (grid.any(px, pz, 20 * spread * METER)) continue;
+        const path = o.alley([px, pz], (ax, az) => grid.any(ax, az, 4 * METER));
         if (!path || path.length < 2) continue;
         const s = streets.length;
         streets.push({ points: path, width: 2.5 * METER });
@@ -343,38 +337,71 @@ const COURT_HALF = 3.8;
 const COURT_MOST = 5;
 
 /** What stands in a town so far and its streets, asked before each house is set down: a house as it is drawn, never a circle round it. */
-function occupied(streets: Street[], near: ReturnType<typeof pointGrid>["near"]) {
+function occupied(streets: Street[]) {
+  // Tens of thousands of spots are tried in a great city: numbers for the
+  // cells' keys, plain lists, and only the cells the house's own box reaches.
+  const keyOf = (cx: number, cz: number) => cx * 4194304 + cz;
   const CELL = 20 * METER;
-  const cells = new Map<string, Box[]>();
-  const cellOf = (x: number, z: number) => [Math.floor(x / CELL), Math.floor(z / CELL)];
+  const houses = new Map<number, (Box & { r: number })[]>();
+  // The streets as spots (at their points and halfway to the next): x, z and half the street's width, three numbers each.
+  const SPOT = 8 * METER;
+  const spots = new Map<number, number[]>();
+  let widest = 0;
+  for (const { points, width } of streets) {
+    widest = Math.max(widest, width / 2);
+    for (let i = 0; i < points.length; i++) {
+      const [px, pz] = points[i];
+      const [qx, qz] = points[i + 1] ?? points[i];
+      for (const t of i + 1 < points.length ? [0, 0.5] : [0]) {
+        const x = px + (qx - px) * t;
+        const z = pz + (qz - pz) * t;
+        const key = keyOf(Math.floor(x / SPOT), Math.floor(z / SPOT));
+        const list = spots.get(key);
+        if (list) list.push(x, z, width / 2);
+        else spots.set(key, [x, z, width / 2]);
+      }
+    }
+  }
   return {
     add(b: Box) {
-      const key = cellOf(b.x, b.z).join();
-      const list = cells.get(key);
-      if (list) list.push(b);
-      else cells.set(key, [b]);
+      const key = keyOf(Math.floor(b.x / CELL), Math.floor(b.z / CELL));
+      const h = { ...b, r: Math.hypot(b.hw, b.hd) };
+      const list = houses.get(key);
+      if (list) list.push(h);
+      else houses.set(key, [h]);
     },
     /** What a house would stand in: another, a street or nothing. */
     hits(b: Box): "house" | "street" | null {
-      const [a, c] = cellOf(b.x, b.z);
+      const { x, z, hw, hd } = b;
+      const r = Math.hypot(hw, hd);
+      const cx = Math.floor(x / CELL);
+      const cz = Math.floor(z / CELL);
       for (let i = -1; i <= 1; i++)
-        for (let j = -1; j <= 1; j++) for (const h of cells.get(`${a + i},${c + j}`) ?? []) if (gapBetween(b, h) < 0.1 * METER) return "house";
-      // Out of the streets, at their points and halfway to the next.
+        for (let j = -1; j <= 1; j++) {
+          const list = houses.get(keyOf(cx + i, cz + j));
+          if (!list) continue;
+          for (const h of list) {
+            const far = r + h.r + 0.1 * METER;
+            if ((h.x - x) * (h.x - x) + (h.z - z) * (h.z - z) < far * far && gapBetween(b, h) < 0.1 * METER) return "house";
+          }
+        }
       const cos = Math.cos(b.yaw);
       const sin = Math.sin(b.yaw);
-      let ok = true;
-      near(b.x, b.z, Math.hypot(b.hw, b.hd) + 5 * METER, (s, i) => {
-        if (!ok) return;
-        const { points, width } = streets[s];
-        const [px, pz] = points[i];
-        const [qx, qz] = points[i + 1] ?? points[i];
-        for (const t of [0, 0.5]) {
-          const dx = px + (qx - px) * t - b.x;
-          const dz = pz + (qz - pz) * t - b.z;
-          if (Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - b.hw), Math.max(0, Math.abs(dx * sin + dz * cos) - b.hd)) < width / 2) ok = false;
+      const ex = Math.abs(cos) * hw + Math.abs(sin) * hd + widest;
+      const ez = Math.abs(sin) * hw + Math.abs(cos) * hd + widest;
+      for (let i = Math.floor((x - ex) / SPOT); i <= Math.floor((x + ex) / SPOT); i++)
+        for (let j = Math.floor((z - ez) / SPOT); j <= Math.floor((z + ez) / SPOT); j++) {
+          const list = spots.get(keyOf(i, j));
+          if (!list) continue;
+          for (let k = 0; k < list.length; k += 3) {
+            const dx = list[k] - x;
+            const dz = list[k + 1] - z;
+            const ox = Math.max(0, Math.abs(dx * cos - dz * sin) - hw);
+            const oz = Math.max(0, Math.abs(dx * sin + dz * cos) - hd);
+            if (ox * ox + oz * oz < list[k + 2] * list[k + 2]) return "street";
+          }
         }
-      });
-      return ok ? null : "street";
+      return null;
     },
   };
 }
@@ -393,16 +420,20 @@ export function* packHousesSteps(o: PackOptions): Generator<string, Packed[], un
   const out: Packed[] = [];
   // The streets in points every 2 m: a great city's alleys have one every 6-14 m.
   const fine = streets.map((st) => ({ points: resample(st.points, 2 * METER), width: st.width }));
-  const taken = occupied(fine, pointGrid(fine).near);
+  const taken = occupied(fine);
   /** A house set down where it touches nothing, facing fx, fz; a smaller one of its kind where there is no room for it. */
   const put = (h: House, at: (scale: number) => [number, number], fx: number, fz: number) => {
     const yaw = Math.atan2(fx, fz) + (random() - 0.5) * 0.12;
-    for (const scale of h.scale > SMALLEST + 0.04 ? [h.scale, SMALLEST] : [h.scale]) {
+    const smaller = h.scale > SMALLEST + 0.04;
+    for (const scale of smaller ? [h.scale, SMALLEST] : [h.scale]) {
       const [x, z] = at(scale);
-      if (!o.open(x, z)) return null;
       const { hw, hd } = o.size(h.kind, scale, x, z);
       const b = { x, z, yaw, hw, hd };
-      if (taken.hits(b)) continue;
+      // What stands there first: cheaper to ask than whether the ground is open.
+      const hit = taken.hits(b);
+      if (hit && (scale === SMALLEST || !smaller)) return null;
+      if (!o.open(x, z)) return null;
+      if (hit) continue;
       taken.add(b);
       out.push({ x, z, yaw, kind: h.kind, scale });
       return b;
@@ -539,16 +570,15 @@ export function* packHousesSteps(o: PackOptions): Generator<string, Packed[], un
         for (let n = 0; n < 4; n++) {
           const px = x + (random() - 0.5) * step;
           const pz = z + (random() - 0.5) * step;
-          let best: XZ | null = null;
-          let bd = 30 * METER;
-          coarse.near(px, pz, bd, (s, i, d) => {
-            if (d < bd) {
-              bd = d;
-              best = streets[s].points[i];
-            }
-          });
+          // Most spots are in a house or a street already (the draws a house takes are still made).
+          if (taken.hits({ x: px, z: pz, yaw: 0, hw: 0, hd: 0 })) {
+            pick();
+            random();
+            continue;
+          }
+          const best = coarse.nearest(px, pz, 30 * METER);
           if (!best) break;
-          const [sx, sz] = best as XZ;
+          const [sx, sz] = best;
           const len = Math.hypot(sx - px, sz - pz) || 1;
           if (put(pick(), () => [px, pz], (sx - px) / len, (sz - pz) / len)) break;
         }
@@ -591,7 +621,7 @@ export function* rowHousesSteps(o: RowOptions): Generator<unknown, RowHouse[], u
   const [cx, cz] = o.middle;
   const [ux, uz] = o.along;
   const out: RowHouse[] = [];
-  const taken = occupied(streets, o.near.near);
+  const taken = occupied(streets);
   // Half the ground between two lanes: what a house may take in depth, so that the row behind has its own.
   const deep = (lane - o.width) / 2 - 0.6 * METER;
   const e = 2 * METER;

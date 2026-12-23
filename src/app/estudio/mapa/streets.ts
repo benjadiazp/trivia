@@ -221,6 +221,33 @@ export function pointGrid(streets: Street[], cell = 6 * METER) {
           }
         }
     },
+    /** The street point nearest to x, z, closer than r, or null: the cells farther than the best so far are not read. */
+    nearest(x: number, z: number, r: number): XZ | null {
+      const span = Math.ceil(r / cell);
+      const cx = Math.floor(x / cell);
+      const cz = Math.floor(z / cell);
+      let best: XZ | null = null;
+      let bd = r * r;
+      for (let ring = 0; ring <= span; ring++) {
+        // The nearest any cell of this ring can be.
+        const least = ring ? Math.min(x - (cx - ring + 1) * cell, (cx + ring) * cell - x, z - (cz - ring + 1) * cell, (cz + ring) * cell - z) : 0;
+        if (least > 0 && least * least >= bd) break;
+        for (let a = -ring; a <= ring; a++)
+          for (let b = -ring; b <= ring; b += Math.abs(a) === ring ? 1 : 2 * ring) {
+            const list = cells.get(keyOf(cx + a, cz + b));
+            if (!list) continue;
+            for (const [s, i] of list) {
+              const p = streets[s].points[i];
+              const d = (p[0] - x) * (p[0] - x) + (p[1] - z) * (p[1] - z);
+              if (d < bd) {
+                bd = d;
+                best = p;
+              }
+            }
+          }
+      }
+      return best;
+    },
     /** Whether any point is within r of x, z (no callback: asked every frame). */
     any(x: number, z: number, r: number) {
       const span = Math.ceil(r / cell);
