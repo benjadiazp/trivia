@@ -33,6 +33,8 @@ export type EcologyContext = {
    * data, ~440 m, elsewhere).
    */
   heightAt: (x: number, z: number) => number;
+  /** The same from the coarse map alone, whatever finer tiles have loaded. */
+  coarseHeightAt: (x: number, z: number) => number;
   /** The ground loaded at this world point: 0 the coarse data, 1 a fine tile, 2 an ultra one. */
   fineAt: (x: number, z: number) => number;
   /** What the photo says the land is, bilinear (water 0-1). */
@@ -362,11 +364,13 @@ export function createEcology(ctx: EcologyContext) {
    * The fields at a point, read straight from the ground and the map's land
    * (no tile): for the far woods (vegetation.ts), where a tile's hollows and
    * its search for water nearby would cost too much over 12 km. No hollows;
-   * wet only where the point itself is water.
+   * wet only where the point itself is water. By the coarse map's heights
+   * alone: a far tile is kept for good once planted, and by the finest ground
+   * loaded it depended on which tiles had come when the camera first saw it.
    */
   const coarse = (x: number, z: number, into: Fields): Fields => {
     const [lat, lon] = ctx.unproject(x, z);
-    return coarseFrom(lat, lon, ctx.heightAt(x, z), ctx.heightAt(x + COARSE_D, z), ctx.heightAt(x, z + COARSE_D), ctx, into);
+    return coarseFrom(lat, lon, ctx.coarseHeightAt(x, z), ctx.coarseHeightAt(x + COARSE_D, z), ctx.coarseHeightAt(x, z + COARSE_D), ctx, into);
   };
 
   // Changes when tiles are let go (finer ground, a new elevation): a tile a
@@ -448,13 +452,17 @@ export function createEcology(ctx: EcologyContext) {
     heightsOf: (tx: number, tz: number) => ({ hs: ecoHeights(ctx.heightAt, tx, tz), fine: fineness(tx, tz) }),
     /**
      * A tile the worker built from heightsOf, kept unless one was built here
-     * meanwhile or the ground changed since (`at`: epoch() when asked).
-     * Its stamp is given here. False: not kept.
+     * meanwhile or the ground changed since (`at`: epoch() when asked, which
+     * tells nothing of a tile that was not here to be let go: so finer ground
+     * under it is looked for too). Its stamp is given here. False: not kept,
+     * and what was planted by it is not to be used.
      */
     adopt(tx: number, tz: number, t: Omit<EcoTile, "stamp">, at: number) {
       const key = `${tx},${tz}`;
       if (at !== epoch) return false;
-      if (tiles.has(key)) return true;
+      const here = tiles.get(key);
+      if (here) return here.fine === t.fine;
+      if (fineness(tx, tz) > t.fine) return false;
       tiles.set(key, { ...t, stamp: ++stamps });
       if (tiles.size > 600) tiles.delete(tiles.keys().next().value!);
       return true;
@@ -463,20 +471,19 @@ export function createEcology(ctx: EcologyContext) {
     coarseHeights(xs: Float64Array, zs: Float64Array) {
       const out = new Float64Array(xs.length * 3);
       for (let i = 0; i < xs.length; i++) {
-        out[i * 3] = ctx.heightAt(xs[i], zs[i]);
-        out[i * 3 + 1] = ctx.heightAt(xs[i] + COARSE_D, zs[i]);
-        out[i * 3 + 2] = ctx.heightAt(xs[i], zs[i] + COARSE_D);
+        out[i * 3] = ctx.coarseHeightAt(xs[i], zs[i]);
+        out[i * 3 + 1] = ctx.coarseHeightAt(xs[i] + COARSE_D, zs[i]);
+        out[i * 3 + 2] = ctx.coarseHeightAt(xs[i], zs[i] + COARSE_D);
       }
       return out;
     },
     landData: () => ctx.landData ?? null,
-    /** ?depurar: a tile as kept (built here or by the worker) against one worked out here now; null: none kept. */
+    /** ?depurar: a tile as kept (built here or by the worker) against one worked out here now; null: none kept, or finer ground has come and it waits to be let go (refine). */
     verify(tx: number, tz: number) {
       const t = tiles.get(`${tx},${tz}`);
-      if (!t) return null;
+      if (!t || fineness(tx, tz) !== t.fine) return null;
       const again = build(tx, tz);
       stamps--;
-      if (again.fine !== t.fine) return false;
       for (const k of ["h", "gx", "gz", "valley", "wet", "green", "sand", "water", "rift"] as const) {
         const a = t[k];
         const b = again[k];

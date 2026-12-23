@@ -49,7 +49,7 @@ const LINE = 1.2;
 /** Texels across the ring that follows the camera (its box spans 2× the ring's radius). */
 const NEAR_WIDTH = 2048;
 /** A road's half width on the ground, in metres, by kind. */
-const HALF_M = { paved: 3.5, dirt: 3, track: 1.6 };
+const HALF_M = { paved: 3.5, dirt: 3, track: 1.6, path: 2.1 };
 
 export const roadUniforms = {
   roadMask: { value: null as THREE.Texture | null },
@@ -268,7 +268,7 @@ export function createRoads(
     }
     // The hamlets' paths, and the ground trodden bare round their houses
     // (kind 5: a ragged patch, no way with a middle and edges).
-    for (const line of trodden.lines) lay(line, 2, Math.max(0.6, (HALF_M.track * METER) / texel));
+    for (const line of trodden.lines) lay(line, 2, Math.max(0.8, (HALF_M.path * METER) / texel));
     for (const [x, z, r] of trodden.patches) lay([[x - METER, z], [x + METER, z]], 5, Math.max(0.6, r / texel), (Math.abs(x + z) * 977) % 6.28);
     // The towns' streets (kind 3, or 4 paved: the blue channel) and the
     // roads out of their gates (dirt). From farther than this the shader

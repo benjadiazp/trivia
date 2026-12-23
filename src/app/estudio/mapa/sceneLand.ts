@@ -113,6 +113,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon],
     // Metres as the mesh has them (7× over units of 10 km).
     heightAt: (x, z) => (groundFull((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7,
+    coarseHeightAt: (x, z) => (terrain.groundY((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7,
     fineAt,
     land: landSmooth,
     inRift: inRiftAt,

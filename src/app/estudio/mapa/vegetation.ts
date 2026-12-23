@@ -41,7 +41,7 @@ import { METER } from "./units";
 import { ECO_TILE, fbm2, smooth, type Ecology, type Fields } from "./ecology";
 import type { Farmland } from "./farmland";
 import { BUDGET } from "./memory";
-import { FAR_TILE, candidatesHash, scatterFarTile, scatterTile, type Candidate as Spot } from "./plantScatter";
+import { FAR_TILE, candidatesHash, scatterFarTile, scatterTile, tilesRead, type Candidate as Spot } from "./plantScatter";
 import { createPlanter } from "./plantJobs";
 
 export type VegetationContext = {
@@ -78,7 +78,13 @@ type Candidate = Spot & { inst?: ModelInstance };
 export function createVegetation(ctx: VegetationContext) {
   const eco = ctx.ecology;
   // Candidates per tile (don't depend on the year), and what is shown of them.
-  const tiles = new Map<string, { stamp: number; list: Candidate[] }>();
+  const tiles = new Map<string, { stamp: string; reads: [number, number][]; list: Candidate[] }>();
+  /** The builds of the ecology's tiles a tile was planted from: its own and those its edges read. By its own alone, its edges kept what they were on a neighbour's older ground. */
+  const stampOf = (reads: [number, number][]) => {
+    let s = "";
+    for (const [x, z] of reads) s += `${eco.stampOf(x, z)},`;
+    return s;
+  };
   const shown = new Map<string, { band: number; version: number; list: ModelInstance[] }>();
   let enabled = false;
   let list: ModelInstance[] = [];
@@ -295,7 +301,7 @@ export function createVegetation(ctx: VegetationContext) {
         const s = shown.get(w.key);
         let cands = tiles.get(w.key);
         // Finer ground came for this tile: its candidates are scattered again.
-        const fresh = !!cands && cands.stamp === eco.stampOf(w.tx, w.tz);
+        const fresh = !!cands && cands.stamp === stampOf(cands.reads);
         if (s && s.band === band && s.version === version && fresh) continue;
         if (performance.now() - start > budget) {
           pending = true;
@@ -312,7 +318,8 @@ export function createVegetation(ctx: VegetationContext) {
             }
             list = got;
           } else list = scatter(w.tx, w.tz);
-          tiles.set(w.key, (cands = { stamp: eco.stampOf(w.tx, w.tz), list }));
+          const reads = cands?.reads ?? tilesRead(w.tx, w.tz);
+          tiles.set(w.key, (cands = { stamp: stampOf(reads), reads, list }));
           if (tiles.size > 400) tiles.delete(tiles.keys().next().value!);
         }
         if (!s) shownEpoch++;
@@ -389,7 +396,9 @@ export function createVegetation(ctx: VegetationContext) {
     /**
      * ?depurar and the bench: a hash of the candidates of the tiles round a
      * point, as planted (worker or not) and as the main thread plants them
-     * now: the two must be equal.
+     * now: the two must be equal. Near tiles whose ground has changed since,
+     * waiting their turn to be planted again, are counted (`waiting`) and
+     * left out.
      */
     fingerprint(x: number, z: number, r = 2) {
       const cx = Math.floor(x / ECO_TILE);
@@ -397,10 +406,15 @@ export function createVegetation(ctx: VegetationContext) {
       let planted = 0;
       let here = 0;
       let tilesSeen = 0;
+      let waiting = 0;
       for (let i = -r; i <= r; i++)
         for (let j = -r; j <= r; j++) {
           const t = tiles.get(`${cx + i},${cz + j}`);
           if (!t) continue;
+          if (t.stamp !== stampOf(t.reads)) {
+            waiting++;
+            continue;
+          }
           tilesSeen++;
           planted = candidatesHash(t.list, planted);
           here = candidatesHash(scatter(cx + i, cz + j), here);
@@ -428,7 +442,7 @@ export function createVegetation(ctx: VegetationContext) {
           ecoTiles++;
           if (v) ecoSame++;
         }
-      return { tiles: tilesSeen, same: planted === here, planted, here, farTiles: farSeen, farSame: farPlanted === farHere, ecoTiles, ecoSame };
+      return { tiles: tilesSeen, waiting, same: planted === here, planted, here, farTiles: farSeen, farSame: farPlanted === farHere, ecoTiles, ecoSame };
     },
     dispose: () => planter?.dispose(),
   };
