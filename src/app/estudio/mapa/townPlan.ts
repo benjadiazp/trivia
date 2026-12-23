@@ -13,7 +13,7 @@
 import { PHILISTIA } from "./cityProfiles";
 import townData from "@/data/towns.json";
 import { METER } from "./units";
-import { phaseOf, townSpec } from "./townSpec.mjs";
+import { phaseOf, restyled, townSpec } from "./townSpec.mjs";
 import { pointGrid, type Street } from "./streets";
 import type { Style } from "./cities";
 
@@ -29,12 +29,13 @@ export type PlanContext = {
   waterAt: (x: number, z: number) => boolean;
   roads: () => { key: string; list: XZ[][] };
 };
-export type PlanPlace = { id: string; lat: number; lon: number; style: Style; israel: boolean; open?: "village" | "camp" };
+export type PlanPlace = { id: string; lat: number; lon: number; israel: boolean; open?: "village" | "camp" };
 
-/** The age, walls and size of a place's generated town in a year: what makes it look different between two years. */
+/** The age, walls, size and style of a place's generated town in a year: what makes it look different between two years. */
 export function planKey(p: PlanPlace, year: number) {
   const s = townSpec(p, year);
-  return `${s.phase}-${s.walled ? "w" : "o"}-${s.ha}`;
+  // The era's id made of this seeds the layout: a town in its first style keeps the key it had.
+  return `${s.phase}-${s.walled ? "w" : "o"}-${s.ha}${restyled(p.id, year) ? `-${s.style}` : ""}`;
 }
 
 /**
@@ -159,7 +160,7 @@ export function generatedPlan(p: PlanPlace, year: number, ctx: PlanContext) {
       threshing,
       layout: spec.layout as "grid" | "organic",
       open: p.open ?? (spec.walled ? undefined : ("village" as const)),
-      look: { style: p.style, israel: p.israel },
+      look: { style: spec.style, israel: p.israel },
     },
     center: [cx, cz] as XZ,
     radius: Math.max(...radii) * METER,

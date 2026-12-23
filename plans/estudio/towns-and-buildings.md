@@ -315,3 +315,26 @@ presses, carts, threshing floor, courtyards).
   temple and the people with them. Guesses: 0.22 m a step (the article gives
   no height), the treads, and the straight flights to the side gates, which
   the levels need and the article does not describe.
+- **A town's style goes with the year** (`townSpec.mjs`: `styleOf(id, year)`,
+  `RESTYLED`, `townKind(id)`). It was three id lists in `cities.ts` and four in
+  `scene.ts`, and `cityProfiles.ts` had a fourth of Roman cities, which gave
+  Samaria dressed stone and a forum under Israel's kings. Now one file says a
+  town's style, whether it is Israel's, and whether it is a village or a camp;
+  a new town goes there. When the style changes, so do houses, walls, market,
+  dress and guards, and the plan's key; a town in its first style keeps the
+  key, so its layout. Which change:
+  - Rabá, Greek from -265: Tolomeo Filadelfo rebuilt it in the 3rd century as
+    Filadelfia (Perspicacia «Rabá»; his reign, 285-246, in «Alejandría»). The
+    year inside the reign is a guess.
+  - Bet-san, from -168: Escitópolis in the Maccabees' time («Bet-seán»), a
+    centre of Greek culture («Decápolis»). The year is a guess.
+  - Damasco, from -63: Rome took Syria in 64-63, and Plinio lists the city in
+    the Decápolis («Damasco»). That its houses changed then is a guess: in
+    Pablo's day it was the Nabatean king Aretas's.
+  - Samaria, from -25: Herodes' works, renamed Sebaste («Samaria», no year
+    given: a guess).
+  - Alejandría, Greek from its founding by Alejandro («Alejandría»); it had
+    houses of Canaan.
+  Left as they were, for want of a word on building: Tolemaida and Hamat
+  (Epifanía), only renamed; Gaza, rebuilt by order of Gabinio "probably" on
+  another site («Gaza»), so in what style and where is open.

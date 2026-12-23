@@ -14,23 +14,13 @@
 import * as THREE from "three";
 import { existsAt, type Place } from "./atlas.mjs";
 import { runAll } from "./frameWork";
+import { styleOf } from "./townSpec.mjs";
 
 export type Style = "levant" | "egypt" | "mesopotamia" | "classical";
 
-// Cities of the Greek and Roman world (Pablo's journeys).
-const CLASSICAL = new Set([
-  "tarso", "antioquia", "seleucia", "salamina", "pafos", "perga", "antioquia-pisidia", "iconio", "listra", "derbe", "atalia", "troas",
-  "neapolis", "filipos", "tesalonica", "berea", "atenas", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "roma", "cesarea",
-  "anfipolis", "apolonia", "cencreas", "ason", "mitilene", "cos", "rodas", "patara", "cnido",
-  "cesarea-filipo", "esmirna", "pergamo", "tiatira", "sardis", "filadelfia", "laodicea", "colosas", "tiberiades", "hierapolis", "cirene", "nicopolis",
-]);
-const MESOPOTAMIA = new Set(["ninive", "ur", "haran", "babilonia", "carquemis", "susa", "ecbatana", "calah"]);
-const EGYPT = new Set(["rameses", "on", "menfis", "tahpanhes", "zoan", "tebas", "migdol"]);
 // The great cities, drawn larger.
 const LARGE = new Set(["ninive", "babilonia", "jerusalen", "roma", "ur", "efeso", "antioquia", "corinto", "atenas", "damasco", "tiro", "sidon", "rameses"]);
 const MEDIUM = new Set(["hebron", "siquem", "jerico", "haran", "tarso", "tesalonica", "filipos", "cesarea", "beer-seba", "betel", "capernaum", "nazaret", "mileto", "pafos", "salamina", "siracusa", "puteoli"]);
-
-export const styleOf = (id: string): Style => (CLASSICAL.has(id) ? "classical" : MESOPOTAMIA.has(id) ? "mesopotamia" : EGYPT.has(id) ? "egypt" : "levant");
 
 const PALETTE: Record<Style, { walls: string[]; roof?: string[]; wall: string; tower: string }> = {
   levant: { walls: ["#d9c9a6", "#cdb994", "#c2ab82", "#e3d6b8"], wall: "#b9a47c", tower: "#a8926a" },
@@ -126,7 +116,7 @@ const SHAPES: Record<string, () => THREE.BufferGeometry> = {
 };
 
 export function buildCity(place: Place, ctx: CityContext, year: number): CityModel {
-  const style = styleOf(place.id);
+  const style = styleOf(place.id, year);
   const random = seeded(place.id);
   const size = sizeOf(place.id, year);
   const radius = 0.24 * size + 0.06;

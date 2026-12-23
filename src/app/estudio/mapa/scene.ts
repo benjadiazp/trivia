@@ -24,7 +24,8 @@ import { createTravel } from "./travel";
 import { createProfiler } from "./profiler";
 import { createWalk } from "./walk";
 import { charactersOf, createStory, type StoryStep } from "./story";
-import { createCities, sizeOf, styleOf, setGpuBlocks } from "./cities";
+import { createCities, sizeOf, setGpuBlocks } from "./cities";
+import { townKind } from "./townSpec.mjs";
 import { createContactShadows } from "./contactShadows";
 import { currentGraphics, type Graphics } from "./graphics";
 import { METER, MODELS } from "./models";
@@ -697,14 +698,6 @@ export async function createMapScene(
   // places without one missed every new mountain and island, which then grew
   // a village (Gólgota, Getsemaní). The stops of the Éxodo get Israel's own
   // camp (camp.ts), only while Israel is there.
-  const CAMPS = new Set(["madian"]);
-  // A Midianite herders' camp while Madián is heard of: from the traders who
-  // bought José (Génesis 37:28, about 1750 a.E.C.) to the days of the Judges,
-  // after Gedeón (Jueces 8:28).
-  const CAMP_YEARS: Record<string, [number, number]> = { madian: [-1750, -1117] };
-  const VILLAGES = new Set(["nazaret", "cana", "capernaum", "betania", "penuel", "dotan", "cades", "nain", "sicar", "emaus", "corazin", "magadan", "betsaida", "sucot", "ofra", "zora", "micmash", "nob", "abel-mehola", "rama-benjamin", "tecoa", "anatot", "zoar", "betfague", "moreset", "efrain", "maon"]);
-  // Israel's own towns: Israelite houses after the conquest (Canaanite before).
-  const ISRAEL = new Set(["siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania", "samaria", "dan", "hazor", "meguido", "lakis", "mizpa", "rama-samuel", "guibea", "quiryat-jearim", "bet-semes", "en-dor", "adulam", "en-guedi", "ziclag", "mahanaim", "sunem", "sucot", "hesbon", "arad", "guezer", "ofra", "zora", "micmash", "nob", "jabes-galaad", "tirza", "abel-mehola", "ramot-galaad", "rama-benjamin", "tecoa", "anatot", "betfague", "timna", "queila", "zif", "maon", "libna", "moreset", "efrain"]);
   // Inside Israel's camp (camp.ts, made below): no trees, grass or stones among the tents.
   let campContains = (x: number, z: number) => (void x, void z, false);
   const towns = createTowns({
@@ -750,17 +743,17 @@ export async function createMapScene(
     // Mountains, seas and regions get no town; the camps of the wilderness
     // get tents; the villages are open, without walls.
     places: places
-      .filter((p) => p.kind === "city" || CAMPS.has(p.id))
+      .map((p) => ({ ...p, ...townKind(p.id) }))
+      .filter((p) => p.kind === "city" || p.open === "camp")
       .map((p) => ({
         id: p.id,
         lat: p.lat,
         lon: p.lon,
-        from: CAMP_YEARS[p.id]?.[0] ?? p.from ?? undefined,
-        until: CAMP_YEARS[p.id]?.[1] ?? p.until ?? undefined,
+        from: p.years?.[0] ?? p.from ?? undefined,
+        until: p.years?.[1] ?? p.until ?? undefined,
         size: sizeOf(p.id, 0),
-        style: styleOf(p.id),
-        israel: ISRAEL.has(p.id),
-        open: CAMPS.has(p.id) ? ("camp" as const) : VILLAGES.has(p.id) ? ("village" as const) : undefined,
+        israel: p.israel,
+        open: p.open,
         fate: p.fate,
       })),
   });
