@@ -13,7 +13,7 @@
 import { PHILISTIA } from "./cityProfiles";
 import townData from "@/data/towns.json";
 import { METER } from "./units";
-import { phaseOf, townSpec } from "./townSpec.mjs";
+import { phaseOf, restyled, townSpec } from "./townSpec.mjs";
 import { pointGrid, type Street } from "./streets";
 import type { Style } from "./cities";
 
@@ -29,12 +29,13 @@ export type PlanContext = {
   waterAt: (x: number, z: number) => boolean;
   roads: () => { key: string; list: XZ[][] };
 };
-export type PlanPlace = { id: string; lat: number; lon: number; style: Style; israel: boolean; open?: "village" | "camp" };
+export type PlanPlace = { id: string; lat: number; lon: number; israel: boolean; open?: "village" | "camp" };
 
-/** The age, walls and size of a place's generated town in a year: what makes it look different between two years. */
+/** The age, walls, size and style of a place's generated town in a year: what makes it look different between two years. */
 export function planKey(p: PlanPlace, year: number) {
   const s = townSpec(p, year);
-  return `${s.phase}-${s.walled ? "w" : "o"}-${s.ha}`;
+  // The era's id made of this seeds the layout: a town in its first style keeps the key it had.
+  return `${s.phase}-${s.walled ? "w" : "o"}-${s.ha}${restyled(p.id, year) ? `-${s.style}` : ""}`;
 }
 
 /**
@@ -159,7 +160,7 @@ export function generatedPlan(p: PlanPlace, year: number, ctx: PlanContext) {
       threshing,
       layout: spec.layout as "grid" | "organic",
       open: p.open ?? (spec.walled ? undefined : ("village" as const)),
-      look: { style: p.style, israel: p.israel },
+      look: { style: spec.style, israel: p.israel },
     },
     center: [cx, cz] as XZ,
     radius: Math.max(...radii) * METER,
@@ -192,6 +193,10 @@ type LaneOptions = {
   random: () => number;
   box: { minX: number; maxX: number; minZ: number; maxZ: number };
   alley: (from: XZ, onStreet: (x: number, z: number) => boolean) => XZ[] | null;
+  /** Streets at most: enough for the town's hectares, or its far quarters are left without any (and so without houses). */
+  max: number;
+  /** How much wider than usual the lanes lie apart (1: close, as in a town). */
+  spread?: number;
 };
 export function growLanes(o: LaneOptions) {
   const steps = growLanesSteps(o);
@@ -199,7 +204,7 @@ export function growLanes(o: LaneOptions) {
 }
 /** As growLanes, in steps of a few milliseconds (frameWork.ts). */
 export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefined> {
-  const { streets, random } = o;
+  const { streets, random, max, spread = 1 } = o;
   const grid = pointGrid(streets);
   const STEP = 4 * METER;
   type Seed = { x: number; z: number; h: number; depth: number; from: number };
@@ -219,17 +224,16 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
       }
     }
   };
-  for (const s of o.main) branch(s, 1, 28 * METER);
+  for (const s of o.main) branch(s, 1, 28 * spread * METER);
   const e = 3 * METER;
-  const MAX_STREETS = 700;
   let q = 0;
   const grow = function* () {
-    for (; q < seeds.length && streets.length < MAX_STREETS; q++) {
+    for (; q < seeds.length && streets.length < max; q++) {
       if (q % 16 === 15) yield "lanes";
       const sd = seeds[q];
       let { x, z, h } = sd;
       const pts: XZ[] = [[x, z]];
-      const budget = (sd.depth === 1 ? 30 + random() * 60 : 16 + random() * 34) * METER;
+      const budget = (sd.depth === 1 ? 30 + random() * 60 : 16 + random() * 34) * spread * METER;
       let len = 0;
       let joined = false;
       while (len < budget) {
@@ -251,7 +255,7 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
         // joined to it there, the streets making a block.
         if (len > 6 * METER) {
           let hit: XZ | null = null;
-          let bd = 9 * METER;
+          let bd = 9 * spread * METER;
           grid.near(nx, nz, bd, (s, i, d) => {
             if (s !== sd.from && d < bd) {
               bd = d;
@@ -272,23 +276,23 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
       const s = streets.length;
       streets.push({ points: pts, width: (2.5 + random() * 1) * METER });
       pts.forEach((_, i) => grid.add(s, i));
-      if (sd.depth < 3) branch(s, sd.depth + 1, 22 * METER);
+      if (sd.depth < 3) branch(s, sd.depth + 1, 22 * spread * METER);
     }
   };
   yield* grow();
   // Alleys into the parts still far from a street, from which lanes grow
   // again (a great city's quarters away from the main ways).
   const cell = 14 * METER;
-  for (let round = 0; round < 3 && streets.length < MAX_STREETS; round++) {
+  for (let round = 0; round < 6 && streets.length < max; round++) {
     let added = 0;
     for (let x = o.box.minX; x <= o.box.maxX; x += cell) {
       yield "alleys";
       for (let z = o.box.minZ; z <= o.box.maxZ; z += cell) {
         const px = x + (random() - 0.5) * cell * 0.6;
         const pz = z + (random() - 0.5) * cell * 0.6;
-        if (streets.length >= MAX_STREETS || !o.open(px, pz)) continue;
+        if (streets.length >= max || !o.open(px, pz)) continue;
         let near = false;
-        grid.near(px, pz, 20 * METER, () => (near = true));
+        grid.near(px, pz, 20 * spread * METER, () => (near = true));
         if (near) continue;
         const path = o.alley([px, pz], (ax, az) => {
           let on = false;
@@ -299,7 +303,7 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
         const s = streets.length;
         streets.push({ points: path, width: 2.5 * METER });
         path.forEach((_, i) => grid.add(s, i));
-        branch(s, 2, 22 * METER);
+        branch(s, 2, 22 * spread * METER);
         added++;
       }
     }
@@ -320,7 +324,6 @@ type PackOptions = {
   kinds: string[];
   size: (kind: string) => [number, number];
   keep: number;
-  max: number;
   /** The share of the stretches of street (some 30 m) that get a compound: houses round a shared courtyard. */
   compounds?: number;
   /** Filled with the compounds' courtyards placed: middle, the way to the street and half their side (world units). */
@@ -502,10 +505,5 @@ export function* packHousesSteps(o: PackOptions) {
   }
   // The courtyards kept their place; they are no houses.
   for (let i = out.length - 1; i >= 0; i--) if (!out[i].kind) out.splice(i, 1);
-  // Too many for a great city: a random share of them, spread over all of it.
-  for (let i = out.length - 1; i > 0 && out.length > o.max; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out.length > o.max ? out.slice(0, o.max) : out;
+  return out;
 }

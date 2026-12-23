@@ -122,6 +122,69 @@ function court(b: Builder, W: number, D: number, h: number, paved: string) {
 }
 
 /**
+ * How high the inner courts of Herodes' temple stand (metres over the
+ * esplanade): the Women's Court fourteen steps up, the court of Israel and
+ * the priests fifteen more (Perspicacia «Templo»). The rise of a step is a
+ * guess, half a codo of 44.5 cm: the publications count the steps, not their
+ * height.
+ */
+const STEP_RISE = 0.22;
+const WOMEN_STEPS = 14;
+const ISRAEL_STEPS = 15;
+export const COURT_LEVEL: Record<string, number> = {
+  "patio-mujeres": WOMEN_STEPS * STEP_RISE,
+  "patios-israel-sacerdotes": (WOMEN_STEPS + ISRAEL_STEPS) * STEP_RISE,
+};
+// The paving's thickness in a court, and how deep a building's foot is sunk (townBuild.ts).
+const COURT_PAVING = 0.25;
+const SUNK = 0.5;
+// The flight up to the Women's Court from the east: half its width, a tread's
+// depth. The half-round steps inside it: the top one's radius, their depth.
+const EAST_HALF = 16;
+const EAST_TREAD = 0.4;
+const ROUND_TOP = 5.6;
+const ROUND_TREAD = 0.5;
+const PLINTH = 0.7;
+
+/**
+ * Where people stand on the steps between the courts, in the Women's Court's
+ * frame (metres, over the esplanade): a few slabs, not every step (each is
+ * tested for every person in the town).
+ */
+export function courtStairs(W: number, D: number) {
+  const level = COURT_LEVEL["patio-mujeres"];
+  const out: { x0: number; x1: number; z0: number; z1: number; y: number }[] = [];
+  const run = WOMEN_STEPS * EAST_TREAD;
+  for (let i = 0; i < 5; i++) out.push({ x0: -EAST_HALF, x1: EAST_HALF, z0: D / 2 + PLINTH + (i * run) / 5, z1: D / 2 + PLINTH + ((i + 1) * run) / 5, y: level * (1 - (i + 0.5) / 5) });
+  const rise = ISRAEL_STEPS * STEP_RISE;
+  for (let i = 0; i < 5; i++) {
+    const r = ROUND_TOP + ((i + 0.5) * ISRAEL_STEPS * ROUND_TREAD) / 5;
+    out.push({ x0: -r * 0.8, x1: r * 0.8, z0: -D / 2, z1: -D / 2 + 1.4 + r * 0.8, y: level + rise * (1 - (i + 0.5) / 5) });
+  }
+  return out;
+}
+
+/** The ground under a raised court and its stairs: a plinth, and a flight to each gate. `lift` is the foot of the court's paving. */
+function courtBase(b: Builder, W: number, D: number, lift: number, women: boolean) {
+  const X = W / 2;
+  const Z = D / 2;
+  b.box(-X - PLINTH, 0, -Z, X + PLINTH, lift, Z + PLINTH, ASHLAR, 0.02);
+  const foot = SUNK;
+  const top = lift + COURT_PAVING;
+  const steps = women ? WOMEN_STEPS : WOMEN_STEPS + ISRAEL_STEPS;
+  const rise = (top - foot) / steps;
+  if (women) for (let i = 1; i < steps; i++) b.box(-EAST_HALF, 0, Z + PLINTH, EAST_HALF, foot + (steps - i) * rise, Z + PLINTH + i * EAST_TREAD, TREAD, 0.03);
+  // The side gates' flights, out past the gate houses (templeCourt).
+  for (const s of [-1, 1])
+    for (const z of women ? [0] : [-Z * 0.6, 0, Z * 0.6]) {
+      const x0 = X + 1.6;
+      const landing = x0 + 1.6;
+      b.box(Math.min(s * X, s * landing), 0, z - 4, Math.max(s * X, s * landing), top, z + 4, TREAD, 0.02);
+      for (let i = 1; i < steps; i++) b.box(Math.min(s * landing, s * (landing + i * 0.32)), 0, z - 4, Math.max(s * landing, s * (landing + i * 0.32)), foot + (steps - i) * rise, z + 4, TREAD, 0.03);
+    }
+}
+
+/**
  * A court of Herodes' temple (plans/research/jerusalem.md, from B11 and
  * Perspicacia «Templo»): its wall on a plinth, with pilasters and a cornice;
  * gate houses on the north and south; in the Women's Court a storeroom in
@@ -148,7 +211,12 @@ function templeCourt(b: Builder, W: number, D: number, h: number, women: boolean
       wall(-X + T, z, -g, z + T);
       wall(g, z, X - T, z + T);
     }
-    for (const s of [-1, 1]) b.box(Math.min(s * g, s * (g - 0.3)), 0.25, -Z + T, Math.max(s * g, s * (g - 0.3)), 9, -Z + T + g - 0.4, "#8a5f2e", 0.02);
+    // Up to the court of Israel: fifteen half-round steps before its gate
+    // (Perspicacia «Templo»); their back halves are inside its plinth.
+    const up = ISRAEL_STEPS * STEP_RISE;
+    for (let i = 1; i < ISRAEL_STEPS; i++) b.round(0, -Z + T, ROUND_TOP + i * ROUND_TREAD, 0, COURT_PAVING + up - i * STEP_RISE, TREAD, 40);
+    b.box(-g, 0, -Z, g, COURT_PAVING + up, -Z + T + 0.6, TREAD, 0.02);
+    for (const s of [-1, 1]) b.box(Math.min(s * g, s * (g - 0.3)), COURT_PAVING + up, -Z + T, Math.max(s * g, s * (g - 0.3)), 10.5, -Z + T + g - 0.4, "#8a5f2e", 0.02);
   }
   const TRIM = "#e2d8c0";
   for (const s of [-1, 1]) {
@@ -275,6 +343,9 @@ function brickPalace(b: Builder, W: number, D: number, H: number, courts: number
   }
   door(0, Z, 1, 7, 9, BLUE);
 }
+
+/** The great buildings with their gate between two towers in the middle of their front (+z). */
+export const GATED = new Set(["palacio-babilonia", "palacio-verano", "esagila"]);
 
 /** The wall round the ziggurat's precinct, 7 m high, with buttresses and a gate each side. */
 function precinctWall(b: Builder, W: number, D: number) {
@@ -654,7 +725,8 @@ function archAlongZ(b: Builder, x0: number, x1: number, from: number, span: numb
 
 /**
  * The ground the gates' stairs stand on, in the mount's frame (metres), for
- * the town to keep houses off (townBuild.ts); `tops`, how high people stand
+ * the town to keep houses off (townBuild.ts); `gates`, where the west gates'
+ * streets start; `tops`, how high people stand
  * on the Huldah steps, in slabs.
  */
 export function mountStairs(H: number, shape?: number[]) {
@@ -667,7 +739,9 @@ export function mountStairs(H: number, shape?: number[]) {
     boxes.push({ x0: S - g.reach, x1: S, z0: g.z0, z1: g.z1 });
     for (let d = 0; d < g.reach - 1e-6; d += 1.5) tops.push({ x0: S - d - 1.5, x1: S - d, z0: g.z0, z1: g.z1, y: profile(g.high, d + 0.75) + 0.1 });
   }
-  return { boxes, tops };
+  // Where a street comes up to a gate at the ground, by its sill, 5 m out: Barclay's and Warren's.
+  const gates = [-181, 60].map((x) => [x, wall.Wst(x) - 5]);
+  return { boxes, tops, gates };
 }
 
 /**
@@ -831,7 +905,11 @@ export function* monumentGeometrySteps(id: string, W: number, D: number, H: numb
   const top = new Builder(id.length * 131);
   // The stone base up to the highest corner (the temple mount's walls go down
   // to it on their own outline).
-  if (base > 0.3 && !(id === "monte-templo" && shape)) b.box(-W / 2, 0, -D / 2, W / 2, base, D / 2, STONE, 0.04);
+  // Herodes' temple courts stand one above the other.
+  const level = COURT_LEVEL[id] ?? 0;
+  const lift = (base > 0.3 ? base : 0) + (level && level + SUNK - COURT_PAVING);
+  if (level) courtBase(b, W, D, lift, id === "patio-mujeres");
+  else if (base > 0.3 && !(id === "monte-templo" && shape)) b.box(-W / 2, 0, -D / 2, W / 2, base, D / 2, STONE, 0.04);
   const on = top;
   if (id === "monte-templo") templeMount(on, W, D, H, shape, base > 0.3 ? base : 0);
   else if (id === "portico-real") stoa(on, W, D, H, 4);
@@ -864,7 +942,7 @@ export function* monumentGeometrySteps(id: string, W: number, D: number, H: numb
   } else palace(on, W, D, H);
   yield "shape";
   // Lift what stands on the base onto it.
-  return yield* mergeLifted(b, top, base > 0.3 ? base : 0, BUILT_OF.get(id));
+  return yield* mergeLifted(b, top, lift, BUILT_OF.get(id));
 }
 
 function* mergeLifted(base: Builder, top: Builder, lift: number, brick?: "fired" | "mud"): Generator<string, THREE.BufferGeometry, undefined> {

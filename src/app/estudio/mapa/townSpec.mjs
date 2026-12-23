@@ -30,6 +30,79 @@ export function phaseOf(year) {
   return year < -1070 ? "early" : year < -332 ? "kingdom" : "classical";
 }
 
+// What a town is built like: its land's style. This table is the only place
+// that says it (the towns, their walls, houses and people, and the far
+// clusters of cities.ts all ask `styleOf`); a new town in none of the lists
+// is of the levant (Canaan, Israel, Phoenicia and Syria).
+/** @typedef {"levant" | "egypt" | "mesopotamia" | "classical"} Style */
+// Cities of the Greek and Roman world.
+const CLASSICAL = new Set([
+  "tarso", "antioquia", "seleucia", "salamina", "pafos", "perga", "antioquia-pisidia", "iconio", "listra", "derbe", "atalia", "troas",
+  "neapolis", "filipos", "tesalonica", "berea", "atenas", "corinto", "efeso", "mileto", "mira", "siracusa", "regio", "puteoli", "roma",
+  "cesarea", "anfipolis", "apolonia", "cencreas", "ason", "mitilene", "cos", "rodas", "patara", "cnido", "cesarea-filipo", "esmirna",
+  "pergamo", "tiatira", "sardis", "filadelfia", "laodicea", "colosas", "tiberiades", "hierapolis", "cirene", "nicopolis", "alejandria", // Alejandría: founded by Alejandro (Perspicacia «Alejandría»)
+]);
+const MESOPOTAMIA = new Set(["ninive", "ur", "haran", "babilonia", "carquemis", "susa", "ecbatana", "calah"]);
+const EGYPT = new Set(["rameses", "on", "menfis", "tahpanhes", "zoan", "tebas", "migdol"]);
+/**
+ * Towns built anew in another style, and from which year on: [year, style],
+ * oldest first. Only those a publication says were rebuilt or became Greek
+ * or Roman cities; a new name alone (Tolemaida, Hamat's Epifanía) is no
+ * reason. The years marked as guesses stand in for "in the time of".
+ * @type {Record<string, [number, Style][]>}
+ */
+const RESTYLED = {
+  // Rebuilt by Tolomeo Filadelfo in the 3rd century as Filadelfia
+  // (Perspicacia «Rabá»). He reigned 285-246 («Alejandría»): the middle, a guess.
+  raba: [[-265, "classical"]],
+  // Escitópolis since the Maccabees' time (Perspicacia «Bet-seán»), a city of
+  // Greek culture («Decápolis», which puts their state at about 168): a guess.
+  "bet-san": [[-168, "classical"]],
+  // Taken by Rome in 64-63, one of the ten in Plinio's list of the Decápolis (Perspicacia «Damasco»).
+  damasco: [[-63, "classical"]],
+  // Herodes' building works, when he named it Sebaste for Augusto
+  // (Perspicacia «Samaria», no year given): the year is a guess.
+  samaria: [[-25, "classical"]],
+};
+/**
+ * The style of a town in a year.
+ * @param {string} id
+ * @param {number} year
+ * @returns {Style}
+ */
+export function styleOf(id, year) {
+  const last = RESTYLED[id]?.findLast(([from]) => year >= from);
+  if (last) return last[1];
+  return CLASSICAL.has(id) ? "classical" : MESOPOTAMIA.has(id) ? "mesopotamia" : EGYPT.has(id) ? "egypt" : "levant";
+}
+
+// Without walls: the villages, and the herders' camps with the years they
+// stood. Madián's: from the traders who bought José (Génesis 37:28, about
+// 1750 a.E.C.) to the days of the Judges, after Gedeón (Jueces 8:28).
+const VILLAGES = new Set([
+  "nazaret", "cana", "capernaum", "betania", "penuel", "dotan", "cades", "nain", "sicar", "emaus", "corazin", "magadan", "betsaida",
+  "sucot", "ofra", "zora", "micmash", "nob", "abel-mehola", "rama-benjamin", "tecoa", "anatot", "zoar", "betfague", "moreset", "efrain",
+  "maon",
+]);
+/** @type {Record<string, [number, number]>} */
+const CAMPS = { madian: [-1750, -1117] };
+// Israel's own towns: Israelite houses after the conquest (Canaanite before).
+const ISRAEL = new Set([
+  "siquem", "betel", "hebron", "beer-seba", "jerusalen", "penuel", "belen", "dotan", "jerico", "nazaret", "cana", "capernaum", "betania",
+  "samaria", "dan", "hazor", "meguido", "lakis", "mizpa", "rama-samuel", "guibea", "quiryat-jearim", "bet-semes", "en-dor", "adulam",
+  "en-guedi", "ziclag", "mahanaim", "sunem", "sucot", "hesbon", "arad", "guezer", "ofra", "zora", "micmash", "nob", "jabes-galaad",
+  "tirza", "abel-mehola", "ramot-galaad", "rama-benjamin", "tecoa", "anatot", "betfague", "timna", "queila", "zif", "maon", "libna",
+  "moreset", "efrain",
+]);
+/**
+ * What does not change with the year: whose town it is, whether it is open, and a camp's years.
+ * @param {string} id
+ * @returns {{ israel: boolean, open?: "village" | "camp", years?: [number, number] }}
+ */
+export function townKind(id) {
+  return { israel: ISRAEL.has(id), open: CAMPS[id] ? "camp" : VILLAGES.has(id) ? "village" : undefined, years: CAMPS[id] };
+}
+
 // Hectares in each age [early, kingdom, classical]; null: the town is not
 // drawn generated then (or not yet founded: places.json's `from` decides).
 const HA = {
@@ -209,27 +282,31 @@ const DEFAULT_HA = { levant: 3, egypt: 8, mesopotamia: 10, classical: 10 };
 const WALLED = { belen: ["kingdom", "classical"], "beer-seba": ["kingdom"] };
 
 /**
- * A generated town in a year. `place`: { id, style, open } (open: "village"
+ * A generated town in a year. `place`: { id, open } (open: "village"
  * or "camp", which have no walls). Returns null where the table has no town
  * for that age.
  */
 export function townSpec(place, year) {
   const phase = phaseOf(year);
+  const style = styleOf(place.id, year);
   const row = HA[place.id];
   const i = PHASES.indexOf(phase);
   // An age the table leaves out: the nearest earlier one, else the next.
-  let ha = row ? (row[i] ?? row.slice(0, i).reverse().find((v) => v != null) ?? row.slice(i).find((v) => v != null)) : DEFAULT_HA[place.style] ?? 3;
-  if (ha == null) ha = DEFAULT_HA[place.style] ?? 3;
+  let ha = row ? (row[i] ?? row.slice(0, i).reverse().find((v) => v != null) ?? row.slice(i).find((v) => v != null)) : DEFAULT_HA[style] ?? 3;
+  if (ha == null) ha = DEFAULT_HA[style] ?? 3;
   // Villages: no walls (Perspicacia «Ciudad»); a town of a few houses
   // neither. Outside Canaan every town of the map was a walled city.
-  const walled = place.open ? false : WALLED[place.id]?.includes(phase) || place.style !== "levant" || ha >= 2.5;
+  const walled = place.open ? false : WALLED[place.id]?.includes(phase) || style !== "levant" || ha >= 2.5;
   // One gate in a small town; more in a city, toward its roads.
   const gates = place.open ? 0 : ha < 8 ? 1 : ha < 30 ? 2 : ha < 80 ? 3 : 4;
   // Greek and Roman cities were laid out on a grid (as were the large towns
   // rebuilt in their age); the older towns grew street by street.
-  const layout = place.style === "classical" || (phase === "classical" && ha >= 15) ? "grid" : "organic";
-  return { phase, ha, walled, gates, layout };
+  const layout = style === "classical" || (phase === "classical" && ha >= 15) ? "grid" : "organic";
+  return { phase, style, ha, walled, gates, layout };
 }
+
+/** Whether a town stands in another style than its first (its plan is another then). */
+export const restyled = (id, year) => !!RESTYLED[id]?.some(([from]) => year >= from);
 
 /** Every place the table sizes (for the build script and the audit). */
 export const SIZED = Object.keys(HA);
