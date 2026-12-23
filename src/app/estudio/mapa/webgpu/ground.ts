@@ -661,7 +661,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const pl = max(dot(color, vec3(0.33)), 1e-3);
       // (Not on the flags: stone keeps its own grey.)
       const hue = mix(clamp(color.div(pl), 0.6, 1.5), natural, inTown);
-      g.assign(mix(g, g.mul(hue), float(0.45).mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
+      // On open ground the photo's hue takes part of the ground's own colour
+      // away rather than multiplying it: the soil is red-brown already, and
+      // reddened again by a red-brown photo it was salmon (the pasture round
+      // Nazaret and Belén). Sand keeps
+      // its gold; bare limestone keeps most of its own grey.
+      const hued = mix(hue.mul(dot(g, vec3(0.33))), g.mul(hue), max(max(inTown, sandW), 0.3));
+      const tinted = float(0.45).mul(mix(float(1), float(0.35), rock.mul(inTown.oneMinus())));
+      g.assign(mix(g, hued, tinted.mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
       // Lit through its own normal: the ground's, bent by the pictures'
       // stones and grain; shadowed in its hollows (AO from the height); a
       // little sheen on the smoother rock.
@@ -732,7 +739,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
           })
           .ElseIf(kind.lessThan(5.5), () => {
             const c = mix(soil, vec3(0.27, 0.27, 0.11), n1.mul(0.4).add(0.45));
-            col.assign(mix(c, vec3(0.55, 0.12, 0.08), smoothstep(0.82, 0.92, n2).mul(0.5)));
+            // Poppies and anemones: single blooms of a hand's width gathered in
+            // drifts, seen from close by; past a few pixels they are only a
+            // breath of red. (Painted a drift at a time, 2.5 m of flat red over
+            // the green, they were salmon patches.)
+            const drift = smoothstep(0.6, 0.85, n2);
+            const near = smoothstep(0.05, 0.2, pxM).oneMinus();
+            const bloom = smoothstep(0.8, 0.88, noise(groundN.mul(50000).add(5.9))).mul(near).mul(0.8);
+            col.assign(mix(c, vec3(0.5, 0.09, 0.05), drift.mul(max(bloom, near.oneMinus().mul(0.05)))));
             rowK.assign(0);
           })
           .ElseIf(kind.lessThan(6.5), () => {
