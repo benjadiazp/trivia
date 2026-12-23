@@ -90,10 +90,24 @@ export function setStoryGrade(look: StoryGrade | null, amount = 1) {
 }
 /**
  * [gi hook, row 48] The hemisphere light as the models get it (colour ×
- * intensity, with a lightning flash) and the flash's share: webgpu/gi.ts
+ * intensity, with a lightning flash or a story's fill) and that light's share: webgpu/gi.ts
  * reads it to put the probes' light in its place.
  */
-export const skyHemi = { sky: new THREE.Color(1, 1, 1), ground: new THREE.Color(0.3, 0.3, 0.3), flash: 1 };
+export const skyHemi = { sky: new THREE.Color(1, 1, 1), ground: new THREE.Color(0.3, 0.3, 0.3), flash: new THREE.Color(1, 1, 1) };
+
+/**
+ * Light a story's scene gives its people over the hour's own, for a night
+ * told by lamps, torches or the moon: as strong as `rgb` says (a colour in
+ * linear light, 1 about a cloudy noon), read each frame with the camera, so
+ * a lamplit room can ask for it only while one is inside. It takes the way
+ * of the lightning's flash (the hemisphere light, and its share in the
+ * probes): no new light, so no material is compiled again, and neither the
+ * hour nor the sky's cube map is touched. It lights every model in view.
+ */
+let storyFill: ((camera: THREE.Camera) => readonly [number, number, number] | null) | null = null;
+export const setStoryFill = (fill: typeof storyFill) => {
+  storyFill = fill;
+};
 
 let storyNight = 0;
 // ?depurar: the dome's clouds turned off by hand, to measure what they cost.
@@ -438,6 +452,9 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
   const overcastNow = { zenith: OVERCAST.zenith.clone(), horizon: OVERCAST.horizon.clone() };
   let hemiBase = 1.4;
   let flashShown = false;
+  // The hemisphere's colours before a flash or a story's fill.
+  const hemiColor = new THREE.Color();
+  const hemiGround = new THREE.Color();
   const overcastOf = () => Math.max(storyCover, weatherOvercast, weatherHaze * 0.6);
   let lastCube = -Infinity;
   /** Time spent on the last cube map and on the last blur, ms of CPU (to measure). */
@@ -534,6 +551,8 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
     skyUniforms.skyK.value = 1 - (1 - LIGHT_BALANCE.sky) * sunUp;
     hemi.intensity = (0.35 + 1.05 * (1 - dark)) * skyUniforms.skyK.value;
     hemiBase = hemi.intensity;
+    hemiColor.copy(hemi.color);
+    hemiGround.copy(hemi.groundColor);
     sun.position.copy(sunDir).multiplyScalar(10);
     sun.color.copy(sunLight);
     sun.intensity = 1.6 * LIGHT_BALANCE.sun * sunUp;
@@ -657,7 +676,6 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
         const k = 1 + weatherFlash * 2.2;
         domeUniforms.overcastZenith.value.copy(overcastNow.zenith).multiplyScalar(k);
         domeUniforms.overcastHorizon.value.copy(overcastNow.horizon).multiplyScalar(k);
-        hemi.intensity = hemiBase * (1 + weatherFlash * 2.5);
       }
       const now = performance.now() / 1000;
       // (Written as "not the same", so the first frame, against NaN, applies.)
@@ -671,9 +689,16 @@ export function createSky(scene: THREE.Scene, renderer: WebGPURenderer, fog: THR
         drawCube(camera, false);
       }
       // [gi hook, row 48]
+      // The flash or a story's fill, as a share of the hemisphere's own light.
+      const flash = 1 + weatherFlash * 2.5;
+      const fill = storyFill?.(camera);
+      const share = (own: number, more: number) => flash + more / Math.max(1e-3, own * hemiBase);
+      if (fill) skyHemi.flash.setRGB(share(hemiColor.r, fill[0]), share(hemiColor.g, fill[1]), share(hemiColor.b, fill[2]));
+      else skyHemi.flash.setRGB(flash, flash, flash);
+      hemi.color.copy(hemiColor).multiply(skyHemi.flash);
+      hemi.groundColor.copy(hemiGround).multiply(skyHemi.flash);
       skyHemi.sky.copy(hemi.color).multiplyScalar(hemi.intensity);
       skyHemi.ground.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
-      skyHemi.flash = hemi.intensity / Math.max(1e-4, hemiBase);
       return changed;
     },
     dispose() {

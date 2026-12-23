@@ -75,8 +75,8 @@ export const giUniforms = {
   /** The hemisphere light now (sky.ts, with a lightning flash), colour × intensity. */
   hemiSky: shared(new THREE.Color()).onRenderUpdate(() => skyHemi.sky),
   hemiGround: shared(new THREE.Color()).onRenderUpdate(() => skyHemi.ground),
-  /** The flash's share of the hemisphere light (the probes were worked out without it). */
-  flash: shared(1).onRenderUpdate(() => skyHemi.flash),
+  /** The flash's (or a story's fill's) share of the hemisphere light, per channel (the probes were worked out without it). */
+  flash: shared(new THREE.Color(1, 1, 1)).onRenderUpdate(() => skyHemi.flash),
 };
 
 const emptyArray = (type: THREE.TextureDataType, layers: number) => {
@@ -433,8 +433,8 @@ export function createGi(ctx: GiContext) {
     const key = ctx.keyLight;
     const sun = key.position.clone().normalize();
     const light: GiLight = {
-      hemiSky: [skyHemi.sky.r / skyHemi.flash, skyHemi.sky.g / skyHemi.flash, skyHemi.sky.b / skyHemi.flash],
-      hemiGround: [skyHemi.ground.r / skyHemi.flash, skyHemi.ground.g / skyHemi.flash, skyHemi.ground.b / skyHemi.flash],
+      hemiSky: [skyHemi.sky.r / skyHemi.flash.r, skyHemi.sky.g / skyHemi.flash.g, skyHemi.sky.b / skyHemi.flash.b],
+      hemiGround: [skyHemi.ground.r / skyHemi.flash.r, skyHemi.ground.g / skyHemi.flash.g, skyHemi.ground.b / skyHemi.flash.b],
       sunDir: [sun.x, sun.y, sun.z],
       sunE: [key.color.r * key.intensity, key.color.g * key.intensity, key.color.b * key.intensity],
       shape: skyShape(skyUniforms.sun.value),
