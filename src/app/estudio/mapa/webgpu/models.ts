@@ -708,7 +708,21 @@ export function createGpuModels(
     return { ikReset, ikPick, ikSolve };
   };
 
+  // The buffers build() replaced: destroyed two frames after it, once
+  // nothing drawn or dispatched reads them (the materials, the crowds' passes
+  // and the picked one's glow are made again in the next frame, by
+  // `generation`). Left to the garbage collector they stayed for good:
+  // `staging` held them, some 200 bytes a slot (2026-12-23).
+  let retired: { buffers: THREE.StorageBufferAttribute[]; frames: number }[] = [];
+  const releaseRetired = () => {
+    if (!retired.length) return;
+    for (const r of retired) if (--r.frames <= 0) for (const b of r.buffers) b.dispose();
+    retired = retired.filter((r) => r.frames > 0);
+  };
+
   const build = (cap: number) => {
+    if (capacity) retired.push({ buffers: [posYaw, scaleStretch, tilts, info, animState, play, list, lastPos, previous, startState, spare.anim, spare.pos], frames: 3 });
+    staging.clear();
     capacity = cap;
     generation++;
     posYaw = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
@@ -1959,6 +1973,7 @@ export function createGpuModels(
   // again every few changes (a frame of 15-20 ms, 2026-12-23).
   let looseSlots = new Map<ModelInstance, number>();
   const slotAt = (inst: ModelInstance) => slotOf.get(inst) ?? looseSlots.get(inst);
+  let stagingIdle = 0;
   let placing: WorkHandle | null = null;
   const staging = new Map<THREE.StorageBufferAttribute, Float32Array | Uint32Array>();
   const stagingOf = (a: THREE.StorageBufferAttribute) => {
@@ -2004,8 +2019,16 @@ export function createGpuModels(
     for (const i of loose) if (MODELS[i.model]) (i.dynamic ? moving : statics).push(i);
     // A short list is placed whole at once anyway: no room kept.
     if (base.length + loose.length >= PLACE_CHUNK * 2) {
-      for (let k = roomFor(statics.length - stillFrom, 4096) - (statics.length - stillFrom); k > 0; k--) statics.push(null);
-      for (let k = roomFor(moving.length - movingFrom, 1024) - (moving.length - movingFrom); k > 0; k--) moving.push(null);
+      const still = statics.length - stillFrom;
+      const move = moving.length - movingFrom;
+      // Room alone doesn't make the buffers again (~200 bytes a slot) while
+      // what they have left is still a fair share of it.
+      const spare = capacity - statics.length - moving.length - driven.length;
+      const fits = spare >= 8192 ? spare : Infinity;
+      const stillRoom = Math.min(roomFor(still, 4096) - still, Math.floor(fits * 0.8));
+      const moveRoom = Math.min(roomFor(move, 1024) - move, Math.floor(fits * 0.2));
+      for (let k = 0; k < stillRoom; k++) statics.push(null);
+      for (let k = 0; k < moveRoom; k++) moving.push(null);
     }
     const next = statics.concat(moving, driven);
     if (staged && next.length > PLACE_CHUNK * 8) yield "sort";
@@ -2056,6 +2079,14 @@ export function createGpuModels(
     if (staged)
       for (const [a, arr] of [[posYaw, p], [scaleStretch, sc], [tilts, t], [info, inf], [startState, st], [play, pl], [previous, prev]] as const)
         (a.array as Float32Array | Uint32Array).set(arr.subarray(0, n * a.itemSize));
+    // The staging copies (~100 bytes a slot, 59 MB at 30 E.C.) go when no
+    // other list follows soon: a year or a town brings several in a row.
+    if (staged) {
+      clearTimeout(stagingIdle);
+      stagingIdle = window.setTimeout(() => {
+        if (!placing) staging.clear();
+      }, 5000);
+    }
     instances = next;
     firstDynamic = statics.length;
     firstDriven = statics.length + moving.length;
@@ -2142,7 +2173,7 @@ export function createGpuModels(
     // Where each one was, before any slot is written over.
     for (const [from, , copies] of stretches)
       copies.forEach((inst, k) => {
-        const at = slotAt(inst);
+        const at = looseSlots.get(inst);
         prev[from + k] = at ?? 0xffffffff;
         if (at === undefined) added.add(inst.model);
       });
@@ -2635,7 +2666,10 @@ export function createGpuModels(
     /** [reflections hook, row 48] The cull for the water's mirror (`cam`), then back to the view's (null). */
     cullFor,
     /** After each frame is drawn: the scene pass's depth (post.depth()), for the next frame's occlusion test. */
-    afterRender: (depth: THREE.Texture | null) => hiz.afterRender(depth),
+    afterRender(depth: THREE.Texture | null) {
+      hiz.afterRender(depth);
+      releaseRetired();
+    },
     /** ?depurar: the occlusion test on or off. */
     setOcclusion(on: boolean) {
       hizOff = !on;
@@ -2846,6 +2880,7 @@ export function createGpuModels(
     },
     dispose() {
       disposed = true;
+      clearTimeout(stagingIdle);
       for (const d of draws) {
         d.mesh.geometry.dispose();
       }
