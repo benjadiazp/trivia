@@ -21,7 +21,8 @@
 //   --compare a.json --with b.json   compares two saved runs (a before, b after) and measures nothing
 //   npm run bench:mapa -- --wait-quiet      wait for load < 4.5 (--quiet N) before each scenario
 //                                           (Windows: under 25 % busy; machine.mjs LIMITS)
-//   npm run bench:mapa -- --compare bench/baseline.json   exit 1 on a regression (--threshold 10 %)
+//   npm run bench:mapa -- --compare bench/baseline.json   exit 1 on a regression (--threshold 10 %),
+//                                 or when a row's runs drew different views (camera distance, fine tiles)
 //   npm run bench:mapa -- --save-baseline   also write bench/baseline.json
 //   npm run bench:mapa -- --no-profiler     ?medir instead of ?depurar (no GPU timestamps)
 //   npm run bench:mapa -- --uncapped        frames not held to 60 a second (headroom)
@@ -197,6 +198,7 @@ ${CAMERA}  let orbiting = false, frames = null, last = 0, angle = 0, center = nu
     },
     go,
     pose,
+    posed: () => posed,
     orbit(on) {
       if (on) {
         const { camera, controls } = d();
@@ -454,6 +456,7 @@ async function main() {
           // The page's errors (an exception, a console error, a lost GPU device), kept with the result.
           const errors = [];
           let settle = null;
+          let posed = null;
           page.listeners.push((msg) => {
             if (msg.method === "Runtime.exceptionThrown") errors.push(msg.params.exceptionDetails.exception?.description?.split("\n")[0] ?? msg.params.exceptionDetails.text);
             else if (msg.method === "Runtime.consoleAPICalled" && (msg.params.type === "error" || msg.params.type === "warning")) errors.push(`${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200)}`);
@@ -480,6 +483,9 @@ async function main() {
             if (WHOLE_PASS) await page.eval(`B.wholePass()`);
             step = "setup";
             await page.eval(`(async () => { ${sc.setup} })()`);
+            // Scenarios posed by hand (camera.mjs pose): whether the camera came to rest, and where.
+            posed = await page.eval(`B.posed()`);
+            if (posed && !posed.settled) console.log(`  the pose never came to rest: ${JSON.stringify(posed)}`);
             step = "settle";
             // Tiles in, textures made, cards and budgeted work done: what is measured is the steady state.
             // The owner's PC needs over the 30 s that do on the Mac when others use it
@@ -566,8 +572,8 @@ async function main() {
           // The bench's own Chrome lifts the load by about one while it runs,
           // so the end is allowed more: noisy is someone else's work.
           // On Windows a map that never settled counts as noisy too: it was still building.
-          const noisy = loadStart >= QUIET || loadEnd >= QUIET + LIMITS.rise || (WINDOWS && settle?.settled === false);
-          results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, load: [round(loadStart, 2), round(loadEnd, 2)], ...(WINDOWS ? { loadCpuGpu: [before.list, after.list] } : {}), noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
+          const noisy = loadStart >= QUIET || loadEnd >= QUIET + LIMITS.rise || (WINDOWS && settle?.settled === false) || posed?.settled === false;
+          results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, ...(posed ? { posed } : {}), load: [round(loadStart, 2), round(loadEnd, 2)], ...(WINDOWS ? { loadCpuGpu: [before.list, after.list] } : {}), noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
           console.log(out.error ? `error: ${out.error} (at: ${out.step}; page: ${out.shown})` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
         }
@@ -635,12 +641,29 @@ function markdown({ machine, results }) {
   }
   const clocks = results.filter((r) => r.gpuClockMHz);
   if (clocks.length) lines.push("", `GPU clock while measured (MHz): ${clocks.map((r) => `${r.scenario}${r.variant ? ` ${r.variant}` : ""} ${r.gpuClockMHz}`).join(", ")}. The clock follows the work: frames held to 60 a second run at a low one, so compare GPU ms only at like clocks, or measure with --uncapped.`);
+  // Runs of one scenario seen from different distances don't add up to one figure.
+  const views = new Map();
+  for (const r of results) if (r.state?.camDistM != null) views.set(r.scenario, [...(views.get(r.scenario) ?? []), r]);
+  for (const [id, list] of views) if (list.some((r) => !sameView(list[0], r))) lines.push("", `DIFFERENT VIEWS of ${id} in this run: ${list.map(viewText).join("; ")}.`);
+  const lost = results.filter((r) => r.posed && !r.posed.settled);
+  if (lost.length) lines.push("", `The camera's pose never came to rest (limit hit): ${lost.map((r) => `${r.scenario} #${r.run + 1}, ${viewText(r)}`).join("; ")}.`);
   const top = results.filter((r) => r.loaf?.scripts?.length && r.loaf.perSecMs > 50);
   if (top.length) {
     lines.push("", "Long animation frames, by script (ms a second):");
     for (const r of top) lines.push(`- ${r.scenario} ${r.renderer}: ${r.loaf.scripts.map(([k, v]) => `${v} ${k}`).join("; ")}`);
   }
   return lines.join("\n") + "\n";
+}
+
+// Whether two runs drew the same view: times of different ones compare
+// nothing (the street from 126 m against 68 m, 2026-12-23). The distance may
+// differ by 2 m or 2 %, the fine tiles by 5 or a quarter: which are kept
+// depends a little on when the orbit ends (16 to 19 in quiet runs).
+const fineTiles = (r) => Number(/^(\d+)\//.exec(r.state?.tiles ?? "")?.[1] ?? NaN);
+const viewText = (r) => `${r.state?.camDistM} m, ${r.state?.tiles}`;
+function sameView(a, b) {
+  const near = (x, y, least, share) => x == null || y == null || Number.isNaN(x) || Number.isNaN(y) || Math.abs(x - y) <= Math.max(least, share * Math.max(x, y));
+  return near(a.state?.camDistM, b.state?.camDistM, 2, 0.02) && near(fineTiles(a), fineTiles(b), 5, 0.25);
 }
 
 // Worse by more than THRESHOLD % and 0.5 ms: frame time (mean, p95) and,
@@ -659,17 +682,25 @@ function compare(base, now) {
     const groups = new Map();
     for (const r of results.filter((x) => x.frameMs)) groups.set(key(r), [...(groups.get(key(r)) ?? []), r]);
     return new Map(
-      [...groups].map(([k, list]) => [k, { noisy: list.some((x) => x.noisy), n: list.length, ...Object.fromEntries(Object.entries(metrics).map(([m, get]) => [m, median(list.map(get))])) }])
+      [...groups].map(([k, list]) => [k, { list, noisy: list.some((x) => x.noisy), n: list.length, ...Object.fromEntries(Object.entries(metrics).map(([m, get]) => [m, median(list.map(get))])) }])
     );
   };
   const old = byKey(base.results);
   let regressions = 0;
+  let refused = 0;
   console.log(`\nAgainst ${base.machine.name ? `«${base.machine.name}», ` : ""}${base.machine.commit} (${base.machine.date.slice(0, 16)}, load ${base.machine.load?.join(" ")}):`);
   // Frames held to 60 against uncapped ones, or with the profiler against without, compare nothing.
   for (const k of ["uncapped", "profiler", "memoria", "nitidez", "phone", "throttle", "gpu", "gpuTime"]) if ((base.machine[k] ?? null) !== (now.machine[k] ?? null)) console.log(`  warning: ${k} differs (baseline ${base.machine[k]}, now ${now.machine[k]})`);
   for (const [k, r] of byKey(now.results)) {
     const b = old.get(k);
     if (!b) continue;
+    // Every run of both sides, not the medians: one run of three may be the odd one.
+    if ([...b.list, ...r.list].some((x) => !sameView(b.list[0], x))) {
+      refused++;
+      const seen = (list) => [...new Set(list.map(viewText))].join("; ");
+      console.log(`  ${k.padEnd(34)} DIFFERENT VIEW, not compared: ${seen(b.list)} → ${seen(r.list)}`);
+      continue;
+    }
     const cells = Object.keys(metrics).flatMap((m) => {
       const was = b[m];
       const is = r[m];
@@ -696,7 +727,8 @@ function compare(base, now) {
     console.log(`  ${key(r).padEnd(34)} heap after a collection ${heaps.join(" → ")} MB (${growth >= 0 ? "+" : ""}${growth})${leak ? ` LEAK (over ${HEAP_GROWTH} MB)` : ""}`);
   }
   if (regressions) console.log(`${regressions} regression(s) over ${THRESHOLD} %`);
-  return regressions > 0;
+  if (refused) console.log(`${refused} row(s) not compared: the runs drew different views. Measure them again (a baseline from before 2026-12-23 may hold the street's old pose).`);
+  return regressions + refused > 0;
 }
 
 // --ablate: each switch against the default, the medians over --runs.

@@ -18,7 +18,7 @@ export const SCENARIOS = [
     id: "jerusalen-calle",
     label: "Jerusalén 30 E.C., street level",
     // 40 m from the point looked at, 8 m up (the ground keeps the camera above it).
-    setup: `await B.go(30, "jerusalen", 0.1); B.pose(0.004, 0.0008);`,
+    setup: `await B.go(30, "jerusalen", 0.1); await B.pose(0.004, 0.0008);`,
   },
   {
     id: "mediterraneo",
@@ -74,7 +74,7 @@ export const SCENARIOS = [
     // Row 48: time flowing (a day in three minutes), at the street: the probes recomputed as the sun moves.
     id: "hora",
     label: "Jerusalén 30 E.C., street level, time flowing from 9:00",
-    setup: `await B.go(30, "jerusalen", 0.1); B.pose(0.004, 0.0008); mapa.scene.setTime(9, true); await B.sleep(1000);`,
+    setup: `await B.go(30, "jerusalen", 0.1); await B.pose(0.004, 0.0008); mapa.scene.setTime(9, true); await B.sleep(1000);`,
   },
   {
     id: "historia",

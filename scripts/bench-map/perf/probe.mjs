@@ -28,7 +28,7 @@ const OUT = opt("out", `${TMP}/bench-map-perf-probe-${VIEW}${PARAMS.replace(/[^a
 
 const VIEWS = {
   "1km": `await B.go(30, "jerusalen", 0.1);`,
-  calle: `await B.go(30, "jerusalen", 0.1); B.pose(0.004, 0.0008);`,
+  calle: `await B.go(30, "jerusalen", 0.1); await B.pose(0.004, 0.0008);`,
   mediterraneo: `await B.go(30, "jerusalen", 60);`,
   patios: `await B.go(-1000, "jerusalen", 0.025);`,
   babilonia: `await B.go(-539, "babilonia", 0.1);`,
@@ -127,6 +127,7 @@ ${CAMERA}  let orbiting = false, last = 0, angle = 0, center = null, radius = 0,
     sleep,
     go,
     pose,
+    posed: () => posed,
     orbit(on) {
       if (on) { const { camera, controls } = d(); center = controls.target.clone(); const off = camera.position.clone().sub(center); radius = Math.hypot(off.x, off.z); lift = off.y; angle = Math.atan2(off.z, off.x); }
       orbiting = on;
@@ -146,6 +147,8 @@ try {
   await page.eval(`(async () => { ${VIEWS[VIEW]} })()`);
   // Tiles in, textures made and cards baked before the warm-up (B.settle).
   out.settle = await page.eval(`window.__settle()`);
+  out.posed = await page.eval(`B.posed()`);
+  if (out.posed && !out.posed.settled) console.log(`the pose never came to rest: ${JSON.stringify(out.posed)}`);
   if (VIEW !== "historia" && VIEW !== "gabaon") await page.eval(`B.orbit(true)`);
   await sleep(WARM * 1000);
   // Phase 1: timing (no profiler).
