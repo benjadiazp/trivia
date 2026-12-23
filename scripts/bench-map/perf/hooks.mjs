@@ -46,3 +46,39 @@ export const PRE = `
   window.__react = { commits: 0 };
   window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, renderers: new Map(), inject() { return 1; }, onCommitFiberRoot() { window.__react.commits++; }, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onScheduleFiberRoot() {}, checkDCE() {} };
 })();`;
+
+// --timers: which setTimeout callbacks took 5 ms and more, with the callback's
+// own name and who set them. A long animation frame gives some no source at
+// all. Many only end a wait (a promise's resolve): what then runs comes after
+// the callback, so its time is the long frame's own figure for it, matched by
+// when it started ('ms'; the callback alone is 'self').
+// Asked for apart: with every callback wrapped, the frames' own lists name the
+// wrapper in its place.
+export const TIMERS = `
+(() => {
+  const ran = [];
+  const set = window.setTimeout;
+  window.setTimeout = function (fn, ms, ...args) {
+    if (typeof fn !== "function") return set.call(this, fn, ms, ...args);
+    const by = new Error();
+    return set.call(this, function () {
+      const t = { at: performance.now(), self: 0, delay: ms ?? 0, fn, by };
+      ran.push(t);
+      try { return fn.apply(this, args); } finally { t.self = performance.now() - t.at; }
+    }, ms);
+  };
+  // The slow ones since 'from' (performance.now()), at from it.
+  window.__timersSince = (from) => {
+    const whole = new Map();
+    for (const e of window.__loaf) for (const s of e.scripts) {
+      if (!/setTimeout/.test(s.invoker)) continue;
+      const t = ran.find((r) => r.at >= s.startTime - 1 && r.at <= s.startTime + s.duration);
+      if (t) whole.set(t, s.duration);
+    }
+    return ran.filter((t) => t.at >= from && Math.max(t.self, whole.get(t) ?? 0) >= 5).map((t) => ({
+      at: Math.round(t.at - from), ms: Math.round(Math.max(t.self, whole.get(t) ?? 0)), self: Math.round(t.self), delay: t.delay,
+      fn: t.fn.name || (/native code/.test(String(t.fn)) ? "(a promise's resolve)" : String(t.fn).replace(/\\s+/g, " ").slice(0, 80)),
+      by: (t.by.stack || "").split("\\n").slice(2, 10).map((x) => x.trim().replace(/^at /, "").replace(/https?:\\/\\/[^/]+\\/_next\\/static\\/chunks\\//, "")),
+    }));
+  };
+})();`;

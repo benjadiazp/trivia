@@ -40,10 +40,17 @@ switch (freeze and memory over rounds of years).
   noisier ones are marked), `--uncapped` (frames not held to 60: headroom),
   `--no-profiler` (?medir: window.mapa without the GPU timestamps).
 - `--compare bench/baseline.json` prints the change and exits 1 when frame
-  time (mean or p95) is worse by over 10 % (`--threshold`);
+  time (mean or p95) is worse by over 10 % (`--threshold`), or when a row's
+  runs drew different views (`DIFFERENT VIEW`: `camDistM` or the fine tiles
+  wanted differ), which it doesn't compare. `FINE TILES DIFFER` marks a row
+  where fewer of them had come in: on a busy PC they lag behind the camera;
   `--save-baseline` writes a new baseline (commit it only after a quiet run).
 - To find a chunk position from the table, read the built chunk in
   .next/static/chunks at that character.
+- The year switch waits until each year's towns are placed (90 s at most) and
+  says when they were, with the moving copies before and after;
+  `TOWNS NOT SEEN TO ARRIVE` means its freeze is not the switch's. It takes
+  5 minutes and more (`--rounds 2` for less; its own cap is 12).
 - The year switch also reads the JS heap after a forced collection per
   round (`--rounds 4`); `--compare` calls it a leak when that grows over
   60 MB from the second round to the last (`--heap-growth`). `arrastre`
@@ -76,8 +83,12 @@ switch (freeze and memory over rounds of years).
   - Load is a percentage: the busier of CPU and GPU (GPU use scaled by its
     clock, from `nvidia-smi`), read before and after each scenario with the
     bench's own tab closed. Noisy from 25 (`--quiet`), refused over 85
-    (`--max-load`). Work that others start and end inside a scenario is not
-    seen: use `--runs 3`.
+    (`--max-load`).
+  - While it measures, Windows' own counters are read once a second for what
+    other programs use: `others` in the result (share of the card's time,
+    mean and peak; the busiest program; CPU). A mean of 25 or a peak of 35
+    marks the run noisy. A program opened in the last 4 s before the
+    measuring, or during it, is not told apart: compare `others.card`.
   - `GPU ms` is the whole pass (on the Mac, and in `?depurar`'s panel, it
     leaves out what is drawn before the sea's copy). The report also gives
     the GPU clock: compare GPU ms only at like clocks.
@@ -85,7 +96,14 @@ switch (freeze and memory over rounds of years).
   - The Mac's baselines mean nothing here (`--save-baseline` won't
     overwrite them). A map that never settled in 90 s is marked noisy.
   - Only the processes a run wrote down as its own are ever killed.
-- **Two builds compared**: serve each on its own port, then
+- **Two builds on a shared machine**: serve each on its own port, then
+  `npm run bench:mapa -- --url http://localhost:3015 --against http://localhost:3016 --only a,b --uncapped --no-profiler`:
+  each scenario on A, then on B, `--runs` times (3), in one turn of the lock.
+  It prints B less A pair by pair and the median of those, so that others'
+  load falls on both alike; pairs with an error or different views are left
+  out and named. Add `--force` when the PC is busy: the load is looked at only
+  at the start, and a rise later marks rows noisy, it stops nothing.
+- **Two builds, one after the other** (a quiet machine): serve each on its own port, then
   `npm run bench:mapa -- --url http://localhost:3015 --name before --only a,b --runs 3 --uncapped --no-profiler --max-minutes 60 --save-baseline bench/results/before.json`,
   the same with the other port, `--name after` and `after.json`, and
   `npm run bench:mapa -- --compare bench/results/before.json --with bench/results/after.json`
@@ -107,6 +125,9 @@ switch (freeze and memory over rounds of years).
   `--hitch storm,story,cine,year,new-era,fly`, `--probe calle,1km,…`,
   `--load none,4g,slow` (scripts/bench-map/perf/README.md). Build with
   `MAP_SOURCEMAPS=1` (or `MAP_PROFILE=1`, unminified) to name the scripts.
+  Unminified, `--probe` and `--profile` also say on which lines the busiest
+  functions and `render` spend their own time; `--timers` (with
+  `--first-minute` or `--hitch`) names slow `setTimeout` callbacks.
 - `--phone` on any of these: a proxy for the iPhone 17 (402×874 at 3×,
   `?memoria=baja`, CPU slowed 4×, dynamic resolution). The owner's freezes
   were on the iPhone: check changes there too.

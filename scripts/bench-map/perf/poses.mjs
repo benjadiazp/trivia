@@ -8,6 +8,7 @@
 //   [--poses 1km,20km,200km,calle] [--eval "js expression"]   (--eval: printed as JSON after the first pose)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
+import { CAMERA } from "../camera.mjs";
 import { guard } from "../guard.mjs";
 import { TMP } from "../machine.mjs";
 
@@ -69,28 +70,13 @@ try {
   await waitForMap(page);
   // The map keeps the owner's nothing: localStorage writes go nowhere here.
   await page.eval(`localStorage.setItem = () => {}; true`);
+  await page.eval(`window.B = (() => {${CAMERA}  return { go, pose }; })(); true`);
   let evaluated = false;
   for (const name of poses) {
     const [place, year, distance, [dx, dy, dz]] = POSES[name];
-    await page.eval(`(async () => {
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      mapa.setYear(${year}); await sleep(2500);
-      mapa.scene.flyTo(["${place}"], { distance: ${distance} }); await sleep(3000);
-      const { camera, controls } = mapa.scene.debug();
-      // The flight over (the camera still for a second), or 20 s.
-      const at = camera.position.clone();
-      for (let i = 0, still = 0; i < 80 && still < 4; i++) {
-        await sleep(250);
-        still = camera.position.distanceTo(at) < 1e-7 ? still + 1 : 0;
-        at.copy(camera.position);
-      }
-      const t = controls.target;
-      const len = Math.hypot(${dx}, ${dy}, ${dz});
-      camera.position.set(t.x + ${dx} / len * ${distance}, t.y + ${dy} / len * ${distance}, t.z + ${dz} / len * ${distance});
-      controls.update();
-      await sleep(1500);
-      return true;
-    })()`);
+    const k = distance / Math.hypot(dx, dy, dz);
+    const posed = await page.eval(`(async () => { await B.go(${year}, "${place}", ${distance}); return B.pose(${dx * k}, ${dy * k}, ${dz * k}); })()`);
+    if (!posed.settled) console.log(`${name}: the pose never came to rest: ${JSON.stringify(posed)}`);
     const settle = await page.eval(`window.__settle()`);
     await sleep(1500);
     const shot = await page.send("Page.captureScreenshot", { format: "png" });

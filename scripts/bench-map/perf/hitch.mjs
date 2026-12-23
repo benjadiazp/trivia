@@ -9,8 +9,8 @@ import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
 import { CAMERA } from "../camera.mjs";
-import { PRE } from "./hooks.mjs";
-import { nameAt, name as srcName } from "./resolve.mjs";
+import { PRE, TIMERS } from "./hooks.mjs";
+import { nameAt, name as srcName, showTimers } from "./resolve.mjs";
 import { presentGaps } from "./fmshow.mjs";
 import { showProfile, startProfile, stopProfile } from "./cpuprofile.mjs";
 import { guard } from "../guard.mjs";
@@ -84,6 +84,7 @@ if (!A) throw new Error(`unknown action ${VIEW}: ${Object.keys(ACTIONS).join(", 
 const c = await launchChrome({ port: 9333 + Math.floor(Math.random() * 500), width: DEV.width, height: DEV.height });
 const page = await openPage(c, DEV.width, DEV.height, DEV);
 await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRE });
+if (args.includes("--timers")) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: TIMERS });
 let res;
 const load0 = (await machineLoad()).value;
 try {
@@ -131,7 +132,7 @@ try {
     const pr = window.__presents; window.__presents = null;
     const dt = f.map((x) => x[0]);
     const long = dt.filter((x) => x > 50);
-    return { presents: pr, frames: f.length, over50: long.length, over100: dt.filter((x) => x > 100).length, longest: Math.round(Math.max(...dt)), sumOver50: Math.round(long.reduce((a, b) => a + b, 0)),
+    return { timers: window.__timersSince?.(t0), presents: pr, frames: f.length, over50: long.length, over100: dt.filter((x) => x > 100).length, longest: Math.round(Math.max(...dt)), sumOver50: Math.round(long.reduce((a, b) => a + b, 0)),
       work: mapa.scene.debug().work?.report?.(), towns: mapa.scene.debug().towns?.rebuildStats?.(),
       pipelinesBy: Object.entries(window.__gpu.pipes.slice(g0).reduce((m, p) => { const k = (p.label || p.kind).replace(/_\\d+$/, ""); m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]),
       // Made in a frame (sync) or ahead by a warm (async), and which of the
@@ -203,5 +204,6 @@ else {
   if (res.syncWho?.length) console.log(`  made in a frame, by user: ${res.syncWho.slice(0, 30).map(([k, n]) => `${n} ${k}`).join(" | ")}`);
   if (res.towns) console.log(`  towns: ${JSON.stringify(res.towns).slice(0, 400)}`);
   if (res.profile) console.log(showProfile(res.profile));
+  if (res.timers) console.log(showTimers(res.timers));
   for (const e of res.loafTop.slice(0, 5)) console.log(`  at ${e.at} ms ${e.ms} ms: ${e.scripts.map((s) => `${s[0]} ${s[3]}`).join(" | ")}`);
 }

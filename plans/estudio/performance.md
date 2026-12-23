@@ -620,3 +620,34 @@ c33e4c3 without these changes where it says so.
   Babilonia's tents and camp men too, but none was off in 126 readings while
   the step was arrived at, so it was never a fault one saw. They count as
   moving copies now: 326 polled a frame there, not 104.
+
+### The bench's own faults (2026-12-23, scripts only)
+
+Checked on a PC busy with a game, another project's GPU tests and other
+agents' tabs (GPU 32-95 %), so by counts and distances, not by times.
+
+- **The street pose** (68 m or 126 m from its target). In the one run traced
+  it was not the fine tiles, as noted before: it showed the ground under the target at 1110.8 m
+  throughout. The town came in after the pose. Its platform
+  (`towns.surfaceAt`) stood at 1275.6 m for some 17 s, then at 1159.3; the
+  camera was lifted onto the first and never came down again, since
+  `keepToGround` only pushes up. `camera.mjs` `pose` now waits for tiles and
+  towns, poses again, and does so until the heights under it stay the same
+  (2 minutes at most, then `settled: false` and a noisy row). With the CPU
+  slowed 3x: 126 m the old way, 68 m the new, and 68 m in all 8 bench runs.
+  Whoever orbits by hand while a town arrives is lifted too: a fault of the
+  map, not of the bench (listed in open-map-work.md).
+- **`--compare`** refuses rows whose runs drew different views (distance by
+  over 2 m and 2 %, fine tiles wanted by over 3 and a quarter). How many are
+  in still depends on the load at one camera: 30 after the street's full
+  warm-up on the busy PC, 53 on a quiet one. Such a row is marked.
+- **No graphics device** («El mapa no pudo preparar los gráficos»), or one
+  lost while measuring, is the result's error now.
+- **`cambio-de-año`** waits for the towns' swap and the placing of their
+  copies: 18.3 s after the switch that day (the old window was 12 s), 24,909
+  moving copies before and 56,822 after, longest frame 134 ms.
+- **Others' load** is read once a second while measuring, per program
+  (Windows' GPU Engine counters through `typeperf`; `nvidia-smi` cannot tell
+  programs apart on this card). It costs about 5 % of one core.
+- **`--against`**: pairs, A B A B. The same build on both sides kept the same
+  camera in all 4 pairs; its times wandered by milliseconds, as they must.

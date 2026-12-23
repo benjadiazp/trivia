@@ -7,7 +7,7 @@
 //
 // steps.mjs exports `steps`: an array of { js, shot?, wait?, settle? }.
 // `js` runs in the page (await allowed; window.B as in the bench: B.go,
-// B.pose, B.sleep), its value is printed; `settle` waits for tiles and
+// await B.pose, B.sleep), its value is printed; `settle` waits for tiles and
 // building work (chrome.mjs SETTLE) before the shot; `shot` names the PNG.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
