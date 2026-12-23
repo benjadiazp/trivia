@@ -225,6 +225,22 @@ export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w
 export function createScreenGrid(cell = 64) {
   let cols = 1;
   let cells: number[][][] = [];
+  type Rect = [number, number, number, number];
+  /** Every cell a box covers, until `fn` says stop. */
+  const each = (b: Rect, fn: (cell: number[][]) => boolean) => {
+    const c0 = Math.max(0, Math.floor((b[0] + 100) / cell));
+    const c1 = Math.min(cols - 1, Math.floor((b[2] + 100) / cell));
+    const r0 = Math.max(0, Math.floor((b[1] + 100) / cell));
+    const r1 = Math.min(cells.length / cols - 1, Math.floor((b[3] + 100) / cell));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (!fn(cells[r * cols + c])) return false;
+    return true;
+  };
+  /** Whether nothing taken overlaps the box. */
+  const free = (b: Rect) =>
+    each(b, (list) => {
+      for (const t of list) if (b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]) return false;
+      return true;
+    });
   return {
     reset(w: number, h: number) {
       cols = Math.ceil((w + 200) / cell) + 1;
@@ -233,16 +249,11 @@ export function createScreenGrid(cell = 64) {
       else for (const c of cells) c.length = 0;
     },
     /** Takes the box if nothing taken overlaps it; false if something does. */
-    take(b: [number, number, number, number]) {
-      const c0 = Math.max(0, Math.floor((b[0] + 100) / cell));
-      const c1 = Math.min(cols - 1, Math.floor((b[2] + 100) / cell));
-      const r0 = Math.max(0, Math.floor((b[1] + 100) / cell));
-      const r1 = Math.floor((b[3] + 100) / cell);
-      const rows = cells.length / cols;
-      for (let r = r0; r <= Math.min(rows - 1, r1); r++)
-        for (let c = c0; c <= c1; c++) for (const t of cells[r * cols + c]) if (b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]) return false;
-      for (let r = r0; r <= Math.min(rows - 1, r1); r++) for (let c = c0; c <= c1; c++) cells[r * cols + c].push(b);
+    take(b: Rect) {
+      if (!free(b)) return false;
+      each(b, (list) => !!list.push(b));
       return true;
     },
+    free,
   };
 }

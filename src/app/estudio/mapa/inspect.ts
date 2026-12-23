@@ -66,6 +66,10 @@ export type InspectContext = {
     hover: (ray: THREE.Ray | null) => boolean;
     choose: (picked: Picked | null) => void;
   };
+  /** The top of a name of the map (sceneLabels.ts) that a box of the screen would cover, or null. */
+  nameOver?: (x0: number, y0: number, x1: number, y1: number) => number | null;
+  /** The towns of the year are still on their way (setTown comes after). */
+  settling?: () => boolean;
 };
 
 type Box = { x: number; y: number; z: number; hw: number; h: number; hd: number; yaw: number };
@@ -100,6 +104,12 @@ const PER_KIND = 2;
 const POOL = MAX_HELPER_TAGS + 8;
 // Places of work in the open are named from as far as a small building.
 const WORK_RANGE = 400 * METER;
+// A tag stands over the far edge of what it names, not over its middle (a
+// threshing floor seen from above was half hidden by its own tag), but no
+// more than this many pixels up: a temple's courtyard keeps its tag in it.
+const EDGE_LIFT = 60;
+// How far up a tag may go to leave a place's name readable (pixels).
+const NAME_LIFT = 80;
 const WORK = new Set(["threshing-floor", "lime-kiln", "potter-yard", "smithy", "tannery", "quarry", "farmstead", "fishing-boat"]);
 
 const boxOfInstance = (inst: ModelInstance): Box => {
@@ -610,6 +620,11 @@ export function createInspect(ctx: InspectContext) {
   const projected = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   const taken: number[] = [];
+  /** Where in `taken` a tag that this box would cover is, or -1. */
+  const takenOver = (box: number[]) => {
+    for (let i = 0; i < taken.length; i += 4) if (box[0] < taken[i + 2] && box[2] > taken[i] && box[1] < taken[i + 3] && box[3] > taken[i + 1]) return i;
+    return -1;
+  };
   const stats = { ms: 0, gatherMs: 0, candidates: 0, shown: 0 };
   const smooth = (a: number, b: number, x: number) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -677,10 +692,23 @@ export function createInspect(ctx: InspectContext) {
       projected.copy(anchor).project(camera);
       if (projected.z > 1 || projected.z < -1) continue;
       const x = ((projected.x + 1) / 2) * w;
-      const y = ((1 - projected.y) / 2) * h;
+      let y = ((1 - projected.y) / 2) * h;
       if (x < -40 || x > w + 40 || y < 10 || y > h + 30) continue;
       // Behind a taller building (a gate behind the Antonia): not named.
       if (!pinned && hiddenBehind(t, anchor, d)) continue;
+      // Over its highest edge on the screen. People are thin: over their head.
+      if (t.kind !== "person") {
+        const c = Math.cos(b.yaw);
+        const s = Math.sin(b.yaw);
+        let top = y;
+        for (let i = 0; i < 4; i++) {
+          const lx = i & 1 ? b.hw : -b.hw;
+          const lz = i & 2 ? b.hd : -b.hd;
+          projected.set(b.x + lx * c + lz * s, b.y + b.h, b.z - lx * s + lz * c).project(camera);
+          if (projected.z < 1 && projected.z > -1) top = Math.min(top, ((1 - projected.y) / 2) * h);
+        }
+        y = Math.max(top, y - EDGE_LIFT);
+      }
       const fade = pinned ? 1 : 1 - smooth(t.range * 0.7, t.range, d);
       const score = (pinned ? 1000 : 0) + t.priority * 10 - d / t.range;
       scored.push({ t, x, y, d, fade, score });
@@ -694,13 +722,31 @@ export function createInspect(ctx: InspectContext) {
       if (n >= limit) break;
       const width = s.t.label.length * 7.4 + 22;
       const box = [s.x - width / 2 - 3, s.y - 30, s.x + width / 2 + 3, s.y - 4];
-      let free = true;
-      for (let i = 0; i < taken.length; i += 4)
-        if (box[0] < taken[i + 2] && box[2] > taken[i] && box[1] < taken[i + 3] && box[3] > taken[i + 1]) {
-          free = false;
-          break;
+      // The map's names keep their spot (a town's name is fixed to its dot);
+      // a tag in the way goes up over them, or leaves if that is too far. What
+      // was tapped and a story's people are always named, even so, and two
+      // people of a story side by side have their tags one over the other.
+      if (ctx.nameOver) {
+        const from = s.y;
+        for (let i = 0; i < 4; i++) {
+          let top = ctx.nameOver(box[0], box[1], box[2], box[3]);
+          if (top === null && s.t.story) {
+            const j = takenOver(box);
+            if (j >= 0) top = taken[j + 1];
+          }
+          if (top === null) break;
+          s.y = top;
+          box[1] = s.y - 30;
+          box[3] = s.y - 4;
         }
-      if (!free) continue;
+        if (from - s.y > NAME_LIFT) {
+          if (s.score < 1000 && !s.t.story) continue;
+          s.y = from;
+          box[1] = s.y - 30;
+          box[3] = s.y - 4;
+        }
+      }
+      if (takenOver(box) >= 0) continue;
       taken.push(box[0], box[1], box[2], box[3]);
       const tag = tags[n++];
       tag.target = s.t;
