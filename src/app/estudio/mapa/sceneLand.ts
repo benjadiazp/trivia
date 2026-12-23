@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { createBabylonRiver } from "./babylon";
 import { createVegetation } from "./vegetation";
-import { createEcology } from "./ecology";
+import { createEcology, riverShare } from "./ecology";
 import { CROP, createFarmland, cropLook, fieldUniforms } from "./farmland";
 import { LAKES, LAKE_RAISE } from "./water";
 import { createFlora } from "./flora";
@@ -81,6 +81,7 @@ export function createSceneLand(deps: SceneLandDeps) {
       let green = 0;
       let sand = 0;
       let water = 0;
+      let river = 0;
       for (const [dx, dy, w] of [
         [0, 0, (1 - tx) * (1 - ty)],
         [1, 0, tx * (1 - ty)],
@@ -91,9 +92,10 @@ export function createSceneLand(deps: SceneLandDeps) {
         const b = img.data[o + 2] / 255;
         green += Math.max(0, (b - 0.5) * 2) * w;
         sand += Math.max(0, (0.5 - b) * 2) * w;
-        water += (img.data[o] > 20 || img.data[o + 1] > 120 ? 1 : 0) * w;
+        water += (img.data[o] > 0 ? 1 : 0) * w;
+        river += (img.data[o + 1] / 255) * w;
       }
-      return { green, sand, water };
+      return { green, sand, water: Math.max(water, riverShare(river)) };
     }
     return { green: 0, sand: 0, water: 1 };
   };

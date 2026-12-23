@@ -34,10 +34,9 @@ const oasisAt = (lat: number, lon: number) => {
 /** What grows wild at a point: each kind's weight, and how thickly trees stand (0-1). */
 function wildAt(f: Fields, x: number, z: number) {
   const { lat, lon, h } = f;
-  // The photo's water comes in softly over ~300 m (it is read on 50 m nodes),
-  // and the water drawn begins at ~0.93 of it on the Jordán, at ~0.75-0.85 on
-  // the Nilo (measured 2026-12-22). Everything stopped at 0.35, so the banks were bare
-  // for 250 m. Now what drinks there goes down to the edge, reeds in the last
+  // The rivers' water comes in softly over ~250 m, and the water drawn
+  // begins at 0.93 of it (ecology.ts riverShare). Everything stopped at 0.35,
+  // so the banks were bare. Now what drinks there goes down to the edge, reeds in the last
   // stretch; the rest still stops at 0.35.
   if (f.water > 0.97) return null;
   const dry = f.water > 0.35 ? 0 : 1;
@@ -56,8 +55,8 @@ function wildAt(f: Fields, x: number, z: number) {
   const galilee = f.rift ? smooth(32.62, 32.7, lat) * (1 - smooth(32.92, 33, lat)) : 0;
   const huleh = smooth(33.0, 33.1, lat) * (1 - smooth(33.2, 33.3, lat)) * levant;
   const rivers = smooth(38, 38.5, lon) * (1 - smooth(47.8, 48.2, lon)) * smooth(30.3, 30.8, lat) * (1 - smooth(36.8, 37.3, lat));
-  const bank = smooth(0.6 - 0.15 * egypt, 0.75 - 0.15 * egypt, f.water) * (1 - smooth(0.9 - 0.14 * egypt, 0.97 - 0.13 * egypt, f.water));
-  const shore = 1 - smooth(0.7 - 0.25 * egypt, 0.82 - 0.25 * egypt, f.water);
+  const bank = smooth(0.6, 0.75, f.water) * (1 - smooth(0.93, 0.97, f.water));
+  const shore = 1 - smooth(0.7, 0.82, f.water);
   const oasis = oasisAt(lat, lon);
   // Galilea's hills were full of trees, oaks among them (Perspicacia,
   // «Galilea»). Today's photo is brown there (moisture ~0.3 round Nazaret),
