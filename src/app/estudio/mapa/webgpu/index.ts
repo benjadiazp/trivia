@@ -7,6 +7,7 @@
 // patch is silently left out, so the map's materials are written in TSL
 // (materials.ts and the files beside it).
 import * as THREE from "three/webgpu";
+import { viewportSharedTexture } from "three/tsl";
 import { Line2 } from "three/examples/jsm/lines/webgpu/Line2.js";
 import type { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 export { createGpuModels } from "./models";
@@ -51,8 +52,22 @@ class RouteLineMaterial extends THREE.Line2NodeMaterial {
 }
 
 /** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
-export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>
-  new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], new RouteLineMaterial(look)) as unknown as import("three").Object3D;
+export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) => {
+  const material = new RouteLineMaterial(look);
+  const line = new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], material);
+  // three takes the pass's own height for the canvas's: drawn into a smaller
+  // target (post.ts: a third of the pixels on a phone), a line of 2 came out
+  // some 6 wide. As thick as asked, whatever the pass's size.
+  const own = line.onBeforeRender as unknown as (renderer: THREE.WebGPURenderer) => void;
+  const size = new THREE.Vector2();
+  line.onBeforeRender = (...a) => {
+    const renderer = a[0] as unknown as THREE.WebGPURenderer;
+    own.call(line, renderer);
+    const target = renderer.getRenderTarget();
+    material.linewidth = look.linewidth * (target ? target.height / renderer.getDrawingBufferSize(size).y : 1);
+  };
+  return line as unknown as import("three").Object3D;
+};
 export { createGpuWater } from "./water";
 export { asyncDraws } from "./asyncPipelines";
 export { createPickGlow } from "./pickGlow";
@@ -85,7 +100,40 @@ export async function createRenderer(timing: boolean) {
   releaseWithGeometry(renderer);
   keepPipelines(renderer);
   shareShaders(renderer);
+  freshFramebufferCopy();
   return renderer;
+}
+
+/**
+ * The picture of the frame so far that the water bends (viewportSharedTexture)
+ * is one texture for the whole page in three, and outlives the renderer. Its
+ * GPU format is that of the target set when it is made, and it is made again
+ * only when its size changes. The map opened a second time found it already
+ * at the right size: made then for the canvas, it was never made again for
+ * the scene pass, and every frame's copy failed («copyFramebufferToTexture:
+ * Source and destination formats do not match»). So each renderer starts
+ * with one that has no size yet, as the first did.
+ */
+function freshFramebufferCopy() {
+  const shared = (viewportSharedTexture() as unknown as { getTextureForReference(): THREE.FramebufferTexture }).getTextureForReference();
+  shared.dispose();
+  const image = shared.image as { width: number; height: number };
+  image.width = image.height = 0;
+}
+
+/**
+ * Ends the compiles (compileAsync) still running when the map is left: three
+ * can't stop one, and it went on making pipelines for targets already
+ * disposed («Async render pipeline creation failed ... depthStencil»). Its
+ * next step throws instead; post.warm takes that quietly.
+ */
+export function stopCompiles(renderer: THREE.WebGPURenderer) {
+  const r = renderer as unknown as { _objects?: { get: unknown }; _pipelines?: { getForRender: unknown } };
+  const stop = () => {
+    throw new Error("The map was closed while it compiled");
+  };
+  if (r._objects) r._objects.get = stop;
+  if (r._pipelines) r._pipelines.getForRender = stop;
 }
 
 /**

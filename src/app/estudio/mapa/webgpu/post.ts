@@ -592,6 +592,8 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     return { pipeline, output: out, nodes, usesVelocity, raysNode, bloomNode, aoBase, dof, any, upscale };
   };
 
+  /** The map was left. */
+  let closed = false;
   const dropBuilt = () => {
     if (!built) return;
     // The gated effects were this chain's; build() gates the new chain's.
@@ -885,7 +887,10 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
         release();
       }, WARM_HOLD_MS);
       try {
-        await pending;
+        // Left half way (stopCompiles): nothing more to wait for.
+        await pending.catch((e: unknown) => {
+          if (!closed) throw e;
+        });
       } finally {
         clearTimeout(cap);
         if (stall) (stall as (typeof warmStalls)[number]).took = Math.round(performance.now() - started);
@@ -951,6 +956,7 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
     /** For ?depurar and the benchmarks. */
     debug: () => ({ settings, aoOn, film: film.value, blur: blur.value, rays: rayStrength.value, shimmer: shimmer.value, weights: lastWeights, settle, passScale, upscale: !!built?.upscale, bloomOn }),
     dispose() {
+      closed = true;
       dropBuilt();
       velocity.dispose?.();
       scenePass.dispose();

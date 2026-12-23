@@ -201,7 +201,7 @@ export function createInspect(ctx: InspectContext) {
   let storyPeople: string[] = [];
   let helper = false;
   // The names of the people (people.json), given by the page, which has them already.
-  let nameOf: (id: string) => string | undefined = () => undefined;
+  let nameOf: (id: string, year?: number) => string | undefined = () => undefined;
   const isPerson = (id: string) => nameOf(id) !== undefined;
   let hidden = false;
   let filmed = false;
@@ -210,7 +210,8 @@ export function createInspect(ctx: InspectContext) {
   const personTarget = (inst: ModelInstance, id: string): Target => ({
     key: `person:${id}`,
     picked: { type: "person", id },
-    label: nameOf(id) ?? id,
+    // As they were called this year (Abrán, not yet Abrahán).
+    label: nameOf(id, year) ?? id,
     priority: 20,
     kind: "person",
     box: () => boxOfInstance(inst),
@@ -950,7 +951,7 @@ export function createInspect(ctx: InspectContext) {
 
   return {
     setTownSteps,
-    setPeople(names: (id: string) => string | undefined) {
+    setPeople(names: (id: string, year?: number) => string | undefined) {
       nameOf = names;
       personCache.clear();
       kindCache.clear();

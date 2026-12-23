@@ -124,6 +124,8 @@ export function createLabelLayer(o: { gpuMaterial: (atlas: THREE.Texture, size: 
     get generation() {
       return generation;
     },
+    /** How full the atlas is and what the last placing drew (?depurar). */
+    stats: () => ({ quads: count, sprites: sprites.size, rows: shelfY + shelfH, of: ATLAS_H, generation }),
     /** The sprite for `key`, painted the first time it is asked for. */
     sprite(key: string, spec: () => SpriteSpec): Sprite | null {
       const s = sprites.get(key);

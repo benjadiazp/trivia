@@ -226,14 +226,13 @@
   background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.35) 100%);
 }
 
-/* The timeline's eras (Timeline.tsx): on its own line on a very wide screen, a
-   row of their own on a tablet or a laptop (beside the slider they left it
-   120 px), and on a phone or a low window only while the timeline is in use.
+/* The timeline's eras (Timeline.tsx): a row of their own from a tablet up to a
+   TV (sharing the slider's line they were the smallest letters on it), and on
+   a phone or a low window only while the timeline is in use.
    --dock is the room the timeline takes: the panels end above it. */
 .dock {
   --dock: 7.75rem;
 }
-.eraLine,
 .eraRow {
   display: none;
 }
@@ -242,7 +241,7 @@
     --dock: 5.5rem;
   }
 }
-@media (min-width: 640px) and (max-width: 1399.98px) and (min-height: 600px) {
+@media (min-width: 640px) and (min-height: 600px) {
   .dock {
     --dock: 8.25rem;
   }
@@ -253,12 +252,10 @@
     display: none;
   }
 }
-@media (min-width: 1400px) {
-  .eraLine {
-    display: flex;
-  }
-  .eraOpen {
-    display: none;
+/* There the chips are lower: a TV's host has a mouse, not fingers. */
+@media (min-width: 1400px) and (min-height: 600px) {
+  .dock {
+    --dock: 7.75rem;
   }
 }
 
