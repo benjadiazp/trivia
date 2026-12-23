@@ -110,6 +110,8 @@ const WORK_RANGE = 400 * METER;
 // threshing floor seen from above was half hidden by its own tag), but no
 // more than this many pixels up: a temple's courtyard keeps its tag in it.
 const EDGE_LIFT = 60;
+// 50 km from what a card shows, the view is of another land.
+const FAR_AWAY = 5;
 // How far up a tag may go to leave a place's name readable (pixels).
 const NAME_LIFT = 80;
 const WORK = new Set(["threshing-floor", "lime-kiln", "potter-yard", "smithy", "tannery", "quarry", "farmstead", "fishing-boat"]);
@@ -497,7 +499,7 @@ export function createInspect(ctx: InspectContext) {
     // its town may still stand. Otherwise a territory's years are known at
     // once, and the rest once the year's towns stand (many seconds on a slow PC).
     const at = chosen?.box();
-    const behind = !!chosen && !!at && Math.hypot(at.x - eye.x, at.z - eye.z) > 3 * chosen.range;
+    const behind = !!chosen && !!at && Math.hypot(at.x - eye.x, at.z - eye.z) > FAR_AWAY;
     if (!behind && open.type !== "territory" && ctx.settling?.()) return void (leaveTimer = window.setTimeout(checkOpen, 300));
     if (!behind && stillThere(open)) return;
     chosen = open = null;
@@ -778,8 +780,8 @@ export function createInspect(ctx: InspectContext) {
       const box = [s.x - width / 2 - 3, s.y - 30, s.x + width / 2 + 3, s.y - 4];
       // The map's names keep their spot (a town's name is fixed to its dot);
       // a tag in the way goes up over them, or leaves if that is too far. What
-      // was tapped and a story's people are always named, even so, and two
-      // people of a story side by side have their tags one over the other.
+      // was tapped stays even so, and a story's people side by side have their
+      // tags one over the other, as many as fit (two or three).
       if (ctx.nameOver) {
         const from = s.y;
         for (let i = 0; i < 4; i++) {
