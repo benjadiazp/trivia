@@ -904,6 +904,8 @@ export function createTowns(ctx: TownContext) {
     },
     /** The towns built at real size now (their symbols step aside). */
     standing: () => new Set(built.map((b) => b.id)),
+    /** The age (its plan's id) a town is shown in now, null where none stands: the year before's until a change of year is built. */
+    eraShown: (id: string) => built.find((b) => b.id === id)?.key.split("|")[1] ?? null,
     /** Where the camera looks (and from how far, in world units): the towns within reach are built. */
     setFocus(x: number, z: number, away = 0) {
       focus = { x, z };

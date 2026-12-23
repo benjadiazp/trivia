@@ -398,11 +398,20 @@ export function createBabylonRiver(ctx: BabylonRiverContext) {
     setYear(y: number) {
       year = y;
     },
-    /** Shows it near the city, at the levels the story asks for. */
-    update(target: THREE.Vector3, distance: number) {
+    /**
+     * Shows it near the city, at the levels the story asks for. `shown` tells
+     * the age of the Babilonia standing on screen, if there is one: after a
+     * change of year the towns of the year before stay until the new ones
+     * are built, and the river came at once, through that town's houses.
+     */
+    update(target: THREE.Vector3, distance: number, shown: () => string | null) {
       // Babilonia stood on the river from the start (Génesis 10:10); the
       // drawn channel goes with the researched city.
-      const near = inEra() && distance < 2 && Math.hypot(target.x - center[0], target.z - center[1]) < 4;
+      let near = distance < 2 && Math.hypot(target.x - center[0], target.z - center[1]) < 4;
+      if (near) {
+        const era = shown();
+        near = era ? era === ERA.id : inEra();
+      }
       group.visible = near;
       if (!near) return;
       if (!meshes) build();
