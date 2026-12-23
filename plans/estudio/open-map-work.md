@@ -71,16 +71,16 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Towns and buildings
 
-- The two longest parts after the towns' swap, 40-107 ms each on the phone proxy: the name tags' index and `ecology.setRoads`. towns-and-buildings. S. `inspect.ts`, `ecology.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
-- Houses stand in houses where a town is on a grid: at 30 E.C. 2,632 of Éfeso's 3,013 overlap another and 1,056 of Jerusalén's 3,611, most by over 0.5 m (plots of 8.5 m, Greek houses up to 12 m). Wider plots mean fewer houses: decide with the density. 2026-12-23. M. `townBuild.ts`.
-- Jerusalén's temple platform seems to float from the north-east and south-east at about 900 m: its walls reach the ground, but stay pale in the shade while the hill below goes dark. The great buildings' light, not their shape. 2026-12-23. S-M. `webgpu/materials.ts`.
-- Once in some 13 openings the great buildings were not drawn (mount, courts, porticoes) while the temple's model was, for over 10 s, with no error in the console; not seen again in 8 openings. 2026-12-23. They are drawn with the masonry atlas, whose stand-in had no filter until 2026-12-23 (19f203f): perhaps the same fault as the light probes', unproven. Probe first. `towns.ts`, `webgpu/asyncPipelines.ts`.
+- The towns grown by themselves still have houses in houses: 3,283 of 14,251 at 30 E.C., 17,443 of 74,992 at -539 (Babilonia 4,092 of 16,372), by over 10 cm. `npm run check:casas -- --all`. Found 2026-12-23. M. `townPlan.ts` `packHousesSteps`.
+- No model is a Greek soldier: Greek towns before Rome have an unarmed watchman (`greek-man`) at the gates. A model needs Meshy credits. 2026-12-23. S. `townPlan.ts` `guardOf`.
+- From a fresh reviewer, 2026-12-23: Jerusalén's houses read as separate specks with bare earth between, and Roma and Éfeso as even carpets with no landmark in the view; the Greek houses' walls show torn black holes near by (the model). M-L.
+- Jerusalén's temple platform: its walls now darken toward the ground (2026-12-23), better from the south-east; from the north-east its foot is still a clean line over the shaded slope, and a fresh reviewer still read it as floating. What is left is contact: rock, rubble or a stepped foot along the wall, and block courses that show at 900 m. S-M. `monuments.ts`, `webgpu/materials.ts`.
+- The great buildings once missing while the temple's model was drawn (seen once, before 19f203f): not seen again on 2026-12-23 in 17 readable openings out of 18 at Jerusalén 30 E.C. (6 alone, 6 with a second map open, 5 during a build), no console error. Cause unproven. What is normal: on a busy PC the year's towns come 16-19 s after arriving (20-29 s during a build), and the buildings stood in the scene 3-6 s before the temple's model. Look again only if it is seen. `towns.ts`, `webgpu/asyncPipelines.ts`.
 - Babilonia's palace has three courts; the real five are from the excavations, no JW publication read gives a number: the owner decides. 2026-12-23. S. `monuments.ts`.
-- Greek towns before -63 are guarded by Israel's soldiers (Atenas, and now Rabá from -265 and Bet-san from -168): `guardOf` has no Greek guard. 2026-12-23. S. `townPlan.ts`.
 - Towns without a researched plan have houses only: Nínive no palace, temple or citadel; Bet-san, Rabá, Damasco and Samaria no temple, theatre or forum (Perspicacia «Decápolis» names theatres, temples and baths). Seen by a fresh reviewer, 2026-12-23. L. Research first; `towns.json` sites.
 - Styles left open for want of a source: Gaza after Gabinio's rebuilding (Perspicacia: probably on another site), Tolemaida and Hamat as Greek cities. A town's changes go in `townSpec.mjs` `RESTYLED`. 2026-12-23. S.
-- One 621 ms step at -1000 ("towns jerusalen 14", main-thread mode only), unexplained; a WebGPU error for `Line2NodeMaterial` on the phone proxy ("Color target has no corresponding fragment stage output"), not checked against before. Found in wave 1 (2026-12-23). S. probe first.
+- Not seen again on 2026-12-23: the 621 ms step at -1000 without the worker (three openings of main, two visits each: 105 ms at most, "towns jerusalen 2", which could be cut), and the `Line2NodeMaterial` error on the phone proxy (two openings, with and without `?memoria=baja`, two journeys each). S. Only if seen again.
 
 ### People and crowds
 
