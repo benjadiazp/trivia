@@ -377,6 +377,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const planGates = era.open ? [] : era.gates.map((g) => ctx.project(g.lat, g.lon));
   const [mx, mz] = profile.market === "gate" && planGates.length ? [planGates[0][0] + (cx - planGates[0][0]) * 0.22, planGates[0][1] + (cz - planGates[0][1]) * 0.22] : [cx, cz];
   let streetGrid = pointGrid([]);
+  let plazaR = 0;
   const organic = era.layout === "organic" && !era.fate;
   const polyArea = poly ? Math.abs(poly.reduce((a, [x, z], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z, 0) / 2) : 0;
   if (poly && !era.razed) {
@@ -391,7 +392,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const open = (x: number, z: number) => inside(x, z, poly) && !nearWall(x, z, clear) && !onBuilding(x, z);
     // The square inside the main gate (or in the middle) stays open: the
     // market, the elders at the gate (Perspicacia «Ciudad», «Calle»).
-    const plaza = (organic ? Math.min(22, Math.max(10, Math.sqrt(polyArea / METER ** 2) * 0.07)) : 0) * METER;
+    const plaza = plazaR = (organic ? Math.min(22, Math.max(10, Math.sqrt(polyArea / METER ** 2) * 0.07)) : 0) * METER;
     const openOrganic = (x: number, z: number) => open(x, z) && Math.hypot(x - mx, z - mz) > plaza;
     // Lays a straight street, kept where it is in the open, in runs.
     const lay = (ax: number, az: number, bx: number, bz: number, width: number) => {
@@ -905,5 +906,5 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // follows the ground when the relief changes).
   const raised: Raised[] = platforms.map((p) => ({ ...p, c: Math.cos(p.yaw), s: Math.sin(p.yaw), over: p.top - ctx.groundAt(p.x, p.z) }));
   const surfaceAt = surfaceOf(raised, ctx.groundAt);
-  return { paving, paved, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
+  return { plaza: plazaR ? [mx, mz, plazaR] : undefined, paving, paved, padsIn: pads, raised, randomState: random.state(), taken, id: townId, modelOff, blockOff, key: "", epoch: 0, exact: true, noWall: walled && skipWall, center: [cx, cz], pads: kept, houseGrid, exits, network, open: era.open, razed: !!era.razed, models, blocks, wallHouse, wall, wallModels, walkers, houses, streets, poly, crowd, surfaceAt };
 }

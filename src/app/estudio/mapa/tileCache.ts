@@ -22,7 +22,7 @@ export type PaintedTile = { width: number; height: number; color: Uint8Array; ki
 type Stored = { key: string; used: number; width: number; height: number; color: Blob; kind: Blob; normals?: Blob };
 
 /** What the cache did this visit (for checking: window.__tileCache). */
-export const tileCacheStats = { hits: 0, misses: 0, writes: 0, failed: 0 };
+export const tileCacheStats = { hits: 0, misses: 0, writes: 0, stamps: 0, failed: 0 };
 if (typeof window !== "undefined") (window as unknown as { __tileCache: typeof tileCacheStats }).__tileCache = tileCacheStats;
 
 let opening: Promise<IDBDatabase | null> | null = null;
@@ -61,8 +61,7 @@ export async function readTile(key: string): Promise<PaintedTile | null> {
   try {
     const db = await open();
     if (!db) return null;
-    const tx = db.transaction(STORE, "readwrite");
-    const store = tx.objectStore(STORE);
+    const store = db.transaction(STORE, "readonly").objectStore(STORE);
     const got = await new Promise<Stored | undefined>((resolve, reject) => {
       const r = store.get(key);
       r.onsuccess = () => resolve(r.result as Stored | undefined);
@@ -73,16 +72,27 @@ export async function readTile(key: string): Promise<PaintedTile | null> {
       return null;
     }
     tileCacheStats.hits++;
-    // Used now: the last to be let go.
-    got.used = Date.now();
-    store.put(got);
-    await done(tx);
+    void stampUsed(db, got);
     const [color, kind, normals] = await Promise.all([unzip(got.color), unzip(got.kind), got.normals ? unzip(got.normals) : undefined]);
     if (color.length !== got.width * got.height * 4 || kind.length !== color.length) return null;
     return { width: got.width, height: got.height, color, kind, normals };
   } catch {
     return null;
   }
+}
+
+// Used now: the last to be let go. On its own, after the read: nothing waits
+// for it, and a failure (the quota) is let go. An hour's precision is enough
+// to tell the oldest, so flying back and forth doesn't write at all.
+const STAMP_EVERY = 3600e3;
+async function stampUsed(db: IDBDatabase, got: Stored) {
+  if (Date.now() - got.used < STAMP_EVERY) return;
+  try {
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put({ ...got, used: Date.now() });
+    await done(tx);
+    tileCacheStats.stamps++;
+  } catch {}
 }
 
 let writes = 0;
