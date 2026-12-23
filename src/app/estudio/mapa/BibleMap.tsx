@@ -951,14 +951,14 @@ export default function BibleMap() {
       ]
     : [];
 
-  const dock = chromeShown && !idle ? "5.5rem" : "0.75rem";
+  // The timeline's room: two lines on a phone (Timeline.tsx).
+  const dock = chromeShown && !idle ? "[--dock:7.75rem] sm:[--dock:5.5rem]" : "[--dock:0.75rem]";
   const topBarShown = chromeShown && !walking;
 
   return (
     <div
       ref={root}
-      style={{ "--dock": dock } as React.CSSProperties}
-      className={`relative h-dvh w-full overflow-hidden bg-[#dfe9f2] ${cine && filming ? styles.filming : ""}`}
+      className={`${dock} relative h-dvh w-full overflow-hidden bg-[#dfe9f2] ${cine && filming ? styles.filming : ""}`}
     >
       {/* isolate: the labels' z-indexes stay under the panels */}
       <div ref={container} className={`absolute inset-0 isolate ${styles.stage} ${styles.noCallout}`} />
@@ -1118,8 +1118,8 @@ export default function BibleMap() {
                       </span>
                       <span className="block font-display font-bold text-lg text-ink">{e.title}</span>
                     </button>
-                    <span className="block text-ink-soft">{e.text}</span>
-                    {whenNote(e) && <span className="block mt-1 text-sm text-ink-soft italic">{whenNote(e)}</span>}
+                    <span className="block text-ink">{e.text}</span>
+                    {whenNote(e) && <span className="block mt-1.5 pl-2 border-l-2 border-violet-200 text-sm text-ink-soft">{whenNote(e)}</span>}
                     {e.people.length > 0 && (
                       <span className="mt-1 flex flex-wrap gap-1">
                         {e.people.map((id) => (
@@ -1160,6 +1160,8 @@ export default function BibleMap() {
             played.current = null;
             setTodayYear(null);
             setYear(y);
+            // A place's card goes with its place (one searched for in another time stays).
+            if (place && existsAt(place, year) && !existsAt(place, y)) setPlaceId(null);
           }}
           goToEra={goToEra}
           goToToday={goToToday}

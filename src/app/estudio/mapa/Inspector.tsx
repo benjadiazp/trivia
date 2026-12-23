@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useState, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { XMarkIcon } from "@heroicons/react/24/solid";
+import { MapIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
 import { events, eventsOf, placeById, whenText } from "./atlas.mjs";
@@ -40,6 +40,8 @@ type Card = {
   sources?: string[];
   events: AtlasEvent[];
   person?: string;
+  /** A territory's middle and how far to stand to see it whole: from close up its borders are out of view. */
+  extent?: { lat: number; lon: number; distance: number };
   /** Shown in amber under the title (a territory's approximate borders). */
   caution?: string;
   /** Short notes with a link to another card (the tribes: Leví; Judá: Simeón). */
@@ -53,6 +55,18 @@ const TERRITORY_KIND: Record<string, string> = {
   province: "Provincia o región romana",
   people: "Pueblo",
 };
+
+/** The view that holds a territory whole; none for one without a shape (Simeón, Leví). */
+function extentOf(polygons: number[][][]) {
+  const points = polygons.flat();
+  if (!points.length) return undefined;
+  const lats = points.map((p) => p[0]);
+  const lons = points.map((p) => p[1]);
+  const [s, n, w, e] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  // World units: 10 km. An upright screen shows less to the sides.
+  const wide = ((e - w) * 11.132 * Math.cos((((s + n) / 2) * Math.PI) / 180)) / Math.min(1.4, window.innerWidth / window.innerHeight);
+  return { lat: (s + n) / 2, lon: (w + e) / 2, distance: Math.min(380, Math.max(6, Math.max((n - s) * 11.132, wide) * 1.6)) };
+}
 
 /** What the card says about what was picked, all from the data. */
 function cardOf(picked: Picked): Card | null {
@@ -116,6 +130,7 @@ function cardOf(picked: Picked): Card | null {
       sources: t.sources,
       events: [],
       person: "persona" in t ? (t.persona as string) : undefined,
+      extent: extentOf(t.polygons as number[][][]),
       caution: cautions.join(" ") || undefined,
       see: [
         // Simeón has no shape to tap: its cities were inside Judá.
@@ -205,7 +220,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
                   {g.kinds.map((k) => (
                     <button
                       key={k.name}
-                      onClick={() => setPicked({ type: "kind", model: k.model })}
+                      onClick={() => sceneRef.current?.inspect.select({ type: "kind", model: k.model })}
                       className="px-2 py-0.5 rounded-full bg-slate-800/80 text-white font-semibold hover:bg-slate-900"
                     >
                       {k.name}
@@ -246,6 +261,14 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
               </button>
             </div>
             {card.about && <p className="text-ink">{card.about}</p>}
+            {card.extent && (
+              <button
+                onClick={() => card.extent && sceneRef.current?.frameAt(card.extent.lat, card.extent.lon, card.extent.distance, 0, 0.9)}
+                className="self-start min-h-11 flex items-center gap-1.5 px-3.5 rounded-full bg-violet-50 border border-violet-200 font-display font-bold text-sm text-violet-700 hover:bg-violet-100"
+              >
+                <MapIcon className="w-5 h-5" /> Ver todo el territorio
+              </button>
+            )}
             {card.person && (
               <Link
                 href={`/estudio/genealogia?persona=${card.person}`}

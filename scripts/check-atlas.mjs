@@ -40,6 +40,26 @@ const heightAt = (name, lon, lat) => {
 const RIFT = { lon: [35.2, 35.8], lat: [29.5, 33.4] };
 const inRift = (p) => p.lon >= RIFT.lon[0] && p.lon <= RIFT.lon[1] && p.lat >= RIFT.lat[0] && p.lat <= RIFT.lat[1];
 
+// Other names, for the search: one that is also another place's name would
+// bring up the wrong place (Rabá was called Filadelfia, but not that one).
+const plain = (name) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+// «Bet-San (Bet-Seán)» is both names.
+const namesOf = (p) => [p.name, ...p.name.split(/[()]/)].map(plain).filter(Boolean);
+const nameOwners = new Map(places.flatMap((p) => namesOf(p).map((n) => [n, p.id])));
+const akaOwners = new Map();
+for (const p of places) {
+  if (p.aka === undefined) continue;
+  if (!Array.isArray(p.aka) || !p.aka.length) problems.push(`${p.id}: "aka" must be a list with names`);
+  else
+    for (const aka of p.aka) {
+      const name = typeof aka === "string" ? plain(aka) : "";
+      if (!name) problems.push(`${p.id}: an empty name in "aka"`);
+      else if (nameOwners.has(name)) problems.push(`${p.id}: "${aka}" in "aka" is already the name of ${nameOwners.get(name)}`);
+      else if (akaOwners.has(name)) problems.push(`${p.id}: "${aka}" is in the "aka" of ${akaOwners.get(name)} too`);
+      akaOwners.set(name, p.id);
+    }
+}
+
 const ids = new Set();
 for (const p of places) {
   if (ids.has(p.id)) problems.push(`${p.id}: repeated place`);

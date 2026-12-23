@@ -137,10 +137,12 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### UI
 
-- Tags: a story person's tag covers the place name ("Pablo" over "Antioquía de Pisidia"); the potter's-yard and "Era" tags cover part of what they name; close up, «Egipto» (a region's point 500 m away) hides «Menfis»; «Samaria» can show twice at 33 E.C. (region and territory); the Decápolis label shows in one view at 33 E.C. and not in another; a territory card in the helper doesn't show its extent. Found in wave 1 (2026-12-23). S each. `inspect.ts`, `sceneLabels.ts`, `territories.ts`.
 - The workbench's lighting is its own, not the map's sky. Found in wave 1 (2026-12-23). S. `viewer.ts`.
-- `npm run serve` answers 404 after `out/` is rebuilt until it is restarted. Found in wave 1 (2026-12-23). S. note in AGENTS.md or fix.
-- (check first) A card stayed open on «Casa de Judea» after the year changed to 539 a.E.C. and the view flew to Babilonia (seen by script, with `inspect.clear()` called; not tried by hand): a card should close when what it shows leaves the map. Main session, 2026-12-22. S. `BibleMap.tsx`, `inspect.ts`.
+- Many people at one spot of a story (the transfiguration): only two or three tags fit, picked by distance, not by who the step names. A name can still cover the dot of a place that has no name shown. ui (2026-12-23). S. `inspect.ts`, `sceneLabels.ts`.
+- Seen on a loaded PC, cause unknown: at Pablo's step 6 on a tablet the whole land was plain cream, with no texture, roads or borders (twice; not in four later runs); at Jesús' step 16 a person's tag was missing (Jesús once, everybody once; there in eight later runs). ui (2026-12-23). S. `webgpu/ground.ts`, `story.ts`, `inspect.ts`.
+- On a phone a long place card can cover the place itself (Monte Tabor), and names run under the buttons at the screen's edges. ui (2026-12-23). S. `BibleMap.tsx`, `sceneLabels.ts`.
+- On a tablet (1180 px) the inline era buttons leave the timeline's slider about 120 px. ui (2026-12-23). S. `Timeline.tsx`.
+- Text for a TV: the places' names, the tags and a card's sources are 12-13 px. ui (2026-12-23). S. `labels.ts`, `inspect.module.css`, `Inspector.tsx`.
 
 ## B: data and content (JW-library research)
 
@@ -149,7 +151,6 @@ What was done, and every fact the owner should review:
 
 - Owner: record the new narration lines of the map in one go (the dry run gives the count), after reading the new texts.
 - Regions of Acts not named on the map yet (assessment §2, tier 3). Its towns are done (2026-12-22); Peor and Pitom have no known site, Tarsis is off the map.
-- The search finds places by name only: "Arimatea" (on Ramá's card), "Tanis" or "Palmira" find nothing. An `aka` list per place would do. `MapTopBar.tsx`. S.
 - Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both already named on the map), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
 - Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
 - Stories to make, researched in `plans/research/stories/`: the Flood, Babel, Sodoma, the seventh plague's hail, Samuel's thunder, Jerusalén 607, Pablo's shipwreck. Jonás's plant and the east wind (Jon 4:8): not researched.
