@@ -484,8 +484,8 @@ const MAKE: Record<string, Make> = {
     const rows: [number, number][] = [[0.585, 0.004], [0.572, 0.016], [0.5, 0.022], [0.4, 0.032], [0.3, 0.042], [0.2, 0.05]];
     return [shell(fit, { rows, torso: true, reach: 0.24, colour, shade: (a, up) => (up < 0.15 ? 0.82 : 0.74 + 0.26 * Math.abs(Math.sin(a * Math.PI * 26))), segments: light ? 14 : 78 }, kit)];
   },
-  // Gold rings in the ears and a crescent on the breast (Jueces 8:24-26; Perspicacia «Arete», «Luna»).
-  midianGold: (fit, colour, kit, light) => {
+  // Gold rings in the ears (the Midianites, Jueces 8:24-26; Perspicacia «Arete»).
+  earrings: (fit, colour, kit, light) => {
     const { H, k, head, body } = fit;
     const out: THREE.BufferGeometry[] = [];
     let wide = 0.07 * k;
@@ -495,14 +495,6 @@ const MAKE: Record<string, Make> = {
       ring.translate(head.x + s * (wide + 0.004 * k), 0.895 * H, head.z + 0.01 * k);
       out.push(piece(ring, colour, body, V(head.x, 0.97 * H, head.z), kit));
     }
-    const y = 0.735 * H;
-    const z = surface(fit, 0, y, 1) + 0.02 * k;
-    const moon = new THREE.TorusGeometry(0.036 * k, 0.009 * k, light ? 3 : 5, light ? 6 : 12, Math.PI * 1.15);
-    // Its horns up.
-    moon.rotateZ(Math.PI * 0.925);
-    moon.translate(0, y, z);
-    out.push(piece(moon, colour, body, V(0, y, z), kit));
-    for (const s of [1, -1]) out.push(piece(band(V(s * 0.034 * k, y, z), V(s * 0.075 * k, 0.82 * H, surface(fit, s * 0.075 * k, 0.8 * H, 1) + 0.012 * k), 0.009 * k, 0.006 * k), darker(colour, 0.6), body, V(0, y, z), kit));
     return out;
   },
   clayApron: apron(0.62, 0.35),
@@ -544,8 +536,9 @@ const MAKE: Record<string, Make> = {
     const bag = g.getAttribute("position");
     for (let v = 0; v < bag.count; v++) {
       const [x, y, z] = [bag.getX(v), bag.getY(v), bag.getZ(v)];
-      const r = 1 + 0.07 * Math.sin(x * 6 + y * 3) * Math.sin(z * 5 - y * 4) - (y > 0 ? 0.12 * y : 0);
-      bag.setXYZ(v, Math.sign(x) * Math.abs(x) ** 0.8 * r, y * r, Math.sign(z) * Math.abs(z) ** 0.85 * r);
+      // Drawn in toward its tied mouth, full below.
+      const r = 1 + 0.12 * Math.sin(x * 6 + y * 3) * Math.sin(z * 5 - y * 4) - (y > 0 ? 0.42 * y * y : 0);
+      bag.setXYZ(v, Math.sign(x) * Math.abs(x) ** 0.8 * r, y * (y > 0 ? 1.05 : 0.92), Math.sign(z) * Math.abs(z) ** 0.85 * r);
     }
     g.computeVertexNormals();
     g.scale(0.25 * k, 0.21 * k, 0.17 * k);

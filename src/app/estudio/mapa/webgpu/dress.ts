@@ -287,7 +287,7 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
     const round: N = smoothstep(cord[0] - 0.006, cord[0] + 0.006, at.y).mul(float(1).sub(smoothstep(cord[1] - 0.006, cord[1] + 0.006, at.y)));
     const dark: N = float(1).sub(smoothstep(0.26, 0.46, luma(c)));
     const cloth: N = mix(pickOf(NATURAL, nat.add(uint(cord[2] * 3)).mod(uint(NATURAL.length))), vec3(0.8, 0.72, 0.62), asMade);
-    const twist: N = at.x.add(at.z).mul(70).add(at.y.mul(130)).sin().mul(0.1).add(0.72);
+    const twist: N = at.x.add(at.z).mul(55).add(at.y.mul(110)).sin().mul(0.2).add(0.7);
     mixed = mix(mixed, cloth.mul(twist), round.mul(dark));
   }
   // A look's bands across its cloth: a hem, a fringe, a striped skirt.

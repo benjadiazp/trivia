@@ -48,7 +48,7 @@
         {"coat": "#5b3a63", "trim": "#d8bd6a", "shoes": "#5a3c24"},
         {"coat": "#e6dcc4", "trim": "#c9a13b", "shoes": "#3e2a1b"}
       ],
-      "wears": [{"piece": "flutedCap", "colour": "#b99a62"}, {"piece": "squareBeard", "colour": "#2a1d14"}, {"piece": "sash", "colour": "#d0a02e"}],
+      "wears": [{"piece": "flutedCap", "colour": "#b99a62"}, {"piece": "sash", "colour": "#d0a02e"}],
       "carries": true
     },
     "canaanite": {
@@ -58,7 +58,7 @@
         {"tunic": "#74763f", "mantle": "#9b3a2a", "belt": "#7c2c22"},
         {"tunic": "#c3a878", "mantle": "#7c3f2c", "belt": "#5a3a24"}
       ],
-      "wears": [{"piece": "turban", "colour": "#9b3a2a"}, {"piece": "stripedKilt", "colour": "#e0d2ac"}, {"piece": "sash", "colour": "#9a2f24"}],
+      "wears": [{"piece": "headcloth", "colour": "#9b3a2a"}, {"piece": "stripedKilt", "colour": "#e0d2ac"}, {"piece": "sash", "colour": "#9a2f24"}],
       "carries": true
     },
     "philistine": {
@@ -77,7 +77,7 @@
         {"tunic": "#6a4a62", "mantle": "#8a7348"},
         {"tunic": "#b08a58", "mantle": "#4b3a4a"}
       ],
-      "wears": [{"piece": "knitCap", "colour": "#664a5c"}, {"piece": "sash", "colour": "#b0863c"}, {"piece": "midianGold", "colour": "#d9a93a"}],
+      "wears": [{"piece": "headscarf", "colour": "#664a5c"}, {"piece": "sash", "colour": "#b0863c"}, {"piece": "earrings", "colour": "#d9a93a"}],
       "carries": true
     },
     "egyptian-priest": {

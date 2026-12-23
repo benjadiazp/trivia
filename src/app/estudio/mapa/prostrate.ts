@@ -129,9 +129,9 @@ export function withProstrate(model: string, data: Uint16Array, anim: AnimData):
     }
     const s = STAFFS[model];
     if (s) {
-      // Laid on the ground in front as they go down.
+      // Let go, it is on the ground in front before their knees are.
       const low = P(s.foot);
-      const lean = (4 + 85 * ease(0.1, 0.6, t)) * DEG;
+      const lean = (4 + 85 * ease(0.1, 0.4, t)) * DEG;
       const q = new THREE.Quaternion().setFromUnitVectors(P(s.top).sub(low).normalize(), new THREE.Vector3(0, Math.cos(lean), Math.sin(lean)));
       m.makeRotationFromQuaternion(q).setPosition(new THREE.Vector3(s.fist[0] + 0.03, 0.025, s.fist[2]).sub(low.applyQuaternion(q)));
       write(row, STAFF);

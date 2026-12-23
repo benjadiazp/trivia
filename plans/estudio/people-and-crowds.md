@@ -241,13 +241,17 @@ What the looks rest on (all in our own words):
 - **The headcloth's black cord** is painted as a twisted band of the cloth
   (`dress.ts` `CORD`); its shape is still in the model.
 - **Bundles** have a knot with two ears, the porter's sack a tied mouth.
-- **The four peoples**: the Persian a fluted cap, a square beard and a wide
-  yellow sash (the officer of `references-ot.md` 4); the Canaanite a wrapped
-  striped kilt (7); the Midianite gold earrings and a crescent on the breast
-  (Jueces 8:24-26, Perspicacia «Arete» and «Luna»; the crescent is said of
-  the camels and the kings' booty, so on a common man it is a guess); the
-  Egyptian priest pleated linen under his shaved head (Perspicacia
-  «Sacerdote», «Cabello»). Their cards still show the old clothes.
+- **The four peoples**: the Persian a fluted cap and a wide yellow sash (the
+  officer of `references-ot.md` 4); the Canaanite a head cloth and a wrapped
+  striped kilt (7); the Midianite a knotted headscarf and gold earrings
+  (Jueces 8:24-26, Perspicacia «Arete»); the Egyptian priest pleated linen
+  under his shaved head (Perspicacia «Sacerdote», «Cabello»). Their cards
+  still show the old clothes.
+- **What a fresh pair of eyes still found weak**: the generic man's tunic
+  has holes in mid-stride and comes through his cloak when he bows; the
+  hand slides a little on the staff; the Midianite would not be named by
+  his look; the priest's shaved head reads as a cap and his sash as a
+  plank; the porter's straps are stiff bars.
 - **Ana at Siló**: an event about 1180 a.E.C. with a span of 1185-1175. Only
   1 Samuel's opening (c. 1180, Toda Escritura) dates her; the span is a
   reckoning. Its narration is not recorded.
