@@ -257,3 +257,16 @@ What the looks rest on (all in our own words):
 - **Ana at Siló**: an event about 1180 a.E.C. with a span of 1185-1175. Only
   1 Samuel's opening (c. 1180, Toda Escritura) dates her; the span is a
   reckoning. Its narration is not recorded.
+- **Moisés's staff at the transfiguration** went level across him for the
+  first half of his `talk` clip (10.3 s, on the free clock, so the same
+  second of a step shows another moment of it each time): he gestures with
+  the hand that holds it. Not from the looks or `staff.ts`: at ten moments
+  of the clip it is the same in the build from before them, with them and
+  with `?miradas=0`. He stands (`idle`) while Elías talks. Whoever holds a
+  staff in the hand on the Mixamo rig should not be given `talk`.
+- **What the looks cost** at the transfiguration, against `?miradas=0`
+  (nobody looks), three turns each, ten readings a turn, the card at 97-100 %
+  from other programs: `render` medians 2.00, 2.08, 2.08 ms with them and
+  2.12, 2.34, 2.01 without; `models` 0.56, 0.57, 0.56 and 0.54, 0.65, 0.53.
+  No reading over 2.12 with them (3.04 without): the 10-15 ms seen after the
+  merge did not come back, so nothing was changed.
