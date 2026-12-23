@@ -14,11 +14,11 @@ import { createCrowdSteps, type Crowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
 import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallKeepOut, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
-import { growLanesSteps, guardOf, packHousesSteps, type Court } from "./townPlan";
+import { growLanesSteps, guardOf, packHousesSteps, rowHousesSteps, type Court } from "./townPlan";
 import { cityRiver } from "./cityRiver";
 import { COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
-import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
+import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
 export { RUINED, REAL_TOWNS, TOWNS, fallDelay, generatedEra, inShape, inside, seeded, surfaceOf, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker };
@@ -144,15 +144,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       grid.near(x, z, reach, (_, i) => {
         const o = homes[i];
         if (o.inst === t.inst) return;
-        // The gap between the two turned boxes: the widest of those seen along either's sides.
-        const dx = o.inst.position.x - x;
-        const dz = o.inst.position.z - z;
-        let gap = -Infinity;
-        for (const a of [t.inst.yaw, t.inst.yaw + Math.PI / 2, o.inst.yaw, o.inst.yaw + Math.PI / 2]) {
-          const half = (h: { inst: ModelInstance; w: number; d: number }) => (Math.abs(Math.cos(h.inst.yaw - a)) * h.w + Math.abs(Math.sin(h.inst.yaw - a)) * h.d) / 2;
-          gap = Math.max(gap, Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - half(t) - half(o));
-        }
-        room = Math.min(room, gap);
+        const box = (h: { inst: ModelInstance; w: number; d: number }) => ({ x: h.inst.position.x, z: h.inst.position.z, yaw: h.inst.yaw, hw: h.w / 2, hd: h.d / 2 });
+        room = Math.min(room, gapBetween(box(t), box(o)));
       });
       footing(t.inst, t.w, t.d, t.bottom, t.top, room / METER - 0.05);
     }
@@ -688,12 +681,6 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // courtyards between).
     const area = Math.abs(poly.reduce((a, [x, z], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z, 0) / 2);
     const keep = area > (300 * METER) ** 2 ? 0.6 : 0.9;
-    const nearStreet = (x: number, z: number, d: number) => {
-      let hit = false;
-      streetGrid.near(x, z, d + 3 * METER, (st, _, dd) => (hit ||= st < joined.length && dd < d + streets[st].width / 2));
-      return hit;
-    };
-    const STEP = (era.open === "camp" ? 16 : 8.5) * METER;
     const houseKinds = housesFor(era, year, profile);
     if (organic) {
       // Packed along the streets; a great city less so (gardens and open
@@ -754,37 +741,42 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         if (hashOf(k.x, k.z, 5) < 0.6) model("hand-mill", ...at(0.45 * k.half, 0.2 * k.half), k.yaw + 0.6);
       }
     } else
-    for (let v = -extent; v <= extent; v += LANE) {
+    {
+      const camp = era.open === "camp";
+      const broad = houseKinds.reduce((a, k) => a + (MODELS[k]?.meters[0] ?? 8), 0) / houseKinds.length > 9;
+      const placed = yield* rowHousesSteps({
+        middle: [cx, cz],
+        along: [ux, uz],
+        extent,
+        lane: LANE,
+        width: 3.5 * METER,
+        bend,
+        streets,
+        near: streetGrid,
+        random,
+        kinds: camp ? ["tent"] : houseKinds,
+        // One house every so many metres of a row (the lots between are courtyards
+        // and gardens): about as many houses as when the plots were 8.5 m each
+        // and `keep` the share of them built on. (The narrower houses find
+        // room where the broad ones don't, so they are asked for less often.)
+        pitch: ((camp ? 16 : keep === 0.9 ? 8.5 : broad ? 9 : 10.2) / keep) * METER,
+        // The houses made in code are full-size family houses (10-13 m):
+        // in a crowded town the plots were smaller.
+        size: (kind, scale, x, z) => {
+          const k = scale * (/^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1);
+          const m = MODELS[kind]?.meters ?? [8, 4, 8];
+          const own = houseShape(kind, x, z);
+          return { scale: k, w: m[0] * k * METER, d: m[2] * k * METER, hw: (m[0] * k * (own?.[0] ?? 1) * METER) / 2, hd: (m[2] * k * (own?.[2] ?? 1) * METER) / 2 };
+        },
+        open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(9, half + 6) * METER) && !onBuilding(x, z, 5 * METER) && !onStairs(x, z, 6 * METER) && !onGateStreet(x, z) && !ctx.waterAt(x, z),
+      });
       yield "11";
-      for (const [off, facing] of [
-        [6.5, -1],
-        [17.5, 1],
-      ] as const)
-        for (let u = -extent; u <= extent; u += STEP) {
-          if (random() > keep) continue;
-          const vv = v + bend(u, v) + (off + (random() - 0.5) * 2.5) * METER;
-          const x = cx + ux * u - uz * vv;
-          const z = cz + uz * u + ux * vv;
-          if (!inside(x, z, poly) || nearWall(x, z, Math.max(9, half + 6) * METER) || onBuilding(x, z, 5 * METER)) continue;
-          if (nearStreet(x, z, 2.5 * METER)) continue;
-          const free = !onStairs(x, z, 6 * METER) && !onGateStreet(x, z);
-          // The door faces the lane it stands on.
-          const fx = uz * facing;
-          const fz = -ux * facing;
-          if (ctx.waterAt(x, z)) {
-            if (free) houses.push([x, z]);
-            continue;
-          }
-          const kind = era.open === "camp" ? "tent" : houseKinds[Math.floor(random() * houseKinds.length)];
-          // The houses made in code are full-size family houses (10-13 m):
-          // in a crowded town the plots were smaller.
-          const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1;
-          const yaw = Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3;
-          const scale = (0.85 + random() * 0.35) * fit;
-          if (!free || inWall(kind, x, z, yaw, scale)) continue;
-          houses.push([x, z]);
-          model(kind, x, z, yaw, scale);
-        }
+      for (const [n, h] of placed.entries()) {
+        if (n % 32 === 31) yield "stand";
+        if (inWall(h.kind, h.x, h.z, h.yaw, h.scale)) continue;
+        houses.push([h.x, h.z]);
+        model(h.kind, h.x, h.z, h.yaw, h.scale);
+      }
     }
   }
   yield* terraceSteps();

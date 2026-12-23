@@ -707,7 +707,7 @@ export function createFarmland(ctx: FarmlandContext) {
       }
       eco.setSettlements(list.filter((t) => !t.razed).map((t) => ({ x: t.x, z: t.z, r: t.r, reach: t.open === "camp" ? 400 * METER : reachOf(t) })));
       index();
-      // For the bench (towns.mjs --mode year), as ecology.setRoads.
+      // For the bench (towns.mjs --mode year).
       performance.measure?.("swap:farmland.setTowns", { start: t0 });
       return true;
     },

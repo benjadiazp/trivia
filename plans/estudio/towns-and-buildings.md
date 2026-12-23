@@ -364,3 +364,31 @@ presses, carts, threshing floor, courtyards).
   was retaken after it); not seen again in 8 openings, cause not found.
 - **Babilonia's palace keeps three courts**: Perspicacia «Babilonia» gives no
   number, and the five come from the excavations, not from the publications.
+
+### Towns and buildings, fourth round (2026-12-23)
+
+- **No house in another in the towns on a grid.** The rows had plots of 8.5 m
+  whatever the house (Greek ones reach 12 m), and a house could stand in a
+  street that crossed the row. Now each house takes the room it needs and is
+  tested against its neighbours and the streets (`rowHousesSteps`,
+  townPlan.ts); the lots left open are counted so that a town keeps about its
+  old number. At 30 E.C., of 116,304 houses 83,654 stood over 10 cm in another
+  and 61,032 in a street; now none of 117,529. None either at -1000, -539 and
+  -300. Éfeso 3,013 -> 3,061, Jerusalén 3,611 -> 3,468; all grid
+  towns together +0.5 to +2.7 %, one town from -6 % to +11 %. At 1 km the
+  triangles in view fell (Éfeso 3.28 -> 2.16 M, Jerusalén 4.18 -> 3.59 M); the
+  frame time was not benchmarked on a quiet machine.
+- **`npm run check:casas`** builds the towns in Node and counts the houses in
+  houses and in streets (`--years`, `--towns`, `--all` for the grown towns too,
+  `--max N` to fail). About 8 s a year. Run it after moving houses.
+- **The great buildings' walls darken toward their foot** (`aFoot`, height over
+  the ground, townMonuments.ts; `FOOT_SHADE`, `FOOT_SOIL` in
+  webgpu/materials.ts). Costs one float a vertex; the temple mount's sides
+  are cut every 12 m so the shade follows the hill.
+- **Guards**: Roma has its own soldiers at any year, Greek towns before Rome a
+  Greek watchman.
+- **After a year change**, on the phone proxy (busy PC, two openings of each):
+  the name tags' index was 101-235 ms in one step and the roads' 43-211 ms;
+  neither is among a change's 12 slowest steps now. The tags are the same as
+  before at Jerusalén (-1000, 30) and Babilonia (-539).
+
