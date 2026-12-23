@@ -76,6 +76,10 @@ export const STORY_SUBJECTS = [
   "@ark", // the Ark at the head of the march
   "@column", // the head of the marching column
   "@bush", // the thorn bush at the foot of Horeb
+  // The accounts staged at their place (stages.ts):
+  "@stage", // the middle of the scene, facing the way it does
+  "@stage2", // its second place: the garden tomb, the three who sleep
+  "@stageLead", // who it is about (Jesús, Jacob, José's chariot)
 ];
 
 const NUMBERS = ["distance", "height", "angle", "tilt", "fov", "roll"];

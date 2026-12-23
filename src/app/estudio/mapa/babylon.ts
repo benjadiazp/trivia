@@ -35,7 +35,7 @@ import { createWriting } from "./inscription";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import townData from "@/data/towns.json";
 import { METER } from "./units";
-import { moonAt, setCelestialOverride } from "./sky";
+import { moonAt, setCelestialOverride, setStoryFill } from "./sky";
 import { cityRiver, nearestOnLine, type CityRiverPlan } from "./cityRiver";
 import type { ModelInstance } from "./models";
 import type { StorySound } from "./ambience";
@@ -633,7 +633,12 @@ export function createBabylon(ctx: BabylonContext) {
   hall.add(flames);
 
   // The writing on the plaster: a canvas drawn as it appears.
-  const letters = createWriting(16, 5, 2048, (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }));
+  const letters = createWriting(16, 5, 2048, (map) => {
+    const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+    // It glows over the dimmed room (webgpu/post.ts).
+    m.userData.glow = 0.55;
+    return m;
+  });
   const writing = letters.mesh;
   writing.position.set(0, 7.2, -HD + 0.1);
   hall.add(writing);
@@ -883,13 +888,35 @@ export function createBabylon(ctx: BabylonContext) {
       });
   };
 
+  // The lamps' light on the people in the hall (their models are lit by the
+  // night outside otherwise, black against the walls), only while the camera
+  // is in there with them: outside it is night. `lamps` is how bright they are.
+  let lamps = 0;
+  const lampLight: [number, number, number] = [0, 0, 0];
+  const lampFill = (camera: THREE.Camera) => {
+    const { x, y, z } = camera.position;
+    const inHall = Math.abs(x - hx) < (HW + 0.5) * METER && Math.abs(z - hz) < (HD + 0.5) * METER && Math.abs(y - hall.position.y) < HH * METER;
+    if (!inHall || lamps <= 0) return null;
+    lampLight[0] = 0.34 * lamps;
+    lampLight[1] = 0.25 * lamps;
+    lampLight[2] = 0.155 * lamps;
+    return lampLight;
+  };
+
   /** The hall, the letters and the lamps for the stage at t. */
   const props = (stage: BabylonStage, t: number) => {
     hall.visible = true;
     hall.position.set(hx, ctx.groundAt(hx, hz), hz);
     // Dark once the palace is taken.
     const lit = stage === "taken" ? 1 - smooth(5, 9, t) : stage === "dawn" ? 0 : 1;
-    innerMat.color.setScalar(0.25 + 0.75 * lit);
+    // The lamps burn low as the letters come and stay so while they are read:
+    // on a wall in full light they were pale on pale (an illustration: Daniel
+    // 5 only says that the wall was opposite the lampstand).
+    const low = stage === "feast" ? smooth(FEAST.write - 0.7, FEAST.write + 2.2, t) : stage === "writing" || stage === "taken" ? 1 : 0;
+    const wall = lerp(1, 0.2, low);
+    innerMat.color.setRGB((0.25 + 0.75 * lit) * wall, (0.25 + 0.75 * lit) * wall * lerp(1, 0.84, low), (0.25 + 0.75 * lit) * wall * lerp(1, 0.64, low));
+    lamps = lit * lerp(1, 0.6, low);
+    setStoryFill(lampFill);
     windowMat.opacity = stage === "secure" ? 0.2 : lit;
     flames.visible = lit > 0.05;
     const shown = stage === "feast" ? smooth(FEAST.write, FEAST.written, t) : stage === "writing" ? 1 : stage === "taken" ? 1 - smooth(5, 9, t) : 0;
@@ -982,6 +1009,9 @@ export function createBabylon(ctx: BabylonContext) {
       current = null;
       group.visible = false;
       setSky(null, 0);
+      // Only what this story lit: another's clear() must not put out its own.
+      if (lamps) setStoryFill(null);
+      lamps = 0;
       setRiverState(FULL, MOAT_FULL, 0);
       ctx.note?.(null);
     },

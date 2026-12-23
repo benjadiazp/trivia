@@ -132,7 +132,7 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "inscription", "grade"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "inscription", "grade"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -166,6 +166,11 @@ for (const j of journeys) {
       if (e.type === "tale") {
         if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march", "ascension", "bush"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
         if (s.scene?.scale == null) problems.push(`${j.id} step ${i}: a tale step needs scene.scale`);
+      }
+      // An account staged at its place: one of its scenes (stages.ts StageScene), at life size.
+      if (e.type === "stage") {
+        if (!["ladder", "chariot", "baptism", "lazarus", "gethsemane", "golgotha"].includes(e.scene)) problems.push(`${j.id} step ${i}: stage scene "${e.scene}" unknown`);
+        if (s.scene?.scale !== 1) problems.push(`${j.id} step ${i}: a stage step needs scene.scale 1`);
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
       if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);
