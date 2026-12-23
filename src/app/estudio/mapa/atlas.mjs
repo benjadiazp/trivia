@@ -5,7 +5,7 @@ import placesData from "../../../data/places.json" with { type: "json" };
 import journeysData from "../../../data/journeys.json" with { type: "json" };
 import eventsData from "../../../data/events.json" with { type: "json" };
 import featuresData from "../../../data/features.json" with { type: "json" };
-import { stageYear } from "../years.mjs";
+import { ADAN_YEAR, formatYear, stageYear } from "../years.mjs";
 
 /**
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
@@ -15,7 +15,9 @@ import { stageYear } from "../years.mjs";
  *   view?: { lat: number, lon: number, distance: number } }} SceneData
  * `period`: a step before Adán, which has no year: 0 is the beginning
  * (Génesis 1:1, 2), 1 to 6.99 the creative days (years.mjs).
- * @typedef {{ place: string, year?: number, around?: number, period?: number, source?: string, note?: string,
+ * `span`: when the sources only settle the years it happened between, the
+ * first and the last; `around` is then just where it stands on the timeline.
+ * @typedef {{ place: string, year?: number, around?: number, span?: [number, number], period?: number, source?: string, note?: string,
  *   title: string, text: string, people: string[], refs: string[], scene?: SceneData }} EventData
  * @typedef {EventData & { id: string, when: number, exact: boolean, journey?: string,
  *   step?: number }} AtlasEvent
@@ -81,6 +83,30 @@ export const storyStep = (journey, i) => {
 
 /** An event's place on the timeline: its year, or its period's stand-in number before Adán. @param {EventData} e */
 export const whenOf = (e) => /** @type {number} */ (e.year ?? e.around ?? (e.period !== undefined ? stageYear(e.period) : undefined));
+
+/**
+ * An event's date in words: its year, "hacia" an approximate one, or the two
+ * years it fell between. Before Adán, the period's name.
+ * @param {AtlasEvent} e
+ */
+export const whenText = (e) => {
+  if (e.exact || e.when < ADAN_YEAR) return formatYear(e.when);
+  if (!e.span) return `hacia ${formatYear(e.when)}`;
+  const [from, until] = e.span.map(formatYear);
+  // The same era is said once: "entre 1450 y 1173 a.E.C.".
+  const era = / (a\.E\.C\.|E\.C\.)$/;
+  return `entre ${from.match(era)?.[0] === until.match(era)?.[0] ? from.replace(era, "") : from} y ${until}`;
+};
+
+/** Whether a dated event's year is only approximate. @param {AtlasEvent} e */
+export const isApprox = (e) => !e.exact && e.when >= ADAN_YEAR;
+
+/**
+ * What an approximate date rests on, to show under it; nothing when the note
+ * only repeats the date ("Hacia el 47 E.C.").
+ * @param {AtlasEvent} e
+ */
+export const whenNote = (e) => (e.exact || !e.note || /^(Hacia (el )?[\d-]+ (a\.)?E\.C\.|Fecha aproximada\.)$/.test(e.note) ? undefined : e.note);
 
 /** Every event, journeys' steps included, in time order. */
 /** @type {AtlasEvent[]} */

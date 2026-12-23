@@ -11,10 +11,15 @@
 // - the label inside the territory's shape;
 // - no more than 255 territories (one byte per texel in the id textures);
 // - territories of the same layer shown in the same years don't overlap
-//   (checked on a coarse grid; the tracings share their borders exactly).
+//   (checked on a coarse grid; the tracings share their borders exactly);
+// - the towns the publications put in a province lie inside its shape.
 import { readFileSync } from "fs";
 
 const KINDS = ["tribe", "kingdom", "empire", "province", "people"];
+// Towns a source puts in a province: the tracings are a few km off, so a new
+// tracing can leave one outside. Study note on Hechos 13:14; Perspicacia
+// «Galacia» and «Derbe».
+const TOWNS_OF = { galacia: ["antioquia-pisidia", "iconio", "listra", "derbe"] };
 const COLOR = /^#[0-9a-f]{6}$/i;
 
 const insideRing = (ring, lat, lon) => {
@@ -87,6 +92,13 @@ export function territoryProblems({ people, adan, box }) {
       else if (t.polygons.length && !t.polygons.some((r) => insideRing(r, t.labelAt[0], t.labelAt[1]))) problems.push(`${where}: label outside its shape`);
     } else if (t.polygons.length) problems.push(`${where}: no label point`);
   }
+  const places = JSON.parse(readFileSync(new URL("../src/data/places.json", import.meta.url), "utf8"));
+  for (const [id, towns] of Object.entries(TOWNS_OF))
+    for (const town of towns) {
+      const p = places.find((x) => x.id === town);
+      const inside = data.territories.filter((t) => t.kind !== "empire" && t.from < 70 && t.until > 33 && t.polygons.some((r) => insideRing(r, p.lat, p.lon)));
+      if (inside.length !== 1 || inside[0].id !== id) problems.push(`territory ${id}: ${town} should be inside it, and is inside ${inside.map((t) => t.id).join(", ") || "none"}`);
+    }
   // Same layer, same years: no overlap (sampled every 0.1°).
   const shaped = data.territories.filter((t) => t.polygons.length);
   for (let i = 0; i < shaped.length; i++)

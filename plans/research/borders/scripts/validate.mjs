@@ -89,7 +89,10 @@ const T = [
   ['tiempos-de-jesus', 'Gerasa', '!perea'], ['tiempos-de-jesus', 'Gadara', '!perea'], ['tiempos-de-jesus', 'Bet-Seán', '!arquelao'], ['tiempos-de-jesus', 'Damasco', '!filipo'],
   ['tiempos-de-jesus', 'Tiro', '!galilea'],
   ['primer-siglo', 'Éfeso', 'asia'], ['primer-siglo', 'Pérgamo', 'asia'], ['primer-siglo', 'Laodicea', 'asia'], ['primer-siglo', 'Esmirna', 'asia'],
-  ['primer-siglo', 'Antioquía de Pisidia', ['galacia', 'asia']], // drawn on the Asia-Galacia line ['primer-siglo', 'Ancira', 'galacia'], ['primer-siglo', 'Listra', ['galacia', 'antioco-1']],
+  // the study note on Hechos 13:14 and Perspicacia «Derbe» put these in Galacia: see correct.mjs
+  ['primer-siglo', 'Antioquía de Pisidia', 'galacia'], ['primer-siglo', 'Antioquía de Pisidia', '!asia'], ['primer-siglo', 'Iconio', 'galacia'],
+  ['primer-siglo', 'Derbe', 'galacia'], ['primer-siglo', 'Derbe', '!antioco-0'],
+  ['primer-siglo', 'Ancira', 'galacia'], ['primer-siglo', 'Listra', ['galacia', 'antioco-1']],
   ['primer-siglo', 'Nicomedia', 'bitinia_ponto'], ['primer-siglo', 'Perga', 'panfilia'], ['primer-siglo', 'Tarso', 'cilicia_siria'], ['primer-siglo', 'Antioquía', 'cilicia_siria'],
   ['primer-siglo', 'Corinto', 'acaya'], ['primer-siglo', 'Atenas', 'acaya'], ['primer-siglo', 'Tesalónica', 'macedonia'], ['primer-siglo', 'Filipos', 'macedonia'],
   ['primer-siglo', 'Berea', 'macedonia'], ['primer-siglo', 'Jerusalén', 'arquelao'], ['primer-siglo', 'Capernaúm', 'galilea'], ['primer-siglo', 'Éfeso', '!galacia'],

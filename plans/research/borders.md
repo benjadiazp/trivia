@@ -2,7 +2,7 @@
 
 This is research for the map. It uses JW publications only, with TNM spelling and JW chronology. Years are signed integers (negative = a.E.C.).
 
-The data is in `borders.json`, next to this file. It is rebuilt by `borders/scripts/build.mjs` from the map images saved in `borders/img/` (and `borders/dl/gl/`), with no network access: `node borders/scripts/build.mjs` (about 2 minutes), then `node borders/scripts/validate.mjs`. `node build.mjs <mapId>` re-traces one map and reuses the cache for the rest. `node plot.mjs <eraId>` draws an era's output polygons to `borders/preview/era_<id>.png`; `borders/preview/<map>_polys.jpg` shows each traced outline over its JW map.
+The data is in `borders.json`, next to this file. It is rebuilt by `borders/scripts/build.mjs` from the map images saved in `borders/img/` (and `borders/dl/gl/`), with no network access: `node borders/scripts/build.mjs` (about 2 minutes), then `node borders/scripts/correct.mjs` (the corrections made by hand, below) and `node borders/scripts/validate.mjs`. `node build.mjs <mapId>` re-traces one map and reuses the cache for the rest. `node plot.mjs <eraId>` draws an era's output polygons to `borders/preview/era_<id>.png`; `borders/preview/<map>_polys.jpg` shows each traced outline over its JW map.
 
 **Every border is a tracing of a schematic map.** The fit errors below say how far the drawing can be from the real ground; on top of that, the JW maps themselves generalise. Inland borders on the TNM maps of Israel are good to 1-2 km; the empire maps are good to 5-50 km.
 
@@ -99,14 +99,14 @@ What it checks:
 - Every ring has at least 4 points, at most 200, lat/lon in range, clockwise and no self-intersection.
 - `labelAt` lies inside its polygon and `from < until`.
 - Regions of the same layer in one era overlap by no more than 30 km².
-- 132 town tests, using towns that are not anchors of that map wherever possible, including negatives:
+- 138 town tests, using towns that are not anchors of that map wherever possible, including negatives:
   - Jerusalén in Judá and not in Israel; Samaria in Israel and not in Judá.
   - Damasco in Siria; Damasco outside Canaan in B4.
   - Hamat outside David's kingdom but inside Salomón's; Gerasa and Gadara outside Perea.
   - Atenas outside Medopersia; Roma outside the Greek empire.
 - A town on a coast or a border may fall just outside. It passes if it lies within max(3 km, 1.5 × fit RMS, the simplification tolerance) of the expected region, and the script lists these cases ("near").
 
-Current result: 0 errors, 0 warnings, 132/132 tests. 12 of the tests pass as "near": coastal towns such as Akkó, Tiro, Jope, Cesarea and Capernaúm, and Atenas and Damasco on the schematic Greek-division map.
+Current result: 0 errors, 0 warnings, 138/138 tests. 12 of the tests pass as "near": coastal towns such as Akkó, Tiro, Jope, Cesarea and Capernaúm, and Atenas and Damasco on the schematic Greek-division map.
 
 ## 6. Uncertainties and decisions for the caller
 
@@ -139,6 +139,9 @@ Current result: 0 errors, 0 warnings, 132/132 tests. 12 of the tests pass as "ne
   - The Asia Menor map draws «Cilicia y Siria» as one province and also shows «Reino de Antíoco» and «Reino de Polemón» (client kingdoms).
   - The word «Antíoco» splits Antíoco's kingdom into two pieces.
   - The south and east of Cilicia y Siria are the map's edge.
+  - **Corrected by hand on 2026-12-22 (`correct.mjs`), two stretches of Galacia's border.** Both keep the points shared by Asia/Galacia and Galacia/Antíoco identical.
+    - *Antioquía de Pisidia* was 15 km inside Asia. This was a tracing fault: the map's dotted line passes north of the town, but the town's dot and name touch it and the tracing cut through them. The stretch follows the map's dots now, moved near the town by the fit's error there (13.5 km). It passes 8 km north of the town. The study note on Hechos 13:14 calls it a city of the province of Galacia.
+    - *Derbe* was in Antíoco's kingdom. Here the correction goes against the map, which doesn't print Derbe and draws the line 17 km west of it. Perspicacia «Derbe» says that after 41 E.C. it became the easternmost city of the province of Galacia, and «Galacia» counts it among the Galatian cities. The new line goes round it 6 km away, a guess as small as it can be: no source draws it.
   - Macedonia's northern edge is a dashed line on the Perspicacia map.
   - Judea, Galilea, Perea and the land of Filipo are reused from B10.
 - **Assyria (Perspicacia).** The map is cut at its bottom edge in Upper Egypt (`edgeOfMap`).
