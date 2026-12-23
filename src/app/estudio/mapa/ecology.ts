@@ -507,9 +507,14 @@ function* roadIndexSteps(lines: [number, number][][]) {
   const hash = (cx: number, cz: number) => (Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663)) & mask;
   let p = 0;
   let s = 0;
+  let rested = 0;
   for (const line of lines)
     for (let i = 0; i + 1 < line.length; i++, s++) {
-      if (s % 2048 === 2047) yield "roads";
+      // By cells crossed, not by segments: a long one crosses hundreds.
+      if (p - rested > 8192) {
+        rested = p;
+        yield "roads";
+      }
       const [ax, az] = line[i];
       const [bx, bz] = line[i + 1];
       seg[s * 4] = ax;
@@ -543,6 +548,7 @@ function* roadIndexSteps(lines: [number, number][][]) {
   const start = new Int32Array(counts.length + 1);
   for (let b = 0; b < counts.length; b++) start[b + 1] = start[b] + counts[b];
   const fill = start.slice(0, counts.length);
+  yield "roads";
   const entries = new Int32Array(p);
   for (let q = 0; q < p; q++) entries[fill[pairBucket[q]]++] = pairSeg[q];
   const bucketOf = (cx: number, cz: number) => {
