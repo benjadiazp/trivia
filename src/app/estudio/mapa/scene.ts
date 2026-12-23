@@ -1091,11 +1091,21 @@ export async function createMapScene(
     });
     asideHandle = handle;
   };
+  // The plants, travellers and field workers come and go as the camera moves,
+  // several times a second: a change of theirs alone replaces only them
+  // (webgpu/models.ts setLoose), not the ~435,000 copies of 30 E.C.
+  let looseChanged = false;
+  const pushLoose = () => {
+    const loose = primeval() ? [] : [...vegetation.instances(), ...travel.instances(), ...countryside.instances() /* [countryside hook, row 29] */].filter(peopleFilter /* [people hook] */);
+    contact?.setLoose(loose);
+    wakes.setLoose(loose); // [wakes hook, row 32]
+    return loose;
+  };
   const pushModels = () => {
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
-      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
-    models.set(list);
+      : [...townModels, ...storyModels, ...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
+    models.set(list, pushLoose());
     setAside(list); // [wakes hook, row 32]
   };
   // Changes found in one frame (the trees, travellers, field workers and
@@ -1484,7 +1494,7 @@ export async function createMapScene(
     prof.begin("vegetation");
     // The farmland first (its parcels keep the wild trees out).
     if (farmland.update(controls.target, !pv && !today && distance < 3)) vegetation.reset();
-    if (!pv && vegetation.update(controls.target, distance < 0.8)) modelsChanged = true;
+    if (!pv && vegetation.update(controls.target, distance < 0.8)) looseChanged = true;
     if (terraceWalls(controls.target, pv ? Infinity : distance)) requestRender();
     // Planting and laying out go on a little each frame until done.
     if (farmland.busy() || vegetation.busy()) requestRender();
@@ -1513,11 +1523,11 @@ export async function createMapScene(
     if (wakes.update(camera.position, controls.target, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance);
     prof.begin("travel");
-    if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) modelsChanged = true;
+    if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) looseChanged = true;
     prof.end("travel");
     // [countryside hook, row 29] The fields' workers (countryside.ts): chosen near the camera, moved by the clock.
     prof.begin("countryside");
-    if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) modelsChanged = true;
+    if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) looseChanged = true;
     if (lifeOn && countryside.instances().length) requestRender();
     prof.end("countryside");
     prof.begin("creation");
@@ -1528,10 +1538,6 @@ export async function createMapScene(
     }
     lastCreation = seconds;
     prof.end("creation");
-    if (modelsChanged) {
-      modelsChanged = false;
-      pushModels();
-    }
     prof.begin("camp");
     const campNow = performance.now() / 1000;
     if (camp.update(controls.target, sky.hour, lifeOn && !today, campNow - lastCamp)) requestRender();
@@ -1596,6 +1602,10 @@ export async function createMapScene(
     // Copies out of view whose shadows fall into it are drawn too.
     if (shadows) gpuModels.setShadows(shadows.active ? shadowDir.copy(sky.keyLight.position).normalize() : null, shadows.reach, shadows.boxes());
     footGround();
+    // Once, after all that can change the copies in this frame.
+    if (modelsChanged) pushModels();
+    else if (looseChanged) models.setLoose(pushLoose());
+    modelsChanged = looseChanged = false;
     models.update();
     warmNewDraws(now);
     prof.end("models");

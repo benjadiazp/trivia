@@ -128,6 +128,8 @@ export function createWakes() {
   let size = 0.03;
 
   let boats: ModelInstance[] = [];
+  // The travellers' ships, which come and go as the camera moves (webgpu/models.ts setLoose).
+  let looseBoats: ModelInstance[] = [];
   const tracks = new WeakMap<ModelInstance, Track>();
   const near: ModelInstance[] = [];
   // Scratch: one boat's track, newest first.
@@ -145,6 +147,10 @@ export function createWakes() {
     /** The map's copies changed: the boats among them. */
     setCopies(list: ModelInstance[]) {
       boats = list.filter((i) => BEAM[i.model] != null);
+    },
+    /** The loose copies alone. */
+    setLoose(list: ModelInstance[]) {
+      looseBoats = list.filter((i) => BEAM[i.model] != null);
     },
     /** As setCopies, a stretch of the list a step (frameWork.ts; the boats tracked stay until the last). */
     *setCopiesSteps(list: ModelInstance[], chunk = 40000): Generator<unknown, void, undefined> {
@@ -176,7 +182,7 @@ export function createWakes() {
       cx = Math.round(look.x / texel) * texel;
       cz = Math.round(look.z / texel) * texel;
       near.length = 0;
-      for (const b of boats) if (b.visible !== false && Math.hypot(b.position.x - eye.x, b.position.z - eye.z) < RANGE) near.push(b);
+      for (const list of [boats, looseBoats]) for (const b of list) if (b.visible !== false && Math.hypot(b.position.x - eye.x, b.position.z - eye.z) < RANGE) near.push(b);
       if (near.length > MAX) near.sort((a, b) => Math.hypot(a.position.x - eye.x, a.position.z - eye.z) - Math.hypot(b.position.x - eye.x, b.position.z - eye.z));
       const a = position.array as Float32Array;
       let n = 0;
