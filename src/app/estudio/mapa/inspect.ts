@@ -23,6 +23,7 @@ import { METER } from "./units";
 import { MODELS, type ModelInstance } from "./models";
 import type { Instance } from "./cities";
 import { textWidth } from "./labels";
+import { runAll } from "./frameWork";
 import { GATES, LANDMARKS, MODEL_LANDMARKS, GROUPS, gateKey, kindOf, personOfModel, shortName } from "./landmarks";
 import type { GlowRole, GlowThing } from "./webgpu/pickGlow";
 import styles from "./inspect.module.css";
@@ -75,7 +76,7 @@ export type InspectContext = {
   underPanel?: (x0: number, y0: number, x1: number, y1: number) => boolean;
   /** Tells the names where a story's people have their tags, as x0, y0, x1, y1 (sceneLabels.ts). */
   makeRoom?: (boxes: number[]) => void;
-  /** The towns of the year are still on their way (setTown comes after). */
+  /** The towns of the year are still on their way (setTownSteps comes after). */
   settling?: () => boolean;
 };
 
@@ -222,26 +223,54 @@ export function createInspect(ctx: InspectContext) {
   let townBlocks: Instance[] = [];
   const CELL = 200 * METER;
   const cellKey = (i: number, j: number) => i * 100003 + j;
-  const townGrid = new Map<number, ModelInstance[]>();
-  const setTown = (models: ModelInstance[], blocks: Instance[]) => {
-    townModels = models;
-    townBlocks = blocks;
+  let townGrid = new Map<number, ModelInstance[]>();
+  // The copies that can carry a name (gates, one-of-a-kind things, named
+  // people, the towns' own modelled buildings), by model.
+  let named = new Map<string, ModelInstance[]>();
+  const NAMED = new Set(["city-gate", "threshing-floor", ...Object.keys(MODEL_LANDMARKS), ...TOWNS.flatMap((t) => t.eras.flatMap((e) => e.buildings.flatMap((b) => b.model ?? [])))]);
+  /**
+   * The towns built now, looked through in steps: a year holds over 400,000
+   * copies, 40-100 ms of a phone's in one go. The old towns keep their names
+   * until the last step.
+   */
+  function* setTownSteps(models: ModelInstance[], blocks: Instance[]): Generator<unknown, void, undefined> {
     // Every town's copies in cells, so the helper only looks near the camera
     // (the whole map holds tens of thousands of them).
-    townGrid.clear();
-    for (const m of models) {
+    const grid = new Map<number, ModelInstance[]>();
+    const byModel = new Map<string, ModelInstance[] | null>();
+    // Copies come by town: most fall in the cell of the one before.
+    const names = nameOf;
+    let lastKey = NaN;
+    let cell: ModelInstance[] = [];
+    for (let i = 0; i < models.length; i++) {
+      if (i % 8192 === 8191) yield "inspect";
+      const m = models[i];
       const key = cellKey(Math.floor(m.position.x / CELL), Math.floor(m.position.z / CELL));
-      const l = townGrid.get(key);
-      if (l) l.push(m);
-      else townGrid.set(key, [m]);
+      if (key !== lastKey) {
+        lastKey = key;
+        const l = grid.get(key);
+        if (l) cell = l;
+        else grid.set(key, (cell = []));
+      }
+      cell.push(m);
+      let own = byModel.get(m.model);
+      if (own === undefined) byModel.set(m.model, (own = NAMED.has(m.model) || personOf(m.model) ? [] : null));
+      own?.push(m);
     }
+    yield "inspect";
+    // The page gave the people's names meanwhile: who is named has changed.
+    if (nameOf !== names) return yield* setTownSteps(models, blocks);
+    townModels = models;
+    townBlocks = blocks;
+    townGrid = grid;
+    named = new Map([...byModel].filter((e): e is [string, ModelInstance[]] => !!e[1]));
+    setTargets();
+  }
+  /** The names of the year's towns, from the copies kept in `named`. */
+  const setTargets = () => {
+    const blocks = townBlocks;
+    const byModel = named;
     const list: Target[] = [];
-    const byModel = new Map<string, ModelInstance[]>();
-    for (const m of models) {
-      let l = byModel.get(m.model);
-      if (!l) byModel.set(m.model, (l = []));
-      l.push(m);
-    }
     const monuments = new Map<string, Instance>();
     for (const b of blocks) if (b.monument) monuments.set(b.monument.id, b);
     const near = (x: number, z: number, a: number, b: number, r: number) => Math.abs(x - a) < r && Math.abs(z - b) < r;
@@ -330,9 +359,9 @@ export function createInspect(ctx: InspectContext) {
         const info = LANDMARKS[id];
         list.push({ key: `landmark:${id}`, picked: { type: "landmark", id, name: info.tag }, label: info.tag, priority: info.priority, kind: "landmark", box: () => boxOfInstance(inst), inst, range: (150 + 60 * info.priority) * METER });
       }
-    for (const inst of models) {
-      const id = personOfModel(inst.model, isPerson);
-      if (id && MODELS[inst.model]?.meters[1] < 2.5) list.push(personTarget(inst, id));
+    for (const [model, insts] of byModel) {
+      const id = personOf(model);
+      if (id) for (const inst of insts) list.push(personTarget(inst, id));
     }
     floors = byModel.get("threshing-floor") ?? [];
     townTargets = list;
@@ -919,12 +948,12 @@ export function createInspect(ctx: InspectContext) {
   };
 
   return {
-    setTown,
+    setTownSteps,
     setPeople(names: (id: string) => string | undefined) {
       nameOf = names;
       personCache.clear();
       kindCache.clear();
-      setTown(townModels, townBlocks);
+      runAll(setTownSteps(townModels, townBlocks));
     },
     setStory(list: ModelInstance[]) {
       storyModels = list;

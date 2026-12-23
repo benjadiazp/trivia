@@ -1179,14 +1179,14 @@ export async function createMapScene(
   // must not lose that the ways are new.
   let newWays = false;
   function* afterTownsSteps(list: typeof townModels): Generator<unknown, void, undefined> {
-    inspect.setTown(list, towns.blocks());
-    yield "inspect";
+    yield* inspect.setTownSteps(list, towns.blocks());
+    yield "names";
     // The highways stop at the gates of the towns built now.
     roads.reground();
     // Their farmland, and no trees in the streets of a town just built.
     const r = roads.paths();
     yield "paths";
-    newWays = ecology.setRoads(r.key, r.list) || newWays;
+    newWays = (yield* ecology.setRoadsSteps(r.key, r.list)) || newWays;
     yield "roads";
     if (farmland.setTowns(towns.countryside(), currentYear) || newWays) {
       countryside.relay(); // [countryside hook, row 29] the hamlets keep off the year's towns and ways, and the plants off the hamlets

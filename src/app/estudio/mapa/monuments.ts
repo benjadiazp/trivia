@@ -463,7 +463,8 @@ function templeMount(b: Builder, W: number, D: number, H: number, shape?: number
   // lower ground on the Cedrón side) up to the court.
   const outline = [nw, ne, se, sw].flat();
   const inner: [number, number, number, number] = [Math.max(sw[0], se[0]), Math.max(nw[1], sw[1]), Math.min(nw[0], ne[0]), Math.min(ne[1], se[1])];
-  b.prism(outline, -base - 12, H, ASHLAR, inner);
+  // In stretches of 12 m, so that each knows the ground at its own foot (townMonuments.ts `aFoot`).
+  b.prism(outline, -base - 12, H, ASHLAR, inner, 0.03, 12);
   // Pilasters along the upper part of each wall, every 5 m.
   for (let x = sw[0] + 3; x < nw[0] - 2; x += 5) {
     const z = wall.Wst(x + 0.7);
