@@ -143,7 +143,6 @@ What was done, and every fact the owner should review:
 
 - Owner: record the new narration lines of the map in one go (the dry run gives the count), after reading the new texts.
 - Regions of Acts not named on the map yet (assessment §2, tier 3). Its towns are done (2026-12-22); Peor and Pitom have no known site, Tarsis is off the map.
-- The tier 3 towns' looks: their ids aren't in the style lists, so all are drawn as walled Levantine towns. `cities.ts`: CLASSICAL `nicopolis`; MESOPOTAMIA `calah`; EGYPT `zoan`, `tebas`, `migdol`. `scene.ts`: ISRAEL `timna`, `queila`, `zif`, `maon`, `libna`, `moreset`, `efrain`; VILLAGES `moreset`, `efrain`, `maon`. Left out by the data agent because the 3D code was another agent's. S.
 - The search finds places by name only: "Arimatea" (on Ramá's card), "Tanis" or "Palmira" find nothing. An `aka` list per place would do. `MapTopBar.tsx`. S.
 - Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both already named on the map), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
 - Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
