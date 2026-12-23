@@ -57,7 +57,7 @@ const ConnectedWeatherControls = lazy(() => import("./WeatherControls").then((m)
 if (typeof window !== "undefined") import("./scene").catch(() => {});
 
 // Before the people arrive (people.ts), a name reads as its id for a moment.
-const personName = (id: string) => personNameOf(id) ?? id;
+const personName = (id: string, year?: number) => personNameOf(id, year) ?? id;
 
 // The timeline, from the beginning to the end of Hechos, isn't linear (its
 // stretches and weights are in years.mjs). Before Adán it has no years: the
@@ -1151,7 +1151,7 @@ export default function BibleMap() {
                               className={personChip}
                               title="Ver en la genealogía"
                             >
-                              {personName(id)}
+                              {personName(id, e.when)}
                             </Link>
                           ))}
                         </span>
