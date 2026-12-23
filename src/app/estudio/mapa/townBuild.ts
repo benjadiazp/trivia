@@ -79,6 +79,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     for (const p of platforms) {
       const dx = x - p.x;
       const dz = z - p.z;
+      // Most ground asked for is far from it: told without turning.
+      if (!p.shape && Math.abs(dx) + Math.abs(dz) > p.w + p.d) continue;
       const lx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
       const lz = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
       if (p.shape ? inShape(lx, lz, p.shape) : Math.abs(lx) < p.w / 2 && Math.abs(lz) < p.d / 2) y = Math.max(y, p.top);
@@ -491,7 +493,17 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   const polyArea = poly ? Math.abs(poly.reduce((a, [x, z], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z, 0) / 2) : 0;
   if (poly && !era.razed) {
     const walls: [number, number][][] = [[...poly, poly[0]], ...innerLines];
-    const nearWall = (x: number, z: number, d: number) => walls.some((line) => line.some((p, i) => i + 1 < line.length && distToSegment(x, z, p, line[i + 1]) < d));
+    const nearWall = (x: number, z: number, d: number) => {
+      for (const line of walls)
+        for (let i = 0; i + 1 < line.length; i++) {
+          const p = line[i];
+          const q = line[i + 1];
+          // Most stretches are far off: told by their ends alone (asked for every house tried).
+          if ((p[0] < x - d && q[0] < x - d) || (p[0] > x + d && q[0] > x + d) || (p[1] < z - d && q[1] < z - d) || (p[1] > z + d && q[1] > z + d)) continue;
+          if (distToSegment(x, z, p, q) < d) return true;
+        }
+      return false;
+    };
     const closedPoly = [...poly, poly[0]];
     const nearOuter = (x: number, z: number, d: number) => closedPoly.some((p, i) => i + 1 < closedPoly.length && distToSegment(x, z, p, closedPoly[i + 1]) < d);
     const onBuilding = inTaken;

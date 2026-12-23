@@ -1602,7 +1602,7 @@ export async function createMapScene(
     if (lifeOn && !pv) story.afloat();
     // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
     if (wakes.update(camera.position, controls.target, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
-    babylonRiver.update(controls.target, distance);
+    babylonRiver.update(controls.target, distance, () => towns.eraShown("babilonia"));
     prof.begin("travel");
     if (lifeOn && !pv && travel.update(controls.target, distance, performance.now() / 1000)) looseChanged = true;
     prof.end("travel");
