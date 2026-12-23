@@ -3,14 +3,64 @@
 // there. The variable was set inline in package.json, which only a POSIX shell
 // understands: on Windows npm runs scripts through cmd, and `npm run serve`
 // failed there.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const wrangler = fileURLToPath(new URL("../node_modules/wrangler/bin/wrangler.js", import.meta.url));
-const child = spawn(process.execPath, [wrangler, ...process.argv.slice(2)], {
-  stdio: "inherit",
-  env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
-});
+const out = fileURLToPath(new URL("../out/", import.meta.url));
+const args = process.argv.slice(2);
+
+let child;
+let restarting = false;
+function start() {
+  child = spawn(process.execPath, [wrangler, ...args], {
+    stdio: "inherit",
+    env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
+  });
+  child.on("exit", (code, signal) => {
+    if (!restarting) process.exit(code ?? (signal ? 1 : 0));
+    restarting = false;
+    start();
+  });
+}
+/** Stops wrangler with the programs it started: on Windows they would outlive it and keep the port. */
+function stop(signal) {
+  if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  else child.kill(signal);
+}
 // Ctrl+C reaches wrangler by itself (same terminal); a kill of this process must be passed on.
-for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => child.kill(signal));
-child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+for (const signal of ["SIGTERM", "SIGHUP"])
+  process.on(signal, () => {
+    restarting = false;
+    stop(signal);
+  });
+start();
+
+// A build deletes out/ and writes it again. Wrangler watches the deleted
+// folder, gives up («Assets directory watcher encountered an error») and
+// answers 404 to every page, so it is started again once the new build has
+// been still for a few seconds.
+if (args[0] === "dev") {
+  /** Which build is in out/; null while there is none. */
+  const build = () => {
+    try {
+      return [out, `${out}index.html`, `${out}404.html`].map((f) => statSync(f).mtimeMs).join();
+    } catch {
+      return null;
+    }
+  };
+  let served = build();
+  let last = served;
+  let still = 0;
+  setInterval(() => {
+    const now = build();
+    still = now === last ? still + 1 : 0;
+    last = now;
+    if (!now || now === served || still < 3 || restarting) return;
+    served = now;
+    console.log("out/ was built again: starting wrangler again");
+    restarting = true;
+    stop("SIGTERM");
+  }, 1000).unref();
+}
