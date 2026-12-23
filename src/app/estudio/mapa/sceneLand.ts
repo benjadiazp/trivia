@@ -271,5 +271,5 @@ export function createSceneLand(deps: SceneLandDeps) {
       });
   }
   disposables.push(cover);
-  return { landAt, ecology, babylonRiver, farmland, countryside, terraceWalls, vegetation, flora, grass, cover };
+  return { inRiver, landAt, ecology, babylonRiver, farmland, countryside, terraceWalls, vegetation, flora, grass, cover };
 }

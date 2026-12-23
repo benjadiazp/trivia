@@ -28,6 +28,7 @@
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createWriting } from "./inscription";
+import { SPOTS, TOMB } from "./stageSpots.mjs";
 import { MODELS, type ModelInstance } from "./models";
 import { moonAt, setCelestialOverride, setStoryFill } from "./sky";
 import { METER } from "./units";
@@ -45,33 +46,24 @@ export type StageContext = {
   project: (lat: number, lon: number) => [number, number];
   groundAt: (x: number, z: number) => number;
   standAt?: (x: number, z: number) => number;
+  inRiver?: (lat: number, lon: number) => boolean;
+  /** Weathered limestone over the vertex colours (webgpu/materials.ts). */
+  rock?: () => THREE.Material;
   sound: (name: StorySound, volume?: number) => void;
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
 };
 
-/** Where each scene stands, and the bearing it looks along. */
-const SPOTS: Record<StageScene, { at: LatLon; facing: number }> = {
-  ladder: { at: [31.9305, 35.22065], facing: 0 },
-  // On open ground just south of Menfis, going toward it.
-  chariot: { at: [29.842, 31.2555], facing: 10 },
-  // The river's east bank («al otro lado del Jordán», Juan 1:28), 15 m out.
-  baptism: { at: [32.52, 35.57266], facing: 90 },
-  lazarus: { at: [31.76964, 35.25775], facing: 170 },
-  gethsemane: { at: [31.7793, 35.2394], facing: 250 },
-  // Looking away from the city, whose walls stand close behind (Juan 19:20).
-  golgotha: { at: [31.7787, 35.2292], facing: 270 },
-};
-/** The garden's tomb, "cerca" (Juan 19:42), in metres from the stakes. */
-const TOMB: [number, number] = [-30, 14];
+/** How far from the east bank they stand in the river (metres). */
+const SHORE = 9;
 /** Where people stand or lie, trodden bare: in the scene's metres, and how far round. */
 const BARE: Record<StageScene, [x: number, z: number, r: number][]> = {
   ladder: [[0, 0, 5]],
   // His way, and the people along it.
   chariot: Array.from({ length: 11 }, (_, i): [number, number, number] => [0, -46 + i * 8, 7.5]),
   baptism: [],
-  lazarus: [[0, 4, 6], [0, 9, 5]],
+  lazarus: [[0, -0.5, 4], [0, 4, 6], [0, 9, 5]],
   gethsemane: [[0, 1, 6.5], [-14, -9, 4]],
-  golgotha: [[0, 0, 5], [TOMB[0], TOMB[1] - 6, 7]],
+  golgotha: [[0, 0, 5], [TOMB[0], TOMB[1] - 6, 7], [TOMB[0], TOMB[1], 4]],
 };
 /** Whether a point is on one of the scenes' bare spots: no grass, shrub or tree grows there (sceneLand.ts). */
 export function stageGround(project: (lat: number, lon: number) => [number, number]) {
@@ -79,8 +71,8 @@ export function stageGround(project: (lat: number, lon: number) => [number, numb
   return (x: number, z: number) => spots.some((c) => Math.abs(x - c.at[0]) < c.r && Math.abs(z - c.at[1]) < c.r && Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 /** A scene's own metres on the map's ground. */
-function frameOf(scene: StageScene, project: (lat: number, lon: number) => [number, number]) {
-  const { at, facing } = SPOTS[scene];
+function frameOf(scene: StageScene, project: (lat: number, lon: number) => [number, number], at = SPOTS[scene].at) {
+  const { facing } = SPOTS[scene];
   const [ox, oz] = project(at[0], at[1]);
   const b = THREE.MathUtils.degToRad(facing);
   const [sx, sz] = [Math.sin(b), -Math.cos(b)];
@@ -166,32 +158,86 @@ const boulder = (w: number, h: number, d: number, seed: number) => {
   return g;
 };
 const ROCK = "#cdbf9f";
-/** A rock face with a way in, its front at z = 0 facing +z, dark inside. */
-const rockTomb = (opening: THREE.Path, w: number, h: number, rough: number[][] = []) => {
-  const face = new THREE.Shape();
-  const n = 40;
-  face.moveTo(-w / 2, -1.5);
-  for (let i = 0; i <= n; i++) {
-    const a = Math.PI - (i / n) * Math.PI;
-    const k = 1 + 0.05 * Math.sin(i * 0.9) + 0.03 * Math.sin(i * 2.3) + 0.02 * Math.sin(i * 5.3);
-    face.lineTo((Math.cos(a) * w * k) / 2, Math.sin(a) * h * k);
-  }
-  face.lineTo(w / 2, -1.5);
-  face.holes.push(opening);
-  const slab = new THREE.ExtrudeGeometry(face, { depth: 1.3, bevelEnabled: false }).translate(0, 0, -1.3);
-  const grain = (x: number, y: number, z: number) => 0.9 + 0.06 * Math.sin(y * 6 + x * 0.7 + z) + 0.05 * Math.sin(x * 2.1 + y * 1.3) - (z < -0.05 ? 0.3 : 0);
-  // The chamber behind: no light reaches it.
-  const dark = paint(new THREE.BoxGeometry(4, 3, 3).translate(0, 0.6, -2.7), "#0d0a07");
+/**
+ * A rock face with a way in, its front near z = 0 facing +z, in one piece with
+ * the passage behind it: the rock turns into the opening and goes back into
+ * the dark, so its walls have thickness from every side. `reach` is how far
+ * the opening's edge is from its middle (0, MOUTH) at an angle; `hewn`, its
+ * edge cut straight and the rock round it dressed smooth.
+ */
+const MOUTH = 0.45;
+const rockTomb = (reach: (a: number) => number, angles: number[], w: number, h: number, hewn: boolean, rough: number[][] = []) => {
+  const n = angles.length;
+  const grit = (x: number, y: number, z: number) => 0.5 * Math.sin(x * 2.3 + y * 1.7 + z) + 0.3 * Math.sin(y * 4.9 - x * 3.1) + 0.2 * Math.sin(x * 9.7 + y * 7.3);
+  // Rings from the back of the passage to the edge of the face: [how far out
+  // of the opening (1: its edge, then on to the face's own edge), z, light].
+  const rings: [number, number, number][] = [
+    [0.8, -3.4, 0.01],
+    [0.95, -2.6, 0.015],
+    [1, -1.8, 0.03],
+    [1, -1.1, 0.07],
+    [1, -0.55, 0.18],
+    [1, -0.16, 0.5],
+    [1.04, -0.02, 0.95],
+  ];
+  const spread = [0.04, 0.1, 0.18, 0.28, 0.4, 0.52, 0.64, 0.76, 0.88, 1];
+  const pos: number[] = [];
+  const light: number[] = [];
+  const point = (a: number, k: number, z: number, out: number): [number, number, number] => {
+    const [s, c] = [Math.sin(a), Math.cos(a)];
+    const r0 = reach(a) * k;
+    // The face's own edge: a low dome, wider than tall, its foot in the ground.
+    const r1 = (1 / Math.hypot(s / (w / 2), c / h)) * (1 + 0.07 * Math.sin(a * 5 + w) + 0.04 * Math.sin(a * 11));
+    const r = mix(r0, r1, out);
+    const [x, y] = [s * r, MOUTH + c * r];
+    const lump = (hewn ? smooth(0.12, 0.4, out) : smooth(-0.1, 0.15, out)) * 0.42;
+    return [x, y, z - 3.2 * out ** 2.2 + lump * grit(x, y, z)];
+  };
+  for (const [k, z, l] of rings)
+    for (const a of angles) {
+      // A natural passage is never even.
+      const uneven = hewn ? 1 : 1 + 0.07 * Math.sin(a * 3 + z * 4) + 0.05 * Math.sin(a * 7 - z * 3);
+      pos.push(...point(a, k * uneven, z, 0));
+      light.push(l);
+    }
+  for (const o of spread)
+    for (const a of angles) {
+      pos.push(...point(a, 1.04, 0, o));
+      light.push(1);
+    }
+  const count = rings.length + spread.length;
+  pos.push(0, MOUTH, -3.4);
+  light.push(0.01);
+  const index: number[] = [];
+  for (let j = 0; j + 1 < count; j++)
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [j * n + i, j * n + ((i + 1) % n)];
+      index.push(p, q, q + n, p, q + n, p + n);
+    }
+  for (let i = 0; i < n; i++) index.push(count * n, (i + 1) % n, i);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  const c = new THREE.Color(ROCK);
+  const colours = new Float32Array(light.length * 3);
+  light.forEach((l, i) => {
+    const [x, y] = [pos[i * 3], pos[i * 3 + 1]];
+    const k = l * (0.88 + 0.07 * Math.sin(y * 6 + x * 0.7) + 0.06 * Math.sin(x * 8.1 + y * 5.3));
+    colours.set([c.r * k, c.g * k, c.b * k], i * 3);
+  });
+  g.setAttribute("color", new THREE.BufferAttribute(colours, 3));
   const lumps = [
-    [0, h * 0.5, -5.6, w * 1.05, h * 1.5, 8.4, 1],
-    [-w * 0.55, 0, -2.8, 4.6, h * 1.05, 5.4, 2],
-    [w * 0.55, -0.1, -2.9, 5, h * 0.95, 5.6, 3],
-    [-w * 0.66, -0.2, 0, 2, 1.3, 1.8, 4],
-    [w * 0.64, -0.2, 0.3, 1.6, 1, 1.7, 5],
+    [0, h * 0.5, -6.4, w * 1.05, h * 1.5, 8.4, 1],
+    [-w * 0.55, 0, -3.4, 4.6, h * 1.05, 5.4, 2],
+    [w * 0.55, -0.1, -3.5, 5, h * 0.95, 5.6, 3],
+    [-w * 0.66, -0.2, -0.6, 2, 1.3, 1.8, 4],
+    [w * 0.64, -0.2, -0.4, 1.6, 1, 1.7, 5],
     ...rough,
-  ].map(([x, y, z, a, b, c, s]) => paint(boulder(a, b, c, s).translate(x, y, z), ROCK, (px, py, pz) => 0.88 + 0.08 * Math.sin(py * 7 + px) + 0.05 * Math.sin(px * 11 + pz * 9)));
-  return merged([paint(slab, ROCK, grain), dark, ...lumps]);
+  ].map(([x, y, z, a, b, d, s]) => paint(boulder(a, b, d, s).translate(x, y, z), ROCK, (px, py, pz) => 0.88 + 0.08 * Math.sin(py * 7 + px) + 0.05 * Math.sin(px * 11 + pz * 9)));
+  return merged([g.toNonIndexed(), ...lumps]);
 };
+const turn = (n: number) => Array.from({ length: n }, (_, i) => (i / n) * Math.PI * 2);
 
 /** The title's words (Juan 19:19) in the three languages of 19:20. The Greek is the Gospel's own; the other two are the usual wording of the same words. */
 const TITLE = [["ישוע הנצרי", "מלך היהודים"], ["IESVS NAZARENVS", "REX IVDAEORVM"], ["ΙΗΣΟΥΣ Ο ΝΑΖΩΡΑΙΟΣ", "Ο ΒΑΣΙΛΕΥΣ", "ΤΩΝ ΙΟΥΔΑΙΩΝ"]];
@@ -204,38 +250,34 @@ export function createStages(ctx: StageContext) {
 
   // --- Props (metres, scaled by METER) -------------------------------------------
   const solid = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const rock = ctx.rock?.() ?? solid;
   const make = (g: THREE.BufferGeometry, m: THREE.Material = solid) => {
     const mesh = new THREE.Mesh(g, m);
     mesh.scale.setScalar(METER);
-    mesh.castShadow = mesh.receiveShadow = m === solid;
+    mesh.castShadow = mesh.receiveShadow = m === solid || m === rock;
     group.add(mesh);
     return mesh;
   };
   // Lázaro's: a cave with a stone against it (Juan 11:38).
-  const caveMouth = new THREE.Path();
-  caveMouth.moveTo(-0.95, -0.6);
-  for (let i = 0; i <= 10; i++) {
-    const a = Math.PI - (i / 10) * Math.PI;
-    caveMouth.lineTo(Math.cos(a) * 0.95 * (1 + 0.08 * Math.sin(i * 3)), 0.7 + Math.sin(a) * 1.25 * (1 + 0.06 * Math.sin(i * 4)));
-  }
-  caveMouth.lineTo(0.95, -0.6);
+  // A natural mouth: wider at the foot, uneven all round, broken rock beside it.
+  const caveReach = (a: number) => (Math.cos(a) > 0 ? 1.42 / Math.hypot(Math.sin(a) * 1.42, Math.cos(a)) : 1 / Math.hypot(Math.sin(a), Math.cos(a) / 2.4)) + 0.07 * Math.sin(a * 4 + 1) + 0.05 * Math.sin(a * 9);
   const cave = make(
-    rockTomb(caveMouth, 8, 3.1, [
-      // A natural mouth: broken rock all round it.
-      [-1.65, 0.5, 0, 1.5, 2.2, 1.2, 6],
-      [1.7, 0.4, -0.05, 1.5, 2.1, 1.2, 7],
-      [-1.15, 1.95, -0.1, 1.5, 1.1, 1.1, 8],
-      [0.25, 2.45, -0.15, 2, 0.95, 1.2, 9],
-      [1.3, 1.9, -0.1, 1.3, 1.2, 1.1, 10],
-      [-3, 0.3, -0.2, 2.2, 2.6, 1.8, 11],
-      [3.1, 0.3, -0.2, 2.3, 2.3, 1.8, 12],
-    ])
+    rockTomb(caveReach, turn(64), 8, 3, false, [
+      [-3, 0.1, -0.7, 2.2, 2.2, 1.8, 11],
+      [3.3, 0.1, -0.7, 2.3, 1.9, 1.8, 12],
+      [-1.75, -0.15, 0.15, 0.9, 0.7, 0.7, 6],
+    ]),
+    rock
   );
-  const caveStone = make(paint(boulder(2.4, 2.5, 0.9, 7).translate(0, 1, 0), "#d2c5a6"));
+  const caveStone = make(paint(boulder(2.4, 2.5, 0.9, 7).translate(0, 1, 0), "#d2c5a6"), rock);
   // Jesús's: new, cut in the rock (Mateo 27:60), its door straight, closed by a round stone.
-  const door = new THREE.Path([[-0.6, -0.6], [-0.6, 1.5], [0.6, 1.5], [0.6, -0.6]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const tomb = make(rockTomb(door, 9, 3.6));
-  const roundStone = make(paint(new THREE.CylinderGeometry(1, 1, 0.34, 24).rotateX(Math.PI / 2), "#d8ccb0", (x, y) => 0.93 + 0.07 * Math.sin(x * 7 + y * 5)));
+  const doorReach = (a: number) => Math.min(0.6 / Math.max(1e-6, Math.abs(Math.sin(a))), (Math.cos(a) > 0 ? 1.05 : 1.9) / Math.max(1e-6, Math.abs(Math.cos(a))));
+  // Its corners among the angles, or they would be cut off.
+  const corner = Math.atan2(0.6, 1.05);
+  const foot = Math.atan2(0.6, 1.9);
+  const doorAngles = [...turn(64), corner, Math.PI - foot, Math.PI + foot, 2 * Math.PI - corner].sort((a, b) => a - b);
+  const tomb = make(rockTomb(doorReach, doorAngles, 9, 3.4, true), rock);
+  const roundStone = make(paint(new THREE.CylinderGeometry(1, 1, 0.34, 24).rotateX(Math.PI / 2), "#d8ccb0", (x, y) => 0.93 + 0.07 * Math.sin(x * 7 + y * 5)), rock);
   // Three upright stakes; the title on the middle one.
   const stakeWood = () => paint(new THREE.CylinderGeometry(0.1, 0.13, 4.9, 7, 6).translate(0, 1.95, 0), "#6d5038", (x, y) => 0.88 + 0.12 * Math.sin(y * 9 + x * 40));
   const stakes = [0, 1, 2].map(() => make(stakeWood()));
@@ -263,32 +305,6 @@ export function createStages(ctx: StageContext) {
     ),
     stairMaterial
   );
-  // Lázaro bound in linen, hands and feet, his face wrapped (Juan 11:44).
-  const linen = make(
-    (() => {
-      // Height, half width, half depth, how far forward: feet together, the
-      // hands bound in front, the shoulders, the wrapped head.
-      const rows = [[0, 0.12, 0.13, 0.05], [0.07, 0.125, 0.14, 0.04], [0.14, 0.115, 0.095, 0], [0.45, 0.13, 0.105, 0], [0.8, 0.165, 0.125, 0], [0.98, 0.185, 0.145, 0.015], [1.1, 0.185, 0.15, 0.025], [1.25, 0.205, 0.135, 0.01], [1.38, 0.225, 0.115, 0], [1.45, 0.185, 0.1, 0], [1.5, 0.085, 0.08, 0.005], [1.55, 0.085, 0.09, 0.015], [1.62, 0.095, 0.115, 0.02], [1.7, 0.095, 0.12, 0.015], [1.77, 0.07, 0.09, 0], [1.8, 0.005, 0.005, 0]];
-      const lerpRow = (y: number, k: number) => {
-        let i = 1;
-        while (i < rows.length - 1 && rows[i][0] < y) i++;
-        const f = smooth(rows[i - 1][0], rows[i][0], y);
-        return mix(rows[i - 1][k], rows[i][k], f);
-      };
-      const [H, R] = [72, 20];
-      const g = new THREE.CylinderGeometry(1, 1, 1, R, H, true);
-      const p = g.getAttribute("position");
-      for (let i = 0; i < p.count; i++) {
-        const y = (p.getY(i) + 0.5) * 1.8;
-        const a = Math.atan2(p.getX(i), p.getZ(i));
-        // Strips of cloth wound on a slant, each a little over the next.
-        const strip = (y * 11 + Math.sin(a) * 0.55) % 1;
-        const k = 1 + 0.05 * strip;
-        p.setXYZ(i, Math.sin(a) * lerpRow(y, 1) * k, y, Math.cos(a) * lerpRow(y, 2) * k + lerpRow(y, 3));
-      }
-      return paint(g, "#efe6d2", (x, y, z) => 0.8 + 0.2 * smooth(0, 0.35, (y * 11 + (x / Math.max(0.05, Math.hypot(x, z))) * 0.55) % 1));
-    })()
-  );
   // What Juan and Jesús saw come down, "en forma corporal, como una paloma" (Lucas 3:22).
   const white = "#ffffff";
   // Against a bright sky its shaded underside read as brown: it has some light of its own.
@@ -303,6 +319,17 @@ export function createStages(ctx: StageContext) {
   const wings = [wing(-1), wing(1)];
   // A little over life size, to be seen from the shot.
   for (const m of [dove, ...wings]) m.scale.setScalar(METER * 1.5);
+  // The rings on the river, where they stand in it and as he goes under and comes up.
+  // Soft at both edges: a crest, not a hoop.
+  const ringGeometry = new THREE.RingGeometry(0.9, 1, 56, 4).rotateX(-Math.PI / 2);
+  const crest = new Float32Array(ringGeometry.getAttribute("position").count * 4).fill(1);
+  for (let i = 0; i < crest.length / 4; i++) crest[i * 4 + 3] = Math.sin((Math.floor(i / 57) / 4) * Math.PI);
+  ringGeometry.setAttribute("color", new THREE.BufferAttribute(crest, 4));
+  const rings = Array.from({ length: 9 }, () => {
+    const m = make(ringGeometry, new THREE.MeshBasicMaterial({ color: "#cfe0e4", vertexColors: true, transparent: true, opacity: 0, depthWrite: false }));
+    m.castShadow = m.receiveShadow = false;
+    return m;
+  });
   // Torches and lamps of the crowd (Juan 18:3).
   const TORCHES = 11;
   const flameMaterial = new THREE.MeshBasicMaterial({ color: "#ffb14a", toneMapped: false });
@@ -312,8 +339,8 @@ export function createStages(ctx: StageContext) {
   const props: Record<StageScene, THREE.Object3D[]> = {
     ladder: [pillar, stairs],
     chariot: [],
-    baptism: [dove, ...wings],
-    lazarus: [cave, caveStone, linen],
+    baptism: [dove, ...wings, ...rings],
+    lazarus: [cave, caveStone],
     gethsemane: [...poles, ...flames],
     golgotha: [...stakes, board, title.mesh, tomb, roundStone],
   };
@@ -323,19 +350,35 @@ export function createStages(ctx: StageContext) {
 
   // --- The scene's own ground ------------------------------------------------------
   const spots = new Map<StageScene, ReturnType<typeof frameOf>>();
-  const spotOf = (s: StageScene) => spots.get(s) ?? spots.set(s, frameOf(s, ctx.project)).get(s)!;
+  const spotOf = (s: StageScene) => spots.get(s) ?? spots.set(s, frameOf(s, ctx.project, s === "baptism" ? offShore() : undefined)).get(s)!;
+  /** SHORE metres out of the Jordán's east bank, at the place's latitude, wherever the river is painted. */
+  function offShore(): LatLon {
+    const [lat, lon] = SPOTS.baptism.at;
+    const metre = 1 / (111320 * Math.cos(THREE.MathUtils.degToRad(lat)));
+    let bank: number | null = null;
+    for (let m = -1500; m < 1500; m++) if (ctx.inRiver?.(lat, lon + m * metre) && !ctx.inRiver(lat, lon + (m + 1) * metre)) bank = lon + m * metre;
+    return bank === null ? [lat, lon] : [lat, bank - SHORE * metre];
+  }
 
   // --- Who is there ------------------------------------------------------------------
   const inst = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true, visible: true });
   const TOWN = ["israelite-man", "israelite-woman", "israelite-elder", "israelite-woman", "israelite-man", "israelite-shepherd"];
   const CROWD = 26;
+  // The bank behind them, thick with growth as the Jordán's is (Jeremías
+  // 12:5; Perspicacia «Jordán»): [model, x, z past the water's edge, size].
+  const BANK: [string, number, number, number][] = [
+    ...Array.from({ length: 13 }, (_, i): [string, number, number, number] => [`reeds-${i % 2}`, -21 + i * 3.1 + hash(i, 21) * 1.6 + (i > 5 ? 5 : 0), 0.2 + hash(i, 22) * 1.4, 0.75 + hash(i, 23) * 0.5]),
+    ...Array.from({ length: 10 }, (_, i): [string, number, number, number] => ["shrub", -20 + i * 4.4 + hash(i, 24) * 2, 3.5 + hash(i, 25) * 4, 0.9 + hash(i, 26) * 0.9]),
+    ...Array.from({ length: 9 }, (_, i): [string, number, number, number] => ["tamarisk", -26 + i * 6.2 + hash(i, 27) * 3, 8 + hash(i, 28) * 9, 0.9 + hash(i, 29) * 0.5]),
+    ...Array.from({ length: 5 }, (_, i): [string, number, number, number] => [`poplar-${i % 2}`, -30 + i * 14 + hash(i, 30) * 6, 17 + hash(i, 31) * 12, 0.8 + hash(i, 32) * 0.4]),
+  ];
   const cast: Record<StageScene, string[]> = {
     ladder: ["jacob"],
-    chariot: ["chariot-egypt", "jose", ...Array.from({ length: 6 }, () => "egyptian-man"), ...Array.from({ length: 22 }, (_, i) => (i % 3 === 1 ? "egyptian-woman" : "egyptian-man"))],
-    baptism: ["jesus", "juan-bautista"],
+    chariot: ["chariot-egypt", "jose-gobernante", ...Array.from({ length: 6 }, () => "egyptian-man"), ...Array.from({ length: 22 }, (_, i) => (i % 3 === 1 ? "egyptian-woman" : "egyptian-man"))],
+    baptism: ["jesus", "juan-bautista", ...BANK.map((b) => b[0])],
     // Nobody but Jesús has a name tag here: Juan 11:38-44 names no disciple,
     // and the model "maria" is his mother, not Lázaro's sister.
-    lazarus: ["jesus", "israelite-woman", "israelite-woman", "israelite-man", "israelite-fisherman", "israelite-shepherd", "israelite-man", "israelite-fisherman", ...Array.from({ length: 10 }, (_, i) => TOWN[i % TOWN.length])],
+    lazarus: ["jesus", "israelite-woman", "israelite-woman", "israelite-man", "israelite-fisherman", "israelite-shepherd", "israelite-man", "israelite-fisherman", ...Array.from({ length: 10 }, (_, i) => TOWN[i % TOWN.length]), "lazaro"],
     gethsemane: ["jesus", "pedro", "israelite-fisherman", "juan-apostol", "israelite-man", ...Array.from({ length: CROWD }, (_, i) => (i % 3 === 0 ? "soldier-rome" : i % 7 === 1 ? "levite-priest" : "israelite-man")), ...Array.from({ length: 9 }, () => "olive-tree")],
     golgotha: ["israelite-woman", "israelite-woman", "olive-tree", "olive-tree", "olive-tree", "olive-tree"],
   };
@@ -361,9 +404,9 @@ export function createStages(ctx: StageContext) {
 
   // Lázaro's: when the stone goes, he prays, he calls, Lázaro comes out.
   const L = { stone: 4.5, away: 7.5, pray: 8, call: 11, out: 12.2, stands: 15.5 };
-  const J = { down: 1, in: 6, under: 8, up: 10.4, dove: 11.2, on: 14.5 };
+  const J = { down: 0.5, in: 5.6, under: 7, below: 8.9, rise: 9.7, up: 11, dove: 11.6, on: 14.8 };
   const G = { come: 7, there: 14, judas: 17 };
-  const lazarusAt = (t: number) => mix(-1.4, 1.7, smooth(L.out, L.stands, t));
+  const lazarusAt = (t: number) => mix(-2.3, 1.7, clamp01((t - L.out) / (L.stands - L.out)));
 
   /** Where the scene's first figure is at t: a shot samples it many times over, so nobody else is placed. */
   const chariotAt = (t: number) => mix(-45, 22, clamp01(t / 14));
@@ -388,7 +431,9 @@ export function createStages(ctx: StageContext) {
     } else if (scene === "chariot") {
       const z = chariotAt(t);
       put(scene, next(), 0, z, 0);
-      const jose = put(scene, next(), 0, z - 1.35, 0, -0.62);
+      // Beside the driver (part of the chariot's model), on the side the camera
+      // is: behind him he was hidden, and the driver was taken for José.
+      const jose = put(scene, next(), -0.38, z - 1.08, 0, -0.62);
       jose.ride = true;
       // Men running ahead, calling out (41:43).
       for (let i = 0; i < 6; i++) put(scene, next(), (i % 2 ? 1 : -1) * (1.2 + (i >> 1) * 0.35), z + 6 + (i >> 1) * 2.4, 0);
@@ -402,17 +447,21 @@ export function createStages(ctx: StageContext) {
         if (t >= from && z < pz + 7) o.clip = bowing(from, t);
       }
     } else if (scene === "baptism") {
-      const w = walk([[J.down, -1.2, 21], [J.in, 0.25, 0.6]], t);
-      const deep = smooth(15, 10, w.z) * 0.92;
-      const under = smooth(J.under, J.under + 1, t) * (1 - smooth(J.up - 1, J.up, t));
-      const out = walk([[J.on + 0.5, 0.25, 0.6], [J.on + 6, -1.5, 14]], t);
-      const leaving = t > J.on + 0.5;
-      const p = leaving ? out : w;
-      const wade = leaving ? smooth(15, 10, p.z) * 0.92 : deep;
-      // Put under backwards, all of him (bautismo: "inmersión").
-      put(scene, next(), p.x, p.z + under * 0.2, p.heading ?? (t < J.dove ? -Math.PI / 2 : 0), wade + under * 0.62, undefined, under > 0.01 ? [-under * 1.25, 0] : undefined);
-      const juan = put(scene, next(), -0.6, 0.55, Math.PI / 2, 0.92);
-      if (t > J.under - 0.6 && t < J.up) juan.clip = bowing(J.under - 0.6, t);
+      // Down the bank and in, across the view; he is laid back on the water
+      // away from Juan's arm, wholly under it for a moment, and raised
+      // (bautismo: "inmersión"). The slow way down and up is what shows it.
+      const DEEP = 0.95;
+      const wadeAt = (z: number) => smooth(SHORE + 0.5, SHORE - 6, z) * DEEP;
+      const w = walk([[J.down, 3.4, SHORE + 5.5], [J.in, 0, 0]], t);
+      const out = walk([[J.on + 0.6, 0, 0], [J.on + 6, 3, SHORE + 5]], t);
+      const p = t > J.on + 0.6 ? out : w;
+      const back = smooth(J.under, J.below, t) * (1 - smooth(J.rise, J.up, t));
+      put(scene, next(), p.x - back * 0.95, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.06, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
+      const juan = put(scene, next(), 0.36, 0.55, Math.PI + 0.35, DEEP);
+      if (t > J.under - 0.3 && t < J.up) juan.clip = bowing(J.under - 0.3, t);
+      BANK.forEach(([, x, z, size], i) => {
+        put(scene, next(), x, SHORE + z, i * 1.3).scale = size;
+      });
     } else if (scene === "lazarus") {
       const [jx, jz] = LAZARUS_STAND;
       const jesus = jesusAt(t);
@@ -422,8 +471,8 @@ export function createStages(ctx: StageContext) {
       // Two men take the stone away, then step back from it.
       for (const s of [0, 1]) {
         const push = smooth(L.stone, L.away, t);
-        const m = walk([[L.away + 0.3, 1 + s * 0.9 + 2.3, 1.3 + s * 0.3], [L.away + 2.5, 5 + s, 4 + s]], t);
-        if (t < L.away + 0.3) put(scene, next(), -1.7 - s * 0.7 + push * (4.9 + s * 1.6), 1.25 + s * 0.25, Math.PI / 2, 0, t > L.stone ? "pull" : undefined);
+        const m = walk([[L.away + 0.3, 1 - s * 0.7, 1.35 + s * 0.25], [L.away + 2.8, 5.5 + s, 4.5 + s]], t);
+        if (t < L.away + 0.3) put(scene, next(), -1.7 - s * 0.7 + push * 2.7, 1.35 + s * 0.25, Math.PI / 2, 0, t > L.stone ? "pull" : undefined);
         else put(scene, next(), m.x, m.z, m.heading ?? facing(m.x, m.z, 0, 0));
       }
       const disciples: [number, number][] = [[-1.9, 10.3], [-0.2, 10.8], [1.2, 10.6]];
@@ -435,6 +484,10 @@ export function createStages(ctx: StageContext) {
         const z = Math.cos(a) * r + 1;
         put(scene, next(), x, z, facing(x, z, 0, 0) + (hash(i, 4) - 0.5) * 0.3);
       }
+      // Lázaro, his hands, feet and face bound (Juan 11:44): out of the dark in
+      // short steps, swaying, his arms by his sides.
+      const sway = Math.sin(t * 5.2) * 0.05 * (1 - smooth(L.stands - 0.4, L.stands, t));
+      put(scene, next(), 0, lazarusAt(t), 0, 0, undefined, [0.03, sway]);
     } else if (scene === "gethsemane") {
       // He gets up as they come (Mateo 26:46).
       const risen = t > G.come + 1.5;
@@ -500,6 +553,21 @@ export function createStages(ctx: StageContext) {
         stairMaterial.opacity = k;
       }
     } else if (scene === "baptism") {
+      const ring = (i: number, o: ModelInstance, size: number, strength: number) => {
+        const m = rings[i];
+        m.position.set(o.position.x, stand(o.position.x, o.position.z) + 0.03 * METER, o.position.z);
+        m.scale.set(size * METER, METER, size * METER);
+        (m.material as THREE.MeshBasicMaterial).opacity = strength;
+        m.visible = strength > 0.01;
+      };
+      const [jesus, juan] = list;
+      const wading = smooth(J.in - 1.2, J.in, t) * (1 - smooth(J.on + 0.6, J.on + 2, t));
+      ring(0, jesus, 0.42 + 0.03 * Math.sin(t * 3), 0.3 * wading * (1 - smooth(J.under, J.below, t) * (1 - smooth(J.rise, J.up, t))));
+      ring(1, juan, 0.42 + 0.03 * Math.sin(t * 2.6 + 1), 0.3);
+      [J.in - 0.8, J.under + 0.9, J.below - 0.35, J.below + 0.35, J.rise + 0.35, J.up - 0.5, J.up + 0.4].forEach((from, i) => {
+        const age = t - from;
+        ring(2 + i, jesus, 0.5 + Math.max(0, age) * 0.7, age > 0 ? 0.4 * Math.max(0, 1 - age / 2.2) : 0);
+      });
       const k = smooth(J.dove, J.on, t);
       if (k > 0 && t < J.on + 0.6) {
         const j = list[0].position;
@@ -517,12 +585,6 @@ export function createStages(ctx: StageContext) {
       const k = smooth(L.stone, L.away, t);
       set(scene, caveStone, k * 2.7, 0, 0.55 + k * 0.35);
       caveStone.rotation.z = -k * 0.35;
-      if (t > L.out - 0.5) {
-        const z = lazarusAt(t);
-        const s = Math.sin(t * 7) * (1 - smooth(L.stands - 0.5, L.stands, t));
-        set(scene, linen, 0, 0.02 + Math.abs(s) * 0.02, z);
-        linen.rotation.z = s * 0.035;
-      }
     } else if (scene === "gethsemane") {
       poles.forEach((p, i) => {
         const o = list[5 + Math.floor((i * CROWD) / TORCHES)];
@@ -570,9 +632,10 @@ export function createStages(ctx: StageContext) {
     if (key === skySet) return;
     skySet = key;
     if (key === "ladder") setCelestialOverride({ hour: 23, moonDir: null });
-    // The sun behind the camera: ahead of it, its reflection on the river
-    // wandered over the two of them as a white glow, which no account tells.
-    else if (key === "baptism") setCelestialOverride({ hour: 8.5, moonDir: null });
+    // The sun behind the camera, which looks east to the bank: ahead of it, its
+    // reflection on the river wandered over the two of them as a white glow,
+    // which no account tells. (No account gives the hour.)
+    else if (key === "baptism") setCelestialOverride({ hour: 15.5, moonDir: null });
     else if (key === "morning") setCelestialOverride({ hour: 6.7, moonDir: null });
     else if (key === "gethsemane") setCelestialOverride({ hour: 23.5, moonDir: moonAt(23.5, 14.5) });
     else if (key === "third") setCelestialOverride({ hour: 6.4, moonDir: null });
@@ -618,10 +681,13 @@ export function createStages(ctx: StageContext) {
     }
     const dt = Math.max(0, Math.min(0.1, t - lastT));
     lastT = t;
+    // The water he displaces, going under and coming up out of it.
+    if (scene === "baptism" && ((t > J.below - 0.7 && t < J.below + 0.1) || (t > J.rise + 0.1 && t < J.up + 0.3)) && Math.random() < dt * 26) ctx.emit("splash", out.copy(list[0].position).setY(stand(list[0].position.x, list[0].position.z)), 1, 0.7, 0.45);
     if (scene === "chariot" && Math.random() < dt * 7) ctx.emit("dust", list[0].position, 1, 1.2, 0.07);
   };
 
   const out = new THREE.Vector3();
+  let mourners: ModelInstance[] | null = null;
   return {
     /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
     group,
@@ -639,6 +705,8 @@ export function createStages(ctx: StageContext) {
       else lastT = t;
       setSky(scene, t);
       setFill(scene, t);
+      // Nothing of him, nor his name tag, while he is still inside.
+      if (scene === "lazarus" && t < L.out - 0.5) return { list: (mourners ??= list.slice(0, -1)), night: 0 };
       return { list, night: 0 };
     },
     /**
@@ -668,7 +736,8 @@ export function createStages(ctx: StageContext) {
       ctx.scene.remove(group);
       for (const m of all) if (m !== title.mesh) (m as THREE.Mesh).geometry.dispose();
       title.dispose();
-      for (const m of [solid, stairMaterial, wingMaterial, flameMaterial]) m.dispose();
+      for (const m of rings) (m.material as THREE.Material).dispose();
+      for (const m of [solid, rock, stairMaterial, wingMaterial, flameMaterial]) m.dispose();
     },
   };
 }

@@ -27,6 +27,7 @@ import {
   normalLocal,
   normalViewGeometry,
   normalWorld,
+  mx_noise_float,
   normalize,
   positionGeometry,
   positionLocal,
@@ -211,6 +212,22 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   return withGi(m, m.aoNode);
 }
 
+
+/** Weathered limestone for rock built in code (stages.ts: the tombs), over its vertex colours; positions in metres. */
+export function rockNodeMaterial() {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0, envMapIntensity: 0.45 });
+  const p: N = positionLocal;
+  // Beds lying nearly level, each worn differently; stains; pits, grit and cracks.
+  const wander: N = mx_noise_float(p.mul(0.7));
+  const beds: N = mx_noise_float(vec3(p.x.mul(0.35), p.y.mul(5).add(wander.mul(2.2)), p.z.mul(0.35)));
+  const stains: N = mx_noise_float(p.mul(1.4).add(7));
+  const pits: N = smoothstep(0.32, 0.6, mx_noise_float(p.mul(6.5)));
+  const grit: N = mx_noise_float(p.mul(24));
+  const cracks: N = smoothstep(0, 0.025, abs(mx_noise_float(vec3(p.x.mul(1.1), p.y.mul(2.6), p.z.mul(1.1)).add(wander)))).oneMinus();
+  const k: N = float(0.98).add(beds.mul(0.16)).add(stains.mul(0.12)).add(grit.mul(0.09)).sub(pits.mul(0.16)).sub(cracks.mul(0.1));
+  m.colorNode = vec4(vertexColor().rgb.mul(max(k, 0.3)).mul(0.62).mul(mix(vec3(1, 0.95, 0.85), vec3(0.94, 0.93, 0.92), smoothstep(-0.1, 0.5, stains))), 1);
+  return withGi(m);
+}
 
 /**
  * The city walls' material (cityWalls.ts): masonry in metres, every vertex

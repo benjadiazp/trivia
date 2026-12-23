@@ -2058,6 +2058,8 @@ export async function createMapScene(
       if (!at) standCache.set(k, (at = drawnGround(x, z).at));
       return Math.max(groundXZ(x, z), at(x, z));
     },
+    inRiver: (lat, lon) => land.inRiver(lat, lon),
+    rock: () => gpu.rockNodeMaterial() as unknown as THREE.Material,
     strikeCamp: (k) => camp.strike(k),
     note: (text) => {
       storyNote.textContent = text ?? "";

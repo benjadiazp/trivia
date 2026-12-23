@@ -112,6 +112,10 @@ export type StoryContext = {
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
   /** The ground as drawn at a world x, z (can stand above the samples groundAt reads). */
   standAt?: (x: number, z: number) => number;
+  /** Whether a river is painted there. */
+  inRiver?: (lat: number, lon: number) => boolean;
+  /** Weathered limestone (webgpu/materials.ts), for the staged tombs. */
+  rock?: () => THREE.Material;
   /** A short line on screen over the scene (the hours passing at Gabaón), or none. */
   note?: (text: string | null) => void;
   /** Strikes Israel's camp (camp.ts) as the march leaves, or lets it stand again (null). */
