@@ -15,7 +15,7 @@ export type TownsAsk =
   | { type: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; centers: Record<string, [number, number]>; crowdCap: number; vary: boolean }
   | { type: "roads"; key: string; list: [number, number][][] }
   | { type: "drop"; ids: string[] }
-  | { type: "build"; seq: number; id: string; era: Era; year: number; skipWall: boolean; tiles: string[]; add: TileData[]; pads: [string, Pad[]][]; relief: number; monuments: string[] };
+  | { type: "build"; seq: number; id: string; era: Era; year: number; skipWall: boolean; skipYards: boolean; tiles: string[]; add: TileData[]; pads: [string, Pad[]][]; relief: number; monuments: string[] };
 export type TownsAnswer =
   | { type: "ready" }
   | { type: "built"; seq: number; data: ReturnType<typeof packBuilt>["data"]; monuments: [string, ReturnType<typeof packGeometry>][]; asked: { minX: number; minZ: number; maxX: number; maxZ: number }; ms: number }
@@ -64,7 +64,7 @@ scope.onmessage = (e) => {
       centerOf: (id) => centers[id],
       crowdCap,
     };
-    const steps = buildEraSteps(ask.id, ask.era, ask.year, ctx, ask.skipWall);
+    const steps = buildEraSteps(ask.id, ask.era, ask.year, ctx, ask.skipWall, ask.skipYards);
     let r = steps.next();
     while (!r.done) r = steps.next();
     const built = r.value;
