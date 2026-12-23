@@ -8,6 +8,7 @@
 // node scripts/bench-map/perf/shots.mjs --url http://localhost:3071 --view 3km --out bench/results/x-3km.png [--js "…"] [--then "…"]…
 import { writeFileSync } from "node:fs";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
+import { CAMERA } from "../camera.mjs";
 import { PRE } from "./hooks.mjs";
 import { guard } from "../guard.mjs";
 import { TMP } from "../machine.mjs";
@@ -38,12 +39,10 @@ const VIEWS = {
 
 const B_PAGE = `
 window.B = (() => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const d = () => mapa.scene.debug();
-  return {
+${CAMERA}  return {
     sleep,
-    async go(year, place, distance) { mapa.setYear(year); await sleep(3000); mapa.scene.flyTo([place], { distance }); await sleep(4000); },
-    pose(dx, dy) { const { camera, controls } = d(); const t = controls.target; camera.position.set(t.x + dx, t.y + dy, t.z); controls.update(); },
+    go,
+    pose,
   };
 })();`;
 

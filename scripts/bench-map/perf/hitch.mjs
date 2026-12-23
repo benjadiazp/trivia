@@ -8,6 +8,7 @@
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
+import { CAMERA } from "../camera.mjs";
 import { PRE } from "./hooks.mjs";
 import { nameAt, name as srcName } from "./resolve.mjs";
 import { presentGaps } from "./fmshow.mjs";
@@ -30,8 +31,7 @@ const RENDERER = opt("renderer", "webgpu");
 
 const B_PAGE = `
 window.B = (() => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  window.__frames = null;
+${CAMERA}  window.__frames = null;
   let last = 0;
   const step = (now) => { if (window.__frames && last) window.__frames.push([now - last, now]); last = now; requestAnimationFrame(step); };
   requestAnimationFrame(step);
@@ -44,7 +44,7 @@ window.B = (() => {
   }
   return {
     sleep,
-    async go(year, place, distance) { mapa.setYear(year); await sleep(3000); mapa.scene.flyTo([place], { distance }); await sleep(4000); },
+    go,
   };
 })();`;
 

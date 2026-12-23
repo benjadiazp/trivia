@@ -57,7 +57,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Terrain, ground and roads
 
-- The long task at opening (3.3 s on the phone proxy, 0.9 s on the PC) is not terrainPaint: it is `createMapScene` making the whole scene in one go after the painting comes back (ground material, water depth, sky, land). Split it into tasks; its closures refer forward, so a pause in the middle needs care. terrain-and-ground, 2026-12-22. M. `scene.ts`.
+- The opening's long task (`createMapScene`) is cut in parts; the scene's own part is left (~0.3 s on the PC): the story hall of Babilonia (`story.ts` makes `createBabylon` at opening, ~70 ms and ~10 MB: make it when its journey opens, its materials still warmed, `story.kit()`), the grass and ground cover (~55 ms), `depthAt` (~100 ms, in tasks of its own now). A pause after the scene is made is not safe: its closures refer forward. performance (2026-12-23). M. `scene.ts`, `story.ts`, `babylon.ts`.
 - Real-size towns stay at the old relief's height while zooming, up to ~380 m (as before), until the relief rests: relief as a uniform of their materials too. M. `towns.ts`, `webgpu/models.ts`, `webgpu/blocks.ts`.
 - «lotes» terrain batches: grow the texture arrays in place, 16-bit indices per level, grow in small steps (`mapas` is the default; `lotes` opt-in). R30, PA #12b. M. `terrainBatch.ts`.
 - The Pharos stands on a wide sand cape: the terrain has no Pharos island, and Alejandría lies outside the fine, ultra and detail maps, so a pad can't make one; the sea would have to be cut into the wide map. R21. M. `scripts/build-terrain.mjs` (rerun by hand).
@@ -105,14 +105,11 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Occlusion and performance
 
-- The models' update polls every moving copy each frame (55,000 at 30 E.C.: tilt, scale, clip, flags), also the crowds the GPU moves. It is fast only while those copies are one shape of object (8faa88a, `townPack.ts`): a field added to some of them later costs ~0.7 ms a frame again. Poll only what can change, or have the writers say so. Main session, 2026-12-23. M. `webgpu/models.ts`.
-- The JS heap is 100-190 MB larger than before wave 2 in every view (1 km 1,772 -> 1,959 MB, street 2,142 -> 2,250): not looked into. Main session, 2026-12-23. S. probe first (`heap.mjs`).
-- The probe and the shots tool set their poses as the bench did before d545416 (4 s after `flyTo`, from the target's height then): the same fix. Main session, 2026-12-23. S. `scripts/bench-map/perf/probe.mjs`, `shots.mjs`, `look.mjs`.
+- The JS heap since wave 2: the causes are in performance.md (2026-12-23). Left: each person kind's clips stay in memory after they are on the GPU (1.7 MB a rig, 24 MB with 14 rigs; the texture cache outlives a scene, so freeing them needs a way to read the file again), and `crowd.people.trail` (56 MB for 152 towns). M. `animation.ts`, `townCrowds.ts`.
+- `poses.mjs` and `towns.mjs` still take the target's height at the flight's end, not once the ground has settled (the other tools share `camera.mjs`). S. `scripts/bench-map/perf/`.
 - The Mac's saved baselines' street rows (`jerusalen-calle` and the 9 h one) were taken from the old, higher pose: save them again on the Mac. S. bench.
 - Row 6's hill test extended to whole towns, fields and plant groups (fewer render objects). R6, PA #15. M. `scene.ts`, `webgpu/models.ts`.
-- `pushModels` replaces the whole ~100k copy list when one traveller or tree crosses its range: one end-of-frame push, then an incremental path. open finding 3, PA Follow-ups. M. `scene.ts`, `webgpu/models.ts`.
-- Past 262,144 copies the passes still compile in a frame: build them off the frame and swap. PA package 6. M. `webgpu/models.ts`.
-- #12c: skip `render()` calls with nothing to draw. PA #12. S. `scene.ts`, `webgpu/post.ts`.
+- When the copies outgrow their buffers, the passes and every material are made again in one frame: a long task of 1.0-1.7 s on the PC (-1900 -> -700; before 2026-12-23 also -539 -> 30). Two ways: build them off the frame and swap, or keep the shaders and give their storage nodes the new buffers (only the lists' stride, `cap`, is written into them). PA package 6. M. `webgpu/models.ts`.
 - #22: GPU-driven indirect draws for town blocks (measure their draw share first). PA #22. L. `towns.ts`, `webgpu/blocks.ts`.
 - The Jericó march shot draws 9.7 M triangles. open finding 9. M. `story.ts`, `webgpu/models.ts` (LOD).
 - Package 0 step 8: defer out-of-view work until idle (towns past 15 km, far ecology tiles, the creation chunk's prefetch). PA package 0. M. `scene.ts`, `towns.ts`, `ecology.ts`.
@@ -120,6 +117,10 @@ in budgeted steps, the WebGL path's leftovers).
 - Memory for phones: list the 439 MB of textures from three's `Textures` data, then the crowds (39 MB a town), `surfaceAt` grids, terrain geometries. performance ("The heap leak"). M. `memory.ts`.
 - Name the `render` self time and the unnamed `setTimeout` callbacks with `MAP_PROFILE=1`; confirm the batched ground's zero normal ended three's `normal not found` warning. PA. S. `scripts/bench-map/`.
 - Measure the journey lines' saved memory (~47 MB at 2×, read from three's code only). PA package 4. S. none.
+- Two more stand-in textures have the nearest filter while the real ones may be linear: `neutral` in `masonry.ts` and `placeholder` in `webgpu/common.ts`. If the swap falls inside a shader built off the frame, its pipeline fails for good (as `gi.ts`'s did, performance.md 2026-12-23). Not seen failing; check each real texture's filter first. S.
+- When the loose copies' room runs out while panning (Nazaret, 15,000 plants) the whole list is laid out again and new plants wait up to a second: lay it out while the last of the room is still free. performance (2026-12-23). S-M. `webgpu/models.ts` `placeSteps`.
+- The models' `dispose()` leaves copy buffers retired in the last frames, and a bigger Hi-Z `pyramid` replaces the old one without freeing it. S. `webgpu/models.ts`.
+- Arriving at a staged step by a cut (Getsemaní, Lázaro) makes the grass, the ground cover and the terraces' walls in one or two frames (170-240 ms of work): give them to `frameWork.ts` in parts, and don't make the walls three times in one arrival. performance (2026-12-23). M. `grass.ts`, `groundCover.ts`, `sceneLand.ts` `terraceWalls`.
 - Opening or stepping a story still draws frames of about 100-150 ms; the first card for a person takes ~89 ms. Found in wave 1 (2026-12-23) (UI agent). M.
 - Distant camps turn into flat dark slabs; drawing all of a camp's blocks after a direct jump still takes ~5 s. Found in wave 1 (2026-12-23). S-M. `campBlocks.ts`.
 - The building work held while shaders compile (frameWork.ts `hold`) leaves ground changes queued for 10-20 s on a busy GPU. The towns' lost reground is fixed (scene.ts `regroundSteps`, 2026-12-22); The other tasks in scene.ts that are cancelled and queued again (after towns, borders, cities, prefetch) were read the same day: each takes the newest whole state, so none loses a change. What is left: the wait itself, for work that draws. M.

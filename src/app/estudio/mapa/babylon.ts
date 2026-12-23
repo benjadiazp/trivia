@@ -618,6 +618,9 @@ export function createBabylon(ctx: BabylonContext) {
   shellMesh.geometry.computeVertexNormals();
   const innerMesh = new THREE.Mesh(mergeGeometries(inner), innerMat);
   hall.add(shellMesh, innerMesh);
+  // The 600 pieces are merged: let go of, or the functions above, made in the
+  // same scope as others that stay, would hold them (7.6 MB) as long as the map.
+  shell.length = inner.length = 0;
   // The windows high in the walls, lit from inside.
   const windowMat = new THREE.MeshBasicMaterial({ color: "#ffc670", transparent: true, opacity: 1 });
   // Lit from within: they glow (WebGPU's post-processing, webgpu/post.ts).

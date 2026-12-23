@@ -80,7 +80,9 @@ export function createTownWalls(deps: TownWallsDeps) {
     }
     wallDetail();
   };
+  /** True when a gate's model came or went. */
   const applyFall = () => {
+    let changed = false;
     const built = deps.built();
     for (const b of built) {
       const since = fallen.get(b.id);
@@ -96,8 +98,13 @@ export function createTownWalls(deps: TownWallsDeps) {
       }
       // The gate models, gone once their blocks take over (debris.ts draws
       // them falling). Rahab's house stood (Josué 6:22, 23).
-      for (const w of b.wallModels) w.inst.visible = since == null || since < w.delay + 0.05;
+      for (const w of b.wallModels) {
+        const shown = since == null || since < w.delay + 0.05;
+        if ((w.inst.visible !== false) !== shown) changed = true;
+        w.inst.visible = shown;
+      }
     }
+    return changed;
   };
   return { wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, applyFall };
 }

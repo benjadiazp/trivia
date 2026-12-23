@@ -481,3 +481,78 @@ IMPROVED 5.85→5.45 ms (the strips' rebuilds are gone). No frame over
 (open finding 2, flooring fine tiles under the ultra mask, would claw
 back most of it). Worth re-running on the Mac against its own baseline
 before the next deploy.
+
+### The copies' lists, the memory since wave 2 and the opening (2026-12-23, owner's Windows PC)
+
+Production builds side by side in Chrome for Testing, 1470×745 at 1×, year
+30 E.C., the same camera (`camera.mjs`). The GPU was shared with other
+agents: go by the counts, MB and the CPU parts, not by the frame times.
+"Before" is `main` at da7583d without these changes.
+
+- **The models' update** reads only the copies the page moves (4,700-5,700
+  of 56,000 moving ones; the crowds' places are the GPU's). `models` CPU
+  part, medians of 8 one-second readings:
+
+  | View | before | after | `labels` | `inspect` |
+  |---|---|---|---|---|
+  | Mediterráneo (60 units) | 1.71 ms | 0.59 | 0.19 | 0.04 |
+  | Jerusalén 1 km | 1.95 | 0.66 | 0.10 | 0.06 |
+  | Jerusalén street | 1.86 | 0.68 | 0.11 | 0.04 |
+
+- **The loose copies** (plants, travellers, field workers, hamlets: 1,000 to
+  15,000) have stretches of their own in the buffers, with room to grow
+  (`setLoose`). Panning asks for 4 changes a second; each replaced the whole
+  list of ~430,000. The frame of a change: median 3.7 -> 2.1 ms at 1 km,
+  3.7 -> 3.9 at Nazaret (15,000 plants); and no whole list is laid out
+  beside it. While panning, each new change cancelled the whole list before
+  it was done, so plants near the camera were missing until it stopped: up to
+  6,271 of 13,061 at Nazaret and 3,979 of 6,060 at 1 km, now 0 in
+  nearly every one-second reading: when the room for new copies runs out the
+  whole list is laid out again, and for up to a second 200-7,300 are missing
+  (0-3 times in 20 s at Nazaret, none at 1 km). It sends
+  more to the GPU while panning: 20-23 -> 36-40 MB/s. One map for all the slots cost 15-20 ms every few changes (the
+  engine lays a table of 435,000 out again): the loose ones have their own.
+- `models.slotsCheck()` and `models.pollCheck()` (?depurar) compare the GPU's
+  buffers with the page's copies: every `wrong` count and `stale` must be 0.
+- **Memory.** After collecting garbage at 1 km the page held 1,479 MB before
+  wave 2 (ae420ab), 1,567 after it (37d29f5). Where the ~90 MB came from:
+  14 more towns (138 -> 152) with their copies and crowds, larger copy
+  buffers (18 MB), Babilonia's story hall, built at opening (19 MB, 7.6 of
+  them its 600 pieces, kept after they were merged), and four more kinds of
+  person with their clips (8 MB); the ground's heights moved to a worker
+  (-13 MB). The bench's 100-190 MB was read without collecting first.
+  The hall's pieces are let go, and the copies' staging arrays (~100 bytes a
+  slot) 5 s after the last list: 1,562 -> 1,506 MB.
+- **The copies' old GPU buffers were never freed when they grew**: `staging`
+  held them, so the garbage collector couldn't take them. In one page through
+  -1900, -700, -539 and 30: 255.7 MB of storage attributes before, 101.8 now
+  (a fresh page at 30: 179.4 before, 128.0 now).
+- **Growing** makes every pass and material again in one frame: a long task
+  of 963-1,128 ms (-1900 -> -700) and, before, 1,666 ms (-539 -> 30, which no
+  longer grows). -700 -> -539 doesn't grow: longest frame 72-110 ms, no long
+  task in either build.
+- **The names' pass** is skipped when no name is in view: at street level it
+  drew nothing in half of the scene's `render()` calls (130 of 260).
+- **Opening**: `createMapScene`'s long task 620-779 ms -> the longest of the
+  opening's 201-214 ms. The ground's and the sky's pictures are made while
+  the map downloads and the water's depth after it, a task each.
+- **Arriving at a staged step** (Getsemaní, one run on the busy PC): the
+  longest frames were 696, 208 and 174 ms. The busiest stretches (241, 188
+  and 171 ms) are the plants made again round a new view centre: the grass
+  and the ground cover (`grass.ts`, `groundCover.ts`), which ask
+  `towns.contains` at every point (52 of 188 ms), the terraces' walls
+  (~47 ms each time, made three times in one arrival) and new materials
+  (~50 ms). A cut asks for all of it at once, where a flight spread it.
+  Lázaro's is the same (173 ms). The rest of the 696 ms frame wasn't on the
+  page's thread, or fell in gaps the profile doesn't name.
+- **A pipeline that failed for good** ("Binding doesn't exist", "Binding
+  type"): three builds a warmed shader in steps with frames between them, and
+  the light probes' stand-in textures (`gi.ts`) had the nearest filter, so no
+  sampler, while the real ones are linear. When the first answer came in the
+  middle, the shader had one more binding than its layout; a town's mesh was
+  then missing until a reload. Seen on the
+  way -1900 -> -700 in 5 of 12 runs with this day's changes and 0 of 12 on
+  `main` at da7583d (without the stories branch, which 4 of the 5 had), and
+  before any of it in another view; 0 of 14 with the stand-ins linear. The
+  pipelines fell from ~310 to ~230: probably each such shader was built once
+  for each kind of texture.

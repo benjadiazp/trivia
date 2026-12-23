@@ -708,7 +708,21 @@ export function createGpuModels(
     return { ikReset, ikPick, ikSolve };
   };
 
+  // The buffers build() replaced: destroyed two frames after it, once
+  // nothing drawn or dispatched reads them (the materials, the crowds' passes
+  // and the picked one's glow are made again in the next frame, by
+  // `generation`). Left to the garbage collector they stayed for good:
+  // `staging` held them, some 200 bytes a slot (2026-12-23).
+  let retired: { buffers: THREE.StorageBufferAttribute[]; frames: number }[] = [];
+  const releaseRetired = () => {
+    if (!retired.length) return;
+    for (const r of retired) if (--r.frames <= 0) for (const b of r.buffers) b.dispose();
+    retired = retired.filter((r) => r.frames > 0);
+  };
+
   const build = (cap: number) => {
+    if (capacity) retired.push({ buffers: [posYaw, scaleStretch, tilts, info, animState, play, list, lastPos, previous, startState, spare.anim, spare.pos], frames: 3 });
+    staging.clear();
     capacity = cap;
     generation++;
     posYaw = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
@@ -1851,7 +1865,8 @@ export function createGpuModels(
   };
 
   // --- The copies ----------------------------------------------------------------
-  let instances: ModelInstance[] = [];
+  // By slot. null: room kept for the loose copies, not drawn (its flags are 0).
+  let instances: (ModelInstance | null)[] = [];
   let carryPending = false;
   // Those that move, at the end of the buffers: only that stretch is sent each frame.
   let firstDynamic = 0;
@@ -1925,16 +1940,22 @@ export function createGpuModels(
     a[o + 3] = v[3];
     return true;
   };
-  // Buffers whose whole contents wait to be sent (a range would cut that short).
-  const whole = new Set<THREE.StorageBufferAttribute>();
+  // Added to what already waits to be sent (three clears the ranges once it
+  // has sent them): a placement's whole list may still be among it. A buffer
+  // no pass read for a while would gather ranges without end: past a few,
+  // one that covers them all.
   const upload = (a: THREE.StorageBufferAttribute, from: number, to: number) => {
     if (to <= from) return;
-    if (whole.has(a)) {
-      a.needsUpdate = true;
-      return;
+    let start = from * a.itemSize;
+    let end = to * a.itemSize;
+    if (a.updateRanges.length >= 8) {
+      for (const r of a.updateRanges) {
+        start = Math.min(start, r.start);
+        end = Math.max(end, r.start + r.count);
+      }
+      a.clearUpdateRanges();
     }
-    a.clearUpdateRanges();
-    a.addUpdateRange(from * a.itemSize, (to - from) * a.itemSize);
+    a.addUpdateRange(start, end - start);
     a.needsUpdate = true;
   };
   // --- Placing a new list of copies ----------------------------------------------
@@ -1947,6 +1968,12 @@ export function createGpuModels(
   // Each copy's slot is kept in `slotOf` for the next placement (a walker's
   // state is carried from its old slot: `previous`).
   let slotOf = new Map<ModelInstance, number>();
+  // The loose copies' (setLoose), apart: a few thousand come and go at each
+  // change, and in one map of 435,000 the engine laid the whole table out
+  // again every few changes (a frame of 15-20 ms, 2026-12-23).
+  let looseSlots = new Map<ModelInstance, number>();
+  const slotAt = (inst: ModelInstance) => slotOf.get(inst) ?? looseSlots.get(inst);
+  let stagingIdle = 0;
   let placing: WorkHandle | null = null;
   const staging = new Map<THREE.StorageBufferAttribute, Float32Array | Uint32Array>();
   const stagingOf = (a: THREE.StorageBufferAttribute) => {
@@ -1957,17 +1984,51 @@ export function createGpuModels(
   };
   // Copies a step: ~1-2 ms on the Mac, a few on a phone.
   const PLACE_CHUNK = BUDGET.tier === "low" ? 1500 : 4000;
-  function* placeSteps(list: ModelInstance[], staged: boolean): Generator<unknown, void, undefined> {
-    const statics: ModelInstance[] = [];
-    const moving: ModelInstance[] = [];
+  // The loose copies (setLoose): the plants, travellers and field workers
+  // round the camera, a few thousand that come and go several times a second
+  // as it moves. Each change placed the whole list again (435,000 copies and
+  // 50 MB sent at 30 E.C.), and on a slow device a newer change could cancel
+  // it before it was ever shown. They have a stretch of their own after the
+  // still copies and another after the moving ones, each with room to grow,
+  // so a change writes only those (patch) and no other copy changes slot.
+  let baseList: ModelInstance[] = [];
+  let baseCounts = new Map<number, number>();
+  let looseList: ModelInstance[] = [];
+  /** Where each stretch starts; it ends at firstDynamic, firstDriven. */
+  let looseStill = 0;
+  let looseMoving = 0;
+  /** `previous` says every copy stays in its slot, but in the loose stretches. */
+  let staysPut = false;
+  /** The loose copies asked for and not placed yet (update does it). */
+  let looseWanted: ModelInstance[] | null = null;
+  const roomFor = (n: number, least: number) => Math.max(least, n * 2);
+  function* placeSteps(base: ModelInstance[], loose: ModelInstance[], staged: boolean): Generator<unknown, void, undefined> {
+    const statics: (ModelInstance | null)[] = [];
+    const moving: (ModelInstance | null)[] = [];
     // Driven from outside: last, so the moving copies' upload stops short of them.
     const driven: ModelInstance[] = [];
     // Sorted a stretch a step too: the whole list at once was the step's
     // 40 ms on a slow device (package 6). The old list is drawn meanwhile.
-    for (let k = 0; k < list.length; k++) {
-      const i = list[k];
+    for (let k = 0; k < base.length; k++) {
+      const i = base[k];
       if (MODELS[i.model]) (i.driven ? driven : i.dynamic ? moving : statics).push(i);
       if (staged && k % (PLACE_CHUNK * 8) === PLACE_CHUNK * 8 - 1) yield "sort";
+    }
+    const stillFrom = statics.length;
+    const movingFrom = moving.length;
+    for (const i of loose) if (MODELS[i.model]) (i.dynamic ? moving : statics).push(i);
+    // A short list is placed whole at once anyway: no room kept.
+    if (base.length + loose.length >= PLACE_CHUNK * 2) {
+      const still = statics.length - stillFrom;
+      const move = moving.length - movingFrom;
+      // Room alone doesn't make the buffers again (~200 bytes a slot) while
+      // what they have left is still a fair share of it.
+      const spare = capacity - statics.length - moving.length - driven.length;
+      const fits = spare >= 8192 ? spare : Infinity;
+      const stillRoom = Math.min(roomFor(still, 4096) - still, Math.floor(fits * 0.8));
+      const moveRoom = Math.min(roomFor(move, 1024) - move, Math.floor(fits * 0.2));
+      for (let k = 0; k < stillRoom; k++) statics.push(null);
+      for (let k = 0; k < moveRoom; k++) moving.push(null);
     }
     const next = statics.concat(moving, driven);
     if (staged && next.length > PLACE_CHUNK * 8) yield "sort";
@@ -1980,6 +2041,7 @@ export function createGpuModels(
       // few more towns) took 103 MB for room nothing used (2026-12-23).
       build(Math.max(MIN_CAPACITY, Math.ceil((n * 1.25) / CAPACITY_STEP) * CAPACITY_STEP));
       slotOf = new Map();
+      looseSlots = new Map();
       staged = false;
     }
     const target = (a: THREE.StorageBufferAttribute) => (staged ? stagingOf(a) : (a.array as Float32Array | Uint32Array));
@@ -1991,36 +2053,58 @@ export function createGpuModels(
     const pl = target(play) as Float32Array;
     const prev = target(previous) as Uint32Array;
     const slots = new Map<ModelInstance, number>();
+    const looseNew = new Map<ModelInstance, number>();
     const perModel = new Map<number, number>();
     const now = performance.now() / 1000;
     for (let k = 0; k < n; k++) {
       const inst = next[k];
-      const r = recOf(inst.model);
-      perModel.set(r.index, (perModel.get(r.index) ?? 0) + 1);
-      write(k, inst, p, sc, t);
-      writeInfo(k, inst, inf, r);
-      writeStart(k, inst, now, st, r);
-      writePlay(k, inst, pl, r);
-      prev[k] = slotOf.get(inst) ?? 0xffffffff;
-      slots.set(inst, k);
+      if (inst) {
+        const r = recOf(inst.model);
+        // The loose ones are counted apart (setOffsets).
+        const isLoose = (k >= stillFrom && k < statics.length) || (k >= statics.length + movingFrom && k < statics.length + moving.length);
+        if (!isLoose) perModel.set(r.index, (perModel.get(r.index) ?? 0) + 1);
+        write(k, inst, p, sc, t);
+        writeInfo(k, inst, inf, r);
+        writeStart(k, inst, now, st, r);
+        writePlay(k, inst, pl, r);
+        prev[k] = slotAt(inst) ?? 0xffffffff;
+        (isLoose ? looseNew : slots).set(inst, k);
+      } else {
+        clearInfo(k, inf);
+        prev[k] = 0xffffffff;
+      }
       if (staged && k % PLACE_CHUNK === PLACE_CHUNK - 1) yield;
     }
     // The swap, in one step: the new list goes in whole.
     if (staged)
       for (const [a, arr] of [[posYaw, p], [scaleStretch, sc], [tilts, t], [info, inf], [startState, st], [play, pl], [previous, prev]] as const)
         (a.array as Float32Array | Uint32Array).set(arr.subarray(0, n * a.itemSize));
+    // The staging copies (~100 bytes a slot, 59 MB at 30 E.C.) go when no
+    // other list follows soon: a year or a town brings several in a row.
+    if (staged) {
+      clearTimeout(stagingIdle);
+      stagingIdle = window.setTimeout(() => {
+        if (!placing) staging.clear();
+      }, 5000);
+    }
     instances = next;
     firstDynamic = statics.length;
     firstDriven = statics.length + moving.length;
     slotOf = slots;
+    looseSlots = looseNew;
     for (const listener of placedListeners) listener((inst) => slots.get(inst) ?? -1);
-    let offset = 0;
-    for (const [m, count] of perModel) {
-      offsets.array[m] = offset;
-      offset += count;
-    }
-    offsets.needsUpdate = true;
+    baseList = base;
+    baseCounts = perModel;
+    looseList = loose;
+    looseStill = stillFrom;
+    looseMoving = firstDynamic + movingFrom;
+    staysPut = false;
+    setOffsets();
     carryPending = true;
+    if (touchAgain) {
+      touchAgain = false;
+      touched = true;
+    }
     // New copies: every draw may be needed until the GPU says otherwise.
     for (const d of draws) d.seen = now;
     strides.needsUpdate = true;
@@ -2030,29 +2114,109 @@ export function createGpuModels(
       a.clearUpdateRanges();
       a.addUpdateRange(0, Math.max(1, n) * a.itemSize);
       a.needsUpdate = true;
-      whole.add(a);
     }
+    requestRender();
+  }
+  /** An empty slot: no flags, so the cull passes over it. */
+  const clearInfo = (n: number, a = info.array) => {
+    const o = n * 4;
+    a[o] = a[o + 1] = a[o + 2] = a[o + 3] = 0;
+  };
+  /** Each model's stretch of the lists the cull fills, from how many copies it has. */
+  const setOffsets = () => {
+    const counts = new Map(baseCounts);
+    for (const i of looseList) {
+      if (!MODELS[i.model]) continue;
+      const m = recOf(i.model).index;
+      counts.set(m, (counts.get(m) ?? 0) + 1);
+    }
+    let offset = 0;
+    for (const [m, count] of counts) {
+      offsets.array[m] = offset;
+      offset += count;
+    }
+    offsets.needsUpdate = true;
     draws.forEach((d, i) => {
       d.mesh.userData.listBase = d.mesh.userData.level * capacity + offsets.array[d.mesh.userData.model];
       writeDraw(i, d.mesh);
     });
     // The lightest level of every model at once (the GPU asks for nearer ones).
-    for (const model of perModel.keys()) {
+    for (const model of counts.keys()) {
       load(modelNames[model], L - 1);
       addStandIn(modelNames[model]);
     }
-    requestRender();
-  }
-  const place = (list: ModelInstance[]) => {
+  };
+  /**
+   * The loose copies replaced in their own stretches: all of them written
+   * again (their fields change in place too: plants stood on new ground, a
+   * crew gone still), the rest of the buffers left as they are. False when
+   * they don't fit: the whole list is placed again, with more room.
+   */
+  const patch = (list: ModelInstance[]) => {
+    const still: ModelInstance[] = [];
+    const moving: ModelInstance[] = [];
+    for (const i of list) if (MODELS[i.model]) (i.dynamic ? moving : still).push(i);
+    if (still.length > firstDynamic - looseStill || moving.length > firstDriven - looseMoving) return false;
+    const now = performance.now() / 1000;
+    const prev = previous.array as Uint32Array;
+    if (!staysPut) {
+      for (let k = 0; k < instances.length; k++) prev[k] = k;
+      previous.clearUpdateRanges();
+      upload(previous, 0, instances.length);
+      staysPut = true;
+    }
+    const stretches = [
+      [looseStill, firstDynamic, still],
+      [looseMoving, firstDriven, moving],
+    ] as const;
+    const added = new Set<string>();
+    // Where each one was, before any slot is written over.
+    for (const [from, , copies] of stretches)
+      copies.forEach((inst, k) => {
+        const at = looseSlots.get(inst);
+        prev[from + k] = at ?? 0xffffffff;
+        if (at === undefined) added.add(inst.model);
+      });
+    looseSlots.clear();
+    for (const [from, end, copies] of stretches) {
+      copies.forEach((inst, k) => {
+        const n = from + k;
+        const r = recOf(inst.model);
+        write(n, inst);
+        writeInfo(n, inst, info.array, r);
+        writeStart(n, inst, now, startState.array, r);
+        writePlay(n, inst, play.array as Float32Array, r);
+        instances[n] = inst;
+        looseSlots.set(inst, n);
+      });
+      // The slots the last ones filled past these.
+      let to = from + copies.length;
+      for (; to < end && instances[to]; to++) {
+        instances[to] = null;
+        clearInfo(to);
+      }
+      for (const a of [posYaw, scaleStretch, tilts, info, startState, previous, play]) upload(a, from, to);
+    }
+    strides.needsUpdate = true;
+    looseList = list;
+    setOffsets();
+    carryPending = true;
+    // The new ones' draws may be needed until the GPU says otherwise.
+    for (const d of draws) if (added.has(modelNames[d.mesh.userData.model])) d.seen = now;
+    return true;
+  };
+  const place = (base: ModelInstance[], loose: ModelInstance[]) => {
     placing?.cancel();
     placing = null;
+    // These loose copies are the newest.
+    looseWanted = null;
     // A short list (a story's few copies, the start) at once; a large one
     // over a few frames.
-    if (!work || list.length < PLACE_CHUNK * 2) {
-      runAll(placeSteps(list, false));
+    if (!work || base.length + loose.length < PLACE_CHUNK * 2) {
+      runAll(placeSteps(base, loose, false));
       return;
     }
-    const handle: WorkHandle = work.add("models place", placeSteps(list, true), {
+    const handle: WorkHandle = work.add("models place", placeSteps(base, loose, true), {
       priority: -1,
       drawless: true,
       onDone: () => {
@@ -2062,6 +2226,9 @@ export function createGpuModels(
     placing = handle;
   };
   let touched = false;
+  // Touched while a list was being placed: its copies may have been staged
+  // with their old flags, so they are looked at again after the swap.
+  let touchAgain = false;
 
   // --- Reading back what the GPU wanted, and what it drew ----------------------------
   let reading = false;
@@ -2165,22 +2332,33 @@ export function createGpuModels(
       group.updateMatrixWorld();
     }
     if (!capacity) return;
+    // The loose copies asked for since. A list being placed first (it was
+    // made before them), and a frame after it (its walks carried over).
+    if (looseWanted && !placing) {
+      if (carryPending) requestRender();
+      else {
+        const wanted = looseWanted;
+        looseWanted = null;
+        if (!patch(wanted)) place(baseList, wanted);
+      }
+    }
     // The moving copies: their stretch of the buffers.
     let resized = false;
     let played = false;
     let leaned = false;
-    if (firstDynamic < instances.length) {
-      for (let n = firstDynamic; n < instances.length; n++) {
+    // Not the driven ones (51,000 of the 56,000 at 30 E.C.): the GPU writes
+    // their places, and nothing else of theirs changes between placements
+    // (models.ts `driven`; pollCheck() counts any that did).
+    if (firstDynamic < firstDriven) {
+      const a = posYaw.array;
+      for (let n = firstDynamic; n < firstDriven; n++) {
         const inst = instances[n];
+        if (!inst) continue;
         const o = n * 4;
-        // A driven copy's place is written on the GPU (drivenPasses): not sent from here.
-        if (n < firstDriven) {
-          const a = posYaw.array;
-          a[o] = inst.position.x;
-          a[o + 1] = inst.position.y;
-          a[o + 2] = inst.position.z;
-          a[o + 3] = inst.yaw;
-        }
+        a[o] = inst.position.x;
+        a[o + 1] = inst.position.y;
+        a[o + 2] = inst.position.z;
+        a[o + 3] = inst.yaw;
         // A fallen soldier's lean (gabaon.ts) comes and goes.
         const t = tilts.array;
         const tx = inst.tilt?.[0] ?? 0;
@@ -2209,12 +2387,12 @@ export function createGpuModels(
           resized = true;
         }
       }
-      if (played) upload(play, firstDynamic, instances.length);
+      if (played) upload(play, firstDynamic, firstDriven);
       upload(posYaw, firstDynamic, firstDriven);
-      if (leaned) upload(tilts, firstDynamic, instances.length);
+      if (leaned) upload(tilts, firstDynamic, firstDriven);
       if (resized) {
-        upload(scaleStretch, firstDynamic, instances.length);
-        upload(info, firstDynamic, instances.length);
+        upload(scaleStretch, firstDynamic, firstDriven);
+        upload(info, firstDynamic, firstDriven);
       }
     }
     dt.value = lastUpdate ? now - lastUpdate : 0;
@@ -2222,9 +2400,18 @@ export function createGpuModels(
     firstMoving.value = firstDynamic;
     if (touched) {
       touched = false;
-      instances.forEach((inst, n) => (info.array[n * 4 + 3] = flagsOf(inst)));
-      info.clearUpdateRanges();
-      info.needsUpdate = true;
+      let from = instances.length;
+      let to = 0;
+      for (let n = 0; n < instances.length; n++) {
+        const inst = instances[n];
+        if (!inst) continue;
+        const f = flagsOf(inst);
+        if (info.array[n * 4 + 3] === f) continue;
+        info.array[n * 4 + 3] = f;
+        from = Math.min(from, n);
+        to = n + 1;
+      }
+      upload(info, from, to);
     }
     if (loadedDirty) {
       loadedDirty = false;
@@ -2281,8 +2468,6 @@ export function createGpuModels(
     frameList.push(passes.reset, passes.cull, passes.args);
     renderer.compute(frameList);
     carryPending = false;
-    // Sent with that dispatch.
-    whole.clear();
     // Each draw costs the renderer some 50 µs of CPU even when the GPU's
     // list for it is empty; most are (the levels and cards of models out
     // of view or range). A draw whose list was empty in the read-backs of
@@ -2393,12 +2578,22 @@ export function createGpuModels(
       sweepPer.value = Math.min(12, (2 * Math.sqrt(1 - toLight.y * toLight.y)) / toLight.y);
       sweepFar.value = reach;
     },
-    set(list: ModelInstance[]) {
-      place(list);
-      update();
+    /**
+     * The copies on the map, shown from the next update() on. `loose`: those
+     * that come and go as the camera moves, never driven; setLoose changes
+     * them alone.
+     */
+    set(base: ModelInstance[], loose: ModelInstance[] = []) {
+      place(base, loose);
+    },
+    /** The loose copies alone replaced, by the next update(). */
+    setLoose(loose: ModelInstance[]) {
+      looseWanted = loose;
+      requestRender();
     },
     touch() {
       touched = true;
+      touchAgain = !!placing;
     },
     update,
     /**
@@ -2464,14 +2659,17 @@ export function createGpuModels(
       const data = new Float32Array((await renderer.getArrayBufferAsync(posYaw)) as ArrayBuffer);
       const out: { copy: number; model: string; x: number; y: number; z: number; yaw: number }[] = [];
       instances.forEach((inst, n) => {
-        if (models.includes(inst.model)) out.push({ copy: n, model: inst.model, x: data[n * 4], y: data[n * 4 + 1], z: data[n * 4 + 2], yaw: data[n * 4 + 3] });
+        if (inst && models.includes(inst.model)) out.push({ copy: n, model: inst.model, x: data[n * 4], y: data[n * 4 + 1], z: data[n * 4 + 2], yaw: data[n * 4 + 3] });
       });
       return out;
     },
     /** [reflections hook, row 48] The cull for the water's mirror (`cam`), then back to the view's (null). */
     cullFor,
     /** After each frame is drawn: the scene pass's depth (post.depth()), for the next frame's occlusion test. */
-    afterRender: (depth: THREE.Texture | null) => hiz.afterRender(depth),
+    afterRender(depth: THREE.Texture | null) {
+      hiz.afterRender(depth);
+      releaseRetired();
+    },
     /** ?depurar: the occlusion test on or off. */
     setOcclusion(on: boolean) {
       hizOff = !on;
@@ -2530,7 +2728,7 @@ export function createGpuModels(
      */
     driven: {
       positions: () => ({ attribute: posYaw, capacity, generation }),
-      slotOf: (inst: ModelInstance) => slotOf.get(inst) ?? -1,
+      slotOf: (inst: ModelInstance) => slotAt(inst) ?? -1,
       onPlaced(listener: (slotOf: (inst: ModelInstance) => number) => void) {
         placedListeners.add(listener);
         return () => void placedListeners.delete(listener);
@@ -2549,7 +2747,7 @@ export function createGpuModels(
     picked: {
       group,
       generation: () => generation,
-      slotOf: (inst: ModelInstance) => slotOf.get(inst) ?? -1,
+      slotOf: (inst: ModelInstance) => slotAt(inst) ?? -1,
       // The picked copy alone, without the wind's sway (a glow a frame behind a swaying tree is not seen).
       place: (anim: Parameters<typeof placeCopy>[0], picked?: N) => placeCopy(anim, null, picked),
       /** The parts of the loaded level nearest `level`, the finer first. */
@@ -2568,12 +2766,11 @@ export function createGpuModels(
      * holds its place and every other moving copy its own.
      */
     async drivenCheck(count = 64) {
-      const chosen = instances.slice(firstDynamic, firstDriven).slice(0, count);
+      const chosen = instances.slice(firstDynamic, looseMoving).filter((i) => i !== null).slice(0, count);
       if (!chosen.length) return { ok: false, why: "no moving copies" };
-      const list = instances.slice();
       for (const i of chosen) i.driven = true;
-      runAll(placeSteps(list, false));
-      const slots = new THREE.StorageBufferAttribute(Uint32Array.from(chosen, (i) => slotOf.get(i)!), 1);
+      runAll(placeSteps(baseList, looseList, false));
+      const slots = new THREE.StorageBufferAttribute(Uint32Array.from(chosen, (i) => slotAt(i)!), 1);
       const n = chosen.length;
       const cSlots: N = storage(slots, "uint", n).toReadOnly();
       const cOut: N = storage(posYaw, "vec4", capacity);
@@ -2592,7 +2789,7 @@ export function createGpuModels(
       remove();
       let bad = 0;
       for (const i of chosen) {
-        const s = slotOf.get(i)!;
+        const s = slotAt(i)!;
         if (data[s * 4] !== Math.fround(s * 0.5) || data[s * 4 + 1] !== 1 || data[s * 4 + 2] !== -s || data[s * 4 + 3] !== 0.25) bad++;
       }
       // The other moving copies: as the CPU sent them (none written by the pass).
@@ -2603,8 +2800,58 @@ export function createGpuModels(
       }
       const report = { ok: bad === 0 && other === 0, driven: n, wrong: bad, othersChanged: other, moving: firstDriven - firstDynamic };
       for (const i of chosen) delete i.driven;
-      runAll(placeSteps(instances.slice(), false));
+      runAll(placeSteps(baseList, looseList, false));
       return report;
+    },
+    /**
+     * ?depurar: the driven copies whose lean, size, clip or flags no longer
+     * match what the GPU was sent at their placement. update() doesn't look
+     * at them, so this must be 0: anything else is a change never drawn.
+     */
+    pollCheck() {
+      let stale = 0;
+      for (let n = firstDriven; n < instances.length; n++) {
+        const inst = instances[n];
+        if (!inst) continue;
+        const o = n * 4;
+        const c = clipState(recOf(inst.model).anim, inst.clip);
+        const same =
+          tilts.array[o] === Math.fround(inst.tilt?.[0] ?? 0) &&
+          tilts.array[o + 1] === Math.fround(inst.tilt?.[1] ?? 0) &&
+          scaleStretch.array[o] === Math.fround(inst.scale * METER) &&
+          info.array[o + 3] === flagsOf(inst) &&
+          c.every((v, k) => play.array[o + k] === Math.fround(v));
+        if (!same) stale++;
+      }
+      return { polled: firstDriven - firstDynamic, driven: instances.length - firstDriven, stale };
+    },
+    /**
+     * ?depurar: the buffers on the GPU against the copies they should hold
+     * (after a patch above all): copies in the wrong slot, the still ones not
+     * where they stand, any with another model or other flags, and empty
+     * slots that would draw. All but the counts must be 0.
+     */
+    async slotsCheck() {
+      if (placing || looseWanted || carryPending) return { busy: true };
+      const at = instances.slice();
+      const still = firstDynamic;
+      const [p, f] = (await Promise.all([renderer.getArrayBufferAsync(posYaw), renderer.getArrayBufferAsync(info)])).map((b) => new Float32Array(b as ArrayBuffer));
+      const wrong = { slot: 0, place: 0, model: 0, flags: 0, empty: 0, twice: at.length - new Set(at).size };
+      let empty = 0;
+      at.forEach((inst, n) => {
+        const o = n * 4;
+        if (!inst) {
+          empty++;
+          if (f[o + 3]) wrong.empty++;
+          return;
+        }
+        if (instances[n] === inst && slotAt(inst) !== n) wrong.slot++;
+        if (n < still && (p[o] !== Math.fround(inst.position.x) || p[o + 2] !== Math.fround(inst.position.z) || p[o + 3] !== Math.fround(inst.yaw))) wrong.place++;
+        if (f[o + 2] !== modelIndex.get(inst.model)) wrong.model++;
+        if (f[o + 3] !== flagsOf(inst)) wrong.flags++;
+      });
+      wrong.twice -= Math.max(0, empty - 1);
+      return { copies: at.length - empty, empty, loose: looseList.length, slots: slotOf.size + looseSlots.size, wrong };
     },
     /** ?depurar: what each draw holds (model, slot: 0-2 levels, 3 card, 4 stand-in; copies at the last read-back). */
     drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0 })).filter((d) => d.copies > 0),
@@ -2626,13 +2873,14 @@ export function createGpuModels(
     stats: () => stats,
     /** For ?depurar: the models known, and each draw's model, level and copies (last read back). */
     copiesOf: (model: string) =>
-      instances.flatMap((inst, n) => (inst.model === model ? [{ n, inst, pos: Array.from(posYaw.array.slice(n * 4, n * 4 + 4)), scale: Array.from(scaleStretch.array.slice(n * 4, n * 4 + 4)), info: Array.from(info.array.slice(n * 4, n * 4 + 4)) }] : [])),
+      instances.flatMap((inst, n) => (inst?.model === model ? [{ n, inst, pos: Array.from(posYaw.array.slice(n * 4, n * 4 + 4)), scale: Array.from(scaleStretch.array.slice(n * 4, n * 4 + 4)), info: Array.from(info.array.slice(n * 4, n * 4 + 4)) }] : [])),
     inspect: async () => {
       const a = new Uint32Array((await renderer.getArrayBufferAsync(args)) as ArrayBuffer);
       return draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], level: d.mesh.userData.level, copies: a[i * 5 + 1], tris: d.tris }));
     },
     dispose() {
       disposed = true;
+      clearTimeout(stagingIdle);
       for (const d of draws) {
         d.mesh.geometry.dispose();
       }

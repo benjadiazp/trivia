@@ -50,7 +50,13 @@ const MASKS = query?.has("vestirmascaras") ?? false;
 const CARRY = query?.get("llevar") ? Number(query.get("llevar")) : null;
 
 /** Whether a model's copies are dressed by their code: each their own way, or an alias in one of its looks. */
-export const dressable = (model: string) => ON && (isGeneric(model) || model in ALIASES);
+export const dressable = (model: string) => {
+  let d = dressables.get(model);
+  if (d === undefined) dressables.set(model, (d = ON && (isGeneric(model) || model in ALIASES)));
+  return d;
+};
+// Asked for every copy written, 435,000 a whole list.
+const dressables = new Map<string, boolean>();
 
 // --- The fixed looks -------------------------------------------------------------------
 // A row a colour group (its new colour; w 0: as the base has it, else how

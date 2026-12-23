@@ -67,13 +67,13 @@ export function createContactShadows(scene: THREE.Scene) {
   mesh.renderOrder = 1;
   scene.add(mesh);
   const matrices = mesh.instanceMatrix.array as Float32Array;
-  let still: ModelInstance[] = [];
-  let moving: ModelInstance[] = [];
   // The still ones by cell: `order` lists them cell after cell; `cells` gives
   // a cell's number, and its stretch of `order` ends at `cellEnd`.
-  let order = new Int32Array(0);
-  const cells = new Map<number, number>();
-  let cellEnd = new Int32Array(0);
+  type Layer = { still: ModelInstance[]; moving: ModelInstance[]; order: Int32Array; cells: Map<number, number>; cellEnd: Int32Array };
+  const empty = (): Layer => ({ still: [], moving: [], order: new Int32Array(0), cells: new Map(), cellEnd: new Int32Array(0) });
+  // The map's copies, and the few that come and go as the camera moves
+  // (webgpu/models.ts setLoose), sorted again by themselves.
+  const layers: [base: Layer, loose: Layer] = [empty(), empty()];
   // Where the still cards were last written from, how many, and when.
   const from = new THREE.Vector3(Infinity, 0, 0);
   let stillCount = 0;
@@ -129,7 +129,7 @@ export function createContactShadows(scene: THREE.Scene) {
      * slow device, and it came at every change of the copies (package 6).
      * The cards drawn stay the old ones until the last step.
      */
-    *setSteps(all: ModelInstance[], chunk = 20000): Generator<unknown, void, undefined> {
+    *setSteps(all: ModelInstance[], chunk = 20000, layer: 0 | 1 = 0): Generator<unknown, void, undefined> {
       const nextStill: ModelInstance[] = [];
       const nextMoving: ModelInstance[] = [];
       // [crowds hook, #13] A crowd stepped on the GPU draws its own cards
@@ -166,14 +166,14 @@ export function createContactShadows(scene: THREE.Scene) {
       }
       const nextOrder = new Int32Array(nextStill.length);
       for (let i = 0; i < nextStill.length; i++) nextOrder[fill[nextCells.get(keys[i])!]++] = i;
-      still = nextStill;
-      moving = nextMoving;
-      cells.clear();
-      for (const [k, c] of nextCells) cells.set(k, c);
-      cellEnd = nextEnd;
-      order = nextOrder;
+      layers[layer] = { still: nextStill, moving: nextMoving, order: nextOrder, cells: nextCells, cellEnd: nextEnd };
       // Written again next frame.
       from.set(Infinity, 0, 0);
+    },
+    /** The loose copies alone, at once: a few thousand. */
+    setLoose(loose: ModelInstance[]) {
+      const g = this.setSteps(loose, Infinity, 1);
+      while (!g.next().done);
     },
     /** Each frame: the cards near `eye`, under the copies where they are now. */
     update(eye: THREE.Vector3) {
@@ -186,23 +186,25 @@ export function createContactShadows(scene: THREE.Scene) {
         const cx = Math.floor(eye.x / CELL);
         const cz = Math.floor(eye.z / CELL);
         const span = Math.ceil(RANGE / CELL);
-        for (let a = -span; a <= span && n < CAP; a++)
-          for (let b = -span; b <= span && n < CAP; b++) {
-            const c = cells.get(cellKey(cx + a, cz + b));
-            if (c === undefined) continue;
-            for (let q = c ? cellEnd[c - 1] : 0; q < cellEnd[c] && n < CAP; q++) {
-              const inst = still[order[q]];
-              if (inst.visible !== false && card(n, inst, eye)) n++;
+        for (const { still, order, cells, cellEnd } of layers)
+          for (let a = -span; a <= span && n < CAP; a++)
+            for (let b = -span; b <= span && n < CAP; b++) {
+              const c = cells.get(cellKey(cx + a, cz + b));
+              if (c === undefined) continue;
+              for (let q = c ? cellEnd[c - 1] : 0; q < cellEnd[c] && n < CAP; q++) {
+                const inst = still[order[q]];
+                if (inst.visible !== false && card(n, inst, eye)) n++;
+              }
             }
-          }
         stillCount = n;
         first = 0;
       }
       let n = stillCount;
-      for (let i = 0; i < moving.length && n < CAP; i++) {
-        const inst = moving[i];
-        if (inst.visible !== false && card(n, inst, eye)) n++;
-      }
+      for (const { moving } of layers)
+        for (let i = 0; i < moving.length && n < CAP; i++) {
+          const inst = moving[i];
+          if (inst.visible !== false && card(n, inst, eye)) n++;
+        }
       mesh.count = n;
       // Only what was written goes up to the GPU (fewer cards: only the count).
       if (n > first) {

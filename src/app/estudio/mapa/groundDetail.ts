@@ -226,16 +226,32 @@ const litter = () =>
   }, 44);
 
 let texture: THREE.Texture | null = null;
+// Each picture drawn once; let go of when they are one.
+const drawn = new Map<() => HTMLCanvasElement, HTMLCanvasElement>();
+const picture = (draw: () => HTMLCanvasElement) => {
+  let c = drawn.get(draw);
+  if (!c) drawn.set(draw, (c = draw()));
+  return c;
+};
+/** The four pictures below, one a step (prepareGround). */
+export function* groundDetailSteps() {
+  for (const draw of [soil, rock, sand, litter]) {
+    if (!texture) picture(draw);
+    yield;
+  }
+  groundDetailTexture();
+}
 /** The four pictures, two by two: soil, rock / sand, litter. */
 export function groundDetailTexture() {
   if (texture) return texture;
   const c = document.createElement("canvas");
   c.width = c.height = S * 2;
   const g = c.getContext("2d")!;
-  g.drawImage(soil(), 0, 0);
-  g.drawImage(rock(), S, 0);
-  g.drawImage(sand(), 0, S);
-  g.drawImage(litter(), S, S);
+  g.drawImage(picture(soil), 0, 0);
+  g.drawImage(picture(rock), S, 0);
+  g.drawImage(picture(sand), 0, S);
+  g.drawImage(picture(litter), S, S);
+  drawn.clear();
   const t = new THREE.CanvasTexture(c);
   // Rows as drawn: soil and rock at v 0, sand and litter at v 0.5.
   t.flipY = false;

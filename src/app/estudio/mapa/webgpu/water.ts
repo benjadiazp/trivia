@@ -68,7 +68,7 @@ import {
 } from "three/tsl";
 import { METER } from "../units";
 import { RIFT_COAST } from "../lakes";
-import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, nearShips, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
+import { LAKES, LAKE_RAISE, drawnSea, jonswap, seaWeatherAt, setSeaWeather, nearShips, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
 import { weatherUniforms } from "../weather";
@@ -149,6 +149,8 @@ type Body = {
 };
 
 export type GpuWaterContext = WaterContext & {
+  /** The water's depth over the two coarse maps (water.ts depthTexture), made while the map loads; let go of with the water. */
+  depths: { wide: THREE.Texture; detail: THREE.Texture };
   renderer: THREE.WebGPURenderer;
   camera: THREE.PerspectiveCamera;
   /** The ground as drawn at a world x/z, at full relief (scene.ts groundFull). */
@@ -177,8 +179,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const wideBox = box(ctx.wide.lat, ctx.wide.lon);
   const detailBox = box(ctx.detail.lat, ctx.detail.lon);
   const riftBox = box(ctx.rift.lat, ctx.rift.lon);
-  const depthWide = depthTexture(ctx.wide, ctx.depthAt, 1);
-  const depthDetail = depthTexture(ctx.detail, ctx.depthAt, 1);
+  const { wide: depthWide, detail: depthDetail } = ctx.depths;
   // A metre of real height in the scene at full relief (the relief is drawn 7× higher).
   const RISE = ctx.lakeY(1);
 

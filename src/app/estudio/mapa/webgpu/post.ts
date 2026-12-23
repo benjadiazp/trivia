@@ -225,7 +225,20 @@ export function createPost(o: { renderer: THREE.WebGPURenderer; scene: THREE.Sce
   {
     const run = overlayPass.updateBefore.bind(overlayPass);
     const clear = new THREE.Color();
+    const size = new THREE.Vector2();
+    // Its picture is empty already: with no name in view (a street, a
+    // story's shot) the pass would only clear it again every frame (#12c).
+    let blank = false;
+    const shows = (obj: THREE.Object3D) => {
+      const n = (obj as THREE.Mesh<THREE.InstancedBufferGeometry>).geometry?.instanceCount;
+      return obj.visible && n !== 0;
+    };
     overlayPass.updateBefore = (frame: N) => {
+      const none = !o.overlay.some(shows);
+      renderer.getDrawingBufferSize(size);
+      const target = overlayPass.renderTarget;
+      if (none && blank && target.width === size.x && target.height === size.y) return;
+      blank = none;
       const alpha = renderer.getClearAlpha();
       renderer.getClearColor(clear);
       renderer.setClearColor(0x000000, 0);

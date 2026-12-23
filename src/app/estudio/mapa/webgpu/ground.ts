@@ -12,7 +12,7 @@
 // all this does there.
 import * as THREE from "three/webgpu";
 import { Fn, If, abs, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
-import { GROUND_TILE, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
+import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 
 /**
  * A drawn picture as a PBR set, for this path: grain (albedo) in R and height
@@ -61,6 +61,16 @@ export function detailPbr() {
 /** The paving of the paved roads and streets (groundDetail.ts pavingCanvas), as a PBR set. */
 let pavingPbr: THREE.DataTexture | null = null;
 const paving = () => (pavingPbr ??= toPbr(pavingCanvas(), 1));
+/** The ground's pictures made a step at a time while the map loads (scene.ts): together they were 150-330 ms of its opening task. */
+export function* prepareGround() {
+  yield* groundDetailSteps();
+  yield;
+  detailPbr();
+  yield;
+  pavingCanvas();
+  yield;
+  paving();
+}
 import { roadUniforms } from "../roads";
 import { LIGHT_BALANCE } from "../sky";
 import { territoryTextures, territoryUniforms } from "../territories";
