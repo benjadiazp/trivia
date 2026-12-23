@@ -35,7 +35,7 @@
 //                                 more than 60 MB from the second round to the last
 //   --quick                       two WebGPU scenarios, shorter (an inner loop)
 //   --max-load 12 / --force       refuse to start over this 1-min load (or mark noisy and go; Windows: 85 % busy)
-//   --max-minutes 20, --scenario-minutes 4   wall-clock caps
+//   --max-minutes 20, --scenario-minutes 4   wall-clock caps (12 for the year switch)
 //   --hold-minutes 10   after this, the lock is handed on between scenarios when others wait
 //   --fresh-chrome                a new Chrome per scenario (one serves the run by default)
 // One bench at a time machine-wide (scripts/bench-map/guard.mjs: a lock in
@@ -97,6 +97,10 @@ const SECS = Number(opt("secs", QUICK ? 5 : 10));
 // The whole run's wall-clock cap, and one scenario's (minutes).
 const MAX_MINUTES = Number(opt("max-minutes", 20));
 const SCENARIO_MINUTES = Number(opt("scenario-minutes", 4));
+// The year switch waits for the towns of 21 years to arrive: it has more.
+const minutesOf = (sc) => (sc.kind === "switch" ? Number(opt("scenario-minutes", 12)) : SCENARIO_MINUTES);
+// The longest wait for a year's towns (ms): B.arrive.
+const ARRIVAL = 90000;
 const RUNS = Number(opt("runs", 1));
 const THRESHOLD = Number(opt("threshold", 10));
 const NAME = opt("name", null);
@@ -255,16 +259,46 @@ ${CAMERA}  let orbiting = false, frames = null, last = 0, angle = 0, center = nu
         tiles: s.fine.ready + "/" + s.fine.wanted + " fine, " + (s.ultra ? s.ultra.ready + "/" + s.ultra.wanted : "-") + " ultra",
       };
     },
-    // The year switch: the longest freeze going -1000 → 30, then rounds of years.
-    async yearSwitch() {
+    // A year set, and waited for until its towns are on the map: built and
+    // swapped in, then their copies laid out in the models' list
+    // (webgpu/models.ts driven.onPlaced), nothing more queued, and 1.5 s of
+    // frames after it. At 30 E.C. that takes 10 to 12 s, longer on a busy PC:
+    // a fixed wait closed before it (2026-12-23). 'copies' is the crowds and
+    // whatever else moves, before and after (counted outside the window).
+    async arrive(year, limit) {
+      const { models, towns, work } = d();
+      const copies = () => { try { const c = models.pollCheck(); return c.polled + c.driven; } catch { return null; } };
+      const before = copies();
       const start = performance.now();
+      let placed = 0;
+      const off = models.driven.onPlaced(() => (placed = performance.now()));
+      mapa.setYear(year);
+      let idle = start, arrived = false;
+      try {
+        for (;;) {
+          await sleep(100);
+          const now = performance.now();
+          const shown = towns.workStats().lastShownAt;
+          if (towns.busy() || (work?.pending?.() ?? 0) > 0) idle = now;
+          arrived = shown > start && placed > shown && now - placed >= 1500 && now - idle >= 500;
+          // Nothing under way for 5 s: this year's towns are those there already.
+          if (arrived || now - idle > 5000 || now - start > limit) break;
+        }
+      } finally {
+        off();
+      }
+      const ms = Math.round(performance.now() - start);
+      return { year, arrived, limitHit: !arrived && ms > limit, placedMs: arrived ? Math.round(placed - start) : null, ms, start, copies: () => [before, copies()] };
+    },
+    // The year switch: the longest freeze going -1000 → 30, then rounds of years.
+    async yearSwitch(limit) {
       window.__loaf.length = 0;
       frames = [];
-      mapa.setYear(30);
-      await sleep(12000);
+      const a = await B.arrive(30, limit);
       const f = frames;
       frames = null;
-      return { loaf: B.loaf(start), longestFrame: Math.max(...f), span: (performance.now() - start) / 1000 };
+      const loaf = B.loaf(a.start);
+      return { loaf, longestFrame: Math.max(...f), arrival: { ...a, start: undefined, copies: a.copies() } };
     },
     // The timeline dragged (mapa.scrub, as the slider): 10 years in 2 s, then
     // 15 s for the last to be built. The JS heap and GPU memory are sampled
@@ -287,12 +321,10 @@ ${CAMERA}  let orbiting = false, frames = null, last = 0, angle = 0, center = nu
     },
     // One round of years (the leak check); the heap is read after it by the
     // runner, once it has forced a collection.
-    async yearRound() {
-      for (const y of [-1943, -1000, 30, -539, 50]) {
-        mapa.setYear(y);
-        await sleep(4000);
-      }
-      return B.state();
+    async yearRound(limit) {
+      const missed = [];
+      for (const y of [-1943, -1000, 30, -539, 50]) if (!(await B.arrive(y, limit)).arrived) missed.push(y);
+      return { ...B.state(), ...(missed.length ? { missed } : {}) };
     },
   };
   return B;
@@ -443,7 +475,7 @@ async function main() {
         for (const renderer of RENDERERS) {
           await shareBenchLock(args, () => idleChrome(chrome));
           if (flag("wait-quiet")) await waitQuiet();
-          if (Date.now() > deadline - SCENARIO_MINUTES * 60000) {
+          if (Date.now() > deadline - minutesOf(sc) * 60000) {
             console.log(`skipping the rest: not enough of --max-minutes ${MAX_MINUTES} left`);
             break;
           }
@@ -463,7 +495,8 @@ async function main() {
           });
           // A scenario that hangs is given up after --scenario-minutes.
           let timer = 0;
-          const limit = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`over --scenario-minutes ${SCENARIO_MINUTES}`)), SCENARIO_MINUTES * 60000)));
+          const limit = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`over --scenario-minutes ${minutesOf(sc)}`)), minutesOf(sc) * 60000)));
+          const opened = Date.now();
           let failed = false;
           // Where a scenario was when it failed or hung, kept with its error.
           let step = "navigate";
@@ -497,18 +530,29 @@ async function main() {
             if (sc.kind === "scrub") {
               out = { scrub: await page.eval(`B.scrub()`) };
             } else if (sc.kind === "switch") {
-              const f = await page.eval(`B.yearSwitch()`);
+              const f = await page.eval(`B.yearSwitch(${ARRIVAL})`);
+              if (!f.arrival.arrived) console.log(`  the towns of 30 E.C. were never seen to arrive (${f.arrival.ms} ms): the freeze is not the switch's`);
               // Rounds of years, the heap read after a forced collection
               // (usedJSHeapSize alone counts garbage not yet collected).
               const rounds = [];
+              let longest = 0;
               for (let i = 0; i < ROUNDS; i++) {
-                const state = await page.eval(`B.yearRound()`);
+                // Fewer rounds rather than none: the cap would drop the whole scenario.
+                if (Date.now() - opened + longest * 1.3 > minutesOf(sc) * 60000) {
+                  console.log(`  ${i} of ${ROUNDS} rounds of years: no time left for more (--scenario-minutes)`);
+                  break;
+                }
+                const from = Date.now();
+                step = `round ${i + 1} of years`;
+                const state = await page.eval(`B.yearRound(${ARRIVAL})`);
+                longest = Math.max(longest, Date.now() - from);
                 await page.send("HeapProfiler.collectGarbage");
                 await sleep(500);
                 state.heapGcMB = await page.eval(`performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null`);
                 rounds.push(state);
               }
               out = {
+                arrival: f.arrival,
                 freeze: { longestFrameMs: round(f.longestFrame, 0), longestTaskMs: round(f.loaf.longest, 0), blockingMs: round(f.loaf.blocking, 0), count: f.loaf.count, scripts: f.loaf.scripts.map(([k, v]) => [k, round(v, 0)]) },
                 rounds,
               };
@@ -572,10 +616,10 @@ async function main() {
           // The bench's own Chrome lifts the load by about one while it runs,
           // so the end is allowed more: noisy is someone else's work.
           // On Windows a map that never settled counts as noisy too: it was still building.
-          const noisy = loadStart >= QUIET || loadEnd >= QUIET + LIMITS.rise || (WINDOWS && settle?.settled === false) || posed?.settled === false;
+          const noisy = loadStart >= QUIET || loadEnd >= QUIET + LIMITS.rise || (WINDOWS && settle?.settled === false) || posed?.settled === false || out.arrival?.arrived === false;
           results.push({ scenario: sc.id, label: sc.label, renderer, run, ...(variant ? { variant } : {}), settleMs: settle?.ms, settled: settle?.settled, ...(posed ? { posed } : {}), load: [round(loadStart, 2), round(loadEnd, 2)], ...(WINDOWS ? { loadCpuGpu: [before.list, after.list] } : {}), noisy, ...out, ...(errors.length ? { errors: [...new Set(errors)].slice(0, 10) } : {}) });
           if (errors.length) console.log(`  page errors: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
-          console.log(out.error ? `error: ${out.error} (at: ${out.step}; page: ${out.shown})` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest task ${out.freeze.longestTaskMs} ms${noisy ? " (noisy)" : ""}`);
+          console.log(out.error ? `error: ${out.error} (at: ${out.step}; page: ${out.shown})` : out.scrub ? `peak heap ${out.scrub.peakHeapMB} MB, GPU ${out.scrub.peakGpuMB} MB` : out.fps != null ? `${out.fps} fps, mean ${out.frameMs.mean} ms, p95 ${out.frameMs.p95}${noisy ? " (noisy)" : ""}` : `longest frame ${out.freeze.longestFrameMs} ms, longest task ${out.freeze.longestTaskMs} ms, ${arrivalText(out.arrival)}${noisy ? " (noisy)" : ""}`);
         }
     await stopChrome();
     // The machine's load at the end too: what the numbers were measured under.
@@ -612,6 +656,8 @@ const slim = (report) => ({
   results: report.results.map(({ loaf, ...r }) => ({ ...r, ...(loaf ? { loaf: { perSecMs: loaf.perSecMs, longestMs: loaf.longestMs } } : {}), ...(r.freeze ? { freeze: { ...r.freeze, scripts: undefined } } : {}) })),
 });
 
+const arrivalText = (a) => (a.arrived ? `towns in after ${round(a.placedMs / 1000)} s (moving copies ${a.copies.join(" → ")})` : `TOWNS NOT SEEN TO ARRIVE in ${round(a.ms / 1000)} s${a.limitHit ? " (limit hit)" : " (nothing under way)"}`);
+
 function markdown({ machine, results }) {
   const lines = [
     `Map benchmark ${machine.name ? `«${machine.name}» (${machine.url}) ` : ""}${machine.date.slice(0, 16)}, ${machine.commit}, ${machine.chrome}, ${machine.gpu ?? "?"}, load ${machine.load.join(" ")}${machine.loadEnd ? ` → ${machine.loadEnd.join(" ")}` : ""}${machine.servers.length ? `, other servers: ${machine.servers.join("; ")}` : ""}. ${machine.size} ${machine.phone ? `(phone proxy, CPU ÷${machine.throttle})` : "at 1×"}${machine.uncapped ? ", uncapped" : ""}${machine.profiler ? "" : ", no profiler"}, warm-up ${machine.warm} s, measured ${machine.secs} s, noisy from load ${machine.quiet}${machine.loadMeasure ? ` (load: ${machine.loadMeasure}; above, CPU then GPU)` : ""}${machine.gpuTime ? ", GPU ms of the whole pass" : ""}${machine.memoria && machine.memoria !== "auto" ? `, memoria ${machine.memoria}` : ""}.`,
@@ -632,7 +678,7 @@ function markdown({ machine, results }) {
     }
     if (r.freeze) {
       const mem = r.rounds.map((x) => (x.gpuMemMB != null ? `${x.gpuMemMB} MB` : `${x.geometries} geometries, ${x.textures} textures`)).join(" → ");
-      lines.push(`| ${r.scenario} | ${r.renderer} | longest frame ${r.freeze.longestFrameMs} ms, longest task ${r.freeze.longestTaskMs} ms, blocking ${r.freeze.blockingMs} ms; after each round of years: ${mem}, heap ${r.rounds.map((x) => x.heapMB).join(" → ")} MB, after a collection ${r.rounds.map((x) => x.heapGcMB ?? "?").join(" → ")} MB |||||||||||||| ${load} |`);
+      lines.push(`| ${r.scenario} | ${r.renderer} | ${r.arrival ? `${arrivalText(r.arrival)}; ` : ""}longest frame ${r.freeze.longestFrameMs} ms, longest task ${r.freeze.longestTaskMs} ms, blocking ${r.freeze.blockingMs} ms; after each round of years: ${mem}, ${r.rounds.some((x) => x.missed) ? `YEARS NOT SEEN TO ARRIVE: ${r.rounds.map((x) => x.missed?.join(" ") ?? "-").join(" → ")}, ` : ""}heap ${r.rounds.map((x) => x.heapMB).join(" → ")} MB, after a collection ${r.rounds.map((x) => x.heapGcMB ?? "?").join(" → ")} MB |||||||||||||| ${load} |`);
       continue;
     }
     const p = r.profiler;
