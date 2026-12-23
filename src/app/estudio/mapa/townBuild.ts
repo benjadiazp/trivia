@@ -79,6 +79,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     for (const p of platforms) {
       const dx = x - p.x;
       const dz = z - p.z;
+      // Most ground asked for is far from it: told without turning.
+      if (!p.shape && Math.abs(dx) + Math.abs(dz) > p.w + p.d) continue;
       const lx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
       const lz = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
       if (p.shape ? inShape(lx, lz, p.shape) : Math.abs(lx) < p.w / 2 && Math.abs(lz) < p.d / 2) y = Math.max(y, p.top);
