@@ -457,7 +457,7 @@ export function createStages(ctx: StageContext) {
       const out = walk([[J.on + 0.6, 0, 0], [J.on + 6, 3, SHORE + 5]], t);
       const p = t > J.on + 0.6 ? out : w;
       const back = smooth(J.under, J.below, t) * (1 - smooth(J.rise, J.up, t));
-      put(scene, next(), p.x - back * 0.95, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.06, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
+      put(scene, next(), p.x - back * 0.95, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.2, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
       const juan = put(scene, next(), 0.36, 0.55, Math.PI + 0.35, DEEP);
       if (t > J.under - 0.3 && t < J.up) juan.clip = bowing(J.under - 0.3, t);
       BANK.forEach(([, x, z, size], i) => {

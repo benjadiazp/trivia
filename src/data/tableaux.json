@@ -688,7 +688,7 @@
     "guilgal": {
       "at": [31.8842, 35.4685], "facing": 0, "bare": 12,
       "cast": [
-        {"model": "josue", "x": -2.9, "z": -1.3, "face": 75, "clip": "point"},
+        {"model": "josue", "x": 2.2, "z": 2.3, "face": 225, "clip": "point"},
         {"model": "+twelveStones", "x": 0, "z": 0, "face": 0},
         {"model": "israelite-man", "x": -4.96, "z": 2.29, "face": 120, "clip": "idle"},
         {"model": "israelite-woman", "x": -4.54, "z": 3.07, "face": 125, "clip": "look"},
