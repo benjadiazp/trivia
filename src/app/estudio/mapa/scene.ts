@@ -2124,6 +2124,7 @@ export async function createMapScene(
     },
     inRiver: (lat, lon) => land.inRiver(lat, lon),
     rock: () => gpu.rockNodeMaterial() as unknown as THREE.Material,
+    brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },
     strikeCamp: (k) => camp.strike(k),
     note: (text) => {
       storyNote.textContent = text ?? "";

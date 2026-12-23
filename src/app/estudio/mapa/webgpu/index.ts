@@ -70,6 +70,7 @@ export const routeLine = (geometry: LineGeometry, look: { color: string; linewid
 };
 export { createGpuWater } from "./water";
 export { wakeMaterial } from "./wakes";
+export { brookMaterials } from "./brook";
 export { asyncDraws } from "./asyncPipelines";
 export { createPickGlow } from "./pickGlow";
 

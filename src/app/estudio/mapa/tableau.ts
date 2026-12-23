@@ -10,6 +10,8 @@
 // it holds; `to` [x, z] walked between the seconds `t`. `up` metres over the
 // ground (in a tree); `show` [from, until] the seconds it is there. A name
 // with a "+" is a thing made here (PROPS). `night` 0-1: how dark it is.
+// "+brook" runs along `path` [x, z] downhill, `wide` metres across; "+cloud"
+// gathers over the scene between the seconds `t` (`up`, `scale` in metres).
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
@@ -18,7 +20,7 @@ import { MODELS, type ModelInstance } from "./models";
 import { METER } from "./units";
 import { floatShip } from "./water";
 
-type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number] };
+type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number]; path?: [number, number][]; wide?: number };
 type Tableau = { at: [number, number]; facing: number; bare: number; night?: number; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 
@@ -28,8 +30,14 @@ type Context = {
   groundAt: (x: number, z: number) => number;
   standAt?: (x: number, z: number) => number;
   rock?: () => THREE.Material;
+  brook?: () => { water: THREE.Material; bed: THREE.Material };
 };
 
+/** A brook's winding course through the points of its `path`, a point every `step` metres. */
+function courseOf(path: [number, number][], step: number) {
+  const curve = new THREE.CatmullRomCurve3(path.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  return curve.getSpacedPoints(Math.ceil(curve.getLength() / step)).map((p): [number, number] => [p.x, p.z]);
+}
 /** Where a tableau's metres fall on the map. */
 function frameOf({ at, facing }: Tableau, project: Context["project"]) {
   const [ox, oz] = project(at[0], at[1]);
@@ -40,6 +48,9 @@ function frameOf({ at, facing }: Tableau, project: Context["project"]) {
 /** Whether a point is where a tableau's people stand: nothing grows there, in any year (sceneLand.ts). */
 export function tableauGround(project: Context["project"]) {
   const spots = Object.values(TABLEAUX).map((t) => ({ at: project(...t.at), r: t.bare * METER }));
+  // And nothing in a brook's water.
+  for (const t of Object.values(TABLEAUX))
+    for (const c of t.cast) if (c.path) for (const p of courseOf(c.path, 0.8)) spots.push({ at: frameOf(t, project).xz(p[0], p[1]), r: ((c.wide ?? 2) / 2 + 0.2) * METER });
   return (x: number, z: number) => spots.some((c) => Math.abs(x - c.at[0]) < c.r && Math.abs(z - c.at[1]) < c.r && Math.hypot(x - c.at[0], z - c.at[1]) < c.r);
 }
 
@@ -179,6 +190,36 @@ function flourAndOil() {
 }
 /** A small child wrapped up, held in the lap: along x, his head at one end. */
 const child = () => mergeGeometries([ball([0.13, 0.13, 0.29], [0, 0, 0.02], "#e9dfc8"), ball([0.09, 0.095, 0.09], [0, 0.06, 0.3], "#a9764f"), ball([0.1, 0.09, 0.08], [0, 0.085, 0.33], "#2a1a10")]);
+/** How many puffs the bright cloud is made of (a draw each). */
+const PUFFS = 28;
+/** A torn puff of cloud, lit from above, clear at its edges. */
+function cloudPuff() {
+  const N = 128;
+  const at = (x: number, y: number) => (((Math.sin(x * 127.1 + y * 311.7) * 43758.5453) % 1) + 1) % 1;
+  const noise = (x: number, y: number) => {
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    const [u, v] = [x - i, y - j].map((q) => q * q * (3 - 2 * q));
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+  };
+  const thick = (x: number, y: number) => {
+    const torn = noise(x * 3.5 + 3, y * 3.5) * 0.5 + noise(x * 8, y * 8 + 5) * 0.3 + noise(x * 17, y * 17) * 0.2;
+    return Math.max(0, 1 - Math.hypot(x - 0.5, y - 0.5) * 2.15) * 1.5 + (torn - 0.62) * 1.1;
+  };
+  const data = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const [x, y] = [(i + 0.5) / N, (j + 0.5) / N];
+      const rim = Math.min(1, Math.max(0, (0.5 - Math.hypot(x - 0.5, y - 0.5)) * 8));
+      const d = Math.min(1, Math.max(0, thick(x, y)));
+      const light = Math.min(1, Math.max(0.62, 0.86 + (thick(x, y) - thick(x + 0.03, y + 0.05)) * 0.8));
+      data.set([255 * light, 255 * light, 255 * light, 255 * d * d * (3 - 2 * d) * rim], (j * N + i) * 4);
+    }
+  const map = new THREE.DataTexture(data, N, N);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
 const PROPS: Record<string, () => THREE.BufferGeometry> = {
   "+altar": altar, // unhewn stones (Éxodo 20:25)
   "+bier": () => bier(true),
@@ -214,9 +255,12 @@ export function createTableaux(ctx: Context) {
     map.needsUpdate = true;
     // Its clear corners cut away: the haze and the bloom would show them as a square.
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 0.02, fog: false, color: "#a39877", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    // Over the bright cloud's puffs, which cut it across.
+    sprite.renderOrder = 6;
     group.add(sprite);
     return sprite;
   };
+  const stand = (x: number, z: number) => ctx.standAt?.(x, z) ?? ctx.groundAt(x, z);
   const rock = ctx.rock?.() ?? cloth;
   // Each made the first time a step needs it.
   const props = new Map<string, THREE.Mesh>();
@@ -230,6 +274,142 @@ export function createTableaux(ctx: Context) {
       props.set(name, m);
     }
     return m;
+  };
+  // A brook: its water, the gravel it runs on and the stones in it and along
+  // it, laid on the ground as drawn there (again when a finer tile comes in).
+  let brook: { of: Cast; group: THREE.Group; water: THREE.Mesh; bed: THREE.Mesh; stones: THREE.Mesh; look: { water: THREE.Material; bed: THREE.Material }; ground: number } | null = null;
+  const layBrook = (c: Cast, f: ReturnType<typeof frameOf>) => {
+    if (!brook) {
+      const look = ctx.brook?.() ?? { water: new THREE.MeshLambertMaterial({ color: "#3d5a55", transparent: true, opacity: 0.8 }), bed: cloth };
+      const [water, bed, stones] = [look.water, look.bed, cloth].map((m) => new THREE.Mesh(new THREE.BufferGeometry(), m));
+      brook = { of: c, group: new THREE.Group().add(bed, water, stones), water, bed, stones, look, ground: NaN };
+      bed.renderOrder = 1;
+      water.renderOrder = 2;
+      stones.castShadow = stones.receiveShadow = bed.receiveShadow = water.receiveShadow = true;
+      brook.group.scale.setScalar(METER);
+      group.add(brook.group);
+    }
+    const [ox, oz] = f.xz(0, 0);
+    const oy = stand(ox, oz);
+    const up = (x: number, z: number) => {
+      const [wx, wz] = f.xz(x, z);
+      return (stand(wx, wz) - oy) / METER;
+    };
+    const path = c.path!;
+    // The ground's own heights along it: another sum, another ground.
+    const ground = oy / METER + path.reduce((s, [x, z], i) => s + up(x, z) * (i + 1), 0);
+    if (Math.abs(ground - brook.ground) < 0.02 && brook.of === c) return;
+    brook.of = c;
+    brook.ground = ground;
+    const wide = c.wide ?? 2;
+    const course = courseOf(path, 0.5);
+    const at = course.map(([x, z], i) => {
+      const a = course[Math.max(0, i - 1)];
+      const b = course[Math.min(course.length - 1, i + 1)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // Wider and narrower as it goes.
+      const w = (wide / 2) * (1 + 0.22 * Math.sin(i * 0.37) + 0.12 * Math.sin(i * 0.91 + 2));
+      return { x, z, nx: -(b[1] - a[1]) / l, nz: (b[0] - a[0]) / l, w };
+    });
+    // The water lies a hand over the ground (which can't be cut open for it), nearly level from bank to bank.
+    const middle = at.map((p) => up(p.x, p.z));
+    const [dx0, dz0] = f.xz(1, 0).map((v, i) => (v - (i ? oz : ox)) / METER);
+    const [dx1, dz1] = f.xz(0, 1).map((v, i) => (v - (i ? oz : ox)) / METER);
+    const strip = (k: number, cells: number, y: (x: number, z: number, i: number) => number) => {
+      const pos: number[] = [];
+      const uv: number[] = [];
+      const index: number[] = [];
+      at.forEach((p, i) => {
+        for (let j = 0; j <= cells; j++) {
+          const s = (j / cells) * 2 - 1;
+          const [x, z] = [p.x + p.nx * p.w * k * s, p.z + p.nz * p.w * k * s];
+          pos.push(dx0 * x + dx1 * z, y(x, z, i), dz0 * x + dz1 * z);
+          uv.push(s, i * 0.5);
+          if (i && j) {
+            const v = i * (cells + 1) + j;
+            index.push(v - cells - 2, v - 1, v - cells - 1, v - 1, v, v - cells - 1);
+          }
+        }
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(index);
+      g.computeVertexNormals();
+      if (g.getAttribute("normal").getY(0) < 0) {
+        g.setIndex(index.map((_, i) => index[i - (i % 3) + 2 - (i % 3)]));
+        g.computeVertexNormals();
+      }
+      return g;
+    };
+    const rnd = (i: number) => (((Math.sin(i * 91.7) * 43758.5453) % 1) + 1) % 1;
+    const stones = at.flatMap((p, i) => [0, 1, 2].flatMap((k) => {
+      const n = i * 3 + k;
+      if (rnd(n) > 0.62) return [];
+      // Most along its edges, a few in the stream.
+      const s = (rnd(n + 400) < 0.5 ? -1 : 1) * (rnd(n + 90) < 0.2 ? rnd(n + 7) * 0.6 : 0.85 + rnd(n + 7) * 0.5);
+      const r = 0.05 + 0.17 * rnd(n + 33) ** 2.5;
+      const [x, z] = [p.x + p.nx * p.w * s + (rnd(n + 5) - 0.5) * 0.4, p.z + p.nz * p.w * s + (rnd(n + 6) - 0.5) * 0.4];
+      const g = new THREE.IcosahedronGeometry(1, 2);
+      const a = g.getAttribute("position");
+      for (let v = 0; v < a.count; v++) {
+        const [px, py, pz] = [a.getX(v), a.getY(v), a.getZ(v)];
+        const q = r * (1 + 0.12 * Math.sin(px * 3 + n) + 0.1 * Math.sin(pz * 3.7 + n * 2));
+        a.setXYZ(v, px * q * 1.25, py * q * 0.62, pz * q);
+      }
+      g.rotateY(rnd(n + 60) * 6).translate(dx0 * x + dx1 * z, up(x, z) + r * 0.12, dz0 * x + dz1 * z);
+      g.computeVertexNormals();
+      return [tinted(g, ["#8d8371", "#a2967f", "#746b5c", "#b0a48c"][n % 4], n)];
+    }));
+    for (const m of [brook.water, brook.bed, brook.stones]) m.geometry.dispose();
+    brook.water.geometry = strip(1, 8, (x, z, i) => (middle[i] + up(x, z)) / 2 + 0.07);
+    brook.bed.geometry = strip(1.7, 12, (x, z) => up(x, z) + 0.025);
+    brook.stones.geometry = mergeGeometries(stones);
+    brook.group.position.set(ox, oy, oz);
+  };
+  // The bright cloud that covered them (Mateo 17:5): soft puffs, lit from within.
+  let cloud: { sprites: THREE.Sprite[]; materials: THREE.SpriteMaterial[] } | null = null;
+  const layCloud = (c: Cast, f: ReturnType<typeof frameOf>, s: number) => {
+    const k = THREE.MathUtils.smoothstep(s, c.t?.[0] ?? 0, c.t?.[1] ?? 3);
+    if (!cloud) {
+      const map = cloudPuff();
+      // Brighter than what the night lights: white in its heart (over 1: it
+      // blooms), cooler at the rim. Each turned its own way, so no two alike.
+      const materials = [0, 1, 2, 3, 4, 5].map((i) => {
+        const m = new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, fog: false, rotation: i * 2.1 });
+        m.color.setRGB(...([[1.7, 1.62, 1.45], [1.15, 1.17, 1.2], [0.62, 0.68, 0.8]] as [number, number, number][])[i >> 1]);
+        return m;
+      });
+      cloud = { materials, sprites: Array.from({ length: PUFFS }, (_, i) => new THREE.Sprite(materials[(i < 8 ? 0 : i < 17 ? 2 : 4) + (i % 2)])) };
+      // The rim first, the heart over it.
+      cloud.sprites.forEach((o, i) => (o.renderOrder = i < 8 ? 5 : i < 17 ? 4 : 3));
+      group.add(...cloud.sprites);
+    }
+    const [ox, oz] = f.xz(c.x, c.z);
+    const y = stand(ox, oz) + (c.up ?? 5) * METER;
+    const size = c.scale ?? 8;
+    cloud.materials.forEach((m, i) => (m.opacity = k * [0.8, 0.75, 0.6][i >> 1]));
+    cloud.sprites.forEach((o, i) => {
+      o.visible = k > 0.01;
+      const r = Math.sqrt((i + 0.4) / cloud!.sprites.length);
+      const a = i * 2.4 + 0.05 * Math.sin(s * 0.4 + i);
+      const wide = 2.1 - 1.1 * k;
+      // Heaped above, nearly flat below.
+      const h = Math.sin(a * 1.7 + 1);
+      const [x, z] = f.xz(c.x + Math.cos(a) * r * size * wide, c.z + Math.sin(a) * r * size * 0.55 * wide);
+      if (i >= PUFFS - 5) {
+        // Its skirts come down behind them: they go into it (Lucas 9:34).
+        // Clear of the ground, which cut them off in a straight line.
+        const j = i - (PUFFS - 3);
+        const [bx, bz] = f.xz(c.x + j * 1.9 * wide, c.z + 1.6 + (j % 2) * 0.7);
+        o.position.set(bx, stand(bx, bz) + (2.3 + 0.35 * Math.cos(j * 1.3) + 3 * (1 - k)) * METER, bz);
+        o.scale.setScalar(size * 0.54 * (0.5 + 0.5 * k) * METER);
+        return;
+      }
+      o.position.set(x, y + (h > 0 ? h * 0.3 : h * 0.1) * (1.2 - r) * size * METER + 0.12 * Math.sin(s * 0.7 + i * 1.3) * METER, z);
+      o.scale.setScalar(size * (0.95 - 0.4 * r) * (0.5 + 0.5 * k) * METER);
+    });
+    return k;
   };
   const lists = new Map<string, ModelInstance[]>();
   const people = (t: Tableau) => t.cast.filter((c) => !c.model.startsWith("+"));
@@ -247,7 +427,6 @@ export function createTableaux(ctx: Context) {
     if (!l) lists.set(id, (l = people(TABLEAUX[id]).map((c) => ({ model: c.model, position: new THREE.Vector3(), yaw: 0, scale: c.scale ?? 1, dynamic: true, visible: true }))));
     return l;
   };
-  const stand = (x: number, z: number) => ctx.standAt?.(x, z) ?? ctx.groundAt(x, z);
   /** Where one of the cast is at second s, and its heading. */
   const spotOf = (c: Cast, s: number) => {
     const [t0, t1] = c.t ?? [0, 1];
@@ -266,6 +445,10 @@ export function createTableaux(ctx: Context) {
       group.visible = true;
       for (const m of props.values()) m.visible = false;
       if (glow) glow.visible = false;
+      if (brook) brook.group.visible = false;
+      for (const o of cloud?.sprites ?? []) o.visible = false;
+      // How far the bright cloud has gathered: it lifts the dark round them.
+      let lit = 0;
       let n = 0;
       for (const c of t.cast) {
         const p = spotOf(c, s);
@@ -278,6 +461,15 @@ export function createTableaux(ctx: Context) {
           glow.position.set(x, stand(x, z) + (c.up ?? 1.3) * METER, z);
           glow.scale.setScalar((c.scale ?? 5) * METER * (0.4 + 0.6 * k) * (1 + 0.03 * Math.sin(s * 1.7)));
           glow.visible = k > 0;
+          continue;
+        }
+        if (c.model === "+cloud") {
+          lit = layCloud(c, f, s);
+          continue;
+        }
+        if (c.path) {
+          layBrook(c, f);
+          brook!.group.visible = true;
           continue;
         }
         if (PROPS[c.model]) {
@@ -299,7 +491,7 @@ export function createTableaux(ctx: Context) {
         o.ride = c.up ? true : undefined;
         o.clip = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] ? { name: c.clip, start: -n * 1.7 } : undefined;
       }
-      return { list: shown(id, list), night: t.night ?? 0 };
+      return { list: shown(id, list), night: (t.night ?? 0) * (1 - 0.35 * lit) };
     },
     /** "@stage", its middle, facing the way it is looked at; "@stageLead", the first of its cast. */
     subject(ref: string, id: string): Subject | null {
@@ -319,6 +511,11 @@ export function createTableaux(ctx: Context) {
       ctx.scene.remove(group);
       for (const m of props.values()) m.geometry.dispose();
       cloth.dispose();
+      for (const m of brook ? [brook.water, brook.bed, brook.stones] : []) m.geometry.dispose();
+      brook?.look.water.dispose();
+      brook?.look.bed.dispose();
+      cloud?.materials[0].map?.dispose();
+      for (const m of cloud?.materials ?? []) m.dispose();
       glow?.material.map?.dispose();
       glow?.material.dispose();
       if (rock !== cloth) rock.dispose();
