@@ -1980,8 +1980,9 @@ export async function createMapScene(
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     townOutline: (id) => towns.outline(id),
     fallWalls: (id, since) => {
-      towns.fall(id, since);
-      models.touch();
+      // Asked every frame of the story: touch() reads every copy's flags, so
+      // only when a gate came or went.
+      if (towns.fall(id, since)) models.touch();
       const key = `walls-${id}`;
       if (since == null) {
         debris.clear(key);

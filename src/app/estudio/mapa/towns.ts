@@ -840,13 +840,13 @@ export function createTowns(ctx: TownContext) {
     version: () => builtVersion,
     /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */
     paintable: () => paintableOf(built),
-    /** Brings a town's walls down: seconds since they gave way, or null standing. */
+    /** Brings a town's walls down: seconds since they gave way, or null standing. True when copies were hidden or shown. */
     fall(id: string, since: number | null) {
       flushWalls(id);
-      if (fallen.get(id) === (since ?? undefined)) return;
+      if (fallen.get(id) === (since ?? undefined)) return false;
       if (since != null) fallen.set(id, since);
       else fallen.delete(id);
-      applyFall();
+      return applyFall();
     },
     /**
      * A town's walls as pieces to break (debris.ts): each stretch, tower and

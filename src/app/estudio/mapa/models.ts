@@ -80,6 +80,8 @@ export type ModelInstance = {
   /**
    * Its place is written on the GPU by a pass of webgpu/models.ts `driven`
    * (crowds stepped there, #13), not sent from here each frame. Also `dynamic`.
+   * Its other fields are read when it is placed and not again (51,000 of
+   * them at 30 E.C.): to change one in place, take it back first.
    */
   driven?: boolean;
   /**

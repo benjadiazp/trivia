@@ -1925,16 +1925,22 @@ export function createGpuModels(
     a[o + 3] = v[3];
     return true;
   };
-  // Buffers whose whole contents wait to be sent (a range would cut that short).
-  const whole = new Set<THREE.StorageBufferAttribute>();
+  // Added to what already waits to be sent (three clears the ranges once it
+  // has sent them): a placement's whole list may still be among it. A buffer
+  // no pass read for a while would gather ranges without end: past a few,
+  // one that covers them all.
   const upload = (a: THREE.StorageBufferAttribute, from: number, to: number) => {
     if (to <= from) return;
-    if (whole.has(a)) {
-      a.needsUpdate = true;
-      return;
+    let start = from * a.itemSize;
+    let end = to * a.itemSize;
+    if (a.updateRanges.length >= 8) {
+      for (const r of a.updateRanges) {
+        start = Math.min(start, r.start);
+        end = Math.max(end, r.start + r.count);
+      }
+      a.clearUpdateRanges();
     }
-    a.clearUpdateRanges();
-    a.addUpdateRange(from * a.itemSize, (to - from) * a.itemSize);
+    a.addUpdateRange(start, end - start);
     a.needsUpdate = true;
   };
   // --- Placing a new list of copies ----------------------------------------------
@@ -2021,6 +2027,10 @@ export function createGpuModels(
     }
     offsets.needsUpdate = true;
     carryPending = true;
+    if (touchAgain) {
+      touchAgain = false;
+      touched = true;
+    }
     // New copies: every draw may be needed until the GPU says otherwise.
     for (const d of draws) d.seen = now;
     strides.needsUpdate = true;
@@ -2030,7 +2040,6 @@ export function createGpuModels(
       a.clearUpdateRanges();
       a.addUpdateRange(0, Math.max(1, n) * a.itemSize);
       a.needsUpdate = true;
-      whole.add(a);
     }
     draws.forEach((d, i) => {
       d.mesh.userData.listBase = d.mesh.userData.level * capacity + offsets.array[d.mesh.userData.model];
@@ -2062,6 +2071,9 @@ export function createGpuModels(
     placing = handle;
   };
   let touched = false;
+  // Touched while a list was being placed: its copies may have been staged
+  // with their old flags, so they are looked at again after the swap.
+  let touchAgain = false;
 
   // --- Reading back what the GPU wanted, and what it drew ----------------------------
   let reading = false;
@@ -2169,18 +2181,18 @@ export function createGpuModels(
     let resized = false;
     let played = false;
     let leaned = false;
-    if (firstDynamic < instances.length) {
-      for (let n = firstDynamic; n < instances.length; n++) {
+    // Not the driven ones (51,000 of the 56,000 at 30 E.C.): the GPU writes
+    // their places, and nothing else of theirs changes between placements
+    // (models.ts `driven`; pollCheck() counts any that did).
+    if (firstDynamic < firstDriven) {
+      const a = posYaw.array;
+      for (let n = firstDynamic; n < firstDriven; n++) {
         const inst = instances[n];
         const o = n * 4;
-        // A driven copy's place is written on the GPU (drivenPasses): not sent from here.
-        if (n < firstDriven) {
-          const a = posYaw.array;
-          a[o] = inst.position.x;
-          a[o + 1] = inst.position.y;
-          a[o + 2] = inst.position.z;
-          a[o + 3] = inst.yaw;
-        }
+        a[o] = inst.position.x;
+        a[o + 1] = inst.position.y;
+        a[o + 2] = inst.position.z;
+        a[o + 3] = inst.yaw;
         // A fallen soldier's lean (gabaon.ts) comes and goes.
         const t = tilts.array;
         const tx = inst.tilt?.[0] ?? 0;
@@ -2209,12 +2221,12 @@ export function createGpuModels(
           resized = true;
         }
       }
-      if (played) upload(play, firstDynamic, instances.length);
+      if (played) upload(play, firstDynamic, firstDriven);
       upload(posYaw, firstDynamic, firstDriven);
-      if (leaned) upload(tilts, firstDynamic, instances.length);
+      if (leaned) upload(tilts, firstDynamic, firstDriven);
       if (resized) {
-        upload(scaleStretch, firstDynamic, instances.length);
-        upload(info, firstDynamic, instances.length);
+        upload(scaleStretch, firstDynamic, firstDriven);
+        upload(info, firstDynamic, firstDriven);
       }
     }
     dt.value = lastUpdate ? now - lastUpdate : 0;
@@ -2222,9 +2234,16 @@ export function createGpuModels(
     firstMoving.value = firstDynamic;
     if (touched) {
       touched = false;
-      instances.forEach((inst, n) => (info.array[n * 4 + 3] = flagsOf(inst)));
-      info.clearUpdateRanges();
-      info.needsUpdate = true;
+      let from = instances.length;
+      let to = 0;
+      for (let n = 0; n < instances.length; n++) {
+        const f = flagsOf(instances[n]);
+        if (info.array[n * 4 + 3] === f) continue;
+        info.array[n * 4 + 3] = f;
+        from = Math.min(from, n);
+        to = n + 1;
+      }
+      upload(info, from, to);
     }
     if (loadedDirty) {
       loadedDirty = false;
@@ -2281,8 +2300,6 @@ export function createGpuModels(
     frameList.push(passes.reset, passes.cull, passes.args);
     renderer.compute(frameList);
     carryPending = false;
-    // Sent with that dispatch.
-    whole.clear();
     // Each draw costs the renderer some 50 µs of CPU even when the GPU's
     // list for it is empty; most are (the levels and cards of models out
     // of view or range). A draw whose list was empty in the read-backs of
@@ -2399,6 +2416,7 @@ export function createGpuModels(
     },
     touch() {
       touched = true;
+      touchAgain = !!placing;
     },
     update,
     /**
@@ -2605,6 +2623,27 @@ export function createGpuModels(
       for (const i of chosen) delete i.driven;
       runAll(placeSteps(instances.slice(), false));
       return report;
+    },
+    /**
+     * ?depurar: the driven copies whose lean, size, clip or flags no longer
+     * match what the GPU was sent at their placement. update() doesn't look
+     * at them, so this must be 0: anything else is a change never drawn.
+     */
+    pollCheck() {
+      let stale = 0;
+      for (let n = firstDriven; n < instances.length; n++) {
+        const inst = instances[n];
+        const o = n * 4;
+        const c = clipState(recOf(inst.model).anim, inst.clip);
+        const same =
+          tilts.array[o] === Math.fround(inst.tilt?.[0] ?? 0) &&
+          tilts.array[o + 1] === Math.fround(inst.tilt?.[1] ?? 0) &&
+          scaleStretch.array[o] === Math.fround(inst.scale * METER) &&
+          info.array[o + 3] === flagsOf(inst) &&
+          c.every((v, k) => play.array[o + k] === Math.fround(v));
+        if (!same) stale++;
+      }
+      return { polled: firstDriven - firstDynamic, driven: instances.length - firstDriven, stale };
     },
     /** ?depurar: what each draw holds (model, slot: 0-2 levels, 3 card, 4 stand-in; copies at the last read-back). */
     drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0 })).filter((d) => d.copies > 0),
