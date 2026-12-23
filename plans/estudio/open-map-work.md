@@ -127,8 +127,11 @@ in budgeted steps, the WebGL path's leftovers).
 ### Stories
 
 - Cine: React's part is done (one model list a frame); frames of 94-150 ms remain when a story opens, changes step or enters Cine, from the map's own drawing. ui (2026-12-23). M. `scene.ts`, `story.ts`.
-- Shots for more steps: many lesser-known steps still have none. Pablo's arrival in Roma was left out: it needs a street of the city and his rented house. Nínive has too few houses for its walls (`towns.ts`). R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
+- Shots for more steps: many lesser-known steps still have none. Pablo's arrival in Roma was left out: it needs a street of the city and his rented house. R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
 - The owner's call (stories.md, "Accounts staged"): the seven graded steps; the Hebrew and Latin wording of the title on the stake; the empty stake; the dove; the stairway's look. 2026-12-23. S. `journeys.json`, `stages.ts`.
+- Left weak in the staged accounts: Lázaro's stiff wrapped figure, the caves' flat mouths, José's clothes (Génesis 41:42), no hand writing at the feast and no Daniel to pick out (stories.md, "Accounts staged"). 2026-12-23. M. `stages.ts`, `babylon.ts`.
+- A cut to a filmed step takes one frame of 100-295 ms, old and new steps alike: everything in the new view is placed at once. Found 2026-12-23. M. `webgpu/models.ts`, `scene.ts`.
+- Props of the staged accounts are made while the map opens (26-48 ms): make them in idle time instead. S. `stages.ts`.
 - The Flood: designed (stories.md, "The Flood"), nothing built. Needs the owner's yes and eight new texts. L. new story module.
 - In 'Calma una tormenta' the wake close astern is still flat patches (2026-12-22). S. `webgpu/water.ts`. And the map-test skill should say that one `seek` is enough now.
 

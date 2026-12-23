@@ -398,9 +398,9 @@ text changed.
 
 | Step | What is shown | Verses | Ours, not in the text |
 |---|---|---|---|
-| Betel, «La escalera» | Night; Jacob lies with his head on a stone; the stairway goes up from the ground and fades; in the morning the stone stands as a pillar | Génesis 28:11, 12, 18 | The look of the stairway (plain steps of light), the spot. Not shown: the angels, what was above, the oil |
+| Betel, «La escalera» | Night; Jacob lies with his head on a stone; the stairway goes up from the ground and fades; in the morning the stone stands as a pillar | Génesis 28:11, 12, 18 | The look of the stairway (plain steps of light), the spot, that the pillow and the pillar are drawn as one long stone. Not shown: the angels, what was above, the oil |
 | José, «Primer ministro» | José in a chariot, men ahead, people bowing | Génesis 41:42, 43 (its note: the cry asked for honour) | The place (open ground by Menfis), how many |
-| «Bautismo» | Jesús wades in, Juan puts him wholly under, he comes up, a dove comes down, he goes to the bank | Mateo 3:13-16; Lucas 3:22; Perspicacia «Bautismo» (immersion) | The stretch of river, that nobody else is seen |
+| «Bautismo» | Jesús wades in, Juan puts him wholly under, he comes up, a dove comes down, he goes to the bank | Mateo 3:13-16; Lucas 3:22; Perspicacia «Bautismo» (immersion) | The stretch of river, the morning hour, that nobody else is seen; the dove is drawn half as big again |
 | «Resucita a Lázaro» | A cave outside the village with a stone; men take it away; Jesús looks up, calls; Lázaro comes out bound in linen | Juan 11:38-44; Perspicacia «Tumba conmemorativa» | How the stone moves, the crowd's number |
 | «Arrestado en Getsemaní» | Jesús kneels; three sleep apart; the crowd comes with torches; Judas goes up to him. It ends before the kiss | Mateo 26:36-49; Lucas 22:41; Juan 18:3 | The olive trees (Perspicacia: "probably" an olive grove), the full moon (14 nisán) |
 | «Muere y resucita» | The stake with its title and nobody on it, a stake at each side, the city wall behind; then the garden tomb open at dawn, the round stone aside, two women coming | Juan 19:18-20, 41; Mateo 27:60; 28:1, 2; Perspicacia «Tumba conmemorativa» | The board, the wording in Hebrew and Latin (below), an empty stake. Not shown: the angel |
@@ -425,7 +425,38 @@ text changed.
   (`warm` 0.6). Tried and left out: the Law at Sinaí, already dark.
 - **Written words with no step for them:** Ciro's decree (Esdras 1:1-4: in
   writing, but not on what). The step «Decreto de Ciro» stays as it is.
-- **Cost:** COST_HERE
+- **Traps met.** A wide title board makes a T of its stake: keep it narrower
+  than tall. The clip `bow` is upright again a second in: hold it by moving
+  its start with t. Near a river, with the sun ahead, its reflection crosses
+  the picture as a soft white glow: put the sun behind the camera (the baptism
+  is set at 8:30 for this; no account gives the hour).
+- **Still weak** (a review of the pictures): Lázaro's wrapped figure is stiff,
+  a prop and not a person; the caves' mouths look flat; José wears a coloured
+  robe, not fine linen and a gold chain; the feast shows no hand writing and
+  its king and Daniel can't be picked out; the two women at the tomb are alike.
+- **Also filmed:** Capernaúm and Corinto (establish, then nearer). Éfeso was
+  tried and left out: from above it is a plain round town, with no theatre or
+  harbour in sight.
+- **Cost** (PC, 1280×720, GPU shared with other work, so times are rough).
+  Second shown, before → after:
+
+  | Step | Draws | M triangles | Copies placed by hand |
+  |---|---|---|---|
+  | Betel | 81 → 123 | 1.2 → 5.4 | 1 |
+  | José | 169 → 159 | 1.3 → 2.9 | 30 |
+  | Bautismo | 128 → 109 | 2.8 → 6.0 | 2 |
+  | Lázaro | 172 → 140 | 2.8 → 6.9 | 18 |
+  | Getsemaní | 174 → 121 | 2.9 → 6.2 | 40 |
+  | Gólgota | 179 → 145 | 2.9 → 6.5 | 6 |
+  | The feast | 65-69 → 69-71 | 3.1 → 3.3 | none new |
+
+  All hold 17.4 ms (60 a second) when the GPU is free; with it near full the
+  baptism and Lázaro fell to 33 ms, where the old far views had stayed at 17.6.
+  The triangles are the ground and plants seen from near.
+  **Arriving at the step** is a cut now, not a flight: its longest frame is
+  about 100-260 ms, where it was 30-130. Steps filmed before cost the same
+  (110-295 ms in the build before this one). Making the props adds 26-48 ms
+  while the map opens (42-62 before the boulders shared their spheres).
 
 ## The Flood: a design, nothing built
 
