@@ -257,8 +257,8 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
     Silas alone. A table in `people.ts`.
   - *The second opening's GPU errors*: three's shared copy of the frame
     outlives the renderer, and a compile outlives the map. Reproduced (93
-    errors in four returns), then none in ten returns.
+    errors in four returns; 136 in a control build of main), then none in 16.
   - *Cost*, counts at the same cameras on a TV, before and after: Israel 30
-    E.C. 110 quads to 84 and 37 bare dots to 17; Jerusalén from 120 km 96 to
-    90; the Mediterranean 153 to 106; the tribes 100 to 84; the peoples 44 to
-    40. Atlas 1,446 rows of 2,048 at most before, 1,498 after. Not timed.
+    E.C. 110 quads to 83 and 37 bare dots to 13; Jerusalén from 120 km 96 to
+    90; the Mediterranean 153 to 105; the tribes 100 to 85; the peoples 44 to
+    40. Atlas 1,446 rows of 2,048 at most before, 1,498 after (1,790 after ten views at one size). Not timed.
