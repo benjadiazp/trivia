@@ -110,7 +110,7 @@ const WORK_RANGE = 400 * METER;
 // threshing floor seen from above was half hidden by its own tag), but no
 // more than this many pixels up: a temple's courtyard keeps its tag in it.
 const EDGE_LIFT = 60;
-// 50 km from what a card shows, the view is of another land.
+// 50 km from what a card shows, a near view is of another land.
 const FAR_AWAY = 5;
 // How far up a tag may go to leave a place's name readable (pixels).
 const NAME_LIFT = 80;
@@ -495,14 +495,14 @@ export function createInspect(ctx: InspectContext) {
   /** The view has flown to another land: what the card shows is far behind, though its town may still stand. */
   const leftBehind = () => {
     const at = chosen?.box();
-    return !!at && Math.hypot(at.x - eye.x, at.z - eye.z) > FAR_AWAY;
+    // A wide view (a story's) stands far from what it looks at.
+    return !!at && Math.hypot(at.x - eye.x, at.z - eye.z) > Math.max(FAR_AWAY, 2 * ctx.viewDistance());
   };
   const checkOpen = () => {
     leaveTimer = 0;
     if (!open) return;
     const behind = leftBehind();
-    // A territory's years are known at
-    // once, and the rest once the year's towns stand (many seconds on a slow PC).
+    // A territory's years are known at once, and the rest once the year's towns stand (many seconds on a slow PC).
     if (!behind && open.type !== "territory" && ctx.settling?.()) return void (leaveTimer = window.setTimeout(checkOpen, 300));
     if (!behind && stillThere(open)) return;
     chosen = open = null;

@@ -183,7 +183,7 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
 - **Names, tags and cards (2026-12-23).**
   - *A card closes when what it shows leaves the map* (`checkOpen` in
     `inspect.ts`): asked when the year or the story's people change, and when
-    the camera is 50 km away from it. A territory is judged at once; a building or a person once the
+    the camera is 50 km away from it (or twice as far as a wide view looks). A territory is judged at once; a building or a person once the
     year's towns stand, or as soon as the view is 50 km away from it. A place's
     card closes when the timeline leaves the place's years.
   - *Which name wins.* The names of the map (`sceneLabels.ts`) keep their spot;
