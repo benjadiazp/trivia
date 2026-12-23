@@ -13,7 +13,7 @@ import { castOf, cityProfile, dressOf, townStone } from "./cityProfiles";
 import { createCrowdSteps, type Crowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
-import { buildCityWallSteps, gatesOnRing, wallSpec, type CityWall, type WallLine, type WallSpec } from "./cityWalls";
+import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps, type Court } from "./townPlan";
 import { cityRiver } from "./cityRiver";
 import { mountStairs, wilsonFootprint } from "./monuments";
@@ -359,6 +359,31 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // lanes, their doors on the street (a dense town of the time).
   const streets: Street[] = [];
   const exits: Street[] = [];
+  // What the walls are built from, once the streets have cut the inner walls' gates.
+  const wallOptions = (): WallOptions => ({
+    lines: [
+      { points: poly!, closed: true, inner: false, gates: planGatePoints, house: era.wallHouse ? ctx.project(era.wallHouse.lat, era.wallHouse.lon) : undefined },
+      ...innerLines.map((points, w): WallLine => ({ points, closed: false, inner: true, gates: [...innerPlanGates, ...innerGates[w]] })),
+    ],
+    spec,
+    ground: ctx.groundAt,
+    // The temple mount's retaining walls are the town's wall where the line runs along them.
+    skip: river ? (x, z) => river.inRiver(x, z) : platformBoxes.length ? (x, z) => onPlatform(x, z, 6 * METER) : undefined,
+    delayOf: fallDelay,
+    gateModelWidth: gateModel ? GATE_MODEL_WIDTH : 0,
+    houseWidth: MODELS["rahab-house"].meters[0] * 0.9,
+  });
+  // Where the walls, towers and gates will stand (also in a town whose walls
+  // are left out from afar: its houses are the same). A house is left out
+  // after its draws, so the ones after it stay as they were.
+  let keepOut: ReturnType<typeof wallKeepOut> | null = null;
+  /** Whether a house set down so would reach into the walls (half a metre of terrace round it). */
+  const inWall = (id: string, x: number, z: number, yaw: number, scale: number) => {
+    const m = MODELS[id]?.meters;
+    if (!keepOut || !m) return false;
+    const own = houseShape(id, x, z);
+    return keepOut.hits(x, z, yaw, ((m[0] * scale * (own?.[0] ?? 1)) / 2 + 0.5) * METER, ((m[2] * scale * (own?.[2] ?? 1)) / 2 + 0.5) * METER);
+  };
   const houses: [number, number][] = [];
   let network: ReturnType<typeof networkStats> | null = null;
   // The gates and their way out: the walls' gate pieces, or for an open
@@ -543,6 +568,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           }
         }
     });
+    if (walled) keepOut = wallKeepOut(wallOptions(), gateModel ? [MODELS["city-gate"].meters[0], MODELS["city-gate"].meters[2]] : undefined);
+    yield "keep out";
     // Out of each gate, a road to the nearest highway of the time.
     const highways = ctx.roads().list;
     const outside = (x: number, z: number) => inside(x, z, poly) || ctx.waterAt(x, z);
@@ -587,8 +614,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       yield "9";
       for (const [n, h] of placed.entries()) {
         if (n % 64 === 63) yield "10";
-        houses.push([h.x, h.z]);
         const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(h.kind) ? 0.62 : 1;
+        if (inWall(h.kind, h.x, h.z, h.yaw, h.scale * fit)) continue;
+        houses.push([h.x, h.z]);
         model(h.kind, h.x, h.z, h.yaw, h.scale * fit);
       }
       // The shared courtyards: a wall of field stone to the street with its
@@ -633,18 +661,22 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           if (!inside(x, z, poly) || nearWall(x, z, Math.max(9, half + 6) * METER) || onBuilding(x, z, 5 * METER)) continue;
           if (nearStreet(x, z, 2.5 * METER)) continue;
           const free = !onStairs(x, z, 6 * METER);
-          if (free) houses.push([x, z]);
           // The door faces the lane it stands on.
           const fx = uz * facing;
           const fz = -ux * facing;
-          if (ctx.waterAt(x, z)) continue;
+          if (ctx.waterAt(x, z)) {
+            if (free) houses.push([x, z]);
+            continue;
+          }
           const kind = era.open === "camp" ? "tent" : houseKinds[Math.floor(random() * houseKinds.length)];
           // The houses made in code are full-size family houses (10-13 m):
           // in a crowded town the plots were smaller.
           const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1;
           const yaw = Math.atan2(-fx, -fz) + (random() - 0.5) * 0.3;
           const scale = (0.85 + random() * 0.35) * fit;
-          if (free) model(kind, x, z, yaw, scale);
+          if (!free || inWall(kind, x, z, yaw, scale)) continue;
+          houses.push([x, z]);
+          model(kind, x, z, yaw, scale);
         }
     }
   }
@@ -655,22 +687,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   let wall: CityWall | null = null;
   const wallModels: { inst: ModelInstance; delay: number }[] = [];
   if (walled && !skipWall) {
-    const platformsNow = platformBoxes;
-    const ring: WallLine = { points: poly!, closed: true, inner: false, gates: planGatePoints, house: era.wallHouse ? ctx.project(era.wallHouse.lat, era.wallHouse.lon) : undefined };
-    wall = yield* buildCityWallSteps({
-      lines: [ring, ...innerLines.map((points, w): WallLine => ({ points, closed: false, inner: true, gates: [...innerPlanGates, ...innerGates[w]] }))],
-      spec,
-      ground: ctx.groundAt,
-      // The temple mount's retaining walls are the town's wall where the line runs along them.
-      skip: river
-        ? (x, z) => river.inRiver(x, z)
-        : platformsNow.length
-        ? (x, z) => onPlatform(x, z, 6 * METER)
-        : undefined,
-      delayOf: fallDelay,
-      gateModelWidth: gateModel ? GATE_MODEL_WIDTH : 0,
-      houseWidth: MODELS["rahab-house"].meters[0] * 0.9,
-    });
+    wall = yield* buildCityWallSteps(wallOptions());
     if (wall) {
       yield* wall.occlusion(); // [wall AO hook, row 2] The wall's ambient occlusion, in steps (cityWalls.ts).
       for (const g of gateModel ? wall.gates : [])
@@ -726,7 +743,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         crowded ||= (ox !== hx || oz !== hz) && d < 5 * METER;
       });
       if (crowded) continue;
-      model(yard[Math.floor(random() * yard.length)], x, z, random() * Math.PI * 2);
+      const thing = yard[Math.floor(random() * yard.length)];
+      const turn = random() * Math.PI * 2;
+      if (!keepOut?.hits(x, z, turn, 1 * METER, 1 * METER)) model(thing, x, z, turn);
     }
   }
 

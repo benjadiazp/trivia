@@ -273,3 +273,17 @@ presses, carts, threshing floor, courtyards).
 5. **Order**: slots and grid first with nothing new placed (the fingerprints
    must not change), then the yards and stalls moved over one at a time,
    then new props. All of it in the worker; no renderer in its imports.
+
+### Towns and buildings, third round (2026-12-23)
+
+- **Houses in the walls.** The tapped house seen through a tower was no
+  fault: the glow shows faintly through whatever stands in front
+  (`webgpu/pickGlow.ts`), and only two of Jerusalén's houses touched a tower,
+  by 0.4 m. But houses were kept from the wall's line and not from its
+  towers, which are built later: at 30 E.C., of 125,918 houses in 98 walled
+  towns, 120 reached into a tower or gate (up to 3 m, in Babilonia) and 227
+  into a wall's length. `wallKeepOut` (cityWalls.ts) now works out where the
+  walls will stand before the houses are set down, and a house that would
+  reach in is left out after its draws. All seven years measured: none left.
+  About 0.4 % fewer houses at 30 E.C.; a town that lost one has other yard
+  props and people, its streets are the same.

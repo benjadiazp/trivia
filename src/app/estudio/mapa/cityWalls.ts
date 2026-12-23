@@ -325,6 +325,8 @@ class Geo {
   /** The solid blocks drawn (for the ambient occlusion, vertexAO.ts prismOcclusion). */
   solids: Prism[] = [];
   color = new THREE.Color();
+  /** Nothing is written (a wall only planned). */
+  off = false;
   d = 1e6;
   s = 0;
   a = 0;
@@ -361,6 +363,7 @@ class Geo {
     this.anchor[i] = this.a;
   }
   tri(a: number[], b: number[], c: number[], want: number[]) {
+    if (this.off) return;
     const ux = b[0] - a[0];
     const uy = b[1] - a[1];
     const uz = b[2] - a[2];
@@ -399,6 +402,7 @@ class Geo {
    * bottom and top: its sides face away from its middle, its top up.
    */
   prism(c: XZ[], yb: number[], yt: number[], bottom = false) {
+    if (this.off) return;
     this.solids.push({ c, y0: Math.min(...yb), y1: (yt[0] + yt[1] + yt[2] + yt[3]) / 4 });
     const mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4;
     const mz = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
@@ -500,6 +504,8 @@ export type WallOptions = {
   houseWidth?: number;
   /** Seen from afar only: fewer stations. */
   step?: number;
+  /** Only where everything stands (wallKeepOut): no geometry, no ground read; the build ends there and gives null. */
+  plan?: (collider: WallCollider, gates: CityWall["gates"]) => void;
 };
 
 const BURY = 1.0;
@@ -524,13 +530,14 @@ export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall 
   const all = lines.flatMap((l) => l.points);
   const cx = all.reduce((a, p) => a + p[0], 0) / all.length;
   const cz = all.reduce((a, p) => a + p[1], 0) / all.length;
-  const y0 = o.ground(cx, cz);
+  const y0 = o.plan ? 0 : o.ground(cx, cz);
   const toLocal = (p: XZ): XZ => [(p[0] - cx) / METER, (p[1] - cz) / METER];
-  const ground = (x: number, z: number) => (o.ground(cx + x * METER, cz + z * METER) - y0) / METER;
+  const ground = (x: number, z: number) => (o.plan ? 0 : o.ground(cx + x * METER, cz + z * METER) - y0) / METER;
   const skip = o.skip;
   const step = o.step ?? 4;
   const main = new Geo();
   const detail = new Geo();
+  main.off = detail.off = !!o.plan;
   const pieces: WallPiece[] = [];
   const collider: WallCollider = { segs: [], half: [], boxes: [], minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   const gatesOut: CityWall["gates"] = [];
@@ -1002,6 +1009,10 @@ export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall 
     resume();
   }
 
+  if (o.plan) {
+    o.plan(collider, gatesOut);
+    return null;
+  }
   if (!main.n) return null;
   for (let i = 0; i < collider.segs.length; i += 2) {
     collider.minX = Math.min(collider.minX, collider.segs[i]);
@@ -1090,6 +1101,65 @@ export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall 
   built.ms = ms;
   built.relief = relief;
   return built;
+}
+
+/**
+ * What the walls will take of the ground (their lengths, towers and gates),
+ * known before they are built: a town's houses are set down first, and one
+ * within a tower's block stood through it. The towers' places follow from
+ * the line alone, never from the ground, so the wall built later stands
+ * exactly here. Gives a test for a footprint (middle, turn, half sizes) and
+ * the turned boxes it tests against.
+ */
+export function wallKeepOut(o: WallOptions, gateModel?: [number, number]) {
+  type Box = WallCollider["boxes"][number];
+  const boxes: Box[] = [];
+  const plan = (c: WallCollider, gates: CityWall["gates"]) => {
+    boxes.push(...c.boxes);
+    for (let i = 0, j = 0; i < c.segs.length; i += 4, j++) {
+      const dx = c.segs[i + 2] - c.segs[i];
+      const dz = c.segs[i + 3] - c.segs[i + 1];
+      boxes.push({ x: c.segs[i] + dx / 2, z: c.segs[i + 1] + dz / 2, yaw: -Math.atan2(dz, dx), hw: Math.hypot(dx, dz) / 2, hd: c.half[j] });
+    }
+    // A gate that is a model is no part of the collider: its own footprint (m).
+    if (gateModel) for (const g of gates) boxes.push({ x: g.x, z: g.z, yaw: Math.atan2(g.out[0], g.out[1]), hw: (gateModel[0] * METER) / 2, hd: (gateModel[1] * METER) / 2 });
+  };
+  for (const steps = buildCityWallSteps({ ...o, plan }); !steps.next().done; );
+  // In cells, each box in all it may touch: a town has over a thousand.
+  const CELL = 30 * METER;
+  const cells = new Map<string, Box[]>();
+  const each = (x: number, z: number, r: number, visit: (key: string) => void) => {
+    for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
+      for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) visit(`${i},${j}`);
+  };
+  for (const b of boxes)
+    each(b.x, b.z, Math.hypot(b.hw, b.hd), (key) => {
+      const list = cells.get(key);
+      if (list) list.push(b);
+      else cells.set(key, [b]);
+    });
+  /** Two turned boxes overlap when no side of either separates them. */
+  const overlap = (a: Box, b: Box) => {
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    for (const q of [a, b]) {
+      const o2 = q === a ? b : a;
+      const c = Math.abs(Math.cos(a.yaw - b.yaw));
+      const s = Math.abs(Math.sin(a.yaw - b.yaw));
+      if (Math.abs(dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw)) >= q.hw + o2.hw * c + o2.hd * s) return false;
+      if (Math.abs(dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw)) >= q.hd + o2.hw * s + o2.hd * c) return false;
+    }
+    return true;
+  };
+  return {
+    boxes,
+    hits(x: number, z: number, yaw: number, hw: number, hd: number) {
+      const a: Box = { x, z, yaw, hw, hd };
+      let hit = false;
+      each(x, z, Math.hypot(hw, hd), (key) => (hit ||= !!cells.get(key)?.some((b) => overlap(a, b))));
+      return hit;
+    },
+  };
 }
 
 /** For the walk: is a body of radius r at x, z (world) inside a wall or a tower? */

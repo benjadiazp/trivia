@@ -77,7 +77,6 @@ in budgeted steps, the WebGL path's leftovers).
 - No street reaches Barclay's gate (the nearest is 40 m away); terraces can still cut into a close neighbour; one house stands at Esagila's entrance; Babilonia's palace has three courts of the real five; Jerusalén's temple platform seems to float from some views. Found in wave 1 (2026-12-23). S-M. `monuments.ts`, `townBuild.ts`, `streets.ts`.
 - A town has one style for all ages (Bet-San and Rabá don't look Roman in Roman times). Found in wave 1 (2026-12-23) (content agent). M. `cities.ts`, `townSpec.mjs`.
 - One 621 ms step at -1000 ("towns jerusalen 14", main-thread mode only), unexplained; a WebGPU error for `Line2NodeMaterial` on the phone proxy ("Color target has no corresponding fragment stage output"), not checked against before. Found in wave 1 (2026-12-23). S. probe first.
-- (check first) Jerusalén 30 E.C., by the wall north of the middle: a tapped «Casa de Judea» glows through a wall tower, so a house may stand inside the tower. Main session, 2026-12-22. S. `townBuild.ts`.
 
 ### People and crowds
 
