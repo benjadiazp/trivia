@@ -144,6 +144,7 @@ export function createGrass(ctx: GrassContext) {
     grassCrop: { value: cropTex },
     grassCropColor: { value: cropColorTex },
     grassFade: { value: 1 },
+    grassNear: { value: 1 },
     lifeTime,
   };
   const makeLayer = (layer: { side: number; patch: number; seg: number }, hole: number, crops = false) => {
@@ -206,6 +207,10 @@ export function createGrass(ctx: GrassContext) {
       const fade = 1 - THREE.MathUtils.smoothstep(distance, 0.012, 0.025);
       mesh.visible = fade > 0.01;
       uniforms.grassFade.value = fade;
+      // The thick grass near by only from low down: from some 70 m its 20 m
+      // were a green disc on the sparser grass round it.
+      uniforms.grassNear.value = 1 - THREE.MathUtils.smoothstep(distance, 0.0028, 0.0065);
+      near.visible = uniforms.grassNear.value > 0.01;
       if (!mesh.visible) return false;
       uniforms.grassCenter.value.set(target.x, target.z);
       refill.near(target.x, target.z, PATCH * 0.15);

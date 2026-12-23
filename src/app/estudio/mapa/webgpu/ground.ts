@@ -11,7 +11,7 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 
 /**
@@ -81,8 +81,9 @@ import { weatherGround } from "./weather";
 import { wadiWater } from "./wadis";
 // The fields' mask is BUDGET.fieldMask texels a side (farmland.ts MASK).
 import { BUDGET } from "../memory";
-import { cloudDensity, noise, parting, reliefOn, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
+import { cloudDensity, hash, noise, parting, reliefOn, shared, sharedTexture, skyAt, u, waves, type N } from "./common";
 import { giGround, giGroundFactor } from "./gi"; // [gi hook, row 48]
+import { OASIS_BEND } from "../campOasis";
 import { REFLECT_BUILT, reflectUniforms } from "./reflections"; // [reflections hook, row 48]
 
 /**
@@ -107,6 +108,16 @@ const MODERN = { reach: 2500 * METER, fade: 6500 * METER };
 const soilHue = (moist: N): N => mix(vec3(1.16, 0.98, 0.86), vec3(1.05, 1.04, 0.72), moist) as N;
 /** How strongly wheels have worn a road's ruts here, and how far its two wheels run from its middle: a cart never keeps its line (x: the profile's shift, y: the depth). */
 const wander = (groundN: N): N => vec2(noise(groundN.mul(800)).sub(0.5).mul(0.3).add(noise(groundN.mul(2600).add(5.7)).sub(0.5).mul(0.14)), smoothstep(0.15, 0.55, noise(groundN.mul(260).add(2.9))).mul(0.65).add(0.35)) as N;
+
+/** Galilea's wooded hills (plantScatter.ts GALILEE_HILLS) in world units: where they begin, are whole, stop being whole and end, from west to east (x) and from north to south (z). */
+export const hillsWest: N = uniform(new THREE.Vector4(-3, -2, -1, 0));
+export const hillsNorth: N = uniform(new THREE.Vector4(-3, -2, -1, 0));
+
+/** The middle of Elim's springs (campOasis.ts), world x, z. */
+export const oasisMiddle: N = uniform(new THREE.Vector2(-1e4, -1e4));
+
+/** Where the low shrubs stand as plants (groundCover.ts): the middle of their patch (x, z), how far it reaches, and how much of them shows. */
+export const scrubRound: N = uniform(new THREE.Vector4(0, 0, 1, 0));
 
 /** A finer level's mask (scene.ts holeUnder): which of its tiles are loaded. */
 export type HoleMask = {
@@ -203,17 +214,23 @@ export function roadMaskNodeMaterial() {
   m.maskNode = inside.and(cov.greaterThanEqual(0.5 / 127));
   // Kinds: 0 dirt road, 1 paved road (red, with its bit), 2 track (green),
   // 3 earth street, 4 paved street (blue, with its bit; only the ring's
-  // target has the channel).
+  // target has the channel), 5 ground trodden bare round a hamlet's houses (green: a
+  // patch with a ragged edge, its outline from a seed).
   const kind = info.y;
   const packed = (pavedPast: number) => cov.mul(127).add(0.5).floor().add(select(kind.greaterThan(pavedPast), float(128), float(0))).div(255);
   const r = select(kind.lessThan(1.5), packed(0.5), float(0));
-  const g = select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), cov, float(0));
-  const b = select(kind.greaterThan(2.5), packed(3.5), float(0));
+  const q = p.sub(seg.xy.add(seg.zw).mul(0.5));
+  const turn = atan(q.y, q.x);
+  const lobes = sin(turn.mul(3).add(info.z)).mul(0.1).add(sin(turn.mul(7).add(info.z.mul(2.3))).mul(0.07)).add(sin(turn.mul(13).add(info.z.mul(5.1))).mul(0.04));
+  const patch = clamp(info.x.mul(lobes.add(0.82)).sub(d).div(info.x.mul(0.25)), 0, 1);
+  const g = select(kind.greaterThan(4.5), patch, select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), cov, float(0)));
+  const b = select(kind.greaterThan(2.5).and(kind.lessThan(4.5)), packed(3.5), float(0));
   // Alpha (the ring only): where across the way, 1 on its middle line, 0 at
   // its edges. Max blending keeps the nearest middle where ways meet. The
   // ground paints wheel ruts, a crown and kerbs by it.
   const across = clamp(float(1).sub(d.div(max(info.x, 0.5))), 0, 1);
-  m.colorNode = vec4(r, g, b, across);
+  // A trodden patch: between the ruts and the crown, so neither is painted.
+  m.colorNode = vec4(r, g, b, select(kind.greaterThan(4.5), step(0.01, patch).mul(0.7), across));
   return m;
 }
 const field = {
@@ -436,6 +453,35 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       color.assign(mix(color, soil, grey.mul(near).mul(0.92)));
     });
 
+    // Galilea's hills: the photo there is bare red-brown with lime-green
+    // forests planted on some tops, each ending in a hard line. Under the
+    // woods that stand there on the map both turn to the one olive green of
+    // grass and scrub, in patches; the photo's light and dark stay.
+    const hills = smoothstep(hillsWest.x, hillsWest.y, ground.x)
+      .mul(smoothstep(hillsWest.z, hillsWest.w, ground.x).oneMinus())
+      .mul(smoothstep(hillsNorth.x, hillsNorth.y, ground.y))
+      .mul(smoothstep(hillsNorth.z, hillsNorth.w, ground.y).oneMinus())
+      .mul(max(water, sea).oneMinus())
+      .toVar();
+    const glade: N = float(0).toVar();
+    If(hills.greaterThan(0.01), () => {
+      glade.assign(noise(groundN.mul(22)).mul(0.55).add(noise(groundN.mul(75)).mul(0.45)));
+      const lum = dot(color, vec3(0.3, 0.59, 0.11));
+      const olive = mix(vec3(1.24, 0.98, 0.52), vec3(0.93, 1.08, 0.46), smoothstep(0.3, 0.62, glade));
+      color.assign(mix(color, olive.mul(lum), hills.mul(0.72)));
+    });
+
+    // Elim's springs: damp green ground along the bed they come up in
+    // (campOasis.ts oasisGreen has the same line).
+    const oasis: N = float(0).toVar();
+    const fromOasis = ground.sub(oasisMiddle).div(METER).toVar();
+    If(length(fromOasis).lessThan(140), () => {
+      const bed = abs(fromOasis.y.sub(sin(fromOasis.x.mul(OASIS_BEND)).mul(24)));
+      const out = max(bed, abs(fromOasis.x).sub(44)).add(noise(groundN.mul(900)).sub(0.5).mul(16)).add(noise(groundN.mul(3100)).sub(0.5).mul(7));
+      oasis.assign(smoothstep(12, 34, out).oneMinus());
+      color.assign(mix(color, mix(vec3(0.17, 0.2, 0.07), vec3(0.24, 0.24, 0.1), noise(groundN.mul(1700))), oasis.mul(0.85)));
+    });
+
     // The rivers' own blue: the photo under them is of the land. (Lakes are
     // painted their own colour, and marked in R.)
     // From near: silty shallows along the bank, deeper toward the middle. From
@@ -565,8 +611,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     If(close.greaterThan(0).and(max(water, sea).lessThan(0.5)), () => {
       const steep = nrm.y.oneMinus();
       const sv = kind.b.mul(2).sub(1);
-      const sandK = clamp(sv.negate().mul(1.6), 0, 1);
-      const greenK = clamp(sv.mul(1.4), 0, 1);
+      const sandK = clamp(sv.negate().mul(1.6), 0, 1).mul(oasis.oneMinus());
+      const greenK = max(oasis, clamp(sv.mul(1.4), 0, 1).mul(hills.mul(0.3).oneMinus()), hills.mul(smoothstep(0.25, 0.65, glade).mul(0.5).add(0.2)));
       const f1 = float(1).sub(smoothstep(0.0006, 0.002, px));
       const f2 = float(1).sub(smoothstep(0.00015, 0.0006, px));
       const n30 = noise(groundN.mul(330));
@@ -656,6 +702,28 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       layer(greenW.mul(smoothstep(0.3, 0.6, n30.add(0.25))), grass, tLitter, 0.9);
       layer(greenW.mul(smoothstep(0.62, 0.8, n10.mul(0.6).add(n3.mul(0.4)))).mul(0.85), scrub, tLitter, 0.92);
       layer(dryW.mul(0.42), grass, tLitter, 0.92);
+      // The low shrubs beyond those that stand round the view's centre
+      // (groundCover.ts): dark dots of their size, coming in as those thin
+      // out, so the patch they stand in has no edge to see; gone where a dot
+      // is under a pixel. From low on a hill that is soon, and the shrubs that
+      // stand hide the ground between them: there the ground takes their
+      // colour instead, while the real ones show.
+      const dots = smoothstep(0.00003, 0.00008, px).oneMinus().toVar();
+      const beyond = smoothstep(0.08, 0.5, length(ground.sub(scrubRound.xy)).div(scrubRound.z)).oneMinus().mul(scrubRound.w).oneMinus().toVar();
+      layer(beyond.mul(scrubRound.w).mul(dots.oneMinus()).mul(patchN.mul(0.35).add(0.1)).mul(sandK.oneMinus()).mul(inTown.oneMinus()).mul(rock.oneMinus()).mul(wayAll.oneMinus()), vec3(0.11, 0.125, 0.055), tLitter, 0.95);
+      const scrubK = beyond.mul(dots).mul(sandK.oneMinus()).mul(inTown.oneMinus()).mul(rock.oneMinus()).mul(wayAll.oneMinus()).toVar();
+      If(scrubK.greaterThan(0.01), () => {
+        // One to a cell of 1.9 m, off its middle.
+        const p = groundN.mul(5300).toVar();
+        const cell = floor(p).toVar();
+        const r1 = hash(cell).toVar();
+        const r2 = hash(cell.add(31.7)).toVar();
+        const r3 = hash(cell.add(77.1)).toVar();
+        const wide = r3.mul(r3).mul(0.16).add(0.14);
+        const spot = smoothstep(0.7, 1, length(fract(p).sub(vec2(r1, r2).mul(0.4).add(0.3))).div(wide)).oneMinus();
+        const here = step(fract(r1.mul(7).add(r3.mul(3))), patchN.mul(0.6).add(0.1));
+        layer(spot.mul(here).mul(scrubK).mul(0.85), mix(vec3(0.075, 0.09, 0.028), vec3(0.15, 0.17, 0.095), step(0.55, r2)), tLitter, 0.95);
+      });
       layer(scree, gravel, tSoil, 0.85);
       layer(sandW, sandC, tSand, 0.88);
       layer(rock, stone, tRock, 0.7);

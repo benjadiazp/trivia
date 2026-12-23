@@ -17,7 +17,7 @@ function plan() {
   // The springs come up along a bend of the wadi's bed, a little to either side.
   for (let i = 0; i < SPRINGS; i++) {
     const u = (i + 0.5) / SPRINGS - 0.5;
-    springs.push({ e: u * 116 + (random() - 0.5) * 5, s: Math.sin(u * 5.2) * 24 + (i % 2 ? 1 : -1) * (5 + random() * 7), r: 1.6 + random() * 1.7 });
+    springs.push({ e: u * 116 + (random() - 0.5) * 5, s: Math.sin(u * 116 * OASIS_BEND) * 24 + (i % 2 ? 1 : -1) * (5 + random() * 7), r: 1.6 + random() * 1.7 });
   }
   const palms: { e: number; s: number; yaw: number; size: number }[] = [];
   // The palms crowd round the water, each with room for its trunk.
@@ -34,6 +34,11 @@ function plan() {
 }
 let made: ReturnType<typeof plan> | null = null;
 const oasis = () => (made ??= plan());
+
+/** The bed the springs come up along bends as a sine: radians a metre east. */
+export const OASIS_BEND = 5.2 / 116;
+/** How green the ground is there (0-1), `e`, `s` metres from the camp's middle: as webgpu/ground.ts paints it, without its ragged edge. */
+export const oasisGreen = (e: number, s: number) => (Math.abs(e) > 90 || Math.abs(s) > 70 ? 0 : 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(s - Math.sin(e * OASIS_BEND) * 24), Math.abs(e) - 44), 12, 34));
 
 /** Whether a point (metres from the camp's middle) is in a pool or on its bank. */
 export const inSpring = (e: number, s: number) => oasis().springs.some((q) => Math.hypot(q.e - e, q.s - s) < q.r + 1.5);

@@ -867,38 +867,109 @@ function tannery(level: number) {
   return part(b);
 }
 
+/** How high the quarry's floor is where its worker stands, over the ground of its middle (metres). */
+export const QUARRY_FLOOR = 1.02;
+
 /**
- * A quarry: the hillside cut back in steps, squared blocks waiting beside
- * their chips (1 Reyes 5:17; 6:7). Its back (-z) goes into the slope, whose
- * ground (which can't be dug) comes up to about the top step there.
+ * A quarry: a rock face cut back in benches into the slope, round a floor
+ * of trodden chips, and their heap falling down the hillside (1 Reyes 5:17;
+ * 6:7; Perspicacia, «Cantera»). The ground can't be dug, so the floor is
+ * raised instead: it is level with the hill at the foot of the face, and
+ * the waste heaped in front holds it. Its back (-z) goes into the slope (which
+ * rises 0.4 to 0.55): one smooth cap of weathered rock runs from the top of
+ * the face into the hill, so no block ends in a wedge on the slope.
  */
 function quarry(level: number) {
   const b = new Builder(7317);
   // Light enough to be drawn as bare rock, not as laid stones (masonry.ts).
-  const tone = ["#ccbd9a", "#d2c4a3", "#c8b996", "#cfc09d"];
-  const n = level === 2 ? 3 : 6;
-  const w = 13 / n;
-  // Three steps; each stretch cut to a slightly different depth and height.
+  const fresh = ["#d8ccae", "#d2c4a3", "#dcd1b6", "#cfc09d"];
+  // Darker, for the masonry's earth: what the weather and feet have worn.
+  const worn = ["#a5936f", "#ab9975", "#a08e6b"];
+  const pick = (list: string[]) => list[Math.floor(b.rnd() * list.length) % list.length];
+  const W = 6.9;
+  // The face curves round the floor: deepest in the middle, its two ends lower and further out.
+  const crest = (x: number) => 3.4 - 2.6 * Math.min(1.3, Math.abs(x) / W) ** 2;
+  const n = level === 0 ? 11 : level === 1 ? 8 : 5;
   for (let i = 0; i < n; i++) {
-    const x = -6.5 + i * w;
-    const cut = b.rnd() < 0.4 ? 0.7 : 0;
-    b.box(x, -3, -6, x + w, 1.95 + b.rnd() * 0.3, -3.2, tone[i % 4], 0.05);
-    b.box(x, -3, -3.2, x + w, 1.25 - cut * 0.5, -1.4 + b.rnd() * 0.4, tone[(i + 1) % 4], 0.05);
-    if (level < 2) b.box(x, -3, -1.4, x + w, 0.55 - cut * 0.4, 0.2 + b.rnd() * 0.5, tone[(i + 2) % 4], 0.05);
+    const x0 = -W + (i * 2 * W) / n;
+    const x1 = -W + ((i + 1) * 2 * W) / n;
+    const side = Math.min(1, Math.abs(x0 + x1) / 2 / W);
+    const foot = -3 + 3.9 * side ** 2.4 + (b.rnd() - 0.5) * 0.5;
+    const top = Math.min(crest(x0), crest(x1));
+    // The top bench under the hill's own surface, then the benches down to the floor.
+    b.box(x0, -3, foot - 3, x1, top, foot - 1.15, pick(fresh), 0.05);
+    b.box(x0, -3, foot - 1.2, x1, top - 0.8 - b.rnd() * 0.2, foot - 0.45 + b.rnd() * 0.2, pick(fresh), 0.05);
+    if (level === 2) continue;
+    // The lowest bench: some of its blocks already taken, the next ones parted by the channels cut round them.
+    if (side > 0.8 || b.rnd() < 0.32) continue;
+    b.box(x0 + 0.09, -3, foot - 0.5, x1 - 0.09, 1.15 + 0.72 + b.rnd() * 0.12, foot + 0.55, pick(fresh), 0.05);
   }
-    if (level === 2) return part(b);
-  // Trenches cut round a block still in the rock.
-  b.box(-2.3, 0.3, -1.2, -0.3, 0.95, -0.2, "#d6c9a9", 0.03);
-  // Blocks cut free, and chips.
-  const blocks = [[-5, 1.6, 1.8, 0], [-2.9, 2.3, 1.7, -0.2], [0.9, 2.2, 2, -0.15], [3.9, 2.4, 1.8, -0.3]];
-  for (const [x, z, len, top] of blocks) b.box(x, -1.8, z, x + len, top, z + 0.85, tone[Math.floor(b.rnd() * 4)], 0.05);
+  // The cap: over the benches' tops, back to where the hill has risen past it, and down at both ends.
+  const E = W + 1.6;
+  const m = level === 2 ? 6 : 12;
+  const front = (x: number) => -3 + 3.9 * Math.min(1, Math.abs(x) / W) ** 2.4 - 1.5;
+  const cap = (x: number, k: number): number[] => {
+    const y = crest(x);
+    const z0 = front(x);
+    const back = Math.min(z0 - 1, -y / 0.38 - 1.2);
+    return [x, y + 0.06 + 0.16 * Math.sin(x * 1.7) * Math.sin(k * 2.2) - (Math.abs(x) > W ? 1.4 * k * 0.5 + 0.7 : 0), z0 + (back - z0) * k];
+  };
+  for (let i = 0; i < m; i++)
+    for (let k = 0; k < 2; k++) {
+      const x0 = -E + (i * 2 * E) / m;
+      const x1 = -E + ((i + 1) * 2 * E) / m;
+      b.face(cap(x0, (k + 1) / 2), cap(x0, k / 2), cap(x1, k / 2), cap(x1, (k + 1) / 2), pick(worn));
+    }
+  // Down into the ground all round the cap: where the hill is gentler than
+  // the cap or falls away, no daylight under its edge.
+  const skirt = (p: number[], q: number[]) => b.face(p, [p[0], -6, p[2]], [q[0], -6, q[2]], q, pick(fresh));
+  for (let i = 0; i < m; i++) skirt(cap(-E + ((i + 1) * 2 * E) / m, 1), cap(-E + (i * 2 * E) / m, 1));
+  for (let k = 0; k < 2; k++) {
+    skirt(cap(-E, (k + 1) / 2), cap(-E, k / 2));
+    skirt(cap(E, k / 2), cap(E, (k + 1) / 2));
+  }
+  // The floor and the waste heaped before it.
+  const rows = level === 2 ? [-3.4, 1.4, 4.6, 8.2] : [-3.4, -1.2, 1, 2.4, 3.7, 5.2, 6.8, 8.4];
+  const cols = level === 2 ? 4 : level === 1 ? 6 : 10;
+  const lip = 2.4;
+  const heap = (x: number, z: number) => {
+    const u = Math.abs(x) / W;
+    // Its edge wanders, and it falls away to both sides past the rock's ends.
+    const out = Math.max(0, z - lip + 0.8 * Math.sin(x * 0.9 + 1) + 1.6 * u * u);
+    const beside = THREE.MathUtils.smoothstep(z, 0, 1.6) * THREE.MathUtils.smoothstep(u, 0.3, 1.05) * 2.7;
+    return 1.12 - 0.07 * (z + 1) - out * (0.6 + 0.25 * u * u) - beside + (out > 0.1 ? 0.1 * Math.sin(x * 1.3 + z * 0.8) : 0);
+  };
+  for (let r = 0; r + 1 < rows.length; r++)
+    for (let c = 0; c < cols; c++) {
+      const x0 = -W + 0.2 + (c * (2 * W - 0.4)) / cols;
+      const x1 = -W + 0.2 + ((c + 1) * (2 * W - 0.4)) / cols;
+      const p = (x: number, z: number) => [x, heap(x, z), z];
+      b.face(p(x0, rows[r]), p(x0, rows[r + 1]), p(x1, rows[r + 1]), p(x1, rows[r]), rows[r + 1] <= lip ? pick(["#b3a17c", "#b8a681"]) : pick(worn));
+    }
+  // Its toe and its sides too, where the slope falls faster than the heap.
+  const edge = W - 0.2;
+  const toe = rows[rows.length - 1];
+  const on = (x: number, z: number) => [x, heap(x, z), z];
+  for (let c = 0; c < cols; c++) skirt(on(-edge + (c * 2 * edge) / cols, toe), on(-edge + ((c + 1) * 2 * edge) / cols, toe));
+  for (let r = 0; r + 1 < rows.length; r++) {
+    skirt(on(-edge, rows[r]), on(-edge, rows[r + 1]));
+    skirt(on(edge, rows[r + 1]), on(edge, rows[r]));
+  }
+  // Squared blocks waiting on the floor, one of them on another, one on its rollers.
+  const block = (x: number, z: number, long: number, deep: number, high: number, lift = 0) => b.box(x, heap(x + long / 2, z + deep / 2) - 0.15 + lift, z, x + long, heap(x + long / 2, z + deep / 2) + high + lift, z + deep, pick(fresh), 0.05);
+  block(-4.6, 0.3, 1.9, 0.9, 0.8);
+  block(-4.4, 0.35, 1.5, 0.8, 0.7, 0.8);
+  block(2.6, 0.2, 2, 0.95, 0.85);
+  if (level === 2) return part(b);
+  block(-2.1, 1.1, 1.5, 0.8, 0.72);
+  for (const x of [-1.9, -1.35, -0.85]) b.box(x, heap(x, 1.5) - 0.02, 0.85, x + 0.16, heap(x, 1.5) + 0.14, 2.15, "#7a5f3f");
   if (level === 0) {
-    // Broken stone where they squared the blocks, downhill (the ground falls there).
-    for (let i = 0; i < 46; i++) {
-      const x = -5.5 + b.rnd() * 11;
-      const z = 1 + b.rnd() * 3.4;
-      const s = 0.12 + b.rnd() * 0.3;
-      b.box(x, -1.6, z, x + s * 1.6, s * 0.55 - z * 0.27, z + s, tone[i % 4], 0.08);
+    // Broken stone down the heap and at the foot of the face.
+    for (let i = 0; i < 70; i++) {
+      const x = -5.2 + b.rnd() * 10.4;
+      const z = i < 12 ? -1.6 + b.rnd() * 2 : 2.2 + b.rnd() * 5;
+      const s = 0.1 + b.rnd() ** 2 * 0.5;
+      b.box(x, heap(x, z) - 0.2, z, x + s * 1.5, heap(x, z) + s * 0.6, z + s, pick(fresh), 0.08);
     }
   }
   return part(b);
@@ -1105,7 +1176,7 @@ add("lime-kiln", "prop", [9, 2.8, 6], limeKiln);
 add("potter-yard", "prop", [10.5, 2.4, 4.6], potterYard);
 add("smithy", "prop", [7.4, 2.95, 4.6], smithy);
 add("tannery", "prop", [12.6, 3.05, 8.6], tannery);
-add("quarry", "prop", [13, 2.3, 10.4], quarry);
+add("quarry", "prop", [14.4, 3.6, 17], quarry);
 add("farmstead", "prop", [12, 5.4, 11], farmstead);
 for (let v = 0; v < 3; v++) add(`cottage-${v}`, "prop", v === 1 ? [7.6, 4.7, 7.4] : [7.6, 3.4, 7.4], (l) => cottage(v, l));
 add("cedar-logs", "prop", [2.6, 1.9, 8], cedarLogs);

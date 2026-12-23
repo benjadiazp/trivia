@@ -1612,6 +1612,8 @@ export async function createMapScene(
     lastCreation = seconds;
     prof.end("creation");
     prof.begin("camp");
+    // Elim's palms and pools stand in every year, but not before Adán.
+    camp.setShown(!today && !pv);
     const campNow = performance.now() / 1000;
     if (camp.update(controls.target, sky.hour, lifeOn && !today, campNow - lastCamp)) requestRender();
     lastCamp = campNow;
@@ -1638,7 +1640,7 @@ export async function createMapScene(
     prof.end("vfx");
     lastVfx = vfxNow;
     prof.begin("roads");
-    if (roads.update(controls.target, distance, towns.version())) requestRender();
+    if (roads.update(controls.target, distance, towns.version(), countryside.trodden())) requestRender();
     // The ancient towns nearest the view, for the ground's natural soil
     // where the photo shows a modern city (webgpu/ground.ts townZones).
     const zonesKey = `${towns.version()}|${Math.round(controls.target.x / 0.5)},${Math.round(controls.target.z / 0.5)}`;

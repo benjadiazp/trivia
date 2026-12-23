@@ -6,10 +6,10 @@
 // copies that grow, drawn indirectly, is left for later: the patches are
 // small, and most copies that don't grow cost only their vertex stage.)
 import * as THREE from "three/webgpu";
-import { Fn, attribute, cos, float, floor, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varying, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, attribute, clamp, cos, float, floor, length, mix, normalize, normalGeometry, normalLocal, normalViewGeometry, positionGeometry, pow, select, sin, smoothstep, step, texture, uv, varying, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { METER } from "../units";
 import { shared, u, type N } from "./common";
-import { dewed, weatherNodes } from "./weather";
+import { dewed, snowLies, weatherNodes } from "./weather";
 import { withSkyVisibility } from "./gi"; // [gi hook, row 48]
 
 type V2 = { value: THREE.Vector2 };
@@ -19,7 +19,7 @@ type Tex = { value: THREE.Texture };
 /** The maps of a patch, read in the vertex stage (no derivatives there). */
 const at = (t: THREE.Texture, p: N): N => (texture(t, p) as N).level(0);
 
-export type GrassUniforms = { grassCenter: V2; grassTexCenter: V2; grassSpan: Num; grassHeight: Tex; grassDensity: Tex; grassCrop: Tex; grassCropColor: Tex; grassFade: Num };
+export type GrassUniforms = { grassCenter: V2; grassTexCenter: V2; grassSpan: Num; grassHeight: Tex; grassDensity: Tex; grassCrop: Tex; grassCropColor: Tex; grassFade: Num; /** How much of the near layer is out: from higher up its thick grass is a green disc. */ grassNear: Num };
 
 /**
  * grass.ts's blades: one layer (`patch` wide, `hole`: what the nearer layer
@@ -35,6 +35,7 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
   const texCenter = shared(g.grassTexCenter, new THREE.Vector2());
   const span = shared(g.grassSpan, 0);
   const fade = shared(g.grassFade, 1);
+  const nearK = shared(g.grassNear, 1);
   const aOffset: N = attribute("aOffset", "vec2");
   const aRand: N = attribute("aRand", "vec4");
   // Set in the vertex stage, read in the fragment one.
@@ -52,15 +53,16 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
     // Shrink toward the patch's edge, so it never shows.
     let e: N = float(1).sub(smoothstep(edge, 0.5, length(rel).add(aRand.y.sub(0.5).mul(0.12))));
     // The far layer leaves out what the near one covers, blending across.
-    if (hole > 0) e = e.mul(smoothstep(hole * 0.8, hole, length(world.sub(center)).add(aRand.x.sub(0.5).mul(hole * 0.2))));
+    if (hole > 0) e = e.mul(smoothstep(nearK.mul(hole * 0.8).sub(0.1 * METER), nearK.mul(hole), length(world.sub(center)).add(aRand.x.sub(0.5).mul(nearK).mul(hole * 0.2))));
     const cropHere: N = at(g.grassCrop.value, uvG);
     // Fewer blades toward the edge too, not only smaller ones: all of them
     // shrinking together drew the patch's round outline from above.
     const thin = crops ? 1 : float(1).sub(smoothstep(hole > 0 ? 0.14 : 0.06, 0.5, length(rel).add(sin(world.x.mul(1900).add(sin(world.y.mul(1300)).mul(2))).mul(sin(world.y.mul(2300))).mul(0.11))).pow(0.6).mul(0.95));
-    const grow = step(aRand.x, crops ? cropHere.r : dens.mul(thin)).mul(e).mul(fade);
+    const ground = at(g.grassHeight.value, uvG).r;
+    // (No wild grass over the snow.)
+    const grow = step(aRand.x, crops ? cropHere.r : hole > 0 ? dens.mul(thin) : dens.mul(thin).mul(nearK)).mul(e).mul(fade).mul(crops ? 1 : snowLies(ground, world).oneMinus());
     const h = (crops ? cropHere.g.mul(aRand.y.mul(0.35).add(0.8)) : aRand.y.mul(aRand.y).mul(0.45).add(0.25)).mul(METER).mul(grow);
     const w = (crops ? aRand.w.mul(0.4).add(0.8) : aRand.w.mul(0.3).add(0.35)).mul(METER).mul(grow);
-    const ground = at(g.grassHeight.value, uvG).r;
     const c = cos(aRand.z);
     const s = sin(aRand.z);
     // The wind: gusts rolling across, and each blade's own flutter.
@@ -110,6 +112,8 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
     const land: N = at(cu.coverLand.value, uvC);
     const ground = at(cu.coverHeight.value, uvC).r;
     const edge = float(1).sub(smoothstep(0.08, 0.5, length(rel).add(aRand.y.sub(0.5).mul(0.25))));
+    // Under the snow the stones, and all but a few shrubs (weather.ts).
+    const bare = snowLies(ground, world).mul(kind === "stone" ? 1 : 0.93).oneMinus();
     const texel = 1 / tex;
     const hx = at(cu.coverHeight.value, uvC.add(vec2(texel, 0))).r.sub(at(cu.coverHeight.value, uvC.sub(vec2(texel, 0))).r);
     const hz = at(cu.coverHeight.value, uvC.add(vec2(0, texel))).r.sub(at(cu.coverHeight.value, uvC.sub(vec2(0, texel))).r);
@@ -124,7 +128,7 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
         .mul(land.r.oneMinus().mul(0.25).add(0.12).add(smoothstep(0.08, 0.35, slope).mul(0.9)))
         .mul(land.g.mul(0.7).oneMinus())
         .mul(land.a.mul(0.65).add(0.35));
-      const grow = step(aRand.x, want).mul(edge).mul(fade);
+      const grow = step(aRand.x, want.mul(bare)).mul(edge).mul(fade);
       const size = pow(aRand.w, 4).mul(0.5).add(0.08).mul(METER).mul(grow);
       const q = p.mul(size);
       tint.assign(select(aRand.y.lessThan(0.15), vec3(0.22, 0.21, 0.2), mix(vec3(0.42, 0.38, 0.32), vec3(0.56, 0.52, 0.45), aRand.y)));
@@ -135,7 +139,8 @@ export function coverNodeMaterial(cu: CoverUniforms, kind: "stone" | "shrub", ma
       .mul(land.g.oneMinus())
       .mul(float(1).sub(land.r.sub(0.45).abs().mul(2)).mul(0.35).add(0.12))
       .mul(float(1).sub(smoothstep(0.3, 0.6, slope)));
-    const grow = step(aRand.x, want).mul(edge).mul(fade);
+    // Fewer toward the edge, not only smaller: the ground paints the rest (ground.ts scrubRound).
+    const grow = clamp(want.mul(edge).mul(bare).sub(aRand.x).mul(14), 0, 1).mul(fade);
     const size = aRand.w.mul(aRand.w).mul(0.8).add(0.35).mul(METER).mul(grow);
     const wide = size.mul(aRand.y.mul(0.6).add(1.1));
     const qx = p.x.mul(wide).add(sin(t.mul(1.3).add(world.x.mul(3000))).mul(p.y).mul(size).mul(0.05));
