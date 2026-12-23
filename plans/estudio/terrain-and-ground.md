@@ -234,3 +234,41 @@ other: dark slashes and slits that flickered as the camera moved. The
 copies (models, cards and stand-ins, webgpu/models.ts originNode) are now
 placed relative to a point by the camera, and their group stands there,
 its matrix worked out on the CPU in doubles. Jerusalén unchanged.
+
+### Terrain, ground and roads, open items (2026-12-22)
+
+- **Relief while zooming.** The symbolic towns' blocks take the relief from
+  a uniform and the journeys' lines are moved in their own buffers. The real
+  cost was the real-size towns: their ground is now kept at full relief
+  (towns.ts `footings`) and only multiplied, and they stand again once the
+  relief rests (220 ms). In a 16 s zoom, in all: setRelief 124-138 -> 45-50
+  ms, the towns' reground 1130-1205 -> 509-541, their finish 1660-1823 ->
+  692-727 (measured at a 400 ms wait and bigger steps).
+  The longest frames did not get shorter: they are shader builds, model
+  placement and crowds. Zoom, 2 runs each: 70 and 71 ms before the branch,
+  71 and 71 with it but without the new looks, 159 and 107 with them; three
+  earlier runs were too noisy to compare (89-428 before, 123-396 after).
+  The looks' part in that is not explained.
+- A flaw found on the way (sceneWarm.ts): a new draw that waited over 1.5 s
+  was shown, then hidden for good by its late warm. The journeys' lines
+  vanished that way once they stopped being made again at every zoom step.
+- **Missing tiles.** A 404 carries its folder's immutable rule (`_headers`
+  can't tell the status). A file that isn't there is asked for once more past
+  the cache; 403/404 is then final, other failures wait 2 s to 1 min, six
+  tries. Checked with a server that fails: 2 requests a file for a 404 (and
+  the tile stands if the second answers), 7 for a lasting 500.
+- **Tiles.** Saved ones are read without writing (last use stamped at most
+  hourly); their mesh is made in the paint worker; heights are copied only
+  under a pad. A fine tile's level goes by the parts no loaded ultra tile
+  covers: at Jerusalén street level its triangles went from 623-657k to
+  492-526k, the same picture. Hills are tested a quarter a frame.
+- NaN for "outside" in the samplers: measured, no garbage saved; left.
+  `buildTerrain`'s arrays were already made in the worker.
+- **Looks.** Town ground takes its moisture from the land round it
+  (townLand), has a ragged edge and is trodden between the houses; the
+  photo's grey is taken out from afar too. Ruts wander, verges break up, the
+  market square is painted, ways bend into gates. Grass thins with no round
+  edge, and dry land has some grass and a few flowers.
+  The looks' GPU cost is not measured: the test that drew frames directly
+  raised "Invalid CommandBuffer" errors in both builds, so its times don't
+  count. To measure on the Mac.

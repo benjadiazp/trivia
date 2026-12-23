@@ -4,7 +4,7 @@
 // createBlockLayer: the symbolic towns) and by the houses' stand-ins past
 // the models' last level (webgpu/models.ts).
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, attribute, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, length, max, min, mix, normalGeometry, positionGeometry, select, sin, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, attribute, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, select, sin, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
 import { MASONRY_ATLAS, MASONRY_INDEX, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { METER } from "../units";
 import { withGi } from "./gi";
@@ -102,7 +102,9 @@ export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
 /**
  * The block layers' material (cities.ts createBlockLayer): copies of a
  * shape, each with its own colour (instance colour), kind (`aKind`) and
- * size (`aSize`, as its instance matrix scales it).
+ * size (`aSize`, as its instance matrix scales it). The symbolic towns' also
+ * have the ground's height under them (`aGround`); `userData.relief` is the
+ * relief's uniform.
  */
 export function blockNodeMaterial(stone = false) {
   // `stone`: the real-size towns. Lit by the same light as the houses (the
@@ -119,6 +121,13 @@ export function blockNodeMaterial(stone = false) {
   // here, so the facade's own colours (doors, hatches) stay as they are.
   const own: N = max(instanceColor, vec3(1e-3));
   if (!stone) {
+    // Each block stands on the ground as the relief draws it now: its matrix
+    // leaves the ground's height out (`aGround`, at full relief) and it is
+    // added here, so a new relief while zooming is one number and no copy is
+    // written again. (three has placed the copy by now: positionLocal.)
+    const relief = uniform(1);
+    m.userData.relief = relief;
+    m.positionNode = positionLocal.add(vec3(0, (attribute("aGround", "float") as N).mul(relief), 0));
     m.colorNode = vec4(facade(own, p, n, s, k).div(own), 1);
     return m;
   }

@@ -29,6 +29,20 @@ function undelta(delta: Int16Array, width: number) {
   return h;
 }
 
+/**
+ * A file whose name carries its hash, asked again past the browser's cache if
+ * it isn't there: a 404 comes with the folder's cache rule (public/_headers
+ * can't tell it apart), so a browser that once asked for a file in the middle
+ * of a deploy kept "not found" for a year. (Self-contained: the worker below
+ * is made from its text.)
+ */
+async function fetchHashed(url: string) {
+  let response = await fetch(url);
+  if (!response.ok) response = await fetch(url, { cache: "reload" });
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return response;
+}
+
 // The ground's files read off the main thread (plans/performance-assessment.md,
 // package 0). Drawing a photo of up to ~25 megapixels into a canvas and
 // reading it back with getImageData took the main thread 80–600 ms each as
@@ -39,13 +53,12 @@ function undelta(delta: Int16Array, width: number) {
 // from a Blob: the bundler's worker loader never started it here, and a
 // file of its own was what the offline cache once kept stale. Where there
 // is no OffscreenCanvas, or it fails, the files are read here as before.
-function terrainWorker(unpackRows: typeof undelta) {
+function terrainWorker(unpackRows: typeof undelta, fetchFile: typeof fetchHashed) {
   const scope = self as unknown as { onmessage: (e: MessageEvent) => void; postMessage(m: unknown, transfer?: Transferable[]): void };
   scope.onmessage = async (e) => {
     const ask = e.data as { id: number; kind: "photo" | "heights"; url: string; width: number };
     try {
-      const response = await fetch(ask.url);
-      if (!response.ok) throw new Error(`${ask.url}: ${response.status}`);
+      const response = await fetchFile(ask.url);
       if (ask.kind === "heights") {
         const stream = response.body!.pipeThrough(new DecompressionStream("gzip"));
         const heights = unpackRows(new Int16Array(await new Response(stream).arrayBuffer()), ask.width);
@@ -73,7 +86,7 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
     fileWorker = null;
     if (typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" && typeof DecompressionStream !== "undefined")
       try {
-        const program = URL.createObjectURL(new Blob([`(${terrainWorker.toString()})(${undelta.toString()});`], { type: "text/javascript" }));
+        const program = URL.createObjectURL(new Blob([`(${terrainWorker.toString()})(${undelta.toString()}, ${fetchHashed.toString()});`], { type: "text/javascript" }));
         fileWorker = new Worker(program);
         fileWorker.onmessage = (e) => {
           const w = asked.get(e.data.id);
@@ -104,12 +117,15 @@ const inWorker = (ask: { kind: "photo"; url: string } | { kind: "heights"; url: 
 export async function fetchHeights(url: string, width: number) {
   const off = inWorker({ kind: "heights", url, width });
   if (off) {
-    const got = await off.catch((e) => (console.warn("terrain worker:", String(e)), null));
+    // Not there (or no network): asking again here would say the same.
+    const got = await off.catch((e) => {
+      if (/: \d{3}$|Failed to fetch|Load failed|NetworkError/.test(String(e))) throw e;
+      console.warn("terrain worker:", String(e));
+      return null;
+    });
     if (got) return got.heights;
   }
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  return unpack(response, width);
+  return unpack(await fetchHashed(url), width);
 }
 
 /** Loads a region's photo into pixels. */
@@ -120,8 +136,7 @@ export async function loadColors(region: Grid & { color?: ColorFile }): Promise<
     const got = await off.catch((e) => (console.warn("terrain worker:", String(e)), null));
     if (got) return { lon: region.lon, lat: region.lat, width: got.width, height: got.height, rgba: got.rgba };
   }
-  const response = await fetch(region.color.file);
-  if (!response.ok) throw new Error(`${region.color.file}: ${response.status}`);
+  const response = await fetchHashed(region.color.file);
   const image = await createImageBitmap(await response.blob(), { colorSpaceConversion: "none" });
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
@@ -796,34 +811,19 @@ export function fineTile(f: FineRegion, key: string) {
  * The fine tile's ground exactly as its mesh draws it (scene units, full
  * relief), edge blending included, so things set on the ground up close
  * stand on what is seen and not on the coarser map. `base` is the ground
- * as the data has it; `y` the ground drawn, which pads.ts may level under
- * great buildings (a copy of `base` until then).
+ * as the data has it; `y` the ground drawn: `base` itself until pads.ts
+ * levels it under great buildings (`own` gives the tile heights of its own
+ * then, `restore` lets them go: few tiles ever have a pad).
  */
-export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int16Array) {
+export function fineGround(f: FineRegion, key: string, heights: FineHeights) {
   const { grid, cols, rows } = fineTile(f, key);
-  const base = new Float32Array(grid.width * grid.height);
-  /** How far under it the mesh is drawn (a lake's bed). */
-  const drop = new Float32Array(grid.width * grid.height);
+  const { base, drop } = heights;
   const lonOf = (px: number) => grid.lon[0] + ((px + 0.5) / grid.width) * (grid.lon[1] - grid.lon[0]);
   const latOf = (py: number) => grid.lat[1] - ((py + 0.5) / grid.height) * (grid.lat[1] - grid.lat[0]);
-  for (let py = 0; py < grid.height; py++)
-    for (let px = 0; px < grid.width; px++) {
-      const lat = latOf(py);
-      const lon = lonOf(px);
-      const h = data[py * grid.width + px];
-      let v = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
-      const d = Math.min(px - 1, cols - px, py - 1, rows - py);
-      if (d < 4) {
-        const t = Math.max(0, d) / 4;
-        v = m.groundY(lat, lon) * (1 - t) + v * t;
-      }
-      base[py * grid.width + px] = v;
-      drop[py * grid.width + px] = m.bedDrop(lat, lon, v);
-    }
-  const y = base.slice();
   // On the mesh's own triangles (every sample, split as the mesh is); null
-  // outside the tile's inner part.
-  const sampler = (heights: Float32Array) => (lat: number, lon: number): number | null => {
+  // outside the tile's inner part. (NaN for "outside" was tried against it,
+  // to make no garbage: ~6 bytes a call either way.)
+  const sample = (heights: Float32Array, lat: number, lon: number): number | null => {
     const fx = ((lon - grid.lon[0]) / (grid.lon[1] - grid.lon[0])) * grid.width - 0.5;
     const fy = ((grid.lat[1] - lat) / (grid.lat[1] - grid.lat[0])) * grid.height - 0.5;
     if (fx < 1 || fy < 1 || fx > cols || fy > rows) return null;
@@ -841,9 +841,47 @@ export function fineGround(m: TerrainMath, f: FineRegion, key: string, data: Int
     const d = at(x0 + 1, y0 + 1);
     return d + (c - d) * (1 - u) + (b - d) * (1 - v);
   };
-  return { grid, base, drop, y, at: sampler(y), baseAt: sampler(base), lonOf, latOf };
+  const ground = {
+    grid,
+    base,
+    drop,
+    y: base,
+    own: () => (ground.y === base ? (ground.y = base.slice()) : ground.y),
+    restore: () => void (ground.y = base),
+    at: (lat: number, lon: number) => sample(ground.y, lat, lon),
+    baseAt: (lat: number, lon: number) => sample(base, lat, lon),
+    lonOf,
+    latOf,
+  };
+  return ground;
 }
 export type FineGround = ReturnType<typeof fineGround>;
+
+/** A tile's ground heights (fineGround's `base`), and how far under it the mesh is drawn (a lake's bed), or null where there is none. */
+export type FineHeights = { base: Float32Array; drop: Float32Array | null };
+export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: Int16Array): FineHeights {
+  const { grid, cols, rows } = fineTile(f, key);
+  const base = new Float32Array(grid.width * grid.height);
+  let drop: Float32Array | null = null;
+  const lonOf = (px: number) => grid.lon[0] + ((px + 0.5) / grid.width) * (grid.lon[1] - grid.lon[0]);
+  const latOf = (py: number) => grid.lat[1] - ((py + 0.5) / grid.height) * (grid.lat[1] - grid.lat[0]);
+  for (let py = 0; py < grid.height; py++)
+    for (let px = 0; px < grid.width; px++) {
+      const lat = latOf(py);
+      const lon = lonOf(px);
+      const h = data[py * grid.width + px];
+      let v = inRift(lat, lon) ? m.yRift(h) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
+      const d = Math.min(px - 1, cols - px, py - 1, rows - py);
+      if (d < 4) {
+        const t = Math.max(0, d) / 4;
+        v = m.groundY(lat, lon) * (1 - t) + v * t;
+      }
+      base[py * grid.width + px] = v;
+      const bed = m.bedDrop(lat, lon, v);
+      if (bed) (drop ??= new Float32Array(grid.width * grid.height))[py * grid.width + px] = bed;
+    }
+  return { base, drop };
+}
 
 /** A fine tile's painted texture and meshes, once its heights are loaded. */
 /** With its normal map (the ground's lighting, see paint). */
@@ -856,7 +894,7 @@ export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: 
   const kind = makeCanvas();
   const normals = new Uint8Array(grid.width * grid.height * 2);
   paint(m, grid, data, canvas, rivers, { fade: false, riverScale: 2.2 * scale, z: 2, colors, kind, coarseSea: true, normals });
-  return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data) };
+  return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data), heights: fineHeights(m, f, key, data) };
 }
 
 /** A fine tile's meshes alone (its pictures kept from before: tileCache.ts). */

@@ -54,7 +54,10 @@ export function grassNodeMaterial(g: GrassUniforms, patch: number, hole: number,
     // The far layer leaves out what the near one covers, blending across.
     if (hole > 0) e = e.mul(smoothstep(hole * 0.8, hole, length(world.sub(center)).add(aRand.x.sub(0.5).mul(hole * 0.2))));
     const cropHere: N = at(g.grassCrop.value, uvG);
-    const grow = step(aRand.x, crops ? cropHere.r : dens).mul(e).mul(fade);
+    // Fewer blades toward the edge too, not only smaller ones: all of them
+    // shrinking together drew the patch's round outline from above.
+    const thin = crops ? 1 : float(1).sub(smoothstep(hole > 0 ? 0.14 : 0.06, 0.5, length(rel).add(sin(world.x.mul(1900).add(sin(world.y.mul(1300)).mul(2))).mul(sin(world.y.mul(2300))).mul(0.11))).pow(0.6).mul(0.95));
+    const grow = step(aRand.x, crops ? cropHere.r : dens.mul(thin)).mul(e).mul(fade);
     const h = (crops ? cropHere.g.mul(aRand.y.mul(0.35).add(0.8)) : aRand.y.mul(aRand.y).mul(0.45).add(0.25)).mul(METER).mul(grow);
     const w = (crops ? aRand.w.mul(0.4).add(0.8) : aRand.w.mul(0.3).add(0.35)).mul(METER).mul(grow);
     const ground = at(g.grassHeight.value, uvG).r;

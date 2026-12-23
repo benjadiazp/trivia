@@ -151,8 +151,8 @@ export function createGrass(ctx: GrassContext) {
   return mesh;
   };
   const near = makeLayer(NEAR, 0);
-  // The near layer thins from 12 m to 20 m out; the far one takes over from about 15 m.
-  const far = makeLayer(FAR, NEAR.patch * 0.45);
+  // The near layer thins out all the way to 20 m; the far one comes in under it from about 8 m.
+  const far = makeLayer(FAR, NEAR.patch * 0.25);
   const crops = makeLayer(CROPS, 0, true);
   // The stalks stand tall enough to cast (webgpu/shadows.ts); the grass only receives.
   crops.userData.casts = true;
