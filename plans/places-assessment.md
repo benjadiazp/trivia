@@ -401,3 +401,15 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   walk in its party, so Lot walks to Dan with Abrán though he was a captive
   there; taking him out of the step would also take it out of his entry in
   the genealogy.
+- **Galacia's border (2026-12-22).** Antioquía de Pisidia and Derbe lie
+  inside Galacia now. Corrected by `plans/research/borders/scripts/correct.mjs`
+  and explained in `plans/research/borders.md`; `check:mapa` fails if
+  Antioquía, Iconio, Listra or Derbe leaves the province.
+  - Antioquía: the map's own dotted line (Perspicacia, «Asia Menor. Nombres
+    de las provincias romanas») passes north of it; our tracing had cut
+    through the town's dot. Study note on Hechos 13:14: a city of the
+    province of Galacia. The line passes 6 km north of it.
+  - Derbe: Perspicacia «Derbe» (after 41 E.C. the easternmost city of the
+    province) and «Galacia». This goes against the drawn map, which doesn't
+    print Derbe. The new line, 8 km beyond the town, is a guess: no source
+    draws it.
