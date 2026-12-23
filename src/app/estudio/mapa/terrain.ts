@@ -376,8 +376,8 @@ const STOPS: [number, [number, number, number]][] = [
 ];
 const DESERT = linear("#e6d4a2");
 
-/** The rivers' width on the detailed map and its tiles, in metres per unit of `width`. */
-const RIVER_METRES = 968;
+/** The rivers' width on the detailed map and its tiles, in metres per unit of `width`: half of what it was, still some ten times the Jordán. The detailed map (samples of 440 m) draws none under 545 m, so much less here would jump between its bank and the tiles'. The baptism (stages.ts) stands on this bank. */
+const RIVER_METRES = 484;
 
 /**
  * Whether a point is in a river as painted on the detailed map and its tiles

@@ -54,8 +54,8 @@ const SPOTS: Record<StageScene, { at: LatLon; facing: number }> = {
   ladder: { at: [31.9305, 35.22065], facing: 0 },
   // On open ground just south of Menfis, going toward it.
   chariot: { at: [29.842, 31.2555], facing: 10 },
-  // The river's east bank («al otro lado del Jordán», Juan 1:28), 15 m out.
-  baptism: { at: [32.52, 35.57266], facing: 90 },
+  // The river's east bank («al otro lado del Jordán», Juan 1:28), 15 m out: it moves with the painted width (terrain.ts RIVER_METRES).
+  baptism: { at: [32.52, 35.57009], facing: 90 },
   lazarus: { at: [31.76964, 35.25775], facing: 170 },
   gethsemane: { at: [31.7793, 35.2394], facing: 250 },
   // Looking away from the city, whose walls stand close behind (Juan 19:20).
@@ -68,7 +68,8 @@ const BARE: Record<StageScene, [x: number, z: number, r: number][]> = {
   ladder: [[0, 0, 5]],
   // His way, and the people along it.
   chariot: Array.from({ length: 11 }, (_, i): [number, number, number] => [0, -46 + i * 8, 7.5]),
-  baptism: [],
+  // His way down the bank and back, clear of the reeds.
+  baptism: [[0, 15, 13]],
   lazarus: [[0, 4, 6], [0, 9, 5]],
   gethsemane: [[0, 1, 6.5], [-14, -9, 4]],
   golgotha: [[0, 0, 5], [TOMB[0], TOMB[1] - 6, 7]],
