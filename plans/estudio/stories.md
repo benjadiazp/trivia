@@ -518,7 +518,7 @@ year covers it (`inTown` where it should be in one).
 | El hijo de la viuda | The bier carried out, Jesús touches it, the young man sits up | Lucas 7:12-15 | |
 | Da de comer a 5.000 | Groups seated on green ground, bread shared, twelve baskets | Marcos 6:39-43 | About 150 people stand for all |
 | «Tú eres el Cristo» | Pedro speaks to Jesús, the others round them | Mateo 16:15, 16 | |
-| La transfiguración | Jesús in light, Moisés and Elías speaking with him, the three disciples | Mateo 17:1-8 | The glow; Moisés and Elías appear at a cut. The cloud and the white clothes are not shown |
+| La transfiguración | Jesús in light, Moisés and Elías speaking with him, the three disciples | Mateo 17:1-8 | The glow; night (the three were heavy with sleep, and came down the next day: Lucas 9:32, 37); Moisés and Elías appear at a cut. The cloud and the white clothes are not shown |
 | Zaqueo | Zaqueo up in a sycamore fig, Jesús looks up | Lucas 19:3-5 | |
 | Camino a Emaús | Three walk side by side | Lucas 24:13-15 | The meal is not shown |
 | Llega a Roma | A street, Pablo before a house speaking to people seated, a soldier by him | Hechos 28:16, 30, 31 | That they are at the door and not inside; Timoteo there (Filipenses 1:1, written in Roma) |

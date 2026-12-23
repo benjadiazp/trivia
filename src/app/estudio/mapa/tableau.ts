@@ -9,7 +9,7 @@
 // right. Each of `cast`: a model; where it stands; which way it faces; a clip
 // it holds; `to` [x, z] walked between the seconds `t`. `up` metres over the
 // ground (in a tree); `show` [from, until] the seconds it is there. A name
-// with a "+" is a thing made here (PROPS).
+// with a "+" is a thing made here (PROPS). `night` 0-1: how dark it is.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
@@ -19,7 +19,7 @@ import { METER } from "./units";
 import { floatShip } from "./water";
 
 type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number] };
-type Tableau = { at: [number, number]; facing: number; bare: number; cast: Cast[] };
+type Tableau = { at: [number, number]; facing: number; bare: number; night?: number; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 
 type Context = {
@@ -180,12 +180,13 @@ export function createTableaux(ctx: Context) {
     for (let i = 0; i < N * N; i++) {
       const r = Math.min(1, Math.hypot((i % N) - 31.5, Math.floor(i / N) - 31.5) / 31);
       const k = Math.round(255 * (0.75 * (1 - r) ** 3 + 0.25 * (1 - r) ** 1.3));
-      data.set([k, k, k, 255], i * 4);
+      data.set([255, 255, 255, k], i * 4);
     }
     const map = new THREE.DataTexture(data, N, N);
     map.magFilter = map.minFilter = THREE.LinearFilter;
     map.needsUpdate = true;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: "#fff3d0", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    // Its clear corners cut away: the haze and the bloom would show them as a square.
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, alphaTest: 0.02, fog: false, color: "#a39877", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     group.add(sprite);
     return sprite;
   };
@@ -205,6 +206,15 @@ export function createTableaux(ctx: Context) {
   };
   const lists = new Map<string, ModelInstance[]>();
   const people = (t: Tableau) => t.cast.filter((c) => !c.model.startsWith("+"));
+  // Only those there at the moment: a hidden copy would keep its name tag. The
+  // same people give the same list, since another one is a change to announce.
+  const present = new Map<string, ModelInstance[]>();
+  const shown = (id: string, list: ModelInstance[]) => {
+    const key = id + list.map((o) => (o.visible ? 1 : 0)).join("");
+    let l = present.get(key);
+    if (!l) present.set(key, (l = list.filter((o) => o.visible)));
+    return l;
+  };
   const listOf = (id: string) => {
     let l = lists.get(id);
     if (!l) lists.set(id, (l = people(TABLEAUX[id]).map((c) => ({ model: c.model, position: new THREE.Vector3(), yaw: 0, scale: c.scale ?? 1, dynamic: true, visible: true }))));
@@ -262,7 +272,7 @@ export function createTableaux(ctx: Context) {
         o.ride = c.up ? true : undefined;
         o.clip = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] ? { name: c.clip, start: -n * 1.7 } : undefined;
       }
-      return { list, night: 0 };
+      return { list: shown(id, list), night: t.night ?? 0 };
     },
     /** "@stage", its middle, facing the way it is looked at; "@stageLead", the first of its cast. */
     subject(ref: string, id: string): Subject | null {

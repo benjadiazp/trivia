@@ -515,7 +515,7 @@
       ]
     },
     "roma": {
-      "at": [41.893269, 12.483553], "facing": 225, "bare": 0, "inTown": true,
+      "at": [41.89282, 12.482631], "facing": 330, "bare": 0, "inTown": true,
       "cast": [
         {"model": "pablo", "x": 0, "z": 2.4, "face": 185, "clip": "talk"},
         {"model": "soldier-rome", "x": 1.7, "z": 3.1, "face": 195, "clip": "idle"},
@@ -731,10 +731,10 @@
       ]
     },
     "transfiguracion": {
-      "at": [33.41495, 35.85727], "facing": 20, "bare": 8,
+      "at": [33.41495, 35.85727], "facing": 20, "bare": 8, "night": 0.62,
       "cast": [
         {"model": "jesus", "x": 0, "z": 1.2, "face": 180, "clip": "idle"},
-        {"model": "+glow", "x": 0, "z": 1.05, "face": 0, "up": 1.35, "scale": 6},
+        {"model": "+glow", "x": 0, "z": 1.05, "face": 0, "up": 1.4, "scale": 4.6},
         {"model": "moises", "x": -1.9, "z": 1.5, "face": 110, "clip": "talk", "show": [4.2, 99]},
         {"model": "elias", "x": 1.9, "z": 1.5, "face": 250, "clip": "talk", "show": [4.2, 99]},
         {"model": "pedro", "x": -0.6, "z": -3.4, "face": 10, "clip": "kneel"},
