@@ -77,6 +77,8 @@ export const territoryUniforms = {
   territoryOn: { value: 0 },
   /** 0: the faint everyday look; 1: "Territorios" on. */
   territoryMode: { value: 0 },
+  /** The colours' strength: 1 from above, 0 with the camera near the ground (setEyeHeight). */
+  territoryAbove: { value: 1 },
 };
 
 type Region = { lon: [number, number]; lat: [number, number] };
@@ -215,6 +217,16 @@ export function createTerritories(project: (lat: number, lon: number) => [number
     /** "Territorios": the stronger look. */
     setActive(on: boolean) {
       territoryUniforms.territoryMode.value = on ? 1 : 0;
+    },
+    /**
+     * The camera's height over the ground under it, world units (1 = 10 km).
+     * The wash is a map's colour, for a view from above: from a boat or a
+     * street the hills on the horizon stood in flat tints, one purple beside
+     * a yellow one (worst in the journeys that turn "Territorios" on by
+     * themselves, stories.ts). Gone under 500 m, whole from 2.5 km up.
+     */
+    setEyeHeight(height: number) {
+      territoryUniforms.territoryAbove.value = THREE.MathUtils.smoothstep(height, 0.05, 0.25);
     },
     /** Hover and click light a territory (with "Territorios", and with «¿Qué es esto?» over the faint look). */
     setPicking(on: boolean) {

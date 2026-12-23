@@ -1735,6 +1735,7 @@ export async function createMapScene(
     // over the whole map they would only show their texture, so they fade.
     const farSky = 1 - THREE.MathUtils.smoothstep(distance, 4, 9);
     const midSky = clearSky * farSky;
+    borders.setEyeHeight(camera.position.y - groundY((camera.position.z - z0) / perLat, (camera.position.x - x0) / perLon));
     // Under the cloud cover of the first days, no fair-weather clouds.
     const fair = pv ? 1 - world!.overcast : 1;
     // The heaped clouds fade from atlas heights too (their specks covered
