@@ -14,6 +14,8 @@ const args = process.argv.slice(2);
 let child;
 let restarting = false;
 let stopped = false;
+/** Times it was started again after failing by itself, since the last build. */
+let retries = 0;
 /** Which build is in out/; null while there is none. */
 const build = () => {
   try {
@@ -23,6 +25,7 @@ const build = () => {
   }
 };
 let served = build();
+let rebuilt = false;
 function start() {
   child = spawn(process.execPath, [wrangler, ...args], {
     stdio: "inherit",
@@ -35,6 +38,8 @@ function start() {
       start();
       // It failed in the middle of a build: the watch below starts it again.
     } else if (!stopped && code && args[0] === "dev" && build() !== served) console.log("wrangler stopped while out/ was being built: waiting for the build");
+    // Started again too early (a slow PC still writing or freeing the port).
+    else if (!stopped && code && rebuilt && retries < 3) setTimeout(start, 2000 * ++retries);
     else process.exit(code ?? (signal ? 1 : 0));
   });
 }
@@ -66,6 +71,8 @@ if (args[0] === "dev") {
     last = now;
     if (!now || now === served || still < 3 || restarting) return;
     served = now;
+    rebuilt = true;
+    retries = 0;
     console.log("out/ was built again: starting wrangler again");
     if (!child) return start();
     restarting = true;
