@@ -143,7 +143,8 @@ No Meshy credits, so new people reuse a model that is already rigged.
   Midianite caravans before 1100 a.E.C. (`travel.ts`).
 - **Characters**: Eliseo, Taré (until he dies in Harán), Benjamín (from the
   way to Egypt) and Judá appear in the stories that name them. Débora, Rut,
-  Noemí, Booz and Ana are ready but have no event on the map: only the
+  Noemí and Booz are ready but have no event on the map (Ana has one since
+  2026-12-23): only the
   workbench shows them.
 - **Found on the way and fixed**: the dress code was blended across each
   face and lost its last bits (cloth speckled with other colours), and every
@@ -194,7 +195,8 @@ What the looks rest on (all in our own words):
   hand-over throws or five read-backs in a row fail, its people are stepped
   on the CPU for good, with a warning in the console. Tried by making the
   compile fail: 58 of 60 people walked on.
-- **Not done**: look-at, grabbing, and the flocks on the GPU.
+- **Not done**: grabbing, and the flocks on the GPU (looking: 2026-12-23,
+  below, with the staffs, the elder's middle, the cord and the knots).
 - **What it costs** (Jerusalén, year 30, street level, 1600×900, three runs
   each back to back on a busy machine, against the build before all of
   this): a frame 18.5-22.9 ms before and 17.9-26.4 after, so no difference
