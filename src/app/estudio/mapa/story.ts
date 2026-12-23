@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { storyUniforms } from "./life";
 import { setStoryGrade, setStoryNight, type StoryGrade } from "./sky";
-import { SHIP_DRAFT, setSeaWeather } from "./water";
+import { floatShip, setSeaWeather } from "./water";
 import { FAIR_WEATHER, setWeatherStory, type WeatherMode } from "./weather";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { clipClock } from "./animation";
@@ -23,6 +23,7 @@ import { createGabaon, type GabaonPhase } from "./gabaon";
 import { createBabylon, type Babylon, type BabylonStage } from "./babylon";
 import { createTales, type TaleScene } from "./tales";
 import { createStages, type StageScene, type Stages } from "./stages";
+import { createTableaux } from "./tableau";
 import { JERICHO, sceneSeconds } from "./storyTimes";
 
 type LatLon = [number, number];
@@ -57,6 +58,8 @@ export type Effect =
   // An account staged at its place (stages.ts): Betel, José's chariot, the
   // baptism, Lázaro's tomb, Getsemaní, Gólgota.
   | { type: "stage"; scene: StageScene }
+  // A few people set out at the step's place, in data (tableau.ts, src/data/tableaux.json).
+  | { type: "tableau"; id: string }
   // The picture's colours while the step plays (webgpu/post.ts, «Color»): a
   // mood of the grade or a look of its own, `amount` 0-1 of it.
   | ({ type: "grade"; amount?: number } & StoryGrade)
@@ -112,6 +115,10 @@ export type StoryContext = {
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
   /** The ground as drawn at a world x, z (can stand above the samples groundAt reads). */
   standAt?: (x: number, z: number) => number;
+  /** Whether a river is painted there. */
+  inRiver?: (lat: number, lon: number) => boolean;
+  /** Weathered limestone (webgpu/materials.ts), for the staged tombs. */
+  rock?: () => THREE.Material;
   /** A short line on screen over the scene (the hours passing at Gabaón), or none. */
   note?: (text: string | null) => void;
   /** Strikes Israel's camp (camp.ts) as the march leaves, or lets it stand again (null). */
@@ -163,6 +170,8 @@ class Actors {
     inst.model = model;
     inst.position.copy(pos);
     inst.yaw = yaw;
+    // (A ship's lean, when the copy was one.)
+    inst.tilt = undefined;
     inst.scale = Math.max(1, scale);
     this.used++;
   }
@@ -200,8 +209,15 @@ class Actors {
     void roll;
     // About as long as the old symbol (1.6 units): readable from afar.
     const k = Math.max(1, (s * 1.6) / (30 * METER));
-    // Down in the water to its draft (its keel is at the model's feet).
-    this.put("merchant-ship", pos.clone().setY(pos.y - SHIP_DRAFT * k * METER), yaw, k);
+    this.put("merchant-ship", pos, yaw, k);
+    this.float();
+  }
+  /** Lays the ship on the waves of this frame, down to its draft (water.ts): also while the step stands still. */
+  float() {
+    for (let i = 0; i < this.used; i++) {
+      const o = this.pool[i];
+      if (o.model === "merchant-ship") floatShip(o, o.position.x, o.position.z, o.scale);
+    }
   }
 }
 
@@ -376,6 +392,8 @@ export type StoryPlayer = {
    * it arrived, sized again for the view as the user zooms.
    */
   settle: () => void;
+  /** Once a frame while the sea moves: what floats follows it when the step itself stands still. */
+  afloat: () => void;
   /** When the step playing began (performance.now()), for the music's clock. */
   startedAt: () => number;
   /**
@@ -452,6 +470,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   // played before that: their props were 26-48 ms of the opening.
   let stages: Stages | null = null;
   const stagesMade = () => (stages ??= createStages(ctx));
+  // The steps set out in data (tableau.ts).
+  const tableaux = createTableaux(ctx);
   const altar = createInscribedAltar(ctx);
 
   let running: { step: StoryStep; start: number; resolve: () => void; duration: number; build: Built } | null = null;
@@ -480,6 +500,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     tale?: TaleScene;
     /** An account staged at its place. */
     stage?: StageScene;
+    /** A few people set out at its place (tableau.ts). */
+    tableau?: string;
   };
   const build = (step: StoryStep): Built => {
     const part = step.effects.find((e): e is Extract<Effect, { type: "partSea" }> => e.type === "partSea");
@@ -508,7 +530,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     // its people: they stand at the place, as many as are named. Not a
     // step whose scripted scene (tale, Gabaón, Babilonia) stages its own
     // people, and not a moved step, whose stand-ins would walk the way.
-    const staged = step.effects.some((e) => e.type === "tale" || e.type === "gabaon" || e.type === "babylon" || e.type === "stage");
+    const staged = step.effects.some((e) => e.type === "tale" || e.type === "gabaon" || e.type === "babylon" || e.type === "stage" || e.type === "tableau");
     if (!members.length && travel !== "ship" && !staged && !step.from && named.length) members.push(...company("group").slice(0, named.length));
     members.filter((m) => m.kind === "person").forEach((m, i) => (m.character = named[i]));
     const g = step.effects.find((e): e is Extract<Effect, { type: "gabaon" }> => e.type === "gabaon");
@@ -520,6 +542,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const stage = step.effects.find((e): e is Extract<Effect, { type: "stage" }> => e.type === "stage");
     if (stage) stagesMade().begin(stage.scene);
     return {
+      tableau: step.effects.find((e): e is Extract<Effect, { type: "tableau" }> => e.type === "tableau")?.id,
       stage: stage?.scene,
       tale: tale?.scene,
       gabaon: g?.phase,
@@ -657,7 +680,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     const byRef = (ref: SubjectRef | undefined): Subject => {
       if (ref == null) return placeAt(step.to);
       if (Array.isArray(ref)) return placeAt(ref);
-      const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylonMade().subject(ref, b.babylon)) || (b.tale && tales.subject(ref, b.tale, s / 1.8)) || (b.stage && stagesMade().subject(ref, b.stage));
+      const own = (b.gabaon && gabaon.subject(ref, b.gabaon, s / 1.8)) || (b.babylon && babylonMade().subject(ref, b.babylon)) || (b.tale && tales.subject(ref, b.tale, s / 1.8)) || (b.stage && stagesMade().subject(ref, b.stage)) || (b.tableau && tableaux.subject(ref, b.tableau));
       if (own) return own;
       switch (ref) {
         case "@inscription": {
@@ -920,7 +943,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     }
 
     if (b.walls) jericho(step.to, b.walls, t, live);
-    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylonMade().at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : b.stage ? stagesMade().at(b.stage, t, live) : null;
+    const battle = b.gabaon ? gabaon.at(b.gabaon, t, s / 1.8, live) : b.babylon ? babylonMade().at(b.babylon, t, live) : b.tale ? tales.at(b.tale, t, s / 1.8, live) : b.stage ? stagesMade().at(b.stage, t, live) : b.tableau ? tableaux.at(b.tableau, t) : null;
 
     // Night falls (and lifts at dawn as the sea closes).
     const dark = night ? Math.min(smooth(0, 2.5, t), 1 - smooth(12, 15, t)) : 0;
@@ -970,6 +993,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     babylon?.clear();
     tales.clear();
     stages?.clear();
+    tableaux.clear();
     if (altar.group.visible) {
       altar.clear();
       ctx.note?.(null);
@@ -994,7 +1018,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   // Only a company on its way or a ship is sized by the view; the scripted
   // scenes' people and Jericó's march have a size of their own.
   const rest = (step: StoryStep, b: Built, t: number) => {
-    if ((b.members.length || b.ship) && !b.walls && !b.gabaon && !b.babylon && !b.tale && !b.stage) resting = { step, build: b, t, size: sizeFor(b, true) };
+    if ((b.members.length || b.ship) && !b.walls && !b.gabaon && !b.babylon && !b.tale && !b.stage && !b.tableau) resting = { step, build: b, t, size: sizeFor(b, true) };
   };
   const settle = () => {
     if (!resting || directed()) return;
@@ -1070,9 +1094,14 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     },
     stop,
     settle,
+    afloat() {
+      if (running) return;
+      actors.float();
+      tales.afloat();
+    },
     startedAt: () => running?.start ?? performance.now(),
     /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
-    kit: () => [group, gabaon.group, tales.group, stagesMade().group, altar.group],
+    kit: () => [group, gabaon.group, tales.group, stagesMade().group, tableaux.group, altar.group],
     *hall() {
       const b = babylonMade();
       do yield;
@@ -1085,6 +1114,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       babylon?.dispose();
       tales.dispose();
       stages?.dispose();
+      tableaux.dispose();
       altar.dispose();
       for (const m of [...walls, ...crests, pillar, glow]) m.geometry.dispose();
       for (const m of [wallMaterial, foamMaterial, pillarMaterial, glowMaterial]) m.dispose();

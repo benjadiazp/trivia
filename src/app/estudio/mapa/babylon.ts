@@ -28,8 +28,10 @@
 //
 // Illustration, not from the Bible: the numbers of men and tents, where the
 // camps, the canal and the marsh are, the hall's size and look, the script
-// of the letters, the hours. The hand is not shown: the letters appear
-// (lfb 627 shows a glowing hand). No figures of gods anywhere.
+// of the letters, the hours, and how large and bright the hand is: Daniel 5:5
+// only says that the fingers of a man's hand wrote and that the king saw it
+// (lfb 627 shows it glowing). At life size nobody at the end of a hall of
+// 50 m would see it. No figures of gods anywhere.
 import * as THREE from "three";
 import { createWriting } from "./inscription";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -49,7 +51,7 @@ type XZ = [number, number];
 export type BabylonStage = "secure" | "siege" | "feast" | "writing" | "wade" | "taken" | "dawn";
 export const BABYLON_STAGES: BabylonStage[] = ["secure", "siege", "feast", "writing", "wade", "taken", "dawn"];
 /** The subjects its shots can name (shots.mjs STORY_SUBJECTS). */
-export const BABYLON_SUBJECTS = ["@babylon", "@palace", "@hall", "@writing", "@troops", "@riverbed", "@diversion", "@camp"] as const;
+export const BABYLON_SUBJECTS = ["@babylon", "@palace", "@hall", "@king", "@daniel", "@writing", "@troops", "@riverbed", "@diversion", "@camp"] as const;
 
 // --- The plan --------------------------------------------------------------------
 
@@ -509,6 +511,51 @@ const FEAST = { vessels: 3, write: 9.5, written: 14.5 };
 const READ = { wise: 0, daniel: 7, read: 11, words: [12, 13.6, 15.2, 16.8], meaning: 19 };
 const WADE_T = { start: 0.5, gate: 14, end: 19.5 };
 
+/** A right hand writing, in metres: the index finger out, the others curled round what it would write with. */
+function writingHand() {
+  const parts: THREE.BufferGeometry[] = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const bone = (from: [number, number, number], to: [number, number, number], r0: number, r1: number) => {
+    a.set(...from);
+    b.set(...to).sub(a);
+    const long = b.length();
+    const g = new THREE.CapsuleGeometry(1, 1, 6, 14);
+    const p = g.getAttribute("position");
+    for (let i = 0; i < p.count; i++) {
+      // The capsule's halves to each end, each of its own thickness.
+      const top = p.getY(i) > 0;
+      const r = top ? r1 : r0;
+      p.setXYZ(i, p.getX(i) * r, top ? long + (p.getY(i) - 0.5) * r : (p.getY(i) + 0.5) * r, p.getZ(i) * r);
+    }
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, b.normalize())).translate(a.x, a.y, a.z);
+    parts.push(g);
+  };
+  const finger = (joints: [number, number, number][], r: number) => joints.slice(1).forEach((j, i) => bone(joints[i], j, r * (1 - i * 0.1), r * (0.9 - i * 0.1)));
+  finger([[0.016, -0.094, 0.032], [0.012, -0.05, 0.03], [0.006, -0.02, 0.014], [0, 0, 0]], 0.0092);
+  finger([[0.036, -0.092, 0.034], [0.034, -0.05, 0.026], [0.024, -0.034, 0.004], [0.014, -0.028, -0.006]], 0.0094);
+  finger([[0.055, -0.098, 0.031], [0.054, -0.06, 0.022], [0.046, -0.056, -0.004], [0.042, -0.072, -0.012]], 0.0088);
+  finger([[0.072, -0.108, 0.026], [0.073, -0.076, 0.017], [0.066, -0.076, -0.004], [0.062, -0.09, -0.01]], 0.0076);
+  finger([[0.012, -0.156, 0.012], [-0.014, -0.118, 0.006], [-0.014, -0.082, 0], [-0.003, -0.054, -0.004]], 0.0108);
+  // The palm, its back broad and a little arched; then the wrist and arm.
+  for (const [x0, x1] of [[0.018, 0.022], [0.034, 0.033], [0.05, 0.044], [0.066, 0.055]]) bone([x1, -0.178, 0.016], [x0, -0.098, 0.03 - Math.abs(x0 - 0.04) * 0.12], 0.0165, 0.0125);
+  bone([0.046, -0.36, 0.03], [0.038, -0.178, 0.016], 0.033, 0.0235);
+  const g = mergeGeometries(parts.map((q) => q.toNonIndexed()))!;
+  const p = g.getAttribute("position");
+  const n = g.getAttribute("normal");
+  const colours = new Float32Array(p.count * 4);
+  const skin = new THREE.Color("#d79a6a");
+  for (let i = 0; i < p.count; i++) {
+    // Lit by the lamps behind the one who looks and by the letters it leaves.
+    const k = 0.34 + 0.62 * Math.max(0, n.getX(i) * -0.25 + n.getY(i) * 0.5 + n.getZ(i) * 0.75);
+    colours.set([skin.r * k, skin.g * k, skin.b * k, clamp01((p.getY(i) + 0.33) / 0.12)], i * 4);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colours, 4));
+  g.deleteAttribute("uv");
+  return g;
+}
+
 export function createBabylon(ctx: BabylonContext) {
   const group = new THREE.Group();
   group.visible = false;
@@ -658,8 +705,22 @@ export function createBabylon(ctx: BabylonContext) {
     const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
     // It glows over the dimmed room (webgpu/post.ts).
     m.userData.glow = 0.55;
+    // Only where there are letters: its empty part glowed too, a bright box on the wall.
+    m.alphaTest = 0.02;
     return m;
   });
+  // The hand that writes them (Daniel 5:5): its fingertip at the origin, the
+  // fingers up and into the wall, its back to the hall, fading out at the wrist.
+  const handMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, toneMapped: false });
+  handMat.userData.glow = 0.05;
+  const hand = new THREE.Mesh(writingHand(), handMat);
+  hand.scale.setScalar(8);
+  // Over the letters it has just made.
+  hand.renderOrder = 2;
+  hand.rotation.set(-0.5, 0.15, 0.55, "ZYX");
+  hall.add(hand);
+  /** How far along the canvas (its pixels, from the right) the words reach. */
+  let wordsWide = 1700;
   const writing = letters.mesh;
   writing.position.set(0, 7.2, -HD + 0.1);
   hall.add(writing);
@@ -680,6 +741,7 @@ export function createBabylon(ctx: BabylonContext) {
         c.shadowBlur = 20 + 40 * glow;
         c.fillStyle = "#fff4cf";
         c.fillText(ARAMAIC, width - 70, 190);
+        wordsWide = c.measureText(ARAMAIC).width + 70;
         c.restore();
       }
       if (words > 0) {
@@ -713,9 +775,11 @@ export function createBabylon(ctx: BabylonContext) {
         guestSpots.push({ x, z: z + side * 1.4, yaw: side > 0 ? Math.PI : 0 });
         guests.push(make(NOBLES[(i * 4 + k + (z > 0 ? 3 : 0)) % NOBLES.length]));
       }
-  const king = make("merchant");
+  // Belsasar, told from his guests by his crown and his tag.
+  const king = make("belsasar");
   const wise = Array.from({ length: 5 }, () => make("israelite-elder"));
-  const daniel = make("israelite-elder");
+  // Old by then, in a high official's robes (Daniel 2:48; 5:13).
+  const daniel = make("daniel");
   const army = Array.from({ length: 96 }, () => make("soldier-persia"));
   const guards = Array.from({ length: 8 }, () => make("soldier-babylon"));
   const tents: ModelInstance[] = [];
@@ -890,7 +954,8 @@ export function createBabylon(ctx: BabylonContext) {
     // and stands before it (Daniel 5:7, 8, 13).
     wise.forEach((m, i) => {
       const aside = stage === "writing" ? smooth(READ.daniel - 2, READ.daniel, t) : 0;
-      m.position.copy(hallAt(-6 + i * 3 + aside * 8, -HD + 3 + aside * 5));
+      // (To the west: Daniel comes by the door in the east.)
+      m.position.copy(hallAt(-6 + i * 3 - aside * 8, -HD + 3 + aside * (i % 2)));
       m.yaw = Math.PI - aside * 1.2;
     });
     const dIn = stage === "writing" ? smooth(READ.daniel, READ.read, t) : 0;
@@ -948,6 +1013,15 @@ export function createBabylon(ctx: BabylonContext) {
     const glow = stage === "feast" ? 1 - smooth(FEAST.written, FEAST.written + 2, t) : 0.2;
     writing.visible = shown > 0;
     drawLetters(shown, words, glow);
+    // At the edge of what is written, up and down as it forms the letters.
+    const there = stage === "feast" ? smooth(FEAST.write - 0.9, FEAST.write - 0.1, t) * (1 - smooth(FEAST.written - 0.1, FEAST.written + 0.7, t)) : 0;
+    hand.visible = there > 0.01;
+    if (hand.visible) {
+      const at = Math.min(wordsWide, shown * 2048 + 10);
+      const moving = shown > 0 && shown < 1 ? 1 : 0;
+      hand.position.set(8 - (at / 2048) * 16, 8.15 + moving * (0.42 * Math.sin(t * 7.3) + 0.18 * Math.sin(t * 12.1)), -HD + 0.25);
+      handMat.opacity = there;
+    }
   };
 
   /** The particles and sounds while playing. */
@@ -1014,6 +1088,13 @@ export function createBabylon(ctx: BabylonContext) {
           return fixed(HALL[0], 700);
         case "@hall":
           return () => ({ pos: hallAt(0, 0, 1.6), yaw: Math.PI / 2 });
+        case "@king":
+          return () => ({ pos: hallAt(-HW + 5, 0, 0.9), yaw: Math.PI / 2 });
+        case "@daniel":
+          return (t) => {
+            const k = smooth(READ.daniel, READ.read, t);
+            return { pos: hallAt(lerp(HW + 3, 1, k), lerp(0, -HD + 3.2, k)), yaw: Math.PI };
+          };
         case "@writing":
           // The foot of the wall under the letters, facing into the hall (south).
           return () => ({ pos: hallAt(0, -HD + 0.2, 0.3), yaw: 0 });
@@ -1045,9 +1126,9 @@ export function createBabylon(ctx: BabylonContext) {
     dispose() {
       this.clear();
       ctx.scene.remove(group);
-      for (const m of [shellMesh, innerMesh, windows, flames, writing]) m.geometry.dispose();
+      for (const m of [shellMesh, innerMesh, windows, flames, writing, hand]) m.geometry.dispose();
       furniture?.geometry.dispose();
-      for (const m of [outerMat, innerMat, windowMat, flameMat]) m.dispose();
+      for (const m of [outerMat, innerMat, windowMat, flameMat, handMat]) m.dispose();
       letters.dispose();
     },
   };

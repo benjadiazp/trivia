@@ -410,9 +410,12 @@ export function createGpuWater(ctx: GpuWaterContext) {
   const FEET = 4;
   const hullAArr = Array.from({ length: HULLS }, () => new THREE.Vector4());
   const hullBArr = Array.from({ length: HULLS }, () => new THREE.Vector4());
+  // How much each hull rises toward its bow and its left side.
+  const hullCArr = Array.from({ length: HULLS }, () => new THREE.Vector2());
   const feetArr = Array.from({ length: FEET }, () => new THREE.Vector4());
   const hullA: N = uniformArray(hullAArr, "vec4");
   const hullB: N = uniformArray(hullBArr, "vec4");
+  const hullC: N = uniformArray(hullCArr, "vec2");
   const feetU: N = uniformArray(feetArr, "vec4");
   const writeCuts = (target: THREE.Vector3) => {
     // A story's boats first, then the ships under way near the view.
@@ -422,6 +425,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
       if (c) {
         hullAArr[i].set(c.x, c.z, Math.cos(c.yaw), Math.sin(c.yaw));
         hullBArr[i].set(c.halfLength, c.halfWidth, c.top, c.gunwale);
+        hullCArr[i].set(c.bow, c.side);
       } else hullBArr[i].set(0, 0, 0, 0);
     }
     for (let i = 0; i < FEET; i++) {
@@ -484,17 +488,25 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const h: N = hullB.element(i);
       const rel: N = w.sub(a.xy);
       // Along the hull (its bow toward sin, cos of its yaw) and across it.
-      const along: N = rel.x.mul(a.w).add(rel.y.mul(a.z)).div(max(h.x, 1e-9));
-      const across: N = rel.x.mul(a.z).sub(rel.y.mul(a.w)).div(max(h.y, 1e-9));
+      const ahead: N = rel.x.mul(a.w).add(rel.y.mul(a.z));
+      const aside: N = rel.x.mul(a.z).sub(rel.y.mul(a.w));
+      const along: N = ahead.div(max(h.x, 1e-9));
+      const across: N = aside.div(max(h.y, 1e-9));
+      // Its deck and rail lean with it.
+      const lean: N = hullC.element(i);
+      const rise: N = ahead.mul(lean.x).add(aside.mul(lean.y)).sub(meshOrigin.y);
       const q: N = along.mul(along).add(across.mul(across));
       const on: N = select(h.x.greaterThan(0), 1, 0);
       // Round the hull, under its gunwale (out to nearly three times its
       // size: nearer, a crest just outside hid those aboard from a camera at
       // its side), then inside it under its floor.
+      // Most of what rises over it is taken away, not all: cut off flat, the
+      // waves round a boat ended in a wall with their foam smeared down it.
       const near: N = smoothstep(2, 7, q).oneMinus().mul(on);
-      dy = mix(dy, min(dy, h.w.sub(meshOrigin.y).div(METER)), near);
-      const inside: N = smoothstep(0.7, 1, q).oneMinus().mul(on);
-      dy = mix(dy, min(dy, h.z.sub(meshOrigin.y).div(METER)), inside);
+      dy = dy.sub(max(dy.sub(h.w.add(rise).div(METER)), 0).mul(near).mul(0.75));
+      // (Its rail is wider than its waterline: cut to the rail, a dry trough ran round it.)
+      const inside: N = smoothstep(0.5, 0.85, q).oneMinus().mul(on);
+      dy = mix(dy, min(dy, h.z.add(rise).div(METER)), inside);
     }
     for (let i = 0; i < FEET; i++) {
       const f: N = feetU.element(i);
@@ -599,8 +611,11 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const pull: N = vec2(noise(pm.mul(0.09).add(31)), noise(pm.mul(0.09).add(57))).sub(0.5).mul(3.2).add(vec2(noise(pm.mul(0.45)), noise(pm.mul(0.45).add(13))).sub(0.5).mul(1.3));
       const wakeUv: N = w.add(pull.mul(METER)).sub(wakeBox.xy).div(wakeBox.z);
       const wakeIn = smoothstep(0, 0.04, min(min(wakeUv.x, wakeUv.x.oneMinus()), min(wakeUv.y, wakeUv.y.oneMinus())));
-      const wake: N = (sharedTexture(wakeUniforms.wakeMap, wakeUv, { level: float(0) }) as N).r.mul(wakeIn).mul(wakeBox.w);
-      const slope: N = surf.slope.mul(calmShore).mul(float(1).sub(wake.mul(0.5)));
+      // In lumps with dark water between them, and soon torn apart by a storm's
+      // waves: close astern it was one flat pale patch.
+      const lumps: N = smoothstep(0.28, 0.72, noise(pm.mul(0.8).add(t.mul(0.05))).mul(0.6).add(noise(pm.mul(2.6)).mul(0.4)));
+      const wake: N = (sharedTexture(wakeUniforms.wakeMap, wakeUv, { level: float(0) }) as N).r.mul(wakeIn).mul(wakeBox.w).mul(lumps.mul(0.8).add(0.2)).mul(storm.mul(-0.8).add(1));
+      const slope: N = surf.slope.mul(calmShore).mul(float(1).sub(wake.mul(0.2)));
       const nrm = normalize(vec3(slope.x.negate(), 1, slope.y.negate()));
       const view = normalize(u.camera.sub(vec3(p.x, 0, p.y)));
       // Fresnel (water's index 1.33: 2 % head-on, all at grazing angles).
@@ -859,6 +874,8 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const cam = ctx.camera;
       projScreen.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projScreen);
+      drawnSea.eye.x = cam.position.x;
+      drawnSea.eye.z = cam.position.z;
       const here = bodyOf(target.x, target.z);
       const [lat, lon] = latLon(target.x, target.z);
       const goal = seaWeatherAt(here.id, lat, lon, ctx.hour());
@@ -954,6 +971,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
         // For the boats riding them (water.ts rideHeight).
         drawnSea.hs = waves.height.value;
         drawnSea.peak = jonswap(weather).peak;
+        drawnSea.heightAt ??= (x, z) => waves.heightAt(x / METER, z / METER, lifeTime.value);
       }
       nearOf.value = nearBody === here.id ? 1 : 0;
       if (anyShown) spray.update(cam, target, { x: ox, y: yOf(here), z: oz }, { ...weather, peak: jonswap(weather).peak });
@@ -961,6 +979,7 @@ export function createGpuWater(ctx: GpuWaterContext) {
     },
     dispose() {
       drawnSea.hs = NaN;
+      drawnSea.heightAt = null;
       geometry.dispose();
       for (const b of bodies) (b.mesh.material as THREE.Material).dispose();
       depthWide.dispose();

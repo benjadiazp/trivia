@@ -139,7 +139,45 @@ export function jonswap(w: SeaWeather) {
  * and the peak's angular frequency), for the water nearest the camera; NaN
  * before its first frame.
  */
-export const drawnSea = { hs: NaN, peak: 1 };
+export const drawnSea = {
+  hs: NaN,
+  peak: 1,
+  /** The drawn water's height over its level (metres) at a world x/z now; null before its first frame. */
+  heightAt: null as ((x: number, z: number) => number) | null,
+  /** Where the eye is (world x/z). */
+  eye: { x: 0, z: 0 },
+};
+
+/** How a hull lies on the waves: its middle's height over the still water (metres), and how much it rises toward its bow and toward its left side (metres a metre). */
+export type HullRide = { y: number; bow: number; side: number };
+/**
+ * A hull laid on the waves as drawn (metres: half its length and width): the
+ * plane that fits best the water under seven points of it. A ship held at the
+ * height of its middle by a clock of its own stood over the troughs, its keel
+ * in the air, or in the foam of the crests.
+ */
+export function layOnWaves(x: number, z: number, yaw: number, halfLength: number, halfWidth: number): HullRide {
+  const h = drawnSea.heightAt;
+  if (!h) return { y: 0, bow: 0, side: 0 };
+  const M = 0.0001;
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  const at = (along: number, across: number) => h(x + (sin * along + cos * across) * M, z + (cos * along - sin * across) * M);
+  let sum = 0;
+  let turn = 0;
+  let q = 0;
+  for (const k of [-0.85, -0.42, 0, 0.42, 0.85]) {
+    const along = k * halfLength;
+    const y = at(along, 0);
+    sum += y;
+    turn += y * along;
+    q += along * along;
+  }
+  const w = halfWidth * 0.8;
+  const [left, right] = [at(0, w), at(0, -w)];
+  return { y: (sum + left + right) / 7, bow: turn / q, side: ((left - right) / (2 * w)) * 0.7 };
+}
+/** The lean (ModelInstance.tilt) of what lies so. */
+export const leanOf = (r: HullRide): [number, number] => [-Math.atan(r.bow), Math.atan(r.side)];
 
 /**
  * How far above the still water a floating hull rides (metres): the boats
@@ -151,7 +189,18 @@ export const drawnSea = { hs: NaN, peak: 1 };
  * ride at 0.85 of it, heaving 0.3 of it at the waves' own period. `w`: the
  * weather, for when no waves are drawn.
  */
-export type HullCut = { x: number; z: number; yaw: number; halfLength: number; halfWidth: number; top: number; gunwale: number };
+export type HullCut = {
+  x: number;
+  z: number;
+  yaw: number;
+  halfLength: number;
+  halfWidth: number;
+  /** At the hull's middle; the two rise with its lean (`bow`, `side`: HullRide). */
+  top: number;
+  gunwale: number;
+  bow: number;
+  side: number;
+};
 export type FootCut = { x: number; z: number; r: number; y: number };
 /**
  * Where the drawn water gives way this frame (world units), written by what
@@ -168,27 +217,26 @@ export type FootCut = { x: number; z: number; r: number; y: number };
  */
 export const waterCuts: { hulls: HullCut[]; feet: FootCut[] } = { hulls: [], feet: [] };
 
-/** How deep a merchant ship's keel lies (metres, of the model's 2.4 to its rail): on the surface, its whole hull stood out of the sea. */
-export const SHIP_DRAFT = 1.4;
+/** How deep a merchant ship's keel lies (metres): laden, the sea comes to a little under the pale band along its side. Shallower, all of its hull stood out of the sea. */
+export const SHIP_DRAFT = 2.4;
 // The ships near the view, for the cuts in the waves (nearShips).
 const afloat = new Map<object, { cut: HullCut; seen: number }>();
 /**
- * The height (world units) of a merchant ship's keel on the open sea, set
- * down to its draft and heaving a little with the waves; the drawn waves are
- * kept out of its hull (nearShips). As Jonás's ship (tales.ts): on the middle
- * of the waves, not over their crests, and with half their swing, since 30 m
- * of hull span several.
+ * Lays a merchant ship on the open sea, down to its draft and leaning with
+ * the waves under it (layOnWaves); the drawn waves are kept out of its hull
+ * (nearShips). `size`: how many times life size it is drawn.
  */
-export function floatShip(ship: object, x: number, z: number, yaw: number, seconds: number, phase: number) {
-  const up = rideHeight(seconds, phase);
-  const down = rideHeight(seconds, phase + Math.PI);
-  const line = 0.2 * ((up + down) / 1.7) + (up - down) * 0.25;
+export function floatShip(ship: { position: THREE.Vector3; yaw: number; tilt?: [number, number] }, x: number, z: number, size = 1) {
   const M = 0.0001; // a metre (units.ts; this file is read outside the map too)
+  // Kilometres off its heaving is not seen: down to its draft in still water.
+  const far = Math.hypot(x - drawnSea.eye.x, z - drawnSea.eye.z) > 0.2;
+  const ride = far ? { y: 0, bow: 0, side: 0 } : layOnWaves(x, z, ship.yaw, 13.5 * size, 3.4 * size);
   let a = afloat.get(ship);
-  if (!a) afloat.set(ship, (a = { cut: { x: 0, z: 0, yaw: 0, halfLength: 13.5 * M, halfWidth: 3.4 * M, top: 0, gunwale: 0 }, seen: 0 }));
-  Object.assign(a.cut, { x, z, yaw, top: (line + 0.4) * M, gunwale: (line + 1) * M });
+  if (!a) afloat.set(ship, (a = { cut: { x: 0, z: 0, yaw: 0, halfLength: 0, halfWidth: 0, top: 0, gunwale: 0, bow: 0, side: 0 }, seen: 0 }));
+  Object.assign(a.cut, { x, z, yaw: ship.yaw, halfLength: 13.5 * size * M, halfWidth: 3.4 * size * M, top: (ride.y - 0.3 * size) * M, gunwale: (ride.y + size) * M, bow: ride.bow, side: ride.side });
   a.seen = performance.now();
-  return (line - SHIP_DRAFT) * M;
+  ship.position.set(x, (ride.y - SHIP_DRAFT * size) * M, z);
+  ship.tilt = leanOf(ride);
 }
 /** The cuts of the ships drawn now within a kilometre of a point, the nearest first. */
 export function nearShips(x: number, z: number): HullCut[] {

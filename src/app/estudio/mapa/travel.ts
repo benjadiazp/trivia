@@ -241,8 +241,8 @@ export function createTravel(ctx: TravelContext) {
           const z = v.a[1] + (v.b[1] - v.a[1]) * f;
           if (Math.hypot(x - target.x, z - target.z) > RANGE * 4) continue;
           v.inst.yaw = Math.atan2((v.b[0] - v.a[0]) * (back ? -1 : 1), (v.b[1] - v.a[1]) * (back ? -1 : 1));
-          // In the drawn waves (water.ts), each ship at its own phase.
-          v.inst.position.set(x, floatShip(v.inst, x, z, v.inst.yaw, seconds, v.start * 40), z);
+          // On the drawn waves (water.ts).
+          floatShip(v.inst, x, z);
           next.push(v.inst);
         }
       let changed = next.length !== shown.length;

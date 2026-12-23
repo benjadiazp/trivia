@@ -4,10 +4,13 @@ import { gunzipSync } from "zlib";
 import { events, existsAt, features, journeys, placeById, places, whenOf } from "../src/app/estudio/mapa/atlas.mjs";
 import { ADAN_YEAR, CREATION_PERIODS, TIMELINE, TIMELINE_STEPS, posToYear } from "../src/app/estudio/years.mjs";
 import { formatYear, resolvePeople } from "../src/app/estudio/genealogia/genealogy.mjs";
+import { SPOTS, degreesOf, townAt, townOver } from "../src/app/estudio/mapa/stageSpots.mjs";
 import { shotProblems } from "../src/app/estudio/mapa/shots.mjs";
-import { landmarkProblems } from "./check-landmarks.mjs";
+import { drawableModels, landmarkProblems } from "./check-landmarks.mjs";
 import { territoryProblems } from "./check-territories.mjs";
 import { NARRATION_FILE, narrationSeconds } from "./narration-seconds.mjs";
+const tableaux = JSON.parse(readFileSync(new URL("../src/data/tableaux.json", import.meta.url), "utf8")).tableaux;
+const drawable = drawableModels();
 const townData = JSON.parse(readFileSync(new URL("../src/data/towns.json", import.meta.url), "utf8"));
 
 const people = resolvePeople(JSON.parse(readFileSync(new URL("../src/data/people.json", import.meta.url), "utf8")));
@@ -132,7 +135,7 @@ for (const e of events) {
 
 // Scenes: who travels, and effects that the map knows how to play.
 const TRAVELS = ["none", "single", "pair", "family", "caravan", "crowd", "group", "ship"];
-const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "inscription", "grade"];
+const EFFECTS = ["partSea", "pursuit", "pillar", "night", "wallsFall", "storm", "gabaon", "babylon", "weather", "tale", "stage", "tableau", "inscription", "grade"];
 for (const j of journeys) {
   if (!TRAVELS.includes(j.travel)) problems.push(`${j.id}: travel "${j.travel}" unknown`);
   j.steps.forEach((s, i) => {
@@ -171,6 +174,22 @@ for (const j of journeys) {
       if (e.type === "stage") {
         if (!["ladder", "chariot", "baptism", "lazarus", "gethsemane", "golgotha"].includes(e.scene)) problems.push(`${j.id} step ${i}: stage scene "${e.scene}" unknown`);
         if (s.scene?.scale !== 1) problems.push(`${j.id} step ${i}: a stage step needs scene.scale 1`);
+        // On open ground: a town whose outline grew over it would stand its houses among the people.
+        const over = SPOTS[e.scene] && townOver(e.scene, s.year ?? s.around, townData, places);
+        if (over) problems.push(`${j.id} step ${i}: stage "${e.scene}" stands inside ${over} in ${s.year ?? s.around} (stageSpots.mjs SPOTS)`);
+      }
+      // A few people set out at the place (src/data/tableaux.json).
+      if (e.type === "tableau") {
+        const t = tableaux[e.id];
+        if (!t) problems.push(`${j.id} step ${i}: tableau "${e.id}" unknown`);
+        else {
+          if (s.scene?.scale !== 1 || s.scene?.travel !== "none") problems.push(`${j.id} step ${i}: a tableau step needs scene.scale 1 and travel "none"`);
+          const p = placeById.get(s.place);
+          if (!(Math.hypot(t.at[0] - p.lat, t.at[1] - p.lon) < 0.06)) problems.push(`tableau ${e.id}: not within some 6 km of ${s.place}`);
+          for (const c of t.cast) if (!c.model.startsWith("+") && !drawable.has(c.model)) problems.push(`tableau ${e.id}: model "${c.model}" unknown`);
+          const over = !t.inTown && townAt(t.cast.flatMap((c) => [[c.x, c.z], ...(c.to ? [c.to] : [])]).map((q) => degreesOf(t, q)), s.year ?? s.around, townData, places);
+          if (over) problems.push(`${j.id} step ${i}: tableau "${e.id}" stands inside ${over} in ${s.year ?? s.around}`);
+        }
       }
       // The fall of Babilonia: one of its stages (babylon.ts BABYLON_STAGES).
       if (e.type === "babylon" && !["secure", "siege", "feast", "writing", "wade", "taken", "dawn"].includes(e.stage)) problems.push(`${j.id} step ${i}: babylon stage "${e.stage}" unknown`);

@@ -6,7 +6,7 @@
     "greek-man": {"tunic": [1, 3, 8, 9], "mantle": [2, 7], "shoes": [6], "hair": [5]},
     "roman-woman": {"dress": [3, 7], "mantle": [1, 9], "under": [2, 5], "hair": [0, 8], "shoes": [6]},
     "egyptian-man": {"kilt": [1, 3, 6, 7, 8], "hair": [2]},
-    "levite-priest": {"robe": [1, 2, 5, 7], "sash": [4, 9], "hair": [6]},
+    "levite-priest": {"robe": [1, 2, 5, 7], "sash": [4, 9], "hair": [6], "skin": [0, 3, 8]},
     "jose": {"linen": [0, 4, 5, 7], "collar": [1], "shoes": [6], "hair": [2]},
     "jose-carpintero": {"tunic": [6, 9], "apron": [1, 8], "cloth": [2, 5], "hair": [3]},
     "juan-apostol": {"mantle": [0], "tunic": [2, 4, 5, 6, 7], "shoes": [8], "hair": [1]},
@@ -238,6 +238,29 @@
       "looks": [
         {"coat": "#4a4f5c", "tunic": "#7c2c34", "cloth": "#d9cdb0"}
       ]
+    },
+    "jose-gobernante": {
+      "base": "jose",
+      "looks": [{"linen": "#f4f0e6", "shoes": "#8a6a3a"}],
+      "wears": [{"piece": "chain", "colour": "#e8b83c"}, {"piece": "skirt", "colour": "#f4f0e6"}, {"piece": "sash", "colour": "#efe9da"}]
+    },
+    "zaqueo": {"base": "lucas", "named": true, "looks": [{"mantle": "#7a2f3a", "tunic": "#dcc89a", "bag": "#5a3a22", "hair": "#2c211a"}], "wears": [{"piece": "turban", "colour": "#e0d2ae"}, {"piece": "moneyBag", "colour": "#7a5230"}]},
+    "cleopas": {"base": "lot", "named": true, "looks": [{"coat": "#6f7a4a", "tunic": "#d8c7a0", "cloth": "#efe4c8"}]},
+    "melquisedec": {"base": "noe", "named": true, "looks": [{"robe": "#efe8d6", "cloth": "#e8dcc0", "sash": "#c79a45", "bands": [[0.04, 0.09, 0, "#c79a45"]]}], "wears": [{"piece": "headband", "colour": "#d8a93a"}]},
+    "jose-joven": {"base": "juan-apostol", "looks": [{"mantle": "#cdb58a", "tunic": "#dccba6", "hair": "#2a1c12"}]},
+    "santiago-2": {"base": "isaac", "named": true, "looks": [{"tunic": "#b9a078", "mantle": "#4a5d46", "cloth": "#cbbd98"}]},
+    "muchacho": {"base": "juan-apostol", "looks": [{"mantle": "#e2d8bf", "tunic": "#ece4d0", "hair": "#20150f"}]},
+    "lazaro": {
+      "base": "levite-priest",
+      "named": true,
+      "looks": [{"robe": "#d8caa6", "sash": "#c6b68e", "skin": "#d2c39d", "bands": [[0.1, 1.6, 0.13, "#c8b892"]]}],
+      "wears": [{"piece": "boundHead", "colour": "#dccfad"}, {"piece": "windings", "colour": "#dccfad"}]
+    },
+    "belsasar": {
+      "base": "merchant",
+      "named": true,
+      "looks": [{"robe": "#6a2350", "trim": "#e0b344", "belt": "#c79a35", "cap": "#e0b344", "bands": [[0.2, 0.36, 0, "#d9ae45"], [0.95, 1.0, 0, "#d9ae45"]]}],
+      "wears": [{"piece": "locks", "colour": "#1c1511"}, {"piece": "squareBeard", "colour": "#1c1511"}, {"piece": "shawl", "colour": "#dcb14a"}, {"piece": "royalCap", "colour": "#e6bd55"}]
     }
   }
 }

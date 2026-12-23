@@ -15,6 +15,7 @@ import { createCountryside } from "./countryside"; // [countryside hook, row 29]
 import { inRift as inRiftAt, riverTest } from "./terrain";
 import { METER } from "./models";
 import { stageGround } from "./stages";
+import { tableauGround } from "./tableau";
 import type { buildTerrainOff } from "./terrainPaint";
 import type { GroundLookup } from "./sceneGround";
 import type { FrameWork, WorkHandle } from "./frameWork";
@@ -210,8 +211,9 @@ export function createSceneLand(deps: SceneLandDeps) {
     for (const l of LAKES) if (lat >= l.lat[0] && lat <= l.lat[1] && lon >= l.lon[0] && lon <= l.lon[1]) return groundY(lat, lon) < terrain.yRift(l.level) * deps.relief() + LAKE_RAISE + 0.1 * METER;
     return false;
   };
-  // The bare spots the staged accounts are told on (stages.ts).
-  const onStage = stageGround(terrain.project);
+  // The bare spots the staged accounts are told on (stages.ts, tableau.ts).
+  const [staged, setOut] = [stageGround(terrain.project), tableauGround(terrain.project)];
+  const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z);
   const vegetation = createVegetation({
     ecology,
     farmland,
@@ -306,5 +308,5 @@ export function createSceneLand(deps: SceneLandDeps) {
       });
   }
   disposables.push(cover);
-  return { landAt, ecology, babylonRiver, farmland, countryside, terraceWalls, vegetation, flora, grass, cover };
+  return { inRiver, landAt, ecology, babylonRiver, farmland, countryside, terraceWalls, vegetation, flora, grass, cover };
 }
