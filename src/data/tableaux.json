@@ -749,7 +749,7 @@
       "cast": [
         {"model": "jesus", "x": 0, "z": 1.2, "face": 180, "clip": "idle"},
         {"model": "+glow", "x": 0, "z": 1.05, "face": 0, "up": 1.5, "scale": 3.2},
-        {"model": "moises", "x": -1.9, "z": 1.5, "face": 110, "clip": "talk", "show": [4.2, 99]},
+        {"model": "moises", "x": -1.9, "z": 1.5, "face": 110, "clip": "idle", "show": [4.2, 99]},
         {"model": "elias", "x": 1.9, "z": 1.5, "face": 250, "clip": "talk", "show": [4.2, 99]},
         {"model": "pedro", "x": -1.2, "z": -3.6, "face": 18, "clip": "kneel"},
         {"model": "santiago-2", "x": 0.95, "z": -4.0, "face": 350, "clip": "pray"},

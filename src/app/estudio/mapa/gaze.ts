@@ -27,9 +27,12 @@ const wanted = new Map<ModelInstance, THREE.Vector3>();
 type Turn = { yaw: number; pitch: number; vy: number; vp: number };
 const turns = new Map<ModelInstance, Turn>();
 
+// ?miradas=0: nobody looks at anything, to compare a scene and what it costs.
+const OFF = typeof location !== "undefined" && new URLSearchParams(location.search).get("miradas") === "0";
+
 /** `who` looks at this point of the map (copied), until told otherwise; null: at nothing. */
 export function lookAt(who: ModelInstance, at: THREE.Vector3 | null) {
-  if (!at) wanted.delete(who);
+  if (!at || OFF) wanted.delete(who);
   else (wanted.get(who) ?? wanted.set(who, new THREE.Vector3()).get(who)!).copy(at);
 }
 /** Nobody looks at anything (each head eases back, or goes with its copy). */
