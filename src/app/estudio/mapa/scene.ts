@@ -578,6 +578,12 @@ export async function createMapScene(
     detail: terrain.meta.regions.detail,
     depthAt: (lat, lon) => {
       const h = terrain.heightAt(lat, lon);
+      // A lake's edge cells are part hillside in these coarse heights and
+      // read up to some metres over its surface: taken for land, they were
+      // holes in the lake (off Genesaret and Capernaúm, the ground's flat
+      // blue paint in them). Its surface can go there: where the ground as
+      // drawn is over it, the ground hides it.
+      if (inRiftAt(lat, lon) && LAKES.some((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1] && h <= l.level + 8)) return 150;
       if (!terrain.waterAt(h, lat, lon)) return 0;
       // The lakes' depth isn't in the data (it records their surface).
       return inRiftAt(lat, lon) ? 150 : Math.max(6, -h);
