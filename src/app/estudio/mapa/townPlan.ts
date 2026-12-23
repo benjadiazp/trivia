@@ -15,6 +15,7 @@ import townData from "@/data/towns.json";
 import { METER } from "./units";
 import { phaseOf, restyled, townSpec } from "./townSpec.mjs";
 import { pointGrid, type Street } from "./streets";
+import { gapBetween, type Box } from "./townStanding";
 import type { Style } from "./cities";
 
 type LatLon = [number, number];
@@ -507,3 +508,131 @@ export function* packHousesSteps(o: PackOptions) {
   for (let i = out.length - 1; i >= 0; i--) if (!out[i].kind) out.splice(i, 1);
   return out;
 }
+
+/**
+ * The houses of a town on a grid: two rows back to back between each lane and
+ * the next, their doors on the lane. Each house takes the plot it needs: the
+ * next one starts at its wall, and where the room is short (the row behind, a
+ * cross street) a smaller one of its kind stands there, or none. With plots
+ * of one width whatever stood on them, most houses of a Greek town stood in
+ * their neighbour and half of them in the street (npm run check:casas).
+ */
+type RowOptions = {
+  middle: XZ;
+  /** The lanes' way (a unit vector), how far they reach from the middle, how far apart they lie, how wide they are and how they bend. */
+  along: XZ;
+  extent: number;
+  lane: number;
+  width: number;
+  bend: (u: number, v: number) => number;
+  streets: Street[];
+  /** The points of those streets. */
+  near: ReturnType<typeof pointGrid>;
+  random: () => number;
+  kinds: string[];
+  /** One house each so much of a row, open lots counted. */
+  pitch: number;
+  /** A kind at a scale, standing at x, z: the scale to draw it at, its sides as modelled and half its sides as it is drawn there. */
+  size: (kind: string, scale: number, x: number, z: number) => { scale: number; w: number; d: number; hw: number; hd: number };
+  open: (x: number, z: number) => boolean;
+};
+export type RowHouse = Box & { kind: string; scale: number };
+export function* rowHousesSteps(o: RowOptions): Generator<unknown, RowHouse[], undefined> {
+  const { random, streets, lane } = o;
+  const [cx, cz] = o.middle;
+  const [ux, uz] = o.along;
+  const out: RowHouse[] = [];
+  const CELL = 20 * METER;
+  const cells = new Map<string, RowHouse[]>();
+  const cellOf = (x: number, z: number) => [Math.floor(x / CELL), Math.floor(z / CELL)];
+  /** What a house would stand in: another, a street or nothing. */
+  const hits = (b: Box): "house" | "street" | null => {
+    const [a, c] = cellOf(b.x, b.z);
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) for (const h of cells.get(`${a + i},${c + j}`) ?? []) if (gapBetween(b, h) < 0.1 * METER) return "house";
+    // Out of the streets, at their points and halfway to the next.
+    const cos = Math.cos(b.yaw);
+    const sin = Math.sin(b.yaw);
+    let ok = true;
+    o.near.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 5 * METER, (s, i) => {
+      if (!ok) return;
+      const { points, width } = streets[s];
+      const [px, pz] = points[i];
+      const [qx, qz] = points[i + 1] ?? points[i];
+      for (const t of [0, 0.5]) {
+        const dx = px + (qx - px) * t - b.x;
+        const dz = pz + (qz - pz) * t - b.z;
+        if (Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - b.hw), Math.max(0, Math.abs(dx * sin + dz * cos) - b.hd)) < width / 2) ok = false;
+      }
+    });
+    return ok ? null : "street";
+  };
+  // Half the ground between two lanes: what a house may take in depth, so that the row behind has its own.
+  const deep = (lane - o.width) / 2 - 0.6 * METER;
+  const e = 2 * METER;
+  /** A house whose near wall is at u, on the row's side of the lane v; how far along its far wall is, or what is in the way. */
+  const place = (u: number, v: number, back: boolean): number | "house" | "street" => {
+    const kind = o.kinds[Math.floor(random() * o.kinds.length)];
+    const drawn = 0.85 + random() * 0.35;
+    const turn = (random() - 0.5) * 0.08;
+    const set = (0.3 + random() * 0.4) * METER;
+    const whole = o.size(kind, 1, 0, 0);
+    let why: "house" | "street" = "street";
+    for (const scale of [Math.max(SMALLEST, Math.min(drawn, deep / whole.d)), SMALLEST]) {
+      const at = u + (whole.w * scale) / 2;
+      const off = o.width / 2 + set + (whole.d * scale) / 2;
+      const vv = v + o.bend(at, v) + (back ? lane - off : off);
+      const x = cx + ux * at - uz * vv;
+      const z = cz + uz * at + ux * vv;
+      if (!o.open(x, z)) return "street";
+      // The door to its lane, square to it where it bends.
+      const slope = Math.atan((o.bend(at + e, v) - o.bend(at - e, v)) / (2 * e));
+      const face = back ? 1 : -1;
+      const { hw, hd, scale: k } = o.size(kind, scale, x, z);
+      const b: RowHouse = { kind, scale: k, x, z, yaw: Math.atan2(-uz * face, ux * face) - slope + turn, hw, hd };
+      const hit = hits(b);
+      if (hit) {
+        why = hit;
+        continue;
+      }
+      out.push(b);
+      const key = cellOf(x, z).join();
+      const list = cells.get(key);
+      if (list) list.push(b);
+      else cells.set(key, [b]);
+      return at + hw;
+    }
+    return why;
+  };
+  for (let v = -o.extent; v <= o.extent; v += lane) {
+    // The two rows together, so that neither takes all the room.
+    const next = [-o.extent, -o.extent];
+    // Houses still owed to each row for the ground it has gone past.
+    const owed = [0, 0];
+    for (let n = 1; ; n++) {
+      if (n % 32 === 0) yield "rows";
+      const r = next[0] <= next[1] ? 0 : 1;
+      const u = next[r];
+      if (u > o.extent) break;
+      const end = place(u, v, r === 1);
+      if (typeof end === "string") {
+        next[r] = u + 2 * METER;
+        if (end === "house") owed[r] += (2 * METER) / o.pitch;
+        continue;
+      }
+      // Wall to wall with the next, or an open lot between when the row has more than its share.
+      next[r] = end + (0.15 + random() * 0.5) * METER;
+      owed[r] += (next[r] - u) / o.pitch - 1;
+      if (random() < -owed[r]) {
+        const lot = LOT * (0.6 + random() * 0.8);
+        next[r] += lot;
+        owed[r] += lot / o.pitch;
+      }
+    }
+  }
+  return out;
+}
+/** The smallest a house is drawn (its door still lets a person in). */
+const SMALLEST = 0.8;
+/** An open lot between two houses of a row. */
+const LOT = 8 * METER;
