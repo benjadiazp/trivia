@@ -25,8 +25,16 @@ bench runs.
 
 Scripts are named through source maps when the build has them:
 `MAP_SOURCEMAPS=1 npm run build`, or `MAP_PROFILE=1 npm run build` for an
-unminified profiling build. For a build served from another directory with
+unminified profiling build. With that one, `--probe` and `--profile` also list
+the lines where the busiest functions, and those named `render`, spend their
+own time. `--timers` (with `--first-minute` or `--hitch`) lists the
+`setTimeout` callbacks of 5 ms and more with who set them. For a build served from another directory with
 `--url`, pass `--build-dir <its project dir>`.
+
+`poses.mjs`, `towns.mjs`, `shots.mjs`, `probe.mjs` and the bench pose the camera
+with `../camera.mjs`: `await B.pose(...)` waits until the town and the tiles
+under it are in, poses again, and says `settled: false` when that took over 2
+minutes.
 
 The tools also run alone (`node scripts/bench-map/perf/hitch.mjs --url … --view storm`).
 `fmshow.mjs <json>` and `show.mjs <json>` print a saved run again;

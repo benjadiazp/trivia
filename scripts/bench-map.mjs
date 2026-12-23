@@ -57,6 +57,7 @@
 //                                 allocations, every GPU texture and buffer
 //   --hitch storm,story,cine,year,new-era,fly,gabaon   the freeze after an action
 //                                 (--profile: with a JS CPU profile of it, its functions named)
+//   --timers (with --first-minute or --hitch)   setTimeout callbacks of 5 ms and more, and who set them
 //   --load none,4g,slow           load timings with the network throttled
 //   --shots 3km,1km,calle,babilonia   screenshots at fixed poses (PNG in bench/results),
 //                                 to compare two builds by eye; --js "…" runs in the page first
@@ -638,7 +639,7 @@ async function main() {
           } catch (e) {
             if (e.fatal) throw e; // software drawing: every other scenario would fail the same way
             // What the page showed (e.g. the map's own «no pudo preparar los gráficos»).
-            const shown = await Promise.race([page.eval(`document.body?.innerText.replace(/\s+/g, " ").slice(0, 200)`).catch(() => null), sleep(3000).then(() => "(page did not answer)")]);
+            const shown = await Promise.race([page.eval(`document.body?.innerText.replace(/\\s+/g, " ").slice(0, 200)`).catch(() => null), sleep(3000).then(() => "(page did not answer)")]);
             out = { error: String(e.message ?? e), step, shown };
             failed = true;
           } finally {
@@ -816,7 +817,7 @@ function compare(base, now) {
     console.log(`  ${key(r).padEnd(34)} heap after a collection ${heaps.join(" → ")} MB (${growth >= 0 ? "+" : ""}${growth})${leak ? ` LEAK (over ${HEAP_GROWTH} MB)` : ""}`);
   }
   if (regressions) console.log(`${regressions} regression(s) over ${THRESHOLD} %`);
-  if (refused) console.log(`${refused} row(s) not compared: the runs drew different views. Measure them again (a baseline from before 2026-12-23 may hold the street's old pose).`);
+  if (refused) console.log(`${refused} row(s) not compared: the runs drew different views. Measure them again. Another distance: a baseline from before 2026-12-23 may hold the street's old pose. The same distance and fewer tiles: the PC was too busy to load them as the camera turned.`);
   return regressions + refused > 0;
 }
 
@@ -912,7 +913,7 @@ async function runTool(commit) {
       const out = `${stem}-${item}${RUNS > 1 ? `-${n + 1}` : ""}.json`;
       console.log(`\n${TOOL} ${item}${RUNS > 1 ? ` #${n + 1}` : ""} (load ${(await machineLoad()).text})`);
       if (TOOL === "first-minute") {
-        run("firstminute.mjs", ["--out", out, ...(item === "orbit" ? ["--orbit"] : []), "--secs", String(opt("secs", 60)), ...(flag("profile") ? ["--profile"] : [])]);
+        run("firstminute.mjs", ["--out", out, ...(item === "orbit" ? ["--orbit"] : []), "--secs", String(opt("secs", 60)), ...(flag("profile") ? ["--profile"] : []), ...(flag("timers") ? ["--timers"] : [])]);
         const runs = JSON.parse(readFileSync(out, "utf8"));
         const text = showFirstMinute(runs);
         console.log(text);
@@ -924,7 +925,7 @@ async function runTool(commit) {
         console.log(r.stdout);
         md.push(`\n### ${item}\n\n\`\`\`\n${r.stdout}\`\`\``);
       } else if (TOOL === "hitch") {
-        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10)), ...(flag("profile") ? ["--profile"] : []), ...(opt("long-ms", null) ? ["--long-ms", opt("long-ms")] : [])]);
+        run("hitch.mjs", ["--view", item, "--out", out, "--secs", String(opt("secs", 10)), ...(flag("profile") ? ["--profile"] : []), ...(flag("timers") ? ["--timers"] : []), ...(opt("long-ms", null) ? ["--long-ms", opt("long-ms")] : [])]);
         const h = JSON.parse(readFileSync(out, "utf8"));
         rows.push([item, h]);
       } else if (TOOL === "shots") {

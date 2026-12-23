@@ -7,6 +7,7 @@ import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
 import { CAMERA } from "../camera.mjs";
+import { hotLines } from "./cpuprofile.mjs";
 import { PRE } from "./hooks.mjs";
 import { guard } from "../guard.mjs";
 import { TMP } from "../machine.mjs";
@@ -192,7 +193,7 @@ try {
     const k = `${cf.functionName || "(anon)"} ${(cf.url || "").split("/").pop()}:${cf.lineNumber}:${cf.columnNumber}`;
     self[k] = (self[k] || 0) + (dt[i] || 0) / 1000;
   });
-  out.cpuProfile = { spanMs: total, top: Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 45).map(([k, v]) => [k, +(v / (total / 1000)).toFixed(1)]) };
+  out.cpuProfile = { spanMs: total, top: Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 45).map(([k, v]) => [k, +(v / (total / 1000)).toFixed(1)]), lines: hotLines(profile) };
   // Phase 3: allocation sampling (including garbage).
   await page.send("HeapProfiler.enable");
   await page.send("HeapProfiler.startSampling", { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });

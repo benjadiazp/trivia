@@ -47,7 +47,7 @@ export const CAMERA = `
   // The camera this far from the target, once what it stands on has come to
   // rest. Set only once, its distance depended on the PC's load: a town that
   // came in after it lifted the camera onto its platforms (at Jerusalén
-  // first 120 m too high, then lower), and the camera never came down again:
+  // first 116 m too high, then lower), and the camera never came down again:
   // it rested 126 m from its target, not 68 m (2026-12-23). So: posed (the
   // tiles of the view are asked for from there), and posed again on the
   // settled map until the heights under it stay the same. After 'limit' ms it
