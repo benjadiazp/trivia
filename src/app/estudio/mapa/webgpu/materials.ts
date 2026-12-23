@@ -46,8 +46,9 @@ import {
 } from "three/tsl";
 import { MASONRY_AO_ALBEDO, MASONRY_ATLAS, MASONRY_INDEX, MASONRY_RELIEF, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { GROUND_TILE, groundDetailUniforms } from "../groundDetail";
+import { METER } from "../units";
 import { detailPbr } from "./ground";
-import { reliefOn, shared, type N } from "./common";
+import { noise, reliefOn, shared, type N } from "./common";
 import { dewed, weatherNodes, weatherOnSurface } from "./weather";
 import { withGi } from "./gi"; // [gi hook, row 48]
 
@@ -82,10 +83,15 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (
   // on what is picked (webgpu/pickGlow.ts) drew its mask in the same frame.
   const faceUp: N = roofs || plant ? varying(normalLocal.y) : null;
   const w = roofs ? weatherOnSurface(max(normalWorld.y, faceUp), true) : weatherOnSurface(normalWorld.y);
+  // On a tree it lies in clumps between which the leaves show, darker
+  // against it: white on every face that looks up, the Lebanon's cedars were
+  // white discs near by and pale specks on the white ground from afar.
+  // (The noise repeats every 180 m: its hash falls into stripes on numbers as large as the map's.)
+  const lies: N = plant ? w.snow.mul(smoothstep(0.42, 0.62, noise(fract(positionWorld.xz.div(METER * 0.7 * 256)).mul(256)))).mul(0.8) : w.snow.mul(roofs ? 0.95 : 0.85);
   const base: N = vec4(materialColor as N);
   const rgb: N = albedo ? albedo(base.rgb) : base.rgb;
   const damp: N = faceUp ? smoothstep(plant ? 0 : 0.5, 0.9, faceUp) : null;
-  m.colorNode = vec4(mix((damp ? dewed(rgb, damp) : rgb).mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), w.snow.mul(roofs ? 0.95 : 0.85)), base.a);
+  m.colorNode = vec4(mix((damp ? dewed(rgb, damp) : rgb).mul(float(1).sub(w.wet.mul(0.25))), vec3(0.9, 0.92, 0.96), lies), base.a);
   m.roughnessNode = materialRoughness.mul(float(1).sub(w.wet.max(damp ? damp.mul(weatherNodes.dew).mul(0.6) : 0).mul(0.5)));
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and the probes.
   return withGi(m);

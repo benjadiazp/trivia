@@ -1640,7 +1640,8 @@ export function createGpuModels(
     // Snow on it (weather.ts), lit as the ground's is. The picture has no
     // depth to say what faces up, so a house's roof is worked out as a box's,
     // seen from the same side and height: all that shows above the top of its near walls.
-    // A plant is white on its crown. The rest keep their picture.
+    // A plant has a little on its crown, as its model does in clumps (a dark
+    // tree on the white ground, not a pale speck). The rest keep their picture.
     const body: N = uniform(new THREE.Vector4()).onObjectUpdate(({ object }: N) => object.userData.cardBody);
     const at: N = varying(positionGeometry.xy.mul(size));
     const side: N = varying(col.mul((Math.PI * 2) / COLS));
@@ -1655,7 +1656,7 @@ export function createGpuModels(
         const front: N = body.x.sub(fx.sign().mul(at.x).mul(fz)).div(fx.abs().max(1e-3)).min(body.z.add(fz.sign().mul(at.x).mul(fx)).div(fz.abs().max(1e-3)));
         const eave: N = body.y.mul(eye.cos()).sub(front.mul(eye.sin()));
         const roof: N = smoothstep(eave.sub(0.25), eave.add(0.25), at.y);
-        const crown: N = smoothstep(-0.35, 0.5, at.y.div(body.y).add(eye.sin().mul(0.4))).mul(0.6);
+        const crown: N = smoothstep(-0.2, 0.7, at.y.div(body.y).add(eye.sin().mul(0.3))).mul(0.3);
         k.assign(select(body.w.lessThan(1.5), roof, crown).mul(lies));
       });
       return k;
