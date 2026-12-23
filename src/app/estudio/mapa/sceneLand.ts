@@ -132,7 +132,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   });
   disposables.push(farmland);
   // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
-  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera });
+  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera, hamlets: { unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon], coarseHeight: (x, z) => (terrain.groundY((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7, land: landSmooth, inWater: (x, z) => inWater(x, z) } });
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
   const terraceMaterial = gpu.masonryNodeMaterial(METER) as unknown as THREE.Material;
   let terraceMesh: THREE.Mesh | null = null;
@@ -160,12 +160,12 @@ export function createSceneLand(deps: SceneLandDeps) {
   // In the water as drawn. The rivers as they are painted; the sea, where the
   // ground goes under it (its coarse map stops at the surface).
   const inRiver = riverTest(terrain, built.rivers);
-  const inWater = (x: number, z: number) => {
+  function inWater(x: number, z: number) {
     const lat = (z - z0) / perLat;
     const lon = (x - x0) / perLon;
     if (inRiver(lat, lon, 2)) return true;
     return !inRiftAt(lat, lon) && groundFull(lat, lon) < terrain.yRift(0.2);
-  };
+  }
   // The lakes as drawn: where the ground lies under a lake's surface (half a
   // metre over its level, LAKE_RAISE) nothing grows. The ecology's own test
   // (lakes.ts underLake, on its heights) missed tamarisks off Capernaúm,

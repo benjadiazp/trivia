@@ -42,6 +42,7 @@ import * as THREE from "three";
 import { METER } from "./units";
 import { hash2, type Ecology, type Fields } from "./ecology";
 import { CROP, WORK, fieldUniforms, type CountryTown, type Farmland, type Parcel } from "./farmland";
+import { createHamlets, type HamletContext } from "./hamlets";
 import { BUDGET } from "./memory";
 import { MODELS, type ModelInstance } from "./models";
 
@@ -53,6 +54,8 @@ export type CountrysideContext = {
   isLake: (x: number, z: number) => boolean;
   /** Slope, water and roads where a workplace is set down. */
   ecology: Ecology;
+  /** What the hamlets' places are worked out from (hamlets.ts). */
+  hamlets: Pick<HamletContext, "unproject" | "coarseHeight" | "land" | "inWater">;
   /** The view: which crews are on screen and how big they look. */
   camera: THREE.PerspectiveCamera;
 };
@@ -66,6 +69,9 @@ export const isLiving = (model: string) => ANIMALS.has(model) || !!MODELS[model]
 const RANGE = 0.1;
 /** Beyond this camera distance, nobody is shown (too small to see). */
 const SHOWN_WITHIN = 0.35;
+/** The hamlets: how far from the view's target they are shown, and up to what camera distance (world units). */
+const HAMLETS = 0.45;
+const HAMLETS_WITHIN = 1.2;
 /** The models that are a place of work, not who works there. */
 const WORKPLACES = new Set(["lime-kiln", "potter-yard", "smithy", "tannery", "quarry", "farmstead", "fishing-boat"]);
 /**
@@ -164,6 +170,16 @@ export function createCountryside(ctx: CountrysideContext) {
   const inst = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true });
   const member = (i: ModelInstance, move: (t: number, out: Place) => void, prop = false): Member => ({ inst: i, move, gx: Infinity, gz: Infinity, gy: 0, epoch: -1, prop });
   const crewOf = (key: string, members: Member[], x: number, z: number, r: number, always = false): Crew => ({ key, members, x, z, r, y: ctx.groundAt(x, z), next: 0, every: 0, fixed: false, px: Infinity, always });
+  // --- The hamlets (hamlets.ts): still copies, chosen on their own ------------------
+  const hamlets = createHamlets({
+    ...ctx.hamlets,
+    roadDistance: ctx.ecology.roadDistance,
+    towns: () => ctx.farmland.towns().map((t) => ({ x: t.x, z: t.z, r: t.r + ctx.farmland.reachOf(t) })),
+    year: ctx.farmland.year,
+  });
+  let homes: ModelInstance[] = [];
+  let homesAt = { x: Infinity, z: Infinity, on: false, epoch: -1 };
+  let homesEpoch = 0;
   // Which crews move changes now and then (a new set of copies).
   let restate = false;
   let lastRestate = -Infinity;
@@ -611,6 +627,20 @@ export function createCountryside(ctx: CountrysideContext) {
     return out;
   };
 
+  /** Who is about in a hamlet: a woman, a child, a few goats. */
+  const hamletCrews = (x: number, z: number): Crew[] =>
+    hamlets.round(x, z, RANGE).map((h) => {
+      const seed = Math.round(hash2(Math.round(h.x / METER), Math.round(h.z / METER), 12) * 1000);
+      const about = (model: string, k: number, r: number) =>
+        member(inst(model), (t, o) => {
+          const w = wander(t + k * 40, seed + k, r);
+          o.x = h.x + w.du * METER;
+          o.z = h.z + w.dv * METER;
+          o.yaw = seed + k * 2.3 + Math.sin(t * 0.07 + k) * 1.2;
+        });
+      return crewOf(`hamlet:${h.key}`, [about(PEOPLE.woman, 0, 5), about(PEOPLE.child, 1, 6), about("goat", 2, 7), about("goat", 3, 7), about("goat", 4, 7)], h.x, h.z, 10 * METER);
+    });
+
   /** Chooses who works near the camera (when it moves on or the season or parcels change). */
   const choose = (x: number, z: number, season: number, t: number) => {
     const next = new Map<string, Crew>();
@@ -625,6 +655,7 @@ export function createCountryside(ctx: CountrysideContext) {
     };
     for (const c of townCrews(x, z, season)) add(c);
     for (const c of farCrews(x, z)) add(c);
+    for (const c of hamletCrews(x, z)) add(c);
     const near = ctx.farmland
       .parcels()
       .map((p) => ({ p, d: Math.hypot(p.cx - x, p.cz - z) - p.r }))
@@ -698,6 +729,7 @@ export function createCountryside(ctx: CountrysideContext) {
 
   const reground = () => {
     epoch++;
+    homesEpoch++;
     for (const c of crews.values()) {
       c.y = ctx.groundAt(c.x, c.z);
       c.next = 0;
@@ -720,7 +752,29 @@ export function createCountryside(ctx: CountrysideContext) {
     /** What people work at here, for the name tags (inspect.ts): the kilns, the potters' yards, the fishing boats. The threshing floors are the towns'. */
     workplaces: () => places,
     /** On a workplace's trodden yard (sceneLand.ts keeps the plants off it)? */
-    onYard: (x: number, z: number) => yards.some((y) => Math.abs(x - y.x) < y.r && Math.hypot(x - y.x, z - y.z) < y.r),
+    onYard: (x: number, z: number) => yards.some((y) => Math.abs(x - y.x) < y.r && Math.hypot(x - y.x, z - y.z) < y.r) || hamlets.onYard(x, z),
+    /** The year's towns or roads changed (before the plants are laid again, which keep off the hamlets). */
+    relay() {
+      hamlets.reset();
+      homesEpoch++;
+    },
+    /** The hamlets' houses round the view; true when they changed. */
+    updateHamlets(target: THREE.Vector3, distance: number) {
+      const on = distance < HAMLETS_WITHIN;
+      if (on === homesAt.on && homesAt.epoch === homesEpoch && (!on || Math.hypot(target.x - homesAt.x, target.z - homesAt.z) < HAMLETS * 0.15)) return false;
+      homesAt = { x: target.x, z: target.z, on, epoch: homesEpoch };
+      const before = homes.length;
+      homes = !on
+        ? []
+        : hamlets.round(target.x, target.z, HAMLETS).flatMap((h) =>
+            h.dwellings
+              // On the ground there is now: not on a bank the coarse map doesn't have.
+              .filter((w) => ctx.ecology.sample(w.x, w.z).slope < 0.24)
+              .map((w): ModelInstance => ({ model: w.model === "farmstead" && ctx.ecology.sample(w.x, w.z).slope > 0.14 ? "cottage-1" : w.model, position: new THREE.Vector3(w.x, ctx.groundAt(w.x, w.z), w.z), yaw: w.yaw, scale: 1 }))
+          );
+      return before > 0 || homes.length > 0;
+    },
+    hamlets: () => homes,
     /** True once each time the yards have changed: the plants round them are laid again. */
     yardsChanged() {
       if (yardsOf === places) return false;
@@ -832,6 +886,9 @@ export function createCountryside(ctx: CountrysideContext) {
     debug: () => ({
       crews: [...crews.keys()],
       copies: list.length,
+      /** The hamlets' houses shown, and the hamlets near the view's target. */
+      homes: homes.length,
+      hamlets: () => hamlets.round(homesAt.x, homesAt.z, HAMLETS).map((h) => ({ x: h.x, z: h.z, n: h.dwellings.length })),
       /** Times the ground was read again everywhere, and the copies set again for still or moving crews. */
       regrounds: epoch,
       /** The countryside alone off and on (the people layer hides it with the rest). */
@@ -855,6 +912,7 @@ export function createCountryside(ctx: CountrysideContext) {
     dispose() {
       crews = new Map();
       list = [];
+      homes = [];
       spotCache.clear();
     },
   };

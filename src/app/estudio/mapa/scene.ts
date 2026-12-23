@@ -1100,7 +1100,7 @@ export async function createMapScene(
   const pushModels = () => {
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
-      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
+      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...countryside.hamlets(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
     models.set(list);
     setAside(list); // [wakes hook, row 32]
   };
@@ -1150,7 +1150,10 @@ export async function createMapScene(
     yield "paths";
     newWays = ecology.setRoads(r.key, r.list) || newWays;
     yield "roads";
-    if (farmland.setTowns(towns.countryside(), currentYear) || newWays) vegetation.reset();
+    if (farmland.setTowns(towns.countryside(), currentYear) || newWays) {
+      countryside.relay(); // [countryside hook, row 29] the hamlets keep off the year's towns and ways, and the plants off the hamlets
+      vegetation.reset();
+    }
     // The grass, shrubs and flowers round the camera laid again off the new ways.
     if (newWays) {
       grass.reground();
@@ -1524,6 +1527,7 @@ export async function createMapScene(
     // [countryside hook, row 29] The fields' workers (countryside.ts): chosen near the camera, moved by the clock.
     prof.begin("countryside");
     if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) modelsChanged = true;
+    if (countryside.updateHamlets(controls.target, pv || today ? Infinity : distance)) modelsChanged = true;
     if (lifeOn && countryside.instances().length) requestRender();
     prof.end("countryside");
     prof.begin("creation");
