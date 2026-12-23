@@ -395,11 +395,15 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
   const meshFor = (part: string, n: number) => {
     let mesh = meshes.get(part);
     if (!mesh || mesh.instanceMatrix.count < n) {
+      const before = !!mesh;
       if (mesh) {
         group.remove(mesh);
         mesh.dispose();
       }
-      mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * 1.3) + 16);
+      // (The real towns come a few at a time, so theirs has room to grow: a
+      // larger mesh has its shader built again in the frame that shows it.)
+      mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * (opts.stone ? 2 : 1.3)) + 16);
+      mesh.userData.warmed = before; // sceneWarm.ts
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
       mesh.castShadow = mesh.receiveShadow = !!opts.shadows;
       mesh.geometry.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));

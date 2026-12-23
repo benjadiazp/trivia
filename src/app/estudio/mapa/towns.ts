@@ -166,7 +166,15 @@ export function createTowns(ctx: TownContext) {
   };
   const group = new THREE.Group();
   ctx.scene.add(group);
-  const blockLayer = createBlockLayer(group, { shadows: ctx.shadows, stone: true });
+  // On a fresh page the towns are built some 10 s before their houses' models
+  // are in: footings and yards alone looked like ruins. Out of sight until
+  // the first houses are drawn (scene.ts), BLOCKS_ALONE_MS at most.
+  const blockGroup = new THREE.Group();
+  blockGroup.visible = false;
+  group.add(blockGroup);
+  const BLOCKS_ALONE_MS = 20000;
+  let blocksSince = 0;
+  const blockLayer = createBlockLayer(blockGroup, { shadows: ctx.shadows, stone: true });
   let year = NaN;
   let near = false;
   let built: Built[] = [];
@@ -333,7 +341,7 @@ export function createTowns(ctx: TownContext) {
       // (The towns changed meanwhile: they came with their own.)
       if (builtVersion === version) show();
     };
-    blocksTask = ctx.work.add("towns blocks", timed("towns blocks", steps()), { onDone: () => (blocksTask = null) });
+    blocksTask = ctx.work.add("towns blocks", timed("towns blocks", steps()), { drawless: true, onDone: () => (blocksTask = null) });
   };
   /** A town just built: stood on the ground as it is now if that isn't what it was built on. */
   const settleBuilt = (b: Built, t: Todo, was: { epoch: number; tiles: Set<string> }) => {
@@ -480,7 +488,7 @@ export function createTowns(ctx: TownContext) {
   const workerLog: string[] = [];
   const note = (text: string) => {
     workerLog.push(`${Math.round(performance.now())} ${text}`);
-    if (workerLog.length > 400) workerLog.shift();
+    if (workerLog.length > 1000) workerLog.shift();
   };
   const post = (m: TownsAsk, transfer: Transferable[] = []) => {
     note(`post ${m.type}${m.type === "build" ? ` ${m.id}` : ""}`);
@@ -651,6 +659,9 @@ export function createTowns(ctx: TownContext) {
         for (const [key, g] of a.monuments) if (!monumentCache.has(key)) monumentCache.set(key, geometryFrom(g));
         const name = `towns unpack ${f.todo.id}`;
         const h = ctx.work!.add(name, timed(name, unpackSteps(f, a)), {
+          // (None of the towns' tasks draws: they go on while pipelines compile.
+          // Held, the first answer waited 6-8 s after a flight on a fresh page.)
+          drawless: true,
           onDone: () => {
             unpacking.delete(h);
             if (job) continueJob(job);
@@ -674,7 +685,7 @@ export function createTowns(ctx: TownContext) {
     }
     if ((j.inline.length || j.current) && !j.inlineHandle) {
       const steps = timed("towns", inlineSteps(j));
-      if (ctx.work) j.inlineHandle = ctx.work.add("towns", steps, { onDone: () => ((j.inlineHandle = null), continueJob(j)) });
+      if (ctx.work) j.inlineHandle = ctx.work.add("towns", steps, { drawless: true, onDone: () => ((j.inlineHandle = null), continueJob(j)) });
       else {
         runAll(steps);
         j.inlineHandle = null;
@@ -683,7 +694,7 @@ export function createTowns(ctx: TownContext) {
     if (j.finishing || j.todo.length || j.inline.length || j.current || j.inlineHandle || inflight || unpacking.size || j.earlyHandle) return;
     j.finishing = true;
     const steps = timed("towns", finishSteps(j));
-    if (ctx.work) j.handle = ctx.work.add("towns", steps);
+    if (ctx.work) j.handle = ctx.work.add("towns", steps, { drawless: true });
     else runAll(steps);
   };
   const stopJob = () => {
@@ -705,7 +716,7 @@ export function createTowns(ctx: TownContext) {
   // A near town whose ground changed while it was built is built again on the
   // new one, and shown then: at once it would be seen to change. Longer than
   // this after the year was asked for, it is shown as it is, stood on the ground now.
-  const EARLY_WAIT_MS = 5000;
+  const EARLY_WAIT_MS = 8000;
   /** The town to show now for one on the job's list: the year's own if it is in, else what stands there. */
   const soFar = (j: Job, t: Todo) => {
     const kept = cache.get(t.id);
@@ -725,6 +736,7 @@ export function createTowns(ctx: TownContext) {
     if (now.some((b) => !b) || now.every((b) => built.includes(b!))) return;
     note("early: begun");
     const handle: WorkHandle = ctx.work.add("towns early", timed("towns early", showSteps(j, true)), {
+      drawless: true,
       onDone: () => {
         // (The job may be a newer one by now.)
         if (job?.earlyHandle !== handle) return;
@@ -983,6 +995,8 @@ export function createTowns(ctx: TownContext) {
 
   return {
     group,
+    /** The footings, yards and steps: their meshes come here (scene.ts parents). */
+    blockGroup,
     /** Is this spot inside a built town's walls (or near its middle, for an open town)? */
     /**
      * The towns built now, for their farmland (farmland.ts): middle, radius,
@@ -1074,6 +1088,12 @@ export function createTowns(ctx: TownContext) {
       if (near && (job ? [...job.done.values()].some((b) => isNear(b) && (!b.exact || b.noYards)) : built.some(stale))) rebuild();
       if (near) blocksHere();
       wallDetail();
+    },
+    /** Each frame, until the blocks show: how many houses the last one drew. */
+    showBlocks(houses: () => number) {
+      if (blockGroup.visible || !built.length) return;
+      blocksSince ||= performance.now();
+      blockGroup.visible = houses() >= 20 || performance.now() - blocksSince > BLOCKS_ALONE_MS;
     },
     /** The ground is drawn at another height: the towns follow it at once, stretched, until they are set on it (reground). */
     setRelief(k: number) {

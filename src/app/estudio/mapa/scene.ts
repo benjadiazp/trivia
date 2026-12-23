@@ -731,7 +731,7 @@ export async function createMapScene(
   const { drawWarm, warmNewDraws } = createDrawWarm({
     controls,
     // [story hitch] And Babilonia's river, built when the view first comes near it.
-    parents: () => [models.group, towns.group, routeGroup, babylonRiver.group],
+    parents: () => [models.group, towns.group, towns.blockGroup, routeGroup, babylonRiver.group],
     reflections,
     warm,
     requestRender: () => requestRender(),
@@ -1270,7 +1270,7 @@ export async function createMapScene(
       // frame budget (frameWork.ts), before the towns it sets building. A
       // newer change starts again from the top.
       regrounding?.cancel();
-      regrounding = work.add("reground", regroundSteps(), { priority: -1 });
+      regrounding = work.add("reground", regroundSteps(), { priority: -1, drawless: true });
       // The relief steps every ~170 ms while zooming: once it rests. (At 150
       // ms each step stood every town, and laid the plants round them, again
       // in the middle of the zoom.)
@@ -1567,6 +1567,7 @@ export async function createMapScene(
     // The real-size towns, at every distance, in place of the old symbols.
     towns.setFocus(controls.target.x, controls.target.z, camera.position.distanceTo(controls.target));
     towns.setShown(!today && !pv);
+    towns.showBlocks(gpuModels.housesDrawn);
     cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.
     const seconds = performance.now() / 1000;

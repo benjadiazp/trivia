@@ -194,7 +194,10 @@ export function createDrawWarm(deps: DrawWarmDeps) {
       for (const k of kids)
         if (!seenDraws.has(k)) {
           seenDraws.add(k);
-          if (!drawable(k)) continue;
+          // (`warmed`: it takes the place of one just like it, whose pipelines it
+          // uses. Hidden for its warm, the Temple's platform went for a second
+          // each time Jerusalén was built anew.)
+          if (!drawable(k) || k.userData.warmed) continue;
           if (quiet) waitingDraws.set(k, { since: now, visible: k.visible });
           else drawWarm.moving++;
         }

@@ -152,6 +152,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     return geometry;
   }
   const attachMonuments = (geometry: THREE.BufferGeometry | null, origin: { x: number; z: number }) => {
+    const before = !!monumentMesh;
     if (monumentMesh) {
       group.remove(monumentMesh);
       monumentMesh.geometry.dispose();
@@ -160,6 +161,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     if (!geometry) return;
     monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
     monumentMesh.position.set(origin.x, 0, origin.z);
+    monumentMesh.userData.warmed = before; // sceneWarm.ts
     monumentMesh.receiveShadow = !!shadows;
     if (shadows) castInPieces(monumentMesh, true);
     group.add(monumentMesh);

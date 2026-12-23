@@ -64,6 +64,7 @@ export function createTownWalls(deps: TownWallsDeps) {
       m.geometry.setDrawRange(0, near ? Infinity : b.wall!.detailStart);
     }
   };
+  let drawn = false;
   const drawWalls = () => {
     const built = deps.built();
     const now = new Set(built);
@@ -77,8 +78,11 @@ export function createTownWalls(deps: TownWallsDeps) {
       }
     for (const b of built) {
       const m = wallMesh(b);
-      if (m && !m.parent) group.add(m);
+      if (!m || m.parent) continue;
+      m.userData.warmed = drawn; // sceneWarm.ts
+      group.add(m);
     }
+    drawn ||= [...wallMeshes.values()].some((m) => m.parent);
     wallDetail();
   };
   /** True when a gate's model came or went. */
