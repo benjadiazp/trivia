@@ -127,6 +127,20 @@ export function houseShape(kind: string, x: number, z: number): [number, number,
   const sy = 0.88 + hashOf(x, z, 3) * 0.3;
   return [sx, sy, sz];
 }
+/** A thing's box on the ground: its middle, how it is turned and half its sides (world units). */
+export type Box = { x: number; z: number; yaw: number; hw: number; hd: number };
+/** The gap between two turned boxes, the widest of those seen along either's sides; under 0, how far they reach into each other. */
+export function gapBetween(a: Box, b: Box) {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  let gap = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const t = (i < 2 ? a.yaw : b.yaw) + (i % 2 ? Math.PI / 2 : 0);
+    const half = Math.abs(Math.cos(a.yaw - t)) * a.hw + Math.abs(Math.sin(a.yaw - t)) * a.hd + Math.abs(Math.cos(b.yaw - t)) * b.hw + Math.abs(Math.sin(b.yaw - t)) * b.hd;
+    gap = Math.max(gap, Math.abs(dx * Math.cos(t) - dz * Math.sin(t)) - half);
+  }
+  return gap;
+}
 /** The stone a footing is built of, by what stands on it. */
 // The footings in the town's own stone where its land has one (cityProfiles.ts
 // townStone, as its walls), else by the house's style (row 2).

@@ -76,7 +76,7 @@ export class Builder {
    * y0 to y1: the temple mount drawn on its four real corners, not a box.
    * For the occlusion, the box inside it (`inner`: its x0, z0, x1, z1).
    */
-  prism(outline: number[], y0: number, y1: number, hex: string, inner: [number, number, number, number], jitter = 0.03) {
+  prism(outline: number[], y0: number, y1: number, hex: string, inner: [number, number, number, number], jitter = 0.03, cut = Infinity) {
     const base = this.c.set(hex).clone().multiplyScalar(1 + (this.rnd() - 0.5) * jitter * 2);
     this.solids.push({ x0: inner[0], y0, z0: inner[1], x1: inner[2], y1, z1: inner[3] });
     const n = outline.length / 2;
@@ -90,7 +90,14 @@ export class Builder {
     const p = (i: number, y: number) => [outline[at(i) * 2], y, outline[at(i) * 2 + 1]];
     const top = base.clone().multiplyScalar(1.08);
     for (let i = 1; i < n - 1; i++) this.tri(p(0, y1), p(i + 1, y1), p(i, y1), top);
-    for (let i = 0; i < n; i++) this.quad(p(i, y0), p(i, y1), p((i + 1) % n, y1), p((i + 1) % n, y0), base);
+    for (let i = 0; i < n; i++) {
+      const [ax, , az] = p(i, 0);
+      const [bx, , bz] = p((i + 1) % n, 0);
+      // `cut`: the sides in stretches no longer than this (metres).
+      const parts = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / cut));
+      const q = (k: number, y: number) => [ax + ((bx - ax) * k) / parts, y, az + ((bz - az) * k) / parts];
+      for (let k = 0; k < parts; k++) this.quad(q(k, y0), q(k, y1), q(k + 1, y1), q(k + 1, y0), base);
+    }
   }
   /** One flat quad (a band of courses along a slanting wall), wound as given. */
   face(a: number[], b: number[], c: number[], d: number[], hex: string) {

@@ -1,14 +1,14 @@
 // A workbench for the map's 3D things, apart from the map: look at one
 // model at each level of detail, play its animations, or put several
 // together into a scene, move them about and save it. In metres (1 unit =
-// 1 m), on a flat ground with a grid, under one sun. Used for development
+// 1 m), on a flat ground with a grid, under the map's own sky (sky.ts), at
+// any hour. Used for development
 // (/estudio/mapa/modelos), not by the map itself. Drawn with the map's own
 // WebGPU renderer and materials, so a model looks here as it does there.
 import * as THREE from "three/webgpu";
 import { modelLoader } from "./gltf";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import modelData from "@/data/models.json";
 import { METER } from "./units";
@@ -22,7 +22,8 @@ import { kitShown } from "./webgpu/kit";
 import { wornPart } from "./webgpu/garments";
 import { animateMaterial, poseAt, type Pose } from "./viewerAnimation";
 import { onMasonryMaps } from "./masonry";
-import { createRenderer } from "./webgpu";
+import { createRenderer, pmremFor, skyCubeTarget, skyDomeMaterial } from "./webgpu";
+import { createSky } from "./sky";
 import { masonryNodeMaterial, standardNodeMaterial } from "./webgpu/materials";
 import { applyPose, evaluateShots, makePose, prepareShots, type PathKey, type Shot } from "./cinema";
 
@@ -96,16 +97,18 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = "block";
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#cfd8de");
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = envMap;
-  scene.environmentIntensity = 0.5;
+  // The map's sky: its sun or moon, its light from above and its reflections,
+  // with no tone mapping, as there. No clouds: they need the map's weather.
+  type SkyGpu = Parameters<typeof createSky>[4];
+  const sky = createSky(scene, renderer, new THREE.Fog("#cfd8de"), new THREE.Color(), {
+    dome: (u) => skyDomeMaterial(u, false),
+    pmrem: () => pmremFor(renderer) as unknown as ReturnType<SkyGpu["pmrem"]>,
+    cubeTarget: skyCubeTarget as unknown as SkyGpu["cubeTarget"],
+  });
 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 2000);
   camera.position.set(6, 4, 8);
@@ -113,17 +116,12 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
   orbit.target.set(0, 1, 0);
   orbit.enableDamping = true;
 
-  // Sky and sun, like the map's daylight.
-  const hemi = new THREE.HemisphereLight("#e8f0ff", "#9a8466", 1.1);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight("#fff3df", 2.6);
+  const sun = sky.keyLight;
+  const sunDir = new THREE.Vector3(0, 1, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
-  scene.add(sun, sun.target);
-  let sunAngle = 0.8;
-  let sunHeight = 0.9;
 
   // The ground: earth colour, with a grid of metres (bold every 10 m).
   const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#b49a74", roughness: 1 }));
@@ -284,8 +282,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     const b = bounds();
     const r = b.isEmpty() ? 10 : Math.max(5, b.getBoundingSphere(new THREE.Sphere()).radius * 1.3);
     const c = b.isEmpty() ? new THREE.Vector3() : b.getCenter(new THREE.Vector3());
-    const dir = new THREE.Vector3(Math.cos(sunAngle) * Math.cos(sunHeight), Math.sin(sunHeight), Math.sin(sunAngle) * Math.cos(sunHeight));
-    sun.position.copy(c).addScaledVector(dir, r * 3);
+    sun.position.copy(c).addScaledVector(sunDir, r * 3);
     sun.target.position.copy(c);
     const cam = sun.shadow.camera;
     cam.left = cam.bottom = -r;
@@ -539,6 +536,10 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     } else orbit.update();
     updateWall();
     if (showBox) updateBox();
+    if (sky.update(camera)) {
+      sunDir.copy(sun.position).normalize();
+      fitShadow();
+    }
     renderer.render(scene, camera);
     frames++;
     const now = performance.now();
@@ -636,10 +637,9 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
     setGrid(on: boolean) {
       grids.visible = on;
     },
-    setSun(angle: number, height: number) {
-      sunAngle = angle;
-      sunHeight = height;
-      fitShadow();
+    /** The hour of the day, 0-24, as on the map. */
+    setHour(hour: number) {
+      sky.setHour(hour);
     },
     setWallTime(t: number) {
       wallTime = t;
@@ -695,8 +695,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
       gizmo.dispose();
       orbit.dispose();
       debris.dispose();
-      envMap.dispose();
-      pmrem.dispose();
+      sky.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },

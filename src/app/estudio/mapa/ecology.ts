@@ -19,6 +19,7 @@
 // Biomes are not drawn as regions with edges: each species has a weight
 // that rises and falls smoothly with the fields, the latitude and the
 // longitude (see vegetation.ts). Research: ~/trivia-research-cache/research/vegetation.md.
+import { runAll } from "./frameWork";
 import { METER } from "./units";
 import { underLake } from "./lakes";
 
@@ -389,15 +390,12 @@ export function createEcology(ctx: EcologyContext) {
           }
       }
     },
-    /** The roads of the year, world x, z lines. */
+    /** The roads of the year, world x, z lines, in steps (the ones before stay until the last). Gives whether they changed. */
     /** The ways the plants keep off; true when they changed. */
-    setRoads(key: string, lines: [number, number][][]) {
+    *setRoadsSteps(key: string, lines: [number, number][][]): Generator<unknown, boolean, undefined> {
       if (key === roadKey) return false;
-      const t0 = performance.now();
+      roads = yield* roadIndexSteps(lines);
       roadKey = key;
-      roads = roadIndex(lines);
-      // For the bench (towns.mjs --mode year): what the year change's frame spends here.
-      performance.measure?.("swap:ecology.setRoads", { start: t0 });
       return true;
     },
     /** Distance to the nearest road of the year (world units), up to ~100 m; Infinity beyond. */
@@ -495,11 +493,13 @@ const ROAD_CELL = 100 * METER;
  * in x and z (each operation rounds monotonically), so a cell repeats only
  * from one step to the next.
  */
-export function roadIndex(lines: [number, number][][]) {
+export const roadIndex = (lines: [number, number][][]) => runAll(roadIndexSteps(lines));
+function* roadIndexSteps(lines: [number, number][][]) {
   let nSeg = 0;
   let nPairs = 0;
   for (const line of lines)
     for (let i = 0; i + 1 < line.length; i++) {
+      if (nSeg % 8192 === 8191) yield "roads";
       nSeg++;
       nPairs += Math.max(1, Math.ceil(Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]) / ROAD_CELL)) + 1;
     }
@@ -518,8 +518,14 @@ export function roadIndex(lines: [number, number][][]) {
   const hash = (cx: number, cz: number) => (Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663)) & mask;
   let p = 0;
   let s = 0;
+  let rested = 0;
   for (const line of lines)
     for (let i = 0; i + 1 < line.length; i++, s++) {
+      // By cells crossed, not by segments: a long one crosses hundreds.
+      if (p - rested > 8192) {
+        rested = p;
+        yield "roads";
+      }
       const [ax, az] = line[i];
       const [bx, bz] = line[i + 1];
       seg[s * 4] = ax;
@@ -549,9 +555,11 @@ export function roadIndex(lines: [number, number][][]) {
         pairSeg[p++] = s;
       }
     }
+  yield "roads";
   const start = new Int32Array(counts.length + 1);
   for (let b = 0; b < counts.length; b++) start[b + 1] = start[b] + counts[b];
   const fill = start.slice(0, counts.length);
+  yield "roads";
   const entries = new Int32Array(p);
   for (let q = 0; q < p; q++) entries[fill[pairBucket[q]]++] = pairSeg[q];
   const bucketOf = (cx: number, cz: number) => {

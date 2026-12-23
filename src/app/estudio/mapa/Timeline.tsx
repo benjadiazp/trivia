@@ -11,6 +11,7 @@ import { springSoft } from "../../ui/motion";
 import { TIMELINE, TIMELINE_END, TIMELINE_STEPS, formatYear, knotPos, posToYear, yearToPos } from "../years.mjs";
 import { events, isApprox } from "./atlas.mjs";
 import { glass } from "./mapUi";
+import styles from "./map.module.css";
 
 export type Era = { label: string; year: number };
 
@@ -51,7 +52,7 @@ export default function Timeline(p: Props) {
   useLayoutEffect(() => {
     const width = track.current?.clientWidth ?? 0;
     if (!open || !width) return;
-    const gap = (62 / width) * STEPS;
+    const gap = ((3.875 * parseFloat(getComputedStyle(document.documentElement).fontSize)) / width) * STEPS;
     const shown: number[] = [];
     let last = -Infinity;
     for (let i = 0; i < TIMELINE.length - 1; i++) {
@@ -93,11 +94,11 @@ export default function Timeline(p: Props) {
     const chip = row?.children[eraNow] as HTMLElement | undefined;
     if (open && row && chip) row.scrollTo({ left: chip.offsetLeft - row.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2 });
   }, [open, eraNow]);
-  const eraChip = (era: Era, i: number) => (
+  const eraChip = (era: Era, i: number, look = "min-h-9 px-2.5 text-xs") => (
     <button
       key={era.label}
       onClick={() => p.goToEra(era.year)}
-      className={`shrink-0 min-h-9 px-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${currentEra(i) ? "bg-violet-500 text-white" : "text-violet-600 hover:bg-violet-100"}`}
+      className={`shrink-0 ${look} rounded-full font-bold whitespace-nowrap transition-colors ${currentEra(i) ? "bg-violet-500 text-white" : "text-violet-600 hover:bg-violet-100"}`}
     >
       {era.label}
     </button>
@@ -111,6 +112,7 @@ export default function Timeline(p: Props) {
       data-map-timeline
     >
       <div
+        data-map-cover
         className={`pointer-events-auto rounded-3xl px-2 md:px-3 py-1.5 flex flex-col ${glass}`}
         onPointerEnter={(e) => {
           if (e.pointerType !== "mouse") return;
@@ -134,15 +136,16 @@ export default function Timeline(p: Props) {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false);
         }}
       >
-        {/* Above the line, while open: what happens now, and on narrow screens the eras */}
+        {/* Above the line, while open: what happens now, and on a phone the eras (a tablet has them always) */}
         <AnimatePresence initial={false}>
           {open && (
             <motion.div key="above" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
               <p className="px-2 pt-1 pb-1 text-sm font-semibold text-ink-soft truncate">{p.happening}</p>
-              <div ref={eraRow} className="lg:hidden flex gap-1 overflow-x-auto [scrollbar-width:none] pb-1">{p.eras.map(eraChip)}</div>
+              <div ref={eraRow} className={`${styles.eraOpen} flex gap-1 overflow-x-auto [scrollbar-width:none] pb-1`}>{p.eras.map((era, i) => eraChip(era, i, "min-h-11 px-3 text-sm"))}</div>
             </motion.div>
           )}
         </AnimatePresence>
+        <div className={`${styles.eraRow} justify-between gap-1 overflow-x-auto [scrollbar-width:none]`}>{p.eras.map((era, i) => eraChip(era, i, "min-h-11 px-3 text-sm"))}</div>
 
         {/* On a phone the slider has a line of its own: beside the buttons it had no room, and pushed «Hoy» off the screen */}
         <div className="flex max-sm:flex-wrap items-center gap-1 md:gap-2">
@@ -163,8 +166,8 @@ export default function Timeline(p: Props) {
           <p className="mx-1 font-display font-extrabold text-xl md:text-2xl text-violet-700 tabular-nums whitespace-nowrap min-w-[6.5ch] max-sm:flex-1 max-sm:min-w-0 max-sm:truncate max-sm:text-center" aria-live="polite">
             {p.today ? "Hoy" : formatYear(p.year)}
           </p>
-          {/* Wide screens: the eras on the line itself */}
-          <div className="hidden lg:flex items-center gap-0.5 shrink-0">{p.eras.map(eraChip)}</div>
+          {/* Very wide screens: the eras on the line itself */}
+          <div className={`${styles.eraLine} items-center gap-0.5 shrink-0`}>{p.eras.map((era, i) => eraChip(era, i))}</div>
           <div ref={track} className={`relative flex-1 min-w-24 mx-1 max-sm:order-last max-sm:basis-full max-sm:mx-2 transition-opacity ${p.today ? "opacity-40" : ""}`}>
             <input
               type="range"
@@ -195,7 +198,7 @@ export default function Timeline(p: Props) {
                     <span key={e.id} className={`absolute bottom-0 w-0.5 rounded ${isApprox(e) ? "h-1 bg-violet-300" : "h-2 bg-violet-400"}`} style={{ left: pct(e.when) }} />
                   ))}
                 </div>
-                <div className="pointer-events-none absolute inset-x-0 top-full h-4 text-[10px] font-semibold text-ink-soft/70" aria-hidden>
+                <div className="pointer-events-none absolute inset-x-0 top-full h-4 text-[0.625rem] font-semibold text-ink-soft/70" aria-hidden>
                   {marks.map((i) => (
                     <span key={i} className={`absolute whitespace-nowrap ${i === 0 ? "" : "-translate-x-1/2"}`} style={{ left: `${(knotPos(i) / STEPS) * 100}%` }}>
                       {i === 0 ? "Creación" : formatYear(TIMELINE[i].from)}
@@ -217,7 +220,7 @@ export default function Timeline(p: Props) {
 
         {/* Room under the line for the scale's years */}
         <AnimatePresence initial={false}>
-          {open && <motion.div key="below" initial={{ height: 0 }} animate={{ height: 16 }} exit={{ height: 0 }} transition={{ duration: 0.18 }} />}
+          {open && <motion.div key="below" initial={{ height: 0 }} animate={{ height: "1rem" }} exit={{ height: 0 }} transition={{ duration: 0.18 }} />}
         </AnimatePresence>
       </div>
     </motion.div>

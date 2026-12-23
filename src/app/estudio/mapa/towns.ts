@@ -158,7 +158,7 @@ export function createTowns(ctx: TownContext) {
   const { wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen });
   // The great buildings, each made by monuments.ts, merged into one mesh (townMonuments.ts).
   const monumentMaterial = ctx.gpu.monument();
-  const monuments = createTownMonuments(group, monumentMaterial, ctx.shadows);
+  const monuments = createTownMonuments(group, monumentMaterial, ctx.groundAt, ctx.shadows);
   const { monumentCache, monumentSteps, attachMonuments } = monuments;
   // Where streets cross: a grid of cells listing the street points in each.
   let crossings: Map<string, [number, number][]>[] = [];
