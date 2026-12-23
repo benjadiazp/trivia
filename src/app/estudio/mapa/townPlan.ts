@@ -14,7 +14,7 @@ import { PHILISTIA } from "./cityProfiles";
 import townData from "@/data/towns.json";
 import { METER } from "./units";
 import { phaseOf, restyled, townSpec } from "./townSpec.mjs";
-import { pointGrid, type Street } from "./streets";
+import { pointGrid, resample, type Street } from "./streets";
 import { gapBetween, type Box } from "./townStanding";
 import type { Style } from "./cities";
 
@@ -328,7 +328,8 @@ type PackOptions = {
   open: (x: number, z: number) => boolean;
   random: () => number;
   kinds: string[];
-  size: (kind: string) => [number, number];
+  /** A kind at a scale, standing at x, z: its sides as modelled and half its sides as it is drawn there (world units). */
+  size: (kind: string, scale: number, x: number, z: number) => { w: number; d: number; hw: number; hd: number };
   keep: number;
   /** The share of the stretches of street (some 30 m) that get a compound: houses round a shared courtyard. */
   compounds?: number;
@@ -337,8 +338,48 @@ type PackOptions = {
 };
 /** `open`: the sides with no house (0 the back, 1 and 2 the left and right seen from the street), closed by a wall. */
 export type Court = { x: number; z: number; yaw: number; half: number; open: number[] };
-/** A shared courtyard's half side (m). */
+/** A shared courtyard's half side (m), at least: as wide as the houses round it need, or two of them met at its corner. */
 const COURT_HALF = 3.8;
+const COURT_MOST = 5;
+
+/** What stands in a town so far and its streets, asked before each house is set down: a house as it is drawn, never a circle round it. */
+function occupied(streets: Street[], near: ReturnType<typeof pointGrid>["near"]) {
+  const CELL = 20 * METER;
+  const cells = new Map<string, Box[]>();
+  const cellOf = (x: number, z: number) => [Math.floor(x / CELL), Math.floor(z / CELL)];
+  return {
+    add(b: Box) {
+      const key = cellOf(b.x, b.z).join();
+      const list = cells.get(key);
+      if (list) list.push(b);
+      else cells.set(key, [b]);
+    },
+    /** What a house would stand in: another, a street or nothing. */
+    hits(b: Box): "house" | "street" | null {
+      const [a, c] = cellOf(b.x, b.z);
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++) for (const h of cells.get(`${a + i},${c + j}`) ?? []) if (gapBetween(b, h) < 0.1 * METER) return "house";
+      // Out of the streets, at their points and halfway to the next.
+      const cos = Math.cos(b.yaw);
+      const sin = Math.sin(b.yaw);
+      let ok = true;
+      near(b.x, b.z, Math.hypot(b.hw, b.hd) + 5 * METER, (s, i) => {
+        if (!ok) return;
+        const { points, width } = streets[s];
+        const [px, pz] = points[i];
+        const [qx, qz] = points[i + 1] ?? points[i];
+        for (const t of [0, 0.5]) {
+          const dx = px + (qx - px) * t - b.x;
+          const dz = pz + (qz - pz) * t - b.z;
+          if (Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - b.hw), Math.max(0, Math.abs(dx * sin + dz * cos) - b.hd)) < width / 2) ok = false;
+        }
+      });
+      return ok ? null : "street";
+    },
+  };
+}
+
+type Packed = { x: number; z: number; yaw: number; kind: string; scale: number };
 export function packHouses(o: PackOptions) {
   const steps = packHousesSteps(o);
   for (;;) {
@@ -347,51 +388,38 @@ export function packHouses(o: PackOptions) {
   }
 }
 /** As packHouses, in steps of a few milliseconds (frameWork.ts). */
-export function* packHousesSteps(o: PackOptions) {
+export function* packHousesSteps(o: PackOptions): Generator<string, Packed[], undefined> {
   const { streets, random } = o;
-  const grid = pointGrid(streets);
-  const out: { x: number; z: number; yaw: number; kind: string; scale: number; r: number }[] = [];
-  // The houses in cells, to keep them apart.
-  const CELL = 10 * METER;
-  const cells = new Map<string, number[]>();
-  const keyOf = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
-  const free = (x: number, z: number, r: number) => {
-    const cx = Math.floor(x / CELL);
-    const cz = Math.floor(z / CELL);
-    for (let a = -2; a <= 2; a++)
-      for (let b = -2; b <= 2; b++)
-        for (const i of cells.get(`${cx + a},${cz + b}`) ?? []) {
-          const h = out[i];
-          if (Math.hypot(h.x - x, h.z - z) < (h.r + r) * 0.92) return false;
-        }
-    return true;
+  const out: Packed[] = [];
+  // The streets in points every 2 m: a great city's alleys have one every 6-14 m.
+  const fine = streets.map((st) => ({ points: resample(st.points, 2 * METER), width: st.width }));
+  const taken = occupied(fine, pointGrid(fine).near);
+  /** A house set down where it touches nothing, facing fx, fz; a smaller one of its kind where there is no room for it. */
+  const put = (h: House, at: (scale: number) => [number, number], fx: number, fz: number) => {
+    const yaw = Math.atan2(fx, fz) + (random() - 0.5) * 0.12;
+    for (const scale of h.scale > SMALLEST + 0.04 ? [h.scale, SMALLEST] : [h.scale]) {
+      const [x, z] = at(scale);
+      if (!o.open(x, z)) return null;
+      const { hw, hd } = o.size(h.kind, scale, x, z);
+      const b = { x, z, yaw, hw, hd };
+      if (taken.hits(b)) continue;
+      taken.add(b);
+      out.push({ x, z, yaw, kind: h.kind, scale });
+      return b;
+    }
+    return null;
   };
-  const clearOfStreets = (x: number, z: number, r: number) => {
-    let ok = true;
-    grid.near(x, z, r + 4 * METER, (s, _, d) => (ok &&= d > r * 0.85 + streets[s].width / 2));
-    return ok;
-  };
-  const put = (x: number, z: number, fx: number, fz: number, kind: string, scale: number, r: number) => {
-    if (!o.open(x, z) || !free(x, z, r) || !clearOfStreets(x, z, r)) return false;
-    out.push({ x, z, yaw: Math.atan2(fx, fz) + (random() - 0.5) * 0.12, kind, scale, r });
-    const k = keyOf(x, z);
-    const list = cells.get(k);
-    if (list) list.push(out.length - 1);
-    else cells.set(k, [out.length - 1]);
-    return true;
-  };
-  const pick = () => {
+  type House = { kind: string; scale: number; w: number; d: number };
+  const pick = (): House => {
     const kind = o.kinds[Math.floor(random() * o.kinds.length)];
-    const scale = 0.8 + random() * 0.25;
-    const [w, d] = o.size(kind);
-    return { kind, scale, w: w * scale * METER, d: d * scale * METER };
+    const { w, d } = o.size(kind, 1, 0, 0);
+    return { kind, scale: SMALLEST + random() * 0.25, w, d };
   };
   // Compounds first, while there is room: related families' houses round
   // three sides of a shared courtyard, open to the street through the wall on
   // the fourth (Perspicacia «Casa», «Patio»). Where only two of the three
   // fit, a wall closes the other side; with fewer, no compound.
   if (o.compounds && o.courts) {
-    const half = COURT_HALF * METER;
     for (const [n, st] of streets.entries()) {
       if (n % 8 === 7) yield "compounds";
       const pts = st.points;
@@ -410,22 +438,31 @@ export function* packHousesSteps(o: PackOptions) {
             // The way out to the street, and the courtyard's middle.
             const fx = uz * side;
             const fz = -ux * side;
+            const three = [pick(), pick(), pick()];
+            // Wide enough that the house behind and those beside it don't meet at its corners.
+            const wide = three.map((h) => (h.w * h.scale) / 2 + 0.3 * METER);
+            const half = Math.min(COURT_MOST * METER, Math.max(COURT_HALF * METER, Math.min(wide[0], Math.max(wide[1], wide[2]))));
             const off = st.width / 2 + 0.6 * METER + half;
             const x = ax + ux * t - fx * off;
             const z = az + uz * t - fz * off;
+            const court: Box = { x, z, yaw: Math.atan2(fx, fz), hw: half * 0.94, hd: half * 0.94 };
+            if (!o.open(x, z) || taken.hits(court)) continue;
             // Behind the court looking to the street, and at its two sides looking in.
-            const spots = [[fx, fz], [fz, -fx], [-fz, fx]].map(([gx, gz]) => {
-              const h = pick();
-              const d = half + h.d / 2;
-              return { x: x - gx * d, z: z - gz * d, gx, gz, h, r: Math.max(h.w, h.d) / 2 };
+            const spots = [[fx, fz], [fz, -fx], [-fz, fx]].map(([gx, gz], k) => {
+              const h = three[k];
+              const at = (scale: number): [number, number] => {
+                const d = half + (h.d * scale) / 2 + 0.15 * METER;
+                return [x - gx * d, z - gz * d];
+              };
+              const [hx, hz] = at(SMALLEST);
+              const { hw, hd } = o.size(h.kind, SMALLEST, hx, hz);
+              return { h, at, gx, gz, fits: o.open(hx, hz) && !taken.hits({ x: hx, z: hz, yaw: Math.atan2(gx, gz), hw: hw + 0.3 * METER, hd }) };
             });
-            if (!o.open(x, z) || !free(x, z, half) || !clearOfStreets(x, z, half * 0.9)) continue;
-            const fit = spots.map((s) => o.open(s.x, s.z) && free(s.x, s.z, s.r) && clearOfStreets(s.x, s.z, s.r));
-            if (fit.filter(Boolean).length < 2) continue;
-            for (const [k, s] of spots.entries()) if (fit[k]) put(s.x, s.z, s.gx, s.gz, s.h.kind, s.h.scale, s.r);
-            // The court itself keeps other houses out (left out of the list at the end).
-            put(x, z, fx, fz, "", 1, half);
-            o.courts.push({ x, z, yaw: Math.atan2(fx, fz), half, open: [0, 1, 2].filter((k) => !fit[k]) });
+            if (spots.filter((s) => s.fits).length < 2) continue;
+            // The court itself keeps other houses out.
+            taken.add(court);
+            const stands = spots.map((s) => s.fits && !!put(s.h, s.at, s.gx, s.gz));
+            o.courts.push({ x, z, yaw: court.yaw, half, open: [0, 1, 2].filter((k) => !stands[k]) });
           }
           walked += seg;
         }
@@ -437,9 +474,11 @@ export function* packHousesSteps(o: PackOptions) {
     if (n % 8 === 7) yield "houses";
     const pts = st.points;
     for (const side of [-1, 1]) {
-      let along = random() * 4 * METER;
+      // Where the next house's near wall is.
+      let along = random() * 4 * METER - 3 * METER;
       let h = pick();
       let walked = 0;
+      let tries = 0;
       for (let i = 0; i + 1 < pts.length; i++) {
         const [ax, az] = pts[i];
         const [bx, bz] = pts[i + 1];
@@ -449,22 +488,27 @@ export function* packHousesSteps(o: PackOptions) {
         // The way out of the house, to the street.
         const fx = uz * side;
         const fz = -ux * side;
-        while (along <= walked + seg) {
-          const t = along - walked;
-          const px = ax + ux * t;
-          const pz = az + uz * t;
-          const r = Math.max(h.w, h.d) / 2;
+        for (;;) {
+          const w = h.w * h.scale;
+          const t = along + w / 2 - walked;
+          if (t > seg) break;
+          const on = (off: number): [number, number] => [ax + ux * t - fx * off, az + uz * t - fz * off];
           if (random() < o.keep) {
-            const off = st.width / 2 + 0.6 * METER + h.d / 2;
-            put(px - fx * off, pz - fz * off, fx, fz, h.kind, h.scale, r);
+            const front = st.width / 2 + 0.6 * METER;
+            const b = put(h, (scale) => on(front + (h.d * scale) / 2), fx, fz);
             // Back to back with it, the next row (its door on the yard behind).
             if (random() < 0.7) {
-              const b = pick();
-              const off2 = off + h.d / 2 + 0.4 * METER + b.d / 2;
-              put(px - fx * off2, pz - fz * off2, -fx, -fz, b.kind, b.scale, Math.max(b.w, b.d) / 2);
+              const p = pick();
+              put(p, (scale) => on(front + (b ? b.hd * 2 : h.d * h.scale) + 0.5 * METER + (p.d * scale) / 2), -fx, -fz);
+            }
+            // No room here: a little further on, not a whole house.
+            if (!b && ++tries < 4) {
+              along += 2 * METER;
+              continue;
             }
           }
-          along += h.w + (0.3 + random() * 1.6) * METER;
+          tries = 0;
+          along += w + (0.3 + random() * 1.6) * METER;
           h = pick();
         }
         walked += seg;
@@ -484,33 +528,33 @@ export function* packHousesSteps(o: PackOptions) {
         minZ = Math.min(minZ, z);
         maxZ = Math.max(maxZ, z);
       }
-    const step = 9 * METER;
+    const step = 7.5 * METER;
     // Coarse cells for the nearest street: a fine grid's ring of cells is dear at 45 m.
     const coarse = pointGrid(streets, 15 * METER);
     for (let x = minX; x <= maxX; x += step) {
       yield "blocks";
       for (let z = minZ; z <= maxZ; z += step) {
         if (random() > o.keep * 0.85) continue;
-        const px = x + (random() - 0.5) * step * 0.7;
-        const pz = z + (random() - 0.5) * step * 0.7;
-        let best: XZ | null = null;
-        let bd = 30 * METER;
-        coarse.near(px, pz, bd, (s, i, d) => {
-          if (d < bd) {
-            bd = d;
-            best = streets[s].points[i];
-          }
-        });
-        if (!best) continue;
-        const [sx, sz] = best as XZ;
-        const len = Math.hypot(sx - px, sz - pz) || 1;
-        const h = pick();
-        put(px, pz, (sx - px) / len, (sz - pz) / len, h.kind, h.scale, Math.max(h.w, h.d) / 2);
+        // A few tries around the spot: most of the ground is taken by now.
+        for (let n = 0; n < 4; n++) {
+          const px = x + (random() - 0.5) * step;
+          const pz = z + (random() - 0.5) * step;
+          let best: XZ | null = null;
+          let bd = 30 * METER;
+          coarse.near(px, pz, bd, (s, i, d) => {
+            if (d < bd) {
+              bd = d;
+              best = streets[s].points[i];
+            }
+          });
+          if (!best) break;
+          const [sx, sz] = best as XZ;
+          const len = Math.hypot(sx - px, sz - pz) || 1;
+          if (put(pick(), () => [px, pz], (sx - px) / len, (sz - pz) / len)) break;
+        }
       }
     }
   }
-  // The courtyards kept their place; they are no houses.
-  for (let i = out.length - 1; i >= 0; i--) if (!out[i].kind) out.splice(i, 1);
   return out;
 }
 
@@ -547,31 +591,7 @@ export function* rowHousesSteps(o: RowOptions): Generator<unknown, RowHouse[], u
   const [cx, cz] = o.middle;
   const [ux, uz] = o.along;
   const out: RowHouse[] = [];
-  const CELL = 20 * METER;
-  const cells = new Map<string, RowHouse[]>();
-  const cellOf = (x: number, z: number) => [Math.floor(x / CELL), Math.floor(z / CELL)];
-  /** What a house would stand in: another, a street or nothing. */
-  const hits = (b: Box): "house" | "street" | null => {
-    const [a, c] = cellOf(b.x, b.z);
-    for (let i = -1; i <= 1; i++)
-      for (let j = -1; j <= 1; j++) for (const h of cells.get(`${a + i},${c + j}`) ?? []) if (gapBetween(b, h) < 0.1 * METER) return "house";
-    // Out of the streets, at their points and halfway to the next.
-    const cos = Math.cos(b.yaw);
-    const sin = Math.sin(b.yaw);
-    let ok = true;
-    o.near.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 5 * METER, (s, i) => {
-      if (!ok) return;
-      const { points, width } = streets[s];
-      const [px, pz] = points[i];
-      const [qx, qz] = points[i + 1] ?? points[i];
-      for (const t of [0, 0.5]) {
-        const dx = px + (qx - px) * t - b.x;
-        const dz = pz + (qz - pz) * t - b.z;
-        if (Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - b.hw), Math.max(0, Math.abs(dx * sin + dz * cos) - b.hd)) < width / 2) ok = false;
-      }
-    });
-    return ok ? null : "street";
-  };
+  const taken = occupied(streets, o.near.near);
   // Half the ground between two lanes: what a house may take in depth, so that the row behind has its own.
   const deep = (lane - o.width) / 2 - 0.6 * METER;
   const e = 2 * METER;
@@ -595,16 +615,13 @@ export function* rowHousesSteps(o: RowOptions): Generator<unknown, RowHouse[], u
       const face = back ? 1 : -1;
       const { hw, hd, scale: k } = o.size(kind, scale, x, z);
       const b: RowHouse = { kind, scale: k, x, z, yaw: Math.atan2(-uz * face, ux * face) - slope + turn, hw, hd };
-      const hit = hits(b);
+      const hit = taken.hits(b);
       if (hit) {
         why = hit;
         continue;
       }
       out.push(b);
-      const key = cellOf(x, z).join();
-      const list = cells.get(key);
-      if (list) list.push(b);
-      else cells.set(key, [b]);
+      taken.add(b);
       return at + hw;
     }
     return why;

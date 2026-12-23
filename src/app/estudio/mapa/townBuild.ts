@@ -698,6 +698,16 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const area = Math.abs(poly.reduce((a, [x, z], i) => a + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * z, 0) / 2);
     const keep = area > (300 * METER) ** 2 ? 0.6 : 0.9;
     const houseKinds = housesFor(era, year, profile);
+    // The houses made in code are full-size family houses (10-13 m): in a
+    // crowded town the plots were smaller.
+    const fitOf = (kind: string) => (/^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1);
+    /** A house at x, z: the scale to draw it at, its sides as modelled and half its sides with its own proportions (houseShape). */
+    const houseSize = (kind: string, scale: number, x: number, z: number) => {
+      const k = scale * fitOf(kind);
+      const m = MODELS[kind]?.meters ?? [8, 4, 8];
+      const own = houseShape(kind, x, z);
+      return { scale: k, w: m[0] * k * METER, d: m[2] * k * METER, hw: (m[0] * k * (own?.[0] ?? 1) * METER) / 2, hd: (m[2] * k * (own?.[2] ?? 1) * METER) / 2 };
+    };
     if (organic) {
       // Packed along the streets; a great city less so (gardens and open
       // lots), but with no limit on the number: with one, the greater the
@@ -713,17 +723,13 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(6, half + 3) * METER) && !onBuilding(x, z, 3 * METER) && Math.hypot(x - mx, z - mz) > plaza && !ctx.waterAt(x, z),
         random,
         kinds: era.open === "camp" ? ["tent"] : houseKinds,
-        size: (k) => {
-          const m = MODELS[k]?.meters ?? [8, 4, 8];
-          const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(k) ? 0.62 : 1;
-          return [m[0] * fit, m[2] * fit];
-        },
+        size: houseSize,
         keep: ha <= 10 ? 0.95 : ha <= 20 ? 0.85 : ha <= 40 ? 0.65 : ha <= 70 ? 0.5 : 0.3,
       });
       yield "9";
       for (const [n, h] of placed.entries()) {
         if (n % 64 === 63) yield "10";
-        const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(h.kind) ? 0.62 : 1;
+        const fit = fitOf(h.kind);
         if (inFront(h.x, h.z) || inWall(h.kind, h.x, h.z, h.yaw, h.scale * fit)) continue;
         houses.push([h.x, h.z]);
         model(h.kind, h.x, h.z, h.yaw, h.scale * fit);
@@ -775,14 +781,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         // and `keep` the share of them built on. (The narrower houses find
         // room where the broad ones don't, so they are asked for less often.)
         pitch: ((camp ? 16 : keep === 0.9 ? 8.5 : broad ? 9 : 10.2) / keep) * METER,
-        // The houses made in code are full-size family houses (10-13 m):
-        // in a crowded town the plots were smaller.
-        size: (kind, scale, x, z) => {
-          const k = scale * (/^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(kind) ? 0.62 : 1);
-          const m = MODELS[kind]?.meters ?? [8, 4, 8];
-          const own = houseShape(kind, x, z);
-          return { scale: k, w: m[0] * k * METER, d: m[2] * k * METER, hw: (m[0] * k * (own?.[0] ?? 1) * METER) / 2, hd: (m[2] * k * (own?.[2] ?? 1) * METER) / 2 };
-        },
+        size: houseSize,
         open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(9, half + 6) * METER) && !onBuilding(x, z, 5 * METER) && !onStairs(x, z, 6 * METER) && !onGateStreet(x, z) && !ctx.waterAt(x, z),
       });
       yield "11";
