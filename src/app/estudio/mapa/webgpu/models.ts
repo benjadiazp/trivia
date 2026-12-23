@@ -3052,8 +3052,8 @@ export function createGpuModels(
     },
     /** ?depurar: what each draw holds (model, slot: 0-2 levels, 3 card, 4 stand-in; copies at the last read-back). */
     drawn: () => draws.map((d, i) => ({ model: modelNames[d.mesh.userData.model], slot: d.mesh.userData.level as number, copies: lastDrawn[i] ?? 0 })).filter((d) => d.copies > 0),
-    /** How many copies of houses were drawn at the last read-back. */
-    housesDrawn: () => draws.reduce((n, d, i) => n + (d.mesh.visible && modelNames[d.mesh.userData.model].startsWith("house-") ? (lastDrawn[i] ?? 0) : 0), 0),
+    /** Whether a house's model is in, its pipelines made: the towns' houses can be drawn. */
+    housesReady: () => draws.some((d) => d.ready && modelNames[d.mesh.userData.model].startsWith("house-")),
     /** ?depurar: these models not drawn (null: all drawn again). */
     hide(models: string[] | null) {
       hidden = models ? new Set(models) : null;
