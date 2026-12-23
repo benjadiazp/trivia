@@ -1103,6 +1103,7 @@ export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall 
   return built;
 }
 
+export type WallKeepOut = { boxes: WallCollider["boxes"]; hits: (x: number, z: number, yaw: number, hw: number, hd: number) => boolean };
 /**
  * What the walls will take of the ground (their lengths, towers and gates),
  * known before they are built: a town's houses are set down first, and one
@@ -1111,7 +1112,7 @@ export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall 
  * exactly here. Gives a test for a footprint (middle, turn, half sizes) and
  * the turned boxes it tests against.
  */
-export function wallKeepOut(o: WallOptions, gateModel?: [number, number]) {
+export function* wallKeepOut(o: WallOptions, gateModel?: [number, number]): Generator<string, WallKeepOut, undefined> {
   type Box = WallCollider["boxes"][number];
   const boxes: Box[] = [];
   const plan = (c: WallCollider, gates: CityWall["gates"]) => {
@@ -1124,7 +1125,7 @@ export function wallKeepOut(o: WallOptions, gateModel?: [number, number]) {
     // A gate that is a model is no part of the collider: its own footprint (m).
     if (gateModel) for (const g of gates) boxes.push({ x: g.x, z: g.z, yaw: Math.atan2(g.out[0], g.out[1]), hw: (gateModel[0] * METER) / 2, hd: (gateModel[1] * METER) / 2 });
   };
-  for (const steps = buildCityWallSteps({ ...o, plan }); !steps.next().done; );
+  yield* buildCityWallSteps({ ...o, plan });
   // In cells, each box in all it may touch: a town has over a thousand.
   const CELL = 30 * METER;
   const cells = new Map<string, Box[]>();

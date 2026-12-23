@@ -13,7 +13,7 @@ import { castOf, cityProfile, dressOf, townStone } from "./cityProfiles";
 import { createCrowdSteps, type Crowd, type Poi } from "./crowd";
 import type { Pad } from "./pads";
 import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resample } from "./streets";
-import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
+import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallKeepOut, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps, type Court } from "./townPlan";
 import { cityRiver } from "./cityRiver";
 import { mountStairs, wilsonFootprint } from "./monuments";
@@ -32,6 +32,11 @@ export { geometryFrom, monumentKey, packBuilt, packGeometry, unpackBuiltSteps, t
 // and a passage at street height: there the model's red brick clashed and
 // stood lower than the wall (both tried, 2026-12-09).
 const GATE_MODEL_WIDTH = 16;
+// Lanes at most for a grown town's hectares: a limit against a runaway, well
+// over what fills it (with 700 for any size, 38% of Nínive's 103 ha had no
+// street and so no house). Cities over 40 ha have wider blocks (`spread`),
+// with open ground in them, and Babilonia's 470 ha wider still.
+const STREETS_PER_HA = 40;
 const gateModelFor = (spec: WallSpec) => spec.baseH > 0;
 
 /**
@@ -376,7 +381,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // Where the walls, towers and gates will stand (also in a town whose walls
   // are left out from afar: its houses are the same). A house is left out
   // after its draws, so the ones after it stay as they were.
-  let keepOut: ReturnType<typeof wallKeepOut> | null = null;
+  let keepOut: WallKeepOut | null = null;
   /** Whether a house set down so would reach into the walls (half a metre of terrace round it). */
   const inWall = (id: string, x: number, z: number, yaw: number, scale: number) => {
     const m = MODELS[id]?.meters;
@@ -497,18 +502,21 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // A town that grew (the generated ones, Salem, Jebús): lanes branching
     // off the main streets, alleys into the corners (townPlan.ts).
     if (organic) {
+      const spread = river ? 2 : polyArea > 4e5 * METER ** 2 ? 1.5 : 1;
       yield* growLanesSteps({
         streets,
         main,
         open: openOrganic,
         ground: ctx.groundAt,
         random,
+        max: Math.max(700, Math.round((polyArea / METER ** 2 / 1e4) * STREETS_PER_HA) / spread ** 2),
+        spread,
         box: { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) },
         alley: (from, onStreet) => {
           const route = field.route(field.nearestFree(from[0], from[1], 3), (c) => onStreet(...field.centre(c)));
           if (route.length < 2 || !onStreet(...route[route.length - 1])) return null;
           const path = resample([from, ...route]);
-          return path.length * 4 * METER < 160 * METER ? path : null;
+          return path.length * 4 * METER < 160 * spread * METER ? path : null;
         },
       });
       yield "5";
@@ -568,7 +576,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           }
         }
     });
-    if (walled) keepOut = wallKeepOut(wallOptions(), gateModel ? [MODELS["city-gate"].meters[0], MODELS["city-gate"].meters[2]] : undefined);
+    if (walled) keepOut = yield* wallKeepOut(wallOptions(), gateModel ? [MODELS["city-gate"].meters[0], MODELS["city-gate"].meters[2]] : undefined);
     yield "keep out";
     // Out of each gate, a road to the nearest highway of the time.
     const highways = ctx.roads().list;
@@ -592,11 +600,16 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const STEP = (era.open === "camp" ? 16 : 8.5) * METER;
     const houseKinds = housesFor(era, year, profile);
     if (organic) {
-      // Packed along the streets; a great city gets fewer (gardens and open lots), and at most 1,200.
+      // Packed along the streets; a great city less so (gardens and open
+      // lots), but with no limit on the number: with one, the greater the
+      // city, the emptier it stood. Perspicacia «Nínive» puts some 65,000
+      // people in Cálah, whose 358 ha held gardens and orchards too
+      // («Cálah»): 180 a hectare, about 36 houses of five (the five are a
+      // guess). These shares give 35-45 in a city of 100 ha.
       const ha = area / (100 * METER) ** 2;
       const courts: Court[] = [];
       const placed = yield* packHousesSteps({
-        compounds: era.open === "camp" ? 0 : 0.7,
+        compounds: era.open === "camp" ? 0 : ha > 70 ? 0.5 : 0.7,
         courts,
         streets,
         open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(6, half + 3) * METER) && !onBuilding(x, z, 3 * METER) && Math.hypot(x - mx, z - mz) > plaza && !ctx.waterAt(x, z),
@@ -607,9 +620,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(k) ? 0.62 : 1;
           return [m[0] * fit, m[2] * fit];
         },
-        keep: ha <= 10 ? 0.95 : ha <= 20 ? 0.85 : ha <= 40 ? 0.65 : ha <= 70 ? 0.5 : 0.4,
-        // Babilonia's inner city (some 470 ha) is the largest town drawn.
-        max: river ? 2400 : 1200,
+        keep: ha <= 10 ? 0.95 : ha <= 20 ? 0.85 : ha <= 40 ? 0.65 : ha <= 70 ? 0.5 : 0.3,
       });
       yield "9";
       for (const [n, h] of placed.entries()) {

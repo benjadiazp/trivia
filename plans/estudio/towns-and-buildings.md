@@ -287,3 +287,24 @@ presses, carts, threshing floor, courtyards).
   reach in is left out after its draws. All seven years measured: none left.
   About 0.4 % fewer houses at 30 E.C.; a town that lost one has other yard
   props and people, its streets are the same.
+- **The great cities are full.** Nínive looked empty because of three limits
+  in the code, not a decision: at most 1,200 houses a town (2,400 in
+  Babilonia) whatever its size, a share of lots that fell to 0.4, and at most
+  700 streets, which left 38 % of Nínive's 103 ha without one. Now a city has
+  no limit on its houses, and its streets go by its hectares, in wider blocks
+  over 40 ha (`spread`). The density comes from Perspicacia «Nínive» (some
+  65,000 people in Cálah, Nínive over 120,000, Jonás 4:11) and «Cálah» (358 ha
+  with gardens and orchards): 180 people a hectare, about 36 houses if five
+  lived in each. The five is a guess. Houses, before and after:
+  - -700: Nínive 1,200 → 4,223, Cálah → 4,156, Babilonia → 4,148, Tebas →
+    4,511, Menfis → 4,325, Carquemis → 3,585, Rameses → 3,318, On → 3,173,
+    Ecbátana → 2,785, Zoán → 2,391, Ur → 2,360, Gat → 1,775; Tiro, Sidón and
+    Gaza → about 1,400 (each 1,200 before).
+  - -539: Babilonia (472 ha) 2,400 → 16,379, 35 a hectare; Susa 1,200 → 3,862.
+  - -1300: Hazor 1,200 → 3,649. Towns under 20 ha change a little.
+  - Copies: -1900 50,459 → 81,381; -1300 128,167 → 201,325; -1000 144,925 →
+    231,664; -700 209,741 → 302,271; -539 213,636 → 336,595; -400 240,959 →
+    319,722; 30 E.C. 428,661 → 426,629. From -700 to -332 they now pass the
+    copy buffers' first size (262,144), which grow there once, as they
+    already did at 30 E.C.
+  Nínive and Cálah are still drawn as cores of 100 ha, not their full size.
