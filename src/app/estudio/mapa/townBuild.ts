@@ -16,7 +16,7 @@ import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resampl
 import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallKeepOut, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps, type Court } from "./townPlan";
 import { cityRiver } from "./cityRiver";
-import { mountStairs, wilsonFootprint } from "./monuments";
+import { COURT_LEVEL, courtStairs, mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
 import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
 
@@ -255,6 +255,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       if (Math.abs(dx) > t.hw + t.hd + d || Math.abs(dz) > t.hw + t.hd + d) return false;
       return Math.abs(dx * Math.cos(t.yaw) - dz * Math.sin(t.yaw)) < t.hw + d && Math.abs(dx * Math.sin(t.yaw) + dz * Math.cos(t.yaw)) < t.hd + d;
     });
+  type Span = { min: number; max: number };
+  let esplanade: Span | null = null;
   for (const b of [...era.buildings].sort((a, c) => Number(!!c.platform) - Number(!!a.platform))) {
     if (!exists(b)) continue;
     const [x, z] = ctx.project(b.lat, b.lon);
@@ -294,7 +296,14 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     // no rise in the middle comes through its floor).
     const hw = (b.w * METER) / 2;
     const hd = (b.d * METER) / 2;
-    const { min: low, max: high } = sampleFootprint(ground, x, z, yaw, hw, hd, samplesFor(hw, hd));
+    // Herodes' temple courts, one above the other: what stands in them (the
+    // altar, the sanctuary, people) stands on their floor (monuments.ts).
+    // Both counted from the esplanade: they touch, and the second would
+    // stand on the first.
+    const level = (COURT_LEVEL[b.id] ?? 0) * METER;
+    const footprint: Span = (level && esplanade) || sampleFootprint(ground, x, z, yaw, hw, hd, samplesFor(hw, hd));
+    if (level) esplanade = footprint;
+    const { min: low, max: high } = footprint;
     const h = (b.flat ? 0.6 : b.ruin ? Math.min(b.h, 3) : b.h) * METER + (high - low);
     if (b.flat) {
       // Courts, stairs and paved ways follow the ground: cut along their
@@ -335,13 +344,22 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       // counts from its highest corner (its block starts 50 cm under its lowest).
       for (const q of tops) platforms.push({ ...place(q), w: (q.x1 - q.x0) * METER, d: (q.z1 - q.z0) * METER, top: high + (q.y - 0.5) * METER });
     }
+    if (level) {
+      platforms.push({ x, z, w: b.w * METER, d: b.d * METER, yaw, top: high + level });
+      if (b.id === "patio-mujeres")
+        for (const q of courtStairs(b.w, b.d)) {
+          const mx = ((q.x0 + q.x1) / 2) * METER;
+          const mz = ((q.z0 + q.z1) / 2) * METER;
+          platforms.push({ x: x + mx * Math.cos(yaw) + mz * Math.sin(yaw), z: z - mx * Math.sin(yaw) + mz * Math.cos(yaw), yaw, w: (q.x1 - q.x0) * METER, d: (q.z1 - q.z0) * METER, top: high + q.y * METER });
+        }
+    }
     blocks.push({
       part: "box",
       x,
       z,
       y: low - 0.5 * METER,
       w: b.w * METER,
-      h,
+      h: h + level,
       d: b.d * METER,
       yaw,
       color: b.ruin ? "#8f8170" : b.flat ? "#d9d1c0" : "#e6dfcf",

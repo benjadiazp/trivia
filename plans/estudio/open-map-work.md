@@ -71,7 +71,6 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Towns and buildings
 
-- The steps between Jerusalén's temple courts (14 and 15) aren't drawn: courts and temple model all stand at one level. towns-and-buildings. M. `monuments.ts`, `townBuild.ts`.
 - The two longest parts after the towns' swap, 40-107 ms each on the phone proxy: the name tags' index and `ecology.setRoads`. towns-and-buildings. S. `inspect.ts`, `ecology.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
 - No street reaches Barclay's gate (the nearest is 40 m away); terraces can still cut into a close neighbour; one house stands at Esagila's entrance; Babilonia's palace has three courts of the real five; Jerusalén's temple platform seems to float from some views. Found in wave 1 (2026-12-23). S-M. `monuments.ts`, `townBuild.ts`, `streets.ts`.

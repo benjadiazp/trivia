@@ -308,3 +308,10 @@ presses, carts, threshing floor, courtyards).
     copy buffers' first size (262,144), which grow there once, as they
     already did at 30 E.C.
   Nínive and Cálah are still drawn as cores of 100 ha, not their full size.
+- **The steps between Herodes' temple courts** (`COURT_LEVEL`, `courtBase`,
+  `courtStairs` in monuments.ts). Perspicacia «Templo»: fourteen steps up to
+  the Women's Court, fifteen half-round ones from it to the court of Israel.
+  The courts now stand 3.1 m and 6.4 m over the esplanade, and the altar, the
+  temple and the people with them. Guesses: 0.22 m a step (the article gives
+  no height), the treads, and the straight flights to the side gates, which
+  the levels need and the article does not describe.
