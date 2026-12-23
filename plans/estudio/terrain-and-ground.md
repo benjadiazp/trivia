@@ -337,4 +337,4 @@ every device paints its saved tiles once more.
   ms: Jerusalén at 1 km 14.5, 11.5, 5.1 before and 5.7, 10.4, 4.7 after; its
   street 13.1, 11.8, 10.4 before and 9.5, 10.3, 11.1 after. The load moved it
   far more than the change: repeat on a quiet machine for a real figure.
-  Smoothing a coast tile's shore and painting its rivers is in the worker.
+  Smoothing a coast tile's shore and painting its rivers is in the worker; the winding line adds 1-2 ms a tile.

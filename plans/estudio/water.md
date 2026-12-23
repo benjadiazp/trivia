@@ -226,7 +226,7 @@ after.
 
 ### The lakes' shores, 2026-12-23
 
-Galilea and the Mar Salado have a smooth shelf from their drawn surface to a
-metre and a half under it, painted as silt: terrain-and-ground.md, "Shores,
+Galilea and the Mar Salado have a smooth shelf under their drawn surface; its
+first 20 cm are painted as silt and the lake's own colour is full 70 cm down: terrain-and-ground.md, "Shores,
 rock, rivers and ruts". The Mar Salado's floor has its own duller colour; the
 blue it shared with Galilea glowed through the shelf.

@@ -429,7 +429,6 @@ export function riverTest(m: TerrainMath, rivers: Rivers) {
   };
 }
 
-/** Snaps the rivers to the lowest ground near each point, then smooths them. */
 const METRES = KM_PER_DEGREE * 1000;
 /** A river's line with its corners rounded and a gentle winding, `sway` metres to each side at most, in points ~300 m apart. */
 function meander(line: [number, number][], sway: number, cos: number): [number, number][] {
@@ -462,6 +461,7 @@ function meander(line: [number, number][], sway: number, cos: number): [number, 
   return out;
 }
 
+/** Snaps the rivers to the lowest ground near each point, then smooths them. */
 export function snapRivers(m: TerrainMath): Rivers {
   const snapRiver = (points: [number, number][]) => {
     const dense: [number, number][] = [];
