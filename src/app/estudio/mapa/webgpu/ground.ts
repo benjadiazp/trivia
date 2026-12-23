@@ -499,6 +499,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // The ruts' slope (x, z): a dip one side of which the light falls on and
     // the other turns from, not only a darker stripe.
     const rutTilt: N = vec2(0).toVar();
+    const rutStays: N = float(1).toVar();
     const lane: N = vec2(0).toVar();
     const nearness: N = float(0).toVar();
     // Paving pictures: their place and size outside the branches (WGSL).
@@ -523,18 +524,22 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const across = roadAt(clamp(nU, 0, 1), road.nearRect, acrossNearTexel).x;
       way.assign(vec4(main.mul(pavedK.oneMinus()), main.mul(pavedK), track.mul(main.oneMinus()), mix(float(0.5), across, nearness)));
       If(main.greaterThan(0.01).and(nearness.greaterThan(0.01)), () => {
-        const e = 0.5 * METER;
+        const e = 1.2 * METER;
         const at = (dx: number, dz: number): N => roadAt(clamp(inBox(ground.add(vec2(dx, dz)), road.nearBox), 0, 1), road.nearRect, acrossNearTexel).x;
-        // The profile is a ramp: its slope by a wide difference (a metre),
+        // The profile is a ramp: its slope by a wide difference (2.4 m),
         // the rut's shape by its exact derivative (8 cm deep, ~40 cm wide).
-        const gx = at(e, 0).sub(at(-e, 0)).div(2 * 0.5);
-        const gz = at(0, e).sub(at(0, -e)).div(2 * 0.5);
+        const gx = at(e, 0).sub(at(-e, 0)).div(2 * 1.2);
+        const gz = at(0, e).sub(at(0, -e)).div(2 * 1.2);
+        // Where two ways meet, the ramps make a crease and the slope over it
+        // is less (by the cosine of half their angle): the ruts fade out
+        // there instead of turning a sharp corner. A gentle fork keeps them.
+        rutStays.assign(smoothstep(0.7, 0.86, length(vec2(gx, gz)).mul(ROAD_HALF_M)));
         const w = wander(groundN).toVar();
         const a = way.w.add(w.x);
         const d0 = abs(a.sub(0.5));
         const t = clamp(d0.sub(0.2).div(0.06 - 0.2), 0, 1);
         const dH = t.mul(t.oneMinus()).mul(6 / (0.06 - 0.2)).mul(-0.08).mul(w.y).mul(a.sub(0.5).sign());
-        rutTilt.assign(vec2(gx, gz).mul(dH).mul(nearness).mul(main.mul(pavedK.oneMinus())).mul(reliefOn.ruts));
+        rutTilt.assign(vec2(gx, gz).mul(dH).mul(nearness).mul(main.mul(pavedK.oneMinus())).mul(reliefOn.ruts).mul(rutStays));
       });
       // The towns' streets: gone once a lane is thinner than a pixel (the
       // town would be one smear).
@@ -656,7 +661,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       If(wayAll.greaterThan(0.004), () => {
         const a = way.w;
         const w = wander(groundN).toVar();
-        const rut = smoothstep(0.2, 0.06, abs(a.add(w.x).sub(0.5))).mul(w.y).mul(nearness);
+        const rut = smoothstep(0.2, 0.06, abs(a.add(w.x).sub(0.5))).mul(w.y).mul(nearness).mul(rutStays);
         const crown = smoothstep(0.72, 0.9, a).mul(nearness);
         const edge = smoothstep(0.3, 0.08, a).mul(nearness);
         // Packed earth: the soil's own stones, pressed flat and paler.
