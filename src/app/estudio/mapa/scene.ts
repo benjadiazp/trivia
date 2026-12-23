@@ -578,6 +578,12 @@ export async function createMapScene(
     detail: terrain.meta.regions.detail,
     depthAt: (lat, lon) => {
       const h = terrain.heightAt(lat, lon);
+      // A lake's edge cells are part hillside in these coarse heights and
+      // read up to tens of metres over its surface: taken for land, they were
+      // holes in the lake (off Genesaret and Capernaúm, the ground's flat
+      // blue paint in them). Its surface can go there: where the ground as
+      // drawn is over it, the ground hides it.
+      if (inRiftAt(lat, lon) && LAKES.some((l) => lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1] && h <= l.level + 40)) return 150;
       if (!terrain.waterAt(h, lat, lon)) return 0;
       // The lakes' depth isn't in the data (it records their surface).
       return inRiftAt(lat, lon) ? 150 : Math.max(6, -h);
@@ -1023,7 +1029,7 @@ export async function createMapScene(
     camera,
     requestRender: () => requestRender(),
     project: terrain.project,
-    extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances()],
+    extra: () => [vegetation.instances(), boats.map((b) => b.inst), travel.instances(), countryside.hamlets()],
     viewDistance: () => camera.position.distanceTo(controls.target),
     glow: pickGlow.set,
     shapeOf: towns.shapeOf,
@@ -1097,7 +1103,7 @@ export async function createMapScene(
   const pushModels = () => {
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
-      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
+      : [...townModels, ...vegetation.instances(), ...storyModels, ...boats.map((b) => b.inst), ...travel.instances(), ...camp.instances(), ...countryside.instances() /* [countryside hook, row 29] */, ...countryside.hamlets(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
     models.set(list);
     setAside(list); // [wakes hook, row 32]
   };
@@ -1147,7 +1153,10 @@ export async function createMapScene(
     yield "paths";
     newWays = ecology.setRoads(r.key, r.list) || newWays;
     yield "roads";
-    if (farmland.setTowns(towns.countryside(), currentYear) || newWays) vegetation.reset();
+    if (farmland.setTowns(towns.countryside(), currentYear) || newWays) {
+      countryside.relay(); // [countryside hook, row 29] the hamlets keep off the year's towns and ways, and the plants off the hamlets
+      vegetation.reset();
+    }
     // The grass, shrubs and flowers round the camera laid again off the new ways.
     if (newWays) {
       grass.reground();
@@ -1521,6 +1530,7 @@ export async function createMapScene(
     // [countryside hook, row 29] The fields' workers (countryside.ts): chosen near the camera, moved by the clock.
     prof.begin("countryside");
     if (countryside.update(controls.target, lifeOn && !pv && !today ? distance : Infinity, performance.now() / 1000)) modelsChanged = true;
+    if (countryside.updateHamlets(controls.target, pv || today ? Infinity : distance)) modelsChanged = true;
     if (lifeOn && countryside.instances().length) requestRender();
     prof.end("countryside");
     prof.begin("creation");

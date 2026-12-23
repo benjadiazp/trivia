@@ -416,18 +416,23 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       color.assign(mix(color, soil, grey.mul(near).mul(0.92)));
     });
 
-    // Rivers and lakes: the waves' light moving on them.
+    // Rivers and lakes: the waves' light moving on them. Their painted blue
+    // is a clear day's, and it is not relit as the land is: with the sun gone
+    // (cover, dusk, night) the water shows little of its own colour and
+    // mostly the sky's, as the lakes' own surfaces do (webgpu/water.ts).
+    // `sunless`: 0 in clear sunshine, 1 under a grey deck or at night.
     If(water.greaterThan(0.01), () => {
       const { normal } = waves(ground, px);
-      const moving: N = color.mul(clamp(dot(normal, u.sunDirection), 0, 1).mul(0.2).add(0.9)).toVar();
+      const sunless = u.skyK.sub(LIGHT_BALANCE.sky).div(1 - LIGHT_BALANCE.sky).clamp(0, 1).toVar();
+      const moving: N = color.mul(clamp(dot(normal, u.sunDirection), 0, 1).mul(0.2).add(0.9)).mul(mix(float(1), float(0.3), sunless)).toVar();
       // The sky itself reflected (sky.ts skyEnvironment), more at grazing
       // angles, and the sun's glint on the ripples.
       const view = normalize(cameraPosition.sub(world));
       const fres = pow(float(1).sub(clamp(dot(normal, view), 0, 1)), 4);
       const r = reflect(view.negate(), normal);
-      moving.assign(mix(moving, skyAt(r, float(1)), fres.mul(0.6).add(0.08)));
+      moving.assign(mix(moving, skyAt(r, float(1)), fres.mul(0.6).add(mix(float(0.08), float(0.35), sunless))));
       moving.addAssign(u.sunColor.mul(pow(clamp(dot(r, u.sunDirection), 0, 1), 180).mul(0.8)));
-      color.assign(mix(color, moving, water.mul(0.55)));
+      color.assign(mix(color, moving, water.mul(mix(float(0.55), float(1), sunless))));
     });
 
     // The sea opened: wet sea floor between two walls of water, foam along them.
@@ -661,7 +666,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const pl = max(dot(color, vec3(0.33)), 1e-3);
       // (Not on the flags: stone keeps its own grey.)
       const hue = mix(clamp(color.div(pl), 0.6, 1.5), natural, inTown);
-      g.assign(mix(g, g.mul(hue), float(0.45).mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
+      // On open ground the photo's hue takes part of the ground's own colour
+      // away rather than multiplying it: the soil is red-brown already, and
+      // reddened again by a red-brown photo it was salmon (the pasture round
+      // Nazaret and Belén). Sand keeps
+      // its gold; bare limestone keeps most of its own grey.
+      const hued = mix(hue.mul(dot(g, vec3(0.33))), g.mul(hue), max(max(inTown, sandW), 0.3));
+      const tinted = float(0.45).mul(mix(float(1), float(0.35), rock.mul(inTown.oneMinus())));
+      g.assign(mix(g, hued, tinted.mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
       // Lit through its own normal: the ground's, bent by the pictures'
       // stones and grain; shadowed in its hollows (AO from the height); a
       // little sheen on the smoother rock.
@@ -732,7 +744,14 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
           })
           .ElseIf(kind.lessThan(5.5), () => {
             const c = mix(soil, vec3(0.27, 0.27, 0.11), n1.mul(0.4).add(0.45));
-            col.assign(mix(c, vec3(0.55, 0.12, 0.08), smoothstep(0.82, 0.92, n2).mul(0.5)));
+            // Poppies and anemones: single blooms of a hand's width gathered in
+            // drifts, seen from close by; past a few pixels they are only a
+            // breath of red. (Painted a drift at a time, 2.5 m of flat red over
+            // the green, they were salmon patches.)
+            const drift = smoothstep(0.6, 0.85, n2);
+            const near = smoothstep(0.05, 0.2, pxM).oneMinus();
+            const bloom = smoothstep(0.8, 0.88, noise(groundN.mul(50000).add(5.9))).mul(near).mul(0.8);
+            col.assign(mix(c, vec3(0.5, 0.09, 0.05), drift.mul(max(bloom, near.oneMinus().mul(0.05)))));
             rowK.assign(0);
           })
           .ElseIf(kind.lessThan(6.5), () => {

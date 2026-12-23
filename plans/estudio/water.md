@@ -213,3 +213,13 @@ about 0.2 ms a frame is saved. Nothing left to do.
   Muerto in a storm 7.8 and 6.2 ms before, 6.2 and 6.3 after (medians of 8,
   two rounds back to back); two earlier rounds under load read about double
   after. Not settled: time it again on a quiet machine.
+
+### Rivers and ponds under cloud, 2026-12-23
+
+Fresh water painted on the ground (rivers, ponds) was left out of the hour's
+light (`webgpu/ground.ts`), so it stayed bright blue in a storm, at dusk and
+at night beside a grey lake. It now darkens and takes the sky with
+`skyK`. Day is the same. The mean colour of the pond by Capernaúm and of the
+lake next to it: storm 62,97,134 and 104,114,128 before, 79,90,105 and
+89,98,105 after; night 17,44,88 and 14,34,72 before, 14,24,47 and 13,26,50
+after.

@@ -67,6 +67,7 @@ import {
   viewportSharedTexture,
 } from "three/tsl";
 import { METER } from "../units";
+import { RIFT_COAST } from "../lakes";
 import { LAKES, LAKE_RAISE, depthTexture, drawnSea, jonswap, seaWeatherAt, setSeaWeather, nearShips, waterCuts, type SeaWeather, type WaterBodyId, type WaterContext } from "../water";
 import { lifeTime, storyUniforms, cloudUniforms } from "../life";
 import { skyUniforms } from "../sky";
@@ -467,7 +468,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
     // shore, and their troughs never sink below the bed as drawn.
     const at = waterAt(flat.add(meshOrigin.xz), u.near, lake);
     const disp0: N = waves.displacement(flat.div(METER), far).mul(shoal(at.colour));
-    const bed = at.depth.mul(u.relief).mul(7).mul(0.85);
+    // (Never over still water: on land the depth is negative, and the sea
+    // rose with the ground, through it in flat white patches with ruled edges
+    // all along the coast.)
+    const bed = max(at.depth, 0).mul(u.relief).mul(7).mul(0.85);
     // Where the water gives way (water.ts waterCuts): no waves inside a
     // boat's hull, the surface held at the feet of who stands on it.
     // Taken where the waves have carried each point to: they also move it
@@ -519,7 +523,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
       if (level === null) {
         const r0 = vec2(Math.min(riftBox.x, riftBox.z), Math.min(riftBox.y, riftBox.w));
         const r1 = vec2(Math.max(riftBox.x, riftBox.z), Math.max(riftBox.y, riftBox.w));
-        If(w.x.greaterThan(r0.x).and(w.x.lessThan(r1.x)).and(w.y.greaterThan(r0.y)).and(w.y.lessThan(r1.y)), () => {
+        // (But for the coast in the box's north-west corner: lakes.ts RIFT_COAST.)
+        const [coastX, coastZ] = ctx.project(RIFT_COAST.lat, RIFT_COAST.lon);
+        const coast = w.x.lessThan(coastX).and(w.y.lessThan(coastZ));
+        If(w.x.greaterThan(r0.x).and(w.x.lessThan(r1.x)).and(w.y.greaterThan(r0.y)).and(w.y.lessThan(r1.y)).and(coast.not()), () => {
           Discard();
         });
       } else {
@@ -718,8 +725,10 @@ export function createGpuWater(ctx: GpuWaterContext) {
       const lap = sin(t.mul(0.9).add(shore.mul(0.08)).add(noise(pm.mul(0.05)).mul(6))).mul(0.5).add(0.5);
       // The wash runs farther up in some places than others and leaves a lace
       // that thins out seaward, not a painted strip; only its very edge is white.
+      // A lake's ripples barely foam: at the sea's strength, a calm lake's
+      // shores and its ponds' had solid white patches with ruled edges.
       const reach = lap.mul(6).add(3).mul(clamp(hs, 0.3, 1.5)).mul(noise(pm.mul(0.09).add(17)).mul(1.3).add(0.35));
-      const wash = float(1).sub(smoothstep(0, reach, shore)).mul(0.62).add(float(1).sub(smoothstep(0.2, 1.4, shore)).mul(0.28));
+      const wash = float(1).sub(smoothstep(0, reach, shore)).mul(0.62).add(float(1).sub(smoothstep(0.2, 1.4, shore)).mul(0.28)).mul(lake ? clamp(hs.mul(1.2), 0.1, 1) : 1);
       const amount = max(max(surf.foam, breaker.mul(0.9)), wash.mul(0.9)).mul(float(1).sub(mineral * 0.4));
       const foam = smoothstep(float(1).sub(amount), float(1).sub(amount).add(0.35), fn.add(amount.mul(0.35)));
       // Far away the foam's texture averages into a paler sea.
