@@ -1192,6 +1192,30 @@ export async function createMapScene(
     requestRender();
   }
   disposables.push(models, towns);
+  // How moist the country round each town is, for its soil (townZones, in
+  // render). Read in steps: each look past a town's edge falls on land of its
+  // own, whose ecology tile (500 m) is worked out when first read, and the
+  // nearest towns' together, in the frame of a cut to a filmed step or of a
+  // new year's towns, took 100-270 ms of it (2026-12-23). Until a town's is
+  // known it has a middling soil.
+  const moistRound = new Map<string, number>();
+  let moistTask: WorkHandle | null = null;
+  function* moistSteps(near: { cx: number; cz: number; r: number }[]): Generator<unknown, void, undefined> {
+    for (const [i, t] of near.entries()) {
+      // The middle of eight looks past its edge.
+      const moist: number[] = [];
+      for (let k = 0; k < 8; k++) {
+        const f = ecology.sample(t.cx + Math.cos((k * Math.PI) / 4) * (t.r + 1200 * METER), t.cz + Math.sin((k * Math.PI) / 4) * (t.r + 1200 * METER));
+        if (f.water < 0.5) moist.push(f.moist);
+        yield;
+      }
+      moist.sort((a, b) => a - b);
+      const m = moist[moist.length >> 1] ?? 0.3;
+      moistRound.set(`${t.cx},${t.cz}`, m);
+      (gpu.townLand.array as THREE.Vector4[])[i].x = m;
+      requestRender();
+    }
+  }
   let currentYear = NaN;
   let lastZones = "";
   let lastTick = performance.now() / 1000;
@@ -1612,17 +1636,12 @@ export async function createMapScene(
         const t = near[i];
         if (t) {
           slots[i].set(t.cx, t.cz, t.r + 150 * METER, 300 * METER);
-          // The country round it: the middle of eight looks past its edge.
-          const moist: number[] = [];
-          for (let k = 0; k < 8; k++) {
-            const f = ecology.sample(t.cx + Math.cos((k * Math.PI) / 4) * (t.r + 1200 * METER), t.cz + Math.sin((k * Math.PI) / 4) * (t.r + 1200 * METER));
-            if (f.water < 0.5) moist.push(f.moist);
-          }
-          moist.sort((a, b) => a - b);
-          (gpu.townLand.array as THREE.Vector4[])[i].set(moist[moist.length >> 1] ?? 0.3, 0, 0, 0);
+          (gpu.townLand.array as THREE.Vector4[])[i].set(moistRound.get(`${t.cx},${t.cz}`) ?? 0.3, 0, 0, 0);
         }
         else slots[i].set(0, 0, -1, 1);
       }
+      moistTask?.cancel();
+      moistTask = work.add("town soil", moistSteps(near.slice(0, gpu.TOWN_ZONES)), { drawless: true });
       requestRender();
     }
     prof.end("roads");
