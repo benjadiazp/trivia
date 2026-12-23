@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { storyUniforms } from "./life";
 import { setStoryGrade, setStoryNight, type StoryGrade } from "./sky";
-import { SHIP_DRAFT, setSeaWeather } from "./water";
+import { floatShip, setSeaWeather } from "./water";
 import { FAIR_WEATHER, setWeatherStory, type WeatherMode } from "./weather";
 import { METER, MODELS, type ModelInstance } from "./models";
 import { clipClock } from "./animation";
@@ -163,6 +163,8 @@ class Actors {
     inst.model = model;
     inst.position.copy(pos);
     inst.yaw = yaw;
+    // (A ship's lean, when the copy was one.)
+    inst.tilt = undefined;
     inst.scale = Math.max(1, scale);
     this.used++;
   }
@@ -200,8 +202,15 @@ class Actors {
     void roll;
     // About as long as the old symbol (1.6 units): readable from afar.
     const k = Math.max(1, (s * 1.6) / (30 * METER));
-    // Down in the water to its draft (its keel is at the model's feet).
-    this.put("merchant-ship", pos.clone().setY(pos.y - SHIP_DRAFT * k * METER), yaw, k);
+    this.put("merchant-ship", pos, yaw, k);
+    this.float();
+  }
+  /** Lays the ship on the waves of this frame, down to its draft (water.ts): also while the step stands still. */
+  float() {
+    for (let i = 0; i < this.used; i++) {
+      const o = this.pool[i];
+      if (o.model === "merchant-ship") floatShip(o, o.position.x, o.position.z, o.scale);
+    }
   }
 }
 
@@ -376,6 +385,8 @@ export type StoryPlayer = {
    * it arrived, sized again for the view as the user zooms.
    */
   settle: () => void;
+  /** Once a frame while the sea moves: what floats follows it when the step itself stands still. */
+  afloat: () => void;
   /** When the step playing began (performance.now()), for the music's clock. */
   startedAt: () => number;
   /**
@@ -1061,6 +1072,11 @@ export function createStory(ctx: StoryContext): StoryPlayer {
     },
     stop,
     settle,
+    afloat() {
+      if (running) return;
+      actors.float();
+      tales.afloat();
+    },
     startedAt: () => running?.start ?? performance.now(),
     kit: () => [group, gabaon.group, babylon.group, tales.group, stages.group, altar.group],
     dispose() {

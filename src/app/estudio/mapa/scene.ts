@@ -992,7 +992,8 @@ export async function createMapScene(
       // Heading along the way it drifts.
       b.inst.yaw = Math.atan2(-Math.sin(a) * b.r, Math.cos(a) * b.r * 0.6);
       // [boats ride hook, row 32] The fishing boats over the drawn waves, the ships down in them (water.ts).
-      b.inst.position.set(x, b.lake ? lakeY + LAKE_RAISE + rideHeight(seconds, b.phase) * METER : floatShip(b.inst, x, z, b.inst.yaw, seconds, b.phase), z);
+      if (b.lake) b.inst.position.set(x, lakeY + LAKE_RAISE + rideHeight(seconds, b.phase) * METER, z);
+      else floatShip(b.inst, x, z);
     }
   };
   moveBoats(0);
@@ -1545,6 +1546,7 @@ export async function createMapScene(
     if (plants && cover.update(controls.target, distance)) requestRender();
     prof.end("grass");
     if (lifeOn && distance < 3 && !pv) moveBoats(performance.now() / 1000);
+    if (lifeOn && !pv) story.afloat();
     // [wakes hook, row 32] Foam behind the moving boats (wakes.ts).
     if (wakes.update(camera.position, controls.target, lifeOn && !pv && distance < 3 ? performance.now() / 1000 : -1)) requestRender();
     babylonRiver.update(controls.target, distance);

@@ -41,6 +41,12 @@ export type WaveField = {
   height: N;
   /** Once a frame: the wind, the clock, the mesh origin (metres, doubles). */
   update: (weather: SeaWeather, seconds: number, originX: number, originZ: number) => void;
+  /**
+   * The height of the drawn water over its level (metres) at a world x/z
+   * (metres) at `seconds`, worked out on the CPU: for what floats on it. The
+   * waves too short to lift a boat are left out.
+   */
+  heightAt: (x: number, z: number, seconds: number) => number;
   dispose: () => void;
 };
 
@@ -58,6 +64,7 @@ export function gerstnerWaves(): WaveField {
   // Spread of the waves around the wind, and their sizes around the peak.
   const spread = Array.from({ length: GERSTNER }, (_, i) => ((i * 0.618034) % 1) * 2 - 1);
   const sizes = Array.from({ length: GERSTNER }, (_, i) => 1.6 * Math.pow(0.68, i));
+  const at = [0, 0];
   const displacement = (p: N, far: N): N =>
       Fn(() => {
         const d: N = vec3(0).toVar();
@@ -105,7 +112,15 @@ export function gerstnerWaves(): WaveField {
       })();
       return { slope: out.xy, foam: out.z, variance: out.w };
     },
+    heightAt(x, z) {
+      // Its waves barely move sideways: read straight under the point.
+      let y = 0;
+      for (let i = 0; i < GERSTNER; i++) y += a[i].w * Math.sin((a[i].x * (x - at[0]) + a[i].y * (z - at[1])) * a[i].z + b[i].x);
+      return y;
+    },
     update(w, seconds, ox, oz) {
+      at[0] = ox;
+      at[1] = oz;
       const { peak, hs: H } = jonswap(w);
       hs.value = H;
       for (let i = 0; i < GERSTNER; i++) {
@@ -190,9 +205,93 @@ function energy(s: Spectrum, kx: number, kz: number, dk: number) {
   return (((wind + swell) * G) / (2 * om * k)) * dk * dk;
 }
 
+/** Sideways motion of the waves (sharpens the crests). */
+const CHOPPY = 0.9;
+/** Waves shorter than this (metres) don't lift a boat: left out of heightAt. */
+const LIFTS = 5;
+/** Waves summed for heightAt, the strongest ones (nearly all the sea's height is in them). */
+const HEAVES = 280;
+
+/**
+ * The same sea on the CPU: the FFT's own numbers (its noise, its spectrum,
+ * its rounded speeds), its strongest waves summed one by one at a point.
+ * Reading the GPU's texture back would come some frames late; this is the
+ * height of the frame about to be drawn.
+ */
+function heaves(g: Float32Array) {
+  const NN = SIZE * SIZE;
+  let count = 0;
+  // Per wave: its direction (x, z), wavenumber, speed, the two parts of its amplitude, its own phase.
+  const w = new Float64Array(HEAVES * 7);
+  let madeFor = "";
+  let madeAt = -1;
+  const make = (weather: SeaWeather) => {
+    const s = spectrumOf(weather);
+    const found: { e: number; kx: number; kz: number; id: number; c: number }[] = [];
+    let top = 0;
+    CASCADES.forEach((L, c) => {
+      const dk = (2 * Math.PI) / L;
+      const end = Math.min(K_CUT[c + 1], (2 * Math.PI) / LIFTS);
+      const n1 = Math.min(SIZE / 2 - 1, Math.ceil(end / dk));
+      for (let j = -n1; j <= n1; j++)
+        for (let i = -n1; i <= n1; i++) {
+          const k = Math.hypot(i, j) * dk;
+          if (k < K_CUT[c] || k >= end) continue;
+          const id = c * NN + (j + SIZE / 2) * SIZE + i + SIZE / 2;
+          const e = energy(s, i * dk, j * dk, dk) * (g[id * 2] ** 2 + g[id * 2 + 1] ** 2);
+          if (e > top) top = e;
+          if (e > top * 1e-4) found.push({ e, kx: i * dk, kz: j * dk, id, c });
+        }
+    });
+    found.sort((a, b) => b.e - a.e);
+    count = Math.min(HEAVES, found.length);
+    for (let i = 0; i < count; i++) {
+      const { kx, kz, id, c } = found[i];
+      const amp = 2 * Math.SQRT1_2 * Math.sqrt(energy(s, kx, kz, (2 * Math.PI) / CASCADES[c]));
+      // A texture's first texel is read at its middle: half a texel in.
+      const half = CASCADES[c] / SIZE / 2;
+      const k = Math.hypot(kx, kz);
+      w.set([kx / k, kz / k, k, Math.floor(Math.sqrt(k * G) / OMEGA0) * OMEGA0, g[id * 2] * amp, g[id * 2 + 1] * amp, -(kx + kz) * half], i * 7);
+    }
+  };
+  return (weather: SeaWeather, key: string, x: number, z: number, seconds: number) => {
+    // The weather eases over some seconds: made again four times a second meanwhile.
+    if (key !== madeFor && (madeAt < 0 || Math.abs(seconds - madeAt) > 0.25)) {
+      madeFor = key;
+      madeAt = seconds;
+      make(weather);
+    }
+    const t = ((seconds % LOOP) + LOOP) % LOOP;
+    // The waves move the surface sideways too: which point of the still
+    // water has come to lie here (two steps are close enough), then its height.
+    let px = x;
+    let pz = z;
+    let y = 0;
+    for (let step = 0; step < 3; step++) {
+      let dx = 0;
+      let dz = 0;
+      y = 0;
+      for (let i = 0, o = 0; i < count; i++, o += 7) {
+        const th = (w[o] * px + w[o + 1] * pz) * w[o + 2] + w[o + 3] * t + w[o + 6];
+        const c = Math.cos(th);
+        const s = Math.sin(th);
+        y += w[o + 4] * c - w[o + 5] * s;
+        const im = w[o + 4] * s + w[o + 5] * c;
+        dx -= w[o] * im;
+        dz -= w[o + 1] * im;
+      }
+      px = x - dx * CHOPPY;
+      pz = z - dz * CHOPPY;
+    }
+    return y;
+  };
+}
+
 export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
   const NN = SIZE * SIZE;
-  const noise: N = storage(new THREE.StorageBufferAttribute(gaussians(NN * 3), 2), "vec2", NN * 3).toReadOnly();
+  const numbers = gaussians(NN * 3);
+  const heave = heaves(numbers);
+  const noise: N = storage(new THREE.StorageBufferAttribute(numbers, 2), "vec2", NN * 3).toReadOnly();
   const buf = () => storage(new THREE.StorageBufferAttribute(NN * 3, 4), "vec4", NN * 3);
   const a1: N = buf();
   const a2: N = buf();
@@ -224,7 +323,7 @@ export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
     swellDir: uniform(new THREE.Vector2(1, 0)),
     spreadNorm: uniform(0.6),
     swellNorm: uniform(1),
-    choppy: uniform(0.9),
+    choppy: uniform(CHOPPY),
     decay: uniform(0.98),
     foamBias: uniform(0.6),
   } as Record<string, N>;
@@ -370,6 +469,7 @@ export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
   const all = [spectrum, ...passes, ...assemble];
 
   let lastWeather = "";
+  let weather: SeaWeather | null = null;
   let lastSeconds = NaN;
   return {
     kind: "fft",
@@ -407,7 +507,9 @@ export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
       });
       return { slope: slope.div(fold.add(1).max(0.2)), foam: clamp(foam, 0, 1), variance: v };
     },
+    heightAt: (x, z, seconds) => (weather ? heave(weather, lastWeather, x, z, seconds) : 0),
     update(w, seconds, ox, oz) {
+      weather = w;
       const key = JSON.stringify(w);
       if (key !== lastWeather) {
         lastWeather = key;
