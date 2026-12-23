@@ -76,7 +76,7 @@ type Rect = { x0: number; x1: number; y0: number; y1: number };
  * where each of its samples lies in the world.
  */
 export function padTile(ground: FineGround, chunk: Chunk, project: (lat: number, lon: number) => [number, number]) {
-  const { grid, base, drop, y } = ground;
+  const { grid, base, drop } = ground;
   const W = grid.width;
   const wx = new Float64Array(W);
   const wz = new Float64Array(grid.height);
@@ -111,6 +111,8 @@ export function padTile(ground: FineGround, chunk: Chunk, project: (lat: number,
       }
       const all = [...touched, ...rects];
       if (!all.length) return false;
+      // Its own copy of the heights from the first pad on it to the last.
+      const y = ground.own();
       for (const r of all)
         for (let py = r.y0; py <= r.y1; py++)
           for (let px = r.x0; px <= r.x1; px++) {
@@ -127,13 +129,14 @@ export function padTile(ground: FineGround, chunk: Chunk, project: (lat: number,
           if (!all.some((r) => py >= r.y0 && py <= r.y1)) continue;
           for (let i = 0; i < cols; i++) {
             const px = level.xs[i];
-            if (inRects(all, px, py)) pos[(j * cols + i) * 3 + 1] = y[py * W + px] - drop[py * W + px];
+            if (inRects(all, px, py)) pos[(j * cols + i) * 3 + 1] = y[py * W + px] - (drop ? drop[py * W + px] : 0);
           }
         }
         const top = cols * rows;
         level.edge.forEach((e, k) => (pos[(top + k) * 3 + 1] = pos[e * 3 + 1] - level.skirt));
       }
       touched = rects;
+      if (!rects.length) ground.restore();
       return true;
     },
   };

@@ -3,10 +3,10 @@
 // streamed fine tile's (buildFineTile). Pure numbers and an OffscreenCanvas
 // for the rivers' strokes; the pixels go back to the page, which puts them
 // into its own canvases, so everything that reads those canvases is unchanged.
-import { buildFineTile, buildTerrain, snapRivers, terrainMath, type Chunk, type ColorGrid, type Rivers, type TerrainMeta } from "./terrain";
+import { buildFineTile, buildTerrain, fineHeights, fineTileMesh, snapRivers, terrainMath, type Chunk, type ColorGrid, type FineHeights, type Rivers, type TerrainMeta } from "./terrain";
 
 type Init = { kind: "init"; meta: TerrainMeta; wide: Int16Array; detail: Int16Array; colors: { wide?: ColorGrid; detail?: ColorGrid; fine?: ColorGrid } };
-type Ask = Init | { kind: "ping" } | { kind: "terrain"; id: number } | { kind: "tile"; id: number; region: "fine" | "ultra"; key: string; heights: Int16Array };
+type Ask = Init | { kind: "ping" } | { kind: "terrain"; id: number } | { kind: "tile" | "mesh"; id: number; region: "fine" | "ultra"; key: string; heights: Int16Array };
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent<Ask>) => void) | null; postMessage(m: unknown, transfer?: Transferable[]): void };
 let setup: Init | null = null;
@@ -19,6 +19,7 @@ const pixels = (canvas: HTMLCanvasElement) => {
 };
 // A chunk's arrays, to transfer rather than copy.
 const buffersOf = (chunks: Chunk[]) => chunks.flatMap((c) => c.levels.flatMap((l) => [l.positions.buffer, l.uvs.buffer, l.index.buffer]));
+const heightBuffers = (h: FineHeights) => (h.drop ? [h.base.buffer, h.drop.buffer] : [h.base.buffer]);
 // Each buffer once (a transfer list may not name one twice).
 const once = (list: ArrayBufferLike[]) => [...new Set(list)] as Transferable[];
 
@@ -58,12 +59,21 @@ scope.onmessage = async (e) => {
       setup.colors = { fine: setup.colors.fine };
       return;
     }
+    // A tile whose pictures were kept from before (tileCache.ts): its meshes and heights alone.
+    if (ask.kind === "mesh") {
+      const region = setup.meta.regions[ask.region];
+      if (!region) throw new Error(`no ${ask.region} region`);
+      const chunk = fineTileMesh(math, region, ask.key, ask.heights);
+      const heights = fineHeights(math, region, ask.key, ask.heights);
+      scope.postMessage({ id: ask.id, chunk, heights }, once([...buffersOf([chunk]), ...heightBuffers(heights)]));
+      return;
+    }
     if (ask.kind === "tile") {
       const region = setup.meta.regions[ask.region];
       if (!region) throw new Error(`no ${ask.region} region`);
       const t = buildFineTile(math, region, ask.key, ask.heights, rivers ?? [], setup.colors.fine);
-      const out = { id: ask.id, w: t.canvas.width, h: t.canvas.height, rgba: pixels(t.canvas), kind: pixels(t.kind), normals: t.normals, chunk: t.chunk };
-      const list: ArrayBufferLike[] = [out.rgba.buffer, out.kind.buffer, ...buffersOf([t.chunk])];
+      const out = { id: ask.id, w: t.canvas.width, h: t.canvas.height, rgba: pixels(t.canvas), kind: pixels(t.kind), normals: t.normals, chunk: t.chunk, heights: t.heights };
+      const list: ArrayBufferLike[] = [out.rgba.buffer, out.kind.buffer, ...buffersOf([t.chunk]), ...heightBuffers(t.heights)];
       if (t.normals) list.push(t.normals.buffer);
       scope.postMessage(out, once(list));
     }

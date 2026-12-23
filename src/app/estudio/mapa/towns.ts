@@ -238,15 +238,42 @@ export function createTowns(ctx: TownContext) {
   const raiseWalls = () => {
     for (const b of cache.values()) for (const w of b.wallModels) w.inst.visible = true;
   };
-  const regroundOne = (b: Built) => {
-    b.models.forEach((m, i) => (m.position.y = ctx.groundAt(m.position.x, m.position.z) + b.modelOff[i]));
-    b.blocks.forEach((k, i) => (k.y = ctx.groundAt(k.x, k.z) + b.blockOff[i]));
+  // The ground under each of a town's models and blocks at full relief, kept:
+  // while zooming only the relief changes, a dozen times a second at worst,
+  // and reading it again for every copy took ~1.1 s of a 16 s zoom, up to
+  // 25 ms of it in one frame. Read again (a batch a step) once new tiles or
+  // pads changed it.
+  // Far towns whose ground changed since they were last stood on it (reground).
+  const late = new Set<Built>();
+  let lateTimer = 0;
+  const footings = new WeakMap<Built, { pads: number; y: Float64Array }>();
+  const padsNow = () => ctx.padsVersion?.() ?? 0;
+  function* regroundOne(b: Built): Generator<unknown, void, undefined> {
+    const at = epoch;
+    let full = footings.get(b);
+    if (!full || full.pads !== padsNow()) {
+      full = { pads: padsNow(), y: new Float64Array(b.models.length + b.blocks.length) };
+      let n = 0;
+      for (const list of [b.models.map((m) => m.position), b.blocks])
+        for (const p of list) {
+          full.y[n] = ctx.groundAt(p.x, p.z) / (ctx.ground?.().relief || 1);
+          if (++n % 64 === 0) yield "reground";
+        }
+      // Kept only if the ground stayed as it was meanwhile.
+      if (epoch === at && full.pads === padsNow()) footings.set(b, full);
+    }
+    late.delete(b);
+    const relief = ctx.ground?.().relief || 1;
+    const { y } = full;
+    b.models.forEach((m, i) => (m.position.y = y[i] * relief + b.modelOff[i]));
+    b.blocks.forEach((k, i) => (k.y = y[b.models.length + i] * relief + b.blockOff[i]));
+    if (b.wall) yield "reground";
     // The walls, each part with the ground at its own place along them.
     if (b.wall) regroundWall(b.wall, ctx.groundAt);
-    b.epoch = epoch;
+    b.epoch = at;
     // Close enough to the old ground for afar; built again when the camera comes.
     b.exact = false;
-  };
+  }
   // How far a town reaches from its centre (streets, houses, blocks, walls,
   // the roads out of its gates), for telling which ground it stands on.
   const extents = new WeakMap<Built, number>();
@@ -714,7 +741,10 @@ export function createTowns(ctx: TownContext) {
     const next = j.list.map((x) => j.done.get(x.id) ?? cache.get(x.id)).filter((b): b is Built => !!b);
     for (const b of next)
       if (b.epoch !== epoch) {
-        regroundOne(b);
+        for (const step of regroundOne(b)) {
+          pause();
+          yield step;
+        }
         pause();
         yield "finish";
       }
@@ -1060,13 +1090,16 @@ export function createTowns(ctx: TownContext) {
      * does nothing is built (a rebuild of the towns by the camera takes
      * about a second).
      */
-    reground(areas?: { min: { x: number; z: number }; max: { x: number; z: number } }[]) {
+    reground(areas?: { min: { x: number; z: number }; max: { x: number; z: number } }[], renewed = areas) {
       epoch++;
+      const on = (list: NonNullable<typeof areas>, b: Built) => {
+        const r = extentOf(b);
+        return list.some((a) => Math.hypot(b.center[0] - Math.min(Math.max(b.center[0], a.min.x), a.max.x), b.center[1] - Math.min(Math.max(b.center[1], a.min.z), a.max.z)) <= r);
+      };
+      // `renewed`: where the ground's own heights changed, not only the relief.
+      if (renewed?.length) for (const list of [cache.values(), job?.done.values() ?? []]) for (const b of list) if (on(renewed, b)) footings.delete(b);
       if (areas) {
-        const touched = (b: Built) => {
-          const r = extentOf(b);
-          return areas.some((a) => Math.hypot(b.center[0] - Math.min(Math.max(b.center[0], a.min.x), a.max.x), b.center[1] - Math.min(Math.max(b.center[1], a.min.z), a.max.z)) <= r);
-        };
+        const touched = (b: Built) => on(areas, b);
         // Built on the ground as it still is there: current as they stand.
         // Far from the view (tiles 100 km off come and go as the camera
         // turns), a town on new ground waits until the camera comes near,
@@ -1079,10 +1112,20 @@ export function createTowns(ctx: TownContext) {
           else if (focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) > FAR) {
             b.exact = false;
             b.epoch = epoch;
+            late.add(b);
           }
         };
         for (const b of cache.values()) keep(b);
         if (job) for (const b of job.done.values()) keep(b);
+        // Once the tiles rest, the far ones too, all together (a hill's town
+        // stood up to 150 m over its new ground until the next zoom).
+        clearTimeout(lateTimer);
+        if (late.size)
+          lateTimer = window.setTimeout(() => {
+            for (const b of late) b.epoch = -1;
+            late.clear();
+            if (near) rebuild();
+          }, 2500);
         if (!job && built.every((b) => b.epoch === epoch)) return;
       }
       if (near) rebuild();
@@ -1090,6 +1133,7 @@ export function createTowns(ctx: TownContext) {
     dispose() {
       stopJob();
       clearTimeout(readyTimer);
+      clearTimeout(lateTimer);
       worker?.terminate();
       worker = null;
       for (const h of unpacking) h.cancel();

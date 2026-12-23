@@ -144,7 +144,9 @@ export function createFlora(ctx: FloraContext) {
           const gx = cx + i;
           const gz = cz + j;
           const land = ctx.meadowAt(gx * CELL, gz * CELL);
-          if (land.water || land.green < 0.15) continue;
+          if (land.water || land.green < 0.05) continue;
+          // Dry land: a clump here and there.
+          if (land.green < 0.3 && hash(gx, gz, 40) > land.green * 2) continue;
           // More clumps where greener; a few kinds per cell.
           const count = Math.floor(land.green * 6 * hash(gx, gz, 0) + 1);
           for (let k = 0; k < count && n < 6000; k++) {

@@ -103,6 +103,34 @@ const along = (from: XZ, to: XZ, ring: XZ[]): XZ[] => {
   const other: XZ[] = [a.at, ...walk(b.s, a.s).reverse(), b.at];
   return lengthOf(one) <= lengthOf(other) ? one : other;
 };
+/** A way with its sharp turns eased: carts swing round into a gate, no corner is square. */
+const EASE = 16 * METER;
+export function eased(line: XZ[]): XZ[] {
+  if (line.length < 3) return line;
+  const out: XZ[] = [line[0]];
+  for (let i = 1; i + 1 < line.length; i++) {
+    const [a, b, c] = [line[i - 1], line[i], line[i + 1]];
+    const l1 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const cos = l1 && l2 ? ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / (l1 * l2) : 1;
+    // Under ~25° it is smooth enough.
+    if (cos > 0.9) {
+      out.push(b);
+      continue;
+    }
+    const r1 = Math.min(EASE, l1 / 2) / l1;
+    const r2 = Math.min(EASE, l2 / 2) / l2;
+    const p: XZ = [b[0] + (a[0] - b[0]) * r1, b[1] + (a[1] - b[1]) * r1];
+    const q: XZ = [b[0] + (c[0] - b[0]) * r2, b[1] + (c[1] - b[1]) * r2];
+    for (let k = 0; k <= 5; k++) {
+      const t = k / 5;
+      const [u, v, w] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+      out.push([u * p[0] + v * b[0] + w * q[0], u * p[1] + v * b[1] + w * q[1]]);
+    }
+  }
+  out.push(line[line.length - 1]);
+  return out;
+}
 /** From a point on the ring round to the town's nearest gate, and in. */
 const toGate = (from: XZ, town: RoadTown, ring: XZ[]): XZ[] => {
   let best: XZ[] = [];
@@ -148,7 +176,7 @@ export function routeRoad(line: XZ[], towns: RoadTown[]): XZ[][] {
   if (!touching.length) return [line];
   let run: XZ[] = [];
   const end = () => {
-    if (run.length > 1) runs.push(run);
+    if (run.length > 1) runs.push(eased(run));
     run = [];
   };
   const startIn = touching.find((t) => insidePoly(...line[0], edge(t))) ?? null;
@@ -195,7 +223,7 @@ export function exitWay(points: XZ[], t: RoadTown): XZ[] {
   const ring = ringOf(t.poly);
   if (!insidePoly(...points[points.length - 1], ring)) return points;
   const [gate] = points;
-  return [gate, ...along(gate, points[points.length - 1], ring)];
+  return eased([gate, ...along(gate, points[points.length - 1], ring)]);
 }
 
 /** For the check: whether a point lies within a town's walls by more than a wall's thickness. */

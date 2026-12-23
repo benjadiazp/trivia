@@ -9,7 +9,7 @@
 // before: package 0 built terrain.ts's file worker from a Blob instead) or
 // fails is let go after a short wait, and terrain.ts paints on the main
 // thread as before.
-import { buildFineTile, buildTerrain, snapRivers, terrainMath, type ColorGrid, type FineRegion, type TerrainMeta } from "./terrain";
+import { buildFineTile, buildTerrain, fineHeights, fineTileMesh, snapRivers, terrainMath, type ColorGrid, type FineHeights, type FineRegion, type TerrainMeta } from "./terrain";
 import { bundledWorker } from "./bundledWorker";
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
@@ -20,7 +20,7 @@ let nextId = 0;
 let initialized = false;
 const pending = new Map<number, Pending>();
 /** For checking (scene.debug().paint): where the ground was painted, and how many tiles each way. */
-export const paintStatus = { terrain: "main" as "main" | "worker", tilesWorker: 0, tilesMain: 0, error: "", events: [] as string[] };
+export const paintStatus = { terrain: "main" as "main" | "worker", tilesWorker: 0, tilesMain: 0, meshesWorker: 0, error: "", events: [] as string[] };
 const note = (what: string) => {
   if (paintStatus.events.length < 12) paintStatus.events.push(`${Math.round(performance.now())} ${what}`);
 };
@@ -162,7 +162,7 @@ export async function buildTerrainOff(meta: TerrainMeta, wideHeights: Int16Array
   return buildTerrain(meta, wideHeights, detailHeights, { wide: colors.wide, detail: colors.detail });
 }
 
-type TileAnswer = { w: number; h: number; rgba: Uint8ClampedArray; kind: Uint8ClampedArray; normals?: Uint8Array; chunk: ReturnType<typeof buildFineTile>["chunk"] };
+type TileAnswer = { w: number; h: number; rgba: Uint8ClampedArray; kind: Uint8ClampedArray; normals?: Uint8Array; chunk: ReturnType<typeof buildFineTile>["chunk"]; heights: FineHeights };
 
 /**
  * Pixels with the south row first (a data texture's first row is its
@@ -192,7 +192,7 @@ export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which:
       const copy = heights.slice();
       const got = await ask<TileAnswer>({ kind: "tile", region: which, key, heights: copy }, [copy.buffer]);
       paintStatus.tilesWorker++;
-      return { width: got.w, height: got.h, color: rowsUp(got.rgba, got.w, got.h), kind: rowsUp(got.kind, got.w, got.h), normals: got.normals, chunk: got.chunk };
+      return { width: got.w, height: got.h, color: rowsUp(got.rgba, got.w, got.h), kind: rowsUp(got.kind, got.w, got.h), normals: got.normals, chunk: got.chunk, ground: got.heights };
     } catch (e) {
       fail(String(e));
     }
@@ -200,7 +200,22 @@ export async function buildFineTileOff(m: ReturnType<typeof terrainMath>, which:
   paintStatus.tilesMain++;
   const t = buildFineTile(m, region, key, heights, rivers, colors);
   const { width: w, height: h } = t.canvas;
-  return { width: w, height: h, color: rowsUp(pixelsOf(t.canvas), w, h), kind: rowsUp(pixelsOf(t.kind), w, h), normals: t.normals, chunk: t.chunk };
+  return { width: w, height: h, color: rowsUp(pixelsOf(t.canvas), w, h), kind: rowsUp(pixelsOf(t.kind), w, h), normals: t.normals, chunk: t.chunk, ground: t.heights };
+}
+
+/** A tile's meshes and heights alone (its pictures kept from before), in the worker where it runs. */
+export async function fineTileMeshOff(m: ReturnType<typeof terrainMath>, which: "fine" | "ultra", region: FineRegion, key: string, heights: Int16Array) {
+  if (worker && initialized) {
+    try {
+      const copy = heights.slice();
+      const got = await ask<Pick<TileAnswer, "chunk" | "heights">>({ kind: "mesh", region: which, key, heights: copy }, [copy.buffer]);
+      paintStatus.meshesWorker++;
+      return { chunk: got.chunk, ground: got.heights };
+    } catch (e) {
+      fail(String(e));
+    }
+  }
+  return { chunk: fineTileMesh(m, region, key, heights), ground: fineHeights(m, region, key, heights) };
 }
 
 export const disposeTerrainPaint = () => {

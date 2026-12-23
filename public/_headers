@@ -12,6 +12,9 @@
   Content-Type: application/javascript; charset=utf-8
   Cache-Control: no-cache, no-store, must-revalidate
 
+# (A 404 in these folders carries the rule too: rules can't tell the status.
+# What must not stay "not found" is asked again past the browser's cache:
+# terrain.ts fetchHashed.)
 # Files named with a hash of their content never go stale, so a copy is kept
 # for a year without asking again (otherwise every visit asks once per model
 # and tile before it can be drawn). Every file in these folders carries its

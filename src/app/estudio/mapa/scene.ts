@@ -418,7 +418,10 @@ export async function createMapScene(
     },
     onGroundChanged: (areas) => {
       cities.refreshGround(areas);
-      setRelief(relief, areas);
+      // At the same relief: only what stands where the ground is new moves.
+      groundEpoch++;
+      standNames();
+      regroundTowns(areas);
       wadis.groundChanged(areas);
     },
     onPadsMoved: () => {
@@ -456,9 +459,23 @@ export async function createMapScene(
   // the Bible's.
   let today = false;
 
-  let lastRoutes: Parameters<MapScene["setRoutes"]>[0] | null = null;
-  /** `areas`: only the ground there changed (streamed tiles), at the same relief. */
-  const setRelief = (k: number, areas?: THREE.Box3[]) => {
+  // The places, their names and the journeys' lines on the ground as it is now.
+  const standNames = () => {
+    let moved = false;
+    for (const place of places) {
+      const position = placePosition.get(place.id)!;
+      const y = groundY(place.lat, place.lon);
+      if (y === position.y) continue;
+      moved = true;
+      position.y = y;
+      markers.get(place.id)?.object.position.setY(y + names.lift);
+    }
+    for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + names.lift);
+    for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + names.lift);
+    names.dirty = true;
+    if (moved) standRoutes();
+  };
+  const setRelief = (k: number) => {
     // The view keeps looking at the same spot on the ground, and the camera
     // keeps its height above it.
     const t = controls.target;
@@ -479,18 +496,10 @@ export async function createMapScene(
     terrainGroup.scale.y = k;
     // The fields' terraces are drawn at heights in metres (farmland.ts).
     fieldUniforms.fieldMeters.value = 10000 / 7 / k;
-    for (const place of places) {
-      const position = placePosition.get(place.id)!;
-      position.y = groundY(place.lat, place.lon);
-      markers.get(place.id)?.object.position.setY(position.y + names.lift);
-    }
-    for (const f of featureLabels) f.object.position.setY(Math.max(0, groundY(f.feature.lat, f.feature.lon)) + names.lift);
-    for (const l of [...modernLabels, ...borderLabels]) l.object.position.setY(Math.max(0, groundY(l.at[0], l.at[1])) + names.lift);
+    standNames();
     cities.setRelief(k);
-    names.dirty = true;
     water.setRelief(k);
-    regroundTowns(areas);
-    if (lastRoutes) api.setRoutes(lastRoutes);
+    regroundTowns();
   };
 
   // --- Routes ---------------------------------------------------------------------
@@ -709,6 +718,7 @@ export async function createMapScene(
     crowds: gpuCrowds, // [crowds hook, #13]
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
+    padsVersion: ground.padsVersion,
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
     padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
@@ -1151,10 +1161,12 @@ export async function createMapScene(
   let lastCreation = lastTick;
   // Building a town again on new ground, at most every so often while zooming.
   let townTimer = 0;
-  // The areas of ground changed since the last time, or null: all of it.
-  let townAreas: THREE.Box3[] | null = [];
+  // The areas of ground changed since the last time, and whether the relief did: all of it.
+  let townAreas: THREE.Box3[] = [];
+  let reliefMoved = false;
   const regroundTowns = (areas?: THREE.Box3[]) => {
-    townAreas = areas && townAreas ? [...townAreas, ...areas] : null;
+    if (areas) townAreas = [...townAreas, ...areas];
+    else reliefMoved = true;
     clearTimeout(townTimer);
     townTimer = window.setTimeout(() => {
       // Once lumped into one task of up to 1.5 s: now a step each on the
@@ -1162,7 +1174,10 @@ export async function createMapScene(
       // newer change starts again from the top.
       regrounding?.cancel();
       regrounding = work.add("reground", regroundSteps(), { priority: -1 });
-    }, 150);
+      // The relief steps every ~170 ms while zooming: once it rests. (At 150
+      // ms each step stood every town, and laid the plants round them, again
+      // in the middle of the zoom.)
+    }, reliefMoved ? 220 : 150);
   };
   let regrounding: WorkHandle | null = null;
   function* regroundSteps(): Generator<unknown, void, undefined> {
@@ -1170,9 +1185,11 @@ export async function createMapScene(
     // a newer change cancels a task still waiting, and its own few tiles
     // then stood for a new relief too. The towns stayed at the old relief's
     // height, kilometres over their streets.
-    const changed = townAreas;
+    const renewed = townAreas;
+    const whole = reliefMoved;
     townAreas = [];
-    towns.reground(changed ?? undefined);
+    reliefMoved = false;
+    towns.reground(whole ? undefined : renewed, renewed);
     yield;
     // Finer ground: the ecology's tiles on the coarse data are worked out again.
     ecology.refine();
@@ -1292,7 +1309,39 @@ export async function createMapScene(
     birds.mesh.visible = on;
     tick();
   };
+  // The journeys' lines shown and the places each hop goes between, to move
+  // them with the ground without making them again (standRoutes).
+  type RouteLine = { geometry: LineSegmentsGeometry; hops: [THREE.Vector3, THREE.Vector3][] };
+  let routeLines: RouteLine[] = [];
+  const HOP = 32;
+  /** Writes a route's hops as segment pairs, HOP segments each. */
+  const writeHops = (out: Float32Array, hops: RouteLine["hops"]) => {
+    let n = 0;
+    for (const [a, b] of hops) {
+      const { v0, v1, v2 } = arc(a, b);
+      for (let k = 0; k < HOP; k++)
+        for (const t of [k / HOP, (k + 1) / HOP]) {
+          const p = (1 - t) * (1 - t);
+          const q = 2 * (1 - t) * t;
+          const r = t * t;
+          out[n++] = p * v0.x + q * v1.x + r * v2.x;
+          out[n++] = p * v0.y + q * v1.y + r * v2.y;
+          out[n++] = p * v0.z + q * v1.z + r * v2.z;
+        }
+    }
+  };
+  /** The places moved up or down: the lines follow, in their own buffers. */
+  function standRoutes() {
+    for (const { geometry, hops } of routeLines) {
+      const data = (geometry.getAttribute("instanceStart") as THREE.InterleavedBufferAttribute).data;
+      writeHops(data.array as Float32Array, hops);
+      data.needsUpdate = true;
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    }
+  }
   const clearRoutes = () => {
+    routeLines = [];
     for (const child of [...routeGroup.children]) {
       const mesh = child as THREE.Mesh;
       mesh.geometry.dispose();
@@ -1527,7 +1576,17 @@ export async function createMapScene(
       const slots = gpu.townZones.array as THREE.Vector4[];
       for (let i = 0; i < gpu.TOWN_ZONES; i++) {
         const t = near[i];
-        if (t) slots[i].set(t.cx, t.cz, t.r + 150 * METER, 300 * METER);
+        if (t) {
+          slots[i].set(t.cx, t.cz, t.r + 150 * METER, 300 * METER);
+          // The country round it: the middle of eight looks past its edge.
+          const moist: number[] = [];
+          for (let k = 0; k < 8; k++) {
+            const f = ecology.sample(t.cx + Math.cos((k * Math.PI) / 4) * (t.r + 1200 * METER), t.cz + Math.sin((k * Math.PI) / 4) * (t.r + 1200 * METER));
+            if (f.water < 0.5) moist.push(f.moist);
+          }
+          moist.sort((a, b) => a - b);
+          (gpu.townLand.array as THREE.Vector4[])[i].set(moist[moist.length >> 1] ?? 0.3, 0, 0, 0);
+        }
         else slots[i].set(0, 0, -1, 1);
       }
       requestRender();
@@ -2141,21 +2200,22 @@ export async function createMapScene(
       requestRender();
     },
     setRoutes(routes) {
-      lastRoutes = routes;
       clearRoutes();
       for (const route of routes) {
         const points = route.points.map((id) => placePosition.get(id)).filter((p): p is THREE.Vector3 => !!p);
         // All of a route's hops in one line (segment pairs): one draw a
         // route, not one a hop (WebGPU's renderer spends CPU on each).
-        const pairs: number[] = [];
+        const hops: RouteLine["hops"] = [];
         for (let i = 0; i < points.length - 1 && i < route.visibleSegments; i++) {
           if (points[i].distanceTo(points[i + 1]) < 0.01) continue;
-          const curve = arc(points[i], points[i + 1]).getPoints(32);
-          for (let k = 0; k < curve.length - 1; k++) pairs.push(curve[k].x, curve[k].y, curve[k].z, curve[k + 1].x, curve[k + 1].y, curve[k + 1].z);
+          hops.push([points[i], points[i + 1]]);
         }
-        if (!pairs.length) continue;
+        if (!hops.length) continue;
+        const pairs = new Float32Array(hops.length * HOP * 6);
+        writeHops(pairs, hops);
         // As wide on screen at any zoom: a band up close would hide the story.
         const geometry = new LineSegmentsGeometry().setPositions(pairs) as LineGeometry;
+        routeLines.push({ geometry, hops });
         const look = { color: route.color, linewidth: route.emphasis ? 4 : 2, transparent: true, opacity: route.emphasis ? 0.9 : 0.45, fog: false };
         // Wide lines that size themselves to the screen (webgpu/index.ts routeLine).
         routeGroup.add(gpu.routeLine(geometry, look));
