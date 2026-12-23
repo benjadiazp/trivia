@@ -42,14 +42,15 @@ export type CityProfile = {
 const GALILEE_LAKE = new Set(["capernaum", "betsaida", "magdala", "corazin", "tiberiades", "genesaret", "gergesa"]);
 const JUDEAN = new Set(["jerusalen", "belen", "hebron", "betania", "emaus", "betfage", "anatot", "tecoa", "gabaa", "mizpa", "rama", "betel", "gibeon"]);
 const PORTS = new Set(["tiro", "sidon", "jope", "cesarea", "seleucia", "salamina", "pafos", "atalia", "troas", "neapolis", "corinto", "efeso", "mileto", "puteoli", "siracusa", "regio", "alejandria", "acre", "tolemaida", "gaza", "ascalon"]);
-const ROMAN = new Set(["cesarea", "roma", "corinto", "efeso", "atenas", "filipos", "tesalonica", "antioquia", "antioquia-pisidia", "tarso", "listra", "derbe", "iconio", "berea", "troas", "puteoli", "siracusa", "colosas", "laodicea", "tiberiades", "sebaste", "samaria"]);
+// Where Rome's soldiers patrol the streets (from 63 a.E.C.).
+const GARRISONS = new Set(["jerusalen", "cesarea", "roma", "corinto", "efeso", "atenas", "filipos", "tesalonica", "antioquia", "antioquia-pisidia", "tarso", "listra", "derbe", "iconio", "berea", "troas", "puteoli", "siracusa", "colosas", "laodicea", "tiberiades", "samaria"]);
 
 export function cityProfile(id: string, year: number, style: string, israel: boolean, open?: "village" | "camp"): CityProfile {
   const roman = year >= -63;
   const templeStands = (year >= -1027 && year < -607) || (year >= -515 && year < 70);
   const base: CityProfile = {
     crowd: 0.35,
-    market: style === "classical" || ROMAN.has(id) ? "center" : "gate",
+    market: style === "classical" ? "center" : "gate",
     fishing: GALILEE_LAKE.has(id),
     port: PORTS.has(id),
     roles: { resident: 6, child: 2, water: 1.2, elder: 0.6, merchant: 1 },
@@ -60,8 +61,8 @@ export function cityProfile(id: string, year: number, style: string, israel: boo
   if (israel && JUDEAN.has(id)) base.houses = "judean";
   if (base.fishing) base.roles.fisher = 3.5;
   if (base.port) base.roles.merchant = 3;
-  if (roman && (ROMAN.has(id) || id === "jerusalen" || id === "cesarea")) base.roles.soldier = 1;
-  if (style === "classical" || ROMAN.has(id)) base.crowd = 0.5;
+  if (roman && GARRISONS.has(id)) base.roles.soldier = 1;
+  if (style === "classical") base.crowd = 0.5;
   if (style === "egypt" || style === "mesopotamia") {
     base.crowd = 0.45;
     base.roles.merchant = 1.8;
@@ -98,7 +99,7 @@ const COAST = new Set(["jope", "tiro", "sidon", "dor", "ascalon", "gaza", "asdod
 const MARBLE = new Set(["atenas", "corinto", "efeso"]);
 export function townStone(id: string, style: string): TownStone | null {
   if (MARBLE.has(id)) return "marble";
-  if (style === "classical" || ROMAN.has(id)) return "ashlar";
+  if (style === "classical") return "ashlar";
   if (GALILEE_LAKE.has(id)) return "basalt";
   if (JUDEAN.has(id)) return "limestone";
   if (COAST.has(id)) return "coast";

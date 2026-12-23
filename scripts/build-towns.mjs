@@ -306,7 +306,7 @@ for (const p of placeList) {
   sites[p.id] = {};
   for (const phase of PHASES) {
     const year = phase === "early" ? -1500 : phase === "kingdom" ? -700 : 30;
-    const spec = townSpec({ id: p.id, style: "levant" }, year);
+    const spec = townSpec({ id: p.id }, year);
     sites[p.id][phase] = fitSite(p, spec.ha, phase);
   }
 }
