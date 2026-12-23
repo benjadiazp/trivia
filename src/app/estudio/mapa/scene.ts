@@ -257,6 +257,9 @@ export async function createMapScene(
   // (terrain.ts). Close to the ground that turns a town on a slope into a
   // cliff, so the height eases down to the real one as the camera comes
   // down: everything placed on the ground uses this factor.
+  // About 1.5 times the real height from some 15 km up (a little more than real,
+  // so the hills still read), the full 7 from about 300 km.
+  const NEAR_RELIEF = 1.5 / 7;
   let relief = 1;
   // Bumped whenever the drawn ground changes (relief, tiles, pads): the feet on hills' ground is made again.
   let groundEpoch = 0;
@@ -755,6 +758,7 @@ export async function createMapScene(
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     padsVersion: ground.padsVersion,
+    nearRelief: NEAR_RELIEF,
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
     padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
@@ -1689,11 +1693,8 @@ export async function createMapScene(
     warmNewDraws(now);
     prof.end("models");
     hideBehindHills(distance);
-    // About 1.5× from some 15 km up (a little more than real, so the hills
-    // still read), the full 7× from about 300 km.
-    const nearRelief = 1.5 / 7;
-    const k = nearRelief + (1 - nearRelief) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
-    if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === nearRelief))) setRelief(k);
+    const k = NEAR_RELIEF + (1 - NEAR_RELIEF) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
+    if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === NEAR_RELIEF))) setRelief(k);
     // The near and far planes follow the zoom, so depth stays precise from a
     // street to the whole map.
     const near = Math.max(0.00002, distance * 0.02);

@@ -22,6 +22,7 @@ import { guardOf, planKey } from "./townPlan";
 import { BUDGET } from "./memory";
 import { houseTint } from "./cityProfiles";
 import { runAll, type FrameWork, type WorkHandle } from "./frameWork";
+import { surfaceOf } from "./townData";
 import { RUINED, TOWNS, buildEraSteps, generatedEra, geometryFrom, inside, monumentKey, unpackBuiltSteps, type BuildContext, type Built, type BuiltData, type Era, type LatLon, type TownPlace } from "./townBuild";
 import { townGround, type TileData, type TileLevel } from "./townGround";
 import { patchAt } from "./crowdGround";
@@ -110,6 +111,8 @@ export type TownContext = Omit<BuildContext, "crowdCap"> & {
    * now. Without it the towns are built on this thread.
    */
   ground?: () => { meta: TerrainMeta; wide: Int16Array; detail: Int16Array; relief: number; ultra: Map<string, FineGround>; fine: Map<string, FineGround> };
+  /** The relief near the ground (scene.ts), that every town is built for whatever it is now. */
+  nearRelief: number;
   /**
    * [crowds hook, #13] The crowds stepped on the GPU (webgpu/crowd.ts);
    * without it (`?gente=cpu`) here, as before. Needs `ground` too.
@@ -121,17 +124,27 @@ export function createTowns(ctx: TownContext) {
   // The pads standing, as the scene keeps them (same order: the order their
   // pulls are summed in), for the worker's copy of the ground.
   const padMirror = new Map<string, Pad[]>();
+  // Every town is built on the ground as it is drawn near by (1.5 times its
+  // height; from afar the relief goes up to 7), whatever the relief is now,
+  // and then stood on the ground as it is (regroundOne). A flight begins far
+  // up: built for the relief there, Jerusalén's platforms and footings were
+  // nearly five times too tall when the camera landed, the camera was lifted
+  // onto them (116 m), and the town was built a second time for the ground it
+  // now stood on.
+  const NEAR = ctx.nearRelief;
+  const reliefNow = () => ctx.ground?.().relief || NEAR;
+  const atNear = (pads: Pad[], k: number) => pads.map((p) => ({ ...p, y: p.y * k }));
   const buildCtx: BuildContext = {
     project: ctx.project,
-    groundAt: ctx.groundAt,
-    baseGroundAt: ctx.baseGroundAt,
+    groundAt: (x, z) => (ctx.groundAt(x, z) * NEAR) / reliefNow(),
+    baseGroundAt: (x, z) => (ctx.baseGroundAt(x, z) * NEAR) / reliefNow(),
     roads: ctx.roads,
     centerOf: ctx.centerOf,
     unproject: ctx.unproject,
     waterAt: ctx.waterAt,
     crowdCap: BUDGET.crowd,
     setPads: (id, pads) => {
-      const kept = ctx.setPads(id, pads);
+      const kept = ctx.setPads(id, atNear(pads, reliefNow() / NEAR));
       if (kept.length) padMirror.set(id, kept);
       else padMirror.delete(id);
       return kept;
@@ -274,9 +287,19 @@ export function createTowns(ctx: TownContext) {
     // The walls, each part with the ground at its own place along them.
     if (b.wall) regroundWall(b.wall, ctx.groundAt);
     b.epoch = at;
-    // Close enough to the old ground for afar; built again when the camera comes.
-    b.exact = false;
   }
+  /** A town just built: stood on the ground as it is now if that isn't what it was built on. */
+  const settleBuilt = (b: Built, t: Todo, was: { epoch: number; relief: number; tiles: Set<string> }) => {
+    b.key = t.key;
+    b.epoch = was.relief === NEAR ? was.epoch : -1;
+    // Tiles came or went under it meanwhile: near the camera, built again on them.
+    if (was.epoch !== epoch && ctx.ground) {
+      const now = tilesOver(reachOf(t));
+      b.exact = now.length === was.tiles.size && now.every((x) => was.tiles.has(x.id));
+    }
+  };
+  /** What a town about to be built stands on (settleBuilt). */
+  const groundFor = (t: Todo) => ({ epoch, relief: reliefNow(), tiles: new Set(ctx.ground ? tilesOver(reachOf(t)).map((x) => x.id) : []) });
   // How far a town reaches from its centre (streets, houses, blocks, walls,
   // the roads out of its gates), for telling which ground it stands on.
   const extents = new WeakMap<Built, number>();
@@ -307,7 +330,7 @@ export function createTowns(ctx: TownContext) {
   const WALL_REACH = 1.5;
   const wallsAsked = new Set<string>();
   const wallsWanted = (c: [number, number] | undefined, reach = WALL_REACH) => BUDGET.tier !== "low" || !focus || !c || Math.hypot(c[0] - focus.x, c[1] - focus.z) < reach;
-  const stale = (b: Built) => (isNear(b) && (!b.exact || b.noYards || b.epoch !== epoch)) || (b.noWall && (wallsAsked.has(b.id) || wallsWanted(b.center, WALL_REACH - 0.1)));
+  const stale = (b: Built) => (isNear(b) && (!b.exact || b.noYards)) || (b.noWall && (wallsAsked.has(b.id) || wallsWanted(b.center, WALL_REACH - 0.1)));
 
   // For ?depurar: how long the last rebuild took, and each town built in it (ms).
   let lastRebuild = { ms: 0, towns: [] as [string, number][], frames: 0, restarts: 0, planMs: 0, finishMs: 0, changeMs: 0, swapMs: 0 };
@@ -350,7 +373,7 @@ export function createTowns(ctx: TownContext) {
   // it goes on from where it was rather than starting again, so a stream of
   // tiles can't keep a great town from ever being finished. It is regrounded
   // at the end, and built again exactly once the ground rests (stale).
-  type Current = { todo: Todo; steps: Generator<unknown, Built, undefined>; epoch: number; cpu: number };
+  type Current = { todo: Todo; steps: Generator<unknown, Built, undefined>; on: ReturnType<typeof groundFor>; cpu: number };
   type Job = {
     list: Todo[];
     /** To ask the worker for, nearest first. */
@@ -398,7 +421,7 @@ export function createTowns(ctx: TownContext) {
   let readyTimer = 0;
   let seq = 0;
   // The town asked of the worker (one at a time: the next is asked with its pads standing).
-  type Inflight = { seq: number; todo: Todo; epoch: number; tiles: Set<string>; at: number };
+  type Inflight = { seq: number; todo: Todo; epoch: number; relief: number; tiles: Set<string>; at: number };
   let inflight: Inflight | null = null;
   // The tiles the worker holds a copy of, and the highways it was last sent.
   const workerTiles = new Set<string>();
@@ -523,17 +546,16 @@ export function createTowns(ctx: TownContext) {
         workerTiles.add(x.id);
         add.push({ level: x.level, key: x.key, base: x.ground.base.slice() });
       }
-    inflight = { seq: ++seq, todo: t, epoch, tiles: new Set(tiles.map((x) => x.id)), at: performance.now() };
+    inflight = { seq: ++seq, todo: t, epoch, relief: g.relief, tiles: new Set(tiles.map((x) => x.id)), at: performance.now() };
     post(
-      { type: "build", seq: inflight.seq, id: t.id, era: t.era, year: j.year, skipWall: skipWallOf(t), skipYards: skipYardsOf(t), tiles: tiles.map((x) => x.id), add, pads: [...padMirror], relief: g.relief, monuments: [...monumentCache.keys()] },
+      { type: "build", seq: inflight.seq, id: t.id, era: t.era, year: j.year, skipWall: skipWallOf(t), skipYards: skipYardsOf(t), tiles: tiles.map((x) => x.id), add, pads: [...padMirror], relief: NEAR, monuments: [...monumentCache.keys()] },
       add.map((a) => a.base.buffer as ArrayBuffer)
     );
     timeMain("towns ask", performance.now() - t0);
   };
   function* unpackSteps(f: Inflight, a: Extract<TownsAnswer, { type: "built" }>): Generator<unknown, void, undefined> {
     const b = yield* unpackBuiltSteps(a.data, ctx.groundAt, f.todo.id);
-    b.key = f.todo.key;
-    b.epoch = f.epoch;
+    settleBuilt(b, f.todo, f);
     work.worker++;
     work.workerMs += a.ms;
     const j = job;
@@ -575,7 +597,7 @@ export function createTowns(ctx: TownContext) {
         // old one until the swap (keepPads), a second or two later. Levelled
         // now, a year change left the old houses above a lowered slope, up
         // to 13 m in the air on the Kidron at Jerusalén.
-        const kept = ctx.padsKept(a.data.padsIn);
+        const kept = ctx.padsKept(atNear(a.data.padsIn, reliefNow() / NEAR));
         if (kept.length) padMirror.set(f.todo.id, kept);
         else padMirror.delete(f.todo.id);
         for (const [key, g] of a.monuments) if (!monumentCache.has(key)) monumentCache.set(key, geometryFrom(g));
@@ -680,7 +702,7 @@ export function createTowns(ctx: TownContext) {
     const old = new Map<string, Built>();
     const todo = list.filter((t) => {
       const c = carried.get(t.id) ?? job?.old.get(t.id);
-      if (c && c.key === t.key && (c.epoch === epoch || !isNear(c))) {
+      if (c && c.key === t.key && (c.exact || !isNear(c))) {
         done.set(t.id, c);
         return false;
       }
@@ -707,7 +729,7 @@ export function createTowns(ctx: TownContext) {
         const t = j.inline.shift();
         if (!t) break;
         // The ground it is built on: a change while it is built is caught when it is shown.
-        j.current = { todo: t, epoch, cpu: 0, steps: buildEraSteps(t.id, t.era, j.year, buildCtx, skipWallOf(t), skipYardsOf(t)) };
+        j.current = { todo: t, on: groundFor(t), cpu: 0, steps: buildEraSteps(t.id, t.era, j.year, buildCtx, skipWallOf(t), skipYardsOf(t)) };
       }
       const c = j.current;
       const t1 = performance.now();
@@ -730,8 +752,9 @@ export function createTowns(ctx: TownContext) {
         j.current = null;
         j.timed.push([c.todo.id, Math.round(c.cpu)]);
         work.inline++;
-        b.key = c.todo.key;
-        b.epoch = c.epoch;
+        // (Built on this thread: its people stand on the ground as it is, not as built on.)
+        b.surfaceAt = surfaceOf(b.raised, ctx.groundAt);
+        settleBuilt(b, c.todo, c.on);
         j.done.set(c.todo.id, b);
         j.frames++;
         yield `${c.todo.id} done`;
@@ -1174,7 +1197,14 @@ export function createTowns(ctx: TownContext) {
         return list.some((a) => Math.hypot(b.center[0] - Math.min(Math.max(b.center[0], a.min.x), a.max.x), b.center[1] - Math.min(Math.max(b.center[1], a.min.z), a.max.z)) <= r);
       };
       // `renewed`: where the ground's own heights changed, not only the relief.
-      if (renewed?.length) for (const list of [cache.values(), job?.done.values() ?? []]) for (const b of list) if (on(renewed, b)) footings.delete(b);
+      // Built again there once the camera is near; for a new relief alone a town is only stood on it.
+      if (renewed?.length)
+        for (const list of [cache.values(), job?.done.values() ?? [], job?.old.values() ?? []])
+          for (const b of list)
+            if (on(renewed, b)) {
+              footings.delete(b);
+              b.exact = false;
+            }
       if (areas) {
         const touched = (b: Built) => on(areas, b);
         // Built on the ground as it still is there: current as they stand.
@@ -1187,7 +1217,6 @@ export function createTowns(ctx: TownContext) {
           if (b.epoch !== epoch - 1) return;
           if (!touched(b)) b.epoch = epoch;
           else if (focus && Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) > FAR) {
-            b.exact = false;
             b.epoch = epoch;
             late.add(b);
           }
