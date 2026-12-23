@@ -739,8 +739,8 @@ export function mountStairs(H: number, shape?: number[]) {
     boxes.push({ x0: S - g.reach, x1: S, z0: g.z0, z1: g.z1 });
     for (let d = 0; d < g.reach - 1e-6; d += 1.5) tops.push({ x0: S - d - 1.5, x1: S - d, z0: g.z0, z1: g.z1, y: profile(g.high, d + 0.75) + 0.1 });
   }
-  // Where a street comes up to a gate at the ground, 9 m out from it: Barclay's and Warren's.
-  const gates = [-181, 60].map((x) => [x, wall.Wst(x) - 9]);
+  // Where a street comes up to a gate at the ground, by its sill, 5 m out: Barclay's and Warren's.
+  const gates = [-181, 60].map((x) => [x, wall.Wst(x) - 5]);
   return { boxes, tops, gates };
 }
 

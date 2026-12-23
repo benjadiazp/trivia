@@ -80,6 +80,7 @@ in budgeted steps, the WebGL path's leftovers).
 - Once in some 13 openings the great buildings were not drawn (mount, courts, porticoes) while the temple's model was, for over 10 s, with no error in the console; not seen again in 8 openings. 2026-12-23. Probe first. `towns.ts`, `webgpu/asyncPipelines.ts`.
 - Babilonia's palace has three courts; the real five are from the excavations, no JW publication read gives a number: the owner decides. 2026-12-23. S. `monuments.ts`.
 - Greek towns before -63 are guarded by Israel's soldiers (Atenas, and now Rabá from -265 and Bet-san from -168): `guardOf` has no Greek guard. 2026-12-23. S. `townPlan.ts`.
+- Towns without a researched plan have houses only: Nínive no palace, temple or citadel; Bet-san, Rabá, Damasco and Samaria no temple, theatre or forum (Perspicacia «Decápolis» names theatres, temples and baths). Seen by a fresh reviewer, 2026-12-23. L. Research first; `towns.json` sites.
 - Styles left open for want of a source: Gaza after Gabinio's rebuilding (Perspicacia: probably on another site), Tolemaida and Hamat as Greek cities. A town's changes go in `townSpec.mjs` `RESTYLED`. 2026-12-23. S.
 - One 621 ms step at -1000 ("towns jerusalen 14", main-thread mode only), unexplained; a WebGPU error for `Line2NodeMaterial` on the phone proxy ("Color target has no corresponding fragment stage output"), not checked against before. Found in wave 1 (2026-12-23). S. probe first.
 

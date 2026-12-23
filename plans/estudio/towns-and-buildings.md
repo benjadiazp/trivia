@@ -342,7 +342,7 @@ presses, carts, threshing floor, courtyards).
   (Epifanía), only renamed; Gaza, rebuilt by order of Gabinio "probably" on
   another site («Gaza»), so in what style and where is open.
 - **Barclay's and Warren's gates have a street** (`gateStreets`), from the
-  nearest one, 3 m from the sill (40 m before for Barclay's). The houses in
+  nearest one, up to the sill (40 m short before for Barclay's). The houses in
   its way are left out after their draws, so the rest stay.
 - **Terraces stop at the neighbour's wall** (`terraceSteps`): they are made
   once all the houses stand, each no wider than the gap. At 30 E.C., terraces
