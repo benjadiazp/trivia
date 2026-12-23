@@ -180,3 +180,34 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   On the timeline an approximate year is a short, pale tick, with a thin line
   over its span. Looked at in WebGPU Chrome: the cards of Tabor, Belén and
   Rabá, the open timeline, `?persona=debora-2`, two stories.
+- **Names, tags and cards (2026-12-23).**
+  - *A card closes when what it shows leaves the map* (`checkOpen` in
+    `inspect.ts`): asked when the year or the story's people change, never for
+    the camera. A territory is judged at once; a building or a person once the
+    year's towns stand, or as soon as the view is far away from it. A place's
+    card closes when the timeline leaves the place's years.
+  - *Which name wins.* The names of the map (`sceneLabels.ts`) keep their spot;
+    a building's or person's tag in the way goes up over them, at most 80 px,
+    or leaves (what was tapped and a story's people never leave, and two of a
+    story's people stack). A tag stands over the far edge of what it names. A
+    town is named only if its dot can be seen, and a name with no pill (seas,
+    lands, territories) keeps off every dot, moving a little if it must.
+    Within 30 km a region's name gives way to its towns'. A land is named
+    once: the territory's name, the land's or the place's, in that order. With
+    "Territorios" on, a joint name («Iturea y Traconítide») still stands beside
+    its parts' own.
+  - *A territory's card* lights its shape without "Territorios" on too
+    (`emph` in `ground.ts` was multiplied by the layer's strength), and
+    «Ver todo el territorio» frames it.
+  - *Timeline on a phone*: the slider has a line of its own.
+  - *Notes* on the place and story cards: smaller, paler, behind a thin line;
+    the event's text is in the full ink.
+  - *Search by other names*: `aka` in `places.json` (79 names in 63 places,
+    each found in a Perspicacia article or the TNM); `check:mapa` refuses one
+    that is another place's name (Rabá's Filadelfia).
+  - `npm run serve` starts wrangler again when `out/` is rebuilt.
+  - *Cost* (five agents on this PC, so very noisy; medians of `labels` and
+    `inspect` while turning): Jerusalén 30 E.C. from 1 km, before 0.2-3.1 and
+    0.1-1.8 ms, after 0.3 and 0.1-0.15; over the Mediterranean, before 0.3-1.0
+    and 0.03-0.2, after 0.6-1.5 and 0.05-0.4. No rise can be told from the
+    noise; to be measured again on a quiet PC.
