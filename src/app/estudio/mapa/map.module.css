@@ -1,5 +1,8 @@
 /* Place markers on the Bible map (scene.ts). Kept here, next to the map,
    instead of in globals.css. */
+/* Their sizes are for a TV seen from three metres (about 21 px at 1080p) and
+   follow the shorter side of the window; the smallest is a phone's. sceneLabels.ts
+   reads them from here, and shows as many names as fit at that size. */
 .marker {
   display: flex;
   flex-direction: column;
@@ -27,7 +30,7 @@
   border-radius: 8px;
   background: rgb(255 255 255 / 0.88);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
-  font: 700 13px/1.3 var(--font-display, system-ui);
+  font: 700 max(14px, 1.95vmin) / 1.3 var(--font-display, system-ui);
   color: var(--color-ink, #2e2a4a);
   white-space: nowrap;
   opacity: 0;
@@ -55,7 +58,7 @@
 }
 .marker[data-state="selected"] .label {
   background: white;
-  font-size: 15px;
+  font-size: max(16px, 2.3vmin);
 }
 .marker[data-state="idle"] .label {
   color: var(--color-ink-soft, #5b5675);
@@ -64,7 +67,7 @@
 /* Seas, rivers, deserts and lands: named quietly, under the cities. */
 .feature {
   pointer-events: none;
-  font: italic 600 12px/1.2 var(--font-display, system-ui);
+  font: italic 600 max(13px, 1.7vmin) / 1.2 var(--font-display, system-ui);
   letter-spacing: 0.04em;
   white-space: nowrap;
   opacity: 0;
@@ -75,7 +78,7 @@
   opacity: 0.9;
 }
 .feature[data-kind="sea"] {
-  font-size: 15px;
+  font-size: max(15px, 2vmin);
   letter-spacing: 0.18em;
   color: #e8f4fb;
   text-shadow: 0 1px 3px rgb(15 50 90 / 0.7);
@@ -94,8 +97,8 @@
   color: #fff8ea;
   text-shadow: 0 1px 3px rgb(40 30 20 / 0.9);
   text-transform: uppercase;
-  letter-spacing: 0.22em;
-  font-size: 11px;
+  letter-spacing: 0.2em;
+  font-size: max(12px, 1.6vmin);
 }
 
 /* Today ("Hoy"): the countries, cities and landmarks of now. Square, upright
@@ -108,7 +111,7 @@
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.2s;
-  font: 600 12px/1.2 system-ui, sans-serif;
+  font: 600 max(13px, 1.75vmin) / 1.2 system-ui, sans-serif;
   color: #1f2937;
 }
 .modern[data-label="1"] {
@@ -130,7 +133,7 @@
 }
 .modern[data-kind="capital"] {
   font-weight: 800;
-  font-size: 13px;
+  font-size: max(14px, 1.95vmin);
 }
 .modern[data-kind="capital"]::before {
   border-radius: 9999px;
@@ -151,14 +154,14 @@
 .modern[data-kind="territory"],
 .modern[data-kind="sea"],
 .modern[data-kind="lake"] {
-  font-size: 13px;
+  font-size: max(13px, 1.75vmin);
   text-transform: uppercase;
   letter-spacing: 0.25em;
   color: white;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.85);
 }
 .modern[data-kind="territory"] {
-  font-size: 11px;
+  font-size: max(12px, 1.6vmin);
 }
 .modern[data-kind="sea"],
 .modern[data-kind="lake"] {
@@ -189,7 +192,7 @@
   text-transform: uppercase;
   letter-spacing: 0.2em;
   font-style: normal;
-  font-size: 11px;
+  font-size: max(12px, 1.6vmin);
   font-weight: 700;
 }
 /* Clear from afar, faint down among the towns (scene.ts sets --nation). */
@@ -223,6 +226,42 @@
   background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.35) 100%);
 }
 
+/* The timeline's eras (Timeline.tsx): on its own line on a very wide screen, a
+   row of their own on a tablet or a laptop (beside the slider they left it
+   120 px), and on a phone or a low window only while the timeline is in use.
+   --dock is the room the timeline takes: the panels end above it. */
+.dock {
+  --dock: 7.75rem;
+}
+.eraLine,
+.eraRow {
+  display: none;
+}
+@media (min-width: 640px) {
+  .dock {
+    --dock: 5.5rem;
+  }
+}
+@media (min-width: 640px) and (max-width: 1399.98px) and (min-height: 600px) {
+  .dock {
+    --dock: 8.25rem;
+  }
+  .eraRow {
+    display: flex;
+  }
+  .eraOpen {
+    display: none;
+  }
+}
+@media (min-width: 1400px) {
+  .eraLine {
+    display: flex;
+  }
+  .eraOpen {
+    display: none;
+  }
+}
+
 /* A long press on the map opens its own menu (BibleMap.tsx), not the
    browser's callout or a text selection. */
 .noCallout {
@@ -239,5 +278,28 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 60.5px;
     overflow-clip-margin: 8px;
+  }
+}
+
+/* A card's text under its title: it fades at the bottom while there is more
+   to scroll to, instead of a line cut in half beside a scrollbar. Without
+   scroll animations, the bar. */
+.cardBody {
+  scrollbar-width: thin;
+}
+@supports (animation-timeline: scroll()) {
+  .cardBody {
+    scrollbar-width: none;
+    animation: moreBelow linear both;
+    animation-timeline: scroll(self);
+  }
+}
+@keyframes moreBelow {
+  from,
+  95% {
+    mask-image: linear-gradient(#000 calc(100% - 3.5rem), transparent);
+  }
+  to {
+    mask-image: none;
   }
 }

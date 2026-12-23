@@ -79,12 +79,12 @@ export type MapScene = {
   setRoutes: (routes: { id: string; color: string; points: string[]; visibleSegments: number; emphasis: boolean }[]) => void;
   /** [people hook] The people and animals of the towns, roads, camps and fields: off hides them (a story's own stay). */
   setPeople: (on: boolean) => void;
-  /** shiftX: move the places right on screen by this share of its width,
+  /** shiftX, shiftY: move the places right (up) on screen by this share of its width (height),
    *  to clear a card on the left. */
-  flyTo: (placeIds: string[], options?: { distance?: number; shiftX?: number }) => void;
+  flyTo: (placeIds: string[], options?: { distance?: number; shiftX?: number; shiftY?: number }) => void;
   zoomBy: (factor: number) => void;
   /** Plays a step of a story on the map; resolves when its scene ends. */
-  playStory: (step: StoryStep, options?: { shiftX?: number }) => Promise<void>;
+  playStory: (step: StoryStep, options?: { shiftX?: number; shiftY?: number }) => Promise<void>;
   /** Shows a story step at time t (seconds), still. */
   seekStory: (step: StoryStep, t: number) => void;
   stopStory: () => void;
@@ -92,6 +92,12 @@ export type MapScene = {
   prefetchStory: (step: StoryStep) => void;
   /** The creative days: the world changes from one stage to another (creation.ts); resolves when done. */
   playCreation: (from: number, to: number) => Promise<void>;
+  /**
+   * Moves the view (or where it is flying to) if a card would lie over what it
+   * tells of: a place, or null for what was picked on the map. `card`: its box
+   * in the map's pixels.
+   */
+  keepClear: (placeId: string | null, card: { left: number; top: number; right: number; bottom: number }) => void;
   /** Frames a point (a creative day's view); `distance` in world units, `shiftX` as in flyTo. */
   frameAt: (lat: number, lon: number, distance: number, shiftX?: number, pitch?: number) => void;
   /** Turns the moving water, clouds, grass and birds on or off. */
@@ -624,6 +630,9 @@ export async function createMapScene(
   scene.add(water.group);
   disposables.push(water);
   water.setRelief(relief);
+  // Kept by its module: a map left close down and opened again from afar
+  // would count its heights with the last one's relief (snow on every land).
+  fieldUniforms.fieldMeters.value = 10000 / 7 / relief;
 
   // [gi hook, row 48] The light of the land (webgpu/gi.ts): sky visibility and
   // irradiance probes from the heights round the camera, in a worker.
@@ -1039,6 +1048,8 @@ export async function createMapScene(
     canvas: renderer.domElement,
     tapTaken: (e) => e === names.nameTap,
     nameOver: names.nameOver,
+    underPanel: names.underPanel,
+    makeRoom: names.makeRoom,
     settling: () => towns.busy() || (!!afterTowns && !afterTowns.done),
     camera,
     requestRender: () => requestRender(),
@@ -1896,10 +1907,12 @@ export async function createMapScene(
 
   // The middle of what was last framed: zooming with the buttons keeps it in view.
   let focus: THREE.Vector3 | null = null;
+  /** From what was last framed to where the camera aims: what keeps it clear of the card. */
+  const aside = new THREE.Vector3();
   controls.addEventListener("start", () => (focus = null));
   /** Frames these points on screen (see flyTo). */
   // `pitch`: how steeply to look down (0 level, 1 straight down); kept as it is when not given.
-  const frameView = (points: THREE.Vector3[], options?: { distance?: number; shiftX?: number; pitch?: number }) => {
+  const frameView = (points: THREE.Vector3[], options?: { distance?: number; shiftX?: number; shiftY?: number; pitch?: number }) => {
     if (!points.length) return;
     const box = new THREE.Box3().setFromPoints(points);
     const center = box.getCenter(new THREE.Vector3());
@@ -1922,6 +1935,14 @@ export async function createMapScene(
       const visibleWidth = 2 * distance * Math.tan(toRad(camera.fov / 2)) * camera.aspect;
       center.addScaledVector(right, -options.shiftX * visibleWidth);
     }
+    if (options?.shiftY) {
+      // Aim nearer than the places, so they appear over the card (a phone's).
+      const slope = 2 * options.shiftY * Math.tan(toRad(camera.fov / 2));
+      const flat = Math.hypot(direction.x, direction.z);
+      const near = (distance * slope) / Math.max(0.2, direction.y - slope * flat);
+      if (flat > 1e-6) center.add(new THREE.Vector3((direction.x / flat) * near, 0, (direction.z / flat) * near));
+    }
+    aside.copy(center).sub(focus).setY(0);
     // Landing on a platform or court there (keepToGround would lift it after the flight).
     center.y = Math.max(center.y, standXZ(center.x, center.z));
     fly(center.clone().add(direction.multiplyScalar(distance)), center);
@@ -1929,12 +1950,13 @@ export async function createMapScene(
   // Stories: scenes played on the map, step by step. The camera follows the
   // travellers, until the user moves the map themselves.
   let storyShift = 0;
+  let storyRise = 0;
   let lastPlayed: StoryStep | null = null;
   let userMoved = false;
   controls.addEventListener("start", () => (userMoved = true));
   const follow = (to: THREE.Vector3) => {
     if (userMoved || flight) return;
-    const delta = to.clone().sub(controls.target).multiplyScalar(0.035);
+    const delta = to.clone().add(aside).sub(controls.target).multiplyScalar(0.035);
     delta.y = 0;
     controls.target.add(delta);
     camera.position.add(delta);
@@ -2011,7 +2033,7 @@ export async function createMapScene(
     project: terrain.project,
     groundY,
     isWater: (lat, lon) => terrain.waterAt(terrain.heightAt(lat, lon), lat, lon),
-    frame: (points, distance) => frameView(points, { distance, shiftX: storyShift }),
+    frame: (points, distance) => frameView(points, { distance, shiftX: storyShift, shiftY: storyRise }),
     follow,
     requestRender: () => requestRender(),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
@@ -2268,8 +2290,11 @@ export async function createMapScene(
     },
     playStory(step, options) {
       storyShift = options?.shiftX ?? 0;
+      storyRise = options?.shiftY ?? 0;
       userMoved = false;
       camp.setStory(step.to, step.year);
+      inspect.setStoryPeople(step.people ?? []);
+      names.storyOpen = true;
       const done = story.play(step);
       storyRunning = true;
       void done.finally(() => {
@@ -2296,6 +2321,36 @@ export async function createMapScene(
         pendingCreation = () => void creation?.play(from, to).then(done).finally(ended);
       });
     },
+    keepClear(placeId, card) {
+      if (walking || cinema.owns) return;
+      const point = placeId ? placePosition.get(placeId)?.clone() : inspect.chosenAt(new THREE.Vector3());
+      if (!point) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      const eye = (flight?.to ?? camera.position).clone();
+      const aim = (flight?.toTarget ?? controls.target).clone();
+      const view = camera.clone();
+      view.position.copy(eye);
+      view.lookAt(aim);
+      view.updateMatrixWorld();
+      const at = point.clone().project(view);
+      if (at.z > 1) return;
+      const x = ((at.x + 1) / 2) * w;
+      const y = ((1 - at.y) / 2) * h;
+      // Room for its name over it, and for what stands round it.
+      const room = 40;
+      if (x < card.left - room || x > card.right + room || y < card.top - room || y > card.bottom + room) return;
+      // To the middle of the widest strip the card leaves free: beside it, or over it on a phone.
+      const [left, right] = [card.left, w - card.right];
+      const beside = Math.max(left, right) >= w * 0.4;
+      const toX = beside ? (left >= right ? left / 2 : card.right + right / 2) : x;
+      const toY = beside ? y : Math.max(90, card.top * 0.6);
+      const hit = new THREE.Vector3((toX / w) * 2 - 1, 1 - (toY / h) * 2, 0.5).unproject(view).sub(eye);
+      if (hit.y > -1e-5) return;
+      hit.multiplyScalar((point.y - eye.y) / hit.y).add(eye);
+      const by = point.sub(hit).setY(0);
+      fly(eye.add(by), aim.add(by));
+    },
     frameAt(lat, lon, distance, shiftX, pitch = 0.42) {
       const [x, z] = terrain.project(lat, lon);
       // Low over the land, so the sky of each day is seen too.
@@ -2312,6 +2367,8 @@ export async function createMapScene(
       storyRunning = false;
       story.stop();
       camp.setStory(null);
+      inspect.setStoryPeople([]);
+      names.storyOpen = false;
       score.stop();
       cinema.release("inPlace");
     },

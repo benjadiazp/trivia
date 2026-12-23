@@ -54,11 +54,12 @@ export default function MapTopBar({ onChoosePlace, storiesOpen, onToggleStories 
   };
 
   return (
-    <div ref={bar} className={`relative pointer-events-auto flex items-center gap-0.5 p-1 rounded-2xl max-w-full ${glass}`}>
+    <div ref={bar} data-map-cover className={`relative pointer-events-auto flex items-center gap-0.5 p-1 rounded-2xl max-w-full ${glass}`}>
       <Link href="/" className={iconButton} title="Inicio" aria-label="Inicio">
         <HomeIcon className="w-5 h-5" />
       </Link>
-      <h1 className="title text-xl md:text-2xl leading-none px-1.5 whitespace-nowrap max-[480px]:sr-only">Mapa bíblico</h1>
+      {/* The search takes the title's room: beside it, the field pushed the last buttons off the bar */}
+      <h1 className={`title text-xl md:text-2xl leading-none px-1.5 whitespace-nowrap max-[480px]:sr-only ${searching ? "sr-only" : ""}`}>Mapa bíblico</h1>
       <AnimatePresence initial={false} mode="popLayout">
         {searching ? (
           <motion.div key="field" className="relative" initial={{ width: 44, opacity: 0 }} animate={{ width: "auto", opacity: 1 }} exit={{ width: 44, opacity: 0 }} transition={springPop}>
@@ -103,14 +104,14 @@ export default function MapTopBar({ onChoosePlace, storiesOpen, onToggleStories 
         title="Historias: los viajes y relatos del mapa (H)"
       >
         <BookOpenIcon className="w-5 h-5" />
-        <span className="max-[480px]:sr-only">Historias</span>
+        <span className={searching ? "sr-only" : "max-[480px]:sr-only"}>Historias</span>
       </button>
       <button onClick={() => setMore((v) => !v)} aria-expanded={more} aria-haspopup="menu" className={iconButton} title="Más" aria-label="Más">
         <EllipsisVerticalIcon className="w-5 h-5" />
       </button>
 
       {matches.length > 0 && searching && (
-        <ul className="absolute left-0 top-full mt-1.5 w-72 card p-1 z-30">
+        <ul data-map-cover className="absolute left-0 top-full mt-1.5 w-72 card p-1 z-30">
           {matches.map(({ place: p, aka }) => (
             <li key={p.id}>
               <button onClick={() => choose(p.id)} className="w-full min-h-11 text-left px-3 rounded-xl font-semibold text-ink hover:bg-violet-50">

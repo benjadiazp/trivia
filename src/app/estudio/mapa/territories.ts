@@ -139,7 +139,9 @@ export function createTerritories(project: (lat: number, lon: number) => [number
   territoryUniforms.territoryDetailBox.value.copy(box(detail));
 
   const stats = { rasterMs: 0, shown: 0 };
-  let key = "";
+  // Unknown until the first year is drawn: the maps outlive the page, and
+  // on coming back to it they still held the last year's borders.
+  let key: string | null = null;
   // The maps the next year is drawn into (setYearSteps).
   let spareWide: Uint8Array | null = null;
   let spareDetail: Uint8Array | null = null;
