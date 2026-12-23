@@ -10,7 +10,7 @@ import { ADAN_YEAR, formatYear, stageYear } from "../years.mjs";
 /**
  * @typedef {{ id: string, name: string, lat: number, lon: number, certain: boolean,
  *   about: string, refs: string[], kind?: "city" | "region" | "natural", from?: number | null,
- *   fromApprox?: boolean, until?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
+ *   aka?: string[], fromApprox?: boolean, until?: number, fate?: "ruins" | "burned" | "fire", whenSource?: string }} Place
  * @typedef {{ travel?: import("./story").Travel, effects?: import("./story").Effect[], party?: string[], at?: [number, number], shots?: import("./cinema").Shot[], scale?: number, seconds?: number, music?: import("./score").MusicPlan,
  *   view?: { lat: number, lon: number, distance: number } }} SceneData
  * `period`: a step before Adán, which has no year: 0 is the beginning
@@ -25,7 +25,11 @@ import { ADAN_YEAR, formatYear, stageYear } from "../years.mjs";
  *   travel: import("./story").Travel, music?: string, steps: EventData[] }} Journey
  */
 
-/** @type {Place[]} */
+/**
+ * `aka`: other names of the place in the TNM or the JW publications, found by
+ * the search (MapTopBar.tsx) but never shown as its name.
+ * @type {Place[]}
+ */
 export const places = placesData;
 export const placeById = new Map(places.map((p) => [p.id, p]));
 
