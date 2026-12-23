@@ -166,7 +166,9 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   /** A territory's name with "Territorios" on, against its size without: read from a TV. */
   const TERRITORY_SCALE = 1.4;
   /** How far a territory's name may move from its spot to stay clear of the towns' (pixels): it names a land, not a point. */
-  const SHIFTS = [0, -30, 30, -60, 60];
+  const SHIFTS = [0, -30, 30, -60, 60].map((down) => ({ right: 0, down }));
+  /** And aside when its middle is under a card or a panel, tried only on its own ground. */
+  const ASIDE = [90, -90, 170, -170, 250, -250].flatMap((right) => [0, -50, 50].map((down) => ({ right, down })));
   /** Where the name of the territory being looked at goes, from the middle of the view (pixels, down). */
   const HERE_AT = [-70, 60, -110, 100, -150, 140];
   /**
@@ -192,6 +194,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const t = (controls.target.y - camera.position.y) / projected.y;
     return deps.territoryAt(camera.position.x + projected.x * t, camera.position.z + projected.z * t) === name;
   };
+  const nationShifts = new WeakMap<object, { right: number; down: number }>();
   const shifts = new WeakMap<object, number>();
   /** The territories, and the lands that are places (Egipto), named on the screen now: nothing is named twice. */
   const named = new Set<string>();
@@ -429,39 +432,48 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         const k = strong ? TERRITORY_SCALE : 1;
         const half = sprite ? (sprite.w / 2) * k : 0;
         let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+        let dx = 0;
         let dy = 0;
         // Not twice: the parts of a land with the whole, or Egipto the kingdom by Egipto the place.
         if (show && !strong && !isModern && ((!territoriesOn && (f as { whole?: boolean }).whole) || namedLands.has(f.name))) show = false;
         if (show && sprite && !isModern) {
           // Where it was last first, so it doesn't jump about as the view moves.
-          const was = shifts.get(f) ?? 0;
+          const was = nationShifts.get(f) ?? SHIFTS[0];
           show = false;
           // Off the towns' dots if it can (it has no pill: over a dot its
           // letters are lost); else over them, and they leave.
-          const spot = (d: number, clear: boolean) => {
-            const at = d * u;
+          // Moved, only over its own land: elsewhere it names another's. (A
+          // people with no borders, or a whole named beside its parts, has
+          // no ground to ask about.)
+          let own: boolean | undefined;
+          const drawn = () => (own ??= groundIs(f.name, x, y, w, h));
+          const spot = (d: { right: number; down: number }, clear: boolean) => {
+            const at = d.down * u;
+            const cx = x + d.right * u;
             const tall = 11 * k * u;
             // Whole or not at all: cut by the edge, it can't be read.
-            if (x < half - 6 || x > w - half + 6 || y + at < tall || y + at > h - tall) return false;
-            const box = [x - half + 2, y + at - tall, x + half - 2, y + at + tall] as const;
+            if (cx < half - 6 || cx > w - half + 6 || y + at < tall || y + at > h - tall) return false;
+            if ((d.right || (d.down && drawn())) && !groundIs(f.name, cx, y + at, w, h)) return false;
+            const box = [cx - half + 2, y + at - tall, cx + half - 2, y + at + tall] as const;
             if (clear && markerOrder.some(([, o]) => o.onScreen && !o.covered && dotUnder(o, ...box))) return false;
             if (!takeName(...box)) return false;
             if (strong) for (const [, o] of markerOrder) if (o.onScreen && dotUnder(o, ...box)) o.covered = true;
             return true;
           };
           const tries = [was, ...SHIFTS];
-          const d = (strong ? tries.find((t) => spot(t, true)) : undefined) ?? tries.find((t) => spot(t, false));
+          const d = (strong ? (tries.find((t) => spot(t, true)) ?? ASIDE.find((t) => spot(t, true))) : undefined) ?? tries.find((t) => spot(t, false));
           show = d !== undefined;
-          shifts.set(f, d ?? was);
-          dy = (d ?? was) * u;
+          nationShifts.set(f, d ?? was);
+          dx = (d ?? was).right * u;
+          dy = (d ?? was).down * u;
           if (show) named.add(f.name);
         } else if (show && sprite) show = x > half - 6 && x < w - half + 6 && takeName(x - half + 2, y - 11 * u, x + half - 2, y + 11 * u);
         const value = show ? "1" : "0";
         if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
         f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
         if (sprite && f.alpha > 0) {
-          queue(f.object.position, sprite, 0, dy, f.alpha * (isModern ? 1 : nation), k);
-          if (strong && f.alpha > 0.5) nextHits.push({ x0: x - half + 6, y0: y + dy - 9 * k * u, x1: x + half - 6, y1: y + dy + 9 * k * u, kind: "territory", id, title: f.name });
+          queue(f.object.position, sprite, dx, dy, f.alpha * (isModern ? 1 : nation), k);
+          if (strong && f.alpha > 0.5) nextHits.push({ x0: x + dx - half + 6, y0: y + dy - 9 * k * u, x1: x + dx + half - 6, y1: y + dy + 9 * k * u, kind: "territory", id, title: f.name });
         }
       }
     };
