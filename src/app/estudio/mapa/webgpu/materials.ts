@@ -172,7 +172,8 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
 
   m.colorNode = Fn(() => {
     // Large-scale variation over the building (the earth tile, wide), and grime near the ground.
-    const wideUV = P.xz.mul(0.037);
+    // (Across the face, not over the ground: that drew each tall wall in upright streaks.)
+    const wideUV = uvF.mul(0.074);
     const wideCell = vec2(I.earth % cols, Math.floor(I.earth / cols));
     const wide = (mapA.sample(fract(wideUV).mul(0.98).add(0.01).add(wideCell).mul(scale)) as N).grad(dFdx(wideUV).mul(scale), dFdy(wideUV).mul(scale)).r.mul(2);
     const grime = mix(0.72, 1, smoothstep(0, 1.4, P.y));

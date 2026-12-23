@@ -2,7 +2,40 @@
 // function anywhere on the stack, counted once a sample), each named through
 // the build's source maps (resolve.mjs). For hitch.mjs and firstminute.mjs --profile.
 import { writeFileSync } from "node:fs";
-import { name } from "./resolve.mjs";
+import { name, nameLine } from "./resolve.mjs";
+
+/**
+ * Where inside a function its self time goes, line by line, for the functions
+ * named `render` and the three with the most: a big function's own time says
+ * nothing by itself (three's render and what V8 folds into it). Needs an
+ * unminified build (MAP_PROFILE=1); otherwise `minified` says so.
+ */
+export function hotLines(profile, { functions = 3, lines = 8 } = {}) {
+  const fns = new Map();
+  const perSample = (profile.endTime - profile.startTime) / 1000 / Math.max(1, profile.samples.length);
+  for (const n of profile.nodes) {
+    const { functionName, url, lineNumber, columnNumber } = n.callFrame;
+    const chunk = (url || "").split("/").pop();
+    if (!n.positionTicks?.length || !/\.js$/.test(chunk)) continue;
+    const key = `${functionName || "(anon)"} ${chunk}:${lineNumber}:${columnNumber}`;
+    const f = fns.get(key) ?? { ms: 0, chunk, at: new Map() };
+    fns.set(key, f);
+    for (const { line, ticks } of n.positionTicks) {
+      if (line < 1) continue; // V8 didn't know the line
+      f.ms += ticks * perSample;
+      f.at.set(line - 1, (f.at.get(line - 1) ?? 0) + ticks * perSample);
+    }
+  }
+  const sorted = [...fns].sort((a, b) => b[1].ms - a[1].ms);
+  return sorted
+    .filter(([k], i) => i < functions || (i < 40 && /(^|\.)_?render /.test(k)))
+    .map(([k, f]) => {
+      const top = [...f.at].sort((a, b) => b[1] - a[1]).slice(0, lines).map(([line, ms]) => [Math.round(ms), nameLine(f.chunk, line)]);
+      return { fn: name(k), ms: Math.round(f.ms), ...(top.every(([, l]) => !l) ? { minified: true } : { lines: top.filter(([, l]) => l).map(([ms, l]) => [ms, l.at, l.text]) }) };
+    });
+}
+export const showHotLines = (list, indent = "  ") =>
+  list.map((f) => `${indent}inside ${f.fn}, ${f.ms} ms of its own: ${f.minified ? "no lines (minified: build with MAP_PROFILE=1, and --build-dir if served from elsewhere)" : f.lines.map(([ms, at, text]) => `\n${indent}  ${String(ms).padStart(5)} ${at}  ${text}`).join("")}`).join("\n");
 
 export const startProfile = async (page, interval = 250) => {
   await page.send("Profiler.enable");
@@ -73,9 +106,10 @@ export const stopProfile = async (page, { self: nSelf = 25, total: nTotal = 45, 
     // (garbage collector) and (program) kept here: a long frame may be either.
     return { from: Math.round(from), to: Math.round(to), self: top(w.self, 15, true), total: top(w.total, 30) };
   });
-  return { self: top(all.self, nSelf), total: top(all.total, nTotal), ...(spans.length ? { spans } : {}) };
+  return { self: top(all.self, nSelf), total: top(all.total, nTotal), lines: hotLines(profile), ...(spans.length ? { spans } : {}) };
 };
 
 export const showProfile = (p, indent = "  ") =>
   `${indent}profile, self ms: ${p.self.map(([k, v]) => `${v} ${k}`).join(" | ")}\n${indent}profile, total ms: ${p.total.map(([k, v]) => `${v} ${k}`).join(" | ")}` +
-  (p.spans ?? []).map((w) => `\n${indent}long frame ${w.from}-${w.to} ms of the profile, self: ${w.self.map(([k, v]) => `${v} ${k}`).join(" | ")}\n${indent}  total: ${w.total.map(([k, v]) => `${v} ${k}`).join(" | ")}`).join("");
+  (p.spans ?? []).map((w) => `\n${indent}long frame ${w.from}-${w.to} ms of the profile, self: ${w.self.map(([k, v]) => `${v} ${k}`).join(" | ")}\n${indent}  total: ${w.total.map(([k, v]) => `${v} ${k}`).join(" | ")}`).join("") +
+  (p.lines?.length ? `\n${showHotLines(p.lines, indent)}` : "");

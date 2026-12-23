@@ -31,10 +31,10 @@ const THEN = args.flatMap((a, i) => (a === "--then" ? [args[i + 1]] : []));
 // The views: where the camera stands (world units, 1 = 10 km). The fixed
 // poses look the same way every time, so two builds compare pixel for pixel.
 const VIEWS = {
-  "3km": `await B.go(30, "jerusalen", 0.3); B.pose(0.22, 0.12);`,
-  "1km": `await B.go(30, "jerusalen", 0.1); B.pose(0.07, 0.05);`,
-  calle: `await B.go(30, "jerusalen", 0.1); B.pose(0.004, 0.0008);`,
-  babilonia: `await B.go(-539, "babilonia", 0.1); B.pose(0.07, 0.05);`,
+  "3km": `await B.go(30, "jerusalen", 0.3); await B.pose(0.22, 0.12);`,
+  "1km": `await B.go(30, "jerusalen", 0.1); await B.pose(0.07, 0.05);`,
+  calle: `await B.go(30, "jerusalen", 0.1); await B.pose(0.004, 0.0008);`,
+  babilonia: `await B.go(-539, "babilonia", 0.1); await B.pose(0.07, 0.05);`,
 };
 
 const B_PAGE = `
@@ -43,6 +43,7 @@ ${CAMERA}  return {
     sleep,
     go,
     pose,
+    posed: () => posed,
   };
 })();`;
 
@@ -56,6 +57,8 @@ try {
   await page.eval(B_PAGE);
   await page.eval(`(async () => { ${VIEWS[VIEW] ?? VIEWS["3km"]} })()`);
   await page.eval(`window.__settle()`);
+  const posed = await page.eval(`B.posed()`);
+  if (posed && !posed.settled) console.log(`the pose never came to rest: ${JSON.stringify(posed)}`);
   // What it returns is printed (e.g. "return mapa.scene.debug().models.drawn()").
   const out = JS ? await page.eval(`(async () => { ${JS} })()`) : undefined;
   if (out !== undefined) console.log(JSON.stringify(out));

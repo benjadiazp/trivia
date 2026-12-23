@@ -139,6 +139,12 @@ export async function idleChrome(c) {
       await Promise.race([c.browser.send("Target.closeTarget", { targetId: t.targetId }).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
 }
 
+/** The numbers of a Chrome's own processes, and the CPU time they have used (ms). */
+export async function processesOf(c) {
+  const { processInfo } = await c.browser.send("SystemInfo.getProcessInfo");
+  return { pids: new Set(processInfo.map((p) => p.id)), cpuMs: processInfo.reduce((a, p) => a + p.cpuTime * 1000, 0) };
+}
+
 export const waitHttp = async (url, ms) => {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -277,11 +283,15 @@ window.__settle = async (quietMs = 3000, maxMs = 30000) => {
 
 // Waits for window.mapa.scene after a navigation.
 export async function waitForMap(page) {
-  const ready = await page.eval(`(async () => { for (let i = 0; i < 600; i++) { if (window.mapa && window.mapa.scene) return true; await new Promise((r) => setTimeout(r, 200)); } return false; })()`);
+  // The map's own message (BibleMap.tsx: no graphics device, no WebGPU, not loaded) ends the wait at once.
+  const ready = await page.eval(`(async () => { for (let i = 0; i < 600; i++) { if (window.mapa && window.mapa.scene) return true; const said = /El mapa no pudo preparar los gráficos|No se pudo cargar el mapa|El mapa en 3D necesita un navegador reciente/.exec(document.body?.innerText ?? ""); if (said) return said[0]; await new Promise((r) => setTimeout(r, 200)); } return false; })()`);
+  if (typeof ready === "string") throw new Error(`the map did not open, nothing was measured: «${ready}»${/gráficos/.test(ready) ? " (no graphics device: too many map tabs or a game on the card; try again when it is freer)" : ""}`);
   if (!ready) {
     const seen = await page.eval(`JSON.stringify({ url: location.href, mapa: typeof window.mapa, canvas: document.querySelectorAll("canvas").length, text: document.body?.innerText.slice(0, 160) })`).catch((e) => String(e));
     throw new Error(`window.mapa never came: ${seen}`);
   }
+  // A device lost later leaves the page counting frames with nothing drawn: the bench asks for __deviceLost at the end.
+  await page.eval(`(() => { window.mapa.scene.debug().renderer.backend?.device?.lost.then((i) => (window.__deviceLost = i.message || i.reason || "lost")); return true; })()`);
   // Windows always has a software adapter to fall back on (the Mac has none):
   // every tool that waits for the map refuses it here.
   if (WINDOWS) await adapterOf(page);

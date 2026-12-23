@@ -15,6 +15,7 @@
 // node scripts/bench-map/perf/towns.mjs --url http://localhost:3195 --mode fingerprint [--out file.json] [--phone] [--renderer webgpu]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
+import { CAMERA } from "../camera.mjs";
 import { guard } from "../guard.mjs";
 import { TMP } from "../machine.mjs";
 
@@ -82,26 +83,21 @@ window.__settleTowns = async () => {
 };`;
 const GO = (name) => {
   const [place, year, distance, [dx, dy, dz], [sx, sz] = [0, 0]] = POSES[name];
+  const k = distance / Math.hypot(dx, dy, dz);
   return `(async () => {
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    mapa.setYear(${year}); await sleep(2500);
-    mapa.scene.flyTo(["${place}"], { distance: ${distance} }); await sleep(3000);
-    const { camera, controls } = mapa.scene.debug();
-    const at = camera.position.clone();
-    for (let i = 0, still = 0; i < 80 && still < 4; i++) {
-      await sleep(250);
-      still = camera.position.distanceTo(at) < 1e-7 ? still + 1 : 0;
-      at.copy(camera.position);
-    }
-    const t = controls.target;
+    window.B ??= (() => {${CAMERA}  return { go, pose, d }; })();
+    await B.go(${year}, "${place}", ${distance});
+    const t = B.d().controls.target;
     t.x += ${sx};
     t.z += ${sz};
-    const len = Math.hypot(${dx}, ${dy}, ${dz});
-    camera.position.set(t.x + ${dx} / len * ${distance}, t.y + ${dy} / len * ${distance}, t.z + ${dz} / len * ${distance});
-    controls.update();
-    await sleep(1500);
-    return true;
+    return B.pose(${dx * k}, ${dy * k}, ${dz * k});
   })()`;
+};
+
+const goTo = async (name) => {
+  const posed = await page.eval(GO(name));
+  if (!posed.settled) console.log(`${name}: the pose never came to rest: ${JSON.stringify(posed)}`);
+  return posed;
 };
 
 const c = await launchChrome({ port: 9333 + Math.floor(Math.random() * 500), width: DEV.width, height: DEV.height });
@@ -116,7 +112,7 @@ try {
   await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${DEV.query}&depurar${PARAMS}` });
   await waitForMap(page);
   if (MODE === "workers") {
-    await page.eval(GO("jerusalen-30"));
+    await goTo("jerusalen-30");
     await page.eval(`window.__settleTowns()`);
     result.workers = await page.eval(`window.__workers`);
     result.towns = await page.eval(`(() => { const t = mapa.scene.debug().towns; return t.workStats ? t.workStats() : null; })()`);
@@ -125,7 +121,7 @@ try {
   } else if (MODE === "fingerprint" || MODE === "shots") {
     if (OUT && MODE === "shots") mkdirSync(OUT, { recursive: true });
     for (const name of poses) {
-      await page.eval(GO(name));
+      const posed = await goTo(name);
       const settle = await page.eval(`window.__settleTowns()`);
       await sleep(1000);
       if (MODE === "fingerprint") {
@@ -133,7 +129,7 @@ try {
         const place = POSES[name][0];
         const ground = await page.eval(`(() => { const t = mapa.scene.debug().towns; return t.groundCheck ? t.groundCheck("${place}") : null; })()`);
         const stats = await page.eval(`(() => { const t = mapa.scene.debug().towns; return t.workStats ? t.workStats() : null; })()`);
-        result.poses[name] = { settle, fp, ground, stats };
+        result.poses[name] = { posed, settle, fp, ground, stats };
         if (ground) console.log(`  ground copy at ${place}: ${JSON.stringify(ground)}`);
         if (stats) console.log(`  work: ${JSON.stringify(stats)}`);
         const total = Object.keys(fp.towns).length;
@@ -150,7 +146,7 @@ try {
   } else if (MODE === "year") {
     // At Jerusalén 1 km, settled; then each change, settled again, with the
     // towns' main-thread time and longest step over it.
-    await page.eval(GO("jerusalen-30"));
+    await goTo("jerusalen-30");
     await page.eval(`window.__settleTowns()`);
     const years = opt("years", "-1000,30,-539,30,-1943,30").split(",").map(Number);
     result.changes = [];

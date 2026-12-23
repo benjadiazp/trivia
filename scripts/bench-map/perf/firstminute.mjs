@@ -7,7 +7,8 @@
 import { launchChrome, openPage, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
-import { PRE } from "./hooks.mjs";
+import { PRE, TIMERS } from "./hooks.mjs";
+import { showTimers } from "./resolve.mjs";
 import { guard } from "../guard.mjs";
 import { machineLoad, TMP } from "../machine.mjs";
 import { showProfile, startProfile, stopProfile } from "./cpuprofile.mjs";
@@ -56,6 +57,7 @@ const run = async (c, label) => {
   const page = await openPage(c, DEV.width, DEV.height, DEV);
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRE });
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FRAMES });
+  if (args.includes("--timers")) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: TIMERS });
   if (ORBIT) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: ORBITER });
   const load0 = (await machineLoad()).value;
   // --profile: a JS CPU profile of the cold run's first PROFILE_SECS (to read
@@ -77,9 +79,10 @@ const run = async (c, label) => {
     const nav = performance.getEntriesByType("navigation")[0];
     const marks = Object.fromEntries(performance.getEntriesByType("mark").filter((m) => m.name.startsWith("mapa:")).map((m) => [m.name.slice(5), Math.round(m.startTime)]));
     const failed = window.mapa?.scene?.debug?.().work?.report?.().failed ?? [];
-    return { failed, frames: fm.frames, presents: fm.presents, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
+    return { timers: window.__timersSince?.(0), failed, frames: fm.frames, presents: fm.presents, pipes, tex: fm.tex, loaf, firstPicture: fm.firstPicture, marks, dcl: Math.round(nav.domContentLoadedEventEnd) };
   })()`);
   await page.close();
+  if (r.timers) console.log(`${label}:\n${showTimers(r.timers)}`);
   if (profile) console.log(`${label}, first ${PROFILE_SECS} s:\n${showProfile(profile)}`);
   return { label, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, orbit: ORBIT, load: [+load0.toFixed(2), +(await machineLoad()).value.toFixed(2)], profile, ...r };
 };

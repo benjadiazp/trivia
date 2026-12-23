@@ -39,26 +39,47 @@ export const name = (k) => {
   if (!p.source) return k;
   return `${p.name || fn} ${p.source.replace(/.*\[project\]\//, "").replace(/node_modules\/three\/src\//, "three/")}:${p.line}`;
 };
+// A whole line of a chunk → { at: "file:line", text }, for a function's
+// self time by line (cpuprofile.mjs). Null when the build is minified: all
+// of a chunk is then on a few lines (build with MAP_PROFILE=1).
+export const nameLine = (chunk, line) => {
+  const t = chunkText(chunk)?.split("\n")[line];
+  if (!t || t.length > 2000) return null;
+  const at = name(`fn ${chunk}:${line}:${t.length - t.trimStart().length}`).replace(/^\S* /, "");
+  return { at, text: t.trim().slice(0, 90) };
+};
 // "chunk.js:charPosition" (a long animation frame's script) → "name file:line".
 const texts = new Map();
-export const nameAt = (loc) => {
-  const m = loc?.match(/^([\w.-]+\.js):(\d+)$/);
-  if (!m) return loc;
-  let t = texts.get(m[1]);
+const chunkText = (chunk) => {
+  let t = texts.get(chunk);
   if (t === undefined) {
     try {
-      t = readFileSync(`${dir}/${m[1]}`, "utf8");
+      t = readFileSync(`${dir}/${chunk}`, "utf8");
     } catch {
       t = null;
     }
-    texts.set(m[1], t);
+    texts.set(chunk, t);
   }
+  return t;
+};
+export const nameAt = (loc) => {
+  const m = loc?.match(/^([\w.-]+\.js):(\d+)$/);
+  if (!m) return loc;
+  const t = chunkText(m[1]);
   if (!t) return loc;
   const before = t.slice(0, Number(m[2]));
   const line = before.split("\n").length;
   const col = Number(m[2]) - (before.lastIndexOf("\n") + 1);
   return name(`fn ${m[1]}:${line - 1}:${col}`).replace(/^fn /, "").replace(/src\/app\/estudio\/mapa\//, "").replace(/node_modules\/(three\/build|next\/dist\/compiled)\//, "");
 };
+/** What --timers found (hooks.mjs), the longest first, named. */
+export const showTimers = (list, indent = "  ") =>
+  `${indent}setTimeout callbacks of 5 ms and more: ${list.length ? "" : "none"}` +
+  [...list]
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 12)
+    .map((t) => `\n${indent}  at ${t.at} ms, ${t.ms} ms (the callback alone ${t.self}): ${t.fn}, set by ${t.by.map((f) => name(f.replace(/^(.*?) \((.*)\)$/, "$1 $2").replace(/^([\w.-]+\.js:)/, "(anon) $1").replace(/:(\d+):(\d+)$/, (_, l, c) => `:${l - 1}:${c - 1}`))).slice(0, 4).join(" < ") || "(no script: the bench itself)"}`)
+    .join("");
 if (process.argv[2]?.endsWith(".json") && import.meta.url.endsWith("resolve.mjs") && process.argv[1].endsWith("resolve.mjs")) {
   const o = JSON.parse(readFileSync(process.argv[2], "utf8"));
   const show = (title, list, n = 35) => {

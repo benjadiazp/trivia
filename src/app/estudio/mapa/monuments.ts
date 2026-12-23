@@ -482,24 +482,43 @@ function templeMount(b: Builder, W: number, D: number, H: number, shape?: number
     const x = wall.N(z + 0.7);
     b.box(x, H - 9, z, x + 0.6, H, z + 1.4, STONE, 0.04);
   }
-  // Courses of stone, a darker line every few metres, on each face (a
-  // little out from it, wound both ways: the faces slant).
-  const out = 0.08;
+  // Courses of great stones on each face, down to the ground: a darker line
+  // every few metres and, here and there, a block of another tone, which
+  // still shows from a kilometre away, where the lines are thinner than a
+  // pixel. In stretches, as the wall behind them (`aFoot`).
   const faces: [number[], number[], number[]][] = [
-    [sw, nw, [0, -out]],
-    [ne, se, [0, out]],
-    [se, sw, [-out, 0]],
-    [nw, ne, [out, 0]],
+    [sw, nw, [0, -1]],
+    [ne, se, [0, 1]],
+    [se, sw, [-1, 0]],
+    [nw, ne, [1, 0]],
   ];
-  for (let y = 3; y < H - 9; y += 3.2)
-    for (const [a, c, [ox, oz]] of faces) {
-      const A0 = [a[0] + ox, y, a[1] + oz];
-      const A1 = [a[0] + ox, y + 0.15, a[1] + oz];
-      const C0 = [c[0] + ox, y, c[1] + oz];
-      const C1 = [c[0] + ox, y + 0.15, c[1] + oz];
-      b.face(A0, C0, C1, A1, "#b9ad92");
-      b.face(A0, A1, C1, C0, "#b9ad92");
+  const ROW = 3.2;
+  const tint = new THREE.Color();
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [a, c, [ox, oz]] of faces) {
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    /** A patch of the face from `d0` to `d1` along it, `out` from it, facing outward. */
+    const patch = (d0: number, d1: number, y0: number, y1: number, out: number, hex: string) => {
+      const at = (d: number, y: number) => [a[0] + ((c[0] - a[0]) * d) / len + ox * out, y, a[1] + ((c[1] - a[1]) * d) / len + oz * out];
+      const turn = (c[0] - a[0]) * oz - (c[1] - a[1]) * ox > 0;
+      if (turn) b.face(at(d0, y0), at(d1, y0), at(d1, y1), at(d0, y1), hex);
+      else b.face(at(d1, y0), at(d0, y0), at(d0, y1), at(d1, y1), hex);
+    };
+    const BLOCK = 5.2;
+    for (let i = 0; i * BLOCK * 2 < len; i++) {
+      const d0 = i * BLOCK * 2;
+      const d1 = Math.min(len, d0 + BLOCK * 2);
+      for (let y = H - 9 - ROW, r = 0; y > -base - 2; y -= ROW, r++) {
+        patch(d0, d1, y, y + 0.3, 0.2, "#a4987c");
+        for (const d of [d0, d0 + BLOCK].map((d) => d + (r % 2 ? 0 : BLOCK / 2))) {
+          if (rnd() > 0.34 || d + BLOCK > len) continue;
+          const k = rnd() < 0.6 ? 0.85 + rnd() * 0.09 : 1.04 + rnd() * 0.04;
+          patch(d, d + BLOCK, y + 0.3, y + ROW, 0.12, `#${tint.set(ASHLAR).multiplyScalar(k).getHexString()}`);
+        }
+      }
     }
+  }
   // The esplanade, paved (Perspicacia; Josefo: with stones of many colours):
   // large slabs of a few near tones, instead of one bare sheet. The
   // slabs are the surface itself, at the old paving's height, so nothing
@@ -602,6 +621,25 @@ function templeGates(b: Builder, H: number, wall: MountWalls) {
   sill("x", wall.N(11), 1, 11, 4.5, SILL.tadi);
   for (const k of [-1, 1]) opening("z", wall.E(91 + k * 3.6), 1, 91 + k * 3.6, 5.2, SILL.este, SILL.este + 8.5);
   sill("z", wall.E(91), 1, 91, 12.4, SILL.este);
+}
+
+/** The mount's corners in order round it, how far out rock may lie along the wall from each (m), and where none may: its gates and their steps (rockFoot.ts). */
+export function mountFoot(W: number, D: number, shape?: number[]) {
+  const wall = mountWalls(W, D, shape);
+  const { nw, ne, se, sw } = wall.corners;
+  return {
+    corners: [nw, ne, se, sw],
+    // North, by the Antonia; east, the open side over the Cedrón; south, the
+    // Ofel's houses; west, the Tiropeón's street.
+    reach: [3.5, 14, 4, 2.5],
+    clear: [
+      ...HULDA.map((g) => ({ x: wall.S(g.mid), z: (g.z0 + g.z1) / 2, half: (g.z1 - g.z0) / 2 + 2.5 })),
+      { x: -181, z: wall.Wst(-181), half: 7 },
+      { x: 60, z: wall.Wst(60), half: 7 },
+      { x: wall.N(11), z: 11, half: 7 },
+      { x: 91, z: wall.E(91), half: 12 },
+    ],
+  };
 }
 
 // The ground at the gates, in the mount's frame (metres; 0 is the highest
