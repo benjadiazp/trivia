@@ -22,6 +22,7 @@ import townData from "@/data/towns.json";
 import { METER } from "./units";
 import { MODELS, type ModelInstance } from "./models";
 import type { Instance } from "./cities";
+import { textWidth } from "./labels";
 import { GATES, LANDMARKS, MODEL_LANDMARKS, GROUPS, gateKey, kindOf, personOfModel, shortName } from "./landmarks";
 import type { GlowRole, GlowThing } from "./webgpu/pickGlow";
 import styles from "./inspect.module.css";
@@ -70,6 +71,10 @@ export type InspectContext = {
   };
   /** The top of a name of the map (sceneLabels.ts) that a box of the screen would cover, or null. */
   nameOver?: (x0: number, y0: number, x1: number, y1: number) => number | null;
+  /** Whether a panel of the page lies over a box of the screen (sceneLabels.ts). */
+  underPanel?: (x0: number, y0: number, x1: number, y1: number) => boolean;
+  /** Tells the names where a story's people have their tags, as x0, y0, x1, y1 (sceneLabels.ts). */
+  makeRoom?: (boxes: number[]) => void;
   /** The towns of the year are still on their way (setTown comes after). */
   settling?: () => boolean;
 };
@@ -112,8 +117,16 @@ const WORK_RANGE = 400 * METER;
 const EDGE_LIFT = 60;
 // 50 km from what a card shows, a near view is of another land.
 const FAR_AWAY = 5;
-// How far up a tag may go to leave a place's name readable (pixels).
-const NAME_LIFT = 80;
+// How far up a tag may go to leave a place's name readable, in rows of tags.
+const NAME_ROWS = 3;
+// A story's people at one spot have their tags one over the other, each with
+// a line down to its own: as many as this (the transfiguration names six).
+const STORY_ROWS = 7;
+// How far a tag stands over what it names (its stem), and off the screen's edges.
+const STEM = 6;
+const EDGE = 4;
+/** The tags' sizes against the layer's own (inspect.module.css): the letters, and the room round them. */
+const TAG_FONT: Record<Target["kind"], { size: number; weight: number }> = { landmark: { size: 1, weight: 700 }, person: { size: 1, weight: 700 }, gate: { size: 0.92, weight: 700 }, work: { size: 0.92, weight: 700 }, kind: { size: 0.88, weight: 600 } };
 const WORK = new Set(["threshing-floor", "lime-kiln", "potter-yard", "smithy", "tannery", "quarry", "farmstead", "fishing-boat"]);
 
 const boxOfInstance = (inst: ModelInstance): Box => {
@@ -138,21 +151,53 @@ export function createInspect(ctx: InspectContext) {
   const layer = document.createElement("div");
   layer.className = styles.layer;
   container.appendChild(layer);
-  type Tag = { el: HTMLDivElement; text: string; kind: string; x: number; y: number; w: number; target: Target | null; shown: boolean };
+  type Tag = { el: HTMLDivElement; text: string; kind: string; x: number; y: number; w: number; h: number; stem: string; target: Target | null; shown: boolean };
   const tags: Tag[] = [];
   for (let i = 0; i < POOL; i++) {
     const el = document.createElement("div");
     el.className = styles.tag;
     el.dataset.on = "0";
+    // The first are placed lowest: over the lines of those stacked on them.
+    el.style.zIndex = String(POOL - i);
     layer.appendChild(el);
-    tags.push({ el, text: "", kind: "", x: 0, y: 0, w: 0, target: null, shown: false });
+    tags.push({ el, text: "", kind: "", x: 0, y: 0, w: 0, h: 0, stem: "", target: null, shown: false });
   }
+  // The tags' letters follow the window (inspect.module.css). Measured with a
+  // canvas, once a name, so no layout is read per frame.
+  let letters = 13;
+  let family = "system-ui";
+  let sizeOf = "";
+  const widths = new Map<string, number>();
+  const readSize = (w: number, h: number) => {
+    const key = `${w}x${h}`;
+    if (key === sizeOf) return;
+    sizeOf = key;
+    const cs = getComputedStyle(layer);
+    letters = parseFloat(cs.fontSize) || 13;
+    family = cs.fontFamily;
+    widths.clear();
+  };
+  void document.fonts?.ready.then(() => {
+    sizeOf = "";
+    ctx.requestRender();
+  });
+  const widthOf = (t: Target) => {
+    const f = TAG_FONT[t.kind];
+    const key = `${t.kind}|${t.label}`;
+    let width = widths.get(key);
+    // Its padding (0.62 em a side) and the coloured edge.
+    if (width === undefined) widths.set(key, (width = textWidth(t.label, `${f.weight} ${letters * f.size}px ${family}`, 0) + letters * f.size * 1.24 + 4));
+    return width;
+  };
+  const heightOf = (t: Target) => letters * TAG_FONT[t.kind].size * 1.3 + 4;
 
   // --- Targets -----------------------------------------------------------------------
   let year = NaN;
   let townTargets: Target[] = [];
   let townModels: ModelInstance[] = [];
   let storyModels: ModelInstance[] = [];
+  // The people the story's step names, in its order: their tags go first.
+  let storyPeople: string[] = [];
   let helper = false;
   // The names of the people (people.json), given by the page, which has them already.
   let nameOf: (id: string) => string | undefined = () => undefined;
@@ -338,8 +383,11 @@ export function createInspect(ctx: InspectContext) {
       const id = personOf(inst.model);
       if (!id || seen.has(id)) continue;
       seen.add(id);
-      // Followed from afar in a story, like the place names.
-      list.push({ ...personTarget(inst, id), story: true, range: 2500 * METER * Math.max(1, inst.scale) });
+      const named = storyPeople.indexOf(id);
+      // Followed from afar in a story, like the place names. Those the step
+      // names come before the rest, whoever stands nearer.
+      const target = personTarget(inst, id);
+      list.push({ ...target, priority: target.priority + (named < 0 ? 0 : Math.max(1, 20 - named)), story: true, range: 2500 * METER * Math.max(1, inst.scale) });
     }
     return list;
   };
@@ -595,7 +643,7 @@ export function createInspect(ctx: InspectContext) {
     const x = clientX - rect.left;
     const y = clientY - rect.top;
     // A tag on screen first: it is what the eye goes to.
-    for (const t of tags) if (t.shown && t.target && x > t.x - t.w / 2 && x < t.x + t.w / 2 && y > t.y - 30 && y < t.y - 4) return t.target;
+    for (const t of tags) if (t.shown && t.target && x > t.x - t.w / 2 && x < t.x + t.w / 2 && y > t.y - STEM - t.h - 2 && y < t.y - STEM + 2) return t.target;
     ndc.set((x / rect.width) * 2 - 1, -(y / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const ray = raycaster.ray;
@@ -679,6 +727,8 @@ export function createInspect(ctx: InspectContext) {
   const projected = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   const taken: number[] = [];
+  /** The boxes of the story people's tags and their lines, this frame. */
+  const room: number[] = [];
   /** Where in `taken` a tag that this box would cover is, or -1. */
   const takenOver = (box: number[]) => {
     for (let i = 0; i < taken.length; i += 4) if (box[0] < taken[i + 2] && box[2] > taken[i] && box[1] < taken[i + 3] && box[3] > taken[i + 1]) return i;
@@ -690,6 +740,7 @@ export function createInspect(ctx: InspectContext) {
     return t * t * (3 - 2 * t);
   };
   const hideAll = () => {
+    ctx.makeRoom?.([]);
     for (const t of tags)
       if (t.shown) {
         t.shown = false;
@@ -709,6 +760,7 @@ export function createInspect(ctx: InspectContext) {
     if (open && leftBehind()) checkOpen();
     const w = container.clientWidth;
     const h = container.clientHeight;
+    readSize(w, h);
     const pixels = h / (2 * Math.tan((camera.fov * Math.PI) / 360));
     const story = storyTargets();
     // The helper's candidates, a few times a second or when the view moved.
@@ -776,43 +828,64 @@ export function createInspect(ctx: InspectContext) {
     scored.sort((a, b) => b.score - a.score);
     stats.candidates = scored.length;
     const limit = helper ? MAX_HELPER_TAGS : MAX_TAGS;
-    taken.length = 0;
+    taken.length = room.length = 0;
     let n = 0;
     for (const s of scored) {
       if (n >= limit) break;
-      const width = s.t.label.length * 7.4 + 22;
-      const box = [s.x - width / 2 - 3, s.y - 30, s.x + width / 2 + 3, s.y - 4];
+      const width = widthOf(s.t);
+      const height = heightOf(s.t);
+      // Moved in from the edge of the screen, to be read whole.
+      const x = Math.max(EDGE + width / 2, Math.min(w - EDGE - width / 2, s.x));
+      const from = s.y;
+      const box = [x - width / 2 - 3, 0, x + width / 2 + 3, 0];
+      const stand = (y: number) => {
+        s.y = y;
+        box[1] = y - STEM - height - 2;
+        box[3] = y - STEM + 2;
+      };
+      stand(s.y);
       // The map's names keep their spot (a town's name is fixed to its dot);
       // a tag in the way goes up over them, or leaves if that is too far. What
       // was tapped stays even so, and a story's people side by side have their
-      // tags one over the other, as many as fit (two or three).
+      // tags one over the other.
       if (ctx.nameOver) {
-        const from = s.y;
-        for (let i = 0; i < 4; i++) {
+        const rows = s.t.story ? STORY_ROWS : NAME_ROWS;
+        for (let i = 0; i <= rows; i++) {
           let top = ctx.nameOver(box[0], box[1], box[2], box[3]);
           if (top === null && s.t.story) {
             const j = takenOver(box);
             if (j >= 0) top = taken[j + 1];
           }
           if (top === null) break;
-          s.y = top;
-          box[1] = s.y - 30;
-          box[3] = s.y - 4;
+          stand(top + STEM - 3);
         }
-        if (from - s.y > NAME_LIFT) {
+        if (from - s.y > rows * (height + 6)) {
           if (s.score < 1000 && !s.t.story) continue;
-          s.y = from;
-          box[1] = s.y - 30;
-          box[3] = s.y - 4;
+          stand(from);
         }
       }
       if (takenOver(box) >= 0) continue;
+      // Half under a panel it can't be read; what was tapped keeps its tag.
+      if (s.score < 1000 && (box[1] < 0 || ctx.underPanel?.(box[0], box[1], box[2], box[3]))) continue;
       taken.push(box[0], box[1], box[2], box[3]);
+      if (s.t.story) {
+        room.push(box[0], box[1], box[2], box[3]);
+        if (from - box[3] > 4) room.push(s.x - 4, box[3], s.x + 4, from);
+      }
       const tag = tags[n++];
       tag.target = s.t;
-      tag.x = s.x;
+      tag.x = x;
       tag.y = s.y;
       tag.w = width;
+      tag.h = height;
+      // The line down to what it names, from wherever the tag had to go.
+      const stem = `${Math.round(from - s.y + STEM)}|${Math.round(Math.max(-width / 2 + 8, Math.min(width / 2 - 8, s.x - x)))}`;
+      if (tag.stem !== stem) {
+        tag.stem = stem;
+        const [long, aside] = stem.split("|");
+        tag.el.style.setProperty("--stem", `${long}px`);
+        tag.el.style.setProperty("--aside", `${aside}px`);
+      }
       if (tag.text !== s.t.label) {
         tag.text = s.t.label;
         tag.el.textContent = s.t.label;
@@ -823,7 +896,7 @@ export function createInspect(ctx: InspectContext) {
       }
       const state = s.t.key === chosen?.key ? "chosen" : s.t.key === hovered?.key ? "hover" : "";
       if (tag.el.dataset.state !== state) tag.el.dataset.state = state;
-      tag.el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`;
+      tag.el.style.transform = `translate3d(${x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0)`;
       tag.el.style.opacity = s.fade.toFixed(2);
       if (!tag.shown) {
         tag.shown = true;
@@ -836,6 +909,7 @@ export function createInspect(ctx: InspectContext) {
         tags[i].target = null;
         tags[i].el.dataset.on = "0";
       }
+    ctx.makeRoom?.(room);
     stats.shown = n;
     // The chosen thing may have been rebuilt (a new year): follow it by key.
     if (chosen) chosen = current.find((t) => t.key === chosen!.key) ?? chosen;
@@ -855,6 +929,10 @@ export function createInspect(ctx: InspectContext) {
     setStory(list: ModelInstance[]) {
       storyModels = list;
       if (open?.type === "person") checkSoon();
+    },
+    /** The people the step playing names (journeys.json), the most important first. */
+    setStoryPeople(ids: string[]) {
+      storyPeople = ids;
     },
     setYear(y: number) {
       if (y === year) return;
@@ -907,6 +985,11 @@ export function createInspect(ctx: InspectContext) {
       ctx.requestRender();
     },
     update,
+    /** Where the thing picked on the map stands, if its card is open. */
+    chosenAt(into: THREE.Vector3) {
+      const b = chosen?.box();
+      return b ? into.set(b.x, b.y + b.h / 2, b.z) : null;
+    },
     /** What is at a point of the screen, without choosing it (the context menu). */
     peekAt: (clientX: number, clientY: number) => (hidden || today ? null : peekAt(clientX, clientY)),
     /** Chooses what is at a point of the screen, as a tap would (the context menu's «¿Qué es esto?»). */

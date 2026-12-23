@@ -168,6 +168,15 @@
   }
 }
 
+/* The Bible map is watched on a TV from across a room: on a big screen all
+   its panels grow with the window (sizes are in rem). By the shorter side, so
+   a laptop or tablet mirrored to the TV reads about the same there; a phone
+   and a tablet in the hand keep the usual 16 px. The names on the map follow
+   the same measure (map.module.css). */
+html:has([data-map-page]) {
+  font-size: max(100%, 1.95vmin);
+}
+
 /* Tailwind v4 dropped the pointer cursor on buttons; keep it. */
 @layer base {
   button:not(:disabled),
