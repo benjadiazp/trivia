@@ -1,6 +1,8 @@
 "use client";
 // The map's own controls on the right edge: a few buttons, each opening a
-// small popover beside it. One is open at a time; a tap elsewhere or Esc
+// small popover beside it. On a wide screen they lie in a row along the top,
+// so a place's card under them has the height to be read without scrolling,
+// and the popover opens under the row. One is open at a time; a tap elsewhere or Esc
 // (BibleMap's key handler) closes it. On a phone the popover becomes a
 // sheet at the bottom of the screen.
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -25,14 +27,15 @@ export default function MapToolbar({ tools, open, setOpen }: { tools: Tool[]; op
     if (!b || !w || !p) return;
     const timeline = w.ownerDocument.querySelector("[data-map-timeline] > div")?.getBoundingClientRect().top;
     const limit = (timeline ?? window.innerHeight) - 12 - w.getBoundingClientRect().top;
-    const top = Math.max(0, Math.min(b.offsetTop, limit - p.scrollHeight));
+    const across = w.offsetWidth > w.offsetHeight;
+    const top = across ? w.offsetHeight + 8 : Math.max(0, Math.min(b.offsetTop, limit - p.scrollHeight));
     setPlace({ top, max: limit - top });
   }, [open]);
   const tool = tools.find((t) => t.id === open);
 
   return (
     <div ref={wrapper} className="relative pointer-events-auto shrink-0" data-map-toolbar>
-      <div data-map-cover role="toolbar" aria-orientation="vertical" aria-label="Controles del mapa" className={`flex flex-col gap-1 p-1 rounded-2xl ${glass}`}>
+      <div data-map-cover role="toolbar" aria-orientation="vertical" aria-label="Controles del mapa" className={`flex flex-col min-[1400px]:flex-row gap-1 p-1 rounded-2xl ${glass}`}>
         {tools.map((t) => (
           <button
             key={t.id}
@@ -64,7 +67,7 @@ export default function MapToolbar({ tools, open, setOpen }: { tools: Tool[]; op
             exit={{ opacity: 0, x: 12 }}
             transition={springPop}
             style={{ "--top": `${place.top}px`, "--max": place.max ? `${place.max}px` : "70dvh" } as React.CSSProperties}
-            className={`${panel} absolute right-[calc(100%+0.5rem)] top-[var(--top)] w-[21rem] max-h-[var(--max)] overflow-y-auto overscroll-contain
+            className={`${panel} absolute right-[calc(100%+0.5rem)] min-[1400px]:right-0 top-[var(--top)] w-[21rem] max-h-[var(--max)] overflow-y-auto overscroll-contain
               max-[639px]:fixed max-[639px]:inset-x-2 max-[639px]:top-auto max-[639px]:bottom-2 max-[639px]:w-auto max-[639px]:max-h-[70dvh] max-[639px]:z-30`}
           >
             <div className="flex items-center justify-between -mb-1">

@@ -747,6 +747,17 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     get nameTap() {
       return nameTap;
     },
+    /** What is on the map now: the names shown, by kind, the dots and the atlas (?depurar). */
+    debug() {
+      const on = (list: { object: LabelAnchor }[]) => list.filter((l) => l.object.visible && l.object.element.dataset.label === "1").map((l) => l.object.element.textContent ?? "");
+      return {
+        places: on([...markers.values()]),
+        features: on(featureLabels),
+        lands: on([...modernLabels, ...borderLabels]),
+        bareDots: bareDots.length / 2,
+        atlas: labels.stats(),
+      };
+    },
     /** Takes the names' buttons out of the page. */
     removeElements() {
       for (const m of markers.values()) m.object.element.remove();

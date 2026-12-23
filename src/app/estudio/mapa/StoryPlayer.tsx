@@ -9,6 +9,7 @@ import { springPop } from "../../ui/motion";
 import { ADAN_YEAR } from "../years.mjs";
 import { placeById, whenNote, whenText } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
+import { cardSmall, personChip } from "./mapUi";
 import type { Story } from "./stories";
 
 const isCreation = (year: number) => year < ADAN_YEAR;
@@ -48,7 +49,7 @@ export default function StoryPlayer(p: Props) {
       style={{ borderLeftColor: story.color }}
     >
       <header className="flex items-center gap-1 pl-4 pr-1 pt-1">
-        <p className="flex-1 min-w-0 truncate font-display font-bold text-sm" style={{ color: story.color }}>
+        <p className="flex-1 min-w-0 truncate font-display font-bold text-sm min-[1400px]:text-base" style={{ color: story.color }}>
           {story.title} · paso {step + 1} de {n}
         </p>
         <button onClick={() => p.setChrome(!p.chrome)} aria-pressed={p.chrome} className={`${round} ${p.chrome ? "bg-violet-100 text-violet-700" : "text-violet-500 hover:bg-violet-50"}`} title={p.chrome ? "Ocultar los controles del mapa" : "Más: la línea del tiempo y los controles del mapa"} aria-label="Más controles">
@@ -66,18 +67,18 @@ export default function StoryPlayer(p: Props) {
           {isCreation(current.when) ? whenText(current) : `${placeById.get(current.place)?.name} · ${whenText(current)}`}
         </p>
         <p className="text-lg text-ink">{current.text}</p>
-        {/* What an approximate date rests on. */}
-        {whenNote(current) && <p className="pl-2 border-l-2 border-violet-200 text-sm text-ink-soft">{whenNote(current)}</p>}
         {p.showPeople && current.people.length > 0 && (
           <span className="flex flex-wrap gap-1">
             {current.people.map((id) => (
-              <Link key={id} href={`/estudio/genealogia?persona=${id}`} className="px-2.5 py-1 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100">
+              <Link key={id} href={`/estudio/genealogia?persona=${id}`} className={personChip}>
                 {p.personName(id)}
               </Link>
             ))}
           </span>
         )}
-        <p className="text-sm text-ink-soft">{current.refs.join("; ")}</p>
+        {/* What an approximate date rests on. */}
+        {whenNote(current) && <p className={`pl-2 border-l-2 border-violet-200 ${cardSmall} text-ink-soft`}>{whenNote(current)}</p>}
+        <p className={`${cardSmall} text-ink-soft`}>{current.refs.join("; ")}</p>
       </div>
 
       <footer className="flex flex-col gap-1.5 px-3 pb-3 pt-1 border-t border-violet-50">

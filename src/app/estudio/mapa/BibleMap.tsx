@@ -48,7 +48,7 @@ import StoryPlayer from "./StoryPlayer";
 import StoriesPanel from "./StoriesPanel";
 import ContextMenu, { type MenuItem } from "./ContextMenu";
 import { MIN_STEP, STORIES, TERRITORY_STORIES, readingTime, storiesAt } from "./stories";
-import { ActionRow, ToggleRow, WalkIcon, glass } from "./mapUi";
+import { ActionRow, ToggleRow, WalkIcon, cardSmall, glass, personChip } from "./mapUi";
 // The weather controls load with weather.ts, which needs three.js: kept off the page's first load.
 const ConnectedWeatherControls = lazy(() => import("./WeatherControls").then((m) => ({ default: m.ConnectedWeatherControls })));
 
@@ -1107,9 +1107,9 @@ export default function BibleMap() {
               <div className="flex items-start gap-2">
                 <div className="flex-1">
                   <h2 className="font-display font-extrabold text-2xl text-ink leading-tight">{place.name}</h2>
-                  {!place.certain && <p className="text-sm font-bold text-amber-700">Ubicación probable</p>}
+                  {!place.certain && <p className={`${cardSmall} font-bold text-amber-700`}>Ubicación probable</p>}
                   {place.from != null && (
-                    <p className="text-sm font-semibold text-ink-soft" title={place.whenSource}>
+                    <p className={`${cardSmall} font-semibold text-ink-soft`} title={place.whenSource}>
                       {place.fromApprox ? "Existe desde hacia " : "Existe desde "}
                       {formatYear(place.from)}
                       {place.until != null && ` hasta ${formatYear(place.until)}`}
@@ -1135,21 +1135,20 @@ export default function BibleMap() {
                   {placeEvents.map((e) => (
                     <li key={e.id} className={`${styles.row} rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
                       <button onClick={() => setYear(e.when)} className="text-left w-full">
-                        <span className="block text-sm font-bold text-violet-600">
+                        <span className={`block ${cardSmall} font-bold text-violet-600`}>
                           {whenText(e)}
                           {isApprox(e) && <span className="font-semibold text-ink-soft"> · año aproximado</span>}
                         </span>
                         <span className="block font-display font-bold text-lg text-ink">{e.title}</span>
                       </button>
                       <span className="block text-ink">{e.text}</span>
-                      {whenNote(e) && <span className="block mt-1.5 pl-2 border-l-2 border-violet-200 text-sm text-ink-soft">{whenNote(e)}</span>}
                       {e.people.length > 0 && (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {e.people.map((id) => (
                             <Link
                               key={id}
                               href={`/estudio/genealogia?persona=${id}`}
-                              className="px-2.5 py-1 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
+                              className={personChip}
                               title="Ver en la genealogía"
                             >
                               {personName(id)}
@@ -1157,11 +1156,13 @@ export default function BibleMap() {
                           ))}
                         </span>
                       )}
-                      <span className="block mt-1 text-sm text-ink-soft">{e.refs.join("; ")}</span>
+                      {/* After the people: their buttons are in reach without scrolling past it. */}
+                      {whenNote(e) && <span className={`block mt-1.5 pl-2 border-l-2 border-violet-200 ${cardSmall} text-ink-soft`}>{whenNote(e)}</span>}
+                      <span className={`block mt-1 ${cardSmall} text-ink-soft`}>{e.refs.join("; ")}</span>
                     </li>
                   ))}
                 </ol>
-                <p className="text-sm text-ink-soft">{place.refs.join("; ")}</p>
+                <p className={`${cardSmall} text-ink-soft`}>{place.refs.join("; ")}</p>
               </div>
             </motion.aside>
           )}
