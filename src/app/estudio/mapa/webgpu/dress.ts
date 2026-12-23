@@ -39,6 +39,9 @@ const PURPLE = DYES.length - 2;
 // The dyes anyone may wear (purple is picked apart, rarely): made once, not per copy placed.
 const COMMON = DYES.map((_, i) => i).filter((i) => i !== PURPLE);
 
+/** The dark cord modelled round the headcloth of the generic man and the elder (metres up): today's, so it is painted as a twisted band of the cloth itself. */
+const CORD: Record<string, [number, number]> = { "israelite-man": [1.648, 1.718], "israelite-elder": [1.626, 1.676] };
+
 type Zone = [number, number, number, number, number];
 const zones = ZONES as unknown as Record<string, { face: [number, number]; groups: Zone[] }>;
 // ?vestir=0: everyone as modelled, to compare; ?vestirmascaras: what each
@@ -203,7 +206,8 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
   // The face: no dye there, whatever colour a lit cheek comes nearest.
   const face: N = smoothstep(zone.face[0] - 0.015, zone.face[0] + 0.015, at.y).mul(smoothstep(zone.face[1] - 0.015, zone.face[1] + 0.015, at.z));
   // The features alone, for a fixed look: not the cloth or hair beside them.
-  const features: N = face.mul(float(1).sub(smoothstep(0.055, 0.07, at.x.abs()))).mul(float(1).sub(smoothstep(zone.face[0] + 0.15, zone.face[0] + 0.17, at.y)));
+  const side = baseOf(model) === "nehemias" ? 0.085 : 0.055; // his cheeks are the colour of his gold hems
+  const features: N = face.mul(float(1).sub(smoothstep(side, side + 0.015, at.x.abs()))).mul(float(1).sub(smoothstep(zone.face[0] + 0.15, zone.face[0] + 0.17, at.y)));
   const code: N = uint(max(t.negate().sub(1), 0));
   const on: N = t.lessThan(-0.5);
   const nat: N = field(code, 0, 3);
@@ -278,6 +282,14 @@ export function dressAlbedo(model: string, rgb: N, t: N, at: N): N {
   });
   // (A face texel nearest a dye alone keeps its own colour.)
   let mixed: N = out.add(c.mul(1e-6)).div(sum.add(1e-6));
+  const cord = CORD[baseOf(model)];
+  if (cord) {
+    const round: N = smoothstep(cord[0] - 0.006, cord[0] + 0.006, at.y).mul(float(1).sub(smoothstep(cord[1] - 0.006, cord[1] + 0.006, at.y)));
+    const dark: N = float(1).sub(smoothstep(0.26, 0.46, luma(c)));
+    const cloth: N = mix(pickOf(NATURAL, nat), vec3(0.8, 0.72, 0.62), asMade);
+    const twist: N = at.x.add(at.z).mul(70).add(at.y.mul(130)).sin().mul(0.1).add(0.72);
+    mixed = mix(mixed, cloth.mul(twist), round.mul(dark));
+  }
   // A look's bands across its cloth: a hem, a fringe, a striped skirt.
   if (lookTable) {
     const share: N = cloth.div(sum.add(1e-6)).mul(float(fixed));
