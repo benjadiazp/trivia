@@ -96,14 +96,10 @@ type Level = { parts: Part[]; draws: Draw[]; anim?: AnimData; texture?: THREE.Da
 
 const MAX_MODELS = 1024;
 const MAX_DRAWS = 8192;
-// Room for copies made at once. Growing makes every pass and every draw's
-// material anew, so their pipelines are made inside a frame: the compute
-// passes (the cull the largest) compiled there, a 1.8 s frame on a fast PC
-// switching -1000 -> 30 at Jerusalén (owner, 2026-12-18: "specially Jesus
-// time"). Jerusalén 30 E.C. with its trees, fields and crowds is ~175,000
-// copies (phones' budget too), past 131,072, so every visit to that era
-// grew it: the buffers start at the size it grows to. ~200 bytes a copy:
-// ~50 MB of GPU buffers from the start (it was ~25, and grew to this).
+// Room for copies made at once: ~200 bytes a copy, ~50 MB of GPU buffers.
+// Growing past it (resize) once made every pass and material anew, a frame
+// of 1.0-1.8 s switching to 30 E.C.; now the shaders stay and only the
+// buffers they read are swapped (`bind`).
 const MIN_CAPACITY = 262144;
 const CAPACITY_STEP = 65536;
 const L = LEVELS.length;
@@ -129,6 +125,8 @@ const VIEW_LISTS = FADE + L;
 const CAST_CASCADES = 3;
 const CAST_FROM = Array.from({ length: CAST_CASCADES }, (_, c) => VIEW_LISTS + c * L - (c * (c - 1)) / 2);
 const CAST_LISTS = CAST_FROM[CAST_CASCADES - 1] + L - (CAST_CASCADES - 1) - VIEW_LISTS;
+// three's AttributeType.STORAGE (renderers/common/Constants.js, not exported).
+const STORAGE_BUFFER = 3;
 const BAND = 0.1;
 // How far ahead of a level's limit it is asked for (its distance times this).
 const PREFETCH = BUDGET.tier === "low" ? 1.25 : 1.5;
@@ -248,32 +246,28 @@ export function createGpuModels(
   let startState!: THREE.StorageBufferAttribute;
   let spare!: { anim: THREE.StorageBufferAttribute; pos: THREE.StorageBufferAttribute };
   let vertex!: { pos: N; scale: N; tilt: N; anim: N; play: N; list: N };
+  /** posYaw, for the passes that write the driven copies' places (webgpu/crowd.ts). */
+  let driving!: N;
   let passes!: { reset: N; cull: N; args: N; gait: N; carry: N; settle: N; ikReset: N; ikPick: N; ikSolve: N };
   // This frame's compute passes, one array kept (a new one per frame was garbage).
   const frameList: N[] = [];
   // Copies driven from outside (#13, crowds on the GPU): passes that write
   // their places into posYaw, run each frame after the carry and before the
-  // gait and the cull; the buffers' generation (posYaw is made anew when the
-  // copies outgrow it, and the passes must be made again on it); and who
-  // wants to know each placement's slots.
+  // gait and the cull; and who wants to know each placement's slots.
   // A pass, or a function giving this frame's passes (null: none), called
   // right before the dispatch: it can hand over the time since it last ran
   // (webgpu/crowd.ts), so a frame that dispatches twice (set() then the
   // frame's own update) doesn't step twice.
   const drivenPasses: (N | (() => N[] | null))[] = [];
-  let generation = 0;
   const placedListeners = new Set<(slotOf: (inst: ModelInstance) => number) => void>();
-  let remakeCull = () => {};
   // Passes that start later than the first frame (the feet on hills, the
-  // occlusion pyramid, a cull remade for a bigger pyramid) are compiled off
+  // occlusion pyramid) are compiled off
   // the frame first (renderer.compileComputeAsync) and run once that is
   // done: compiled in the frame that first ran them, they stopped it while
   // the driver compiled, at whatever distance people or the pyramid first
   // came in (package 6, plans/performance-assessment.md).
   let ikCompiled = false;
   let hizCompiled = false;
-  // A remade cull not in yet: the one running reads the old pyramid, so no occlusion test.
-  let cullPending = 0;
   const compileOff = (nodes: N[], done: () => void) => {
     void renderer
       .compileComputeAsync(nodes)
@@ -281,6 +275,37 @@ export function createGpuModels(
       .finally(done);
   };
   const strides = new THREE.StorageBufferAttribute(new Float32Array(MAX_MODELS).fill(1.4), 1);
+  // Buffers that are made anew when they grow, and every shader node that
+  // reads them. A storage array has no length in the shader, and three looks
+  // up a node's buffer at each draw and dispatch (Bindings.js: another
+  // attribute, a new bind group), so a grown buffer is only handed to its
+  // nodes: no pass, material or pipeline is made again.
+  const bound: [() => THREE.StorageBufferAttribute, N][] = [];
+  /** A node reading the buffer `of` gives now, and any that takes its place (rebind). */
+  const bind = (of: () => THREE.StorageBufferAttribute, type: string): N => {
+    const node: N = storage(of(), type as never, of().count);
+    bound.push([of, node]);
+    return node;
+  };
+  const rebind = () => {
+    for (const [of, node] of bound) node.value = of();
+  };
+  // The buffers a larger one replaced: destroyed a few frames after it, once
+  // no frame under way reads them. Left to the garbage collector they stayed
+  // for good (2026-12-23). Their arrays are let go too: a hidden draw's
+  // bindings keep the old attribute until it is next drawn.
+  let retired: { buffers: THREE.StorageBufferAttribute[]; frames: number }[] = [];
+  const retire = (buffers: THREE.StorageBufferAttribute[]) => retired.push({ buffers, frames: 3 });
+  const releaseRetired = (all = false) => {
+    if (!retired.length) return;
+    for (const r of retired)
+      if (all || --r.frames <= 0)
+        for (const b of r.buffers) {
+          b.dispose();
+          b.array = new Float32Array(4);
+        }
+    retired = all ? [] : retired.filter((r) => r.frames > 0);
+  };
 
   const eye = uniform(new THREE.Vector3());
   const planes = uniformArray(Array.from({ length: 6 }, () => new THREE.Vector4()), "vec4");
@@ -402,10 +427,9 @@ export function createGpuModels(
     // The depth and camera of the frame just drawn (afterRender), for the next cull.
     let fresh: THREE.Texture | null = null;
     const viewProj = new THREE.Matrix4();
-    // The passes are made once per pyramid buffer, their sizes in uniforms:
-    // a new size (dynamic resolution) only changes numbers, no new pipelines.
+    // The passes are made once, their sizes in uniforms: a new size (dynamic
+    // resolution) only changes numbers, no new pipelines.
     let src: N = null;
-    let madeFor: THREE.StorageBufferAttribute | null = null;
     const make = (tex: THREE.Texture, width: number, height: number) => {
       const levels: { start: number; w: number; h: number }[] = [];
       let w = Math.ceil(width / 2);
@@ -418,15 +442,15 @@ export function createGpuModels(
         h = Math.max(1, Math.ceil(h / 2));
       }
       if (total > pyramid.count) {
+        // Filled again whole before the cull reads it, in this same frame.
+        retire([pyramid]);
         pyramid = new THREE.StorageBufferAttribute(new Float32Array(Math.ceil(total * 1.25)), 1);
-        remakeCull();
+        rebind();
       }
       levels.forEach((lv, l) => (hizLevels.array[l] as THREE.Vector4).set(lv.start, lv.w, lv.h, 0));
       hizSize.value.set(width, height);
-      if (madeFor !== pyramid) {
-        madeFor = pyramid;
-        hizCompiled = false;
-        const out: N = storage(pyramid, "float", pyramid.count);
+      if (!built.length) {
+        const out: N = bind(() => pyramid, "float");
         src = texture(tex);
         built = levels.map((_, l) =>
           Fn(() => {
@@ -453,10 +477,7 @@ export function createGpuModels(
             });
           })().compute(1)
         );
-        const these = pyramid;
-        compileOff(built, () => {
-          if (madeFor === these) hizCompiled = true;
-        });
+        compileOff(built, () => (hizCompiled = true));
       }
       src.value = tex;
       levels.forEach((lv, l) => (built[l].count = lv.w * lv.h));
@@ -482,7 +503,7 @@ export function createGpuModels(
           key = k;
           make(tex, img.width, img.height);
         }
-        if (!hizCompiled || cullPending) return false;
+        if (!hizCompiled) return false;
         lastViewProj.value.copy(viewProj);
         return true;
       },
@@ -493,8 +514,8 @@ export function createGpuModels(
 
   /** The feet on hills' passes on this size of copies: pick the nearest people, then set their feet. */
   const makeIk = (cap: number, cPos: N, cAnim: N, cInfo: N) => {
-    const cTilt: N = storage(tilts, "vec4", cap);
-    const cScale: N = storage(scaleStretch, "vec4", cap).toReadOnly();
+    const cTilt: N = bind(() => tilts, "vec4");
+    const cScale: N = bind(() => scaleStretch, "vec4").toReadOnly();
     const cLegs: N = storage(legs, "vec4", MAX_MODELS * LEG_HEAD + LEG_CAP).toReadOnly();
     const cSlots: N = storage(ikSlots, "uint", 1 + IK_SLOTS).toAtomic();
     const cOut: N = storage(ikOut, "vec4", IK_SLOTS * IK_ROWS);
@@ -708,37 +729,39 @@ export function createGpuModels(
     return { ikReset, ikPick, ikSolve };
   };
 
-  // The buffers build() replaced: destroyed two frames after it, once
-  // nothing drawn or dispatched reads them (the materials, the crowds' passes
-  // and the picked one's glow are made again in the next frame, by
-  // `generation`). Left to the garbage collector they stayed for good:
-  // `staging` held them, some 200 bytes a slot (2026-12-23).
-  let retired: { buffers: THREE.StorageBufferAttribute[]; frames: number }[] = [];
-  const releaseRetired = () => {
-    if (!retired.length) return;
-    for (const r of retired) if (--r.frames <= 0) for (const b of r.buffers) b.dispose();
-    retired = retired.filter((r) => r.frames > 0);
+  /** The copies' buffers, with room for `cap`; `filled`: the arrays already written (a list that outgrew the old ones). */
+  const makeBuffers = (cap: number, filled?: { posYaw: Float32Array; scaleStretch: Float32Array; tilts: Float32Array; info: Float32Array; startState: Float32Array; play: Float32Array; previous: Uint32Array }) => {
+    const four = (a?: Float32Array) => new THREE.StorageBufferAttribute(a ?? new Float32Array(cap * 4), 4);
+    return {
+      posYaw: four(filled?.posYaw),
+      scaleStretch: four(filled?.scaleStretch),
+      tilts: four(filled?.tilts),
+      info: four(filled?.info),
+      animState: four(),
+      play: four(filled?.play),
+      list: new THREE.StorageBufferAttribute(new Uint32Array(cap * S), 1),
+      lastPos: four(),
+      previous: new THREE.StorageBufferAttribute(filled?.previous ?? new Uint32Array(cap).fill(0xffffffff), 1),
+      startState: four(filled?.startState),
+      spareAnim: four(),
+      sparePos: four(),
+    };
   };
-
-  const build = (cap: number) => {
-    if (capacity) retired.push({ buffers: [posYaw, scaleStretch, tilts, info, animState, play, list, lastPos, previous, startState, spare.anim, spare.pos], frames: 3 });
-    staging.clear();
+  const setBuffers = (cap: number, b: ReturnType<typeof makeBuffers>) => {
     capacity = cap;
-    generation++;
-    posYaw = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    scaleStretch = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    tilts = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    info = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    animState = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    play = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    list = new THREE.StorageBufferAttribute(new Uint32Array(cap * S), 1);
-    lastPos = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    previous = new THREE.StorageBufferAttribute(new Uint32Array(cap).fill(0xffffffff), 1);
-    startState = new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4);
-    spare = { anim: new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4), pos: new THREE.StorageBufferAttribute(new Float32Array(cap * 4), 4) };
-    const cPos: N = storage(posYaw, "vec4", cap).toReadOnly();
-    const cInfo: N = storage(info, "vec4", cap).toReadOnly();
-    const cList: N = storage(list, "uint", cap * S);
+    capU.value = cap;
+    ({ posYaw, scaleStretch, tilts, info, animState, play, list, lastPos, previous, startState } = b);
+    spare = { anim: b.spareAnim, pos: b.sparePos };
+  };
+  const copyBuffers = () => [posYaw, scaleStretch, tilts, info, animState, play, list, lastPos, previous, startState, spare.anim, spare.pos];
+  // The room in each of the lists the cull fills: a uniform, since it changes when the buffers grow.
+  const capU = uniform(0, "uint");
+  /** The first buffers, with the passes and nodes on them (once). */
+  const build = (cap: number) => {
+    setBuffers(cap, makeBuffers(cap));
+    const cPos: N = bind(() => posYaw, "vec4").toReadOnly();
+    const cInfo: N = bind(() => info, "vec4").toReadOnly();
+    const cList: N = bind(() => list, "uint");
     const cCounts: N = storage(counts, "uint", MAX_MODELS * S).toAtomic();
     const cWanted: N = storage(wanted, "uint", MAX_MODELS * W).toAtomic();
     const cLoaded: N = storage(loadedMask, "uint", MAX_MODELS).toReadOnly();
@@ -752,10 +775,8 @@ export function createGpuModels(
 
     // (No early returns: TSL warns about them in an inline Fn. Each test
     // clears `ok`, and the copy is written only if all passed.)
-    // Made again when the depth pyramid outgrows its buffer.
-    const makeCull = () => {
-      const cPyr: N = storage(pyramid, "float", pyramid.count).toReadOnly();
-      return Fn(() => {
+    const cPyr: N = bind(() => pyramid, "float").toReadOnly();
+    const cull = Fn(() => {
       const i = instanceIndex;
       const data = cInfo.element(i).toVar();
       const p = cPos.element(i).xyz.toVar();
@@ -859,7 +880,7 @@ export function createGpuModels(
       });
       const put = (m: N, slot: number | N, entry: N = i) => {
         const at: N = atomicAdd(cCounts.element(m.mul(S).add(slot)), uint(1));
-        cList.element(uint(slot).mul(cap).add(cOffsets.element(m)).add(at)).assign(entry);
+        cList.element(uint(slot).mul(capU).add(cOffsets.element(m)).add(at)).assign(entry);
       };
       const append = (m: N, slot: number | N, entry: N = i) => {
         if (casts) If(inView.greaterThan(0.5), () => put(m, slot, entry));
@@ -959,20 +980,7 @@ export function createGpuModels(
             });
           }
       });
-      })().compute(cap);
-    };
-    const cull = makeCull();
-    // The old cull goes on meanwhile, without the occlusion test (its
-    // pyramid is the old, smaller one).
-    remakeCull = () => {
-      const these = passes;
-      const next = makeCull();
-      cullPending++;
-      compileOff([next], () => {
-        cullPending--;
-        if (passes === these) passes.cull = next;
-      });
-    };
+    })().compute(cap);
 
     const argsPass = Fn(() => {
       cArgs.element(instanceIndex.mul(5).add(1)).assign(atomicLoad(cCounts.element(cDrawCounter.element(instanceIndex))));
@@ -981,9 +989,9 @@ export function createGpuModels(
     // The walk of the moving copies (animation.ts gaitOf, on the GPU): the
     // phase moves on by the distance covered over the stride, walking or
     // standing by the speed, eased. Only the stretch of copies that move.
-    const cScale: N = storage(scaleStretch, "vec4", cap).toReadOnly();
-    const cAnim: N = storage(animState, "vec4", cap);
-    const cLast: N = storage(lastPos, "vec4", cap);
+    const cScale: N = bind(() => scaleStretch, "vec4").toReadOnly();
+    const cAnim: N = bind(() => animState, "vec4");
+    const cLast: N = bind(() => lastPos, "vec4");
     const cStrides: N = storage(strides, "float", MAX_MODELS).toReadOnly();
     const gait = Fn(() => {
       const i = instanceIndex.add(firstMoving);
@@ -1007,10 +1015,10 @@ export function createGpuModels(
       cLast.element(i).assign(vec4(here, 1, 0));
     })().compute(cap);
     // When the copies change: each keeps its walk from the old list.
-    const cPrevious: N = storage(previous, "uint", cap).toReadOnly();
-    const cStart: N = storage(startState, "vec4", cap).toReadOnly();
-    const cSpareAnim: N = storage(spare.anim, "vec4", cap);
-    const cSparePos: N = storage(spare.pos, "vec4", cap);
+    const cPrevious: N = bind(() => previous, "uint").toReadOnly();
+    const cStart: N = bind(() => startState, "vec4").toReadOnly();
+    const cSpareAnim: N = bind(() => spare.anim, "vec4");
+    const cSparePos: N = bind(() => spare.pos, "vec4");
     const carry = Fn(() => {
       const from = cPrevious.element(instanceIndex);
       const kept = from.notEqual(uint(0xffffffff));
@@ -1027,27 +1035,44 @@ export function createGpuModels(
 
     const ik = makeIk(cap, cPos, cAnim, cInfo);
     passes = { reset, cull, args: argsPass, gait, carry, settle, ...ik };
-    ikCompiled = false;
-    const these = passes;
-    compileOff([gait, carry, settle, ik.ikReset, ik.ikPick, ik.ikSolve], () => {
-      if (passes === these) ikCompiled = true;
-    });
+    compileOff([gait, carry, settle, ik.ikReset, ik.ikPick, ik.ikSolve], () => (ikCompiled = true));
     vertex = {
-      pos: storage(posYaw, "vec4", cap).toReadOnly(),
-      scale: storage(scaleStretch, "vec4", cap).toReadOnly(),
-      tilt: storage(tilts, "vec4", cap).toReadOnly(),
-      anim: storage(animState, "vec4", cap).toReadOnly(),
-      play: storage(play, "vec4", cap).toReadOnly(),
-      list: storage(list, "uint", cap * S).toReadOnly(),
+      pos: bind(() => posYaw, "vec4").toReadOnly(),
+      scale: bind(() => scaleStretch, "vec4").toReadOnly(),
+      tilt: bind(() => tilts, "vec4").toReadOnly(),
+      anim: bind(() => animState, "vec4").toReadOnly(),
+      play: bind(() => play, "vec4").toReadOnly(),
+      list: bind(() => list, "uint").toReadOnly(),
     };
-    // The materials read the old buffers: made again.
-    nodeMaterials.clear();
-    pageMaterials.clear();
-    for (const d of draws) {
-      (d.mesh.material as THREE.Material).dispose();
-      d.mesh.material = d.mesh.userData.remake ? d.mesh.userData.remake() : materialFor(d.mesh.userData.source, d.mesh.userData.anim, d.mesh.userData.tinted, d.mesh.userData.dressed, isFade(d.mesh.userData.level), d.mesh.userData.wind);
-    }
+    driving = bind(() => posYaw, "vec4");
   };
+  /** Larger buffers made on the GPU and not in use yet (a placement dropped before its swap leaves them here). */
+  let coming: THREE.StorageBufferAttribute[] = [];
+  const dropComing = () => {
+    for (const a of coming) a.dispose();
+    coming = [];
+  };
+  /**
+   * Larger buffers in the old ones' place, already written (`filled`), each
+   * made on the GPU in a step of its own: some 10 MB apiece at 30 E.C., all
+   * twelve in the first frame that read them took 150 ms. The gait starts
+   * again: the old list's was only on the GPU, in the old ones.
+   */
+  function* resizeSteps(cap: number, filled: Parameters<typeof makeBuffers>[1]): Generator<unknown, void, undefined> {
+    const made = makeBuffers(cap, filled);
+    // three's own list of buffers: without it (another version), the first frame makes them.
+    const gpuBuffers = (renderer as unknown as { _attributes?: { update(a: THREE.StorageBufferAttribute, type: number): void } })._attributes;
+    dropComing();
+    for (const a of Object.values(made)) {
+      gpuBuffers?.update(a, STORAGE_BUFFER);
+      coming.push(a);
+      yield "buffers";
+    }
+    coming = [];
+    retire(copyBuffers());
+    setBuffers(cap, made);
+    rebind();
+  }
 
   // --- List entries: the copy's index, and its fade (FADE) ---------------------------
   /** This instance's copy in the list starting at `listBase` (the fade bits taken off). */
@@ -1425,11 +1450,7 @@ export function createGpuModels(
       mesh.userData = {
         // One shader for every draw of this material (webgpu/index.ts shareShaders).
         sharedShader: true,
-        source: p.material,
         anim,
-        tinted,
-        dressed,
-        wind,
         listBase: slot * capacity + offsets.array[m],
         // The list it draws (FADE + level for a fade draw).
         level: slot,
@@ -1481,7 +1502,7 @@ export function createGpuModels(
   };
   // --- Cards and stand-ins, past the last level ---------------------------------------
   // One draw each per model, from its CARD or STAND list.
-  const addOne = (model: string, slot: number, geometry: THREE.BufferGeometry, remake: () => THREE.Material, data: Record<string, unknown>) => {
+  const addOne = (model: string, slot: number, geometry: THREE.BufferGeometry, material: THREE.Material, data: Record<string, unknown>) => {
     const m = indexOf(model);
     const d = draws.length;
     if (d >= MAX_DRAWS) return;
@@ -1489,11 +1510,11 @@ export function createGpuModels(
     args.array.set([count, 0, 0, 0, 0], d * 5);
     geometry.setIndirect(args, d * 20);
     drawCounter.array[d] = m * S + slot;
-    const mesh = new THREE.Mesh(geometry, remake());
+    const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
     mesh.receiveShadow = slot === STAND;
     mesh.count = capacity;
-    mesh.userData = { ...data, remake, sharedShader: true, listBase: slot * capacity + offsets.array[m], level: slot, model: m, draw: d, reflect: reflects(model) /* [reflections hook, row 48] */ };
+    mesh.userData = { ...data, sharedShader: true, listBase: slot * capacity + offsets.array[m], level: slot, model: m, draw: d, reflect: reflects(model) /* [reflections hook, row 48] */ };
     writeDraw(d, mesh);
     group.add(mesh);
     draws.push({ mesh, counter: m * S + slot, tris: count / 3, seen: performance.now() / 1000, ready: true });
@@ -1680,7 +1701,7 @@ export function createGpuModels(
     const mask = loadedMask.array[indexOf(model)];
     if (!look || mask & (1 << STAND)) return;
     const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    addOne(model, STAND, box, standMaterial, { meters: new THREE.Vector3(...MODELS[model].meters), colour: new THREE.Color(look.color), kind: look.kind });
+    addOne(model, STAND, box, standMaterial(), { meters: new THREE.Vector3(...MODELS[model].meters), colour: new THREE.Color(look.color), kind: look.kind });
   };
   // The parts' materials for baking: masonry by its node material, the rest as they are.
   const bakeMaterials = new Map<THREE.Material, THREE.Material>();
@@ -1718,7 +1739,7 @@ export function createGpuModels(
     for (const m of own) m.dispose();
     cards.set(model, imp);
     // Its own geometry: the indirect arguments hang on it.
-    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
+    addOne(model, CARD, new THREE.PlaneGeometry(1, 1), pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
   }
   const cards = new Map<string, Impostor>();
   // Models whose card the GPU asked for (before their lightest level was in, for those baked here).
@@ -1746,7 +1767,7 @@ export function createGpuModels(
           tex.dispose();
           const imp: Impostor = { texture: page.texture, layer, size: baked.size, middle: baked.middle, dispose: () => {} };
           cards.set(model, imp);
-          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), () => pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
+          addOne(model, CARD, new THREE.PlaneGeometry(1, 1), pageMaterial(page), { cardSize: imp.size, cardMiddle: imp.middle, cardLayer: layer, cardShade: new THREE.Vector3(...cardShade(model)), cardBody: cardBody(model) });
         })
         .catch(() => {
           // Not there (an older file): baked here instead.
@@ -1976,11 +1997,19 @@ export function createGpuModels(
   let stagingIdle = 0;
   let placing: WorkHandle | null = null;
   const staging = new Map<THREE.StorageBufferAttribute, Float32Array | Uint32Array>();
-  const stagingOf = (a: THREE.StorageBufferAttribute) => {
+  const stagingOf = (a: THREE.StorageBufferAttribute, cap: number) => {
     let s = staging.get(a);
-    const live = a.array as Float32Array | Uint32Array;
-    if (!s || s.length !== live.length) staging.set(a, (s = live instanceof Uint32Array ? new Uint32Array(live.length) : new Float32Array(live.length)));
+    const length = cap * a.itemSize;
+    if (!s || s.length !== length) staging.set(a, (s = a.array instanceof Uint32Array ? new Uint32Array(length) : new Float32Array(length)));
     return s;
+  };
+  // The staging copies (~100 bytes a slot, 59 MB at 30 E.C.) go when no other
+  // list follows soon: a year or a town brings several in a row. Set as a
+  // list starts, not as it ends (a short list may cancel it): one still being
+  // placed then is given 5 s more.
+  const letStagingGo = () => {
+    clearTimeout(stagingIdle);
+    stagingIdle = window.setTimeout(() => (placing ? letStagingGo() : staging.clear()), 5000);
   };
   // Copies a step: ~1-2 ms on the Mac, a few on a phone.
   const PLACE_CHUNK = BUDGET.tier === "low" ? 1500 : 4000;
@@ -2033,18 +2062,19 @@ export function createGpuModels(
     const next = statics.concat(moving, driven);
     if (staged && next.length > PLACE_CHUNK * 8) yield "sort";
     const n = next.length;
-    if (n > capacity) {
-      // New buffers: nothing to carry over, and the old list can't be drawn
-      // from them meanwhile, so this one is written at once.
-      // A quarter more than is needed, to the next 65,536: a copy costs about
-      // 200 bytes of buffers, and doubling at 419,431 copies (a year with a
-      // few more towns) took 103 MB for room nothing used (2026-12-23).
-      build(Math.max(MIN_CAPACITY, Math.ceil((n * 1.25) / CAPACITY_STEP) * CAPACITY_STEP));
-      slotOf = new Map();
-      looseSlots = new Map();
+    // A quarter more than is needed, to the next 65,536: a copy costs about
+    // 200 bytes of buffers, and doubling at 419,431 copies (a year with a
+    // few more towns) took 103 MB for room nothing used (2026-12-23).
+    const room = n > capacity ? Math.max(MIN_CAPACITY, Math.ceil((n * 1.25) / CAPACITY_STEP) * CAPACITY_STEP) : capacity;
+    // The first list: nothing is drawn yet, written at once.
+    if (!capacity) {
+      build(room);
       staged = false;
     }
-    const target = (a: THREE.StorageBufferAttribute) => (staged ? stagingOf(a) : (a.array as Float32Array | Uint32Array));
+    // Larger buffers are written apart, whether or not in steps: the old list
+    // is drawn from the old ones until the swap, and they become the new ones' own arrays.
+    const grows = room > capacity;
+    const target = (a: THREE.StorageBufferAttribute) => (staged || grows ? stagingOf(a, room) : (a.array as Float32Array | Uint32Array));
     const p = target(posYaw) as Float32Array;
     const sc = target(scaleStretch) as Float32Array;
     const t = target(tilts) as Float32Array;
@@ -2067,7 +2097,7 @@ export function createGpuModels(
         writeInfo(k, inst, inf, r);
         writeStart(k, inst, now, st, r);
         writePlay(k, inst, pl, r);
-        prev[k] = slotAt(inst) ?? 0xffffffff;
+        prev[k] = grows ? 0xffffffff : (slotAt(inst) ?? 0xffffffff);
         (isLoose ? looseNew : slots).set(inst, k);
       } else {
         clearInfo(k, inf);
@@ -2076,17 +2106,13 @@ export function createGpuModels(
       if (staged && k % PLACE_CHUNK === PLACE_CHUNK - 1) yield;
     }
     // The swap, in one step: the new list goes in whole.
-    if (staged)
+    if (grows) {
+      yield* resizeSteps(room, { posYaw: p, scaleStretch: sc, tilts: t, info: inf, startState: st, play: pl, previous: prev });
+      // They are the buffers' own now.
+      staging.clear();
+    } else if (staged)
       for (const [a, arr] of [[posYaw, p], [scaleStretch, sc], [tilts, t], [info, inf], [startState, st], [play, pl], [previous, prev]] as const)
         (a.array as Float32Array | Uint32Array).set(arr.subarray(0, n * a.itemSize));
-    // The staging copies (~100 bytes a slot, 59 MB at 30 E.C.) go when no
-    // other list follows soon: a year or a town brings several in a row.
-    if (staged) {
-      clearTimeout(stagingIdle);
-      stagingIdle = window.setTimeout(() => {
-        if (!placing) staging.clear();
-      }, 5000);
-    }
     instances = next;
     firstDynamic = statics.length;
     firstDriven = statics.length + moving.length;
@@ -2110,11 +2136,13 @@ export function createGpuModels(
     strides.needsUpdate = true;
     // Only the stretch in use is sent (the buffers have room for 1.25-2.5x
     // as many); past it the cull never reads.
-    for (const a of [posYaw, scaleStretch, tilts, info, startState, previous, play]) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, Math.max(1, n) * a.itemSize);
-      a.needsUpdate = true;
-    }
+    // Grown ones are sent whole as they are made on the GPU.
+    if (!grows)
+      for (const a of [posYaw, scaleStretch, tilts, info, startState, previous, play]) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, Math.max(1, n) * a.itemSize);
+        a.needsUpdate = true;
+      }
     requestRender();
   }
   /** An empty slot: no flags, so the cull passes over it. */
@@ -2208,6 +2236,7 @@ export function createGpuModels(
   const place = (base: ModelInstance[], loose: ModelInstance[]) => {
     placing?.cancel();
     placing = null;
+    dropComing();
     // These loose copies are the newest.
     looseWanted = null;
     // A short list (a story's few copies, the start) at once; a large one
@@ -2216,6 +2245,7 @@ export function createGpuModels(
       runAll(placeSteps(base, loose, false));
       return;
     }
+    letStagingGo();
     const handle: WorkHandle = work.add("models place", placeSteps(base, loose, true), {
       priority: -1,
       drawless: true,
@@ -2719,15 +2749,16 @@ export function createGpuModels(
      * Copies driven from outside (plans/performance-assessment.md #13:
      * crowds stepped on the GPU). Mark them `driven` (and `dynamic`) before
      * set(): update() then sends nothing for them, and a pass added here
-     * writes their places into `positions()` (x, y, z, yaw a slot), at the
+     * writes their places into `places()` (x, y, z, yaw a slot), at the
      * slots `slotOf` gives once their list is placed (`onPlaced` says when:
      * a large list is placed over a few frames). The passes run each frame
      * after the carry and before the gait and the cull. The buffers are made
-     * anew when the copies outgrow them (`generation` changes): the passes
-     * must then be made again on the new ones.
+     * anew when the copies outgrow them: `places` (to write) and `placed`
+     * (to read) are the nodes of whichever is in use.
      */
     driven: {
-      positions: () => ({ attribute: posYaw, capacity, generation }),
+      places: (): N => driving,
+      placed: (): N => vertex.pos,
       slotOf: (inst: ModelInstance) => slotAt(inst) ?? -1,
       onPlaced(listener: (slotOf: (inst: ModelInstance) => number) => void) {
         placedListeners.add(listener);
@@ -2746,7 +2777,6 @@ export function createGpuModels(
     /** One copy by itself, for the glow on what is picked (pickGlow.ts). */
     picked: {
       group,
-      generation: () => generation,
       slotOf: (inst: ModelInstance) => slotAt(inst) ?? -1,
       // The picked copy alone, without the wind's sway (a glow a frame behind a swaying tree is not seen).
       place: (anim: Parameters<typeof placeCopy>[0], picked?: N) => placeCopy(anim, null, picked),
@@ -2892,6 +2922,11 @@ export function createGpuModels(
         for (const lvl of list)
           if (typeof lvl === "object") for (const p of lvl.parts) p.geometry.dispose();
       scene.remove(group);
+      releaseRetired(true);
+      dropComing();
+      for (const a of [counts, wanted, loadedMask, offsets, drawCounter, args, drawData, strides, legs, ikSlots, ikOut, footHeights, pyramid, ...(capacity ? copyBuffers() : [])]) a.dispose();
+      wantedBack.dispose();
+      countsBack.dispose();
     },
   };
 }

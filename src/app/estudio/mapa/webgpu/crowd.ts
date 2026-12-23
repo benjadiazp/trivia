@@ -40,7 +40,9 @@ const Loops = Loop as N;
 
 /** webgpu/models.ts's driven copies API. */
 export type Driven = {
-  positions: () => { attribute: THREE.StorageBufferAttribute; capacity: number; generation: number };
+  /** The copies' places (x, y, z, yaw a slot), to write and to read: nodes that follow the buffer when it grows. */
+  places: () => N;
+  placed: () => N;
   slotOf: (inst: ModelInstance) => number;
   onPlaced: (listener: (slotOf: (inst: ModelInstance) => number) => void) => () => void;
   addPass: (pass: N | (() => N[] | null)) => () => void;
@@ -173,7 +175,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         poolCap = pow2(live * 2);
         pool.dispose();
         pool = new THREE.StorageBufferAttribute(new Uint32Array(poolCap), 1);
-        remake();
+        cPool.value = pool;
       }
       poolHead = 0;
       const a = pool.array as Uint32Array;
@@ -241,22 +243,18 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
     setPatchUniforms();
     let passes: N[] = [];
     let cards: { mesh: THREE.Mesh; data: THREE.StorageBufferAttribute; material: THREE.Material } | null = null;
-    let madeFor = -1;
-    /** The passes, made again on new buffers (the models' or the pool's). */
-    function remake() {
-      madeFor = -1;
-    }
+    // The two that grow: a larger buffer is handed to the node (its `value`),
+    // and the passes go on as they are (webgpu/models.ts `bind`).
+    const cHeights: N = storage(heights, "float", heights.count).toReadOnly();
+    const cPool: N = storage(pool, "uint", poolCap).toReadOnly();
+    /** The passes and the contact shadows' cards (once: the models' buffer may grow, its nodes follow it). */
     const make = () => {
-      const pos = driven.positions();
-      madeFor = pos.generation;
-      const out: N = storage(pos.attribute, "vec4", pos.capacity);
+      const out: N = driven.places();
       const cWorld: N = storage(world, "vec4", world.count).toReadOnly();
-      const cHeights: N = storage(heights, "float", heights.count).toReadOnly();
       const cInfo: N = storage(info, "vec4", cap * 2).toReadOnly();
       const cState: N = storage(state, "vec4", cap * 3);
       const cTrail: N = storage(trail, "vec4", cap * TRAIL);
       const cNear: N = storage(near, "vec4", cap);
-      const cPool: N = storage(pool, "uint", poolCap).toReadOnly();
       const cMembers: N = storage(members, "vec4", mcap).toReadOnly();
       const cMstate: N = storage(mstate, "vec4", mcap);
 
@@ -459,12 +457,9 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       // The contact shadows under them, read from the places just written.
       const contact = o.contact?.();
       if (contact) {
-        cards?.mesh.removeFromParent();
-        cards?.material.dispose();
-        cards?.mesh.geometry.dispose();
-        const data = cards?.data ?? cardData();
+        const data = cardData();
         const cData: N = storage(data, "vec4", N + M).toReadOnly();
-        const placedAt: N = storage(pos.attribute, "vec4", pos.capacity).toReadOnly();
+        const placedAt: N = driven.placed();
         const material = new THREE.MeshBasicNodeMaterial({ color: 0x000000, alphaMap: contact.texture, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
         material.positionNode = Fn(() => {
           const c: N = cData.element(instanceIndex);
@@ -604,20 +599,17 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
     // crowd arrived while zooming in (package 6). The walkers stand still
     // until then, a moment.
     let compiled = false;
-    let compiling = 0;
     const compile = () => {
-      compiled = false;
-      const ticket = ++compiling;
       driven.renderer
         .compileComputeAsync(passes)
         .then(
           () => {
-            if (disposed || ticket !== compiling) return;
+            if (disposed) return;
             compiled = true;
             dirty = true;
           },
           (e) => {
-            if (disposed || ticket !== compiling) return;
+            if (disposed) return;
             failed = true;
             console.warn("a town's crowd didn't compile for the GPU: stepped on the CPU", e);
           }
@@ -628,13 +620,6 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       /** This frame's passes (none when there is nothing to step or write). */
       passes(f: number) {
         if (disposed || !compiled || (!dirty && pending <= 0)) return null;
-        if (madeFor !== driven.positions().generation) {
-          make();
-          placed(driven.slotOf);
-          // New nodes: compiled off the frame again before they run.
-          compile();
-          return null;
-        }
         dtU.value = Math.min(0.25, pending);
         frameU.value = f;
         pending = 0;
@@ -666,7 +651,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         if (next.heights.length > heights.count) {
           heights.dispose();
           heights = new THREE.StorageBufferAttribute(next.heights, 1);
-          remake();
+          cHeights.value = heights;
         } else {
           (heights.array as Float32Array).set(next.heights);
           heights.needsUpdate = true;
