@@ -180,6 +180,7 @@ export function createCountryside(ctx: CountrysideContext) {
   let homes: ModelInstance[] = [];
   let homesAt = { x: Infinity, z: Infinity, on: false, epoch: -1 };
   let homesEpoch = 0;
+  let homesKey = "";
   // Which crews move changes now and then (a new set of copies).
   let restate = false;
   let lastRestate = -Infinity;
@@ -763,16 +764,18 @@ export function createCountryside(ctx: CountrysideContext) {
       const on = distance < HAMLETS_WITHIN;
       if (on === homesAt.on && homesAt.epoch === homesEpoch && (!on || Math.hypot(target.x - homesAt.x, target.z - homesAt.z) < HAMLETS * 0.15)) return false;
       homesAt = { x: target.x, z: target.z, on, epoch: homesEpoch };
-      const before = homes.length;
-      homes = !on
-        ? []
-        : hamlets.round(target.x, target.z, HAMLETS).flatMap((h) =>
+      const round = on ? hamlets.round(target.x, target.z, HAMLETS) : [];
+      // The same ones on the same ground: the models' whole list isn't made again.
+      const key = round.length ? `${homesEpoch}|${round.map((h) => h.key).join(";")}` : "";
+      if (key === homesKey) return false;
+      homesKey = key;
+      homes = round.flatMap((h) =>
             h.dwellings
               // On the ground there is now: not on a bank the coarse map doesn't have.
               .filter((w) => ctx.ecology.sample(w.x, w.z).slope < 0.24)
               .map((w): ModelInstance => ({ model: w.model === "farmstead" && ctx.ecology.sample(w.x, w.z).slope > 0.14 ? "cottage-1" : w.model, position: new THREE.Vector3(w.x, ctx.groundAt(w.x, w.z), w.z), yaw: w.yaw, scale: 1 }))
           );
-      return before > 0 || homes.length > 0;
+      return true;
     },
     hamlets: () => homes,
     /** True once each time the yards have changed: the plants round them are laid again. */
@@ -913,6 +916,7 @@ export function createCountryside(ctx: CountrysideContext) {
       crews = new Map();
       list = [];
       homes = [];
+      homesKey = "";
       spotCache.clear();
     },
   };
