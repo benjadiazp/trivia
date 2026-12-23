@@ -60,6 +60,7 @@ import {
   vec2,
   vec3,
   vec4,
+  max,
 } from "three/tsl";
 import { modelLoader, pictureLoader } from "../gltf";
 import CARDS from "@/data/cards.json";
@@ -84,7 +85,9 @@ import { LEG_JOINTS, type Legs } from "../mixamo";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
 import { snowLies } from "./weather";
-import { fillSails, frondGreen, plantSway, windMove, type WindMove } from "./sway";
+import { fillSails, frondGreen, plantSway, setSail, windMove, type WindMove } from "./sway";
+import { reflectUniforms } from "./reflections";
+import { weatherNodes } from "./weather";
 import { giCardFactor, withGi } from "./gi"; // [gi hook, row 48]
 
 type Part = { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 };
@@ -1243,13 +1246,19 @@ export function createGpuModels(
       const at0: N = local.mul(p).xyz;
       const nm: N = localNormal.mul(n);
       // The wind (webgpu/sway.ts): a ship's sails in its own axes; a plant after it is placed.
-      const metres: N = wind?.kind === "sail" ? at0.toVar() : at0;
-      const facing: N = wind?.kind === "sail" ? nm.toVar() : nm;
-      if (wind?.kind === "sail") fillSails(metres, facing);
-      const q0 = metres.mul(ss.yzw).mul(ss.x);
+      const sails = wind?.kind === "sail" || wind?.kind === "set";
+      const metres: N = sails ? at0.toVar() : at0;
+      const facing: N = sails ? nm.toVar() : nm;
       const c = py.w.cos();
       const s = py.w.sin();
       const lean: N = vertex.tilt.element(idx);
+      if (sails) {
+        const blows: N = weatherNodes.wind;
+        const own: N = vec2(c.mul(blows.x).sub(s.mul(blows.y)), s.mul(blows.x).add(c.mul(blows.y)));
+        if (wind?.kind === "set") setSail(metres, facing, lean.z.negate().clamp(0, 1), own);
+        else fillSails(metres, facing, own);
+      }
+      const q0 = metres.mul(ss.yzw).mul(ss.x);
       const cx = lean.x.cos();
       const sx = lean.x.sin();
       const cz = lean.y.cos();
@@ -1259,7 +1268,10 @@ export function createGpuModels(
         return vec3(a.x, cx.mul(a.y).sub(sx.mul(a.z)), sx.mul(a.y).add(cx.mul(a.z)));
       };
       const turn = (v: N) => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, s.negate().mul(v.x).add(c.mul(v.z)));
-      const placed: N = turn(tilt(q0)).add(py.xyz);
+      const stands: N = turn(tilt(q0)).add(py.xyz);
+      // In the water's mirror a hull ends at the water: seen from under it,
+      // what is below stood in the reflection as a dark hood over the boat.
+      const placed: N = sails ? vec3(stands.x, max(stands.y, reflectUniforms.clipY), stands.z) : stands;
       const world: N = wind?.kind === "plant" ? placed.add(plantSway(wind.height, metres, py.xyz, ss.x)) : placed;
       const nl = facing.div(ss.yzw);
       normalLocal.assign(turn(tilt(nl)).normalize());
@@ -1915,7 +1927,8 @@ export function createGpuModels(
     s[o + 3] = st ? st[2] : 1;
     t[o] = inst.tilt ? inst.tilt[0] : 0;
     t[o + 1] = inst.tilt ? inst.tilt[1] : 0;
-    t[o + 2] = inst.tint ? inst.tint[0] : 0;
+    // (A set sail below zero, where a tint reads as none.)
+    t[o + 2] = inst.tint ? inst.tint[0] : inst.sail ? -inst.sail : 0;
     t[o + 3] = inst.tint ? inst.tint[1] : dressCode(inst.model, inst);
   };
   // What a copy's info needs of its model, looked up once a model (the
@@ -2426,9 +2439,11 @@ export function createGpuModels(
         const t = tilts.array;
         const tx = inst.tilt?.[0] ?? 0;
         const tz = inst.tilt?.[1] ?? 0;
-        if (t[o] !== Math.fround(tx) || t[o + 1] !== Math.fround(tz)) {
+        const set = inst.sail === undefined ? t[o + 2] : -inst.sail;
+        if (t[o] !== Math.fround(tx) || t[o + 1] !== Math.fround(tz) || t[o + 2] !== Math.fround(set)) {
           t[o] = tx;
           t[o + 1] = tz;
+          t[o + 2] = set;
           leaned = true;
         }
         // Grown or shrunk in place (a story's people seen from afar).

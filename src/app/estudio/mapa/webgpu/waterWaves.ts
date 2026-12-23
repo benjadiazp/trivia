@@ -272,7 +272,7 @@ function heaves(g: Float32Array) {
       let dz = 0;
       y = 0;
       for (let i = 0, o = 0; i < count; i++, o += 7) {
-        const th = (w[o] * px + w[o + 1] * pz) * w[o + 2] + w[o + 3] * t + w[o + 6];
+        const th = (w[o] * px + w[o + 1] * pz) * w[o + 2] - w[o + 3] * t + w[o + 6];
         const c = Math.cos(th);
         const s = Math.sin(th);
         y += w[o + 4] * c - w[o + 5] * s;
@@ -375,8 +375,11 @@ export function fftWaves(renderer: THREE.WebGPURenderer): WaveField {
           const h0m: N = g1.mul(amplitude(kx.negate(), kz.negate(), dk)).mul(Math.SQRT1_2);
           const om: N = sqrt(k.mul(G)).div(OMEGA0).floor().mul(OMEGA0);
           const ph: N = om.mul(u.time);
-          const e: N = vec2(cos(ph), sin(ph));
-          // h0 e^{iωt} + conj(h0(−k)) e^{−iωt}
+          // h0 e^{−iωt} + conj(h0(−k)) e^{iωt}: a wave of wavenumber k moves
+          // along k, the way the wind that raised it blows. (With the signs
+          // the other way round, as in Tessendorf's paper, whose transform
+          // has e^{−ik·x}, the whole sea ran against its wind.)
+          const e: N = vec2(cos(ph), sin(ph).negate());
           const hr: N = h0.x.mul(e.x).sub(h0.y.mul(e.y)).add(h0m.x.mul(e.x).sub(h0m.y.mul(e.y)));
           const hi: N = h0.x.mul(e.y).add(h0.y.mul(e.x)).sub(h0m.x.mul(e.y).add(h0m.y.mul(e.x)));
           const ux: N = kx.div(k);

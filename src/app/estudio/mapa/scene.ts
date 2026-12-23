@@ -16,7 +16,7 @@ import { blowClouds, cloudUniforms, createBirds, createCloudLayer, createClouds,
 import { cloudClimate, createSky, puffTexture } from "./sky";
 import { createWeatherScene } from "./weatherView";
 import { createWadis } from "./wadis";
-import { currentWeather, setWeatherYear } from "./weather";
+import { currentWeather, sailSet, setWeatherYear } from "./weather";
 import { createDebris } from "./debris";
 import { groundDetailUniforms } from "./groundDetail";
 import { createVfx } from "./vfx";
@@ -999,6 +999,7 @@ export async function createMapScene(
       }
     }
   }
+  let sailedAt = 0;
   const moveBoats = (seconds: number) => {
     // The lake's surface, at its own level below the sea.
     const lakeY = terrain.yRift(-212) * relief;
@@ -1008,10 +1009,18 @@ export async function createMapScene(
       const z = b.home[1] + Math.sin(a) * b.r * 0.6;
       // Heading along the way it drifts.
       b.inst.yaw = Math.atan2(-Math.sin(a) * b.r, Math.cos(a) * b.r * 0.6);
+      // The sail hoisted or taken in over some three seconds, as the way it goes meets the wind.
+      if (b.lake) {
+        const want = sailSet(b.inst.yaw, (Math.hypot(Math.sin(a), Math.cos(a) * 0.6) * b.r * b.speed) / METER);
+        const now = b.inst.sail ?? want;
+        const step = Math.min(0.1, Math.max(0, seconds - sailedAt)) / 3;
+        b.inst.sail = now + Math.max(-step, Math.min(step, want - now));
+      }
       // [boats ride hook, row 32] The fishing boats over the drawn waves, the ships down in them (water.ts).
       if (b.lake) b.inst.position.set(x, lakeY + LAKE_RAISE + rideHeight(seconds, b.phase) * METER, z);
       else floatShip(b.inst, x, z);
     }
+    sailedAt = seconds;
   };
   moveBoats(0);
   // Travellers on the roads and ships between the ports (travel.ts).
