@@ -771,7 +771,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(9, half + 6) * METER) && !onBuilding(x, z, 5 * METER) && !onStairs(x, z, 6 * METER) && !onGateStreet(x, z) && !ctx.waterAt(x, z),
       });
       yield "11";
-      for (const h of placed) {
+      for (const [n, h] of placed.entries()) {
+        if (n % 32 === 31) yield "stand";
         if (inWall(h.kind, h.x, h.z, h.yaw, h.scale)) continue;
         houses.push([h.x, h.z]);
         model(h.kind, h.x, h.z, h.yaw, h.scale);
