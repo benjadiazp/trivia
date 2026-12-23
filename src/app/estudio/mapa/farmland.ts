@@ -139,6 +139,8 @@ export type FarmlandContext = {
   ecology: Ecology;
   /** How fine the ground loaded at a point is (0 coarse, 1 fine, 2 ultra). */
   fineAt: (x: number, z: number) => number;
+  /** Water as drawn now (sceneLand.ts underWater). */
+  underWater: (x: number, z: number) => boolean;
   /** Ground height (world y) at full relief, the mesh's own. */
   groundFull: (x: number, z: number) => number;
   /** At the current relief. */
@@ -474,7 +476,7 @@ export function createFarmland(ctx: FarmlandContext) {
           break;
         }
         const g = eco.sample(x, z);
-        if (g.water > 0.25 || g.slope > 0.55) {
+        if (g.water > 0.25 || g.slope > 0.55 || ctx.underWater(x, z)) {
           ok = false;
           break;
         }
@@ -539,7 +541,7 @@ export function createFarmland(ctx: FarmlandContext) {
     const put = (model: string, x: number, z: number, yaw: number, scale: number) => {
       if (!inside(x, z, p.poly) || edgeDistance(x, z, p.poly) < 2 * METER) return;
       // Never on a road or in water.
-      if (eco.roadDistance(x, z) < 4 * METER || eco.sample(x, z).water > 0.3) return;
+      if (eco.roadDistance(x, z) < 4 * METER || eco.sample(x, z).water > 0.3 || ctx.underWater(x, z)) return;
       list.push({ model, position: new THREE.Vector3(x, ctx.groundAt(x, z), z), yaw, scale });
     };
     const grid = (su: number, sv: number, each: (x: number, z: number, i: number, j: number) => void) => {
@@ -939,6 +941,18 @@ export function createFarmland(ctx: FarmlandContext) {
     /** As reground, a few hundred plants a step (frameWork.ts). */
     *regroundSteps(): Generator<unknown, void, undefined> {
       let n = 0;
+      // A field laid out before the finer ground came, and in its water now, goes at once
+      // (its town is laid out again once that ground has stopped coming: again()).
+      const drowned = new Set<Parcel>();
+      for (const p of all) {
+        if (ctx.underWater(p.cx, p.cz) || p.poly.some(([x, z]) => ctx.underWater(x, z))) drowned.add(p);
+        if (++n % 100 === 0) yield;
+      }
+      if (drowned.size) {
+        for (const e of byTown.values()) if (e.parcels.some((p) => drowned.has(p))) e.parcels = e.parcels.filter((p) => !drowned.has(p));
+        index();
+        yield;
+      }
       for (const p of all)
         if (p.plants)
           for (const m of p.plants) {

@@ -51,6 +51,8 @@ export type VegetationContext = {
   groundAt: (x: number, z: number) => number;
   /** Is this spot in a town or the camp (no trees in the streets)? */
   inTown: (x: number, z: number) => boolean;
+  /** Water as drawn now (inTown says it too): asked again when the ground changes. */
+  underWater: (x: number, z: number) => boolean;
   /** Distance to the nearest hamlet's path (hamlets.ts). */
   wayDistance: (x: number, z: number) => number;
   /** The woods far away (on by default; ?bosques=0|1 in scene.ts). */
@@ -371,18 +373,27 @@ export function createVegetation(ctx: VegetationContext) {
     /** As reground, in steps of a few hundred plants (frameWork.ts). */
     *regroundSteps(): Generator<unknown, void, undefined> {
       let n = 0;
+      let drowned = false;
+      const stand = (c: Candidate) => {
+        c.inst!.position.y = ctx.groundAt(c.x, c.z);
+        // The finer ground has water here: what is shown is chosen again.
+        if (!ctx.underWater(c.x, c.z)) return;
+        c.inst = undefined;
+        drowned = true;
+      };
       for (const cands of tiles.values())
         for (const c of cands.list)
           if (c.inst) {
-            c.inst.position.y = ctx.groundAt(c.x, c.z);
+            stand(c);
             if (++n % 400 === 0) yield;
           }
       for (const cands of farTiles.values())
         for (const c of cands)
           if (c.inst) {
-            c.inst.position.y = ctx.groundAt(c.x, c.z);
+            stand(c);
             if (++n % 400 === 0) yield;
           }
+      if (drowned) epoch++;
       yield;
       yield* ctx.farmland.regroundSteps();
     },

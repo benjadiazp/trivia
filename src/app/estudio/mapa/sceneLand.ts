@@ -145,6 +145,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   const farmland = createFarmland({
     ecology,
     fineAt,
+    underWater: (x, z) => underWater(x, z),
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),
@@ -153,7 +154,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   });
   disposables.push(farmland);
   // [countryside hook, row 29] People and animals at work in the fields round the towns (countryside.ts).
-  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera, hamlets: { unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon], coarseHeight: (x, z) => (terrain.groundY((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7, land: landSmooth, inWater: (x, z) => inWater(x, z) } });
+  const countryside = createCountryside({ farmland, groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon), project: terrain.project, isLake: (x, z) => inRiftAt((z - z0) / perLat, (x - x0) / perLon) && terrain.waterAt(terrain.heightAt((z - z0) / perLat, (x - x0) / perLon), (z - z0) / perLat, (x - x0) / perLon), ecology, camera, hamlets: { unproject: (x, z) => [(z - z0) / perLat, (x - x0) / perLon], coarseHeight: (x, z) => (terrain.groundY((z - z0) / perLat, (x - x0) / perLon) * 10000) / 7, land: landSmooth, inWater: (x, z) => underWater(x, z) } });
   // The terraces' stone walls near the camera (farmland.ts), with the masonry surface.
   const terraceMaterial = gpu.masonryNodeMaterial(METER) as unknown as THREE.Material;
   let terraceMesh: THREE.Mesh | null = null;
@@ -225,6 +226,13 @@ export function createSceneLand(deps: SceneLandDeps) {
     for (const l of LAKES) if (lat >= l.lat[0] && lat <= l.lat[1] && lon >= l.lon[0] && lon <= l.lon[1]) return groundY(lat, lon) < terrain.yRift(l.level) * deps.relief() + LAKE_RAISE + 0.1 * METER;
     return false;
   };
+  /**
+   * Is this point water as drawn now? The one question the wild plants, the
+   * fields, their trees and the hamlets ask, when they are set and again when
+   * finer ground comes: along a shore the coarse map lies metres over the
+   * fine one, and what was planted on it was left standing in the lake.
+   */
+  const underWater = (x: number, z: number) => underLake(x, z) || inWater(x, z);
   // The bare spots the staged accounts are told on (stages.ts, tableau.ts).
   const [staged, setOut] = [stageGround(terrain.project), tableauGround(terrain.project)];
   const onStage = (x: number, z: number) => staged(x, z) || setOut(x, z);
@@ -232,7 +240,8 @@ export function createSceneLand(deps: SceneLandDeps) {
     ecology,
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z) || inWater(x, z) || countryside.onYard(x, z) || onStage(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underWater(x, z) || countryside.onYard(x, z) || onStage(x, z),
+    underWater,
     wayDistance: countryside.wayDistance,
     // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
     far: params.has("bosques") ? params.get("bosques") !== "0" : true,
@@ -242,7 +251,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || countryside.onYard(x, z) || onStage(x, z) || underLake(x, z) || inWater(x, z);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || countryside.onYard(x, z) || onStage(x, z) || underWater(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
   // A hamlet's path is some 3 m narrower than a road.
   const wayDistance = (x: number, z: number) => Math.min(ecology.roadDistance(x, z), countryside.wayDistance(x, z) + 3 * METER);
