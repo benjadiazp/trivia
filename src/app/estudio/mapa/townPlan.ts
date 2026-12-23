@@ -168,10 +168,15 @@ export function generatedPlan(p: PlanPlace, year: number, ctx: PlanContext) {
   };
 }
 
-/** The soldiers at a town's gates: its own people's. */
+/**
+ * The soldiers at a town's gates: its own people's. A Greek city before Rome
+ * has a watchman in Greek clothes, without arms: no model is a Greek soldier,
+ * and Israel's or Rome's at the gates of Atenas would be wrong. Roma has its own.
+ */
 export function guardOf(year: number, look?: { style: Style; israel: boolean }, id?: string) {
   if (look && !look.israel) {
     if (year >= -63 && look.style !== "egypt" && look.style !== "mesopotamia") return "soldier-rome";
+    if (look.style === "classical") return id === "roma" ? "soldier-rome" : "greek-man";
     if (look.style === "egypt") return "soldier-egypt";
     if (look.style === "mesopotamia") return year >= -537 ? "soldier-persia" : year >= -632 && id !== "ninive" ? "soldier-babylon" : "soldier-assyria";
     if (look.style === "levant") return PHILISTIA.has(id ?? "") ? "soldier-philistine" : "soldier-canaan";
