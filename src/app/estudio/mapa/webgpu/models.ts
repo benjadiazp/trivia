@@ -105,6 +105,7 @@ const MAX_DRAWS = 8192;
 // grew it: the buffers start at the size it grows to. ~200 bytes a copy:
 // ~50 MB of GPU buffers from the start (it was ~25, and grew to this).
 const MIN_CAPACITY = 262144;
+const CAPACITY_STEP = 65536;
 const L = LEVELS.length;
 // The lists per model: the levels, then the cards (CARD), then the stand-ins (STAND).
 const CARD = L;
@@ -1974,7 +1975,10 @@ export function createGpuModels(
     if (n > capacity) {
       // New buffers: nothing to carry over, and the old list can't be drawn
       // from them meanwhile, so this one is written at once.
-      build(Math.max(MIN_CAPACITY, 2 ** Math.ceil(Math.log2(n * 1.25))));
+      // A quarter more than is needed, to the next 65,536: a copy costs about
+      // 200 bytes of buffers, and doubling at 419,431 copies (a year with a
+      // few more towns) took 103 MB for room nothing used (2026-12-23).
+      build(Math.max(MIN_CAPACITY, Math.ceil((n * 1.25) / CAPACITY_STEP) * CAPACITY_STEP));
       slotOf = new Map();
       staged = false;
     }
