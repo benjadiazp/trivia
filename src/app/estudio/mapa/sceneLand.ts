@@ -12,7 +12,7 @@ import { createFlora } from "./flora";
 import { createGrass } from "./grass";
 import { createGroundCover } from "./groundCover";
 import { createCountryside } from "./countryside"; // [countryside hook, row 29]
-import { inRift as inRiftAt } from "./terrain";
+import { inRift as inRiftAt, riverTest } from "./terrain";
 import { METER } from "./models";
 import type { buildTerrainOff } from "./terrainPaint";
 import type { GroundLookup } from "./sceneGround";
@@ -157,6 +157,15 @@ export function createSceneLand(deps: SceneLandDeps) {
     return true;
   };
   disposables.push({ dispose: () => (terraceMesh?.geometry.dispose(), terraceMaterial.dispose()) });
+  // In the water as drawn. The rivers as they are painted; the sea, where the
+  // ground goes under it (its coarse map stops at the surface).
+  const inRiver = riverTest(terrain, built.rivers);
+  const inWater = (x: number, z: number) => {
+    const lat = (z - z0) / perLat;
+    const lon = (x - x0) / perLon;
+    if (inRiver(lat, lon, 2)) return true;
+    return !inRiftAt(lat, lon) && groundFull(lat, lon) < terrain.yRift(0.2);
+  };
   // The lakes as drawn: where the ground lies under a lake's surface (half a
   // metre over its level, LAKE_RAISE) nothing grows. The ecology's own test
   // (lakes.ts underLake, on its heights) missed tamarisks off Capernaúm,
@@ -171,7 +180,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     ecology,
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
-    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z) || countryside.onYard(x, z),
+    inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z) || inWater(x, z) || countryside.onYard(x, z),
     // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
     far: params.has("bosques") ? params.get("bosques") !== "0" : true,
     frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
@@ -180,7 +189,7 @@ export function createSceneLand(deps: SceneLandDeps) {
   // What the grass, the ground cover and the flowers read: the ecology's
   // fields and the farmland, so they agree with the trees and the fields.
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
-  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || countryside.onYard(x, z);
+  const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || countryside.onYard(x, z) || underLake(x, z) || inWater(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
   const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER;
   // Grass: thicker where moist (hollows, north slopes, near water), thin on
