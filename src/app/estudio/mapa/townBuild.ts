@@ -16,7 +16,7 @@ import { exitRoad, joinNetwork, networkStats, pointGrid, pathFieldSteps, resampl
 import { buildCityWallSteps, gatesOnRing, wallKeepOut, wallSpec, type CityWall, type WallKeepOut, type WallLine, type WallOptions, type WallSpec } from "./cityWalls";
 import { growLanesSteps, guardOf, packHousesSteps, type Court } from "./townPlan";
 import { cityRiver } from "./cityRiver";
-import { COURT_LEVEL, courtStairs, mountStairs, wilsonFootprint } from "./monuments";
+import { COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
 import { BUILT, BURY, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, sampleFootprint, samplesFor, setHouseVariety } from "./townStanding";
 
@@ -99,7 +99,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // on one slab narrower than its walls it read as a statue on a pedestal
   // from the street (Perspicacia «Casa»: towns on slopes built on terraces).
   // `w`, `d`: the building's own footprint.
-  const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number) => {
+  // `room`: how far it may reach out on each side (metres): not into the house next door.
+  const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number, room = 9) => {
     const color = footingColor(inst.model, land);
     const box = (grow: number, up: number) =>
       blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w: w + grow * METER, h: up - bottom + 0.3 * METER, d: d + grow * METER, yaw: inst.yaw, color, kind: KIND.footing });
@@ -108,9 +109,9 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       box(-0.07 * (Math.min(w, d) / METER), top);
       return;
     }
-    const out = drop > 1.2 ? 0.8 : 0.3;
+    const out = Math.min(drop > 1.2 ? 0.8 : 0.3, Math.max(0.04, room * 2));
     box(out, top);
-    if (drop > 2.6) box(out + 1.5, bottom + (top - bottom) * 0.5);
+    if (drop > 2.6 && room > out / 2 + 0.3) box(Math.min(out + 1.5, room * 2), bottom + (top - bottom) * 0.5);
     // The steps run along the front (+z) from beside the door down to the
     // street, where the ground there is lower than the floor.
     const c = Math.cos(inst.yaw);
@@ -126,6 +127,36 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     if (foot >= top) return;
     blocks.push({ part: "steps", x, z, y: foot - 0.1 * METER, w: run, h: top - foot + 0.1 * METER, d: 1.1 * METER, yaw: inst.yaw, color, kind: KIND.steps });
   };
+  // The houses' terraces wait until every house stands: one reaches out no
+  // further than its neighbour's wall.
+  type Terrace = { inst: ModelInstance; w: number; d: number; bottom: number; top: number };
+  let terraces: Terrace[] | null = [];
+  const homes: { inst: ModelInstance; w: number; d: number }[] = [];
+  function* terraceSteps(): Generator<string, void, undefined> {
+    const list = terraces ?? [];
+    terraces = null;
+    const grid = pointGrid([{ points: homes.map((h) => [h.inst.position.x, h.inst.position.z]), width: 0 }]);
+    for (const [n, t] of list.entries()) {
+      if (n % 128 === 127) yield "terraces";
+      let room = 9 * METER;
+      const { x, z } = t.inst.position;
+      const reach = (Math.hypot(t.w, t.d) / 2 + 9 * METER);
+      grid.near(x, z, reach, (_, i) => {
+        const o = homes[i];
+        if (o.inst === t.inst) return;
+        // The gap between the two turned boxes: the widest of those seen along either's sides.
+        const dx = o.inst.position.x - x;
+        const dz = o.inst.position.z - z;
+        let gap = -Infinity;
+        for (const a of [t.inst.yaw, t.inst.yaw + Math.PI / 2, o.inst.yaw, o.inst.yaw + Math.PI / 2]) {
+          const half = (h: { inst: ModelInstance; w: number; d: number }) => (Math.abs(Math.cos(h.inst.yaw - a)) * h.w + Math.abs(Math.sin(h.inst.yaw - a)) * h.d) / 2;
+          gap = Math.max(gap, Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) - half(t) - half(o));
+        }
+        room = Math.min(room, gap);
+      });
+      footing(t.inst, t.w, t.d, t.bottom, t.top, room / METER - 0.05);
+    }
+  }
   const model = (id: string, x: number, z: number, yaw: number, scale = 1, stretch?: [number, number, number]) => {
     // A generic person (one of a handful of models, in every crowd) of
     // their own height: within 6% either way, about the spread of a
@@ -152,7 +183,13 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const big = Math.max(hw, hd) > 20 * METER;
         const floor = id === "city-gate" ? ground(x, z) : Math.max(f.mean, f.max - (big ? 1.5 : BURY) * METER);
         inst.position.y = floor - 0.1 * METER;
-        if (floor - f.min > FOOTING_MIN * METER) footing(inst, hw * 2, hd * 2, f.min, inst.position.y + 0.15 * METER);
+        const house = terraces && id.startsWith("house-");
+        if (house) homes.push({ inst, w: hw * 2, d: hd * 2 });
+        if (floor - f.min > FOOTING_MIN * METER) {
+          const top = inst.position.y + 0.15 * METER;
+          if (house) terraces!.push({ inst, w: hw * 2, d: hd * 2, bottom: f.min, top });
+          else footing(inst, hw * 2, hd * 2, f.min, top);
+        }
       } else if (LEANS.test(id)) {
         // Leaning with the ground under it, a little at most.
         const c = Math.cos(yaw);
@@ -248,6 +285,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // after its draws leaves the seeded layout after it as it was.
   const stairs: Taken[] = [];
   const onStairs = (x: number, z: number, d: number) => stairs.some((t) => Math.abs((x - t.x) * Math.cos(t.yaw) - (z - t.z) * Math.sin(t.yaw)) < t.hw + d && Math.abs((x - t.x) * Math.sin(t.yaw) + (z - t.z) * Math.cos(t.yaw)) < t.hd + d);
+  // Before the gate of a palace or temple (monuments.ts GATED): streets may come up to it, no house.
+  const forecourts: Taken[] = [];
+  const inFront = (x: number, z: number) =>
+    forecourts.some((t) => Math.abs((x - t.x) * Math.cos(t.yaw) - (z - t.z) * Math.sin(t.yaw)) < t.hw && Math.abs((x - t.x) * Math.sin(t.yaw) + (z - t.z) * Math.cos(t.yaw)) < t.hd);
+  // Where the streets to the temple mount's west gates start.
+  const gateStreets: [number, number][] = [];
   const inTaken = (x: number, z: number, d = 0) =>
     taken.some((t) => {
       const dx = x - t.x;
@@ -275,6 +318,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const zs = shape.filter((_, i) => i % 2 === 1);
       keep(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
     } else taken.push({ x, z, hw: (b.w * METER) / 2, hd: (b.d * METER) / 2, yaw });
+    if (GATED.has(b.id)) {
+      // 24 m deep and 28 m wide, and the half of a house more.
+      const out = (b.d / 2 + 12) * METER;
+      forecourts.push({ x: x + out * Math.sin(yaw), z: z + out * Math.cos(yaw), hw: 18 * METER, hd: 16 * METER, yaw });
+    }
     if (b.id === "monte-templo") {
       const w = wilsonFootprint(shape?.map((v) => v / METER));
       keep((w.x0 - 2) * METER, w.z0 * METER, (w.x1 + 2) * METER, w.z1 * METER);
@@ -333,12 +381,16 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     }
     if (b.platform) platforms.push({ x, z, w: b.w * METER, d: b.d * METER, yaw, top: low + h - 0.5 * METER, shape });
     if (b.id === "monte-templo") {
-      const { boxes, tops } = mountStairs(b.h, shape?.map((v) => v / METER));
+      const { boxes, tops, gates } = mountStairs(b.h, shape?.map((v) => v / METER));
       const place = (q: { x0: number; x1: number; z0: number; z1: number }) => {
         const mx = ((q.x0 + q.x1) / 2) * METER;
         const mz = ((q.z0 + q.z1) / 2) * METER;
         return { x: x + mx * Math.cos(yaw) + mz * Math.sin(yaw), z: z - mx * Math.sin(yaw) + mz * Math.cos(yaw), yaw };
       };
+      for (const [gx, gz] of gates) {
+        const p = place({ x0: gx, x1: gx, z0: gz, z1: gz });
+        gateStreets.push([p.x, p.z]);
+      }
       for (const q of boxes) stairs.push({ ...place(q), hw: ((q.x1 - q.x0) * METER) / 2, hd: ((q.z1 - q.z0) * METER) / 2 });
       // People go up the Huldah steps, not through them. The mount's frame
       // counts from its highest corner (its block starts 50 cm under its lowest).
@@ -571,6 +623,32 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     yield "7";
     streets.length = 0;
     streets.push(...joined);
+    // Up to the temple mount's west gates, from the nearest street on the
+    // way to the market. After the others, so that the houses' draws, which
+    // pass over what is near a street, stay as they were (`onGateStreet`).
+    const gateGrid = pointGrid(streets);
+    for (const [gx, gz] of gateStreets) {
+      const nearest = (x: number, z: number, r: number) => {
+        let best: [number, number] | null = null;
+        let bd = r;
+        gateGrid.near(x, z, r, (st, i, d) => {
+          if (d < bd) {
+            bd = d;
+            best = streets[st].points[i];
+          }
+        });
+        return best as [number, number] | null;
+      };
+      const route = field.route(field.nearestFree(gx, gz, 6), (c) => nearest(...field.centre(c), 6 * METER) != null);
+      const end = route.length ? nearest(...route[route.length - 1], 8 * METER) : null;
+      if (end) streets.push({ points: resample([[gx, gz], ...route, end]), width: 3.5 * METER });
+    }
+    const gateLanes = pointGrid(streets.slice(joined.length));
+    const onGateStreet = (x: number, z: number) => {
+      let hit = false;
+      gateLanes.near(x, z, 6 * METER, () => (hit = true));
+      return hit;
+    };
     // Over the river on its bridge, not beside it.
     if (river) for (const st of streets) st.points = st.points.map(river.ontoBridge);
     // Where a street goes through an inner wall, the wall has a gate there
@@ -612,7 +690,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     const keep = area > (300 * METER) ** 2 ? 0.6 : 0.9;
     const nearStreet = (x: number, z: number, d: number) => {
       let hit = false;
-      streetGrid.near(x, z, d + 3 * METER, (st, _, dd) => (hit ||= dd < d + streets[st].width / 2));
+      streetGrid.near(x, z, d + 3 * METER, (st, _, dd) => (hit ||= st < joined.length && dd < d + streets[st].width / 2));
       return hit;
     };
     const STEP = (era.open === "camp" ? 16 : 8.5) * METER;
@@ -644,7 +722,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       for (const [n, h] of placed.entries()) {
         if (n % 64 === 63) yield "10";
         const fit = /^house-(isr|bas|jud|can|egy|mes|cla)-\d+$/.test(h.kind) ? 0.62 : 1;
-        if (inWall(h.kind, h.x, h.z, h.yaw, h.scale * fit)) continue;
+        if (inFront(h.x, h.z) || inWall(h.kind, h.x, h.z, h.yaw, h.scale * fit)) continue;
         houses.push([h.x, h.z]);
         model(h.kind, h.x, h.z, h.yaw, h.scale * fit);
       }
@@ -689,7 +767,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
           const z = cz + uz * u + ux * vv;
           if (!inside(x, z, poly) || nearWall(x, z, Math.max(9, half + 6) * METER) || onBuilding(x, z, 5 * METER)) continue;
           if (nearStreet(x, z, 2.5 * METER)) continue;
-          const free = !onStairs(x, z, 6 * METER);
+          const free = !onStairs(x, z, 6 * METER) && !onGateStreet(x, z);
           // The door faces the lane it stands on.
           const fx = uz * facing;
           const fz = -ux * facing;
@@ -709,6 +787,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         }
     }
   }
+  yield* terraceSteps();
   yield "12";
 
   // The walls themselves, now the gates are known; Rahab's house in Jericó's

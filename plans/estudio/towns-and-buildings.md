@@ -338,3 +338,25 @@ presses, carts, threshing floor, courtyards).
   Left as they were, for want of a word on building: Tolemaida and Hamat
   (Epifanía), only renamed; Gaza, rebuilt by order of Gabinio "probably" on
   another site («Gaza»), so in what style and where is open.
+- **Barclay's and Warren's gates have a street** (`gateStreets`), from the
+  nearest one, 3 m from the sill (40 m before for Barclay's). The houses in
+  its way are left out after their draws, so the rest stay.
+- **Terraces stop at the neighbour's wall** (`terraceSteps`): they are made
+  once all the houses stand, each no wider than the gap. At 30 E.C., terraces
+  reaching into another house: Jerusalén 1,430 → 3, Hebrón 53 → 6, Éfeso
+  735 → 0. What is left there is houses standing in houses, not touched:
+  2,632 of Éfeso's 3,013 overlap one, 1,056 of Jerusalén's 3,611, because the
+  grid's plots are 8.5 m and many houses are wider.
+- **Before the gates of Babilonia's palaces and Esagila** no house stands
+  (`GATED`, 24 m).
+- **The temple platform that seems to float.** Its walls do reach the ground:
+  their foot is 14 to 129 m under it at 16 points round it, from 250 m to
+  30 km. It reads as floating from the north-east and south-east, about 900 m
+  away, because the walls stay pale in the shade while the hill under them
+  goes dark, with a clean edge between. A course of rough stones along the
+  foot was tried and dropped: nothing changed from there. Another thing gives
+  a real floating temple: once in some 13 openings the great buildings were
+  not drawn at all while the temple's model was (`3-courts-east-before.jpg`
+  was retaken after it); not seen again in 8 openings, cause not found.
+- **Babilonia's palace keeps three courts**: Perspicacia «Babilonia» gives no
+  number, and the five come from the excavations, not from the publications.

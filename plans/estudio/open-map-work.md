@@ -73,7 +73,10 @@ in budgeted steps, the WebGL path's leftovers).
 
 - The two longest parts after the towns' swap, 40-107 ms each on the phone proxy: the name tags' index and `ecology.setRoads`. towns-and-buildings. S. `inspect.ts`, `ecology.ts`.
 - A layout system that places pads and props along the painted streets (owner's idea). terrain-and-ground. L. `townBuild.ts`. Design note: towns-and-buildings, 2026-12-23.
-- No street reaches Barclay's gate (the nearest is 40 m away); terraces can still cut into a close neighbour; one house stands at Esagila's entrance; Babilonia's palace has three courts of the real five; Jerusalén's temple platform seems to float from some views. Found in wave 1 (2026-12-23). S-M. `monuments.ts`, `townBuild.ts`, `streets.ts`.
+- Houses stand in houses where a town is on a grid: at 30 E.C. 2,632 of Éfeso's 3,013 overlap another and 1,056 of Jerusalén's 3,611, most by over 0.5 m (plots of 8.5 m, Greek houses up to 12 m). Wider plots mean fewer houses: decide with the density. 2026-12-23. M. `townBuild.ts`.
+- Jerusalén's temple platform seems to float from the north-east and south-east at about 900 m: its walls reach the ground, but stay pale in the shade while the hill below goes dark. The great buildings' light, not their shape. 2026-12-23. S-M. `webgpu/materials.ts`.
+- Once in some 13 openings the great buildings were not drawn (mount, courts, porticoes) while the temple's model was, for over 15 s, with no error in the console; not seen again in 8 openings. 2026-12-23. Probe first. `towns.ts`, `webgpu/asyncPipelines.ts`.
+- Babilonia's palace has three courts; the real five are from the excavations, no JW publication read gives a number: the owner decides. 2026-12-23. S. `monuments.ts`.
 - Styles left open for want of a source: Gaza after Gabinio's rebuilding (Perspicacia: probably on another site), Tolemaida and Hamat as Greek cities. A town's changes go in `townSpec.mjs` `RESTYLED`. 2026-12-23. S.
 - One 621 ms step at -1000 ("towns jerusalen 14", main-thread mode only), unexplained; a WebGPU error for `Line2NodeMaterial` on the phone proxy ("Color target has no corresponding fragment stage output"), not checked against before. Found in wave 1 (2026-12-23). S. probe first.
 
