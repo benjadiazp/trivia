@@ -360,4 +360,5 @@ where the ground allows, each with a worker and a tag (`landmarks.json`):
   442,597 -> 445,316 at Nazaret from 1.2 km, 451,444 -> 450,810 in Basán (the
   most; the buffers grow at 471,859). 50-83 houses, pens and trees stand
   within 4.5 km. In Basán from 180 m: 96 -> 106 draws, 3.87 -> 3.88 M
-  triangles, `countryside` 0.01 -> 0.03 ms, `models` 2.6 -> 2.4 ms.
+  triangles, `countryside` 0.01 -> 0.03 ms, `models` 2.6 -> 2.4 ms. At Nazaret 144 ->
+  148 draws, `models` 2.2-2.6 -> 2.2-2.7 ms.

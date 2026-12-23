@@ -281,7 +281,8 @@ In code only; the files in `public/terrain/` are the same.
   where the sea level is not the shore) took in 1 km of it. A corner is cut
   off the box.
 - **The brown strip across the sea** was a fine tile's edge, eased to the
-  coarse ground clamped at the water. Every tile on the coast had one.
+  coarse ground clamped at the water. Every tile on the coast had
+  one, and so did the Mar Salado (off En-Guedí).
 - **White patches on the coast's land** (Tiro, Cesarea): the sea's surface
   rose with the ground and came up through flat land. It now stops at 0.
 - **The stepped outline:** the ground fell from 2 m to -6 m between two
