@@ -66,7 +66,7 @@ export default function StoryPlayer(p: Props) {
         </p>
         <p className="text-lg text-ink">{current.text}</p>
         {/* What an approximate date rests on. */}
-        {whenNote(current) && <p className="text-sm text-ink-soft italic">{whenNote(current)}</p>}
+        {whenNote(current) && <p className="pl-2 border-l-2 border-violet-200 text-sm text-ink-soft">{whenNote(current)}</p>}
         {p.showPeople && current.people.length > 0 && (
           <span className="flex flex-wrap gap-1">
             {current.people.map((id) => (

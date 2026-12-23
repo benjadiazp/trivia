@@ -1118,8 +1118,8 @@ export default function BibleMap() {
                       </span>
                       <span className="block font-display font-bold text-lg text-ink">{e.title}</span>
                     </button>
-                    <span className="block text-ink-soft">{e.text}</span>
-                    {whenNote(e) && <span className="block mt-1 text-sm text-ink-soft italic">{whenNote(e)}</span>}
+                    <span className="block text-ink">{e.text}</span>
+                    {whenNote(e) && <span className="block mt-1.5 pl-2 border-l-2 border-violet-200 text-sm text-ink-soft">{whenNote(e)}</span>}
                     {e.people.length > 0 && (
                       <span className="mt-1 flex flex-wrap gap-1">
                         {e.people.map((id) => (
