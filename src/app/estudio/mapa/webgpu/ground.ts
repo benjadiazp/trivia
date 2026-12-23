@@ -118,6 +118,10 @@ export type HoleMask = {
   tile: number;
 };
 
+/** A dirt road's half width in metres (roads.ts HALF_M.dirt). */
+const ROAD_HALF_M = 3;
+/** The rivers' colour on a clear day (sRGB #4a9fd0, as terrain.ts strokes them on the wide map). */
+const RIVER_BLUE = vec3(0.0685, 0.3467, 0.6308);
 // The creative days (creation.ts): 1 is bare rock, 0 the land as it is.
 const barren = shared(storyUniforms.barren, 0);
 const road = {
@@ -374,7 +378,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const cloud = smoothstep(0.55, 0.75, cloudDensity(ground.add(vec2(0.6, 0.4))));
     color.mulAssign(float(1).sub(cloud.mul(0.16).mul(u.cloudShade)));
     const sea = smoothstep(0.07, 0.1, kind.r);
-    const water = smoothstep(0.4, 0.6, kind.g).mul(select(groundView.equal(4), float(0), float(1)));
+    // The rivers' G is a distance to the bank, a half on it (terrain.ts
+    // riversInto): the edge is drawn about a pixel wide at any zoom.
+    const bankW = clamp(fwidth(kind.g).mul(0.75), 0.01, 0.2);
+    const water = smoothstep(bankW.oneMinus().sub(0.5), bankW.add(0.5), kind.g).mul(select(groundView.equal(4), float(0), float(1)));
 
     // Lit by the hour: the relief shading painted into the photo (from a
     // fixed light in the north-west) is taken out again, and the hills are
@@ -425,6 +432,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const soil = mix(vec3(1.5, 0.89, 0.48), vec3(1.05, 1.06, 0.5), clamp(moist.add(patches.sub(0.5).mul(0.6)), 0, 1)).mul(lum).mul(patches.mul(0.3).add(0.85));
       color.assign(mix(color, soil, grey.mul(near).mul(0.92)));
     });
+
+    // The rivers' own blue: the photo under them is of the land. (Lakes are
+    // painted their own colour, and marked in R.)
+    color.assign(mix(color, RIVER_BLUE, water.mul(smoothstep(0.01, 0.03, kind.r).oneMinus())));
 
     // Rivers and lakes: the waves' light moving on them. Their painted blue
     // is a clear day's, and it is not relit as the land is: with the sun gone

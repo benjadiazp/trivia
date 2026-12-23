@@ -376,8 +376,8 @@ const STOPS: [number, [number, number, number]][] = [
 ];
 const DESERT = linear("#e6d4a2");
 
-/** The rivers' width on the detailed map and its tiles, in the detailed map's samples per unit of `width`. */
-const RIVER_SCALE = 2.2;
+/** The rivers' width on the detailed map and its tiles, in metres per unit of `width`. */
+const RIVER_METRES = 968;
 
 /**
  * Whether a point is in a river as painted on the detailed map and its tiles
@@ -394,17 +394,18 @@ export function riverTest(m: TerrainMath, rivers: Rivers) {
   const CELL = 5000;
   const cells = new Map<string, number[][]>();
   for (const river of rivers) {
-    const half = (river.width * RIVER_SCALE * sample) / 2;
+    const wide = riverHalf(river.width, RIVER_METRES, sample);
+    const near = river.width * RIVER_METRES * 0.5;
     for (let i = 1; i < river.points.length; i++) {
       const [az, ax] = [river.points[i - 1][0] * mz, river.points[i - 1][1] * mx];
       const [bz, bx] = [river.points[i][0] * mz, river.points[i][1] * mx];
-      const far = half + 200;
+      const far = wide + 200;
       for (let cx = Math.floor((Math.min(ax, bx) - far) / CELL); cx <= Math.floor((Math.max(ax, bx) + far) / CELL); cx++)
         for (let cz = Math.floor((Math.min(az, bz) - far) / CELL); cz <= Math.floor((Math.max(az, bz) + far) / CELL); cz++) {
           const key = `${cx},${cz}`;
           const list = cells.get(key);
-          if (list) list.push([ax, az, bx, bz, half]);
-          else cells.set(key, [[ax, az, bx, bz, half]]);
+          if (list) list.push([ax, az, bx, bz, wide, near]);
+          else cells.set(key, [[ax, az, bx, bz, wide, near]]);
         }
     }
   }
@@ -415,14 +416,14 @@ export function riverTest(m: TerrainMath, rivers: Rivers) {
     const z = lat * mz;
     const list = cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
     if (!list) return false;
-    // Without fine tiles (the Nilo) the river is the detailed map's, painted
-    // in samples of 440 m: its edge strays some way past the line.
-    const stray = fine && lat > fine.lat[0] && lat < fine.lat[1] && lon > fine.lon[0] && lon < fine.lon[1] ? 0 : 130;
-    for (const [ax, az, bx, bz, half] of list) {
+    // Without fine tiles (the Nilo) the river is the detailed map's, whose
+    // samples are 440 m apart: never thinner than they can draw.
+    const tiled = fine && lat > fine.lat[0] && lat < fine.lat[1] && lon > fine.lon[0] && lon < fine.lon[1];
+    for (const [ax, az, bx, bz, wide, near] of list) {
       const dx = bx - ax;
       const dz = bz - az;
       const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < half + margin + stray) return true;
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < (tiled ? near : wide + 30) + margin) return true;
     }
     return false;
   };
@@ -475,6 +476,46 @@ export function snapRivers(m: TerrainMath): Rivers {
 }
 
 
+/** A river's half width as painted on a grid of `sample` metres: under about a sample across, the line would break up. */
+const riverHalf = (width: number, metres: number, sample: number) => Math.max((width * metres) / 2, sample * 0.62);
+/** The distance, in samples, over which a river's G runs from 1 to 0 across its bank. */
+const RIVER_RAMP = 4;
+/**
+ * The rivers in a grid's kinds: G is a half on the bank, more in the water
+ * and less on the land, by the distance to the river's line. A distance
+ * between two samples is still a distance, so the bank the ground's shader
+ * finds at a half is a clean line at any zoom. (Stroked in or out sample by
+ * sample, the Jordán's bank was a row of scallops 200 m long, and the stroke's
+ * blurred blue a dark band along it.)
+ */
+function riversInto(kp: Uint8ClampedArray, r: Grid, dxm: number, dym: number, rivers: Rivers, metres: number) {
+  const sample = Math.max(dxm, dym);
+  const ramp = RIVER_RAMP * sample;
+  for (const river of rivers) {
+    const half = riverHalf(river.width, metres, sample);
+    const reach = half + ramp / 2;
+    const line = river.points.map(([lat, lon]) => [((lon - r.lon[0]) / (r.lon[1] - r.lon[0])) * r.width * dxm, ((r.lat[1] - lat) / (r.lat[1] - r.lat[0])) * r.height * dym]);
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1];
+      const [bx, by] = line[i];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len2 = dx * dx + dy * dy || 1;
+      const c1 = Math.min(r.width - 1, Math.ceil((Math.max(ax, bx) + reach) / dxm));
+      const r1 = Math.min(r.height - 1, Math.ceil((Math.max(ay, by) + reach) / dym));
+      for (let row = Math.max(0, Math.floor((Math.min(ay, by) - reach) / dym)); row <= r1; row++)
+        for (let col = Math.max(0, Math.floor((Math.min(ax, bx) - reach) / dxm)); col <= c1; col++) {
+          const x = (col + 0.5) * dxm - ax;
+          const y = (row + 0.5) * dym - ay;
+          const t = clamp01((x * dx + y * dy) / len2);
+          const g = 255 * (0.5 + (half - Math.hypot(x - dx * t, y - dy * t)) / ramp);
+          const o = (row * r.width + col) * 4 + 1;
+          if (g > kp[o]) kp[o] = g;
+        }
+    }
+  }
+}
+
 /**
  * Paints a region at full resolution: colors, relief shading, water and
  * rivers. `fade`: the wide map fades into the sky at its edges.
@@ -486,10 +527,11 @@ export function paint(
   canvas: HTMLCanvasElement,
   rivers: Rivers,
   // z: how strong the relief shading is (more on the coarse map, where
-  // slopes look flatter); riverScale: river width in pixels per unit.
+  // slopes look flatter); riverScale: stroked rivers' width in pixels per unit.
   {
     fade,
-    riverScale,
+    riverScale = 1,
+    riverMetres,
     z,
     colors,
     kind,
@@ -499,7 +541,10 @@ export function paint(
     shore,
   }: {
     fade: boolean;
-    riverScale: number;
+    riverScale?: number;
+    // The rivers' width on the ground, per unit of `width`: given, they are
+    // not stroked but written into the kinds as distances (riversInto).
+    riverMetres?: number;
     z: number;
     colors?: ColorGrid;
     kind?: HTMLCanvasElement;
@@ -663,6 +708,7 @@ export function paint(
     }
   }
   ctx.putImageData(image, 0, 0);
+  if (kp && riverMetres) riversInto(kp, r, dxm, dym, rivers, riverMetres);
   const kctx = kind && kindImage ? kind.getContext("2d")! : undefined;
   if (kind && kctx && kindImage) {
     kind.width = r.width;
@@ -672,6 +718,8 @@ export function paint(
     kctx.lineCap = "round";
     kctx.lineJoin = "round";
   }
+  // The shader paints them, from the kinds.
+  if (riverMetres) return;
   ctx.strokeStyle = RIVER;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -1183,14 +1231,11 @@ export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: In
 /** With its normal map (the ground's lighting, see paint). */
 export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid) {
   const { grid } = fineTile(f, key);
-  // Rivers as wide on the ground as on the coarser maps.
-  const detail = m.meta.regions.detail;
-  const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
   fillPuddles(m, grid, data);
   const canvas = makeCanvas();
   const kind = makeCanvas();
   const normals = new Uint8Array(grid.width * grid.height * 2);
-  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: RIVER_SCALE * scale, z: 2, colors, kind, coarseSea: true, normals, shore: shoreHeights(m, grid, data) });
+  paint(m, grid, data, canvas, rivers, { fade: false, riverMetres: RIVER_METRES, z: 2, colors, kind, coarseSea: true, normals, shore: shoreHeights(m, grid, data) });
   return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data), heights: fineHeights(m, f, key, data) };
 }
 
@@ -1227,7 +1272,7 @@ export async function buildTerrain(
   const detailNormals = new Uint8Array(detail.width * detail.height * 2);
   paint(m, wide, wideHeights, wideCanvas, rivers, { fade: true, riverScale: 1, z: 5, colors: colors.wide, kind: wideKind, kindRiver: 96, normals: wideNormals });
   await breathe();
-  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverScale: RIVER_SCALE, z: 2.5, colors: colors.detail, kind: detailKind, normals: detailNormals });
+  paint(m, detail, detailHeights, detailCanvas, rivers, { fade: false, riverMetres: RIVER_METRES, z: 2.5, colors: colors.detail, kind: detailKind, normals: detailNormals });
   await breathe();
   const wideChunks = buildChunks(m, "wide");
   await breathe();
