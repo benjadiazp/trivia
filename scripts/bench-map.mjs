@@ -68,6 +68,7 @@
 import { execSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { adapterOf, chromePath, deviceFrom, idleChrome, launchChrome as launch, openPage, sleep, waitForMap, waitHttp } from "./bench-map/chrome.mjs";
+import { CAMERA } from "./bench-map/camera.mjs";
 import { SCENARIOS } from "./bench-map/scenarios.mjs";
 import { guard, killTree, shareBenchLock, track } from "./bench-map/guard.mjs";
 import { LIMITS, LOAD_MEASURE, WINDOWS, gpuNow, machineLoad, otherServers } from "./bench-map/machine.mjs";
@@ -155,9 +156,7 @@ const sh = (cmd) => {
 // Helpers in the page (B): go somewhere, pose the camera, orbit, measure.
 const PAGE = `
 window.B = (() => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const d = () => mapa.scene.debug();
-  let orbiting = false, frames = null, last = 0, angle = 0, center = null, radius = 0, lift = 0;
+${CAMERA}  let orbiting = false, frames = null, last = 0, angle = 0, center = null, radius = 0, lift = 0;
   const step = (now) => {
     if (orbiting && center) {
       angle += (12 * Math.PI / 180) * (last ? (now - last) / 1000 : 0);
@@ -196,33 +195,8 @@ window.B = (() => {
         return copy.call(this, texture, context, rectangle);
       };
     },
-    async go(year, place, distance) {
-      mapa.setYear(year);
-      await sleep(3000);
-      mapa.scene.flyTo([place], { distance });
-      await sleep(4000);
-      // The flight may still be going (it follows the relief as it settles),
-      // and a pose set meanwhile is flown away from: wait until the camera
-      // rests, 15 s at most.
-      const { camera, controls } = d();
-      let last = "";
-      for (let i = 0, still = 0; i < 30 && still < 3; i++) {
-        await sleep(500);
-        const now = [...camera.position.toArray(), ...controls.target.toArray()].map((v) => v.toFixed(6)).join();
-        still = now === last ? still + 1 : 0;
-        last = now;
-      }
-    },
-    pose(dx, dy) {
-      const { camera, controls, groundAt } = d();
-      const t = controls.target;
-      // From the ground as drawn now, not from where the flight left the
-      // target: that height depended on how far the relief had settled, and
-      // two builds were measured 90 m and 280 m up (2026-12-23).
-      if (groundAt) t.y = groundAt(t.x, t.z);
-      camera.position.set(t.x + dx, t.y + dy, t.z);
-      controls.update();
-    },
+    go,
+    pose,
     orbit(on) {
       if (on) {
         const { camera, controls } = d();

@@ -6,6 +6,7 @@
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
+import { CAMERA } from "../camera.mjs";
 import { PRE } from "./hooks.mjs";
 import { guard } from "../guard.mjs";
 import { TMP } from "../machine.mjs";
@@ -108,9 +109,7 @@ const HOOK = `
 
 const B_PAGE = `
 window.B = (() => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const d = () => mapa.scene.debug();
-  let orbiting = false, last = 0, angle = 0, center = null, radius = 0, lift = 0;
+${CAMERA}  let orbiting = false, last = 0, angle = 0, center = null, radius = 0, lift = 0;
   window.__frames = null;
   const step = (now) => {
     if (orbiting && center) {
@@ -126,8 +125,8 @@ window.B = (() => {
   requestAnimationFrame(step);
   return {
     sleep,
-    async go(year, place, distance) { mapa.setYear(year); await sleep(3000); mapa.scene.flyTo([place], { distance }); await sleep(4000); },
-    pose(dx, dy) { const { camera, controls } = d(); const t = controls.target; camera.position.set(t.x + dx, t.y + dy, t.z); controls.update(); },
+    go,
+    pose,
     orbit(on) {
       if (on) { const { camera, controls } = d(); center = controls.target.clone(); const off = camera.position.clone().sub(center); radius = Math.hypot(off.x, off.z); lift = off.y; angle = Math.atan2(off.z, off.x); }
       orbiting = on;
