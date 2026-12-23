@@ -7,9 +7,9 @@
 import { launchChrome, openPage, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
-import { loadavg } from "node:os";
 import { PRE } from "./hooks.mjs";
 import { guard } from "../guard.mjs";
+import { machineLoad, TMP } from "../machine.mjs";
 import { showProfile, startProfile, stopProfile } from "./cpuprofile.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
@@ -57,7 +57,7 @@ const run = async (c, label) => {
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRE });
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: FRAMES });
   if (ORBIT) await page.send("Page.addScriptToEvaluateOnNewDocument", { source: ORBITER });
-  const load0 = loadavg()[0];
+  const load0 = (await machineLoad()).value;
   // --profile: a JS CPU profile of the cold run's first PROFILE_SECS (to read
   // what runs before and around the first picture; it slows the run, so its
   // timings are not the bench's).
@@ -81,7 +81,7 @@ const run = async (c, label) => {
   })()`);
   await page.close();
   if (profile) console.log(`${label}, first ${PROFILE_SECS} s:\n${showProfile(profile)}`);
-  return { label, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, orbit: ORBIT, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], profile, ...r };
+  return { label, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, orbit: ORBIT, load: [+load0.toFixed(2), +(await machineLoad()).value.toFixed(2)], profile, ...r };
 };
 
 const c = await launchChrome({ port: 9500 + Math.floor(Math.random() * 300), width: DEV.width, height: DEV.height });
@@ -92,7 +92,7 @@ try {
 } finally {
   await c.stop();
 }
-const file = opt("out", `/tmp/bench-map-perf-firstminute${ORBIT ? "-orbit" : ""}${PARAMS.replace(/[^a-z0-9]/gi, "")}.json`);
+const file = opt("out", `${TMP}/bench-map-perf-firstminute${ORBIT ? "-orbit" : ""}${PARAMS.replace(/[^a-z0-9]/gi, "")}.json`);
 writeFileSync(file, JSON.stringify(out));
 console.log("written", file);
 // A budgeted task that threw (frameWork: a town that never got built) fails the run.

@@ -10,6 +10,7 @@ import { writeFileSync } from "node:fs";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 import { PRE } from "./hooks.mjs";
 import { guard } from "../guard.mjs";
+import { TMP } from "../machine.mjs";
 await guard(process.argv.slice(2));
 
 const args = process.argv.slice(2);
@@ -23,7 +24,7 @@ const VIEW = opt("view", "3km");
 const PARAMS = opt("params", "");
 const RENDERER = opt("renderer", "webgpu");
 const JS = opt("js", "");
-const OUT = opt("out", `/tmp/bench-map-shot-${VIEW}.png`);
+const OUT = opt("out", `${TMP}/bench-map-shot-${VIEW}.png`);
 const THEN = args.flatMap((a, i) => (a === "--then" ? [args[i + 1]] : []));
 
 // The views: where the camera stands (world units, 1 = 10 km). The fixed

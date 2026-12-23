@@ -8,6 +8,7 @@ const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
 import { PRE } from "./hooks.mjs";
 import { guard } from "../guard.mjs";
+import { TMP } from "../machine.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
 
@@ -22,7 +23,7 @@ const SECS = Number(opt("secs", 8));
 const WARM = Number(opt("warm", 20));
 const PARAMS = opt("params", "");
 const RENDERER = opt("renderer", "webgpu");
-const OUT = opt("out", `/tmp/bench-map-perf-probe-${VIEW}${PARAMS.replace(/[^a-z0-9]/gi, "")}.json`);
+const OUT = opt("out", `${TMP}/bench-map-perf-probe-${VIEW}${PARAMS.replace(/[^a-z0-9]/gi, "")}.json`);
 
 const VIEWS = {
   "1km": `await B.go(30, "jerusalen", 0.1);`,

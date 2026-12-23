@@ -71,6 +71,21 @@ switch (freeze and memory over rounds of years).
     killed at the next start.
   - Stop any server you started yourself (`npm run serve`, `wrangler dev`)
     as soon as you are done with it.
+- **On Windows** (the owner's PC, GTX 1080 Ti; since 2026-12-22) the same
+  commands work, from Git Bash or PowerShell. What differs:
+  - Load is a percentage: the busier of CPU and GPU (GPU use scaled by its
+    clock, from `nvidia-smi`), read before and after each scenario with the
+    bench's own tab closed. Noisy from 25 (`--quiet`), refused over 85
+    (`--max-load`). Work that others start and end inside a scenario is not
+    seen: use `--runs 3`.
+  - `GPU ms` is the whole pass (on the Mac, and in `?depurar`'s panel, it
+    leaves out what is drawn before the sea's copy). The report also gives
+    the GPU clock: compare GPU ms only at like clocks.
+  - It prints the adapter, and stops if Chrome draws in software.
+  - The Mac's baselines mean nothing here. To compare two builds: serve each
+    on its own port, then `npm run bench:mapa -- --only a,b --runs 3 --uncapped --no-profiler --url http://localhost:<port> --save-baseline bench/results/a.json`
+    and the same for the other with `--compare bench/results/a.json`.
+  - Only the processes a run wrote down as its own are ever killed.
 - `--quick`: two WebGPU scenarios, shorter, for an inner loop. One Chrome
   serves the whole run, a tab per scenario (`--fresh-chrome` for one each).
 - Every frame scenario first waits for the map to settle (tiles in, no new

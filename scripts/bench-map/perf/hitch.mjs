@@ -8,12 +8,12 @@
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 const DEV = deviceFrom(process.argv.slice(2));
 import { writeFileSync } from "node:fs";
-import { loadavg } from "node:os";
 import { PRE } from "./hooks.mjs";
 import { nameAt, name as srcName } from "./resolve.mjs";
 import { presentGaps } from "./fmshow.mjs";
 import { showProfile, startProfile, stopProfile } from "./cpuprofile.mjs";
 import { guard } from "../guard.mjs";
+import { machineLoad } from "../machine.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
 
@@ -85,7 +85,7 @@ const c = await launchChrome({ port: 9333 + Math.floor(Math.random() * 500), wid
 const page = await openPage(c, DEV.width, DEV.height, DEV);
 await page.send("Page.addScriptToEvaluateOnNewDocument", { source: PRE });
 let res;
-const load0 = loadavg()[0];
+const load0 = (await machineLoad()).value;
 try {
   await page.send("Page.navigate", { url: `${URL_}/estudio/mapa?${RENDERER}${DEV.query}&medir${PARAMS}` });
   await waitForMap(page);
@@ -181,7 +181,7 @@ try {
 }
 await page.close();
 await c.stop();
-res = { action: VIEW, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, load: [+load0.toFixed(2), +loadavg()[0].toFixed(2)], ...res };
+res = { action: VIEW, renderer: RENDERER, phone: DEV.phone, throttle: DEV.throttle, params: PARAMS, load: [+load0.toFixed(2), +(await machineLoad()).value.toFixed(2)], ...res };
 const out = opt("out", null);
 if (out) writeFileSync(out, JSON.stringify(res, null, 1));
 // A budgeted task that threw (frameWork: a town that never got built) fails the run.

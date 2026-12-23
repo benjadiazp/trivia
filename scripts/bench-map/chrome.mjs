@@ -3,10 +3,11 @@
 // Node's own WebSocket, no dependency; Chrome for Testing (chromePath) with a
 // temporary profile, never the owner's Chrome or profile.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { killTree, track } from "./guard.mjs";
+import { dropProfile, killTree, track } from "./guard.mjs";
+import { WINDOWS } from "./machine.mjs";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -16,9 +17,9 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // own Chrome would not start until the bench ended.
 export const CFT_DIR = join(homedir(), ".cache", "chrome-for-testing");
 // The binary inside a build's folder: the Mac's app bundle, or Windows' exe.
-const CFT_BINARY = process.platform === "win32" ? "chrome.exe" : "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
-const CFT_BUILD = process.platform === "win32" ? /^win.*-\d+\.\d+\.\d+\.\d+$/ : /^mac.*-\d+\.\d+\.\d+\.\d+$/;
-const OWNERS_CHROME = "/Applications/Google Chrome.app/";
+const CFT_BINARY = WINDOWS ? "chrome.exe" : "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
+const CFT_BUILD = WINDOWS ? /^win.*-\d+\.\d+\.\d+\.\d+$/ : /^mac.*-\d+\.\d+\.\d+\.\d+$/;
+const ownersChrome = (path) => path.startsWith("/Applications/Google Chrome.app/") || (WINDOWS && /[\\/]Google[\\/]Chrome[\\/]Application[\\/]/i.test(path));
 
 // Newest build first (folders are named like mac_arm-159.0.8154.59 or win64-159.0.8154.59).
 const versionOf = (name) => (name.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/) ?? []).slice(1).map(Number);
@@ -37,7 +38,7 @@ const newestFirst = (a, b) => {
 export function chromePath() {
   const env = process.env.BENCH_CHROME;
   if (env) {
-    if (env.startsWith(OWNERS_CHROME)) throw new Error(`BENCH_CHROME is the owner's Chrome (${env}): while a bench ran, their own Chrome would not open. Use Chrome for Testing: npm run bench:chrome`);
+    if (ownersChrome(env)) throw new Error(`BENCH_CHROME is the owner's Chrome (${env}): while a bench ran, their own Chrome would not open. Use Chrome for Testing: npm run bench:chrome`);
     if (!existsSync(env)) throw new Error(`BENCH_CHROME is set, but ${env} does not exist`);
     return env;
   }
@@ -152,7 +153,11 @@ export const waitHttp = async (url, ms) => {
 // Starts Chrome on its own debugging port. Returns { proc, profileDir, port,
 // version, browser, stop() }.
 export async function launchChrome({ port, width, height, headed = false, uncapped = false, chrome = chromePath(), extra = [] }) {
-  if (chrome.startsWith(OWNERS_CHROME)) throw new Error(`Not launching the owner's Chrome (${chrome}) for a bench: use Chrome for Testing (npm run bench:chrome)`);
+  if (ownersChrome(chrome)) throw new Error(`Not launching the owner's Chrome (${chrome}) for a bench: use Chrome for Testing (npm run bench:chrome)`);
+  // Another agent's Chrome on this port would answer in ours' place, and its
+  // tabs would be closed as if they were the bench's. (Windows only: the Mac
+  // is left as it was.)
+  if (WINDOWS && (await waitHttp(`http://127.0.0.1:${port}/json/version`, 1))) throw new Error(`port ${port} already has a Chrome`);
   const profileDir = mkdtempSync(join(tmpdir(), "bench-map-chrome-"));
   const proc = spawn(
     chrome,
@@ -178,7 +183,7 @@ export async function launchChrome({ port, width, height, headed = false, uncapp
   );
   // Killed with this process however it ends (guard.mjs): an orphaned
   // headless Chrome kept its renderer at ~90 % CPU for hours.
-  track(proc);
+  track(proc, profileDir);
   const c = { proc, profileDir, port };
   c.stop = async () => {
     c.browser?.close();
@@ -190,9 +195,7 @@ export async function launchChrome({ port, width, height, headed = false, uncapp
       await exited;
       clearTimeout(hard);
     }
-    try {
-      rmSync(profileDir, { recursive: true, force: true });
-    } catch {}
+    dropProfile(profileDir);
   };
   if (!(await waitHttp(`http://127.0.0.1:${port}/json/version`, 30000))) {
     await c.stop();
@@ -279,4 +282,22 @@ export async function waitForMap(page) {
     const seen = await page.eval(`JSON.stringify({ url: location.href, mapa: typeof window.mapa, canvas: document.querySelectorAll("canvas").length, text: document.body?.innerText.slice(0, 160) })`).catch((e) => String(e));
     throw new Error(`window.mapa never came: ${seen}`);
   }
+  // Windows always has a software adapter to fall back on (the Mac has none):
+  // every tool that waits for the map refuses it here.
+  if (WINDOWS) await adapterOf(page);
+}
+
+/**
+ * The graphics adapter the map draws on (its renderer's own device), in
+ * words. A software one (SwiftShader, or Windows' Basic Render Driver) throws
+ * an error marked `fatal`: its times say nothing about the map.
+ */
+export async function adapterOf(page) {
+  const { name, fallback } = await page.eval(`(async () => {
+    const i = window.mapa?.scene?.debug().renderer.backend?.device?.adapterInfo ?? (await navigator.gpu?.requestAdapter())?.info;
+    return i ? { name: [i.vendor, i.architecture, i.description].filter(Boolean).join(" ") || "adapter", fallback: !!i.isFallbackAdapter } : { name: "no WebGPU adapter" };
+  })()`);
+  if (fallback || /swiftshader|llvmpipe|warp|basic render|^microsoft/i.test(name))
+    throw Object.assign(new Error(`Chrome draws in software (${name}), not on the graphics card: nothing to measure. Look at chrome://gpu in ${chromePath()} (--headed), and at the card's driver.`), { fatal: true });
+  return name;
 }

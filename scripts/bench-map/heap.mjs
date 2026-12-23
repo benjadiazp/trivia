@@ -23,6 +23,7 @@ import { join } from "node:path";
 const SourceMapConsumer = await import("source-map-js").then((m) => m.SourceMapConsumer).catch(() => null);
 import { launchChrome, openPage, sleep, waitForMap, waitHttp } from "./chrome.mjs";
 import { guard, track } from "./guard.mjs";
+import { TMP } from "./machine.mjs";
 // One bench at a time machine-wide (or under the bench that started this), no orphaned Chrome.
 await guard(process.argv.slice(2));
 
@@ -38,7 +39,7 @@ const RENDERER = opt("renderer", "webgpu");
 const ROUNDS = Number(opt("rounds", 4));
 const YEARS = (opt("years", "-1943,-1000,30,-539,50")).split(",").map(Number);
 const PAUSE = Number(opt("pause", 4000));
-const OUT = "/tmp/bench-map-heap";
+const OUT = `${TMP}/bench-map-heap`;
 
 // Source maps of the built chunks, to name the allocating code.
 const maps = new Map();

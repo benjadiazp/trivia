@@ -174,7 +174,9 @@ what is drawn after the copy: 1.35 ms shown, 8.0 ms for the whole pass (at
 box is in, Jerusalén too. To time the whole pass, wrap
 `renderer.backend.copyFramebufferToTexture` and take
 `beginningOfPassWriteIndex` out of the descriptor's `timestampWrites` for the
-second half. The copy was left as it is: 0.2 ms of 8; blending in place
+second half (`npm run bench:mapa` does this on Windows since 2026-12-22:
+0.83 ms by three's count, about 4 for the whole pass, Jerusalén at 1 km and
+1×; the panel still shows the first). The copy was left as it is: 0.2 ms of 8; blending in place
 of the copy would lose the bending, and a smaller copy would blur the bed.
 
 **The FFT's mip chains (2026-12-23, checked).** The turns work: over 240

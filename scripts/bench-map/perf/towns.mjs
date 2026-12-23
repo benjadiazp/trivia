@@ -16,6 +16,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 import { guard } from "../guard.mjs";
+import { TMP } from "../machine.mjs";
 
 await guard(process.argv.slice(2));
 const args = process.argv.slice(2);
@@ -140,8 +141,8 @@ try {
         for (const id of ["jerusalen", "babilonia", "belen", "hebron", "jerico", "siquem", "capernaum"]) if (fp.towns[id]) console.log(`  ${id}: ${JSON.stringify(fp.towns[id])}`);
       } else {
         const shot = await page.send("Page.captureScreenshot", { format: "png" });
-        const file = `${OUT ?? "/tmp/towns-shots"}/${RENDERER}${DEV.phone ? "-phone" : ""}-${name}.png`;
-        if (!OUT) mkdirSync("/tmp/towns-shots", { recursive: true });
+        const file = `${OUT ?? `${TMP}/towns-shots`}/${RENDERER}${DEV.phone ? "-phone" : ""}-${name}.png`;
+        if (!OUT) mkdirSync(`${TMP}/towns-shots`, { recursive: true });
         writeFileSync(file, Buffer.from(shot.data, "base64"));
         console.log(`${name}: ${file}${settle.settled ? "" : ` (not settled: ${JSON.stringify(settle)})`}`);
       }

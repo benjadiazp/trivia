@@ -14,6 +14,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launchChrome, openPage, waitForMap, sleep, deviceFrom } from "../chrome.mjs";
 import { guard } from "../guard.mjs";
+import { TMP } from "../machine.mjs";
 
 await guard(process.argv.slice(2));
 const args = process.argv.slice(2);
@@ -23,7 +24,7 @@ const opt = (n, f) => {
 };
 const DEV = deviceFrom(args);
 const URL_ = opt("url", "http://localhost:3081");
-const OUT = opt("out", "/tmp/bench-map-look");
+const OUT = opt("out", `${TMP}/bench-map-look`);
 const RENDERER = opt("renderer", "webgpu");
 const PARAMS = opt("params", "");
 const { steps } = await import(pathToFileURL(resolve(opt("steps", "steps.mjs"))).href);
