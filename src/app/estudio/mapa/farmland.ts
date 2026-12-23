@@ -124,12 +124,15 @@ export type CountryTown = {
   /** Its radius (world units). */
   r: number;
   poly: [number, number][] | null;
-  open?: "village" | "camp";
+  /** "hamlet": a few houses in the country (hamlets.ts), with a few fields; its key changes with what its fields keep off. */
+  open?: "village" | "camp" | "hamlet";
   razed?: boolean;
   /** Its own streets leaving the gates: no fields on them. */
   exits: { points: [number, number][]; width: number }[];
   /** What it set down outside (threshing floor, presses, folds, well): x, z, radius. */
   spots: [number, number, number][];
+  /** A hamlet's fields at most. */
+  plots?: number;
 };
 
 export type FarmlandContext = {
@@ -141,6 +144,8 @@ export type FarmlandContext = {
   /** At the current relief. */
   groundAt: (x: number, z: number) => number;
   inCamp: (x: number, z: number) => boolean;
+  /** Distance to the nearest hamlet's path (hamlets.ts). */
+  wayDistance: (x: number, z: number) => number;
   project: (lat: number, lon: number) => [number, number];
 };
 
@@ -213,6 +218,8 @@ const near = (lat: number, lon: number, la: number, lo: number, km: number) => M
 export function createFarmland(ctx: FarmlandContext) {
   const eco = ctx.ecology;
   let towns: CountryTown[] = [];
+  // The hamlets round the view (setHamlets), laid out as small villages.
+  let hamlets: CountryTown[] = [];
   let year = NaN;
   // Parcels per town, kept while the town's key is the same.
   const byTown = new Map<string, { key: string; parcels: Parcel[]; grain: number }>();
@@ -221,11 +228,15 @@ export function createFarmland(ctx: FarmlandContext) {
   let grid = new Map<string, Parcel[]>();
   let all: Parcel[] = [];
   let version = 0;
+  // As `version`, for the towns' own parcels only.
+  let townsVersion = 0;
+  // Hamlets came, went or were laid out since the parcels were last gathered.
+  let hamletsDone = false;
 
   const index = () => {
     grid = new Map();
     all = [];
-    for (const t of towns) {
+    for (const t of [...towns, ...hamlets]) {
       const e = byTown.get(t.id);
       if (!e) continue;
       for (const p of e.parcels) {
@@ -255,7 +266,7 @@ export function createFarmland(ctx: FarmlandContext) {
   };
 
   /** How far a town's farmland reaches beyond its walls (world units). */
-  const reachOf = (t: CountryTown) => (t.open === "village" ? 650 : Math.min(1700, 850 + (t.r / METER) * 1.2)) * METER;
+  const reachOf = (t: CountryTown) => (t.open === "hamlet" ? 230 : t.open === "village" ? 650 : Math.min(1700, 850 + (t.r / METER) * 1.2)) * METER;
 
   /**
    * How fine the ground loaded under a town and its fields is (nine points).
@@ -290,7 +301,9 @@ export function createFarmland(ctx: FarmlandContext) {
     const mesopotamia = tlon > 40;
     const flatland = egypt || mesopotamia;
     // How many: a village's hundred or so, a city's many hundreds.
-    const cap = t.open === "village" ? 250 : Math.min(1500, 600 + Math.round((t.r / METER) * 2));
+    const hamlet = t.open === "hamlet";
+    // A hamlet's few families: some three fields each.
+    const cap = hamlet ? t.plots ?? 12 : t.open === "village" ? 250 : Math.min(1500, 600 + Math.round((t.r / METER) * 2));
     // The land round the town is cut into cells round seeds on a jittered
     // lattice (a Voronoi patchwork: every cell touches its neighbours, with
     // a path between); some cells are tilled, the rest left to pasture and
@@ -318,6 +331,8 @@ export function createFarmland(ctx: FarmlandContext) {
         const z = lattice[o + 1];
         const d = Math.hypot(x - t.x, z - t.z);
         if (d > far || d < t.r * 1.02) continue;
+        // The towns' own fields come first (a hamlet's are cut from the same lattice).
+        if (hamlet && towns.some((o) => !o.razed && Math.hypot(x - o.x, z - o.z) < o.r + reachOf(o) + LAT)) continue;
         seeds.push({ i, j, x, z, d, p: hash2(i, j, tseed & 0xffff) });
       }
     seeds.sort((a, b) => a.d - b.d);
@@ -377,7 +392,7 @@ export function createFarmland(ctx: FarmlandContext) {
       for (const [sx, sz, sr] of t.spots) if (Math.hypot(x - sx, z - sz) < sr) return true;
       for (const e of t.exits)
         for (const [px, pz] of e.points) if (Math.abs(px - x) < 15 * METER && Math.abs(pz - z) < 15 * METER && Math.hypot(px - x, pz - z) < e.width / 2 + 5 * METER) return true;
-      return eco.roadDistance(x, z) < 6 * METER;
+      return eco.roadDistance(x, z) < 6 * METER || (hamlet && ctx.wayDistance(x, z) < 7 * METER);
     };
     // By time, not by seeds: a seed may be the first to read several tiles
     // of the ecology, each worked out then (four seeds took up to 21 ms).
@@ -407,7 +422,7 @@ export function createFarmland(ctx: FarmlandContext) {
       const olivet = near(lat, lon, 31.7785, 35.2445, 1.3); // the Mount of Olives (Lucas 22:39)
       const oasis = near(lat, lon, 31.871, 35.444, 5) || near(lat, lon, 31.46, 35.39, 2); // Jericó, En-guedí
       const k = rnd(3);
-      const close = s.d - t.r < 300 * METER;
+      const close = s.d - t.r < (hamlet ? 45 : 300) * METER;
       let kind: Crop;
       if (olivet) kind = k < 0.7 ? CROP.olive : k < 0.85 ? CROP.vine : CROP.barley;
       else if (oasis) kind = k < 0.5 ? CROP.orchard : k < 0.75 ? CROP.barley : k < 0.85 ? CROP.garden : CROP.wheat;
@@ -658,7 +673,7 @@ export function createFarmland(ctx: FarmlandContext) {
     const now = performance.now();
     if (now - looked < 1500) return;
     looked = now;
-    for (const t of towns) {
+    for (const t of [...towns, ...hamlets]) {
       const e = byTown.get(t.id);
       if (!e || active?.town.id === t.id || queue.includes(t) || Math.hypot(t.x - focus.x, t.z - focus.z) > 0.6) continue;
       const grain = grainOf(t);
@@ -692,11 +707,11 @@ export function createFarmland(ctx: FarmlandContext) {
       lastSignature = signature;
       towns = list;
       year = y;
-      const ids = new Set(list.map((t) => t.id));
+      const ids = new Set([...list, ...hamlets].map((t) => t.id));
       for (const id of [...byTown.keys()]) if (!ids.has(id)) byTown.delete(id);
-      queue.length = 0;
+      queue.splice(0, queue.length, ...queue.filter((t) => hamlets.includes(t)));
       // A town being laid out goes on (the towns are handed over again often).
-      if (active && !list.some((t) => t.id === active!.town.id && t.key === active!.town.key)) active = null;
+      if (active && !hamlets.includes(active.town) && !list.some((t) => t.id === active!.town.id && t.key === active!.town.key)) active = null;
       for (const t of list) {
         const e = byTown.get(t.id);
         if (active?.town.id === t.id) continue;
@@ -706,10 +721,26 @@ export function createFarmland(ctx: FarmlandContext) {
         }
       }
       eco.setSettlements(list.filter((t) => !t.razed).map((t) => ({ x: t.x, z: t.z, r: t.r, reach: t.open === "camp" ? 400 * METER : reachOf(t) })));
+      townsVersion++;
       index();
       // For the bench (towns.mjs --mode year).
       performance.measure?.("swap:farmland.setTowns", { start: t0 });
       return true;
+    },
+    /**
+     * The hamlets round the view (countryside.ts): their fields are laid out
+     * as a town's are. One whose key changed (another road, other towns round
+     * it) keeps its fields until the new ones are there.
+     */
+    setHamlets(list: CountryTown[]) {
+      const had = hamlets;
+      hamlets = list;
+      const ids = new Set(list.map((t) => t.id));
+      for (const t of had) if (!ids.has(t.id)) byTown.delete(t.id);
+      queue.splice(0, queue.length, ...queue.filter((t) => t.open !== "hamlet"));
+      if (active?.town.open === "hamlet") active = null;
+      for (const t of list) if (byTown.get(t.id)?.key !== t.key) queue.push(t);
+      hamletsDone = true;
     },
     /**
      * Each frame: lays out towns near the camera and draws the mask, within
@@ -735,11 +766,20 @@ export function createFarmland(ctx: FarmlandContext) {
           const step = timed("step", () => steps.next());
           if (step.done) {
             byTown.set(active.town.id, { key: active.town.key, parcels: step.value, grain: active.grain });
+            // The hamlets' fields come in together: each change plants the country round the view again.
+            if (active.town.open === "hamlet") hamletsDone = true;
+            else {
+              changed = true;
+              townsVersion++;
+            }
             active = null;
-            changed = true;
           }
         }
-        if (changed) timed("index", index);
+      }
+      if (hamletsDone && !changed && active?.town.open !== "hamlet" && !queue.some((t) => t.open === "hamlet" && Math.hypot(t.x - focus.x, t.z - focus.z) <= 0.6)) changed = true;
+      if (changed) {
+        hamletsDone = false;
+        timed("index", index);
       }
       // The mask: drawn again round the camera when it has gone a fair way,
       // or when parcels came or went.
@@ -886,7 +926,7 @@ export function createFarmland(ctx: FarmlandContext) {
       for (const { p, d } of near) {
         const keep = out.length < 2500 && d < range * 0.5 ? 1 : out.length < 5000 ? 0.3 : 0.12;
         const list = plantsOf(p);
-        for (let i = 0; i < list.length; i++) if (keep === 1 || hash2(p.id, i, 99) < keep) out.push(list[i]);
+        for (let i = 0; i < list.length; i++) if ((keep === 1 || hash2(p.id, i, 99) < keep) && !(ctx.wayDistance(list[i].position.x, list[i].position.z) < 2.5 * METER)) out.push(list[i]);
       }
       return out;
     },
@@ -913,6 +953,8 @@ export function createFarmland(ctx: FarmlandContext) {
     /** How far a town's fields and pasture reach beyond it (the hamlets keep out of them). */
     reachOf,
     version: () => version,
+    /** As version(), but not for the hamlets' fields that come and go with the view. */
+    townsVersion: () => townsVersion,
     timing: () => ({ ...timing }),
     resetTiming() {
       for (const k of Object.keys(timing) as (keyof typeof timing)[]) timing[k] = 0;

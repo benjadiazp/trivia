@@ -316,6 +316,8 @@ export function createEcology(ctx: EcologyContext) {
   // the year's towns appear).
   let roadKey = "";
   let roads = roadIndex([]);
+  let roadLines: [number, number][][] = [];
+  let roadChanges = 0;
 
   let stamps = 0;
 
@@ -396,8 +398,13 @@ export function createEcology(ctx: EcologyContext) {
       if (key === roadKey) return false;
       roads = yield* roadIndexSteps(lines);
       roadKey = key;
+      roadLines = lines;
+      roadChanges++;
       return true;
     },
+    /** The year's roads themselves (world x, z), and a number that grows as they change. */
+    roadLines: () => roadLines,
+    roadChanges: () => roadChanges,
     /** Distance to the nearest road of the year (world units), up to ~100 m; Infinity beyond. */
     roadDistance: (x: number, z: number) => roads.distance(x, z),
     /** 0-1: how much people use the land here (1 at a town's edge, 0 beyond its reach). */

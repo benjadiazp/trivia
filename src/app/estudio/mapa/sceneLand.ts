@@ -135,6 +135,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     groundFull: (x, z) => groundFull((z - z0) / perLat, (x - x0) / perLon),
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),
+    wayDistance: (x, z) => countryside.wayDistance(x, z),
     project: terrain.project,
   });
   disposables.push(farmland);
@@ -219,6 +220,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     farmland,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inTown: (x, z) => towns.contains(x, z) || campContains(x, z) || underLake(x, z) || inWater(x, z) || countryside.onYard(x, z) || onStage(x, z),
+    wayDistance: countryside.wayDistance,
     // The GPU picks the copies (webgpu/models.ts). ?bosques=0|1 to measure.
     far: params.has("bosques") ? params.get("bosques") !== "0" : true,
     frame: [x0, z0, perLat, perLon], // [plants worker hook, #28]
@@ -229,7 +231,9 @@ export function createSceneLand(deps: SceneLandDeps) {
   const smoothstep = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
   const noPlants = (x: number, z: number) => towns.contains(x, z) || campContains(x, z) || babylonRiver.inHall(x, z) || countryside.onYard(x, z) || onStage(x, z) || underLake(x, z) || inWater(x, z);
   // Nothing grows on a way (roads.ts paths: as painted, round the towns).
-  const noCover = (x: number, z: number) => noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER;
+  // A hamlet's path is some 3 m narrower than a road.
+  const wayDistance = (x: number, z: number) => Math.min(ecology.roadDistance(x, z), countryside.wayDistance(x, z) + 3 * METER);
+  const noCover = (x: number, z: number) => noPlants(x, z) || wayDistance(x, z) < 5 * METER;
   // Grass: thicker where moist (hollows, north slopes, near water), thin on
   // sand and steep rock, little under the Lebanon's cedars; in fields the
   // crops stand instead, weeds under olives and vines, a green fallow.
@@ -248,7 +252,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     // Trodden bare along the roads.
     // None on the ways: they are painted some 4.5 m to each side of their
     // middle (roads.ts), thinning in over the next two metres.
-    d *= smoothstep(4.5 * METER, 6.5 * METER, ecology.roadDistance(x, z));
+    d *= smoothstep(4.5 * METER, 6.5 * METER, wayDistance(x, z));
     return d;
   };
   // Wildflowers and grass on the ground right around the camera (flora.ts):
@@ -273,7 +277,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     densityAt: grassAt,
     cropAt: (x, z) => {
       const c = farmland.cropAt(x, z);
-      if (c.cover <= 0.01 || noPlants(x, z) || ecology.roadDistance(x, z) < 5 * METER) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
+      if (c.cover <= 0.01 || noPlants(x, z) || wayDistance(x, z) < 5 * METER) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
       const look = cropLook(c.kind, fieldUniforms.fieldSeason.value, c.seed);
       if (!look) return { density: 0, height: 0, r: 0, g: 0, b: 0 };
       return { ...look, density: look.density * smoothstep(0.25, 0.7, c.cover) };

@@ -51,6 +51,8 @@ export type VegetationContext = {
   groundAt: (x: number, z: number) => number;
   /** Is this spot in a town or the camp (no trees in the streets)? */
   inTown: (x: number, z: number) => boolean;
+  /** Distance to the nearest hamlet's path (hamlets.ts). */
+  wayDistance: (x: number, z: number) => number;
   /** The woods far away (on by default; ?bosques=0|1 in scene.ts). */
   far?: boolean;
   /** scene.ts's unproject numbers (x0, z0, per degree of latitude, of longitude), for the planting worker. */
@@ -215,7 +217,7 @@ export function createVegetation(ctx: VegetationContext) {
       // People clear the woods round their towns for fields and pasture.
       const use = eco.use(c.x, c.z);
       if (c.p > c.density * keep * (1 - 0.5 * use)) continue;
-      if (ctx.inTown(c.x, c.z) || ctx.farmland.parcelAt(c.x, c.z) || eco.roadDistance(c.x, c.z) < 5 * METER) continue;
+      if (ctx.inTown(c.x, c.z) || ctx.farmland.parcelAt(c.x, c.z) || eco.roadDistance(c.x, c.z) < 5 * METER || ctx.wayDistance(c.x, c.z) < 3 * METER) continue;
       if (!c.inst) c.inst = { model: c.model, position: new THREE.Vector3(c.x, ctx.groundAt(c.x, c.z), c.z), yaw: c.yaw, scale: c.scale, tilt: c.tilt };
       out.push(c.inst);
     }

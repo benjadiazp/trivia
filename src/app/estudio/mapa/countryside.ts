@@ -42,7 +42,7 @@ import * as THREE from "three";
 import { METER } from "./units";
 import { hash2, type Ecology, type Fields } from "./ecology";
 import { CROP, WORK, fieldUniforms, type CountryTown, type Farmland, type Parcel } from "./farmland";
-import { createHamlets, type HamletContext } from "./hamlets";
+import { createHamlets, type Hamlet, type HamletContext } from "./hamlets";
 import { BUDGET } from "./memory";
 import { MODELS, type ModelInstance } from "./models";
 
@@ -72,6 +72,8 @@ const SHOWN_WITHIN = 0.35;
 /** The hamlets: how far from the view's target they are shown, and up to what camera distance (world units). */
 const HAMLETS = 0.45;
 const HAMLETS_WITHIN = 1.2;
+/** Room round what stands in a hamlet, in metres: none of its fields there (the rest: 9). */
+const SPOT: Record<string, number> = { farmstead: 11, "threshing-floor": 10, sheepfold: 11, "bread-oven": 4, "olive-tree": 5 };
 /** The models that are a place of work, not who works there. */
 const WORKPLACES = new Set(["lime-kiln", "potter-yard", "smithy", "tannery", "quarry", "farmstead", "fishing-boat"]);
 /**
@@ -147,7 +149,7 @@ export function createCountryside(ctx: CountrysideContext) {
   let yards: { x: number; z: number; r: number }[] = [];
   let yardsOf: ModelInstance[] | null = null;
   let yardKey = "";
-  let smokeOf: { places: ModelInstance[]; epoch: number } | null = null;
+  let smokeOf: { places: ModelInstance[]; epoch: number; homes: ModelInstance[] } | null = null;
   let shown = true;
   let at = { x: Infinity, z: Infinity, version: -1, season: -1, near: false };
   const tmp: Place = { x: 0, z: 0, yaw: 0, y: NaN };
@@ -174,13 +176,47 @@ export function createCountryside(ctx: CountrysideContext) {
   const hamlets = createHamlets({
     ...ctx.hamlets,
     roadDistance: ctx.ecology.roadDistance,
-    towns: () => ctx.farmland.towns().map((t) => ({ x: t.x, z: t.z, r: t.r + ctx.farmland.reachOf(t) })),
+    roads: ctx.ecology.roadLines,
+    towns: () => ctx.farmland.towns().map((t) => ({ x: t.x, z: t.z, r: t.r + ctx.farmland.reachOf(t), core: t.r })),
     year: ctx.farmland.year,
   });
   let homes: ModelInstance[] = [];
   let homesAt = { x: Infinity, z: Infinity, on: false, epoch: -1 };
   let homesEpoch = 0;
   let homesKey = "";
+  // The hamlets whose fields, path and smoke are out: they go a little later than they come.
+  let settled: Hamlet[] = [];
+  let settledKey = "";
+  // Counts the changes of the year's towns and ways, which the fields keep off.
+  let relays = 0;
+  let trodden: { key: string; lines: [number, number][][]; patches: [number, number, number][] } = { key: "", lines: [], patches: [] };
+  /** The hamlets round the view as farmland.ts takes them, with their paths and trodden ground for roads.ts. */
+  const settle = (x: number, z: number) => {
+    const before = new Set(settled.map((h) => h.key));
+    settled = hamlets.round(x, z, HAMLETS * 1.35).filter((h) => before.has(h.key) || Math.hypot(h.x - x, h.z - z) < HAMLETS);
+    const key = `${relays}|${settled.map((h) => h.key).join(";")}`;
+    if (key === settledKey) return;
+    settledKey = key;
+    ctx.farmland.setHamlets(
+      settled.map((h) => ({
+        id: `hamlet:${h.key}`,
+        key: `${relays}|${h.x},${h.z}`,
+        x: h.x,
+        z: h.z,
+        r: 28 * METER,
+        poly: null,
+        open: "hamlet",
+        exits: [],
+        spots: h.dwellings.map((w): [number, number, number] => [w.x, w.z, (SPOT[w.model] ?? 9) * METER]),
+        plots: 2 + h.houses * 3,
+      }))
+    );
+    trodden = {
+      key,
+      lines: settled.map((h) => hamlets.wayOf(h)).filter((w) => w !== null),
+      patches: settled.flatMap((h): [number, number, number][] => [[h.x, h.z, (17 + h.houses) * METER], ...(h.floor ? [[h.floor.x, h.floor.z, 12 * METER] as [number, number, number]] : [])]),
+    };
+  };
   // Which crews move changes now and then (a new set of copies).
   let restate = false;
   let lastRestate = -Infinity;
@@ -219,6 +255,37 @@ export function createCountryside(ctx: CountrysideContext) {
     wd.du = a * r;
     wd.dv = b * r;
     return wd;
+  };
+
+  // The threshing on a floor: oxen treading the grain round it, a man winnowing to the wind.
+  const threshing = (sx: number, sz: number): Crew => {
+    const seed = Math.round(sx / METER) * 31 + Math.round(sz / METER);
+    const members: Member[] = [];
+    for (let i = 0; i < 2; i++)
+      members.push(
+        member(inst("ox"), (t, o) => {
+          const a = t * 0.13 + i * 0.5 + seed;
+          o.x = sx + Math.cos(a) * (4 - i * 1.2) * METER;
+          o.z = sz + Math.sin(a) * (4 - i * 1.2) * METER;
+          o.yaw = Math.atan2(-Math.sin(a), Math.cos(a));
+        })
+      );
+    members.push(
+      member(inst(PEOPLE.farmer), (t, o) => {
+        const a = t * 0.13 + seed + 0.9;
+        o.x = sx + Math.cos(a) * 2.2 * METER;
+        o.z = sz + Math.sin(a) * 2.2 * METER;
+        o.yaw = Math.atan2(-Math.sin(a), Math.cos(a));
+      })
+    );
+    members.push(
+      member(inst(PEOPLE.man), (t, o) => {
+        o.x = sx + 9 * METER;
+        o.z = sz + 2 * METER;
+        o.yaw = -Math.PI / 2 + Math.sin(t * 0.3) * 0.3;
+      })
+    );
+    return crewOf(`thresh:${seed}`, members, sx, sz, 10 * METER);
   };
 
   // --- The crews, by work -----------------------------------------------------------
@@ -414,6 +481,7 @@ export function createCountryside(ctx: CountrysideContext) {
     return g.water <= 0.35 && g.slope <= 0.5;
   };
   // Workplaces found, by town and kind (the search reads the ecology: once a year's layout).
+  let spotsOf = -1;
   const spotCache = new Map<string, { x: number; z: number; a: number; up: number } | null>();
 
   // --- By the towns: threshing floors, kilns, potters ---------------------------------
@@ -430,33 +498,7 @@ export function createCountryside(ctx: CountrysideContext) {
         for (const [sx, sz, sr] of town.spots) {
           if (Math.abs(sr - 14 * METER) > 0.1 * METER) continue;
           if (Math.hypot(sx - x, sz - z) > RANGE) continue;
-          const seed = Math.round(sx / METER) * 31 + Math.round(sz / METER);
-          const members: Member[] = [];
-          for (let i = 0; i < 2; i++)
-            members.push(
-              member(inst("ox"), (t, o) => {
-                const a = t * 0.13 + i * 0.5 + seed;
-                o.x = sx + Math.cos(a) * (4 - i * 1.2) * METER;
-                o.z = sz + Math.sin(a) * (4 - i * 1.2) * METER;
-                o.yaw = Math.atan2(-Math.sin(a), Math.cos(a));
-              })
-            );
-          members.push(
-            member(inst(PEOPLE.farmer), (t, o) => {
-              const a = t * 0.13 + seed + 0.9;
-              o.x = sx + Math.cos(a) * 2.2 * METER;
-              o.z = sz + Math.sin(a) * 2.2 * METER;
-              o.yaw = Math.atan2(-Math.sin(a), Math.cos(a));
-            })
-          );
-          members.push(
-            member(inst(PEOPLE.man), (t, o) => {
-              o.x = sx + 9 * METER;
-              o.z = sz + 2 * METER;
-              o.yaw = -Math.PI / 2 + Math.sin(t * 0.3) * 0.3;
-            })
-          );
-          out.push(crewOf(`thresh:${seed}`, members, sx, sz, 10 * METER));
+          out.push(threshing(sx, sz));
         }
       // A lime kiln and a potter's yard outside a walled town, on open ground.
       if (town.poly && town.r > 60 * METER) {
@@ -657,6 +699,7 @@ export function createCountryside(ctx: CountrysideContext) {
     for (const c of townCrews(x, z, season)) add(c);
     for (const c of farCrews(x, z)) add(c);
     for (const c of hamletCrews(x, z)) add(c);
+    if (season >= 0.42 && season < 0.88) for (const h of hamlets.round(x, z, RANGE)) if (h.floor) add(threshing(h.floor.x, h.floor.z));
     const near = ctx.farmland
       .parcels()
       .map((p) => ({ p, d: Math.hypot(p.cx - x, p.cz - z) - p.r }))
@@ -757,14 +800,20 @@ export function createCountryside(ctx: CountrysideContext) {
     /** The year's towns or roads changed (before the plants are laid again, which keep off the hamlets). */
     relay() {
       hamlets.reset();
+      relays++;
       homesEpoch++;
     },
+    /** Distance to the nearest hamlet's path (world units), up to ~100 m; Infinity beyond. */
+    wayDistance: hamlets.wayDistance,
+    /** The hamlets' paths and trodden ground (x, z, radius) near the view, for the roads' ring; the key changes with them. */
+    trodden: () => trodden,
     /** The hamlets' houses round the view; true when they changed. */
     updateHamlets(target: THREE.Vector3, distance: number) {
       const on = distance < HAMLETS_WITHIN;
       if (on === homesAt.on && homesAt.epoch === homesEpoch && (!on || Math.hypot(target.x - homesAt.x, target.z - homesAt.z) < HAMLETS * 0.15)) return false;
       homesAt = { x: target.x, z: target.z, on, epoch: homesEpoch };
       const round = on ? hamlets.round(target.x, target.z, HAMLETS) : [];
+      if (on) settle(target.x, target.z);
       // The same ones on the same ground: the models' whole list isn't made again.
       const key = round.length ? `${homesEpoch}|${round.map((h) => h.key).join(";")}` : "";
       if (key === homesKey) return false;
@@ -773,7 +822,17 @@ export function createCountryside(ctx: CountrysideContext) {
             h.dwellings
               // On the ground there is now: not on a bank the coarse map doesn't have.
               .filter((w) => ctx.ecology.sample(w.x, w.z).slope < 0.24)
-              .map((w): ModelInstance => ({ model: w.model === "farmstead" && ctx.ecology.sample(w.x, w.z).slope > 0.14 ? "cottage-1" : w.model, position: new THREE.Vector3(w.x, ctx.groundAt(w.x, w.z), w.z), yaw: w.yaw, scale: 1 }))
+              .map((w): ModelInstance => {
+                const g = ctx.ecology.sample(w.x, w.z);
+                const at = { position: new THREE.Vector3(w.x, ctx.groundAt(w.x, w.z), w.z), yaw: w.yaw, scale: 1 };
+                // What lies on the ground lies with it, as the towns' does (townStanding.ts LEANS).
+                if (w.model === "threshing-floor" || w.model === "sheepfold") {
+                  const D = 5 * METER;
+                  const lean = (dx: number, dz: number) => Math.max(-0.2, Math.min(0.2, Math.atan((ctx.groundAt(w.x + dx, w.z + dz) - ctx.groundAt(w.x - dx, w.z - dz)) / (2 * D))));
+                  return { model: w.model, ...at, tilt: [-lean(0, D), lean(D, 0)] };
+                }
+                return { model: w.model === "farmstead" && g.slope > 0.14 ? "cottage-1" : w.model, ...at };
+              })
           );
       return true;
     },
@@ -791,8 +850,8 @@ export function createCountryside(ctx: CountrysideContext) {
     },
     /** The smoke over them (scene.ts lights it with the towns' hearths): the same array until it changes. */
     smokes: () => {
-      if (smokeOf?.places === places && smokeOf.epoch === epoch) return smoke;
-      smokeOf = { places, epoch };
+      if (smokeOf?.places === places && smokeOf.epoch === epoch && smokeOf.homes === homes) return smoke;
+      smokeOf = { places, epoch, homes };
       smoke = places.flatMap((p) => {
         const s = SMOKES[p.model];
         if (!s) return [];
@@ -801,6 +860,10 @@ export function createCountryside(ctx: CountrysideContext) {
         const n = Math.sin(p.yaw);
         return [{ x: p.position.x + (u * c + w * n) * METER, y: ctx.groundAt(p.position.x, p.position.z) + v * METER, z: p.position.z + (w * c - u * n) * METER, rate: s.rate, spread: s.spread, scale: s.scale }];
       });
+      // A thin smoke from the ovens of the hamlets nearest the view: from a
+      // kilometre or two it is what says somebody lives there.
+      const ovens = homes.filter((h) => h.model === "bread-oven").sort((a, b) => Math.hypot(a.position.x - homesAt.x, a.position.z - homesAt.z) - Math.hypot(b.position.x - homesAt.x, b.position.z - homesAt.z));
+      for (const h of ovens.slice(0, 5)) smoke.push({ x: h.position.x, y: h.position.y + 1.1 * METER, z: h.position.z, rate: 0.7, spread: 0.4, scale: 2.2 });
       return smoke;
     },
     /**
@@ -817,7 +880,8 @@ export function createCountryside(ctx: CountrysideContext) {
       if (near !== at.near || (near && (Math.hypot(target.x - at.x, target.z - at.z) > RANGE * 0.25 || version !== at.version || season !== at.season))) {
         const before = list;
         // A new layout of the fields: the workplaces are looked for again.
-        if (version !== at.version && at.version === at.version) spotCache.clear();
+        if (spotsOf !== ctx.farmland.townsVersion()) spotCache.clear();
+        spotsOf = ctx.farmland.townsVersion();
         if (near) {
           view();
           choose(target.x, target.z, season, seconds);
@@ -891,6 +955,7 @@ export function createCountryside(ctx: CountrysideContext) {
       copies: list.length,
       /** The hamlets' houses shown, and the hamlets near the view's target. */
       homes: homes.length,
+      fields: () => settled.map((h) => ({ key: h.key, way: hamlets.wayOf(h)?.length ?? 0, plots: ctx.farmland.parcels().filter((p) => p.town === `hamlet:${h.key}`).length })),
       hamlets: () => hamlets.round(homesAt.x, homesAt.z, HAMLETS).map((h) => ({ x: h.x, z: h.z, n: h.dwellings.length })),
       /** Times the ground was read again everywhere, and the copies set again for still or moving crews. */
       regrounds: epoch,

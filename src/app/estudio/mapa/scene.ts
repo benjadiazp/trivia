@@ -1633,7 +1633,7 @@ export async function createMapScene(
     prof.end("vfx");
     lastVfx = vfxNow;
     prof.begin("roads");
-    if (roads.update(controls.target, distance, towns.version())) requestRender();
+    if (roads.update(controls.target, distance, towns.version(), countryside.trodden())) requestRender();
     // The ancient towns nearest the view, for the ground's natural soil
     // where the photo shows a modern city (webgpu/ground.ts townZones).
     const zonesKey = `${towns.version()}|${Math.round(controls.target.x / 0.5)},${Math.round(controls.target.z / 0.5)}`;

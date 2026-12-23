@@ -11,7 +11,7 @@
 // it really draws is the waves' light on the rivers and lakes, so that is
 // all this does there.
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, atan, attribute, uniform, uniformArray, batchIndirectIndex, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, ivec2, length, log2, mat2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect, select, sqrt, step, sin, smoothstep, texture, textureLoad, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import { GROUND_TILE, groundDetailSteps, groundDetailTexture, groundDetailUniforms, pavingCanvas } from "../groundDetail";
 
 /**
@@ -203,17 +203,23 @@ export function roadMaskNodeMaterial() {
   m.maskNode = inside.and(cov.greaterThanEqual(0.5 / 127));
   // Kinds: 0 dirt road, 1 paved road (red, with its bit), 2 track (green),
   // 3 earth street, 4 paved street (blue, with its bit; only the ring's
-  // target has the channel).
+  // target has the channel), 5 ground trodden bare round a hamlet's houses (green: a
+  // patch with a ragged edge, its outline from a seed).
   const kind = info.y;
   const packed = (pavedPast: number) => cov.mul(127).add(0.5).floor().add(select(kind.greaterThan(pavedPast), float(128), float(0))).div(255);
   const r = select(kind.lessThan(1.5), packed(0.5), float(0));
-  const g = select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), cov, float(0));
-  const b = select(kind.greaterThan(2.5), packed(3.5), float(0));
+  const q = p.sub(seg.xy.add(seg.zw).mul(0.5));
+  const turn = atan(q.y, q.x);
+  const lobes = sin(turn.mul(3).add(info.z)).mul(0.1).add(sin(turn.mul(7).add(info.z.mul(2.3))).mul(0.07)).add(sin(turn.mul(13).add(info.z.mul(5.1))).mul(0.04));
+  const patch = clamp(info.x.mul(lobes.add(0.82)).sub(d).div(info.x.mul(0.25)), 0, 1);
+  const g = select(kind.greaterThan(4.5), patch, select(kind.greaterThan(1.5).and(kind.lessThan(2.5)), cov, float(0)));
+  const b = select(kind.greaterThan(2.5).and(kind.lessThan(4.5)), packed(3.5), float(0));
   // Alpha (the ring only): where across the way, 1 on its middle line, 0 at
   // its edges. Max blending keeps the nearest middle where ways meet. The
   // ground paints wheel ruts, a crown and kerbs by it.
   const across = clamp(float(1).sub(d.div(max(info.x, 0.5))), 0, 1);
-  m.colorNode = vec4(r, g, b, across);
+  // A trodden patch: between the ruts and the crown, so neither is painted.
+  m.colorNode = vec4(r, g, b, select(kind.greaterThan(4.5), step(0.01, patch).mul(0.7), across));
   return m;
 }
 const field = {
