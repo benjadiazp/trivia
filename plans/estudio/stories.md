@@ -388,3 +388,94 @@ Daniel cap. 7; Profecía de Isaías II on Isaías 45; La Atalaya 1/11/2011;
 - **Cost:** the march, whole pass, medians 9.7 and 8.4 ms before, 10.0 and
   8.7 after (GPU shared); draws 109 before, 105 after. The feast, the calm
   and the volcanoes were not timed.
+
+## Accounts staged (2026-12-23)
+
+`stages.ts`, effect `{ type: "stage", scene }`: each scene is laid out in real
+metres round a spot and a bearing (`SPOTS`), its people and props are pure in
+t, and its shots name `@stage`, `@stage2` and `@stageLead`. No step's title or
+text changed.
+
+| Step | What is shown | Verses | Ours, not in the text |
+|---|---|---|---|
+| Betel, «La escalera» | Night; Jacob lies with his head on a stone; the stairway goes up from the ground and fades; in the morning the stone stands as a pillar | Génesis 28:11, 12, 18 | The look of the stairway (plain steps of light), the spot. Not shown: the angels, what was above, the oil |
+| José, «Primer ministro» | José in a chariot, men ahead, people bowing | Génesis 41:42, 43 (its note: the cry asked for honour) | The place (open ground by Menfis), how many |
+| «Bautismo» | Jesús wades in, Juan puts him wholly under, he comes up, a dove comes down, he goes to the bank | Mateo 3:13-16; Lucas 3:22; Perspicacia «Bautismo» (immersion) | The stretch of river, that nobody else is seen |
+| «Resucita a Lázaro» | A cave outside the village with a stone; men take it away; Jesús looks up, calls; Lázaro comes out bound in linen | Juan 11:38-44; Perspicacia «Tumba conmemorativa» | How the stone moves, the crowd's number |
+| «Arrestado en Getsemaní» | Jesús kneels; three sleep apart; the crowd comes with torches; Judas goes up to him. It ends before the kiss | Mateo 26:36-49; Lucas 22:41; Juan 18:3 | The olive trees (Perspicacia: "probably" an olive grove), the full moon (14 nisán) |
+| «Muere y resucita» | The stake with its title and nobody on it, a stake at each side, the city wall behind; then the garden tomb open at dawn, the round stone aside, two women coming | Juan 19:18-20, 41; Mateo 27:60; 28:1, 2; Perspicacia «Tumba conmemorativa» | The board, the wording in Hebrew and Latin (below), an empty stake. Not shown: the angel |
+
+- **The title's words:** the Greek is Juan 19:19 itself. Juan 19:20 says it
+  was also in Hebrew and in Latin, but the wording is not given: ישוע הנצרי
+  מלך היהודים and IESVS NAZARENVS REX IVDAEORVM put the same words into
+  them. No source in the JW library was found for those two lines.
+- **Belsasar's hall:** the walls go down to a fifth of their light from the
+  first letter (9.5 s) and stay low while the words are read; the letters
+  glow. Daniel 5:5 only says the wall was opposite the lampstand: the lamps
+  going down is ours.
+- **Light on people by night** (`sky.ts` `setStoryFill`): a colour added to
+  the sky's light, by the way the lightning takes, so no light is added and
+  nothing is compiled again. It lights every model in view, trees too. In the
+  hall it is on only while the camera is inside.
+- **Bare spots** (`stageGround`): no grass, shrubs or trees within 4-7 m of
+  where these people stand, in every year.
+- **Grade** (`grade`), light, on seven steps: Carmelo (`dust` 0.45, the
+  drought), the twelve spies (`dust` 0.35), Jonás's storm (`storm` 0.5), the
+  hail (`storm` 0.5), Nebo (`golden` 0.5), Nazaret (`warm` 0.6), the ascension
+  (`warm` 0.6). Tried and left out: the Law at Sinaí, already dark.
+- **Written words with no step for them:** Ciro's decree (Esdras 1:1-4: in
+  writing, but not on what). The step «Decreto de Ciro» stays as it is.
+- **Cost:** COST_HERE
+
+## The Flood: a design, nothing built
+
+Research: `plans/research/flood.md` and `plans/research/stories/diluvio.md`.
+A journey of its own, `diluvio`, needs new steps, so new texts to record: the
+owner decides that first.
+
+**Eight steps** (the map has only today's relief: the first text says so, and
+the camera stays near the ark while land is in view):
+
+| # | What is shown | Verses |
+|---|---|---|
+| 1 | The ark being built on a plain with no name or pin: a box 133 × 22 × 13 m, no bow, keel or rudder; scaffolds, pitch, the family at work | Génesis 6:14-16, 22 |
+| 2 | The animals come to the ark, in pairs and in sevens; food goes in | Génesis 7:1-9 |
+| 3 | The door is shut; water comes up from below as the rain falls. Nobody is seen shutting it, and nobody outside is shown suffering | Génesis 7:11, 16 |
+| 4 | The water lifts the ark; the plain goes under | Génesis 7:17, 18 |
+| 5 | One sea to the horizon, the ark alone, seen from high up | Génesis 7:19, 20, 24 |
+| 6 | Wind, a lighter sky; the ark touches ground with no peak in sight; then the peaks | Génesis 8:1-5 |
+| 7 | The dove comes back with an olive leaf | Génesis 8:8-11 |
+| 8 | They come out by families; the altar's smoke; the rainbow in the clouds | Génesis 8:18-20; 9:13-16 |
+
+**What it needs**
+
+- **The sea.** Not a new sea level: raising the sea over all the map would
+  move every shore, river and lake, and re-stand towns and trees. Instead one
+  extra sheet of water in this module, a disc centred on the camera that
+  follows it, at a height that is a function of t. The ground hides under it by
+  depth alone. It should borrow the sea's material with its shore effects off
+  (that part is the water area's). Up in step 4, held in 5, down in 6. Real
+  sea and lakes are under it and hidden while it is up.
+- **The ark**: `ark-noah` exists; check it against the box of Génesis 6:15.
+  Life size near by, and larger only in step 5's high view. It rides the waves
+  with `rideHeight`, as the boats do.
+- **Animals**: the kinds the map has, some 60 copies in pairs, by the driven
+  crowd (`webgpu/models.ts`) or as a dynamic list.
+- **Rain**: `{ type: "weather" }`, no thunder (Génesis has none).
+- **Rainbow**: one additive arc opposite the sun, one draw. The Bible does
+  not say it was the first; Perspicacia says it apparently was.
+- **The dove** and the smoke: `stages.ts` has the first, `vfx` the second.
+
+**Drawing cost, estimated, not measured:** the sheet replaces the sea in view
+(1-2 draws, the sea's own pixel cost over the full screen, the worst case of
+any story); ark 1-2 draws; animals up to 60 copies, about 10 kinds; rainbow
+1 draw. With the land hidden, grass, trees and towns should be switched off in
+steps 4-6, which is where the time comes back. Measure step 5 first, on the
+phone proxy.
+
+**Order of work:** the sheet and step 5 alone (it decides if the rest is worth
+it), then 4 and 6, then 1-3, then 7 and 8. The event «El arca se detiene»
+moves in as step 6 or 8, not repeated.
+
+**For the owner:** whether to make it at all, the eight texts, and whether
+step 3 should show people outside the ark (this design does not).

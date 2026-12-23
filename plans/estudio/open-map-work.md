@@ -53,8 +53,6 @@ in budgeted steps, the WebGL path's leftovers).
 ### Post-processing and shadows
 
 - Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. Not started in wave 2 (2026-12-22): no time left, and no way to hold it to the budget on a busy GPU. `webgpu/post.ts`, `webgpu/weather.ts`.
-- The writing on the wall (babilonia-539, «Escrito en la pared») is hardly brighter than the lit wall behind it, so it does not glow: darken the wall or its lamps as the writing appears; a colour grade can't do it. Found in wave 2 (2026-12-22). S. `babylon.ts`.
-- No story step uses the `grade` effect yet: pick steps with the owner. S. `journeys.json`.
 - Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide). Measured on the quiet PC, 2026-12-23 (GTX 1080 Ti, 1470×745, medians of 3 uncapped runs, `--ablate sombras=1`): 1 km 5.5 -> 6.8 ms (p95 6.0 -> 7.7), street 5.7 -> 6.4 (p95 6.2 -> 7.7), storm 5.2 -> 5.7; 50-130 MB more GPU memory. Still to do: the same on the M5, and `?sombraslejos=512`.
 - With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
 - The walls' and great buildings' shadow pieces (`castPieces.ts`) are cut by count, 12,000 triangles each, not by place: at Jerusalén 30 E.C. the ten pieces near the view each reach 730-840 m, so the 80 m map can leave none out. Cut them by place along the wall. Their bounds are also fixed when made, while `regroundWall` moves a far town's wall: harmless today (a town near the camera is built again), wrong if that changes. Main session, 2026-12-22. S.
@@ -126,10 +124,10 @@ in budgeted steps, the WebGL path's leftovers).
 ### Stories
 
 - Cine: React's part is done (one model list a frame); frames of 94-150 ms remain when a story opens, changes step or enters Cine, from the map's own drawing. ui (2026-12-23). M. `scene.ts`, `story.ts`.
-- Shots for more steps: seven done 2026-12-23 and three more 2026-12-22 (stories.md); most lesser-known steps still have none. Tried and left out, because the place itself doesn't show the account yet: Betel by night and Getsemaní (too dark to see anyone), José in Egipto, the baptism (no river bank to stand on) Pablo's arrival in Roma and Lázaro (people alone in an empty field; no tomb). Nínive has too few houses for its walls (`towns.ts`). R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
-- Writing in the world: `inscription.ts` carves any text on a surface (Belsasar's wall, the altar of Hechos 17:23). Left: other accounts that give the words. R45. S. `inscription.ts`.
-- The Flood scene (needs B first). R "Still open from earlier rounds". L. new story module.
-- Looks left by the review: the feast's guests are dark against the lit wall; the writing on the wall is pale on pale; in 'Calma una tormenta' the wake close astern is still flat patches (2026-12-22). S each. `babylon.ts`, `webgpu/water.ts`. And the map-test skill should say that one `seek` is enough now.
+- Shots for more steps: many lesser-known steps still have none. Pablo's arrival in Roma was left out: it needs a street of the city and his rented house. Nínive has too few houses for its walls (`towns.ts`). R35. M. `src/data/journeys.json` (`scene.shots`), `cinema.ts`.
+- The owner's call (stories.md, "Accounts staged"): the seven graded steps; the Hebrew and Latin wording of the title on the stake; the empty stake; the dove; the stairway's look. 2026-12-23. S. `journeys.json`, `stages.ts`.
+- The Flood: designed (stories.md, "The Flood"), nothing built. Needs the owner's yes and eight new texts. L. new story module.
+- In 'Calma una tormenta' the wake close astern is still flat patches (2026-12-22). S. `webgpu/water.ts`. And the map-test skill should say that one `seek` is enough now.
 
 ### UI
 
