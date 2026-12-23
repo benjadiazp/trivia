@@ -151,7 +151,11 @@ const TEXEL = (2048 * 4 * METER) / MASK;
 const SPAN = MASK * TEXEL;
 
 // Until the farmland is made, the shaders read one empty texel.
+// Filtered as the mask is: a shader made while this is in place must be the
+// same as one made later (see masonry.ts `neutral`).
 const empty = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+empty.magFilter = THREE.LinearFilter;
+empty.minFilter = THREE.LinearMipmapLinearFilter;
 empty.needsUpdate = true;
 
 export const fieldUniforms = {

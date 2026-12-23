@@ -26,6 +26,13 @@ import { COLS, MASONRY, ROWS, TILE, buildMasonryAtlas } from "./masonryTextures"
 
 const neutral = (r: number, g: number, b: number) => {
   const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
+  // Filtered as the atlas is. three writes a shader for the kind of texture
+  // it sees: one with no filter gets no sampler. The atlas arrives at any
+  // moment, and a shader being built over several frames just then would
+  // have one binding more than its layout: its pipeline fails for good (as
+  // the light probes' did, webgpu/gi.ts).
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
   t.needsUpdate = true;
   return t;
 };

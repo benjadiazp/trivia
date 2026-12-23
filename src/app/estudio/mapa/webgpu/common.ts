@@ -24,7 +24,12 @@ export const shared = <T>(u: { value: T }, initial: T): N => uniform(initial as 
 
 // A texture not made yet (the roads' masks, the clouds) is read as this
 // until it is: one transparent black texel.
+// Filtered, as all the real ones are (the clouds, the fields' mask, the
+// wakes): with no filter three gives the shader no sampler, and a shader
+// built over several frames while the real texture arrives would then fail
+// for good (see masonry.ts `neutral`).
 const placeholder = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+placeholder.magFilter = placeholder.minFilter = THREE.LinearFilter;
 placeholder.needsUpdate = true;
 
 /**
