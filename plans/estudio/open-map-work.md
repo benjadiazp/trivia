@@ -134,6 +134,7 @@ in budgeted steps, the WebGL path's leftovers).
 ### UI
 
 - The workbench's lighting is its own, not the map's sky. Found in wave 1 (2026-12-23). S. `viewer.ts`.
+- Many people at one spot of a story (the transfiguration): only two or three tags fit, picked by distance, not by who the step names. A name can still cover the dot of a place that has no name shown. ui (2026-12-23). S. `inspect.ts`, `sceneLabels.ts`.
 - On a phone a long place card can cover the place itself (Monte Tabor), and names run under the buttons at the screen's edges. ui (2026-12-23). S. `BibleMap.tsx`, `sceneLabels.ts`.
 - On a tablet (1180 px) the inline era buttons leave the timeline's slider about 120 px. ui (2026-12-23). S. `Timeline.tsx`.
 - Text for a TV: the places' names, the tags and a card's sources are 12-13 px. ui (2026-12-23). S. `labels.ts`, `inspect.module.css`, `Inspector.tsx`.

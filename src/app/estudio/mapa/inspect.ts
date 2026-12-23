@@ -492,14 +492,17 @@ export function createInspect(ctx: InspectContext) {
     const name = kindOf(picked.model)?.name;
     return helperLists(helperReach).some((l) => l.some((m) => m.position.distanceTo(eye) < helperReach && kindFor(m.model)?.name === name));
   };
+  /** The view has flown to another land: what the card shows is far behind, though its town may still stand. */
+  const leftBehind = () => {
+    const at = chosen?.box();
+    return !!at && Math.hypot(at.x - eye.x, at.z - eye.z) > FAR_AWAY;
+  };
   const checkOpen = () => {
     leaveTimer = 0;
     if (!open) return;
-    // An era button flies to another land: what is far behind is gone, though
-    // its town may still stand. Otherwise a territory's years are known at
+    const behind = leftBehind();
+    // A territory's years are known at
     // once, and the rest once the year's towns stand (many seconds on a slow PC).
-    const at = chosen?.box();
-    const behind = !!chosen && !!at && Math.hypot(at.x - eye.x, at.z - eye.z) > FAR_AWAY;
     if (!behind && open.type !== "territory" && ctx.settling?.()) return void (leaveTimer = window.setTimeout(checkOpen, 300));
     if (!behind && stillThere(open)) return;
     chosen = open = null;
@@ -703,6 +706,7 @@ export function createInspect(ctx: InspectContext) {
       return;
     }
     camera.getWorldPosition(eye);
+    if (open && leftBehind()) checkOpen();
     const w = container.clientWidth;
     const h = container.clientHeight;
     const pixels = h / (2 * Math.tan((camera.fov * Math.PI) / 360));
