@@ -25,7 +25,7 @@
 //   npm run bench:mapa -- --wait-quiet      wait for load < 4.5 (--quiet N) before each scenario
 //                                           (Windows: under 25 % busy; machine.mjs LIMITS)
 //   npm run bench:mapa -- --compare bench/baseline.json   exit 1 on a regression (--threshold 10 %),
-//                                 or when a row's runs drew different views (camera distance, fine tiles)
+//                                 or when a row's runs drew different views (camera distance, fine tiles wanted)
 //   npm run bench:mapa -- --save-baseline   also write bench/baseline.json
 //   npm run bench:mapa -- --no-profiler     ?medir instead of ?depurar (no GPU timestamps)
 //   npm run bench:mapa -- --uncapped        frames not held to 60 a second (headroom)
@@ -39,6 +39,7 @@
 //   --quick                       two WebGPU scenarios, shorter (an inner loop)
 //   --max-load 12 / --force       refuse to start over this 1-min load (or mark noisy and go; Windows: 85 % busy)
 //   --max-minutes 20, --scenario-minutes 4   wall-clock caps (12 for the year switch)
+//   --pose-secs 120     how long a pose may wait for the town and tiles under it (camera.mjs)
 //   --hold-minutes 10   after this, the lock is handed on between scenarios when others wait
 //   --fresh-chrome                a new Chrome per scenario (one serves the run by default)
 // One bench at a time machine-wide (scripts/bench-map/guard.mjs: a lock in
@@ -497,8 +498,9 @@ async function main() {
           if (side !== "B") {
             await shareBenchLock(args, () => idleChrome(chrome));
             if (flag("wait-quiet")) await waitQuiet();
-            if (Date.now() > deadline - SIDES.length * minutesOf(sc) * 60000) {
-              console.log(`skipping ${sc.id}: not enough of --max-minutes ${MAX_MINUTES} left`);
+            if (Date.now() > deadline - SIDES.length * SCENARIO_MINUTES * 60000) {
+              console.log(`SKIPPED ${sc.id}: not enough of --max-minutes ${MAX_MINUTES} left`);
+              (machine.skipped ??= []).push(`${sc.id}${RUNS > 1 ? ` #${run + 1}` : ""}`);
               break;
             }
           }
@@ -540,7 +542,10 @@ async function main() {
           // A scenario that hangs is given up after --scenario-minutes.
           let timer = 0;
           const limit = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`over --scenario-minutes ${minutesOf(sc)}`)), minutesOf(sc) * 60000)));
+          // The rounds of years stop in time for this scenario's cap and the run's
+          // (half of what is left of it when the other build's turn follows).
           const opened = Date.now();
+          const roundsEnd = Math.min(opened + minutesOf(sc) * 60000, side === "A" ? (opened + deadline) / 2 : deadline) - 30000;
           let failed = false;
           // Where a scenario was when it failed or hung, kept with its error.
           let step = "navigate";
@@ -559,6 +564,7 @@ async function main() {
             }
             if (WHOLE_PASS) await page.eval(`B.wholePass()`);
             step = "setup";
+            if (opt("pose-secs", null)) await page.eval(`window.__poseLimit = ${Number(opt("pose-secs")) * 1000}`);
             await page.eval(`(async () => { ${sc.setup} })()`);
             // Scenarios posed by hand (camera.mjs pose): whether the camera came to rest, and where.
             posed = await page.eval(`B.posed()`);
@@ -567,7 +573,8 @@ async function main() {
             // Tiles in, textures made, cards and budgeted work done: what is measured is the steady state.
             // The owner's PC needs over the 30 s that do on the Mac when others use it
             // (cold shaders): it was timed while still building.
-            settle = await page.eval(`window.__settle(3000, ${WINDOWS ? 90000 : 30000})`);
+            // (A pose that hit its limit has waited long enough for the same things.)
+            settle = await page.eval(`window.__settle(3000, ${posed?.settled === false ? 5000 : WINDOWS ? 90000 : 30000})`);
             if (!settle.settled) console.log(`  not settled after ${settle.ms} ms: ${JSON.stringify(settle)}`);
             const got = await page.eval(`window.mapa.scene.debug().renderer.isWebGPURenderer ? "webgpu" : "webgl"`);
             if (got !== renderer) throw new Error(`asked for ${renderer}, got ${got}`);
@@ -582,8 +589,8 @@ async function main() {
               let longest = 0;
               for (let i = 0; i < ROUNDS; i++) {
                 // Fewer rounds rather than none: the cap would drop the whole scenario.
-                if (Date.now() - opened + longest * 1.3 > minutesOf(sc) * 60000) {
-                  console.log(`  ${i} of ${ROUNDS} rounds of years: no time left for more (--scenario-minutes)`);
+                if (Date.now() + Math.max(longest * 1.3, 60000) > roundsEnd) {
+                  console.log(`  ${i} of ${ROUNDS} rounds of years: no time left for more (--scenario-minutes, --max-minutes)`);
                   break;
                 }
                 const from = Date.now();
@@ -738,6 +745,7 @@ function markdown({ machine, results }) {
   const views = new Map();
   for (const r of results) if (r.state?.camDistM != null) views.set(r.scenario, [...(views.get(r.scenario) ?? []), r]);
   for (const [id, list] of views) if (list.some((r) => !sameView(list[0], r))) lines.push("", `DIFFERENT VIEWS of ${id} in this run: ${list.map(viewText).join("; ")}.`);
+  if (machine.skipped) lines.push("", `NOT RUN, --max-minutes was over: ${machine.skipped.join(", ")}.`);
   const lost = results.filter((r) => r.posed && !r.posed.settled);
   if (lost.length) lines.push("", `The camera's pose never came to rest (limit hit): ${lost.map((r) => `${r.scenario} #${r.run + 1}, ${viewText(r)}`).join("; ")}.`);
   const top = results.filter((r) => r.loaf?.scripts?.length && r.loaf.perSecMs > 50);
@@ -750,14 +758,17 @@ function markdown({ machine, results }) {
 
 // Whether two runs drew the same view: times of different ones compare
 // nothing (the street from 126 m against 68 m, 2026-12-23). The distance may
-// differ by 2 m or 2 %, the fine tiles by 5 or a quarter: which are kept
-// depends a little on when the orbit ends (16 to 19 in quiet runs).
-const fineTiles = (r) => Number(/^(\d+)\//.exec(r.state?.tiles ?? "")?.[1] ?? NaN);
+// differ by 2 m or 2 %, the fine tiles the view asks for by 3 or a quarter
+// (12 to 14 from 68 m, 4 or 5 from 126). How many are in ("53/14": the first
+// figure) depends on the load too, 24 to 40 at one camera on a busy PC: said, not refused.
+const fineTiles = (r, n) => Number(/^(\d+)\/(\d+)/.exec(r.state?.tiles ?? "")?.[n] ?? NaN);
 const viewText = (r) => `${r.state?.camDistM} m, ${r.state?.tiles}`;
-function sameView(a, b) {
-  const near = (x, y, least, share) => x == null || y == null || Number.isNaN(x) || Number.isNaN(y) || Math.abs(x - y) <= Math.max(least, share * Math.max(x, y));
-  return near(a.state?.camDistM, b.state?.camDistM, 2, 0.02) && near(fineTiles(a), fineTiles(b), 5, 0.25);
-}
+const near = (x, y, least, share) => x == null || y == null || Number.isNaN(x) || Number.isNaN(y) || Math.abs(x - y) <= Math.max(least, share * Math.max(x, y));
+const sameView = (a, b) => near(a.state?.camDistM, b.state?.camDistM, 2, 0.02) && near(fineTiles(a, 2), fineTiles(b, 2), 3, 0.25);
+const tilesNote = (list) => {
+  const n = list.map((r) => fineTiles(r, 1)).filter((x) => !Number.isNaN(x));
+  return n.length && !near(Math.min(...n), Math.max(...n), 5, 0.25) ? `FINE TILES DIFFER: ${n.join(", ")} in` : "";
+};
 
 // Worse by more than THRESHOLD % and 0.5 ms: frame time (mean, p95) and,
 // since frames held to 60 a second all read 16.7 ms, the CPU parts' sum and
@@ -806,7 +817,8 @@ function compare(base, now) {
       if (worse && m !== "gpu") regressions++;
       return [`${m} ${was} → ${is} ms${worse ? (m === "gpu" ? " higher (upper bound)" : " REGRESSION") : ""}`];
     });
-    console.log(`  ${k.padEnd(34)} ${cells.join(", ")}${r.n > 1 ? ` (median of ${r.n})` : ""}${r.noisy || b.noisy ? " (noisy)" : ""}`);
+    const tiles = tilesNote([...b.list, ...r.list]);
+    console.log(`  ${k.padEnd(34)} ${cells.join(", ")}${r.n > 1 ? ` (median of ${r.n})` : ""}${r.noisy || b.noisy ? " (noisy)" : ""}${tiles ? ` (${tiles})` : ""}`);
   }
   // The year switch: the heap after a collection should stay flat over the
   // rounds (a leak grows it every round, whatever the baseline did). From the
@@ -820,7 +832,7 @@ function compare(base, now) {
     console.log(`  ${key(r).padEnd(34)} heap after a collection ${heaps.join(" → ")} MB (${growth >= 0 ? "+" : ""}${growth})${leak ? ` LEAK (over ${HEAP_GROWTH} MB)` : ""}`);
   }
   if (regressions) console.log(`${regressions} regression(s) over ${THRESHOLD} %`);
-  if (refused) console.log(`${refused} row(s) not compared: the runs drew different views. Measure them again. Another distance: a baseline from before 2026-12-23 may hold the street's old pose. The same distance and fewer tiles: the PC was too busy to load them as the camera turned.`);
+  if (refused) console.log(`${refused} row(s) not compared: the runs drew different views. Measure them again (a baseline from before 2026-12-23 may hold the street's old pose).`);
   return regressions + refused > 0;
 }
 
@@ -853,6 +865,7 @@ function pairs({ machine, results }) {
       const why = !a || !b ? "half of it is missing" : a.error || b.error ? `error: ${a.error ?? b.error}` : a.arrival?.arrived === false || b.arrival?.arrived === false ? "the towns were not seen to arrive" : !sameView(a, b) ? `DIFFERENT VIEW, ${viewText(a)} → ${viewText(b)}` : null;
       if (why) out.push(`- ${id} #${run + 1} left out: ${why}`);
       else good.push([a, b]);
+      if (!why && tilesNote([a, b])) out.push(`- ${id} #${run + 1}: ${tilesNote([a, b])}`);
       if (!why && (a.noisy || b.noisy)) out.push(`- ${id} #${run + 1} noisy (${[a, b].filter((r) => r.noisy).map((r) => `${r.side}: load ${r.load.join(" → ")}${r.others ? `, ${othersText(r.others)}` : ""}`).join("; ")})`);
     }
     for (const [name, get] of Object.entries(metrics)) {

@@ -53,7 +53,7 @@ export const CAMERA = `
   // settled map until the heights under it stay the same. After 'limit' ms it
   // goes on as it is. 'posed' says which, and where the camera rests.
   let posed = null;
-  const pose = async (dx, dy, dz = 0, limit = 120000) => {
+  const pose = async (dx, dy, dz = 0, limit = window.__poseLimit ?? 120000) => {
     const t0 = performance.now();
     const left = () => Math.max(0, limit - (performance.now() - t0));
     put(dx, dy, dz);

@@ -626,8 +626,8 @@ c33e4c3 without these changes where it says so.
 Checked on a PC busy with a game, another project's GPU tests and other
 agents' tabs (GPU 32-95 %), so by counts and distances, not by times.
 
-- **The street pose** (68 m or 126 m from its target). Not the fine tiles, as
-  noted before: a trace showed the ground under the target at 1110.8 m
+- **The street pose** (68 m or 126 m from its target). In the one run traced
+  it was not the fine tiles, as noted before: it showed the ground under the target at 1110.8 m
   throughout. The town came in after the pose. Its platform
   (`towns.surfaceAt`) stood at 1275.6 m for some 17 s, then at 1159.3; the
   camera was lifted onto the first and never came down again, since
@@ -638,10 +638,11 @@ agents' tabs (GPU 32-95 %), so by counts and distances, not by times.
   Whoever orbits by hand while a town arrives is lifted too: a fault of the
   map, not of the bench (listed in open-map-work.md).
 - **`--compare`** refuses rows whose runs drew different views (distance by
-  over 2 m and 2 %, fine tiles by over 5 and a quarter). The tiles still
-  depend on the load at one camera: 30 fine ones after the street's full
-  warm-up on the busy PC, 53 on a quiet one, since fewer arrive while the
-  camera turns. Such a row is refused too.
+  over 2 m and 2 %, fine tiles wanted by over 3 and a quarter). How many are
+  in still depends on the load at one camera: 30 after the street's full
+  warm-up on the busy PC, 53 on a quiet one. Such a row is marked.
+- **No graphics device** («El mapa no pudo preparar los gráficos»), or one
+  lost while measuring, is the result's error now.
 - **`cambio-de-año`** waits for the towns' swap and the placing of their
   copies: 18.3 s after the switch that day (the old window was 12 s), 24,909
   moving copies before and 56,822 after, longest frame 134 ms.

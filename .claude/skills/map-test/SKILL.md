@@ -42,7 +42,8 @@ switch (freeze and memory over rounds of years).
 - `--compare bench/baseline.json` prints the change and exits 1 when frame
   time (mean or p95) is worse by over 10 % (`--threshold`), or when a row's
   runs drew different views (`DIFFERENT VIEW`: `camDistM` or the fine tiles
-  differ), which it doesn't compare;
+  wanted differ), which it doesn't compare. `FINE TILES DIFFER` marks a row
+  where fewer of them had come in: on a busy PC they lag behind the camera;
   `--save-baseline` writes a new baseline (commit it only after a quiet run).
 - To find a chunk position from the table, read the built chunk in
   .next/static/chunks at that character.
