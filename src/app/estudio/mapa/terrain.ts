@@ -361,6 +361,9 @@ const SKY_C = linear(SKY);
 const SEABED_SAND = linear("#cdb995");
 const SEABED_DEEP = linear("#203f52");
 const LAKE = linear("#5aaed6");
+/** The Mar Salado's floor: under its clear shelf the other's blue shone like a lamp. */
+const SALT_LAKE = linear("#55808c");
+const SILT = linear("#8d7f61");
 const RIVER = "#4a9fd0";
 const STOPS: [number, [number, number, number]][] = [
   [-400, linear("#c4b98a")],
@@ -493,6 +496,7 @@ export function paint(
     kindRiver = 255,
     coarseSea,
     normals,
+    shore,
   }: {
     fade: boolean;
     riverScale: number;
@@ -514,6 +518,10 @@ export function paint(
     // works out from it the relief shading painted into the colours, to take
     // it out again (webgpu/ground.ts `baked`).
     normals?: Uint8Array;
+    // The shore as the mesh draws it (shoreHeights): the paint follows it, or
+    // the samples the data calls sea lay on dry ground as an orange rim, and
+    // land painted green lay under a lake.
+    shore?: Float32Array | null;
   }
 ) {
   // The photo's color at a point (bilinear), into cr/cg/cb.
@@ -581,18 +589,13 @@ export function paint(
       if (kp) kp[ko + 3] = 255;
       const no = ((Hh - 1 - row) * W + col) * 2;
       if (np) np.set([128, 128], no);
-      if (m.waterAt(h, lat, lon)) {
-        if (inRift(lat, lon)) {
-          set(LAKE);
-          if (kp) kp[ko + 1] = 255;
-        } else {
-          const depth = Math.sqrt(clamp01(-(coarseSea ? Math.min(h, m.heightAt(lat, lon)) : h) / 2500));
-          set(SEABED_SAND);
-          mix(SEABED_DEEP, Math.min(1, depth * 1.6));
-          if (kp) kp[ko] = byte(0.1 + 0.9 * depth);
-        }
-        if (kp) kp[ko + 2] = 128;
-      } else {
+      const rift = inRift(lat, lon);
+      // How far this is the water's floor rather than land: by the shore's
+      // slope where there is one, easing in from just under the surface.
+      const s = shore ? shore[row * W + col] : NaN;
+      const under = (rift ? lakeTop(lat) : 0) - s;
+      const wet = s === s ? smoothstep(0.4, 1.4, under) : m.waterAt(h, lat, lon) ? 1 : 0;
+      if (wet < 1) {
         if (colors) {
           // The land as it looks from space (Blue Marble).
           photo(lat, lon);
@@ -627,6 +630,29 @@ export function paint(
         cg *= k;
         cb *= k;
         if (np) np.set([byte(-east / len / 2 + 0.5), byte(north / len / 2 + 0.5)], no);
+      }
+      // A lake's shelf is shallow and its water clear: the land's green shone
+      // through it as patches. It is bare silt from the waterline down.
+      if (rift && under > 0 && wet < 1) {
+        const silt = smoothstep(0, 0.4, under);
+        mix(SILT, silt);
+        if (kp) kp[ko + 2] += (128 - kp[ko + 2]) * silt;
+      }
+      if (wet > 0) {
+        if (kp) kp[ko + 2] += (128 - kp[ko + 2]) * wet;
+        if (rift) {
+          mix(lat > 32.3 ? LAKE : SALT_LAKE, wet);
+          if (kp) {
+            kp[ko + 1] = byte(wet);
+            // A mark well under any sea's: the shader keeps a lake's own colour here, not the rivers'.
+            kp[ko] = byte(0.045 * wet);
+          }
+        } else {
+          const depth = Math.sqrt(clamp01(-(coarseSea ? Math.min(h, m.heightAt(lat, lon)) : h) / 2500));
+          const deep = Math.min(1, depth * 1.6);
+          mix([0, 1, 2].map((c) => SEABED_SAND[c] + (SEABED_DEEP[c] - SEABED_SAND[c]) * deep) as [number, number, number], wet);
+          if (kp) kp[ko] = byte((0.1 + 0.9 * depth) * wet);
+        }
       }
       if (fade) mix(SKY_C, 1 - m.edgeFade(col, row, r));
       const o = (row * W + col) * 4;
@@ -672,6 +698,36 @@ export function paint(
 // (8 ha and more, there today) stay.
 const PUDDLE_SEA = 36e4; // m²
 const PUDDLE_LAKE = 5e4;
+/** The height a lake's drawn surface stands at (webgpu/water.ts LAKE_RAISE over its level). */
+const lakeTop = (lat: number) => LAKES[lat > 32.3 ? 0 : 1].level + 0.5;
+// Beside its pits the radar also left towers: 57 and 70 m high and one to
+// three samples wide on Tiro's flat cape, 127 m on the shore south of it, grey
+// cones to the eye. On the low coast north of Sinaí (its own mountains do
+// rise from the sea) a sample over three times the ground round it, with ten metres to spare,
+// takes that ground's height: some 60 samples on the finest tiles.
+const TOWER_LAT = 30.9;
+const TOWER_GROUND = 12;
+function fellTowers(r: Grid, data: Int16Array) {
+  const W = r.width;
+  const H = r.height;
+  if (r.lat[0] < TOWER_LAT) return;
+  const found: [number, number][] = [];
+  const round: number[] = [];
+  for (let j = 0; j < H; j++) {
+    const lat = r.lat[1] - ((j + 0.5) / H) * (r.lat[1] - r.lat[0]);
+    for (let i = 0; i < W; i++) {
+      const h = data[j * W + i];
+      if (h <= 20 || inRift(lat, r.lon[0] + ((i + 0.5) / W) * (r.lon[1] - r.lon[0]))) continue;
+      // Quick: some ground two samples off must be low.
+      if (Math.min(data[j * W + Math.max(0, i - 2)], data[j * W + Math.min(W - 1, i + 2)], data[Math.max(0, j - 2) * W + i], data[Math.min(H - 1, j + 2) * W + i]) > TOWER_GROUND) continue;
+      round.length = 0;
+      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) round.push(data[Math.max(0, Math.min(H - 1, j + b)) * W + Math.max(0, Math.min(W - 1, i + a))]);
+      const ground = round.sort((a, b) => a - b)[12];
+      if (ground <= TOWER_GROUND && h > 3 * ground + 10) found.push([j * W + i, Math.max(2, ground)]);
+    }
+  }
+  for (const [k, h] of found) data[k] = h;
+}
 const settled = new WeakSet<Int16Array>();
 /** Fills a fine tile's puddles in its heights, in place (once). */
 function fillPuddles(m: TerrainMath, r: Grid, data: Int16Array) {
@@ -682,12 +738,14 @@ function fillPuddles(m: TerrainMath, r: Grid, data: Int16Array) {
   // 1 the sea, 2 a lake's surface (and the shelf at its very height round it), 0 land or done.
   const wet = new Uint8Array(W * H);
   let some = false;
+  const latOf = (j: number) => r.lat[1] - ((j + 0.5) / H) * (r.lat[1] - r.lat[0]);
+  const lonOf = (i: number) => r.lon[0] + ((i + 0.5) / W) * (r.lon[1] - r.lon[0]);
   for (let j = 0; j < H; j++) {
-    const lat = r.lat[1] - ((j + 0.5) / H) * (r.lat[1] - r.lat[0]);
+    const lat = latOf(j);
     for (let i = 0; i < W; i++) {
       const h = data[j * W + i];
       if (h > 0) continue;
-      const lon = r.lon[0] + ((i + 0.5) / W) * (r.lon[1] - r.lon[0]);
+      const lon = lonOf(i);
       if (inRift(lat, lon)) {
         if (LAKES.some((l) => h <= l.level && lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1])) wet[j * W + i] = 2;
       } else if (m.waterAt(h, lat, lon)) wet[j * W + i] = 1;
@@ -695,6 +753,7 @@ function fillPuddles(m: TerrainMath, r: Grid, data: Int16Array) {
     }
   }
   if (!some) return;
+  if (wet.includes(1)) fellTowers(r, data);
   const cell = (((r.lon[1] - r.lon[0]) / W) * m.cos * KM_PER_DEGREE * 1000) * (((r.lat[1] - r.lat[0]) / H) * KM_PER_DEGREE * 1000);
   const patch: number[] = [];
   for (let k0 = 0; k0 < wet.length; k0++) {
@@ -708,7 +767,9 @@ function fillPuddles(m: TerrainMath, r: Grid, data: Int16Array) {
       const k = patch[q];
       const i = k % W;
       const j = (k / W) | 0;
-      if (i === 0 || j === 0 || i === W - 1 || j === H - 1) open = true;
+      // Cut by the tile's edge: it may be a corner of the sea. The coarse map
+      // says, the same to both tiles (land there: a puddle in two halves).
+      if (i === 0 || j === 0 || i === W - 1 || j === H - 1) open ||= kind === 2 || m.heightAt(latOf(j), lonOf(i)) <= 1;
       for (const n of [i > 0 ? k - 1 : -1, i < W - 1 ? k + 1 : -1, k - W, k + W])
         if (n >= 0 && n < wet.length && wet[n] === kind) {
           wet[n] = 0;
@@ -721,14 +782,58 @@ function fillPuddles(m: TerrainMath, r: Grid, data: Int16Array) {
   }
 }
 
-// --- The sea's shore on the fine tiles -------------------------------------------
+// --- The shores on the fine tiles ------------------------------------------------
 // The tiles say land or sea sample by sample, and the ground drops from 2 m
 // to -6 m between two of them: the shore followed the samples' squares, a
 // staircase of 30 m steps along Tiro and all the coast. Here the shore is the
 // middle line of the two, blurred together over a few samples: within that
 // belt the ground slopes from the land down under the sea (a beach).
+// The lakes the same: their surface and the metre over it, whole metres with
+// their noise, drew spikes and specks along the Mar de Galilea.
 const SHORE_BLUR = 2;
-/** Heights (metres) for the samples near the sea's shore, NaN elsewhere; null for a tile with no shore. */
+/**
+ * The small scraps in `a` (1 land, 0 water) go: specks of land in a lake
+ * (left to the blur they were dark shoals off Betsaida), and after the blur
+ * what it cut off, as an inlet whose neck closed. One cut by the tile's edge
+ * as in fillPuddles. `wet`, `dryTo`: what land and water become.
+ */
+function dropScraps(m: TerrainMath, r: Grid, data: Int16Array, a: Float32Array, wet: number, dryTo: number) {
+  const W = r.width;
+  const H = r.height;
+  const latOf = (j: number) => r.lat[1] - ((j + 0.5) / H) * (r.lat[1] - r.lat[0]);
+  const lonOf = (i: number) => r.lon[0] + ((i + 0.5) / W) * (r.lon[1] - r.lon[0]);
+  const cell = (((r.lon[1] - r.lon[0]) / W) * m.cos * KM_PER_DEGREE * 1000) * (((r.lat[1] - r.lat[0]) / H) * KM_PER_DEGREE * 1000);
+  const seen = new Uint8Array(W * H);
+  const patch: number[] = [];
+  for (let k0 = 0; k0 < a.length; k0++) {
+    if (seen[k0]) continue;
+    const dry = a[k0] >= 0.5;
+    patch.length = 0;
+    patch.push(k0);
+    seen[k0] = 1;
+    let open = false;
+    for (let q = 0; q < patch.length; q++) {
+      const k = patch[q];
+      const i = k % W;
+      const j = (k / W) | 0;
+      if (i === 0 || j === 0 || i === W - 1 || j === H - 1) open ||= dry || inRift(latOf(j), lonOf(i)) || m.heightAt(latOf(j), lonOf(i)) <= 1;
+      for (const n of [i > 0 ? k - 1 : -1, i < W - 1 ? k + 1 : -1, k - W, k + W])
+        if (n >= 0 && n < a.length && !seen[n] && a[n] >= 0.5 === dry) {
+          seen[n] = 1;
+          patch.push(n);
+        }
+    }
+    const rift = inRift(latOf((k0 / W) | 0), lonOf(k0 % W));
+    // Islets of the sea are real rocks: only the lakes' specks go.
+    if (open || (dry && !rift) || patch.length * cell > (rift ? PUDDLE_LAKE : PUDDLE_SEA)) continue;
+    for (const k of patch) {
+      a[k] = dry ? wet : dryTo;
+      const level = rift ? LAKES[data[k0] > -300 ? 0 : 1].level : 0;
+      data[k] = dry ? level - 1 : level + (rift ? 1 : 2);
+    }
+  }
+}
+/** Heights (metres) for the samples near a shore, NaN elsewhere; null for a tile with no shore. */
 const shoreOf = new WeakMap<Int16Array, { m: Float32Array | null }>();
 function shoreHeights(m: TerrainMath, r: Grid, data: Int16Array): Float32Array | null {
   const known = shoreOf.get(data);
@@ -742,14 +847,15 @@ function shoreHeights(m: TerrainMath, r: Grid, data: Int16Array): Float32Array |
     for (let i = 0; i < W; i++) {
       const h = data[j * W + i];
       const lon = r.lon[0] + ((i + 0.5) / W) * (r.lon[1] - r.lon[0]);
-      if (h > 0 || inRift(lat, lon) || !m.waterAt(h, lat, lon)) {
+      if (h > 0 || (inRift(lat, lon) ? !LAKES.some((l) => h <= l.level && lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]) : !m.waterAt(h, lat, lon))) {
         land[j * W + i] = 1;
         some++;
-      }
+      } else if (inRift(lat, lon)) data[j * W + i] = Math.min(h, LAKES[h > -300 ? 0 : 1].level - 1); // the lake's own height, not a sample's noise over it (painted as land)
     }
   }
   let out: Float32Array | null = null;
   if (some && some < W * H) {
+    dropScraps(m, r, data, land, 0, 1);
     // Two box blurs along the rows and the columns.
     const a = land.slice();
     const line = new Float32Array(Math.max(W, H));
@@ -765,12 +871,19 @@ function shoreHeights(m: TerrainMath, r: Grid, data: Int16Array): Float32Array |
           }
           for (let k = 0; k < length; k++) a[l * next + k * step] = line[k];
         }
+    dropScraps(m, r, data, a, 0.1, 0.6);
     out = new Float32Array(W * H).fill(NaN);
     for (let k = 0; k < a.length; k++) {
       const f = a[k];
       if (f < 0.001 || f > 0.999) continue;
       // The land's own height comes back within the belt; the sea's floor falls to its 6 m.
-      out[k] = f >= 0.5 ? (f - 0.5) * 2 * Math.max(data[k], 2) : (f - 0.5) * 2 * 6;
+      const lat = r.lat[1] - ((Math.floor(k / W) + 0.5) / H) * (r.lat[1] - r.lat[0]);
+      const lon = r.lon[0] + (((k % W) + 0.5) / W) * (r.lon[1] - r.lon[0]);
+      if (inRift(lat, lon)) {
+        // From the lake's drawn surface down to the data's flat lake, a metre and a half under it.
+        const top = lakeTop(lat);
+        out[k] = top + (f - 0.5) * 2 * (f >= 0.5 ? Math.max(data[k] - top, 1) : 1.5);
+      } else out[k] = f >= 0.5 ? (f - 0.5) * 2 * Math.max(data[k], 2) : (f - 0.5) * 2 * 6;
     }
   }
   shoreOf.set(data, { m: out });
@@ -812,7 +925,10 @@ const SWITCH = 240;
  * brown bar across the sea, or a ditch across the shore. There the sample
  * itself says which it is (both tiles have it), and skirts hide the rest.
  */
-const tileEdge = (m: TerrainMath, h: number, lat: number, lon: number) =>
+const tileEdge = (m: TerrainMath, h: number, lat: number, lon: number, shore: number) =>
+  // On a shore the shore's own height: easing to the coarse map bent the
+  // waterline at every tile, and dammed an inlet at Tiro into a pond.
+  shore === shore ? (inRift(lat, lon) ? m.yRift(shore) : m.yOf(shore)) :
   // (On a lake no higher than the lake: where the coarse map has a hillside there, the edge was a bar across the water.)
   inRift(lat, lon) ? (LAKES.some((l) => h <= l.level && lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]) ? Math.min(m.yRift(h), m.meshY(lat, lon)) : m.meshY(lat, lon)) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : Math.max(m.yOf(2), m.meshY(lat, lon));
 
@@ -841,7 +957,7 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
     const lon = lonOf(px);
     const h = data[py * r.width + px];
     const shore = coast ? coast[py * r.width + px] : NaN;
-    const y = inRift(lat, lon) ? m.yRift(h) : shore === shore ? m.yOf(shore) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
+    const y = inRift(lat, lon) ? m.yRift(shore === shore ? shore : h) : shore === shore ? m.yOf(shore) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
     // Flatten toward the faded edges, so no cliff shows against the sky.
     if (fade) return y * m.edgeFade(px, py, r);
     // A fine tile meets the coarser ground around it exactly at its edge,
@@ -850,7 +966,7 @@ function patch(m: TerrainMath, r: Grid, data: Int16Array, x0: number, x1: number
       const d = Math.min(px - x0, x1 - px, py - y0, y1 - py);
       if (d < blendEdge) {
         const t = d / blendEdge;
-        return tileEdge(m, h, lat, lon) * (1 - t) + y * t;
+        return tileEdge(m, h, lat, lon, shore) * (1 - t) + y * t;
       }
     }
     return y;
@@ -1050,11 +1166,11 @@ export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: In
       const lon = lonOf(px);
       const h = data[py * grid.width + px];
       const shore = coast ? coast[py * grid.width + px] : NaN;
-      let v = inRift(lat, lon) ? m.yRift(h) : shore === shore ? m.yOf(shore) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
+      let v = inRift(lat, lon) ? m.yRift(shore === shore ? shore : h) : shore === shore ? m.yOf(shore) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : m.yOf(Math.max(h, 2));
       const d = Math.min(px - 1, cols - px, py - 1, rows - py);
       if (d < 4) {
         const t = Math.max(0, d) / 4;
-        v = tileEdge(m, h, lat, lon) * (1 - t) + v * t;
+        v = tileEdge(m, h, lat, lon, shore) * (1 - t) + v * t;
       }
       base[py * grid.width + px] = v;
       const bed = m.bedDrop(lat, lon, v);
@@ -1067,14 +1183,14 @@ export function fineHeights(m: TerrainMath, f: FineRegion, key: string, data: In
 /** With its normal map (the ground's lighting, see paint). */
 export function buildFineTile(m: TerrainMath, f: FineRegion, key: string, data: Int16Array, rivers: Rivers, colors?: ColorGrid) {
   const { grid } = fineTile(f, key);
-  fillPuddles(m, grid, data);
-  const canvas = makeCanvas();
   // Rivers as wide on the ground as on the coarser maps.
   const detail = m.meta.regions.detail;
   const scale = (detail.lon[1] - detail.lon[0]) / detail.width / ((f.lon[1] - f.lon[0]) / f.width);
+  fillPuddles(m, grid, data);
+  const canvas = makeCanvas();
   const kind = makeCanvas();
   const normals = new Uint8Array(grid.width * grid.height * 2);
-  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: RIVER_SCALE * scale, z: 2, colors, kind, coarseSea: true, normals });
+  paint(m, grid, data, canvas, rivers, { fade: false, riverScale: RIVER_SCALE * scale, z: 2, colors, kind, coarseSea: true, normals, shore: shoreHeights(m, grid, data) });
   return { canvas, kind, normals, chunk: fineTileMesh(m, f, key, data), heights: fineHeights(m, f, key, data) };
 }
 
