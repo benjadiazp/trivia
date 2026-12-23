@@ -32,12 +32,33 @@ export type SceneLabelsDeps = {
   selectTerritory: (id: string) => void;
   /** The name of the territory at a point of the scene, if one is drawn there. */
   territoryAt: (x: number, z: number) => string | null;
+  /** Whether a point of the scene is sea, a lake or a river. */
+  isWater: (x: number, z: number) => boolean;
+  /** A journey's name on its line was tapped. */
+  selectRoute: (id: string) => void;
+};
+
+/** A journey's line on the map, for its name: the segments' ends (x, y, z twice each), as they stand now. */
+export type RouteName = { id: string; name: string; color: string; recent: number; ends: () => ArrayLike<number> };
+
+/**
+ * About how wide each land is (km) and how long each river is: named by
+ * default while it fills a good part of the view, as the towns' names are.
+ */
+const LAND_KM: Record<string, number> = { empire: 600, kingdom: 90, province: 70, tribe: 35, people: 35 };
+const FEATURE_KM: Record<string, number> = { mesopotamia: 600, libano: 120, galilea: 60, "samaria-region": 60, judea: 80, canaan: 200, jordan: 110, nilo: 900, eufrates: 700, tigris: 600 };
+/** More points of the great rivers their name can stand at (lat, lon): one is in view wherever the river crosses it. */
+const RIVER_SPOTS: Record<string, [number, number][]> = {
+  jordan: [[32.5, 35.56], [32.1, 35.53], [31.9, 35.55]],
+  nilo: [[28.1, 30.76], [25.7, 32.64], [24.98, 32.87]],
+  eufrates: [[36.83, 38.02], [35.95, 39.02], [33.64, 42.82], [32.54, 44.42]],
+  tigris: [[36.35, 43.13], [33.3, 44.4], [32.5, 45.82]],
 };
 
 export function createSceneLabels(deps: SceneLabelsDeps) {
   const { container, canvas, camera, controls, labels, labelList, places, importance, project, groundY, requestRender } = deps;
   const { x0, z0, perLat, perLon } = deps.frame;
-  const { pillSpec, dotSpec, textSpec, modernSpec, spanLook, DOT_SCALE, unit, dotUnit, ...looks } = createLabelLooks(container);
+  const { pillSpec, dotSpec, textSpec, modernSpec, routeSpec, spanLook, DOT_SCALE, unit, dotUnit, ...looks } = createLabelLooks(container);
   // --- Places ------------------------------------------------------------------
   // Places are kept on the ground, so the camera frames the town itself.
   // Their names float above it by an amount that follows the zoom: high
@@ -46,7 +67,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   const placePosition = new Map<string, THREE.Vector3>();
   let labelLift = 0.05;
   /** `x`, `y`: where it falls on the screen in this placing; `below`: its name stands under its dot; `covered`: under another's name. */
-  type Marker = { id: string; object: LabelAnchor; alpha: number; dotAlpha: number; x: number; y: number; onScreen: boolean; covered: boolean; below: boolean; dx: number; label: HTMLElement; width: number; name: string; importance: number; state: string; region: boolean };
+  type Marker = { id: string; object: LabelAnchor; alpha: number; dotAlpha: number; x: number; y: number; onScreen: boolean; covered: boolean; thin: boolean; below: boolean; dx: number; label: HTMLElement; width: number; name: string; importance: number; state: string; region: boolean };
   // Something the names show changed (placeLabels then places them again).
   let labelsDirty = true;
   const markers = new Map<string, Marker>();
@@ -73,12 +94,12 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const object = new LabelAnchor(el);
     object.position.copy(position).setY(position.y + labelLift);
     labelList.append(el);
-    markers.set(place.id, { id: place.id, object, label, alpha: 0, dotAlpha: 0, x: 0, y: 0, onScreen: false, covered: false, below: false, dx: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0, state: "idle", region: place.kind === "region" });
+    markers.set(place.id, { id: place.id, object, label, alpha: 0, dotAlpha: 0, x: 0, y: 0, onScreen: false, covered: false, thin: false, below: false, dx: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0, state: "idle", region: place.kind === "region" });
   }
 
   // Seas, rivers, deserts and lands: quieter names, no marker, and only where
   // no city's name already is.
-  type FeatureLabel = { object: LabelAnchor; alpha: number; width: number; feature: (typeof features)[number] };
+  type FeatureLabel = { object: LabelAnchor; alpha: number; width: number; feature: (typeof features)[number]; spots: THREE.Vector3[]; spot: number };
   const featureLabels: FeatureLabel[] = features.map((feature) => {
     const el = document.createElement("span");
     el.className = styles.feature;
@@ -89,7 +110,11 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const object = new LabelAnchor(el);
     object.position.set(p.x, Math.max(0, groundY(feature.lat, feature.lon)) + labelLift, p.y);
     labelList.append(el);
-    return { object, alpha: 0, width: 0, feature };
+    const spots = (RIVER_SPOTS[feature.id] ?? []).map(([lat, lon]) => {
+      const q = project(lat, lon);
+      return new THREE.Vector3(q.x, Math.max(0, groundY(lat, lon)) + labelLift, q.y);
+    });
+    return { object, alpha: 0, width: 0, feature, spots: [object.position, ...spots], spot: 0 };
   });
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
   // the Bible's. Shown only in that mode.
@@ -144,7 +169,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     // Traconítide»): with the parts' own names on the map it says nothing new.
     const parts = l.name.split(/, | [ye] /);
     const whole = parts.length > 1 && parts.every((p) => TERRITORY_LABELS.some((o) => o.name === p && o.from <= l.from && o.until >= l.until));
-    return { object, alpha: 0, width: 0, name: l.name, rank, from: l.from, until: l.until, at: [l.at[0], l.at[1]] as [number, number], id, whole };
+    return { object, alpha: 0, width: 0, name: l.name, rank, from: l.from, until: l.until, at: [l.at[0], l.at[1]] as [number, number], id, whole, km: LAND_KM[l.kind] ?? 35 };
   });
 
   // Seas first, then lands, deserts, lakes and rivers.
@@ -188,12 +213,17 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   };
   const EMPIRES = new Set(TERRITORIES.filter((t) => t.kind === "empire").map((t) => t.name));
   /** If the ground at a point of the screen, at the height being looked at, is this territory's. */
-  const groundIs = (name: string | null, px: number, py: number, w: number, h: number) => {
+  const groundIs = (name: string | null, px: number, py: number, w: number, h: number) => underPoint(px, py, w, h, (x, z) => deps.territoryAt(x, z) === name);
+  const underPoint = (px: number, py: number, w: number, h: number, ask: (x: number, z: number) => boolean) => {
     projected.set((px / w) * 2 - 1, 1 - (py / h) * 2, 0.5).unproject(camera).sub(camera.position);
     if (projected.y > -1e-5) return false;
     const t = (controls.target.y - camera.position.y) / projected.y;
-    return deps.territoryAt(camera.position.x + projected.x * t, camera.position.z + projected.z * t) === name;
+    return ask(camera.position.x + projected.x * t, camera.position.z + projected.z * t);
   };
+  /** If a name in the middle of these pixels would lie over water, all or part of it. */
+  const overWater = (px: number, py: number, half: number, w: number, h: number) => [-0.9, -0.45, 0, 0.45, 0.9].some((k) => underPoint(px + half * k, py, w, h, deps.isWater));
+  /** Aside, in halves of the name: a people with no borders is one point, by the coast half its name lay over the sea. */
+  const OFF_WATER = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2];
   const nationShifts = new WeakMap<object, { right: number; down: number }>();
   const shifts = new WeakMap<object, number>();
   /** The territories, and the lands that are places (Egipto), named on the screen now: nothing is named twice. */
@@ -250,12 +280,22 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     nameBoxes.push(x0, y0, x1, y1);
     return true;
   };
+  /** The most important places in view (by the screen's width) are named before the lands; the lands before the rest. */
+  const firstPlaces = (w: number) => Math.max(3, Math.min(8, Math.round(w / u / 180)));
+  /** From here (80 km) the dots with no name thin out: this far apart at least (pixels), by what they are. */
+  const THIN_FAR = 8;
+  const APART: Record<string, number> = { idle: 64, past: 36 };
+  // The journeys' names on their lines (none while a story is open).
+  type RouteLabel = RouteName & { alpha: number; at: number; anchor: THREE.Vector3; shown: boolean };
+  let routeNames: RouteLabel[] = [];
+  /** Kept this far from the other journeys' lines if it can (pixels), to say which one it names. */
+  const ROUTE_APART = 90;
   const RANK: Record<string, number> = { selected: 4, active: 3, past: 1, idle: 0, hidden: -1 };
   const projected = new THREE.Vector3();
   const grid = createScreenGrid();
   let lastLabels = 0;
   let hoverId: string | null = null;
-  type Hit = { x0: number; y0: number; x1: number; y1: number; kind: "place" | "territory"; id: string; title: string };
+  type Hit = { x0: number; y0: number; x1: number; y1: number; kind: "place" | "territory" | "route"; id: string; title: string };
   let hits: Hit[] = [];
   // A name behind a hill is hidden whole (and fades), not cut by the hill
   // pixel by pixel: the line from the eye to its point is checked against the
@@ -419,12 +459,27 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     // own, a little up or down where one of those is in the way.
     const nation = territoriesOn ? 1 : 0.3 + 0.6 * THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 1.5, 6);
     let nationsPlaced = !territoriesOn;
-    const placeOthers = (first: boolean) => {
-      if (first) nationsPlaced = true;
+    // How many pixels a km takes in the middle of the view: a land that
+    // fills a good part of it is named before the lesser towns ("lead").
+    const far = camera.position.distanceTo(controls.target);
+    const pxPerKm = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(far, 0.01)) / 10;
+    const fills = (km: number, wide: number) => km * pxPerKm > wide * 1.3 && km * pxPerKm < h * 1.5;
+    const led = new Set<object>();
+    let keepers: Marker[] = [];
+    /** Lets a land's name stand here: off the first places and what a story tells of; `clear`, off every dot. */
+    const mayCover = (box: readonly [number, number, number, number], clear: boolean) =>
+      !markerOrder.some(([, o]) => o.onScreen && !o.covered && dotUnder(o, ...box) && (clear || (RANK[o.state] ?? 0) > (storyOpen ? RANK.idle : RANK.past) || keepers.includes(o)));
+    const coverDots = (box: readonly [number, number, number, number]) => {
+      for (const [, o] of markerOrder) if (o.onScreen && dotUnder(o, ...box)) o.covered = true;
+    };
+    const placeOthers = (pass: "strong" | "lead" | "rest") => {
+      if (pass === "strong") nationsPlaced = true;
       for (const { f, modern: isModern, kind, key } of otherOrder) {
         const id = (f as { id?: string | null }).id;
         const strong = territoriesOn && !isModern && !!id;
-        if (strong !== first) continue;
+        if (strong !== (pass === "strong") || led.has(f)) continue;
+        const lead = pass === "lead";
+        if (lead && (isModern || territoriesOn)) continue;
         screenOf(f.object.position);
         const x = sx;
         const y = sy;
@@ -432,10 +487,15 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         const k = strong ? TERRITORY_SCALE : 1;
         const half = sprite ? (sprite.w / 2) * k : 0;
         let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !hiddenByHill(f.object, now);
+        if (lead && !fills((f as { km: number }).km, half * 2)) continue;
         let dx = 0;
         let dy = 0;
         // Not twice: the parts of a land with the whole, or Egipto the kingdom by Egipto the place.
         if (show && !strong && !isModern && ((!territoriesOn && (f as { whole?: boolean }).whole) || namedLands.has(f.name))) show = false;
+        // A land that is a place too (Egipto): that name comes, with its pill.
+        // A people the maps write at two spots (los heveos): once is enough.
+        if (show && !strong && !isModern && named.has(f.name)) show = false;
+        if (show && lead && markerOrder.some(([, o]) => o.region && o.onScreen && o.name === f.name)) show = false;
         if (show && sprite && !isModern) {
           // Where it was last first, so it doesn't jump about as the view moves.
           const was = nationShifts.get(f) ?? SHIFTS[0];
@@ -453,21 +513,33 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
             const tall = 11 * k * u;
             // Whole or not at all: cut by the edge, it can't be read.
             if (cx < half - 6 || cx > w - half + 6 || y + at < tall || y + at > h - tall) return false;
-            if ((d.right || (d.down && drawn())) && !groundIs(f.name, cx, y + at, w, h)) return false;
+            if (drawn() ? (d.right || d.down) && !groundIs(f.name, cx, y + at, w, h) : clear && !lead && !strong && overWater(cx, y + at, half, w, h)) return false;
             const box = [cx - half + 2, y + at - tall, cx + half - 2, y + at + tall] as const;
-            if (clear && markerOrder.some(([, o]) => o.onScreen && !o.covered && dotUnder(o, ...box))) return false;
+            if (lead ? !mayCover(box, clear) : clear && strong && !mayCover(box, true)) return false;
+            if (lead && !drawn() && overWater(cx, y + at, half, w, h)) return false;
             if (!takeName(...box)) return false;
-            if (strong) for (const [, o] of markerOrder) if (o.onScreen && dotUnder(o, ...box)) o.covered = true;
+            if (strong || lead) coverDots(box);
             return true;
           };
-          const tries = [was, ...SHIFTS];
-          const d = (strong ? (tries.find((t) => spot(t, true)) ?? ASIDE.find((t) => spot(t, true))) : undefined) ?? tries.find((t) => spot(t, false));
+          // With no borders, back to its own point as soon as that is dry.
+          const tries = drawn() ? [was, ...SHIFTS] : [...(was.right ? [] : [was]), ...SHIFTS, ...(was.right ? [was] : []), ...OFF_WATER.map((k) => ({ right: (half * k) / u, down: 0 }))];
+          const aside = lead && !drawn() ? [] : ASIDE;
+          const d =
+            (strong || lead || !drawn() ? tries.find((t) => spot(t, true)) : undefined) ??
+            // A lead land rather over a lesser dot than far from its middle.
+            (lead ? tries.find((t) => spot(t, false)) : undefined) ??
+            (strong || lead ? aside.find((t) => spot(t, true)) : undefined) ??
+            (drawn() || lead ? tries : SHIFTS).find((t) => spot(t, false));
+          // Later then, where the towns leave it room.
+          if (lead && !d) continue;
           show = d !== undefined;
           nationShifts.set(f, d ?? was);
           dx = (d ?? was).right * u;
           dy = (d ?? was).down * u;
           if (show) named.add(f.name);
         } else if (show && sprite) show = x > half - 6 && x < w - half + 6 && takeName(x - half + 2, y - 11 * u, x + half - 2, y + 11 * u);
+        if (lead && !show) continue;
+        if (lead) led.add(f);
         const value = show ? "1" : "0";
         if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
         f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
@@ -477,6 +549,73 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         }
       }
     };
+    // Whose line each is: outside a story nothing said it. Last of all, on a
+    // free stretch of the line away from the others, and only a few.
+    const placeRoutes = () => {
+      const most = Math.max(3, Math.min(10, Math.round((w * h) / (u * u) / 120000)));
+      let shown = 0;
+      const on = far > REGION_NEAR && !storyOpen;
+      // Every fourth end of each line's segments, on the screen: x, y (NaN out of view).
+      const paths = on
+        ? routeNames.map((r) => {
+            const e = r.ends();
+            const out: number[] = [];
+            for (let i = 0; i + 2 < e.length; i += 24) {
+              screenOf(projected.set(e[i], e[i + 1], e[i + 2]));
+              if (sz < 1 && sx > 0 && sx < w && sy > 0 && sy < h) out.push(sx, sy);
+              else out.push(NaN, NaN);
+            }
+            return out;
+          })
+        : [];
+      routeNames.forEach((r, n) => {
+        const sprite = on && shown < most ? labels.sprite(`r|${r.name}|${r.color}`, () => routeSpec(r.name, r.color)) : null;
+        const path = paths[n];
+        r.shown = false;
+        if (sprite) {
+          const half = sprite.w / 2;
+          const tall = sprite.h / 2;
+          const free = (i: number) => {
+            const x = path[i * 2];
+            const y = path[i * 2 + 1];
+            return x > half + 2 && x < w - half - 2 && y > tall + 2 && y < h - tall - 2 && grid.free([x - half, y - tall, x + half, y + tall]);
+          };
+          let best = r.at >= 0 && r.at * 2 < path.length && free(r.at) ? r.at : -1;
+          if (best < 0) {
+            let score = -1;
+            for (let i = 0; i * 2 < path.length; i++) {
+              if (!free(i)) continue;
+              let near = ROUTE_APART * u;
+              paths.forEach((o, k) => {
+                if (k !== n) for (let j = 0; j < o.length; j += 2) near = Math.min(near, Math.hypot(o[j] - path[i * 2], o[j + 1] - path[i * 2 + 1]) || near);
+              });
+              if (near > score) {
+                score = near;
+                best = i;
+              }
+            }
+            // On a stretch several share it would say nothing.
+            if (score < 14 * u) best = -1;
+          }
+          if (best >= 0) {
+            const x = path[best * 2];
+            const y = path[best * 2 + 1];
+            if (takeName(x - half, y - tall, x + half, y + tall)) {
+              r.shown = true;
+              shown++;
+              r.at = best;
+              nextHits.push({ x0: x - half, y0: y - tall, x1: x + half, y1: y + tall, kind: "route", id: r.id, title: `Historia: ${r.name}` });
+            }
+          }
+          if (r.at >= 0) {
+            const e = r.ends();
+            r.anchor.set(e[r.at * 24], e[r.at * 24 + 1], e[r.at * 24 + 2]);
+          }
+        }
+        r.alpha = fade(r.alpha, r.shown ? 1 : 0, 0.2);
+        if (sprite && r.alpha > 0 && r.at >= 0) queue(r.anchor, sprite, 0, 0, r.alpha);
+      });
+    };
     for (const [, m] of markerOrder) {
       screenOf(m.object.position);
       m.x = sx;
@@ -484,6 +623,61 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       m.covered = false;
       m.onScreen = sz < 1 && sx > 0 && sx < w && sy > 0 && sy < h + 10 && !hiddenByHill(m.object, now);
     }
+    keepers = markerOrder.filter(([, m]) => m.onScreen).slice(0, firstPlaces(w)).map(([, m]) => m);
+    // Seas, lakes, rivers, deserts and lands. "lead": the lands and rivers
+    // that fill the view, before the lesser towns; a land's name may cover a
+    // few of their dots then, a river's may not (its own line is there).
+    const placeFeatures = (lead: boolean) => {
+      for (const { f, key } of featureOrder) {
+        if (led.has(f)) continue;
+        const kind = f.feature.kind;
+        if (lead && kind !== "river" && (kind !== "region" || territoriesOn)) continue;
+        const sprite = labels.sprite(key, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
+        if (lead && !(sprite && fills(FEATURE_KM[f.feature.id] ?? 0, sprite.w))) continue;
+        // Not twice: Galilea the land under Galilea the territory.
+        const free = !named.has(f.feature.name);
+        const was = shifts.get(f) ?? 0;
+        let dy: number | undefined;
+        if (free && sprite)
+          for (const i of [f.spot, ...f.spots.keys()]) {
+            screenOf(f.spots[i]);
+            const x = sx;
+            const y = sy;
+            // Whole or not at all: cut by the edge of the screen, it can't be read.
+            if (!(sz < 1 && y > 0 && y < h && x > sprite.w / 2 - 6 && x < w - sprite.w / 2 + 6) || hiddenByHill(f.object, now)) continue;
+            const fits = (d: number, clear: boolean) => {
+              const box = [x - sprite.w / 2 + 2, y + (d - 11) * u, x + sprite.w / 2 - 2, y + (d + 11) * u] as const;
+              if (lead && !mayCover(box, clear || kind === "river")) return false;
+              if (!takeName(...box)) return false;
+              if (lead) coverDots(box);
+              return true;
+            };
+            const at = lead ? [was, ...FEATURE_SHIFTS, 40, -40] : [was, ...FEATURE_SHIFTS];
+            dy = (lead ? at.find((d) => fits(d, true)) : undefined) ?? at.find((d) => fits(d, false));
+            if (dy === undefined) continue;
+            f.spot = i;
+            shifts.set(f, dy);
+            break;
+          }
+        const show = dy !== undefined;
+        if (lead && !show) continue;
+        if (lead) {
+          led.add(f);
+          named.add(f.feature.name);
+        }
+        const value = show ? "1" : "0";
+        if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
+        f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
+        const a = f.alpha * 0.9;
+        if (sprite && a > 0) queue(f.spots[f.spot], sprite, 0, (dy ?? was) * u, a);
+      }
+    };
+    let leadPlaced = false;
+    const placeLead = () => {
+      leadPlaced = true;
+      placeOthers("lead");
+      placeFeatures(true);
+    };
     let crowdPlaced = false;
     for (let rank = 0; rank < markerOrder.length; rank++) {
       const [id, m] = markerOrder[rank];
@@ -491,7 +685,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         crowdPlaced = true;
         for (let i = 0; i < crowd.length; i += 4) grid.block([crowd[i], crowd[i + 1], crowd[i + 2], crowd[i + 3]]);
       }
-      if (!nationsPlaced && (RANK[m.state] ?? 0) < (storyOpen ? RANK.past : RANK.active)) placeOthers(true);
+      if (!nationsPlaced && (RANK[m.state] ?? 0) < (storyOpen ? RANK.past : RANK.active)) placeOthers("strong");
+      if (!leadPlaced && (RANK[m.state] ?? 0) < (storyOpen ? RANK.past : RANK.active) && !keepers.includes(m) && m.onScreen) placeLead();
       const { x, y, onScreen } = m;
       const pill = onScreen ? labels.sprite(keysOf(m).pill, () => pillSpec(m.name, m.state)) : null;
       let show = false;
@@ -550,6 +745,21 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       queue(m.object.position, pill, m.dx, (y0 + y1) / 2 - y, m.alpha);
       if (m.alpha > 0.5) nextHits.push({ x0: x + m.dx - pill.w / 2, y0, x1: x + m.dx + pill.w / 2, y1, kind: "place", id, title: m.object.element.title });
     }
+    if (!leadPlaced) placeLead();
+    // From afar the dots with no name crowd round the towns that have one
+    // and say nothing: the least important go, and come back on the way
+    // down, with their names. (A few pixels less apart for one already out:
+    // it doesn't blink as the view moves.)
+    if (far > THIN_FAR) {
+      const kept: Marker[] = [];
+      for (const [, m] of markerOrder) {
+        if (!m.onScreen || m.covered) continue;
+        const least = m.object.element.dataset.label === "1" || (storyOpen && m.state === "past") ? 0 : (APART[m.state] ?? 0) * dotU * (m.thin ? 1 : 0.85);
+        m.thin = least > 0 && kept.some((o) => Math.hypot(o.x - m.x, o.y - m.y) < least);
+        if (m.thin) m.covered = true;
+        else kept.push(m);
+      }
+    }
     // The dots a name covers are gone from the map for now: half a dot
     // beside a name says nothing. The rest stay, and the names after this
     // keep off them (they have no pill: over a dot their letters are lost).
@@ -567,7 +777,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       nextHits.push({ x0: x - 7 * dotU, y0: y - 3 - 7 * dotU, x1: x + 7 * dotU, y1: y - 3 + 7 * dotU, kind: "place", id: m.id, title: m.object.element.title });
     }
     // With no place left to give way, the territories' names still go here.
-    if (!nationsPlaced) placeOthers(true);
+    if (!nationsPlaced) placeOthers("strong");
     // Close down, the name's own spot is often out of view: the territory in
     // the middle of the view is named there, just over or under what is
     // being looked at, where the ground is still its own.
@@ -582,31 +792,9 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         if (sprite && dy !== undefined) queue(controls.target, sprite, 0, dy * u, 1, TERRITORY_SCALE);
       }
     }
-    placeOthers(false);
-    for (const { f, key } of featureOrder) {
-      screenOf(f.object.position);
-      const x = sx;
-      const y = sy;
-      const kind = f.feature.kind;
-      const sprite = labels.sprite(key, () => textSpec(f.feature.name, spanLook(styles.feature, kind)));
-      // Not twice: Galilea the land under Galilea the territory.
-      let show = sz < 1 && x > 0 && x < w && y > 0 && y < h && !named.has(f.feature.name) && !hiddenByHill(f.object, now);
-      const was = shifts.get(f) ?? 0;
-      let dy: number | undefined = was;
-      if (show && sprite) {
-        // Whole or not at all: cut by the edge of the screen, it can't be read.
-        const whole = x > sprite.w / 2 - 6 && x < w - sprite.w / 2 + 6;
-        const fits = (d: number) => whole && takeName(x - sprite.w / 2 + 2, y + (d - 11) * u, x + sprite.w / 2 - 2, y + (d + 11) * u);
-        dy = fits(was) ? was : FEATURE_SHIFTS.find(fits);
-        show = dy !== undefined;
-        if (show) shifts.set(f, dy!);
-      }
-      const value = show ? "1" : "0";
-      if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
-      f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
-      const a = f.alpha * 0.9;
-      if (sprite && a > 0) queue(f.object.position, sprite, 0, (dy ?? was) * u, a);
-    }
+    placeOthers("rest");
+    placeFeatures(false);
+    placeRoutes();
     // The least important first, so the important ones lie on top; the dots
     // under all the names, or a dot without a name would cut another's letters.
     for (const dots of [true, false])
@@ -632,7 +820,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const x = cx - r.left;
     const y = cy - r.top;
     let best: Hit | null = null;
-    for (const hit of hits) if (x >= hit.x0 && x <= hit.x1 && y >= hit.y0 && y <= hit.y1 && (!best || (best.kind === "territory" && hit.kind === "place"))) best = hit;
+    for (const hit of hits) if (x >= hit.x0 && x <= hit.x1 && y >= hit.y0 && y <= hit.y1 && (!best || (best.kind !== "place" && hit.kind === "place"))) best = hit;
     return best;
   };
   let overName = false;
@@ -673,6 +861,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     if (!hit) return;
     nameTap = e;
     if (hit.kind === "place") deps.pick(hit.id);
+    else if (hit.kind === "route") deps.selectRoute(hit.id);
     else deps.selectTerritory(hit.id);
   };
   const onNameLeave = () => {
@@ -735,6 +924,13 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     set territoriesOn(on: boolean) {
       territoriesOn = on;
     },
+    /** The journeys' lines to name (none: a story or a person is followed). */
+    setRoutes(list: RouteName[]) {
+      const was = new Map(routeNames.map((r) => [r.id, r]));
+      // The latest first: the one the year tells of.
+      routeNames = [...list].sort((a, b) => b.recent - a.recent).map((r) => ({ alpha: 0, at: -1, anchor: new THREE.Vector3(), shown: false, ...was.get(r.id), ...r }));
+      labelsDirty = true;
+    },
     set storyOpen(on: boolean) {
       storyOpen = on;
       labelsDirty = true;
@@ -754,6 +950,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         places: on([...markers.values()]),
         features: on(featureLabels),
         lands: on([...modernLabels, ...borderLabels]),
+        routes: routeNames.filter((r) => r.shown).map((r) => r.name),
         bareDots: bareDots.length / 2,
         atlas: labels.stats(),
       };

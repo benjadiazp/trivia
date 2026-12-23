@@ -285,7 +285,7 @@ export default function BibleMap() {
     if (!scene) return;
     const reached = (steps: { when: number }[]) => steps.filter((s) => s.when <= year).length - 1;
     // The creative days aren't a journey over the land: no route.
-    const routes = journeys.filter((j) => j.id !== CREATION_JOURNEY).map((j) => {
+    const routes: Parameters<typeof scene.setRoutes>[0] = journeys.filter((j) => j.id !== CREATION_JOURNEY).map((j) => {
       const steps = events.filter((e) => e.journey === j.id).sort((a, b) => (a.step ?? 0) - (b.step ?? 0));
       return {
         id: j.id,
@@ -293,6 +293,9 @@ export default function BibleMap() {
         points: steps.map((s) => s.place),
         visibleSegments: j.id === journeyId ? step : Math.max(0, reached(steps)),
         emphasis: j.id === journeyId,
+        // Whose line it is, outside a story (sceneLabels.ts), the latest first.
+        name: journeyId ? undefined : j.title,
+        recent: steps[Math.max(0, reached(steps))]?.when ?? 0,
       };
     });
     if (personId && !journeyId) {
@@ -548,6 +551,11 @@ export default function BibleMap() {
     setStoriesPlace(null);
     chooseJourney(id);
   };
+  // A tap on a journey's name, on its line, opens it (every render: it closes over the state).
+  useEffect(() => {
+    sceneRef.current?.onRoute(chooseStory);
+  });
+
 
   const closeCard = useCallback(() => {
     setPicked(null);

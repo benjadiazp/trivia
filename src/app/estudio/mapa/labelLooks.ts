@@ -112,6 +112,33 @@ export function createLabelLooks(container: HTMLElement) {
       },
     };
   };
+  // A journey's name on its line: a smaller pill with a stripe of the line's colour.
+  const routeSpec = (name: string, color: string): SpriteSpec => {
+    const l = markerLook("past");
+    const stripe = Math.round(l.size * 0.5);
+    const pad = Math.round(l.size * 0.46);
+    const pw = Math.ceil(textWidth(name, l.font, l.spacing)) + pad * 2 + stripe;
+    const ph = Math.round(l.line) + 2;
+    return {
+      w: pw + 4,
+      h: ph + 4,
+      draw(ctx) {
+        withShadow(ctx, { color: "rgba(0,0,0,0.2)", x: 0, y: 1, blur: 2 });
+        ctx.fillStyle = "#ffffff";
+        roundRect(ctx, 2, 1, pw, ph, 3);
+        ctx.fill();
+        withShadow(ctx, null);
+        ctx.fillStyle = color;
+        roundRect(ctx, 2, 1, stripe, ph, 2);
+        ctx.fill();
+        ctx.font = l.font;
+        ctx.textBaseline = "middle";
+        // Dark like the places' names: orange or sky blue on white can't be read from a sofa.
+        ctx.fillStyle = l.color;
+        ctx.fillText(name, 2 + stripe + pad, 1 + ph / 2 + 0.5);
+      },
+    };
+  };
   // The dot under a place's name, by state (.dot): 10 px, a white ring.
   const DOT_COLOR: Record<string, string> = { idle: "#a78bfa", past: "#7c3aed", active: "#f59e0b", selected: "#e11d48" };
   const DOT_SCALE: Record<string, number> = { active: 1.5, selected: 1.7 };
@@ -199,6 +226,7 @@ export function createLabelLooks(container: HTMLElement) {
     dotSpec,
     textSpec,
     modernSpec,
+    routeSpec,
     spanLook,
     DOT_SCALE,
     unit,

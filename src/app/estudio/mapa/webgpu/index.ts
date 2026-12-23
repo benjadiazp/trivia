@@ -52,8 +52,22 @@ class RouteLineMaterial extends THREE.Line2NodeMaterial {
 }
 
 /** A journey's arc as a wide line (scene.ts setRoutes): Line2 with its node material. */
-export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) =>
-  new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], new RouteLineMaterial(look)) as unknown as import("three").Object3D;
+export const routeLine = (geometry: LineGeometry, look: { color: string; linewidth: number; transparent: boolean; opacity: number; fog: boolean }) => {
+  const material = new RouteLineMaterial(look);
+  const line = new Line2(geometry as unknown as ConstructorParameters<typeof Line2>[0], material);
+  // three takes the pass's own height for the canvas's: drawn into a smaller
+  // target (post.ts: a third of the pixels on a phone), a line of 2 came out
+  // some 6 wide. As thick as asked, whatever the pass's size.
+  const own = line.onBeforeRender as unknown as (renderer: THREE.WebGPURenderer) => void;
+  const size = new THREE.Vector2();
+  line.onBeforeRender = (...a) => {
+    const renderer = a[0] as unknown as THREE.WebGPURenderer;
+    own.call(line, renderer);
+    const target = renderer.getRenderTarget();
+    material.linewidth = look.linewidth * (target ? target.height / renderer.getDrawingBufferSize(size).y : 1);
+  };
+  return line as unknown as import("three").Object3D;
+};
 export { createGpuWater } from "./water";
 export { asyncDraws } from "./asyncPipelines";
 export { createPickGlow } from "./pickGlow";
@@ -86,24 +100,10 @@ export async function createRenderer(timing: boolean) {
   releaseWithGeometry(renderer);
   keepPipelines(renderer);
   shareShaders(renderer);
+  freshFramebufferCopy();
   return renderer;
 }
 
-/**
- * three r187 frees a geometry's GPU buffers on `geometry.dispose()`, but the
- * render object of each mesh that drew it (its pipeline, bindings, and the
- * geometry with all its arrays) stays in the renderer until the mesh or the
- * material is disposed. The map rebuilds the towns' streets, monuments and
- * walls and the road strips on every year change, on materials that live as
- * long as the map, so each change kept the old meshes' arrays: the JS heap,
- * after a forced collection, grew 40-90 MB every round of five years
- * (bench:mapa's year switch) while the GPU memory stayed flat. Here a geometry's dispose also lets go of the render
- * objects drawing it; a mesh drawn again gets a new one (its pipeline is
- * cached, keepPipelines), as three did before.
-  freshFramebufferCopy();
- */
-function releaseWithGeometry(renderer: THREE.WebGPURenderer) {
-  type RO = { geometry: THREE.EventDispatcher<{ dispose: object }>; onGeometryDispose: () => void; dispose: () => void };
 /**
  * The picture of the frame so far that the water bends (viewportSharedTexture)
  * is one texture for the whole page in three, and outlives the renderer. Its
@@ -136,6 +136,20 @@ export function stopCompiles(renderer: THREE.WebGPURenderer) {
   if (r._pipelines) r._pipelines.getForRender = stop;
 }
 
+/**
+ * three r187 frees a geometry's GPU buffers on `geometry.dispose()`, but the
+ * render object of each mesh that drew it (its pipeline, bindings, and the
+ * geometry with all its arrays) stays in the renderer until the mesh or the
+ * material is disposed. The map rebuilds the towns' streets, monuments and
+ * walls and the road strips on every year change, on materials that live as
+ * long as the map, so each change kept the old meshes' arrays: the JS heap,
+ * after a forced collection, grew 40-90 MB every round of five years
+ * (bench:mapa's year switch) while the GPU memory stayed flat. Here a geometry's dispose also lets go of the render
+ * objects drawing it; a mesh drawn again gets a new one (its pipeline is
+ * cached, keepPipelines), as three did before.
+ */
+function releaseWithGeometry(renderer: THREE.WebGPURenderer) {
+  type RO = { geometry: THREE.EventDispatcher<{ dispose: object }>; onGeometryDispose: () => void; dispose: () => void };
   const objects = (renderer as unknown as { _objects?: { createRenderObject: (...a: unknown[]) => RO } })._objects;
   if (!objects?.createRenderObject) return;
   const create = objects.createRenderObject;
