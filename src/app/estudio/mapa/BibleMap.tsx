@@ -322,21 +322,21 @@ export default function BibleMap() {
     setStep(0);
     const first = events.find((e) => e.journey === j.id && e.step === 0)!;
     setYear(first.when);
-    if (!frameStep(first)) sceneRef.current?.flyTo(j.steps.map((s) => s.place), { shiftX: cardShift() });
+    if (!frameStep(first)) sceneRef.current?.flyTo(j.steps.map((s) => s.place), cardShift());
   };
 
   // The story card covers about 25rem on the left: half of that, as a
   // share of the screen, keeps the place in the free part. On a phone the
-  // card sits at the bottom instead.
+  // card sits at the bottom instead, over half of it: the place goes above.
   const cardShift = () => {
     const width = Math.max(1, container.current?.clientWidth ?? window.innerWidth);
-    return width < 640 ? 0 : Math.min(0.3, 210 / width);
+    return width < 640 ? { shiftX: 0, shiftY: 0.2 } : { shiftX: Math.min(0.3, 210 / width) };
   };
   // A step with a view of its own (the creative days) frames it.
   const frameStep = (e: AtlasEvent) => {
     const v = e.scene?.view;
     if (!v) return false;
-    sceneRef.current?.frameAt(v.lat, v.lon, v.distance, cardShift());
+    sceneRef.current?.frameAt(v.lat, v.lon, v.distance, cardShift().shiftX);
     return true;
   };
 
@@ -350,7 +350,7 @@ export default function BibleMap() {
     // cover the map on a tablet. It opens when the place is tapped. A step
     // with travelling frames its own way (the story does).
     setPlaceId(null);
-    if (!frameStep(e) && !storyStep(journey, clamped).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
+    if (!frameStep(e) && !storyStep(journey, clamped).from) sceneRef.current?.flyTo([e.place], { distance: 45, ...cardShift() });
   };
 
   useEffect(() => {
@@ -371,7 +371,7 @@ export default function BibleMap() {
       storyDone.current = Promise.resolve();
       return;
     }
-    const played = scene.playStory(storyStep(journey, step), { shiftX: cardShift() });
+    const played = scene.playStory(storyStep(journey, step), cardShift());
     // The next step's ground and characters, fetched while this one plays.
     if (step + 1 < journey.steps.length) scene.prefetchStory(storyStep(journey, step + 1));
     // A creative day plays the world changing, from its own period to the next one's.
@@ -464,7 +464,7 @@ export default function BibleMap() {
   useEffect(() => {
     if (!playing || !journey) return;
     const e = events.find((x) => x.journey === journey.id && x.step === step);
-    if (e && !frameStep(e) && !storyStep(journey, step).from) sceneRef.current?.flyTo([e.place], { distance: 45, shiftX: cardShift() });
+    if (e && !frameStep(e) && !storyStep(journey, step).from) sceneRef.current?.flyTo([e.place], { distance: 45, ...cardShift() });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when Play is pressed
   }, [playing]);
 
@@ -683,6 +683,22 @@ export default function BibleMap() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the card comes from the scene's own tap
     if (picked) setPlaceId(null);
   }, [picked]);
+
+  // A card that comes up over what it tells of (on a phone it takes half the
+  // screen) moves the map, not itself. Its place in the page, not on the
+  // screen: it is still sliding in.
+  const clearOf = (id: string | null, card: HTMLElement) => {
+    const box = root.current?.getBoundingClientRect();
+    const column = card.offsetParent?.getBoundingClientRect();
+    if (!box || !column) return;
+    const left = column.left - box.left + card.offsetLeft;
+    const top = column.top - box.top + card.offsetTop;
+    sceneRef.current?.keepClear(id, { left, top, right: left + card.offsetWidth, bottom: top + card.offsetHeight });
+  };
+  const placeCard = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (placeId && placeCard.current) clearOf(placeId, placeCard.current);
+  }, [placeId]);
 
   // ?depurar: the profiler's panel leaves the stage (where every panel
   // would cover it) for its own place under the toolbar.
@@ -951,13 +967,14 @@ export default function BibleMap() {
       ]
     : [];
 
-  // The timeline's room: two lines on a phone (Timeline.tsx).
-  const dock = chromeShown && !idle ? "[--dock:7.75rem] sm:[--dock:5.5rem]" : "[--dock:0.75rem]";
+  // The timeline's room (map.module.css).
+  const dock = chromeShown && !idle ? styles.dock : "[--dock:0.75rem]";
   const topBarShown = chromeShown && !walking;
 
   return (
     <div
       ref={root}
+      data-map-page
       className={`${dock} relative h-dvh w-full overflow-hidden bg-[#dfe9f2] ${cine && filming ? styles.filming : ""}`}
     >
       {/* isolate: the labels' z-indexes stay under the panels */}
@@ -1011,7 +1028,7 @@ export default function BibleMap() {
       >
         {topBarShown && <MapTopBar onChoosePlace={choosePlace} storiesOpen={storiesOpen} onToggleStories={() => (storiesOpen ? setStoriesOpen(false) : openStories())} />}
         {personId && !inStory && (
-          <div className="pointer-events-auto flex items-center gap-2 pl-4 pr-1 py-1 rounded-2xl bg-violet-600/95 text-white font-display font-bold shadow-soft">
+          <div data-map-cover className="pointer-events-auto flex items-center gap-2 pl-4 pr-1 py-1 rounded-2xl bg-violet-600/95 text-white font-display font-bold shadow-soft">
             <span>
               Siguiendo a {personName(personId)} · {personPlaces} {personPlaces === 1 ? "lugar" : "lugares"}
             </span>
@@ -1054,6 +1071,7 @@ export default function BibleMap() {
         setPicked={setPicked}
         helper={helper}
         setHelper={setHelper}
+        onCard={(card) => clearOf(null, card)}
         className={`absolute bottom-[calc(var(--dock)+0.25rem)] w-[min(24rem,calc(100%-4.5rem))] max-h-[calc(100dvh-var(--dock)-5rem)] ${inStory ? "right-3 items-end" : "left-3"}`}
       />
 
@@ -1069,18 +1087,20 @@ export default function BibleMap() {
       )}
 
       {/* Right: the toolbar, the profiler (?depurar) under it, and a place's card at the bottom */}
-      <div className="pointer-events-none absolute right-3 top-3 bottom-[var(--dock)] w-[min(24rem,calc(100%-1.5rem))] flex flex-col items-end gap-2">
+      <div className="pointer-events-none absolute right-3 top-3 bottom-[var(--dock)] w-[min(24rem,calc(100%-1.5rem))] min-[1400px]:w-[28rem] flex flex-col items-end gap-2">
         {chromeShown && <MapToolbar tools={tools} open={tool} setOpen={openTool} />}
         <div ref={profilerSlot} className={`pointer-events-none min-h-0 shrink overflow-hidden rounded-lg ${tool ? "invisible" : ""}`} />
         <AnimatePresence>
           {place && (
             <motion.aside
               key={place.id}
+              ref={placeCard}
+              data-map-cover
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 30 }}
               transition={springPop}
-              className="pointer-events-auto mt-auto w-full min-h-0 overflow-y-auto overscroll-contain card p-4 flex flex-col gap-2"
+              className="pointer-events-auto mt-auto w-full min-h-0 max-[639px]:max-h-[45dvh] overflow-y-auto [scrollbar-width:thin] overscroll-contain card p-4 flex flex-col gap-2"
             >
               <div className="flex items-start gap-2">
                 <div className="flex-1">
@@ -1134,11 +1154,11 @@ export default function BibleMap() {
                         ))}
                       </span>
                     )}
-                    <span className="block mt-1 text-xs text-ink-soft">{e.refs.join("; ")}</span>
+                    <span className="block mt-1 text-sm text-ink-soft">{e.refs.join("; ")}</span>
                   </li>
                 ))}
               </ol>
-              <p className="text-xs text-ink-soft">{place.refs.join("; ")}</p>
+              <p className="text-sm text-ink-soft">{place.refs.join("; ")}</p>
             </motion.aside>
           )}
         </AnimatePresence>

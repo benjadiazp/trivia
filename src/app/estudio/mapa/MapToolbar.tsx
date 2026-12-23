@@ -32,7 +32,7 @@ export default function MapToolbar({ tools, open, setOpen }: { tools: Tool[]; op
 
   return (
     <div ref={wrapper} className="relative pointer-events-auto shrink-0" data-map-toolbar>
-      <div role="toolbar" aria-orientation="vertical" aria-label="Controles del mapa" className={`flex flex-col gap-1 p-1 rounded-2xl ${glass}`}>
+      <div data-map-cover role="toolbar" aria-orientation="vertical" aria-label="Controles del mapa" className={`flex flex-col gap-1 p-1 rounded-2xl ${glass}`}>
         {tools.map((t) => (
           <button
             key={t.id}
@@ -56,6 +56,7 @@ export default function MapToolbar({ tools, open, setOpen }: { tools: Tool[]; op
           <motion.div
             key={tool.id}
             data-pop={tool.id}
+            data-map-cover
             role="dialog"
             aria-label={tool.label}
             initial={{ opacity: 0, x: 12 }}

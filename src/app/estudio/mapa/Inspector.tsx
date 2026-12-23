@@ -6,7 +6,7 @@
 // in view. BibleMap owns what is chosen and whether the helper is on (Capas,
 // the context menu, Q), so one Esc closes one thing.
 import Link from "next/link";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { MapIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { springPop } from "../../ui/motion";
@@ -152,6 +152,8 @@ type Props = {
   setPicked: (picked: Picked | null) => void;
   helper: boolean;
   setHelper: (on: boolean) => void;
+  /** The card came up: the map moves if it lies over what it tells of. */
+  onCard: (card: HTMLElement) => void;
   /** Where it sits: BibleMap keeps it clear of the other panels. */
   className: string;
 };
@@ -159,7 +161,7 @@ type Props = {
 /** The person a picked thing leads to in the genealogy, if any (the context menu). */
 export const personOf = (picked: Picked | null): string | undefined => (picked ? cardOf(picked)?.person : undefined);
 
-export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, helper, setHelper, className }: Props) {
+export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, helper, setHelper, onCard, className }: Props) {
   const [legend, setLegend] = useState<LegendGroup[]>([]);
   // Re-rendered when the people and the territories arrive (loaded apart from the page).
   const people = usePeople();
@@ -200,6 +202,12 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
   }, [picked]);
 
   const card = picked && !hidden ? cardOf(picked) : null;
+  const cardRef = useRef<HTMLElement>(null);
+  const shown = card ? JSON.stringify(picked) : null;
+  useEffect(() => {
+    if (shown && cardRef.current) onCard(cardRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per card, not again when the page draws
+  }, [shown]);
   if (!ready || hidden) return null;
   return (
     <div className={`pointer-events-none flex flex-col-reverse items-start gap-2 ${className}`}>
@@ -207,6 +215,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
         {helper && !card && legend.length > 0 && (
           <motion.div
             key="legend"
+            data-map-cover
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
@@ -244,11 +253,13 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
         {card && picked && (
           <motion.aside
             key={JSON.stringify(picked)}
+            ref={cardRef}
+            data-map-cover
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={springPop}
-            className="pointer-events-auto w-full max-h-full overflow-y-auto overscroll-contain card p-4 flex flex-col gap-2 border-l-8 border-amber-400"
+            className="pointer-events-auto w-full max-h-full max-[639px]:max-h-[45dvh] overflow-y-auto [scrollbar-width:thin] overscroll-contain card p-4 flex flex-col gap-2 border-l-8 border-amber-400"
           >
             <div className="flex items-start gap-2">
               <div className="flex-1">
@@ -298,7 +309,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
               <ol className="flex flex-col gap-1.5">
                 {card.events.map((e) => (
                   <li key={e.id} className="rounded-2xl px-3 py-1.5 bg-violet-50">
-                    <span className="block text-xs font-bold text-violet-600">
+                    <span className="block text-sm font-bold text-violet-600">
                       {whenText(e)} · {placeById.get(e.place)?.name}
                     </span>
                     <span className="block font-display font-bold text-ink">{e.title}</span>
@@ -307,7 +318,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
               </ol>
             )}
             {card.refs.length > 0 && <p className="text-sm text-ink-soft">{card.refs.join("; ")}</p>}
-            {card.sources && card.sources.length > 0 && <p className="text-xs text-ink-soft/80">Fuentes: {card.sources.join("; ")}</p>}
+            {card.sources && card.sources.length > 0 && <p className="text-sm text-ink-soft">Fuentes: {card.sources.join("; ")}</p>}
           </motion.aside>
         )}
       </AnimatePresence>
