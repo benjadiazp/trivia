@@ -91,6 +91,10 @@ export function standardNodeMaterial(src: THREE.MeshStandardMaterial, albedo?: (
   return withGi(m);
 }
 
+/** How much of the sky's light a great building's wall loses at its foot, and what the soil makes of the stone's colour there. */
+const FOOT_SHADE = 0.75;
+const FOOT_SOIL: N = vec3(0.5, 0.42, 0.34);
+
 /**
  * masonry.ts in TSL: the PBR atlas (fieldstone, ashlar, plaster, mud and
  * fired brick, earth, basalt, wood) laid on each face by position, one
@@ -153,6 +157,12 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   // Occlusion per vertex (vertexAO.ts `aAO`), 0 where the geometry has none.
   const occ: N = Fn((builder: N) => (builder.hasGeometryAttribute("aAO") ? attribute("aAO", "float") : float(0)))();
   const texB: N = mapB.sample(f).grad(gx, gy);
+  // A great building's walls toward their foot (townMonuments.ts `aFoot`,
+  // the height over the ground there, 1 where the shade has fallen to a third): less sky and more dark earth in view, and
+  // the soil the rain throws up. Without it the temple mount kept one pale
+  // tone in the shade down to a clean edge on the dark hill, and seemed to float.
+  const near: N = Fn((builder: N) => (builder.hasGeometryAttribute("aFoot") ? max(attribute("aFoot", "float"), 0).negate().exp() : float(0)))();
+  const soil: N = near.mul(near);
 
   m.colorNode = Fn(() => {
     // Large-scale variation over the building (the earth tile, wide), and grime near the ground.
@@ -162,7 +172,8 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
     const grime = mix(0.72, 1, smoothstep(0, 1.4, P.y));
     const k = mix(texA.r.mul(2).mul(mix(1, wide, 0.35)).mul(mix(grime, 1, top)), 1, opening);
     // Part of the occlusion in the colour (masonry.ts MASONRY_AO_ALBEDO).
-    const lit = vec3(k.mul(float(1).sub(occ.mul(MASONRY_AO_ALBEDO).mul(opening.oneMinus()))));
+    const clean = vec3(k.mul(float(1).sub(occ.mul(MASONRY_AO_ALBEDO).mul(opening.oneMinus()))));
+    const lit = clean.mul(mix(vec3(1), FOOT_SOIL, soil.mul(opening.oneMinus())));
     // The weather: wet stone darker, snow on the tops (webgpu/weather.ts).
     const w = weatherOnSurface(n.y);
     // The material multiplies this by the face's own colour, so the snow is
@@ -174,7 +185,7 @@ export function masonryNodeMaterial(unitsPerMeter: number, opts: { instanced?: b
   // The rest of the occlusion per vertex on the sky's light.
   // The joints and hollows darker than the picture alone makes them: on a
   // face out of the sun the occlusion is all that shows its relief.
-  m.aoNode = mix(pow(texA.b, mix(float(1), float(1.8), reliefOn.masonry.min(1))), 1, opening).mul(float(1).sub(occ).div(max(float(1).sub(occ.mul(MASONRY_AO_ALBEDO)), 1e-3)));
+  m.aoNode = mix(pow(texA.b, mix(float(1), float(1.8), reliefOn.masonry.min(1))), 1, opening).mul(float(1).sub(occ).div(max(float(1).sub(occ.mul(MASONRY_AO_ALBEDO)), 1e-3))).mul(float(1).sub(near.mul(FOOT_SHADE)));
   m.normalNode = Fn(() => {
     const N0: N = normalViewGeometry;
     // Texels per pixel: the relief is gone by the time 8 texels share one.

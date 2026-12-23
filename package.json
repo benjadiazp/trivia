@@ -22,6 +22,7 @@
     "check:genealogia": "node scripts/check-people.mjs",
     "review:genealogia": "node scripts/export-people-review.mjs",
     "check:mapa": "node scripts/check-atlas.mjs",
+    "check:casas": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-houses.mjs",
     "bench:mapa": "node scripts/bench-map.mjs",
     "bench:chrome": "node scripts/bench-map/install-chrome.mjs",
     "review:mapa": "node scripts/export-atlas-review.mjs",
