@@ -813,7 +813,8 @@ const SWITCH = 240;
  * itself says which it is (both tiles have it), and skirts hide the rest.
  */
 const tileEdge = (m: TerrainMath, h: number, lat: number, lon: number) =>
-  inRift(lat, lon) ? m.meshY(lat, lon) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : Math.max(m.yOf(2), m.meshY(lat, lon));
+  // (On a lake no higher than the lake: where the coarse map has a hillside there, the edge was a bar across the water.)
+  inRift(lat, lon) ? (LAKES.some((l) => h <= l.level && lat > l.lat[0] && lat < l.lat[1] && lon > l.lon[0] && lon < l.lon[1]) ? Math.min(m.yRift(h), m.meshY(lat, lon)) : m.meshY(lat, lon)) : m.waterAt(h, lat, lon) ? m.yOf(Math.min(h, -6)) : Math.max(m.yOf(2), m.meshY(lat, lon));
 
 /**
  * A patch of a grid, samples [x0..x1] × [y0..y1], at every level of
