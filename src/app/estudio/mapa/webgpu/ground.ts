@@ -118,6 +118,13 @@ export type HoleMask = {
   tile: number;
 };
 
+/** A dirt road's half width in metres (roads.ts HALF_M.dirt). */
+const ROAD_HALF_M = 3;
+/** The rivers' colour on a clear day (sRGB #4a9fd0, as terrain.ts strokes them on the wide map). */
+const RIVER_BLUE = vec3(0.0685, 0.3467, 0.6308);
+/** The same from near (sRGB #7f8f76 and #3a7391). */
+const RIVER_SHALLOW = vec3(0.212, 0.275, 0.181);
+const RIVER_DEEP = vec3(0.042, 0.171, 0.283);
 // The creative days (creation.ts): 1 is bare rock, 0 the land as it is.
 const barren = shared(storyUniforms.barren, 0);
 const road = {
@@ -374,7 +381,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const cloud = smoothstep(0.55, 0.75, cloudDensity(ground.add(vec2(0.6, 0.4))));
     color.mulAssign(float(1).sub(cloud.mul(0.16).mul(u.cloudShade)));
     const sea = smoothstep(0.07, 0.1, kind.r);
-    const water = smoothstep(0.4, 0.6, kind.g).mul(select(groundView.equal(4), float(0), float(1)));
+    // The rivers' G is a distance to the bank, a half on it (terrain.ts
+    // riversInto): the edge is drawn about a pixel wide at any zoom.
+    const bankW = clamp(fwidth(kind.g).mul(0.75), 0.01, 0.2);
+    const water = smoothstep(bankW.oneMinus().sub(0.5), bankW.add(0.5), kind.g).mul(select(groundView.equal(4), float(0), float(1)));
 
     // Lit by the hour: the relief shading painted into the photo (from a
     // fixed light in the north-west) is taken out again, and the hills are
@@ -425,6 +435,13 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const soil = mix(vec3(1.5, 0.89, 0.48), vec3(1.05, 1.06, 0.5), clamp(moist.add(patches.sub(0.5).mul(0.6)), 0, 1)).mul(lum).mul(patches.mul(0.3).add(0.85));
       color.assign(mix(color, soil, grey.mul(near).mul(0.92)));
     });
+
+    // The rivers' own blue: the photo under them is of the land. (Lakes are
+    // painted their own colour, and marked in R.)
+    // From near: silty shallows along the bank, deeper toward the middle. From
+    // afar one clear blue, to be read as a river.
+    const bed: N = mix(mix(RIVER_SHALLOW, RIVER_DEEP, smoothstep(0.5, 0.6, kind.g)), RIVER_BLUE, smoothstep(0.001, 0.006, px).mul(0.75));
+    color.assign(mix(color, bed, water.mul(smoothstep(0.01, 0.03, kind.r).oneMinus())));
 
     // Rivers and lakes: the waves' light moving on them. Their painted blue
     // is a clear day's, and it is not relit as the land is: with the sun gone
@@ -488,6 +505,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     // The ruts' slope (x, z): a dip one side of which the light falls on and
     // the other turns from, not only a darker stripe.
     const rutTilt: N = vec2(0).toVar();
+    const rutStays: N = float(1).toVar();
     const lane: N = vec2(0).toVar();
     const nearness: N = float(0).toVar();
     // Paving pictures: their place and size outside the branches (WGSL).
@@ -512,18 +530,22 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const across = roadAt(clamp(nU, 0, 1), road.nearRect, acrossNearTexel).x;
       way.assign(vec4(main.mul(pavedK.oneMinus()), main.mul(pavedK), track.mul(main.oneMinus()), mix(float(0.5), across, nearness)));
       If(main.greaterThan(0.01).and(nearness.greaterThan(0.01)), () => {
-        const e = 0.5 * METER;
+        const e = 1.2 * METER;
         const at = (dx: number, dz: number): N => roadAt(clamp(inBox(ground.add(vec2(dx, dz)), road.nearBox), 0, 1), road.nearRect, acrossNearTexel).x;
-        // The profile is a ramp: its slope by a wide difference (a metre),
+        // The profile is a ramp: its slope by a wide difference (2.4 m),
         // the rut's shape by its exact derivative (8 cm deep, ~40 cm wide).
-        const gx = at(e, 0).sub(at(-e, 0)).div(2 * 0.5);
-        const gz = at(0, e).sub(at(0, -e)).div(2 * 0.5);
+        const gx = at(e, 0).sub(at(-e, 0)).div(2 * 1.2);
+        const gz = at(0, e).sub(at(0, -e)).div(2 * 1.2);
+        // Where two ways meet, the ramps make a crease and the slope over it
+        // is less (by the cosine of half their angle): the ruts fade out
+        // there instead of turning a sharp corner. A gentle fork keeps them.
+        rutStays.assign(smoothstep(0.7, 0.86, length(vec2(gx, gz)).mul(ROAD_HALF_M)));
         const w = wander(groundN).toVar();
         const a = way.w.add(w.x);
         const d0 = abs(a.sub(0.5));
         const t = clamp(d0.sub(0.2).div(0.06 - 0.2), 0, 1);
         const dH = t.mul(t.oneMinus()).mul(6 / (0.06 - 0.2)).mul(-0.08).mul(w.y).mul(a.sub(0.5).sign());
-        rutTilt.assign(vec2(gx, gz).mul(dH).mul(nearness).mul(main.mul(pavedK.oneMinus())).mul(reliefOn.ruts));
+        rutTilt.assign(vec2(gx, gz).mul(dH).mul(nearness).mul(main.mul(pavedK.oneMinus())).mul(reliefOn.ruts).mul(rutStays));
       });
       // The towns' streets: gone once a lane is thinner than a pixel (the
       // town would be one smear).
@@ -562,7 +584,11 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       const grass0 = mix(vec3(0.33, 0.29, 0.11), vec3(0.42, 0.37, 0.16), n3).mul(n1.mul(0.25).add(0.85));
       const scrub0 = vec3(0.11, 0.13, 0.05).mul(n3.mul(0.4).add(0.8));
       const gravel0 = mix(vec3(0.3, 0.26, 0.19), vec3(0.46, 0.41, 0.33), n1.mul(0.6).add(n3.mul(0.4)));
-      const rock = max(smoothstep(0.28, 0.5, steep.add(patchN.sub(0.5).mul(0.35))), smoothstep(0.74, 0.9, patchN).mul(0.6));
+      // From some kilometres up the noise that breaks the rock's edge made a
+      // hard two-tone pattern of every steep slope, like camouflage: there it
+      // fades, and the rock comes in with the slope.
+      const afar = smoothstep(0.00015, 0.0007, px);
+      const rock = max(smoothstep(mix(0.28, 0.16, afar), mix(0.5, 0.75, afar), steep.add(patchN.sub(0.5).mul(mix(0.35, 0.1, afar)))), smoothstep(0.74, 0.9, patchN).mul(afar.oneMinus().mul(0.45).add(0.15)));
       const scree = smoothstep(0.12, 0.25, steep).mul(rock.oneMinus()).mul(smoothstep(0.45, 0.6, n10));
       // In and round an ancient town (townZones): the photo and the classes
       // read from it may show a modern city, whose pale concrete reads as
@@ -641,7 +667,7 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       If(wayAll.greaterThan(0.004), () => {
         const a = way.w;
         const w = wander(groundN).toVar();
-        const rut = smoothstep(0.2, 0.06, abs(a.add(w.x).sub(0.5))).mul(w.y).mul(nearness);
+        const rut = smoothstep(0.2, 0.06, abs(a.add(w.x).sub(0.5))).mul(w.y).mul(nearness).mul(rutStays);
         const crown = smoothstep(0.72, 0.9, a).mul(nearness);
         const edge = smoothstep(0.3, 0.08, a).mul(nearness);
         // Packed earth: the soil's own stones, pressed flat and paler.
@@ -682,7 +708,8 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       // Nazaret and Belén). Sand keeps
       // its gold; bare limestone keeps most of its own grey.
       const hued = mix(hue.mul(dot(g, vec3(0.33))), g.mul(hue), max(max(inTown, sandW), 0.3));
-      const tinted = float(0.45).mul(mix(float(1), float(0.35), rock.mul(inTown.oneMinus())));
+      // (From afar the rock takes more of it: grey on Sinaí's red it was half of the camouflage.)
+      const tinted = mix(float(0.45), mix(float(0.16), float(0.6), afar), rock.mul(inTown.oneMinus()));
       g.assign(mix(g, hued, tinted.mul(clamp(way.y.add(lane.y), 0, 1).oneMinus())));
       // Lit through its own normal: the ground's, bent by the pictures'
       // stones and grain; shadowed in its hollows (AO from the height); a
@@ -744,7 +771,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
           })
           .ElseIf(kind.lessThan(3.5), () => {
             const bloom = smoothstep(0.3, 0.42, season).mul(smoothstep(0.52, 0.6, season).oneMinus());
-            col.assign(mix(vec3(0.14, 0.25, 0.09), vec3(0.22, 0.3, 0.55), bloom.mul(n2.mul(0.4).add(0.35))));
+            // Flax in flower: a pale blue haze over the green. (Bluer and
+            // thicker, a field by the shore at Cesarea read as a pond.)
+            col.assign(mix(vec3(0.14, 0.25, 0.09), vec3(0.27, 0.33, 0.44), bloom.mul(n2.mul(0.45).add(0.12))));
           })
           .ElseIf(kind.lessThan(4.5), () => {
             const r1 = sin(vM.mul(6.2832)).mul(0.5).add(0.5);

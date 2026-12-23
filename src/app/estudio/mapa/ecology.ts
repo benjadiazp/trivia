@@ -45,19 +45,28 @@ export type EcologyContext = {
 
 /** A region's picture of what the land is (scene.ts: the photo's kind canvas, RGBA). */
 export type LandKind = { r: { lon: [number, number]; lat: [number, number] }; img: { width: number; height: number; data: Uint8ClampedArray } };
-/** The same, packed for a worker: blue (green against sand) and water (0/1) per pixel. */
-export type LandPacked = { lon: [number, number]; lat: [number, number]; width: number; height: number; blue: Uint8Array; water: Uint8Array };
+/** The same, packed for a worker: blue (green against sand), still water (0/1: sea and lakes) and the rivers' G per pixel. */
+export type LandPacked = { lon: [number, number]; lat: [number, number]; width: number; height: number; blue: Uint8Array; water: Uint8Array; river: Uint8Array };
+
+/**
+ * How much of a point is a river's (0-1), from the kinds' G there: a distance
+ * to the drawn bank, a half on it (terrain.ts riversInto). 0.93 at the bank,
+ * where the reeds stand, and nothing ~250 m out (G: 1,760 m from 0 to 1).
+ */
+export const riverShare = (g: number) => Math.max(0, Math.min(1, 0.93 + (g - 0.5) * 6.5));
 
 export const packLand = (kinds: LandKind[]): LandPacked[] =>
   kinds.map(({ r, img }) => {
     const n = img.width * img.height;
     const blue = new Uint8Array(n);
     const water = new Uint8Array(n);
+    const river = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       blue[i] = img.data[i * 4 + 2];
-      water[i] = img.data[i * 4] > 20 || img.data[i * 4 + 1] > 120 ? 1 : 0;
+      water[i] = img.data[i * 4] > 0 ? 1 : 0;
+      river[i] = img.data[i * 4 + 1];
     }
-    return { lon: r.lon, lat: r.lat, width: img.width, height: img.height, blue, water };
+    return { lon: r.lon, lat: r.lat, width: img.width, height: img.height, blue, water, river };
   });
 
 /** scene.ts's landSmooth over packed kinds (the same sums in the same order). */
@@ -75,6 +84,7 @@ export function smoothLand(kinds: LandPacked[]) {
       let green = 0;
       let sand = 0;
       let water = 0;
+      let river = 0;
       for (let q = 0; q < 4; q++) {
         const dx = q & 1;
         const dy = q >> 1;
@@ -84,10 +94,11 @@ export function smoothLand(kinds: LandPacked[]) {
         green += Math.max(0, (b - 0.5) * 2) * w;
         sand += Math.max(0, (0.5 - b) * 2) * w;
         water += r.water[o] * w;
+        river += (r.river[o] / 255) * w;
       }
       out.green = green;
       out.sand = sand;
-      out.water = water;
+      out.water = Math.max(water, riverShare(river));
       return out;
     }
     out.green = 0;
