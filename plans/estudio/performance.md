@@ -542,3 +542,12 @@ agents: go by the counts, MB and the CPU parts, not by the frame times.
   (~50 ms). A cut asks for all of it at once, where a flight spread it.
   Lázaro's is the same (173 ms). The rest of the 696 ms frame wasn't on the
   page's thread, or fell in gaps the profile doesn't name.
+- **A pipeline that failed for good** ("Binding doesn't exist", "Binding
+  type"): three builds a warmed shader in steps with frames between them, and
+  the light probes' stand-in textures (`gi.ts`) had the nearest filter, so no
+  sampler, while the real ones are linear. When the first answer came in the
+  middle, the shader had one more binding than its layout; a town's mesh was
+  then missing until a reload. On the way -1900 -> -700: 0 of 12 runs on
+  `main`, 5 of 12 with this day's changes (only the moment moved: the old
+  build logged it too in another run), 0 of 14 with the stand-ins linear. Every such
+  shader was also built twice, once for each kind: ~310 -> ~230 pipelines.

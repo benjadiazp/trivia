@@ -117,6 +117,7 @@ in budgeted steps, the WebGL path's leftovers).
 - Memory for phones: list the 439 MB of textures from three's `Textures` data, then the crowds (39 MB a town), `surfaceAt` grids, terrain geometries. performance ("The heap leak"). M. `memory.ts`.
 - Name the `render` self time and the unnamed `setTimeout` callbacks with `MAP_PROFILE=1`; confirm the batched ground's zero normal ended three's `normal not found` warning. PA. S. `scripts/bench-map/`.
 - Measure the journey lines' saved memory (~47 MB at 2×, read from three's code only). PA package 4. S. none.
+- Two more stand-in textures have the nearest filter while the real ones may be linear: `neutral` in `masonry.ts` and `placeholder` in `webgpu/common.ts`. If the swap falls inside a shader built off the frame, its pipeline fails for good (as `gi.ts`'s did, performance.md 2026-12-23). Not seen failing; check each real texture's filter first. S.
 - Arriving at a staged step by a cut (Getsemaní, Lázaro) makes the grass, the ground cover and the terraces' walls in one or two frames (170-240 ms of work): give them to `frameWork.ts` in parts, and don't make the walls three times in one arrival. performance (2026-12-23). M. `grass.ts`, `groundCover.ts`, `sceneLand.ts` `terraceWalls`.
 - Opening or stepping a story still draws frames of about 100-150 ms; the first card for a person takes ~89 ms. Found in wave 1 (2026-12-23) (UI agent). M.
 - Distant camps turn into flat dark slabs; drawing all of a camp's blocks after a direct jump still takes ~5 s. Found in wave 1 (2026-12-23). S-M. `campBlocks.ts`.
