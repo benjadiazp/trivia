@@ -29,7 +29,7 @@ const TERRACE = 2 * METER;
 /** The way into a yard. */
 const DOORWAY = 1.05 * METER;
 /** Beaten earth. */
-const FLOOR = "#b39a78";
+const FLOOR = "#a5845f";
 
 type YardOptions = {
   homes: Home[];
@@ -111,7 +111,8 @@ export function* yardSteps(o: YardOptions): Generator<string, Instance[], undefi
       let floor = -Infinity;
       if (gap > YARD) {
         const f = sampleFootprint(ground, yard.x, yard.z, yard.yaw, yard.hw, yard.hd, 3);
-        floor = Math.min(f.max + 0.06 * METER, f.min + TERRACE);
+        // Not over the floor of the lower house: it would cut across its windows.
+        floor = Math.max(f.min, Math.min(f.max + 0.06 * METER, f.min + TERRACE, Math.min(homes[i].inst.position.y, homes[j].inst.position.y) + 0.3 * METER));
         put(yard, f.min - 0.3 * METER, floor, FLOOR, KIND.footing);
       }
       /** A length of wall, in pieces where the ground falls along it. */
