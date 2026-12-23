@@ -170,6 +170,10 @@ Use the steps below (a tab of your own) to look at things, not to time them.
      the ground and the people settle over the next three frames by
      themselves, so wait a second before a picture). The sea, the rain and
      the boats' wakes keep the real clock: judge them with the step playing;
+     so do people's looping clips (`talk`, `idle`), which start with the
+     page: the same second of a step shows another moment of the clip on
+     each load, so never blame a change for a pose seen in one picture of
+     each build; take several a second apart in both;
    - `chooseJourney(id)`, then `goToStep(i)` on a fresh `window.mapa` (it is
      made again at every render);
    - `scene.flyTo(["jerusalen"], { distance: 0.05 })` (world units: 1 = 10 km);
