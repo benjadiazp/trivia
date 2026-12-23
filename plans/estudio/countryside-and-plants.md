@@ -337,3 +337,27 @@ where the ground allows, each with a worker and a tag (`landmarks.json`):
   inside the countryside's budget. Worked out from the coarse map, so a finer
   tile coming in moves nothing; the plants read the same place, so nothing
   needs planting again.
+
+### Countryside and water's edge, 2026-12-23
+
+- **Salmon patches.** They were on the pasture and the fallow, not a kind of
+  field. Two causes in `webgpu/ground.ts`: the photo's red-brown hue
+  multiplied a soil that was red-brown already, and the fallow's poppies were
+  cells of 2.5 m, half red. The hue now replaces the ground's own at the same
+  lightness (sand and town ground keep theirs), and the poppies are blooms of
+  0.2 m, seen only close by.
+- **Plants in the water.** They asked the painted kinds, which know a river
+  only to 440 m; `riverTest` (`terrain.ts`) asks the river's own line as it
+  is painted, 2 m of bank included, and the sea asks the drawn ground. It is
+  a filter after the candidates are chosen, on the main thread, so the
+  planting worker's fingerprints do not change with it.
+- **Hamlets** built as in the note above (`hamlets.ts`, `cottage-0..2` in
+  `buildings.ts`), with an oven, a pen and four to eight olive trees each.
+- The Nilo has no fine tiles: its painted edge strays by part of a 440 m
+  sample, so plants keep 130 m more off it, and its bank is bare there.
+- **Hamlets' cost** at 30 E.C. (other agents on the GPU, one run each; before
+  is the build without this branch): copies 435,366 -> 435,479 at Jerusalén,
+  442,597 -> 445,316 at Nazaret from 1.2 km, 451,444 -> 450,810 in Basán (the
+  most; the buffers grow at 471,859). 50-83 houses, pens and trees stand
+  within 4.5 km. In Basán from 180 m: 96 -> 106 draws, 3.87 -> 3.88 M
+  triangles, `countryside` 0.01 -> 0.03 ms, `models` 2.6 -> 2.4 ms.

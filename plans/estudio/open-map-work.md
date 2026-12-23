@@ -42,13 +42,11 @@ in budgeted steps, the WebGL path's leftovers).
 - The seabed's full-frame copy (`viewportSharedTexture`, 35 MB at 2×) costs ~0.2 ms of 8 (GTX 1080 Ti at 2×; not measured on an Apple GPU, where splitting the pass may cost more). It is also made where no water shows (Jerusalén), because the sea's box is in view: skip it there if a cheap, safe test is found. S. `webgpu/water.ts`.
 - The profiler's GPU time leaves out everything drawn before that copy (it read 1.35 ms for a pass of 8.0): the copy ends the pass, and the second half writes over the first half's start time. See water.md, "The seabed's copy". S. `profiler.ts`.
 - The fishing boat's sail is modelled furled, so it has nothing to fill. Found in wave 1 (2026-12-23). S. `travel.ts`.
-- The shore's outline is stepped at Tiro and Capernaúm: it is the terrain's mesh, not the water. Off Tiro some trees stand in the sea and a brown strip crosses it (found 2026-12-22). M. `terrain.ts`, `countryside.ts`.
 - Polish left by the review: dew does not read as dew in a still; far cards show no dew and people's cards no snow. Found in wave 1 (2026-12-23). S each.
-- A pond by Capernaúm (near the «Herrería») stays bright blue under a storm while the lake goes grey. Main session, 2026-12-22. S. `lakes.ts`, `webgpu/water.ts`.
 
 ### Weather
 
-- Snow: from far off its edge still breaks into small specks over the dark forests of Asia Menor (2026-12-22). S. `webgpu/weather.ts`.
+- (Nothing open.)
 
 ### Post-processing and shadows
 
@@ -65,7 +63,10 @@ in budgeted steps, the WebGL path's leftovers).
 - Real-size towns stay at the old relief's height while zooming, up to ~380 m (as before), until the relief rests: relief as a uniform of their materials too. M. `towns.ts`, `webgpu/models.ts`, `webgpu/blocks.ts`.
 - «lotes» terrain batches: grow the texture arrays in place, 16-bit indices per level, grow in small steps (`mapas` is the default; `lotes` opt-in). R30, PA #12b. M. `terrainBatch.ts`.
 - The Pharos stands on a wide sand cape: the terrain has no Pharos island, and Alejandría lies outside the fine, ultra and detail maps, so a pad can't make one; the sea would have to be cut into the wide map. R21. M. `scripts/build-terrain.mjs` (rerun by hand).
-- The Sea of Galilee's shore by Capernaúm: flat, almost white beaches with hard sawtooth edges, and small ponds inland. Seen 2026-12-22, there before. M. `terrain.ts` (paint), `water.ts`.
+- The shores have an orange-brown rim in places (Tiro's cape), and small painted ponds stand by the shore at Tiro and Cesarea. Found 2026-12-23, causes not looked for. S. `terrain.ts` (paint).
+- From the review of 2026-12-23: the rock on steep slopes is a hard-edged two-tone pattern, like camouflage (Judá's south, Sinaí); a grey-white streaked smear below Jope seen from Belén; a grey striped cone on Tiro's cape; the Black Sea's coast has a ruler-straight green seam with a corner. S-M each, causes not looked for. `webgpu/ground.ts`, `terrain.ts`.
+- The Jordán's painted bank is cut into points and scallops from 1-2 km (review, 2026-12-23). S. `terrain.ts` (paint).
+- The rivers are painted far too wide: the Jordán about 1 km, the Nilo about 1.5. Found 2026-12-23. M (what grows and stands by them, the fords and the stories there move with it). `terrain.ts` (`RIVER_SCALE`).
 - At some openings the console shows "Async render pipeline creation failed (MeshStandardNodeMaterial_136): Binding doesn't exist". Openings with it, 2026-12-22: main 1 of 11, the terrain branch 7 of 15, the same branch without its new looks 1 of 6. So the looks are not needed for it; whether the branch makes it more frequent is open. Nothing was seen missing; which material it is was not found. S-M. `webgpu/index.ts`, `webgpu/asyncPipelines.ts`. The bench agent saw a second wording the same day, in the storm and at 1 km: "Binding type in the shader doesn't match the layout" (`MeshStandardNodeMaterial`). The main session saw neither in 4 openings of clear-weather Jerusalén.
 - Where one road meets another, the ruts turn a sharp corner. S. `roads.ts` (mask), `webgpu/ground.ts`.
 
@@ -91,16 +92,14 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Countryside and plants
 
-- Hamlets (a few houses together, away from the towns). R29, countryside-and-plants (2026-12-22). M. `countryside.ts`.
+- Hamlets have no fields or paths of their own, and their houses are hard to see from beyond ~1.5 km. Found 2026-12-23. M. `hamlets.ts`, `farmland.ts`.
 - The Jordán's bank with its new reeds and poplars: measure on a quiet machine (low on the bank, best windows 8-23 ms before and 12-19 after on a busy one: undecided). countryside-and-plants (2026-12-22). S. `plantScatter.ts`.
 - The cards of the date palm, the lime kiln, the potter's yard and the four new workplaces: bake them with `bake-cards.mjs` on the Mac (baked in the browser meanwhile). countryside-and-plants (2026-12-22). S.
 - The far trees at the Jordán on a first arrival differ from what the main thread would plant (`fingerprint` `farSame: false`; true with `?plantas=principal`, one run each on 2026-12-22). S. `plantJobs.ts`, `vegetation.ts`.
-- A few plants stood in the Nilo's water before the last limits; look again close to its edge and to the lake's. S. `plantScatter.ts`.
 - The quarry reads as slabs laid on the slope, with wedge ends (the ground can't be cut). S. `buildings.ts`.
 - Owner: is it right to show no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19, 20)? `countryside.ts`.
 - From the review: undergrowth and greener ground under Galilea's woods (the lime-green tops end in a hard edge), trees on snow read as pale specks, the small plants' disc round the view's centre, a spring and green ground at Elim. countryside-and-plants (2026-12-22). M. `webgpu/ground.ts`, `grass.ts`, `groundCover.ts`.
-- `vegetation.fingerprint` says the near tiles differ from the worker's at Elim (before 2026-12-22 too). S. `plantJobs.ts`, `ecology.ts`.
-- Salmon patches on the pasture near Nazaret, low view (the shadows agent saw the same near Belén). Main session, 2026-12-22. S. `farmland.ts`.
+- `vegetation.fingerprint` now and then says the near tiles differ from the worker's (Elim before 2026-12-22; Tiro, Jerusalén and Basán once each on 2026-12-23, on a busy PC; equal at Tiro on the next opening): it goes by what loaded first. S. `plantJobs.ts`, `ecology.ts`.
 
 ### Occlusion and performance
 

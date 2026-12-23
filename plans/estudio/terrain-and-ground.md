@@ -272,3 +272,23 @@ its matrix worked out on the CPU in doubles. Jerusalén unchanged.
   The looks' GPU cost is not measured: the test that drew frames directly
   raised "Invalid CommandBuffer" errors in both builds, so its times don't
   count. To measure on the Mac.
+
+### The shores, 2026-12-23
+
+In code only; the files in `public/terrain/` are the same.
+
+- **Tiro's coast was land** to a ruled line: the rift's box (`lakes.ts`,
+  where the sea level is not the shore) took in 1 km of it. A corner is cut
+  off the box.
+- **The brown strip across the sea** was a fine tile's edge, eased to the
+  coarse ground clamped at the water. Every tile on the coast had one.
+- **White patches on the coast's land** (Tiro, Cesarea): the sea's surface
+  rose with the ground and came up through flat land. It now stops at 0.
+- **The stepped outline:** the ground fell from 2 m to -6 m between two
+  samples. Land and sea are blurred together over two samples and the shore
+  is their middle line (`shoreHeights`).
+- **Stray ponds:** patches of a few samples at or under the water are land
+  (`fillPuddles`): under 5 ha by a lake, 36 ha by the sea.
+- **White beaches** at Capernaúm: a surf line at full strength on still
+  water; and blue holes in the lake, where the coarse heights read above it.
+- `PAINT_VERSION` 4: every device paints its saved tiles once more.
