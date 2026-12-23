@@ -628,6 +628,9 @@ async function main() {
               // Which post effects ran (package 5's ablation: a gated effect prices at ~0 where it was idle).
               out.post = await page.eval(`(() => { const p = mapa.scene.debug().post?.debug(); return p ? { bloom: p.bloomOn, rays: +p.rays.toFixed(2), shimmer: +p.shimmer.toFixed(2), ao: p.aoOn, film: +p.film.toFixed(2), scale: p.passScale, upscale: p.upscale, warming: mapa.scene.debug().post?.warming, shadowSkips: mapa.scene.debug().shadows?.skipped } : null; })()`).catch(() => null);
             }
+            // Nothing was drawn from the moment the graphics device was lost.
+            const lost = await page.eval(`window.__deviceLost ?? null`);
+            if (lost) throw new Error(`the graphics device was lost, the times are of an empty map: ${lost}`);
             // A budgeted task that threw (a town that never got built) fails the run.
             const workFailed = await page.eval(`window.mapa.scene.debug().work?.report?.().failed ?? []`);
             if (workFailed.length) {
