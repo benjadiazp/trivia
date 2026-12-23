@@ -107,9 +107,10 @@ export function createContactShadows(scene: THREE.Scene) {
     matrices[o + 9] = 0;
     matrices[o + 10] = c * sz;
     matrices[o + 11] = 0;
-    matrices[o + 12] = p.x;
+    // (From the mesh, which stands by the camera: a 32-bit number at Roma moves in steps of 15 cm.)
+    matrices[o + 12] = p.x - mesh.position.x;
     matrices[o + 13] = p.y + 0.02 * METER;
-    matrices[o + 14] = p.z;
+    matrices[o + 14] = p.z - mesh.position.z;
     matrices[o + 15] = 1;
     return true;
   };
@@ -181,6 +182,7 @@ export function createContactShadows(scene: THREE.Scene) {
       let first = stillCount;
       if (Math.hypot(eye.x - from.x, eye.z - from.z) >= MOVE || now - stillAt > REFRESH) {
         from.copy(eye);
+        mesh.position.set(eye.x, 0, eye.z);
         stillAt = now;
         let n = 0;
         const cx = Math.floor(eye.x / CELL);

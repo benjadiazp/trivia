@@ -555,6 +555,8 @@ export async function createMapScene(
     fieldUniforms.fieldMeters.value = 10000 / 7 / k;
     standNames();
     cities.setRelief(k);
+    towns.setRelief(k);
+    gpuModels.setRelief(k);
     water.setRelief(k);
     regroundTowns();
   };
@@ -1158,10 +1160,11 @@ export async function createMapScene(
     return loose;
   };
   const pushModels = () => {
+    const own = primeval() ? [] : townModels.filter(peopleFilter /* [people hook] */);
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
-      : [...townModels, ...storyModels, ...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
-    models.set(list, pushLoose());
+      : [...own, ...[...storyModels, ...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */)];
+    models.set(list, pushLoose(), { count: own.length, relief: towns.stoodRelief() });
     setAside(list); // [wakes hook, row 32]
   };
   // Changes found in one frame (the trees, travellers, field workers and

@@ -177,6 +177,29 @@ export function createGpuModels(
   const group = new THREE.Group();
   /** The copies' origin (originNode): the group stands here. */
   const originAt = new THREE.Vector3();
+  /**
+   * What the places in `posYaw` are measured from (x and z, whole units: 10
+   * km each), near where the camera was when the list was placed. A 32-bit
+   * number at Roma, 2,300 km from the map's middle, moves in steps of 15 cm:
+   * from there the people were cut into blocks of that size. Measured from
+   * here they are right to a millimetre or so round the camera. The list is
+   * placed again when the camera comes down far from it (update).
+   */
+  const frameAt = new THREE.Vector3();
+  const frameC: N = uniform(frameAt);
+  const FRAME_REACH = 8;
+  /** originAt as the places are measured. */
+  const originRel = new THREE.Vector3();
+  // The towns' still copies stand on the ground as high as it was drawn when
+  // they were last set on it (towns.ts). Zooming draws it higher or lower at
+  // once (scene.ts setRelief): until they are set on it again their heights
+  // are scaled by the change, in the shaders. Such a copy has its scale and
+  // its radius below zero.
+  type OnTowns = { count: number; relief: number };
+  let onTowns: OnTowns = { count: 0, relief: 1 };
+  let stoodAt = 1;
+  let reliefNow = 1;
+  const standC: N = uniform(1);
   scene.add(group);
   const levels = new Map<string, (Level | "loading" | "failed")[]>();
   const modelIndex = new Map<string, number>();
@@ -388,7 +411,9 @@ export function createGpuModels(
   // (world units, relief included) on a grid from (x0, z0) by (dx, dz),
   // each cell split as the terrain's (crowdGround.ts).
   const footHeights = new THREE.StorageBufferAttribute(new Float32Array(FOOT_SIDE * FOOT_SIDE), 1);
+  // (Its corner as the copies' places are measured, frameAt.)
   const footPatch = uniform(new THREE.Vector4());
+  const footFrom = new THREE.Vector2();
   const footSize = uniform(new THREE.Vector2());
   // The free clock, for the idle's frame in a compute pass (the vertex
   // stage's node follows the render).
@@ -548,7 +573,7 @@ export function createGpuModels(
       const m: N = uint(data.z);
       If(cLegs.element(m.mul(LEG_HEAD).add(1)).y.greaterThan(0.5), () => {
         const flags: N = uint(data.w);
-        const near: N = cPos.element(i).xyz.sub(eye).length().lessThan(IK_FAR * METER);
+        const near: N = cPos.element(i).xyz.add(frameC).sub(eye).length().lessThan(IK_FAR * METER);
         const want: N = ikOn.greaterThan(0.5).and(footSize.x.greaterThan(1.5)).and(flags.bitAnd(SHOWN).notEqual(0)).and(flags.bitAnd(CLIP).equal(0)).and(cAnim.element(i).x.greaterThan(0.5)).and(near);
         const slot: N = uint(0).toVar();
         If(want, () => {
@@ -641,7 +666,7 @@ export function createGpuModels(
         // How much to do: near the camera, and only where the copy stands
         // on this ground (not on a raised court, nor on ground changed
         // since the patch was made).
-        const dist: N = py.xyz.sub(eye).length().div(METER);
+        const dist: N = py.xyz.add(frameC).sub(eye).length().div(METER);
         const off: N = gc.sub(py.y).abs().div(METER);
         const isLooker: N = s.lessThan(looking);
         const lookRow = (r: number): N => looks.element((s as N).min(uint(LOOKERS - 1)).mul(LOOK_ROWS).add(r));
@@ -828,8 +853,9 @@ export function createGpuModels(
     const cull = Fn(() => {
       const i = instanceIndex;
       const data = cInfo.element(i).toVar();
-      const p = cPos.element(i).xyz.toVar();
-      const r = data.x;
+      const place = cPos.element(i).toVar();
+      const p: N = vec3(place.x.add(frameC.x), place.y.mul(select(data.x.lessThan(0), standC, float(1))), place.z.add(frameC.z)).toVar();
+      const r: N = data.x.abs().toVar();
       const flags: N = uint(data.w).toVar();
       const ok: N = flags.bitAnd(SHOWN).notEqual(0).toVar();
       const dist = p.sub(eye).length().max(1e-9).toVar();
@@ -1050,7 +1076,8 @@ export function createGpuModels(
       If(st.x.greaterThan(0.5).and(last.z.greaterThan(0.5)).and(dt.greaterThan(0)).and(dt.lessThanEqual(0.5)), () => {
         // A passenger's motion is its vehicle's (RIDE): no step taken.
         const riding = uint(cInfo.element(i).w).bitAnd(RIDE).notEqual(0);
-        const metres = select(riding, float(0), here.sub(last.xy).length().div(cScale.element(i).x));
+        // (A list placed again is measured from elsewhere: no step of 100 m is a walk.)
+        const metres = select(riding.or(here.sub(last.xy).length().greaterThan(100 * METER)), float(0), here.sub(last.xy).length().div(cScale.element(i).x));
         const stride = cStrides.element(uint(cInfo.element(i).z));
         st.y.assign(fract(st.y.add(metres.div(stride).min(dt.mul(1.6)))));
         const target = select(metres.div(dt).greaterThan(0.2), float(1), float(0));
@@ -1169,8 +1196,7 @@ export function createGpuModels(
       // A level with a baked normal map carries tangents: they turn with the copy too.
       const tangents = builder.hasGeometryAttribute("tangent") as boolean;
       const idx = picked ?? copyAt(listBase);
-      const py = vertex.pos.element(idx);
-      const ss = vertex.scale.element(idx);
+      const { py, ss } = standing(idx);
       const p = vec4(positionLocal, 1).toVar();
       // What a person carries (webgpu/kit.ts): the pieces this copy doesn't
       // fold to nothing.
@@ -1314,7 +1340,7 @@ export function createGpuModels(
       // In the water's mirror a hull ends at the water: seen from under it,
       // what is below stood in the reflection as a dark hood over the boat.
       const placed: N = sails ? vec3(stands.x, max(stands.y, reflectUniforms.clipY), stands.z) : stands;
-      const world: N = wind?.kind === "plant" ? placed.add(plantSway(wind.height, metres, py.xyz, ss.x)) : placed;
+      const world: N = wind?.kind === "plant" ? placed.add(plantSway(wind.height, metres, py.xyz.add(frameNode), ss.x)) : placed;
       const nl = facing.div(ss.yzw);
       normalLocal.assign(turn(tilt(nl)).normalize());
       if (tg) {
@@ -1331,7 +1357,15 @@ export function createGpuModels(
   // slashes and slits that flickered as the camera moved. Placed relative
   // to it, the group's matrix (worked out on the CPU in doubles) adds the
   // rest.
-  const originNode: N = uniform(new THREE.Vector3()).setGroup(renderGroup).onRenderUpdate(() => originAt);
+  const originNode: N = uniform(new THREE.Vector3()).setGroup(renderGroup).onRenderUpdate(() => originRel);
+  const frameNode: N = uniform(new THREE.Vector3()).setGroup(renderGroup).onRenderUpdate(() => frameAt);
+  const standNode: N = uniform(1).setGroup(renderGroup).onRenderUpdate(() => standC.value);
+  /** A copy's place (x and z from frameAt) and facing, and its size and stretch, in the vertex stage. */
+  const standing = (idx: N): { py: N; ss: N } => {
+    const at: N = vertex.pos.element(idx);
+    const size: N = vertex.scale.element(idx);
+    return { py: vec4(at.x, at.y.mul(select(size.x.lessThan(0), standNode, float(1))), at.z, at.w), ss: vec4(size.x.abs(), size.yzw) };
+  };
   // In the render's shared group, not copied into each draw's own buffer.
   const animTimeNode: N = uniform(0).setGroup(renderGroup).onRenderUpdate(() => animTime.value);
   const clipClockNode: N = uniform(0).setGroup(renderGroup).onRenderUpdate(() => clipClock.value);
@@ -1658,11 +1692,11 @@ export function createGpuModels(
     // A kind drawn darker than baked (impostors.ts cardShade: the houses in their towns).
     const shade: N = uniform(new THREE.Vector3(1, 1, 1)).onObjectUpdate(({ object }: N) => object.userData.cardShade);
     const idx = copyAt(listBase);
-    const py: N = vertex.pos.element(idx);
-    const ss: N = vertex.scale.element(idx);
+    const { py, ss } = standing(idx);
+    const ground: N = py.xz.add(frameNode.xz);
     const scale: N = ss.x;
     const middle: N = py.xyz.add(vec3(0, scale.mul(lift).mul(ss.z), 0));
-    const dir: N = cameraPosition.sub(middle).normalize();
+    const dir: N = cameraPosition.sub(frameNode).sub(middle).normalize();
     // A house with its own proportions (townStanding.ts houseShape): the card
     // as tall as it is, and as wide as the sides the camera sees of it.
     const lx: N = dir.x.mul(py.w.cos()).sub(dir.z.mul(py.w.sin())).abs();
@@ -1690,7 +1724,7 @@ export function createGpuModels(
     // Baked in daylight: the light of the hour tints them (dusk, night).
     // [gi hook, row 48] And the light of the land at the copy's foot, as the
     // models round it get it: no step at the hand-off in a valley.
-    const land: N = giCardFactor(py.xz);
+    const land: N = giCardFactor(ground);
     // Snow on it (weather.ts), lit as the ground's is. The picture has no
     // depth to say what faces up, so a house's roof is worked out as a box's,
     // seen from the same side and height: all that shows above the top of its near walls.
@@ -1700,7 +1734,7 @@ export function createGpuModels(
     const at: N = varying(positionGeometry.xy.mul(size));
     const side: N = varying(col.mul((Math.PI * 2) / COLS));
     const eye: N = varying(select(row.lessThan(0.5), float(ELEVATIONS[0]), select(row.lessThan(1.5), float(ELEVATIONS[1]), float(ELEVATIONS[2]))).mul(deg));
-    const lies: N = varying(snowLies(py.y, py.xz));
+    const lies: N = varying(snowLies(py.y, ground));
     const snow: N = Fn(() => {
       const k: N = float(0).toVar();
       If(lies.greaterThan(0.01).and(body.w.greaterThan(0.5)), () => {
@@ -1738,8 +1772,8 @@ export function createGpuModels(
     const colour: N = uniform(new THREE.Color()).onObjectUpdate(({ object }: N) => object.userData.colour);
     const kind: N = uniform(0).onObjectUpdate(({ object }: N) => object.userData.kind);
     const idx = copyAt(listBase);
-    const py: N = vertex.pos.element(idx);
-    const ss: N = vertex.scale.element(idx);
+    const { py, ss } = standing(idx);
+    const ground: N = py.xz.add(frameNode.xz);
     const size: N = meters.mul(ss.x).mul(ss.yzw).mul(vec3(0.92, 0.85, 0.92));
     m.positionNode = Fn(() => {
       const turn = turnBy(py.w);
@@ -1750,7 +1784,7 @@ export function createGpuModels(
     const tint = copyTint(listBase);
     m.colorNode = vec4(facade(colour, varying(positionGeometry.mul(size)), varying(normalGeometry), varying(size), kind).mul(tint.plaster), 1);
     // Snow on its flat top (weather.ts).
-    const onTop: N = varying(normalGeometry.y.max(0).mul(snowLies(py.y, py.xz)));
+    const onTop: N = varying(normalGeometry.y.max(0).mul(snowLies(py.y, ground)));
     const block: N = m.colorNode;
     m.colorNode = vec4(mix(block.rgb, vec3(0.9, 0.92, 0.96), onTop.mul(0.95)), 1);
     return withGi(m); // [gi hook, row 48]
@@ -1957,14 +1991,14 @@ export function createGpuModels(
   // Written element by element: no small arrays made per copy (they ran
   // for every moving copy that grew or shrank, every frame). Into the
   // buffers' own arrays, or a placement's staging copies (placeSteps).
-  const write = (n: number, inst: ModelInstance, p = posYaw.array, s = scaleStretch.array, t = tilts.array) => {
+  const write = (n: number, inst: ModelInstance, p = posYaw.array, s = scaleStretch.array, t = tilts.array, from = frameAt, town = false) => {
     const o = n * 4;
-    p[o] = inst.position.x;
+    p[o] = inst.position.x - from.x;
     p[o + 1] = inst.position.y;
-    p[o + 2] = inst.position.z;
+    p[o + 2] = inst.position.z - from.z;
     p[o + 3] = inst.yaw;
     const st = inst.stretch;
-    s[o] = inst.scale * METER;
+    s[o] = town ? -inst.scale * METER : inst.scale * METER;
     s[o + 1] = st ? st[0] : 1;
     s[o + 2] = st ? st[1] : 1;
     s[o + 3] = st ? st[2] : 1;
@@ -1987,10 +2021,10 @@ export function createGpuModels(
     }
     return r;
   };
-  const writeInfo = (n: number, inst: ModelInstance, a = info.array, r = recOf(inst.model)) => {
+  const writeInfo = (n: number, inst: ModelInstance, a = info.array, r = recOf(inst.model), town = false) => {
     const st = inst.stretch;
     const o = n * 4;
-    a[o] = r.reach * inst.scale * METER * (st ? Math.max(st[0], st[1], st[2]) : 1);
+    a[o] = (town ? -1 : 1) * r.reach * inst.scale * METER * (st ? Math.max(st[0], st[1], st[2]) : 1);
     a[o + 1] = r.factor * inst.scale;
     a[o + 2] = r.index;
     a[o + 3] = flagsOf(inst);
@@ -2101,7 +2135,10 @@ export function createGpuModels(
   /** Those already put into the list drawn while another is placed. */
   let looseShown: ModelInstance[] | null = null;
   const roomFor = (n: number, least: number) => Math.max(least, n * 2);
-  function* placeSteps(base: ModelInstance[], loose: ModelInstance[], staged: boolean): Generator<unknown, void, undefined> {
+  function* placeSteps(base: ModelInstance[], loose: ModelInstance[], staged: boolean, towns = onTowns): Generator<unknown, void, undefined> {
+    const from = new THREE.Vector3(Math.round(camera.position.x), 0, Math.round(camera.position.z));
+    // The towns' still copies come first among the still ones.
+    let townStill = 0;
     const statics: (ModelInstance | null)[] = [];
     const moving: (ModelInstance | null)[] = [];
     // Driven from outside: last, so the moving copies' upload stops short of them.
@@ -2111,6 +2148,7 @@ export function createGpuModels(
     for (let k = 0; k < base.length; k++) {
       const i = base[k];
       if (MODELS[i.model]) (i.driven ? driven : i.dynamic ? moving : statics).push(i);
+      if (k < towns.count) townStill = statics.length;
       if (staged && k % (PLACE_CHUNK * 8) === PLACE_CHUNK * 8 - 1) yield "sort";
     }
     const stillFrom = statics.length;
@@ -2164,8 +2202,8 @@ export function createGpuModels(
         // The loose ones are counted apart (setOffsets).
         const isLoose = (k >= stillFrom && k < statics.length) || (k >= statics.length + movingFrom && k < statics.length + moving.length);
         if (!isLoose) perModel.set(r.index, (perModel.get(r.index) ?? 0) + 1);
-        write(k, inst, p, sc, t);
-        writeInfo(k, inst, inf, r);
+        write(k, inst, p, sc, t, from, k < townStill);
+        writeInfo(k, inst, inf, r, k < townStill);
         writeStart(k, inst, now, st, r);
         writePlay(k, inst, pl, r);
         prev[k] = grows ? 0xffffffff : (slotAt(inst) ?? 0xffffffff);
@@ -2191,6 +2229,9 @@ export function createGpuModels(
     } else if (staged)
       for (const [a, arr] of [[posYaw, p], [scaleStretch, sc], [tilts, t], [info, inf], [startState, st], [play, pl], [previous, prev]] as const)
         (a.array as Float32Array | Uint32Array).set(arr.subarray(0, n * a.itemSize));
+    frameAt.copy(from);
+    onTowns = towns;
+    stoodAt = towns.relief;
     instances = next;
     firstDynamic = statics.length;
     firstDriven = statics.length + moving.length;
@@ -2320,7 +2361,7 @@ export function createGpuModels(
       for (const i of list) if (looseSlots.has(i) === shown && (i.dynamic ? moving-- : still--) > 0) kept.push(i);
     return kept;
   };
-  const place = (base: ModelInstance[], loose: ModelInstance[]) => {
+  const place = (base: ModelInstance[], loose: ModelInstance[], towns = onTowns) => {
     placing?.cancel();
     placing = null;
     dropComing();
@@ -2329,11 +2370,11 @@ export function createGpuModels(
     // A short list (a story's few copies, the start) at once; a large one
     // over a few frames.
     if (!work || base.length + loose.length < PLACE_CHUNK * 2) {
-      runAll(placeSteps(base, loose, false));
+      runAll(placeSteps(base, loose, false, towns));
       return;
     }
     letStagingGo();
-    const handle: WorkHandle = work.add("models place", placeSteps(base, loose, true), {
+    const handle: WorkHandle = work.add("models place", placeSteps(base, loose, true, towns), {
       priority: -1,
       drawless: true,
       onDone: () => {
@@ -2443,6 +2484,8 @@ export function createGpuModels(
     const now = performance.now() / 1000;
     animTime.value = now;
     // The copies' origin by the camera (originNode), in step with the group.
+    // Down near the ground far from where the places are measured from: placed again, measured from here.
+    if (capacity && !placing && camera.position.y < 0.5 && Math.max(Math.abs(camera.position.x - frameAt.x), Math.abs(camera.position.z - frameAt.z)) > FRAME_REACH) place(baseList, looseWanted ?? looseList);
     originAt.set(Math.round(camera.position.x * 100) / 100, 0, Math.round(camera.position.z * 100) / 100);
     if (!group.position.equals(originAt)) {
       group.position.copy(originAt);
@@ -2481,9 +2524,9 @@ export function createGpuModels(
         const inst = instances[n];
         if (!inst) continue;
         const o = n * 4;
-        a[o] = inst.position.x;
+        a[o] = inst.position.x - frameAt.x;
         a[o + 1] = inst.position.y;
-        a[o + 2] = inst.position.z;
+        a[o + 2] = inst.position.z - frameAt.z;
         a[o + 3] = inst.yaw;
         // A fallen soldier's lean (gabaon.ts) comes and goes.
         const t = tilts.array;
@@ -2523,6 +2566,10 @@ export function createGpuModels(
         upload(info, firstDynamic, firstDriven);
       }
     }
+    originRel.subVectors(originAt, frameAt);
+    footPatch.value.x = footFrom.x - frameAt.x;
+    footPatch.value.y = footFrom.y - frameAt.z;
+    standC.value = reliefNow / stoodAt;
     dt.value = lastUpdate ? now - lastUpdate : 0;
     lastUpdate = now;
     firstMoving.value = firstDynamic;
@@ -2717,10 +2764,15 @@ export function createGpuModels(
     /**
      * The copies on the map, shown from the next update() on. `loose`: those
      * that come and go as the camera moves, never driven; setLoose changes
-     * them alone.
+     * them alone. `towns`: how many of the first are the towns', and the
+     * relief of the ground they stand on (setRelief).
      */
-    set(base: ModelInstance[], loose: ModelInstance[] = []) {
-      place(base, loose);
+    set(base: ModelInstance[], loose: ModelInstance[] = [], towns: OnTowns = { count: 0, relief: 1 }) {
+      place(base, loose, towns);
+    },
+    /** The ground's height factor as drawn now: the towns' still copies follow it until they come standing on it. */
+    setRelief(k: number) {
+      reliefNow = k;
     },
     /** The loose copies alone replaced, by the next update(). */
     setLoose(loose: ModelInstance[]) {
@@ -2745,7 +2797,8 @@ export function createGpuModels(
       footHeights.clearUpdateRanges();
       footHeights.addUpdateRange(0, g.cols * g.rows);
       footHeights.needsUpdate = true;
-      footPatch.value.set(g.x0, g.z0, g.dx, g.dz);
+      footFrom.set(g.x0, g.z0);
+      footPatch.value.set(g.x0 - frameAt.x, g.z0 - frameAt.z, g.dx, g.dz);
       footSize.value.set(g.cols, g.rows);
       requestRender();
     },
@@ -2798,7 +2851,7 @@ export function createGpuModels(
       const data = new Float32Array((await renderer.getArrayBufferAsync(posYaw)) as ArrayBuffer);
       const out: { copy: number; model: string; x: number; y: number; z: number; yaw: number }[] = [];
       instances.forEach((inst, n) => {
-        if (inst && models.includes(inst.model)) out.push({ copy: n, model: inst.model, x: data[n * 4], y: data[n * 4 + 1], z: data[n * 4 + 2], yaw: data[n * 4 + 3] });
+        if (inst && models.includes(inst.model)) out.push({ copy: n, model: inst.model, x: data[n * 4] + frameAt.x, y: data[n * 4 + 1], z: data[n * 4 + 2] + frameAt.z, yaw: data[n * 4 + 3] });
       });
       return out;
     },
@@ -2868,6 +2921,11 @@ export function createGpuModels(
     driven: {
       places: (): N => driving,
       placed: (): N => vertex.pos,
+      /** What `places` measures x and z from (now, and as a node), and the group and origin (from there) its copies are drawn in. */
+      from: frameAt,
+      fromNode: frameNode,
+      group,
+      originNode,
       slotOf: (inst: ModelInstance) => slotAt(inst) ?? -1,
       onPlaced(listener: (slotOf: (inst: ModelInstance) => number) => void) {
         placedListeners.add(listener);
@@ -2985,7 +3043,7 @@ export function createGpuModels(
           return;
         }
         if (instances[n] === inst && slotAt(inst) !== n) wrong.slot++;
-        if (n < still && (p[o] !== Math.fround(inst.position.x) || p[o + 2] !== Math.fround(inst.position.z) || p[o + 3] !== Math.fround(inst.yaw))) wrong.place++;
+        if (n < still && (p[o] !== Math.fround(inst.position.x - frameAt.x) || p[o + 2] !== Math.fround(inst.position.z - frameAt.z) || p[o + 3] !== Math.fround(inst.yaw))) wrong.place++;
         if (f[o + 2] !== modelIndex.get(inst.model)) wrong.model++;
         if (f[o + 3] !== flagsOf(inst)) wrong.flags++;
       });

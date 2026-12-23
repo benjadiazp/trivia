@@ -22,6 +22,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
   // `foot`: how high each corner of a wall stands over the ground outside it,
   // in the lengths its foot's shade fades by (a third of its height, 18 m at
   // most): it darkens the walls toward their foot (webgpu/materials.ts).
+  // `pos`: x and z from the building's own middle.
   type Placed = { y: number; pos: Float32Array; col: Float32Array; nor: Float32Array; ao: Float32Array | null; foot: Float32Array };
   function* footOf(k: Instance, own: ArrayLike<number>, pos: Float32Array, nor: Float32Array, pause: () => void): Generator<unknown, Float32Array, undefined> {
     const n = pos.length / 3;
@@ -41,8 +42,8 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
       if (Math.abs(nor[i * 3 + 1]) > 0.5) continue;
       // The stairs and arches outside the temple mount's walls stay as they are: low, they would be dark all over.
       if (shape && !inShape(own[i * 3], own[i * 3 + 2], shape, 0.5)) continue;
-      const x = pos[i * 3];
-      const z = pos[i * 3 + 2];
+      const x = k.x + pos[i * 3];
+      const z = k.z + pos[i * 3 + 2];
       let y = level;
       if (sloped) {
         const key = Math.round((x - k.x) / METER) * 4096 + Math.round((z - k.z) / METER);
@@ -61,7 +62,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     const g = rockFoot(corners, (x, z) => (groundAt(k.x + (x * c + z * s) * METER, k.z + (z * c - x * s) * METER) - k.y) / METER, reach, clear);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(g.pos, 3));
-    geometry.rotateY(k.yaw).scale(METER, METER, METER).translate(k.x, k.y, k.z);
+    geometry.rotateY(k.yaw).scale(METER, METER, METER).translate(0, k.y, 0);
     geometry.computeVertexNormals();
     return {
       y: k.y,
@@ -74,8 +75,10 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
   };
   const placedMonuments = new WeakMap<Instance, Placed>();
   const placedRock = new WeakMap<Instance, Placed>();
-  function* monumentSteps(list: Instance[], pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
+  /** `origin`: what the merged geometry is measured from (attachMonuments). */
+  function* monumentSteps(list: Instance[], origin: { x: number; z: number }, pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
     const parts: Placed[] = [];
+    const middles: Instance[] = [];
     const m = new THREE.Matrix4();
     for (const k of list) {
       let placed = placedMonuments.get(k);
@@ -99,7 +102,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
           }
         }
         // Metres to world units, turned and set where the block stands.
-        m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(k.x, k.y, k.z)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
+        m.makeRotationY(k.yaw).premultiply(new THREE.Matrix4().makeTranslation(0, k.y, 0)).multiply(new THREE.Matrix4().makeScale(METER, METER, METER));
         const p = g.clone().applyMatrix4(m);
         const occ = p.getAttribute("aAO");
         placed = { y: k.y, pos: p.getAttribute("position").array as Float32Array, col: p.getAttribute("color").array as Float32Array, nor: p.getAttribute("normal").array as Float32Array, ao: occ ? (occ.array as Float32Array) : null, foot: FLAT };
@@ -107,10 +110,12 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
         placedMonuments.set(k, placed);
       }
       parts.push(placed);
+      middles.push(k);
       if (k.monument!.id === "monte-templo" && k.monument!.slope > 1) {
         let rock = placedRock.get(k);
         if (!rock || rock.y !== k.y) placedRock.set(k, (rock = rockOf(k)));
         parts.push(rock);
+        middles.push(k);
       }
     }
     pause();
@@ -124,8 +129,14 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     const ao = new Float32Array(count);
     const foot = new Float32Array(count);
     let o = 0;
-    for (const p of parts) {
-      pos.set(p.pos, o * 3);
+    for (const [n, p] of parts.entries()) {
+      const dx = middles[n].x - origin.x;
+      const dz = middles[n].z - origin.z;
+      for (let i = 0, q = o * 3; i < p.pos.length; i += 3, q += 3) {
+        pos[q] = p.pos[i] + dx;
+        pos[q + 1] = p.pos[i + 1];
+        pos[q + 2] = p.pos[i + 2] + dz;
+      }
       col.set(p.col, o * 3);
       nor.set(p.nor, o * 3);
       if (p.ao) ao.set(p.ao, o);
@@ -140,7 +151,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     geometry.setAttribute("aFoot", new THREE.BufferAttribute(foot, 1));
     return geometry;
   }
-  const attachMonuments = (geometry: THREE.BufferGeometry | null) => {
+  const attachMonuments = (geometry: THREE.BufferGeometry | null, origin: { x: number; z: number }) => {
     if (monumentMesh) {
       group.remove(monumentMesh);
       monumentMesh.geometry.dispose();
@@ -148,6 +159,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     }
     if (!geometry) return;
     monumentMesh = new THREE.Mesh(geometry, monumentMaterial);
+    monumentMesh.position.set(origin.x, 0, origin.z);
     monumentMesh.receiveShadow = !!shadows;
     if (shadows) castInPieces(monumentMesh, true);
     group.add(monumentMesh);
