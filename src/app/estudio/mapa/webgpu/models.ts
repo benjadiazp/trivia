@@ -81,6 +81,7 @@ import { u } from "./common";
 import { PROCEDURAL } from "../buildings";
 import { animTexture, animTime, clipClock, clipState, gaitOf, type AnimData } from "../animation";
 import { LEG_JOINTS, type Legs } from "../mixamo";
+import { LOOKERS, LOOK_ROWS, createGaze } from "../gaze";
 import { METER } from "../units";
 import { masonryNodeMaterial, standardNodeMaterial } from "./materials";
 import { snowLies } from "./weather";
@@ -252,7 +253,7 @@ export function createGpuModels(
   let vertex!: { pos: N; scale: N; tilt: N; anim: N; play: N; list: N };
   /** posYaw, for the passes that write the driven copies' places (webgpu/crowd.ts). */
   let driving!: N;
-  let passes!: { reset: N; cull: N; args: N; gait: N; carry: N; settle: N; ikReset: N; ikPick: N; ikSolve: N };
+  let passes!: { reset: N; cull: N; args: N; gait: N; carry: N; settle: N; ikReset: N; ikPick: N; ikLook: N; ikSolve: N };
   // This frame's compute passes, one array kept (a new one per frame was garbage).
   const frameList: N[] = [];
   // Copies driven from outside (#13, crowds on the GPU): passes that write
@@ -343,15 +344,16 @@ export function createGpuModels(
   // the lower foot's step, each leg bends to its foot's ground (two-bone
   // IK, the knee kept in the clip's plane), a planted foot tilts to the
   // slope and the body leans into a climb. The result is a rigid
-  // correction per part of the body (8 groups: hips, both legs' thigh, shin
-  // and foot, the rest above the hips), which the vertex stage puts in
+  // correction per part of the body (10 groups: hips, both legs' thigh, shin
+  // and foot, the rest above the hips, neck, head), which the vertex stage puts in
   // front of the baked bone matrices: with no correction a person is drawn
   // exactly as before. The Mixamo family's joints are known from the retarget
   // (mixamo.ts LEG_JOINTS), the Meshy people's from their bones
   // (animation.ts legsOfBones); not on the phones.
   const IK_SLOTS = 96;
-  // Per slot: 8 groups × 3 rows, then two rows of measures (?depurar).
-  const IK_ROWS = 26;
+  // Per slot: 10 groups × 3 rows, then two rows of measures (?depurar).
+  const IK_GROUPS = 10;
+  const IK_ROWS = IK_GROUPS * 3 + 2;
   const LEG_J = LEG_JOINTS.length;
   // Per model: [first row, walk frames, idle frames, idle seconds], [ankle at rest, ready].
   const LEG_HEAD = 2;
@@ -361,6 +363,11 @@ export function createGpuModels(
   const IK_FAR = 45;
   const FOOT_SIDE = 256;
   const ikOn = uniform(1);
+  // Those who look at something (gaze.ts): the first slots are theirs, filled
+  // from here, so whoever plays a clip of its own can look too.
+  const lookRows = Array.from({ length: LOOKERS * LOOK_ROWS }, () => new THREE.Vector4());
+  const looks = uniformArray(lookRows, "vec4");
+  const looking = uniform(0, "uint");
   // ?depurar: metres added to the left and right foot's ground, to see the legs follow.
   const footTest = uniform(new THREE.Vector2());
   // How much more one leg may bend than the other while walking (metres; ?depurar footCap).
@@ -368,6 +375,7 @@ export function createGpuModels(
   const legs = new THREE.StorageBufferAttribute(new Float32Array((MAX_MODELS * LEG_HEAD + LEG_CAP) * 4), 4);
   let legsUsed = 0;
   const legsReady = new Set<number>();
+  const legTextures = new Map<number, THREE.DataTexture>();
   // [count, then each chosen copy's index | model << 20] (copies stay under 2^20).
   const ikSlots = new THREE.StorageBufferAttribute(new Uint32Array(1 + IK_SLOTS), 1);
   const ikOut = new THREE.StorageBufferAttribute(new Float32Array(IK_SLOTS * IK_ROWS * 4), 4);
@@ -403,6 +411,7 @@ export function createGpuModels(
       legsUsed += rows * LEG_J;
       legsAt.set(tex, base);
     }
+    legTextures.set(m, tex);
     a.set([base, walk.frames, idle.frames, idle.seconds, L.restAnkle, 1, 0, 0], m * LEG_HEAD * 4);
     legs.addUpdateRange(m * LEG_HEAD * 4, LEG_HEAD * 4);
     legs.needsUpdate = true;
@@ -525,7 +534,7 @@ export function createGpuModels(
     const cOut: N = storage(ikOut, "vec4", IK_SLOTS * IK_ROWS);
     const cFoot: N = storage(footHeights, "float", FOOT_SIDE * FOOT_SIDE).toReadOnly();
     const ikReset = Fn(() => {
-      atomicStore(cSlots.element(0), uint(0));
+      atomicStore(cSlots.element(0), looking);
     })().compute(1);
     // Every copy of a person with legs: its slot (1 on) in its lean's third
     // number, which only the houses' tint uses otherwise; 0: drawn as baked.
@@ -549,6 +558,14 @@ export function createGpuModels(
         t.z.assign(float(slot));
       });
     })().compute(cap);
+
+    // Then the lookers', over whatever the pass before gave them.
+    const ikLook = Fn(() => {
+      const look = looks.element(instanceIndex.mul(LOOK_ROWS));
+      const i: N = uint((look as N).x).toVar();
+      atomicStore(cSlots.element(instanceIndex.add(1)), i.bitOr(uint(cInfo.element(i).z).shiftLeft(20)));
+      cTilt.element(i).z.assign(float(instanceIndex.add(1)));
+    })().compute(LOOKERS);
 
     const ikSolve = Fn(() => {
       const s = instanceIndex;
@@ -622,7 +639,10 @@ export function createGpuModels(
         // since the patch was made).
         const dist: N = py.xyz.sub(eye).length().div(METER);
         const off: N = gc.sub(py.y).abs().div(METER);
-        const wgt: N = ikOn.mul(smoothstep(IK_FAR, IK_FAR - 10, dist)).mul(smoothstep(0.3, 0.15, off)).toVar();
+        const isLooker: N = s.lessThan(looking);
+        const lookRow = (r: number): N => looks.element((s as N).min(uint(LOOKERS - 1)).mul(LOOK_ROWS).add(r));
+        const look: N = select(isLooker, lookRow(0), vec4(0, 0, 0, 1)).toVar();
+        const wgt: N = ikOn.mul(smoothstep(IK_FAR, IK_FAR - 10, dist)).mul(smoothstep(0.3, 0.15, off)).mul(look.w).toVar();
         const rel = (q: N): N => ground(toWorld(q)).sub(gc).mul(perY);
         // Each foot's ground against the middle's (model metres), at most
         // 35 cm: a step or a wall's foot is not climbed by bending a knee.
@@ -676,7 +696,28 @@ export function createGpuModels(
         const lean: N = slope.mul(0.3).clamp(-0.08, 0.12).mul(w).mul(wgt).toVar();
         const lc: N = lean.cos();
         const ls: N = lean.sin();
-        put(7, mat3(1, 0, 0, 0, lc, ls, 0, ls.negate(), lc), hips, hips.add(lift));
+        // Then toward what it looks at (gaze.ts): the head first, the neck
+        // with it, and the spine a little once it is far to the side. Each
+        // turns about its joint and carries those above it.
+        const round: N = look.y;
+        const bySpine: N = round.abs().sub(0.4).max(0).mul(0.3).mul(round.sign()).toVar();
+        const byNeck: N = round.sub(bySpine).mul(0.35).toVar();
+        const byHead: N = round.sub(bySpine).sub(byNeck);
+        const toward = (yaw: N, up: N): N => {
+          const [cy, sy, cu, su] = [yaw.cos(), yaw.sin(), up.cos(), up.sin()];
+          return mat3(cy, 0, sy.negate(), sy.mul(su).negate(), cu, cy.mul(su).negate(), sy.mul(cu), su, cy.mul(cu));
+        };
+        const spineAt: N = select(isLooker, lookRow(1).xyz, hips).toVar();
+        const neckAt: N = select(isLooker, lookRow(2).xyz, hips).toVar();
+        const headAt: N = select(isLooker, lookRow(3).xyz, hips).toVar();
+        const leaned: N = mat3(1, 0, 0, 0, lc, ls, 0, ls.negate(), lc).toVar();
+        const R7: N = leaned.mul(toward(bySpine, float(0))).toVar();
+        const spineTo: N = leaned.mul(spineAt.sub(hips)).add(hips).add(lift).toVar();
+        put(7, R7, spineAt, spineTo);
+        const R8: N = R7.mul(toward(byNeck, look.z.mul(0.4))).toVar();
+        const neckTo: N = R7.mul(neckAt.sub(spineAt)).add(spineTo).toVar();
+        put(8, R8, neckAt, neckTo);
+        put(9, R8.mul(toward(byHead, look.z.mul(0.6))), headAt, R8.mul(headAt.sub(neckAt)).add(neckTo));
         const restAnkle: N = head1.x;
         const leg = (g: number, h: N, k: N, a: N, gy: N) => {
           const h2: N = h.add(lift).toVar();
@@ -726,11 +767,11 @@ export function createGpuModels(
         };
         const mL: N = leg(1, hL, kL, aL, gL);
         const mR: N = leg(4, hR, kR, aR, gR);
-        cOut.element(s.mul(IK_ROWS).add(24)).assign(vec4(mL.x, mR.x, mL.y, mR.y));
-        cOut.element(s.mul(IK_ROWS).add(25)).assign(vec4(wgt, drop, lean, float(i)));
+        cOut.element(s.mul(IK_ROWS).add(IK_ROWS - 2)).assign(vec4(mL.x, mR.x, mL.y, mR.y));
+        cOut.element(s.mul(IK_ROWS).add(IK_ROWS - 1)).assign(vec4(wgt, drop, lean, float(i)));
       });
     })().compute(IK_SLOTS);
-    return { ikReset, ikPick, ikSolve };
+    return { ikReset, ikPick, ikLook, ikSolve };
   };
 
   /** The copies' buffers, with room for `cap`; `filled`: the arrays already written (a list that outgrew the old ones). */
@@ -1039,7 +1080,7 @@ export function createGpuModels(
 
     const ik = makeIk(cap, cPos, cAnim, cInfo);
     passes = { reset, cull, args: argsPass, gait, carry, settle, ...ik };
-    compileOff([gait, carry, settle, ik.ikReset, ik.ikPick, ik.ikSolve], () => (ikCompiled = true));
+    compileOff([gait, carry, settle, ik.ikReset, ik.ikPick, ik.ikLook, ik.ikSolve], () => (ikCompiled = true));
     vertex = {
       pos: bind(() => posYaw, "vec4").toReadOnly(),
       scale: bind(() => scaleStretch, "vec4").toReadOnly(),
@@ -1214,14 +1255,14 @@ export function createGpuModels(
             const lean0: N = vertex.tilt.element(idx);
             If(lean0.z.greaterThan(0.5), () => {
               const at: N = uint(lean0.z).sub(1).mul(IK_ROWS);
-              // Each bone's group, 3 bits each, 8 bones to a number.
-              const packs = [0, 1, 2, 3].map((c) => groups.slice(c * 8, c * 8 + 8).reduce((sum, g, b) => sum + g * 2 ** (3 * b), 0));
+              // Each bone's group, 4 bits each, 8 bones to a number.
+              const packs = [0, 1, 2, 3].map((c) => groups.slice(c * 8, c * 8 + 8).reduce((sum, g, b) => sum + g * 2 ** (4 * b), 0));
               const rows = [vec4(0).toVar(), vec4(0).toVar(), vec4(0).toVar()];
               const weights = [skinWeight.x, skinWeight.y, skinWeight.z, skinWeight.w];
               [skinIndex.x, skinIndex.y, skinIndex.z, skinIndex.w].forEach((b: N, k: number) => {
                 const bi: N = uint(b);
-                const word: N = select(bi.lessThan(8), float(packs[0]), select(bi.lessThan(16), float(packs[1]), select(bi.lessThan(24), float(packs[2]), float(packs[3]))));
-                const g: N = uint(word).shiftRight(bi.bitAnd(uint(7)).mul(3)).bitAnd(uint(7));
+                const word: N = select(bi.lessThan(8), uint(packs[0]), select(bi.lessThan(16), uint(packs[1]), select(bi.lessThan(24), uint(packs[2]), uint(packs[3]))));
+                const g: N = word.shiftRight(bi.bitAnd(uint(7)).mul(4)).bitAnd(uint(15));
                 const o: N = at.add(g.mul(3));
                 for (let r = 0; r < 3; r++) rows[r].addAssign(ikRead.element(o.add(r)).mul(weights[k]));
               });
@@ -1999,6 +2040,13 @@ export function createGpuModels(
   // again every few changes (a frame of 15-20 ms, 2026-12-23).
   let looseSlots = new Map<ModelInstance, number>();
   const slotAt = (inst: ModelInstance) => slotOf.get(inst) ?? looseSlots.get(inst);
+  // Who looks at what (gaze.ts): the bones as the texture holds them, for those with joints to look round with.
+  const gaze = createGaze(slotAt, (model) => {
+    const tex = legTextures.get(indexOf(model));
+    const upper = (tex?.userData.legs as Legs | undefined)?.upper;
+    const image = tex?.image as { data: Uint16Array; width: number } | undefined;
+    return upper && image?.data ? { data: image.data, bones: image.width / 3, upper } : null;
+  });
   let stagingIdle = 0;
   let placing: WorkHandle | null = null;
   const staging = new Map<THREE.StorageBufferAttribute, Float32Array | Uint32Array>();
@@ -2521,7 +2569,15 @@ export function createGpuModels(
     if (legsReady.size && ikCompiled) {
       animTimeC.value = animTime.value;
       passes.ikPick.count = Math.max(1, instances.length);
-      frameList.push(passes.ikReset, passes.ikPick, passes.ikSolve);
+      const { count, moving } = gaze.update(now, eye.value, lookRows);
+      looking.value = count;
+      frameList.push(passes.ikReset, passes.ikPick);
+      if (count) {
+        passes.ikLook.count = count;
+        frameList.push(passes.ikLook);
+      }
+      if (moving) requestRender();
+      frameList.push(passes.ikSolve);
     }
     hizOn.value = 0;
     if (hiz.ready(jump)) {
@@ -2704,19 +2760,22 @@ export function createGpuModels(
       // A person eased out entirely (weight 0) must get no correction at all.
       let idle = 0;
       for (let k = 0; k < n; k++) {
-        if (f[(k * IK_ROWS + 25) * 4] > 0) continue;
-        for (let g = 0; g < 8; g++)
+        // A looker's head is turned whatever its feet do.
+        if (f[(k * IK_ROWS + IK_ROWS - 1) * 4] > 0 || k < looking.value) continue;
+        for (let g = 0; g < IK_GROUPS; g++)
           for (let r = 0; r < 3; r++)
             for (let c = 0; c < 4; c++) idle = Math.max(idle, Math.abs(f[((k * IK_ROWS + g * 3 + r) * 4 + c)] - (r === c ? 1 : 0)));
       }
       for (let k = 0; k < n; k++) {
-        const o = (k * IK_ROWS + 24) * 4;
+        const o = (k * IK_ROWS + IK_ROWS - 2) * 4;
         const [bl, br, al, ar, w, drop, lean, copy] = f.subarray(o, o + 8);
         const feet = [[bl, al], [br, ar]].filter(([b]) => b < 900);
         people.push({ copy, model: modelNames[instances[copy]?.model ? indexOf(instances[copy].model) : 0], weight: w, drop, lean, feet });
       }
       return { ground: footSize.value.toArray(), patch: footPatch.value.toArray(), on: ikOn.value, legs: [...legsReady].map((m) => modelNames[m]), picked: new Uint32Array(count as ArrayBuffer)[0], idleError: idle, people };
     },
+    /** ?depurar: who looks at something, and how far each has turned (degrees). */
+    looks: () => ({ drawn: looking.value, ...gaze.state() }),
     /** ?depurar: where the copies of these models are now (read back: the crowds walk on the GPU). */
     async whereAre(models: string[]) {
       const data = new Float32Array((await renderer.getArrayBufferAsync(posYaw)) as ArrayBuffer);

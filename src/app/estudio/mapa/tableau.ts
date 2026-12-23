@@ -10,16 +10,19 @@
 // it holds; `to` [x, z] walked between the seconds `t`. `up` metres over the
 // ground (in a tree); `show` [from, until] the seconds it is there. A name
 // with a "+" is a thing made here (PROPS). `night` 0-1: how dark it is.
+// `looks` [first, last, at]: those of the cast from `first` to `last` turn
+// their heads to number `at` (gaze.ts), as listeners do to who speaks.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
 import type { Subject } from "./cinema";
+import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { METER } from "./units";
 import { floatShip } from "./water";
 
 type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number] };
-type Tableau = { at: [number, number]; facing: number; bare: number; night?: number; cast: Cast[] };
+type Tableau = { at: [number, number]; facing: number; bare: number; night?: number; looks?: [first: number, last: number, at: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 
 type Context = {
@@ -257,6 +260,32 @@ export function createTableaux(ctx: Context) {
     return { x: c.x + (tx - c.x) * k, z: c.z + (tz - c.z) * k, heading: moving ? Math.atan2(tx - c.x, tz - c.z) : THREE.MathUtils.degToRad(c.face ?? 0), moving };
   };
   const out = new THREE.Vector3();
+  const seen = new THREE.Vector3();
+  /** Each looker's head to whom the data says, once all are placed: a person's eyes, or a thing's middle. */
+  let looking = "";
+  const turnHeads = (id: string, list: ModelInstance[]) => {
+    const t = TABLEAUX[id];
+    if (looking !== id) releaseLooks();
+    looking = id;
+    if (!t.looks) return;
+    const who = new Map<Cast, ModelInstance>();
+    let n = 0;
+    for (const c of t.cast) if (!c.model.startsWith("+")) who.set(c, list[n++]);
+    for (const [first, last, at] of t.looks) {
+      const c = t.cast[at];
+      const o = who.get(c);
+      if (o) eyesOf(o, seen);
+      else {
+        const prop = props.get(c.model);
+        if (!prop) continue;
+        seen.copy(prop.position).y += 0.8 * METER;
+      }
+      for (let i = first; i <= last; i++) {
+        const looker = who.get(t.cast[i]);
+        if (looker) lookAt(looker, looker.visible && o?.visible !== false && freeToLook(looker.clip?.name) ? seen : null);
+      }
+    }
+  };
   return {
     group,
     at(id: string, s: number) {
@@ -299,6 +328,7 @@ export function createTableaux(ctx: Context) {
         o.ride = c.up ? true : undefined;
         o.clip = !p.moving && c.clip && MODELS[o.model]?.anim?.clips[c.clip] ? { name: c.clip, start: -n * 1.7 } : undefined;
       }
+      turnHeads(id, list);
       return { list: shown(id, list), night: t.night ?? 0 };
     },
     /** "@stage", its middle, facing the way it is looked at; "@stageLead", the first of its cast. */
@@ -314,6 +344,8 @@ export function createTableaux(ctx: Context) {
     },
     clear() {
       group.visible = false;
+      if (looking) releaseLooks();
+      looking = "";
     },
     dispose() {
       ctx.scene.remove(group);

@@ -29,6 +29,7 @@ import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { createWriting } from "./inscription";
 import { SPOTS, TOMB } from "./stageSpots.mjs";
+import { eyesOf, freeToLook, lookAt, releaseLooks } from "./gaze";
 import { MODELS, type ModelInstance } from "./models";
 import { moonAt, setCelestialOverride, setStoryFill } from "./sky";
 import { METER } from "./units";
@@ -532,6 +533,45 @@ export function createStages(ctx: StageContext) {
     return list;
   };
 
+  // --- Who looks at whom (gaze.ts) ---------------------------------------------------
+  const seen = new THREE.Vector3();
+  const lookAll = (who: ModelInstance[], at: ModelInstance | THREE.Vector3) => {
+    if ("model" in at) eyesOf(at, seen);
+    else seen.copy(at);
+    for (const o of who) lookAt(o, freeToLook(o.clip?.name) ? seen : null);
+  };
+  const spot = new THREE.Vector3();
+  /** A point `y` metres over the ground at x, z of the scene. */
+  const pointAt = (scene: StageScene, x: number, y: number, z: number) => {
+    const [wx, wz] = spotOf(scene).xz(x, z);
+    return spot.set(wx, stand(wx, wz) + y * METER, wz);
+  };
+  const turnHeads = (scene: StageScene, t: number, list: ModelInstance[]) => {
+    if (scene === "chariot") lookAll(list.slice(8), list[1]);
+    else if (scene === "baptism") {
+      const [jesus, juan] = list;
+      // What comes down draws both their eyes (Mateo 3:16; Juan 1:32).
+      const dove = t > J.dove + 0.4 && t < J.on + 0.6;
+      const k = smooth(J.dove, J.on, t);
+      const at = dove ? pointAt(scene, 0.5, mix(16, 2.1, k), 0.6 + (1 - k) * 5) : null;
+      lookAll([jesus], at ?? juan);
+      lookAll([juan], at ?? jesus);
+    } else if (scene === "lazarus") {
+      const jesus = list[0];
+      const lazaro = list[list.length - 1];
+      const out = t > L.out - 0.2;
+      // He looks to the tomb; "levantó los ojos al cielo" as he prays (Juan 11:41).
+      if (t > L.pray && t < L.call) lookAll([jesus], pointAt(scene, 0, 5, 1));
+      else lookAll([jesus], pointAt(scene, 0, 1.3, 0));
+      lookAll(list.slice(1, -1), out ? lazaro : t > L.stone && t < L.away ? pointAt(scene, 0, 1.2, 0) : jesus);
+    } else if (scene === "gethsemane") {
+      const [jesus, , , , judas] = list;
+      if (t < G.come + 1.5) lookAt(jesus, null);
+      else lookAll([jesus], judas);
+      lookAll(list.slice(1, 5 + CROWD), jesus);
+    } else if (scene === "golgotha") lookAll(list.slice(0, 2), pointAt(scene, TOMB[0], 1, TOMB[1]));
+  };
+
   // --- The props at t ---------------------------------------------------------------
   const set = (scene: StageScene, m: THREE.Object3D, x: number, y: number, z: number, local = 0) => {
     const s = spotOf(scene);
@@ -693,6 +733,7 @@ export function createStages(ctx: StageContext) {
     /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
     group,
     begin(scene: StageScene) {
+      releaseLooks();
       current = scene;
       fired = new Set();
       lastT = 0;
@@ -701,6 +742,7 @@ export function createStages(ctx: StageContext) {
     at(scene: StageScene, t: number, playing: boolean) {
       if (current !== scene) this.begin(scene);
       const list = place(scene, t);
+      turnHeads(scene, t, list);
       setProps(scene, t, list);
       if (playing) live(scene, t, list);
       else lastT = t;
@@ -727,6 +769,7 @@ export function createStages(ctx: StageContext) {
       return null;
     },
     clear() {
+      if (current) releaseLooks();
       current = null;
       group.visible = false;
       setSky(null);
