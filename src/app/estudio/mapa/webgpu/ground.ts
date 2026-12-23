@@ -122,6 +122,9 @@ export type HoleMask = {
 const ROAD_HALF_M = 3;
 /** The rivers' colour on a clear day (sRGB #4a9fd0, as terrain.ts strokes them on the wide map). */
 const RIVER_BLUE = vec3(0.0685, 0.3467, 0.6308);
+/** The same from near (sRGB #7f8f76 and #3a7391). */
+const RIVER_SHALLOW = vec3(0.212, 0.275, 0.181);
+const RIVER_DEEP = vec3(0.042, 0.171, 0.283);
 // The creative days (creation.ts): 1 is bare rock, 0 the land as it is.
 const barren = shared(storyUniforms.barren, 0);
 const road = {
@@ -435,7 +438,10 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
 
     // The rivers' own blue: the photo under them is of the land. (Lakes are
     // painted their own colour, and marked in R.)
-    color.assign(mix(color, RIVER_BLUE, water.mul(smoothstep(0.01, 0.03, kind.r).oneMinus())));
+    // From near: silty shallows along the bank, deeper toward the middle. From
+    // afar one clear blue, to be read as a river.
+    const bed: N = mix(mix(RIVER_SHALLOW, RIVER_DEEP, smoothstep(0.5, 0.6, kind.g)), RIVER_BLUE, smoothstep(0.001, 0.006, px).mul(0.75));
+    color.assign(mix(color, bed, water.mul(smoothstep(0.01, 0.03, kind.r).oneMinus())));
 
     // Rivers and lakes: the waves' light moving on them. Their painted blue
     // is a clear day's, and it is not relit as the land is: with the sun gone

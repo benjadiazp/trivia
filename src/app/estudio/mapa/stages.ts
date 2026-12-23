@@ -55,7 +55,7 @@ const SPOTS: Record<StageScene, { at: LatLon; facing: number }> = {
   // On open ground just south of Menfis, going toward it.
   chariot: { at: [29.842, 31.2555], facing: 10 },
   // The river's east bank («al otro lado del Jordán», Juan 1:28), 15 m out: it moves with the painted width (terrain.ts RIVER_METRES).
-  baptism: { at: [32.52, 35.57009], facing: 90 },
+  baptism: { at: [32.52, 35.56951], facing: 90 },
   lazarus: { at: [31.76964, 35.25775], facing: 170 },
   gethsemane: { at: [31.7793, 35.2394], facing: 250 },
   // Looking away from the city, whose walls stand close behind (Juan 19:20).

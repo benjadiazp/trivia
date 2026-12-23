@@ -430,6 +430,38 @@ export function riverTest(m: TerrainMath, rivers: Rivers) {
 }
 
 /** Snaps the rivers to the lowest ground near each point, then smooths them. */
+const METRES = KM_PER_DEGREE * 1000;
+/** A river's line with its corners rounded and a gentle winding, `sway` metres to each side at most, in points ~300 m apart. */
+function meander(line: [number, number][], sway: number, cos: number): [number, number][] {
+  // In metres, corners cut three times (Chaikin).
+  let p = line.map(([lat, lon]): [number, number] => [lon * cos * METRES, lat * METRES]);
+  for (let pass = 0; pass < 3; pass++) {
+    const cut: [number, number][] = [p[0]];
+    for (let i = 0; i + 1 < p.length; i++) {
+      const [a, b] = [p[i], p[i + 1]];
+      cut.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    cut.push(p[p.length - 1]);
+    p = cut;
+  }
+  const length = p.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0);
+  const out: [number, number][] = [];
+  let along = 0;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [a, b] = [p[i], p[i + 1]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.round(l / 300));
+    for (let k = 0; k < n; k++) {
+      const s = along + (l * k) / n;
+      const off = sway * (0.6 * Math.sin(s / (sway * 4.6)) + 0.4 * Math.sin(s / (sway * 2.1) + 1.7)) * smoothstep(0, 3000, Math.min(s, length - s));
+      out.push([(a[1] + ((b[1] - a[1]) * k) / n + ((b[0] - a[0]) / l) * off) / METRES, (a[0] + ((b[0] - a[0]) * k) / n - ((b[1] - a[1]) / l) * off) / (cos * METRES)]);
+    }
+    along += l;
+  }
+  out.push(line[line.length - 1]);
+  return out;
+}
+
 export function snapRivers(m: TerrainMath): Rivers {
   const snapRiver = (points: [number, number][]) => {
     const dense: [number, number][] = [];
@@ -472,7 +504,13 @@ export function snapRivers(m: TerrainMath): Rivers {
       return [lat / (to - from + 1), lon / (to - from + 1)] as [number, number];
     });
   };
-  return RIVERS.map((r) => ({ width: r.width, points: snapRiver(r.points) }));
+  // The land of Israel's and Egipto's are seen close: from their snapped
+  // points, 3 km apart, they ran in straight stretches with corners.
+  const near = ([lat, lon]: [number, number]) => lat < 33.5 && lon < 36;
+  return RIVERS.map((r) => {
+    const points = snapRiver(r.points);
+    return { width: r.width, points: r.points.every(near) ? meander(points, 110 * r.width, m.cos) : points };
+  });
 }
 
 
@@ -639,7 +677,7 @@ export function paint(
       // slope where there is one, easing in from just under the surface.
       const s = shore ? shore[row * W + col] : NaN;
       const under = (rift ? lakeTop(lat) : 0) - s;
-      const wet = s === s ? smoothstep(0.4, 1.4, under) : m.waterAt(h, lat, lon) ? 1 : 0;
+      const wet = s === s ? (rift ? smoothstep(0.15, 0.7, under) : smoothstep(0.4, 1.4, under)) : m.waterAt(h, lat, lon) ? 1 : 0;
       if (wet < 1) {
         if (colors) {
           // The land as it looks from space (Blue Marble).
@@ -679,7 +717,7 @@ export function paint(
       // A lake's shelf is shallow and its water clear: the land's green shone
       // through it as patches. It is bare silt from the waterline down.
       if (rift && under > 0 && wet < 1) {
-        const silt = smoothstep(0, 0.4, under);
+        const silt = smoothstep(0, 0.2, under);
         mix(SILT, silt);
         if (kp) kp[ko + 2] += (128 - kp[ko + 2]) * silt;
       }
