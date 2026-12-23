@@ -1160,6 +1160,8 @@ export default function BibleMap() {
             played.current = null;
             setTodayYear(null);
             setYear(y);
+            // A place's card goes with its place (one searched for in another time stays).
+            if (place && existsAt(place, year) && !existsAt(place, y)) setPlaceId(null);
           }}
           goToEra={goToEra}
           goToToday={goToToday}

@@ -1049,6 +1049,7 @@ export async function createMapScene(
         borders.choose(picked?.type === "territory" ? picked.id : null);
         requestRender();
       },
+      has: (id) => borders.at(currentYear).some((t) => t.id === id),
     },
   });
   disposables.push(inspect);

@@ -220,7 +220,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
                   {g.kinds.map((k) => (
                     <button
                       key={k.name}
-                      onClick={() => setPicked({ type: "kind", model: k.model })}
+                      onClick={() => sceneRef.current?.inspect.select({ type: "kind", model: k.model })}
                       className="px-2 py-0.5 rounded-full bg-slate-800/80 text-white font-semibold hover:bg-slate-900"
                     >
                       {k.name}

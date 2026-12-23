@@ -65,6 +65,8 @@ export type InspectContext = {
     pick: (ray: THREE.Ray) => Picked | null;
     hover: (ray: THREE.Ray | null) => boolean;
     choose: (picked: Picked | null) => void;
+    /** Whether a territory is on the map in the year shown. */
+    has: (id: string) => boolean;
   };
   /** The top of a name of the map (sceneLabels.ts) that a box of the screen would cover, or null. */
   nameOver?: (x0: number, y0: number, x1: number, y1: number) => number | null;
@@ -455,8 +457,59 @@ export function createInspect(ctx: InspectContext) {
   // --- Choosing and hovering ------------------------------------------------------------
   let hovered: Target | null = null;
   let chosen: Target | null = null;
+  // What the open card shows: with no target when it was opened from the
+  // legend, a link or a territory.
+  let open: Picked | null = null;
   let selectListener: (picked: Picked | null) => void = () => {};
   let current: Target[] = [];
+  // --- A card closes when what it shows leaves the map ------------------------------------
+  // Asked when the year or the story's people change, never for the camera:
+  // the host may look around with a card open.
+  let leaveTimer = 0;
+  /** The same copy, or the one in its place in a town built again. */
+  const copyNow = (inst: ModelInstance) => {
+    let again: ModelInstance | null = null;
+    for (const list of [townModels, storyModels, ...ctx.extra(), ctx.workplaces?.() ?? []])
+      for (const m of list) {
+        if (m === inst) return inst;
+        if (m.model === inst.model && m.position.distanceToSquared(inst.position) < METER * METER) again = m;
+      }
+    return again;
+  };
+  const stillThere = (picked: Picked): boolean => {
+    if (picked.type === "territory") return ctx.ground?.has(picked.id) ?? true;
+    if (picked.type === "landmark") return townTargets.some((t) => t.key === `landmark:${picked.id}`);
+    if (picked.type === "gate") return townTargets.some((t) => t.key === `gate:${picked.key}`);
+    if (picked.type === "person") return [...townTargets, ...storyTargets()].some((t) => t.key === `person:${picked.id}`);
+    if (chosen?.inst) {
+      const inst = copyNow(chosen.inst);
+      if (inst && inst !== chosen.inst) chosen = kindFor(inst.model) ? kindTarget(inst, chosen.range) : chosen;
+      return !!inst;
+    }
+    // A kind from the legend («En esta vista»): one of them still near.
+    const name = kindOf(picked.model)?.name;
+    return helperLists(helperReach).some((l) => l.some((m) => m.position.distanceTo(eye) < helperReach && kindFor(m.model)?.name === name));
+  };
+  const checkOpen = () => {
+    leaveTimer = 0;
+    if (!open) return;
+    // An era button flies to another land: what is far behind is gone, though
+    // its town may still stand. Otherwise a territory's years are known at
+    // once, and the rest once the year's towns stand (many seconds on a slow PC).
+    const at = chosen?.box();
+    const behind = !!chosen && !!at && Math.hypot(at.x - eye.x, at.z - eye.z) > 3 * chosen.range;
+    if (!behind && open.type !== "territory" && ctx.settling?.()) return void (leaveTimer = window.setTimeout(checkOpen, 300));
+    if (!behind && stillThere(open)) return;
+    chosen = open = null;
+    ctx.ground?.choose(null);
+    selectListener(null);
+    ctx.requestRender();
+  };
+  const checkSoon = () => {
+    clearTimeout(leaveTimer);
+    // From the legend it depends on what is in view: once the camera has flown there.
+    if (open) leaveTimer = window.setTimeout(checkOpen, open.type === "territory" ? 0 : open.type === "kind" && !chosen ? 3000 : 600);
+  };
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const local = new THREE.Vector3();
@@ -606,6 +659,7 @@ export function createInspect(ctx: InspectContext) {
     const target = pickAt(clientX, clientY);
     chosen = target;
     const picked = target ? target.picked : (ctx.ground?.pick(rayAt(clientX, clientY)) ?? null);
+    open = picked;
     ctx.ground?.choose(target ? null : picked);
     selectListener(picked);
     ctx.requestRender();
@@ -794,9 +848,12 @@ export function createInspect(ctx: InspectContext) {
     },
     setStory(list: ModelInstance[]) {
       storyModels = list;
+      if (open?.type === "person") checkSoon();
     },
     setYear(y: number) {
+      if (y === year) return;
       year = y;
+      checkSoon();
     },
     setToday(on: boolean) {
       today = on;
@@ -831,13 +888,14 @@ export function createInspect(ctx: InspectContext) {
     },
     /** Lets go of the chosen thing (the card was closed). */
     clear() {
-      chosen = null;
+      chosen = open = null;
       ctx.ground?.choose(null);
       ctx.requestRender();
     },
     /** Opens a card for something not picked on screen (a territory's name, a link in a card). */
     select(picked: Picked) {
       chosen = null;
+      open = picked;
       ctx.ground?.choose(picked);
       selectListener(picked);
       ctx.requestRender();
@@ -853,7 +911,8 @@ export function createInspect(ctx: InspectContext) {
       keys: () => current.map((t) => t.key),
       select: (key: string) => {
         chosen = current.find((t) => t.key === key) ?? null;
-        selectListener(chosen ? chosen.picked : null);
+        open = chosen ? chosen.picked : null;
+        selectListener(open);
         ctx.requestRender();
         return !!chosen;
       },
@@ -864,6 +923,7 @@ export function createInspect(ctx: InspectContext) {
       },
     }),
     dispose() {
+      clearTimeout(leaveTimer);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
       canvas.removeEventListener("pointerdown", onDown);
