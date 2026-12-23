@@ -140,12 +140,21 @@ const merged = (parts: THREE.BufferGeometry[]) => {
   for (const p of parts) p.dispose();
   return g;
 };
+/** A ball with its vertices shared, kept while the props are made: joining them is the slow part. */
+const balls = new Map<number, THREE.BufferGeometry>();
+const ballOf = (detail: number) => {
+  let g = balls.get(detail);
+  if (!g) {
+    const sphere = new THREE.IcosahedronGeometry(1, detail);
+    sphere.deleteAttribute("uv");
+    sphere.deleteAttribute("normal");
+    balls.set(detail, (g = mergeVertices(sphere)));
+  }
+  return g.clone();
+};
 /** A boulder of broken limestone, w × h × d metres, its foot a little in the ground. */
 const boulder = (w: number, h: number, d: number, seed: number) => {
-  const sphere = new THREE.IcosahedronGeometry(1, Math.min(6, Math.max(3, Math.round(Math.max(w, h, d)) + 1)));
-  sphere.deleteAttribute("uv");
-  sphere.deleteAttribute("normal");
-  const g = mergeVertices(sphere);
+  const g = ballOf(Math.min(6, Math.max(3, Math.round(Math.max(w, h, d)) + 1)));
   const p = g.getAttribute("position");
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
@@ -184,7 +193,7 @@ const rockTomb = (opening: THREE.Path, w: number, h: number, rough: number[][] =
 };
 
 /** The title's words (Juan 19:19) in the three languages of 19:20. The Greek is the Gospel's own; the other two are the usual wording of the same words. */
-const TITLE = ["ישוע הנצרי מלך היהודים", "IESVS NAZARENVS REX IVDAEORVM", "ΙΗΣΟΥΣ Ο ΝΑΖΩΡΑΙΟΣ Ο ΒΑΣΙΛΕΥΣ ΤΩΝ ΙΟΥΔΑΙΩΝ"];
+const TITLE = [["ישוע הנצרי", "מלך היהודים"], ["IESVS NAZARENVS", "REX IVDAEORVM"], ["ΙΗΣΟΥΣ Ο ΝΑΖΩΡΑΙΟΣ", "Ο ΒΑΣΙΛΕΥΣ", "ΤΩΝ ΙΟΥΔΑΙΩΝ"]];
 
 export function createStages(ctx: StageContext) {
   const stand = (x: number, z: number) => ctx.standAt?.(x, z) ?? ctx.groundAt(x, z);
@@ -229,12 +238,13 @@ export function createStages(ctx: StageContext) {
   // Three upright stakes; the title on the middle one.
   const stakeWood = () => paint(new THREE.CylinderGeometry(0.1, 0.13, 4.9, 7, 6).translate(0, 1.95, 0), "#6d5038", (x, y) => 0.88 + 0.12 * Math.sin(y * 9 + x * 40));
   const stakes = [0, 1, 2].map(() => make(stakeWood()));
-  const board = make(paint(new THREE.BoxGeometry(1.24, 0.6, 0.05), "#b89a6c"));
-  const title = createWriting(1.2, 0.56, 1024, (map) => new THREE.MeshLambertMaterial({ map }));
+  // Narrower than tall: a wide one made a T of the stake.
+  const board = make(paint(new THREE.BoxGeometry(0.6, 0.84, 0.05), "#b89a6c"));
+  const title = createWriting(0.57, 0.81, 768, (map) => new THREE.MeshLambertMaterial({ map }));
   title.mesh.scale.setScalar(METER);
   group.add(title.mesh);
   // Jacob's stone, his pillow and then the pillar (Génesis 28:11, 18).
-  const pillar = make(paint(boulder(0.46, 1.05, 0.4, 3), "#cbbfa4"));
+  const pillar = make(paint(boulder(0.4, 0.85, 0.34, 3), "#cbbfa4"));
   // The stairway of the dream: broad steps of light, fainter the higher they go.
   const STEPS = 150;
   const stairMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
@@ -280,8 +290,9 @@ export function createStages(ctx: StageContext) {
   );
   // What Juan and Jesús saw come down, "en forma corporal, como una paloma" (Lucas 3:22).
   const white = "#ffffff";
-  const dove = make(merged([paint(new THREE.SphereGeometry(1, 10, 8).scale(0.07, 0.065, 0.16), white), paint(new THREE.SphereGeometry(0.045, 8, 6).translate(0, 0.045, 0.17), white), paint(new THREE.ConeGeometry(0.07, 0.17, 5).rotateX(Math.PI / 2).scale(1.2, 0.25, 1).translate(0, 0, -0.2), white)]));
-  const wingMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  // Against a bright sky its shaded underside read as brown: it has some light of its own.
+  const wingMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: "#ffffff", emissiveIntensity: 0.45 });
+  const dove = make(merged([paint(new THREE.SphereGeometry(1, 10, 8).scale(0.07, 0.065, 0.16), white), paint(new THREE.SphereGeometry(0.045, 8, 6).translate(0, 0.045, 0.17), white), paint(new THREE.ConeGeometry(0.07, 0.17, 5).rotateX(Math.PI / 2).scale(1.2, 0.25, 1).translate(0, 0, -0.2), white)]), wingMaterial);
   const wing = (s: number) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.09, s * 0.2, 0, 0.12, 0, 0, -0.08, s * 0.2, 0, 0.12, s * 0.42, 0, -0.04, 0, 0, -0.08], 3));
@@ -289,6 +300,8 @@ export function createStages(ctx: StageContext) {
     return make(paint(g, white), wingMaterial);
   };
   const wings = [wing(-1), wing(1)];
+  // A little over life size, to be seen from the shot.
+  for (const m of [dove, ...wings]) m.scale.setScalar(METER * 1.5);
   // Torches and lamps of the crowd (Juan 18:3).
   const TORCHES = 11;
   const flameMaterial = new THREE.MeshBasicMaterial({ color: "#ffb14a", toneMapped: false });
@@ -304,6 +317,8 @@ export function createStages(ctx: StageContext) {
     golgotha: [...stakes, board, title.mesh, tomb, roundStone],
   };
   const all = [...new Set(Object.values(props).flat())];
+  for (const g of balls.values()) g.dispose();
+  balls.clear();
 
   // --- The scene's own ground ------------------------------------------------------
   const spots = new Map<StageScene, ReturnType<typeof frameOf>>();
@@ -340,6 +355,8 @@ export function createStages(ctx: StageContext) {
     o.tilt = tilt;
     return o;
   };
+  /** Bends over at `from` and stays bent: the clip alone would be up again a second later. */
+  const bowing = (from: number, t: number) => ({ name: "bow", start: t - Math.min(t - from, 0.95), once: true });
   const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
 
   // Lázaro's: when the stone goes, he prays, he calls, Lázaro comes out.
@@ -355,7 +372,7 @@ export function createStages(ctx: StageContext) {
     if (scene === "ladder") {
       const o = next();
       // On his back, his head on the stone; up by the pillar in the morning.
-      if (t < MORNING) put(scene, o, 0, 0.9, 0, -0.14, undefined, [-Math.PI / 2 + 0.05, 0]);
+      if (t < MORNING) put(scene, o, 0.9, 0, Math.PI / 2, -0.14, undefined, [-Math.PI / 2 + 0.05, 0]);
       else put(scene, o, -0.75, 0.15, facing(-0.75, 0.15, 0, 0), 0, "water");
     } else if (scene === "chariot") {
       const z = mix(-45, 22, clamp01(t / 14));
@@ -368,23 +385,27 @@ export function createStages(ctx: StageContext) {
         const side = i % 2 ? 1 : -1;
         const x = side * (4.2 + hash(i, 1) * 1.6);
         const pz = -26 + i * 2.2 + hash(i, 2);
-        put(scene, next(), x, pz, facing(x, pz, 0, z + 2), 0, Math.abs(pz - z) < 9 ? "bow" : undefined);
+        const o = put(scene, next(), x, pz, facing(x, pz, 0, z + 2));
+        // Each bows as he comes near, and stays so till he has gone by.
+        const from = ((pz - 11 - hash(i, 9) * 3 + 45) / 67) * 14;
+        if (t >= from && z < pz + 7) o.clip = bowing(from, t);
       }
     } else if (scene === "baptism") {
-      const w = walk([[J.down, -1.2, 21], [J.in, 0.5, 0.6]], t);
-      const deep = smooth(12, 1.5, w.z) * 0.92;
+      const w = walk([[J.down, -1.2, 21], [J.in, 0.25, 0.6]], t);
+      const deep = smooth(15, 10, w.z) * 0.92;
       const under = smooth(J.under, J.under + 1, t) * (1 - smooth(J.up - 1, J.up, t));
-      const out = walk([[J.on + 0.5, 0.5, 0.6], [J.on + 6, -1.5, 14]], t);
+      const out = walk([[J.on + 0.5, 0.25, 0.6], [J.on + 6, -1.5, 14]], t);
       const leaving = t > J.on + 0.5;
       const p = leaving ? out : w;
-      const wade = leaving ? smooth(12, 1.5, p.z) * 0.92 : deep;
+      const wade = leaving ? smooth(15, 10, p.z) * 0.92 : deep;
       // Put under backwards, all of him (bautismo: "inmersión").
       put(scene, next(), p.x, p.z + under * 0.2, p.heading ?? (t < J.dove ? -Math.PI / 2 : 0), wade + under * 0.62, undefined, under > 0.01 ? [-under * 1.25, 0] : undefined);
-      put(scene, next(), -0.75, 0.55, Math.PI / 2, 0.92, t > J.under - 1 && t < J.up ? "work" : undefined);
+      const juan = put(scene, next(), -0.6, 0.55, Math.PI / 2, 0.92);
+      if (t > J.under - 0.6 && t < J.up) juan.clip = bowing(J.under - 0.6, t);
     } else if (scene === "lazarus") {
       const [jx, jz] = [-0.8, 7.5];
       const jesus = walk([[0, -4, 15], [4, jx, jz]], t);
-      put(scene, next(), jesus.x, jesus.z, jesus.heading ?? facing(jx, jz, 0, 0), 0, t > L.pray && t < L.call ? "look" : t >= L.call && t < L.call + 2.2 ? "point" : undefined);
+      put(scene, next(), jesus.x, jesus.z, jesus.heading ?? facing(jx, jz, 0, 0), 0, t >= L.call && t < L.call + 2.2 ? "point" : undefined, t > L.pray && t < L.call ? [-0.13, 0] : undefined);
       const sisters: [number, number][] = [[-2.6, 8.2], [-3.5, 7.6]];
       for (const [x, z] of sisters) put(scene, next(), x, z, t < 6 ? facing(x, z, jx, jz) : facing(x, z, 0, 0));
       // Two men take the stone away, then step back from it.
@@ -406,12 +427,12 @@ export function createStages(ctx: StageContext) {
     } else if (scene === "gethsemane") {
       // He gets up as they come (Mateo 26:46).
       const risen = t > G.come + 1.5;
-      put(scene, next(), 0, 0, risen ? 0 : Math.PI * 0.85, 0, risen ? undefined : "kneel");
+      put(scene, next(), 0, 0, risen ? 0 : Math.PI * 0.85, 0, risen ? undefined : "pray");
       // Pedro, Santiago and Juan, asleep; awake when he has woken them.
       const sleepers: [number, number, number][] = [[-14, -9, 0.4], [-15.8, -7.6, 2.2], [-13, -11, -0.9]];
       sleepers.forEach(([x, z, a], i) => {
         const up = t > G.come + 1.5 + i * 0.5;
-        const w = walk([[G.come + 2 + i * 0.5, x, z], [G.there - 1 + i * 0.4, -2.6 - i * 1.1, -2 - (i % 2) * 1.2]], t);
+        const w = walk([[G.come + 2 + i * 0.5, x, z], [G.there - 1 + i * 0.4, -4.4 - i * 1.1, 0.4 - (i % 2) * 1.2]], t);
         if (up) put(scene, next(), w.x, w.z, w.heading ?? 0);
         else put(scene, next(), x, z, a, -0.14, undefined, [-Math.PI / 2 + 0.06, 0]);
       });
@@ -425,7 +446,7 @@ export function createStages(ctx: StageContext) {
         const z = front + row * 1.7 + hash(i, 6) * 0.8;
         put(scene, next(), x, z, Math.PI + (hash(i, 7) - 0.5) * 0.25);
       }
-      const trees: [number, number][] = [[-8, 5], [7, 3], [-6, -9], [9, -8], [-19, -3], [-11, 14], [10, 15], [-20, -14], [2, -15]];
+      const trees: [number, number][] = [[-8, 5], [7, 3], [-6, -9], [9, -8], [-19, -3], [-11, 14], [10, 15], [-20, -14], [6, -21]];
       trees.forEach(([x, z], i) => {
         const o = put(scene, next(), x, z, i * 1.7);
         o.scale = 0.95 + hash(i, 8) * 0.3;
@@ -459,9 +480,9 @@ export function createStages(ctx: StageContext) {
     group.visible = props[scene].length > 0;
     if (scene === "ladder") {
       if (t < MORNING) {
-        set(scene, pillar, 0, 0.1, -1.05);
+        set(scene, pillar, -0.95, 0.04, 0, Math.PI / 2);
         pillar.rotation.z = Math.PI / 2;
-      } else set(scene, pillar, 0, 0.42, 0);
+      } else set(scene, pillar, 0, 0.34, 0);
       const k = smooth(4.5, 8, t) * (1 - smooth(MORNING - 1.6, MORNING - 0.1, t));
       if (k > 0.002) {
         set(scene, stairs, 0, 0, 9);
@@ -516,9 +537,9 @@ export function createStages(ctx: StageContext) {
           c.fillStyle = "#2a1c10";
           c.textAlign = "center";
           c.textBaseline = "middle";
-          TITLE.forEach((line, i) => {
-            c.font = `${i ? 600 : 700} ${i ? 58 : 92}px Georgia, 'Times New Roman', serif`;
-            c.fillText(line, w / 2, h * [0.2, 0.52, 0.81][i], w * 0.93);
+          TITLE.forEach((lines, i) => {
+            c.font = `${i ? 600 : 700} ${[132, 78, 66][i]}px Georgia, 'Times New Roman', serif`;
+            lines.forEach((line, k) => c.fillText(line, w / 2, h * ([0.1, 0.41, 0.67][i] + k * [0.13, 0.095, 0.095][i]), w * 0.93));
           });
         });
       } else {
@@ -538,6 +559,9 @@ export function createStages(ctx: StageContext) {
     if (key === skySet) return;
     skySet = key;
     if (key === "ladder") setCelestialOverride({ hour: 23, moonDir: null });
+    // The sun behind the camera: ahead of it, its reflection on the river
+    // wandered over the two of them as a white glow, which no account tells.
+    else if (key === "baptism") setCelestialOverride({ hour: 8.5, moonDir: null });
     else if (key === "morning") setCelestialOverride({ hour: 6.7, moonDir: null });
     else if (key === "gethsemane") setCelestialOverride({ hour: 23.5, moonDir: moonAt(23.5, 14.5) });
     else if (key === "third") setCelestialOverride({ hour: 6.4, moonDir: null });
@@ -584,7 +608,6 @@ export function createStages(ctx: StageContext) {
     const dt = Math.max(0, Math.min(0.1, t - lastT));
     lastT = t;
     if (scene === "chariot" && Math.random() < dt * 7) ctx.emit("dust", list[0].position, 1, 1.2, 0.07);
-    if (scene === "baptism" && ((t > J.under && t < J.under + 0.7) || (t > J.up - 0.8 && t < J.up)) && Math.random() < dt * 30) ctx.emit("splash", list[0].position.clone().setY(list[0].position.y + 1.6 * METER), 2, 0.7, 0.6);
   };
 
   const out = new THREE.Vector3();
