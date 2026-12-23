@@ -13,15 +13,29 @@ const args = process.argv.slice(2);
 
 let child;
 let restarting = false;
+let stopped = false;
+/** Which build is in out/; null while there is none. */
+const build = () => {
+  try {
+    return [out, `${out}index.html`, `${out}404.html`].map((f) => statSync(f).mtimeMs).join();
+  } catch {
+    return null;
+  }
+};
+let served = build();
 function start() {
   child = spawn(process.execPath, [wrangler, ...args], {
     stdio: "inherit",
     env: { ...process.env, CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" },
   });
   child.on("exit", (code, signal) => {
-    if (!restarting) process.exit(code ?? (signal ? 1 : 0));
-    restarting = false;
-    start();
+    child = null;
+    if (restarting) {
+      restarting = false;
+      start();
+      // It failed in the middle of a build: the watch below starts it again.
+    } else if (!stopped && code && args[0] === "dev" && build() !== served) console.log("wrangler stopped while out/ was being built: waiting for the build");
+    else process.exit(code ?? (signal ? 1 : 0));
   });
 }
 /** Stops wrangler with the programs it started: on Windows they would outlive it and keep the port. */
@@ -32,25 +46,18 @@ function stop(signal) {
 // Ctrl+C reaches wrangler by itself (same terminal); a kill of this process must be passed on.
 for (const signal of ["SIGTERM", "SIGHUP"])
   process.on(signal, () => {
+    if (!child) process.exit(1);
     restarting = false;
+    stopped = true;
     stop(signal);
   });
 start();
 
 // A build deletes out/ and writes it again. Wrangler watches the deleted
 // folder, gives up («Assets directory watcher encountered an error») and
-// answers 404 to every page, so it is started again once the new build has
-// been still for a few seconds.
+// answers 404 to every page, or stops altogether, so it is started again once
+// the new build has been still for a few seconds.
 if (args[0] === "dev") {
-  /** Which build is in out/; null while there is none. */
-  const build = () => {
-    try {
-      return [out, `${out}index.html`, `${out}404.html`].map((f) => statSync(f).mtimeMs).join();
-    } catch {
-      return null;
-    }
-  };
-  let served = build();
   let last = served;
   let still = 0;
   setInterval(() => {
@@ -60,7 +67,8 @@ if (args[0] === "dev") {
     if (!now || now === served || still < 3 || restarting) return;
     served = now;
     console.log("out/ was built again: starting wrangler again");
+    if (!child) return start();
     restarting = true;
     stop("SIGTERM");
-  }, 1000).unref();
+  }, 1000);
 }
