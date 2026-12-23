@@ -332,8 +332,9 @@ every device paints its saved tiles once more.
 - **Ruts at a crossing** fade where the two ways' profiles crease (the slope
   over 2.4 m is less there). Tried first and dropped: one road's ruts yielding
   to the other's in the mask; at a fork they ended in a blunt U.
-- Cost: no slower that could be measured. `bench:mapa`, whole pass, uncapped,
-  1×, before and after in turn on a PC other agents were using (65-72 % busy):
-  Jerusalén at 1 km 11.5 and 10.4 ms of GPU, its street 11.8 and 10.3. Repeat on
-  a quiet machine for a real figure. Smoothing a coast tile's shore and
-  painting its rivers is in the worker.
+- Cost: no difference above the noise. `bench:mapa`, whole pass, uncapped, 1×,
+  before and after in turn, three rounds on a PC other agents were using, GPU
+  ms: Jerusalén at 1 km 14.5, 11.5, 5.1 before and 5.7, 10.4, 4.7 after; its
+  street 13.1, 11.8, 10.4 before and 9.5, 10.3, 11.1 after. The load moved it
+  far more than the change: repeat on a quiet machine for a real figure.
+  Smoothing a coast tile's shore and painting its rivers is in the worker.
