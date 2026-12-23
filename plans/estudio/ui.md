@@ -169,5 +169,14 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
   another territory is within 30 km. That last rule is for a fault in the
   data, not fixed here: the traced border puts Antioquía de Pisidia 15 km
   inside Asia (and Derbe in Antíoco's kingdom), while the study note on
-  Hechos 13:14 and our own card for Galacia say Galacia. The colours there
-  are still wrong. Turning the view: p95 17.4 ms a frame, as before.
+  Hechos 13:14 and our own card for Galacia say Galacia. (Both lines fixed on
+  2026-12-22, `plans/research/borders.md`; the 30 km rule stays.) Turning the view: p95 17.4 ms a frame, as before.
+
+- **Approximate years on the cards (2026-12-22).** `whenText`, `whenNote` and
+  `isApprox` (atlas.mjs) say an event's date for the place card, the story
+  player, the Inspector and the review doc: "hacia X", or "entre X y Y" for
+  an event with a `span`. The place card adds "año aproximado", and it and the
+  story player show the note under the text unless it only repeats the date.
+  On the timeline an approximate year is a short, pale tick, with a thin line
+  over its span. Looked at in WebGPU Chrome: the cards of Tabor, Belén and
+  Rabá, the open timeline, `?persona=debora-2`, two stories.

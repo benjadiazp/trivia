@@ -447,3 +447,47 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
     582). «Dura»: the plain isn't identified.
   - Left out: Ana. No event was asked for, and nothing dates her but
     1 Samuel's opening, c. 1180.
+- **Tier 3 (2026-12-22).** 15 places, each read in Perspicacia and its verses
+  in the TNM. Coordinates are the usual ones of the site Perspicacia names
+  (they are not in the publications), checked against the distance and
+  direction it gives, in brackets where it gives one. `certain` by the rule
+  above.
+  - Certain: Queilá (Khirbet Qila; 14 km NW of Hebrón, it says 14), Zif (Tell
+    Zif; 6 km SE, 6), Maón (Tell Maʽin; 13 km S, 13 SSE), Cálah (Nimrud; 33 km
+    SSE of Nínive, 35), Hamat (Hama; 185 km N of Damasco, 190), Zoan (Tanis),
+    No-Amón (Tebas).
+  - Not certain: Punón (map B3's point; Feinan), Timná (Tell el-Batashi; 7 km
+    WNW of Bet-Semes, 7), Libná (Tell Bornat; 7.5 km NNE of Lakís, 8), Moréset
+    (Tell el-Judeideh; 10 km SE of Gat, 10), Tadmor (Palmira; 216 km NE of
+    Damasco, 210), Migdol (Tell el-Heir, the one of Jeremías 44:1, not the
+    Éxodo's), Efraín (et-Taiyiba; 8 km ENE of Betel, it says 6), Nicópolis
+    (the one in Epiro).
+  - What the texts say comes from the verses in `refs`, and from the article
+    for: Timná's two candidate sites, Cálah's palaces and end, Tadmor as a
+    caravan stop, Zoan = Tanis, Tebas as Amón's centre, Efraín = Efrén
+    (2 Crónicas 13:19), and why Epiro's Nicópolis fits best.
+  - Years, for the owner to review: 1467 or 1473 for towns first named at the
+    division or the conquest; Hamat 1512 (the spies); Tadmor 1017, Zoan 1943,
+    Migdol 607, Nicópolis 31 and Efraín 980 from the articles; estimates of
+    mine: Cálah 2200 like Nínive (ruins from 632), Moréset 777 (Miqueas),
+    Tebas 1500 (ruins from 29 a.E.C., when the Romans laid it waste). All
+    sizes are guesses but Cálah's.
+  - Spellings read in the TNM: Timná (Perspicacia: Timnah), Zoan, No-Amón
+    (Nahúm 3:8) and No, Hamat and Lebó-Hamat, Moréset, Efrén.
+  - Arimatea has no marker of its own: Perspicacia puts it at Rentis, where
+    our Ramá of Samuel stands («Ramá» says the two would be the same). Ramá's
+    card tells it, with Lucas 23:50-53. The search looks at names only, so
+    "Arimatea" finds nothing yet.
+  - Left out: Peor (Perspicacia «Peor» and «Bet-peor»: site unknown, only
+    proposals). Pitom and Tarsis stay out as before.
+- **The Éxodo's older stops against map B3 (2026-12-22).** None moved.
+  - Ramesés, Sucot, Mará, Elim, Cadés, the Hor and Sitim match B3's points
+    within 1 km. Sinaí and Nebo are 2.7 km off (the real peaks, step 1) and
+    Jericó 2 km (the tell): inside B3's own error, up to 10 km.
+  - The crossing is some 7 km from where B3's arrow meets the gulf, also at
+    its head; Perspicacia «Éxodo» settles no exact spot.
+  - Madián: B3 prints only the region's name, about 115 km north of our
+    point. Not moved: a name is not a site, and Perspicacia «Madián» puts the
+    land just east of the gulf of ʽAqaba, where ours is.
+  - `certain`: B3 marks Ramesés, Sucot, Ezam and Elim with "(?)", and ours
+    are `false`; Mará has none and is `true`.
