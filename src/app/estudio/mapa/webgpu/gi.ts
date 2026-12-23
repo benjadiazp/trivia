@@ -84,6 +84,11 @@ const emptyArray = (type: THREE.TextureDataType, layers: number) => {
   const t = new THREE.DataArrayTexture(data, 1, 1, layers);
   t.type = type;
   t.format = THREE.RGBAFormat;
+  // Linear, as the real ones: a nearest texture gets no sampler, and a shader
+  // built off the frame while the first answer took its place had one more
+  // binding than its layout. Its pipeline failed for good, and what it draws
+  // was missing until a reload (2026-12-23).
+  t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 };
