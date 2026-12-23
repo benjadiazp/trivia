@@ -1077,6 +1077,7 @@ export async function createMapScene(
     viewDistance: () => camera.position.distanceTo(controls.target),
     glow: pickGlow.set,
     shapeOf: towns.shapeOf,
+    aboard: () => story.aboard(),
     workplaces: () => [...countryside.workplaces(), ...boats.map((b) => b.inst)],
     // With "Territorios" or «¿Qué es esto?» on, the territory under the pointer
     // where nothing stands: its id read at the ground point (territories.ts).
@@ -2359,7 +2360,7 @@ export async function createMapScene(
       storyRise = options?.shiftY ?? 0;
       userMoved = false;
       camp.setStory(step.to, step.year);
-      inspect.setStoryPeople(step.people ?? []);
+      inspect.setStoryPeople(step.people ?? [], step.event);
       names.storyOpen = true;
       const done = story.play(step);
       storyRunning = true;

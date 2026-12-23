@@ -27,7 +27,7 @@ type Props = {
   /** The map's own controls shown too («Más»). */
   chrome: boolean;
   setChrome: (on: boolean) => void;
-  personName: (id: string, year?: number) => string;
+  personName: (id: string, year?: number, eventId?: string) => string;
   /** The creative days name their people as links. */
   showPeople: boolean;
 };
@@ -71,7 +71,7 @@ export default function StoryPlayer(p: Props) {
           <span className="flex flex-wrap gap-1">
             {current.people.map((id) => (
               <Link key={id} href={`/estudio/genealogia?persona=${id}`} className={personChip}>
-                {p.personName(id, current.when)}
+                {p.personName(id, current.when, current.id)}
               </Link>
             ))}
           </span>

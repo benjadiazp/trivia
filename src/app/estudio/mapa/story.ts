@@ -78,6 +78,8 @@ export type StoryStep = {
   effects: Effect[];
   people?: string[];
   year?: number;
+  /** Which event it is (atlas.mjs `events`), for the names people had at that moment. */
+  event?: string;
   /** Its camera (cinema.ts); Jericó's is in code. */
   shots?: Shot[];
   /** Directed scenes: how many times life size its people are drawn (and its shots' metres with them). */
@@ -396,6 +398,8 @@ export type StoryPlayer = {
   settle: () => void;
   /** Once a frame while the sea moves: what floats follows it when the step itself stands still. */
   afloat: () => void;
+  /** Whether the step shown brings its people by ship (the ship is drawn, they are not). */
+  aboard: () => boolean;
   /** When the step playing began (performance.now()), for the music's clock. */
   startedAt: () => number;
   /**
@@ -1101,6 +1105,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       actors.float();
       tales.afloat();
     },
+    aboard: () => (running?.build ?? resting?.build)?.ship === true,
     startedAt: () => running?.start ?? performance.now(),
     /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
     kit: () => [group, gabaon.group, tales.group, stagesMade().group, tableaux.group, altar.group],
