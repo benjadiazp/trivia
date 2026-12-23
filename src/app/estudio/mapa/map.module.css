@@ -280,3 +280,26 @@
     overflow-clip-margin: 8px;
   }
 }
+
+/* A card's text under its title: it fades at the bottom while there is more
+   to scroll to, instead of a line cut in half beside a scrollbar. Without
+   scroll animations, the bar. */
+.cardBody {
+  scrollbar-width: thin;
+}
+@supports (animation-timeline: scroll()) {
+  .cardBody {
+    scrollbar-width: none;
+    animation: moreBelow linear both;
+    animation-timeline: scroll(self);
+  }
+}
+@keyframes moreBelow {
+  from,
+  95% {
+    mask-image: linear-gradient(#000 calc(100% - 3.5rem), transparent);
+  }
+  to {
+    mask-image: none;
+  }
+}

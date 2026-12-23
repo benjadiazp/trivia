@@ -1102,7 +1102,7 @@ export default function BibleMap() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 30 }}
               transition={springPop}
-              className="pointer-events-auto mt-auto w-full min-h-0 max-[639px]:max-h-[45dvh] overflow-y-auto [scrollbar-width:thin] overscroll-contain card p-4 flex flex-col gap-2"
+              className="pointer-events-auto mt-auto w-full min-h-0 max-[639px]:max-h-[45dvh] card p-4 flex flex-col gap-2"
             >
               <div className="flex items-start gap-2">
                 <div className="flex-1">
@@ -1120,47 +1120,49 @@ export default function BibleMap() {
                   <XMarkIcon className="w-6 h-6" />
                 </button>
               </div>
-              <p className="text-ink">{place.about}</p>
-              {placeStories.length > 0 && (
-                <button
-                  onClick={() => openStories({ id: place.id, name: place.name })}
-                  className="self-start min-h-11 flex items-center gap-1.5 px-3.5 rounded-full bg-violet-50 border border-violet-200 font-display font-bold text-sm text-violet-700 hover:bg-violet-100"
-                >
-                  <BookOpenIcon className="w-5 h-5" />
-                  {placeStories.length === 1 ? "1 historia pasa por aquí" : `${placeStories.length} historias pasan por aquí`}
-                </button>
-              )}
-              <ol className="flex flex-col gap-2">
-                {placeEvents.map((e) => (
-                  <li key={e.id} className={`${styles.row} rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
-                    <button onClick={() => setYear(e.when)} className="text-left w-full">
-                      <span className="block text-sm font-bold text-violet-600">
-                        {whenText(e)}
-                        {isApprox(e) && <span className="font-semibold text-ink-soft"> · año aproximado</span>}
-                      </span>
-                      <span className="block font-display font-bold text-lg text-ink">{e.title}</span>
-                    </button>
-                    <span className="block text-ink">{e.text}</span>
-                    {whenNote(e) && <span className="block mt-1.5 pl-2 border-l-2 border-violet-200 text-sm text-ink-soft">{whenNote(e)}</span>}
-                    {e.people.length > 0 && (
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        {e.people.map((id) => (
-                          <Link
-                            key={id}
-                            href={`/estudio/genealogia?persona=${id}`}
-                            className="px-2.5 py-1 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
-                            title="Ver en la genealogía"
-                          >
-                            {personName(id)}
-                          </Link>
-                        ))}
-                      </span>
-                    )}
-                    <span className="block mt-1 text-sm text-ink-soft">{e.refs.join("; ")}</span>
-                  </li>
-                ))}
-              </ol>
-              <p className="text-sm text-ink-soft">{place.refs.join("; ")}</p>
+              <div className={`${styles.cardBody} min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-2`}>
+                <p className="text-ink">{place.about}</p>
+                {placeStories.length > 0 && (
+                  <button
+                    onClick={() => openStories({ id: place.id, name: place.name })}
+                    className="self-start min-h-11 flex items-center gap-1.5 px-3.5 rounded-full bg-violet-50 border border-violet-200 font-display font-bold text-sm text-violet-700 hover:bg-violet-100"
+                  >
+                    <BookOpenIcon className="w-5 h-5" />
+                    {placeStories.length === 1 ? "1 historia pasa por aquí" : `${placeStories.length} historias pasan por aquí`}
+                  </button>
+                )}
+                <ol className="flex flex-col gap-2">
+                  {placeEvents.map((e) => (
+                    <li key={e.id} className={`${styles.row} rounded-2xl px-3 py-2 ${e.when <= year ? "bg-violet-50" : "bg-white border border-violet-100"}`}>
+                      <button onClick={() => setYear(e.when)} className="text-left w-full">
+                        <span className="block text-sm font-bold text-violet-600">
+                          {whenText(e)}
+                          {isApprox(e) && <span className="font-semibold text-ink-soft"> · año aproximado</span>}
+                        </span>
+                        <span className="block font-display font-bold text-lg text-ink">{e.title}</span>
+                      </button>
+                      <span className="block text-ink">{e.text}</span>
+                      {whenNote(e) && <span className="block mt-1.5 pl-2 border-l-2 border-violet-200 text-sm text-ink-soft">{whenNote(e)}</span>}
+                      {e.people.length > 0 && (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {e.people.map((id) => (
+                            <Link
+                              key={id}
+                              href={`/estudio/genealogia?persona=${id}`}
+                              className="px-2.5 py-1 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
+                              title="Ver en la genealogía"
+                            >
+                              {personName(id)}
+                            </Link>
+                          ))}
+                        </span>
+                      )}
+                      <span className="block mt-1 text-sm text-ink-soft">{e.refs.join("; ")}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="text-sm text-ink-soft">{place.refs.join("; ")}</p>
+              </div>
             </motion.aside>
           )}
         </AnimatePresence>

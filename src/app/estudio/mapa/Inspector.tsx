@@ -17,6 +17,7 @@ import type { MapScene } from "./scene";
 import type { LegendGroup, Picked } from "./inspect";
 import { GATES, GROUPS, LANDMARKS, gateEras, kindOf, shortName, standing } from "./landmarks";
 import { loadPeople, peopleNow, personNameOf, usePeople } from "./people";
+import styles from "./map.module.css";
 
 // The territories (territories.json and three.js) come with the scene's
 // chunk, not the page's: a territory's card is picked on the map, so they
@@ -259,7 +260,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={springPop}
-            className="pointer-events-auto w-full max-h-full max-[639px]:max-h-[45dvh] overflow-y-auto [scrollbar-width:thin] overscroll-contain card p-4 flex flex-col gap-2 border-l-8 border-amber-400"
+            className="pointer-events-auto w-full max-h-full max-[639px]:max-h-[45dvh] card p-4 flex flex-col gap-2 border-l-8 border-amber-400"
           >
             <div className="flex items-start gap-2">
               <div className="flex-1">
@@ -277,48 +278,50 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
                 <XMarkIcon className="w-6 h-6" />
               </button>
             </div>
-            {card.about && <p className="text-ink">{card.about}</p>}
-            {card.extent && (
-              <button
-                onClick={() => card.extent && sceneRef.current?.frameAt(card.extent.lat, card.extent.lon, card.extent.distance, 0, 0.9)}
-                className="self-start min-h-11 flex items-center gap-1.5 px-3.5 rounded-full bg-violet-50 border border-violet-200 font-display font-bold text-sm text-violet-700 hover:bg-violet-100"
-              >
-                <MapIcon className="w-5 h-5" /> Ver todo el territorio
-              </button>
-            )}
-            {card.person && (
-              <Link
-                href={`/estudio/genealogia?persona=${card.person}`}
-                className="self-start px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-display font-bold text-sm text-emerald-800 hover:bg-emerald-100"
-              >
-                🌳 Ver en la genealogía
-              </Link>
-            )}
-            {card.see?.map((see) => (
-              <p key={see.label} className="text-sm text-ink-soft">
-                {see.text}{" "}
+            <div className={`${styles.cardBody} min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-2`}>
+              {card.about && <p className="text-ink">{card.about}</p>}
+              {card.extent && (
                 <button
-                  onClick={() => sceneRef.current?.inspect.select(see.picked)}
-                  className="px-2 py-0.5 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
+                  onClick={() => card.extent && sceneRef.current?.frameAt(card.extent.lat, card.extent.lon, card.extent.distance, 0, 0.9)}
+                  className="self-start min-h-11 flex items-center gap-1.5 px-3.5 rounded-full bg-violet-50 border border-violet-200 font-display font-bold text-sm text-violet-700 hover:bg-violet-100"
                 >
-                  {see.label}
+                  <MapIcon className="w-5 h-5" /> Ver todo el territorio
                 </button>
-              </p>
-            ))}
-            {card.events.length > 0 && (
-              <ol className="flex flex-col gap-1.5">
-                {card.events.map((e) => (
-                  <li key={e.id} className="rounded-2xl px-3 py-1.5 bg-violet-50">
-                    <span className="block text-sm font-bold text-violet-600">
-                      {whenText(e)} · {placeById.get(e.place)?.name}
-                    </span>
-                    <span className="block font-display font-bold text-ink">{e.title}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {card.refs.length > 0 && <p className="text-sm text-ink-soft">{card.refs.join("; ")}</p>}
-            {card.sources && card.sources.length > 0 && <p className="text-sm text-ink-soft">Fuentes: {card.sources.join("; ")}</p>}
+              )}
+              {card.person && (
+                <Link
+                  href={`/estudio/genealogia?persona=${card.person}`}
+                  className="self-start px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-display font-bold text-sm text-emerald-800 hover:bg-emerald-100"
+                >
+                  🌳 Ver en la genealogía
+                </Link>
+              )}
+              {card.see?.map((see) => (
+                <p key={see.label} className="text-sm text-ink-soft">
+                  {see.text}{" "}
+                  <button
+                    onClick={() => sceneRef.current?.inspect.select(see.picked)}
+                    className="px-2 py-0.5 rounded-full bg-white border border-violet-200 text-sm font-bold text-violet-700 hover:bg-violet-100"
+                  >
+                    {see.label}
+                  </button>
+                </p>
+              ))}
+              {card.events.length > 0 && (
+                <ol className="flex flex-col gap-1.5">
+                  {card.events.map((e) => (
+                    <li key={e.id} className="rounded-2xl px-3 py-1.5 bg-violet-50">
+                      <span className="block text-sm font-bold text-violet-600">
+                        {whenText(e)} · {placeById.get(e.place)?.name}
+                      </span>
+                      <span className="block font-display font-bold text-ink">{e.title}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {card.refs.length > 0 && <p className="text-sm text-ink-soft">{card.refs.join("; ")}</p>}
+              {card.sources && card.sources.length > 0 && <p className="text-sm text-ink-soft">Fuentes: {card.sources.join("; ")}</p>}
+            </div>
           </motion.aside>
         )}
       </AnimatePresence>
