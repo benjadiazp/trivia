@@ -332,7 +332,9 @@ export function createStages(ctx: StageContext) {
     ladder: ["jacob"],
     chariot: ["chariot-egypt", "jose", ...Array.from({ length: 6 }, () => "egyptian-man"), ...Array.from({ length: 22 }, (_, i) => (i % 3 === 1 ? "egyptian-woman" : "egyptian-man"))],
     baptism: ["jesus", "juan-bautista"],
-    lazarus: ["jesus", "israelite-woman", "maria", "israelite-man", "israelite-fisherman", "pedro", "juan-apostol", "israelite-fisherman", ...Array.from({ length: 10 }, (_, i) => TOWN[i % TOWN.length])],
+    // Nobody but Jesús has a name tag here: Juan 11:38-44 names no disciple,
+    // and the model "maria" is his mother, not Lázaro's sister.
+    lazarus: ["jesus", "israelite-woman", "israelite-woman", "israelite-man", "israelite-fisherman", "israelite-shepherd", "israelite-man", "israelite-fisherman", ...Array.from({ length: 10 }, (_, i) => TOWN[i % TOWN.length])],
     gethsemane: ["jesus", "pedro", "israelite-fisherman", "juan-apostol", "israelite-man", ...Array.from({ length: CROWD }, (_, i) => (i % 3 === 0 ? "soldier-rome" : i % 7 === 1 ? "levite-priest" : "israelite-man")), ...Array.from({ length: 9 }, () => "olive-tree")],
     golgotha: ["israelite-woman", "israelite-woman", "olive-tree", "olive-tree", "olive-tree", "olive-tree"],
   };
