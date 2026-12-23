@@ -11,7 +11,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { springPop } from "../../ui/motion";
 import { formatYear } from "../years.mjs";
-import { events, eventsOf, placeById } from "./atlas.mjs";
+import { events, eventsOf, placeById, whenText } from "./atlas.mjs";
 import type { AtlasEvent } from "./atlas.mjs";
 import type { MapScene } from "./scene";
 import type { LegendGroup, Picked } from "./inspect";
@@ -26,7 +26,6 @@ const loadTerritories = () =>
   import("./territories").then((m) => {
     territoryById = m.territoryById;
   });
-const when = (e: AtlasEvent) => (e.exact ? formatYear(e.when) : `hacia ${formatYear(e.when)}`);
 const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);
 
 type Card = {
@@ -271,7 +270,7 @@ export default function Inspector({ sceneRef, ready, hidden, picked, setPicked, 
                 {card.events.map((e) => (
                   <li key={e.id} className="rounded-2xl px-3 py-1.5 bg-violet-50">
                     <span className="block text-xs font-bold text-violet-600">
-                      {when(e)} · {placeById.get(e.place)?.name}
+                      {whenText(e)} · {placeById.get(e.place)?.name}
                     </span>
                     <span className="block font-display font-bold text-ink">{e.title}</span>
                   </li>

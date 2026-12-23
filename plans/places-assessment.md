@@ -380,7 +380,8 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   - Ramá 962 follows Perspicacia «Asá» (the 36th year counted from the
     division). Evil-Merodac 581 follows Perspicacia; the chart gives 580
     for the end of 2 Reyes.
-  - Left out, no year in any source: Débora, Gedeón, Sansón, Rut, Samuel's
+  - Left out then (added below on 2026-12-22 as events between two years):
+    Débora, Gedeón, Sansón, Rut, Samuel's
     thunder, Urías and Rabá, the statue of Dura, Jehosafat at Beracá.
 - **Babilonia (2026-12-23).** Seven info cards in `landmarks.json` for the
   buildings named only by the research. Perspicacia names Etemenanki
@@ -401,3 +402,94 @@ years must be settled then), `npm run check:mapa`, and a look on the map.
   walk in its party, so Lot walks to Dan with Abrán though he was a captive
   there; taking him out of the step would also take it out of his entry in
   the genealogy.
+- **Galacia's border (2026-12-22).** Antioquía de Pisidia and Derbe lie
+  inside Galacia now. Corrected by `plans/research/borders/scripts/correct.mjs`
+  and explained in `plans/research/borders.md`; `check:mapa` fails if
+  Antioquía, Iconio, Listra or Derbe leaves the province.
+  - Antioquía: the map's own dotted line (Perspicacia, «Asia Menor. Nombres
+    de las provincias romanas») passes north of it; our tracing had cut
+    through the town's dot. Study note on Hechos 13:14: a city of the
+    province of Galacia. The line passes 8 km north of it.
+  - Derbe: Perspicacia «Derbe» (after 41 E.C. the easternmost city of the
+    province) and «Galacia». This goes against the drawn map, which doesn't
+    print Derbe. The new line, 6 km beyond the town, is a guess: no source
+    draws it.
+- **Events with no year (2026-12-22).** An event can carry `span: [first,
+  last]` besides `around` and `note`: the card says "entre 1450 y 1173
+  a.E.C. · año aproximado" and shows the note, and `around` only sets its
+  place on the timeline. Every approximate event shows its note now, journey
+  steps too. The eight that had been left out, for the owner to review:
+  - *Débora y Barac* (monte Tabor), 1450-1173. Perspicacia «Barac»: early in
+    the time of the judges; «Jueces» gives the order (Ehúd, Barac, Gedeón,
+    Jefté); «Jefté»: c. 1173. 1450 is where Toda Escritura starts the book.
+    Perspicacia «Cronología» says the periods overlap and can't be shared
+    out, so nothing narrower is claimed. Placed at 1350.
+  - *Gedeón y sus 300* (manantial de Harod), same years and sources, after
+    Débora. Placed at 1265, for the order only.
+  - *Sansón derriba el templo de Dagón* (Gaza), 1173-1120: the last judge in
+    Perspicacia «Jueces», after Jefté; Toda Escritura ends the book c. 1120.
+  - *Rut y Boaz* (Belén), 1400-1301: Perspicacia «Boaz», around the 14th
+    century a.E.C.; «Rut, Libro de»: no year.
+  - *Mizpá* (Samuel), 1150-1117: over 20 years after the Ark was taken
+    (1 Samuel 7:2; Perspicacia «Samuel»), before Saúl. **1150 is my
+    reckoning**: 1 Samuel opens c. 1180 (Toda Escritura), some ten years for
+    Samuel to be born and become a prophet, then the 20.
+  - *David y Urías* (Rabá), 1070-1055: David in Jerusalén (1070), the siege of
+    Rabá (Perspicacia «Urías», «Bat-seba»). **1055 is my reckoning**: Rehoboam
+    was born c. 1038 (41 years old in 997, 1 Reyes 14:21), so Salomón, born
+    after Urías' death and a first child's, was some 16 by then.
+  - *Jehosafat* (Tecoa, for the valle de Beracá), 920-917: 2 Crónicas 20
+    tells it "después" of Acab's death (c. 920) and before the alliance with
+    Ocozías (20:35). Rests on the account's order; the reign is 936-911
+    (Perspicacia «Jehosafat»).
+  - *La estatua de Dura* (Babilonia), 605-582: Perspicacia «Imagen» (some
+    time after the dream) and «Nabucodonosor» (dream 606 or 605, reign to
+    582). «Dura»: the plain isn't identified.
+  - Left out: Ana. No event was asked for, and nothing dates her but
+    1 Samuel's opening, c. 1180.
+- **Tier 3 (2026-12-22).** 15 places, each read in Perspicacia and its verses
+  in the TNM. Coordinates are the usual ones of the site Perspicacia names
+  (they are not in the publications), checked against the distance and
+  direction it gives, in brackets where it gives one. `certain` by the rule
+  above.
+  - Certain: Queilá (Khirbet Qila; 14 km NW of Hebrón, it says 14), Zif (Tell
+    Zif; 6 km SE, 6), Maón (Tell Maʽin; 13 km S, 13 SSE), Cálah (Nimrud; 33 km
+    SSE of Nínive, 35), Hamat (Hama; 185 km N of Damasco, 190), Zoan (Tanis),
+    No-Amón (Tebas).
+  - Not certain: Punón (map B3's point; Perspicacia says "por lo general"
+    Feinan, but first that the site is not sure), Timná (Tell el-Batashi; 7 km
+    WNW of Bet-Semes, 7), Libná (Tell Bornat; 7.5 km NNE of Lakís, 8), Moréset
+    (Tell el-Judeideh; 10 km SE of Gat, 10), Tadmor (Palmira; 216 km NE of
+    Damasco, 210), Migdol (Tell el-Heir, the one of Jeremías 44:1, not the
+    Éxodo's), Efraín (et-Taiyiba; 8 km ENE of Betel, it says 6), Nicópolis
+    (the one in Epiro).
+  - What the texts say comes from the verses in `refs`, and from the article
+    for: Timná's two candidate sites, Cálah's palaces and end, Tadmor as a
+    caravan stop, Zoan = Tanis, Tebas as Amón's centre, Efraín = Efrén
+    (2 Crónicas 13:19), and why Epiro's Nicópolis fits best.
+  - Years, for the owner to review: 1467 or 1473 for towns first named at the
+    division or the conquest; Hamat 1512 (the spies); Tadmor 1017, Zoan 1943,
+    Migdol 607, Nicópolis 31 and Efraín 980 from the articles; estimates of
+    mine: Cálah 2200 like Nínive (ruins from 632), Moréset 777 (Miqueas),
+    Tebas 1500 (ruins from 29 a.E.C., when the Romans laid it waste). All
+    sizes are guesses but Cálah's.
+  - Spellings read in the TNM: Timná (Perspicacia: Timnah), Zoan, No-Amón
+    (Nahúm 3:8) and No, Hamat and Lebó-Hamat, Moréset, Efrén. Hebrón's card
+    said "Zoán": now "Zoan" (Números 13:22).
+  - Arimatea has no marker of its own: Perspicacia puts it at Rentis, where
+    our Ramá of Samuel stands («Ramá» says the two would be the same). Ramá's
+    card tells it, with Lucas 23:50-53. The search looks at names only, so
+    "Arimatea" finds nothing yet.
+  - Left out: Peor (Perspicacia «Peor» and «Bet-peor»: site unknown, only
+    proposals). Pitom and Tarsis stay out as before.
+- **The Éxodo's older stops against map B3 (2026-12-22).** None moved.
+  - Ramesés, Sucot, Mará, Elim, Cadés, the Hor and Sitim match B3's points
+    within 1 km. Sinaí and Nebo are 2.7 km off (the real peaks, step 1) and
+    Jericó 2 km (the tell): inside B3's own error, up to 10 km.
+  - The crossing is some 7 km from where B3's arrow meets the gulf, also at
+    its head; Perspicacia «Éxodo» settles no exact spot.
+  - Madián: B3 prints only the region's name, about 115 km north of our
+    point. Not moved: a name is not a site, and Perspicacia «Madián» puts the
+    land just east of the gulf of ʽAqaba, where ours is.
+  - `certain`: B3 marks Ramesés, Sucot, Ezam and Elim with "(?)", and ours
+    are `false`; Mará has none and is `true`.

@@ -57,10 +57,16 @@ for (const e of events) {
   if (e.year === undefined && e.around === undefined && e.period === undefined) problems.push(`${where}: no year`);
   if (e.year !== undefined && !e.source) problems.push(`${where}: a year needs its source`);
   if (e.around !== undefined && !e.note) problems.push(`${where}: an approximate year needs a note`);
+  if (e.span && !(e.span.length === 2 && e.span.every(Number.isInteger) && e.span[0] < e.span[1] && e.around >= e.span[0] && e.around <= e.span[1]))
+    problems.push(`${where}: span needs [first year, last year] with "around" between them`);
+  if (e.span && !(existsAt(placeById.get(e.place) ?? {}, e.span[0]) && existsAt(placeById.get(e.place) ?? {}, e.span[1]))) problems.push(`${where}: ${e.place} isn't there during its whole span`);
   if (!e.refs?.length) problems.push(`${where}: no Bible reference`);
   for (const id of e.people) {
     const p = people.get(id);
     if (!p) { problems.push(`${where}: unknown person ${id}`); continue; }
+    // Somewhere in the span they must be alive.
+    if (e.span && ((p.birthYear !== null && e.span[1] < p.birthYear) || (p.deathYear !== null && e.span[0] > p.deathYear)))
+      problems.push(`${where}: its span misses ${p.name}'s life (${p.birthYear}..${p.deathYear})`);
     // Only when both are set by the Bible: the event falls inside their life.
     if (e.exact && p.birthExact && p.birthYear !== null && e.when < p.birthYear)
       problems.push(`${where}: ${formatYear(e.when)}, before ${p.name} was born (${formatYear(p.birthYear)})`);

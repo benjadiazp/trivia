@@ -9,7 +9,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { BackwardIcon, ForwardIcon, PauseIcon, PlayIcon } from "@heroicons/react/24/solid";
 import { springSoft } from "../../ui/motion";
 import { TIMELINE, TIMELINE_END, TIMELINE_STEPS, formatYear, knotPos, posToYear, yearToPos } from "../years.mjs";
-import { events } from "./atlas.mjs";
+import { events, isApprox } from "./atlas.mjs";
 import { glass } from "./mapUi";
 
 export type Era = { label: string; year: number };
@@ -172,12 +172,18 @@ export default function Timeline(p: Props) {
               aria-valuetext={p.today ? "Hoy" : formatYear(p.year)}
               className="w-full h-11 accent-violet-500 cursor-pointer"
             />
-            {/* While open: a tick for every event, and under the slider where each stretch of the scale starts (it isn't linear) */}
+            {/* While open: a tick for every event (a short, pale one when its year is
+                approximate, with a line over the years it may have happened in), and under the slider where each stretch of the scale starts (it isn't linear) */}
             {open && (
               <>
                 <div className="pointer-events-none absolute inset-x-0 bottom-1 h-2">
+                  {events.map((e) =>
+                    e.span ? (
+                      <span key={`${e.id}-span`} className="absolute bottom-0 h-0.5 rounded bg-violet-300/60" style={{ left: pct(e.span[0]), right: `calc(100% - ${pct(e.span[1])})` }} />
+                    ) : null
+                  )}
                   {events.map((e) => (
-                    <span key={e.id} className="absolute top-0 w-0.5 h-2 rounded bg-violet-300" style={{ left: pct(e.when) }} />
+                    <span key={e.id} className={`absolute bottom-0 w-0.5 rounded ${isApprox(e) ? "h-1 bg-violet-300" : "h-2 bg-violet-400"}`} style={{ left: pct(e.when) }} />
                   ))}
                 </div>
                 <div className="pointer-events-none absolute inset-x-0 top-full h-4 text-[10px] font-semibold text-ink-soft/70" aria-hidden>

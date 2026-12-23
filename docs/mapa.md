@@ -2,77 +2,212 @@
 
 Generado por `npm run review:mapa`. No editar a mano.
 
-## Lugares (67)
+## Lugares (202)
 
 Los marcados con (probable) no tienen una ubicación segura.
 
 - **Ur de los caldeos**: Ciudad de Mesopotamia de donde salió Abrán con su familia. _Génesis 11:28, 31_
 - **Harán**: Ciudad del norte de Mesopotamia donde vivió la familia de Taré. _Génesis 11:31; Génesis 29:4_
 - **Montañas de Ararat** (probable): Zona montañosa donde se detuvo el arca después del Diluvio. No se sabe en qué monte exactamente. _Génesis 8:4_
-- **Babilonia**: Capital del Imperio babilónico, junto al río Éufrates. _2 Reyes 25:8-11; Daniel 5:30, 31_
+- **Babilonia**: Empezó como Babel, la ciudad de Nemrod, donde Jehová confundió el idioma de los hombres. Llegó a ser la capital del Imperio babilónico, junto al río Éufrates, y allí llevaron cautivos a los judíos. Cayó ante Ciro en una sola noche, en el año 539 a.E.C. _Génesis 10:10; Génesis 11:9; 2 Reyes 25:8-11; Daniel 5:30, 31_
 - **Siquem**: Ciudad entre los montes Ebal y Guerizim. _Génesis 12:6; Génesis 33:18_
 - **Betel** (probable): Lugar donde Jacob soñó con la escalera. _Génesis 12:8; Génesis 28:10-19_
-- **Hebrón**: Ciudad junto a los árboles grandes de Mamré. Allí está la cueva de Macpelá, donde fueron enterrados Abrahán, Sara, Isaac, Rebeca, Lea y Jacob. _Génesis 13:18; Génesis 23:19; Génesis 49:29-31_
+- **Hebrón**: Ciudad junto a los árboles grandes de Mamré, edificada siete años antes que Zoan de Egipto. Allí está la cueva de Macpelá, donde fueron enterrados Abrahán, Sara, Isaac, Rebeca, Lea y Jacob. David reinó aquí siete años y medio. _Génesis 13:18; Génesis 23:19; Génesis 49:29-31; Números 13:22; 2 Samuel 5:5_
 - **Guerar** (probable): Ciudad filistea del Négueb donde Abrahán y luego Isaac vivieron como extranjeros. _Génesis 20:1; Génesis 26:1, 6_
 - **Beer-Seba**: Lugar del Négueb donde vivieron Abrahán, Isaac y Jacob. _Génesis 21:31-33; Génesis 26:23; Génesis 28:10_
 - **Jerusalén**: Capital de Israel desde David. Allí se construyó el templo, en el monte Moria. _Génesis 22:2; 2 Samuel 5:6, 7; 2 Crónicas 3:1_
-- **Peniel (Penuel)** (probable): Lugar junto al río Jaboc donde Jacob luchó con un ángel. _Génesis 32:22-31_
-- **Belén (Efrat)**: Pueblo de Judá. Cerca murió Raquel; allí nacieron David y Jesús. _Génesis 35:19; Mateo 2:1_
-- **Dotán**: Lugar donde los hermanos de José lo vendieron. _Génesis 37:17-28_
-- **Egipto**: País junto al río Nilo. José llegó a ser primer ministro allí. _Génesis 12:10; Génesis 41:41_
+- **Peniel (Penuel)**: Lugar junto al río Jaboc donde Jacob luchó con un ángel. Más tarde, Gedeón derribó su torre porque sus hombres no quisieron darle pan a su ejército. El rey Jeroboán la reconstruyó. _Génesis 32:22-31; Jueces 8:8, 9, 17; 1 Reyes 12:25_
+- **Belén (Efrat)**: Pueblo de Judá. Raquel murió en el camino cuando todavía faltaba un trecho para llegar a Efrat. Allí nacieron David y Jesús. _Génesis 35:16, 19; 1 Samuel 17:12; Mateo 2:1_
+- **Dotán**: Lugar donde los hermanos de José lo vendieron. Siglos después, un ejército sirio rodeó la ciudad para capturar a Eliseo, pero Jehová lo protegió y dejó ciegos a los soldados. _Génesis 37:17-28; 2 Reyes 6:13-18_
+- **Egipto**: País junto al río Nilo. Faraón puso a José sobre todo el país: solo Faraón estaba por encima de él. _Génesis 12:10; Génesis 41:40, 41_
 - **Gosén** (probable): Región del delta del Nilo donde vivieron los israelitas en Egipto. _Génesis 45:10; Génesis 47:27_
 - **Madián** (probable): Tierra donde Moisés vivió 40 años como pastor. _Éxodo 2:15; Hechos 7:29, 30_
 - **Ramesés** (probable): Lugar de Egipto de donde salieron los israelitas. El mapa de la TNM lo pone, con dudas, cerca de Menfis (apéndice B3; Perspicacia «Raamsés, Ramesés»). _Éxodo 12:37_
 - **Sucot** (probable): Primera parada de los israelitas al salir de Egipto. _Éxodo 12:37; Éxodo 13:20_
 - **Cruce del mar Rojo** (probable): Jehová abrió el mar para que los israelitas cruzaran. El punto exacto no se conoce. _Éxodo 14:21-29_
-- **Mará** (probable): Lugar de aguas amargas que Jehová hizo dulces. _Éxodo 15:23-25_
+- **Mará**: Lugar de aguas amargas que Jehová hizo dulces. _Éxodo 15:23-25_
 - **Elim** (probable): Oasis con 12 manantiales y 70 palmeras. _Éxodo 15:27_
-- **Monte Sinaí (Horeb)** (probable): Monte donde Jehová le habló a Moisés desde la zarza y donde dio la Ley. _Éxodo 3:1, 2; Éxodo 19:1-3; Éxodo 31:18_
-- **Cadés** (probable): Desde aquí Moisés envió a los 12 espías a Canaán. _Números 13:26; Números 20:1_
+- **Monte Sinaí (Horeb)** (probable): Monte donde Jehová le habló a Moisés desde la zarza y donde dio la Ley. No se sabe con seguridad cuál es; muchos prefieren Ras Safsafa, el extremo norte de este macizo, frente a la llanura donde acampó Israel (Perspicacia «Sinaí»). _Éxodo 3:1, 2; Éxodo 19:1-3; Éxodo 31:18_
+- **Cadés** (probable): Desde aquí Moisés envió a los 12 espías a Canaán. Por la falta de fe del pueblo, Israel anduvo 38 años por el desierto. Aquí murió Míriam, y Jehová dio agua de la roca, pero Moisés y Aarón no lo honraron y no pudieron entrar en la Tierra Prometida. _Números 13:26; Números 20:1-13; Deuteronomio 2:14_
 - **Monte Hor** (probable): Monte donde murió Aarón, en la frontera de Edom. Probablemente Jebel Madurah: Jebel Harun, junto a Petra, está dentro de Edom (Perspicacia «Hor»; TNM, apéndice B3). _Números 20:22-28; Números 33:38, 39_
-- **Monte Nebo**: Desde aquí Moisés vio la Tierra Prometida antes de morir. _Deuteronomio 34:1-5_
+- **Monte Nebo**: Moisés subió al monte Nebo, a la cima del Pisgá, y desde allí vio la Tierra Prometida antes de morir. El punto está en Ras es-Siyagha, que se cree que era el Pisgá; la cumbre del Nebo (Jebel en-Neba) queda un poco al sureste (Perspicacia «Nebo»). _Deuteronomio 32:49; Deuteronomio 34:1-5_
+- **Sitim (Abel-Sitim)** (probable): Último campamento de Israel antes de cruzar el Jordán, en las llanuras desérticas de Moab, que iba de Bet-Jesimot hasta Abel-Sitim. Desde aquí Josué envió a los dos espías a Jericó. Probablemente Tell el-Hammam (Perspicacia «Sitim»; TNM, apéndice B3). _Números 25:1; Números 33:49; Josué 2:1; Josué 3:1_
+- **Guilgal** (probable): Primer campamento de Israel al cruzar el Jordán, en la frontera este de Jericó. Allí se pusieron las 12 piedras del Jordán y se celebró la Pascua; dejó de caer el maná. Fue el campamento durante la conquista. Se ha propuesto Khirbet el-Mafjir, unos 2 km al noreste de Jericó (Perspicacia «Guilgal»). _Josué 4:19-24; Josué 5:10-12; Josué 10:15, 43_
 - **Jericó**: Ciudad cuyas murallas cayeron cuando Israel marchó alrededor de ella. _Josué 6:1-20_
 - **Nazaret**: Pueblo de Galilea donde Jesús se crio. _Mateo 2:23; Lucas 2:39, 51_
-- **Betania del otro lado del Jordán** (probable): Lugar donde Juan bautizaba. _Juan 1:28_
-- **Caná de Galilea** (probable): Aquí Jesús hizo su primer milagro: convirtió el agua en vino. _Juan 2:1-11_
-- **Capernaúm**: Ciudad junto al mar de Galilea donde Jesús se estableció. _Mateo 4:13_
-- **Betania**: Aldea cerca de Jerusalén, donde vivían Lázaro, Marta y María. _Juan 11:1, 18_
+- **Betania del otro lado del Jordán** (probable): Lugar al este del Jordán donde Juan bautizaba. No se puede saber con seguridad dónde estaba: la tradición lo pone frente a Jericó, pero el relato de Juan parece indicar que estaba más cerca de Galilea, probablemente algo al sur del mar de Galilea (Perspicacia «Betania»; el punto se tomó del mapa B10 de la TNM). _Juan 1:28; Juan 10:40_
+- **Caná de Galilea**: Aquí Jesús hizo su primer milagro: convirtió el agua en vino. Más tarde, estando en Caná, sanó al hijo de un funcionario del rey que estaba en Capernaúm. Natanael era de Caná. _Juan 2:1-11; Juan 4:46-54; Juan 21:2_
+- **Capernaúm**: Ciudad junto al mar de Galilea donde Jesús se estableció; la Biblia la llama «su propia ciudad». Aquí sanó a la suegra de Pedro y a un paralítico, enseñó en la sinagoga y llamó a Mateo. _Mateo 4:13; Mateo 9:1; Marcos 1:21-34; Marcos 2:1-12; Mateo 9:9_
+- **Betania**: Aldea a unos 3 km de Jerusalén, donde vivían Lázaro, Marta y María. Aquí Jesús resucitó a Lázaro. Llegó seis días antes de su última Pascua, y desde cerca de aquí subió al cielo. _Juan 11:1, 18; Juan 11:38-44; Juan 12:1; Lucas 24:50, 51_
 - **Damasco**: Ciudad de Siria. Saulo iba hacia allá cuando Jesús le habló. _Hechos 9:3_
 - **Tarso**: Ciudad natal de Pablo, en Cilicia. _Hechos 9:11; Hechos 22:3_
 - **Antioquía (de Siria)**: Aquí a los discípulos se les llamó cristianos por primera vez. De aquí salió Pablo en sus giras. _Hechos 11:26; Hechos 13:1-3_
-- **Seleucia**: Puerto de Antioquía. _Hechos 13:4_
+- **Seleucia**: Puerto de Antioquía de Siria, a unos 20 km de la ciudad, cerca de la desembocadura del río Orontes. De aquí zarparon Pablo y Bernabé hacia Chipre al comenzar el primer viaje misional. _Hechos 13:4_
 - **Salamina (Chipre)**: Ciudad de la isla de Chipre. _Hechos 13:5_
 - **Pafos (Chipre)**: Aquí el procónsul Sergio Paulo se hizo creyente. _Hechos 13:6-12_
-- **Perga de Panfilia**: Ciudad de Panfilia. _Hechos 13:13; Hechos 14:25_
-- **Antioquía de Pisidia**: Pablo predicó en la sinagoga de esta ciudad. _Hechos 13:14-48_
-- **Iconio**: Ciudad de Licaonia. _Hechos 14:1_
-- **Listra**: Aquí apedrearon a Pablo. Era la ciudad de Timoteo. _Hechos 14:8-19; Hechos 16:1_
-- **Derbe** (probable): Ciudad de Licaonia. _Hechos 14:6, 20_
-- **Atalia**: Puerto de Panfilia. _Hechos 14:25_
+- **Perga de Panfilia**: Ciudad importante de Panfilia, a unos 13 km de la costa. Aquí Juan Marcos dejó a Pablo y Bernabé y volvió a Jerusalén. Al regresar del viaje, ellos predicaron en Perga. _Hechos 13:13; Hechos 14:25_
+- **Antioquía de Pisidia**: Ciudad fundada por Seleuco I Nicátor, entre Frigia y Pisidia. Pablo predicó en su sinagoga y muchos se interesaron, pero los judíos celosos hicieron echar a Pablo y a Bernabé. Al volver, fortalecieron a los discípulos y nombraron ancianos. _Hechos 13:14-48; Hechos 13:50; Hechos 14:19-23_
+- **Iconio**: Ciudad antigua de Asia Menor, en una ruta de comercio (hoy Konya, Turquía). Pablo y Bernabé predicaron en su sinagoga y muchos judíos y griegos creyeron. Cuando quisieron apedrearlos, huyeron a Listra. _Hechos 14:1-6; Hechos 16:1, 2_
+- **Listra**: Aquí apedrearon a Pablo. Probablemente era la ciudad de Timoteo. Estaba en un montículo al norte de Hatunsaray, unos 32 km al sur-suroeste de Iconio (Perspicacia «Listra»). _Hechos 14:8-19; Hechos 16:1_
+- **Derbe**: Ciudad de Licaonia, la más al este de las que visitó Pablo en su primer viaje. Allí muchos se hicieron discípulos. Gayo, que después viajó con Pablo, era de Derbe. _Hechos 14:6, 20, 21; Hechos 16:1; Hechos 20:4_
+- **Atalia**: Puerto de Panfilia (hoy Antalya), fundado por Átalo II, rey de Pérgamo. Servía de puerto a Perga. Desde aquí Pablo y Bernabé volvieron por mar a Antioquía de Siria. _Hechos 14:25, 26_
 - **Troas**: Aquí Pablo tuvo la visión del hombre de Macedonia. _Hechos 16:8-10; Hechos 20:6-12_
-- **Neápolis**: Puerto de Macedonia. _Hechos 16:11_
+- **Neápolis**: Puerto de Filipos (hoy Kavala, Grecia). Fue el primer lugar de Europa al que llegó Pablo, después de la visión del hombre que le pedía: «Pasa a Macedonia». Años después volvió a pasar por aquí. _Hechos 16:9-11; Hechos 20:6_
 - **Filipos**: Colonia romana. Lidia se bautizó aquí, y Pablo y Silas estuvieron en la cárcel. _Hechos 16:12-40_
-- **Tesalónica**: Ciudad de Macedonia. _Hechos 17:1-9_
+- **Tesalónica**: Puerto principal de Macedonia (hoy Salónica, Grecia), fundado hacia 315 a.E.C. Pablo predicó tres sábados en la sinagoga y muchos creyeron, pero una turba atacó la casa de Jasón. Después Pablo les escribió dos cartas. _Hechos 17:1-9; 1 Tesalonicenses 1:1_
 - **Berea**: Sus habitantes examinaban las Escrituras con cuidado. _Hechos 17:10-12_
 - **Atenas**: Pablo habló en el Areópago. _Hechos 17:15-34_
-- **Corinto**: Pablo se quedó aquí un año y medio. _Hechos 18:1-11_
+- **Corinto**: Ciudad rica de Grecia. Los romanos la destruyeron en el año 146 a.E.C., y Julio César la reconstruyó en el 44 a.E.C. Pablo se quedó aquí un año y medio, haciendo tiendas con Áquila y Priscila. _Hechos 18:1-11_
 - **Éfeso**: Pablo enseñó aquí unos tres años. _Hechos 19:1-10; Hechos 20:31_
 - **Mileto**: Pablo se despidió aquí de los ancianos de Éfeso. _Hechos 20:15-38_
-- **Tiro**: Ciudad portuaria de Fenicia. _Hechos 21:3-6_
-- **Cesarea**: Puerto romano. Pablo estuvo preso aquí dos años. _Hechos 21:8; Hechos 24:27_
+- **Tiro**: Ciudad portuaria de Fenicia. Jesús fue a la región de Tiro y Sidón, donde sanó a la hija de una mujer fenicia. Pablo pasó aquí siete días con los discípulos. _Mateo 15:21-28; Marcos 7:24-30; Hechos 21:3-6_
+- **Cesarea**: Puerto que construyó Herodes el Grande; allí vivían los gobernadores romanos de Judea. Aquí Pedro predicó a Cornelio, y él y su casa fueron los primeros gentiles incircuncisos en hacerse cristianos. Pablo estuvo preso aquí dos años. _Hechos 10:1, 24, 44-48; Hechos 21:8; Hechos 24:27_
 - **Sidón**: Ciudad portuaria de Fenicia. _Hechos 27:3_
+- **Alejandría**: Gran puerto de Egipto. De aquí era Apolos, y de aquí venían los barcos de grano en que viajó Pablo. _Hechos 18:24; Hechos 27:6; Hechos 28:11_
 - **Mira de Licia**: Aquí Pablo cambió de barco rumbo a Italia. _Hechos 27:5, 6_
-- **Bellos Puertos (Creta)** (probable): Bahía de Creta, cerca de la ciudad de Lasea. _Hechos 27:8_
+- **Bellos Puertos (Creta)**: Bahía de Creta, cerca de la ciudad de Lasea. _Hechos 27:8_
 - **Malta**: Isla donde naufragó el barco de Pablo. _Hechos 27:39-44; Hechos 28:1_
-- **Siracusa**: Ciudad de Sicilia. _Hechos 28:12_
+- **Siracusa**: Ciudad con un puerto importante en la costa sureste de Sicilia, fundada por los corintios en el año 734 a.E.C. Camino de Roma como prisionero, Pablo se quedó aquí tres días. _Hechos 28:12_
 - **Regio**: Ciudad del sur de Italia. _Hechos 28:13_
 - **Puteoli**: Puerto de Italia donde Pablo encontró hermanos. _Hechos 28:13, 14_
 - **Roma**: Capital del Imperio romano. Pablo vivió aquí dos años en una casa alquilada. _Hechos 28:14-16, 30, 31_
 - **Nínive**: Capital de Asiria, adonde Jehová envió a Jonás. Fue destruida y quedó en ruinas. _Génesis 10:11; Jonás 3:3; Nahúm 3:7; Sofonías 2:13-15_
-- **Hai** (probable): Ciudad al este de Betel que Josué quemó y dejó como un montón de ruinas. _Génesis 12:8; Josué 8:28_
+- **Hai** (probable): Ciudad al este de Betel que Josué quemó y dejó como un montón de ruinas. Siglos después se volvió a vivir en Hai o en un pueblo cercano con ese nombre, pero no se sabe cuándo; el mapa la muestra en ruinas. _Génesis 12:8; Josué 8:28; Esdras 2:28; Nehemías 11:31_
 - **Sodoma** (probable): Ciudad del valle del Jordán que Jehová destruyó con fuego y azufre en tiempos de Abrahán y Lot. _Génesis 10:19; Génesis 19:24, 25; Judas 7_
-- **Basán**: Meseta fértil al este del mar de Galilea y del Jordán, famosa por sus robles y su ganado. Su suelo es de roca volcánica oscura (basalto): lava que se enfrió hace mucho. _Deuteronomio 3:10; Salmo 22:12; Amós 4:1_
+- **Basán**: Meseta fértil al este del mar de Galilea y del Jordán, famosa por sus robles y su ganado. Su suelo es de roca volcánica oscura (basalto): lava que se enfrió hace mucho. Israel venció a Og, su rey, y la tierra se le dio a la media tribu de Manasés. _Deuteronomio 3:1-11; Deuteronomio 3:10; Josué 13:29-31; Salmo 22:12; Amós 4:1_
 - **Edén** (probable): La región donde Jehová preparó un jardín para Adán y Eva. No se sabe dónde estaba; la ubicación tradicional es una zona montañosa al sur del lago Van, en el este de la actual Turquía. El Diluvio borró el jardín. _Génesis 2:8-15_
+- **Gabaón**: Ciudad grande de los heveos, sobre una colina a unos 9,5 km al norte-noroeste de Jerusalén (hoy el-Jib). Sus habitantes hicieron la paz con Josué, y él la defendió de cinco reyes amorreos. En tiempos de David estuvo aquí el tabernáculo, y aquí Jehová se le apareció a Salomón en un sueño. _Josué 9:3-15; Josué 10:1-14; 1 Crónicas 16:39; 1 Crónicas 21:29; 1 Reyes 3:4, 5_
+- **Siló**: Ciudad de Efraín en una colina rodeada de montes, al norte de Betel y al este del camino de Betel a Siquem (hoy Khirbet Seilun, unos 15 km al norte-noreste de Betel). Allí estuvo el tabernáculo durante los jueces: Ana oró por un hijo y el niño Samuel servía a Jehová. Los filisteos se llevaron el Arca, que nunca volvió, y Jehová dejó de tener allí su santuario; el profeta Ahíya vivió después en Siló. _Josué 18:1; Jueces 21:19; 1 Samuel 1:3, 9-11; 1 Samuel 3:21; 1 Samuel 4:3-11; Salmo 78:60; 1 Reyes 14:2, 4; Jeremías 7:12_
+- **Valle de Ayalón**: Llanura baja entre las colinas de la Sefelá, al oeste de Gabaón: un paso natural de la costa a la región montañosa. Josué pidió que la luna se quedara quieta sobre este valle. La ciudad de Ayalón (hoy Yalo) estaba en su extremo sur. _Josué 10:12; Josué 19:40-42; 1 Samuel 14:31_
+- **Subida de Bet-Horón**: Camino que sube del valle de Ayalón a la región montañosa entre Bet-Horón Baja y Bet-Horón Alta (hoy Beit ʽUr et-Tahta y Beit ʽUr el-Fauqa), con unos 240 m de desnivel. Por aquí huyeron los amorreos de Gabaón, y en su bajada cayó el granizo. _Josué 10:10, 11; Josué 16:3, 5; 1 Samuel 13:18_
+- **Azecá**: Ciudad de la Sefelá sobre el valle de Elá (hoy Tell Zakariyeh), a unos 26 km al noroeste de Hebrón. Hasta aquí cayó el granizo sobre los amorreos. Más tarde los filisteos acamparon cerca de ella cuando David venció a Goliat. _Josué 10:10, 11; 1 Samuel 17:1; Jeremías 34:7_
+- **Maquedá** (probable): Ciudad real cananea de la Sefelá. Los cinco reyes que atacaron Gabaón se escondieron en una cueva cerca de ella. No se sabe con seguridad dónde estaba; se ha propuesto Khirbet el-Kheishum, unos 4 km al norte-noreste de Azecá. _Josué 10:16-28; Josué 15:41_
+- **Monte Carmelo** (probable): Cordillera junto al mar Grande que se eleva sobre el valle de Jezreel. Aquí Elías desafió a los profetas de Baal. La Biblia no dice en qué punto de la cordillera; el marcado es el lugar tradicional (el-Muhraqa), sobre el arroyo de Cisón. _1 Reyes 18:19, 20, 42_
+- **Jezreel**: Ciudad de Isacar en el borde de la llanura del mismo nombre (hoy Zerʽin). El rey Acab tenía allí un palacio. Elías corrió desde el Carmelo hasta aquí, unos 30 km, delante del carro de Acab. _Josué 19:17, 18; 1 Reyes 18:45, 46; 1 Reyes 21:1_
+- **Jope**: Puerto del mar Grande (hoy Jaffa, en Tel Aviv). Por aquí llegaba la madera del Líbano para el templo. Jonás embarcó aquí rumbo a Tarsis, y aquí Pedro resucitó a Tabita. _2 Crónicas 2:16; Jonás 1:3; Hechos 9:36-43_
+- **Samotracia**: Isla montañosa del norte del mar Egeo. El barco de Pablo llegó aquí camino a Macedonia. _Hechos 16:11_
+- **Anfípolis**: Ciudad de Macedonia en la Vía Egnacia, junto al río Estrimón. Pablo pasó por aquí camino a Tesalónica. _Hechos 17:1_
+- **Apolonia**: Ciudad de Macedonia en la Vía Egnacia, a un día de camino de Anfípolis y de Tesalónica. _Hechos 17:1_
+- **Cencreas**: Puerto oriental de Corinto, a unos 11 kilómetros de la ciudad. Aquí Pablo se cortó el pelo por un voto, y aquí había una congregación. _Hechos 18:18; Romanos 16:1_
+- **Asón**: Puerto de Misia, hoy Behramkale. Pablo vino a pie desde Troas y aquí subió al barco. _Hechos 20:13, 14_
+- **Mitilene**: Ciudad principal de la isla de Lesbos. El barco de Pablo pasó aquí una noche. _Hechos 20:14_
+- **Quíos**: Isla grande del mar Egeo. El barco de Pablo se detuvo enfrente de ella. _Hechos 20:15_
+- **Samos**: Isla del mar Egeo, cerca de Éfeso y de Mileto. Su ciudad principal y puerto también se llamaba Samos. _Hechos 20:15_
+- **Cos**: Ciudad en el extremo noreste de la isla del mismo nombre, centro de comercio y de navegación. _Hechos 21:1_
+- **Rodas**: Capital de la isla de Rodas. Junto a su puerto estuvo el Coloso, una de las siete maravillas del mundo antiguo. _Hechos 21:1_
+- **Pátara**: Puerto de Licia. Aquí Pablo tomó un barco que iba a Fenicia. _Hechos 21:1, 2_
+- **Tolemaida (Akkó)**: Puerto cerca del monte Carmelo, antes llamado Akkó. Pablo pasó un día aquí con los hermanos. _Jueces 1:31; Hechos 21:7_
+- **Cnido**: Ciudad con dos puertos en la punta de una península de Asia Menor, entre Rodas y Cos. El barco de Pablo llegó aquí con mucha dificultad. _Hechos 27:7_
+- **Salmone**: Cabo en el extremo este de Creta. El barco de Pablo pasó junto a él. _Hechos 27:7_
+- **Cauda**: Isla pequeña al sur de Creta, hoy Gavdos. Al abrigo de ella, los marineros aseguraron el barco durante la tormenta. _Hechos 27:16, 17_
+- **Plaza del Mercado de Apio** (probable): Parada de la Vía Apia, a unos 65 kilómetros de Roma. Aquí unos hermanos salieron a recibir a Pablo. _Hechos 28:15_
+- **Tres Tabernas** (probable): Parada de la Vía Apia, a unos 50 kilómetros de Roma. Aquí otros hermanos esperaban a Pablo. _Hechos 28:15_
+- **Samaria**: El rey Omrí compró una colina y construyó allí Samaria, la capital del reino de Israel. Acab le levantó un templo a Baal. Los asirios la tomaron en el año 740 a.E.C. Siglos después, Felipe predicó en la ciudad de Samaria. _1 Reyes 16:23, 24; 1 Reyes 16:29-33; 2 Reyes 17:5, 6; Hechos 8:5_
+- **Hazor**: Era la ciudad principal del norte de Canaán. Josué venció a su rey Jabín y la quemó. Más tarde otro Jabín de Hazor oprimió a Israel, y Salomón la fortificó. _Josué 11:1-13; Jueces 4:2; 1 Reyes 9:15; 2 Reyes 15:29_
+- **Meguidó**: Ciudad que dominaba el valle de Jezreel y sus caminos. Barac venció a Sísara cerca de sus aguas, Salomón la fortificó y allí murió el rey Josías. Su nombre está detrás de Armagedón. _Jueces 5:19; 1 Reyes 9:15; 2 Reyes 23:29, 30; Apocalipsis 16:16_
+- **Dan**: Antes se llamaba Lais. La tribu de Dan la conquistó y le puso su nombre. Jeroboán colocó allí uno de sus becerros de oro. Era la ciudad del extremo norte: «desde Dan hasta Beer-Seba». _Jueces 18:27-29; 1 Reyes 12:28-30; Jueces 20:1_
+- **Lakís**: Ciudad fortificada de Judá, en el camino a Egipto. Josué la tomó. Siglos después, el rey asirio Senaquerib acampó frente a ella y desde allí amenazó a Jerusalén. _Josué 10:31, 32; 2 Crónicas 11:5, 9; 2 Reyes 18:13, 14, 17; Jeremías 34:7_
+- **Monte Ebal**: Monte frente al monte Guerizim, con Siquem en el valle entre ambos. Allí Josué construyó un altar y leyó toda la Ley, con sus bendiciones y maldiciones, ante el pueblo. _Deuteronomio 11:29; Deuteronomio 27:4, 12, 13; Josué 8:30-35_
+- **Monte Guerizim**: Monte frente al monte Ebal. Desde él se pronunciaron las bendiciones de la Ley. Jotán habló desde su cima a los hombres de Siquem, y siglos después los samaritanos adoraban en este monte. _Deuteronomio 11:29; Josué 8:33; Jueces 9:7; Juan 4:20_
+- **Mizpá**: Ciudad de Benjamín donde Israel se reunía. Allí Samuel juntó al pueblo para que volviera a Jehová, y presentó a Saúl como rey. Después de la caída de Jerusalén, el gobernador Guedalías vivió y murió asesinado aquí. _1 Samuel 7:5, 6; 1 Samuel 10:17-24; 2 Reyes 25:23, 25; Jeremías 40:6_
+- **Ramá** (probable): Pueblo de la región montañosa de Efraín, también llamado Ramataim-Zofim. Allí nació Samuel, allí tenía su casa y allí fue enterrado. Los ancianos de Israel fueron a verlo a Ramá para pedirle un rey. Quizás es la Arimatea de José, el discípulo que puso el cuerpo de Jesús en una tumba. _1 Samuel 1:1, 19, 20; 1 Samuel 7:17; 1 Samuel 8:4, 5; 1 Samuel 25:1; Lucas 23:50-53_
+- **Guibeá**: Ciudad de Benjamín, en el camino de Jerusalén a Ramá. Un crimen terrible cometido allí llevó a una guerra contra la tribu de Benjamín. Más tarde fue la ciudad de Saúl, el primer rey de Israel. _Jueces 19:14, 15; Jueces 20:12, 13; 1 Samuel 10:26; 1 Samuel 11:4_
+- **Quiryat-Jearim**: Ciudad en el límite entre Judá y Benjamín, también llamada Baalá. Cuando el Arca salió de Bet-Semes, la llevaron a la casa de Abinadab, y allí se quedó muchos años hasta que David la sacó. _Josué 9:17; 1 Samuel 7:1, 2; 1 Crónicas 13:5, 6_
+- **Bet-Semes**: Ciudad levita de Judá, en el valle de Soreq. Las vacas de los filisteos llevaron el Arca derecho hasta aquí, sin desviarse. Algunos hombres miraron dentro del Arca y murieron. _1 Samuel 6:10-15; 1 Samuel 6:19-21; 2 Reyes 14:11-13_
+- **Afec**: Ciudad en la llanura de Sarón. Los filisteos acamparon aquí antes de la batalla en la que tomaron el Arca. En su lugar se cree que se construyó Antípatris, adonde los soldados llevaron a Pablo de noche. _Josué 12:18; 1 Samuel 4:1-11; Hechos 23:31_
+- **Monte Tabor**: Monte redondeado que se alza solo sobre el valle de Jezreel. Desde allí bajó Barac con 10.000 hombres para vencer al ejército de Sísara. _Jueces 4:6, 7; Jueces 4:14, 15; Jeremías 46:18_
+- **Monte Guilboa**: Cadena de montes al sureste de Jezreel. Allí acampó Saúl contra los filisteos, y allí murieron él y tres de sus hijos, entre ellos Jonatán. _1 Samuel 28:4; 1 Samuel 31:1-6; 2 Samuel 1:21_
+- **Manantial de Harod** (probable): Manantial al pie del monte Guilboa. Allí acampó Gedeón con su ejército, y Jehová escogió a los 300 hombres que bebieron el agua llevándosela a la boca con la mano. _Jueces 7:1; Jueces 7:4-7_
+- **En-Dor**: Pueblo al sur del monte Tabor. La noche antes de su última batalla, el rey Saúl se disfrazó y fue a consultar a una médium que vivía aquí, algo que la Ley de Dios prohibía. _Josué 17:11; 1 Samuel 28:7-19; Salmo 83:9, 10_
+- **Gaza**: Una de las cinco ciudades principales de los filisteos, en el camino de la costa hacia Egipto. Sansón se llevó las puertas de la ciudad y, al final, derribó aquí el templo de Dagón. En el camino a Gaza, Felipe le predicó a un etíope. _Génesis 10:19; Jueces 16:1-3; Jueces 16:21-30; Hechos 8:26_
+- **Asdod**: Ciudad filistea con un templo del dios Dagón. Los filisteos pusieron allí el Arca, y la estatua de Dagón amaneció caída delante de ella. Más tarde Felipe predicó en Asdod. _Josué 11:22; 1 Samuel 5:1-5; Nehemías 13:23, 24; Hechos 8:40_
+- **Gat** (probable): Ciudad filistea, tierra de Goliat. Allí llevaron el Arca y la gente sufrió una plaga. David se hizo pasar por loco ante Akís, su rey, y más tarde vivió bajo su protección. _1 Samuel 5:8, 9; 1 Samuel 17:4; 1 Samuel 21:10-13; 1 Samuel 27:2, 3_
+- **Valle de Elá**: Valle de la Sefelá, entre Socó y Azecá. Los filisteos acamparon en una montaña y los israelitas en otra, con el valle en medio. Aquí David venció a Goliat. _1 Samuel 17:1-3; 1 Samuel 17:40, 49; 1 Samuel 21:9_
+- **Adulam**: Ciudad de la Sefelá de Judá. Cuando huía de Saúl, David se escondió en la cueva de Adulam, y allí se le unieron su familia y unos 400 hombres. _Génesis 38:1; Josué 12:15; 1 Samuel 22:1, 2; 2 Samuel 23:13_
+- **En-Guedí**: Oasis con un manantial a orillas del mar Muerto, rodeado de desierto y cuevas. David se escondió aquí, y en una cueva le cortó a Saúl el borde de su túnica, pero no quiso hacerle daño. _Josué 15:62; 1 Samuel 24:1-7; 2 Crónicas 20:2; Cantar de los Cantares 1:14_
+- **Ziclag** (probable): Pueblo del sur que el rey filisteo Akís le dio a David para vivir. Mientras David estaba fuera, los amalequitas lo quemaron y se llevaron a las mujeres y los niños, pero David los alcanzó y los rescató a todos. _1 Samuel 27:6; 1 Samuel 30:1-3; 1 Samuel 30:17-19; 2 Samuel 1:1_
+- **Mahanaim** (probable): Lugar al este del Jordán, cerca del río Jaboq. Jacob lo llamó así porque allí le salieron al encuentro ángeles de Dios. Más tarde fue la capital de Is-Bóset, y David se refugió aquí cuando huyó de Absalón. _Génesis 32:1, 2; 2 Samuel 2:8, 9; 2 Samuel 17:24, 27-29_
+- **Sarepta**: Pueblo de la costa de Fenicia, cerca de Sidón. Durante una gran sequía, Elías vivió en casa de una viuda pobre. Su harina y su aceite no se acabaron, y Elías le devolvió la vida a su hijo. _1 Reyes 17:8-16; 1 Reyes 17:17-24; Lucas 4:25, 26_
+- **Sunem**: Pueblo de Isacar, frente al monte Guilboa. Aquí acamparon los filisteos antes de la muerte de Saúl. Una mujer de Sunem hospedó al profeta Eliseo, y él le devolvió la vida a su hijo. _1 Samuel 28:4; 1 Reyes 1:3; 2 Reyes 4:8-10; 2 Reyes 4:32-37_
+- **Refidim** (probable): Lugar del desierto donde acampó Israel antes de llegar al Sinaí. No había agua, y Jehová la hizo salir de una roca. Allí también Josué venció a los amalequitas mientras Moisés tenía los brazos levantados. _Éxodo 17:1-7; Éxodo 17:8-13; Números 33:14_
+- **Ezión-Guéber** (probable): Lugar a orillas del mar Rojo, cerca de Elot. Israel acampó aquí en el desierto. Más tarde Salomón construyó en Ezión-Guéber una flota que traía oro de Ofir. _Números 33:35, 36; 1 Reyes 9:26-28; 1 Reyes 22:48_
+- **Carquemis**: Ciudad junto a un vado del río Éufrates. Allí Nabucodonosor derrotó al faraón Nekó, y Egipto dejó de dominar la región. _Jeremías 46:2; 2 Crónicas 35:20; Isaías 10:9_
+- **Riblá**: Ciudad de la tierra de Hamat, junto al río Orontes. Allí acampó Nabucodonosor durante el sitio de Jerusalén. Al rey Sedequías lo llevaron ante él aquí: mataron a sus hijos en su presencia y a él lo dejaron ciego. _2 Reyes 23:33; 2 Reyes 25:6, 7; Jeremías 52:9-11_
+- **Susa**: Una de las capitales de los reyes persas. Allí vivieron la reina Ester y Mardoqueo, y allí servía Nehemías como copero del rey cuando supo que las murallas de Jerusalén seguían derribadas. _Ester 1:2; Ester 2:16, 17; Nehemías 1:1-4; Daniel 8:2_
+- **Betsaida** (probable): Pueblo junto al extremo norte del mar de Galilea, de donde eran Pedro, Andrés y Felipe. Cerca de aquí Jesús dio de comer a unos 5.000 hombres y le devolvió la vista a un ciego. _Juan 1:44; Lucas 9:10-17; Marcos 8:22-26; Mateo 11:21_
+- **Corazín**: Ciudad en las colinas al norte del mar de Galilea, cerca de Capernaúm. Vio muchas obras poderosas de Jesús, pero no se arrepintió. _Mateo 11:21; Lucas 10:13_
+- **Magadán (Magdala)** (probable): Lugar a la orilla occidental del mar de Galilea al que Jesús llegó en barca. Posiblemente es Magdala, el pueblo de María Magdalena. _Mateo 15:39; Lucas 8:2_
+- **Naín**: Pueblo de Galilea, al sur de Nazaret. A su entrada Jesús resucitó al único hijo de una viuda. _Lucas 7:11-17_
+- **Sicar (pozo de Jacob)** (probable): Ciudad de Samaria cerca de Siquem, junto a la fuente que Jacob le dio a José. Allí Jesús habló con una mujer samaritana. _Juan 4:5-7; Juan 4:39-42_
+- **Cesarea de Filipo**: Ciudad al pie del monte Hermón, donde nace el río Jordán. Cerca de aquí Pedro dijo que Jesús es el Cristo. _Mateo 16:13-17; Marcos 8:27-29_
+- **Región de los gerasenos** (probable): Tierra en la orilla oriental del mar de Galilea. Allí Jesús expulsó a los demonios de un hombre, y los demonios entraron en una manada de cerdos que se lanzó al mar. _Marcos 5:1-20; Lucas 8:26-39; Mateo 8:28-34_
+- **Monte de los Olivos**: Cerro al este de Jerusalén, al otro lado del valle del Cedrón. Desde aquí Jesús entró en Jerusalén montado en un burro, aquí habló de la señal de su presencia y desde aquí subió al cielo. _Lucas 19:29-38; Mateo 24:3; Hechos 1:9-12_
+- **Getsemaní** (probable): Jardín al este de Jerusalén, al otro lado del valle del Cedrón, en el monte de los Olivos o muy cerca. Jesús oraba allí con sus discípulos, y allí lo arrestaron. _Mateo 26:36-46; Juan 18:1-12_
+- **Gólgota** (probable): Lugar fuera de los muros de Jerusalén, probablemente al norte, donde Jesús murió en el madero. Su nombre significa Lugar de la Calavera. No se sabe con certeza dónde estaba; aquí se muestra el sitio que señala la tradición. _Juan 19:17, 18; Mateo 27:33; Hebreos 13:12_
+- **Emaús** (probable): Aldea a unos 11 kilómetros de Jerusalén. En el camino hacia allá, Jesús resucitado habló con dos discípulos, que lo reconocieron al partir el pan. _Lucas 24:13-35_
+- **Lida**: Pueblo de la llanura de Sarón, cerca de Jope. Allí Pedro sanó a Eneas, que llevaba ocho años en cama, y muchos se hicieron creyentes. _Hechos 9:32-35; 1 Crónicas 8:12; Esdras 2:33_
+- **Monte Hermón** (probable): El monte más alto de la región, al norte de Israel, cerca de Cesarea de Filipo. Es posible que Jesús se transfigurara en una de sus laderas. _Salmo 133:3; Mateo 17:1, 2_
+- **Patmos**: Isla pequeña y rocosa del mar Egeo. El apóstol Juan estuvo desterrado aquí y recibió el Apocalipsis. _Apocalipsis 1:9_
+- **Esmirna**: Ciudad comercial de Asia, hoy Izmir. La congregación era pobre, pero rica espiritualmente, y sufría persecución. _Apocalipsis 1:11; Apocalipsis 2:8-11_
+- **Pérgamo**: Ciudad de Misia, centro de la adoración al emperador. Jesús la llamó el lugar donde está el trono de Satanás; allí mataron a Antipas. _Apocalipsis 1:11; Apocalipsis 2:12-17_
+- **Tiatira**: Ciudad de tejedores y tintoreros, hoy Akhisar. De aquí era Lidia, vendedora de púrpura. _Hechos 16:14; Apocalipsis 2:18-29_
+- **Sardis**: Antigua capital de Lidia. Un terremoto casi la destruyó en el año 17. Jesús dijo que la congregación necesitaba despertar. _Apocalipsis 1:11; Apocalipsis 3:1-6_
+- **Filadelfia**: Ciudad de Lidia, hoy Alasehir. Jesús elogió el aguante de la congregación. _Apocalipsis 1:11; Apocalipsis 3:7-13_
+- **Laodicea**: Ciudad rica del valle del Lico. Su agua llegaba tibia por un acueducto, y Jesús dijo que la congregación era tibia. _Colosenses 4:13-16; Apocalipsis 3:14-22_
+- **Colosas**: Ciudad de Frigia en el valle del Lico. Epafras formó la congregación, y Pablo le escribió una carta. _Colosenses 1:1, 2; Colosenses 1:7; Filemón 1, 2_
+- **Ezam** (probable): Segunda parada de Israel al salir de Egipto, donde comenzaba el desierto. Desde allí Jehová los guio con una columna de nube de día y de fuego de noche. No se sabe con certeza dónde estaba; aquí se muestra donde lo pone el mapa B3 de la TNM. _Éxodo 13:20-22; Números 33:6_
+- **Quibrot-Hataavá** (probable): Campamento de Israel después del Sinaí. El pueblo se quejó del maná y comió codornices con avidez, y Jehová castigó a los codiciosos. El nombre significa Sepulcros del Deseo. Su ubicación es probable, no segura. _Números 11:4-34; Números 33:16_
+- **Hazerot** (probable): Campamento de Israel entre el Sinaí y Cadés. Allí Míriam y Aarón criticaron a Moisés, y Míriam quedó leprosa siete días. La mayoría lo relaciona con un oasis al noreste del Sinaí (Perspicacia «Hazerot»). _Números 11:35; Números 12:1-16_
+- **Hesbón**: Ciudad al este del Jordán. Era la capital de Sehón, rey de los amorreos, hasta que Israel lo derrotó. Los rubenitas la reconstruyeron, y después fue una ciudad de los levitas. _Números 21:25-28; Números 32:37; Josué 21:38, 39_
+- **Edréi**: Ciudad de Og, el rey de Basán. Cerca de allí Israel lo derrotó y conquistó todo su reino. _Números 21:33-35; Deuteronomio 3:1-10; Josué 12:4_
+- **Galaad**: Región montañosa al este del Jordán, a ambos lados del Jaboc. Allí Labán alcanzó a Jacob e hicieron un pacto. Después fue tierra de Gad y de parte de Manasés. De Galaad eran Jefté y Elías. _Génesis 31:21-25; Deuteronomio 3:12, 13; 1 Reyes 17:1_
+- **Sucot** (probable): Pueblo al este del Jordán, cerca del Jaboc. Jacob se hizo allí una casa y refugios para sus animales: el nombre significa Cabañas. Siglos después, sus ancianos le negaron el pan a Gedeón y él los castigó. Por lo general se identifica con Tell Deir ʽAlla. _Génesis 33:17; Josué 13:27; Jueces 8:5-16_
+- **Valle de Kerit** (probable): Valle al este del Jordán donde Elías se escondió al comenzar la sequía. Los cuervos le llevaban pan y carne, y bebía del arroyo hasta que se secó. No se conoce el lugar exacto: este punto solo indica la zona. _1 Reyes 17:2-7_
+- **Arroyo de Cisón**: Arroyo del valle de Jezreel que pasa al pie del Carmelo y llega al Mar Grande. Arrastró al ejército de Sísara en los días de Débora y Barac. Allí murieron los profetas de Baal. _Jueces 4:7, 13; Jueces 5:21; 1 Reyes 18:40_
+- **Arad**: Ciudad del Négueb. Su rey cananeo atacó a Israel hacia el final de los 40 años en el desierto. Josué lo derrotó más tarde. _Números 21:1-3; Josué 12:14; Jueces 1:16_
+- **Guézer**: Ciudad importante junto al camino entre Egipto y Mesopotamia. Un faraón la quemó y la dio como regalo a su hija, la esposa de Salomón. Salomón la reconstruyó. _Josué 10:33; 1 Reyes 9:15-17; 1 Crónicas 20:4_
+- **Ofrá** (probable): Pueblo de Gedeón, en Manasés. Allí un ángel lo mandó a salvar a Israel de los madianitas, y Gedeón construyó un altar. También murió y fue enterrado allí. Su ubicación es una propuesta (Afula). La Biblia no da el año. _Jueces 6:11-24; Jueces 8:27, 32_
+- **Zorá**: Pueblo de la tribu de Dan donde nació Sansón. Un ángel le anunció a su madre que el niño sería nazareo y comenzaría a salvar a Israel de los filisteos. La Biblia no da el año. _Josué 19:40, 41; Jueces 13:2-5, 24, 25; Jueces 16:31_
+- **Ecrón**: La más norteña de las cinco ciudades principales de los filisteos. Llevaron allí el Arca, y sus habitantes pidieron a gritos que la devolvieran a Israel. _Josué 13:3; 1 Samuel 5:10-12; 1 Samuel 6:16, 17_
+- **Micmash**: Pueblo sobre un barranco, al noreste de Jerusalén. Los filisteos acamparon allí con un gran ejército. Jonatán y su escudero treparon hasta su puesto y empezó la victoria de Israel. _1 Samuel 13:2, 5; 1 Samuel 14:4-15; Isaías 10:28_
+- **Nob** (probable): Ciudad de sacerdotes, muy cerca de Jerusalén. Ahimélec le dio a David pan santo y la espada de Goliat. Por eso Saúl mandó matar a los sacerdotes. Su ubicación es probable, no segura. _1 Samuel 21:1-9; 1 Samuel 22:9-19; Isaías 10:32_
+- **Jabés-Galaad** (probable): Ciudad al este del Jordán. Saúl la salvó de los ammonitas al comienzo de su reinado. Cuarenta años después, sus valientes rescataron de Bet-San los cuerpos de Saúl y sus hijos. Su ubicación exacta no es segura. _Jueces 21:8-14; 1 Samuel 11:1-11; 1 Samuel 31:11-13_
+- **Bet-San (Bet-Seán)**: Ciudad donde el valle de Jezreel se une al del Jordán. Manasés no logró expulsar de allí a los cananeos. Los filisteos colgaron en su muralla el cuerpo de Saúl. En tiempos de Jesús era una ciudad de la Decápolis. _Josué 17:11, 16; Jueces 1:27; 1 Samuel 31:10-12_
+- **Rabá**: Capital de los ammonitas, hoy Amán. Joab la cercó y David la conquistó. Durante ese ataque murió Urías. Siglos después se llamó Filadelfia, pero no es la de Apocalipsis. _Deuteronomio 3:11; 2 Samuel 11:1, 14-17; 2 Samuel 12:26-31_
+- **Tirzá**: Ciudad cananea que Josué derrotó. Fue la capital del reino de Israel hasta que Omrí construyó Samaria. El Cantar de los Cantares la usa como ejemplo de belleza. _Josué 12:24; 1 Reyes 15:33; 1 Reyes 16:15-18, 23; El Cantar de los Cantares 6:4_
+- **Abel-Meholá** (probable): Pueblo del valle del Jordán de donde era Eliseo. Elías lo encontró arando y le echó encima su prenda de profeta. Hacia allí huyeron los madianitas de Gedeón. Su ubicación es una propuesta. _Jueces 7:22; 1 Reyes 19:16, 19-21_
+- **Ramot-Galaad** (probable): Ciudad de refugio al este del Jordán. Acab murió por una herida que recibió luchando allí contra los sirios. Allí ungieron a Jehú como rey de Israel. Su ubicación no es segura. _Deuteronomio 4:41-43; 1 Reyes 22:29-37; 2 Reyes 9:1-6_
+- **Ramá (de Benjamín)**: Pueblo al norte de Jerusalén, cerca de la frontera entre los dos reinos. El rey Baasá quiso fortificarlo contra Judá. En el 607 a.E.C. reunieron allí a los judíos cautivos, entre ellos a Jeremías. _Josué 18:21, 25; 1 Reyes 15:17-22; Jeremías 40:1_
+- **Tecoa**: Pueblo de Judá al borde del desierto. De aquí era el profeta Amós, criador de ovejas. En su desierto, Jehová hizo que los enemigos del rey Jehosafat se mataran entre ellos. _2 Samuel 14:1, 2; 2 Crónicas 20:20-24; Amós 1:1_
+- **Anatot**: Ciudad de sacerdotes, muy cerca de Jerusalén, de donde era Jeremías. Aunque Judá iba a ser desterrado, Jeremías compró allí un campo como señal de que el pueblo volvería. _Josué 21:17, 18; Jeremías 1:1; Jeremías 32:7-15_
+- **Mamré**: Lugar de árboles grandes cerca de Hebrón donde vivió Abrahán. Allí le construyó un altar a Jehová y recibió a tres ángeles que le anunciaron el nacimiento de Isaac. _Génesis 13:18; Génesis 18:1-10; Génesis 23:17, 19_
+- **Zóar** (probable): Ciudad pequeña cerca del mar Muerto. Jehová no la destruyó cuando acabó con Sodoma, y Lot huyó allí con sus hijas. No se sabe con certeza dónde estaba; una propuesta, la que se muestra aquí, es es-Safi, al sureste del mar. _Génesis 14:2; Génesis 19:18-23, 30; Deuteronomio 34:3_
+- **Tiberíades**: Ciudad que Herodes Antipas fundó hacia el año 18 E.C. a la orilla del mar de Galilea y nombró en honor del emperador Tiberio. El mar también se llamó de Tiberíades. La Biblia no dice que Jesús la visitara. _Juan 6:1, 23; Juan 21:1_
+- **Genesaret**: Llanura pequeña y fértil al noroeste del mar de Galilea. Jesús desembarcó allí, y la gente le llevó enfermos de toda la región para que los curara. _Mateo 14:34-36; Marcos 6:53-56_
+- **Betfagué** (probable): Pueblo del monte de los Olivos, cerca de Betania. Desde allí Jesús envió a dos discípulos a buscar el burro en el que entró en Jerusalén. Se muestra el sitio que señala la tradición. _Mateo 21:1, 2; Lucas 19:29, 30_
+- **On**: Ciudad de Egipto famosa por el culto al Sol; los griegos la llamaron Heliópolis. De aquí era Asenat, la esposa de José, hija del sacerdote Potifera. _Génesis 41:45, 50; Ezequiel 30:17_
+- **Menfis (Nof)**: Una de las capitales del antiguo Egipto, a orillas del Nilo. La Biblia también la llama Nof. Los profetas anunciaron que sería castigada. _Isaías 19:13; Jeremías 46:14, 19; Oseas 9:6_
+- **Tahpanhés**: Ciudad fortificada en la frontera este de Egipto. Después de la destrucción de Jerusalén, unos judíos huyeron allí y se llevaron a Jeremías. Él anunció que Nabucodonosor también llegaría a Egipto. _Jeremías 2:16; Jeremías 43:5-13; Ezequiel 30:18_
+- **Río Kebar** (probable): Río o canal de Babilonia. Cerca vivían judíos desterrados, en Tel-Abib, y allí Ezequiel empezó a tener visiones. No se sabe exactamente dónde estaba; este punto solo indica la zona. _Ezequiel 1:1-3; Ezequiel 3:15_
+- **Ecbátana**: Capital de Media, hoy Hamadán. En su fortaleza se encontró el rollo con la orden de Ciro de reconstruir el templo de Jerusalén. _Esdras 6:1-5_
+- **Hierápolis**: Ciudad de Asia Menor, cerca de Laodicea y Colosas, famosa por sus aguas termales. Epafras se esforzaba mucho por los cristianos de allí. La Biblia no dice que Pablo la visitara. _Colosenses 4:12, 13_
+- **Cirene**: Ciudad griega del norte de África, en Libia. De allí era Simón, el que cargó el madero de Jesús. Había gente de Cirene en Jerusalén en el Pentecostés, y otros predicaron en Antioquía. _Mateo 27:32; Hechos 2:10; Hechos 11:20_
+- **Fenice** (probable): Puerto de Creta donde los marineros querían pasar el invierno. No llegaron: una tormenta arrastró el barco de Pablo. Probablemente es Lutro, en la costa sur. _Hechos 27:12-14_
+- **Punón** (probable): Campamento de Israel hacia el final de los 40 años en el desierto, después del monte Hor. No se sabe con seguridad dónde estaba; aquí se muestra donde lo pone el mapa B3 de la TNM. _Números 33:41-43_
+- **Timná** (probable): Pueblo en el límite entre Judá y Dan. De allí era la filistea con la que se casó Sansón, y cerca de sus viñas él mató un león con las manos. Hay más de una propuesta sobre su ubicación. _Josué 19:40-43; Jueces 14:1-6; 2 Crónicas 28:18_
+- **Queilá**: Ciudad fortificada de Judá, entre campos de grano. David la salvó de los filisteos, pero Jehová le avisó que sus líderes lo entregarían a Saúl, y tuvo que irse. _Josué 15:44; 1 Samuel 23:1-13; Nehemías 3:17, 18_
+- **Zif**: Pueblo de las montañas de Judá. David se escondió de Saúl en el desierto cercano. Allí Jonatán fue a animarlo, pero los hombres de Zif le dijeron dos veces a Saúl dónde estaba. _1 Samuel 23:14-24; 1 Samuel 26:1, 2; 2 Crónicas 11:5-8_
+- **Maón**: Pueblo de las montañas de Judá, junto al desierto. Saúl casi alcanzó aquí a David, pero tuvo que irse porque atacaron los filisteos. En Maón vivía Nabal, el esposo de Abigaíl. _1 Samuel 23:24-28; 1 Samuel 25:2, 3_
+- **Libná** (probable): Ciudad cananea que tomó Josué y que después fue de los sacerdotes. El rey asirio Senaquerib la estaba atacando cuando volvió a amenazar a Ezequías. Su ubicación es una propuesta. _Josué 10:29, 30; Josué 21:13; 2 Reyes 19:8-10_
+- **Moréset** (probable): Pueblo del profeta Miqueas, cerca de la ciudad filistea de Gat. Su ubicación es una propuesta. _Miqueas 1:1, 14; Jeremías 26:18_
+- **Cálah**: Ciudad de Asiria que construyó Nemrod, cerca de Nínive. Siglos después fue una de las capitales del imperio, con palacios guardados por toros y leones alados. Quedó abandonada cuando cayó Asiria. _Génesis 10:8-12_
+- **Hamat**: Ciudad de Siria junto al río Orontes. Su rey, Toi, felicitó a David por una victoria y le envió regalos. Los asirios llevaron gente de aquí a Samaria. Muchas veces la Biblia nombra Lebó-Hamat como el límite norte de Israel. _Números 34:8; 2 Samuel 8:9, 10; 2 Reyes 17:24_
+- **Tadmor** (probable): Lugar en el desierto que Salomón fortificó. Se cree que es Palmira, un oasis donde paraban las caravanas. _2 Crónicas 8:1, 4_
+- **Zoan**: Ciudad muy antigua del delta del Nilo, que los griegos llamaron Tanis. Se construyó siete años después que Hebrón. Los salmos recuerdan los milagros de Jehová en la región de Zoan. _Números 13:22; Salmo 78:12, 43; Isaías 19:11, 13; Ezequiel 30:14_
+- **No-Amón (Tebas)**: Gran ciudad del sur de Egipto, a orillas del Nilo, y centro de la adoración del dios Amón. Nahúm le recordó a Nínive que ni esta ciudad se había salvado. Los griegos la llamaban Tebas. _Nahúm 3:8-10; Jeremías 46:25; Ezequiel 30:14-16_
+- **Migdol** (probable): Ciudad del límite norte de Egipto. Después de la caída de Jerusalén vivieron allí judíos que habían huido de Judá, y Jeremías les envió un mensaje de Jehová. Quizás no es la Migdol del Éxodo. Su ubicación no es segura. _Jeremías 44:1; Jeremías 46:14; Ezequiel 29:10_
+- **Efraín (ciudad)** (probable): Ciudad cerca del desierto. Jesús se fue allí con sus discípulos cuando los líderes judíos planearon matarlo, poco antes de su última Pascua. Su ubicación es una propuesta. _Juan 11:53, 54; 2 Crónicas 13:19_
+- **Nicópolis** (probable): Pablo decidió pasar aquí un invierno y le pidió a Tito que fuera a verlo. Había varias ciudades con ese nombre; esta, en la costa oeste de Grecia, es la que mejor encaja. _Tito 3:12_
 
 ## La Creación
 
@@ -95,10 +230,12 @@ Los marcados con (probable) no tienen una ubicación segura.
 4. **Altar cerca de Betel** · Betel · hacia 1942 a.E.C. — Poco después de llegar a Canaán. Abrán acampa entre Betel y Hai e invoca el nombre de Jehová. _Génesis 12:8_
 5. **Baja a Egipto** · Egipto · hacia 1941 a.E.C. — Durante un hambre, poco después de llegar a Canaán. Por un hambre, Abrán baja a Egipto con Sarái. _Génesis 12:10-20_
 6. **Vive en Hebrón** · Hebrón · hacia 1935 a.E.C. — Después de separarse de Lot. Abrán se separa de Lot y se establece junto a los árboles grandes de Mamré, en Hebrón. _Génesis 13:8-18_
-7. **Nace Isaac** · Guerar · 1918 a.E.C. (Toda Escritura, Estudio 3). Abrahán, de 100 años, y Sara tienen a Isaac, el hijo prometido. Por ese tiempo vivían como extranjeros en la región de Guerar; la Biblia no dice exactamente dónde nació Isaac. _Génesis 20:1; Génesis 21:1-5_
-8. **Pacto en Beer-Seba** · Beer-Seba · hacia 1915 a.E.C. — Después del nacimiento de Isaac; la Biblia no da el año. Abrahán hace un pacto con Abimelec, planta un tamarisco y vive en Beer-Seba. _Génesis 21:27-34_
-9. **Monte Moria** · Jerusalén · hacia 1893 a.E.C. — Isaac ya era joven; la Biblia no da la fecha. Abrahán está dispuesto a ofrecer a Isaac en el monte Moria; Jehová provee un carnero. _Génesis 22:1-14_
-10. **Entierran a Abrahán** · Hebrón · 1843 a.E.C. (Toda Escritura, Estudio 3). Abrahán muere a los 175 años. Isaac e Ismael lo entierran en la cueva de Macpelá, en Hebrón. _Génesis 25:7-10_
+7. **Rescata a Lot** · Dan · hacia 1933 a.E.C. — Mientras Abrán vivía en Hebrón, antes de que naciera Ismael (1932 a.E.C.); la Biblia no da el año. Cuatro reyes se llevan cautivo a Lot. Abrán los persigue con 318 siervos hasta Dan, los ataca de noche y recupera a todos. _Génesis 14:12-16_
+8. **Melquisedec bendice a Abrán** · Jerusalén · hacia 1933 a.E.C. — Mientras Abrán vivía en Hebrón, antes de que naciera Ismael (1932 a.E.C.); la Biblia no da el año. Cuando Abrán regresa, Melquisedec, rey de Salem y sacerdote del Dios Altísimo, le saca pan y vino y lo bendice. Abrán le da la décima parte de todo. _Génesis 14:17-20_
+9. **Nace Isaac** · Guerar · 1918 a.E.C. (Toda Escritura, Estudio 3). Abrahán, de 100 años, y Sara tienen a Isaac, el hijo prometido. Por ese tiempo vivían como extranjeros en la región de Guerar; la Biblia no dice exactamente dónde nació Isaac. _Génesis 20:1; Génesis 21:1-5_
+10. **Pacto en Beer-Seba** · Beer-Seba · hacia 1915 a.E.C. — Después del nacimiento de Isaac; la Biblia no da el año. Abrahán hace un pacto con Abimelec, planta un tamarisco y vive en Beer-Seba. _Génesis 21:27-34_
+11. **Monte Moria** · Jerusalén · hacia 1893 a.E.C. — Isaac ya era joven; la Biblia no da la fecha. Abrahán está dispuesto a ofrecer a Isaac en el monte Moria; Jehová provee un carnero. _Génesis 22:1-14_
+12. **Entierran a Abrahán** · Hebrón · 1843 a.E.C. (Toda Escritura, Estudio 3). Abrahán muere a los 175 años. Isaac e Ismael lo entierran en la cueva de Macpelá, en Hebrón. _Génesis 25:7-10_
 
 ## Jacob
 
@@ -106,19 +243,23 @@ Los marcados con (probable) no tienen una ubicación segura.
 2. **La escalera** · Betel · 1781 a.E.C. (Toda Escritura, Estudio 3). En Betel, Jacob sueña con una escalera que llega a los cielos. _Génesis 28:11-19_
 3. **Se casa con Lea y Raquel** · Harán · 1774 a.E.C. (Toda Escritura, Estudio 3). Después de trabajar siete años para Labán, Jacob se casa con Lea y con Raquel. _Génesis 29:20-30_
 4. **Nace José** · Harán · 1767 a.E.C. (Toda Escritura, Estudio 3). Raquel da a luz a José. _Génesis 30:22-25_
-5. **Lucha con un ángel** · Peniel (Penuel) · hacia 1761 a.E.C. — Al volver a Canaán (1761 a.E.C.). Jacob lucha con un ángel y recibe el nombre de Israel. _Génesis 32:24-30_
-6. **Acampa en Siquem** · Siquem · hacia 1760 a.E.C. — Después de volver a Canaán. Jacob compra un terreno y levanta un altar. _Génesis 33:18-20_
-7. **Nace Benjamín** · Belén (Efrat) · hacia 1758 a.E.C. — Después de volver a Canaán; la Biblia no da la fecha. Camino a Efrat, Raquel muere al dar a luz a Benjamín. _Génesis 35:16-19_
-8. **Vive en Hebrón** · Hebrón · hacia 1750 a.E.C. — Jacob vivía allí cuando vendieron a José (1750 a.E.C.). Jacob vive en Hebrón, donde había vivido su padre, Isaac. _Génesis 35:27; Génesis 37:14_
-9. **Entra en Egipto** · Gosén · 1728 a.E.C. (Toda Escritura, Estudio 3). Jacob, de 130 años, entra en Egipto con toda su familia y se establece en Gosén. _Génesis 46:5-7; Génesis 47:9, 27_
-10. **Entierran a Jacob** · Hebrón · 1711 a.E.C. (Toda Escritura, Estudio 3). Jacob muere en Egipto a los 147 años. Sus hijos lo llevan a Canaán y lo entierran en la cueva de Macpelá, en Hebrón. _Génesis 47:28; Génesis 50:12, 13_
+5. **Pacto con Labán** · Galaad · hacia 1761 a.E.C. — Al volver Jacob de Harán, 20 años después de irse en 1781 a.E.C. (Génesis 31:41): un año aproximado. Jacob regresa a Canaán sin avisarle a Labán, que lo alcanza en las montañas de Galaad. Dios protege a Jacob, y los dos hacen un pacto de paz. _Génesis 31:21-24; Génesis 31:44-54_
+6. **Los ángeles de Mahanaim** · Mahanaim · hacia 1761 a.E.C. — Al volver Jacob de Harán, 20 años después de irse en 1781 a.E.C. (Génesis 31:41): un año aproximado. De regreso a Canaán, a Jacob le salen al encuentro ángeles de Dios. Él llama al lugar Mahanaim, que significa dos campamentos. _Génesis 32:1, 2_
+7. **Lucha con un ángel** · Peniel (Penuel) · hacia 1761 a.E.C. — Al volver a Canaán (1761 a.E.C.). Jacob lucha con un ángel y recibe el nombre de Israel. _Génesis 32:24-30_
+8. **Se detiene en Sucot** · Sucot · hacia 1761 a.E.C. — Al volver Jacob de Harán, 20 años después de irse en 1781 a.E.C. (Génesis 31:41): un año aproximado. Después de hacer las paces con Esaú, Jacob se construye una casa en Sucot y hace refugios para sus animales. _Génesis 33:4; Génesis 33:16, 17_
+9. **Acampa en Siquem** · Siquem · hacia 1760 a.E.C. — Después de volver a Canaán. Jacob compra un terreno y levanta un altar. _Génesis 33:18-20_
+10. **Nace Benjamín** · Belén (Efrat) · hacia 1758 a.E.C. — Después de volver a Canaán; la Biblia no da la fecha. Camino a Efrat, Raquel muere al dar a luz a Benjamín. _Génesis 35:16-19_
+11. **Vive en Hebrón** · Hebrón · hacia 1750 a.E.C. — Jacob vivía allí cuando vendieron a José (1750 a.E.C.). Jacob vive en Hebrón, donde había vivido su padre, Isaac. _Génesis 35:27; Génesis 37:14_
+12. **Entra en Egipto** · Gosén · 1728 a.E.C. (Toda Escritura, Estudio 3). Jacob, de 130 años, entra en Egipto con toda su familia y se establece en Gosén. _Génesis 46:5-7; Génesis 47:9, 27_
+13. **Entierran a Jacob** · Hebrón · 1711 a.E.C. (Toda Escritura, Estudio 3). Jacob muere en Egipto a los 147 años. Sus hijos lo llevan a Canaán y lo entierran en la cueva de Macpelá, en Hebrón. _Génesis 47:28; Génesis 50:12, 13_
 
 ## José
 
 1. **Sale a buscar a sus hermanos** · Hebrón · 1750 a.E.C. (Toda Escritura, Estudio 3). Jacob envía a José, de 17 años, a ver cómo están sus hermanos. _Génesis 37:2, 13, 14_
-2. **Lo venden como esclavo** · Dotán · 1750 a.E.C. (Toda Escritura, Estudio 3). Sus hermanos lo venden a unos comerciantes que van a Egipto. _Génesis 37:17-28_
-3. **Primer ministro de Egipto** · Egipto · 1737 a.E.C. (Toda Escritura, Estudio 3). José, de 30 años, interpreta los sueños del faraón y llega a ser primer ministro. _Génesis 41:39-46_
-4. **Muere José** · Egipto · 1657 a.E.C. (Toda Escritura, Estudio 3). José muere a los 110 años y pide que lleven sus huesos a Canaán. _Génesis 50:24-26_
+2. **No los encuentra en Siquem** · Siquem · 1750 a.E.C. (Toda Escritura, Estudio 3). José busca a sus hermanos en Siquem, pero ya no están. Un hombre le dice que se fueron a Dotán. _Génesis 37:14-17_
+3. **Lo venden como esclavo** · Dotán · 1750 a.E.C. (Toda Escritura, Estudio 3). Sus hermanos lo venden a unos comerciantes que van a Egipto. _Génesis 37:17-28_
+4. **Primer ministro de Egipto** · Egipto · 1737 a.E.C. (Toda Escritura, Estudio 3). José, de 30 años, interpreta los sueños del faraón y llega a ser primer ministro. _Génesis 41:39-46_
+5. **Muere José** · Egipto · 1657 a.E.C. (Toda Escritura, Estudio 3). José muere a los 110 años y pide que lleven sus huesos a Canaán. _Génesis 50:24-26_
 
 ## El Éxodo
 
@@ -126,25 +267,61 @@ Los marcados con (probable) no tienen una ubicación segura.
 2. **La zarza que ardía** · Monte Sinaí (Horeb) · hacia 1514 a.E.C. — Hacia 1514 a.E.C., según Toda Escritura, Estudio 3. En el monte Horeb, Jehová le habla a Moisés desde una zarza y lo envía a Egipto. _Éxodo 3:1-10_
 3. **Salen de Egipto** · Ramesés · 1513 a.E.C. (Toda Escritura, Estudio 3). Después de la Pascua, los israelitas salen de Ramesés. _Éxodo 12:29-37_
 4. **Sucot** · Sucot · 1513 a.E.C. (Toda Escritura, Estudio 3). Primera parada del pueblo al salir de Egipto. _Éxodo 12:37_
-5. **Cruzan el mar Rojo** · Cruce del mar Rojo · 1513 a.E.C. (Toda Escritura, Estudio 3). Jehová divide el mar y los israelitas lo cruzan en tierra seca. Míriam canta de victoria. _Éxodo 14:21-31; Éxodo 15:20, 21_
-6. **Aguas amargas** · Mará · 1513 a.E.C. (Toda Escritura, Estudio 3). En Mará, Jehová hace que el agua amarga se vuelva dulce. _Éxodo 15:22-25_
-7. **Elim** · Elim · 1513 a.E.C. (Toda Escritura, Estudio 3). Acampan junto a 12 manantiales y 70 palmeras. _Éxodo 15:27_
-8. **La Ley en el Sinaí** · Monte Sinaí (Horeb) · 1513 a.E.C. (Toda Escritura, Estudio 3). Jehová hace el pacto de la Ley con Israel en el monte Sinaí. _Éxodo 19:1-6; Éxodo 24:3-8_
-9. **Los 12 espías** · Cadés · hacia 1512 a.E.C. — Poco después de salir del Sinaí; la Biblia no da el año. Desde Cadés salen los 12 espías. Solo Josué y Caleb dan un buen informe. _Números 13:1-3, 26; Números 14:6-9_
-10. **Muere Aarón** · Monte Hor · 1474 a.E.C. (Perspicacia, «Aarón»; Números 33:38, 39). Aarón muere en el monte Hor a los 123 años. _Números 20:22-29; Números 33:38, 39_
-11. **Muere Moisés** · Monte Nebo · 1473 a.E.C. (Moisés nace en 1593 a.E.C. (Toda Escritura, Estudio 3) y muere a los 120 años (Deuteronomio 34:7)). Desde el monte Nebo, Moisés ve la Tierra Prometida y muere a los 120 años. _Deuteronomio 34:1-7_
-12. **Caen las murallas** · Jericó · hacia 1473 a.E.C. — Poco después de la muerte de Moisés. Israel cruza el Jordán y, bajo Josué, las murallas de Jericó caen. _Josué 3:14-17; Josué 6:15-20_
+5. **La columna de nube y de fuego** · Ezam · 1513 a.E.C. (Toda Escritura, Estudio 3). El pueblo acampa en Ezam, donde comienza el desierto. Jehová va delante: de día en una columna de nube y de noche en una columna de fuego. _Éxodo 13:20-22_
+6. **Cruzan el mar Rojo** · Cruce del mar Rojo · 1513 a.E.C. (Toda Escritura, Estudio 3). Jehová divide el mar y los israelitas lo cruzan en tierra seca. Míriam canta de victoria. _Éxodo 14:21-31; Éxodo 15:20, 21_
+7. **Aguas amargas** · Mará · 1513 a.E.C. (Toda Escritura, Estudio 3). En Mará, Jehová hace que el agua amarga se vuelva dulce. _Éxodo 15:22-25_
+8. **Elim** · Elim · 1513 a.E.C. (Toda Escritura, Estudio 3). Acampan junto a 12 manantiales y 70 palmeras. _Éxodo 15:27_
+9. **Agua de la roca** · Refidim · 1513 a.E.C. (Toda Escritura, Estudio 3 (el Éxodo en 1513 a.E.C.); Éxodo 19:1). En Refidim no hay agua y el pueblo se queja contra Moisés. Jehová le manda golpear una roca, y de ella sale agua. _Éxodo 17:1-7_
+10. **Victoria sobre Amalec** · Refidim · 1513 a.E.C. (Toda Escritura, Estudio 3 (el Éxodo en 1513 a.E.C.); Éxodo 19:1). Los amalequitas atacan a Israel. Josué pelea mientras Aarón y Hur le sostienen los brazos a Moisés, y al atardecer Israel gana. _Éxodo 17:8-13_
+11. **La Ley en el Sinaí** · Monte Sinaí (Horeb) · 1513 a.E.C. (Toda Escritura, Estudio 3). Jehová hace el pacto de la Ley con Israel en el monte Sinaí. _Éxodo 19:1-6; Éxodo 19:16-19; Éxodo 24:3-8_
+12. **El campamento se pone en marcha** · Monte Sinaí (Horeb) · 1512 a.E.C. (Números 10:11 (el segundo año desde la salida de Egipto, 1513 a.E.C.)). En el segundo año después de salir de Egipto, la nube se levanta del tabernáculo. Por primera vez, las tribus se ponen en camino en el orden que Jehová dio: el arca va delante, la división de Judá encabeza la marcha y la de Dan la cierra. _Números 10:11-28; Números 10:33, 34_
+13. **Codornices en el desierto** · Quibrot-Hataavá · hacia 1512 a.E.C. — Poco después de salir del Sinaí en el segundo año (Números 10:11); la Biblia no da la fecha. El pueblo se queja del maná y quiere carne. Jehová envía muchísimas codornices, pero castiga a los que se dejan llevar por la codicia. _Números 11:4-6; Números 11:31-34_
+14. **Míriam critica a Moisés** · Hazerot · hacia 1512 a.E.C. — Poco después de salir del Sinaí en el segundo año (Números 10:11); la Biblia no da la fecha. Míriam y Aarón hablan contra Moisés, y Míriam queda leprosa. Moisés ruega por ella, y el pueblo la espera siete días. _Números 12:1-15_
+15. **Los 12 espías** · Cadés · hacia 1512 a.E.C. — Poco después de salir del Sinaí; la Biblia no da el año. Desde Cadés salen los 12 espías. Solo Josué y Caleb dan un buen informe. _Números 13:1-3, 26; Números 14:6-9_
+16. **Las aguas de Meribá** · Cadés · 1474 a.E.C. (Números 20:1; 33:38 (el año 40 desde la salida de Egipto, 1513 a.E.C.)). El pueblo vuelve a Cadés, y allí muere Míriam. Falta agua, y Moisés golpea la roca dos veces en vez de hablarle. Sale agua, pero ni él ni Aarón entrarán en la Tierra Prometida. _Números 20:1-13_
+17. **Muere Aarón** · Monte Hor · 1474 a.E.C. (Perspicacia, «Aarón»; Números 33:38, 39). Aarón muere en el monte Hor a los 123 años. _Números 20:22-29; Números 33:38, 39_
+18. **Derrotan al rey Sehón** · Hesbón · hacia 1473 a.E.C. — Al final de los 40 años: después de la muerte de Aarón (Números 33:38) y antes de la de Moisés (Deuteronomio 1:3, 4). Israel pide permiso para pasar, pero Sehón, rey de los amorreos, sale a atacarlo. Israel lo vence y se queda con Hesbón y toda su tierra. _Números 21:21-26_
+19. **Derrotan a Og de Basán** · Edréi · hacia 1473 a.E.C. — Al final de los 40 años: después de la muerte de Aarón (Números 33:38) y antes de la de Moisés (Deuteronomio 1:3, 4). Og, el rey de Basán, sale a pelear en Edréi. Jehová lo entrega en manos de Israel, que conquista su tierra. _Números 21:33-35; Deuteronomio 3:1-3_
+20. **El pecado en Sitim** · Sitim (Abel-Sitim) · hacia 1473 a.E.C. — Al final de los 40 años: después de la muerte de Aarón (Números 33:38) y antes de la de Moisés (Deuteronomio 1:3, 4). Junto a la Tierra Prometida, muchos israelitas cometen inmoralidad y adoran al Baal de Peor. Mueren 24.000. Finehás actúa con valor y el azote se detiene. _Números 25:1-9_
+21. **Muere Moisés** · Monte Nebo · 1473 a.E.C. (Moisés nace en 1593 a.E.C. (Toda Escritura, Estudio 3) y muere a los 120 años (Deuteronomio 34:7)). Desde el monte Nebo, Moisés ve la Tierra Prometida y muere a los 120 años. _Deuteronomio 34:1-7_
+22. **Primer campamento en Canaán** · Guilgal · 1473 a.E.C. (Josué 4:19; 5:6, 10 (40 años después de salir de Egipto, 1513 a.E.C.)). Israel cruza el Jordán y acampa en Guilgal. Josué coloca allí 12 piedras del río. Celebran la Pascua, comen de los productos de la tierra y deja de haber maná. _Josué 4:19-24; Josué 5:10-12_
+23. **Caen las murallas** · Jericó · hacia 1473 a.E.C. — Poco después de la muerte de Moisés. Israel cruza el Jordán y, bajo Josué, las murallas de Jericó caen. _Josué 3:14-17; Josué 6:15-20_
+
+## La batalla de Gabaón
+
+1. **Cinco reyes contra Gabaón** · Gabaón · hacia 1473 a.E.C. — Después de Jericó y Hai; la Biblia no da el año (Perspicacia, «Gabaón»). Adoni-Zédec, rey de Jerusalén, se une a otros cuatro reyes amorreos. Rodean Gabaón con sus ejércitos porque hizo la paz con Israel. _Josué 10:1-5_
+2. **Una marcha de toda la noche** · Gabaón · hacia 1473 a.E.C. — Después de Jericó y Hai; la Biblia no da el año (Perspicacia, «Gabaón»). Gabaón pide ayuda. Jehová le dice a Josué que no tenga miedo, y él sube desde Guilgal con su ejército toda la noche. _Josué 10:6-9_
+3. **Huyen por la subida de Bet-Horón** · Subida de Bet-Horón · hacia 1473 a.E.C. — Después de Jericó y Hai; la Biblia no da el año (Perspicacia, «Gabaón»). Al amanecer, Israel ataca por sorpresa. Jehová llena de confusión a los amorreos, que huyen por la subida de Bet-Horón. _Josué 10:9, 10_
+4. **Granizo del cielo** · Azecá · hacia 1473 a.E.C. — Después de Jericó y Hai; la Biblia no da el año (Perspicacia, «Gabaón»). En la bajada de Bet-Horón, Jehová les lanza grandes piedras de granizo hasta Azecá. Mueren más por el granizo que por la espada. _Josué 10:11_
+5. **El sol se queda quieto** · Valle de Ayalón · hacia 1473 a.E.C. — Después de Jericó y Hai; la Biblia no da el año (Perspicacia, «Gabaón»). Josué dice: «¡Sol, quédate quieto sobre Gabaón, y, luna, sobre el valle de Ayalón!». El sol no se pone por casi un día entero. _Josué 10:12-14_
+6. **Los reyes en la cueva de Maquedá** · Maquedá · hacia 1473 a.E.C. — Después de Jericó y Hai; la Biblia no da el año (Perspicacia, «Gabaón»). Los cinco reyes se esconden en una cueva en Maquedá. Josué la hace cerrar con piedras grandes y sigue la persecución. _Josué 10:16-21_
+7. **Los cinco reyes salen de la cueva** · Maquedá · hacia 1473 a.E.C. — Después de Jericó y Hai; la Biblia no da el año (Perspicacia, «Gabaón»). Terminada la persecución, Josué manda sacar a los cinco reyes de la cueva. A sus hombres les dice que no tengan miedo, porque así hará Jehová con todos sus enemigos. Los reyes son ejecutados, y al atardecer la cueva se cierra otra vez con piedras grandes. _Josué 10:22-27_
 
 ## Jesús
 
 1. **Nace en Belén** · Belén (Efrat) · 2 a.E.C. (Toda Escritura, Estudio 3). María da a luz a Jesús en Belén. _Lucas 2:4-7_
 2. **Huyen a Egipto** · Egipto · hacia 1 a.E.C. — Cuando Jesús era pequeño; la Biblia no da el año. José lleva a María y a Jesús a Egipto para protegerlo de Herodes. _Mateo 2:13-15_
 3. **Se cría en Nazaret** · Nazaret · hacia 1 E.C. — Después de la muerte de Herodes. La familia vuelve y se establece en Nazaret. _Mateo 2:19-23; Lucas 2:39, 40_
-4. **Bautismo** · Betania del otro lado del Jordán · 29 E.C. (Toda Escritura, Estudio 3 (comienza el ministerio de Jesús)). Juan bautiza a Jesús en el río Jordán. Juan bautizaba en Betania del otro lado del Jordán; el punto exacto del bautismo de Jesús no se conoce. _Mateo 3:13-17; Juan 1:28_
-5. **Primer milagro** · Caná de Galilea · hacia 29 E.C. — Al principio de su ministerio. En una boda en Caná, Jesús convierte el agua en vino. _Juan 2:1-11_
-6. **Vive en Capernaúm** · Capernaúm · hacia 30 E.C. — Durante su ministerio; la Biblia no da el año. Jesús se establece en Capernaúm, junto al mar de Galilea. _Mateo 4:13-17_
-7. **Resucita a Lázaro** · Betania · hacia 33 E.C. — Poco antes de su última Pascua (33 E.C.). En Betania, Jesús resucita a su amigo Lázaro. _Juan 11:1, 38-44_
-8. **Muere y resucita** · Jerusalén · 33 E.C. (Toda Escritura, Estudio 3). El 14 de nisán Jesús da su vida en el madero; al tercer día es resucitado. _Juan 19:17, 18, 30; Mateo 28:5-7_
+4. **En el templo a los 12 años** · Jerusalén · 12 E.C. (TNM, apéndice A7-A (Pascua del 12 E.C.)). En la Pascua, Jesús se queda en el templo escuchando a los maestros y haciéndoles preguntas. Sus padres lo encuentran después de tres días. _Lucas 2:41-50_
+5. **Bautismo** · Betania del otro lado del Jordán · 29 E.C. (Toda Escritura, Estudio 3 (comienza el ministerio de Jesús)). Juan bautiza a Jesús en el río Jordán. Juan bautizaba en Betania del otro lado del Jordán; el punto exacto del bautismo de Jesús no se conoce. _Mateo 3:13-17; Juan 1:28_
+6. **Primer milagro** · Caná de Galilea · hacia 29 E.C. — Al principio de su ministerio. En una boda en Caná, Jesús convierte el agua en vino. _Juan 2:1-11_
+7. **La mujer samaritana** · Sicar (pozo de Jacob) · hacia 30 E.C. — Después de la Pascua del 30 E.C., camino de Judea a Galilea; la Biblia no da la fecha (TNM, apéndice A7-B). Cansado del viaje, Jesús se sienta junto al pozo de Jacob. Le habla a una mujer samaritana del agua que da vida eterna, y muchos de Sicar creen en él. _Juan 4:5-42_
+8. **Rechazado en Nazaret** · Nazaret · hacia 30 E.C. — En el año 30 E.C., antes de mudarse a Capernaúm (TNM, apéndice A7-C); la Biblia no da la fecha exacta. En la sinagoga de Nazaret, Jesús lee la profecía de Isaías y dice que se cumple en él. La gente se enfurece y trata de tirarlo por un precipicio, pero él se va. _Lucas 4:16-30_
+9. **Vive en Capernaúm** · Capernaúm · hacia 30 E.C. — Durante su ministerio; la Biblia no da el año. Jesús se establece en Capernaúm, junto al mar de Galilea. _Mateo 4:13-17_
+10. **El hijo de la viuda** · Naín · 31 E.C. (Perspicacia «Naín» (durante la primera gira de predicación por Galilea)). A la entrada de Naín, Jesús ve el entierro del único hijo de una viuda. Le dice que no llore, toca la camilla y el muchacho vuelve a la vida. _Lucas 7:11-17_
+11. **Calma una tormenta** · Capernaúm · hacia 31 E.C. — Entre la Pascua del 31 y la del 32 E.C. (Perspicacia, cuadro de la vida de Jesús); la Biblia no da la fecha. Al anochecer, Jesús cruza el mar de Galilea con sus discípulos y se duerme en la popa. Se levanta una tormenta tan fuerte que las olas llenan la barca. Lo despiertan asustados; él reprende al viento, y el mar queda en completa calma. _Marcos 4:35-41_
+12. **Los demonios y los cerdos** · Región de los gerasenos · hacia 31 E.C. — Al día siguiente de calmar la tormenta; el apéndice A7-D de la TNM dice año 31 o 32. Al otro lado del mar, un hombre con muchos demonios corre hacia Jesús. Jesús los expulsa, y los demonios entran en una manada de cerdos que se lanza al mar. _Marcos 5:1-20; Lucas 8:26-39_
+13. **Da de comer a 5.000** · Betsaida · hacia 32 E.C. — Cerca de la Pascua del 32 E.C. (Juan 6:4; TNM, apéndice A7-D); la Biblia no da la fecha exacta. Cerca de Betsaida, una gran multitud sigue a Jesús. Con cinco panes y dos pescados les da de comer a unos 5.000 hombres, y sobran doce cestas. _Lucas 9:10-17; Juan 6:5-13_
+14. **Camina sobre el agua** · Capernaúm · hacia 32 E.C. — Poco antes de la Pascua del 32 E.C., la noche después de dar de comer a 5.000 hombres (Juan 6:4; Perspicacia, cuadro de la vida de Jesús). De madrugada, con el viento en contra, los discípulos ven a Jesús caminando sobre el mar. Pedro baja de la barca y camina hacia él, pero le da miedo y empieza a hundirse. Jesús lo agarra de la mano, y cuando suben a la barca el viento se calma. _Mateo 14:22-33; Juan 6:16-21_
+15. **«Tú eres el Cristo»** · Cesarea de Filipo · hacia 32 E.C. — Después de la Pascua del 32 E.C. (TNM, apéndice A7-E); la Biblia no da la fecha. Cerca de Cesarea de Filipo, Jesús pregunta a sus discípulos quién dicen ellos que es. Pedro responde que es el Cristo, el Hijo del Dios vivo. _Mateo 16:13-20_
+16. **La transfiguración** · Monte Hermón · hacia 32 E.C. — Unos días después de lo de Cesarea de Filipo, en el 32 E.C. Probablemente en el monte Hermón (TNM, apéndice A7-E y nota de estudio de Mateo 17:1); la Biblia no dice qué monte fue. En un monte alto, Jesús cambia de aspecto delante de Pedro, Santiago y Juan: su cara brilla como el sol. Desde una nube, Jehová dice que es su Hijo amado y que lo escuchen. _Mateo 17:1-8; Lucas 9:28-36_
+17. **Resucita a Lázaro** · Betania · hacia 33 E.C. — Poco antes de su última Pascua (33 E.C.). En Betania, Jesús resucita a su amigo Lázaro. _Juan 11:1, 38-44_
+18. **Zaqueo** · Jericó · hacia 33 E.C. — De camino a su última Pascua, poco antes del 8 de nisán del 33 E.C. (TNM, apéndices A7-F y A7-G); la Biblia no da la fecha. En Jericó, Zaqueo se sube a un árbol para ver a Jesús. Jesús se queda en su casa, y Zaqueo promete devolver cuatro veces lo que había robado. _Lucas 19:1-10_
+19. **Entra en Jerusalén** · Monte de los Olivos · 33 E.C. (TNM, apéndice A7-G (9 de nisán del 33)). Desde Betfagué, en el monte de los Olivos, Jesús baja hacia Jerusalén montado en un burro. La multitud extiende sus mantos en el camino y grita: «¡Bendito el que viene en el nombre de Jehová!». _Lucas 19:29-38; Mateo 21:1-11_
+20. **Arrestado en Getsemaní** · Getsemaní · 33 E.C. (TNM, apéndice A7-H (14 de nisán del 33)). Después de la última cena, Jesús ora con intensidad en el jardín de Getsemaní. Judas llega con una multitud armada y lo traiciona con un beso. _Mateo 26:36-50; Juan 18:1-12_
+21. **Muere y resucita** · Gólgota · 33 E.C. (Toda Escritura, Estudio 3). El 14 de nisán Jesús da su vida en el madero; al tercer día es resucitado. _Juan 19:17, 18, 30; Mateo 28:5-7_
+22. **Camino a Emaús** · Emaús · 33 E.C. (TNM, apéndice A7-H (16 de nisán del 33)). Dos discípulos van tristes hacia Emaús, y Jesús resucitado camina con ellos sin que lo reconozcan. Les explica las Escrituras, y lo reconocen cuando parte el pan. _Lucas 24:13-35_
+23. **Sube al cielo** · Monte de los Olivos · 33 E.C. (TNM, apéndice A7-H (25 de iyar del 33, cuarenta días después de la resurrección)). Cuarenta días después de resucitar, Jesús lleva a sus discípulos al monte de los Olivos, cerca de Betania. Mientras ellos miran, sube al cielo y una nube lo oculta. _Hechos 1:9-12; Lucas 24:50-53_
 
 ## Pablo: 1.ª gira
 
@@ -157,8 +334,12 @@ Los marcados con (probable) no tienen una ubicación segura.
 7. **Iconio** · Iconio · hacia 48 E.C. — Hacia el 48 E.C. Muchos creen, pero tienen que huir. _Hechos 14:1-6_
 8. **Listra** · Listra · hacia 48 E.C. — Hacia el 48 E.C. Pablo sana a un cojo; después lo apedrean. _Hechos 14:8-19_
 9. **Derbe** · Derbe · hacia 48 E.C. — Hacia el 48 E.C. Hacen muchos discípulos y regresan por las mismas ciudades. _Hechos 14:20-23_
-10. **Atalia** · Atalia · hacia 48 E.C. — Hacia el 48 E.C. Se embarcan de regreso. _Hechos 14:24-26_
-11. **De vuelta en Antioquía** · Antioquía (de Siria) · hacia 48 E.C. — Hacia el 48 E.C. Cuentan todo lo que Dios hizo por medio de ellos. _Hechos 14:26-28_
+10. **De vuelta en Listra** · Listra · hacia 48 E.C. — Hacia el 48 E.C. Animan a los discípulos a seguir firmes en la fe. _Hechos 14:21, 22_
+11. **De vuelta en Iconio** · Iconio · hacia 48 E.C. — Hacia el 48 E.C. Les dicen que hay que pasar muchas dificultades para entrar en el Reino. _Hechos 14:21, 22_
+12. **De vuelta en Antioquía de Pisidia** · Antioquía de Pisidia · hacia 48 E.C. — Hacia el 48 E.C. Nombran ancianos en cada congregación, con oración y ayuno. _Hechos 14:21-23_
+13. **Predican en Perga** · Perga de Panfilia · hacia 48 E.C. — Hacia el 48 E.C. Esta vez predican en Perga antes de bajar a Atalia. _Hechos 14:24, 25_
+14. **Atalia** · Atalia · hacia 48 E.C. — Hacia el 48 E.C. Se embarcan de regreso. _Hechos 14:24-26_
+15. **De vuelta en Antioquía** · Antioquía (de Siria) · hacia 48 E.C. — Hacia el 48 E.C. Cuentan todo lo que Dios hizo por medio de ellos. _Hechos 14:26-28_
 
 ## Pablo: 2.ª gira
 
@@ -166,15 +347,20 @@ Los marcados con (probable) no tienen una ubicación segura.
 2. **Derbe** · Derbe · hacia 49 E.C. — Hacia el 49 E.C. Visitan otra vez las congregaciones. _Hechos 16:1_
 3. **Se les une Timoteo** · Listra · hacia 49 E.C. — Hacia el 49 E.C. En Listra, Timoteo se une a Pablo y Silas. _Hechos 16:1-3_
 4. **El hombre de Macedonia** · Troas · hacia 50 E.C. — Hacia el 50 E.C. Pablo tiene una visión: un hombre le pide que vaya a Macedonia. _Hechos 16:8-10_
-5. **Neápolis** · Neápolis · hacia 50 E.C. — Hacia el 50 E.C. Llegan a Macedonia. _Hechos 16:11_
-6. **Filipos** · Filipos · hacia 50 E.C. — Hacia el 50 E.C. Lidia se bautiza; Pablo y Silas cantan en la cárcel y el carcelero se hace creyente. _Hechos 16:12-34_
-7. **Tesalónica** · Tesalónica · hacia 50 E.C. — Hacia el 50 E.C. Pablo razona con ellos a partir de las Escrituras. _Hechos 17:1-4_
-8. **Berea** · Berea · hacia 50 E.C. — Hacia el 50 E.C. Los bereanos examinan las Escrituras cada día. _Hechos 17:10-14_
-9. **Atenas** · Atenas · hacia 50 E.C. — Hacia el 50 E.C. Pablo habla en el Areópago sobre el Dios desconocido. _Hechos 17:15-34_
-10. **Corinto** · Corinto · hacia 51 E.C. — Hacia el 50-52 E.C. Pablo se queda un año y medio con Áquila y Priscila. _Hechos 18:1-11_
-11. **Éfeso** · Éfeso · hacia 52 E.C. — Hacia el 52 E.C. Breve visita a Éfeso. _Hechos 18:19-21_
-12. **Cesarea** · Cesarea · hacia 52 E.C. — Hacia el 52 E.C. Desembarca en Cesarea y sube a saludar a la congregación. _Hechos 18:22_
-13. **De vuelta en Antioquía** · Antioquía (de Siria) · hacia 52 E.C. — Hacia el 52 E.C. Pablo vuelve a Antioquía. _Hechos 18:22_
+5. **Samotracia** · Samotracia · hacia 50 E.C. — Hacia la primavera del 50 E.C., según Perspicacia «Samotracia». Navegan directo a esta isla y al día siguiente siguen a Neápolis. _Hechos 16:11_
+6. **Neápolis** · Neápolis · hacia 50 E.C. — Hacia el 50 E.C. Llegan a Macedonia. _Hechos 16:11_
+7. **Filipos** · Filipos · hacia 50 E.C. — Hacia el 50 E.C. Lidia se bautiza; Pablo y Silas cantan en la cárcel y el carcelero se hace creyente. _Hechos 16:12-34_
+8. **Anfípolis** · Anfípolis · hacia 50 E.C. — Hacia el 50 E.C. Pasan por aquí por la Vía Egnacia. _Hechos 17:1_
+9. **Apolonia** · Apolonia · hacia 50 E.C. — Hacia el 50 E.C., según Perspicacia «Apolonia». Otro día de camino, y luego llegan a Tesalónica. _Hechos 17:1_
+10. **Tesalónica** · Tesalónica · hacia 50 E.C. — Hacia el 50 E.C. Pablo razona con ellos a partir de las Escrituras. _Hechos 17:1-4_
+11. **Berea** · Berea · hacia 50 E.C. — Hacia el 50 E.C. Los bereanos examinan las Escrituras cada día. _Hechos 17:10-14_
+12. **Atenas** · Atenas · hacia 50 E.C. — Hacia el 50 E.C. Pablo habla en el Areópago sobre el Dios desconocido. _Hechos 17:15-34_
+13. **Corinto** · Corinto · hacia 51 E.C. — Hacia el 50-52 E.C. Pablo se queda un año y medio con Áquila y Priscila. _Hechos 18:1-11_
+14. **Cencreas** · Cencreas · hacia 52 E.C. — Hacia el 52 E.C., según Perspicacia «Cencreas». Pablo se corta el pelo por un voto y se embarca con Priscila y Áquila. _Hechos 18:18_
+15. **Éfeso** · Éfeso · hacia 52 E.C. — Hacia el 52 E.C. Breve visita a Éfeso. _Hechos 18:19-21_
+16. **Cesarea** · Cesarea · hacia 52 E.C. — Hacia el 52 E.C. Desembarca en Cesarea y sube a saludar a la congregación. _Hechos 18:22_
+17. **Jerusalén** · Jerusalén · hacia 52 E.C. — Hacia el 52 E.C. Hechos no nombra la ciudad; según la nota de estudio de la TNM, parece que era Jerusalén. Parece que la congregación que Pablo sube a saludar es la de Jerusalén. Después baja a Antioquía. _Hechos 18:22_
+18. **De vuelta en Antioquía** · Antioquía (de Siria) · hacia 52 E.C. — Hacia el 52 E.C. Pablo vuelve a Antioquía. _Hechos 18:22_
 
 ## Pablo: 3.ª gira
 
@@ -182,31 +368,134 @@ Los marcados con (probable) no tienen una ubicación segura.
 2. **Tres años en Éfeso** · Éfeso · hacia 53 E.C. — Hacia el 52-55 E.C. Pablo enseña en la sala de Tirano; la palabra de Jehová se extiende por toda Asia. _Hechos 19:8-10; Hechos 20:31_
 3. **Macedonia** · Filipos · hacia 55 E.C. — Hacia el 55 E.C. Pablo anima a los hermanos de Macedonia. _Hechos 20:1, 2_
 4. **Grecia** · Corinto · hacia 55 E.C. — Hacia el 55-56 E.C. Pablo pasa tres meses en Grecia. _Hechos 20:2, 3_
-5. **Troas** · Troas · hacia 56 E.C. — Hacia el 56 E.C. Eutico se cae de una ventana durante el discurso de Pablo y es resucitado. _Hechos 20:6-12_
-6. **Mileto** · Mileto · hacia 56 E.C. — Hacia el 56 E.C. Pablo se despide de los ancianos de Éfeso. _Hechos 20:17-38_
-7. **Tiro** · Tiro · hacia 56 E.C. — Hacia el 56 E.C. Pasan siete días con los discípulos. _Hechos 21:3-6_
-8. **Cesarea** · Cesarea · hacia 56 E.C. — Hacia el 56 E.C. Se quedan en casa de Felipe el evangelizador. _Hechos 21:8-14_
-9. **Arrestado en Jerusalén** · Jerusalén · hacia 56 E.C. — Hacia el 56 E.C. Pablo es arrestado en el templo. _Hechos 21:17, 27-33_
+5. **De vuelta por Macedonia** · Filipos · hacia 56 E.C. — Hacia la primavera del 56 E.C. Regresa por Macedonia y, después de la Pascua, se embarca en Filipos. _Hechos 20:3-6_
+6. **Troas** · Troas · hacia 56 E.C. — Hacia el 56 E.C. Eutico se cae de una ventana durante el discurso de Pablo y es resucitado. _Hechos 20:6-12_
+7. **Asón** · Asón · hacia 56 E.C. — Hacia el 56 E.C. Pablo viene a pie desde Troas y aquí sube al barco. _Hechos 20:13, 14_
+8. **Mitilene** · Mitilene · hacia 56 E.C. — Hacia el 56 E.C. El barco pasa la noche en la isla de Lesbos. _Hechos 20:14_
+9. **Frente a Quíos** · Quíos · hacia 56 E.C. — Hacia el 56 E.C. Se detienen frente a la isla, sin desembarcar. _Hechos 20:15_
+10. **Samos** · Samos · hacia 56 E.C. — Hacia el 56 E.C. Paran brevemente en la isla y al día siguiente llegan a Mileto. _Hechos 20:15_
+11. **Mileto** · Mileto · hacia 56 E.C. — Hacia el 56 E.C. Pablo se despide de los ancianos de Éfeso. _Hechos 20:17-38_
+12. **Cos** · Cos · hacia 56 E.C. — Hacia el 56 E.C. Navegan directo a Cos. _Hechos 21:1_
+13. **Rodas** · Rodas · hacia 56 E.C. — Hacia el 56 E.C. Al día siguiente llegan a Rodas. _Hechos 21:1_
+14. **Pátara** · Pátara · hacia 56 E.C. — Hacia el 56 E.C. Encuentran un barco que va a Fenicia y se suben. _Hechos 21:1, 2_
+15. **Tiro** · Tiro · hacia 56 E.C. — Hacia el 56 E.C. Pasan siete días con los discípulos. _Hechos 21:3-6_
+16. **Tolemaida** · Tolemaida (Akkó) · hacia 56 E.C. — Hacia el 56 E.C. Saludan a los hermanos y se quedan un día con ellos. _Hechos 21:7_
+17. **Cesarea** · Cesarea · hacia 56 E.C. — Hacia el 56 E.C. Se quedan en casa de Felipe el evangelizador. _Hechos 21:8-14_
+18. **Arrestado en Jerusalén** · Jerusalén · hacia 56 E.C. — Hacia el 56 E.C. Pablo es arrestado en el templo. _Hechos 21:17, 27-33_
 
 ## Pablo: viaje a Roma
 
 1. **Sale como prisionero** · Cesarea · hacia 58 E.C. — Después de estar preso dos años en Cesarea; la fecha es aproximada. Pablo apela a César y lo embarcan hacia Italia. _Hechos 24:27; Hechos 25:11, 12; Hechos 27:1, 2_
 2. **Sidón** · Sidón · hacia 58 E.C. — Fecha aproximada. El oficial le permite visitar a sus amigos. _Hechos 27:3_
 3. **Mira de Licia** · Mira de Licia · hacia 58 E.C. — Fecha aproximada. Cambian a un barco de Alejandría que va a Italia. _Hechos 27:5, 6_
-4. **Bellos Puertos** · Bellos Puertos (Creta) · hacia 58 E.C. — Fecha aproximada. Pablo aconseja quedarse a pasar el invierno, pero no le hacen caso. _Hechos 27:8-12_
-5. **Naufragio en Malta** · Malta · hacia 58 E.C. — Fecha aproximada. El barco se hace pedazos, pero todos llegan a tierra. Una víbora muerde a Pablo y no le pasa nada. _Hechos 27:41-44; Hechos 28:1-6_
-6. **Siracusa** · Siracusa · hacia 59 E.C. — Fecha aproximada. Tres días en Sicilia. _Hechos 28:12_
-7. **Regio** · Regio · hacia 59 E.C. — Fecha aproximada. Llegan a Italia. _Hechos 28:13_
-8. **Puteoli** · Puteoli · hacia 59 E.C. — Fecha aproximada. Los hermanos les piden que se queden siete días. _Hechos 28:13, 14_
-9. **Llega a Roma** · Roma · hacia 59 E.C. — Fecha aproximada. Pablo vive dos años en una casa alquilada y predica sin impedimento. _Hechos 28:14-16, 30, 31_
+4. **Cnido** · Cnido · hacia 58 E.C. — Fecha aproximada. Con el viento en contra, tardan muchos días en llegar aquí. _Hechos 27:7_
+5. **Salmone** · Salmone · hacia 58 E.C. — Fecha aproximada. Pasan junto a este cabo y navegan al abrigo de Creta. _Hechos 27:7, 8_
+6. **Bellos Puertos** · Bellos Puertos (Creta) · hacia 58 E.C. — Fecha aproximada. Pablo aconseja quedarse a pasar el invierno, pero no le hacen caso. _Hechos 27:8-12_
+7. **Cauda** · Cauda · hacia 58 E.C. — Fecha aproximada. En plena tormenta pasan al abrigo de esta isla y refuerzan el barco con cuerdas. _Hechos 27:14-17_
+8. **Naufragio en Malta** · Malta · hacia 58 E.C. — Fecha aproximada. El barco se hace pedazos, pero todos llegan a tierra. Una víbora muerde a Pablo y no le pasa nada. _Hechos 27:41-44; Hechos 28:1-6_
+9. **Siracusa** · Siracusa · hacia 59 E.C. — Fecha aproximada. Tres días en Sicilia. _Hechos 28:12_
+10. **Regio** · Regio · hacia 59 E.C. — Fecha aproximada. Llegan a Italia. _Hechos 28:13_
+11. **Puteoli** · Puteoli · hacia 59 E.C. — Fecha aproximada. Los hermanos les piden que se queden siete días. _Hechos 28:13, 14_
+12. **Plaza del Mercado de Apio** · Plaza del Mercado de Apio · hacia 59 E.C. — Fecha aproximada. Unos hermanos de Roma salen hasta aquí a recibir a Pablo. _Hechos 28:15_
+13. **Tres Tabernas** · Tres Tabernas · hacia 59 E.C. — Fecha aproximada. Otros hermanos lo esperan aquí. Pablo da gracias a Dios y se anima. _Hechos 28:15_
+14. **Llega a Roma** · Roma · hacia 59 E.C. — Fecha aproximada. Pablo vive dos años en una casa alquilada y predica sin impedimento. _Hechos 28:14-16, 30, 31_
+
+## La caída de Babilonia
+
+1. **Babilonia, segura tras sus murallas** · Babilonia · 539 a.E.C. (Perspicacia «Babilonia», «Belsasar», «Ciro»: la noche del 5 al 6 de octubre de 539 a.E.C.). Babilonia se siente invencible: tiene murallas dobles, un foso y el río Éufrates, que la atraviesa. El rey Nabonido está lejos; en la ciudad gobierna su hijo Belsasar. _Daniel 5:1; Jeremías 51:53_
+2. **Ciro desvía el río** · Babilonia · 539 a.E.C. (Perspicacia «Babilonia», «Belsasar», «Ciro»: la noche del 5 al 6 de octubre de 539 a.E.C.). Ciro, rey de Persia, acampa con los medos y los persas alrededor de la ciudad. Río arriba, sus hombres desvían el Éufrates hacia una ciénaga, y el agua empieza a bajar. _Isaías 44:27; Jeremías 50:38; Jeremías 51:11_
+3. **El banquete de Belsasar** · Babilonia · 539 a.E.C. (Perspicacia «Babilonia», «Belsasar», «Ciro»: la noche del 5 al 6 de octubre de 539 a.E.C.). Esa noche, Belsasar da un banquete para mil nobles. Beben vino en los recipientes de oro y plata del templo de Jehová y alaban a dioses falsos. De pronto, unos dedos escriben en la pared, frente al candelabro. _Daniel 5:1-6_
+4. **Escrito en la pared** · Babilonia · 539 a.E.C. (Perspicacia «Babilonia», «Belsasar», «Ciro»: la noche del 5 al 6 de octubre de 539 a.E.C.). Ninguno de los sabios puede leerlo. Llaman a Daniel, ya anciano, que lee: «MENÉ, MENÉ, TEQUEL y PARSÍN». Dios ha contado los días del reino y le pone fin; el rey fue pesado y le falta peso; el reino se dará a los medos y los persas. _Daniel 5:7-28_
+5. **Por el cauce del río** · Babilonia · 539 a.E.C. (Perspicacia «Babilonia», «Belsasar», «Ciro»: la noche del 5 al 6 de octubre de 539 a.E.C.). Mientras tanto, el río ha bajado. Los soldados de Ciro avanzan por el cauce con el agua por los muslos, pasan bajo las murallas y encuentran abiertas las puertas del muelle, como Jehová había dicho por medio de Isaías. _Isaías 45:1, 2; Jeremías 51:32_
+6. **Cae Babilonia** · Babilonia · 539 a.E.C. (Perspicacia «Babilonia», «Belsasar», «Ciro»: la noche del 5 al 6 de octubre de 539 a.E.C.). Casi sin pelear, toman la ciudad y el palacio. Esa misma noche matan al rey Belsasar. _Daniel 5:30; Jeremías 51:30, 31_
+7. **Darío recibe el reino** · Babilonia · 539 a.E.C. (Perspicacia «Babilonia», «Belsasar», «Ciro»: la noche del 5 al 6 de octubre de 539 a.E.C.). Darío el medo, de unos 62 años, recibe el reino. Babilonia cayó en una sola noche, tal como Jehová lo había anunciado unos 200 años antes. _Daniel 5:31; Isaías 44:27–45:2; Isaías 13:17-19_
+8. **Decreto de Ciro** · Babilonia · 537 a.E.C. (Toda Escritura, Estudio 3). Entra en vigor el decreto de Ciro que permite a los judíos volver a Jerusalén. _Esdras 1:1-4_
+9. **De vuelta a Jerusalén** · Jerusalén · hacia 537 a.E.C. — El decreto, a finales de 538 o principios de 537 a.E.C.; de vuelta en Judá para el séptimo mes de 537. En el primer año de Ciro, su decreto deja que los judíos vuelvan a Jerusalén para reconstruir el templo de Jehová. Así terminan los 70 años de desolación que Jeremías había anunciado. _Esdras 1:1-4; Jeremías 29:10; 2 Crónicas 36:22, 23_
+
+## Elías y la sequía
+
+1. **Los cuervos alimentan a Elías** · Valle de Kerit · hacia 938 a.E.C. — Al comienzo de la sequía de tres años y medio (Santiago 5:17), en el reinado de Acab; la Biblia no da el año. Elías le anuncia a Acab que no lloverá. Jehová lo esconde en el valle de Kerit, al este del Jordán. Los cuervos le llevan pan y carne, y bebe del arroyo hasta que se seca. _1 Reyes 17:1-7_
+2. **La harina y el aceite de la viuda** · Sarepta · hacia 937 a.E.C. — Durante la sequía en el reinado de Acab, que empezó hacia 940 a.E.C.; la Biblia no da el año. En plena sequía, una viuda de Sarepta comparte su último pan con Elías. Jehová hace que su harina y su aceite no se acaben. _1 Reyes 17:8-16_
+3. **La prueba en el monte Carmelo** · Monte Carmelo · hacia 935 a.E.C. — En el reinado de Acab (hacia 940-920 a.E.C.); la Biblia no da el año (Perspicacia, «Elías», «Acab»). Hace tres años y medio que no llueve en Israel. En el monte Carmelo, los profetas de Baal claman todo el día y nadie les responde. Elías repara el altar de Jehová, lo empapa de agua y ora. Cae fuego del cielo que consume la ofrenda, la leña, las piedras y el agua. _1 Reyes 18:19-39; Santiago 5:17_
+4. **Los profetas de Baal en el Cisón** · Arroyo de Cisón · hacia 935 a.E.C. — En el reinado de Acab (hacia 940-920 a.E.C.); la Biblia no da el año (Perspicacia, «Elías», «Acab»). El pueblo reconoce que Jehová es el Dios verdadero. Elías baja a los profetas de Baal al arroyo de Cisón, y allí mueren. _1 Reyes 18:39, 40_
+5. **Una nube pequeña desde el mar** · Monte Carmelo · hacia 935 a.E.C. — En el reinado de Acab (hacia 940-920 a.E.C.); la Biblia no da el año (Perspicacia, «Elías», «Acab»). Elías sube a la cima del Carmelo y ora. Siete veces su ayudante va a mirar hacia el mar, y a la séptima ve una nube pequeña, del tamaño de la mano de un hombre. Enseguida el cielo se oscurece, sopla el viento y cae un aguacero. _1 Reyes 18:41-45_
+6. **Elías corre hasta Jezreel** · Jezreel · hacia 935 a.E.C. — En el reinado de Acab (hacia 940-920 a.E.C.); la Biblia no da el año (Perspicacia, «Elías», «Acab»). Acab se va en su carro a Jezreel. Con la fuerza que Jehová le da, Elías se ciñe la ropa y corre delante del carro bajo la lluvia, unos 30 kilómetros, hasta la entrada de Jezreel. _1 Reyes 18:44-46_
+
+## Jonás
+
+1. **Jonás huye** · Jope · hacia 844 a.E.C. — Hacia el 844 a.E.C., cuando se terminó de escribir el libro de Jonás; la Biblia no da el año exacto. Jehová le manda a Jonás que vaya a Nínive a anunciar su juicio. Pero Jonás huye en dirección contraria: baja al puerto de Jope y sube a un barco que va a Tarsis. _Jonás 1:1-3_
+2. **Tormenta en el mar** · Jope · hacia 844 a.E.C. — Hacia el 844 a.E.C., cuando se terminó de escribir el libro de Jonás; la Biblia no da el año exacto. Jehová envía un viento muy fuerte, y el barco está a punto de romperse. Los marineros echan la carga al mar. Jonás les dice que la culpa es suya y que lo arrojen al agua. Cuando lo hacen, el mar se calma, y un gran pez se traga a Jonás. _Jonás 1:4-17_
+3. **Jonás predica en Nínive** · Nínive · hacia 844 a.E.C. — Hacia el 844 a.E.C., cuando se terminó de escribir el libro de Jonás; la Biblia no da el año exacto. Al tercer día, el pez vomita a Jonás en tierra firme. Esta vez Jonás obedece y anuncia en Nínive que en 40 días la ciudad será destruida. La gente cree en Dios y se arrepiente, y Jehová la perdona. _Jonás 1:17; Jonás 2:10; Jonás 3:1-10_
 
 ## Otros sucesos
 
 - **El arca se detiene** · Montañas de Ararat · hacia 2369 a.E.C. — Al terminar el Diluvio (2370-2369 a.E.C., según Toda Escritura, Estudio 3). El arca se detiene en las montañas de Ararat. Noé y su familia salen y Jehová hace un pacto con ellos. _Génesis 8:4, 18; Génesis 9:8-11_
 - **Nace Abrán** · Ur de los caldeos · 2018 a.E.C. (Toda Escritura, Estudio 3). Nace Abrán, hijo de Taré. La familia vivía en Ur de los caldeos. _Génesis 11:26-28_
+- **La Ley leída entre dos montes** · Monte Ebal · hacia 1473 a.E.C. — Poco después de la toma de Hai, el primer año en Canaán, 1473 a.E.C. (Perspicacia, «Cronología»): un año aproximado. Josué construye un altar en el monte Ebal. La mitad del pueblo se pone frente al monte Guerizim y la otra mitad frente al Ebal, y Josué lee toda la Ley. _Josué 8:30-35_
+- **Josué quema Hazor** · Hazor · hacia 1470 a.E.C. — Durante la conquista de Canaán, entre 1473 y 1467 a.E.C. (Perspicacia, «Cronología»): un año aproximado. Jabín, rey de Hazor, reúne a muchos reyes del norte contra Israel. Josué los vence y quema la ciudad. _Josué 11:1-13_
+- **El tabernáculo en Siló** · Siló · hacia 1467 a.E.C. — Hacia 1467 a.E.C., cuando se terminaba de repartir la tierra (Perspicacia, «Cronología» y «Siló»): un año aproximado. Israel se reúne en Siló y levanta allí la tienda de reunión. Desde Siló, Josué termina de repartir la tierra entre las tribus. _Josué 18:1, 8-10_
+- **Débora y Barac vencen a Sísara** · Monte Tabor · entre 1450 y 1173 a.E.C. — La Biblia no da el año. Fue al principio de la época de los jueces (Perspicacia, «Barac»), después de Ehúd y antes de Gedeón y de Jefté, que empezó a juzgar hacia 1173 a.E.C. En la línea del tiempo solo se muestra el orden. La profetisa Débora le dice a Barac que reúna 10.000 hombres en el monte Tabor. Jehová vence a Sísara y sus 900 carros, y Jael mata al jefe enemigo en su tienda. _Jueces 4:4-22; Jueces 5:19-21_
+- **Rut y Boaz** · Belén (Efrat) · entre 1400 y 1301 a.E.C. — La Biblia solo dice que fue en los días de los jueces. Perspicacia («Boaz») sitúa a Boaz alrededor del siglo XIV a.E.C. Rut deja Moab para acompañar a su suegra, Noemí. En Belén recoge espigas en el campo de Boaz, se casa con él y tienen a Obed, el abuelo de David. _Rut 1:16-19; Rut 2:1-3; Rut 4:13-17_
+- **Gedeón y sus 300 hombres** · Manantial de Harod · entre 1450 y 1173 a.E.C. — La Biblia no da el año. Fue después de Débora y Barac y antes de Jefté, que empezó a juzgar hacia 1173 a.E.C. (Perspicacia, «Jueces» y «Jefté»). En la línea del tiempo solo se muestra el orden. Jehová deja a Gedeón con solo 300 hombres. De noche tocan los cuernos, rompen los jarrones y levantan las antorchas, y el campamento de Madián huye. _Jueces 7:1-22_
+- **Jefté vence a los ammonitas** · Galaad · hacia 1173 a.E.C. — Hacia 1173 a.E.C., cuando Jefté empezó a juzgar (Perspicacia, «Jefté», por los 300 años de Jueces 11:26). Los ammonitas atacan Galaad y los ancianos le piden ayuda a Jefté. Él le hace un voto a Jehová, y Jehová le da la victoria. _Jueces 11:4-6; Jueces 11:29-33_
+- **Sansón derriba el templo de Dagón** · Gaza · entre 1173 y 1120 a.E.C. — La Biblia no da el año. Sansón fue juez 20 años, después de Jefté (hacia 1173 a.E.C.); lo que cuenta Jueces termina hacia 1120 (Perspicacia, «Jueces»; Toda Escritura, libro de Jueces). Dalila entrega a Sansón, y los filisteos lo dejan ciego y lo encarcelan en Gaza. Él le pide fuerzas a Jehová por última vez y derriba el templo de Dagón. _Jueces 16:4, 5; Jueces 16:18-31_
+- **Jehová pelea por Israel en Mizpá** · Mizpá · entre 1150 y 1117 a.E.C. — La Biblia no da el año. Fue más de 20 años después de que los filisteos se llevaran el Arca, cuando Samuel ya era profeta, y antes de que Saúl fuera rey en 1117 a.E.C. El primer libro de Samuel empieza hacia 1180 (Toda Escritura). El 1150 es un cálculo. Samuel reúne a Israel en Mizpá para que vuelva a Jehová. Los filisteos atacan, Samuel ora, y Jehová los confunde con un gran trueno. _1 Samuel 7:2-13_
+- **Saúl, primer rey** · Mizpá · 1117 a.E.C. (Perspicacia «Mizpá»). Samuel reúne al pueblo en Mizpá y escoge tribu por tribu hasta llegar a Saúl, que estaba escondido entre el equipaje. El pueblo grita: ¡Viva el rey! _1 Samuel 10:17-24_
+- **Israel pide un rey** · Ramá · hacia 1117 a.E.C. — Poco antes de que Saúl fuera presentado como rey en 1117 a.E.C. (Perspicacia «Mizpá»): un año aproximado. Los ancianos de Israel van a ver a Samuel a Ramá y le piden un rey como el de las demás naciones. A Samuel no le gusta, pero Jehová le dice que les haga caso. _1 Samuel 8:4-9_
+- **Saúl salva a Jabés** · Jabés-Galaad · hacia 1117 a.E.C. — Al comienzo del reinado de Saúl (1117 a.E.C.); la Biblia no da la fecha. Nahás el ammonita amenaza con sacarles el ojo derecho a los de Jabés-Galaad. Saúl reúne a Israel, ataca al amanecer y los salva. _1 Samuel 11:1-11_
+- **Jonatán y su escudero** · Micmash · hacia 1115 a.E.C. — En los primeros años del reinado de Saúl, que empezó en 1117 a.E.C. (Perspicacia, «Jonatán»); la Biblia no da el año. Jonatán confía en Jehová y trepa con su escudero hasta un puesto de los filisteos. Vencen a unos 20 hombres, la tierra tiembla y el enemigo huye. _1 Samuel 14:6-15_
+- **David y Goliat** · Valle de Elá · hacia 1090 a.E.C. — David era todavía joven; nació hacia 1107 a.E.C., pues tenía 30 años al empezar a reinar en 1077 (2 Samuel 5:4). La Biblia no da el año. Durante 40 días, el gigante Goliat desafía al ejército de Israel. El joven David sale a enfrentarlo en el nombre de Jehová y lo derriba con una piedra de su honda. _1 Samuel 17:16; 1 Samuel 17:45-50_
+- **El pan santo de Nob** · Nob · hacia 1083 a.E.C. — Mientras David huía de Saúl, unos años antes de 1078 a.E.C.; la Biblia no da el año. David huye de Saúl y llega a Nob. El sacerdote Ahimélec le da pan santo y la espada de Goliat. Por eso, Saúl manda matar a los sacerdotes. _1 Samuel 21:1-9; 1 Samuel 22:16-19_
+- **David en la cueva de Adulam** · Adulam · hacia 1082 a.E.C. — Unos años antes de la muerte de Saúl en 1078 a.E.C.; la Biblia no da el año. Huyendo de Saúl, David se refugia en la cueva de Adulam. Su familia y unos 400 hombres con problemas o deudas se unen a él. _1 Samuel 22:1, 2_
+- **David perdona a Saúl** · En-Guedí · hacia 1080 a.E.C. — Poco antes de la muerte de Saúl en 1078 a.E.C.; la Biblia no da el año. Saúl entra en una cueva sin saber que David está escondido allí. David le corta en silencio el borde de la túnica, pero no deja que sus hombres lo ataquen. _1 Samuel 24:2-7_
+- **Muere Saúl** · Monte Guilboa · hacia 1078 a.E.C. — El año antes de que David empezara a reinar en Hebrón, en 1077 a.E.C. (Toda Escritura, Estudio 3): un año aproximado. Los filisteos vencen a Israel en el monte Guilboa. Mueren tres hijos de Saúl, entre ellos Jonatán, y Saúl, herido, se quita la vida. _1 Samuel 31:1-6_
+- **Saúl y la médium** · En-Dor · hacia 1078 a.E.C. — La noche antes de la muerte de Saúl, el año antes de que David empezara a reinar en 1077 a.E.C.: un año aproximado. Jehová ya no le responde a Saúl. Desesperado, se disfraza y va de noche a consultar a una médium en En-Dor, aunque él mismo había expulsado a los médiums del país. _1 Samuel 28:6-12_
+- **Ziclag quemada** · Ziclag · hacia 1078 a.E.C. — Pocos días antes de la muerte de Saúl, el año antes de que David empezara a reinar en 1077 a.E.C.: un año aproximado. Los amalequitas queman Ziclag y se llevan a las familias de David y sus hombres. David le pide guía a Jehová, los persigue y recupera a todos. _1 Samuel 30:1-8; 1 Samuel 30:17-19_
+- **Los valientes de Jabés** · Bet-San (Bet-Seán) · hacia 1078 a.E.C. — Justo después de la muerte de Saúl, hacia 1078 a.E.C. (Toda Escritura, Estudio 3). Los filisteos cuelgan el cuerpo de Saúl en la muralla de Bet-San. Los hombres de Jabés-Galaad viajan toda la noche, lo rescatan y lo entierran. _1 Samuel 31:10-13_
 - **David, rey en Hebrón** · Hebrón · 1077 a.E.C. (Toda Escritura, Estudio 3). David sube al trono de Judá en Hebrón. _2 Samuel 2:1-4_
 - **Jerusalén, capital** · Jerusalén · 1070 a.E.C. (Toda Escritura, Estudio 3). David llega a ser rey de todo Israel y hace de Jerusalén su capital. _2 Samuel 5:3-7_
+- **El Arca llega a Jerusalén** · Jerusalén · hacia 1069 a.E.C. — Después de 1070 a.E.C. (Toda Escritura, Estudio 3); el año exacto no se conoce. David lleva el Arca de Jehová a Jerusalén y baila de alegría delante de ella. La colocan en una tienda que él preparó. _2 Samuel 6:12-17_
+- **David y Urías** · Rabá · entre 1070 y 1055 a.E.C. — La Biblia no da el año. David ya reinaba en Jerusalén (desde 1070 a.E.C.), y Salomón, que nació después, ya era padre hacia 1038 (1 Reyes 14:21). El 1055 es un cálculo. Mientras el ejército cerca Rabá, David comete adulterio con Bat-Seba, la esposa de Urías, y luego hace que lo pongan donde la batalla es más dura para que muera. El profeta Natán lo corrige, y David se arrepiente. _2 Samuel 11:1-17; 2 Samuel 12:1-13_
 - **El templo de Salomón** · Jerusalén · 1027 a.E.C. (Toda Escritura, Estudio 3). Se termina el templo de Jehová en Jerusalén, comenzado en 1034 a.E.C. _1 Reyes 6:1, 37, 38_
+- **Los barcos de Salomón** · Ezión-Guéber · hacia 1020 a.E.C. — Durante el reinado de Salomón, 1037-998 a.E.C. (Toda Escritura, Estudio 3); la Biblia no da el año. Salomón construye barcos en Ezión-Guéber. Con marineros del rey Hiram de Tiro navegan hasta Ofir y vuelven cargados de oro. _1 Reyes 9:26-28_
+- **Un becerro de oro en Dan** · Dan · hacia 997 a.E.C. — Poco después de que se dividiera el reino en 997 a.E.C. (Toda Escritura, Estudio 3): un año aproximado. Para que el pueblo no fuera a adorar a Jerusalén, el rey Jeroboán pone un becerro de oro en Betel y otro en Dan. _1 Reyes 12:28-30_
+- **El reino se divide** · Siquem · 997 a.E.C. (Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»). En Siquem, Rehoboam rechaza el ruego del pueblo y promete ser más duro. Diez tribus se rebelan y hacen rey a Jeroboán. _1 Reyes 12:1-20_
+- **Sisac saquea el templo** · Jerusalén · 993 a.E.C. (Toda Escritura, Estudio 3; Perspicacia, «Sisaq» (quinto año de Rehoboam, 1 Reyes 14:25)). El rey Sisac de Egipto ataca Jerusalén. Se lleva los tesoros del templo y los escudos de oro de Salomón. _1 Reyes 14:25, 26_
+- **Baasá fortifica Ramá** · Ramá (de Benjamín) · hacia 962 a.E.C. — Hacia 962 a.E.C.: el año 36 desde la división del reino en 997 (2 Crónicas 16:1, según lo explica Perspicacia, «Asá»). El rey Baasá de Israel fortifica Ramá para cerrarle el paso a Judá. Asá le paga al rey de Siria para que lo ataque, y Baasá se retira. _1 Reyes 15:17-22; 2 Crónicas 16:7-9_
+- **Zimrí, rey por siete días** · Tirzá · hacia 951 a.E.C. — Hacia 951 a.E.C. (Toda Escritura, Estudio 3; Perspicacia, «Zimrí»). Zimrí mata al rey Elá en Tirzá y se queda con el trono. A los siete días, Omrí cerca la ciudad, y Zimrí quema el palacio y muere dentro. _1 Reyes 16:9-18_
+- **Eliseo deja el arado** · Abel-Meholá · hacia 923 a.E.C. — Unos seis años antes de que Elías subiera al cielo, hacia 917 a.E.C. (Perspicacia, «Eliseo»); un año aproximado. Eliseo está arando con 12 pares de toros. Elías le echa encima su prenda de profeta, y Eliseo lo deja todo para servir con él. _1 Reyes 19:19-21_
+- **Acab cae en la batalla** · Ramot-Galaad · hacia 920 a.E.C. — Hacia el fin del reinado de Acab; su hijo le sucedió cerca de 919 a.E.C. (Perspicacia, «Elías»). Acab no escucha al profeta Micaya y va a pelear contra los sirios. Se disfraza, pero una flecha disparada al azar lo hiere, y muere al atardecer. _1 Reyes 22:29-37_
+- **Jehosafat y los cantores** · Tecoa · entre 920 y 917 a.E.C. — La Biblia no da el año. Lo cuenta después de la muerte de Acab (hacia 920 a.E.C.) y antes de la alianza con Ocozías de Israel, que reinó unos dos años (2 Crónicas 20:1, 35). Moab, Ammón y los de Seír vienen contra Judá. Jehosafat pone cantores delante del ejército en el desierto de Tecoa, y los enemigos se matan entre ellos. Luego el pueblo alaba a Jehová en el valle de Beracá. _2 Crónicas 20:1-4; 2 Crónicas 20:14-28_
+- **Elías sube en la tempestad** · Jericó · hacia 917 a.E.C. — Hacia 917 a.E.C. o poco después (Perspicacia, «Eliseo»). Elías y Eliseo pasan por Jericó y cruzan el Jordán por suelo seco. Un carro de fuego los separa, y Elías sube en una tempestad de viento. _2 Reyes 2:4-14_
+- **Naamán queda limpio** · Samaria · hacia 912 a.E.C. — En el reinado de Jehoram de Israel, hacia 917-905 a.E.C. (Perspicacia, «Naamán»); la Biblia no da el año. Una niña israelita le habla del profeta a la esposa de Naamán, un jefe sirio con lepra. Eliseo le manda lavarse siete veces en el Jordán, y queda limpio. _2 Reyes 5:1-14_
+- **Eliseo y la sunamita** · Sunem · hacia 910 a.E.C. — En los días de Eliseo, hacia el reinado de Jehoram de Israel; la Biblia no da el año. Una mujer de Sunem le prepara un cuarto a Eliseo. Años después muere su hijo, y Eliseo ora a Jehová y el niño vuelve a la vida. _2 Reyes 4:8-10; 2 Reyes 4:32-37_
+- **Ungen a Jehú como rey** · Ramot-Galaad · hacia 905 a.E.C. — Hacia 905 a.E.C. (Toda Escritura, Estudio 3). Eliseo envía a un ayudante a Ramot-Galaad para ungir a Jehú como rey de Israel. Jehú debe acabar con la familia de Acab. _2 Reyes 9:1-10_
+- **Amós profetiza en Betel** · Betel · hacia 804 a.E.C. — Entre 829 y 804 a.E.C.; Amós escribió su libro hacia 804 (Perspicacia, «Amós, Libro de»). Amós, un pastor de Tecoa, anuncia el castigo de Israel. El sacerdote Amasías lo quiere echar, pero Amós responde que Jehová lo envió. _Amós 7:10-15_
+- **«¡Envíame a mí!»** · Jerusalén · hacia 778 a.E.C. — El año en que murió el rey Uzías, hacia 778 a.E.C. (Perspicacia, «Uzías»; Toda Escritura, Estudio 3). Isaías ve en una visión a Jehová en su trono, rodeado de serafines. Jehová pregunta a quién enviará, e Isaías se ofrece. _Isaías 6:1-8_
+- **Cae Samaria** · Samaria · 740 a.E.C. (Perspicacia «Samaria»). Después de un sitio de tres años, los asirios toman Samaria y se llevan cautivos a los israelitas. Así termina el reino de las diez tribus. _2 Reyes 17:5, 6; 2 Reyes 18:9-11_
+- **Senaquerib en Lakís** · Lakís · 732 a.E.C. (Perspicacia «Lakís»). El rey asirio Senaquerib ataca Lakís. Desde allí manda a sus oficiales a Jerusalén para exigirle al rey Ezequías que se rinda. _2 Reyes 18:13, 14, 17; Isaías 36:1, 2_
+- **Jehová salva Jerusalén** · Jerusalén · 732 a.E.C. (Perspicacia, «Ezequías» (decimocuarto año de Ezequías); Toda Escritura, Estudio 3). Senaquerib amenaza Jerusalén, y Ezequías ora en el templo. Esa noche, el ángel de Jehová mata a 185.000 asirios. Senaquerib se vuelve a Nínive. _2 Reyes 19:14-19; 2 Reyes 19:32-36_
+- **Jehová llama a Jeremías** · Anatot · 647 a.E.C. (Perspicacia, «Jeremías»; Toda Escritura, Estudio 3). Jehová nombra profeta a Jeremías, un joven de Anatot. Jeremías dice que no sabe hablar, y Jehová le promete estar con él. _Jeremías 1:1-10_
+- **Encuentran el libro de la Ley** · Jerusalén · 642 a.E.C. (2 Reyes 22:3: el año 18 de Josías, que empezó a reinar en 659 a.E.C. (Toda Escritura, Estudio 3)). Mientras reparan el templo, el sumo sacerdote Hilquías encuentra el libro de la Ley. Cuando se lo leen, el rey Josías se rasga la ropa. _2 Reyes 22:3-13_
+- **Muere Josías** · Meguidó · hacia 629 a.E.C. — Hacia 629 a.E.C. (Perspicacia «Carquemis» y «Riblá» dan «c. 629»): un año aproximado. El rey Josías sale a pelear contra el faraón Nekó en Meguidó. Lo hieren y muere poco después. _2 Reyes 23:29, 30; 2 Crónicas 35:20-24_
+- **Batalla de Carquemis** · Carquemis · 625 a.E.C. (Perspicacia «Carquemis»). Nabucodonosor, de Babilonia, derrota al ejército del faraón Nekó junto al Éufrates. Desde entonces Egipto ya no domina esas tierras. _Jeremías 46:2_
+- **El rey quema el rollo** · Jerusalén · 624 a.E.C. (Jeremías 36:9; Perspicacia, «Jehoiaquim» (casi un año después de 625 a.E.C.)). Le leen al rey Jehoiaquim las palabras de Jehová que Baruc escribió. El rey corta el rollo y lo quema, pero Jeremías las dicta otra vez. _Jeremías 36:21-32_
+- **Daniel llega a Babilonia** · Babilonia · 617 a.E.C. (Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»). Nabucodonosor se lleva a Babilonia a los primeros cautivos de Judá. Daniel y sus tres compañeros deciden no contaminarse con la comida del rey. _2 Reyes 24:12-16; Daniel 1:1-8_
+- **Las visiones de Ezequiel** · Río Kebar · 613 a.E.C. (Perspicacia, «Ezequiel»; Toda Escritura, Estudio 3). Junto al río Kebar, entre los desterrados, Ezequiel ve el carro celestial de Jehová. Jehová lo envía como profeta a su pueblo. _Ezequiel 1:1-28; Ezequiel 2:3-5_
 - **Jerusalén destruida** · Jerusalén · 607 a.E.C. (Toda Escritura, Estudio 3). Los babilonios destruyen Jerusalén y su templo. _2 Reyes 25:8-10_
-- **Decreto de Ciro** · Babilonia · 537 a.E.C. (Toda Escritura, Estudio 3). Entra en vigor el decreto de Ciro que permite a los judíos volver a Jerusalén. _Esdras 1:1-4_
+- **Asesinan a Guedalías** · Mizpá · 607 a.E.C. (Perspicacia «Mizpá»). Nabucodonosor deja a Guedalías como gobernador de los que quedan en Judá, y él vive en Mizpá. Poco después, Ismael lo asesina allí. _2 Reyes 25:22-25; Jeremías 41:1, 2_
+- **Sedequías ante Nabucodonosor** · Riblá · 607 a.E.C. (Perspicacia «Riblá»). Los babilonios capturan al rey Sedequías y lo llevan a Riblá. Allí matan a sus hijos delante de él, lo dejan ciego y se lo llevan a Babilonia. _2 Reyes 25:6, 7_
+- **Huyen a Egipto** · Tahpanhés · 607 a.E.C. (Toda Escritura, Estudio 3 (los judíos abandonan Judá en el séptimo mes de 607 a.E.C.)). Los judíos que quedaban desobedecen a Jehová y huyen a Egipto con Jeremías. En Tahpanhés, él anuncia que Nabucodonosor llegará hasta allí. _Jeremías 43:4-13_
+- **La estatua de Dura** · Babilonia · entre 605 y 582 a.E.C. — La Biblia no da el año. Fue un tiempo después del sueño de la imagen (606 o 605 a.E.C.) y antes de que terminara el reinado de Nabucodonosor en 582 (Perspicacia, «Imagen» y «Nabucodonosor»). No se sabe dónde estaba la llanura de Dura; aquí se muestra en Babilonia. Nabucodonosor manda que todos adoren una estatua de oro. Sadrac, Mesac y Abednego se niegan y los echan a un horno, pero Jehová los protege y salen sin quemarse. _Daniel 3:1-28_
+- **Joaquín sale de la cárcel** · Babilonia · 581 a.E.C. (Perspicacia, «Evil-merodac»; 2 Reyes 25:27). El rey Evil-Merodac libera a Joaquín, rey de Judá, después de muchos años preso. Desde entonces, Joaquín come a la mesa del rey. _2 Reyes 25:27-30_
+- **Daniel en el foso de los leones** · Babilonia · hacia 538 a.E.C. — Durante el breve reinado de Darío el medo, después de octubre de 539 a.E.C.; la Biblia no da el año. Aunque está prohibido, Daniel sigue orando a Jehová. Lo echan al foso de los leones, pero un ángel les cierra la boca, y sale sin un rasguño. _Daniel 6:10-23_
+- **Los cimientos del segundo templo** · Jerusalén · 536 a.E.C. (Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»). Zorobabel y Jesúa colocan los cimientos del templo. Unos gritan de alegría, y los ancianos que recordaban el primer templo lloran. _Esdras 3:8-13_
+- **Ageo y Zacarías animan al pueblo** · Jerusalén · 520 a.E.C. (Perspicacia, «Ageo» (segundo año de Darío); Ageo 1:1; Toda Escritura, Estudio 3). La construcción del templo lleva años detenida. Los profetas Ageo y Zacarías animan a Zorobabel y a Jesúa, y el trabajo comienza de nuevo. _Esdras 5:1, 2; Ageo 1:12-14_
+- **Aparece la orden de Ciro** · Ecbátana · hacia 519 a.E.C. — Entre el segundo año de Darío (520 a.E.C.) y el sexto, cuando se terminó el templo (515); la Biblia no da el año. El rey Darío manda buscar la orden de Ciro sobre el templo. El rollo aparece en Ecbátana, y Darío ordena que nadie estorbe la obra. _Esdras 6:1-7_
+- **Terminan el segundo templo** · Jerusalén · 515 a.E.C. (Toda Escritura, Estudio 3, «Cuadro de fechas históricas sobresalientes»). Los judíos terminan el templo en el sexto año del rey Darío y lo inauguran con alegría. _Esdras 6:14-16_
+- **Ester, reina** · Susa · hacia 478 a.E.C. — En el séptimo año del rey Asuero (Ester 2:16), a quien Perspicacia identifica probablemente con Jerjes I; la Biblia no da el año: aproximado. El rey Asuero escoge a Ester, una joven judía criada por su primo Mardoqueo, como su nueva reina. _Ester 2:16, 17_
+- **Esdras llega a Jerusalén** · Jerusalén · 468 a.E.C. (Perspicacia, «Esdras»; Toda Escritura, Estudio 3). Esdras viaja cuatro meses desde Babilonia con otros israelitas. Lleva permiso del rey Artajerjes para fomentar la adoración de Jehová. _Esdras 7:6-10_
+- **Nehemías llora por Jerusalén** · Susa · hacia 456 a.E.C. — En el mes de kislev del año 20 de Artajerjes, unos meses antes de que Nehemías llegara a Jerusalén en 455 a.E.C. (Toda Escritura, Estudio 3): un año aproximado. En Susa, Nehemías se entera de que las murallas de Jerusalén siguen derribadas. Llora, ayuna y le pide ayuda a Dios. _Nehemías 1:1-4_
+- **La muralla en 52 días** · Jerusalén · 455 a.E.C. (Toda Escritura, Estudio 3). Nehemías y el pueblo reconstruyen la muralla de Jerusalén en 52 días, a pesar de las amenazas de sus enemigos. _Nehemías 4:15-18; Nehemías 6:15, 16_
 - **Jesús le habla a Saulo** · Damasco · hacia 34 E.C. — Unos años después de la muerte de Jesús; la Biblia no da el año. Camino a Damasco, Saulo ve una luz y oye la voz de Jesús. En Damasco recupera la vista y se bautiza. _Hechos 9:1-19_
+- **El Apocalipsis** · Patmos · hacia 96 E.C. — Hacia el 96 E.C., cuando Juan escribió el Apocalipsis (Toda Escritura, Estudio 3); un año aproximado. Desterrado en la isla de Patmos, el apóstol Juan recibe una revelación de Jesucristo y la escribe para las siete congregaciones de Asia. _Apocalipsis 1:9-11_

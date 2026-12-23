@@ -87,7 +87,7 @@ in budgeted steps, the WebGL path's leftovers).
 - Looks to improve: an alias's far card per look (now the first only); the generic men's headcloth with its modern black cord (in the model); knots on bundles, sacks and beams held by a hand; a clearer Persian, Canaanite, Midianite and Egyptian priest; the elder's model 41 cm off its own middle. people-and-crowds. M. `webgpu/garments.ts`, `webgpu/kit.ts`, `impostors.ts`, `aliases.json`.
 - The towns' `walkers` (flocks) still stepped on the CPU. PA #13. L. `towns.ts`, `webgpu/crowd.ts`.
 - The crowd's models have no clip for falling face down (they are tilted); nobody was caught walking on Babilonia's bridge; the abrahan and soldier-israel models have small mesh holes. Found in wave 1 (2026-12-23). S.
-- Events for Débora, Rut, Noemí, Booz and Ana: their people are ready (aliases) but no event names them, so only the workbench shows them. people-and-crowds. S each. `events.json`.
+- An event for Ana: her people are ready (aliases) but no event names her, so only the workbench shows her. Only 1 Samuel's opening (c. 1180) dates her; an event with a `span` would do. people-and-crowds. S. `events.json`.
 
 ### Countryside and plants
 
@@ -141,14 +141,11 @@ What was done, and every fact the owner should review:
 `plans/places-assessment.md`, "Applied".
 
 - Owner: record the new narration lines of the map in one go (the dry run gives the count), after reading the new texts.
-- Tier 3 places (assessment §2), minor: Punón, Peor, Timná, Queilá, Zif, Maón, Libná, Moréset, Cálah, Hamat, Tadmor, Zoan, Tebas, Migdol, Arimatea, Efraín, Nicópolis, the regions of Acts. Pitom has no known site; Tarsis is off the map.
-- Stories with no year in any source (Débora, Gedeón, Sansón, Rut, Samuel at Mizpá, David and Urías, Jehosafat at Beracá, the statue of Dura) are only in the places' texts. Showing them as events needs a way to have an event with no year.
+- Regions of Acts not named on the map yet (assessment §2, tier 3). Its towns are done (2026-12-22); Peor and Pitom have no known site, Tarsis is off the map.
+- The search finds places by name only: "Arimatea" (on Ramá's card), "Tanis" or "Palmira" find nothing. An `aka` list per place would do. `MapTopBar.tsx`. S.
 - Territories' gaps, no source for a line: Saúl's borders, Simeón's and Leví's shapes, Judea/Samaria/Idumea, the Decápolis (both already named on the map), Cilicia, Chipre, Creta, Egipto as provinces, satrapies, the Assyrian and Babylonian provinces. terrain-and-ground ("Territories by era").
 - Babilonia's Hanging Gardens: named in the palace's card, not drawn (their site isn't sure).
 - Stories to make, researched in `plans/research/stories/`: the Flood, Babel, Sodoma, the seventh plague's hail, Samuel's thunder, Jerusalén 607, Pablo's shipwreck. Jonás's plant and the east wind (Jon 4:8): not researched.
-- The Exodus route against the TNM's appendix maps: its new stops use map B3's points; the older stops weren't compared again.
-- The traced borders put Antioquía de Pisidia about 15 km inside Asia, and Derbe in Antíoco's kingdom (the study note on Hechos 13:14 says Galacia; our Galacia card lists both). Fix in `plans/research/borders.json`. Found in wave 1 (UI agent).
-- Events without a year (Débora, Gedeón, Sansón, Rut...) can't be shown until the map allows an event with no year.
 
 ## C: Meshy credits (waits for a new 3D workflow)
 
