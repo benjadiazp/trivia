@@ -55,7 +55,7 @@ in budgeted steps, the WebGL path's leftovers).
 - Raymarched volumetric clouds in the storm cells (quarter resolution inside `weatherUniforms.wCell`, own switch). R46, post-processing. L. Not started in wave 2 (2026-12-22): no time left, and no way to hold it to the budget on a busy GPU. `webgpu/post.ts`, `webgpu/weather.ts`.
 - The writing on the wall (babilonia-539, «Escrito en la pared») is hardly brighter than the lit wall behind it, so it does not glow: darken the wall or its lamps as the writing appears; a colour grade can't do it. Found in wave 2 (2026-12-22). S. `babylon.ts`.
 - No story step uses the `grade` effect yet: pick steps with the owner. S. `journeys.json`.
-- Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide).
+- Shadows, the owner's call: each shadow map now draws only what falls in it (rendering-light, "Shadows: less to draw"). Left: measure `?sombras=1` against `?sombras=0` on the M5 and on a quiet PC (no clean timing exists; five agents shared the GPU), try `?sombraslejos=512` there, then decide the default. R43. S. none (measure, decide). Measured on the quiet PC, 2026-12-23 (GTX 1080 Ti, 1470×745, medians of 3 uncapped runs, `--ablate sombras=1`): 1 km 5.5 -> 6.8 ms (p95 6.0 -> 7.7), street 5.7 -> 6.4 (p95 6.2 -> 7.7), storm 5.2 -> 5.7; 50-130 MB more GPU memory. Still to do: the same on the M5, and `?sombraslejos=512`.
 - With shadow maps on, what is drawn as a flat card casts nothing, and the contact shadow is off too: a watchman's booth ~100 m away stands on nothing (`p-booth.png` in bench/results/post-shadows/). Giving cards a light caster adds draws to the far maps: weigh it after the shadows' cost is measured. Found in wave 2 (2026-12-22). S. `webgpu/models.ts`.
 - The walls' and great buildings' shadow pieces (`castPieces.ts`) are cut by count, 12,000 triangles each, not by place: at Jerusalén 30 E.C. the ten pieces near the view each reach 730-840 m, so the 80 m map can leave none out. Cut them by place along the wall. Their bounds are also fixed when made, while `regroundWall` moves a far town's wall: harmless today (a town near the camera is built again), wrong if that changes. Main session, 2026-12-22. S.
 
@@ -66,7 +66,7 @@ in budgeted steps, the WebGL path's leftovers).
 - «lotes» terrain batches: grow the texture arrays in place, 16-bit indices per level, grow in small steps (`mapas` is the default; `lotes` opt-in). R30, PA #12b. M. `terrainBatch.ts`.
 - The Pharos stands on a wide sand cape: the terrain has no Pharos island, and Alejandría lies outside the fine, ultra and detail maps, so a pad can't make one; the sea would have to be cut into the wide map. R21. M. `scripts/build-terrain.mjs` (rerun by hand).
 - The Sea of Galilee's shore by Capernaúm: flat, almost white beaches with hard sawtooth edges, and small ponds inland. Seen 2026-12-22, there before. M. `terrain.ts` (paint), `water.ts`.
-- At some openings the console shows "Async render pipeline creation failed (MeshStandardNodeMaterial_136): Binding doesn't exist". Openings with it, 2026-12-22: main 1 of 11, the terrain branch 7 of 15, the same branch without its new looks 1 of 6. So the looks are not needed for it; whether the branch makes it more frequent is open. Nothing was seen missing; which material it is was not found. S-M. `webgpu/index.ts`, `webgpu/asyncPipelines.ts`.
+- At some openings the console shows "Async render pipeline creation failed (MeshStandardNodeMaterial_136): Binding doesn't exist". Openings with it, 2026-12-22: main 1 of 11, the terrain branch 7 of 15, the same branch without its new looks 1 of 6. So the looks are not needed for it; whether the branch makes it more frequent is open. Nothing was seen missing; which material it is was not found. S-M. `webgpu/index.ts`, `webgpu/asyncPipelines.ts`. The bench agent saw a second wording the same day, in the storm and at 1 km: "Binding type in the shader doesn't match the layout" (`MeshStandardNodeMaterial`). The main session saw neither in 4 openings of clear-weather Jerusalén.
 - Where one road meets another, the ruts turn a sharp corner. S. `roads.ts` (mask), `webgpu/ground.ts`.
 
 ### Towns and buildings
@@ -104,6 +104,10 @@ in budgeted steps, the WebGL path's leftovers).
 
 ### Occlusion and performance
 
+- The models' update polls every moving copy each frame (55,000 at 30 E.C.: tilt, scale, clip, flags), also the crowds the GPU moves. It is fast only while those copies are one shape of object (8faa88a, `townPack.ts`): a field added to some of them later costs ~0.7 ms a frame again. Poll only what can change, or have the writers say so. Main session, 2026-12-23. M. `webgpu/models.ts`.
+- The JS heap is 100-190 MB larger than before wave 2 in every view (1 km 1,772 -> 1,959 MB, street 2,142 -> 2,250): not looked into. Main session, 2026-12-23. S. probe first (`heap.mjs`).
+- The probe and the shots tool set their poses as the bench did before d545416 (4 s after `flyTo`, from the target's height then): the same fix. Main session, 2026-12-23. S. `scripts/bench-map/perf/probe.mjs`, `shots.mjs`, `look.mjs`.
+- The Mac's saved baselines' street rows (`jerusalen-calle` and the 9 h one) were taken from the old, higher pose: save them again on the Mac. S. bench.
 - Row 6's hill test extended to whole towns, fields and plant groups (fewer render objects). R6, PA #15. M. `scene.ts`, `webgpu/models.ts`.
 - `pushModels` replaces the whole ~100k copy list when one traveller or tree crosses its range: one end-of-frame push, then an incremental path. open finding 3, PA Follow-ups. M. `scene.ts`, `webgpu/models.ts`.
 - Past 262,144 copies the passes still compile in a frame: build them off the frame and swap. PA package 6. M. `webgpu/models.ts`.
@@ -133,7 +137,6 @@ in budgeted steps, the WebGL path's leftovers).
 - The workbench's lighting is its own, not the map's sky. Found in wave 1 (2026-12-23). S. `viewer.ts`.
 - `npm run serve` answers 404 after `out/` is rebuilt until it is restarted. Found in wave 1 (2026-12-23). S. note in AGENTS.md or fix.
 - (check first) A card stayed open on «Casa de Judea» after the year changed to 539 a.E.C. and the view flew to Babilonia (seen by script, with `inspect.clear()` called; not tried by hand): a card should close when what it shows leaves the map. Main session, 2026-12-22. S. `BibleMap.tsx`, `inspect.ts`.
-- Measure on a quiet machine: the people's new kinds read about +0.45 ms of CPU in `models` at Jerusalén street level (people agent, busy GPU, before its last two commits). S. bench.
 
 ## B: data and content (JW-library research)
 
@@ -170,7 +173,7 @@ What was done, and every fact the owner should review:
 - Content the owner should look at from wave 2 (2026-12-22): no smithy in Israel's hills from 1117 to 1078 a.E.C. (1 Samuel 13:19; the span is Saúl's reign, a guess); the farmstead's look (a guess); a kiln at the potter's yard (Perspicacia, «Alfarero»); the calmed storm told at dusk, 17:30 (Marcos 4:35); the new burning bush scene (Éxodo 3:1-10); Jesús rising with the eleven looking on (Hechos 1:9-12); the nine new named characters' looks and the seventeen new kinds of people.
 - Bake on the Mac: `bake-cards.mjs` for the date palm, lime kiln, potter's yard and the four new workplaces (the browser bakes them meanwhile).
 - Shadows: measure `?sombras=1` against `?sombras=0` on the M5, try `&sombraslejos=512`, then decide the default.
-- Frame cost of wave 2 as a whole: not measured on a quiet machine. The agents' figures were taken with four or five agents on one GPU.
+- Frame cost of wave 2, measured 2026-12-23 on a quiet PC (GTX 1080 Ti, medians of 3 uncapped runs, main from before wave 2 against main with the two fixes of 8faa88a): 1 km 5.5 -> 5.3 ms, street 5.7 -> 5.7, Mediterranean 3.3 -> 3.5, storm 5.4 -> 5.1, story step 3.7 -> 3.6. GPU memory is 22-74 MB over the old build and the JS heap 100-190 MB over it. Before the fixes the Mediterranean cost 4.3 ms and every view 103-145 MB more. Not measured: the M5, the iPads, the phone proxy (`--phone`). The result files are `bench/results/before*.json` and `after*.json` (git-ignored).
 
 ## E: rows marked "in progress", checked against the code
 
