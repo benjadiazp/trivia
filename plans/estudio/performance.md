@@ -684,3 +684,37 @@ milliseconds are not (Jerusalén draws the same and reads 1.6 ms less).
 - **Tried and left**: the same limits for olives and vines. The olive's card
   and its lightest level are both paler than its middle level on Sicar's hill,
   and no one shade mends the card (at Jerusalén it was not paler).
+
+### Work nobody sees (2026-12-24, wave 9)
+
+GTX 1080 Ti, other agents' benches in turns; before and after on main a2f4b17
+unless said.
+
+- **"After towns" on the phone proxy** (4x slower CPU): 14-27 ms steps, nine of
+  them in two rounds of four changes of year; none over 8 ms after, in two
+  rounds. Looking through every town's houses for what stands in the fields
+  (`countrysideOf`) was the largest part, gathering the parcels the rest: both
+  go in steps, and the old parcels stay until the new are whole.
+- **Israel's camp from afar** (on main before wave 9's towns; the camp's own
+  share, the same cameras). A run of five tents was one dipping ridge, a dark
+  slab; now five small roofs to 2.5 km, two triangles a tent to 6 km, a plain
+  ridge beyond, and the blocks past 2.5 km nine to a draw.
+
+  | View | Before | After |
+  | --- | --- | --- |
+  | Guilgal, 1.2 km | 36 draws, 0.81 M | 23, 0.55 M |
+  | 5 km | 53, 1.16 M | 24, 0.49 M |
+  | 9 km | 64, 1.24 M | 13, 0.25 M |
+  | The march, 14 s | 50, 1.01 M | 24, 0.49 M |
+  | 22 s | 40, 0.82 M | 17, 0.34 M |
+  | 28 s | 40, 0.79 M | 16, 0.35 M |
+
+  Two things to keep: gaps smaller than a pixel beat in a herringbone (tents
+  two to a run at 9 km), and each level must cover as much ground a tent, from
+  above and aslant, or a band of the camp is darker than the next.
+- **Garbage at the street** (`heap.mjs --calle`, a build with names, three
+  readings of 10 s in one page load): 32.6, 33.9, 32.6 MB a second before;
+  26.9, 27.3, 26.9 after. The travellers were the largest source, 3.6 MB: the
+  ~500 parties of the roads that cross Jerusalén, each frame. One is set down
+  again only when it has gone half a pixel (1.9 MB left). Also the planting's
+  list of tiles, the tiles' level of detail and the look round for tiles.

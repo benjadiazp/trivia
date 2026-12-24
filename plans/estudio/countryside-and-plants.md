@@ -443,3 +443,40 @@ busy, so nothing was timed.
   planting that varies between loads. Not looked at: whether a fine ground
   tile that covers part of a town's fields but none of `grainOf`'s nine
   points leaves the same hole.
+
+### The trees that never came to rest (2026-12-24, wave 9)
+
+- **What.** On main a desktop tab flown to Jericó at 30 E.C. sometimes planted
+  for as long as it was open: 1 of 6 fresh tabs, and 2 of 2 in a later run
+  (120 s each). Its list went between some 8,000 and 16,000 copies, at
+  1.4-2.5 ms a frame. The ecology, the fields and the worker's counts stood
+  still meanwhile, so it was not finer ground arriving.
+- **Why.** How far the woods are thinned was worked out from the last count
+  and every tile chosen again by it. A rebuild that fell half way counted a mix
+  of two thinnings. (From the code and by elimination: `crowd` itself was not
+  recorded.)
+- **The fix.** `vegetation.ts` keeps, for each plant, the last thinning it
+  stands through, and takes the least one that fits the budget. After it: 6 of
+  6 tabs at rest with the same 11,854 copies (the 5 of main that rested had
+  9,664 to 12,471), and 4 of 4 later at 11.4-13.2 s; on the phone proxy all.
+- **Cost.** Planting again after a change of the fields, ms in all: the first
+  way of doing it looked at every place of the full woods and took 1.7-2.6
+  times as long on the phone proxy (Jericó 156 to 397, the Lebanon 405 to
+  708). Only the plants within 6 steps of the thinning in use are looked at
+  now (`floor`). Two rounds, main and after: phone, Jericó 156 and 163, 132
+  and 150; the Lebanon 405 and 388, 262 and 397 (the second beside a busier
+  GPU); desktop, Jericó 36 and 50, the Lebanon 97 and 94.
+
+### Finer ground under part of a town's fields (2026-12-24, wave 9)
+
+- Asked: can a fine tile come under some of a town's fields and none of
+  `grainOf`'s nine points? By the tiles' sizes yes, for 9 of 147 towns with
+  the ultra tiles and 2 with the fine ones: at most 3.6 % of a town's fields
+  (Mahanaim), 1.6 % (Migdol), about 1 % or less in the rest.
+- Not seen: Belén, Nazaret, Hebrón, Siquem, Betel and Samaria, a fresh page
+  each, have 1-4 % steep and not terraced, about as many terraced and not
+  steep, the same at 20 and 40 s and after the tiles are worked out again: the
+  layout reads the slope at another point than the check. In Hebrón's and
+  Mahanaim's own strips (7 and 18 fields) none was wrong at 25 or 55 s.
+- Left as it was: moving the points out to the edge would lay towns out again
+  for nothing seen.
