@@ -740,6 +740,7 @@ export function createStages(ctx: StageContext) {
   return {
     /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
     group,
+    models: (scene: StageScene) => cast[scene],
     begin(scene: StageScene) {
       releaseLooks();
       current = scene;

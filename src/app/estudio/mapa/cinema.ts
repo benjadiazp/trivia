@@ -85,7 +85,18 @@ export type ShotEnv = {
   blocked?: (x: number, z: number, r: number) => boolean;
   /** Moves every subject right by this share of the width (to clear a card). */
   shiftX?: number;
+  /**
+   * The shares of the height covered over and under the free part (a phone's
+   * story card takes the lower half and more), asked each frame; null: none.
+   * The subject is put in the middle of what is left, and the view opened
+   * so that what a shot frames still fits there.
+   */
+  covered?: () => { top: number; bottom: number } | null;
 };
+
+/** The share of the height a shot needs, and how much wider it may be made for it. */
+const NEEDS = 0.6;
+const WIDEST = 1.45;
 
 export type Pose = { position: THREE.Vector3; look: THREE.Vector3; focus: THREE.Vector3; fov: number; roll: number };
 
@@ -230,7 +241,13 @@ function shotPose(s: Prepared, t: number, env: ShotEnv, out: Pose) {
 
   // Where the subject sits on screen: the aim moves the other way.
   const sx = (s.shift?.[0] ?? 0) + (env.shiftX ?? 0);
-  const sy = s.shift?.[1] ?? 0;
+  let sy = s.shift?.[1] ?? 0;
+  const covered = env.covered?.();
+  if (covered) {
+    sy += (covered.bottom - covered.top) / 2;
+    const open = Math.min(WIDEST, Math.max(1, NEEDS / Math.max(0.1, 1 - covered.bottom - covered.top)));
+    out.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(rad(out.fov) / 2) * open));
+  }
   const shake = s.handheld ?? 0;
   if (sx || sy || shake) {
     _fwd.subVectors(out.look, out.position);

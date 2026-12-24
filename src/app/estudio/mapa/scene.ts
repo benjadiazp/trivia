@@ -625,6 +625,9 @@ export async function createMapScene(
         .catch(() => prefetched.delete(file));
       yield "prefetch";
     }
+    // And its people made ready to draw, after all that this step still waits for.
+    const { models: cast, named } = story.cast(step);
+    gpuModels.ahead(cast.slice(0, named));
   }
   let bordersYear: WorkHandle | null = null;
   let citiesYear: WorkHandle | null = null;
@@ -1715,6 +1718,7 @@ export async function createMapScene(
     modelsChanged = looseChanged = false;
     models.update();
     warmNewDraws(now);
+    nameStory();
     prof.end("models");
     hideBehindHills(distance);
     const k = NEAR_RELIEF + (1 - NEAR_RELIEF) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
@@ -2059,6 +2063,19 @@ export async function createMapScene(
     inspect.setFilmed(clean);
     requestRender();
   };
+  /** A story's person is named once he is drawn: on a fresh page his model came seconds after his name, which hung over nobody. */
+  let namesWait = false;
+  let namesAt = 0;
+  let namesShown = -1;
+  const nameStory = (now = performance.now()) => {
+    // (What was drawn is read back some five times a second. In a crowd somebody is always out of the picture: this goes on.)
+    if (!namesWait || now - namesAt < 100) return;
+    namesAt = now;
+    const seen = storyModels.filter(gpuModels.seen);
+    namesWait = seen.length < storyModels.length;
+    if (seen.length !== namesShown) inspect.setStory(seen);
+    namesShown = seen.length;
+  };
   const cinema = createCinema({
     camera,
     target: controls.target,
@@ -2092,6 +2109,24 @@ export async function createMapScene(
     transition: "opacity 0.6s",
   });
   container.appendChild(storyNote);
+  // What a phone's story card covers of the height, and the button over the
+  // map (cinema.ts `covered`). Read again a few times a second: the card is as
+  // tall as the step's text.
+  let covers: { top: number; bottom: number } | null = null;
+  let coversAt = 0;
+  const cardCovers = () => {
+    if (cine || !storyRise) return null;
+    const now = performance.now();
+    if (covers && now - coversAt < 250) return covers;
+    coversAt = now;
+    const card = container.parentElement?.querySelector("[data-map-cover][aria-label^='Historia:']");
+    const view = container.getBoundingClientRect();
+    if (!card || !view.height) return covers;
+    const top = 60 / view.height;
+    const bottom = Math.min(0.75, Math.max(0, (view.bottom - card.getBoundingClientRect().top) / view.height));
+    covers = { top, bottom };
+    return covers;
+  };
   const standCache = new Map<number, (x: number, z: number) => number>();
   let standStamp = 0;
   const story = createStory({
@@ -2107,6 +2142,7 @@ export async function createMapScene(
       },
       blocked: (x, z, r) => towns.blocked(x, z, r),
       shiftX: cine ? 0 : storyShift * 0.5,
+      covered: cardCovers,
     }),
     place: (id) => {
       const p = placePosition.get(id);
@@ -2144,7 +2180,10 @@ export async function createMapScene(
     showModels: (list) => {
       storyModels = list;
       if (!peopleShown) storySet = new Set(list); // [people hook]
-      inspect.setStory(list);
+      namesWait = true;
+      namesAt = 0;
+      namesShown = -1;
+      nameStory();
       changeModels();
     },
     sound: (name, volume) => void ambience.play(name, volume),
@@ -2165,6 +2204,7 @@ export async function createMapScene(
       return Math.max(groundXZ(x, z), at(x, z));
     },
     floorAt: (x, z) => towns.surfaceAt(x, z),
+    courtDrawn: (x, z) => towns.courtsDrawn(x, z),
     inRiver: (lat, lon) => land.inRiver(lat, lon),
     rock: () => gpu.rockNodeMaterial() as unknown as THREE.Material,
     brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },
@@ -2403,6 +2443,8 @@ export async function createMapScene(
       camp.setStory(step.to, step.year);
       inspect.setStoryPeople(step.people ?? [], step.event);
       names.storyOpen = true;
+      const { models: cast, named } = story.cast(step);
+      gpuModels.prefer(cast.slice(0, named), cast.slice(named));
       const done = story.play(step);
       storyRunning = true;
       void done.finally(() => {
@@ -2474,6 +2516,7 @@ export async function createMapScene(
       prefetch?.cancel();
       storyRunning = false;
       story.stop();
+      gpuModels.prefer([], []);
       camp.setStory(null);
       inspect.setStoryPeople([]);
       names.storyOpen = false;

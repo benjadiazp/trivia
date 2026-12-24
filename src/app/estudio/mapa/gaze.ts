@@ -50,6 +50,21 @@ export function eyesOf(o: ModelInstance, out: THREE.Vector3) {
   return out.set(o.position.x, o.position.y + MODELS[o.model].meters[1] * k * o.scale * METER, o.position.z);
 }
 
+/**
+ * What a person's body fills now, for the name over it: the middle of the
+ * body and its top. Lying, the body is not over the feet (`position`); sitting
+ * and kneeling, it is lower than the model stands.
+ */
+export function bodyOf(o: ModelInstance) {
+  const tall = MODELS[o.model].meters[1] * (o.stretch?.[1] ?? 1) * o.scale * METER;
+  const c = o.clip?.name;
+  const k = c === "sit" ? 0.65 : c === "kneel" || c === "pray" ? 0.78 : 1;
+  const lean = o.tilt?.[0] ?? 0;
+  if (Math.abs(lean) < 0.3) return { x: o.position.x, z: o.position.z, h: tall * k };
+  const along = (Math.sin(lean) * tall) / 2;
+  return { x: o.position.x + Math.sin(o.yaw) * along, z: o.position.z + Math.cos(o.yaw) * along, h: tall * Math.max(0.25, Math.cos(lean)) };
+}
+
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
