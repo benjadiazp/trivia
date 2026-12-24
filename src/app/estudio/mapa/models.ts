@@ -109,7 +109,7 @@ export type ModelInstance = {
    * 0: none. Set before the copies go to the layer.
    */
   tint?: [plaster: number, roof: number];
-  /** A fishing boat's sail (webgpu/sway.ts setSail): 0 or none, rolled on its lowered yard; 1, set. */
+  /** A fishing boat's sail (webgpu/sway.ts setSail): 0 or none, rolled on its lowered yard; 1, set. A merchant ship's (fillSails) the other way: 0 or none, set; 1, its mainsail gathered up to the yard. */
   sail?: number;
 };
 
