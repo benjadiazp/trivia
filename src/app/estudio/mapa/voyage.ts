@@ -48,7 +48,7 @@ export const LEGS: Record<VoyageScene, Leg> = {
   salmone: { at: [35.314, 26.306], heading: 160, speed: 3, furled: 0, wind: 8, toward: 150, sea: 6, hours: [[0, 16.5]] },
   // To leeward of Cauda, driven on by the euroaquilón, a wind from the east-north-east (27:14).
   cauda: { at: [34.825, 24.0525], heading: 262, speed: 2.2, furled: 1, wind: 24, toward: 247, storm: 0.85, sea: 17, hours: [[0, 15]] },
-  siracusa: { at: [37.0905, 15.299], heading: 350, speed: 0, furled: 1, wind: 2.5, toward: 60, hours: [[0, 9.5], [4.6, 16.8], [9.4, 8]], notes: [[0.6, 4.3, "Primer día"], [4.9, 9.1, "Segundo día"], [9.7, 13.4, "Tercer día"]] },
+  siracusa: { at: [37.0905, 15.299], heading: 350, speed: 0, furled: 1, wind: 2.5, toward: 60, hours: [[0, 9.5], [4.6, 11], [9.4, 8]], notes: [[0.6, 4.3, "Primer día"], [4.9, 9.1, "Segundo día"], [9.7, 13.4, "Tercer día"]] },
   // In from the strait, the land ahead.
   regio: { at: [38.108, 15.6235], heading: 62, speed: 3.4, furled: 0, wind: 7, toward: 40, hours: [[0, 9.5]] },
 };

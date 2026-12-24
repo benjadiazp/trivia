@@ -470,7 +470,7 @@ export function createTales(g: TaleContext) {
       const sea = scratch ? 0 : seaAt(x + 0.87 * lying * unit, z + side);
       // In the water to his chest beside her, the men at the rail over him, until the fish comes.
       const inWater = sea + (-1.12 + 0.07 * Math.sin(t * 2.3) - 1.6 * sinks) * unit;
-      put(jo, x + 0.87 * lying * unit, z + side, mix(0.9, Math.PI / 2, held) + Math.PI / 2 * smooth(0.5, 1, fall), scale, mix(onDeck(0, RAIL * rail) + (1.12 * held + 0.5 * rail) * unit, inWater, fall * fall) + 1.5 * fall * (1 - fall) * unit);
+      put(jo, x + 0.87 * lying * unit, z + side, mix(0.9, Math.PI / 2, held) + Math.PI / 2 * smooth(0.5, 1, fall), scale, mix(onDeck(0, RAIL * rail) + (1.12 * held + 0.3 * rail) * unit, inWater, fall * fall) + 1.5 * fall * (1 - fall) * unit);
       jo.tilt = lying > 0.001 ? [-1.45 * lying, 0] : undefined;
       jo.clip = undefined;
       jo.visible = t < FISH;
