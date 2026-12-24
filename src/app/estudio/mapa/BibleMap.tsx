@@ -224,7 +224,7 @@ export default function BibleMap() {
       left.abort();
       el.removeEventListener("pointerdown", unlock);
       scene?.dispose();
-      // Not held by this effect either: React keeps the last page's own a while (300 MB of heap at home).
+      // Not held by this effect either, should anything still hold the effect.
       scene = null;
       sceneRef.current = null;
       // The hooks of ?depurar would hold the whole scene just left.

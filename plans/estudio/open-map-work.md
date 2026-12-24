@@ -107,6 +107,7 @@ in budgeted steps, the WebGL path's leftovers).
 
 - The map left and opened again keeps ~30 MB of the card a visit (110 MB at home after one, 303 after eight; `visits.mjs`, 2026-12-24). Not a scene and not a bare device's price. Next: leave out parts (models' textures, the sky cube, effects) and see which stops it. performance ("opened many times"). S-M. `webgpu/`.
 - Leaving on an iPhone or iPad: Safari keeps pages for Back too, and nobody saw whether a `BroadcastChannel` message drops them there. Reload the map 4-8 times on the device and watch whether it slows or the page is closed. S. owner's device.
+- Back to a map put away with a story open brings the story's card and step, but the camera stays on the wide view until the next step (2026-12-24). S. `BibleMap.tsx`, `story.ts`.
 - `towns.ts`'s cap on a coming town (`COMING_MAX_MS`) and `sceneGround.ts`'s retry of a tile are timers not cleared on leaving: they hold the scene until they fire (seconds). S.
 - The JS heap since wave 2: the causes are in performance.md (2026-12-23). Left: each person kind's clips stay in memory after they are on the GPU (1.7 MB a rig, 24 MB with 14 rigs; the texture cache outlives a scene, so freeing them needs a way to read the file again), and `crowd.people.trail` (56 MB for 152 towns). M. `animation.ts`, `townCrowds.ts`.
 - The Mac's saved baselines' street rows (`jerusalen-calle` and the 9 h one) were taken from the old, higher pose: save them again on the Mac (`--compare` refuses those rows since 2026-12-23). S. bench.

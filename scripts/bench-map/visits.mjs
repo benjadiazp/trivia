@@ -178,9 +178,6 @@ try {
       await sleep(EARLY);
       if (read && ROUTE === "reload") say(v, "early", { ...(await outside()), workerTargets: await workerTargets() });
     } else {
-      // The new map makes Chrome drop the page before it (BibleMap.tsx): a
-      // question sent to the tab just then is never answered.
-      if (ROUTE === "reload") await sleep(6000);
       await waitForMap(page);
       const s = await settleAtJerusalem();
       if (read) say(v, "map", { ...s, ...(await fps()), ...(await outside()), ...(await inside()), workerTargets: await workerTargets() });
@@ -198,6 +195,7 @@ try {
   if (args.includes("--snapshot")) await snapshot(`${TMP}/bench-map-heap/visits-${ROUTE}.heapsnapshot`);
   if (ROUTE === "reload") {
     // Another page of the site, then Back: is the map kept (back/forward cache), and built again?
+    if (EARLY) await waitForMap(page);
     await page.eval(`mapa.setYear(-1000)`);
     await sleep(3000);
     await page.send("Page.navigate", { url: `${URL_}/` });

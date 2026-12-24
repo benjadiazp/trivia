@@ -727,15 +727,22 @@ test). `visits.mjs --route client|reload`. CPU in cores. The runs before and
 after were hours apart with other agents' programs beside them: the old build
 run again next to the new one settled in 34-36 s, the new in 34 s.
 
-| Visit | Before: tab, card, CPU, fps | After: tab, card, CPU, fps |
+Each cell: the tab's memory / the GPU process's memory / the card (GB); CPU of
+the tab + the GPU process; frames a second.
+
+| Visit | Before (c98e0c5) | After |
 | --- | --- | --- |
-| Reload 1 | 2.4 GB, 1.9 GB, 0.3, 57 | 2.3 GB, 1.4 GB, 0.4, 60 |
-| 4 | 7.8, 7.7, 7.1, 51 | 2.3, 1.6, 0.4, 60 |
-| 8 | 11.4, 8.1, 7.2, 13, not settled | 2.5, 2.2, 0.4, 60 |
-| By the links 1 | 2.2, 1.9, 0.3, 57 | 2.2, 1.9, 0.4, 60 |
-| 4 | 2.6, 2.1, 0.3, 57 | 2.4, 2.0, 0.4, 60 |
-| 8 | 3.7, 2.3, 0.3, 57 | 2.3, 2.2, 0.4, 60 |
-| Home after 8 | 1.8, 0.44, 0.03, - | 0.37, 0.30, 0.05, - |
+| Reload 1 | 2.4 / 3.0 / 1.9; 0.3; 57 | 2.3 / 2.5 / 1.4; 0.4 + 0.6; 60 |
+| 4 | 7.8 / 11.1 / 7.7; 7.1; 51 | 2.3 / 2.6 / 1.6; 0.4 + 0.3; 60 |
+| 8 | 11.4 / 13.9 / 8.1; 7.2; 13, not settled | 2.5 / 3.2 / 2.2; 0.4 + 0.3; 60 |
+| By the links 1 | 2.2 / 3.0 / 1.9; 0.3; 57 | 2.2 / 3.0 / 1.9; 0.4 + 0.4; 60 |
+| 4 | 2.6 / 3.3 / 2.1; 0.3; 57 | 2.4 / 3.2 / 2.0; 0.4 + 0.4; 60 |
+| 8 | 3.7 / 3.8 / 2.3; 0.3; 57 | 2.3 / 3.3 / 2.2; 0.4 + 0.5; 60 |
+| Home after 8 | 1.8 / 1.3 / 0.44; 0.03 | 0.37 / 1.2 / 0.30; 0.05 + 0.2 |
+
+(Before: the tab's CPU alone.) "After" also has the two branches merged that
+day (stories at sea, towns on slopes); by the links the same code without them
+gave the same (home after 8: 0.40 / 1.2 / 0.37).
 
 The card reads 1.4-1.5 or 1.9-2.2 GB for the same view from one visit to the
 next, on both builds.
@@ -745,8 +752,9 @@ next, on both builds.
   each. The map now disposes itself on `pagehide` and is built again on a
   `pageshow` from that cache (the year and the
   story's step are kept; the camera stays on the wide view).
-- **That was not enough**: 1.5 GB of the tab a page stayed, and the seven
-  cores came back at the fifth visit with the card free. A kept page is frozen
+- **That was not enough**: 1.5 GB of the tab a page stayed, and the tab
+  burned cores again (4.5 at the fifth visit, 17 fps) with the card free, so
+  it was the kept JavaScript that cost them, not the card. A kept page is frozen
   with its timers and GPU promises pending, and any one holds the scene: which
   one changes from load to load. So each map says it opens on a
   `BroadcastChannel`, and Chrome drops a kept page that gets a message.
@@ -756,13 +764,17 @@ next, on both builds.
   `water.ts` kept the last frame. `webgpu/letGo.ts` lets them go. Also the
   terrain's file worker, never ended.
 - **Leaving while it loads** stops the making there (`MapLeft`).
+  Left with a story just opened (Back, 1-3 s after the step; three stories in
+  one tab): nothing left running, no uncaught errors; the heap at home 41, 63,
+  73 MB, likely each story's models and clips, kept on purpose (not checked).
 - **Still held**: some 30 MB of the card a visit, both routes (home 110 MB
   after one, 303 after eight). Not a scene (heap flat at 31 MB) and not Chrome's
   price for a device: eight bare devices with 640 MB of buffers and 60
   pipelines each left nothing. And one map put away (~1.7 GB of the tab)
   until the next map opens or the browser drops it.
-- For tools: a question sent to the tab as Chrome drops the old page is never
-  answered (`visits.mjs` waits 6 s). A heap snapshot of a full visit crashed
+- For tools: a question on its way to the tab as Chrome drops the old page was
+  never answered (seen once; a run hung with the machine's bench lock held).
+  `waitForMap` asks in short questions with a limit now. A heap snapshot of a full visit crashed
   the tab; with `&memoria=baja` it works. `snapshot.mjs` did nothing on
   Windows until today (its check for being run directly).
 - **Walks**: a second whole list of copies placed before the first carry did

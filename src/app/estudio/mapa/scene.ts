@@ -2691,10 +2691,6 @@ export async function createMapScene(
       labelList.remove();
       names.removeListeners();
       storyNote.remove();
-      // Whoever still holds the map just left holds an empty one: React keeps
-      // the last page's closures a while, and a page put away for the Back
-      // button all of them, and any one kept the whole scene (1.5 GB).
-      for (const key of Object.keys(api)) delete (api as Partial<MapScene>)[key as keyof MapScene];
     },
   };
   return api;
