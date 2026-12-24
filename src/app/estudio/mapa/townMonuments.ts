@@ -11,8 +11,9 @@ import { inShape, monumentKey } from "./townBuild";
 /** As good as far from the ground. */
 const CLEAR = 1000;
 const FLAT = new Float32Array(0);
+type Ground = (x: number, z: number) => number;
 
-export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.Material, groundAt: (x: number, z: number) => number, shadows?: boolean) {
+export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.Material, shadows?: boolean) {
   const monumentCache = new Map<string, THREE.BufferGeometry>();
   let monumentMesh: THREE.Mesh | null = null;
   /** The great buildings merged into one geometry, in steps (`pause` before each), not yet shown. */
@@ -24,7 +25,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
   // most): it darkens the walls toward their foot (webgpu/materials.ts).
   // `pos`: x and z from the building's own middle.
   type Placed = { y: number; pos: Float32Array; col: Float32Array; nor: Float32Array; ao: Float32Array | null; foot: Float32Array };
-  function* footOf(k: Instance, own: ArrayLike<number>, pos: Float32Array, nor: Float32Array, pause: () => void): Generator<unknown, Float32Array, undefined> {
+  function* footOf(k: Instance, groundAt: Ground, own: ArrayLike<number>, pos: Float32Array, nor: Float32Array, pause: () => void): Generator<unknown, Float32Array, undefined> {
     const n = pos.length / 3;
     const foot = new Float32Array(n).fill(CLEAR);
     // On flat ground the block's own base (sunk half a metre) is the ground.
@@ -55,7 +56,7 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
     return foot;
   }
   /** The rock at the foot of the temple mount's walls (rockFoot.ts), set on the ground as it is now; its own foot takes the wall's shade. */
-  const rockOf = (k: Instance): Placed => {
+  const rockOf = (k: Instance, groundAt: Ground): Placed => {
     const c = Math.cos(k.yaw);
     const s = Math.sin(k.yaw);
     const { corners, reach, clear } = mountFoot(k.w / METER, k.d / METER, k.monument!.shape);
@@ -75,8 +76,8 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
   };
   const placedMonuments = new WeakMap<Instance, Placed>();
   const placedRock = new WeakMap<Instance, Placed>();
-  /** `origin`: what the merged geometry is measured from (bringMonuments). */
-  function* monumentSteps(list: Instance[], origin: { x: number; z: number }, pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
+  /** `origin`: what the merged geometry is measured from (bringMonuments); `groundAt`: the ground they are to stand on. */
+  function* monumentSteps(list: Instance[], origin: { x: number; z: number }, groundAt: Ground, pause: () => void): Generator<unknown, THREE.BufferGeometry | null, undefined> {
     // A mesh of nothing until the first great building comes: its pipelines
     // are made ahead (sceneWarm.ts hides a new mesh while they are).
     if (!monumentMesh) bringMonuments(null, origin)();
@@ -109,14 +110,14 @@ export function createTownMonuments(group: THREE.Group, monumentMaterial: THREE.
         const p = g.clone().applyMatrix4(m);
         const occ = p.getAttribute("aAO");
         placed = { y: k.y, pos: p.getAttribute("position").array as Float32Array, col: p.getAttribute("color").array as Float32Array, nor: p.getAttribute("normal").array as Float32Array, ao: occ ? (occ.array as Float32Array) : null, foot: FLAT };
-        placed.foot = yield* footOf(k, g.getAttribute("position").array, placed.pos, placed.nor, pause);
+        placed.foot = yield* footOf(k, groundAt, g.getAttribute("position").array, placed.pos, placed.nor, pause);
         placedMonuments.set(k, placed);
       }
       parts.push(placed);
       middles.push(k);
       if (k.monument!.id === "monte-templo" && k.monument!.slope > 1) {
         let rock = placedRock.get(k);
-        if (!rock || rock.y !== k.y) placedRock.set(k, (rock = rockOf(k)));
+        if (!rock || rock.y !== k.y) placedRock.set(k, (rock = rockOf(k, groundAt)));
         parts.push(rock);
         middles.push(k);
       }
