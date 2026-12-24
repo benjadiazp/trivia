@@ -204,6 +204,18 @@ type LaneOptions = {
   /** How much wider than usual the lanes lie apart (1: close, as in a town). */
   spread?: number;
 };
+// How far apart the lanes stand (m). Room between them for the houses along
+// both and a row or two behind: with one every 22-28 m and lanes joined at
+// 9 m, a small town was a web of them round slivers no house fitted in
+// (Mahanaim: 27 m of street a house; a quarter of it past nothing).
+/** Along a main street, from one lane to the next. */
+const LANE_EVERY = 44;
+/** Along a lane, from one to the next off it. */
+const ALLEY_EVERY = 36;
+/** Nearer than this to another street a lane joins it. */
+const JOIN_AT = 14;
+/** Farther than this from any street, a way is laid there. */
+const FAR_FROM_ALL = 28;
 export function growLanes(o: LaneOptions) {
   const steps = growLanesSteps(o);
   while (!steps.next().done);
@@ -230,7 +242,7 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
       }
     }
   };
-  for (const s of o.main) branch(s, 1, 28 * spread * METER);
+  for (const s of o.main) branch(s, 1, LANE_EVERY * spread * METER);
   const e = 3 * METER;
   let q = 0;
   const grow = function* () {
@@ -259,9 +271,9 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
         if (!o.open(nx, nz)) break;
         // Coming near another street (a lane needs a row of houses between):
         // joined to it there, the streets making a block.
-        if (len > 6 * METER) {
+        if (len > 8 * METER) {
           let hit: XZ | null = null;
-          let bd = 9 * spread * METER;
+          let bd = JOIN_AT * spread * METER;
           grid.near(nx, nz, bd, (s, i, d) => {
             if (s !== sd.from && d < bd) {
               bd = d;
@@ -282,7 +294,7 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
       const s = streets.length;
       streets.push({ points: pts, width: (2.5 + random() * 1) * METER });
       pts.forEach((_, i) => grid.add(s, i));
-      if (sd.depth < 3) branch(s, sd.depth + 1, 22 * spread * METER);
+      if (sd.depth < 3) branch(s, sd.depth + 1, ALLEY_EVERY * spread * METER);
     }
   };
   yield* grow();
@@ -297,13 +309,13 @@ export function* growLanesSteps(o: LaneOptions): Generator<unknown, void, undefi
         const px = x + (random() - 0.5) * cell * 0.6;
         const pz = z + (random() - 0.5) * cell * 0.6;
         if (streets.length >= max || !o.open(px, pz)) continue;
-        if (grid.any(px, pz, 20 * spread * METER)) continue;
+        if (grid.any(px, pz, FAR_FROM_ALL * spread * METER)) continue;
         const path = o.alley([px, pz], (ax, az) => grid.any(ax, az, 4 * METER));
         if (!path || path.length < 2) continue;
         const s = streets.length;
         streets.push({ points: path, width: 2.5 * METER });
         path.forEach((_, i) => grid.add(s, i));
-        branch(s, 2, 22 * spread * METER);
+        branch(s, 2, ALLEY_EVERY * spread * METER);
         added++;
       }
     }

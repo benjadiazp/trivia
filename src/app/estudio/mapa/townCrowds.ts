@@ -29,6 +29,10 @@ export function createTownCrowds(ctx: TownContext, relist: () => void) {
         e.gpu?.dispose();
         crowdEntries.delete(b);
       }
+  };
+  /** The crowds of towns about to be placed: `driven` copies are placed apart (webgpu/models.ts). */
+  const driveCrowds = (next: Built[]) => {
+    if (!gpuCrowds) return;
     for (const b of next) if (b.crowd) for (const m of b.crowd.all) m.driven = !crowdEntries.get(b)?.onCpu;
   };
   /** The box the crowd walks in (its streets, and room for the groups beside them). */
@@ -118,5 +122,5 @@ export function createTownCrowds(ctx: TownContext, relist: () => void) {
     e.gpu.step(dt, ctx.ground!().relief || 1);
     return true;
   };
-  return { gpuCrowds, crowdEntries, syncCrowds, crowdOnGpu };
+  return { gpuCrowds, crowdEntries, driveCrowds, syncCrowds, crowdOnGpu };
 }

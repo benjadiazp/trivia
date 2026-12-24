@@ -55,6 +55,7 @@ export const paintableOf = (built: Built[]) =>
         walled: !!b.wall || b.noWall,
         // Each way out starts at its gate, then straight out of it (streets.ts exitRoad).
         gates: b.exits.filter((e) => e.points.length > 1).map((e) => e.points[0]),
+        houses: b.houses,
         streets: b.streets,
         exits: b.exits,
         paved: b.paved,

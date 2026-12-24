@@ -511,6 +511,8 @@ export async function createMapScene(
     territoryAt: (x, z) => (today ? null : (borders.pick((z - z0) / perLat, (x - x0) / perLon)?.name ?? null)),
     isWater: (x, z) => isWaterAt((z - z0) / perLat, (x - x0) / perLon),
     selectRoute: (id) => pickRoute(id),
+    standsAt: (x, y) => inspect.standsAt(x, y),
+    cameraTaken: () => cinema.owns,
   });
   const { placePosition, markers, featureLabels, modernLabels, borderLabels, placeLabels } = names;
   // Today ("Hoy"): the countries, cities and landmarks of now, in place of
@@ -762,6 +764,7 @@ export async function createMapScene(
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     padsVersion: ground.padsVersion,
     nearRelief: NEAR_RELIEF,
+    bring: gpuModels.bring,
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
     padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
@@ -881,6 +884,9 @@ export async function createMapScene(
   };
   let lastVfx = performance.now() / 1000;
   let townModels: import("./models").ModelInstance[] = [];
+  // The relief they stand on, and what the towns do once these copies are on screen (towns.ts onModels).
+  let townRelief = 1;
+  let townsShown: () => void = () => {};
 
   // --- Sounds of the land (ambience.ts) ------------------------------------------
   const ambience = createAmbience();
@@ -1084,6 +1090,7 @@ export async function createMapScene(
     glow: pickGlow.set,
     shapeOf: towns.shapeOf,
     aboard: () => story.aboard(),
+    cameraTaken: () => cinema.owns,
     workplaces: () => [...countryside.workplaces(), ...boats.map((b) => b.inst)],
     // With "Territorios" or «¿Qué es esto?» on, the territory under the pointer
     // where nothing stands: its id read at the ground point (territories.ts).
@@ -1166,7 +1173,7 @@ export async function createMapScene(
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
       : [...own, ...[...storyModels, ...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */)];
-    models.set(list, pushLoose(), { count: own.length, relief: towns.stoodRelief() });
+    models.set(list, pushLoose(), { count: own.length, relief: townRelief }, townsShown);
     setAside(list); // [wakes hook, row 32]
   };
   // Changes found in one frame (the trees, travellers, field workers and
@@ -1191,10 +1198,14 @@ export async function createMapScene(
     requestRender();
   };
   townsToPaint = () => towns.paintable();
-  towns.onModels((list) => {
+  towns.onModels((list, relief, shown) => {
     townModels = list;
+    townRelief = relief;
+    townsShown = shown;
     // One list a frame (changeModels), with whatever else changed in it.
     changeModels();
+  });
+  towns.onShown((list) => {
     // What follows the towns, a part a frame just after them: all in the
     // swap's own frame it was most of a 340 ms one on a slow phone. A newer
     // swap starts it again from the top.
@@ -1257,6 +1268,7 @@ export async function createMapScene(
     }
   }
   let currentYear = NaN;
+  let waysOf = 0;
   let hallTask: WorkHandle | null = null;
   let lastZones = "";
   let lastTick = performance.now() / 1000;
@@ -1662,7 +1674,13 @@ export async function createMapScene(
     prof.end("vfx");
     lastVfx = vfxNow;
     prof.begin("roads");
-    if (roads.update(controls.target, distance, towns.version(), countryside.trodden())) requestRender();
+    // The towns' ways a frame after the towns: painting a great city's in the
+    // frame that shows it made that one longer.
+    if (roads.update(controls.target, distance, waysOf, countryside.trodden())) requestRender();
+    if (waysOf !== towns.version()) {
+      waysOf = towns.version();
+      requestRender();
+    }
     // The ancient towns nearest the view, for the ground's natural soil
     // where the photo shows a modern city (webgpu/ground.ts townZones).
     const zonesKey = `${towns.version()}|${Math.round(controls.target.x / 0.5)},${Math.round(controls.target.z / 0.5)}`;
