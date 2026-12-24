@@ -634,3 +634,21 @@ Measured in Chrome for Testing on the PC, builds in turns, main at 93a3d03
   Jerusalén 30 E.C. (at 10, 20 and 30 s), to 1000 a.E.C. and back, two changes
   0.6 s apart, Babilonia 539 a.E.C., and all but Babilonia with
   `?memoria=baja`. Jericó keeps 144 fields terraced, of 143 on steep ground.
+
+- Found by the main session after the merge (d0c23a5): a story opened as soon
+  as a fresh page had its map (`chooseJourney`, then `goToStep`) threw in
+  four or five frames, `setPipeline` without a pipeline, twice in two
+  openings of Jonás at Nínive; the build before wave 10 did not (two
+  openings). The walks' passes (`gait`, `carry`, `settle`) were compiled off
+  the frame since 95ad97e (2026-12-18) but run without waiting for it; with
+  the towns and their people coming sooner, the frame now got there first.
+  They wait as the feet's passes do: three clean openings after.
+- Checked by the main session on the merged build: houses and fields change
+  in the same tenth of a second at Jerusalén (2.4 s to 1000 a.E.C., 2.1 s
+  back, one run each, right after a story); seven year changes 2 s apart
+  each swapped the town, none held it; Nazaret, Siquem, Puteoli and Nínive's
+  staged people stand clear of the new slope walls; Jericó's trees at rest
+  (11,889 twice, 15 s apart). Not confirmed by it: the count of builds, María
+  at 3.7-4.0 s (she has a copy at 3.9 s but is first drawn at 9.8-10.1 s, as
+  the Temple is, in two openings) and the teachers' 5.6-6.1 s (6.7-7.0 s
+  here), nor anything on the phone proxy.
