@@ -9,21 +9,34 @@ import type { Built } from "./townBuild";
  * The towns built now, for their farmland (farmland.ts): middle, radius,
  * outline, the streets out of their gates and what they set down outside
  * (threshing floors, presses, folds, the well), which no field covers.
+ * In steps: looking through every town's houses at once took 20-50 ms of a
+ * frame on a phone after a change of year.
  */
-export function countrysideOf(built: Built[]) {
+export function* countrysideOf(built: Built[]) {
   const SPOTS: Record<string, number> = { "threshing-floor": 14, "olive-press": 9, "wine-press": 9, sheepfold: 12, well: 8, cart: 5 };
-  return built.map((b) => ({
-    id: b.id,
-    key: b.key,
-    x: b.center[0],
-    z: b.center[1],
-    r: b.poly ? Math.max(...b.poly.map(([x, z]) => Math.hypot(x - b.center[0], z - b.center[1]))) : 60 * METER,
-    poly: b.poly,
-    open: b.open,
-    razed: b.razed,
-    exits: b.exits.map((e) => ({ points: e.points, width: e.width })),
-    spots: b.models.filter((m) => SPOTS[m.model] != null).map((m) => [m.position.x, m.position.z, SPOTS[m.model] * METER] as [number, number, number]),
-  }));
+  const out = [];
+  let looked = 0;
+  for (const b of [...built]) {
+    const spots: [number, number, number][] = [];
+    for (const m of b.models) {
+      if (++looked % 2500 === 0) yield;
+      const r = SPOTS[m.model];
+      if (r !== undefined) spots.push([m.position.x, m.position.z, r * METER]);
+    }
+    out.push({
+      id: b.id,
+      key: b.key,
+      x: b.center[0],
+      z: b.center[1],
+      r: b.poly ? Math.max(...b.poly.map(([x, z]) => Math.hypot(x - b.center[0], z - b.center[1]))) : 60 * METER,
+      poly: b.poly,
+      open: b.open,
+      razed: b.razed,
+      exits: b.exits.map((e) => ({ points: e.points, width: e.width })),
+      spots,
+    });
+  }
+  return out;
 }
 
 /** Every standing town, for the painted roads (roads.ts): its outline, gates and ways out, streets. */

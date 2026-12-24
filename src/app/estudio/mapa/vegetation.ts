@@ -77,6 +77,22 @@ const FAR_BUDGET = BUDGET.farTrees;
 
 type Candidate = Spot & { inst?: ModelInstance };
 
+/**
+ * A near tile's plants that stand in the year with the woods thinned by
+ * `floor` steps, the last thinning each of them stands through (`till`), and
+ * how many of them each thinning is the last for (`last`).
+ */
+type Shown = { band: number; version: number; floor: number; list: Candidate[]; till: Uint8Array; last: Uint16Array };
+// The woods are thinned in steps, each leaving 5 % fewer places than the one
+// before, down to a tenth.
+const THIN = 0.95;
+const THINNEST = Math.floor(Math.log(0.1) / Math.log(THIN));
+// The plants of this many steps thicker than now are looked at too (a town, a
+// field or a road where they would stand): enough to thicken a little without
+// going over every tile again. All of them were 1.7 to 2.6 times the work on a
+// phone, whose woods are thinned to a sixth.
+const SPARE = 6;
+
 export function createVegetation(ctx: VegetationContext) {
   const eco = ctx.ecology;
   // Candidates per tile (don't depend on the year), and what is shown of them.
@@ -87,7 +103,7 @@ export function createVegetation(ctx: VegetationContext) {
     for (const [x, z] of reads) s += `${eco.stampOf(x, z)},`;
     return s;
   };
-  const shown = new Map<string, { band: number; version: number; list: ModelInstance[] }>();
+  const shown = new Map<string, Shown>();
   let enabled = false;
   let list: ModelInstance[] = [];
   let farm: ModelInstance[] = [];
@@ -97,11 +113,12 @@ export function createVegetation(ctx: VegetationContext) {
   let epoch = 0;
   let busy = false;
   // Fewer trees when the woods are thick (the Lebanon): models.ts draws
-  // every copy it is given, so the wild ones stay within a budget.
+  // every copy it is given, so the wild ones stay within a budget. How many
+  // steps they are thinned by now (THIN; 0: as they grow).
   const NEAR_BUDGET = BUDGET.trees;
-  let crowd = 1;
-  // Thinned again: another frame is needed to choose again.
-  let again = false;
+  let thinned = 0;
+  // No plant of a thicker wood than this is looked at (assemble).
+  let floor = 0;
   const timing = { ms: 0, frames: 0, pushes: 0, farMs: 0, far: 0, farKeep: 1 };
   const f: Fields = { stamp: 0, lat: 0, lon: 0, h: 0, gx: 0, gz: 0, slope: 0, north: 0, valley: 0, wet: 0, green: 0, sand: 0, water: 0, moist: 0, rift: false };
 
@@ -119,6 +136,38 @@ export function createVegetation(ctx: VegetationContext) {
   let farAt = { x: Infinity, z: Infinity, version: -1, nearKey: -1 };
   // Counts changes to the near tiles shown (the far woods leave their tiles to them).
   let shownEpoch = 0;
+  // The tiles round the camera's target, nearest first: chosen again only once
+  // it has gone 5 m. Each frame's own list, with its keys, was 2 MB of garbage
+  // a second at a street where nothing moved.
+  const WANT_STEP = 0.0005;
+  const wantAt = { x: Infinity, z: Infinity };
+  const want: { key: string; tx: number; tz: number; d: number }[] = [];
+  const lookRound = (target: THREE.Vector3) => {
+    wantAt.x = target.x;
+    wantAt.z = target.z;
+    want.length = 0;
+    const cx = Math.floor(target.x / ECO_TILE);
+    const cz = Math.floor(target.z / ECO_TILE);
+    const r = Math.ceil(RANGE / ECO_TILE);
+    for (let i = -r; i <= r; i++)
+      for (let j = -r; j <= r; j++) {
+        const tx = cx + i;
+        const tz = cz + j;
+        // Distance from the target to the tile's nearest point.
+        const dx = Math.max(0, tx * ECO_TILE - target.x, target.x - (tx + 1) * ECO_TILE);
+        const dz = Math.max(0, tz * ECO_TILE - target.z, target.z - (tz + 1) * ECO_TILE);
+        const d = Math.hypot(dx, dz);
+        if (d < RANGE) want.push({ key: `${tx},${tz}`, tx, tz, d });
+      }
+    want.sort((a, b) => a.d - b.d);
+    const keys = new Set(want.map((w) => w.key));
+    for (const k of [...shown.keys()])
+      if (!keys.has(k)) {
+        shown.delete(k);
+        shownEpoch++;
+        dirty = true;
+      }
+  };
   let farKeep = 1;
   // The far woods being chosen, a stretch a frame: all at once was one frame
   // of ~50 ms at the Lebanon (thousands of places in fields, towns and on the ground).
@@ -215,35 +264,66 @@ export function createVegetation(ctx: VegetationContext) {
     return true;
   };
 
-  /** What of a tile is shown in the year, at this distance band. */
-  const assemble = (cands: Candidate[], band: number): ModelInstance[] => {
+  /** The copy drawn for a place, set on the ground when first shown. */
+  const stand = (c: Candidate) => (c.inst ??= { model: c.model, position: new THREE.Vector3(c.x, ctx.groundAt(c.x, c.z), c.z), yaw: c.yaw, scale: c.scale, tilt: c.tilt });
+
+  /** What of a tile stands in the year, at this distance band, with the woods as thick as `floor` leaves them. */
+  const assemble = (cands: Candidate[], band: number): Pick<Shown, "floor" | "list" | "till" | "last"> => {
     // Far tiles keep only some of their trees (they are cards there).
     // The outer band about as thick as the far woods beyond it (vegetation's FAR_CELL), so no disc shows.
-    const keep = (band === 0 ? 1 : band === 1 ? 0.6 : 0.22) * crowd;
-    const out: ModelInstance[] = [];
+    const keep = band === 0 ? 1 : band === 1 ? 0.6 : 0.22;
+    const out: Candidate[] = [];
+    const till: number[] = [];
+    const last = new Uint16Array(THINNEST + 1);
+    const thickest = THIN ** floor;
     for (const c of cands) {
       // People clear the woods round their towns for fields and pasture.
       const use = eco.use(c.x, c.z);
-      if (c.p > c.density * keep * (1 - 0.5 * use)) continue;
+      const room = c.density * keep * (1 - 0.5 * use);
+      if (c.p > room * thickest) continue;
       if (ctx.inTown(c.x, c.z) || ctx.farmland.parcelAt(c.x, c.z) || eco.roadDistance(c.x, c.z) < 5 * METER || ctx.wayDistance(c.x, c.z) < 3 * METER) continue;
-      if (!c.inst) c.inst = { model: c.model, position: new THREE.Vector3(c.x, ctx.groundAt(c.x, c.z), c.z), yaw: c.yaw, scale: c.scale, tilt: c.tilt };
-      out.push(c.inst);
+      out.push(c);
+      const t = c.p > 0 ? Math.min(THINNEST, Math.max(floor, Math.floor(Math.log(c.p / room) / Math.log(THIN)))) : THINNEST;
+      till.push(t);
+      last[t]++;
+      // Those thinned out now are stood up only if they are ever shown (rebuild).
+      if (t >= thinned) stand(c);
     }
-    return out;
+    return { floor, list: out, till: Uint8Array.from(till), last };
   };
 
   const rebuild = () => {
     list = [];
-    for (const s of shown.values()) for (const m of s.list) list.push(m);
-    // Over the budget: thin them all a little more next time (and back up
-    // when there is room again).
-    const wild = list.length;
-    const want = wild > NEAR_BUDGET ? Math.max(0.1, (crowd * NEAR_BUDGET) / wild) : wild * 1.5 < NEAR_BUDGET * 0.9 && crowd < 1 ? Math.min(1, crowd * 1.5) : crowd;
-    if (Math.abs(want - crowd) > 0.05) {
-      crowd = want;
-      epoch++;
-      again = true;
+    // The least thinning that fits the budget, counted from what stands now.
+    // It was once worked out from the last count and every tile chosen again
+    // by it; a rebuild that fell while only some of them had been read a mix
+    // of two thinnings, thinned far too much, then too little, and in some
+    // page loads never came to rest (Jericó: 8,000 and 16,000 copies by turns,
+    // for as long as the page was open).
+    // Some room is left before the woods thicken again, or a slow pan would
+    // make the same trees come and go.
+    let wild = 0;
+    // (Every tile's counts hold from its own floor on.)
+    let n = 0;
+    for (const s of shown.values()) n = Math.max(n, s.floor);
+    const from = n;
+    for (const s of shown.values()) for (let i = from; i <= THINNEST; i++) wild += s.last[i];
+    while (n < THINNEST && wild > (n < thinned ? NEAR_BUDGET * 0.9 : NEAR_BUDGET)) {
+      for (const s of shown.values()) wild -= s.last[n];
+      n++;
     }
+    thinned = n;
+    // Room left at the thickest counted: thicker woods are looked at, tile by
+    // tile (plant). Much thinner by now: the next tiles are looked at less.
+    // Neither can undo the other in one view, so the woods come to rest.
+    if (n === from && from > 0 && wild < NEAR_BUDGET * 0.9) floor = Math.min(floor, Math.max(0, from - SPARE - Math.ceil(Math.log(Math.max(1, wild) / NEAR_BUDGET) / Math.log(THIN))));
+    else if (n - floor > SPARE * 2) floor = n - SPARE;
+    for (const s of shown.values())
+      for (let i = 0; i < s.list.length; i++) {
+        const c = s.list[i];
+        // (Finer ground may have come under one not yet stood up, with water on it.)
+        if (s.till[i] >= thinned && (c.inst || !ctx.underWater(c.x, c.z))) list.push(stand(c));
+      }
     for (const m of farm) list.push(m);
     for (const m of far) list.push(m);
   };
@@ -273,29 +353,8 @@ export function createVegetation(ctx: VegetationContext) {
         return had;
       }
       enabled = true;
-      again = false;
       const start = performance.now();
-      const cx = Math.floor(target.x / ECO_TILE);
-      const cz = Math.floor(target.z / ECO_TILE);
-      const r = Math.ceil(RANGE / ECO_TILE);
-      const want: { key: string; tx: number; tz: number; d: number }[] = [];
-      for (let i = -r; i <= r; i++)
-        for (let j = -r; j <= r; j++) {
-          const tx = cx + i;
-          const tz = cz + j;
-          // Distance from the target to the tile's nearest point.
-          const dx = Math.max(0, tx * ECO_TILE - target.x, target.x - (tx + 1) * ECO_TILE);
-          const dz = Math.max(0, tz * ECO_TILE - target.z, target.z - (tz + 1) * ECO_TILE);
-          const d = Math.hypot(dx, dz);
-          if (d < RANGE) want.push({ key: `${tx},${tz}`, tx, tz, d });
-        }
-      want.sort((a, b) => a.d - b.d);
-      const keys = new Set(want.map((w) => w.key));
-      for (const k of [...shown.keys()]) if (!keys.has(k)) {
-        shown.delete(k);
-        shownEpoch++;
-        dirty = true;
-      }
+      if (Math.hypot(target.x - wantAt.x, target.z - wantAt.z) > WANT_STEP) lookRound(target);
       const version = ctx.farmland.version() + epoch * 1e6;
       let pending = false;
       for (const w of want) {
@@ -304,7 +363,7 @@ export function createVegetation(ctx: VegetationContext) {
         let cands = tiles.get(w.key);
         // Finer ground came for this tile: its candidates are scattered again.
         const fresh = !!cands && cands.stamp === stampOf(cands.reads);
-        if (s && s.band === band && s.version === version && fresh) continue;
+        if (s && s.band === band && s.version === version && s.floor <= floor && fresh) continue;
         if (performance.now() - start > budget) {
           pending = true;
           break;
@@ -325,7 +384,7 @@ export function createVegetation(ctx: VegetationContext) {
           if (tiles.size > 400) tiles.delete(tiles.keys().next().value!);
         }
         if (!s) shownEpoch++;
-        shown.set(w.key, { band, version, list: assemble(cands.list, band) });
+        shown.set(w.key, { band, version, ...assemble(cands.list, band) });
         dirty = true;
       }
       // The far woods, once the near tiles are done.
@@ -349,13 +408,6 @@ export function createVegetation(ctx: VegetationContext) {
         dirty = false;
         rebuild();
         busy = pending;
-        // Over the budget: thinned first, shown after (models.ts would
-        // otherwise take tens of thousands of copies for a moment). Not a
-        // push: the thinned list goes on the next frame, as before.
-        if (again && crowd < 1) {
-          dirty = true;
-          return false;
-        }
         lastPush = now;
         return true;
       }
@@ -374,7 +426,7 @@ export function createVegetation(ctx: VegetationContext) {
     *regroundSteps(): Generator<unknown, void, undefined> {
       let n = 0;
       let drowned = false;
-      const stand = (c: Candidate) => {
+      const settle = (c: Candidate) => {
         c.inst!.position.y = ctx.groundAt(c.x, c.z);
         // The finer ground has water here: what is shown is chosen again.
         if (!ctx.underWater(c.x, c.z)) return;
@@ -384,13 +436,13 @@ export function createVegetation(ctx: VegetationContext) {
       for (const cands of tiles.values())
         for (const c of cands.list)
           if (c.inst) {
-            stand(c);
+            settle(c);
             if (++n % 400 === 0) yield;
           }
       for (const cands of farTiles.values())
         for (const c of cands)
           if (c.inst) {
-            stand(c);
+            settle(c);
             if (++n % 400 === 0) yield;
           }
       if (drowned) epoch++;
@@ -399,11 +451,11 @@ export function createVegetation(ctx: VegetationContext) {
     },
     instances: () => list,
     /** Still planting: keep the frames coming. */
-    busy: () => enabled && (busy || again || !!planter?.busy()),
+    busy: () => enabled && (busy || !!planter?.busy()),
     /** ?depurar: the planting worker's state and counts. */
     planter: () => planter?.stats() ?? null,
     /** ?depurar and the bench: update()'s own time (ms, summed), frames and the times it asked for the copies to be pushed. */
-    timing: () => ({ ...timing, far: far.length, farKeep }),
+    timing: () => ({ ...timing, far: far.length, farKeep, thinned, floor }),
     /**
      * ?depurar and the bench: a hash of the candidates of the tiles round a
      * point, as planted (worker or not) and as the main thread plants them

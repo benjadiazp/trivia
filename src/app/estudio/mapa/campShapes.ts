@@ -131,26 +131,60 @@ export function miniTent(wide = false) {
   );
 }
 /**
- * A run of tents along a row, seen from far: one ridge 1 m long (stretched),
- * closed at the ends. Wider than a tent (a tent and its shade), so that from
- * kilometres away, where a tent is under a pixel, the camp still reads as the
- * dark spread it was. Its ridge and its eaves dip twice along the way, so a
- * run reads as tents side by side and not as one slab.
+ * A run of five tents along a row, seen from far: 1 m long (stretched to the
+ * run), a small roof of four sides for each tent and bare ground between two.
+ * It was one ridge that dipped twice, and from a kilometre up a run was a
+ * dark slab. Wider than a tent (a tent and its shade), so that the camp still
+ * reads as the dark spread it was. Each way of drawing a run covers about as
+ * much ground a tent (~75 m²), and so does the wide small tent: where they
+ * covered 60 to 84, the camp was darker in one patch than in the next.
  */
-export function rowRidge() {
+export function rowTents() {
   const c = "#ffffff";
-  const w = 4.8;
-  const h = 2.2;
+  const [l, w, h] = [0.088, 4.2, 2.4];
   const tris: [number, number, number][][] = [];
-  // Along the run: a tent's middle (1) or the dip between two (0).
-  const knots: [number, number][] = [[-0.5, 0], [-0.333, 1], [-0.167, 0], [0, 1], [0.167, 0], [0.333, 1], [0.5, 0]];
-  const eave = (k: number) => w * (k ? 1 : 0.6);
-  const ridge = (k: number) => h * (k ? 1 : 0.35);
-  for (let i = 1; i < knots.length; i++) {
-    const [x0, k0] = knots[i - 1];
-    const [x1, k1] = knots[i];
-    tris.push(...quad([x0, 0, -eave(k0)], [x0, ridge(k0), 0], [x1, ridge(k1), 0], [x1, 0, -eave(k1)]), ...quad([x0, ridge(k0), 0], [x0, 0, eave(k0)], [x1, 0, eave(k1)], [x1, ridge(k1), 0]));
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 0.2;
+    const foot: [number, number, number][] = [
+      [x - l, 0, -w],
+      [x - l, 0, w],
+      [x + l, 0, w],
+      [x + l, 0, -w],
+    ];
+    for (let k = 0; k < 4; k++) tris.push([foot[k], foot[(k + 1) % 4], [x, h, 0]]);
   }
+  return ridgeLit(shape(tris, tris.map(() => c)), h);
+}
+/**
+ * The same run from kilometres away, five tents of two triangles: the slopes
+ * before and behind the ridge, each narrowing to a point on the ground, so a
+ * gap still shows between two of them.
+ */
+export function farTents() {
+  const c = "#ffffff";
+  const n = 5;
+  const [l, w, h] = [0.5 / n, 7.5, 2.4];
+  const tris: [number, number, number][][] = [];
+  for (let i = 0; i < n; i++) {
+    const x = (2 * i + 1) * l - 0.5;
+    const [a, b]: [number, number, number][] = [
+      [x - l, h, 0],
+      [x + l, h, 0],
+    ];
+    tris.push([a, [x, 0, w], b], [b, [x, 0, -w], a]);
+  }
+  return ridgeLit(shape(tris, tris.map(() => c)), h);
+}
+/**
+ * And from farther still, one plain ridge: the gaps between tents, smaller
+ * than a pixel there, beat against the pixels in a herringbone over the whole
+ * camp. The lanes between the rows are what reads.
+ */
+export function farRun() {
+  const c = "#ffffff";
+  // Low: seen aslant its whole front shows, and of the narrowing tents' only half.
+  const [w, h] = [3.75, 1.2];
+  const tris = [...quad([-0.5, 0, -w], [-0.5, h, 0], [0.5, h, 0], [0.5, 0, -w]), ...quad([-0.5, h, 0], [-0.5, 0, w], [0.5, 0, w], [0.5, h, 0])];
   return ridgeLit(shape(tris, tris.map(() => c)), h);
 }
 // The goat hair: black and dark browns, now and then a faded, patched one.
