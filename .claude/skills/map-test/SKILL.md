@@ -188,6 +188,13 @@ Use the steps below (a tab of your own) to look at things, not to time them.
      `models.copiesOf(name)` gives each copy's own place in `inst.position`;
      its `pos` is measured from an origin near the camera (since 2026-12-23),
      so never read `pos` as a place on the map.
+     After touching towns, pads or the ground, and after every merge, run
+     `towns.offGround()` 15 s after flying to a town on a fresh page: the
+     models, blocks and wall parts of the towns within 30 km standing over 1 m
+     off the ground drawn now (walls over 3 m). All must be 0 once its `busy` is false. Open at
+     least five fresh tabs: the fault it was made for came in 1 of 5. Beside
+     it, `await models.slotsCheck()` and `models.pollCheck()` (every count
+     under `wrong`, and `stale`, 0).
    - A fresh tab for every timed load: close the tab and open a new one.
      Loading the map again in the same tab keeps the old page's GPU memory
      for a while (five loads held 7 GB of an 11 GB card on 2026-12-23, and
