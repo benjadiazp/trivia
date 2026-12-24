@@ -29,6 +29,21 @@ export function createTownWalls(deps: TownWallsDeps) {
   // shader), with its own time since they gave way.
   const fallMaterials = new Map<string, ReturnType<typeof makeWall>>();
   const wallMeshes = new Map<Built, THREE.Mesh>();
+  // A wall of nothing (a triangle with no size, with a real one's attributes),
+  // there from the start: the walls' pipelines are made with the first
+  // picture's. The first town's walls came up to 1.5 s after it, hidden while
+  // theirs were made (sceneWarm.ts).
+  const standIn = new THREE.Mesh(new THREE.BufferGeometry(), wallMaterial.material);
+  for (const [name, size] of [["position", 3], ["normal", 3], ["color", 3], ["aDelay", 1], ["aStub", 1], ["aAO", 1]] as const) standIn.geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * size), size));
+  standIn.scale.setScalar(METER);
+  standIn.frustumCulled = false;
+  standIn.receiveShadow = !!deps.shadows;
+  standIn.userData.warmed = true;
+  if (deps.shadows) {
+    castInPieces(standIn);
+    for (const twin of standIn.children) twin.frustumCulled = false;
+  }
+  group.add(standIn);
   // Merlons and doors are drawn only this close to the town's edge (world units).
   const WALL_DETAIL = 1500 * METER;
   const wallMesh = (b: Built) => {
@@ -64,13 +79,11 @@ export function createTownWalls(deps: TownWallsDeps) {
       const m = wallMesh(b);
       if (!m) continue;
       if (focus) (m.userData.cast as ((near: boolean) => void) | undefined)?.(Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) < m.userData.reach);
-      if (drawn) {
-        m.userData.warmed = true; // sceneWarm.ts
-        m.userData.ahead = true;
-        m.count = 0;
-        for (const twin of m.children) twin.visible = false;
-        group.add(m);
-      }
+      m.userData.warmed = true; // sceneWarm.ts
+      m.userData.ahead = true;
+      m.count = 0;
+      for (const twin of m.children) twin.visible = false;
+      group.add(m);
       yield "walls ahead";
     }
   }
@@ -86,7 +99,6 @@ export function createTownWalls(deps: TownWallsDeps) {
       m.geometry.setDrawRange(0, near ? Infinity : b.wall!.detailStart);
     }
   };
-  let drawn = false;
   const drawWalls = () => {
     const built = deps.built();
     const now = new Set(built);
@@ -107,10 +119,9 @@ export function createTownWalls(deps: TownWallsDeps) {
     for (const b of built) {
       const m = wallMesh(b);
       if (!m || m.parent) continue;
-      m.userData.warmed = drawn; // sceneWarm.ts
+      m.userData.warmed = true; // sceneWarm.ts
       group.add(m);
     }
-    drawn ||= [...wallMeshes.values()].some((m) => m.parent);
     wallDetail();
   };
   /** True when a gate's model came or went. */
@@ -138,5 +149,9 @@ export function createTownWalls(deps: TownWallsDeps) {
     }
     return changed;
   };
-  return { wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall };
+  const dispose = () => {
+    group.remove(standIn);
+    standIn.geometry.dispose();
+  };
+  return { dispose, wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall };
 }

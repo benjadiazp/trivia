@@ -220,7 +220,7 @@ export function createTowns(ctx: TownContext) {
   // Kept here so a rebuild (new ground, new relief) keeps them down.
   const fallen = new Map<string, number>();
   // The walls (townWalls.ts): one mesh for each town.
-  const { wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen });
+  const { dispose: disposeWalls, wallMaterial, fallMaterials, wallMeshes, dropWall, wallDetail, drawWalls, bringWalls, applyFall } = createTownWalls({ group, wall: () => ctx.gpu.wall(), shadows: ctx.shadows, built: () => built, focus: () => focus, fallen });
   // The great buildings, each made by monuments.ts, merged into one mesh (townMonuments.ts).
   const monumentMaterial = ctx.gpu.monument();
   const monuments = createTownMonuments(group, monumentMaterial, ctx.shadows);
@@ -1589,6 +1589,7 @@ export function createTowns(ctx: TownContext) {
       monumentMaterial.dispose();
       for (const g of monumentCache.values()) g.dispose();
       for (const b of cache.values()) dropWall(b);
+      disposeWalls();
       wallMaterial.material.dispose();
       for (const f of fallMaterials.values()) f.material.dispose();
       ctx.scene.remove(group);
