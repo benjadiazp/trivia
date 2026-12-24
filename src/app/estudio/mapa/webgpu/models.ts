@@ -69,7 +69,7 @@ import { WARM_FADE, WARM_FIRST } from "../sceneWarm";
 
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
-import { IMPOSTOR_RANGE, MODELS, LEVELS, PLANT_LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
+import { IMPOSTOR_RANGE, MODELS, LEVELS, PALM_CARDS, PALM_LEVELS, STAND_IN, STAND_IN_RANGE, TRIANGLE_BUDGET, lodScale, sizeFactor, type ModelInstance } from "../models";
 import { COLS, ELEVATIONS, ROWS, bakeDepth, bakeImpostorSteps, bakeLight, cardShade, cardTile, type Impostor } from "../impostors";
 import { runAll, type FrameWork, type WorkHandle } from "../frameWork";
 import { onMasonryMaps } from "../masonry";
@@ -149,8 +149,8 @@ const FADES = typeof location === "undefined" || new URLSearchParams(location.se
 const WANTS = 2 * L + 1;
 // In the loaded mask: the model's card draw is shown (a copy fades into it only then).
 const CARD_SHOWN = VIEW_LISTS;
-// In the loaded mask too: the model is a plant, whose levels end nearer (models.ts PLANT_LEVELS).
-const PLANT = 1 << (CARD_SHOWN + 1);
+// In the loaded mask too: the model is the date palm, whose levels end nearer (models.ts PALM_LEVELS, PALM_CARDS).
+const PALM = 1 << (CARD_SHOWN + 1);
 // A copy's flags (info.w).
 const SHOWN = 1;
 const PLAIN = 2;
@@ -214,8 +214,8 @@ export function createGpuModels(
       i = modelNames.length;
       if (i >= MAX_MODELS) throw new Error("too many models");
       modelIndex.set(model, i);
-      if (windMove(model)?.kind === "plant") {
-        loadedMask.array[i] |= PLANT;
+      if (model === "date-palm") {
+        loadedMask.array[i] |= PALM;
         loadedDirty = true;
       }
       modelNames.push(model);
@@ -351,8 +351,8 @@ export function createGpuModels(
   const planes = uniformArray(Array.from({ length: 6 }, () => new THREE.Vector4()), "vec4");
   const pixels = uniform(1000);
   const far = uniform(1000);
-  // (The plants' own after the rest's: `limits` picks.)
-  const until = uniformArray([...LEVELS.map((l) => l.until), ...PLANT_LEVELS], "float");
+  // (The palms' own after the rest's: `limits` picks.)
+  const until = uniformArray([...LEVELS.map((l) => l.until), ...PALM_LEVELS], "float");
   const lod = uniform(1);
   // Eased down while the frame draws more than TRIANGLE_BUDGET (read back),
   // back up when well under it.
@@ -948,11 +948,13 @@ export function createGpuModels(
       // bias picks lighter levels, it doesn't drop far copies.
       const far0: N = dist.div(data.y).toVar();
       const loadedNow: N = cLoaded.element(uint(data.z)).toVar();
-      const limits: N = select(loadedNow.bitAnd(PLANT).notEqual(0), uint(L), uint(0)).toVar();
-      // A plant whose card isn't made yet keeps its lightest level as far as
+      const palm: N = loadedNow.bitAnd(PALM).notEqual(0);
+      const limits: N = select(palm, uint(L), uint(0)).toVar();
+      // A palm whose card isn't made yet keeps its lightest level as far as
       // the rest do: without it the groves were bare ground on arriving.
       const cardless: N = loadedNow.bitAnd(1 << CARD).equal(0).or(flags.bitAnd(PLAIN).equal(0));
-      const cardFrom: N = until.element(limits.add(L - 1)).toVar();
+      const steep: N = smoothstep(PALM_CARDS.low, PALM_CARDS.high, eye.y.sub(p.y).div(dist));
+      const cardFrom: N = select(palm, mix(PALM_CARDS.from, until.element(L - 1) as N, steep), until.element(L - 1)).toVar();
       const last: N = select(cardless, until.element(L - 1), cardFrom).toVar();
       const untilOf = (l: number): N => (l === L - 1 ? last : until.element(limits.add(l)));
       // A copy playing its own clip (a fallen soldier) keeps a real level
@@ -1815,6 +1817,16 @@ export function createGpuModels(
   };
   // The parts' materials for baking: masonry by its node material, the rest as they are.
   const bakeMaterials = new Map<THREE.Material, THREE.Material>();
+  // A palm's fronds in the green its model has (sway.ts frondGreen): baked from
+  // the plain material the card kept the picture's grey tips, and a grove
+  // turned blue-grey where its cards began. Not standardNodeMaterial: its
+  // weather reads the place, and a bake stands nowhere on the map (it snowed).
+  const frondBake = (src: THREE.MeshStandardMaterial) => {
+    const m = new THREE.MeshStandardNodeMaterial();
+    m.copy(src as never);
+    if (src.map) m.colorNode = vec4(frondGreen((texture(src.map) as N).rgb), 1);
+    return m;
+  };
   // A row of views a step on the frame budget (frameWork.ts), one atlas
   // finished before the next starts (they share one depth texture).
   function* bakeCardSteps(model: string, parts: Part[]): Generator<unknown, void, undefined> {
@@ -1829,7 +1841,7 @@ export function createGpuModels(
         own.push((mat = standardNodeMaterial(p.material as THREE.MeshStandardMaterial, (rgb: N) => dressAlbedo(model, rgb, float(code), at))));
       } else if (!mat) {
         const masonry = p.material.userData.masonry as number | undefined;
-        mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material;
+        mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material.userData.fronds ? frondBake(p.material as THREE.MeshStandardMaterial) : p.material;
         bakeMaterials.set(p.material, mat);
       }
       const mesh = new THREE.Mesh(p.geometry, mat);
@@ -2906,7 +2918,7 @@ export function createGpuModels(
       const object = new THREE.Group();
       for (const p of lvl.parts) {
         const masonry = p.material.userData.masonry as number | undefined;
-        const mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material;
+        const mat = masonry !== undefined ? masonryNodeMaterial(masonry, { dressed: p.material.userData.masonryDressed === true }) : p.material.userData.fronds ? frondBake(p.material as THREE.MeshStandardMaterial) : p.material;
         const mesh = new THREE.Mesh(p.geometry, mat);
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(p.local);
@@ -3087,11 +3099,6 @@ export function createGpuModels(
     /** ?depurar: the level-of-detail scale by hand (tiny: every copy a card; null: as measured). */
     setLodScale(scale: number | null) {
       lodByHand = scale;
-      requestRender();
-    },
-    /** TEMP */
-    setPlantLevels(l: number[]) {
-      l.forEach((v, i) => ((until.array as number[])[L + i] = v));
       requestRender();
     },
     /** ?depurar: the kinds that may have cards. */

@@ -135,10 +135,16 @@ export const LEVELS = [
   { until: 0.05, cap: 1500 }, // under ~500 m
   { until: 0.2, cap: 12000 }, // under ~2 km
 ];
-// The plants' own limits: they come in thousands (Jericó's palm groves, the
-// olives and vines round every town), and a tree's lighter levels keep its
-// look at a size where a house's or a person's would not.
-export const PLANT_LEVELS = [0.012, 0.025, 0.045];
+// The date palms' own limits: Jericó's groves are thousands, and drew 5 to 7 M
+// triangles alone. A palm's lighter levels keep its look at a smaller size than
+// a house's or a person's. (The olive's and the vine's don't: their lightest is
+// paler and thinner, seen at once on Sicar's hill; compared 2026-12-23.)
+export const PALM_LEVELS = [0.008, 0.018, LEVELS[2].until];
+// Seen from low down (`low` to `high`: the sine of the camera's height over it)
+// they are cards from here on: there the card is the model's own shape and
+// colour, and a grove stands deep behind itself. From above, the card shows the
+// trunk and a round crown that the model doesn't, so the model stays.
+export const PALM_CARDS = { from: 0.045, low: 0.2, high: 0.4 };
 // Detail follows how large a thing looks: the distances above are for a
 // thing about 8 m across; a person gets full detail only much nearer, a
 // temple from much further.
