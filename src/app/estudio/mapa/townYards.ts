@@ -10,7 +10,7 @@
 // (a town far from the camera is built without: towns.ts `skipYards`).
 import { KIND, type Instance } from "./cities";
 import { METER, type ModelInstance } from "./models";
-import { gapBetween, hashOf, sampleFootprint, type Box } from "./townStanding";
+import { gapBetween, hashOf, sampleFootprint, type Box, SET_BACK } from "./townStanding";
 import { pointGrid, type Street } from "./streets";
 
 /** A house as it stands: its copy and its sides (world units). */
@@ -70,7 +70,7 @@ export type Fronted = Home & { floor: number };
 const APRON = [2.4, 1.7, 1.2];
 const APRON_HIGH = 3;
 /** A floor this high (m) over the ground before it has steps up its base, not a terrace. */
-const APRON_RISE = 1.4;
+const APRON_RISE = 2;
 /** One length of a terrace's wall, and the most of them to each side of a house. */
 const LENGTH = 2.4 * METER;
 const LENGTHS = 7;
@@ -138,8 +138,9 @@ export function* bankSteps(o: Omit<YardOptions, "color"> & { fronts: Fronted[]; 
     for (const deep of h.floor - ground(px, pz) > APRON_RISE * METER ? [] : APRON) {
       let done = false;
       for (const wide of [1, 0]) {
-        const [x, z] = at(0, a.hd + (deep / 2 - 0.05) * METER);
-        const b: Box = { x, z, yaw: a.yaw, hw: a.hw + wide * METER, hd: (deep / 2 + 0.05) * METER };
+        // (From the wall itself, under the eaves.)
+        const [x, z] = at(0, a.hd + ((deep - SET_BACK) / 2) * METER);
+        const b: Box = { x, z, yaw: a.yaw, hw: a.hw + wide * METER, hd: ((deep + SET_BACK) / 2) * METER };
         const f = sampleFootprint(ground, x, z, b.yaw, b.hw, b.hd, 3);
         if (h.floor - f.min > APRON_HIGH * METER || !free(b, own, h)) continue;
         done = true;

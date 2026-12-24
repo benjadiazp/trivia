@@ -32,6 +32,12 @@ export const BURY = 0.7;
 // A house may be dug this deep into a steep hill (m), and at most half its
 // own height: its back wall in the ground, the roof still over it.
 const DUG = 3;
+/**
+ * How far (m) a house's front wall and doorways may stand back from its
+ * box's edge, under eaves and arches (0.2-0.7 m in the models of 2026-12-24).
+ * On Rabá's slope of 0.8 the hill rises half a metre in between.
+ */
+export const SET_BACK = 0.8;
 /** One turned to face down the slope (townSlopes.ts) is dug in up to this share of its height: its door is on the open side, whatever the hill behind it. */
 export const DIG_SHARE = 0.62;
 /** Models whose own yard lies in the middle of the house (the open spots measured near the ground; `house-cla-m0`'s is paved with a pool, so none was measured). */

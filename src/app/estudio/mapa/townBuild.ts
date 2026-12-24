@@ -19,7 +19,7 @@ import { cityRiver } from "./cityRiver";
 import { COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
 import { fitToSlopeSteps, type Plot } from "./townSlopes";
-import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box } from "./townStanding";
+import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box, SET_BACK } from "./townStanding";
 import { bankSteps, homeBox, yardSteps, type Based, type Fronted, type Home } from "./townYards";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
@@ -193,11 +193,12 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const house = terraces && id.startsWith("house-");
         let floor = id === "city-gate" ? ground(x, z) : Math.max(f.mean, f.max - (big ? 1.5 : BURY) * METER);
         if (house && dig != null) {
-          // Its floor over the highest ground along its front wall (by the
+          // Its floor over the highest ground along its front wall, which
+          // stands back from its box's edge (by the edge, or by the
           // middle alone, a hill that rises to one side came up over the door
           // and over the near edge of its terrace, which then read as a loose
           // wall), or as low as it may be dug.
-          const lz = hd;
+          const lz = hd - SET_BACK * METER;
           const c = Math.cos(yaw);
           const s = Math.sin(yaw);
           let before = -Infinity;
