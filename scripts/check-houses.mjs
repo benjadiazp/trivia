@@ -9,6 +9,14 @@
 // Then every tableau, staged account and life-size step of the journeys
 // (tableaux.json, stageSpots.mjs, journeys.json) in its own year, in the towns round it: exits 1 when one of
 // its people or things is in a house, a yard wall or a great building.
+// The scenes told in code (tales.ts, gabaon.ts, babylon.ts, stages.ts) are
+// played here by that same code, a moment every half second, so that nobody
+// is checked where he stood before the code moved him.
+//
+// Not covered, their places being known only on the open map: Jericó's march
+// and its men (story.ts: round the walls as drawn, then into the town, as
+// Josué 6:20 has it) and the baptism (stages.ts: as far out as the river is
+// painted; its spot in stageSpots.mjs is checked).
 //
 // `--max N`: exits 1 when a town on a grid has more than N houses that reach
 // over 10 cm into another. Not part of check:mapa: it takes some seconds a year.
@@ -63,6 +71,45 @@ const heights = (r) => {
 const wide = heights(meta.regions.wide);
 const detail = heights(meta.regions.detail);
 const centers = Object.fromEntries(places.map((p) => [p.id, [p.lat, p.lon]]));
+
+// The scenes told in code draw on a canvas as they are made; nothing is painted here.
+globalThis.document ??= {
+  createElement: () => {
+    const nothing = new Proxy(function () {}, { get: (_, k) => (k === "width" ? 0 : nothing), apply: () => nothing, set: () => true });
+    return { width: 0, height: 0, getContext: () => nothing };
+  },
+};
+const { Scene } = await import("three");
+const { createTales } = await map("tales.ts");
+const { createGabaon } = await map("gabaon.ts");
+const { createBabylon } = await map("babylon.ts");
+const { createStages } = await map("stages.ts");
+const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("storyTimes.ts");
+/**
+ * Everyone and everything a scene told in code shows, on the ground `g`, as
+ * [who, x, z, half its size in metres, seconds]: once for each half metre it passes.
+ */
+const played = (e, scale, g) => {
+  const ctx = { scene: new Scene(), project: g.project, groundAt: g.groundAt, sound() {}, emit() {} };
+  const made = { tale: createTales, gabaon: createGabaon, babylon: createBabylon, stage: createStages }[e.type](ctx);
+  const part = e.scene ?? e.phase ?? e.stage;
+  const length = { tale: TALE_LENGTH, gabaon: GABAON_LENGTH, babylon: BABYLON_LENGTH, stage: STAGE_LENGTH }[e.type][part];
+  const out = new Map();
+  for (let t = 0; t <= length; t += 0.5) {
+    const { list } = e.type === "tale" || e.type === "gabaon" ? made.at(part, t, scale * METER, false) : made.at(part, t, false);
+    for (const o of list) {
+      if (o.visible === false) continue;
+      const [w, , d] = MODELS[o.model].meters;
+      const [x, z] = [o.position.x, o.position.z];
+      // A person's half is 0.3 m, whatever his model holds out; an animal's or a cart's, half its narrow side.
+      const half = (MODELS[o.model].anim ? 0.3 : Math.max(0.3, Math.min(w, d) / 2)) * (o.scale ?? 1);
+      const key = `${o.model},${Math.round((x / METER) * 2)},${Math.round((z / METER) * 2)}`;
+      if (!out.has(key)) out.set(key, [o.model, x, z, half, t]);
+    }
+  }
+  made.dispose();
+  return [...out.values()];
+};
 
 /** The boxes of the houses, in metres. */
 const boxesOf = (built) =>
@@ -203,6 +250,10 @@ for (const j of json("journeys").journeys ?? json("journeys"))
       for (const e of s.scene.effects ?? []) if (e.type === "inscription") scenes.push({ name: `${j.id} step ${i}`, year: s.year ?? s.around, t: e, spots: [["the altar", 0, 0]] });
     }
     for (const e of s.scene?.effects ?? []) {
+      if (e.type === "tale" || e.type === "gabaon" || e.type === "babylon" || (e.type === "stage" && e.scene !== "baptism")) {
+        scenes.push({ name: `${j.id} step ${i}, ${e.scene ?? e.phase ?? e.stage}`, year: s.year ?? s.around, t: {}, play: (g) => played(e, s.scene.scale ?? 1, g) });
+        continue;
+      }
       const t = e.type === "tableau" ? tableaux[e.id] : e.type === "stage" ? SPOTS[e.scene] : null;
       if (!t) continue;
       // (Who stands on a town's court is on a great building.)
@@ -214,10 +265,11 @@ let inside = 0;
 let towns = 0;
 for (const year of new Set(scenes.map((s) => s.year))) {
   const { g, eraOf, build } = yearOf(year);
-  const here = scenes.filter((s) => s.year === year).map((s) => ({ ...s, spots: s.spots.map(([who, x, z]) => [who, ...g.project(...degreesOf(s.t, [x, z]))]) }));
+  const here = scenes.filter((s) => s.year === year).map((s) => ({ ...s, spots: s.play?.(g) ?? s.spots.map(([who, x, z]) => [who, ...g.project(...degreesOf(s.t, [x, z])), 0.3]) }));
   for (const p of places) {
     const [px, pz] = g.project(p.lat, p.lon);
-    const near = here.filter((s) => Math.hypot(s.spots[0][1] - px, s.spots[0][2] - pz) < 4000 * METER);
+    // By anyone in it, not its first: a scene can go from town to town (Elías runs 26 km to Jezreel).
+    const near = here.map((s) => ({ ...s, spots: s.spots.filter(([, x, z]) => Math.hypot(x - px, z - pz) < 4000 * METER) })).filter((s) => s.spots.length);
     const era = near.length && eraOf(p);
     if (!era || era.razed) continue;
     const built = build(p, era);
@@ -225,22 +277,37 @@ for (const year of new Set(scenes.map((s) => s.year))) {
     const things = [
       ...boxesOf(built),
       ...built.blocks
-        .filter((k) => k.kind !== KIND.footing || k.h > 1.5 * METER)
+        // (Not what is walked on: a low footing, the paving of a court or a street.)
+        .filter((k) => (k.kind !== KIND.footing || k.h > 1.5 * METER) && !(k.kind === KIND.plain && k.h < 2 * METER && Math.min(k.w, k.d) > 8 * METER))
         .map((k) => ({ x: k.x / METER, z: k.z / METER, hw: k.w / METER / 2, hd: k.d / METER / 2, c: Math.cos(k.yaw), s: Math.sin(k.yaw), built: true })),
     ];
-    for (const s of near)
-      for (const [who, wx, wz] of s.spots) {
-        const hit = things.find((b) => {
+    const CELL = 25;
+    const cells = new Map();
+    for (const b of things) {
+      const r = Math.hypot(b.hw, b.hd) + 3;
+      // A long wall is in every cell its box could reach.
+      for (let i = Math.floor((b.x - r) / CELL); i <= (b.x + r) / CELL; i++)
+        for (let k = Math.floor((b.z - r) / CELL); k <= (b.z + r) / CELL; k++) cells.set(`${i},${k}`, [...(cells.get(`${i},${k}`) ?? []), b]);
+    }
+    for (const s of near) {
+      // One line for each kind of person and what he is in: an army passes in hundreds.
+      const hits = new Map();
+      for (const [who, wx, wz, half, t] of s.spots) {
+        const hit = cells.get(`${Math.floor(wx / METER / CELL)},${Math.floor(wz / METER / CELL)}`)?.find((b) => {
           if (s.t.floor && b.built) return false;
           const dx = wx / METER - b.x;
           const dz = wz / METER - b.z;
-          // 0.3 m: a body's half.
-          return Math.abs(dx * b.c - dz * b.s) < b.hw + 0.3 && Math.abs(dx * b.s + dz * b.c) < b.hd + 0.3;
+          return Math.abs(dx * b.c - dz * b.s) < b.hw + half && Math.abs(dx * b.s + dz * b.c) < b.hd + half;
         });
         if (!hit) continue;
-        inside++;
-        console.error(`${s.name} (${year}): ${who} stands in a ${hit.built ? "wall or building" : "house"} of ${p.id}`);
+        const key = `${who} stands in a ${hit.built ? "wall or building" : "house"} of ${p.id}`;
+        hits.set(key, [...(hits.get(key) ?? []), t === undefined ? "" : `${t} s, ${Math.round((wx - px) / METER)} m east and ${Math.round((pz - wz) / METER)} m north of its middle`]);
       }
+      for (const [what, when] of hits) {
+        inside++;
+        console.error(`${s.name} (${year}): ${what}${when[0] && ` (at ${when[0]}${when.length > 1 ? `, and ${when.length - 1} places more` : ""})`}`);
+      }
+    }
   }
 }
 console.log(`\n${scenes.length} scenes, against ${towns} towns near them: ${inside ? `${inside} of their people or things are in a house, a wall or a building` : "nobody in a house, a wall or a building"}`);

@@ -63,7 +63,7 @@ const BARE: Record<StageScene, [x: number, z: number, r: number][]> = {
   chariot: Array.from({ length: 11 }, (_, i): [number, number, number] => [0, -46 + i * 8, 7.5]),
   // His way down the bank and back, clear of the reeds.
   baptism: [[0, 15, 13]],
-  lazarus: [[0, -0.5, 4], [0, 4, 6], [0, 9, 5]],
+  lazarus: [[0, -4.5, 4], [0, -0.5, 4], [0, 4, 6], [0, 9, 5]],
   gethsemane: [[0, 1, 6.5], [-14, -9, 4]],
   golgotha: [[0, 0, 5], [TOMB[0], TOMB[1] - 6, 7], [TOMB[0], TOMB[1], 4]],
 };
@@ -236,7 +236,14 @@ const rockTomb = (reach: (a: number) => number, angles: number[], w: number, h: 
     [-w * 0.66, -0.2, -0.6, 2, 1.3, 1.8, 4],
     [w * 0.64, -0.2, -0.4, 1.6, 1, 1.7, 5],
     ...rough,
-  ].map(([x, y, z, a, b, d, s]) => paint(boulder(a, b, d, s).translate(x, y, z), ROCK, (px, py, pz) => 0.88 + 0.08 * Math.sin(py * 7 + px) + 0.05 * Math.sin(px * 11 + pz * 9)));
+  ].map(([x, y, z, a, b, d, s]) =>
+    paint(boulder(a, b, d, s).translate(x, y, z), ROCK, (px, py, pz) => {
+      // The rock behind reaches into the passage: dark there, as its walls are
+      // (in full light it was a pale panel inside the right of the mouth).
+      const out = pz > -4.6 && pz < -0.5 ? smooth(1.6, 2, Math.hypot(px, py - MOUTH)) : 1;
+      return (0.88 + 0.08 * Math.sin(py * 7 + px) + 0.05 * Math.sin(px * 11 + pz * 9)) * mix(0.015, 1, out);
+    })
+  );
   return merged([g.toNonIndexed(), ...lumps]);
 };
 const turn = (n: number) => Array.from({ length: n }, (_, i) => (i / n) * Math.PI * 2);
@@ -462,7 +469,11 @@ export function createStages(ctx: StageContext) {
       const back = smooth(J.under, J.below, t) * (1 - smooth(J.rise, J.up, t));
       put(scene, next(), p.x - back * 0.95, p.z, p.heading ?? (t < J.up ? -Math.PI / 2 : -Math.PI * 0.72), wadeAt(p.z) + back * 0.2, undefined, back > 0.001 ? [-back * 1.2, 0] : undefined);
       const juan = put(scene, next(), 0.36, 0.55, Math.PI + 0.35, DEEP);
-      if (t > J.under - 0.3 && t < J.up) juan.clip = bowing(J.under - 0.3, t);
+      // His arms out to him and leaning over him, from laying him back till he
+      // stands again: bowing, they hung at his sides.
+      const holds = smooth(J.under - 0.6, J.under + 0.2, t) * (1 - smooth(J.up - 0.2, J.up + 0.6, t));
+      if (holds > 0.3 && has(juan, "carry")) juan.clip = { name: "carry", start: 9 };
+      juan.tilt = holds > 0 ? [0.5 * holds, 0] : undefined;
       BANK.forEach(([, x, z, size], i) => {
         put(scene, next(), x, SHORE + z, i * 1.3).scale = size;
       });
@@ -737,6 +748,7 @@ export function createStages(ctx: StageContext) {
 
   const out = new THREE.Vector3();
   let mourners: ModelInstance[] | null = null;
+  let alone: ModelInstance[] | null = null;
   return {
     /** Its meshes, hidden until its steps (their pipelines warmed ahead: scene.ts warmLater). */
     group,
@@ -759,6 +771,9 @@ export function createStages(ctx: StageContext) {
       setFill(scene, t);
       // Nothing of him, nor his name tag, while he is still inside.
       if (scene === "lazarus" && t < L.out - 0.5) return { list: (mourners ??= list.slice(0, -1)), night: 0 };
+      // Wholly under the water nothing shows of Jesús, and his name alone on it
+      // read as somebody apart from Juan: it goes under and comes up with him.
+      if (scene === "baptism" && t > J.below - 0.15 && t < J.rise + 0.15) return { list: (alone ??= list.slice(1)), night: 0 };
       return { list, night: 0 };
     },
     /**

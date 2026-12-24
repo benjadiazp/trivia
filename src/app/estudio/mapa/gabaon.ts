@@ -96,7 +96,9 @@ const FLIGHT_WAY: LatLon[] = [
   AYALON,
   [31.8, 34.995],
   [31.76, 34.97],
-  [31.725, 34.95],
+  // Clear of Maquedá's houses, east of it: the rout ran through them.
+  [31.735, 34.9615],
+  [31.725, 34.952],
   AZECA,
 ];
 // Josué on the slope below Bet-Horón Baja, over the valley of Ayalón (Perspicacia «Ayalón»: he was probably near that plain).
@@ -110,10 +112,7 @@ const CAMP_BEARINGS = [120, 160, 200, 240, 280];
 class Way {
   xz: [number, number][];
   lengths = [0];
-  constructor(
-    lls: LatLon[],
-    private g: GabaonContext
-  ) {
+  constructor(lls: LatLon[], g: GabaonContext) {
     this.xz = lls.map(([a, b]) => g.project(a, b));
     for (let i = 1; i < this.xz.length; i++) this.lengths.push(this.lengths[i - 1] + Math.hypot(this.xz[i][0] - this.xz[i - 1][0], this.xz[i][1] - this.xz[i - 1][1]));
   }

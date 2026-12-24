@@ -720,3 +720,44 @@ Cost (PC, uncapped, against the build before): a story step playing 0, +0.1,
 -0.6 ms a frame and +16 MB of GPU memory; Jerusalén's street +0.4, -0.1 ms. It
 was +0.4 ms in the story while the names were looked for every frame: in a
 crowd somebody is always out of the picture, so the looking never ended.
+
+### Staged moments, wave 10 (2026-12-24)
+
+- **Weak moments staged again.** Nazaret: the crowd walks Jesús to the crag,
+  he comes back through it along an open lane, seen from the front (Lucas
+  4:29, 30). Baptism: Juan's arms hold Jesús (`carry` held, tilted); while he is
+  wholly under, his name goes with him. Abrán kneels by the altar, his staff off
+  his face; Abrahán's tamarisk is a sapling (0.2). Meribá: the camp lights no
+  fire within 45 m of a tableau (`camp.ts` `lightFires`). Lázaro: the stone
+  behind the passage is dark and no grass grows inside. The writing on the wall:
+  the king, the letters and Daniel in one shot. Amalec: a shot of Josué ahead of
+  his men. Galeed: the cairn is broad and tumbled, Lea out from under the card.
+  Jonás falls 5 units from the side, not 7.5, and the shot follows him.
+- **New.** Jacob: Sucot (Génesis 33:17), the field and the altar at Siquem
+  (33:18-20), Raquel's pillar (35:16-20), Isaac at Mamré (35:27). Pablo:
+  Cesarea (Hechos 27:1, 2), Sidón (27:3), Bellos Puertos (27:9-12), Malta's
+  fire (28:1-3), Puteoli (28:13, 14). Not told by the Bible: how many people,
+  what they wear, the meal at Puteoli.
+- **Tools.** `+fire`: sticks, with flames only while the step plays (a
+  `seek` shows none); no smoke, whose puffs show as squares so near. The
+  fields' own trees (`farmland.ts`) now stay out of a tableau's `bare` too:
+  an olive's leaf had hung before the lens at Siquem.
+- **`npm run check:casas` plays the scenes told in code** (`tales.ts`,
+  `gabaon.ts`, `babylon.ts`, `stages.ts`) every 0.5 s. Left out, because the
+  place is known only on the drawn map: Jericó's march (it follows the walls as
+  drawn) and how far out in the river the baptism is. It found, and these were
+  moved: Gabaón's rout through Maquedá's houses, the end of Elías's run
+  inside Jezreel, and Babilonia's troops and Persians in houses and walls.
+- **Left bare.** Mahanaim and Penuel (angels, a wrestling clip), Pablo's ship
+  steps, Malta's viper and wreck (no models).
+- **Every thing of a kind is drawn.** A tableau with several `+seat` showed only
+  the last (one mesh a name); each has its own mesh now.
+- **Cost** (draws / M tris, 1280×720, the same seconds before and after):
+  Nazaret 168-203 / 2.7-3 to 172-236 / 2.7-2.9; Amalec 60-95 / 1.2-2.6 to
+  60-101 / 1.2-2.7; Galeed and Meribá the same; the writing 48-73 / 1.1-1.3 to
+  67-90 / 1.3-2.0 (the king and the hall are in the shot now). The new steps:
+  46-70 / 0.4-1.1 at sea, 99-113 at Sucot, 129-167 / 2-2.3 at Raquel and Mamré,
+  108-210 / 1.8-2.8 at Puteoli and Cesarea.
+- **Flames against the sky blow out to white, hard-edged patches** (`webgpu/vfx.ts`
+  or the post-processing; the cause was not looked for). At Malta the camera
+  stands higher, so the ground is behind the fire.

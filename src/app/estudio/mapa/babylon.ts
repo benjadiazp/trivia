@@ -478,6 +478,8 @@ export type BabylonContext = {
   scene: THREE.Scene;
   project: (lat: number, lon: number) => XZ;
   groundAt: (x: number, z: number) => number;
+  /** The same on the palace's court and the Vía Procesional, paved over the ground (towns.ts surfaceAt). */
+  floorAt?: (x: number, z: number) => number;
   sound: (name: StorySound, volume?: number) => void;
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
   note?: (text: string | null) => void;
@@ -830,10 +832,11 @@ export function createBabylon(ctx: BabylonContext) {
   const settle = (list: ModelInstance[]) => list.forEach((m) => (m.position.y = ctx.groundAt(m.position.x, m.position.z)));
 
   // The way of the troops: down the riverbed from north of the wall, then
-  // up through the gate on the quay by the palace, into its court.
+  // up through the gate on the quay by the palace, into its court, south of the hall.
+  const COURT_END: XZ = [HALL[0] + 34, 626];
   const wayLocal: XZ[] = [];
   for (let y = 1500; y >= 660; y -= 40) wayLocal.push([riverX(y), y]);
-  wayLocal.push([riverX(620) + 20, 620], PALACE_GATE, [PALACE_GATE[0] + 40, 622], [HALL[0] + 20, 624], [HALL[0] + 34, 640]);
+  wayLocal.push([riverX(620) + 20, 620], PALACE_GATE, [PALACE_GATE[0] + 40, 622], [HALL[0] + 20, 624], COURT_END);
   const way = wayLocal.map(([x, y]) => world(x, y));
   const wayLen: number[] = [0];
   for (let i = 1; i < way.length; i++) wayLen.push(wayLen[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
@@ -856,7 +859,7 @@ export function createBabylon(ctx: BabylonContext) {
   };
   // In the bed, its ground; on the quay and in the court, the ground there.
   const riverPlan = cityRiver(PLAN, ERA.walls, ctx.project);
-  const standOn = (x: number, z: number) => ctx.groundAt(x, z) + (riverPlan.inRiver(x, z) ? 0.15 * METER : 0);
+  const standOn = (x: number, z: number) => (riverPlan.inRiver(x, z) ? ctx.groundAt(x, z) + 0.15 * METER : Math.max(ctx.groundAt(x, z), ctx.floorAt?.(x, z) ?? -Infinity));
   // The head of the column at t (world units along the way).
   const headAt = (stage: BabylonStage, t: number) =>
     stage === "wade" ? smooth(WADE_T.start, WADE_T.end, t) * (gateAlong + 30 * METER) : stage === "taken" ? gateAlong + 30 * METER + smooth(0, 9, t) * (total - gateAlong) : 0;
@@ -867,20 +870,37 @@ export function createBabylon(ctx: BabylonContext) {
       const row = Math.floor(i / 4);
       const col = (i % 4) - 1.5;
       const d = head - row * gap;
-      // Once in the court they spread out (taken).
       const p = along(d);
-      const spread = stage === "taken" ? smooth(4, 12, t) : 0;
-      const across = col * 1.6 * METER * (1 + spread * 6);
+      const across = col * 1.6 * METER;
       let x = p.x + Math.cos(p.yaw) * across;
       let z = p.z - Math.sin(p.yaw) * across;
-      if (spread > 0 && d > gateAlong) {
-        // Through the court and on toward the streets east of the palace.
-        const k = spread * ((i % 7) / 7);
-        x += k * 160 * METER;
-        z += (((i * 13) % 9) - 4) * k * 25 * METER;
+      let yaw = p.yaw;
+      if (stage === "taken" && t > 4) {
+        if (i % 3 === 0) {
+          // One in three holds the court, between the hall and the houses south of it.
+          const k = smooth(4, 10 + (i % 5) * 0.4, t);
+          const [cx, cz] = world(-150 + ((i * 37) % 75), 608 + ((i * 13) % 22));
+          x += (cx - x) * k;
+          z += (cz - z) * k;
+        } else {
+          // The others go on out of it to the Vía Procesional, and along it both
+          // ways: straight on to the east they ran through the houses.
+          const north = i % 2 ? 1 : -1;
+          const lane = north * (3 + (i % 4) * 1.4);
+          const turn = lane - COURT_END[0];
+          const go = smooth(5 + row * 0.08, 14.5, t) * (turn + 145 - row * 4.5);
+          const u = Math.min(1, go / turn);
+          const past = Math.max(0, go - turn);
+          const [ex, ez] = world(COURT_END[0] + u * turn, COURT_END[1] + north * past);
+          const k = smooth(5, 7, t);
+          x += (ex - x) * k;
+          z += (ez - z) * k;
+          if (past > 0) yaw = north > 0 ? Math.PI : 0;
+          else if (go > 0.5) yaw = Math.PI / 2;
+        }
       }
       m.position.set(x, standOn(x, z), z);
-      m.yaw = p.yaw + Math.sin(i * 1.7) * 0.08;
+      m.yaw = yaw + Math.sin(i * 1.7) * 0.08;
     });
   };
 
@@ -974,14 +994,15 @@ export function createBabylon(ctx: BabylonContext) {
     // The guards of the palace: at its gate, then standing aside (Jeremías 51:30).
     guards.forEach((m, i) => {
       const [x, z] = world(PALACE_GATE[0] + 20 + (i % 4) * 6, PALACE_GATE[1] + (i < 4 ? 12 : -12));
-      m.position.set(x, ctx.groundAt(x, z), z);
+      m.position.set(x, standOn(x, z), z);
       m.yaw = stage === "taken" ? Math.PI / 2 + smooth(2, 5, t) * Math.PI : -Math.PI / 2;
     });
     if (stage === "dawn")
-      // Persians at the palace and along the Vía Procesional.
+      // Persians at the palace and along the Vía Procesional, on its paving and
+      // the court's: its edges and the court's south side have houses against them.
       army.slice(0, 40).forEach((m, i) => {
-        const [x, z] = world(i < 20 ? -10 + (i % 2) * 20 : HALL[0] - 60 + (i - 20) * 6, i < 20 ? 760 - (i >> 1) * 40 : 600);
-        m.position.set(x, ctx.groundAt(x, z), z);
+        const [x, z] = world(i < 20 ? -7 + (i % 2) * 14 : HALL[0] - 60 + (i - 20) * 6, i < 20 ? 760 - (i >> 1) * 40 : 612);
+        m.position.set(x, standOn(x, z), z);
         m.yaw = i < 20 ? (i % 2 ? -Math.PI / 2 : Math.PI / 2) : 0;
       });
   };
