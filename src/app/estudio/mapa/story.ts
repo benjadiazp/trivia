@@ -123,7 +123,7 @@ export type StoryContext = {
   /** The same on what a town built there: its courts, steps and platforms (towns.ts surfaceAt). */
   floorAt?: (x: number, z: number) => number;
   /** Whether those great buildings are drawn yet (tableau.ts). */
-  courtDrawn?: () => boolean;
+  courtDrawn?: (x: number, z: number) => boolean;
   /** Whether a river is painted there. */
   inRiver?: (lat: number, lon: number) => boolean;
   /** Weathered limestone (webgpu/materials.ts), for the staged tombs. */

@@ -2179,7 +2179,7 @@ export async function createMapScene(
       return Math.max(groundXZ(x, z), at(x, z));
     },
     floorAt: (x, z) => towns.surfaceAt(x, z),
-    courtDrawn: () => towns.courtsDrawn(),
+    courtDrawn: (x, z) => towns.courtsDrawn(x, z),
     inRiver: (lat, lon) => land.inRiver(lat, lon),
     rock: () => gpu.rockNodeMaterial() as unknown as THREE.Material,
     brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },

@@ -318,6 +318,8 @@ export function createTowns(ctx: TownContext) {
   const BLOCKS_REACH = 3;
   const BLOCKS_WITHIN = 2;
   let blocksOf = new Set<Built>();
+  /** What `courtsDrawn` last looked at. */
+  const courts = { mesh: null as THREE.Mesh | null, drawn: false, since: 0 };
   let blocksTask: WorkHandle | null = null;
   const focusTo = (b: Built) => (focus ? Math.hypot(b.center[0] - focus.x, b.center[1] - focus.z) : 0);
   function* blocksSteps(next: Built[], pause: () => void): Generator<unknown, () => void, undefined> {
@@ -1106,15 +1108,25 @@ export function createTowns(ctx: TownContext) {
     onModels(fn: (models: ModelInstance[]) => void) {
       onChange = fn;
     },
-    /** Whether the great buildings' courts and platforms are drawn: hidden while their pipelines are made (sceneWarm.ts), though `surfaceAt` knows them. */
-    courtsDrawn() {
+    /**
+     * Whether the courts and platforms at a place are drawn. `surfaceAt` knows
+     * them before: the mesh may still be the last place's great buildings
+     * (`blocksOf`), or hidden while its pipeline is made (sceneWarm.ts).
+     */
+    courtsDrawn(x: number, z: number) {
       const mesh = monuments.mesh();
       if (!mesh || !group.visible || !mesh.visible) return false;
-      const data = (mesh.material as THREE.Material).userData;
-      // (asyncPipelines.ts tells; after 4 s it is taken for drawn whatever it says.)
-      data.askedAt ??= performance.now();
-      if (!data.drawnOnce) data.drawnFirst ??= () => (data.drawnOnce = true);
-      return !!data.drawnOnce || performance.now() - data.askedAt > 4000;
+      if (built.some((b) => !blocksOf.has(b) && Math.hypot(x - b.center[0], z - b.center[1]) < 3000 * METER)) return false;
+      if (mesh !== courts.mesh) {
+        // The first one, or the first after none: its pipeline may be still to make.
+        if (!mesh.userData.warmed || !courts.mesh) {
+          Object.assign(courts, { drawn: false, since: performance.now() });
+          (mesh.material as THREE.Material).userData.drawnFirst = () => (courts.drawn = true); // asyncPipelines.ts
+        }
+        courts.mesh = mesh;
+      }
+      // (After 4 s it is taken for drawn, whatever asyncPipelines.ts says.)
+      return courts.drawn || performance.now() - courts.since > 4000;
     },
     /** The blocks built now (great buildings drawn in code, pools): the name tags find them here (inspect.ts). */
     blocks: () => built.flatMap((b) => b.blocks),

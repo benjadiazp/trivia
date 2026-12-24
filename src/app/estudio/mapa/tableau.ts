@@ -44,7 +44,7 @@ type Context = {
   /** The same, on a town's courts, steps and platforms (towns.ts surfaceAt). */
   floorAt?: (x: number, z: number) => number;
   /** Whether those are drawn yet: their heights are known a second or two before. */
-  courtDrawn?: () => boolean;
+  courtDrawn?: (x: number, z: number) => boolean;
   rock?: () => THREE.Material;
   brook?: () => { water: THREE.Material; bed: THREE.Material };
 };
@@ -398,7 +398,7 @@ export function createTableaux(ctx: Context) {
   const footing = (t: Tableau, f: ReturnType<typeof frameOf>) => {
     if (!t.floor) return { on: ground, built: true };
     const [mx, mz] = f.xz(0, 0);
-    const built = (ctx.courtDrawn?.() ?? true) && (ctx.floorAt?.(mx, mz) ?? -Infinity) > ground(mx, mz) + 5 * METER;
+    const built = (ctx.courtDrawn?.(mx, mz) ?? true) && (ctx.floorAt?.(mx, mz) ?? -Infinity) > ground(mx, mz) + 5 * METER;
     const height = ground(mx, mz) + t.floor * METER;
     return { on: (x: number, z: number) => (built ? Math.max(ground(x, z), ctx.floorAt!(x, z)) : height), built };
   };

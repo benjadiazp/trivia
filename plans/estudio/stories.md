@@ -667,8 +667,9 @@ which makes one at a time.
   `prefer` and `ahead` ask for them. A tableau marks a thing the shot is close
   to with `"first": true` (Zaqueo's tree: its full model is read first).
 - **Names** wait until their person has been drawn (`scene.ts` `nameStory`).
-- **The temple**: who stands in a court waits until the great buildings have
-  really been drawn (`towns.ts` `courtsDrawn`).
+- **The temple**: who stands in a court waits until that town's great
+  buildings are the ones drawn (`towns.ts` `courtsDrawn`): their heights are
+  known before, while the last place's are still shown or the shader is made.
 - **The white ground** was two faults: the coarser map left its hole for fine
   tiles whose shader was still being made (~1 s), and camera and people were
   set on the fine heights while the coarse map was drawn, so it was seen from
@@ -678,7 +679,9 @@ which makes one at a time.
   card leaves free and opens the view up to 1.45 times (`cinema.ts` `covered`).
   Not in Cine, nor on desktop.
 - **Nínive**: tableau `ninive`, Jonás and 20 Ninevites, some on their knees.
-- **Names of who sits, kneels or lies** are over the body (`gaze.ts` `bodyOf`).
+- **Names of who sits, kneels or lies** are over the body (`gaze.ts` `bodyOf`):
+  for who lies, over the waist, not the feet. Under the water at the baptism
+  that is still some 1.7 m of body away from Juan.
 
 Seconds from the cut to the person's first frame, first story in a fresh tab:
 
