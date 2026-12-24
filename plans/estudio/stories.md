@@ -792,3 +792,16 @@ crowd somebody is always out of the picture, so the looking never ended.
   `waterLevel`): in a storm it was under them.
 - **`npm run check:casas`** also looks that whoever a boat carries stands in the
   hull, on its planks. It fails with the old deck height.
+- **A fresh viewer found, left:** Malta's ship is whole and the viper cannot be
+  seen; the great fish is a smooth dark shape and the swallowing does not read;
+  Jesús asleep is behind a plank of the stern and no water fills the boat; the
+  headwind at Cnido is only told by the line on the screen; no town at Cnido
+  or Siracusa, no port at Regio; the ropes at Cauda look stiff; bodies end in a
+  hard cut at the Jordán's water; rain rings lie on hulls and in the air
+  beside them (`webgpu/weather.ts`).
+- **`window.mapa.seek` in a storm** (a testing tool): the sea runs on and the
+  camera stays, so a close shot of a ship can end under a wave. Look at these
+  steps while they play.
+- **Cost** (draws / M tris, 1280×720): the ship steps 49-109 / 0.5-0.9, the bare
+  map at Mira and Cauda before 175 / 1.7 and 28 / 0.4; Malta 65 / 0.6 to 67 /
+  0.7; the baptism, the lake and Jonás the same as before.

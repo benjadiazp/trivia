@@ -323,3 +323,7 @@ map went a little sideways, its wake and the cut in the waves off its line.
 function gathers the mainsail up to its yard (`ModelInstance.sail` = 1 on a
 merchant ship); the foresail stays set, because in the model it runs into the
 stem.
+
+A boat put back a few metres (a step played again) kept its track, which
+doubled on itself: from above its arms were a net of crossed lines. `wakes.ts`
+now starts the track again when a boat has gone astern.

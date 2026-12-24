@@ -95,7 +95,8 @@ const hash = (i: number, s: number) => {
 const atMast = (along: number, across: number) => Math.abs(across) < 2 && along > -0.7 && along < 2.2;
 /**
  * Who stands where on her deck. `first`: those with a part in the scene; then
- * others on the free places of the waist, no two within 80 cm. Faces are from
+ * others on the free places of the waist, no two within 80 cm, and room round
+ * the first: closer, the camera took them for one body. Faces are from
  * the bow to the left.
  */
 function crowd(first: Post[], n: number, face: (along: number, across: number) => number, seed: number): Post[] {
@@ -103,7 +104,7 @@ function crowd(first: Post[], n: number, face: (along: number, across: number) =
   for (let i = 0; all.length < first.length + n && i < 900; i++) {
     const along = -7.4 + hash(i, seed) * 13.4;
     const across = (hash(i, seed + 1) - 0.5) * 5.4;
-    if (atMast(along, across) || all.some((p) => Math.hypot(p.along - along, p.across - across) < 0.8)) continue;
+    if (atMast(along, across) || all.some((p, k) => Math.hypot(p.along - along, p.across - across) < (k < first.length ? 1.3 : 0.8))) continue;
     const k = all.length - first.length;
     all.push({ model: OTHERS[k % OTHERS.length], along, across, face: face(along, across) + (hash(i, seed + 2) - 0.5) * 0.9, clip: k % 5 === 1 ? "talk" : undefined });
   }
@@ -136,8 +137,9 @@ export const ABOARD: Record<VoyageScene, Post[]> = {
     () => 0,
     53,
   ),
-  siracusa: crowd([...three(2.9, 2.6, LEFT, ["talk", undefined, undefined]), { model: "centurion", along: 5.2, across: 2.2, face: LEFT }], 13, (_, across) => (across > 0 ? LEFT : 0.5), 59),
-  regio: crowd([...HELM, ...three(5.4, 0.6, 0, ["point", undefined, "look"]), { model: "centurion", along: 3.6, across: 2, face: 0 }], 24, () => 0, 61),
+  // At the rail toward the open sea, the shore behind them.
+  siracusa: crowd([...three(2.9, -2.6, RIGHT, ["talk", undefined, undefined]), { model: "centurion", along: 5.2, across: -2.2, face: RIGHT }], 13, (_, across) => (across > 0 ? LEFT : -0.5), 59),
+  regio: crowd([...HELM, ...NAMED.map((model, i): Post => ({ model, along: 5.4 - i * 0.2, across: [0.3, 1.5, -0.9][i], face: 0, clip: ["point", undefined, "look"][i] })), { model: "centurion", along: 3.6, across: 2, face: 0 }], 24, () => 0, 61),
 };
 
 /** The small boat between the ships at Mira and from the shore at Siracusa: who is in it. */
