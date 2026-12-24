@@ -939,6 +939,7 @@ function quarry(level: number) {
     const beside = THREE.MathUtils.smoothstep(z, 0, 1.6) * THREE.MathUtils.smoothstep(u, 0.3, 1.05) * 2.7;
     return 1.12 - 0.07 * (z + 1) - out * (0.6 + 0.25 * u * u) - beside + (out > 0.1 ? 0.1 * Math.sin(x * 1.3 + z * 0.8) : 0);
   };
+  const heapFrom = b.pos.length;
   for (let r = 0; r + 1 < rows.length; r++)
     for (let c = 0; c < cols; c++) {
       const x0 = -W + 0.2 + (c * (2 * W - 0.4)) / cols;
@@ -946,6 +947,20 @@ function quarry(level: number) {
       const p = (x: number, z: number) => [x, heap(x, z), z];
       b.face(p(x0, rows[r]), p(x0, rows[r + 1]), p(x1, rows[r + 1]), p(x1, rows[r]), rows[r + 1] <= lip ? pick(["#b3a17c", "#b8a681"]) : pick(worn));
     }
+  const heapTo = b.pos.length;
+  const built = () => {
+    const parts = part(b);
+    // The masonry lays earth on what faces up and coursed stone on what is
+    // steep, which the heap's sides are: a dry-stone wall down the hill. Its
+    // normals are turned up to say it is loose ground all over (the light
+    // doesn't read them: the material is flat-shaded).
+    const n = parts[0].geometry.getAttribute("normal");
+    for (let i = heapFrom / 3; i < heapTo / 3; i++) {
+      const v = new THREE.Vector3(n.getX(i) * 0.3, 1, n.getZ(i) * 0.3).normalize();
+      n.setXYZ(i, v.x, v.y, v.z);
+    }
+    return parts;
+  };
   // Its toe and its sides too, where the slope falls faster than the heap.
   const edge = W - 0.2;
   const toe = rows[rows.length - 1];
@@ -960,7 +975,7 @@ function quarry(level: number) {
   block(-4.6, 0.3, 1.9, 0.9, 0.8);
   block(-4.4, 0.35, 1.5, 0.8, 0.7, 0.8);
   block(2.6, 0.2, 2, 0.95, 0.85);
-  if (level === 2) return part(b);
+  if (level === 2) return built();
   block(-2.1, 1.1, 1.5, 0.8, 0.72);
   for (const x of [-1.9, -1.35, -0.85]) b.box(x, heap(x, 1.5) - 0.02, 0.85, x + 0.16, heap(x, 1.5) + 0.14, 2.15, "#7a5f3f");
   if (level === 0) {
@@ -972,7 +987,7 @@ function quarry(level: number) {
       b.box(x, heap(x, z) - 0.2, z, x + s * 1.5, heap(x, z) + s * 0.6, z + s, pick(fresh), 0.08);
     }
   }
-  return part(b);
+  return built();
 }
 
 /**
