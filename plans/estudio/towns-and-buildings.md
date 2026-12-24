@@ -529,7 +529,9 @@ Heights near the camera are drawn 1.5 times the true ones; each is marked.
   (`bringWalls`, `bringMonuments`). The streets are painted one frame later.
   Longest frame round the swap, old / new, card at 34-60 %: Babilonia
   138-140 / 72 and under 70 ms; Jerusalén under 70 / 80 and under 70. Phone
-  size: Babilonia 138-139 / under 70 ms.
+  size: Babilonia 138-139 / under 70 ms. Later, away from the swap, both builds
+  have a stray frame of 100-146 ms now and then with next to no script in it
+  (new: 146 at 9.3 s and 109 at 8.6 s; old: 136 at 0.4 s, 100 at 11.7 s).
 - **Great models with their town**: their files are asked for when the town is
   sent to be built (`bringGreat`), its houses' when it comes back
   (`bringTown`). Fresh page, seconds from the start of the flight, two openings
@@ -537,9 +539,10 @@ Heights near the camera are drawn 1.5 times the true ones; each is marked.
   4.3; first houses in Babilonia 5.4, 4.9 / 4.4, 4.4 and Capernaúm 4.0, 3.8 /
   3.3, 3.0.
 - **No far stand-in** for the platform or ziggurat of a town over 30 km away:
-  from 20 and 31 km the pictures with and without them can't be told apart (the
-  Temple's platform is some 17 pixels there, under the town's name).
-- **Trodden ground**: every house lays a ragged patch 11 m round into the
+  hidden and shown from the same cameras, the Temple's platform is plain at 10
+  km; at 20 and 31 km it is a pale spot some 10 pixels wide, half of it under
+  the town's name and dot.
+- **Trodden ground**: every house lays a ragged patch 17 m round into the
   roads' near mask (kind 5, as the hamlets' houses), a shade off the streets.
   The mask's quads are now in typed arrays (Babilonia has some 25,000).
 - **Fewer lanes** in the grown towns (`townPlan.ts` LANE_EVERY and the rest):

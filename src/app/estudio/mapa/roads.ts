@@ -50,8 +50,8 @@ const LINE = 1.2;
 const NEAR_WIDTH = 2048;
 /** A road's half width on the ground, in metres, by kind. */
 const HALF_M = { paved: 3.5, dirt: 3, track: 1.6, path: 2.1 };
-/** How far round a house's middle the ground is trodden bare (world units: 11 m). */
-const HOUSE_GROUND = 11 * 0.0001;
+/** How far round a house's middle the ground is trodden bare (world units: 17 m, so that those of a row and of the next one meet). */
+const HOUSE_GROUND = 17 * 0.0001;
 
 export const roadUniforms = {
   roadMask: { value: null as THREE.Texture | null },
