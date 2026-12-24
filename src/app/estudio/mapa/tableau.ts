@@ -20,7 +20,9 @@
 // mound made here). `path` with `t`: the water runs down it between those
 // seconds. `floor` (of the tableau): they stand on what the town built there
 // (the temple's court), so many metres over the ground at the middle: the shots
-// aim there, and nobody is shown, until the town has come.
+// aim there, and nobody is shown, until the town has come. `first`: its model is
+// asked for with those of the people the step names (Zaqueo hung in the air
+// till his tree came).
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
@@ -30,7 +32,7 @@ import { MODELS, type ModelInstance } from "./models";
 import { METER } from "./units";
 import { floatShip } from "./water";
 
-type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean };
+type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
 type Tableau = { at: [number, number]; facing: number; bare: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 
@@ -41,6 +43,8 @@ type Context = {
   standAt?: (x: number, z: number) => number;
   /** The same, on a town's courts, steps and platforms (towns.ts surfaceAt). */
   floorAt?: (x: number, z: number) => number;
+  /** Whether those are drawn yet: their heights are known a second or two before. */
+  courtDrawn?: () => boolean;
   rock?: () => THREE.Material;
   brook?: () => { water: THREE.Material; bed: THREE.Material };
 };
@@ -394,7 +398,7 @@ export function createTableaux(ctx: Context) {
   const footing = (t: Tableau, f: ReturnType<typeof frameOf>) => {
     if (!t.floor) return { on: ground, built: true };
     const [mx, mz] = f.xz(0, 0);
-    const built = (ctx.floorAt?.(mx, mz) ?? -Infinity) > ground(mx, mz) + 5 * METER;
+    const built = (ctx.courtDrawn?.() ?? true) && (ctx.floorAt?.(mx, mz) ?? -Infinity) > ground(mx, mz) + 5 * METER;
     const height = ground(mx, mz) + t.floor * METER;
     return { on: (x: number, z: number) => (built ? Math.max(ground(x, z), ctx.floorAt!(x, z)) : height), built };
   };
@@ -603,6 +607,9 @@ export function createTableaux(ctx: Context) {
   };
   return {
     group,
+    /** The models of its cast, whether there yet or not. */
+    models: (id: string) => people(TABLEAUX[id]).map((c) => c.model),
+    first: (id: string) => people(TABLEAUX[id]).filter((c) => c.first).map((c) => c.model),
     at(id: string, s: number) {
       const t = TABLEAUX[id];
       const f = frameOf(t, ctx.project);

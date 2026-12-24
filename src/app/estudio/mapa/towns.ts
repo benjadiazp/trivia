@@ -1106,6 +1106,16 @@ export function createTowns(ctx: TownContext) {
     onModels(fn: (models: ModelInstance[]) => void) {
       onChange = fn;
     },
+    /** Whether the great buildings' courts and platforms are drawn: hidden while their pipelines are made (sceneWarm.ts), though `surfaceAt` knows them. */
+    courtsDrawn() {
+      const mesh = monuments.mesh();
+      if (!mesh || !group.visible || !mesh.visible) return false;
+      const data = (mesh.material as THREE.Material).userData;
+      // (asyncPipelines.ts tells; after 4 s it is taken for drawn whatever it says.)
+      data.askedAt ??= performance.now();
+      if (!data.drawnOnce) data.drawnFirst ??= () => (data.drawnOnce = true);
+      return !!data.drawnOnce || performance.now() - data.askedAt > 4000;
+    },
     /** The blocks built now (great buildings drawn in code, pools): the name tags find them here (inspect.ts). */
     blocks: () => built.flatMap((b) => b.blocks),
     /** A great building's own shape, in metres (the glow on a picked one). */

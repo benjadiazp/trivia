@@ -19,7 +19,7 @@
       "cast": [
         {"model": "jesus", "x": -9, "z": -2.2, "face": 20, "clip": "look", "to": [-0.6, -2.0], "t": [0, 6.5]},
         {"model": "zaqueo", "x": 0.55, "z": 1.6, "face": 190, "clip": "sit", "up": 3.3, "scale": 0.92},
-        {"model": "sycamore-fig", "x": 0, "z": 3.6, "face": 40},
+        {"model": "sycamore-fig", "x": 0, "z": 3.6, "face": 40, "first": true},
         {"model": "israelite-fisherman", "x": -11.59, "z": -0.95, "face": 92, "clip": "idle", "to": [-3.39, -1.25], "t": [0, 6.8]},
         {"model": "israelite-man", "x": -11.42, "z": -3.18, "face": 92, "clip": "idle", "to": [-3.22, -3.48], "t": [0, 6.8]},
         {"model": "israelite-fisherman", "x": -12.74, "z": -1.03, "face": 92, "clip": "idle", "to": [-4.54, -1.33], "t": [0, 6.8]},
@@ -490,6 +490,32 @@
         {"model": "reeds-0", "x": 5.2, "z": 3.4, "face": 145, "scale": 0.45},
         {"model": "reeds-0", "x": -11.5, "z": 6.4, "face": 32, "scale": 0.55},
         {"model": "reeds-0", "x": -9.2, "z": 8.4, "face": 272, "scale": 0.65}
+      ]
+    },
+    "ninive": {
+      "at": [36.359, 43.152], "facing": 315, "bare": 0, "inTown": true, "looks": [[1, 20, 0]],
+      "cast": [
+        {"model": "jonas", "x": 0, "z": 2.6, "face": 190, "clip": "talk"},
+        {"model": "assyrian", "x": -2.38, "z": 1.33, "face": 62, "clip": "idle"},
+        {"model": "assyrian", "x": 2.65, "z": 1.42, "face": -66, "clip": "look"},
+        {"model": "israelite-woman", "x": -3.10, "z": 2.49, "face": 88, "clip": "idle"},
+        {"model": "merchant", "x": 3.20, "z": 2.71, "face": -92, "clip": "idle"},
+        {"model": "assyrian", "x": -2.90, "z": -0.01, "face": 48, "clip": "kneel"},
+        {"model": "assyrian", "x": 3.00, "z": -0.20, "face": -47, "clip": "pray"},
+        {"model": "townswoman", "x": 3.26, "z": -1.58, "face": -38, "clip": "kneel"},
+        {"model": "assyrian", "x": -3.25, "z": -1.71, "face": 37, "clip": "pray"},
+        {"model": "assyrian", "x": -3.06, "z": 3.84, "face": 112, "clip": "look"},
+        {"model": "assyrian", "x": 3.00, "z": 4.20, "face": -118, "clip": "idle"},
+        {"model": "israelite-child", "x": -4.06, "z": 1.51, "face": 75, "clip": "idle"},
+        {"model": "israelite-woman", "x": -4.51, "z": 0.96, "face": 70, "clip": "idle"},
+        {"model": "porter", "x": 4.56, "z": 1.46, "face": -76, "clip": "idle"},
+        {"model": "assyrian", "x": 4.85, "z": 3.28, "face": -98, "clip": "look"},
+        {"model": "townswoman", "x": -4.63, "z": 3.42, "face": 100, "clip": "look"},
+        {"model": "assyrian", "x": 3.08, "z": 6.02, "face": -138, "clip": "idle"},
+        {"model": "soldier-assyria", "x": -3.34, "z": 6.58, "face": 140, "clip": "idle"},
+        {"model": "assyrian", "x": 4.86, "z": -0.56, "face": -57, "clip": "idle"},
+        {"model": "assyrian", "x": -5.00, "z": -0.90, "face": 55, "clip": "idle"},
+        {"model": "babylonian", "x": 2.02, "z": 7.61, "face": -158, "clip": "idle"}
       ]
     },
     "jope": {

@@ -22,8 +22,13 @@ export type SceneWarmDeps = {
   hiddenLayers: () => THREE.Object3D[];
 };
 
-/** The turns of the warms that wait (createSceneWarm). */
+// The turns of the warms that wait (createSceneWarm), the lowest number first.
+/** The people a story's step names: at Jerusalén they waited ~8 s behind the town's fifty kinds of models. */
+export const WARM_STORY = -1;
+/** A town's houses. */
 export const WARM_FIRST = 0;
+/** The others of a step's scene, and what stands among them. */
+export const WARM_CAST = 0.5;
 export const WARM_NOW = 1;
 export const WARM_FADE = 2;
 export const WARM_LATER = 3;
@@ -36,24 +41,34 @@ export function createSceneWarm(deps: SceneWarmDeps) {
   // What the view needs now goes before what is made ready for later
   // (warmLater): the houses of a town flown to on a fresh page waited for the
   // weather, the water's mirror and the stories' hidden layers.
-  // By turn: WARM_FIRST a town's houses, WARM_NOW, WARM_FADE what copies fade
-  // through (they switch at once without it), WARM_LATER.
-  const waiting: (() => void)[][] = [[], [], [], []];
+  // By turn: WARM_STORY, WARM_FIRST a town's houses, WARM_CAST, WARM_NOW,
+  // WARM_FADE what copies fade through (they switch at once without it),
+  // WARM_LATER. A turn given as a function is asked each time one is picked:
+  // a model already waiting goes ahead when a story's step needs it.
+  type Turn = number | (() => number);
+  const waiting: { turn: Turn; start: () => void }[] = [];
   let running = false;
   const next = () => {
-    const start = waiting.find((w) => w.length)?.shift();
-    running = !!start;
-    start?.();
+    let first = -1;
+    let best = Infinity;
+    waiting.forEach((w, i) => {
+      const turn = typeof w.turn === "function" ? w.turn() : w.turn;
+      if (turn < best) [first, best] = [i, turn];
+    });
+    const entry = first >= 0 ? waiting.splice(first, 1)[0] : undefined;
+    running = !!entry;
+    entry?.start();
   };
   /** Runs `run` in its turn among the warms, one at a time. */
-  const enqueue = (run: () => unknown, turn = WARM_NOW) =>
+  const enqueue = (run: () => unknown, turn: Turn = WARM_NOW) =>
     new Promise<unknown>((resolve, reject) => {
-      waiting[turn].push(() => {
+      const start = () => {
         void Promise.resolve()
           .then(run)
           .then(resolve, reject)
           .finally(next);
-      });
+      };
+      waiting.push({ turn, start });
       if (!running) next();
     });
   // Shows a hidden subtree (and where it is) for the moment the scene is walked.
@@ -219,7 +234,8 @@ export function createDrawWarm(deps: DrawWarmDeps) {
           seenDraws.add(k);
           // (`warmed`: it takes the place of one just like it, whose pipelines it
           // uses. Hidden for its warm, the Temple's platform went for a second
-          // each time Jerusalén was built anew.)
+          // each time Jerusalén was built anew. So has a story's own model:
+          // webgpu/models.ts makes its pipelines and hides it till then.)
           if (!drawable(k) || k.userData.warmed) continue;
           if (quiet) waitingDraws.set(k, { since: now, visible: k.visible });
           else drawWarm.moving++;

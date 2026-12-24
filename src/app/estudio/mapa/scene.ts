@@ -623,6 +623,9 @@ export async function createMapScene(
         .catch(() => prefetched.delete(file));
       yield "prefetch";
     }
+    // And its people made ready to draw, after all that this step still waits for.
+    const { models: cast, named } = story.cast(step);
+    gpuModels.ahead(cast.slice(0, named));
   }
   let bordersYear: WorkHandle | null = null;
   let citiesYear: WorkHandle | null = null;
@@ -1697,6 +1700,7 @@ export async function createMapScene(
     modelsChanged = looseChanged = false;
     models.update();
     warmNewDraws(now);
+    nameStory();
     prof.end("models");
     hideBehindHills(distance);
     const k = NEAR_RELIEF + (1 - NEAR_RELIEF) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
@@ -2041,6 +2045,14 @@ export async function createMapScene(
     inspect.setFilmed(clean);
     requestRender();
   };
+  /** A story's person is named once he is drawn: on a fresh page his model came seconds after his name, which hung over nobody. */
+  let namesWait = false;
+  const nameStory = () => {
+    if (!namesWait) return;
+    const seen = storyModels.filter(gpuModels.seen);
+    namesWait = seen.length < storyModels.length;
+    inspect.setStory(seen);
+  };
   const cinema = createCinema({
     camera,
     target: controls.target,
@@ -2145,7 +2157,8 @@ export async function createMapScene(
     showModels: (list) => {
       storyModels = list;
       if (!peopleShown) storySet = new Set(list); // [people hook]
-      inspect.setStory(list);
+      namesWait = true;
+      nameStory();
       changeModels();
     },
     sound: (name, volume) => void ambience.play(name, volume),
@@ -2166,6 +2179,7 @@ export async function createMapScene(
       return Math.max(groundXZ(x, z), at(x, z));
     },
     floorAt: (x, z) => towns.surfaceAt(x, z),
+    courtDrawn: () => towns.courtsDrawn(),
     inRiver: (lat, lon) => land.inRiver(lat, lon),
     rock: () => gpu.rockNodeMaterial() as unknown as THREE.Material,
     brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },
@@ -2404,6 +2418,8 @@ export async function createMapScene(
       camp.setStory(step.to, step.year);
       inspect.setStoryPeople(step.people ?? [], step.event);
       names.storyOpen = true;
+      const { models: cast, named } = story.cast(step);
+      gpuModels.prefer(cast.slice(0, named), cast.slice(named));
       const done = story.play(step);
       storyRunning = true;
       void done.finally(() => {
@@ -2475,6 +2491,7 @@ export async function createMapScene(
       prefetch?.cancel();
       storyRunning = false;
       story.stop();
+      gpuModels.prefer([], []);
       camp.setStory(null);
       inspect.setStoryPeople([]);
       names.storyOpen = false;
