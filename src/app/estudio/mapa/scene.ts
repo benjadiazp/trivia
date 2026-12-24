@@ -258,6 +258,9 @@ export async function createMapScene(
   // (terrain.ts). Close to the ground that turns a town on a slope into a
   // cliff, so the height eases down to the real one as the camera comes
   // down: everything placed on the ground uses this factor.
+  // About 1.5 times the real height from some 15 km up (a little more than real,
+  // so the hills still read), the full 7 from about 300 km.
+  const NEAR_RELIEF = 1.5 / 7;
   let relief = 1;
   // Bumped whenever the drawn ground changes (relief, tiles, pads): the feet on hills' ground is made again.
   let groundEpoch = 0;
@@ -553,6 +556,8 @@ export async function createMapScene(
     fieldUniforms.fieldMeters.value = 10000 / 7 / k;
     standNames();
     cities.setRelief(k);
+    towns.setRelief(k);
+    gpuModels.setRelief(k);
     water.setRelief(k);
     regroundTowns();
   };
@@ -669,11 +674,11 @@ export async function createMapScene(
   disposables.push(reflections);
 
   // --- Real-size towns and the 3D models ----------------------------------------
-  const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work, (object, into) => {
+  const gpuModels = gpu.createGpuModels(scene, camera, renderer, () => requestRender(), work, (object, into, turn) => {
     // In the chain of warms, one at a time; frames go on meanwhile. A
     // level's fade draws (the view's), or a card bake (`into` its target).
     const run = () => (disposed || !post ? undefined : post.warm(object as never, undefined, false, (into ?? null) as never));
-    return warmer.enqueue(run);
+    return warmer.enqueue(run, turn);
   }, !!shadows);
   const models = gpuModels;
   // [crowds hook, #13] The towns' crowds stepped on the GPU (webgpu/crowd.ts); `?gente=cpu` on the CPU as before.
@@ -727,7 +732,7 @@ export async function createMapScene(
   const { drawWarm, warmNewDraws } = createDrawWarm({
     controls,
     // [story hitch] And Babilonia's river, built when the view first comes near it.
-    parents: () => [models.group, towns.group, routeGroup, babylonRiver.group],
+    parents: () => [models.group, towns.group, towns.blockGroup, routeGroup, babylonRiver.group],
     reflections,
     warm,
     requestRender: () => requestRender(),
@@ -756,6 +761,7 @@ export async function createMapScene(
     project: terrain.project,
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     padsVersion: ground.padsVersion,
+    nearRelief: NEAR_RELIEF,
     baseGroundAt: (x, z) => groundOf((z - z0) / perLat, (x - x0) / perLon, true) * relief,
     // Pads come at the current relief, their limit in metres; they are kept at full relief.
     padsKept: (pads) => pads.map((p) => ({ ...p, y: p.y / relief, limit: terrain.yRift(p.limit) })),
@@ -1156,10 +1162,11 @@ export async function createMapScene(
     return loose;
   };
   const pushModels = () => {
+    const own = primeval() ? [] : townModels.filter(peopleFilter /* [people hook] */);
     const list = primeval()
       ? [...storyModels, ...creation!.models()]
-      : [...townModels, ...storyModels, ...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */);
-    models.set(list, pushLoose());
+      : [...own, ...[...storyModels, ...boats.map((b) => b.inst), ...camp.instances(), ...(creation?.models() ?? [])].filter(peopleFilter /* [people hook] */)];
+    models.set(list, pushLoose(), { count: own.length, relief: towns.stoodRelief() });
     setAside(list); // [wakes hook, row 32]
   };
   // Changes found in one frame (the trees, travellers, field workers and
@@ -1265,7 +1272,7 @@ export async function createMapScene(
       // frame budget (frameWork.ts), before the towns it sets building. A
       // newer change starts again from the top.
       regrounding?.cancel();
-      regrounding = work.add("reground", regroundSteps(), { priority: -1 });
+      regrounding = work.add("reground", regroundSteps(), { priority: -1, drawless: true });
       // The relief steps every ~170 ms while zooming: once it rests. (At 150
       // ms each step stood every town, and laid the plants round them, again
       // in the middle of the zoom.)
@@ -1562,6 +1569,7 @@ export async function createMapScene(
     // The real-size towns, at every distance, in place of the old symbols.
     towns.setFocus(controls.target.x, controls.target.z, camera.position.distanceTo(controls.target));
     towns.setShown(!today && !pv);
+    towns.showBlocks(gpuModels.ready);
     cities.setHidden(towns.standing());
     // People and flocks move while the map is alive.
     const seconds = performance.now() / 1000;
@@ -1691,11 +1699,8 @@ export async function createMapScene(
     warmNewDraws(now);
     prof.end("models");
     hideBehindHills(distance);
-    // About 1.5× from some 15 km up (a little more than real, so the hills
-    // still read), the full 7× from about 300 km.
-    const nearRelief = 1.5 / 7;
-    const k = nearRelief + (1 - nearRelief) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
-    if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === nearRelief))) setRelief(k);
+    const k = NEAR_RELIEF + (1 - NEAR_RELIEF) * THREE.MathUtils.smoothstep(Math.log(distance), Math.log(1.5), Math.log(30));
+    if (Math.abs(k - relief) > 0.015 || (k !== relief && (k === 1 || k === NEAR_RELIEF))) setRelief(k);
     // The near and far planes follow the zoom, so depth stays precise from a
     // street to the whole map.
     const near = Math.max(0.00002, distance * 0.02);
@@ -2141,6 +2146,7 @@ export async function createMapScene(
       if (!at) standCache.set(k, (at = drawnGround(x, z).at));
       return Math.max(groundXZ(x, z), at(x, z));
     },
+    floorAt: (x, z) => towns.surfaceAt(x, z),
     inRiver: (lat, lon) => land.inRiver(lat, lon),
     rock: () => gpu.rockNodeMaterial() as unknown as THREE.Material,
     brook: () => gpu.brookMaterials() as unknown as { water: THREE.Material; bed: THREE.Material },

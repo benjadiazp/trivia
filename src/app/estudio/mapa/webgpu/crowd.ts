@@ -43,6 +43,12 @@ export type Driven = {
   /** The copies' places (x, y, z, yaw a slot), to write and to read: nodes that follow the buffer when it grows. */
   places: () => N;
   placed: () => N;
+  /** Where x and z are measured from (as it is now, and as a node). */
+  from: THREE.Vector3;
+  fromNode: N;
+  /** The group the copies are drawn in, and where it stands as they are measured. */
+  group: THREE.Object3D;
+  originNode: N;
   slotOf: (inst: ModelInstance) => number;
   onPlaced: (listener: (slotOf: (inst: ModelInstance) => number) => void) => () => void;
   addPass: (pass: N | (() => N[] | null)) => () => void;
@@ -227,7 +233,8 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
     const dtU = uniform(0);
     const frameU = uniform(0, "uint");
     const reliefU = uniform(1);
-    const centerU = uniform(new THREE.Vector2(cx, cz));
+    // The town's middle as the models' places are measured (webgpu/models.ts frameAt).
+    const centerU = uniform(new THREE.Vector2());
     const patchU = uniform(new THREE.Vector4());
     const patchSize = uniform(new THREE.Vector2());
     // Counts as uniforms, not constants: every town's passes are then the
@@ -464,7 +471,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
         material.positionNode = Fn(() => {
           const c: N = cData.element(instanceIndex);
           const py: N = placedAt.element(uint(c.x.max(0)));
-          const d: N = py.xz.sub(cameraPosition.xz).length();
+          const d: N = py.xz.add(driven.fromNode.xz).sub(cameraPosition.xz).length();
           // Shrinking away at the edge of the range; nothing where it has no copy.
           const fade: N = float(1).sub(d.div(CARD_RANGE).sub(0.8).max(0).div(0.2));
           const scale: N = select(c.x.greaterThanEqual(0).and(d.lessThanEqual(CARD_RANGE)), fade, float(0));
@@ -472,14 +479,14 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
           const lz: N = positionLocal.z.mul(c.z).mul(scale);
           const co: N = py.w.cos();
           const sn: N = py.w.sin();
-          return vec3(co.mul(lx).add(sn.mul(lz)).add(py.x), py.y.add(0.02 * METER), sn.negate().mul(lx).add(co.mul(lz)).add(py.z));
+          return vec3(co.mul(lx).add(sn.mul(lz)).add(py.x), py.y.add(0.02 * METER), sn.negate().mul(lx).add(co.mul(lz)).add(py.z)).sub(driven.originNode);
         })();
         const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
         const mesh = new THREE.Mesh(geometry, material);
         mesh.frustumCulled = false;
         mesh.renderOrder = 1;
         mesh.count = N + M;
-        contact.scene.add(mesh);
+        driven.group.add(mesh);
         cards = { mesh, data, material };
       }
     };
@@ -621,6 +628,7 @@ export function createGpuCrowds(driven: Driven, o: { requestRender: () => void; 
       passes(f: number) {
         if (disposed || !compiled || (!dirty && pending <= 0)) return null;
         dtU.value = Math.min(0.25, pending);
+        centerU.value.set(cx - driven.from.x, cz - driven.from.z);
         frameU.value = f;
         pending = 0;
         dirty = false;

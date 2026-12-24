@@ -4,7 +4,7 @@
 // createBlockLayer: the symbolic towns) and by the houses' stand-ins past
 // the models' last level (webgpu/models.ts).
 import * as THREE from "three/webgpu";
-import { Fn, If, abs, attribute, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, select, sin, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, abs, attribute, cameraPosition, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceColor, instanceIndex, length, max, min, mix, normalGeometry, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, sqrt, step, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
 import { MASONRY_ATLAS, MASONRY_INDEX, masonryMaps, onMasonryMaps, startMasonryMaps } from "../masonry";
 import { METER } from "../units";
 import { withGi } from "./gi";
@@ -99,6 +99,10 @@ export const facade = Fn(([c0, p, n, size, kind]: [N, N, N, N, N]) => {
   return c;
 });
 
+/** The symbolic towns: nothing of them nearer the camera than the first, all of them past the second (world units: 20 and 40 km). */
+const SYMBOLS_FROM = 2;
+const SYMBOLS_WHOLE = 4;
+
 /**
  * The block layers' material (cities.ts createBlockLayer): copies of a
  * shape, each with its own colour (instance colour), kind (`aKind`) and
@@ -129,6 +133,12 @@ export function blockNodeMaterial(stone = false) {
     m.userData.relief = relief;
     m.positionNode = positionLocal.add(vec3(0, (attribute("aGround", "float") as N).mul(relief), 0));
     m.colorNode = vec4(facade(own, p, n, s, k).div(own), 1);
+    // A symbol, not a town: its houses are ~200 m wide, to be seen from tens
+    // of kilometres. Near the camera they were giant boxes standing in a real
+    // town's place until it was built. Each block goes at its own distance,
+    // so a town thins out rather than going at once.
+    const goes = varying(mix(SYMBOLS_FROM, SYMBOLS_WHOLE, fract(sin(float(instanceIndex).mul(12.9898)).mul(43758.5453))));
+    m.maskNode = positionWorld.sub(cameraPosition).length().greaterThan(goes);
     return m;
   }
   // Footings and their steps in the masonry's fieldstone (masonry.ts), 2 m a

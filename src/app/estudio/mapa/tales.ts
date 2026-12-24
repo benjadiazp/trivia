@@ -39,7 +39,7 @@
 import * as THREE from "three";
 import { PROSTRATE } from "./prostrate";
 import { METER } from "./units";
-import { setCelestialOverride } from "./sky";
+import { setCelestialOverride, setStoryFill } from "./sky";
 import { LAKE_RAISE, SHIP_DRAFT, drawnSea, layOnWaves, leanOf, setSeaWeather, waterCuts, type FootCut, type HullCut, type HullRide } from "./water";
 import { MARCH_ORDER, type Struck } from "./camp";
 import { MODELS, type ModelInstance } from "./models";
@@ -74,6 +74,9 @@ type TaleWeather = { mode?: WeatherMode; temp?: number; snowLine?: number; cover
 
 /** How deep the fishing boat's keel lies with its crew aboard (metres). */
 const BOAT_DRAFT = 0.3;
+/** The ship's deck over the waterline, and its rail out from the middle (metres). */
+const DECK = 1.5;
+const RAIL = 2.3;
 /** On water with no waves: for the shots, which sample other moments many times a frame and hold steady while the boats heave. */
 const STILL: HullRide = { y: 0, bow: 0, side: 0 };
 
@@ -217,8 +220,28 @@ export function createTales(g: TaleContext) {
   const banners = MARCH_ORDER.flatMap((d) => d.tribes).map((t) => ({ pole: new THREE.Mesh(boxGeometry, woodMaterial), a: new THREE.Mesh(boxGeometry, cloth(t.flag[0])), b: new THREE.Mesh(boxGeometry, cloth(t.flag[1])) }));
   const bannerAt: { x: number; z: number; yaw: number }[] = banners.map(() => ({ x: 0, z: 0, yaw: 0 }));
   const bannerMeshes = banners.flatMap((b) => [b.pole, b.a, b.b]);
-  group.add(...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
-  const props = [...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
+  // The great fish (Jonás 1:17): only its back and its tail, dark, breaking the
+  // water where he went under. What kind it was the Bible does not say.
+  const fishMaterial = new THREE.MeshPhongMaterial({ color: "#3b4a50", shininess: 14, specular: "#1d282d" });
+  const greatFish = new THREE.Group();
+  {
+    const body = new THREE.SphereGeometry(1, 40, 20);
+    const p = body.getAttribute("position");
+    for (let i = 0; i < p.count; i++) {
+      const [a, b, c] = [p.getX(i), p.getY(i), p.getZ(i)];
+      // Thick at the head (+x), thin toward the tail.
+      const k = a > 0 ? 1 : 1 + a * 0.78;
+      p.setXYZ(i, a > 0 ? a * 6 : a * 10, b * 2.1 * k, c * 1.9 * k);
+    }
+    body.computeVertexNormals();
+    const fin = (points: [number, number][]) => {
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([a, b]) => new THREE.Vector2(a, b))), { depth: 0.16, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.08, bevelSegments: 2 });
+      return new THREE.Mesh(g.translate(0, 0, -0.08), fishMaterial);
+    };
+    greatFish.add(new THREE.Mesh(body, fishMaterial), fin([[-9, 0.3], [-11.6, 2.9], [-12.2, 2.7], [-10.9, 0], [-12, -2.4], [-11.4, -2.6], [-9, -0.3]]), fin([[0.5, 1.8], [-1.5, 2.35], [-5, 1.75], [-6.5, 0.9]]));
+  }
+  group.add(greatFish, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes);
+  const props = [greatFish, ...altarStones, altarWood, trench, ...baalStones, baalWood, fireColumn, ...cargo, ...puffs.map((p) => p.sprite), ...bannerMeshes];
 
   const ways = {
     run: new Way(RUN_WAY, g.project),
@@ -235,6 +258,7 @@ export function createTales(g: TaleContext) {
   // A second set per scene for the shots to sample other moments without moving what is drawn.
   const lists = new Map<string, ModelInstance[]>();
   // How many of each kind, at the start of each list.
+  const SAILORS = 7;
   const N = { baal: 40, crowd: 140, boatsCalm: 3, disciples: 11, sinaiPeople: 180, perTribe: 40, apostles: 11 };
   const listOf = (scene: TaleScene, scratch: boolean) => {
     const key = `${scene}${scratch ? "+" : ""}`;
@@ -251,7 +275,7 @@ export function createTales(g: TaleContext) {
         list = [inst("elias"), inst("chariot-egypt")];
         break;
       case "jonahStorm":
-        list = [inst("merchant-ship"), inst("jonas")];
+        list = [inst("merchant-ship"), inst("jonas"), ...many(SAILORS, ["sailor"])];
         break;
       case "calm":
         list = [...many(N.boatsCalm, ["fishing-boat"]), inst("jesus"), inst("pedro"), inst("juan-apostol"), ...many(N.disciples - 2, CREW), ...many(8, CREW)];
@@ -379,12 +403,30 @@ export function createTales(g: TaleContext) {
       hulls.push({ x, z, yaw, halfLength: 13.5 * unit, halfWidth: 3.4 * unit, top: line - 0.3 * unit, gunwale: line + 1 * unit, bow: ride.bow, side: ride.side });
       // Jonás over the side (1:15): a fall from the deck into the sea, then gone.
       const fall = smooth(11, 12.2, t);
-      const side = 5 * unit + fall * 6 * unit;
+      // He stands among them on the deck, is brought to the rail and thrown.
+      const rail = smooth(9.4, 10.8, t);
+      const side = mix(0.6, RAIL, rail) * unit + fall * 7.5 * unit;
       const jo = list[n++];
       // Thrown, not walking: the ship and the fall move him.
       jo.ride = true;
-      put(jo, x, z + side, Math.PI, scale, (3.2 - 4.6 * fall * fall) * unit + mix(line, scratch ? 0 : seaAt(x, z + side), fall));
-      jo.visible = t > 10.4 && t < 12.6;
+      const onDeck = (along: number, across: number) => line + (DECK + ride.bow * along + ride.side * across) * unit;
+      put(jo, x, z + side, rail > 0 ? 0 : 0.9, scale, mix(onDeck(0, RAIL * rail), scratch ? 0 : seaAt(x, z + side), fall) + (1.1 * smooth(10.6, 11.3, t) + 5 * fall * (1 - fall) - 2.2 * fall * fall) * unit);
+      // Laid out in the air as they let him go.
+      jo.tilt = t > 10.7 ? [-1.25 * smooth(10.7, 11.4, t), 0] : undefined;
+      jo.visible = t < 12.6;
+      // The sailors: two hold him and throw him, the rest cling on and look
+      // (1:12-15). How many, and who throws, is not told.
+      const places: [number, number][] = [[-0.85, 0.1], [0.85, 0.1], [-3.4, 0.9], [3.3, 1.1], [-5.6, -0.8], [5.4, -0.5], [2.2, -1.5]];
+      places.forEach(([along, across], i) => {
+        const man = list[n++];
+        man.ride = true;
+        const beside = i < 2 ? mix(0.6, RAIL - 0.25, rail) : across;
+        const calmed = smooth(13, 14, t);
+        put(man, x + along * unit, z + beside * unit, i < 2 ? 0 : Math.atan2(-along, 4) + (hash(i, 31) - 0.5) * 0.5, scale, onDeck(-along, beside));
+        const pulls = i < 2 && t > 10.3 && t < 12.2;
+        // «Los hombres sintieron un gran temor a Jehová» (1:16): they kneel once it is calm.
+        man.clip = pulls && has(man, "carry") ? { name: "carry", start: 9 } : calmed > 0.5 && i !== 3 && has(man, "kneel") ? { name: "kneel", start: 0 } : undefined;
+      });
     } else if (scene === "calm" || scene === "walkWater") {
       const y = lakeY();
       const k = storm(scene, t);
@@ -441,7 +483,7 @@ export function createTales(g: TaleContext) {
         // Until they wake him he lies asleep, his head on the pillow at the stern.
         const js = list[n++];
         const up = smooth(8.2, 9.3, t);
-        inBoat(mix(-1.75, -2.7, up), 0, js, b.yaw + Math.PI * smooth(9.5, 10.5, t));
+        inBoat(mix(-1.3, -2.7, up), 0, js, b.yaw + Math.PI * smooth(9.5, 10.5, t));
         js.position.y += 0.2 * unit * (1 - up);
         js.tilt = up < 1 ? [-1.42 * (1 - up), 0] : undefined;
         for (let i = 0; i < N.disciples; i++) inBoat(2.7 - (i % 5) * 1.05, i % 2 ? 0.5 : -0.5, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
@@ -718,6 +760,17 @@ export function createTales(g: TaleContext) {
     skySet = key;
     setCelestialOverride(hour == null ? null : { hour });
   };
+  // The moon near Passover on the people in the boat and on the waves: without
+  // it the end of the walk on the water was all but black.
+  const MOONLIT: [number, number, number] = [0.42, 0.52, 0.72];
+  const fill: [number, number, number] = [0, 0, 0];
+  let filled = false;
+  const setFill = (k: number) => {
+    for (let i = 0; i < 3; i++) fill[i] = MOONLIT[i] * k;
+    if (k > 0 === filled) return;
+    filled = k > 0;
+    setStoryFill(filled ? () => fill : null);
+  };
   // The night's darkness the map adds over the hour's own sky (story.ts setStoryNight).
   const nightOf = (scene: TaleScene) => (scene === "walkWater" ? 0.25 : scene === "calm" ? 0.2 : 0);
 
@@ -831,6 +884,17 @@ export function createTales(g: TaleContext) {
       // The cargo thrown over (1:5): crates arcing into the sea and gone.
       const [x, z] = at(SHIP);
       const deck = listOf("jonahStorm", false)[0].position.y + SHIP_DRAFT * unit;
+      // It comes along the ship's side, rolls its back out of the water over
+      // the place where he sank, and goes down.
+      const swim = clamp01((t - 12.3) / 4.4);
+      greatFish.visible = swim > 0 && swim < 1;
+      if (greatFish.visible) {
+        const fx = x + mix(-13, 25, swim) * unit;
+        const fz = z + (RAIL + 7.4) * unit;
+        greatFish.position.set(fx, seaAt(fx, fz) + (-3.9 + 3.4 * Math.sin(Math.PI * swim)) * unit, fz);
+        greatFish.rotation.set(0, 0, 0.3 * Math.cos(Math.PI * swim));
+        greatFish.scale.setScalar(unit);
+      }
       cargo.forEach((c, i) => {
         const t0 = 5 + i * 0.6;
         const k = clamp01((t - t0) / 1.1);
@@ -984,6 +1048,7 @@ export function createTales(g: TaleContext) {
       if (playing) live(scene, t, unit, list);
       else lastT = t;
       setSky(scene, t);
+      setFill(scene === "walkWater" ? smooth(14, 16.5, t) * (1 - 0.72 * smooth(17, 19, t)) : 0);
       g.strikeCamp?.(scene === "march" ? struckAt(t) : null);
       note(noteOf(scene, t));
       // The waves on the water follow the storm (water.ts).
@@ -1068,15 +1133,16 @@ export function createTales(g: TaleContext) {
       waterCuts.feet = [];
       group.visible = false;
       setSky(null);
+      setFill(0);
       g.strikeCamp?.(null);
       note(null);
     },
     dispose() {
       this.clear();
       g.scene.remove(group);
-      for (const m of [stoneGeometry, boxGeometry, altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
+      for (const m of [stoneGeometry, boxGeometry, ...greatFish.children.map((c) => (c as THREE.Mesh).geometry), altarWood.geometry, trench.geometry, baalWood.geometry, fireColumn.geometry, ...cargo.map((c) => c.geometry)]) m.dispose();
       puffMaterial.map?.dispose();
-      for (const m of [stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
+      for (const m of [fishMaterial, stoneMaterial, woodMaterial, waterMaterial, fireMaterial, puffMaterial, ...clothMaterials.values()]) m.dispose();
     },
   };
 }

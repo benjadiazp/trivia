@@ -366,6 +366,8 @@ export function createStages(ctx: StageContext) {
   const inst = (model: string): ModelInstance => ({ model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true, visible: true });
   const TOWN = ["israelite-man", "israelite-woman", "israelite-elder", "israelite-woman", "israelite-man", "israelite-shepherd"];
   const CROWD = 26;
+  // Along his way, on both sides, two and three deep.
+  const ONLOOKERS = 60;
   // The bank behind them, thick with growth as the Jordán's is (Jeremías
   // 12:5; Perspicacia «Jordán»): [model, x, z past the water's edge, size].
   const BANK: [string, number, number, number][] = [
@@ -376,13 +378,13 @@ export function createStages(ctx: StageContext) {
   ];
   const cast: Record<StageScene, string[]> = {
     ladder: ["jacob"],
-    chariot: ["chariot-egypt", "jose-gobernante", ...Array.from({ length: 6 }, () => "egyptian-man"), ...Array.from({ length: 22 }, (_, i) => (i % 3 === 1 ? "egyptian-woman" : "egyptian-man"))],
+    chariot: ["chariot-egypt", "jose-gobernante", ...Array.from({ length: 6 }, () => "egyptian-man"), ...Array.from({ length: ONLOOKERS }, (_, i) => (i % 3 === 1 ? "egyptian-woman" : "egyptian-man"))],
     baptism: ["jesus", "juan-bautista", ...BANK.map((b) => b[0])],
     // Nobody but Jesús has a name tag here: Juan 11:38-44 names no disciple,
     // and the model "maria" is his mother, not Lázaro's sister.
     lazarus: ["jesus", "israelite-woman", "israelite-woman", "israelite-man", "israelite-fisherman", "israelite-shepherd", "israelite-man", "israelite-fisherman", ...Array.from({ length: 10 }, (_, i) => TOWN[i % TOWN.length]), "lazaro"],
     gethsemane: ["jesus", "pedro", "israelite-fisherman", "juan-apostol", "israelite-man", ...Array.from({ length: CROWD }, (_, i) => (i % 3 === 0 ? "soldier-rome" : i % 7 === 1 ? "levite-priest" : "israelite-man")), ...Array.from({ length: 9 }, () => "olive-tree")],
-    golgotha: ["israelite-woman", "israelite-woman", "olive-tree", "olive-tree", "olive-tree", "olive-tree"],
+    golgotha: ["israelite-woman", "townswoman", "olive-tree", "olive-tree", "olive-tree", "olive-tree"],
   };
   const lists = new Map<StageScene, ModelInstance[]>();
   const listOf = (scene: StageScene) => lists.get(scene) ?? lists.set(scene, cast[scene].map(inst)).get(scene)!;
@@ -435,14 +437,14 @@ export function createStages(ctx: StageContext) {
       put(scene, next(), 0, z, 0);
       // Beside the driver (part of the chariot's model), on the side the camera
       // is: behind him he was hidden, and the driver was taken for José.
-      const jose = put(scene, next(), -0.38, z - 1.08, 0, -0.62);
+      const jose = put(scene, next(), -0.38, z - 1.4, 0, -0.62);
       jose.ride = true;
       // Men running ahead, calling out (41:43).
       for (let i = 0; i < 6; i++) put(scene, next(), (i % 2 ? 1 : -1) * (1.2 + (i >> 1) * 0.35), z + 6 + (i >> 1) * 2.4, 0);
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < ONLOOKERS; i++) {
         const side = i % 2 ? 1 : -1;
-        const x = side * (4.2 + hash(i, 1) * 1.6);
-        const pz = -26 + i * 2.2 + hash(i, 2);
+        const x = side * (3.6 + (i % 3) * 1.1 + hash(i, 1) * 0.7);
+        const pz = -30 + i * 0.95 + hash(i, 2) * 1.2;
         const o = put(scene, next(), x, pz, facing(x, pz, 0, z + 2));
         // Each bows as he comes near, and stays so till he has gone by.
         const from = ((pz - 11 - hash(i, 9) * 3 + 45) / 67) * 14;
@@ -594,9 +596,15 @@ export function createStages(ctx: StageContext) {
         stairMaterial.opacity = k;
       }
     } else if (scene === "baptism") {
+      // Laid back, the water moves where his body is, by Juan's hands, not over his feet.
+      const back = smooth(J.under, J.below, t) * (1 - smooth(J.rise, J.up, t));
+      const [ax, az] = spotOf(scene).xz(0, 0);
+      const [bx, bz] = spotOf(scene).xz(1, 0);
       const ring = (i: number, o: ModelInstance, size: number, strength: number) => {
         const m = rings[i];
-        m.position.set(o.position.x, stand(o.position.x, o.position.z) + 0.03 * METER, o.position.z);
+        const k = i === 1 ? 0 : back;
+        const [x, z] = [o.position.x + (bx - ax) * 0.85 * k, o.position.z + (bz - az) * 0.85 * k];
+        m.position.set(x, stand(x, z) + 0.03 * METER, z);
         m.scale.set(size * METER, METER, size * METER);
         (m.material as THREE.MeshBasicMaterial).opacity = strength;
         m.visible = strength > 0.01;

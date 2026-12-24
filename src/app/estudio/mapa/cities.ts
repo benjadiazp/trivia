@@ -395,11 +395,15 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
   const meshFor = (part: string, n: number) => {
     let mesh = meshes.get(part);
     if (!mesh || mesh.instanceMatrix.count < n) {
+      const before = !!mesh;
       if (mesh) {
         group.remove(mesh);
         mesh.dispose();
       }
-      mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * 1.3) + 16);
+      // (The real towns come a few at a time, so theirs has room to grow: a
+      // larger mesh has its shader built again in the frame that shows it.)
+      mesh = new THREE.InstancedMesh(SHAPES[part](), material, Math.ceil(n * (opts.stone ? 2 : 1.3)) + 16);
+      mesh.userData.warmed = before; // sceneWarm.ts
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
       mesh.castShadow = mesh.receiveShadow = !!opts.shadows;
       mesh.geometry.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1));
@@ -425,10 +429,11 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
   /**
    * The copies of these blocks worked out a batch at a time, nothing shown
    * changing (plans/performance-assessment.md, package 3: the towns' swap
-   * drew 16,000 blocks in one go); the function returned puts them on
+   * drew 16,000 blocks in one go), measured from `origin` (32-bit numbers far
+   * from the map's middle move in steps of 15 cm); the function returned puts them on
    * screen at once, as draw would have.
    */
-  function* prepareSteps(all: Instance[]): Generator<unknown, () => void, undefined> {
+  function* prepareSteps(all: Instance[], origin = { x: 0, z: 0 }): Generator<unknown, () => void, undefined> {
     const counts = new Map<string, number>();
     for (const i of all) counts.set(i.part, (counts.get(i.part) ?? 0) + 1);
     type Part = { n: number; matrix: Float32Array; color: Float32Array; kind: Float32Array; size: Float32Array | null; ground: Float32Array | null; sphere: THREE.Sphere };
@@ -442,7 +447,7 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
       const p = parts.get(i.part)!;
       const k = p.n++;
       const g = p.ground ? (i.g ?? 0) : 0;
-      dummy.position.set(i.x, i.y - g, i.z);
+      dummy.position.set(i.x - origin.x, i.y - g, i.z - origin.z);
       dummy.rotation.set(0, i.yaw, 0);
       dummy.scale.set(i.w, i.h, i.d);
       dummy.updateMatrix();
@@ -478,6 +483,7 @@ export function createBlockLayer(group: THREE.Object3D, opts: { shadows?: boolea
       for (const [part, mesh] of meshes) {
         const p = parts.get(part);
         mesh.count = p?.n ?? 0;
+        mesh.position.set(origin.x, 0, origin.z);
         mesh.visible = !off.has(part);
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
