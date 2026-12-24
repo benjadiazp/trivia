@@ -150,6 +150,7 @@ export function createSceneLand(deps: SceneLandDeps) {
     groundAt: (x, z) => groundY((z - z0) / perLat, (x - x0) / perLon),
     inCamp: (x, z) => campContains(x, z) || babylonRiver.keepOut(x, z),
     wayDistance: (x, z) => countryside.wayDistance(x, z),
+    onStage: (x, z) => onStage(x, z),
     project: terrain.project,
   });
   disposables.push(farmland);

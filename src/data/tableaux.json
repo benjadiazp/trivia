@@ -288,7 +288,7 @@
       ]
     },
     "altar-siquem": {
-      "at": [32.209, 35.2865], "facing": 300, "bare": 8,
+      "at": [32.209, 35.2865], "facing": 300, "bare": 14,
       "cast": [
         {"model": "abrahan", "x": -1.35, "z": 0.6, "face": 112, "clip": "kneel"},
         {"model": "+altar", "x": 0, "z": 0, "face": 8},
@@ -1222,7 +1222,7 @@
       ]
     },
     "jacob-siquem": {
-      "at": [32.2088, 35.2872], "facing": 300, "bare": 9, "looks": [[0, 0, 1], [1, 3, 0], [6, 10, 5]],
+      "at": [32.2088, 35.2872], "facing": 300, "bare": 14, "looks": [[0, 0, 1], [1, 3, 0], [6, 10, 5]],
       "cast": [
         {"model": "jacob", "x": -0.7, "z": 0.2, "face": 80, "clip": "idle", "show": [0, 6.6]},
         {"model": "canaanite", "x": 0.95, "z": 0.35, "face": 262, "clip": "idle", "show": [0, 6.6]},
@@ -1389,6 +1389,12 @@
         {"model": "lucas", "x": -0.95, "z": 1.3, "face": 135, "clip": "sit"},
         {"model": "aristarco", "x": -1, "z": -1.05, "face": 40, "clip": "sit"},
         {"model": "+meal", "x": 0, "z": 0.1, "face": 90},
+        {"model": "+seat", "x": 0.39, "z": 1.69, "face": 193},
+        {"model": "+seat", "x": -1.09, "z": 1.44, "face": 135},
+        {"model": "+seat", "x": -1.13, "z": -1.2, "face": 40},
+        {"model": "+seat", "x": 1.55, "z": 0.22, "face": 265},
+        {"model": "+seat", "x": -1.6, "z": 0.12, "face": 80},
+        {"model": "+seat", "x": 1.5, "z": -1.08, "face": 310},
         {"model": "roman-citizen", "x": 1.35, "z": 0.2, "face": 265, "clip": "sit"},
         {"model": "greek-man", "x": -1.4, "z": 0.15, "face": 80, "clip": "sit"},
         {"model": "roman-woman", "x": 2.3, "z": 1.7, "face": 240, "clip": "idle"},

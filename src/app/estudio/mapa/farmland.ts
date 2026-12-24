@@ -147,6 +147,8 @@ export type FarmlandContext = {
   /** At the current relief. */
   groundAt: (x: number, z: number) => number;
   inCamp: (x: number, z: number) => boolean;
+  /** Where a staged scene keeps the ground clear (stages.ts, tableau.ts). */
+  onStage?: (x: number, z: number) => boolean;
   /** Distance to the nearest hamlet's path (hamlets.ts). */
   wayDistance: (x: number, z: number) => number;
   project: (lat: number, lon: number) => [number, number];
@@ -555,6 +557,8 @@ export function createFarmland(ctx: FarmlandContext) {
     const rnd = (a: number, b: number, k: number) => hash2(p.id * 977 + a, b, k);
     const put = (model: string, x: number, z: number, yaw: number, scale: number) => {
       if (!inside(x, z, p.poly) || edgeDistance(x, z, p.poly) < 2 * METER) return;
+      // Nor among a staged scene's people (an olive's leaves hung before the lens at Siquem).
+      if (ctx.onStage?.(x, z)) return;
       // Never on a road or in water.
       if (eco.roadDistance(x, z) < 4 * METER || eco.sample(x, z).water > 0.3 || ctx.underWater(x, z)) return;
       list.push({ model, position: new THREE.Vector3(x, ctx.groundAt(x, z), z), yaw, scale });
