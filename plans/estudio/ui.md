@@ -262,3 +262,37 @@ two taps away. BibleMap.tsx holds the state; each part is its own file.
     E.C. 110 quads to 83 and 37 bare dots to 13; Jerusalén from 120 km 96 to
     90; the Mediterranean 153 to 105; the tribes 100 to 85; the peoples 44 to
     40. Atlas 1,446 rows of 2,048 at most before, 1,498 after (1,790 after ten views at one size). Not timed.
+
+## The interface's leftover faults (2026-12-23, wave 8)
+
+Measured on the GTX 1080 Ti with two other agents on the card.
+
+- **The second opening in a page was dark** (2 of 2 before; three openings
+  alike after). Not the masonry atlas: the sky's light map was empty. The
+  sky dome's pipeline comes later than the first frame, so the cube map the
+  light is blurred from was drawn without the dome, and on a second opening
+  nothing asked for it again (the hour moved by hand healed it). `sky.ts`
+  now draws it again until nothing was left out; `asyncPipelines.ts` says
+  when something was. Render passes a frame at rest afterwards: 38 and 51 on
+  a first opening, 39 and 37 on a second, 36 with `?pipelines=frame` (the
+  card was busy). The first opening is no slower: Jerusalén at 1 km settled
+  in 40.6, 46.4 and 44.4 s before and 42.4, 41.7 and 43.4 s after, in turns
+  (`bench:mapa --against`). A second opening's wait was not compared so.
+- **The KTX2 loader's workers** end with the scene (`gltf.ts`
+  `releaseLoader`): 7 live workers on every opening, 9 on the second before;
+  three's "Multiple active KTX2 loaders" is gone.
+- **A voyage names those aboard.** By sea only the ship is drawn, so nobody
+  carried the tags; now they stand over the ship and a tap opens the card.
+- **Saulo until Pafos** (Hechos 13:9): `people.ts` `NAMED_BEFORE` can name
+  the event of the change, for a name that changes within a year.
+- **«Judea»** tries points inside Judea first (`sceneLabels.ts`
+  `LAND_SPOTS`); the JW map prints it by the north edge.
+- **A step ended with its travellers under the card** when frames were slow:
+  found while opening Pablo's step 6 on a busy card (no tags in 4 of 11
+  openings, all the slow ones). The camera followed by the frame, not by the
+  time, and a freeze as long as the voyage left no frame to follow in.
+  `scene.ts` `follow` goes by the clock, and `arrived` brings a view that
+  fell behind. After: tags in 4 of 4 fresh openings (two of them slow), 2 of
+  2 with the page frozen for 9 s, 2 of 2 at 9 frames a second.
+  Tried on Pablo's second journey only (steps 2 and 6), though every step
+  with travellers ends this way.

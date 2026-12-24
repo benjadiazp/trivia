@@ -76,6 +76,8 @@ export type InspectContext = {
   underPanel?: (x0: number, y0: number, x1: number, y1: number) => boolean;
   /** Tells the names where a story's people have their tags, as x0, y0, x1, y1 (sceneLabels.ts). */
   makeRoom?: (boxes: number[]) => void;
+  /** Whether the step's people are on their ship: they are drawn as the ship alone. */
+  aboard?: () => boolean;
   /** The towns of the year are still on their way (setTownSteps comes after). */
   settling?: () => boolean;
 };
@@ -201,7 +203,9 @@ export function createInspect(ctx: InspectContext) {
   let storyPeople: string[] = [];
   let helper = false;
   // The names of the people (people.json), given by the page, which has them already.
-  let nameOf: (id: string, year?: number) => string | undefined = () => undefined;
+  let nameOf: (id: string, year?: number, eventId?: string) => string | undefined = () => undefined;
+  // The event the story is telling (atlas.mjs), whose people have their name of that moment.
+  let storyEvent: string | undefined;
   const isPerson = (id: string) => nameOf(id) !== undefined;
   let hidden = false;
   let filmed = false;
@@ -211,7 +215,7 @@ export function createInspect(ctx: InspectContext) {
     key: `person:${id}`,
     picked: { type: "person", id },
     // As they were called this year (Abrán, not yet Abrahán).
-    label: nameOf(id, year) ?? id,
+    label: nameOf(id, year, storyEvent) ?? id,
     priority: 20,
     kind: "person",
     box: () => boxOfInstance(inst),
@@ -409,17 +413,23 @@ export function createInspect(ctx: InspectContext) {
   const storyTargets = (): Target[] => {
     const list: Target[] = [];
     const seen = new Set<string>();
-    for (const inst of storyModels) {
-      const id = personOf(inst.model);
-      // One not on stage yet, or gone from it, has no name over an empty place.
-      if (!id || seen.has(id) || inst.visible === false) continue;
+    const add = (inst: ModelInstance, id: string) => {
       seen.add(id);
       const named = storyPeople.indexOf(id);
       // Followed from afar in a story, like the place names. Those the step
       // names come before the rest, whoever stands nearer.
       const target = personTarget(inst, id);
       list.push({ ...target, priority: target.priority + (named < 0 ? 0 : Math.max(1, 20 - named)), story: true, range: 2500 * METER * Math.max(1, inst.scale) });
+    };
+    for (const inst of storyModels) {
+      const id = personOf(inst.model);
+      // One not on stage yet, or gone from it, has no name over an empty place.
+      if (!id || seen.has(id) || inst.visible === false) continue;
+      add(inst, id);
     }
+    // A voyage draws the ship and nobody on it: its travellers are named over it.
+    const ship = ctx.aboard?.() ? storyModels.find((m) => m.model === "merchant-ship" && m.visible !== false) : undefined;
+    if (ship) for (const id of storyPeople) if (!seen.has(id) && isPerson(id)) add(ship, id);
     return list;
   };
 
@@ -951,7 +961,7 @@ export function createInspect(ctx: InspectContext) {
 
   return {
     setTownSteps,
-    setPeople(names: (id: string, year?: number) => string | undefined) {
+    setPeople(names: (id: string, year?: number, eventId?: string) => string | undefined) {
       nameOf = names;
       personCache.clear();
       kindCache.clear();
@@ -962,8 +972,9 @@ export function createInspect(ctx: InspectContext) {
       if (open?.type === "person") checkSoon();
     },
     /** The people the step playing names (journeys.json), the most important first. */
-    setStoryPeople(ids: string[]) {
+    setStoryPeople(ids: string[], event?: string) {
       storyPeople = ids;
+      storyEvent = event;
     },
     setYear(y: number) {
       if (y === year) return;

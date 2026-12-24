@@ -6,7 +6,7 @@
 // (/estudio/mapa/modelos), not by the map itself. Drawn with the map's own
 // WebGPU renderer and materials, so a model looks here as it does there.
 import * as THREE from "three/webgpu";
-import { modelLoader } from "./gltf";
+import { modelLoader, releaseLoader } from "./gltf";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -698,6 +698,7 @@ export async function createViewer(container: HTMLElement, onChange: (state: Vie
       orbit.dispose();
       debris.dispose();
       sky.dispose();
+      releaseLoader(renderer);
       renderer.dispose();
       renderer.domElement.remove();
     },

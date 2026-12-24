@@ -634,3 +634,14 @@ moves in as step 6 or 8, not repeated.
 
 **For the owner:** whether to make it at all, the eight texts, and whether
 step 3 should show people outside the ark (this design does not).
+
+## The lake's purple hill (2026-12-23)
+
+In «Calma una tormenta» the hills were purple and yellow with a hard edge:
+the wash of Galilea beside Iturea's. Jesús and Pablo's journeys turn
+"Territorios" on by themselves (`TERRITORY_STORIES`), so it was the strong
+wash, and at dusk its flat colour is brighter than the land. The territories'
+colours now go with the camera's height over the ground: none under 500 m,
+whole from 2.5 km (`territories.ts` `setEyeHeight`), except on the territory
+picked or under the pointer. So "Territorios" shows no colours from street
+level. `?depurar`'s `groundView(5)` draws the ground without them.
