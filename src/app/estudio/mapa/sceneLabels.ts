@@ -79,8 +79,8 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   // 500 m left the camera circling a point in the air above the town).
   const placePosition = new Map<string, THREE.Vector3>();
   let labelLift = 0.05;
-  /** `x`, `y`: where it falls on the screen in this placing; `below`: its name stands under its dot; `covered`: under another's name. */
-  type Marker = { id: string; object: LabelAnchor; alpha: number; dotAlpha: number; x: number; y: number; onScreen: boolean; covered: boolean; thin: boolean; below: boolean; dx: number; label: HTMLElement; width: number; name: string; importance: number; state: string; region: boolean };
+  /** `x`, `y`: where it falls on the screen in this placing; `below`: its name stands under its dot; `covered`: under another's name; `rank`: its place in the order; `keeper`: one of the first in view. */
+  type Marker = { id: string; object: LabelAnchor; alpha: number; dotAlpha: number; x: number; y: number; onScreen: boolean; covered: boolean; rank: number; keeper: boolean; thin: boolean; below: boolean; dx: number; label: HTMLElement; width: number; name: string; importance: number; state: string; region: boolean };
   // Something the names show changed (placeLabels then places them again).
   let labelsDirty = true;
   const markers = new Map<string, Marker>();
@@ -107,7 +107,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const object = new LabelAnchor(el);
     object.position.copy(position).setY(position.y + labelLift);
     labelList.append(el);
-    markers.set(place.id, { id: place.id, object, label, alpha: 0, dotAlpha: 0, x: 0, y: 0, onScreen: false, covered: false, thin: false, below: false, dx: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0, state: "idle", region: place.kind === "region" });
+    markers.set(place.id, { id: place.id, object, label, alpha: 0, dotAlpha: 0, x: 0, y: 0, onScreen: false, covered: false, rank: 0, keeper: false, thin: false, below: false, dx: 0, width: 0, name: place.name, importance: importance.get(place.id) ?? 0, state: "idle", region: place.kind === "region" });
   }
 
   // Seas, rivers, deserts and lands: quieter names, no marker, and only where
@@ -430,6 +430,27 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
   const nameRows = (y: number, tall: number, below: boolean): [number, number] => (below ? [y + 6 * dotU, y + 6 * dotU + tall] : [y - 3 - 7 * dotU - tall, y - 3 - 7 * dotU]);
   /** Whether a name in this box would cover a place's dot, or part of it. */
   const dotUnder = (o: Marker, x0: number, y0: number, x1: number, y1: number) => o.x > x0 - 4 * dotU && o.x < x1 + 4 * dotU && o.y - 3 > y0 - 4 * dotU && o.y - 3 < y1 + 4 * dotU;
+  // The dots in view by squares of the screen, for "which dots would a name
+  // here cover": each name asks it of every spot it tries, and going through
+  // all the places each time was most of the names' cost over a wide view.
+  const DOT_CELL = 64;
+  let dotCols = 1;
+  let dotCells: Marker[][] = [];
+  const clearDots = (w: number, h: number) => {
+    dotCols = Math.ceil(w / DOT_CELL) + 1;
+    const cells = dotCols * (Math.ceil((h + 10) / DOT_CELL) + 1);
+    if (dotCells.length !== cells) dotCells = Array.from({ length: cells }, () => []);
+    else for (const c of dotCells) c.length = 0;
+  };
+  /** Asks of each dot in view under a box, until `ask` says yes; whether one did. */
+  const someDot = (x0: number, y0: number, x1: number, y1: number, ask: (o: Marker) => boolean) => {
+    const c0 = Math.max(0, Math.floor((x0 - 4 * dotU) / DOT_CELL));
+    const c1 = Math.min(dotCols - 1, Math.floor((x1 + 4 * dotU) / DOT_CELL));
+    const r0 = Math.max(0, Math.floor((y0 + 3 - 4 * dotU) / DOT_CELL));
+    const r1 = Math.min(dotCells.length / dotCols - 1, Math.floor((y1 + 3 + 4 * dotU) / DOT_CELL));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) for (const o of dotCells[r * dotCols + c]) if (dotUnder(o, x0, y0, x1, y1) && ask(o)) return true;
+    return false;
+  };
   const placeLabels = () => {
     const now = performance.now();
     const w = container.clientWidth;
@@ -481,12 +502,16 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     const pxPerKm = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(far, 0.01)) / 10;
     const fills = (km: number, wide: number) => km * pxPerKm > wide * 1.3 && km * pxPerKm < h * 1.5;
     const led = new Set<object>();
-    let keepers: Marker[] = [];
+    /** The lands that are places too (Egipto), in view. */
+    const regions: Marker[] = [];
     /** Lets a land's name stand here: off the first places and what a story tells of; `clear`, off every dot. */
     const mayCover = (box: readonly [number, number, number, number], clear: boolean) =>
-      !markerOrder.some(([, o]) => o.onScreen && !o.covered && dotUnder(o, ...box) && (clear || (RANK[o.state] ?? 0) > (storyOpen ? RANK.idle : RANK.past) || keepers.includes(o)));
+      !someDot(...box, (o) => !o.covered && (clear || o.keeper || (RANK[o.state] ?? 0) > (storyOpen ? RANK.idle : RANK.past)));
     const coverDots = (box: readonly [number, number, number, number]) => {
-      for (const [, o] of markerOrder) if (o.onScreen && dotUnder(o, ...box)) o.covered = true;
+      someDot(...box, (o) => {
+        o.covered = true;
+        return false;
+      });
     };
     /** Moves a land's name to the first of its points that is free now: where it is if it can stay, its map's own point last. */
     const chooseSpot = (f: (typeof borderLabels)[number]) => {
@@ -535,7 +560,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         // A land that is a place too (Egipto): that name comes, with its pill.
         // A people the maps write at two spots (los heveos): once is enough.
         if (show && !strong && !isModern && named.has(f.name)) show = false;
-        if (show && lead && markerOrder.some(([, o]) => o.region && o.onScreen && o.name === f.name)) show = false;
+        if (show && lead && regions.some((o) => o.name === f.name)) show = false;
         if (show && sprite && !isModern) {
           // Where it was last first, so it doesn't jump about as the view moves.
           const was = nationShifts.get(f) ?? SHIFTS[0];
@@ -556,9 +581,10 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
             const tall = 11 * k * u;
             // Whole or not at all: cut by the edge, it can't be read.
             if (cx < half - 6 || cx > w - half + 6 || y + at < tall || y + at > h - tall) return false;
+            const box: [number, number, number, number] = [cx - half + 2, y + at - tall, cx + half - 2, y + at + tall];
+            // What lies on the ground there costs the most to ask: last.
+            if (!grid.free(box) || (lead ? !mayCover(box, clear) : clear && strong && !mayCover(box, true))) return false;
             if (loose ? (clear || lead) && overWater(cx, y + at, half, w, h) : (d.right || (d.down && drawn())) && !groundIs(f.name, cx, y + at, w, h)) return false;
-            const box = [cx - half + 2, y + at - tall, cx + half - 2, y + at + tall] as const;
-            if (lead ? !mayCover(box, clear) : clear && strong && !mayCover(box, true)) return false;
             if (!takeName(...box)) return false;
             if (strong || lead) coverDots(box);
             return true;
@@ -582,8 +608,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         } else if (show && sprite) show = x > half - 6 && x < w - half + 6 && takeName(x - half + 2, y - 11 * u, x + half - 2, y + 11 * u);
         if (lead && !show) continue;
         if (lead) led.add(f);
-        const value = show ? "1" : "0";
-        if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
+        f.object.setNamed(show);
         f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
         if (sprite && f.alpha > 0) {
           queue(f.object.position, sprite, dx, dy, f.alpha * (isModern ? 1 : nation), k);
@@ -597,53 +622,63 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       const most = Math.max(3, Math.min(10, Math.round((w * h) / (u * u) / 120000)));
       let shown = 0;
       const on = far > REGION_NEAR && !storyOpen;
-      // Every fourth end of each line's segments, on the screen: x, y (NaN out of view).
-      const paths = on
-        ? routeNames.map((r) => {
-            const e = r.ends();
-            const out: number[] = [];
-            for (let i = 0; i + 2 < e.length; i += 24) {
-              screenOf(projected.set(e[i], e[i + 1], e[i + 2]));
-              if (sz < 1 && sx > 0 && sx < w && sy > 0 && sy < h) out.push(sx, sy);
-              else out.push(NaN, NaN);
-            }
-            return out;
-          })
-        : [];
+      // Every fourth end of each line's segments, on the screen: x, y (NaN
+      // out of view). All of them only for a name looking for its spot, a
+      // few times a second at most; one that has it asks for that alone.
+      const pathOf = (r: RouteLabel) => {
+        const e = r.ends();
+        const out: number[] = [];
+        for (let i = 0; i + 2 < e.length; i += 24) {
+          screenOf(projected.set(e[i], e[i + 1], e[i + 2]));
+          if (sz < 1 && sx > 0 && sx < w && sy > 0 && sy < h) out.push(sx, sy);
+          else out.push(NaN, NaN);
+        }
+        return out;
+      };
+      let paths: number[][] | null = null;
       routeNames.forEach((r, n) => {
         const sprite = on && shown < most ? labels.sprite(`r|${r.name}|${r.color}`, () => routeSpec(r.name, r.color)) : null;
-        const path = paths[n];
         r.shown = false;
         if (sprite) {
           const half = sprite.w / 2;
           const tall = sprite.h / 2;
-          const free = (i: number) => {
-            const x = path[i * 2];
-            const y = path[i * 2 + 1];
-            return x > half + 2 && x < w - half - 2 && y > tall + 2 && y < h - tall - 2 && grid.free([x - half, y - tall, x + half, y + tall]);
-          };
-          let best = r.at >= 0 && r.at * 2 < path.length && free(r.at) ? r.at : -1;
+          const free = (x: number, y: number) => x > half + 2 && x < w - half - 2 && y > tall + 2 && y < h - tall - 2 && grid.free([x - half, y - tall, x + half, y + tall]);
+          let best = -1;
+          let bx = 0;
+          let by = 0;
+          const e = r.ends();
+          if (r.at >= 0 && r.at * 24 + 2 < e.length) {
+            screenOf(projected.set(e[r.at * 24], e[r.at * 24 + 1], e[r.at * 24 + 2]));
+            if (sz < 1 && free(sx, sy)) {
+              best = r.at;
+              bx = sx;
+              by = sy;
+            }
+          }
           // The whole line is looked over a few times a second at most, not every frame of a move.
           if (best < 0 && now - r.tried > 300) {
             r.tried = now;
             let score = -1;
+            const all = (paths ??= routeNames.map(pathOf));
+            const path = all[n];
             for (let i = 0; i * 2 < path.length; i++) {
-              if (!free(i)) continue;
+              if (!free(path[i * 2], path[i * 2 + 1])) continue;
               let near = ROUTE_APART * u;
-              paths.forEach((o, k) => {
+              all.forEach((o, k) => {
                 if (k !== n) for (let j = 0; j < o.length; j += 2) near = Math.min(near, Math.hypot(o[j] - path[i * 2], o[j + 1] - path[i * 2 + 1]) || near);
               });
               if (near > score) {
                 score = near;
                 best = i;
+                bx = path[i * 2];
+                by = path[i * 2 + 1];
               }
             }
             // On a stretch several share it would say nothing.
             if (score < 14 * u) best = -1;
           }
           if (best >= 0) {
-            const x = path[best * 2];
-            const y = path[best * 2 + 1];
+            const [x, y] = [bx, by];
             if (takeName(x - half, y - tall, x + half, y + tall)) {
               r.shown = true;
               shown++;
@@ -651,23 +686,27 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
               nextHits.push({ x0: x - half, y0: y - tall, x1: x + half, y1: y + tall, kind: "route", id: r.id, title: `Historia: ${r.name}` });
             }
           }
-          if (r.at >= 0) {
-            const e = r.ends();
-            r.anchor.set(e[r.at * 24], e[r.at * 24 + 1], e[r.at * 24 + 2]);
-          }
+          if (r.at >= 0) r.anchor.set(e[r.at * 24], e[r.at * 24 + 1], e[r.at * 24 + 2]);
         }
         r.alpha = fade(r.alpha, r.shown ? 1 : 0, 0.2);
         if (sprite && r.alpha > 0 && r.at >= 0) queue(r.anchor, sprite, 0, 0, r.alpha);
       });
     };
-    for (const [, m] of markerOrder) {
+    clearDots(w, h);
+    let first = firstPlaces(w);
+    for (let i = 0; i < markerOrder.length; i++) {
+      const m = markerOrder[i][1];
       screenOf(m.object.position);
+      m.rank = i;
       m.x = sx;
       m.y = sy;
       m.covered = false;
       m.onScreen = sz < 1 && sx > 0 && sx < w && sy > 0 && sy < h + 10 && !hiddenByHill(m.object, now);
+      m.keeper = m.onScreen && first-- > 0;
+      if (!m.onScreen) continue;
+      dotCells[Math.floor(sy / DOT_CELL) * dotCols + Math.floor(sx / DOT_CELL)].push(m);
+      if (m.region) regions.push(m);
     }
-    keepers = markerOrder.filter(([, m]) => m.onScreen).slice(0, firstPlaces(w)).map(([, m]) => m);
     // Seas, lakes, rivers, deserts and lands. "lead": the lands and rivers
     // that fill the view, before the lesser towns; a land's name may cover a
     // few of their dots then, a river's may not (its own line is there).
@@ -709,8 +748,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
           led.add(f);
           named.add(f.feature.name);
         }
-        const value = show ? "1" : "0";
-        if (f.object.element.dataset.label !== value) f.object.element.dataset.label = value;
+        f.object.setNamed(show);
         f.alpha = fade(f.alpha, show ? 1 : 0, 0.2);
         const a = f.alpha * 0.9;
         if (sprite && a > 0) queue(f.spots[f.spot], sprite, 0, (dy ?? was) * u, a);
@@ -730,7 +768,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
         for (let i = 0; i < crowd.length; i += 4) grid.block([crowd[i], crowd[i + 1], crowd[i + 2], crowd[i + 3]]);
       }
       if (!nationsPlaced && (RANK[m.state] ?? 0) < (storyOpen ? RANK.past : RANK.active)) placeOthers("strong");
-      if (!leadPlaced && (RANK[m.state] ?? 0) < (storyOpen ? RANK.past : RANK.active) && !keepers.includes(m) && m.onScreen) placeLead();
+      if (!leadPlaced && (RANK[m.state] ?? 0) < (storyOpen ? RANK.past : RANK.active) && !m.keeper && m.onScreen) placeLead();
       const { x, y, onScreen } = m;
       const pill = onScreen ? labels.sprite(keysOf(m).pill, () => pillSpec(m.name, m.state)) : null;
       let show = false;
@@ -759,10 +797,10 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
           const x1 = x + dx + wide;
           if (x0 < 0 || x1 > w || !grid.free([x0 - airX, y0 - airY, x1 + airX, y1 + airY])) continue;
           let over = (below === upper ? 0 : upper ? 4 : 1) + (below === m.below ? 0 : 0.5);
-          for (let i = 0; i < markerOrder.length && over < best; i++) {
-            const o = markerOrder[i][1];
-            if (o !== m && o.onScreen && !o.covered && dotUnder(o, x0, y0, x1, y1)) over += i < rank ? Infinity : 1;
-          }
+          someDot(x0, y0, x1, y1, (o) => {
+            if (o !== m && !o.covered) over += o.rank < rank ? Infinity : 1;
+            return over >= best;
+          });
           if (over >= best) continue;
           best = over;
           m.below = below;
@@ -773,15 +811,18 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
           const x0 = x + m.dx - wide;
           const x1 = x + m.dx + wide;
           show = grid.free([x - 1, y - 3, x + 1, y - 2]) && takeName(x0, y0 - 1, x1, y1 + 1);
-          if (show) for (const [, o] of markerOrder) if (o !== m && o.onScreen && dotUnder(o, x0, y0, x1, y1)) o.covered = true;
+          if (show)
+            someDot(x0, y0, x1, y1, (o) => {
+              if (o !== m) o.covered = true;
+              return false;
+            });
         }
       }
       if (show) {
         grid.take(dotBox(x, y));
         if (m.region) namedLands.add(m.name);
       }
-      const value = show ? "1" : "0";
-      if (m.object.element.dataset.label !== value) m.object.element.dataset.label = value;
+      m.object.setNamed(show);
       m.alpha = fade(m.alpha, show || hoverId === id ? 1 : 0, 0.15);
       if (!pill || m.alpha <= 0) continue;
       // Queued pill first: drawn in reverse, and every dot under every name.
@@ -798,7 +839,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       const kept: Marker[] = [];
       for (const [, m] of markerOrder) {
         if (!m.onScreen || m.covered) continue;
-        const least = m.object.element.dataset.label === "1" || (storyOpen && m.state === "past") ? 0 : (APART[m.state] ?? 0) * dotU * (m.thin ? 1 : 0.85);
+        const least = m.object.named || (storyOpen && m.state === "past") ? 0 : (APART[m.state] ?? 0) * dotU * (m.thin ? 1 : 0.85);
         m.thin = least > 0 && kept.some((o) => Math.hypot(o.x - m.x, o.y - m.y) < least);
         if (m.thin) m.covered = true;
         else kept.push(m);
@@ -814,7 +855,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
       const dot = m.dotAlpha > 0 ? labels.sprite(keysOf(m).dot, () => dotSpec(m.state)) : null;
       if (dot) queue(m.object.position, dot, 0, -3, m.dotAlpha, DOT_SCALE[m.state] ?? 1, true);
       if (m.covered) continue;
-      if (m.object.element.dataset.label !== "1") {
+      if (!m.object.named) {
         bareDots.push(x, y);
         grid.take(dotBox(x, y));
       }
@@ -1022,7 +1063,7 @@ export function createSceneLabels(deps: SceneLabelsDeps) {
     },
     /** What is on the map now: the names shown, by kind, the dots and the atlas (?depurar). */
     debug() {
-      const on = (list: { object: LabelAnchor }[]) => list.filter((l) => l.object.visible && l.object.element.dataset.label === "1").map((l) => l.object.element.textContent ?? "");
+      const on = (list: { object: LabelAnchor }[]) => list.filter((l) => l.object.visible && l.object.named).map((l) => l.object.element.textContent ?? "");
       return {
         places: on([...markers.values()]),
         features: on(featureLabels),
