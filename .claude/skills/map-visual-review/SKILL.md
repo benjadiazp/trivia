@@ -75,13 +75,20 @@ Open `http://127.0.0.1:<port>/estudio/mapa?depurar`, then IMMEDIATELY run,
 before pressing anything (mutes Web Audio and media; never test unmuted):
 
 ```js
-const AC = window.AudioContext;
-window.AudioContext = class extends AC { constructor(...a) { super(...a);
-  const g = this.createGain(); g.gain.value = 0; g.connect(super.destination);
-  Object.defineProperty(this, "destination", { get: () => g }); } };
-const play = HTMLMediaElement.prototype.play;
-HTMLMediaElement.prototype.play = function (...a) { this.muted = true; return play.apply(this, a); };
+if (!window.__muted) {
+  window.__muted = true;
+  const AC = window.AudioContext;
+  window.AudioContext = class extends AC { constructor(...a) { super(...a);
+    const g = this.createGain(); g.gain.value = 0; g.connect(super.destination);
+    Object.defineProperty(this, "destination", { get: () => g, configurable: true }); } };
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...a) { this.muted = true; return play.apply(this, a); };
+}
 ```
+
+(The guard matters: run twice without it, the second wrap throws «Cannot
+redefine property: destination» when the map makes its sound, and the page
+shows «This page couldn't load». That is the snippet, not the map.)
 
 Wait for `window.mapa` (poll up to 40 s). Then per scene:
 - `window.mapa.setYear(year)`, wait ~2 s.
