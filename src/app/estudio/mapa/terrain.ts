@@ -1202,7 +1202,8 @@ export function fineGround(f: FineRegion, key: string, heights: FineHeights) {
   // On the mesh's own triangles (every sample, split as the mesh is); null
   // outside the tile's inner part. (NaN for "outside" was tried against it,
   // to make no garbage: ~6 bytes a call either way.)
-  const sample = (heights: Float32Array, lat: number, lon: number): number | null => {
+  const sample = (heights: Float32Array, lat: number, lon: number) => through((x, y) => heights[y * grid.width + x], lat, lon);
+  const through = (at: (x: number, y: number) => number, lat: number, lon: number): number | null => {
     const fx = ((lon - grid.lon[0]) / (grid.lon[1] - grid.lon[0])) * grid.width - 0.5;
     const fy = ((grid.lat[1] - lat) / (grid.lat[1] - grid.lat[0])) * grid.height - 0.5;
     if (fx < 1 || fy < 1 || fx > cols || fy > rows) return null;
@@ -1210,7 +1211,6 @@ export function fineGround(f: FineRegion, key: string, heights: FineHeights) {
     const y0 = Math.min(grid.height - 2, Math.floor(fy));
     const u = fx - x0;
     const v = fy - y0;
-    const at = (x: number, yy: number) => heights[yy * grid.width + x];
     const b = at(x0 + 1, y0);
     const c = at(x0, y0 + 1);
     if (u + v <= 1) {
@@ -1229,6 +1229,8 @@ export function fineGround(f: FineRegion, key: string, heights: FineHeights) {
     restore: () => void (ground.y = base),
     at: (lat: number, lon: number) => sample(ground.y, lat, lon),
     baseAt: (lat: number, lon: number) => sample(base, lat, lon),
+    /** As `at`, with each sample's height (its column and row) given by the first argument. */
+    through,
     lonOf,
     latOf,
   };

@@ -556,3 +556,34 @@ Heights near the camera are drawn 1.5 times the true ones; each is marked.
   house stands against it, up to the house. 1.5 m tall instead of 1.9; in
   Galilee the basalt is laid in brown mud, as the houses' walls are.
 - **Tall bases** (Rabá, Jerusalén's south slope): not touched.
+
+### Towns and buildings, ninth round: houses buried by their own pads (2026-12-24)
+
+Closed: 76 of Jerusalén's 4,400 houses 20-34 m under the ground on some fresh
+pages, and the older row of 74 houses off the ground "for a while" (wave 5).
+One fault. With them went 1,981 models, 2,210 blocks and 298 parts of walls.
+
+- **Cause**: the scene levels the ground under a town's own pads only when the
+  town is shown (since 0c82c39, 2026-12-16: levelled before, the old town's
+  houses hung over it). But a town built on one version of the ground and
+  finished on the next was stood again before that (`regroundOne`), so on
+  ground levelled by the pads of the town shown until then; on a fresh page
+  those come from the coarse heights. It mended only if something built it
+  again later. It stays when the last fine tile is in before the town is sent
+  to the worker and the ground's version grows after (some 270 ms later): the
+  tiles are the same, so the town passes for exact. The bad runs are those
+  with an eighth rebuild, begun just after Jerusalén was sent.
+- **Fix**: `regroundOne` reads the ground as it will be with the pads of the
+  towns about to be shown (`groundWith`, pads.ts `levelledBy`), and so do the
+  walls and the great buildings' feet. What was read is kept until the pads
+  under that town change, not any pad on the map. Nothing is built again for it.
+- **Count**: `towns.offGround()` (agent-brief.md, the map-test skill).
+- **Measured**, fresh tabs at Jerusalén 30 E.C., read at 10, 20, 30 and 45 s:
+  before 4 of 11 buried, after 0 of 23 (10 before and 10 after merging
+  d865976, 3 after a step of Jonás). The bad order made on purpose
+  (`reground([], [])` while the worker has the town): before, 2,384 and 1,052
+  models off in Jerusalén's two year changes; after, 0. Jerusalén is built 4
+  times on a fresh page, before and after, in 7 rebuilds (8 now and then).
+- Left: a tower or gate stands on the mean of the ground under it but is moved
+  by the ground at its middle, so when a wall is stood again it can shift by
+  up to 1.5 m.
