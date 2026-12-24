@@ -18,8 +18,9 @@ import { growLanesSteps, guardOf, packHousesSteps, rowHousesSteps, type Court } 
 import { cityRiver } from "./cityRiver";
 import { COURT_LEVEL, courtStairs, GATED, mountStairs, wilsonFootprint } from "./monuments";
 import { RUINED, REAL_TOWNS, TOWNS, distToSegment, fallDelay, generatedEra, housesFor, inShape, inside, seeded, surfaceOf, yawOfBearing, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker } from "./townData";
+import { fitToSlopeSteps, type Plot } from "./townSlopes";
 import { BUILT, BURY, CELLAR, FOOTING_MIN, LEANS, PROPS, buildOf, footingColor, hashOf, houseExtras, houseShape, houseVariety, gapBetween, sampleFootprint, samplesFor, setHouseVariety, sinkOf, TURNED, yardColor, type Box } from "./townStanding";
-import { bankSteps, homeBox, yardSteps, type Based, type Home } from "./townYards";
+import { bankSteps, homeBox, yardSteps, type Based, type Fronted, type Home } from "./townYards";
 
 // Kept here for those who import them from the towns' building (towns.ts, the worker).
 export { RUINED, REAL_TOWNS, TOWNS, fallDelay, generatedEra, inShape, inside, seeded, surfaceOf, type BuildContext, type Built, type Building, type Era, type LatLon, type Raised, type Seeded, type Street, type TownPlace, type Taken, type Walker };
@@ -102,10 +103,13 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // ground is steep. A tall one is the house's lower storey, dug into the hill;
   // the yards beside it are the terraces (townYards.ts). Steps go up to its
   // door (Perspicacia «Casa»: towns on slopes built on terraces).
+  // (A house's in Galilee as its yard's walls: in the bare basalt's near black it stuck out under the house as a slab.)
+  const houseStone = (id: string) => (footingColor(id, land) === footingColor("house-bas") ? yardColor(id, land) : footingColor(id, land));
   // `w`, `d`: the building's own footprint.
   // `room`: how far it may reach out on each side (metres): not into the house next door.
-  const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number, room = 9) => {
-    const color = footingColor(inst.model, land);
+  // `fitted`: turned to its slope, its steps or terrace laid later (townYards.ts bankSteps).
+  const footing = (inst: ModelInstance, w: number, d: number, bottom: number, top: number, room = 9, fitted = false) => {
+    const color = inst.model.startsWith("house-") ? houseStone(inst.model) : footingColor(inst.model, land);
     const box = (grow: number, up: number, kind: number = KIND.footing) =>
       blocks.push({ part: "box", x: inst.position.x, z: inst.position.z, y: bottom - 0.3 * METER, w: w + grow * METER, h: up - bottom + 0.3 * METER, d: d + grow * METER, yaw: inst.yaw, color, kind });
     const drop = (top - bottom) / METER;
@@ -115,29 +119,38 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     }
     const out = Math.min(0.2, Math.max(0.04, room * 2));
     box(out, top, drop > CELLAR ? KIND.cellar : KIND.footing);
-    // The steps run along the front (+z) from beside the door down to the
-    // street, where the ground there is lower than the floor.
+    if (fitted) return;
+    const steps = doorSteps(inst, w, d, top, out);
+    if (steps) blocks.push(steps);
+  };
+  /**
+   * The steps along a house's front (+z), from beside the door down to the
+   * street, where the ground there is lower than the floor (`top`); null where
+   * it is not. `out`: how much wider than the house its base is (m).
+   */
+  const doorSteps = (inst: ModelInstance, w: number, d: number, top: number, out: number): Instance | null => {
     const c = Math.cos(inst.yaw);
     const s = Math.sin(inst.yaw);
     const at = (lx: number, lz: number): [number, number] => [inst.position.x + lx * c + lz * s, inst.position.z - lx * s + lz * c];
     const lz = d / 2 + (out / 2 + 0.55) * METER;
     const near = ground(...at(0.8 * METER, lz));
     const rise = top - near;
-    if (rise < 0.8 * METER) return;
+    if (rise < 0.8 * METER) return null;
     const run = Math.min(w * 0.75, rise * 1.3);
     const [x, z] = at(0.8 * METER + run / 2, lz);
     const foot = Math.min(near, ground(...at(0.8 * METER + run, lz)));
-    if (foot >= top) return;
-    blocks.push({ part: "steps", x, z, y: foot - 0.1 * METER, w: run, h: top - foot + 0.1 * METER, d: 1.1 * METER, yaw: inst.yaw, color, kind: KIND.steps });
+    if (foot >= top) return null;
+    return { part: "steps", x, z, y: foot - 0.1 * METER, w: run, h: top - foot + 0.1 * METER, d: 1.1 * METER, yaw: inst.yaw, color: houseStone(inst.model), kind: KIND.steps };
   };
   // The houses' terraces wait until every house stands: one reaches out no
   // further than its neighbour's wall.
   let terraces: Based[] | null = [];
-  let bases: Based[] = [];
+  // The houses turned to their slope, for the terraces before their doors (townYards.ts).
+  const fronts: Fronted[] = [];
   const homes: Home[] = [];
   function* terraceSteps(): Generator<string, void, undefined> {
     const list = terraces ?? [];
-    bases = list;
+    const fitted = new Set(fronts.map((h) => h.inst));
     terraces = null;
     const grid = pointGrid([{ points: homes.map((h) => [h.inst.position.x, h.inst.position.z]), width: 0 }]);
     for (const [n, t] of list.entries()) {
@@ -149,17 +162,18 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const o = homes[i];
         if (o.inst !== t.inst) room = Math.min(room, gapBetween(homeBox(t), homeBox(o)));
       });
-      footing(t.inst, t.w, t.d, t.bottom, t.top, room / METER - 0.05);
+      footing(t.inst, t.w, t.d, t.bottom, t.top, room / METER - 0.05, fitted.has(t.inst));
     }
   }
-  const model = (id: string, x: number, z: number, yaw: number, scale = 1, stretch?: [number, number, number]) => {
+  // `dig`: a house fitted to its slope (townSlopes.ts), facing down it: how deep (m) its back is in the hill.
+  const model = (id: string, x: number, z: number, yaw: number, scale = 1, stretch?: [number, number, number], dig?: number) => {
     // A generic person (one of a handful of models, in every crowd) of
     // their own height: within 6% either way, about the spread of a
     // people's heights; their clothes vary in the shader (webgpu/dress.ts).
     if (houseVariety() && isGeneric(id) && scale === 1) scale = 0.94 + 0.12 * hashOf(x, z, 7);
     // And of their own build, thinner or stouter (a child less so).
     const person = houseVariety() && isGeneric(id) && !stretch;
-    const own = person ? buildOf(id, x, z) : stretch ? undefined : houseShape(id, x, z);
+    const own = person ? buildOf(id, x, z) : dig != null ? stretch : stretch ? undefined : houseShape(id, x, z);
     if (own) stretch = own;
     const inst: ModelInstance = { model: id, position: new THREE.Vector3(x, 0, z), yaw, scale, stretch };
     if (own) inst.varied = true;
@@ -178,7 +192,11 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const big = Math.max(hw, hd) > 20 * METER;
         const house = terraces && id.startsWith("house-");
         let floor = id === "city-gate" ? ground(x, z) : Math.max(f.mean, f.max - (big ? 1.5 : BURY) * METER);
-        if (house) {
+        if (house && dig != null) {
+          // Its floor level with the ground before its door, or as low as it may be dug.
+          const lz = hd + 0.4 * METER;
+          floor = Math.max(ground(x + Math.sin(yaw) * lz, z + Math.cos(yaw) * lz), f.max - dig * METER);
+        } else if (house) {
           // Dug into a steep hill, but its door no deeper than it always was:
           // where the street runs above it, the door is on the lower side and
           // the street passes behind, by the roof.
@@ -195,6 +213,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         }
         inst.position.y = floor - 0.1 * METER;
         if (house) homes.push({ inst, w: hw * 2, d: hd * 2 });
+        if (house && dig != null) fronts.push({ inst, w: hw * 2, d: hd * 2, floor: inst.position.y + 0.1 * METER });
         if (floor - f.min > FOOTING_MIN * METER) {
           const top = inst.position.y + 0.15 * METER;
           if (house) terraces!.push({ inst, w: hw * 2, d: hd * 2, bottom: f.min, top });
@@ -731,6 +750,21 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
       const own = houseShape(kind, x, z);
       return { scale: k, w: m[0] * k * METER, d: m[2] * k * METER, hw: (m[0] * k * (own?.[0] ?? 1) * METER) / 2, hd: (m[2] * k * (own?.[2] ?? 1) * METER) / 2 };
     };
+    /** The houses stood on their plots, those of the steep ground fitted to it. `off`: where no house's middle may be moved to. */
+    const standSteps = function* (plots: Plot[], off: (x: number, z: number) => boolean): Generator<string, void, undefined> {
+      const fitted = yield* fitToSlopeSteps({
+        plots,
+        kinds: houseKinds,
+        ground,
+        streets,
+        blocked: (_, b) => !inside(b.x, b.z, poly) || inFront(b.x, b.z) || inClearing(b.x, b.z, HOUSE_REACH) || ctx.waterAt(b.x, b.z) || off(b.x, b.z) || !!keepOut?.hits(b.x, b.z, b.yaw, b.hw + 0.5 * METER, b.hd + 0.5 * METER),
+      });
+      for (const [n, h] of fitted.entries()) {
+        if (n % 32 === 31) yield "stand";
+        houses.push([h.x, h.z]);
+        model(h.kind, h.x, h.z, h.yaw, h.scale, h.stretch, h.dig);
+      }
+    };
     if (organic) {
       // Packed along the streets; a great city less so (gardens and open
       // lots), but with no limit on the number: with one, the greater the
@@ -750,13 +784,8 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         keep: ha <= 10 ? 0.95 : ha <= 20 ? 0.85 : ha <= 40 ? 0.65 : ha <= 70 ? 0.5 : 0.3,
       });
       yield "9";
-      for (const [n, h] of placed.entries()) {
-        if (n % 64 === 63) yield "10";
-        const fit = fitOf(h.kind);
-        if (inFront(h.x, h.z) || inWall(h.kind, h.x, h.z, h.yaw, h.scale * fit)) continue;
-        houses.push([h.x, h.z]);
-        model(h.kind, h.x, h.z, h.yaw, h.scale * fit);
-      }
+      const plots = placed.map((h) => ({ kind: h.kind, x: h.x, z: h.z, yaw: h.yaw, scale: h.scale * fitOf(h.kind) })).filter((h) => !inFront(h.x, h.z) && !inWall(h.kind, h.x, h.z, h.yaw, h.scale));
+      yield* standSteps(plots, (x, z) => nearWall(x, z, Math.max(6, half + 3) * METER) || onBuilding(x, z, 3 * METER) || Math.hypot(x - mx, z - mz) <= plaza);
       // The shared courtyards: a wall of field stone to the street with its
       // way in, and the families' oven and hand mill inside.
       const near = pointGrid([{ points: houses, width: 0 }]);
@@ -841,12 +870,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         open: (x, z) => inside(x, z, poly) && !nearWall(x, z, Math.max(9, half + 6) * METER) && !onBuilding(x, z, 5 * METER) && !onStairs(x, z, 6 * METER) && !onGateStreet(x, z) && !inClearing(x, z, HOUSE_REACH) && !ctx.waterAt(x, z),
       });
       yield "11";
-      for (const [n, h] of placed.entries()) {
-        if (n % 32 === 31) yield "stand";
-        if (inWall(h.kind, h.x, h.z, h.yaw, h.scale)) continue;
-        houses.push([h.x, h.z]);
-        model(h.kind, h.x, h.z, h.yaw, h.scale);
-      }
+      yield* standSteps(placed.filter((h) => !inWall(h.kind, h.x, h.z, h.yaw, h.scale)), (x, z) => nearWall(x, z, Math.max(9, half + 6) * METER) || onBuilding(x, z, 5 * METER) || onStairs(x, z, 6 * METER) || onGateStreet(x, z));
     }
   }
   yield* terraceSteps();
@@ -861,24 +885,13 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     }
     return !!keepOut?.hits(b.x, b.z, b.yaw, b.hw, b.hd) || courts.some((k) => Math.abs(k.x - b.x) < 0.003 && Math.abs(k.z - b.z) < 0.003 && gapBetween(b, { x: k.x, z: k.z, yaw: k.yaw, hw: k.half * 0.9, hd: k.half * 0.9 }) < 0);
   };
-  // The retaining walls along the steep ground, from house to house.
-  const banks = bases.length ? yield* bankSteps({ homes, bases, ground, streets, taken: takenBox, colorOf: (h) => yardColor(h.inst.model, land) }) : [];
-  blocks.push(...banks);
-  // A few with a vine, a fig or the household's jars on the earth behind the wall.
-  for (const k of banks) {
-    const pick = hashOf(k.x, k.z, 230);
-    if (pick > 0.2 || k.d < 1.6 * METER) continue;
-    const at = (hashOf(k.x, k.z, 231) - 0.5) * (k.w - 1.6 * METER);
-    const front = k.d / 2 - 0.75 * METER;
-    const inst = model(pick < 0.11 ? "grapevine" : pick < 0.15 ? "olive-tree" : "jars", k.x + at * Math.cos(k.yaw) + front * Math.sin(k.yaw), k.z - at * Math.sin(k.yaw) + front * Math.cos(k.yaw), k.yaw, pick < 0.11 ? 0.55 : pick < 0.15 ? 0.4 : 0.7);
-    inst.position.y = k.y + k.h - 0.03 * METER;
-  }
   // The yards between neighbours, in the lands whose houses had them so
   // (the Greek, Egyptian and Mesopotamian models have their court inside).
   // Left out of a town far from the camera: thousands of walls too small to
   // see from there (towns.ts builds it again on the way in).
   const joined = !!poly && !era.razed && era.open !== "camp" && look.style === "levant";
   const yardWalls: Instance[] = [];
+  const yardBoxes: Box[] = [];
   if (joined && !skipYards) {
     const yards = yield* yardSteps({
       homes,
@@ -889,8 +902,30 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
     });
     for (const k of yards) {
       blocks.push(k);
+      yardBoxes.push({ x: k.x, z: k.z, yaw: k.yaw, hw: k.w / 2, hd: k.d / 2 });
       if (k.kind === KIND.yard) yardWalls.push(k);
     }
+  }
+  // The terraces of the steep quarters, clear of the yards: a yard's wall cut
+  // straight through one.
+  const yardGrid = pointGrid([{ points: yardBoxes.map((k) => [k.x, k.z]), width: 0 }]);
+  const inYard = (b: Box) => {
+    let hit = false;
+    yardGrid.near(b.x, b.z, Math.hypot(b.hw, b.hd) + 9 * METER, (_, i) => (hit ||= gapBetween(b, yardBoxes[i]) < 0.05 * METER));
+    return hit;
+  };
+  const banks = fronts.length ? yield* bankSteps({ homes, fronts, ground, streets, taken: (b) => takenBox(b) || inYard(b), colorOf: (h) => yardColor(h.inst.model, land), stepsOf: (h) => doorSteps(h.inst, h.w, h.d, h.floor, 0.2) }) : [];
+  blocks.push(...banks);
+  // A few with a vine, a fig or the household's jars on the earth behind the wall.
+  for (const k of banks) {
+    const pick = hashOf(k.x, k.z, 230);
+    if (pick > 0.2 || k.part !== "box" || k.d < 1.6 * METER) continue;
+    // (Nothing growing before a door: only on the lanes' lengths.)
+    if (pick < 0.15 && k.w > 4 * METER) continue;
+    const at = (hashOf(k.x, k.z, 231) - 0.5) * (k.w - 1.6 * METER);
+    const front = k.d / 2 - 0.75 * METER;
+    const inst = model(pick < 0.11 ? "grapevine" : pick < 0.15 ? "olive-tree" : "jars", k.x + at * Math.cos(k.yaw) + front * Math.sin(k.yaw), k.z - at * Math.sin(k.yaw) + front * Math.cos(k.yaw), k.yaw, pick < 0.11 ? 0.55 : pick < 0.15 ? 0.4 : 0.7);
+    inst.position.y = k.y + k.h - 0.03 * METER;
   }
   yield "12";
 

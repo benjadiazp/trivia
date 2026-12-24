@@ -277,8 +277,8 @@ for (const year of new Set(scenes.map((s) => s.year))) {
     const things = [
       ...boxesOf(built),
       ...built.blocks
-        // (Not what is walked on: a low footing, the paving of a court or a street.)
-        .filter((k) => (k.kind !== KIND.footing || k.h > 1.5 * METER) && !(k.kind === KIND.plain && k.h < 2 * METER && Math.min(k.w, k.d) > 8 * METER))
+        // (Not what is walked on: a low footing or terrace, the paving of a court or a street.)
+        .filter((k) => ((k.kind !== KIND.footing && k.kind !== KIND.terrace) || k.h > 1.5 * METER) && !(k.kind === KIND.plain && k.h < 2 * METER && Math.min(k.w, k.d) > 8 * METER))
         .map((k) => ({ x: k.x / METER, z: k.z / METER, hw: k.w / METER / 2, hd: k.d / METER / 2, c: Math.cos(k.yaw), s: Math.sin(k.yaw), built: true })),
     ];
     const CELL = 25;

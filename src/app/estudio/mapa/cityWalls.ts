@@ -548,7 +548,13 @@ export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall 
   // Anchors: places on the ground (x, z and the ground there, local metres)
   // that the vertices and pieces near them follow when the relief changes.
   const anchors: number[] = [];
-  const anchorAt = (x: number, z: number, g: number) => {
+  // Where each one's part meets the ground (its occlusion starts there): the
+  // mean under a tower. The anchor itself keeps the ground at its own point,
+  // which is what a new ground is read at: with the mean there, a tower was
+  // moved by the difference, up to 1.5 m, the first time its wall was stood again.
+  const feet: number[] = [];
+  const anchorAt = (x: number, z: number, g: number, foot = g) => {
+    feet.push(foot);
     anchors.push(x, z, g);
     return anchors.length / 3 - 1;
   };
@@ -575,7 +581,7 @@ export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall 
       }
     const base = gmin - BURY;
     const t = Math.max(top, gmax + spec.height * 0.7 + spec.towerUp);
-    const anchor = anchorAt(x, z, gsum / 9);
+    const anchor = anchorAt(x, z, ground(x, z), gsum / 9);
     for (const g of [main, detail]) {
       g.d = delay;
       g.s = Math.min(t, gmax + STUB);
@@ -1065,7 +1071,7 @@ export function* buildCityWallSteps(o: WallOptions): Generator<string, CityWall 
   built.occlusion = function* () {
     const t0 = performance.now();
     let ms = 0;
-    const steps = prismOcclusionSteps(geometry.getAttribute("position").array as Float32Array, geometry.getAttribute("normal").array as Float32Array, solids, (v) => anchors[mainAnchor[v] * 3 + 2], ao.array as Float32Array, 0, mainN);
+    const steps = prismOcclusionSteps(geometry.getAttribute("position").array as Float32Array, geometry.getAttribute("normal").array as Float32Array, solids, (v) => feet[mainAnchor[v]], ao.array as Float32Array, 0, mainN);
     for (;;) {
       const s0 = performance.now();
       const r = steps.next();

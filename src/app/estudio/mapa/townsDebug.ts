@@ -64,9 +64,7 @@ export function fingerprintTowns(built: Built[], monumentMesh: THREE.Mesh | null
  * `metres`: still models, blocks (footings, yards, courts) and parts of the
  * walls, each against the height over the ground it was built with. `groundAt`:
  * the ground now at the relief the towns stand on. People and animals that
- * walk are left out (`crowdFeet`). The walls get 2 m more: a tower stands on
- * the mean of the ground under it, not on the ground at its middle (1.5 m
- * apart at most in Jerusalén, 1000 a.E.C.).
+ * walk are left out (`crowdFeet`).
  */
 export function offGroundOf(built: Built[], groundAt: (x: number, z: number) => number, metres: number) {
   const rows: { id: string; models: number; blocks: number; walls: number; worst: number; at: [number, number] }[] = [];
@@ -75,7 +73,7 @@ export function offGroundOf(built: Built[], groundAt: (x: number, z: number) => 
     const row = { id: b.id, models: 0, blocks: 0, walls: 0, worst: 0, at: [0, 0] as [number, number] };
     const look = (what: "models" | "blocks" | "walls", x: number, z: number, off: number) => {
       looked++;
-      if (Math.abs(off) <= (what === "walls" ? metres + 2 : metres)) return;
+      if (Math.abs(off) <= metres) return;
       row[what]++;
       if (Math.abs(off) <= Math.abs(row.worst)) return;
       row.worst = Math.round(off * 10) / 10;
