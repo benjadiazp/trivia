@@ -6,7 +6,7 @@ import { attribute, cameraWorldMatrix, cos, float, mix, positionGeometry, sin, s
 import { u, type N } from "./common";
 
 /** The pictures in the atlas, side by side (vfx.ts atlas). */
-const FRAMES = 4;
+const FRAMES = 5;
 
 /** One pool of particles (`glow`: added light, not tinted by the hour). */
 export function vfxNodeMaterial(map: THREE.Texture, glow: boolean) {

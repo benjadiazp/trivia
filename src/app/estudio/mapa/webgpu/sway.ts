@@ -67,6 +67,10 @@ export function plantSway(height: number, at: N, foot: N, scale: N): N {
   return vec3(x, y, z).mul(scale).mul(near);
 }
 
+/** How far the merchant ship's keel lies from the z axis in its file (radians), and off its middle (metres): read off the hull's two sides. */
+const ASKEW = -17.75 * (Math.PI / 180);
+const OFF = 0.2;
+
 /**
  * The merchant ship's two sails, filled: the vertices of each sheet pushed
  * forward, most in its middle, none along its yard and corners. `p` (metres,
@@ -77,14 +81,23 @@ export function plantSway(height: number, at: N, foot: N, scale: N): N {
  * the small sail hangs over the bow. `wind`: the wind in the ship's own axes
  * (x to its left, z ahead): from astern it fills them, from ahead it presses
  * them back on the mast. (They filled forward whatever it did: Jonás's ship
- * drove into the storm with its sails full.)
+ * drove into the storm with its sails full.) `gathered` 0-1: the
+ * mainsail hauled up to its yard, as at anchor or before a gale. (The foresail
+ * stays set: in the model it runs into the stem.)
+ *
+ * The ship lies askew in its file, its keel 17.75° from the z axis (its yards
+ * square to the keel): placed so, every ship went a little sideways, its wake
+ * and the cut in the waves off its line. It is turned straight here.
  */
-export function fillSails(p: N, n: N, wind: N) {
+export function fillSails(p: N, n: N, wind: N, gathered: N) {
   const t: N = u.time;
-  const sheet = (o: { x: number; half: number; foot: number; head: number; z: number; brace: number; back: number; front: number; deep: number }) => {
-    const along: N = p.x.sub(o.x).div(o.half);
-    const up: N = p.y.sub(o.foot).div(o.head - o.foot);
-    const off = p.z.sub(p.x.mul(o.brace).add(o.z));
+  const [s, c] = [Math.sin(ASKEW), Math.cos(ASKEW)];
+  // The wind as the file lies.
+  const blows: N = vec2(wind.x.mul(c).add(wind.y.mul(s)), wind.y.mul(c).sub(wind.x.mul(s)));
+  const sheet = (o: { x: number; half: number; foot: number; head: number; z: number; brace: number; back: number; front: number; deep: number; set: N }) => {
+    const along: N = p.x.sub(o.x).div(o.half).toVar();
+    const up: N = p.y.sub(o.foot).div(o.head - o.foot).toVar();
+    const off: N = p.z.sub(p.x.mul(o.brace).add(o.z)).toVar();
     const on = smoothstep(o.back - 0.15, o.back + 0.05, off).mul(smoothstep(o.front + 0.3, o.front, off));
     const acrossW = along.mul(along).oneMinus().max(0);
     const upW = up.mul(up.oneMinus()).mul(4).max(0).mul(on);
@@ -92,21 +105,36 @@ export function fillSails(p: N, n: N, wind: N) {
     const flap = sin(t.mul(3.1).add(p.y.mul(0.9)).add(p.x.mul(0.5))).mul(0.12).add(sin(t.mul(7.3).add(p.x.mul(1.3)).sub(p.y.mul(0.7))).mul(0.05));
     const len = Math.hypot(1, o.brace);
     // The wind on the sheet; what comes from the side is caught by trimming it.
-    const on_: N = wind.x.mul(-o.brace / len).add(wind.y.div(len)).add(abs(wind.x).mul(0.6));
+    const on_: N = blows.x.mul(-o.brace / len).add(blows.y.div(len)).add(abs(blows.x).mul(0.6));
     // From a hanging sheet in a calm to a hard belly in a storm.
     const full = smoothstep(1.5, 15, abs(on_));
-    const deep = mix(float(-0.45), select(on_.greaterThan(0), float(1), float(-0.9)), full).add(flap).mul(o.deep);
+    const deep = mix(float(-0.45), select(on_.greaterThan(0), float(1), float(-0.9)), full).add(flap).mul(o.deep).mul(o.set);
     const out: N = vec3(-o.brace / len, 0, 1 / len);
     // The slope it gains, for the light on it.
     const slope: N = (vec3 as N)(along.mul(-2 / o.half).mul(upW), up.mul(-2).add(1).mul(4 / (o.head - o.foot)).mul(acrossW).mul(on), 0).mul(deep);
-    return { move: out.mul(acrossW.mul(upW).mul(deep)), slope: slope.mul(n.dot(out)) };
+    return { move: out.mul(acrossW.mul(upW).mul(deep)), slope: slope.mul(n.dot(out)), along, up, off };
   };
   // The mast stands in the mainsail's plane, behind it: left where it is.
   const mast = smoothstep(0.45, 0.75, length(p.xz.sub(vec2(0, 0.35))));
-  const main = sheet({ x: 0, half: 7.7, foot: 5.9, head: 15.7, z: 0.55, brace: 0.34, back: -0.2, front: 2.7, deep: 2.2 });
-  const fore = sheet({ x: -3.7, half: 3.9, foot: 5.4, head: 10.6, z: 14.6, brace: 0.25, back: -3.4, front: 0.6, deep: 1 });
+  const main = sheet({ x: 0, half: 7.7, foot: 5.9, head: 15.7, z: 0.55, brace: 0.34, back: -0.2, front: 2.7, deep: 2.2, set: gathered.oneMinus() });
+  const fore = sheet({ x: -3.7, half: 3.9, foot: 5.4, head: 10.6, z: 14.6, brace: 0.25, back: -3.4, front: 0.6, deep: 1, set: float(1) });
   n.assign(n.sub(main.slope.mul(mast)).sub(fore.slope).normalize());
   p.addAssign(main.move.mul(mast).add(fore.move));
+  // Hauled up: what hangs from the yard drawn up to it in thick, uneven folds.
+  // (The mast stands behind it, known by how far; its two edges curl back
+  // past the mast's plane.)
+  const back: N = select(abs(main.along).greaterThan(0.55), float(-2.3), float(-0.2));
+  const clearOfMast: N = main.off.greaterThan(0.62).or(length(p.xz.sub(vec2(0, 0.2))).greaterThan(0.6));
+  const cloth: N = main.off.greaterThan(back).and(main.off.lessThan(2.9)).and(abs(main.along).lessThan(1.06)).and(main.up.greaterThan(-0.06)).and(main.up.lessThan(1)).and(clearOfMast);
+  const fold: N = sin(main.along.mul(23)).mul(0.25).add(sin(main.along.mul(9).add(1)).mul(0.25)).add(0.75);
+  const down: N = main.up.oneMinus();
+  // Round, as cloth in a roll: out in the middle of its short drop. The curled edges are drawn in to the yard.
+  const rolled: N = vec3(p.x, float(15.7).sub(down.mul(fold.mul(0.55).add(0.55))), p.z.sub(main.off.sub(max(main.off, 0.3))).add(sin(down.mul(9)).mul(0.22).mul(fold)));
+  p.assign(mix(p, rolled, select(cloth, gathered, float(0))));
+  // Straight along the z axis.
+  const straight = (a: N, off: number) => vec3(a.x.mul(c).sub(a.z.mul(s)).sub(off), a.y, a.x.mul(s).add(a.z.mul(c)));
+  p.assign(straight(p, OFF));
+  n.assign(straight(n, 0));
 }
 
 // The fishing boat's yard as it is modelled, lowered with the sail rolled on

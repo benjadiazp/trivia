@@ -13,6 +13,8 @@
 // played here by that same code, a moment every half second, so that nobody
 // is checked where he stood before the code moved him.
 //
+// Of the scenes on the water, that who is aboard stands in the boat, on its deck.
+//
 // Not covered, their places being known only on the open map: Jericó's march
 // and its men (story.ts: round the walls as drawn, then into the town, as
 // Josué 6:20 has it) and the baptism (stages.ts: as far out as the river is
@@ -86,6 +88,37 @@ const { createBabylon } = await map("babylon.ts");
 const { createStages } = await map("stages.ts");
 const { GABAON_LENGTH, BABYLON_LENGTH, TALE_LENGTH, STAGE_LENGTH } = await map("storyTimes.ts");
 /**
+ * Of the scenes on the water, whoever a boat carries (`ride`) must stand in
+ * one, on its planks: inside a hull (water.ts waterCuts, the same the waves are
+ * cut to) and on its floor. Not who is meant to be out of it: Jonás once he is
+ * thrown, and his fall.
+ */
+const { waterCuts } = await map("water.ts");
+const { VOYAGE_SCENES, deckAt } = await map("voyage.ts");
+const AT_SEA = new Set(["jonahStorm", "calm", "walkWater", ...VOYAGE_SCENES]);
+const wet = new Map();
+let carried = 0;
+const overboard = (part, t, list, unit) => {
+  for (const o of list) {
+    if (o.visible === false || !o.ride || !MODELS[o.model].anim || (part === "jonahStorm" && o.model === "jonas" && t > 8.5)) continue;
+    carried++;
+    const why = waterCuts.hulls.map((h) => {
+      const [dx, dz] = [o.position.x - h.x, o.position.z - h.z];
+      const along = (dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw)) / unit;
+      const across = (dx * Math.cos(h.yaw) - dz * Math.sin(h.yaw)) / unit;
+      const ship = h.halfLength > h.halfWidth * 3;
+      // The gunwale of a fishing boat's cut is 58 cm over its floor; a ship's is its waist deck.
+      const floor = (h.gunwale + (h.bow * along + h.side * across) * unit) / unit + (ship ? deckAt(along) - deckAt(0) : -0.58);
+      if (Math.abs(along) > h.halfLength / unit - 0.3 || Math.abs(across) > (h.halfWidth / unit) * Math.sqrt(1 - (along / (h.halfLength / unit)) ** 2 * 0.8)) return "is outside the hull";
+      const off = o.position.y / unit - floor;
+      return Math.abs(off) > (part === "calm" && o.model === "jesus" ? 0.3 : 0.1) ? `stands ${off.toFixed(2)} m off the deck` : null;
+    });
+    if (why.some((w) => w === null)) continue;
+    const key = `${part}: ${o.model} ${why.find((w) => w.includes("deck")) ?? why[0]}`;
+    if (!wet.has(key)) wet.set(key, t);
+  }
+};
+/**
  * Everyone and everything a scene told in code shows, on the ground `g`, as
  * [who, x, z, half its size in metres, seconds]: once for each half metre it passes.
  */
@@ -95,8 +128,10 @@ const played = (e, scale, g) => {
   const part = e.scene ?? e.phase ?? e.stage;
   const length = { tale: TALE_LENGTH, gabaon: GABAON_LENGTH, babylon: BABYLON_LENGTH, stage: STAGE_LENGTH }[e.type][part];
   const out = new Map();
+  const unit = scale * METER;
   for (let t = 0; t <= length; t += 0.5) {
     const { list } = e.type === "tale" || e.type === "gabaon" ? made.at(part, t, scale * METER, false) : made.at(part, t, false);
+    if (e.type === "tale" && AT_SEA.has(part)) overboard(part, t, list, unit);
     for (const o of list) {
       if (o.visible === false) continue;
       const [w, , d] = MODELS[o.model].meters;
@@ -311,4 +346,6 @@ for (const year of new Set(scenes.map((s) => s.year))) {
   }
 }
 console.log(`\n${scenes.length} scenes, against ${towns} towns near them: ${inside ? `${inside} of their people or things are in a house, a wall or a building` : "nobody in a house, a wall or a building"}`);
-if (failed || inside) process.exit(1);
+for (const [what, t] of wet) console.error(`${what} (at ${t} s)`);
+console.log(`Aboard the boats (${carried} looks): ${wet.size ? `${wet.size} not on their planks` : "everybody inside a hull, on its planks"}`);
+if (failed || inside || wet.size) process.exit(1);
