@@ -30,7 +30,7 @@ import type { GpuCrowds } from "./webgpu/crowd";
 import type { TerrainMeta, FineGround } from "./terrain";
 import type { TownsAnswer, TownsAsk } from "./towns.worker";
 import { createTownWalls } from "./townWalls";
-import { blockedIn, countrysideOf, paintableOf } from "./townQueries";
+import { blockedIn, countrysideOf, paintableOf, terraceAt } from "./townQueries";
 import { createTownMonuments } from "./townMonuments";
 import { createTownCrowds } from "./townCrowds";
 import { bundledWorker } from "./bundledWorker";
@@ -1392,9 +1392,11 @@ export function createTowns(ctx: TownContext) {
     /**
      * For the walk: whether a body of radius r (world units) at x, z would be
      * inside a house, a great building, a wall or a tower (a gate lets
-     * people through, its sides don't).
+     * people through, its sides don't); `feet`: the height it stands at.
      */
-    blocked: (x: number, z: number, r: number) => blockedIn(built, x, z, r),
+    blocked: (x: number, z: number, r: number, feet?: number) => blockedIn(built, x, z, r, feet),
+    /** For the walk: the top of a house's terrace or of its steps at a point, or -Infinity. */
+    terraceAt: (x: number, z: number) => terraceAt(built, x, z),
     /** For the walk: the street point nearest x, z in a town close by, if any. */
     streetNear(x: number, z: number) {
       flush();

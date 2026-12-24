@@ -9,7 +9,8 @@ import { METER } from "./models";
 export type WalkContext = {
   dom: HTMLElement;
   groundAt: (x: number, z: number) => number;
-  blocked: (x: number, z: number, r: number) => boolean;
+  /** Whether a body there would be inside something; `feet`: the height it stands at now. */
+  blocked: (x: number, z: number, r: number, feet: number) => boolean;
 };
 
 const EYE = 1.62 * METER;
@@ -25,6 +26,8 @@ export function createWalk(ctx: WalkContext) {
   const keys = new Set<string>();
   let hurry = false;
   let bob = 0;
+  // The height the eyes go by: eased, for up a step or off a terrace they jumped.
+  let level: number | null = null;
   // Touch: the walking stick and the looking finger.
   let stick: { id: number; x0: number; y0: number; x: number; y: number } | null = null;
   let look: { id: number; x: number; y: number } | null = null;
@@ -115,6 +118,7 @@ export function createWalk(ctx: WalkContext) {
       on = true;
       at.set(x, z);
       yaw = heading;
+      level = null;
       pitch = -0.05;
       keys.clear();
     },
@@ -155,16 +159,18 @@ export function createWalk(ctx: WalkContext) {
         const vx = ((fx * fwd + -fz * side) / len) * speed;
         const vz = ((fz * fwd + fx * side) / len) * speed;
         // Slide along what stops us, one axis at a time.
-        if (!ctx.blocked(at.x + vx, at.y, BODY)) at.x += vx;
-        if (!ctx.blocked(at.x, at.y + vz, BODY)) at.y += vz;
+        const feet = ctx.groundAt(at.x, at.y);
+        if (!ctx.blocked(at.x + vx, at.y, BODY, feet)) at.x += vx;
+        if (!ctx.blocked(at.x, at.y + vz, BODY, feet)) at.y += vz;
         bob += speed / METER * (fast ? 2.4 : 3.2);
       }
       const ground = ctx.groundAt(at.x, at.y);
-      camera.position.set(at.x, ground + EYE + Math.sin(bob) * 0.03 * METER, at.y);
+      level = level === null || Math.abs(level - ground) > 6 * METER ? ground : level + (ground - level) * (1 - Math.exp(-dt * 12));
+      camera.position.set(at.x, level + EYE + Math.sin(bob) * 0.03 * METER, at.y);
       dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       target.copy(camera.position).addScaledVector(dir, 5 * METER);
       camera.lookAt(target);
-      return moving || !!look || !!mouse || keys.size > 0;
+      return moving || !!look || !!mouse || keys.size > 0 || Math.abs(level - ground) > 0.01 * METER;
     },
     dispose() {
       window.removeEventListener("keydown", keyDown, true);
