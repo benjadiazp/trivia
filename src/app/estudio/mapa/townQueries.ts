@@ -79,8 +79,9 @@ export function blockedIn(built: Built[], x: number, z: number, r: number) {
   for (const b of built) {
     if (Math.hypot(b.center[0] - x, b.center[1] - z) > 0.3) continue;
     for (const [hx, hz] of b.houses) if (Math.abs(hx - x) < 5 * METER && Math.abs(hz - z) < 5 * METER && Math.hypot(hx - x, hz - z) < 3.4 * METER + r) return true;
-    // Not the footings and terraces: low, under what stands on them (and a gate's passage).
-    for (const k of b.blocks) if (k.kind !== KIND.footing && k.kind !== KIND.terrace && (!k.monument || k.monument.height > 1.5)) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;
+    // (A terrace before a house does block: up to 3 m high, and `surfaceAt` doesn't know its top, so a walker would go into its earth.)
+    // Not the footings and the yards' floors: low, under what stands on them (and a gate's passage).
+    for (const k of b.blocks) if (k.kind !== KIND.footing && !(k.kind === KIND.terrace && k.part === "yard") && (!k.monument || k.monument.height > 1.5)) if (Math.abs(k.x - x) < k.w + k.d && Math.abs(k.z - z) < k.w + k.d && inBox(k.x, k.z, k.yaw, k.w / 2, k.d / 2)) return true;
     if (b.wall && wallBlocks(b.wall.collider, x, z, r)) return true;
     for (const m of [...b.wallModels.map((w) => w.inst), ...(b.wallHouse ? [b.wallHouse] : [])]) {
       const p = m.position;
