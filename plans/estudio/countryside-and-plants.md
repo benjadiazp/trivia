@@ -418,3 +418,28 @@ busy, so nothing was timed.
 - **A hamlet's oven** sends up 2.2 puffs a second, not 0.7: seen at 250 m.
 - **The quarry's heap** is gravel all over: its faces' normals are turned up,
   since the masonry lays coursed stone on what is steep.
+
+### The first town's terraces, lost in wave 8 and put back (2026-12-24)
+
+- **What was lost.** A fresh page flown straight to Jericó at 30 E.C. had 45
+  of its 457 parcels terraced on main after wave 8, where the land's sample
+  said 146 (`ecology.sample(cx, cz).slope > 0.07`, the layout's own rule): no
+  stone walls, no contour bands, olives and vines off their terraces. The
+  build before the wave (045d603) had 143 of 142. Jerusalén and Sicar,
+  flown to next in the same page, were right on both.
+- **Why.** A town's fields are laid out from the ecology's tiles. Tiles worked
+  out on coarse ground are let go by the ground's own round (scene.ts
+  `regroundSteps`), which waits its turn; `again` lays a town out again only
+  when the ground under it got finer after its layout. Since the towns'
+  arrival work a town is handed over within seconds: its ground is already
+  fine, the tiles are still the coarse ones, and nothing redoes it.
+- **The fix.** `farmland.ts` `update` calls `eco.refine()` as a town's layout
+  starts. After it: Jericó 142 flagged of 141 steep, twice in fresh tabs;
+  Belén, flown to next, 411 of 415. The walls west of Jericó are back in the
+  picture (6.4 M triangles there, 11.5 M before wave 8's plants work).
+- **How it was found.** The main session compared the same low pose on both
+  builds for another reason and saw four walls on the old one only; hiding
+  meshes one by one named them, and the count per town showed it was not the
+  planting that varies between loads. Not looked at: whether a fine ground
+  tile that covers part of a town's fields but none of `grainOf`'s nine
+  points leaves the same hole.

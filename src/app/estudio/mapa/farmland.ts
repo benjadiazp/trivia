@@ -762,6 +762,14 @@ export function createFarmland(ctx: FarmlandContext) {
             // Far towns wait until the camera comes (their fields wouldn't show).
             if (!queue.length || Math.hypot(queue[0].x - focus.x, queue[0].z - focus.z) > 0.6) break;
             const town = queue.shift()!;
+            // The land's tiles worked out before finer ground came are let go
+            // first. The ground's own round does that too (scene.ts
+            // regroundSteps), but it waits its turn behind the towns' work: a
+            // town handed over meanwhile was laid out on the coarse slopes,
+            // and with its ground already at its finest nothing laid it out
+            // again (`again` looks only for finer ground). Jericó, the first
+            // town of a page, kept 45 terraced fields of its 146.
+            eco.refine();
             active = { town, steps: layOut(town), grain: grainOf(town) };
           }
           const { steps } = active;
