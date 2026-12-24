@@ -15,8 +15,7 @@ import type { TownStone } from "./cityProfiles";
 // - Buildings (houses, walls, towers, great buildings) stand with their
 //   floor at the uphill side, sunk into it at most `BURY`, and a footing of
 //   stone the colour of the land's building stone fills down to the ground
-//   on the downhill side (Perspicacia «Casa»: houses on stone foundations;
-//   towns on slopes were built on terraces).
+//   on the downhill side (Perspicacia «Casa»: houses on stone foundations).
 // - A house on a steep slope is dug further into it (`sinkOf`), as far as its
 //   door allows, and what still stands out downhill is a lower storey of the
 //   house (`CELLAR`), not a pedestal.

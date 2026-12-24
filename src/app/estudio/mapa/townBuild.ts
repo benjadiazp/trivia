@@ -102,7 +102,7 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
   // step before it read as a tower on a pyramid, a quarter of them, where the
   // ground is steep. A tall one is the house's lower storey, dug into the hill;
   // the yards beside it are the terraces (townYards.ts). Steps go up to its
-  // door (Perspicacia «Casa»: towns on slopes built on terraces).
+  // door.
   // (A house's in Galilee as its yard's walls: in the bare basalt's near black it stuck out under the house as a slab.)
   const houseStone = (id: string) => (footingColor(id, land) === footingColor("house-bas") ? yardColor(id, land) : footingColor(id, land));
   // `w`, `d`: the building's own footprint.
@@ -193,9 +193,15 @@ export function* buildEraSteps(townId: string, era: Era, year: number, outerCtx:
         const house = terraces && id.startsWith("house-");
         let floor = id === "city-gate" ? ground(x, z) : Math.max(f.mean, f.max - (big ? 1.5 : BURY) * METER);
         if (house && dig != null) {
-          // Its floor level with the ground before its door, or as low as it may be dug.
+          // Its floor level with the ground before it, the highest along its
+          // front (by the middle alone, a hill that rises to one side came up
+          // over the door), or as low as it may be dug.
           const lz = hd + 0.4 * METER;
-          floor = Math.max(ground(x + Math.sin(yaw) * lz, z + Math.cos(yaw) * lz), f.max - dig * METER);
+          const c = Math.cos(yaw);
+          const s = Math.sin(yaw);
+          let before = -Infinity;
+          for (const lx of [-hw, 0, hw]) before = Math.max(before, ground(x + lx * c + lz * s, z - lx * s + lz * c));
+          floor = Math.max(before + 0.15 * METER, f.max - dig * METER);
         } else if (house) {
           // Dug into a steep hill, but its door no deeper than it always was:
           // where the street runs above it, the door is on the lower side and

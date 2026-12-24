@@ -2,12 +2,13 @@
 // they are built. Laid square to streets that run aslant over the slope, a
 // house 11 m across had 4 m of fall under it on half of Rabá's plots and 8 m
 // on a tenth: it stood on a base as tall as itself, cut to a wedge by the hill
-// under its lowest corner. A hill town's houses stand along the slope, each
-// with its back in the hill and its door on the lower side (Perspicacia
-// «Casa», «Ciudad»: towns built on heights, their houses on terraces). So
-// here each is turned to face down the slope, one too deep or too low for the
-// hill gives way to another of the same land that fits it, and those that
-// then stand in each other's way are moved apart by a step or two.
+// under its lowest corner. So here each is turned to face down the slope,
+// its back in the hill and its door on the open side; one too deep or too low for the hill gives way to another of
+// the same land that fits it, and those that then stand in each other's way
+// are moved apart by a step or two. (That hill towns were built so is not in
+// Perspicacia «Casa» or «Ciudad», read on 2026-12-24: «Casa» tells only of
+// foundations on the rock or as deep as the stone wall over them. It is what
+// lets a house stand on a slope without a pedestal.)
 //
 // Worked out from where the houses were put, never from the town's seeded
 // draws: the rest of its plan stays as it was.

@@ -76,8 +76,7 @@ const LENGTH = 2.4 * METER;
 const LENGTHS = 7;
 
 /**
- * The terraces of the steep quarters (Perspicacia «Casa»: towns on slopes
- * were built on terraces): before each house that faces down its slope, a
+ * The terraces of the steep quarters: before each house that faces down its slope, a
  * strip of earth level with its floor behind a low wall of field stone, with
  * steps down at one end, and on along the slope at that level to the next
  * house, terrace or street, so that the doors of a row open onto a lane.
