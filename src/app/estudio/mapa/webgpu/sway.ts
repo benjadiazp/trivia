@@ -123,7 +123,7 @@ export function fillSails(p: N, n: N, wind: N, gathered: N) {
   // Hauled up: what hangs from the yard drawn up to it in thick, uneven folds.
   // (The mast stands behind it, known by how far; its two edges curl back
   // past the mast's plane.)
-  const back: N = select(abs(main.along).greaterThan(0.55), float(-2.3), float(-0.2));
+  const back: N = select(abs(main.along).greaterThan(0.3), float(-2.6), float(-0.2));
   const clearOfMast: N = main.off.greaterThan(0.62).or(length(p.xz.sub(vec2(0, 0.2))).greaterThan(0.6));
   const cloth: N = main.off.greaterThan(back).and(main.off.lessThan(2.9)).and(abs(main.along).lessThan(1.06)).and(main.up.greaterThan(-0.06)).and(main.up.lessThan(1)).and(clearOfMast);
   const fold: N = sin(main.along.mul(23)).mul(0.25).add(sin(main.along.mul(9).add(1)).mul(0.25)).add(0.75);
