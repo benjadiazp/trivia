@@ -585,10 +585,9 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
     const rutTilt: N = vec2(0).toVar();
     const rutStays: N = float(1).toVar();
     const lane: N = vec2(0).toVar();
-    // Across a town's street, 0 at its edge and 1 in its middle; how much of it is stairs; how much it is cut into the hill above it (0-1).
+    // Across a town's street, 0 at its edge and 1 in its middle; how much of it is stairs.
     const inLane: N = float(0).toVar();
     const laneStairs: N = float(0).toVar();
-    const laneCut: N = float(0).toVar();
     const nearness: N = float(0).toVar();
     // Paving pictures: their place and size outside the branches (WGSL).
     const pUV = fract(groundUV.mul(1.0)).mul(0.98).add(0.01);
@@ -646,21 +645,6 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
       lane.assign(vec2(sCov.mul(sPaved.oneMinus()), sCov.mul(sPaved)));
       inLane.assign(clamp(sm.x.sub(STREET_EDGE).div(1 - STREET_EDGE), 0, 1));
       laneStairs.assign(smoothstep(0.5, 0.9, sm.z.div(max(sm.x, 0.004))));
-      // On a hill a street lies level across, cut into the slope on its upper
-      // side: lit so, and not as the hillside it crosses.
-      If(sCov.greaterThan(0.02).and(px.lessThan(0.0002)).and(demN.y.lessThan(0.99)), () => {
-        const e = 1.2 * METER;
-        const at = (dx: number, dz: number): N => streetAt(clamp(inBox(ground.add(vec2(dx, dz)), road.nearBox), 0, 1), road.nearRect).x;
-        const grad = vec2(at(e, 0).sub(sm.x), at(0, e).sub(sm.x)).toVar(); // (one side each: a pixel's cost)
-        const steepness = length(grad);
-        const inward = grad.div(max(steepness, 1e-4)).toVar();
-        const sure = smoothstep(0.02, 0.1, steepness);
-        // (The ground's normal leans down the hill.)
-        const across = dot(demN.xz, inward).toVar();
-        const rim = smoothstep(0.32, 0.05, inLane).mul(sure);
-        rutTilt.addAssign(inward.mul(across).mul(sure).mul(sCov).mul(rim.oneMinus()).mul(0.8).mul(smoothstep(0.00012, 0.0002, px).oneMinus()));
-        laneCut.assign(rim.mul(smoothstep(0.05, 0.3, across)).mul(smoothstep(0.00008, 0.0002, px).oneMinus()));
-      });
     });
     // All the ways here, for what is painted over the ground later (fields).
     const wayAll = clamp(way.x.add(way.y).add(way.z).add(lane.x).add(lane.y), 0, 1);
@@ -821,14 +805,16 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
         const kerb = smoothstep(0.14, 0.06, a).mul(nearness);
         const flags = mix(flag, flag.mul(1.12), kerb);
         const flagT = { y: mix(pv.y, float(0.9), kerb.mul(0.6)), n: flagN };
-        layer(way.y, flags, flagT, 0.62);
         // A town's paved street: its stones warmed by the earth in their
         // joints, buried in it along the walls and here and there in the middle.
         const earthOn = smoothstep(0.5, 0.12, inLane.add(n3.sub(0.5).mul(0.7)).add(n10.sub(0.5).mul(0.5))).mul(nearness);
         const bare = smoothstep(0.6, 0.78, n10.mul(0.55).add(n3.mul(0.45))).mul(0.6);
         const buried = clamp(max(earthOn, bare).mul(1.15).sub(smoothstep(0.45, 0.8, pv.y).mul(0.3)), 0, 1);
         const stones = flag.mul(vec3(1.12, 1.03, 0.9)).mul(inLane.mul(0.16).add(0.9));
-        layer(lane.y, mix(stones, troddenC.mul(1.02), buried), { y: mix(pv.y, tSoil.y.mul(0.3).add(0.3), buried), n: mix(flagN, tSoil.n.mul(0.4), buried) }, 0.72);
+        // (One layer with the highways': a second one costs every pixel of ground.)
+        const sunk: N = select(inTownLane, buried, float(0)).toVar();
+        const laid: N = select(inTownLane, mix(stones, troddenC.mul(1.02), sunk), flags);
+        layer(way.y.add(lane.y), laid, { y: mix(select(inTownLane, pv.y, flagT.y) as N, tSoil.y.mul(0.3).add(0.3), sunk), n: mix(flagN, tSoil.n.mul(0.4), sunk) }, 0.66);
         // Earth streets: trodden darker than the roads, with the town's litter.
         // Its grain: the soil's pebbles pressed into it, and some litter.
         layer(lane.x, troddenC, { y: tSoil.y.mul(0.3).add(0.3), n: tSoil.n.mul(mix(0.25, 0.55, reliefOn.ruts.min(1))) }, 0.9);
@@ -847,8 +833,6 @@ export function groundNodeMaterial(opts: { map: THREE.Texture; kind: THREE.Textu
           // The treads lie level, their risers face down the hill.
           rutTilt.addAssign(demN.xz.mul(foot.mul(2).oneMinus()).mul(treads).mul(0.5));
         });
-        // The shade of the cut on the upper side.
-        g.mulAssign(laneCut.mul(laneAll).mul(0.2).oneMinus());
       });
       // A little of the photo's own hue, so regions keep their colour; in
       // and round an ancient town, the warm hue of natural soil instead
