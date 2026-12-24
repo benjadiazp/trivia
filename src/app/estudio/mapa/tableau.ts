@@ -24,7 +24,10 @@
 // asked for with those of the people the step names (Zaqueo hung in the air
 // till his tree came). `inTown` (of the tableau): they stand among a town's
 // houses, and its plan keeps so many metres round them open (townBuild.ts); 0:
-// in the town, on open ground or a court of its own.
+// in the town, on open ground or a court of its own. A ship is `afloat`; with
+// `aground` [how much its bow and its left side rise, metres a metre; how deep
+// its keel lies] it is stuck fast. `sail`: how much of it is gathered up
+// (models.ts).
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import data from "@/data/tableaux.json";
@@ -36,7 +39,7 @@ import { METER } from "./units";
 import type { VfxKind } from "./vfx";
 import { floatShip } from "./water";
 
-type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
+type Cast = { model: string; x: number; z: number; face?: number; clip?: string; to?: [number, number]; t?: [number, number]; up?: number; scale?: number; afloat?: boolean; aground?: [bow: number, side: number, deep: number]; sail?: number; show?: [number, number]; path?: [number, number][]; wide?: number; hold?: number; begin?: number; level?: boolean; first?: boolean };
 type Tableau = { at: [number, number]; facing: number; bare: number; inTown?: number; night?: number; floor?: number; looks?: [first: number, last: number, at: number][]; cast: Cast[] };
 export const TABLEAUX = data.tableaux as unknown as Record<string, Tableau>;
 /** The ground their towns keep open for them. */
@@ -702,6 +705,13 @@ export function createTableaux(ctx: Context) {
         o.visible = here && built;
         if (c.afloat) {
           floatShip(o, x, z, 1);
+          o.sail = c.sail;
+          if (c.aground) {
+            // Fast on the bottom: she no longer rides the waves, her stern worked by them.
+            const [bow, side, deep] = c.aground;
+            o.position.y = -deep * METER;
+            o.tilt = [-Math.atan(bow) + 0.012 * Math.sin(s * 1.9), Math.atan(side) + 0.02 * Math.sin(s * 1.3)];
+          }
           continue;
         }
         o.position.set(x, under(c, x, z), z);

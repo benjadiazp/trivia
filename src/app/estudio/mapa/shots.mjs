@@ -68,7 +68,8 @@ export const STORY_SUBJECTS = [
   "@servant", // Elías's servant looking to the sea
   "@raincloud", // the small cloud from the sea, growing
   "@chariot", // Acab's chariot on the way to Jezreel
-  "@ship", // the ship from Jope in the storm
+  "@ship", // the ship from Jope in the storm; Pablo's on the way to Roma
+  "@pablo", // Pablo aboard it (or in the small boat, at Mira)
   "@jonas", // Jonás thrown into the sea
   "@boat", // the disciples' boat on the Mar de Galilea
   "@jesus", // Jesús (in the stern; walking on the water)
