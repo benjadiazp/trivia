@@ -2050,11 +2050,16 @@ export async function createMapScene(
   };
   /** A story's person is named once he is drawn: on a fresh page his model came seconds after his name, which hung over nobody. */
   let namesWait = false;
-  const nameStory = () => {
-    if (!namesWait) return;
+  let namesAt = 0;
+  let namesShown = -1;
+  const nameStory = (now = performance.now()) => {
+    // (What was drawn is read back some five times a second. In a crowd somebody is always out of the picture: this goes on.)
+    if (!namesWait || now - namesAt < 100) return;
+    namesAt = now;
     const seen = storyModels.filter(gpuModels.seen);
     namesWait = seen.length < storyModels.length;
-    inspect.setStory(seen);
+    if (seen.length !== namesShown) inspect.setStory(seen);
+    namesShown = seen.length;
   };
   const cinema = createCinema({
     camera,
@@ -2161,6 +2166,8 @@ export async function createMapScene(
       storyModels = list;
       if (!peopleShown) storySet = new Set(list); // [people hook]
       namesWait = true;
+      namesAt = 0;
+      namesShown = -1;
       nameStory();
       changeModels();
     },
