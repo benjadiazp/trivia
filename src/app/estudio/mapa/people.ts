@@ -5,6 +5,7 @@
 // sooner (?persona=, a person picked) asks for them and waits.
 import { useSyncExternalStore } from "react";
 import { resolvePeople, type PersonData } from "../genealogia/genealogy.mjs";
+import { events } from "./atlas.mjs";
 
 export type People = ReturnType<typeof resolvePeople>;
 
@@ -46,19 +47,33 @@ const MAP_NAME: Record<string, string> = { silas: "Silas" };
  * including) a year. Not those whose old and new names it goes on using side
  * by side (Jacob and Israel, Simón and Pedro), nor Josué, whom Éxodo already
  * calls Josué before Moisés gives him that name (Números 13:16).
+ * `change`: the step of a journey where the name changes, when that year has
+ * steps before it too: those still give the old name.
  */
-const NAMED_BEFORE: Record<string, { name: string; until: number }> = {
+const NAMED_BEFORE: Record<string, { name: string; until: number; change?: { journey: string; place: string } }> = {
   // Génesis 17:1, 5, 15: Abrahán, born in 2018 a.E.C., was 99.
   abrahan: { name: "Abrán", until: -1919 },
   sara: { name: "Sarái", until: -1919 },
   // Hechos 13:9, in Pafos on the first journey: Pablo from there on.
-  pablo: { name: "Saulo", until: 47 },
+  pablo: { name: "Saulo", until: 47, change: { journey: "pablo-1", place: "pafos" } },
 };
 
-/** A person's name on the map in a year (none given: their name in the genealogy), or undefined before the people are loaded or for an unknown id. */
-export const personNameOf = (id: string, year?: number) => {
+/** Whether an event is a step of the journey in which the name changes, before it does. */
+const beforeChange = (change: { journey: string; place: string }, eventId: string) => {
+  const now = events.find((e) => e.id === eventId);
+  const then = events.find((e) => e.journey === change.journey && e.place === change.place);
+  return !!now && !!then && now.journey === change.journey && now.step! < then.step!;
+};
+
+/**
+ * A person's name on the map in a year (none given: their name in the
+ * genealogy), and in an event of that year (its id in atlas.mjs) when one is
+ * being told. Undefined before the people are loaded or for an unknown id.
+ */
+export const personNameOf = (id: string, year?: number, eventId?: string) => {
   const name = people?.get(id)?.name;
   if (!name) return undefined;
   const before = NAMED_BEFORE[id];
-  return before && year !== undefined && year < before.until ? before.name : (MAP_NAME[id] ?? name);
+  const old = before && ((year !== undefined && year < before.until) || (!!before.change && eventId !== undefined && beforeChange(before.change, eventId)));
+  return old ? before.name : (MAP_NAME[id] ?? name);
 };

@@ -537,6 +537,51 @@ year covers it (`inTown` where it should be in one).
 - **Cost:** 70-230 draws and 3-9 M triangles, as the staged accounts; the most
   is Zaqueo's tree (9.4 M). Nothing is made until its step.
 
+### Staged moments, wave 8 (2026-12-23)
+
+New in `tableau.ts` (the header of the file says how each is written): a clip
+held at one second (`hold`) or played once from a second (`begin`); a brook
+that fills from its source (`path` with `t`); people level with the scene's
+middle (`level`, on a ledge made there); people on a town's court (`floor`:
+the metres it stands over the ground; they are shown when the town has come,
+also when the step is paused or over by then). Props: `+crag` and `+spout`
+(the rock that was struck), `+ledge` (Nazaret), `+cairn` and `+pillar`
+(Galeed), `+reef` (Jope).
+
+| Step | What it shows | From |
+|---|---|---|
+| The temple at twelve | The boy sits among the teachers by Salomón's portico; María and José come | Lucas 2:46-48 and its study note (teachers sat in the porticoes) |
+| Nazaret | A crag of some 12 m south-west of the town; the crowd has him at the edge; he walks back through the middle of them | Lucas 4:29, 30; Perspicacia, «Nazaret» («algunos» name such a crag) |
+| Pacto con Labán | The heap of stones, the bread on it, the pillar; Jacob and Labán on each side, the brothers seated, the tents | Génesis 31:44-54; Perspicacia, «Galeed» |
+| Entra en Egipto | Jacob comes with his eleven sons, the women, children and flocks; José goes to meet him | Génesis 46:5-7, 29 |
+| Agua de la roca | Moisés strikes with the elders by; the water runs down, and some of the people and the sheep go to it | Éxodo 17:5, 6 |
+| Victoria sobre Amalec | The staff held up on the hill, Aarón and Hur reaching to his arms, the stone behind him, the battle below | Éxodo 17:8-13 |
+| Meribá | He strikes twice, Aarón beside him; then the water, and they go to it; Míriam is not shown (she had died) | Números 20:1-11 |
+| Mercado de Apio, Tres Tabernas | On the Vía Apia: the brothers walk to meet Pablo; he prays with them by the inns | Hechos 28:15 |
+
+Mended: Beer-Seba has the pact first (Abimélec, seven lambs apart, Génesis
+21:27-31), then the tree; Jope has its shore, houses, boats and reef; the
+sailors stand on the deck, two throw Jonás, and a great fish shows its back;
+Jesús is seen asleep in the stern from above; the end of the walk on the water
+is filmed from near, with moonlight; the rings at the baptism are where Jesús
+goes under; José's chariot passes sixty people; the two women at the tomb
+differ; Daniel comes in with nobody under the card; Roma's guard stands at
+Pablo's shoulder; Siquem's altar is bedded in the ground.
+
+Who talks: each character with `talk` was looked at through the whole clip,
+eleven moments about a second apart. Melquisedec's bowl and staff, Elías's
+strap, Pablo's staff and the merchant's bag swing through the air: they stand
+(`idle`); the fisherman's tools do too: he looks on (`look`). Jesús, Pedro and
+Cleopas hold nothing and still talk.
+
+**For the owner** (no verse settles these, or the staging falls short of one):
+no angel at the tomb, though the step cites Mateo 28:5-7; Moisés stands at
+Amalec where Éxodo 17:12 has him sit on the stone; the fish is
+no known kind and is not seen swallowing; which sailors throw Jonás and how
+many; that Abimélec brings one soldier and one man (Ficol is not named); the
+looks of Labán, Abimélec, Hur, Lea and Aristarco; which people sat round the
+boy; Aarón at Amalec without priestly clothes (they were made later).
+
 ## The Flood: a design, nothing built
 
 Research: `plans/research/flood.md` and `plans/research/stories/diluvio.md`.
@@ -589,3 +634,14 @@ moves in as step 6 or 8, not repeated.
 
 **For the owner:** whether to make it at all, the eight texts, and whether
 step 3 should show people outside the ark (this design does not).
+
+## The lake's purple hill (2026-12-23)
+
+In «Calma una tormenta» the hills were purple and yellow with a hard edge:
+the wash of Galilea beside Iturea's. Jesús and Pablo's journeys turn
+"Territorios" on by themselves (`TERRITORY_STORIES`), so it was the strong
+wash, and at dusk its flat colour is brighter than the land. The territories'
+colours now go with the camera's height over the ground: none under 500 m,
+whole from 2.5 km (`territories.ts` `setEyeHeight`), except on the territory
+picked or under the pointer. So "Territorios" shows no colours from street
+level. `?depurar`'s `groundView(5)` draws the ground without them.

@@ -31,6 +31,22 @@ export function modelLoader(renderer: object) {
   return loader;
 }
 
+/**
+ * The map (or the viewer) is left: the transcoder's two workers are ended.
+ * Nothing else did it, so each opening left two behind with the transcoder's
+ * memory. A picture still on its way then is dropped quietly; handed to the
+ * loader as three leaves it, it would start a worker again.
+ */
+export function releaseLoader(renderer: object) {
+  const ktx2 = ktx2Loaders.get(renderer);
+  if (!ktx2) return;
+  // three counts the loaders in use from the first picture on.
+  const used = (ktx2 as unknown as { transcoderPending: Promise<unknown> | null }).transcoderPending !== null;
+  const pool = (ktx2 as unknown as { workerPool: { postMessage: () => Promise<never> } }).workerPool;
+  if (used) ktx2.dispose();
+  pool.postMessage = () => new Promise(() => {});
+}
+
 /** The KTX2 loader of that renderer (the cards baked offline, src/data/cards.json). */
 export function pictureLoader(renderer: object) {
   modelLoader(renderer);

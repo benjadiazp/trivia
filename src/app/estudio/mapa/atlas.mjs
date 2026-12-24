@@ -82,6 +82,8 @@ export const storyStep = (journey, i) => {
     // who don't walk in it, as Lot, held captive while Abrán comes for him.
     people: step.scene?.party ?? step.people ?? journey.people ?? [],
     year: step.year ?? step.around,
+    // Which event it is (`events` below): a name can change within a year.
+    event: `${journey.id}-${i}`,
   };
 };
 

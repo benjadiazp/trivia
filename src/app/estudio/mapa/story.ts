@@ -78,6 +78,8 @@ export type StoryStep = {
   effects: Effect[];
   people?: string[];
   year?: number;
+  /** Which event it is (atlas.mjs `events`), for the names people had at that moment. */
+  event?: string;
   /** Its camera (cinema.ts); Jericó's is in code. */
   shots?: Shot[];
   /** Directed scenes: how many times life size its people are drawn (and its shots' metres with them). */
@@ -99,6 +101,8 @@ export type StoryContext = {
   frame: (points: THREE.Vector3[], distance?: number) => void;
   /** Moves the view a little toward this point (the head of the company). */
   follow: (point: THREE.Vector3) => void;
+  /** The company, or its ship, has arrived: the view goes to them if it fell behind. */
+  arrived: (point: THREE.Vector3) => void;
   requestRender: () => void;
   /** The ground's height at a world x, z. */
   groundAt: (x: number, z: number) => number;
@@ -115,6 +119,8 @@ export type StoryContext = {
   emit: (kind: VfxKind, at: THREE.Vector3, count: number, spread?: number, scale?: number) => void;
   /** The ground as drawn at a world x, z (can stand above the samples groundAt reads). */
   standAt?: (x: number, z: number) => number;
+  /** The same on what a town built there: its courts, steps and platforms (towns.ts surfaceAt). */
+  floorAt?: (x: number, z: number) => number;
   /** Whether a river is painted there. */
   inRiver?: (lat: number, lon: number) => boolean;
   /** Weathered limestone (webgpu/materials.ts), for the staged tombs. */
@@ -396,6 +402,8 @@ export type StoryPlayer = {
   settle: () => void;
   /** Once a frame while the sea moves: what floats follows it when the step itself stands still. */
   afloat: () => void;
+  /** Whether the step shown brings its people by ship (the ship is drawn, they are not). */
+  aboard: () => boolean;
   /** When the step playing began (performance.now()), for the music's clock. */
   startedAt: () => number;
   /**
@@ -480,6 +488,8 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   let frame = 0;
   // The step that has ended and whose people still stand there, the second it
   // is held at and the size they were last drawn.
+  /** A tableau standing still whose town (the court they stand on) had not come yet: laid again once it has. */
+  let waiting: { step: StoryStep; build: Built; t: number } | null = null;
   let resting: { step: StoryStep; build: Built; t: number; size: number } | null = null;
 
   type Built = {
@@ -1010,6 +1020,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   const stop = () => {
     cancelAnimationFrame(frame);
     resting = null;
+    waiting = null;
     const r = running;
     running = null;
     clear();
@@ -1020,6 +1031,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
   // Only a company on its way or a ship is sized by the view; the scripted
   // scenes' people and Jericó's march have a size of their own.
   const rest = (step: StoryStep, b: Built, t: number) => {
+    if (b.tableau && tableaux.waits(b.tableau)) waiting = { step, build: b, t };
     if ((b.members.length || b.ship) && !b.walls && !b.gabaon && !b.babylon && !b.tale && !b.stage && !b.tableau) resting = { step, build: b, t, size: sizeFor(b, true) };
   };
   const settle = () => {
@@ -1042,6 +1054,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       running = null;
       // The company stays where it arrived until the next step.
       rest(r.step, r.build, r.duration);
+      if (resting && !r.build.part && r.build.path.length > 0 && !filmed()) ctx.arrived(r.build.path.at(r.build.path.length, new THREE.Vector3()).pos);
       r.resolve();
       return;
     }
@@ -1082,6 +1095,7 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       direct(step, b);
       at(step, b, t, false);
       if (t >= b.duration) rest(step, b, b.duration);
+      else if (b.tableau && tableaux.waits(b.tableau)) waiting = { step, build: b, t };
       ctx.requestRender();
       // The shot has just moved the camera: the relief and the ground drawn
       // there follow in the next frames, and the people and the camera stand
@@ -1100,7 +1114,14 @@ export function createStory(ctx: StoryContext): StoryPlayer {
       if (running) return;
       actors.float();
       tales.afloat();
+      if (waiting && !tableaux.waits(waiting.build.tableau!)) {
+        const { step, build: b, t } = waiting;
+        waiting = null;
+        at(step, b, t, false, t >= b.duration);
+        ctx.requestRender();
+      }
     },
+    aboard: () => (running?.build ?? resting?.build)?.ship === true,
     startedAt: () => running?.start ?? performance.now(),
     /** What is hidden until a step shows it, to warm (Babilonia's is `hall`). Makes the staged accounts' props. */
     kit: () => [group, gabaon.group, tales.group, stagesMade().group, tableaux.group, altar.group],
