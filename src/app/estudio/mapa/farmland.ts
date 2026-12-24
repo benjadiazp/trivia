@@ -30,6 +30,7 @@
 import * as THREE from "three";
 import { METER } from "./units";
 import { hash2, smooth, type Ecology } from "./ecology";
+import { runAll } from "./frameWork";
 import type { ModelInstance } from "./models";
 import { BUDGET } from "./memory";
 
@@ -227,7 +228,8 @@ export function createFarmland(ctx: FarmlandContext) {
   const byTown = new Map<string, { key: string; parcels: Parcel[]; grain: number }>();
   // All parcels of the year, in cells of 250 m for quick lookups.
   const CELL = 250 * METER;
-  let grid = new Map<string, Parcel[]>();
+  let grid = new Map<number, Parcel[]>();
+  const cellKey = (i: number, j: number) => i * 1048576 + j;
   let all: Parcel[] = [];
   let version = 0;
   // As `version`, for the towns' own parcels only.
@@ -235,33 +237,46 @@ export function createFarmland(ctx: FarmlandContext) {
   // Hamlets came, went or were laid out since the parcels were last gathered.
   let hamletsDone = false;
 
-  const index = () => {
-    grid = new Map();
-    all = [];
+  // The gathering that counts: a newer one takes the place of one half done.
+  let gathering = 0;
+  // New towns were handed over and setTownsSteps has not run to its end.
+  let unsaid = false;
+  /** Gathers the parcels of the year's towns, some hundreds a step; those of before stay until the last. */
+  function* indexSteps(): Generator<unknown, void, undefined> {
+    const mine = ++gathering;
+    const cells = new Map<number, Parcel[]>();
+    const list: Parcel[] = [];
     for (const t of [...towns, ...hamlets]) {
       const e = byTown.get(t.id);
       if (!e) continue;
       for (const p of e.parcels) {
-        all.push(p);
+        list.push(p);
+        if (list.length % 300 === 0) {
+          yield;
+          if (mine !== gathering) return;
+        }
         const x0 = Math.floor((p.cx - p.r) / CELL);
         const x1 = Math.floor((p.cx + p.r) / CELL);
         const z0 = Math.floor((p.cz - p.r) / CELL);
         const z1 = Math.floor((p.cz + p.r) / CELL);
         for (let i = x0; i <= x1; i++)
           for (let j = z0; j <= z1; j++) {
-            const k = `${i},${j}`;
-            const l = grid.get(k);
+            const k = cellKey(i, j);
+            const l = cells.get(k);
             if (l) l.push(p);
-            else grid.set(k, [p]);
+            else cells.set(k, [p]);
           }
       }
     }
+    grid = cells;
+    all = list;
     version++;
-  };
+  }
+  const index = () => runAll(indexSteps());
 
   /** The parcel at a point, if any. */
   const parcelAt = (x: number, z: number): Parcel | null => {
-    const l = grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
+    const l = grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!l) return null;
     for (const p of l) if (Math.abs(x - p.cx) < p.r && Math.abs(z - p.cz) < p.r && inside(x, z, p.poly)) return p;
     return null;
@@ -700,12 +715,13 @@ export function createFarmland(ctx: FarmlandContext) {
   };
 
   return {
-    /** The towns standing (towns.ts), for the year shown. */
-    setTowns(list: CountryTown[], y: number) {
+    /** The towns standing (towns.ts), for the year shown, in steps; gives whether the parcels changed. */
+    *setTownsSteps(list: CountryTown[], y: number): Generator<unknown, boolean, undefined> {
       const t0 = performance.now();
       // Handed over again unchanged (the towns rebuild often): nothing to do.
       const signature = list.map((t) => `${t.id}|${t.key}`).join(";");
-      if (signature === lastSignature) return false;
+      // (Unless the last run was cancelled half way: what follows it is still owed.)
+      if (signature === lastSignature && !unsaid) return false;
       lastSignature = signature;
       towns = list;
       year = y;
@@ -724,9 +740,12 @@ export function createFarmland(ctx: FarmlandContext) {
       }
       eco.setSettlements(list.filter((t) => !t.razed).map((t) => ({ x: t.x, z: t.z, r: t.r, reach: t.open === "camp" ? 400 * METER : reachOf(t) })));
       townsVersion++;
-      index();
-      // For the bench (towns.mjs --mode year).
+      unsaid = true;
+      // For the bench (towns.mjs --mode year): its own part, before the parcels are gathered.
       performance.measure?.("swap:farmland.setTowns", { start: t0 });
+      yield "fields";
+      yield* indexSteps();
+      unsaid = false;
       return true;
     },
     /**
