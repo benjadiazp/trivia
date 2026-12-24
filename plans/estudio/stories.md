@@ -753,7 +753,7 @@ crowd somebody is always out of the picture, so the looking never ended.
 - **Every thing of a kind is drawn.** A tableau with several `+seat` showed only
   the last (one mesh a name); each has its own mesh now.
 - **Cost** (draws / M tris, 1280×720, the same seconds before and after):
-  Nazaret 168-203 / 2.7-3 to 152-224 / 2.7-3; Amalec 60-95 / 1.2-2.6 to
+  Nazaret 168-203 / 2.7-3 to 172-236 / 2.7-2.9; Amalec 60-95 / 1.2-2.6 to
   60-101 / 1.2-2.7; Galeed and Meribá the same; the writing 48-73 / 1.1-1.3 to
   67-90 / 1.3-2.0 (the king and the hall are in the shot now). The new steps:
   46-70 / 0.4-1.1 at sea, 99-113 at Sucot, 129-167 / 2-2.3 at Raquel and Mamré,
