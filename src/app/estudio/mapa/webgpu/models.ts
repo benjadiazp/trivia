@@ -300,12 +300,15 @@ export function createGpuModels(
   // frame's own update) doesn't step twice.
   const drivenPasses: (N | (() => N[] | null))[] = [];
   const placedListeners = new Set<(slotOf: (inst: ModelInstance) => number) => void>();
-  // Passes that start later than the first frame (the feet on hills, the
-  // occlusion pyramid) are compiled off
+  // Passes that start later than the first frame (the walks and what
+  // carries them to a new list, the feet on hills, the occlusion pyramid)
+  // are compiled off
   // the frame first (renderer.compileComputeAsync) and run once that is
   // done: compiled in the frame that first ran them, they stopped it while
   // the driver compiled, at whatever distance people or the pyramid first
-  // came in (package 6, plans/performance-assessment.md).
+  // came in (package 6, plans/performance-assessment.md). None may run
+  // before: three has no pipeline to give until the compile ends, and the
+  // frame threw (a story opened on a fresh page, five frames lost).
   let ikCompiled = false;
   let hizCompiled = false;
   const compileOff = (nodes: N[], done: () => void) => {
@@ -2689,7 +2692,9 @@ export function createGpuModels(
     passes.carry.count = passes.settle.count = Math.max(1, instances.length);
     const jump = eye.value.distanceTo(lastEye);
     frameList.length = 0;
-    if (carryPending) frameList.push(passes.carry, passes.settle);
+    // (The walks wait for their pipelines, a moment after the first list.)
+    const carried = carryPending && ikCompiled;
+    if (carried) frameList.push(passes.carry, passes.settle);
     if (instances.length > firstDriven)
       for (const p of drivenPasses) {
         if (typeof p !== "function") frameList.push(p);
@@ -2698,7 +2703,7 @@ export function createGpuModels(
           if (list) for (const q of list) frameList.push(q);
         }
       }
-    if (instances.length > firstDynamic) frameList.push(passes.gait);
+    if (ikCompiled && instances.length > firstDynamic) frameList.push(passes.gait);
     if (legsReady.size && ikCompiled) {
       animTimeC.value = animTime.value;
       passes.ikPick.count = Math.max(1, instances.length);
@@ -2719,7 +2724,8 @@ export function createGpuModels(
     }
     frameList.push(passes.reset, passes.cull, passes.args);
     renderer.compute(frameList);
-    carryPending = false;
+    if (carried) carryPending = false;
+    else if (carryPending) requestRender();
     // Each draw costs the renderer some 50 µs of CPU even when the GPU's
     // list for it is empty; most are (the levels and cards of models out
     // of view or range). A draw whose list was empty in the read-backs of
