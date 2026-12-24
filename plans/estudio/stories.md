@@ -758,3 +758,6 @@ crowd somebody is always out of the picture, so the looking never ended.
   67-90 / 1.3-2.0 (the king and the hall are in the shot now). The new steps:
   46-70 / 0.4-1.1 at sea, 99-113 at Sucot, 129-167 / 2-2.3 at Raquel and Mamré,
   108-210 / 1.8-2.8 at Puteoli and Cesarea.
+- **Flames against the sky blow out to white, hard-edged patches** (`webgpu/vfx.ts`
+  or the post-processing; the cause was not looked for). At Malta the camera
+  stands higher, so the ground is behind the fire.
