@@ -916,7 +916,7 @@ export function createTales(g: TaleContext) {
     switch (scene) {
       case "jonahStorm":
         // Jehová hurls a great wind (1:4); calm the moment Jonás is in the sea (1:15).
-        return smooth(0, 4, t) * (1 - smooth(12.3, 13.6, t));
+        return smooth(0, 4, t) * (1 - smooth(12, 13, t));
       case "calm":
         // The squall comes down on the lake; still at his word (Marcos 4:39).
         return smooth(C.squall - 0.6, C.squall + 2.8, t) * (1 - smooth(C.still - 0.3, C.still + 0.4, t));
@@ -1499,7 +1499,7 @@ export function createTales(g: TaleContext) {
       note(noteOf(scene, t));
       // The waves on the water follow the storm (water.ts).
       const k = storm(scene, t);
-      if (scene === "jonahStorm") setSeaWeather({ wind: mix(5, 26, k), storm: k, direction: Math.PI * 0.1 });
+      if (scene === "jonahStorm") setSeaWeather({ wind: mix(1.5, 26, k), storm: k, direction: Math.PI * 0.1 });
       else if (isVoyage(scene)) setSeaWeather({ wind: LEGS[scene].sea ?? LEGS[scene].wind, storm: k, direction: windToward(LEGS[scene].toward) });
       // The lake's squall: the boats ride its waves (layOnWaves in place()).
       else if (scene === "calm" || scene === "walkWater") setSeaWeather({ wind: lakeWind(scene, t), storm: 0.45 * k, direction: scene === "calm" ? 0.4 : Math.PI * 0.1 });
