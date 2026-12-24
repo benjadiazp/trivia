@@ -26,8 +26,6 @@ export type SceneWarmDeps = {
 // The turns of the warms that wait (createSceneWarm), the lowest number first.
 /** The people a story's step names: at Jerusalén they waited ~8 s behind the town's fifty kinds of models. */
 export const WARM_STORY = -1;
-/** Their nearer levels: once each of them can be drawn at all. */
-export const WARM_STORY_NEAR = -0.5;
 /** A town's houses. */
 export const WARM_FIRST = 0;
 /** The others of a step's scene, and what stands among them. */

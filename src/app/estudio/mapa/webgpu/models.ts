@@ -65,7 +65,7 @@ import {
 import { modelLoader, pictureLoader } from "../gltf";
 import CARDS from "@/data/cards.json";
 import { BUDGET } from "../memory";
-import { WARM_CAST, WARM_FADE, WARM_FIRST, WARM_LATER, WARM_NOW, WARM_STORY, WARM_STORY_NEAR } from "../sceneWarm";
+import { WARM_CAST, WARM_FADE, WARM_FIRST, WARM_LATER, WARM_NOW, WARM_STORY } from "../sceneWarm";
 
 /** A card baked offline (scripts/bake-cards.mjs): its KTX2, tile (normal budget), size and middle (metres). */
 type OfflineCard = { file: string; tile: number; size: number; middle: number; from: string };
@@ -1477,12 +1477,7 @@ export function createGpuModels(
   // webgpu/index.ts), so the frame finds the shaders made.
   /** What a story's step needs first (`prefer`): each model's turn among the warms. */
   let asked = new Map<string, number>();
-  // (Each person's lightest level before anybody's finest. A thing's finest is read first: loadAsked.)
-  const askedTurn = (model: string, level: number) => {
-    const turn = asked.get(model) ?? WARM_NOW;
-    return turn === WARM_STORY && level < L - 1 && MODELS[model]?.anim ? WARM_STORY_NEAR : turn;
-  };
-  const turnOf = (model: string, level: number) => Math.min(askedTurn(model, level), model.startsWith("house-") || sooner.has(model) ? WARM_FIRST : Infinity);
+  const turnOf = (model: string) => Math.min(asked.get(model) ?? WARM_NOW, model.startsWith("house-") || sooner.has(model) ? WARM_FIRST : Infinity);
   /**
    * The lightest level of each, and of those a shot comes close to the finest
    * too, at once: read meanwhile if there is no list to draw them from yet.
@@ -1626,7 +1621,7 @@ export function createGpuModels(
     // Its draws stay hidden until then too: three builds the shader of any
     // mesh it is asked to draw, even with no copies in its list.
     if (warm && mains.length) {
-      void warmDraws(mains, () => turnOf(model, level)).finally(() => {
+      void warmDraws(mains, () => turnOf(model)).finally(() => {
         if (disposed) return;
         markLoaded(model, level);
         requestRender();
