@@ -136,6 +136,38 @@ export function createVegetation(ctx: VegetationContext) {
   let farAt = { x: Infinity, z: Infinity, version: -1, nearKey: -1 };
   // Counts changes to the near tiles shown (the far woods leave their tiles to them).
   let shownEpoch = 0;
+  // The tiles round the camera's target, nearest first: chosen again only once
+  // it has gone 5 m. Each frame's own list, with its keys, was 2 MB of garbage
+  // a second at a street where nothing moved.
+  const WANT_STEP = 0.0005;
+  const wantAt = { x: Infinity, z: Infinity };
+  const want: { key: string; tx: number; tz: number; d: number }[] = [];
+  const lookRound = (target: THREE.Vector3) => {
+    wantAt.x = target.x;
+    wantAt.z = target.z;
+    want.length = 0;
+    const cx = Math.floor(target.x / ECO_TILE);
+    const cz = Math.floor(target.z / ECO_TILE);
+    const r = Math.ceil(RANGE / ECO_TILE);
+    for (let i = -r; i <= r; i++)
+      for (let j = -r; j <= r; j++) {
+        const tx = cx + i;
+        const tz = cz + j;
+        // Distance from the target to the tile's nearest point.
+        const dx = Math.max(0, tx * ECO_TILE - target.x, target.x - (tx + 1) * ECO_TILE);
+        const dz = Math.max(0, tz * ECO_TILE - target.z, target.z - (tz + 1) * ECO_TILE);
+        const d = Math.hypot(dx, dz);
+        if (d < RANGE) want.push({ key: `${tx},${tz}`, tx, tz, d });
+      }
+    want.sort((a, b) => a.d - b.d);
+    const keys = new Set(want.map((w) => w.key));
+    for (const k of [...shown.keys()])
+      if (!keys.has(k)) {
+        shown.delete(k);
+        shownEpoch++;
+        dirty = true;
+      }
+  };
   let farKeep = 1;
   // The far woods being chosen, a stretch a frame: all at once was one frame
   // of ~50 ms at the Lebanon (thousands of places in fields, towns and on the ground).
@@ -322,27 +354,7 @@ export function createVegetation(ctx: VegetationContext) {
       }
       enabled = true;
       const start = performance.now();
-      const cx = Math.floor(target.x / ECO_TILE);
-      const cz = Math.floor(target.z / ECO_TILE);
-      const r = Math.ceil(RANGE / ECO_TILE);
-      const want: { key: string; tx: number; tz: number; d: number }[] = [];
-      for (let i = -r; i <= r; i++)
-        for (let j = -r; j <= r; j++) {
-          const tx = cx + i;
-          const tz = cz + j;
-          // Distance from the target to the tile's nearest point.
-          const dx = Math.max(0, tx * ECO_TILE - target.x, target.x - (tx + 1) * ECO_TILE);
-          const dz = Math.max(0, tz * ECO_TILE - target.z, target.z - (tz + 1) * ECO_TILE);
-          const d = Math.hypot(dx, dz);
-          if (d < RANGE) want.push({ key: `${tx},${tz}`, tx, tz, d });
-        }
-      want.sort((a, b) => a.d - b.d);
-      const keys = new Set(want.map((w) => w.key));
-      for (const k of [...shown.keys()]) if (!keys.has(k)) {
-        shown.delete(k);
-        shownEpoch++;
-        dirty = true;
-      }
+      if (Math.hypot(target.x - wantAt.x, target.z - wantAt.z) > WANT_STEP) lookRound(target);
       const version = ctx.farmland.version() + epoch * 1e6;
       let pending = false;
       for (const w of want) {

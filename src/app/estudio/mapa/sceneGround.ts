@@ -167,15 +167,24 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     const box = occluded.get(lod);
     if (!box) return;
     const cam = camera.position;
-    const reachOf = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => Math.hypot(Math.max(b.minX - cam.x, 0, cam.x - b.maxX), Math.max(b.minZ - cam.z, 0, cam.z - b.maxZ));
+    // Squares in local numbers, no call per cell: every tile asks each frame,
+    // and what a call hands back is garbage (1.6 MB a second at a street).
+    const cx = cam.x;
+    const cz = cam.z;
     let flat = Infinity;
     const cells = cellsOf.get(lod);
-    if (cells) {
-      for (let i = 0; i < cells.length; i++) if (!cells[i].covered()) flat = Math.min(flat, reachOf(cells[i]));
-    } else flat = reachOf(box);
+    for (let i = 0, n = cells ? cells.length : 1; i < n; i++) {
+      const b = cells ? cells[i] : box;
+      if (!cells || !cells[i].covered()) {
+        const dx = cx < b.minX ? b.minX - cx : cx > b.maxX ? cx - b.maxX : 0;
+        const dz = cz < b.minZ ? b.minZ - cz : cz > b.maxZ ? cz - b.maxZ : 0;
+        const q = dx * dx + dz * dz;
+        if (q < flat) flat = q;
+      }
+    }
     const dy = Math.max(cam.y - box.top, 0);
     // (All of it covered: Infinity, its coarsest level.)
-    const d = Math.hypot(flat, dy) / (camera.zoom ?? 1);
+    const d = Math.sqrt(flat + dy * dy) / (camera.zoom ?? 1);
     const levels = lod.levels;
     const current = lod.getCurrentLevel();
     let level = 0;
@@ -669,24 +678,28 @@ export function createSceneTerrain(deps: SceneTerrainDeps) {
     return {
       stream(frustum: THREE.Frustum) {
         const near: [string, FineState, number][] = [];
-        for (const [key, state] of tiles) {
+        // forEach and one pass for the count: a [key, tile] pair for each of
+        // the ~580 tiles, twice, was thrown away at every look round.
+        let held = 0;
+        tiles.forEach((state, key) => {
           const d = camera.position.distanceTo(state.center);
           state.wanted = d < opts.load && frustum.intersectsBox(state.box);
           if (state.wanted) near.push([key, state, d]);
           else if (state.status === "ready" && d > opts.unload) unloadTile(key, state);
-        }
+          if (state.status === "ready") held++;
+        });
         near.sort((a, b) => a[2] - b[2]);
         // Over the budget: let go of the ones out of view first, then the
         // farthest. Farthest alone let go of tiles ahead of the camera while
         // nearer ones behind it stayed, so orbiting loaded the same tiles
         // again and again (~20 a second at Jerusalén from 1 km, each painted
         // anew: most of a frame's time on WebGPU, which also makes normals).
-        const ready = [...tiles].filter(([, st]) => st.status === "ready");
-        if (ready.length > opts.max) {
-          ready
+        if (held > opts.max) {
+          [...tiles]
+            .filter(([, st]) => st.status === "ready")
             .map(([key, st]) => [key, st, camera.position.distanceTo(st.center)] as const)
             .sort((a, b) => Number(a[1].wanted) - Number(b[1].wanted) || b[2] - a[2])
-            .slice(0, ready.length - opts.max)
+            .slice(0, held - opts.max)
             .forEach(([key, st]) => {
               st.wanted = false;
               unloadTile(key, st);

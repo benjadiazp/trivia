@@ -15,7 +15,7 @@ import { floatShip } from "./water";
 
 type Road = { id: string; kind: string; from: number | null; until: number | null; points: [number, number][] };
 type Line = { id: string; kind: string; from: number; until: number; xz: [number, number][]; lengths: number[]; box: [number, number, number, number]; old?: Traveller[]; rome?: Traveller[] };
-type Traveller = { start: number; speed: number; party: Party; members: ModelInstance[] };
+type Traveller = { start: number; speed: number; party: Party; members: ModelInstance[]; placed: number };
 
 export type TravelContext = {
   project: (lat: number, lon: number) => [number, number];
@@ -86,6 +86,10 @@ const DENSITY: Record<string, number> = { highway: 0.35, "roman-main": 0.4, roma
 const HURRY = 2.5;
 const RANGE = 0.6; // 6 km around the camera's target
 const SHOW_BELOW = 1.0; // camera distance (10 km)
+// A party is set down again once it has gone this much of its distance from
+// the camera (about half a pixel): those kilometres off, most of them from a
+// street, were worked out sixty times a second for steps no one could see.
+const UNSEEN_STEP = 0.0005;
 
 export function createTravel(ctx: TravelContext) {
   const lines: Line[] = (roadData as Road[]).map((r) => {
@@ -114,6 +118,7 @@ export function createTravel(ctx: TravelContext) {
         start: random() * 2 * L,
         speed: p.pace * (0.85 + random() * 0.3) * METER * HURRY,
         party: p,
+        placed: -Infinity,
         members: p.members.map((m) => ({ model: m.model, position: new THREE.Vector3(), yaw: 0, scale: 1, dynamic: true })),
       };
     });
@@ -207,13 +212,24 @@ export function createTravel(ctx: TravelContext) {
             const back = p > L;
             const head = back ? 2 * L - p : p;
             const lead = along(line, head);
-            if (Math.hypot(lead.x - target.x, lead.z - target.z) > RANGE) continue;
+            // (Squares: Math.hypot makes garbage of its numbers, and the ~500
+            // parties of the roads that cross Jerusalén ask it every frame.)
+            const ex = lead.x - target.x;
+            const ez = lead.z - target.z;
+            const far2 = ex * ex + ez * ez;
+            if (far2 > RANGE * RANGE) continue;
             const members = t.party.members;
+            const off = Math.max(0, Math.sqrt(far2) - distance);
+            if (t.speed * Math.abs(seconds - t.placed) < off * UNSEEN_STEP) {
+              for (let i = 0; i < members.length; i++) next.push(t.members[i]);
+              continue;
+            }
+            t.placed = seconds;
             for (let i = 0; i < members.length; i++) {
               const m = members[i];
               const d = Math.min(L, Math.max(0, head + (back ? 1 : -1) * m.behind * METER));
               const at = along(line, d);
-              const len = Math.hypot(at.dx, at.dz) || 1;
+              const len = Math.sqrt(at.dx * at.dx + at.dz * at.dz) || 1;
               const dir = back ? -1 : 1;
               const nx = (-at.dz / len) * m.side * METER;
               const nz = (at.dx / len) * m.side * METER;
