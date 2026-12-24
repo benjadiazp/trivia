@@ -27,7 +27,7 @@ const SPECS: Record<VfxKind, Spec> = {
   // Water thrown up where a wave strikes a hull: small, quick, and falling
   // back (the wide, slow spray read as mist lying on the lake), each card a
   // scatter of drops (as round puffs they read as smoke).
-  splash: { life: [0.45, 0.95], size: [0.35, 0.95], grow: 0.9, rise: 3.4, drag: 0.3, color: ["#cfdde2", "#ffffff"], alpha: 0.95, glow: false, frame: 3, gravity: 9.8, out: 2.2 },
+  splash: { life: [0.45, 0.95], size: [0.35, 0.9], grow: 0.6, rise: 3.4, drag: 0.3, color: ["#cfdde2", "#ffffff"], alpha: 0.8, glow: false, frame: 3, gravity: 9.8, out: 2.2 },
   // An eruption, seen from kilometres away (creation.ts): the ash column
   // boiling up, glowing lava thrown out of the vent, and black cinders thrown
   // out with it, hard-edged and falling back in arcs (as soft grey puffs
@@ -81,10 +81,10 @@ function atlas() {
   g.fillStyle = sg;
   g.fillRect(S * 2, 0, S, S);
   // Water flung up: drops, most of them fine, thick near the middle, a few drawn out along the way they fly.
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 420; i++) {
     const a = rnd() * Math.PI * 2;
     const far = rnd() ** 1.3 * S * 0.44;
-    const r = 0.9 + rnd() ** 5 * 3.4;
+    const r = 0.8 + rnd() ** 6 * 3.4;
     g.fillStyle = `rgba(255,255,255,${(0.9 - (far / S) * 1.2).toFixed(2)})`;
     g.beginPath();
     g.ellipse(S * 3.5 + Math.cos(a) * far, S / 2 + Math.sin(a) * far, r * (1 + rnd() * 1.4), r, a, 0, Math.PI * 2);

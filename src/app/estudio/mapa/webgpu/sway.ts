@@ -113,9 +113,9 @@ export function fillSails(p: N, n: N, wind: N) {
 // it (metres): its height, how far ahead of the boat's middle, how far the
 // roll reaches each side. Then where it is hoisted to, just under the mast's
 // top, and how deep the sail hangs: over the heads of those aboard.
-const YARD = { y: 2.67, z: 0.17, half: 2.06 };
-const HOISTED = 4.02;
-const SAIL_DEEP = 1.85;
+export const YARD = { y: 2.67, z: 0.17, half: 2.06 };
+export const HOISTED = 4.02;
+export const SAIL_DEEP = 1.85;
 
 /**
  * The fishing boat's square sail set (`set` 0 rolled on the lowered yard … 1

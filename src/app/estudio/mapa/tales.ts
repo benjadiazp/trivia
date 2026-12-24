@@ -517,7 +517,7 @@ export function createTales(g: TaleContext) {
         // Until they wake him he lies asleep, his head on the pillow at the stern.
         const js = list[n++];
         const up = smooth(8.2, 9.3, t);
-        inBoat(mix(-1.3, -2.7, up), 0, js, b.yaw + Math.PI * smooth(9.5, 10.5, t));
+        inBoat(mix(-1.3, -2.25, up), 0, js, b.yaw + Math.PI * smooth(9.5, 10.5, t));
         js.position.y += 0.2 * unit * (1 - up);
         js.tilt = up < 1 ? [-1.42 * (1 - up), 0] : undefined;
         for (let i = 0; i < N.disciples; i++) inBoat(1.95 - (i % 5) * 0.87, i % 2 ? 0.5 : -0.5, list[n++], b.yaw + (hash(i, 3) - 0.5) * 1.2);
@@ -546,7 +546,7 @@ export function createTales(g: TaleContext) {
         const walkOn = waterAt(jxz.x, jxz.z);
         const ji = list[n++];
         // Back in the boat, they sit with the rest at the stern.
-        if (back >= 0.98) inBoat(-3.2, 0.5, ji);
+        if (back >= 0.98) inBoat(-2.7, 0.35, ji);
         else {
           // On the sea his steps are his own (a seek back out of the boat too).
           ji.ride = false;
@@ -557,7 +557,7 @@ export function createTales(g: TaleContext) {
         const pxz = { x: mix(mix(b.x + side.x * 1.2 * unit, meet.x, pedroOut), b.x + side.x * 2.6 * unit, back), z: mix(mix(b.z + side.z * 1.2 * unit, meet.z, pedroOut), b.z + side.z * 2.6 * unit, back) };
         const pi = list[n++];
         if (t < 10) inBoat(0.4, 0.8, pi, b.yaw + Math.PI / 2);
-        else if (back >= 0.98) inBoat(-3.2, -0.5, pi);
+        else if (back >= 0.98) inBoat(-2.7, -0.35, pi);
         else {
           // Sinking, the water held where his feet were: up to his chest.
           pi.ride = false;
