@@ -936,6 +936,9 @@ export function createTowns(ctx: TownContext) {
     note("early: begun");
     const handle: WorkHandle = ctx.work.add("towns early", timed("towns early", showSteps(j, true)), {
       drawless: true,
+      // Before the far towns still coming from the worker, as their fields
+      // (scene.ts fieldsAhead): on a phone those held a year's town for seconds.
+      priority: -1,
       onDone: () => {
         // (The job may be a newer one by now.)
         if (job?.earlyHandle !== handle) return;

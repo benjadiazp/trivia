@@ -573,8 +573,11 @@ export function createFarmland(ctx: FarmlandContext) {
     return [x, z, Math.floor(metres(x, z) / TERRACE_STEP)];
   };
 
+  // The coming year's roads, from its fields being shown until the ecology has them (setTownsSteps).
+  let roadsShown: ((x: number, z: number) => number) | null = null;
   const plantsOf = (p: Parcel): ModelInstance[] => {
     if (p.plants) return p.plants;
+    const roadDistance = roadsShown ?? eco.roadDistance;
     const list: ModelInstance[] = [];
     const ca = Math.cos(p.angle);
     const sa = Math.sin(p.angle);
@@ -584,7 +587,7 @@ export function createFarmland(ctx: FarmlandContext) {
       // Nor among a staged scene's people (an olive's leaves hung before the lens at Siquem).
       if (ctx.onStage?.(x, z)) return;
       // Never on a road or in water.
-      if (eco.roadDistance(x, z) < 4 * METER || eco.sample(x, z).water > 0.3 || ctx.underWater(x, z)) return;
+      if (roadDistance(x, z) < 4 * METER || eco.sample(x, z).water > 0.3 || ctx.underWater(x, z)) return;
       list.push({ model, position: new THREE.Vector3(x, ctx.groundAt(x, z), z), yaw, scale });
     };
     const grid = (su: number, sv: number, each: (x: number, z: number, i: number, j: number) => void) => {
@@ -750,7 +753,7 @@ export function createFarmland(ctx: FarmlandContext) {
   // and drawn on a mask of their own meanwhile: they come in the step that
   // shows the towns (showAhead). After them, a new year's town stood for
   // seconds on the fields of the one before, then on bare land.
-  type Ahead = { near: CountryTown[]; list: CountryTown[]; year: number; laid: Map<string, { key: string; parcels: Parcel[]; grain: number }>; cells: Map<number, Parcel[]>; all: Parcel[]; mask: Uint8Array<ArrayBuffer>; x0: number; z0: number };
+  type Ahead = { near: CountryTown[]; list: CountryTown[]; year: number; laid: Map<string, { key: string; parcels: Parcel[]; grain: number }>; cells: Map<number, Parcel[]>; all: Parcel[]; mask: Uint8Array<ArrayBuffer>; x0: number; z0: number; roadDistance: (x: number, z: number) => number };
   let ahead: Ahead | null = null;
   /** The year's towns from here on: those gone let go, those without their fields yet in the queue. */
   const take = (list: CountryTown[], y: number) => {
@@ -784,6 +787,7 @@ export function createFarmland(ctx: FarmlandContext) {
   return {
     /** The towns standing (towns.ts), for the year shown, in steps; gives whether the parcels changed. */
     *setTownsSteps(list: CountryTown[], y: number): Generator<unknown, boolean, undefined> {
+      roadsShown = null;
       const t0 = performance.now();
       // Handed over again unchanged (the towns rebuild often): nothing to do.
       const signature = list.map((t) => `${t.id}|${t.key}`).join(";");
@@ -818,7 +822,9 @@ export function createFarmland(ctx: FarmlandContext) {
         return e && (e.key === t.key || hamlets.includes(t)) ? e.parcels : [];
       });
       const got = (yield* gatherSteps(parcels, () => true))!;
+      yield "gathered";
       const mask = new Uint8Array(MASK * MASK * 4);
+      yield "mask";
       const x0 = Math.round((at.x - SPAN / 2) / TEXEL) * TEXEL;
       const z0 = Math.round((at.z - SPAN / 2) / TEXEL) * TEXEL;
       let since = performance.now();
@@ -830,7 +836,7 @@ export function createFarmland(ctx: FarmlandContext) {
         }
         raster(mask, x0, z0, p);
       }
-      ahead = { near: list.filter((t) => laid.has(t.id) || away(t) <= 0.35), list, year: y, laid, cells: got.cells, all: got.list, mask, x0, z0 };
+      ahead = { near: list.filter((t) => laid.has(t.id) || away(t) <= 0.35), list, year: y, laid, cells: got.cells, all: got.list, mask, x0, z0, roadDistance };
     },
     /**
      * The towns laid out ahead are on screen in this frame: their fields too.
@@ -845,6 +851,7 @@ export function createFarmland(ctx: FarmlandContext) {
       if (a.near.some((t) => keys.get(t.id) !== t.key)) return false;
       for (const [id, e] of a.laid) byTown.set(id, e);
       take(a.list, a.year);
+      roadsShown = a.roadDistance;
       // (One being gathered is of the towns before.)
       gathering++;
       grid = a.cells;
@@ -1062,7 +1069,7 @@ export function createFarmland(ctx: FarmlandContext) {
       const out: ModelInstance[] = [];
       // Nearest parcels first; past a budget of copies, only some of each
       // parcel's trees (models.ts draws every copy it is given).
-      const near = all.map((p) => ({ p, d: Math.hypot(p.cx - x, p.cz - z) - p.r })).filter((e) => e.d <= range && (e.p.kind !== CROP.vine || e.d <= vineRange));
+      const near = all.map((p) => ({ p, d: Math.hypot(p.cx - x, p.cz - z) - p.r })).filter((e) => e.p.plants && e.d <= range && (e.p.kind !== CROP.vine || e.d <= vineRange));
       near.sort((a, b) => a.d - b.d);
       for (const { p, d } of near) {
         const keep = out.length < 2500 && d < range * 0.5 ? 1 : out.length < 5000 ? 0.3 : 0.12;
@@ -1070,6 +1077,22 @@ export function createFarmland(ctx: FarmlandContext) {
         for (let i = 0; i < list.length; i++) if ((keep === 1 || hash2(p.id, i, 99) < keep) && !(ctx.wayDistance(list[i].position.x, list[i].position.z) < 2.5 * METER)) out.push(list[i]);
       }
       return out;
+    },
+
+    /**
+     * Plants the parcels plantsNear would show that have none yet, the
+     * nearest first, for `ms`; true once all have. (A year's fields come all
+     * at once: planted in that frame, they held it 220 ms on a slow phone.)
+     */
+    plantSome(x: number, z: number, range: number, vineRange: number, ms: number) {
+      const away = (p: Parcel) => Math.hypot(p.cx - x, p.cz - z) - p.r;
+      const bare = all.filter((p) => !p.plants && away(p) <= (p.kind === CROP.vine ? vineRange : range));
+      if (!bare.length) return true;
+      bare.sort((a, b) => away(a) - away(b));
+      const until = performance.now() + ms;
+      let n = 0;
+      while (n < bare.length && performance.now() < until) plantsOf(bare[n++]);
+      return n === bare.length;
     },
 
     /** The ground changed: stand the plants on it again. */

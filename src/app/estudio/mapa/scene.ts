@@ -782,7 +782,7 @@ export async function createMapScene(
     // (The land is made after the towns.)
     fieldsAhead: (next) => {
       fieldsTask?.cancel();
-      const task = (fieldsTask = work.add("fields ahead", fieldsAheadSteps(next), { drawless: true }));
+      const task = (fieldsTask = work.add("fields ahead", fieldsAheadSteps(next), { drawless: true, priority: -1 }));
       return () => task.done;
     },
     showFields: (shown) => {

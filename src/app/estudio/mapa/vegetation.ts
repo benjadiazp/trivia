@@ -108,6 +108,9 @@ export function createVegetation(ctx: VegetationContext) {
   let list: ModelInstance[] = [];
   let farm: ModelInstance[] = [];
   let farmAt = { x: Infinity, z: Infinity, version: -1 };
+  // Fields near the camera still to be planted; when what is there was last gathered.
+  let planting = false;
+  let farmShown = 0;
   let dirty = false;
   let lastPush = 0;
   let epoch = 0;
@@ -390,10 +393,17 @@ export function createVegetation(ctx: VegetationContext) {
       // The far woods, once the near tiles are done.
       if (!pending && ctx.far !== false && !updateFar(target, version, start + budget)) pending = true;
       // The farmland's trees and vines near the camera.
-      if (Math.hypot(target.x - farmAt.x, target.z - farmAt.z) > 0.015 || farmAt.version !== version) {
-        farm = ctx.farmland.plantsNear(target.x, target.z, FARM, VINES);
-        farmAt = { x: target.x, z: target.z, version };
-        dirty = true;
+      const farmMoved = Math.hypot(target.x - farmAt.x, target.z - farmAt.z) > 0.015 || farmAt.version !== version;
+      if (farmMoved) farmAt = { x: target.x, z: target.z, version };
+      if (farmMoved || planting) {
+        planting = !ctx.farmland.plantSome(farmAt.x, farmAt.z, FARM, VINES, budget);
+        // (Shown as they are planted, but not gathered every frame.)
+        if (farmMoved || !planting || performance.now() - farmShown > 300) {
+          farm = ctx.farmland.plantsNear(farmAt.x, farmAt.z, FARM, VINES);
+          farmShown = performance.now();
+          dirty = true;
+        }
+        if (planting) pending = true;
       }
       // Shown now and then rather than every frame: each time is the
       // scene's whole list of copies handed to the models again (~100,000
