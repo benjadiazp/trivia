@@ -50,7 +50,7 @@ short: details go in the topic files.
 | 32 | Realistic water | done (waves run with the wind, wakes with raised waves and foam, 2026-12-23); next: spray in storms, the wake's V seen from afar | [water](estudio/water.md) |
 | 33 | Gabaón story | done; left: an unarmed model for the kings (Meshy) | [stories](estudio/stories.md) |
 | 34 | Walls on terrain | done | |
-| 35 | Cinematic cameras | done (nine more moments staged, 2026-12-23); next: people who come late on a fresh page, the card over the shot on phones, the steps still bare | [stories](estudio/stories.md) |
+| 35 | Cinematic cameras | done (nine more moments staged on 2026-12-23, nine more and ten restaged on 2026-12-24); next: people who come late on a fresh page, Amalec's raised hands and Jonás thrown overboard (need a clip), the ship steps of Pablo's way to Roma | [stories](estudio/stories.md) |
 | 36 | What is what (tags, cards) | done; next: rim glow, tags for workplaces; owner reviews the cards | [UI](estudio/ui.md) |
 | 37 | Music | first version; the owner listens | [stories](estudio/stories.md) |
 | 38 | Creation | done (narration recorded 2026-12-23); to do: animated dinosaurs, lava flow | [stories](estudio/stories.md) |
