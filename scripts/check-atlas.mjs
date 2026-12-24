@@ -167,7 +167,7 @@ for (const j of journeys) {
       }
       // A story told with the weather: one of its scenes (tales.ts TALE_SCENES), with a scale for its people.
       if (e.type === "tale") {
-        if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march", "ascension", "bush"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
+        if (!["carmel", "cloud", "run", "jonahStorm", "calm", "walkWater", "sinai", "march", "ascension", "bush", "mira", "cnido", "salmone", "cauda", "siracusa", "regio"].includes(e.scene)) problems.push(`${j.id} step ${i}: tale scene "${e.scene}" unknown`);
         if (s.scene?.scale == null) problems.push(`${j.id} step ${i}: a tale step needs scene.scale`);
       }
       // An account staged at its place: one of its scenes (stages.ts StageScene), at life size.

@@ -1345,7 +1345,7 @@ export function createGpuModels(
         const blows: N = weatherNodes.wind;
         const own: N = vec2(c.mul(blows.x).sub(s.mul(blows.y)), s.mul(blows.x).add(c.mul(blows.y)));
         if (wind?.kind === "set") setSail(metres, facing, lean.z.negate().clamp(0, 1), own);
-        else fillSails(metres, facing, own);
+        else fillSails(metres, facing, own, lean.z.negate().clamp(0, 1));
       }
       const q0 = metres.mul(ss.yzw).mul(ss.x);
       const cx = lean.x.cos();

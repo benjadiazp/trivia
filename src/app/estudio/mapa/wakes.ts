@@ -182,7 +182,11 @@ export function createWakes(shade: { material: THREE.Material; texel: { value: n
         // copy reused) starts the track again.
         if (seconds - tr.last >= STEP || seconds < tr.last) {
           const prev = (tr.head + POINTS - 1) % POINTS;
-          if (tr.count && (Math.hypot(x - tr.x[prev], z - tr.z[prev]) > 40 * METER || seconds < tr.last)) tr.count = 0;
+          // (A step played again puts its boat a few metres back: a track that
+          // doubled on itself drew the arms as a net of crossed lines.)
+          const astern = (x - tr.x[prev]) * Math.sin(b.yaw) + (z - tr.z[prev]) * Math.cos(b.yaw) < -2 * METER;
+          const away = underWay.has(b) && seconds - tr.last > STEP * 3;
+          if (tr.count && (astern || away || Math.hypot(x - tr.x[prev], z - tr.z[prev]) > 40 * METER || seconds < tr.last)) tr.count = 0;
           if (tr.count) tr.way += Math.hypot(x - tr.x[prev], z - tr.z[prev]) / METER;
           else {
             tr.way = tr.pace = 0;

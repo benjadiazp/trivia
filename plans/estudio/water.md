@@ -313,3 +313,17 @@ blue it shared with Galilea glowed through the shelf.
   Draws +1. Triangles in the calm from astern: 2.070 M before, 2.072 M after,
   on fresh pages (two earlier runs gave +50,000 to +95,000; not explained). The water's own part could not be told
   from the noise (-2.3 to 3.8 ms for the same picture).
+
+### The merchant ship lay askew in its file, 2026-12-24
+
+Its keel is 17.75° from the file's z axis and 20 cm off its middle (read off
+the two sides of the hull; its yards are square to the keel). Every ship on the
+map went a little sideways, its wake and the cut in the waves off its line.
+`webgpu/sway.ts` `fillSails` turns it straight in the vertex shader. The same
+function gathers the mainsail up to its yard (`ModelInstance.sail` = 1 on a
+merchant ship); the foresail stays set, because in the model it runs into the
+stem.
+
+A boat put back a few metres (a step played again) kept its track, which
+doubled on itself: from above its arms were a net of crossed lines. `wakes.ts`
+now starts the track again when a boat has gone astern.

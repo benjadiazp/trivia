@@ -35,7 +35,7 @@ import { createTowns } from "./towns";
 import { createInspect, type Inspect } from "./inspect";
 import { createCamp } from "./camp";
 import { fieldUniforms } from "./farmland";
-import { LAKES, LAKE_RAISE, depthTexture, floatShip, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
+import { LAKES, LAKE_RAISE, depthTexture, drawnSea, floatShip, rideHeight, type WaterContext } from "./water"; // LAKES: [gi hook, row 48] // LAKE_RAISE, rideHeight: [boats ride hook, row 32]
 import { createRoads, type PaintTown } from "./roads";
 import { createTerritories, shownAt } from "./territories";
 import { createAmbience, levelsFor } from "./ambience";
@@ -2190,14 +2190,14 @@ export async function createMapScene(
   let standStamp = 0;
   const story = createStory({
     cinema,
-    // The sea is flat at 0; the lakes of the rift lie at their own height (its ground).
+    // The sea lies at 0, with its waves as drawn (a low camera beside a ship was under them); the lakes of the rift lie at their own height (its ground).
     shotEnv: () => ({
       aspect: camera.aspect,
       groundAt: (x, z) => groundXZ(x, z),
       waterLevel: (x, z) => {
         const lat = (z - z0) / perLat;
         const lon = (x - x0) / perLon;
-        return !inRiftAt(lat, lon) && terrain.waterAt(terrain.heightAt(lat, lon), lat, lon) ? 0 : null;
+        return !inRiftAt(lat, lon) && terrain.waterAt(terrain.heightAt(lat, lon), lat, lon) ? Math.max(0, drawnSea.heightAt?.(x, z) ?? 0) * METER : null;
       },
       blocked: (x, z, r) => towns.blocked(x, z, r),
       shiftX: cine ? 0 : storyShift * 0.5,

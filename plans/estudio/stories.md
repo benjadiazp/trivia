@@ -761,3 +761,47 @@ crowd somebody is always out of the picture, so the looking never ended.
 - **Flames against the sky blow out to white, hard-edged patches** (`webgpu/vfx.ts`
   or the post-processing; the cause was not looked for). At Malta the camera
   stands higher, so the ground is behind the fire.
+
+### The moments on water, wave 11 (2026-12-24)
+
+- **Pablo's six ship steps** (`voyage.ts`, a table per step; drawn by
+  `tales.ts`). Mira: the small boat rows Pablo, Lucas, Aristarco, the centurion
+  and a soldier from the ship of Cesarea to the grain ship. Cnido: her bow in
+  the seas, three hours of the day at the cuts and a line on the screen for the
+  many days. Salmone: past the cape. Cauda: the euroaquilón, blowing toward the
+  west-south-west, the mainsail gathered up, four doubled ropes passed under
+  the hull one after another and hauled tight. Siracusa: at anchor, three days.
+  Regio: the travellers at the bow, Italia ahead. Told: the ship of Alejandría,
+  the wind, the island, the ropes, the three days (Hechos 27:5-17; 28:12, 13).
+  Not told: who stands where, the small boat, how the ropes were hauled, the
+  hours. About 30 people are drawn of the 276 (27:37). Not shown: the skiff
+  hoisted in (27:16, 17), the figurehead of the ship from Malta (28:11).
+- **Malta**: a whole ship lies aground and heeled off the beach behind the
+  fire. The breaking up (27:41) and the viper are not shown: no models.
+- **Jonás**: the sailors stood half a metre over the deck; its height is now
+  read off the model (3.4 m over the keel, 4.7 fore and aft). Two men carry him
+  laid across their arms and he goes over the rail; he floats beside the hull
+  with his name until the fish has him at 15.6 s, then both are gone. No
+  throwing clip: they stand with their arms out.
+- **The lake's storm**: the blades follow the water as drawn; drops fly off
+  the bow as it goes down (`breakOn`), in two pictures and many sizes.
+- **Baptism**: Juan stands a step farther in, so two bodies are seen; Jesús's
+  name is on him. They stand in the river where it is drawn.
+- **The camera goes up and down with a ship** (`@ship`, `@pablo`, `@jonas`),
+  and is kept over the waves as drawn, not over still water (`scene.ts`
+  `waterLevel`): in a storm it was under them.
+- **`npm run check:casas`** also looks that whoever a boat carries stands in the
+  hull, on its planks. It fails with the old deck height.
+- **A fresh viewer found, left:** Malta's ship is whole and the viper cannot be
+  seen; the great fish is a smooth dark shape and the swallowing does not read;
+  Jesús asleep is behind a plank of the stern and no water fills the boat; the
+  headwind at Cnido is only told by the line on the screen; no town at Cnido
+  or Siracusa, no port at Regio; the ropes at Cauda look stiff; bodies end in a
+  hard cut at the Jordán's water; rain rings lie on hulls and in the air
+  beside them (`webgpu/weather.ts`).
+- **`window.mapa.seek` in a storm** (a testing tool): the sea runs on and the
+  camera stays, so a close shot of a ship can end under a wave. Look at these
+  steps while they play.
+- **Cost** (draws / M tris, 1280×720): the ship steps 49-109 / 0.5-0.9, the bare
+  map at Mira and Cauda before 175 / 1.7 and 28 / 0.4; Malta 65 / 0.6 to 67 /
+  0.7; the baptism, the lake and Jonás the same as before.
